@@ -47,9 +47,11 @@ export function drawDoll(s: Solids, l: Look, d: Doll, plain: boolean, stars: num
   ];
   const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
   const sleeve = dark(l.top, 0.9);
+  /** Nothing of them sticks through the floor, which can lie below the street. */
+  const least = Math.min(0, d.floor.z);
   /** A small block round a point. */
   const knob = ([a, b, z]: Point, r: number, c: Colour) =>
-    o.box([a - r, a + r], [b - r, b + r], [Math.max(0, z - r), z + r], c);
+    o.box([a - r, a + r], [b - r, b + r], [Math.max(least, z - r), z + r], c);
 
   const shoes: Colour = l.kind.name === "nurse" ? [236, 232, 224] : BLACK;
   if (!plain) {

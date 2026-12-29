@@ -11,27 +11,37 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
   it before writing any UI.
 - `docs/releasing.md`: how a version is released and deployed. Never start a
   release or push a `v*` tag yourself.
+- `docs/feedback.md`: the feedback button, its server, and how to handle a
+  report. Never copy anything of a player into this repository: it is public.
 - `docs/limitations.md`: asset budget, known limits, what is not built yet.
 - `docs/game-catalog.md`: the games the core is designed for. Add a row there
   before adding a core feature.
 
 ## Layout
 
-| Path                  | What                                           | Depends on           |
-| --------------------- | ---------------------------------------------- | -------------------- |
-| `packages/protocol`   | Wire types, limits, validation                 | nothing              |
-| `packages/relay-core` | Rooms, host election, checkpoints. Pure logic. | protocol             |
-| `packages/net`        | Client connection, reconnect, transports       | protocol, relay-core |
-| `packages/game`       | `defineGame`, turn-based runtime, test harness | net                  |
-| `packages/realtime`   | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
-| `packages/react`      | `GameShell` (entry, lobby), hooks              | game, realtime       |
-| `games/*`             | One package per game                           | game, react          |
-| `apps/relay`          | Node WebSocket server around relay-core        | relay-core           |
-| `apps/web`            | The site. Next.js static export.               | react, games         |
+| Path                   | What                                           | Depends on           |
+| ---------------------- | ---------------------------------------------- | -------------------- |
+| `packages/protocol`    | Wire types, limits, validation                 | nothing              |
+| `packages/relay-core`  | Rooms, host election, checkpoints. Pure logic. | protocol             |
+| `packages/net`         | Client connection, reconnect, transports       | protocol, relay-core |
+| `packages/game`        | `defineGame`, turn-based runtime, test harness | net                  |
+| `packages/realtime`    | `defineRealtimeGame`, tick loop, snapshots     | game, net            |
+| `packages/feedback`    | What a feedback report is, and its limits      | nothing              |
+| `packages/react`       | `GameShell` (entry, lobby), hooks              | realtime, feedback   |
+| `packages/stage`       | Draws a machine in the light, and its sound    | nothing              |
+| `packages/chip-pusher` | A coin pusher: physics (Rust), drawing, sound  | stage                |
+| `packages/claw`        | A claw machine: physics (Rust), toys, sound    | stage                |
+| `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
+| `games/*`              | One package per game                           | game, react          |
+| `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
+| `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |
+| `apps/web`             | The site. Next.js static export.               | react, games         |
 
 Imports go down this table only. A game imports `@games/game` and
 `@games/react`, nothing else from the workspace, and never another game. A
-real-time game may also import `@games/realtime`.
+real-time game may also import `@games/realtime`, a game that draws a machine or a table
+in 3D `@games/stage`, a game with a coin pusher in it `@games/chip-pusher`, one with a
+claw machine `@games/claw`, and one with playing cards `@games/cards`.
 
 ## Commands
 
@@ -64,6 +74,8 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
 - Next.js 16 and Tailwind 4 differ from older versions. Check the installed
   package's docs instead of relying on memory.
 - Binary assets: SVG, WebP, Opus, WOFF2 only, 500 KB per file, 20 MB per game.
-  `node scripts/check-assets.mjs` enforces it in CI.
+  `node scripts/check-assets.mjs` enforces it in CI. One exception: the compiled engines of
+  `packages/chip-pusher` and `packages/claw`. CI builds them again from their source and compares;
+  after a change in `engine/`, run `engine/build.sh` and commit the file.
 - Do not recreate an existing commercial game's name, artwork or exact content.
   Games in the same genre with their own identity are fine.

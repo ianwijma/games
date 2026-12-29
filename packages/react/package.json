@@ -15,6 +15,7 @@
     "test": "vitest run --passWithNoTests --testTimeout=20000"
   },
   "dependencies": {
+    "@games/feedback": "*",
     "@games/game": "*",
     "@games/net": "*",
     "@games/protocol": "*",

@@ -3,7 +3,7 @@
  * street you stand in up to all islands at once. With the lines of trams and trains, names, and everybody who plays.
  */
 import type { City, Label, Leg, Transit } from "../map/index";
-import { arrowOn, type Mark, markOn, wayOn } from "./minimap";
+import { areaOn, arrowOn, type Hunt, huntOn, type Mark, markOn, wayOn } from "./minimap";
 import type { Squares } from "./squares";
 import { drawJourney, drawTransit } from "./transit-map";
 
@@ -15,8 +15,9 @@ const ROOM = 6;
 export interface Pin extends Mark {
   /** What stands beside it. */
   name?: string;
-  /** Which friend it is. */
+  /** Which friend it is, or which bag with cash. */
   friend?: string;
+  bag?: number;
 }
 /** Pixels from a pin to a finger that still points at it. */
 const FINGER = 24;
@@ -75,7 +76,7 @@ export class BigMap {
     const k = camera.height / size[1];
     return [camera.x + (px - size[0] / 2) * k, camera.y + (py - size[1] / 2) * k];
   }
-  private toScreen(x: number, y: number): [number, number] {
+  toScreen(x: number, y: number): [number, number] {
     const { camera, size } = this;
     const k = size[1] / camera.height;
     return [size[0] / 2 + (x - camera.x) * k, size[1] / 2 + (y - camera.y) * k];
@@ -99,12 +100,17 @@ export class BigMap {
     c: CanvasRenderingContext2D,
     [wide, high]: readonly [number, number],
     dense: number,
-    me: { x: number; y: number; dir: number },
+    /** Null: nobody is in the city yet. */
+    me: { x: number; y: number; dir: number } | null,
     pins: readonly Pin[],
     lines: boolean,
     /** Where to go now, as x and y in pairs, and what comes after that. */
     way: readonly number[] = [],
     later: Leg[] = [],
+    /** Where the police look for who plays here. */
+    hunt: Hunt | null = null,
+    /** Where the cars are that somebody wants, about. */
+    areas: readonly Hunt[] = [],
   ): boolean {
     this.size = [wide, high];
     this.stay();
@@ -116,12 +122,15 @@ export class BigMap {
     const more = this.squares.paint(c, [wide * dense, high * dense], left, top, k * dense);
     c.setTransform(dense, 0, 0, dense, 0, 0);
     const to = (x: number, y: number) => this.toScreen(x, y);
+    for (const a of areas) areaOn(c, ...to(a.x, a.y), a.r * k);
+    if (hunt) huntOn(c, ...to(hunt.x, hunt.y), hunt.r * k, 1.5);
     if (lines) drawTransit(c, this.lines, to, camera.height);
     if (later.length > 0) drawJourney(c, { from: null, to: null }, later, this.transit, to);
     wayOn(c, way, to, 5);
     // No name lies over whoever plays here.
-    const [mx, my] = to(me.x, me.y);
-    const taken: [number, number, number, number][] = [[mx - 11, my - 11, mx + 11, my + 11]];
+    const own = me && to(me.x, me.y);
+    const taken: [number, number, number, number][] = [];
+    if (own) taken.push([own[0] - 11, own[1] - 11, own[0] + 11, own[1] + 11]);
     for (const p of pins) {
       const [x, y] = to(p.x, p.y);
       markOn(c, wide, high, x, y, p);
@@ -135,7 +144,7 @@ export class BigMap {
       if (x < 0 || y < 0 || x > wide || y > high) continue;
       this.write(c, text, x, y, big ? 19 : 13, big ? "#ffd76a" : "#f3ecf7", taken);
     }
-    arrowOn(c, mx, my, me.dir, 1.5);
+    if (me && own) arrowOn(c, own[0], own[1], me.dir, 1.5);
     return more;
   }
 

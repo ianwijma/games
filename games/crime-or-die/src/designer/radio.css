@@ -1,0 +1,157 @@
+/* The radio of the car: a button right below how fast it goes, and an app with all stations. See radio.tsx. */
+.cod-designer .cod-play .cod-radio {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-self: start;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 4px 11px;
+  border: 2px solid #5d5a78;
+  border-radius: 9px;
+  background: rgb(38 32 54 / 0.92);
+  font-size: 14px;
+}
+.cod-radio svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: #ff9fd0;
+}
+.cod-radio span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-radio[data-off] svg {
+  fill: #8d829f;
+}
+/* Who rides along can read it. That is no button for them, so it does not look like one. */
+.cod-designer .cod-play .cod-radio:disabled {
+  border-color: transparent;
+  background: rgb(24 18 36 / 0.66);
+  color: inherit;
+  opacity: 1;
+}
+/* With thumbs it says above the wheel what a tap on that does. These stay clear of it. */
+.cod-play footer[data-thumbs] .cod-play-held {
+  margin-bottom: 34px;
+}
+
+.cod-stations {
+  display: grid;
+  gap: 8px;
+}
+.cod-stations label {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 56px;
+  padding: 6px 12px;
+  border: 2px solid #5d5a78;
+  border-radius: 10px;
+  background: #2b2540;
+}
+.cod-stations label[data-on] {
+  border-color: #ff9fd0;
+  background: #45284a;
+}
+.cod-stations label:has(:disabled) {
+  opacity: 0.7;
+}
+.cod-stations label:has(:focus-visible) {
+  outline: 3px solid #ffd76a;
+  outline-offset: 2px;
+}
+.cod-stations input {
+  grid-row: span 2;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #ff9fd0;
+}
+.cod-stations strong {
+  align-self: end;
+  font-size: 17px;
+}
+.cod-stations span {
+  align-self: start;
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.cod-slider {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  row-gap: 2px;
+}
+.cod-app .cod-slider label {
+  font-size: 16px;
+  font-weight: 700;
+}
+.cod-app .cod-slider output {
+  color: var(--soft);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-app .cod-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  /* As high as a thumb. */
+  height: 40px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+}
+.cod-slider input::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #ffd76a var(--part), #4b4566 var(--part));
+}
+.cod-slider input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -9px;
+  border: 3px solid #1d162c;
+  border-radius: 50%;
+  background: #ffd76a;
+  appearance: none;
+}
+.cod-slider input::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #ffd76a var(--part), #4b4566 var(--part));
+}
+.cod-slider input::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 3px solid #1d162c;
+  border-radius: 50%;
+  background: #ffd76a;
+}
+.cod-slider input:focus-visible {
+  outline: 3px solid #ffd76a;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Every sound by its name, in the cheats. */
+.cod-sounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cod-designer .cod-play .cod-sounds button {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.cod-sounds button[aria-pressed="true"] {
+  border-color: #ffd76a;
+}

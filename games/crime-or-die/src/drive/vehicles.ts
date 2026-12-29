@@ -58,6 +58,9 @@ const drive = (
   loose,
 });
 
+const floats = (mass: number, top: number): Drive =>
+  drive(mass, 3.4, 0.45, 12, top, 1.7, 1.7, 1, 5, 4, 0.3, 1, 0);
+
 /** Every way of driving there is. A vehicle takes the one that fits it best. */
 export const DRIVES = {
   small: drive(1100, 2.5, 0.42, 10, 26, 22, 23, 0.3, 10, 20, 0.05, 7, 0),
@@ -78,6 +81,10 @@ export const DRIVES = {
   tractor: drive(4500, 2.6, 0.6, 10, 12, 10, 11, 0.6, 4, 10, 0.1, 3, 0),
   /** On tracks: slow, heavy, and it turns nearly on the spot. */
   tracks: drive(21000, 2.6, 0.5, 5, 6.5, 10, 11, 0.6, 3.4, 9, 0.2, 2.6, 0),
+  /** Eight wheels under a lot of steel. */
+  armour: drive(14000, 4.4, 0.5, 16, 24, 13, 14.5, 0.35, 5.5, 13, 0.18, 3.4, 0),
+  /** Slower than anything that comes after it, heavier than all of that, and on tracks it turns in its own length. */
+  tank: drive(42000, 3.6, 0.5, 7, 15, 12, 13, 0.6, 4.8, 11, 0.16, 3, 0),
   /** A tram beside its rails: it only slides. */
   derailed: drive(15000, 6, 0.5, 40, 1, 9, 10, 0.6, 0.1, 6, 0.3, 1, 0),
   police: drive(1750, 2.95, 0.48, 11, 36, 24, 25, 0.27, 13.5, 22, 0.05, 7, 0.2),
@@ -85,6 +92,29 @@ export const DRIVES = {
   fire: drive(13000, 4.6, 0.52, 18.5, 24, 11, 12.5, 0.45, 4.3, 10, 0.19, 2.8, 0),
   bike: drive(230, 1.45, 0.5, 6.5, 38, 24, 25, 0.55, 17, 18, 0.03, 9, 0.15),
   scooter: drive(150, 1.35, 0.5, 5.5, 20, 18, 19, 0.6, 7, 13, 0.04, 8, 0),
+  /** On water: how heavy, and how fast. The rest of how a boat goes is in `boat.ts`. */
+  dinghy: floats(420, 13),
+  motorboat: floats(1800, 23),
+  cruiser: floats(5200, 17),
+  patrolboat: floats(2600, 24),
+  yacht: floats(5200, 6.5),
+  tug: floats(42000, 8),
+  trawler: floats(60000, 8.5),
+  ferry: floats(420000, 10),
+  barge: floats(900000, 6),
+  /** Boats that race (row 470): a bit slower than the real ones, or nobody can steer them between the piers. */
+  tunnel: floats(620, 37),
+  gofast: floats(4400, 31),
+  sprint: floats(600, 29),
+  jetski: floats(390, 26),
+  motoryacht: floats(28000, 14),
+  superyacht: floats(780000, 11),
+  /**
+   * A hundred metres long: it answers after seconds, and needs half a minute to stop. For `paddle` in `play/afloat.ts`. There
+   * `steer` is how far it turns in a second, `bite` how many seconds that takes, and `gripRear` which part of going sideways
+   * the water takes off every second. The axles do nothing.
+   */
+  boxship: drive(5200000, 60, 0.5, 200, 7.5, 0.5, 0.5, 1, 0.42, 0.3, 2.6, 0.075, 0),
 } satisfies Record<string, Drive>;
 
 export type Rgb = readonly [number, number, number];
@@ -109,6 +139,7 @@ const C = {
   pink: [222, 134, 160],
   brown: [116, 78, 56],
   rust: [140, 78, 50],
+  olive: [94, 104, 62],
 } satisfies Record<string, Rgb>;
 type ColourName = keyof typeof C;
 
@@ -131,7 +162,8 @@ export const FAMILIES = [
   "farm",
   "emergency",
 ] as const;
-export type Family = (typeof FAMILIES)[number];
+/** A boat is in no zone, because nobody meets one on a street. */
+export type Family = (typeof FAMILIES)[number] | "boat";
 
 export interface Vehicle {
   name: string;
@@ -503,21 +535,21 @@ export const VEHICLES: Vehicle[] = [
   make("patrol", "Patrol car", "emergency", [4.8, 1.85, 1.5], "police", { white: 1 }, 5, "low"),
   make(
     "patrol-van",
-    "Patrol armoured van",
+    "FBI armoured van",
     "emergency",
     [6.4, 2.3, 2.8],
     "truck",
-    { navy: 1 },
+    { black: 1 },
     0,
     "mid",
   ),
   make(
     "patrol-riot",
-    "Patrol riot truck",
+    "FBI riot truck",
     "emergency",
     [8, 2.5, 3.4],
     "fire",
-    { navy: 1 },
+    { black: 1 },
     0,
     "high",
   ),
@@ -696,6 +728,21 @@ export const VEHICLES: Vehicle[] = [
   ),
   // One car of a tram that left its rails. Nobody drives it any more.
   make("tramcar", "Tram", "coach", [10.3, 2.5, 3.6], "derailed", { orange: 1 }, 0, "low"),
+  // Only comes when somebody has heat 4.
+  make("patrol-fbi", "FBI car", "emergency", [5.2, 1.95, 1.8], "police", { black: 1 }, 0, "low"),
+  // And this one at heat 6, with six soldiers in it.
+  make(
+    "army-carrier",
+    "Army carrier",
+    "emergency",
+    [7.2, 2.9, 2.7],
+    "armour",
+    { olive: 1 },
+    0,
+    "high",
+  ),
+  // Comes at heat 6 too, or out of the garage of a safehouse. It is as big as fits in there.
+  make("army-tank", "Tank", "emergency", [7, 3.2, 2.4], "tank", { olive: 1 }, 0, "high"),
 ];
 /** One car of a tram, once it is loose. */
 export const TRAMCAR = "tramcar";
@@ -725,18 +772,174 @@ export const BOX_PAINT: Rgb[] = [
   [128, 124, 136],
   [122, 66, 104],
 ];
+export const paintOf = (dice: number, level: number): number =>
+  Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length);
 export const boxPaint = (dice: number, level: number): Rgb =>
-  BOX_PAINT[Math.floor(((dice * 997 * level) % 1) * BOX_PAINT.length)] as Rgb;
+  BOX_PAINT[paintOf(dice, level)] as Rgb;
+/** What a lorry with a container pulls, by its dice: one as long as those on a pile or two short ones, and in which colour. */
+export const loadOf = (dice: number): { whole: boolean; paint: number } => ({
+  whole: (dice * 7) % 1 >= 0.4,
+  paint: Math.min(BOX_PAINT.length - 1, Math.floor(dice * BOX_PAINT.length)),
+});
+/** From this dice on there is nothing on a low loader. Below it a digger stands on it. */
+export const EMPTY = 0.7;
+/** And the dice for a long one in this colour. In steps that fit in one byte, so every page has exactly the same. */
+export function diceForLoad(paint: number): number {
+  for (let n = 0; n < 255; n++) {
+    const own = loadOf(n / 255);
+    if (own.whole && own.paint === paint) return n / 255;
+  }
+  return 0.5;
+}
 const CARGO_NAMES = new Set(CARGO.map((v) => v.name));
 export const isCargo = (v: Vehicle): boolean => CARGO_NAMES.has(v.name);
+
+/** What lies at the piers. Not in `VEHICLES`, because it belongs on no road. */
+export const FLOATS: Vehicle[] = [
+  make(
+    "bobber",
+    "Bobber",
+    "boat",
+    [4.8, 1.9, 0.9],
+    "dinghy",
+    // No colour more often than one in five, or two of the same lie side by side all the time (feedback 298).
+    {
+      ...{ orange: 12, white: 14, mint: 12, grey: 9, yellow: 12, red: 10, blue: 10, teal: 9 },
+      ...{ green: 7, cream: 7, wine: 6 },
+    },
+    4,
+    "low",
+  ),
+  make(
+    "splashback",
+    "Splashback",
+    "boat",
+    [7, 2.4, 1.3],
+    "motorboat",
+    {
+      ...{ white: 15, red: 13, navy: 12, teal: 10, amber: 10, sky: 9, black: 8, orange: 8 },
+      ...{ violet: 5, green: 5, cream: 5 },
+    },
+    4,
+    "mid",
+  ),
+  make(
+    "aquaholic",
+    "Aquaholic",
+    "boat",
+    [8.4, 2.9, 2.6],
+    "cruiser",
+    {
+      ...{ white: 19, navy: 15, cream: 11, wine: 11, teal: 11, sky: 10, green: 8, black: 8 },
+      ...{ red: 7 },
+    },
+    2,
+    "high",
+  ),
+];
+/** And what never lies at a pier: a ship full of containers, see `play/vessel.ts`, and a boat of the police, see `play/cutters.ts`. */
+export const SHIPS: Vehicle[] = [
+  make(
+    "debtor",
+    "Container ship",
+    "boat",
+    [106, 22, 14],
+    "boxship",
+    { rust: 30, navy: 30, black: 20, teal: 20 },
+    0,
+    "high",
+  ),
+  // White of the police, black of the FBI.
+  make(
+    "patrol-boat",
+    "Patrol boat",
+    "boat",
+    [7.8, 2.6, 2.2],
+    "patrolboat",
+    { white: 1, black: 1 },
+    0,
+    "mid",
+  ),
+  // They sail their round, until somebody takes one: see `traffic/rounds.ts`. Their paint follows from their dice.
+  make("knot-guilty", "Knot Guilty", "boat", [10, 3.2, 3], "yacht", { white: 1 }, 0, "mid"),
+  make("pushover", "Pushover", "boat", [13, 5, 4.7], "tug", { navy: 1 }, 0, "high"),
+  make("reel-deal", "Reel Deal", "boat", [16, 5, 4.5], "trawler", { blue: 1 }, 0, "high"),
+  make("ferrywell", "Ferrywell", "boat", [34, 10, 7], "ferry", { white: 1 }, 0, "high"),
+  make("dead-weight", "Dead Weight", "boat", [38, 7.5, 4.5], "barge", { grey: 1 }, 0, "high"),
+];
+const LOUD: Partial<Record<ColourName, number>> = {
+  ...{ red: 20, blue: 20, yellow: 20, teal: 15, orange: 15, violet: 10 },
+};
+/** Boats that race (row 470). They lie where the races are, and nowhere else. */
+export const RACERS: Vehicle[] = [
+  make("tunnel-vision", "Tunnel Vision", "boat", [5.6, 2.1, 1.2], "tunnel", LOUD, 0, "high"),
+  make(
+    "sea-ya",
+    "Sea Ya",
+    "boat",
+    [12, 2.5, 1.7],
+    "gofast",
+    { yellow: 25, red: 20, white: 20, black: 20, orange: 15 },
+    0,
+    "high",
+  ),
+  make("shallow-grave", "Shallow Grave", "boat", [4, 1.7, 1.6], "sprint", LOUD, 0, "mid"),
+  make("jet-lag", "Jet Lag", "boat", [3.3, 1.25, 1.1], "jetski", LOUD, 0, "low"),
+];
+/** The big ones of who is rich (feedback 300 and 301). They lie in the harbours of `map/quays.ts`. */
+export const YACHTS: Vehicle[] = [
+  make(
+    "liquid-asset",
+    "Liquid Asset",
+    "boat",
+    [17, 4.8, 4.8],
+    "motoryacht",
+    { white: 30, navy: 25, black: 20, silver: 15, wine: 10 },
+    0,
+    "high",
+  ),
+  make(
+    "tax-haven",
+    "Tax Haven",
+    "boat",
+    [58, 11, 14],
+    "superyacht",
+    { white: 45, navy: 30, black: 25 },
+    0,
+    "high",
+  ),
+];
+/** On this one you sit as on a motorbike, so you fall off it as easily. */
+export const isSki = ({ drive: how }: Pick<Vehicle, "drive">): boolean => how === "jetski";
+/** What somebody has in their hands who takes one that sails its round. The big one with containers is there already. */
+export const ON_ROUND: Readonly<Record<string, string>> = {
+  ...{ speedboat: "splashback", sailboat: "knot-guilty", tug: "pushover" },
+  ...{ trawler: "reel-deal", ferry: "ferrywell", barge: "dead-weight" },
+};
+export const isBoat = ({ vehicle }: { vehicle: Vehicle }): boolean => vehicle.family === "boat";
+/** Which one lies at a pier. */
+export const mooredBy = (roll: number): string =>
+  (pick(FLOATS, (v) => v.often, roll) ?? (FLOATS[0] as Vehicle)).name;
+
 /** How many players fit in it, with the one who drives. A tractor or a digger has one seat. */
 export function seatsIn(v: Vehicle): number {
   if (isCargo(v) || v.name === TRAMCAR) return 0;
   if (v.family === "bike") return 2;
+  if (v.name === "bobber") return 3;
+  if (["aquaholic", "ferrywell", "liquid-asset", "tax-haven"].includes(v.name)) return 6;
+  if (v.drive === "tunnel") return 1;
+  if (v.drive === "sprint" || isSki(v)) return 2;
+  // One at the wheel. The others walk about on deck.
+  if (v.drive === "boxship") return 1;
   return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
 }
 
-const BY_NAME = new Map([...VEHICLES, ...CARGO].map((v) => [v.name, v]));
+/** Everything there is. Both sides of a room count in it, so new ones go at the end. */
+export const FLEET: readonly Vehicle[] = [
+  ...VEHICLES,
+  ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS],
+];
+const BY_NAME = new Map(FLEET.map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
   const v = BY_NAME.get(name);
   if (!v) throw new Error(`No vehicle called ${name}`);
@@ -748,7 +951,8 @@ export function vehicleOf(name: string): Vehicle {
  * whatever lies beside it: a lorry may pass downtown there.
  */
 const MIX: Record<ZoneName | "highway", number[]> = {
-  downtown: [16, 28, 14, 5, 6, 1, 14, 2, 3, 0, 7, 1, 2, 1, 0, 2],
+  // Downtown there is more police than anywhere (L4), so also more that has a siren: see `ON_THE_BEAT`.
+  downtown: [16, 28, 14, 5, 6, 1, 14, 2, 3, 0, 7, 1, 2, 1, 0, 4],
   waterfront: [15, 30, 6, 5, 4, 2, 14, 5, 6, 2, 6, 2, 2, 1, 0, 1],
   "rich-side": [12, 34, 4, 12, 16, 5, 8, 2, 1, 0, 4, 0, 2, 0, 0, 1],
   "poor-side": [24, 30, 3, 3, 0, 6, 14, 8, 3, 0, 7, 0, 2, 0, 0, 2],
@@ -788,6 +992,9 @@ const HOURS: Partial<Record<Family, [number, number, number, number]>> = {
 const partOf = (hour: number) =>
   hour < 5 ? 3 : hour < 10 ? 0 : hour < 17 ? 1 : hour < 21.5 ? 2 : 3;
 
+/** So many times as many of all that has a siren downtown is a patrol car. */
+const ON_THE_BEAT = 2;
+
 /** What drives here. `most`: the longest that fits on this road. Always the same for the same rolls. */
 export function trafficIn(
   zone: ZoneName | "highway",
@@ -801,7 +1008,7 @@ export function trafficIn(
     v.often > 0 &&
     (v.trailers ? 16.5 : v.long) <= most &&
     (!v.only || zone === "highway" || v.only.includes(zone))
-      ? v.often
+      ? v.often * (zone === "downtown" && v.name === "patrol" ? ON_THE_BEAT : 1)
       : 0;
   const family = pick(
     FAMILIES,

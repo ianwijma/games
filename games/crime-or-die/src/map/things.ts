@@ -7,6 +7,7 @@ import { cos, hash, noise, sin, TAU, unit } from "./num";
 import { overheadOf } from "./overhead";
 import { area, areaIn, holder, holds, type Poly } from "./poly";
 import { ZONES, type ZoneName } from "./settings";
+import { trailFinderOf } from "./trails";
 import {
   BUILDING,
   BUILDING_STRIDE,
@@ -218,7 +219,7 @@ function rowOf(city: City, totals: Totals, kind: number, n: number, i: number): 
 }
 
 /** How many metres of kerb stay free to each side of the middle of a stop. A bus has to pull in. */
-const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 17 };
+const STOP_ROOM: Record<System, number> = { tram: 19, express: 12, metro: 4.5, bus: 17, train: 6 };
 
 /** The length of a parking place along the kerb, and how wide a car is, in metres. */
 const PLACE = 6;
@@ -294,6 +295,8 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
           dy = sin(angle);
         }
         const [x, y] = [ax + ux * along - uy * off, ay + uy * along + ux * off];
+        // Nobody puts a lamp or a bin beside a dirt road, and nobody parks there.
+        if (trailFinderOf(city).at(x, y)) return;
         // A car fits below the railway, a tree does not.
         const tree = thing.setting === "street-trees";
         if (tree && overheadOf(transit).over(x, y, 1, 0, thing.size, thing.size)) return;

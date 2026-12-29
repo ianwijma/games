@@ -1,0 +1,130 @@
+/* What the phone shows while it is in their pocket: a card that comes out from under the clock (feedback 278). */
+.cod-room .cod-buzzes {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 122px);
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 12;
+  display: grid;
+  gap: 9px;
+  width: min(316px, calc(100% - 16px));
+  padding: 10px 12px 12px;
+  border: 3px solid #45dcf5;
+  border-radius: 16px;
+  background: rgb(18 13 30 / 0.96);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  color: #f4ecff;
+  transform-origin: calc(100% - 34px) 0;
+  animation: cod-buzzes 0.75s ease-out both;
+}
+/* It hangs from the phone. */
+.cod-buzzes::before {
+  position: absolute;
+  top: -11px;
+  right: 25px;
+  width: 14px;
+  height: 14px;
+  border: solid #45dcf5;
+  border-width: 3px 0 0 3px;
+  background: rgb(18 13 30);
+  content: "";
+  rotate: 45deg;
+}
+/* Below where they are led to. */
+.cod-room .cod-map:has(.cod-going) .cod-buzzes {
+  top: calc(max(8px, env(safe-area-inset-top)) + 178px);
+}
+/* It is in the app that they look at now, and nothing lies over the bill at the end of a life. */
+.cod-room .cod-map:has(.cod-phone-back, .cod-bill) .cod-buzzes {
+  display: none;
+}
+.cod-buzzes header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+.cod-buzzes header svg {
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 7px;
+  background: #ffc76a;
+  fill: #2a1a0c;
+}
+.cod-buzzes header small {
+  margin-left: auto;
+  color: #b9aecb;
+  font-size: 13px;
+}
+.cod-buzzes p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.cod-buzzes strong {
+  color: #ffd76a;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.cod-buzzes footer {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.cod-designer .cod-buzzes footer button {
+  min-height: 46px;
+  padding: 4px 10px;
+  border: 2px solid #584a70;
+  border-radius: 11px;
+  background: #2c2340;
+  color: #f4ecff;
+  font-size: 16px;
+  font-weight: 700;
+}
+.cod-designer .cod-buzzes footer button[data-does="yes"] {
+  border-color: #ffc76a;
+  background: #ffc76a;
+  color: #2a1a0c;
+}
+.cod-designer .cod-buzzes footer button:hover {
+  border-color: #fff2a8;
+}
+@keyframes cod-buzzes {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) scale(0.7);
+  }
+  35% {
+    opacity: 1;
+    transform: none;
+  }
+  45%,
+  65%,
+  85% {
+    transform: translateX(-4px) rotate(-1.2deg);
+  }
+  55%,
+  75%,
+  95% {
+    transform: translateX(4px) rotate(1.2deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* On a narrow screen the cash and the line about the car are there too. */
+@media (max-width: 700px) {
+  .cod-room .cod-map .cod-buzzes,
+  .cod-room .cod-map:has(.cod-going) .cod-buzzes {
+    top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-room .cod-buzzes {
+    animation: none;
+  }
+}

@@ -26,6 +26,10 @@ export interface Side extends Rect {
   glass?: string;
   /** The colour of the shop it belongs to. */
   tone?: Rgb;
+  /** The big door of a warehouse, as long as it is shut. */
+  gate?: boolean;
+  /** Round a vault: fire does nothing to it. */
+  steel?: boolean;
 }
 export interface Placed extends Rect {
   thing: ThingName;
@@ -44,6 +48,8 @@ export interface Point {
 export interface Stand extends Point {
   da: number;
   db: number;
+  /** The toilet they came for: the middle of the bowl. They stand in the stall, right before it. */
+  uses?: Point;
 }
 export interface Till extends Rect {
   /** Where a customer pays, and where the one behind it stands. */
@@ -118,54 +124,84 @@ export class Grid {
   }
   col = (a: number) => Math.floor((a - this.a0) / CELL + 1e-6);
   row = (b: number) => Math.floor((b - this.b0) / CELL + 1e-6);
+  /** Whether nothing stands on this spot. */
+  isOpen = (a: number, b: number) => this.at(this.col(a), this.row(b)) !== SOLID;
   /** The middle of a cell in metres. */
   a = (i: number) => this.a0 + (i + 0.5) * CELL;
   b = (j: number) => this.b0 + (j + 0.5) * CELL;
 
   /**
    * The shortest way over free floor for somebody a metre wide, as spots between two cells. `null` when
-   * there is none.
+   * there is none. It begins and ends beside who goes and where to, as close as there is room. `clear`: whether nothing
+   * stands between two spots, or that could be on the other side of a wall.
    */
-  path(from: Point, to: Point): Point[] | null {
-    const { cols, rows } = this;
-    const node = (p: Point): [number, number] => [
-      Math.max(1, Math.min(cols - 1, Math.round((p.a - this.a0) / CELL))),
-      Math.max(1, Math.min(rows - 1, Math.round((p.b - this.b0) / CELL))),
-    ];
-    const open = (i: number, j: number) =>
+  path(
+    from: Point,
+    to: Point,
+    clear: (p: Point, q: Point) => boolean = () => true,
+  ): Point[] | null {
+    const [start, goal] = [this.beside(from, clear), this.beside(to, clear)];
+    if (!start || !goal) return null;
+    return this.search(start, (i, j) => i === goal[0] && j === goal[1]);
+  }
+  /** The same to the first spot that is good enough, whichever they get to first. */
+  pathTo(from: Point, good: (p: Point) => boolean): Point[] | null {
+    const start = this.beside(from, () => true);
+    return start && this.search(start, (i, j) => good(this.corner(i, j)));
+  }
+  /** Where four cells meet: somebody a metre wide stands there when all four are free. */
+  private corner = (i: number, j: number): Point => ({
+    a: this.a0 + i * CELL,
+    b: this.b0 + j * CELL,
+  });
+  private isFree(i: number, j: number): boolean {
+    return (
       this.at(i - 1, j - 1) !== SOLID &&
       this.at(i, j - 1) !== SOLID &&
       this.at(i - 1, j) !== SOLID &&
-      this.at(i, j) !== SOLID;
-    const [si, sj] = this.closest(node(from), open);
-    const [ti, tj] = this.closest(node(to), open);
+      this.at(i, j) !== SOLID
+    );
+  }
+  /** The closest one of those to a spot. Null: something stands in between. */
+  private beside(p: Point, clear: (p: Point, q: Point) => boolean): [number, number] | null {
+    const { cols, rows } = this;
+    const node: [number, number] = [
+      Math.max(1, Math.min(cols - 1, Math.round((p.a - this.a0) / CELL))),
+      Math.max(1, Math.min(rows - 1, Math.round((p.b - this.b0) / CELL))),
+    ];
+    const at = this.closest(node, (i, j) => this.isFree(i, j) && clear(p, this.corner(i, j)));
+    return clear(p, this.corner(...at)) ? at : null;
+  }
+  /** Further and further from a spot, until one is what they look for. The way there, or null. */
+  private search(
+    [si, sj]: [number, number],
+    isGoal: (i: number, j: number) => boolean,
+  ): Point[] | null {
+    const { cols, rows } = this;
     const width = cols + 1;
     const came = new Int32Array(width * (rows + 1)).fill(-1);
     const start = sj * width + si;
-    const goal = tj * width + ti;
     came[start] = start;
     const queue = [start];
-    for (let head = 0; head < queue.length && came[goal] === -1; head++) {
+    for (let head = 0; head < queue.length; head++) {
       const n = queue[head] as number;
       const [i, j] = [n % width, Math.floor(n / width)];
+      if (isGoal(i, j)) {
+        const out: Point[] = [];
+        for (let k = n; ; k = came[k] as number) {
+          out.push(this.corner(k % width, Math.floor(k / width)));
+          if (k === start) return out.reverse();
+        }
+      }
       for (const [di, dj] of STEPS) {
         const m = (j + dj) * width + i + di;
         if (i + di < 1 || j + dj < 1 || i + di >= cols || j + dj >= rows) continue;
-        if (came[m] !== -1 || !open(i + di, j + dj)) continue;
+        if (came[m] !== -1 || !this.isFree(i + di, j + dj)) continue;
         came[m] = n;
         queue.push(m);
       }
     }
-    if (came[goal] === -1) return null;
-    const out: Point[] = [];
-    for (let n = goal; ; n = came[n] as number) {
-      out.push({
-        a: this.a0 + (n % width) * CELL,
-        b: this.b0 + Math.floor(n / width) * CELL,
-      });
-      if (n === start) break;
-    }
-    return out.reverse();
+    return null;
   }
   /** The free spot closest to one that may be taken. */
   private closest(
@@ -753,6 +789,14 @@ function shuffle<T>(list: T[], rng: Rng): T[] {
   return out;
 }
 
+/** Whether the door of a toilet stands open, by its dice. Behind a closed one somebody else sits. */
+export const isFree = (dice: number): boolean => dice < 0.6;
+/**
+ * Metres from the front of a stall to where somebody stands, and to the middle of the bowl. They stay in the door, or
+ * from above you would not see that they hit it.
+ */
+const STALL = { stand: 0.05, bowl: 0.95 } as const;
+
 /** In front of everything you would look at, where you can get. */
 function lookSpots(room: Room): Stand[] {
   const { grid } = room;
@@ -771,7 +815,15 @@ function lookSpots(room: Room): Stand[] {
       { a: t.a1 + 0.5, b, da: -1, db: 0 },
       { a, b: t.b1 + 0.5, da: 0, db: -1 },
       { a: t.a0 - 0.5, b, da: 1, db: 0 },
-    ];
+    ] as const;
+    if (t.thing === "stall") {
+      // Nobody only looks at a toilet (feedback 174). They go in, if nobody is in there yet.
+      const { a: fa, b: fb, da, db } = sides[t.turn];
+      if (!isFree(t.dice) || !there(fa, fb)) continue;
+      const on = (far: number) => ({ a: fa + da * (0.5 + far), b: fb + db * (0.5 + far) });
+      out.push({ ...on(STALL.stand), da, db, uses: on(STALL.bowl) });
+      continue;
+    }
     const s = sides.find((p, k) => (k + 4 - t.turn) % 2 === 0 && there(p.a, p.b));
     if (s) out.push(s);
   }

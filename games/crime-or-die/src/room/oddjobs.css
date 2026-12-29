@@ -1,0 +1,481 @@
+/* The app with the jobs for the whole group. */
+.cod-jobs {
+  display: grid;
+  gap: 14px;
+}
+.cod-jobs article {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid #4a3f63;
+  border-radius: 12px;
+  background: #221a31;
+}
+.cod-jobs article[data-on] {
+  border-color: #ffd65c;
+}
+.cod-designer .cod-jobs :is(h3, p, dl, dd) {
+  margin: 0;
+}
+.cod-designer .cod-jobs p {
+  display: block;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.cod-designer .cod-jobs article > header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.cod-designer .cod-jobs h3 {
+  font-size: 22px;
+}
+.cod-designer .cod-jobs header svg {
+  width: 38px;
+  height: 38px;
+  padding: 5px;
+  border-radius: 9px;
+  fill: #221a31;
+  background: #ffd65c;
+}
+.cod-jobs dl {
+  display: grid;
+  gap: 6px;
+}
+.cod-jobs dl > div {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.cod-jobs dt {
+  flex: none;
+  color: var(--soft);
+}
+.cod-jobs dd {
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cod-jobs article > div {
+  display: grid;
+  gap: 8px;
+}
+.cod-designer .cod-jobs button {
+  width: 100%;
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: 800;
+}
+/* What to press first is gold, and what only takes it back is not. */
+.cod-designer :is(.cod-jobs, .cod-job) button:not(:disabled, [data-quiet]) {
+  border-color: #ffe39a;
+  color: #2a1c04;
+  background: #f0b03c;
+}
+
+/* Where the job sends them next, above all of them (feedback 320). */
+.cod-job-next {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 3px solid #ff5cc8;
+  border-radius: 12px;
+  background: #2c1a35;
+}
+.cod-designer .cod-job-next p {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+.cod-job-next small {
+  color: #ffb6e4;
+  font-size: 15px;
+}
+.cod-job-next b {
+  font-size: 19px;
+  line-height: 1.25;
+}
+.cod-job-next div {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+.cod-designer .cod-job-next button {
+  min-height: 48px;
+  padding: 4px 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.cod-designer .cod-job-next button:not([data-quiet]) {
+  border-color: #ffb6e4;
+  color: #2a0a1f;
+  background: #ff7dd3;
+}
+
+/* What somebody has to say about their job, or the table in a safehouse: over the city, that goes on behind it. */
+.cod-talk {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  background: rgb(10 7 16 / 0.66);
+}
+.cod-talk > div {
+  box-sizing: border-box;
+  display: grid;
+  gap: 14px;
+  width: min(100%, 460px);
+  padding: 16px;
+  border: 2px solid #8a6f2c;
+  border-radius: 14px;
+  background: rgb(24 18 36 / 0.97);
+}
+.cod-designer .cod-talk > div > header :is(h2, p) {
+  margin: 0;
+}
+.cod-designer .cod-talk :is(h2, h3) {
+  font-family: inherit;
+}
+.cod-designer .cod-talk h2 {
+  color: #ffd65c;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.cod-designer .cod-talk > div > header p {
+  margin-top: 6px;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.cod-designer .cod-talk .cod-talk-back {
+  min-height: 48px;
+  font-size: 17px;
+  font-weight: 800;
+}
+/* With room for it the cards of the table lie beside each other. */
+@media (min-width: 900px) {
+  .cod-talk > div:has(article + article) {
+    width: min(100%, 1080px);
+  }
+  .cod-talk .cod-jobs {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: start;
+  }
+}
+
+/* How far from the top the lines in the middle begin: below the cash, the map and the clock. */
+.cod-room .cod-map {
+  --cod-lines: 122px;
+  --cod-note: 6px;
+}
+/* What everybody has to know for a moment comes below the line, not over it. */
+.cod-room .cod-map:has(.cod-job) {
+  --cod-note: 96px;
+}
+.cod-room .cod-map:has(.cod-job button) {
+  --cod-note: 126px;
+}
+/* On a narrow screen the car or the money of the team is on the left there, and where to go on the right. */
+@media (max-width: 700px) {
+  .cod-room .cod-map:has(.cod-hud-line, .cod-going) {
+    --cod-lines: 178px;
+  }
+}
+/* One line at the top while they play: what to do now. */
+.cod-room .cod-job {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines));
+  left: 50%;
+  z-index: 10;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 7px 14px 9px;
+  border: 2px solid #8a6f2c;
+  border-radius: 12px;
+  background: rgb(24 18 36 / 0.92);
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-room .cod-job p {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  text-align: center;
+}
+.cod-job strong {
+  color: #ffd65c;
+  font-size: 17px;
+  line-height: 1.2;
+}
+.cod-job span {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-job[data-kind="asks"] > div {
+  display: flex;
+  gap: 8px;
+}
+/* The goal, on the screen and in the app. Green, with a tick, from the moment that they have enough (feedback 269). */
+.cod-designer :is(.cod-job, .cod-jobs) .cod-job-goal {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-jobs .cod-job-goal {
+  justify-content: flex-start;
+  font-size: 17px;
+}
+.cod-job-goal svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+.cod-designer .cod-job-goal[data-is="has"],
+.cod-designer .cod-job-goal[data-is="passed"] {
+  color: #8fe07a;
+}
+.cod-designer .cod-job-goal[data-is="fails"] {
+  color: #ff9d92;
+}
+/* In the app: everything there is to do, one after the other. */
+.cod-job-steps {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #2d2440;
+  list-style: none;
+}
+.cod-job-steps li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 9px;
+  align-items: center;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.25;
+}
+.cod-job-steps svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #6b6280;
+  stroke-width: 2.5;
+}
+.cod-job-steps li[data-is="done"] svg {
+  fill: #8fe07a;
+  stroke: none;
+}
+.cod-job-steps li[data-is="now"] {
+  color: #ffd65c;
+  font-weight: 800;
+}
+.cod-job-steps li[data-is="now"] svg {
+  fill: #ffd65c;
+  stroke: none;
+}
+/* They passed, or they did not: in the middle of the screen, so nobody has to look for it. */
+.cod-room .cod-job-end {
+  position: absolute;
+  top: 27%;
+  left: 50%;
+  z-index: 11;
+  display: grid;
+  gap: 4px 14px;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  width: max-content;
+  max-width: min(420px, calc(100% - 28px));
+  padding: 12px 22px 12px 14px;
+  border: 3px solid #e2574a;
+  border-radius: 16px;
+  background: rgb(24 18 36 / 0.95);
+  pointer-events: none;
+  translate: -50% 0;
+  animation: cod-verdict 0.32s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+.cod-room .cod-job-end[data-won] {
+  border-color: #7fce62;
+}
+@keyframes cod-verdict {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-room .cod-job-end {
+    animation: none;
+  }
+}
+.cod-job-end svg {
+  width: 74px;
+  height: 74px;
+  grid-row: span 2;
+  fill: #ff7d70;
+}
+.cod-job-end[data-won] svg {
+  fill: #8fe07a;
+}
+.cod-job-end strong {
+  display: block;
+  font-size: 32px;
+  line-height: 1.05;
+}
+.cod-job-end span {
+  color: #ffd65c;
+  font-size: 17px;
+  font-weight: 700;
+}
+.cod-room .cod-job-end p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.cod-job-end b {
+  display: block;
+  color: #ffe39a;
+  font-size: 19px;
+}
+.cod-designer.cod-room .cod-job button {
+  min-width: 96px;
+  min-height: 46px;
+  padding-inline: 18px;
+  font-size: 16px;
+  font-weight: 800;
+  pointer-events: auto;
+}
+/* The same for what is only on their own list. With a job of the group above it, it stands below that. */
+.cod-room .cod-errand {
+  border-color: #a4524a;
+}
+.cod-errand strong {
+  color: #ffb1a6;
+}
+.cod-errand[data-hurry] span {
+  color: #ff8b7c;
+  font-weight: 800;
+}
+.cod-room .cod-job ~ .cod-errand {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 100px);
+}
+.cod-room .cod-map:has(.cod-job ~ .cod-errand) {
+  --cod-note: 168px;
+}
+/* What only this one knows of a container. */
+.cod-job-clues {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+}
+.cod-job-clues small {
+  color: var(--soft);
+  font-size: 12px;
+}
+.cod-job-clues ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cod-job-clues li {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+/* Its colour, for who does not want to read. */
+.cod-job-clues i {
+  flex: none;
+  width: 20px;
+  height: 11px;
+  border: 1.5px solid #fff;
+  border-radius: 2px;
+}
+.cod-room .cod-map:has(.cod-job-clues) {
+  --cod-note: 168px;
+}
+.cod-room .cod-job:has(.cod-job-clues) ~ .cod-errand {
+  top: calc(max(8px, env(safe-area-inset-top)) + var(--cod-lines) + 174px);
+}
+.cod-room .cod-map:has(.cod-job .cod-job-clues):has(.cod-job ~ .cod-errand) {
+  --cod-note: 240px;
+}
+/* A sack each. The green line behind one of them says that this is enough. */
+.cod-job-sacks {
+  display: flex;
+  gap: 5px;
+}
+.cod-job-sacks i {
+  position: relative;
+  width: 13px;
+  height: 15px;
+  border: 1.5px solid #cbb07c;
+  border-radius: 4px 4px 6px 6px;
+}
+.cod-job-sacks i[data-in] {
+  border-color: #ffe39a;
+  background: #ffd65c;
+}
+/* They have it, and it is not there yet. */
+.cod-job-sacks i[data-got] {
+  border-color: #ffe39a;
+  background: linear-gradient(to top, #cf9a34 50%, transparent 50%);
+}
+.cod-job-sacks i[data-lost] {
+  border-color: #6b6280;
+  border-style: dashed;
+}
+.cod-job-sacks i[data-enough] {
+  margin-right: 7px;
+}
+.cod-job-sacks i[data-enough]::after {
+  position: absolute;
+  top: -3px;
+  right: -9px;
+  width: 2px;
+  height: 19px;
+  background: #7fce62;
+  content: "";
+}
+/* The phone is out: then this would be in the way, and only the question of somebody else stays. */
+.cod-map:has(.cod-phone-back) .cod-job:not([data-stays]) {
+  display: none;
+}
+.cod-map:has(.cod-phone-back) .cod-job[data-stays] {
+  top: auto;
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+/* A phone on its side has more room beside the cash than below it. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .cod-room .cod-map:has(.cod-job, .cod-job button) {
+    --cod-note: 6px;
+  }
+  .cod-room .cod-job {
+    top: max(8px, env(safe-area-inset-top));
+    max-width: 42vw;
+  }
+}

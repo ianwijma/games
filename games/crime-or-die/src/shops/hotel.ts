@@ -10,7 +10,7 @@ import { THING_SIZE } from "./kinds";
 import { Grid, type Placed, type Rect, type Room, type Stand, type Turn, WALL } from "./layout";
 import { type Exit, type Halls, LIFT, type Lift, type Mall, outerWalls } from "./mall";
 import type { Unit } from "./units";
-import { bag, drink, snack } from "./variant";
+import { bag, drink, snack, wear } from "./variant";
 
 export interface Hotel {
   site: Site;
@@ -22,6 +22,11 @@ export interface Lock extends Rect {
   /** The spot before it in the corridor, looking at the door. */
   before: Stand;
 }
+/** In the list of what is gone: this door is open for everybody, and somebody went through this room. See `play/burglary.ts`. */
+export const lockKey = ({ key }: Pick<Unit, "key">, number: number): string =>
+  `lock:${key}#${number}`;
+export const lootKey = ({ key }: Pick<Unit, "key">, number: number): string =>
+  `loot:${key}#${number}`;
 
 interface Style {
   name: string;
@@ -140,7 +145,7 @@ const STYLES: Record<HotelStyle, Style> = {
     goods: [
       night(700, "A suite for the night"),
       drink("Tea in thin cups", 38),
-      bag("Bathrobe", 190),
+      wear("Bathrobe", 190),
     ],
     guests: [10, 18],
   },
@@ -168,6 +173,9 @@ const STYLES: Record<HotelStyle, Style> = {
     guests: [4, 9],
   },
 };
+
+/** The names over their doors. */
+export const HOTEL_SIGNS = Object.values(STYLES).map((s) => s.sign);
 
 /** One floor and the next: metres in the building, so its height says how many there are. */
 const STOREY = 3.6;

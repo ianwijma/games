@@ -1,7 +1,8 @@
 /**
  * Step 4: one river and one storm channel per island. Both take the same sort of route: from inland,
  * past downtown in a straight line or in a bend, and out to sea. Many routes are tried; the one that
- * crosses the main roads most squarely wins. The big shapes of the city are then cut along it.
+ * crosses the main roads most squarely wins. The big shapes of the city are then cut along it. The cutting of the
+ * railway is laid in the same way: see `railway.ts`.
  */
 import { type Plan, radiusAt, type Warp } from "./islands";
 import { edgeOf, type RoadPlan } from "./mainroads";
@@ -31,19 +32,23 @@ export interface Route {
 }
 
 /** How far apart the points of a route are, in metres. */
-const STEP = 40;
+export const STEP = 40;
 /** A route that fits worse than this is no use: then the island goes without. */
-const WORST = 24;
+export const WORST = 24;
+/** Metres that a river or a channel wanders to both sides. */
+const WANDERS = 34;
+/** The ways down to the railway: the first one past the tracks of the station, and then one every so many points. */
+const RAIL_RAMPS = { big: 10, small: 5, gap: 18 };
 
 /** Points of the main roads inside the city, with the direction of the road there. */
-interface Sample {
+export interface Sample {
   x: number;
   y: number;
   dx: number;
   dy: number;
 }
 
-function samplesOf(shapes: Poly[]): Sample[] {
+export function samplesOf(shapes: Poly[]): Sample[] {
   const out: Sample[] = [];
   for (const p of shapes) {
     let left = 0;
@@ -75,12 +80,16 @@ interface Shape {
   sweep: number;
   /** Where the source lies on the last stretch, 0 to 1. More than 1: it runs to the other coast. */
   source: number;
+  /** Or so many metres past the spot closest to the centre. */
+  past?: number;
+  /** Metres that it wanders to both sides. */
+  wanders?: number;
 }
 
-type Line = Pick<Route, "x" | "y" | "wet" | "coast">;
+export type Line = Pick<Route, "x" | "y" | "wet" | "coast">;
 
 /** A straight line in from the sea, round the centre for a while, and straight on. */
-function draw(plan: Plan, s: Shape, edge: (a: number) => number, seed: number): Line | null {
+export function draw(plan: Plan, s: Shape, edge: (a: number) => number, seed: number): Line | null {
   const out = radiusAt(plan, s.mouth) + 150;
   const near = s.near;
   if (out < near * 1.25) return null;
@@ -121,9 +130,11 @@ function draw(plan: Plan, s: Shape, edge: (a: number) => number, seed: number): 
   // From the source to the sea.
   x.reverse();
   y.reverse();
-  const wet = s.source > 1 ? 0 : Math.round(far * (1 - s.source));
+  const { past, wanders = WANDERS } = s;
+  const inland = past === undefined ? far * (1 - s.source) : Math.max(0, far - past / STEP);
+  const wet = s.source > 1 ? 0 : Math.round(inland);
   // It wanders a little, but not where it meets the coast or where the road takes over.
-  const bend = 34 * clamp(plan.mean / 2000, 0.3, 1);
+  const bend = wanders * clamp(plan.mean / 2000, 0.3, 1);
   const [ox, oy] = [[...x], [...y]];
   for (let i = 1; i + 1 < total; i++) {
     const [ex, ey] = [
@@ -150,7 +161,7 @@ function draw(plan: Plan, s: Shape, edge: (a: number) => number, seed: number): 
 }
 
 /** How badly a route fits. 0 is perfect; a road that runs along the water costs most. */
-function cost(plan: Plan, line: Line, reach: number, samples: Sample[]): number {
+export function cost(plan: Plan, line: Line, reach: number, samples: Sample[]): number {
   let sum = 0;
   const { x, y, wet, coast } = line;
   const room = reach + 75;
@@ -213,13 +224,17 @@ function dropAt(plan: Plan, line: Line, end: number): number {
 const RIVERS = ["straight", "bend", "across"];
 const CHANNELS = ["port", "side", "arc"];
 
-/** Which river and channel this island gets. */
+/**
+ * Which river and channel this island gets. `rails`: the channel stays clear of that railway, and of what was built since
+ * the first time. The river does not know of it.
+ */
 export function routesFor(
   settings: Settings,
   plan: Plan,
   roads: RoadPlan,
   seed: number,
   widths: Widths,
+  rails?: { route: Route; taken: (x: number, y: number) => boolean },
 ): Route[] {
   if (plan.theme >= 0) return [];
   const rng = new Rng(seed, 60, plan.index);
@@ -315,6 +330,11 @@ export function routesFor(
       const line = draw(plan, { mouth, side, near, sweep, source }, edge, seed + 7);
       if (!line) continue;
       if (river && tooClose(line, river, room + (river.reach[0] + river.reach[1]) / 2)) continue;
+      if (rails) {
+        const { route: own, taken } = rails;
+        if (tooClose(line, own, reach + own.reach[0] + 70)) continue;
+        if (line.x.some((x, i) => i >= line.wet - 2 && taken(x, line.y[i] as number))) continue;
+      }
       let sum = cost(plan, line, reach, samples);
       sum += Math.max(0, dropAt(plan, line, line.x.length - 1) - 6) * 0.5;
       sum += (line.wet / line.x.length) * 1.5;
@@ -331,7 +351,7 @@ export function routesFor(
   return out;
 }
 
-function tooClose(line: Line, river: Route, apart: number): boolean {
+export function tooClose(line: Line, river: Route, apart: number): boolean {
   for (let i = Math.max(0, line.wet - 3); i < line.x.length; i += 2) {
     for (let k = Math.max(0, river.wet - 3); k < river.x.length; k += 2) {
       const dx = (line.x[i] as number) - (river.x[k] as number);
@@ -343,7 +363,7 @@ function tooClose(line: Line, river: Route, apart: number): boolean {
 }
 
 /** Adds the width: narrow at the source, wide at the sea. */
-function finish(
+export function finish(
   line: Line,
   rest: Pick<Route, "kind" | "banks" | "reach" | "road" | "deep">,
   half: number,
@@ -540,7 +560,7 @@ export function toWater(
   }
   const end = Math.min(r.coast, r.x.length - 1) - r.wet;
   const ramps: Ramp[] = [];
-  if (r.kind === "channel") {
+  if (r.kind !== "river") {
     /** Free of bridges from point a to point b? */
     const open = (a: number, b: number) => {
       for (let i = a; i <= b; i++) {
@@ -552,9 +572,11 @@ export function toWater(
       }
       return true;
     };
-    const gap = numberOf(settings, "channel-ramp-gap") / STEP;
+    const rails = r.kind === "railway";
+    const gap = rails ? RAIL_RAMPS.gap : numberOf(settings, "channel-ramp-gap") / STEP;
+    const past = (r.half[0] as number) > 20 ? RAIL_RAMPS.big : RAIL_RAMPS.small;
     // Down and up in turns, so there is always one ahead of you.
-    for (let at = 2, k = 0; at + 2 < end; at += gap, k++) {
+    for (let at = rails ? past : 2, k = 0; at + 2 < end; at += gap, k++) {
       const top = Math.round(at);
       const place = [0, 1, 2, 3, 4, 5].map((d) => top + d).find((i) => open(i, i + 2));
       if (place === undefined || place + 2 >= end) continue;

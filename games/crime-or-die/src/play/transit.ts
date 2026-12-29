@@ -12,7 +12,7 @@ import {
   titleOf,
   type Walk,
 } from "../map/index";
-import type { Goal, Guide, News } from "./guide";
+import { follow, type Goal, type Guide, type News } from "./guide";
 import { getOn, type Travel } from "./travel";
 import type { World } from "./world";
 
@@ -25,6 +25,8 @@ export type Step =
    * `over`: not here, but on the other side of the road or on another platform.
    */
   | { do: "wait"; ride: Ride; towards: string; seconds: number; over: boolean }
+  /** They are beside a tram stop. You wait for a tram on its platform, mostly in the middle of the road. */
+  | { do: "platform"; ride: Ride; towards: string }
   /** On board. `stops`: how many until they get off. 0: this one. */
   | { do: "ride"; ride: Ride; stops: number }
   /** On board of something that does not go there. */
@@ -40,7 +42,10 @@ const [AGAIN, BETTER] = [8, 25];
 /** Metres a friend moves before it is another trip. In the same area the last walk takes care of it. */
 const MOVED = 450;
 
-type Knows = Pick<World, "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices">;
+type Knows = Pick<
+  World,
+  "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices" | "town" | "job"
+>;
 type Aboard = Extract<Travel, { kind: "ride" }>;
 interface Spot {
   x: number;
@@ -91,11 +96,8 @@ export class Transit {
     const { goal, world } = this;
     const { travels, hero } = world;
     if (!goal || !travels) return;
-    if (goal.friend !== undefined) {
-      const friend = world.friends.find((f) => f.id === goal.friend);
-      if (!friend) return this.end("gone");
-      Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
-    }
+    const over = follow(goal, world);
+    if (over) return this.end(over);
     if (travels.now?.kind === "ride") return this.aboard(travels.now, now);
     this.from = "";
     const leg = this.journey?.legs[this.at];
@@ -199,13 +201,30 @@ export class Transit {
       return;
     }
     const { to } = walk;
-    const there = this.leadTo({ name: to.name, x: to.x, y: to.y });
-    // At the stairs of a station: down, or up, and there it goes on.
     const [towards, seconds] = [this.frontOf(ride), this.waitFor(ride)];
+    const line = this.lineOf(ride);
+    const spot = line?.system === "tram" ? this.platformOf(ride, line, towards) : null;
+    const there = this.leadTo({ name: to.name, x: spot?.x ?? to.x, y: spot?.y ?? to.y });
+    if (spot && there) {
+      this.step = { do: "platform", ride, towards };
+      return;
+    }
+    // At the stairs of a station: down, or up, and there it goes on.
     this.step = there
       ? { do: "wait", ride, towards, seconds, over: false }
       : { do: "walk", to: to.name, exit: to.exit };
   }
+  /** Where to stand for that tram. It never changes, so it is only looked up once for every ride. */
+  private platformOf(ride: Ride, line: TransitLine, towards: string): Spot | null {
+    if (this.platform?.ride !== ride) {
+      const { travels, time } = this.world;
+      const { island, stop } = ride.from;
+      const spot = travels?.tramSpot(island, stop, titleOf(line), towards, time) ?? null;
+      this.platform = { ride, spot };
+    }
+    return this.platform.spot;
+  }
+  private platform: { ride: Ride; spot: Spot | null } | null = null;
   /** Lets the guide lead them somewhere. True once they are there, until they walk away from it. */
   private leadTo(to: Goal): boolean {
     const { guide, lead, world } = this;

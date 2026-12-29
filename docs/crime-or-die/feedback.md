@@ -146,17 +146,17 @@ there yet.
 
 | #   | Idea                                                                                                                             | Waits for              |
 | --- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| L1  | You become the supplier of a coffee shop, and have to bring the goods without drawing heat                                       | missions               |
-| L2  | You can drink what you bought in the alcohol store                                                                               | an inventory           |
-| L3  | You can punch people                                                                                                             | fighting               |
-| L5  | Play the games of a casino, and win or lose money                                                                                | casinos (71)           |
-| L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there             | arcades (72), fighting |
-| L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                              | industry (61)          |
-| L8  | Sail away with a boat                                                                                                            | boats                  |
-| L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | an inventory, police   |
-| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | -                      |
+| L1  | You become the supplier of a coffee shop, and have to bring the goods without drawing heat                                       | built (question 237)   |
+| L2  | You can drink what you bought in the alcohol store                                                                               | built (question 234)   |
+| L3  | You can punch people                                                                                                             | built                  |
+| L5  | Play the games of a casino, and win or lose money                                                                                | built (feedback 215)   |
+| L6  | Play the machines of an arcade, coin pushers too. Prizes can be shady: guns, grenades, or things you only find there             | built (questions 233+) |
+| L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                              | built (question 238)   |
+| L8  | Sail away with a boat                                                                                                            | built (row 390)        |
+| L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | built (question 236)   |
+| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | built (252 and 253)    |
 | L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |
-| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | police                 |
+| L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | built (question 235)   |
 
 ## 2026-12-24, playing in a room on an iPhone
 
@@ -208,3 +208,208 @@ All of this is about playing with a keyboard and a mouse.
 | 142 | done  | Hold the button to shoot and turn round: you only turn at the moment of a shot. You should always look at the cursor, and shoot as soon as you can                                          |
 | 143 | done  | A bridge gets right onto an intersection: its edge and its shadow lie over the road and the corner. Bridges should stop well before any intersection                                        |
 | 144 | done  | A car park before a big shop lies well over the road: its bays go on over the pavement and the street                                                                                       |
+| 145 | done  | A game mode "Free roam", picked in the lobby where you start the game: no days and no quota, just make a mess of the town. The other mode is the one with the days and the quota            |
+| 146 | done  | Go into banks, hospitals, police stations and buildings like that. First in-depth research into how they are laid out, in real life and in GTA. You can go into all three now               |
+| 147 | done  | Safehouses: you can go in, buy upgrades and such there while the day goes on, and sell cars and trucks. There should be several. The ideas of the owner came later: see 219                 |
+| 148 | done  | More chop shops, all over the city. A safehouse is only one of the places where you sell cars and trucks                                                                                    |
+| 149 | done  | You bring your cash into the bank yourself, to a teller. With heat (a wanted level) you cannot go in: at the door they say that you have heat, and are not allowed inside                   |
+| 150 | done  | Making a new world, going on with one and importing one is a screen of its own before the lobby. All of that belongs in the lobby, in its World part. A core change, so for every game      |
+| 151 | done  | A new world there comes from a preset, with "Custom" at the top, and shows a small preview of the map. The owner clicks on it and gets the whole map generator, its settings on the left    |
+| 152 | done  | That generator slimmed down: everything on the left stays, on the right only part of the looks. No walking or driving in it, no other perspectives, and only the speed test is left         |
+| 153 | done  | You pick the mode, Free roam or Quota, only for a world that nobody has played in yet. A world that was played in has it all inside: the city, the mode and how far you are                 |
+| 154 | done  | First a wireframe of the entry and the lobby as they are now, and then the changes on top of that. Nothing in the code before the owner has seen it                                         |
+| 155 | done  | No hotel had its name over the door: the words were never on the sheet the signs are drawn from. Found while building the banks                                                             |
+| 156 | done  | How long a day lasts should be a choice. It is always 15 minutes now                                                                                                                        |
+| 157 | done  | The settings of a game with a quota are settings of the world: the mode, how hard it is, how it grows and how long a day lasts. They stay with that world and belong in the World part      |
+| 158 | done  | When the lobby needs more room, the chat there can be closed at first. It then opens over the rest of the lobby, as in other games                                                          |
+| 159 | done  | A world and a save are the same thing: the seed and all settings of the map, the players, and what the group has. An exported file has it all too. Now the settings are detached from it    |
+| 160 | done  | A world always has the same city, unless Random is picked for it. Then every day is another city. In Free roam, where there are no days, every Start is                                     |
+| 161 | done  | At the start of a day you get to see the city, and you pick the safehouse the team begins at. The owner called it a warehouse, and means the safehouse                                      |
+| 162 | done  | In Free roam everybody picks a safehouse to begin at too: at every Start, and also when they come in later. It is where they spawn. That way it is easier to find your friends              |
+| 163 | done  | A hospital has to look like a full one, with everything in it: an operating room and all the rest. And people who work there have to be busy with their work. All of them are open now      |
+| 164 | done  | A police station is open everywhere already, with its full interior, and police in it who do police work. For now they do nothing back to you                                               |
+| 165 | done  | First in-depth research into both, before anything is built: how a hospital and a police station are laid out, and everything that is in them                                               |
+| 166 | done  | The police must not be very accurate when they shoot, or it soon becomes impossible                                                                                                         |
+
+## 2026-12-25, playing PR 66 to 80 on an iPhone, also with a partner
+
+P1 to P27 is how the playtest thread counts them.
+
+| #   | State | Feedback                                                                                                                                                                   |
+| --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 167 | done  | P1. At a tram stop you see the departures and "Get on" from the pavement across the road too. You have to be on the platform                                               |
+| 168 | done  | P2. The board there shows both platforms. It has to be only the one you stand on                                                                                           |
+| 169 | done  | P14. The same on the platform of the elevated train: on the left only what stops on the left, on the right only what stops on the right                                    |
+| 170 | done  | P3. Whoever is knocked out earns nothing from explosions that still follow                                                                                                 |
+| 171 | done  | P4. Somebody you knock out with your fists twice in a row needs an ambulance to get up                                                                                     |
+| 172 | done  | P5. Dogs disappear when you attack whoever walks them. They have to get loose and run away                                                                                 |
+| 173 | done  | P6. The blind man must not know where you are. After a knock-down he may get up, but then he runs straight on, swinging his cane                                           |
+| 174 | done  | P7. People in the toilets only stand there. You have to see them pee, and see it hit the toilet                                                                            |
+| 175 | done  | P8. For every game on the site: while you play, the screen of a phone must not lock                                                                                        |
+| 176 | done  | P9. Things you throw: hold the button to aim where it lands, let go to throw. Not at once                                                                                  |
+| 177 | done  | P10. A gun on a phone sometimes does not fire while you hold the button, mostly after a few quick taps                                                                     |
+| 178 | done  | P11. How much ammunition you can carry is a setting in the lobby: low, normal (as now), high (double) and unlimited, where only money limits you                           |
+| 179 | done  | P12. Buses drive straight through cars, sometimes a whole row of them                                                                                                      |
+| 180 | done  | P13. Trams drive through other trams that stand still                                                                                                                      |
+| 181 | done  | P15. You can jump off the elevated tracks. You fall down as a ragdoll and it hurts when you land                                                                           |
+| 182 | done  | P16. You take the money of a mate without wanting to. It must only happen when you choose it                                                                               |
+| 183 | done  | P17. The weapon wheel becomes an action wheel: hold it, and pick what you can do here. Some choices open a second wheel. Weapons is always there, always in the same place |
+| 184 | done  | P18. Cash lies on the ground as a duffel bag, also when you die. It stays until somebody picks it up, so you have to go back for it                                        |
+| 185 | done  | P19. Everybody sees the duffel bags on the maps                                                                                                                            |
+| 186 | done  | P20. Maybe: the button of the wheel shows another icon, by what you can do where you are                                                                                   |
+| 187 | done  | P22. You can drive through the front of a shop, a hospital, and buildings in general                                                                                       |
+| 188 | done  | P23. Most of what is inside such a building can be destroyed                                                                                                               |
+| 189 | done  | P24. When you wake up in a hospital or a cell, it begins very close to you and black, and then slowly goes to the usual height                                             |
+| 190 | done  | P25. Getting in or out of a car sets your zoom back to the usual one, for driving and for walking                                                                          |
+| 191 | done  | P26. The lights of your heat look like a police siren: all that are on have one colour, and change together between two colours                                            |
+| 192 | done  | P21. Happy with the hospital and the police stations                                                                                                                       |
+| 193 | done  | P27. Icons to the left of the heat lights show what the police know: how you look, and your car. Hover over one, or tap it on a phone, and it says what it means           |
+| 194 | done  | You can use the action wheel while you run. Now you stop                                                                                                                   |
+| 195 | done  | The same in a car: the left side of the screen drives, while the other thumb shoots or uses the wheel                                                                      |
+| 196 | done  | You can drop your duffel bag, and anybody can pick it up. If you had any heat, whoever picks it up gets one heat                                                           |
+
+## 2026-12-26, playing PR 84 on a desktop
+
+P28 to P46 of the playtest thread.
+
+| #   | State | Feedback                                                                                                                                                                                                                       |
+| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 197 | done  | P28. At five stars it is easy to fend off the police, because they try to arrest you. From heat 3 on, when they shoot, they must only shoot and not arrest                                                                     |
+| 198 | done  | P29. Whoever wakes up in a cell or a hospital can use no weapons until they are outside again                                                                                                                                  |
+| 199 | done  | P30. In a metro station nobody walks. They look like the placeholders of long ago                                                                                                                                              |
+| 200 | done  | P31. You must be able to fight and shoot in a metro station. Not in the train itself                                                                                                                                           |
+| 201 | done  | P32. Bug: teleport out of the metro and the world is black, as if you are still below the ground                                                                                                                               |
+| 202 | done  | P33. Bug: in a mall people walk through the shop windows                                                                                                                                                                       |
+| 203 | done  | P34. A molotov in a shop spreads slowly, and in the end the whole shop burns down. The same in a mall                                                                                                                          |
+| 204 | done  | P35. Not only a car: weapons and the bat must break what is in a shop too                                                                                                                                                      |
+| 205 | done  | P36. A driver whose car you hit does not always run. They race away, sit there stunned for a bit, or get out and complain, maybe even attack your car. When you shoot at it they race away, or shoot back when they have a gun |
+| 206 | done  | P37. In a police station or a hospital people always get up again. Only after a punch they should. Shot, they stay down as outside. This counts for the whole game                                                             |
+| 207 | done  | P38. On a desktop the picture swings wildly when you look around with a gun. It must stay calm and zoom out a bit, and go back to the zoom you had. The same for everything else that swings it                                |
+| 208 | done  | P39. More extreme guns, such as a minigun                                                                                                                                                                                      |
+| 209 | done  | P40. Nearly everything can be destroyed, everywhere, and it earns you money: that is what the game is about                                                                                                                    |
+| 210 | done  | P41. Later: jobs that need the whole group and pay well. Many, and creative. First look in depth at the missions of GTA Online. The app and six jobs are built: see [jobs.md](jobs.md). There are 13 more ideas                |
+| 211 | done  | P42. Such a job: container ships sail around the islands, and one is the target. Get a boat, climb on board, fight the guards, take over the ship, and sail it to where it is wanted                                           |
+| 212 | done  | P43. Such a job: a drug warehouse. Fetch the van of the job, win the shootout, open the big door, drive in and load. The more you take, the more it pays                                                                       |
+| 213 | done  | P44. Later: you can go into the warehouses of the industrial area                                                                                                                                                              |
+| 214 | done  | P45. In a shop you see what something does for you before you buy it: food gives health, clothes change how you look                                                                                                           |
+| 215 | done  | P46. You can play the games of a casino, some of them with friends at one table. First research in depth. Was L5                                                                                                               |
+| 216 | done  | P47. Driving through buildings with no inside, such as houses and offices, does not make much sense. Off for now, for explosions too                                                                                           |
+| 217 | done  | P48. Driving through a solid wall does the same damage as a crash against it did before, with every vehicle. You only break the wall, and your car burns soon. Glass is a different story                                      |
+| 218 | done  | P49. Driving into buildings has to be a setting                                                                                                                                                                                |
+
+## 2026-12-26, the safehouse and the missions
+
+Said while answering questions about Quota. The owner calls a safehouse a warehouse.
+
+| #   | State | Feedback                                                                                                                                                                                                       |
+| --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 219 | done  | The inside of the safehouse: shops where you can buy things, a mission control with how the day before went, and a spot everybody has to walk to to begin the next day. The owner can begin without the others |
+| 220 | done  | Missions begin at a place: in the safehouse, or with people you run into in the city who need them done. Not on the phone                                                                                      |
+| 221 | done  | P50, P51. Fire inside a building spreads slowly through all of it, also from shop to shop in a mall, and up to other floors by the stairs. In the end the fire brigade comes, or it would all burn down        |
+| 222 | done  | P52. The fire brigade and the ambulance do not arrive at once. They need a bit of time, so a fire can spread first. For people it does not matter if they come late: those can be helped anyway                |
+| 223 | done  | P53. While a fire spreads it also slowly wears down the walls and what stands inside                                                                                                                           |
+| 224 | done  | P54. The floor itself burns too: the fire creeps over it, and not only from one thing to the next                                                                                                              |
+
+## 2026-12-26, a long afternoon on a desktop
+
+While playing pull requests 112 to 116. The words are those of the owner, made short.
+
+| #   | State | Feedback                                                                                                                                                                                                       |
+| --- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 225 | done  | P55. Start the missions in Free roam too, for extra money and to test them. (That works since 112, with the same people and the same tables. Each of them can be done again after 2 minutes, it pays only you) |
+| 226 | done  | P56. Whoever picks a safehouse should begin inside of it, and not before its door                                                                                                                              |
+| 227 | done  | P57. You can shoot in a safehouse, but nothing in there breaks                                                                                                                                                 |
+| 228 | done  | P58. A sixth police light: then the army comes                                                                                                                                                                 |
+| 229 | done  | P59. A new gun: an assault rifle, for soldiers and for you. Not for the normal police                                                                                                                          |
+| 230 | done  | P60. Tanks. The army has a few, not without end. You can buy one in a safehouse, or steal one                                                                                                                  |
+| 231 | done  | P61. The army has attack helicopters that shoot. That of the police does not                                                                                                                                   |
+| 232 | done  | P62. An armoured vehicle brings six armoured soldiers. It stops a bit away from you, and they come for you: one with a sniper rifle, one medic, four with assault rifles                                       |
+| 233 | done  | P63. A new gun: a sniper rifle, that you can buy too                                                                                                                                                           |
+| 234 | done  | P64. The medics of the army heal soldiers in the field. Ambulances do not come to a war zone                                                                                                                   |
+| 235 | done  | P65. As long as you are in a tank one of every six has a rocket launcher. When you get out they are still there, and still shoot                                                                               |
+| 236 | done  | P66, a bug. A police car stands in the safehouse, beside NEXT DAY. The police should never get in there                                                                                                        |
+| 237 | done  | P67. Outside the garage door of a safehouse is on the right, and inside the cars are on the left. That does not make sense                                                                                     |
+| 238 | done  | P68. Save and quit on the phone. "Leave the city" in Settings is way too hidden                                                                                                                                |
+| 239 | done  | P69. The weapon wheel gets too big. Groups of weapons: a group gives you the one you used last, and there you can pick another. Look at how GTA V does it. Drawings first                                      |
+| 240 | done  | P70. Bullets per kind of weapon and not per weapon: all pistols use the same ones                                                                                                                              |
+| 241 | done  | P71. A new gun: a revolver. It uses the bullets of the pistol                                                                                                                                                  |
+| 242 | done  | P72. Cheats: bullets, health and armour without end                                                                                                                                                            |
+| 243 | done  | P73. Cheats: one button Teleport, with the list of places on a screen of its own. The app opens slowly now, because it makes that whole list                                                                   |
+| 244 | done  | P74, a bug. On a bike you look like somebody else. You should look the same wherever you are                                                                                                                   |
+| 245 | done  | P75. An action in a car: put your seatbelt on. Then you do not fly through the front window                                                                                                                    |
+| 246 | done  | P76. An action on a bike: put on a helmet. You are hurt less when you fly off. It stays on, until it falls off by chance now and then, or you take it off                                                      |
+| 247 | done  | P77. When you go down or are arrested: a quick overview, with how many people, police and FBI you killed, the damage in dollars, and the bullets you used. Drawings first                                      |
+| 248 | done  | P78. An app Stats: your totals at the top, and below that your last 10 or 20 lives, each with how it ended. It only loads when you open it. Drawings first                                                     |
+| 249 | done  | P79. The heavy police become the FBI, so it goes from police to FBI to army                                                                                                                                    |
+| 250 | done  | P80, a bug. In a hospital bed you turn with the mouse. You should lie still and face one way. In a cell too                                                                                                    |
+| 251 | done  | P81. A slightly slower change from going down to the hospital, and from an arrest to the cell, with a few big numbers of 247 on it                                                                             |
+| 252 | done  | P82. Play with a controller, on any device                                                                                                                                                                     |
+| 253 | done  | P83. A menu in the settings where you pick your own keys. Then every action can have a key                                                                                                                     |
+| 254 | done  | P84. A safehouse is tiny outside and huge inside. They should look more alike                                                                                                                                  |
+| 255 | done  | P85. From heat 3 on every officer shoots. More of them make it harder, for every player with that heat. They shoot at everybody with heat 3 they see, and not at one                                           |
+| 256 | done  | P86. A bag only gives heat as long as whoever dropped it still has any. Once they died or lost the police it is free for anybody                                                                               |
+| 257 | done  | P87. Officers on foot follow you into a shop                                                                                                                                                                   |
+| 258 | done  | P88. It has to be clear whether the police see you                                                                                                                                                             |
+| 259 | done  | P89. When you hide where no officer can see you, such as a back room, you should lose them                                                                                                                     |
+| 260 | done  | P90. Out of sight they only know where they saw you last. They go there. If you slipped away they do not know where you are, and after a while they search round there                                         |
+| 261 | done  | P91. Listen to the radio on the phone in the game anywhere, not only in a car                                                                                                                                  |
+| 262 | done  | P92. A radio station with music inspired by hardstyle and hard dance: big anthems                                                                                                                              |
+| 263 | done  | P93. The sound of the weather is awful, just static noise. Remove it, or make it much better: only the patter                                                                                                  |
+| 264 | done  | P94. People hardly make a sound. Shoot in a crowd, and there should be more screaming and panic, also to see                                                                                                   |
+| 265 | done  | P95. There is still a lot of white noise. Ideally there is none                                                                                                                                                |
+| 266 | done  | P96. When a hospital or another building is on fire, that is not clear from outside. When its walls burn you should see it from the street                                                                     |
+| 267 | done  | P97. Firefighters should take a hose from the engine, run into the building and put out every fire in there, with the hose behind them. Not only spray the wall                                                |
+| 268 | done  | P98. The guard of a hospital should fight back when somebody makes trouble in there, and call for help: first more guards, then the police                                                                     |
+| 269 | done  | P99. In a mission it is not clear what the goal is, and whether you made it. There should be a clear check mark. The example is Reality Check                                                                  |
+| 270 | done  | P100. You want to change the colour of your shirt, and of your pants too. A clothing shop should sell a shirt and pants, and for both you pick the colour                                                      |
+| 271 | done  | P101. Finding your crewmates is really hard, most of all when their shirt has the colour of the police. They should always be on the map, with an icon that only they have, like a person                      |
+| 272 | done  | P102. In quota mode the day should not begin until the first person leaves the safehouse in the morning. As soon as they do, it begins for everybody                                                           |
+| 273 | done  | P103. A big explosion on the street blows out the shop windows, which is perfect. The glass should be blasted into the shop, further when it is bigger, and it can kill people in there                        |
+| 274 | done  | P104. All of that counts for whoever caused the explosion. A massive one in a tight, busy street should bring in a ton of cash, so that it is a real strategy                                                  |
+| 275 | done  | P105. It can also start a fire in the shop, when the fire or the explosion is close enough                                                                                                                     |
+| 276 | done  | P106. A slider for the quality of the picture on desktop, in Settings under graphics. On high the parked cars look as good as those that drive, and maybe other things too                                     |
+| 277 | done  | P107. You want to drive or navigate to your dropped bags, all of them. They must be at the top of the list                                                                                                     |
+| 278 | done  | P108. Once the quota is hit, the phone should give a notification from the app Today that you can end the day early. How it looks is open, as long as it fits the game                                         |
+| 279 | done  | P109. A real coin pusher in the arcades and the casinos, with coins that pile up and fall, in the look of the game. It shares its engine with a game of its own on the site                                    |
+| 280 | done  | P110. When you have been away from the game for a while, in another tab, it should be saved before it closes. You think it is already, and want it double checked                                              |
+| 281 | done  | P111. Fences are sometimes going over the roads and over bridges                                                                                                                                               |
+| 282 | done  | P112. When you stand outside a store and shoot into it, the bullets are not rendered inside the store                                                                                                          |
+| 283 | done  | P113. Shooting a car or a motorcycle in a place where a person should be should kill them, and they should fall out of the vehicle                                                                             |
+| 284 | done  | P114. Shooting inside the store, from the street, should actually hit people inside the store                                                                                                                  |
+| 285 | done  | P115. When you move the cursor of a gun over a store, so that you are shooting inside of it, it should show you inside the store                                                                               |
+| 286 | done  | P116. A feedback button in the core, for every game, on a server of its own and not the relay. Soap Tank is the example: private repository, screenshot, version, preview or not, the save when it fits        |
+| 287 | done  | P117. When you add the games to the Home Screen on iOS, the icon is missing                                                                                                                                    |
+| 288 | part  | P118. Beside the 3D coin pusher the other casino games look bleak. All of them have to be of its quality. Built: the quick round (row 464) and real claw machines. The rest: row 463                           |
+| 289 | done  | P119. Different boats that behave slightly different: a slower one, and big ones. Not sure if it matters. They answer to their weight now, and you can take the big ones that sail a round (question 256)      |
+| 290 | done  | P120. The boat at the jetty of a safehouse cannot be taken: it was only painted. A real one lies at every safehouse now                                                                                        |
+| 291 | done  | P121. Boats are hard to find. More piers, longer ones, or show where they are. Marinas have a pin on both maps now, and "Navigate" a group "Boats" near the top                                                |
+| 292 | done  | P122. Next to the yacht area a boat area too, with a lot of different boats. In-depth research into such harbours first. Every city has a boat harbour now, and a yacht marina                                 |
+| 293 | done  | P123. The planks of a pier should break when you sail into them. In-depth research first                                                                                                                       |
+| 294 | done  | P124. An area where you can get really fast race boats. Every city has a race harbour now, with four kinds of them                                                                                             |
+| 295 | done  | P125. Boat races that you sail yourself: against boats of the game, friends and the clock. They begin in the ring at the race harbour                                                                          |
+| 296 | done  | P126. A proper swimming animation. Now somebody in the water only stands there, with their head and shoulders above it                                                                                         |
+| 297 | done  | P127. Swim as you run: slowly by default, and faster while you hold Shift. On a phone by pushing the stick all the way                                                                                         |
+| 298 | done  | P128. The boats look too much the same. More variety in their colours, above all for boats that lie side by side                                                                                               |
+| 299 | done  | P129. Crashing into another boat should do more: more damage, and a harder push. In water it slides away, and now it feels as if there is a lot of friction                                                    |
+| 300 | done  | P130. Boats of different sizes side by side in the harbours, and not only rows of one size                                                                                                                     |
+| 301 | done  | P131. A massive yacht in a couple of the harbours, but not as big as a container ship. The Tax Haven: 58 metres, in two harbours                                                                               |
+| 302 | done  | P132. People on a boat who are not in its cabin but lie at the back fall overboard when it is hit                                                                                                              |
+| 303 | done  | P133. You see nobody on the boats that sail around: they look empty                                                                                                                                            |
+| 304 | done  | P134. When you hit a bike, whoever rides it is gone, instead of falling off. They flew 41 metres, off the screen. Now it is about 13                                                                           |
+| 305 | open  | P135. What is left of a pier, once it is loose from the land, should not break: it stays whole and floats away. Changes a part of row 469                                                                      |
+| 306 | open  | P136. Boats are tied to their pier. When that comes loose they float freely, and the pier does not pull them along                                                                                             |
+| 307 | open  | P137. A boat in the water that nobody sails drifts a bit, with the wind. In-depth research first                                                                                                               |
+| 308 | open  | P138. The wind turns a bit during the day, as in the real world. Not a lot. In-depth research first                                                                                                            |
+| 309 | done  | P139. Still too few harbours and piers. Also small piers with only three or four boats. Dusk City has 25 of those now                                                                                          |
+| 310 | done  | P140. The islets are good as they are: rich people live there, and they have boats. Nothing to change                                                                                                          |
+| 311 | done  | P141. Turn off the lights of any vehicle, so the police see you less easily                                                                                                                                    |
+| 312 | done  | P142. When you shoot from a boat, you jump to the front and hang above the water. You should stay in your seat and shoot from there                                                                            |
+| 313 | done  | P143. A tap on the big map sets a waypoint, and the small map shows it right away, without a route. "Navigate" and "Transit" stay for the way there                                                            |
+| 314 | done  | P144. The bow of the container ship is not attached to its hull: you see the sea through the gap                                                                                                               |
+| 315 | done  | P145. A new cheat, "Nitro Everything": nitro on every vehicle and every boat, also the container ship. A much higher top speed, and much faster there                                                          |
+| 316 | open  | P146. The container ship cannot be destroyed. You should be able to: 317 and 318 say how it goes down                                                                                                          |
+| 317 | open  | P147. A container ship with a lot of damage leaks oil, a trail while it sails. You can set that on fire yourself. The fire runs to the ship, and then it is lost soon, but not at once: your sign to jump off  |
+| 318 | open  | P148. The container ship explodes in a massive way that fits the game: maybe several blasts, back, middle and front. The oil that is left burns on for about five minutes                                      |
+| 319 | done  | P149. Where the cheats are, a third button on the big map beside "Navigate" and "Transit": "Teleport" puts you on the spot you tapped                                                                          |
+| 320 | done  | P150. When a mission sends you to a new place, the phone gives a notification from Odd Jobs, and with that you set a waypoint to it. The same stands at the top of Odd Jobs                                    |
+| 321 | done  | P151. During a mission the small map only shows what belongs to it, and what you cannot do without, such as safehouses                                                                                         |

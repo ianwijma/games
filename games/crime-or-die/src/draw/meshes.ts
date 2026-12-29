@@ -3,12 +3,20 @@ import {
   BUILDING,
   BUILDING_STRIDE,
   type Built,
+  baysOf,
+  berthDice,
   type City,
   DESIGNS,
+  type Flotsam,
   finish,
+  flotsamOf,
   hasAwning,
   heightAt,
+  isBuiltOver,
+  isOffBeach,
   type Life,
+  type Mooring,
+  mooringsOf,
   SPOT,
   SPOT_LIFE,
   SPOT_STRIDE,
@@ -23,19 +31,33 @@ import {
 } from "../map/index";
 import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
+import { bankExits, bankFloor, bankOf } from "../shops/bank";
+import { civicFloors, civicOf } from "../shops/civic";
+import { civicExits, civicPlanOf } from "../shops/civicsite";
+import { denExits, denFloor, denOf } from "../shops/den";
 import { isOutOfPlace } from "../shops/fronts";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
-import { exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
+import { type Exit, exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
+import { frontKey, piecesOf } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import {
+  beforeGate,
+  warehouseExits,
+  warehouseFloor,
+  warehouseOf,
+  warehouseRoom,
+} from "../shops/warehouse";
 import { type AlleyItem, alleysOf } from "../traffic/alleys";
 import { type Fence, fencesOf } from "../traffic/fences";
 import { drawAlleyItem } from "./alleys";
+import { drawFlotsam } from "./beaches";
 import { type Bed, bedsOf, drawBed } from "./beds";
+import { GATE_ROOF, gateway } from "./depot";
 import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
-import { SPOT_PROPS, thingProp } from "./props";
+import { drawMooring, SPOT_PROPS, thingProp } from "./props";
 import { buildingSigns } from "./roofsigns";
 import { putSign } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -227,6 +249,10 @@ export interface PatchEntry {
   parts: { island: number; blocks: number[]; lots: number[]; shops: number[]; spots: number[] }[];
   fences?: Fence[];
   beds?: Bed[];
+  /** What lies on a beach without towels. */
+  flotsam?: Flotsam[];
+  /** Boats that follow from what is there. */
+  moorings?: Mooring[];
   /** Alleys run through this square. */
   alleys?: readonly [number, number];
 }
@@ -266,10 +292,18 @@ export function indexPatches(city: City): PatchIndex {
         }
       }
     }
+    // Not every design with a door of its own has shops.
+    const open = new Set(
+      island.places.flatMap((p) =>
+        ["bank", "police", "hospital", "safehouse"].includes(p.kind) ? p.building : [],
+      ),
+    );
     for (let b = 0; b < island.buildingKind.length; b++) {
       const design = DESIGNS[island.buildingKind[b] as number];
-      const other = design?.name.startsWith("mall-") || design?.name === "parking-garage";
-      if (!design?.parts.some((p) => p.shop) && !other) continue;
+      const { name = "" } = design ?? {};
+      const other =
+        name.startsWith("mall-") || name === "parking-garage" || name === "distribution-hall";
+      if (!design?.parts.some((p) => p.shop) && !other && !open.has(b)) continue;
       const at = b * BUILDING_STRIDE;
       const [x, y] = [island.buildings[at] as number, island.buildings[at + 1] as number];
       const { patch, part } = entry(x, y);
@@ -309,6 +343,18 @@ export function indexPatches(city: City): PatchIndex {
     patch.beds ??= [];
     patch.beds.push(b);
   }
+  for (const bay of baysOf(city)) {
+    for (const f of flotsamOf(city, bay)) {
+      const patch = patchOf([f.x], [f.y]);
+      patch.flotsam ??= [];
+      patch.flotsam.push(f);
+    }
+  }
+  for (const m of mooringsOf(city)) {
+    const patch = patchOf([m.x], [m.y]);
+    patch.moorings ??= [];
+    patch.moorings.push(m);
+  }
   // Only where the alleys are. What is in them is worked out with the patch.
   for (const s of alleysOf(city).strips) {
     for (let i = Math.floor(s.x0 / THING_PATCH); i <= Math.floor(s.x1 / THING_PATCH); i++) {
@@ -334,10 +380,10 @@ function* alleyItems(city: City, [i, j]: readonly [number, number]): Generator<v
   );
 }
 
-/** Cranes, ships and towers of one island: big enough to see from far away. */
-export function bigSolids(b: Built, terrain: Terrain): Uint8Array<ArrayBuffer> {
+/** Cranes, ships and towers of one island: big enough to see from far away. `from`: only the things from that one on. */
+export function bigSolids(b: Built, terrain: Terrain, from = 0): Uint8Array<ArrayBuffer> {
   const solids = new Solids((x, y) => heightAt(terrain, x, y));
-  for (let s = 0; s < b.spotKind.length; s++) {
+  for (let s = from; s < b.spotKind.length; s++) {
     const prop = SPOTS[b.spotKind[s] as number] as Prop;
     if (!prop.big) continue;
     const at = (k: number) => b.spots[s * SPOT_STRIDE + k] as number;
@@ -372,6 +418,8 @@ export function* layPatch(
   examples: Life[] = [],
   /** What somebody took or broke: see `keyOf`. */
   taken?: Set<string>,
+  /** Parked cars with all their parts. */
+  rich = false,
 ): Generator<void, ThingPatch> {
   const empty = (life: Life | undefined) => life !== undefined && !examples.includes(life);
   const perKind = THINGS.map(() => new Packer());
@@ -419,7 +467,7 @@ export function* layPatch(
       const out = perKind[list < 0 ? perKind.length - 1 : list] as Packer;
       picture(look, out, x, y, dx, dy, dice, floor);
     }
-    if (!prop.big) prop.solids?.(solids.at(x, y, dx, dy, floor), dice);
+    if (!prop.big) prop.solids?.(solids.at(x, y, dx, dy, floor), dice, rich);
     if (prop.glow) {
       const [red, greenish, blue, strength, across, out] = prop.glow;
       glows.f(x + dy * out, y - dx * out, 1, 0, across, across, floor);
@@ -444,6 +492,8 @@ export function* layPatch(
     yield;
   }
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
+  for (const f of index.get(key)?.flotsam ?? []) if (!taken?.has(f.key)) drawFlotsam(solids, f);
+  for (const m of index.get(key)?.moorings ?? []) if (!taken?.has(m.key)) drawMooring(solids, m);
   yield;
   const alleys = index.get(key)?.alleys;
   for (const i of alleys ? yield* alleyItems(city, alleys) : []) {
@@ -462,22 +512,61 @@ export function* layPatch(
       const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
       const kind = island.spotKind[s] as number;
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
-      if (isOutOfPlace(city, kind, at(0), at(1))) continue;
-      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
+      if (isOutOfPlace(city, kind, at(0), at(1)) || isOffBeach(city, kind, at(0), at(1))) continue;
+      if (isBuiltOver(city, e.island, s)) continue;
+      const dice = kind === SPOT.boat ? berthDice(0, s) : diceOf(s);
+      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), dice, at(4));
       if (s % 50 === 0) yield;
     }
     yield;
     for (const s of e.shops) {
       yield;
       const at = (k: number) => island.buildings[s * BUILDING_STRIDE + k] as number;
-      if (DESIGNS[island.buildingKind[s] as number]?.name === "parking-garage") {
+      const design = DESIGNS[island.buildingKind[s] as number];
+      if (design?.name === "parking-garage") {
         const garage = garagesOf(city).byKey(e.island, s);
         if (garage) wayIn(garage, solids, glows, signs);
         continue;
       }
-      const front = DESIGNS[island.buildingKind[s] as number]?.parts[0]?.y0 ?? 0;
-      const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const width = at(BUILDING.width);
+      const house = {
+        island: e.island,
+        index: s,
+        x: at(BUILDING.x),
+        y: at(BUILDING.y),
+        ux: at(BUILDING.ux),
+        uy: at(BUILDING.uy),
+        width,
+        depth: at(BUILDING.depth),
+        height: at(BUILDING.height),
+      };
+      if (design?.name === "police-station" || design?.name.startsWith("hospital")) {
+        const civic = civicOf(city, house);
+        if (civic) civicDoorways(civic, solids, glows, signs);
+        continue;
+      }
+      if (design?.name === "distribution-hall") {
+        const hall = warehouseOf(city, house);
+        const [ground] = hall ? warehouseFloor(hall) : [];
+        if (!ground) continue;
+        // Only for one that somebody got into it is worth a look at every piece.
+        const isOpen =
+          taken?.has(frontKey(ground)) &&
+          piecesOf(ground, warehouseRoom(ground)).some((p) => p.gate && taken.has(p.key));
+        warehouseDoors(ground, solids, glows, signs, !isOpen);
+        continue;
+      }
+      if (design?.name === "safehouse") {
+        const den = denOf(city, house);
+        const [ground] = den ? denFloor(den) : [];
+        const [door] = den ? denExits(den) : [];
+        // Over the two porches of its front, or its name would be lost between them.
+        const wide = Math.max(1.6, Math.min(4.6, width / 2 - 0.4));
+        if (ground && door) canopy(ground, door, wide, solids, glows, signs, { up: 3.5 });
+        continue;
+      }
+      const front = design?.parts[0]?.y0 ?? 0;
+      const out = at(BUILDING.depth) * (0.5 - front) + 2;
       const pink = (at(BUILDING.dice) * 97) % 1 > 0.7;
       glows.f(
         at(BUILDING.x) + at(BUILDING.uy) * out,
@@ -490,22 +579,15 @@ export function* layPatch(
       );
       if (pink) glows.b(255, 90, 170, 110);
       else glows.b(255, 170, 70, 130);
-      const house = {
-        island: e.island,
-        index: s,
-        x: at(BUILDING.x),
-        y: at(BUILDING.y),
-        ux: at(BUILDING.ux),
-        uy: at(BUILDING.uy),
-        width,
-        depth: at(BUILDING.depth),
-        height: at(BUILDING.height),
-      };
       for (const unit of unitsOf(city, house)) shopFront(unit, solids, glows, signs);
       const mall = mallOf(city, house);
       if (mall) mallDoors(mall, solids, glows, signs);
       const hotel = mall ? null : hotelOf(city, house);
       if (hotel) hotelDoorway(hotel, solids, glows, signs);
+      const bank = mall || hotel ? null : bankOf(city, house);
+      if (bank) bankDoorways(bank, solids, glows, signs);
+      // One on a hillside is shut, and says nothing.
+      else if (design?.name === "bank") continue;
       buildingSigns(
         house,
         island.buildingKind[s] as number,
@@ -625,30 +707,177 @@ function hotelDoorway(hotel: Mall, solids: Solids, glows: Packer, signs: Packer)
   const [ground] = hotelFloors(hotel);
   const site = hotel.hotel?.site;
   if (!ground || !site) return;
+  canopy(ground, hotelDoor(site), site.style === "grand" ? 6.2 : 4.8, solids, glows, signs);
+}
+
+/** The front door of a bank, under a canopy like that of a hotel, and its other ways out: a lamp over a steel door. */
+function bankDoorways(bank: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground] = bankFloor(bank);
+  const site = bank.bank?.site;
+  if (!ground || !site) return;
+  const [front, ...others] = bankExits(site);
+  if (!front) return;
+  canopy(ground, front, Math.max(3.4, Math.min(5.4, site.wide / 2 - 0.6)), solids, glows, signs);
+  steelDoors(ground, others, solids, glows);
+}
+
+/** The big door of a warehouse with its name over it, and the small ones for people. */
+function warehouseDoors(
+  ground: Unit,
+  solids: Solids,
+  glows: Packer,
+  signs: Packer,
+  isShut: boolean,
+) {
+  const site = ground.mall?.warehouse?.site;
+  if (!site) return;
+  gateway(ground, solids, isShut);
+  steelDoors(ground, warehouseExits(site).slice(0, -1), solids, glows);
+  const along: [number, number] = [ground.ux, ground.uy];
+  const letters = ground.kind.colours[1] as Colour;
+  const { far, near, half, up } = GATE_ROOF;
+  const middle = beforeGate(ground, -(far + near) / 2);
+  const size: [number, number] = [half * 2 - 0.4, -far - 0.2];
+  putSign(signs, ground.title.sign, ...middle, along, up + 0.05, 0.34, size, letters);
+  glows.f(...middle, ...along, half * 2 + 3, 7, up);
+  glows.b(...letters, 70);
+  glows.f(...beforeGate(ground, 3.2), ...along, 12, 8, 0);
+  glows.b(255, 226, 170, 190);
+}
+
+/**
+ * The front door of a police station or a hospital, its gates for cars and ambulances, and upstairs the stairs along the
+ * wall.
+ */
+function civicDoorways(civic: Mall, solids: Solids, glows: Packer, signs: Packer) {
+  const [ground, ...above] = civicFloors(civic);
+  const site = civic.civic?.site;
+  if (!ground || !site) return;
+  const exits = (floor: number) => civicExits(site.plans[floor] ?? [], site);
+  const [front, ...others] = exits(0);
+  if (!front) return;
+  const [board] = ground.kind.colours as [Colour, Colour];
+  const { design, porch } = civicPlanOf(site);
+  // The porch of a big hospital does not come as far as the edge of its plot.
+  const small = porch ? site.wide * ((porch.x1 - porch.x0) / 2) - 0.3 : 7;
+  const police = Math.min(5.4, site.wide * 0.14 - 0.3);
+  const wide = site.what === "hospital" ? Math.min(7, small) : police;
+  // Some of these buildings have a roof of glass before the door. The name goes on top of that.
+  const { parts = [] } = DESIGNS.find((d) => d.name === design) ?? {};
+  const roofs = parts.filter((p) => (p.low ?? 0) > 3 && p.y0 * ground.house.depth < CANOPY.near);
+  canopy(ground, front, wide, solids, glows, signs, {
+    inwards: site.what === "hospital" ? front.b : 0,
+    up: Math.max(CANOPY.up, ...roofs.map((p) => (p.cap ?? 0) + 0.1)),
+  });
+  // A gate is wider than any other door. Those of a hospital have room for a bed.
+  const isGate = (e: Exit) => e.half > (site.what === "hospital" ? 2.2 : 1.3);
+  steelDoors(
+    ground,
+    others.filter((e) => !isGate(e)),
+    solids,
+    glows,
+  );
+  for (const e of others.filter(isGate)) {
+    const o = along(ground, e, solids);
+    o.box([-e.half, e.half], [-0.16, 0.05], [0, 2.7], [128, 134, 152], PATTERN.ribs);
+    o.box([-e.half - 0.2, e.half + 0.2], [-0.5, 0], [2.7, 3], board);
+    // Yellow and black on the ground: keep free.
+    for (let k = 0; k < 6; k++) {
+      const [a, b] = [-e.half + (k * e.half) / 3, -e.half + ((k + 1) * e.half) / 3];
+      o.box([a, b], [-1.5, -1.1], [0.02, 0.05], k % 2 ? [40, 40, 48] : [250, 206, 60]);
+    }
+    for (const a of [-e.half - 0.05, e.half + 0.05])
+      o.box([a - 0.14, a + 0.14], [-0.44, -0.16], [3, 3.12], [90, 150, 255], PATTERN.light);
+  }
+  for (const [k, floor] of above.entries()) {
+    const level = floor.mall?.level ?? 0;
+    for (const e of exits(k + 1)) {
+      const o = along(ground, e, solids);
+      if (level < 0) {
+        // Out of the cellar you come up through two doors in the ground.
+        o.box([-1.3, 1.3], [-2.3, -0.2], [0, 0.14], [84, 88, 102]);
+        o.box([-1.1, 1.1], [-2.1, -0.4], [0.14, 0.16], [24, 22, 32]);
+        for (const s of [-1, 1])
+          o.beam([s * 1.2, -1.25, 0.1], [s * 1.75, -1.25, 0.9], 0.1, [150, 156, 172], 0, 1.7);
+        o.box([-0.2, 0.2], [-0.5, -0.35], [0.16, 0.24], [110, 255, 160], PATTERN.light);
+        continue;
+      }
+      const high = 3 * level;
+      const steel: Colour = [112, 118, 136];
+      o.box([-e.half, e.half], [-0.1, 0.05], [high, high + 2.2], [92, 96, 112]);
+      o.box([-e.half - 0.2, e.half + 0.2], [-1.4, 0], [high - 0.12, high], steel, PATTERN.lattice);
+      // Down along the wall, and a rail beside it.
+      const [from, to] = [e.half + 0.2, e.half + 0.2 + high * 1.2];
+      const steps = Math.round(high * 4);
+      for (let n = 0; n < steps; n++) {
+        const [a, z] = [from + ((to - from) * n) / steps, high - (high * (n + 1)) / steps];
+        o.box([a, a + 0.3], [-1.3, -0.2], [z, z + 0.08], steel);
+      }
+      o.beam([-e.half - 0.2, -1.4, high + 0.9], [from, -1.4, high + 0.9], 0.07, [200, 206, 220]);
+      o.beam([from, -1.4, high + 0.9], [to, -1.4, 0.9], 0.07, [200, 206, 220]);
+    }
+  }
+}
+/** Along the wall a door is in, with the street on its right. */
+function along(ground: Unit, e: Exit, solids: Solids): Solids {
+  const [x, y] = onMapOf(ground, e.a, e.b);
+  const { ux, uy } = ground;
+  const [nx, ny] = [e.da * ux - e.db * uy, e.da * uy + e.db * ux];
+  return solids.at(x, y, -ny, nx);
+}
+
+/** Other ways out: a lamp over a steel door. */
+function steelDoors(ground: Unit, exits: readonly Exit[], solids: Solids, glows: Packer) {
+  for (const e of exits) {
+    const [x, y] = onMapOf(ground, e.a, e.b);
+    const { ux, uy } = ground;
+    const [nx, ny] = [e.da * ux - e.db * uy, e.da * uy + e.db * ux];
+    // Along the wall, with the street on its right.
+    const o = solids.at(x, y, -ny, nx);
+    o.box([-e.half, e.half], [-0.2, 0.05], [0, 2.4], [92, 96, 112]);
+    o.box([-e.half - 0.15, e.half + 0.15], [-1.1, 0], [2.7, 2.85], [60, 62, 76]);
+    o.box([-0.4, 0.4], [-1, -0.5], [2.85, 2.95], [110, 255, 160], PATTERN.light);
+    glows.f(x + nx * 1.6, y + ny * 1.6, -ny, nx, 6, 5, 0);
+    glows.b(150, 255, 190, 110);
+  }
+}
+
+/** From where to where that roof goes before the door, and how high it is: higher than every awning, so its letters lie free. */
+const CANOPY = { far: -5.4, near: -2.5, up: 4.6 } as const;
+/**
+ * A lit way in with a roof over the pavement and a name on it, so many metres wide to both sides of the door. `inwards`:
+ * metres between the edge of the plot and the door.
+ */
+function canopy(
+  ground: Unit,
+  { a, half }: { a: number; half: number },
+  wide: number,
+  solids: Solids,
+  glows: Packer,
+  signs: Packer,
+  { inwards = 0, up = CANOPY.up as number } = {},
+) {
   const [board, letters] = ground.kind.colours as [Colour, Colour];
-  const { a, half } = hotelDoor(site);
-  const o = solids.at(ground.x, ground.y, ground.ux, ground.uy);
+  const o = solids.at(...onMapOf(ground, 0, inwards), ground.ux, ground.uy);
   entrance(o, a, half, board, letters);
-  const at = (p: number, q: number) => onMapOf(ground, p, q);
+  const at = (p: number, q: number) => onMapOf(ground, p, q + inwards);
   const along: [number, number] = [ground.ux, ground.uy];
   glows.f(...at(a, -3.4), ...along, half * 7, 9, 0);
   glows.b(255, 226, 170, 220);
-  // The canopy is higher than every awning, so its letters lie free.
-  const wide = site.style === "grand" ? 6.2 : 4.8;
-  const [far, near] = [-5.4, -2.5];
-  o.box([a - wide, a + wide], [far, near], [4.6, 4.9], board);
+  const { far, near } = CANOPY;
+  o.box([a - wide, a + wide], [far, near], [up, up + 0.3], board);
   for (const s of [-1, 1]) {
     const p = a + s * (wide - 0.3);
-    o.box([p - 0.14, p + 0.14], [far + 0.2, far + 0.48], [0, 4.6], [70, 64, 78]);
+    o.box([p - 0.14, p + 0.14], [far + 0.2, far + 0.48], [0, up], [70, 64, 78]);
     // Bulbs along both ends.
     for (let q = far + 0.3; q < near; q += 0.6) {
-      o.box([p - 0.1, p + 0.1], [q, q + 0.22], [4.9, 5], letters, PATTERN.light);
+      o.box([p - 0.1, p + 0.1], [q, q + 0.22], [up + 0.3, up + 0.4], letters, PATTERN.light);
     }
   }
   const middle = (far + near) / 2;
   const size: [number, number] = [wide * 2 - 1.4, 2.4];
-  putSign(signs, ground.title.sign, ...at(a, middle), along, 5, 0.42, size, letters);
-  glows.f(...at(a, middle), ...along, wide * 2 + 4, 8, 5);
+  putSign(signs, ground.title.sign, ...at(a, middle), along, up + 0.4, 0.42, size, letters);
+  glows.f(...at(a, middle), ...along, wide * 2 + 4, 8, up + 0.4);
   glows.b(...letters, 90);
 }
 

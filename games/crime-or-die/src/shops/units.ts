@@ -6,6 +6,7 @@ import {
   type City,
   DESIGNS,
   type Design,
+  finderOf,
   type House,
   hash,
   hashText,
@@ -31,6 +32,7 @@ import {
   roomBehind,
   type Taken,
 } from "./sides";
+import { sortOf } from "./sorts";
 
 /** One shop: a rectangle in a building with its front on the street. */
 export interface Unit {
@@ -62,6 +64,11 @@ export const onMapOf = (
   a: number,
   b: number,
 ): [number, number] => [u.x + a * u.ux - b * u.uy, u.y + a * u.uy + b * u.ux];
+/** And back again. */
+export const inUnit = (u: Pick<Unit, "x" | "y" | "ux" | "uy">, x: number, y: number) => {
+  const [dx, dy] = [x - u.x, y - u.y];
+  return { a: dx * u.ux + dy * u.uy, b: dy * u.ux - dx * u.uy };
+};
 
 /** How many of the places for a shop have one that is open. */
 const OPEN = 0.88;
@@ -91,16 +98,39 @@ export function unitsOf(city: City, house: House): Unit[] {
     own = new Map();
     known.set(city, own);
   }
-  const key = `${house.island}:${house.index}`;
+  const key = keyOf(house);
   let units = own.get(key);
   if (!units) {
-    units = findUnits(city, house);
+    units = grandOf(city) === key ? grandIn(city, house) : findUnits(city, house);
     own.set(key, units);
   }
   return units;
 }
+const keyOf = (h: House) => `${h.island}:${h.index}`;
 
-function findUnits(city: City, house: House): Unit[] {
+const CASINO = DESIGNS.findIndex((d) => d.name === "casino");
+const isGrand = (k: ShopKind) => sortOf({ kind: k }) === "Grand casino";
+const grandIn = (city: City, house: House) => findUnits(city, house, isGrand);
+const grands = new WeakMap<City, string | null>();
+/**
+ * The building that always has a grand casino in it, so there is one in every city: the biggest that has room, on the main
+ * island when it can be. What is in the other ones is up to the dice.
+ */
+function grandOf(city: City): string | null {
+  let own = grands.get(city);
+  if (own === undefined) {
+    const found = [...finderOf(city).everyHouse()]
+      .filter((h) => city.islands[h.island]?.buildingKind[h.index] === CASINO)
+      .sort((p, q) => p.island - q.island || q.width * q.depth - p.width * p.depth)
+      .find((h) => grandIn(city, h).length > 0);
+    own = found ? keyOf(found) : null;
+    grands.set(city, own);
+  }
+  return own;
+}
+
+/** `always`: what moves in there, instead of what the dice say. */
+function findUnits(city: City, house: House, always?: (k: ShopKind) => boolean): Unit[] {
   const island = city.islands[house.island];
   const design = DESIGNS[island?.buildingKind[house.index] ?? -1];
   if (!island || !design) return [];
@@ -127,7 +157,8 @@ function findUnits(city: City, house: House): Unit[] {
   // A furniture store sells furniture, and has the whole front for it.
   for (const part of site ? [] : fronts) {
     const [room, depth] = sizeOf(part, house);
-    const kind = pickKind(design.name, zone, room, depth, [], rng, { made: true });
+    const wish = always ? { only: always } : { made: true };
+    const kind = pickKind(design.name, zone, room, depth, [], rng, wish);
     if (!kind) continue;
     const wide = Math.min(room, kind.wide[1]);
     add(part, part.x0 * house.width + (room - wide) * rng.next(), wide, kind);

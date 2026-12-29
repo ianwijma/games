@@ -16,10 +16,10 @@ export const MARKERS = [
   { text: "Walk through walls", what: "Mine or Die's page tools" },
   { text: "gave themselves", what: "Mine or Die's host tools (the worker chunk)" },
   {
-    text: "cod-designer",
-    what: "the Crime or Die map generator (games/crime-or-die/src/designer)",
+    // The map maker itself is also in a release: it opens from the lobby.
+    text: "Crime or Die map generator",
+    what: "the page of the Crime or Die map maker (apps/web/app/crime-or-die/map)",
   },
-  { text: "cod-room", what: "Crime or Die in a room (games/crime-or-die/src/room)" },
   {
     text: "Cheats are only in test versions",
     what: "Crime or Die's cheat app (designer/cheats.tsx)",

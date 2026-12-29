@@ -5,6 +5,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { isOutOfPlace } from "../shops/fronts";
 import { Flow } from "../traffic/flow";
+import { HOSPITAL } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
@@ -60,6 +61,8 @@ describe("playing", () => {
       const { x, y } = world.hero;
       run(0.7, { toward: (dice / 2147483647) * 6.28, push: 1 }, () => {
         const { hero } = world;
+        // They can walk into a shop, through its door.
+        if (world.inside) return;
         for (const w of world.near.walls) {
           const [dx, dy] = [hero.x - w.x, hero.y - w.y];
           const [c, s] = [Math.cos(w.dir), Math.sin(w.dir)];
@@ -184,7 +187,8 @@ describe("playing", () => {
       Object.assign(world.hero, { car, x, y, down: 0, z: 0 });
       world.mess.bits.length = 0;
       run(STEP * 2, {});
-      if (!world.taken.has(`spot:0:${n}`)) continue;
+      // Nor one with a wall right behind it: there the car stops.
+      if (!world.taken.has(`spot:0:${n}`) || car.vx < 8) continue;
       tried++;
       const planks = world.mess.bits.filter((b) => b.kind === "plank");
       expect(planks.length).toBeGreaterThan(4);
@@ -250,6 +254,8 @@ describe("playing", () => {
       const money = world.score;
       const cheap = world.offer()?.goods.findIndex((g) => g.price < 100) ?? 0;
       expect(world.buy(cheap)).toBe(true);
+      // Of something to wear they pick the colour first.
+      if (world.fitting) expect(world.wears(4)).toBe(true);
       expect(world.score).toBeLessThan(money);
       // Somebody can stand in the way for a moment. Then they try again.
       for (let k = 0; k < 2; k++) go({ a: room.door, b: 1 });
@@ -351,7 +357,8 @@ describe("playing", () => {
       if (highest === 0) continue;
       thrown++;
       expect(highest).toBeGreaterThan(0.3);
-      run(6, {});
+      // Or it was that hard that they wake up in the hospital.
+      run(HOSPITAL + 1.5, {});
       expect(hero.down).toBeLessThanOrEqual(0);
       expect(hero.z).toBe(0);
     }
@@ -572,8 +579,11 @@ describe("playing", () => {
     Object.assign(car, { x, y });
     run(0.1, {});
     expect(world.hero.car).toBeNull();
-    run(1, { toward: 0, push: 1 });
+    run(1, { toward: 0, push: 0.9 });
     expect(world.hero.swims).toBe(true);
     expect(world.hero.v).toBeLessThan(2);
+    // Only with the stick all the way it goes faster (feedback 297).
+    run(1, { toward: 0, push: 1 });
+    expect(world.hero.v).toBeGreaterThan(3);
   });
 });

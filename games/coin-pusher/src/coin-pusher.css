@@ -1,0 +1,341 @@
+/* The coin pusher takes the whole screen (`rt-board`): the machine is a picture, this lies over it. */
+.pusher-view,
+.pusher-view canvas,
+.pusher-touch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.pusher-touch {
+  touch-action: none;
+  cursor: grab;
+}
+.pusher-wait {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+.pusher-wait.paper {
+  width: min(360px, calc(100% - 32px));
+}
+
+/* The way out, what your chips are worth, and the sound. */
+.pusher-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px
+    max(8px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.pusher-round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--paper);
+  background: rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pusher-menu {
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.pusher-menu::backdrop {
+  background: rgb(10 6 4 / 0.6);
+}
+.pusher-menu > div {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+.pusher-menu h2,
+.pusher-menu p {
+  margin: 0;
+}
+/* The parts of the machine, on or off. */
+.pusher-parts {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--paper-edge);
+}
+.pusher-parts h3 {
+  margin: 0 0 6px;
+  font-size: 1.125rem;
+}
+/* One of three, next to each other. */
+.pusher-levels {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+}
+.pusher-levels legend {
+  margin: 0;
+  padding: 0 0 6px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.pusher-levels div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(43 33 26 / 0.12);
+}
+.pusher-levels label {
+  position: relative;
+  cursor: pointer;
+}
+.pusher-levels input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pusher-levels span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+.pusher-levels input:checked + span {
+  color: #fffaf0;
+  background: var(--felt);
+}
+.pusher-levels input:focus-visible + span {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+.pusher-worth {
+  margin: 0 auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Your chips on the left, your cards on the right, and in the middle the one thing to do. */
+.pusher-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(120px, 40%, 200px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 6px max(8px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  /* Between the buttons the table still feels your finger. */
+  pointer-events: none;
+}
+.pusher-drop {
+  min-height: 64px;
+  font-size: 1.5rem;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pusher-drop.free {
+  padding: 8px;
+  font-size: 1.125rem;
+  line-height: 1.15;
+}
+.pusher-count {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 5px 14px 5px 8px;
+  border-radius: 99px;
+  background: rgb(20 12 7 / 0.8);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.pusher-count.right {
+  justify-self: end;
+  padding: 5px 10px 5px 14px;
+  text-align: right;
+}
+.pusher-count b {
+  display: block;
+  font-size: 1.25rem;
+}
+.pusher-count small {
+  display: block;
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+.pusher-chip {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+.pusher-card {
+  flex: none;
+  width: 24px;
+  height: auto;
+}
+
+/* Stops the shelf. It sits on the front board of the machine, under your thumb. */
+.pusher-stop {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(100% + 2px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 4px solid var(--brass);
+  border-radius: 50%;
+  color: #fffaf0;
+  background: radial-gradient(circle at 50% 30%, #e2574c, #a8322a);
+  box-shadow: 0 4px 0 #6d4a10;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pusher-stop:focus-visible {
+  outline: 3px solid #fffaf0;
+  outline-offset: 2px;
+}
+.pusher-stop[aria-disabled="true"] {
+  background: #55403a;
+}
+.pusher-stop.still,
+.pusher-stop:not([aria-disabled="true"]):active {
+  box-shadow: 0 1px 0 #6d4a10;
+  transform: translateY(3px);
+}
+/* While the shelf stands still: a ring that runs out. */
+.pusher-stop.still::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(#fffaf0 var(--part), transparent 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  animation: pusher-still var(--still) linear both;
+}
+@property --part {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@keyframes pusher-still {
+  from {
+    --part: 100%;
+  }
+  to {
+    --part: 0%;
+  }
+}
+.pusher-dots {
+  display: flex;
+  gap: 5px;
+}
+.pusher-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+}
+.pusher-dots .on {
+  background: #ffc93c;
+  box-shadow: 0 0 6px #ffc93c;
+}
+
+/* What you won, where it fell. */
+.pusher-plus {
+  position: absolute;
+  padding: 1px 9px;
+  border-radius: 99px;
+  color: var(--ink);
+  background: var(--paper);
+  font-weight: 800;
+  font-size: 1.0625rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: pusher-plus 1.1s ease-out both;
+}
+.pusher-plus.big {
+  left: 50%;
+  top: 45%;
+  z-index: 1;
+  padding: 6px 18px;
+  color: #3b2a08;
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+  font-size: 1.5rem;
+}
+@keyframes pusher-plus {
+  from {
+    transform: translate(-50%, -20%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -190%);
+    opacity: 0;
+  }
+}
+@keyframes pusher-plus-still {
+  from,
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pusher-plus {
+    animation-name: pusher-plus-still;
+  }
+}

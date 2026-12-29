@@ -86,7 +86,8 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
 - **A new game:** nothing to do by hand. The Deploy job sets the relay's
   `ALLOWED_GAMES` to the games in the catalog (`apps/web/src/catalog.ts`), so
   the release that ships a game also allows it. A game that must not be
-  playable in production yet stays out of the catalog.
+  playable in production yet stays out of the catalog. Games for one player need
+  no relay: they are in `apps/web/src/solo.ts`, and the same goes for them.
 - **Open rooms:** every stable release replaces the relay, also when only the
   site changed. What that does to rooms depends on the layout:
   - **One relay per version** (the homelab has `relay-live.yaml`): the release
@@ -124,7 +125,7 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
 - **Version:** once every check is green, commits the new version to `develop` (`chore(release): vX.Y.Z`) and pushes a
   `vX.Y.Z` tag. If `develop` got new commits after the run started, it stops
   instead.
-- **Build images:** checks out the tag, builds both images and pushes them as
+- **Build images:** checks out the tag, builds the three images and pushes them as
   `X.Y.Z`, with the version, the commit and the commit time as
   `org.opencontainers.image.*` labels. The site gets two build args:
   - `NEXT_PUBLIC_RELAY_URL`: `wss://games-relay.wijma.cloud/ws`, or
@@ -144,6 +145,9 @@ change needs ([deployment.md](deployment.md), "Rolling out a change"):
     adds a relay for the new version, marks the previous live one as draining
     until now plus 60 minutes, removes relays whose time is over, and sets the
     site's image tag. It refuses a version older than the live one.
+  - **In both,** the image tag of the [feedback server](feedback.md) in
+    `kubernetes/apps/games-feedback`. When the homelab does not have that
+    folder, or its tag cannot be set, the release goes on without it.
 
 The longer steps live in `scripts/release/` (`plan.sh`, `publish.sh`); each
 documents the environment variables it reads at the top.

@@ -12,7 +12,7 @@
  * While the day is not on (phase "shift" or "over") the day-end screen covers the board and the
  * controls are neutral; when the round has ended the shell's game-over slip takes its place.
  */
-import { GameOver, useHideChat, useTestTools } from "@games/react";
+import { copyOf, GameOver, useFeedbackSource, useHideChat, useTestTools } from "@games/react";
 import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -295,6 +295,16 @@ export function Board(props: BoardProps) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // For who sends feedback from the menu: the world without the menu over it, and no names.
+  useFeedbackSource({
+    picture: () => canvasRef.current && copyOf(canvasRef.current),
+    state: () => {
+      const { day, quota, earned, money, seed } = view.game?.game ?? {};
+      return Object.fromEntries(
+        Object.entries({ day, quota, earned, money, seed }).filter(([, v]) => v !== undefined),
+      ) as { [key: string]: number | string };
+    },
+  });
   const dockRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);

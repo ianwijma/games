@@ -31,8 +31,11 @@ function plotsOf({ fields, lots }: Grounds): Map<number, Poly> {
   return out;
 }
 
-/** All fields of an island, with the car parks cut to their plots. */
-export function fieldsOf(island: Grounds): Float32Array<ArrayBuffer> {
+/** All fields of an island, with the car parks cut to their plots. `gone`: a field that is not there after all. */
+export function fieldsOf(
+  island: Grounds,
+  gone: (sport: number, x: number, y: number) => boolean = () => false,
+): Float32Array<ArrayBuffer> {
   const { fields } = island;
   const plots = plotsOf(island);
   const out: number[] = [];
@@ -46,6 +49,7 @@ export function fieldsOf(island: Grounds): Float32Array<ArrayBuffer> {
       number,
       number,
     ];
+    if (gone(own[6] as number, x, y)) continue;
     const plot = plots.get(i);
     /** Whether a part of it lies on the plot, in metres from its middle. */
     const lies = (a0: number, a1: number, b0: number, b1: number): boolean =>

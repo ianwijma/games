@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type Box, turnTo } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, armOf, NONE, numberOfArm } from "../play/arms";
+import { ARMS, armOf, CARRIES, mostFor, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { boxAhead, roundAhead, trace } from "../play/shots";
 import { type Drop, FIRST_AID, Supplies } from "../play/supplies";
@@ -18,6 +18,8 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
+  // On this map more than one thing lies close to where they begin.
+  ...{ railway: false, "grand-casino": false },
 };
 const city: City = makeCity(settings);
 const HERE = testSpot(city);
@@ -113,6 +115,53 @@ describe("shooting", () => {
     at(0).finds("pistol");
     expect(at(0).fight.armed).toBe(0);
     expect(at(0).fight.gear[PISTOL]).toBe(2 * boxOf(PISTOL));
+  });
+
+  test("every tap is a shot, also when it comes too soon after the last one", () => {
+    at(0).finds("pistol");
+    room.run(0.3);
+    const { fight } = at(0);
+    const before = fight.left ?? 0;
+    // Four taps in half a second. A pistol needs more than a quarter of a second for each.
+    for (let k = 0; k < 4; k++) {
+      (pages[0] as Page).wish = { fire: true, tap: true, aim: null };
+      room.run(0.02);
+      (pages[0] as Page).wish = {};
+      room.run(0.12);
+    }
+    room.run(0.6);
+    const shots = before - (fight.left ?? 0);
+    // One of them waits at the most, so it never goes on shooting by itself.
+    expect(shots).toBeGreaterThanOrEqual(3);
+    expect(shots).toBeLessThanOrEqual(4);
+    const { left } = fight;
+    room.run(1);
+    expect(fight.left).toBe(left);
+  });
+
+  test("how many bullets somebody can carry is up to the world", () => {
+    const most = armOf(PISTOL).gun?.most ?? 0;
+    expect(CARRIES.map((c) => mostFor(PISTOL, c))).toEqual([most / 2, most, most * 2, 9999]);
+    // Whatever it is, what they just bought always fits.
+    for (const c of CARRIES) {
+      for (const [n, { gun }] of ARMS.entries()) {
+        expect(mostFor(n, c), `${n} ${c}`).toBeGreaterThanOrEqual(gun?.box ?? 0);
+      }
+    }
+    const { fight, town } = at(0);
+    for (const carry of ["low", "high", "unlimited"] as const) {
+      Object.assign(town, { carry });
+      Object.assign(room.live.town, { carry });
+      fight.wear(ARMS.map((a) => (a.gun ? NONE : 0)));
+      let boxes = 0;
+      while (boxes < 60 && at(0).finds("pistol")) boxes++;
+      const full = mostFor(PISTOL, carry);
+      expect(fight.gear[PISTOL], carry).toBe(Math.min(full, 60 * boxOf(PISTOL)));
+      room.run(0.3);
+      // The town lets them have another box from the street only when there is room for it.
+      const drop = { what: "bullets" } as Drop;
+      expect(inTown(0).takes(drop), carry).toBe(carry === "unlimited");
+    }
   });
 
   test("two shots of a pistol knock somebody over from far away, and it pays", () => {
@@ -237,15 +286,15 @@ describe("shooting", () => {
 });
 
 describe("a friend", () => {
-  test("a bullet costs them a bit. Down by you, their cash lies there for anybody", () => {
+  test("a bullet costs them a bit. Down by you, their cash is still theirs", () => {
     put(1, 6);
     at(0).finds("pistol");
     room.run(0.4);
     shoot(0, 0.05, 0);
     room.run(0.4);
     expect(at(1).vitals.health).toBe(FULL - (ARMS[PISTOL]?.player ?? 0));
-    const [own, theirs] = [inTown(0).money, inTown(1).money];
-    expect(theirs).toBeGreaterThan(0);
+    const { money } = inTown(1);
+    expect(money).toBeGreaterThan(0);
     for (let k = 0; k < 12 && at(1).vitals.condition === "up"; k++) {
       put(1, 6);
       room.run(0.15);
@@ -254,38 +303,33 @@ describe("a friend", () => {
     }
     room.run(1);
     expect(at(1).vitals.condition).toBe("down");
-    expect(inTown(1).money).toBe(0);
-    expect(at(1).score).toBe(0);
-    const [cash] = room.live.town.supplies.all.filter((d) => d.what === "cash");
-    expect(cash?.much).toBe(theirs);
-    // It is still there after a reload of the owner's page.
-    expect(room.save().cash).toHaveLength(1);
-    Object.assign(at(0).hero, { x: cash?.x, y: cash?.y });
-    room.run(0.6);
-    expect(inTown(0).money).toBe(own + theirs);
-    expect(at(0).score).toBe(own + theirs);
-    expect(room.save().cash).toHaveLength(0);
+    expect(inTown(1).money).toBe(money);
+    expect(room.live.town.bags).toHaveLength(0);
   });
 
-  test("who gets hurt by something else keeps the cash until the hospital, and the guns after it", () => {
+  test("who goes to the hospital leaves a bag with their cash, and keeps the guns", () => {
     at(1).finds("pistol");
     const { money } = inTown(1);
     at(1).hurt(200);
     room.run(1);
     expect(at(1).vitals.condition).toBe("down");
     expect(inTown(1).money).toBe(money);
-    expect(room.live.town.supplies.all.some((d) => d.what === "cash")).toBe(false);
+    expect(room.live.town.bags).toHaveLength(0);
+    const { x, y } = at(1).hero;
     at(1).giveUp();
     room.run(6);
     expect(at(1).vitals.condition).toBe("up");
     expect(inTown(1).money).toBe(0);
     expect(at(1).fight.gear[PISTOL]).toBe(boxOf(PISTOL));
+    const [bag] = room.live.town.supplies.bags;
+    expect(bag?.much).toBe(money);
+    expect(Math.hypot((bag?.x ?? 0) - x, (bag?.y ?? 0) - y)).toBeLessThan(0.5);
   });
 });
 
 describe("what lies on the street", () => {
   const drop = (what: Parameters<typeof room.live.town.supplies.drop>[0], x: number) =>
-    room.live.town.supplies.drop(what, HERE.x + x, HERE.y, 0);
+    room.live.town.supplies.drop(what, { x: HERE.x + x, y: HERE.y, h: 0 });
   const lies = (what: string) =>
     room.live.town.supplies.all.some((d) => d.from === "" && d.what === what);
 

@@ -22,7 +22,15 @@ export type Head =
   | "hood"
   | "drivercap"
   | "firehelmet"
-  | "patrolcap";
+  | "patrolcap"
+  | "fbicap"
+  | "armyhelmet"
+  | "medichelmet"
+  | "ghillie"
+  // Only in a hospital.
+  | "bandage"
+  | "pan"
+  | "cone";
 export type Item =
   | "none"
   | "case"
@@ -56,7 +64,17 @@ export type Item =
   | "skates"
   | "medkit"
   | "airtank"
-  | "badge";
+  | "badge"
+  | "fbi"
+  | "webbing"
+  | "redcross"
+  // Only in a hospital: a drip on wheels, a bed with somebody in it, a trolley, a cage with laundry, flowers, balloons.
+  | "drip"
+  | "sickbed"
+  | "trolley"
+  | "cage"
+  | "flowers"
+  | "balloons";
 
 export interface Kind {
   name: string;
@@ -671,6 +689,76 @@ export const CREW = {
     [[22, 24, 38]],
     ["patrolcap"],
     "badge",
+  ),
+  // Whoever rides along in a cash van: see `play/guards.ts`.
+  courier: kind(
+    "courier",
+    "Cash guard",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[92, 74, 44]],
+    [[44, 38, 34]],
+    ["drivercap"],
+    "badge",
+  ),
+  // Whoever comes from heat 4 on. All in black, with yellow on their cap and their back.
+  agent: kind(
+    "agent",
+    "FBI agent",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[26, 27, 33]],
+    [[38, 38, 46]],
+    ["fbicap"],
+    "fbi",
+  ),
+  // The army at heat 6: see `play/army.ts`. All in green, and nobody mixes them up with the police.
+  soldier: kind(
+    "soldier",
+    "Soldier",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[92, 104, 62]],
+    [[74, 84, 52]],
+    ["armyhelmet"],
+    "webbing",
+  ),
+  sharpshooter: kind(
+    "sharpshooter",
+    "Sharpshooter",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[116, 112, 66]],
+    [[74, 84, 52]],
+    ["ghillie"],
+    "webbing",
+  ),
+  warmedic: kind(
+    "warmedic",
+    "Army medic",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[92, 104, 62]],
+    [[74, 84, 52]],
+    ["medichelmet"],
+    "redcross",
+  ),
+  // With a rocket launcher, for who sits in a tank.
+  rocketeer: kind(
+    "rocketeer",
+    "Rocket soldier",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[82, 90, 58]],
+    [[74, 84, 52]],
+    ["armyhelmet"],
+    "webbing",
   ),
 } as const;
 

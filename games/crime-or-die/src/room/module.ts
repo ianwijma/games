@@ -3,10 +3,19 @@ import { GENERATOR_VERSION } from "../map/index";
 import { Board } from "./Board";
 import type { LiveCity } from "./city";
 import type { Config } from "./config";
-import { type Action, type Gone, game, type Head, MOST_PLAYERS, type Scratch } from "./game";
+import {
+  type Action,
+  type Gone,
+  game,
+  type Head,
+  lobbyOf,
+  MOST_PLAYERS,
+  type Scratch,
+} from "./game";
 import { COLOURS } from "./page";
-import { Settings } from "./Settings";
+import { RoomSettings, Settings } from "./Settings";
 import type { Controls, Snapshot, TownEvent } from "./wire";
+import { WorldMap } from "./worldmap";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -36,10 +45,13 @@ export const crimeOrDie: RealtimeGameModule<
   kind: "realtime",
   definition: game,
   title: "Crime or Die",
-  description: "One city, up to 8 friends, and every car is yours. 1 to 8 players.",
+  description: "Rob a pixel city and bank the quota before nightfall. 1 to 8 players, co-op.",
   Board,
   Settings,
+  RoomSettings,
+  WorldMap,
   lobby: { seats: MOST_PLAYERS, minPlayers: () => 1 },
+  savedLobby: lobbyOf,
   generatorVersion: GENERATOR_VERSION,
   seatColours: COLOURS.map((c) => `rgb(${c.join(" ")})`),
   chatTheme: {

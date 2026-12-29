@@ -6,7 +6,7 @@
  * options menu of a building. Plain buttons, all `data-control`, in the dark skin of the inventory sheet.
  */
 import type { PlayerId } from "@games/game";
-import { SoundToggle, useTestTools, useWorldSave } from "@games/react";
+import { SoundToggle, useFeedback, useTestTools, useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import type { AreaCache } from "../area/guest";
 import type { ItemId } from "../items";
@@ -321,6 +321,7 @@ export function Menu({
   const tools = useTestTools();
   // The owner's world api (2B): null for a guest, local play and a game without saves.
   const world = useWorldSave();
+  const feedback = useFeedback();
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === "Escape") onClose();
@@ -354,6 +355,14 @@ export function Menu({
             onOpen={onOpenReport}
           />
         </Section>
+        {feedback && (
+          <Section title="Feedback">
+            <button type="button" className="mod-menu-btn" data-control onClick={feedback.open}>
+              <span>Report a bug or an idea</span>
+              <span aria-hidden="true">{"▸"}</span>
+            </button>
+          </Section>
+        )}
         <Section title="World seed">
           <p className="mod-seed">{game.seed}</p>
         </Section>

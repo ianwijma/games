@@ -1,0 +1,88 @@
+/**
+ * What is on the screen of who sits down in a casino: the machine or the table they play at. The upper part of the screen, or
+ * the left one, stays the city. What comes of a bet the owner's device draws; here it is only shown. See
+ * docs/crime-or-die/casino.md.
+ */
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { mixer } from "../sound/mixer";
+import { BetBoard } from "./betboard";
+import { Blackjack } from "./blackjack/Blackjack";
+import { Cabinet } from "./cabinet";
+import { type CasinoProps, dollars, sumText } from "./casinoparts";
+import { Claw } from "./claw/Claw";
+import { Key, usePad } from "./ownkeys";
+import { Party } from "./party";
+import { Poker } from "./poker";
+import { Pusher } from "./pusher/Pusher";
+import { Slots } from "./slots";
+import "./casino.css";
+import "./arcade.css";
+
+/** The game itself. Without a table the owner's device did not say yet how it stands. */
+function Game(props: CasinoProps) {
+  const { table } = props;
+  if (!table) return <p role="status">One moment</p>;
+  if (table.game === "slots") return <Slots {...props} table={table} />;
+  if (table.game === "blackjack") return <Blackjack {...props} table={table} />;
+  if (table.game === "poker") return <Poker {...props} table={table} />;
+  if (table.game === "claw") return <Claw {...props} table={table} />;
+  if (table.game === "pusher") return <Pusher {...props} table={table} />;
+  if (table.game === "cabinet") return <Cabinet {...props} table={table} />;
+  return <BetBoard {...props} table={table} />;
+}
+
+export function Casino(props: CasinoProps) {
+  const { table, covers, name, keys, leave } = props;
+  const panel = useRef<HTMLElement>(null);
+  const pad = usePad();
+  useEffect(() => mixer.ready(), []);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    const whole = el?.parentElement;
+    if (!el || !whole) return;
+    const measure = () => {
+      const [own, all] = [el.getBoundingClientRect(), whole.getBoundingClientRect()];
+      // Over the whole width it lies below the picture, and otherwise beside it.
+      if (own.width > all.width * 0.7) covers(0, own.height / all.height);
+      else covers((all.right - own.left) / all.width, 0);
+    };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    watch.observe(whole);
+    return () => {
+      watch.disconnect();
+      covers(0, 0);
+    };
+  }, [covers]);
+  return (
+    <section className="cod-casino" ref={panel} aria-label={name}>
+      <header>
+        <h2>{name}</h2>
+        {table?.game === "slots" && (
+          <p>
+            In the safe <b>{dollars(table.safe)}</b>
+          </p>
+        )}
+        {table?.game === "pusher" && table.machine === "chips" && (
+          <p>
+            Jackpot <b>{dollars(table.pot)}</b>
+          </p>
+        )}
+      </header>
+      <Game {...props} />
+      {/* At blackjack the cards have to say it first: see `blackjack/Blackjack.tsx`. */}
+      {table?.game !== "blackjack" && <Party table={table} />}
+      <footer>
+        <button type="button" onClick={leave}>
+          {(keys || pad) && <Key does={pad ? "leave" : "use"} />} Stand up
+        </button>
+        {table && (
+          <p data-won={table.sum > 0 || undefined} data-lost={table.sum < 0 || undefined}>
+            Here so far <b>{sumText(table.sum)}</b>
+          </p>
+        )}
+      </footer>
+    </section>
+  );
+}

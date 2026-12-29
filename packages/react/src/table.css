@@ -1100,6 +1100,18 @@ input.code {
   -webkit-user-select: none;
   background: var(--room, #1a1411);
 }
+/* "Reconnecting", over a full-screen board of a turn-based game. */
+.rt-notice {
+  position: absolute;
+  z-index: 30;
+  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+}
+.rt-board > .toast {
+  z-index: 40;
+}
 .paper.narrow {
   width: min(100%, 440px);
   margin: 0 auto;
@@ -1175,12 +1187,12 @@ fieldset.paper {
   }
 }
 @media (min-width: 560px) {
-  .actions.sticky-bar.crowded:has(.chat-fab) {
+  .actions.sticky-bar.crowded:has(.chat-slot:not(.in-bar) .chat-fab) {
     padding-right: 72px;
   }
 }
 @media (min-width: 560px) and (max-height: 520px) {
-  .actions.sticky-bar:has(.chat-fab) {
+  .actions.sticky-bar:has(.chat-slot:not(.in-bar) .chat-fab) {
     padding-right: 72px;
   }
 }
@@ -1604,6 +1616,20 @@ fieldset.paper {
     height: 48px;
   }
 }
+/* Beside a World part it is one of the row on every screen: the chat is closed there at first. */
+.chat-slot.in-bar .chat-fab {
+  position: relative;
+  inset: auto;
+  flex: none;
+  width: 48px;
+  height: 48px;
+}
+/* With the height for it, the open chat stays clear of that row, so the owner can still press Start. */
+@media (min-width: 560px) and (min-height: 700px) {
+  .with-chat:has(.chat-slot.in-bar) > .chat.sheet {
+    bottom: 124px;
+  }
+}
 /* Unread messages: brass, the thing to notice. */
 .chat-badge {
   position: absolute;
@@ -1725,7 +1751,126 @@ fieldset.paper {
 }
 
 /*
- * Worlds (2B). The Continue list on the entry screen, and the owner's save slips: "Saving…", the
+ * The World part of the lobby (decisions 293 and 299 of Crime or Die): which world a Start is from. It
+ * takes the whole row, because the settings of the game and a small map lie side by side in it.
+ */
+.lobby > .world-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.lobby-side.in-row {
+  grid-column: 1 / -1;
+}
+.lobby-side.in-row > * {
+  flex: 1;
+  min-width: 0;
+}
+.world-picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.world-picked strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+.world-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 2px solid var(--paper-edge);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.world-tabs button {
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-left: 2px solid var(--paper-edge);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.world-tabs button:first-child {
+  border-left: 0;
+}
+/* What is picked has a line under it, not only another colour. */
+.world-tabs button[aria-selected="true"] {
+  background: var(--felt);
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 2px;
+}
+.world-tabs button:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -5px;
+}
+/* On a phone "New" says enough, and stays on one line. */
+@media (max-width: 559px) {
+  .world-tabs .more {
+    display: none;
+  }
+  .world-tabs button {
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+}
+.world-body {
+  display: grid;
+  gap: 16px;
+}
+.world-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+/* What a saved world was made with (`Facts`): to read, not to change. */
+.facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--paper-edge);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* On a phone the map comes first: it says at once which city it is. */
+.world-map {
+  order: -1;
+  min-width: 0;
+}
+@media (min-width: 720px) {
+  .world-body.with-map {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .world-map {
+    order: 0;
+    position: sticky;
+    top: 12px;
+  }
+  .lobby-side.in-row {
+    flex-direction: row;
+  }
+}
+
+/*
+ * Worlds (2B). The list of this device's worlds, and the owner's save slips: "Saving…", the
  * save error (Retry, Export backup, Leave without saving) and the fenced bar. The slips are
  * `.owner-slip`s, so a game's `ownerTheme` skins them; they sit above the board (100) and the
  * update notice (200) keeps its place on top. A sheet never scrolls the page: a tall one (a phone on
@@ -1768,6 +1913,15 @@ fieldset.paper {
 }
 .world-open:active {
   transform: translateY(1px);
+}
+/* The picked one has a thick edge and says so, and an ended one has no edge at all. */
+.world-row.picked .world-open {
+  border-color: var(--felt);
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--felt);
+}
+.world-row.ended .world-open {
+  border-style: dashed;
 }
 .world-name {
   overflow-wrap: anywhere;
@@ -1821,6 +1975,202 @@ fieldset.paper {
   flex: 1;
   min-width: 12ch;
 }
+/*
+ * The form for feedback (feedback/Form.tsx). The shell shows it on paper. A game that has a place of its
+ * own for it sets these colours there.
+ */
+.fb {
+  --fb-field: #fffdf7;
+  --fb-line: var(--paper-edge);
+  --fb-soft: var(--ink-soft);
+  --fb-on: #f6e3b4;
+  --fb-mark: var(--brass-dark);
+  --fb-send: linear-gradient(180deg, #f3c768, var(--brass));
+  --fb-send-text: var(--ink);
+  --fb-wrong: var(--danger);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 1rem;
+}
+.fb :is(p, fieldset, legend, pre) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fb-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.fb .fb-kinds legend,
+.fb .fb-write span {
+  display: block;
+  margin-bottom: 6px;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.fb-kinds label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin: 0;
+  border: 2px solid var(--fb-line);
+  border-radius: 10px;
+  background: var(--fb-field);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.fb-kinds label:has(:checked) {
+  border-color: var(--fb-mark);
+  background: var(--fb-on);
+}
+/* Over the whole label, so a screen reader and a keyboard find it where it is seen. */
+.fb .fb-kinds input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fb :is(.fb-kinds label:has(:focus-visible), textarea:focus-visible, button:focus-visible) {
+  outline: 3px solid var(--fb-mark);
+  outline-offset: 2px;
+}
+.fb .fb-write {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin: 0;
+}
+.fb textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 120px;
+  padding: 10px 12px;
+  border: 2px solid var(--fb-line);
+  border-radius: 10px;
+  background: var(--fb-field);
+  color: inherit;
+  /* From 16 px on an iPhone does not zoom in on it. */
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.4;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fb-along {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 2px solid var(--fb-line);
+  border-radius: 10px;
+}
+.fb-along img {
+  flex: none;
+  width: 96px;
+  max-height: 120px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+.fb-along > div {
+  min-width: 0;
+  flex: 1;
+}
+.fb-along summary {
+  /* As high as a thumb. */
+  padding: 10px 0;
+  cursor: pointer;
+}
+.fb-along pre {
+  max-height: 180px;
+  overflow: auto;
+  font-size: 0.75rem;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.fb :is(.fb-soft, .fb-along p, .fb-along summary) {
+  color: var(--fb-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.fb .fb-wrong {
+  color: var(--fb-wrong);
+  font-weight: 700;
+}
+.fb .fb-wrong button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.fb .fb-big {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.fb .fb-send {
+  min-height: 50px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fb-send);
+  color: var(--fb-send-text);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.fb .fb-send:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.fb-paper {
+  width: min(460px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+  margin: auto;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fb-paper::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+.fb-paper header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.fb-paper header button {
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px -8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+.fb-door {
+  display: flex;
+  justify-content: center;
+}
+.fb-door:empty {
+  display: none;
+}
+
 /* Brass again: `.toast .btn` took the background away, and left dark text on the dark slip. */
 .update-notice .btn.primary {
   color: var(--ink);

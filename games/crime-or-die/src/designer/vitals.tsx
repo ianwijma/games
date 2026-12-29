@@ -1,7 +1,10 @@
 /** How the player is doing: the bar, the red edge when something hurts, and what they see while they lie there. */
 import { useRef } from "react";
-import { BESIDE, type Condition, FULL, HELP_TIME } from "../play/health";
+import { BESIDE, BLACK, type Condition, FULL, PATCH_TIME } from "../play/health";
+import { carOf } from "../play/town";
 import type { World } from "../play/world";
+import { Bill } from "./bill";
+import { Key } from "./ownkeys";
 
 export interface Vitals {
   health: number;
@@ -13,15 +16,52 @@ export interface Vitals {
   blows: number;
   /** What they lost on the way to the hospital. */
   lost: number;
-  /** The friend beside them who needs help, and how far that is, from 0 to 1. */
-  patient: string | null;
-  helped: number;
+  /**
+   * What the big button does for as long as they hold it, for a thumb and beside a key, and how far that is, from 0 to 1: the
+   * friend beside them needs help, or a door has to be forced.
+   */
+  holds: { short: string; label: string; part: number } | null;
   /** Who helps them up now. */
   helper: string | null;
+  /** The bed of a hospital they lie in: whose it is, and seconds until they are patched up. Null: they only woke up. */
+  bed: { of: string; left: number | null } | null;
+  /** They walk around in there in a gown, or in the suit of a cell. */
+  gown: World["gown"];
+  /** An officer has them, and it is not an ambulance that they wait for. */
+  arrested: boolean;
+  /** How often they woke up in a hospital or a cell. */
+  woke: number;
+  /** What they did in the life that just ended. */
+  bill: World["bill"];
+}
+
+/** What the button says at a till, with a gun in their hands: what it does, and then what is in the bag already. */
+function tillOf(world: World): Vitals["holds"] {
+  const { holdup } = world;
+  const here = holdup ?? world.tillHere();
+  if (!here) return null;
+  const { name } = here.till.title;
+  if (!holdup) return { short: "Hold up", label: `Hold to empty the till of ${name}`, part: 0 };
+  const { much, part } = holdup;
+  const got = `$${Math.round(much * part).toLocaleString("en")}`;
+  return { short: got, label: `${got} in the bag. Let go to run`, part };
+}
+
+/** The same at a door of a hotel, and in a room that is not theirs. */
+function breakOf(world: World): Vitals["holds"] {
+  const { breaking } = world;
+  const here = breaking ?? world.breakHere();
+  if (!here) return null;
+  const part = breaking?.part ?? 0;
+  const { number } = here.lock;
+  return here.what === "lock"
+    ? { short: "Pick lock", label: `Hold to pick the lock of room ${number}, without noise`, part }
+    : { short: "Search", label: `Hold to go through room ${number}`, part };
 }
 
 export function vitalsOf(world: World): Vitals {
-  const { vitals, hero, lost, tending } = world;
+  const { vitals, hero, lost, tending, inBed, gown, arrested, woke, job, bill } = world;
+  const patient = world.patient();
   const { health, armour, condition, left, blows } = vitals;
   const helper =
     condition === "down"
@@ -31,9 +71,27 @@ export function vitalsOf(world: World): Vitals {
       : undefined;
   return {
     ...{ health, armour, condition, left, blows, lost },
-    patient: world.patient()?.name ?? null,
-    helped: tending ? Math.min(1, tending.t / HELP_TIME) : 0,
+    holds: patient
+      ? {
+          ...{ short: "Hold to help", label: `Hold to help ${patient.name} up` },
+          part: tending ? Math.min(1, tending.t / world.aids) : 0,
+        }
+      : job?.work && !carOf(hero)
+        ? {
+            // "Hold to open", or whatever else it is.
+            ...{ short: `Hold to ${job.work.split(" ")[0]}`, label: `Hold to ${job.work}` },
+            part: job.part,
+          }
+        : (tillOf(world) ?? breakOf(world)),
     helper: helper?.name ?? null,
+    bed: inBed && {
+      of: inBed.shop.unit.title.name,
+      left: inBed.mends === null ? null : Math.max(0, PATCH_TIME - inBed.t),
+    },
+    gown,
+    arrested,
+    woke,
+    bill,
   };
 }
 
@@ -73,7 +131,7 @@ export function Hurt({ v }: { v: Vitals }) {
   if (v.blows !== s.blows && now - s.at > APART) {
     Object.assign(s, { blows: v.blows, flash: s.flash + 1, at: now });
   }
-  const low = v.condition !== "up" || v.health < 25;
+  const low = (v.condition !== "up" && !v.arrested) || v.health < 25;
   return (
     <>
       {low && <div className="cod-hurt" data-low aria-hidden="true" />}
@@ -83,19 +141,83 @@ export function Hurt({ v }: { v: Vitals }) {
   );
 }
 
+/** Seconds before they wake up that their eyes close. That takes half a second, and then the bill is there. */
+const CLOSES = BLACK + 0.5;
+/** It gets black while they are brought away, and light again where they wake up (feedback 189). */
+export function Eyes({ v }: { v: Vitals }) {
+  if (v.condition === "gone") {
+    return <div className="cod-eyes" data-shut={v.left < CLOSES || undefined} aria-hidden="true" />;
+  }
+  // Every time is another one, so it begins again.
+  return v.woke > 0 && <div className="cod-eyes" data-opens key={v.woke} aria-hidden="true" />;
+}
+
+/** The police keep it. Otherwise the bag still lies where they fell, and they can go back for it (row 342). */
+const lostText = ({ lost, arrested, gown }: Vitals): string => {
+  const much = `$${lost.toLocaleString("en")}`;
+  return arrested || gown === "suit"
+    ? `You lost ${much}`
+    : `Your bag with ${much} is where you fell`;
+};
+
+/** What they see in a bed of a hospital: they woke up there, or they are patched up. */
+export function InBed({
+  v,
+  keys,
+  getUp,
+  goOutside,
+}: {
+  v: Vitals;
+  keys: boolean;
+  getUp: () => void;
+  goOutside: () => void;
+}) {
+  const { bed } = v;
+  if (!bed) return null;
+  const mends = bed.left !== null;
+  return (
+    <section className="cod-down cod-bed" aria-label={mends ? "Being patched up" : "You woke up"}>
+      {bed.left !== null && <time aria-hidden="true">{Math.ceil(bed.left)}</time>}
+      <p role="status">
+        <strong>{mends ? "Lie still" : bed.of}</strong>
+        <span>
+          {mends
+            ? "Somebody is patching you up"
+            : v.lost > 0
+              ? `${lostText(v)}. Walk out, or be outside at once`
+              : "Walk out, or be outside at once"}
+        </span>
+      </p>
+      <button type="button" onClick={getUp}>
+        {keys && <Key does="use" />} Get up
+      </button>
+      {!mends && (
+        <button type="button" data-first onClick={goOutside}>
+          {keys && <Key does="leave" />} Go outside
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** What they see while they cannot get up. */
 export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: () => void }) {
   if (v.condition === "up") return null;
   const gone = v.condition === "gone";
+  if (gone && v.bill && v.left <= BLACK) {
+    const lost = v.lost > 0 ? lostText(v) : "You had no cash on you";
+    return <Bill {...{ bill: v.bill, left: v.left, lost }} />;
+  }
+  const title = v.arrested ? "Arrested" : gone ? "Off to the hospital" : "You are down";
   return (
-    <section className="cod-down" aria-label={gone ? "To the hospital" : "You are down"}>
+    <section className={v.arrested ? "cod-down cod-cuffed" : "cod-down"} aria-label={title}>
       <time aria-hidden="true">{Math.ceil(v.left)}</time>
       <p role="status">
-        <strong>{gone ? "Off to the hospital" : "You are down"}</strong>
+        <strong>{title}</strong>
         <span>
           {gone
             ? v.lost > 0
-              ? `You lost $${v.lost.toLocaleString("en")}`
+              ? lostText(v)
               : "You had nothing to lose"
             : v.helper
               ? `${v.helper} is helping you up`
@@ -104,7 +226,7 @@ export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: ()
       </p>
       {!gone && (
         <button type="button" onClick={giveUp}>
-          {keys && <kbd>X</kbd>} Give up
+          {keys && <Key does="leave" />} Give up
         </button>
       )}
     </section>

@@ -10,7 +10,7 @@
  * sound option is on. Rings (heard, not seen) are drawn whatever the option says.
  */
 import type { PlayerId } from "@games/game";
-import { useSound } from "@games/react";
+import { copyOf, useFeedbackSource, useSound } from "@games/react";
 import type { RealtimeBoardProps, RealtimeFrame } from "@games/realtime";
 import { TICK_RATE } from "@games/realtime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -156,6 +156,7 @@ export function Board(props: BoardProps) {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  useFeedbackSource({ picture: () => canvasRef.current && copyOf(canvasRef.current) });
   const miniRef = useRef<HTMLCanvasElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
   const visualsRef = useRef<HTMLDivElement>(null);

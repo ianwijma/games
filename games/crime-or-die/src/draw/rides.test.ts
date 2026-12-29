@@ -58,6 +58,8 @@ test("nothing ever jumps: it speeds up, brakes, and drives round at the end of t
     "express switch",
     "metro loop",
     "metro sea",
+    "train sea",
+    "train switch",
     "tram switch",
   ]);
 });
@@ -86,7 +88,8 @@ test("a train through the sea drives on to the next island, and comes back", () 
       const now = rides.where({ service, number: 0 }, t);
       if (!now || !last) throw new Error(`${line.name} to ${line.to} is gone after ${t} seconds`);
       const jump = Math.hypot(now.x - last.x, now.y - last.y);
-      expect(jump, `${name} to ${line.to} after ${t} s`).toBeLessThan(DRIVE.metro.speed * step + 2);
+      const most = DRIVE[line.system].speed * step + 2;
+      expect(jump, `${name} to ${line.to} after ${t} s`).toBeLessThan(most);
       last = now;
     }
     // From both sides it is the same train.
@@ -218,7 +221,10 @@ test("a bus stands along the kerb at its stop, and drives in its lane everywhere
           expect(gap(d), `${line.name}: from the bus to the kerb`).toBeCloseTo(0.475, 2);
         }
         // On its way in it never comes over the pavement.
+        const lane = (d: number) => busSide(line, [], bay.at + d, bay.side);
         for (let d = -20; d <= 20; d += 2) {
+          // Where the road is wider than at the stop, its kerb lies further out as well.
+          if (lane(d) > lane(0) + 0.05) continue;
           expect(gap(d), `${line.name}: ${d} m from the stop`).toBeGreaterThan(0.3);
         }
         // The buses the other way do not care.

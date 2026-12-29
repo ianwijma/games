@@ -49,6 +49,7 @@ const LINES: Record<System, Colour[]> = {
     [104, 148, 206],
     [120, 176, 120],
   ],
+  train: [[226, 58, 78]],
 };
 /** The line to the next island has a colour of its own, the same on both sides of the water. */
 const STRAIT: Colour = [240, 240, 250];
@@ -194,7 +195,8 @@ export function transitSolids(
     const colour = lineColour(line, t.lines);
     if (line.system === "express") overStation(floors, o, colour, terrain);
     else if (line.system === "tram") tramStop(small, o, colour, terrain);
-    else entrances(small, o, colour);
+    // The stations of the railway are in `railway.ts`.
+    else if (line.system === "metro") entrances(small, o, colour);
   }
   for (const k of t.kerbs) {
     if (k.system !== "bus") continue;
@@ -385,6 +387,7 @@ export function transitGlows(t: Transit): Uint8Array<ArrayBuffer> {
     const line = t.lines[o.line] as TransitLine;
     if (line.system === "tram") light(o.x, o.y, WARM, 90, 26);
     if (line.system === "express") light(o.x, o.y, WARM, 90, 44);
+    if (line.system === "train") light(o.x, o.y, WARM, 100, 70);
     for (const w of o.ways) {
       if (w.kerb === undefined || w.kind === "crossing") continue;
       light(...onMap(o, w.from[0], w.from[1]), lineColour(line, t.lines), 120, 14);

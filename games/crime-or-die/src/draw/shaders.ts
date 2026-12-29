@@ -3,6 +3,7 @@
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */
 import { RAIL_GAP, STACK } from "../map/index";
+import { GRID, SWELLS } from "../play/sea";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
@@ -120,6 +121,11 @@ in float vAlpha;
 in float vDeep;
 in vec2 vLand;
 out vec4 colour;
+uniform float uWaves;           // 0: the water lies flat
+uniform vec4 uSwell[${SWELLS.length}];  // radians per metre along x and y, where it is now, and how high
+uniform sampler2D uShelter;     // where land keeps the waves away
+// How high the dunes are there, from 0 to 1.
+float mound(vec2 p) { return drift(p / 15.0, 61) * 0.72 + drift(p / 6.0, 62) * 0.28; }
 void main() {
   float alpha = vAlpha;
   vec3 base[${SURFACE_COLOURS.length}] = vec3[](${SURFACE_COLOURS.map((c) => `vec3(${c.map((v) => v.toFixed(3)).join(",")})`).join(",")});
@@ -134,6 +140,32 @@ void main() {
   if (s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.river}) {
     ivec2 wave = ivec2(floor(vPos / vec2(7.0, 2.0)));
     n = (hash(wave, 4) > 0.93 ? 0.35 : 0.0) * seen(2.0) + (hash(ivec2(floor(vPos / 60.0)), 5) - 0.5) * 0.10;
+    if (uWaves > 0.0) {
+      // The same waves as the boats sail on. One side of each catches the light, in steps, as everything here.
+      vec2 slope = vec2(0.0);
+      float high = 0.0;
+      for (int k = 0; k < ${SWELLS.length}; k++) {
+        vec4 w = uSwell[k];
+        if (w.w <= 0.0) continue;
+        float at = dot(w.xy, vPos) + w.z;
+        high += w.w * sin(at);
+        slope += w.w * w.xy * cos(at);
+      }
+      float open = texture(uShelter, (vPos / ${GRID.toFixed(1)} + 0.5) / 64.0).r * uWaves;
+      high *= open;
+      slope *= open;
+      float lit = clamp(dot(slope, vec2(0.62, 0.78)) * 2.1 + high * 0.45, -0.42, 0.6);
+      n += floor(lit * 12.0 + 0.5) / 12.0;
+      // White tops where one gets steep.
+      float steep = length(slope) - 0.12;
+      if (steep > 0.0 && high > 0.06 && hash(ivec2(floor(vPos * vec2(1.0, 2.0))), 68) < steep * 7.0) c = mix(c, vec3(0.55, 0.66, 0.8), 0.75);
+    }
+  } else if (s == ${S.wash}) {
+    // White water that falls apart in flecks.
+    float fleck = hash(ivec2(floor(vPos / 0.5)), 69) * 0.6 + hash(ivec2(floor(vPos / vec2(1.5, 1.0))), 70) * 0.4;
+    alpha = mix(vAlpha * 0.6, fleck < vAlpha * 1.05 ? 0.4 + 0.5 * vAlpha : 0.0, seen(0.5));
+  } else if (s == ${S.crest} || s == ${S.trough}) {
+    n = 0.0;
   } else if (s == ${S.park} || s == ${S.field} || s == ${S.lawn} || s == ${S.grass}) {
     // Tufts up close, and darker clumps so a park reads as trees from far away.
     n = n * 1.8 + (hash(ivec2(floor(vPos / 26.0)), 6) - 0.5) * (s == ${S.lawn} || s == ${S.grass} ? 0.10 : 0.34);
@@ -155,7 +187,27 @@ void main() {
     n += (ridge < 0.62 ? ridge * 0.34 : -0.24) * (gold ? 0.9 : 0.45) * (0.25 + 0.75 * seen(9.0));
     n += (mod(floor(vPos.y + 2.0 * sin(vPos.x * 0.15)), 3.0) < 1.0 ? -0.06 : 0.02) * seen(1.0);
     if (!gold) c = mix(c, vec3(0.50, 0.29, 0.16), smoothstep(0.1, 0.5, drift(vPos / 120.0, 58)));
-  } else if (s == ${S.meadow} || s == ${S.dirt}) {
+  } else if (s == ${S.marram}) {
+    // Dunes behind a beach: soft hills with a light and a dark side, and grass on their tops. See-through says how
+    // much of a dune it is already, and where that is little it falls apart in patches.
+    vec2 q = floor(vPos * 2.0) / 2.0;
+    float grown = smoothstep(0.1, 0.8, vAlpha);
+    float high = mound(q), lit = mound(q + vec2(0.9, 1.05)) - mound(q - vec2(0.9, 1.05));
+    n += floor(clamp(lit * 2.1, -0.34, 0.2) * 14.0 + 0.5) / 14.0 * grown;
+    n += (mod(floor((vPos.y + 1.5 * sin(vPos.x * 0.21)) / 0.75), 3.0) < 1.0 ? -0.05 : 0.02) * seen(0.75);
+    float blade = hash(ivec2(floor(vPos / vec2(0.25, 0.75))), 63);
+    float green = high + (hash(mid, 64) - 0.5) * 0.16 - mix(0.75, 0.47, grown);
+    if (green + (blade - 0.5) * 0.12 * seen(0.25) > 0.0) {
+      vec3 grass = mix(vec3(0.33, 0.36, 0.20), vec3(0.47, 0.44, 0.25), blade);
+      c = mix(c, grass, clamp(0.55 + green * 3.0, 0.0, 0.92));
+    }
+    alpha = drift(vPos / 3.5, 65) * 0.42 + hash(ivec2(floor(vPos * 2.0)), 67) * 0.16 < vAlpha * 1.6 ? 1.0 : 0.0;
+  } else if (s == ${S.rough}) {
+    // Long grass in loose patches. Its edge falls apart over the sand.
+    c = mix(c, vec3(0.37, 0.37, 0.21), smoothstep(0.42, 0.8, drift(vPos / 8.0, 66)));
+    n = n * 2.0 + (hash(ivec2(floor(vPos / vec2(0.25, 0.75))), 63) - 0.5) * 0.16 * seen(0.25);
+    alpha = drift(vPos / 4.0, 65) * 0.62 + hash(ivec2(floor(vPos * 2.0)), 67) * 0.36 < vAlpha ? 1.0 : 0.0;
+  } else if (s == ${S.meadow} || s == ${S.dirt} || (s >= ${S.trail} && s <= ${S.redrut})) {
     n *= 1.7;
   } else if (s == ${S.flowers}) {
     float bloom = hash(ivec2(floor(vPos / 0.75)), 8);
@@ -271,7 +323,7 @@ void main() {
   }
   c *= 1.0 + n;
   if (uWet.x + uWet.w > 0.01) {
-    bool water = s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.river} || s == ${S.foam} || s == ${S.puddle};
+    bool water = s == ${S.sea} || s == ${S.shallow} || s == ${S.basin} || s == ${S.river} || s == ${S.foam} || s == ${S.puddle} || s >= ${S.wash};
     bool road = s == ${S.asphalt} || s == ${S.lot} || s == ${S.taxi} || s == ${S.shoulder} || s == ${S.alley};
     bool paved = s == ${S.pavement} || s == ${S.plaza} || s == ${S.quay} || s == ${S.path} || s == ${S.concrete} || s == ${S.slope} || s == ${S.ramp} || s == ${S.yard} || s == ${S.court} || s == ${S.planks} || s == ${S.marking};
     c = outside(c, vPos, water ? 0 : road ? 1 : paved ? 2 : 3);
@@ -579,7 +631,17 @@ bool nearUnder() {
 }
 `;
 
-export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}
+/** Holes that somebody drove into the front of a building: see `play/bites.ts`. */
+export const MOST_BITES = 16;
+const BITES = `
+uniform highp int uBiteCount;
+uniform highp vec4 uBites[${MOST_BITES}];     // its middle, and the way in
+uniform highp vec3 uBiteSize[${MOST_BITES}];  // half of how deep and how wide it is, and how high
+`;
+
+export const BUILDING_VERTEX = `${COMMON}${BUILDING_INPUT}${BITES}
+out vec3 vWhere;     // on the map, and metres above the ground
+flat out int vBitten;
 out vec3 vAt;        // walls: metres along, metres up. Roofs: metres from the middle
 flat out vec3 vFace;
 flat out vec4 vSize; // width of this side, depth, height, how dark this side is
@@ -589,6 +651,11 @@ void main() {
   vGone = inHole(iPos.xy) ? uHoleSize.z : 0.0;
   vec2 l = aCorner.xy * iSize.xy;
   float z = heightOf();
+  vWhere = vec3(spot(), z);
+  vBitten = 0;
+  for (int i = 0; i < uBiteCount; i++) {
+    if (distance(uBites[i].xy, iPos.xy) < length(iSize.xy) * 0.5 + 4.0) vBitten = 1;
+  }
   bool side = abs(aFace.x) > 0.5;
   vFace = aFace;
   vMore = iMore;
@@ -607,9 +674,11 @@ void main() {
   if (elsewhere(under)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
-export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}
+export const BUILDING_FRAGMENT = `${LIGHT}${SHEER}${BITES}
 uniform float uLit;
 uniform sampler2D uLooks;  // a row per design: see looksTexture
+in vec3 vWhere;
+flat in int vBitten;
 in vec3 vAt;
 flat in vec3 vFace;
 flat in vec4 vSize;
@@ -623,6 +692,14 @@ void main() {
     int m = q.x ^ q.y;
     int order = ((m & 1) << 3) | ((q.y & 1) << 2) | (m & 2) | ((q.y & 2) >> 1);
     if (vGone * 16.5 > float(order) + 0.5) discard;
+  }
+  for (int i = 0; vBitten == 1 && i < uBiteCount; i++) {
+    vec2 q = vWhere.xy - uBites[i].xy;
+    vec2 way = uBites[i].zw;
+    vec2 d = abs(vec2(dot(q, way), q.y * way.x - q.x * way.y));
+    // With a ragged edge, in blocks of a third of a metre.
+    float rag = (hash(ivec2(floor(vWhere.xy * 3.0)), i) - 0.7) * 0.5;
+    if (d.x < uBiteSize[i].x + 0.03 + min(0.0, rag) && d.y < uBiteSize[i].y + rag && vWhere.z < uBiteSize[i].z) discard;
   }
   int code = int(vMore.z + 0.5);
   int look = code & 255;

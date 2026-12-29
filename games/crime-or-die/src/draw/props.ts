@@ -2,8 +2,23 @@
  * What every small thing on the map is made of: flat pictures, solid boxes, or both, and the light it
  * gives. A solid is described from its own place, looking along its own direction.
  */
-import { colourOf, type Rgb, TRUCKS, trafficIn, type Vehicle, vehicleOf } from "../drive/vehicles";
-import { type SpotName, THINGS, type ThingKind, ZONES, type ZoneName } from "../map/index";
+import {
+  colourOf,
+  mooredBy,
+  type Rgb,
+  TRUCKS,
+  trafficIn,
+  type Vehicle,
+  vehicleOf,
+} from "../drive/vehicles";
+import {
+  type Mooring,
+  type SpotName,
+  THINGS,
+  type ThingKind,
+  ZONES,
+  type ZoneName,
+} from "../map/index";
 import { kindFor, type Look, lookOf } from "../traffic/folk";
 import { figure } from "./folk";
 import {
@@ -29,8 +44,10 @@ import { HARBOUR } from "./props-harbour";
 import { LANDMARKS } from "./props-landmarks";
 import { NATURE } from "./props-nature";
 import { PLACES } from "./props-places";
+import { QUAYS } from "./props-quays";
 import { ROOFS, SHOPS } from "./props-shops";
-import { type Colour, PATTERN } from "./solids";
+import { drawOffRound } from "./rounds";
+import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 
 const COATS: Colour[] = [
@@ -91,11 +108,11 @@ export function parkedIn(zone: ZoneName, dice: number): { vehicle: Vehicle; colo
   const vehicle = trafficIn(zone, PARKS, 12, [again(dice, 1), again(dice, 3)]);
   return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
 }
-/** A parked vehicle: only its main boxes, because there are very many. */
+/** A parked vehicle: only its main boxes, because there are very many, unless somebody wants all of it. */
 const standing = (which: (dice: number) => { vehicle: Vehicle; colour: Rgb }): Prop => ({
-  solids: (s, dice) => {
+  solids: (s, dice, rich) => {
     const { vehicle, colour } = which(dice);
-    drawVehicle(s, vehicle, { colour, dice, plain: true });
+    drawVehicle(s, vehicle, { colour, dice, plain: !rich });
   },
 });
 const CARS_IN = ZONES.map((zone) => standing((dice) => parkedIn(zone, dice)));
@@ -104,6 +121,24 @@ const oneOf = (names: readonly string[]) =>
     const vehicle = vehicleOf(names[Math.floor(again(dice, 5) * names.length)] as string);
     return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
   });
+
+/** A boat at a pier: the same one that `play/nearby.ts` says somebody can take. */
+const MOORED: Prop = {
+  solids: (s, dice, rich) => {
+    const vehicle = vehicleOf(mooredBy(again(dice, 5)));
+    const colour = colourOf(vehicle, again(dice, 7));
+    drawVehicle(s, vehicle, { colour, dice, plain: !rich, moored: true });
+  },
+};
+
+/** One that follows from what is there: see `map/moorings.ts`. */
+export function drawMooring(s: Solids, { name, x, y, dx, dy, dice }: Mooring) {
+  const vehicle = vehicleOf(name);
+  // Those that others sail have a picture of their own.
+  if (drawOffRound(s.at(x, y, dx, dy), name, dice, 0, true)) return;
+  const colour = colourOf(vehicle, again(dice, 7));
+  drawVehicle(s.at(x, y, dx, dy), vehicle, { colour, dice, moored: true });
+}
 
 /** Somebody who stands on the pavement, as fits the zone. */
 export function standingIn(zone: ZoneName, dice: number): Look | null {
@@ -169,6 +204,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...LANDMARKS,
   ...PLACES,
   ...NATURE,
+  ...QUAYS,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,
@@ -379,7 +415,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
       }
     },
   },
-  boat: { sprites: [flat("boat", 7.6, 2.9, { height: 0.6, vary: 0.2, colours: CLOTH })] },
+  boat: MOORED,
   bollard: { sprites: [flat("bollard", 0.9, 0.9, { height: 0.6 })] },
   towel: { sprites: [flat("towel", 2.5, 1.3, { height: 0.05, vary: 0.08, colours: CLOTH })] },
   parasol: {

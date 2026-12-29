@@ -3,11 +3,12 @@
  * take, where to get on, change and get off, and how much time you have for that. It goes by the real
  * timetable. The map generator shows it, and the phone in the game can use it as it is.
  */
+import { along } from "./along";
 import { titleOf } from "./board";
 import type { Point } from "./extras";
 import { Ways } from "./network";
 import { holds, type Poly } from "./poly";
-import { along, facing, pieceOf, rideTime } from "./transit";
+import { facing, pieceOf, rideTime } from "./transit";
 import type { City, Island, TransitLine, TransitStop } from "./types";
 
 /** Metres per second on foot, from map.md section 9. */
@@ -17,7 +18,10 @@ const FAR = 1500;
 /** From one stop to another to change. */
 const CHANGE = 260;
 /** Seconds down or up the stairs of a station. For the metro: as far as the hall. */
-const STAIRS: Record<TransitStop["system"], number> = { metro: 8, express: 9, tram: 1, bus: 1 };
+const STAIRS: Record<TransitStop["system"], number> = {
+  ...{ metro: 8, express: 9, tram: 1, bus: 1 },
+  train: 8,
+};
 /** Seconds from there onto the vehicle, or off it. Every metro line lies on a floor of its own. */
 const boarding = ({ system, layer }: TransitLine): number =>
   system === "metro" ? 4 + 3 * layer : 1;
@@ -29,7 +33,10 @@ const HASSLE = 30;
 const MOST = 8;
 
 /** What the lines over the water are called on board, whichever way you go. */
-const ISLAND = ["Island bus", "Island line"] as const;
+const ISLAND: Partial<Record<TransitStop["system"], string>> = {
+  bus: "Island bus",
+  train: "Train",
+};
 
 /** Something you walk to: a stop with its best exit, or where you want to be. */
 export interface Place {
@@ -581,7 +588,7 @@ export class Trips {
         to: this.placeAt(off.island, off.stop, end, off),
         island: now.island,
         line: now.line,
-        title: line.to === undefined ? titleOf(line) : ISLAND[line.system === "bus" ? 0 : 1],
+        title: line.to === undefined ? titleOf(line) : (ISLAND[line.system] ?? "Island line"),
         towards,
         stops: ride.filter((n) => !n.off).length,
         // Depends on when you leave: see `leavingAt`.

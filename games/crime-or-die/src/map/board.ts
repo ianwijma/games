@@ -39,12 +39,14 @@ export interface Board {
 
 /** What a passenger calls a line. */
 export function titleOf({ system, name, to }: TransitLine): string {
+  // There is one railway, and the sign says where each train goes.
+  if (system === "train") return "Train";
   if (to !== undefined) return system === "bus" ? `Bus to ${to}` : `Line to ${to}`;
   return system === "bus" ? `Bus ${name}` : name;
 }
 
 /** Fast lines first. */
-const ORDER: System[] = ["metro", "express", "tram", "bus"];
+const ORDER: System[] = ["train", "metro", "express", "tram", "bus"];
 
 export function boardOf(t: Transit, stop: number): Board {
   const { name } = t.stops[stop] as TransitStop;

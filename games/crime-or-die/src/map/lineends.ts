@@ -25,7 +25,7 @@ const [LEGS, SLOPE] = [14, 2.6];
 /** A loop that is further than this from every block hangs over the water. */
 const STREET = 17;
 /** How long the switch is, and how far past the platform it starts. */
-const SWITCH = { metro: 45, express: 40, tram: 26 };
+const SWITCH = { metro: 45, express: 40, tram: 26, train: 70 };
 const PAST_PLATFORM = 8;
 
 const AIRPORT = ZONES.indexOf("airport");
@@ -132,7 +132,7 @@ export function layEnds(
     const stops = stationsOf(n);
     const end = (last: boolean): LineEnd => {
       if (last && line.to !== undefined) return { kind: "sea" };
-      if (system === "tram") return switchAt(line, last, long, stops);
+      if (system === "tram" || system === "train") return switchAt(line, last, long, stops);
       const i = last ? rails.length - RAIL_STRIDE : 0;
       const [high, apart] = [rails[i + 1] as number, rails[i + 2] as number];
       const [p, q] = last ? [path.length - 2, path.length - 4] : [0, 2];
@@ -202,7 +202,7 @@ function legsOf(
 
 /** The switch before the last station: where the tracks lie next to each other again. */
 function switchAt(line: TransitLine, last: boolean, long: number, stops: Station[]): LineEnd {
-  const system = line.system as "metro" | "express" | "tram";
+  const system = line.system as Exclude<TransitLine["system"], "bus">;
   const { rails } = line;
   const s = stops[last ? stops.length - 1 : 0];
   const at = s ? toPath(line.path, s.x, s.y).at : last ? long : 0;

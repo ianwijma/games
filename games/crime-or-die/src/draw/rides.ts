@@ -3,6 +3,7 @@ import {
   type Bridge,
   boardOf,
   type City,
+  COACH,
   DRIVE,
   floorOfLine,
   heightAt,
@@ -17,11 +18,12 @@ import {
   type TransitLine,
   titleOf,
 } from "../map/index";
-import type { Departure, Standing, Vehicles } from "../play/travel";
+import type { Departure, Passing, Standing, Vehicles } from "../play/travel";
 import type { Flow, Service as StreetLine } from "../traffic/flow";
 import type { Bounds } from "./gl";
 import { overBridge, Round } from "./overbridge";
-import { DARK, PAPER } from "./palette";
+import { DARK } from "./palette";
+import { coach, SUNK } from "./railway";
 import { type Halt, type Leg, legsOf } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { lineColour } from "./transit";
@@ -35,13 +37,14 @@ const CARS: Record<
   express: { cars: 4, long: 16, wide: 2.8, floor: 0.3, high: 3.4 },
   metro: { cars: 5, long: 17, wide: 2.8, floor: 0.4, high: 3.2 },
   bus: { cars: 1, long: 12, wide: 2.55, floor: 0.3, high: 2.9 },
+  train: { cars: 4, ...COACH },
 };
 
 /**
  * On the street it can go this much faster than its timetable says. So who waited for a red light or a
  * queue is back on time at one of the next stops.
  */
-const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.45 };
+const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.45, train: 1 };
 
 /** Seconds before its time that one already stands at a stop, at most. */
 const ARRIVES = 1;
@@ -150,6 +153,14 @@ function planOf(t: Transit, line: TransitLine): Plan | null {
   });
   return { line, legs, phases, calls, own: time };
 }
+/**
+ * Whether it stands on the track of those that come in, while it goes back already. At the end of a line with a switch it
+ * leaves from the platform where it came in: the switch lies past it.
+ */
+function isBack({ ends, stops }: TransitLine, { stop, way }: Pick<Call, "stop" | "way">): boolean {
+  const [end, last] = way > 0 ? [ends[0], 0] : [ends[1], stops.length - 1];
+  return end.kind === "switch" && stop === last;
+}
 /** Where a line stops being on this island: in the middle of the sea, or of a bridge. */
 const farEnd = (line: TransitLine) => line.path.slice(-2) as unknown as [number, number];
 
@@ -157,6 +168,8 @@ const farEnd = (line: TransitLine) => line.path.slice(-2) as unknown as [number,
 export class Rides implements Timetable, Vehicles {
   private readonly services: Service[] = [];
   private readonly out = new Solids();
+  /** Trains down in the cutting of the railway. */
+  private readonly low = new Solids();
   private islands = 0;
   /** Per island: what every stop is called. */
   private names: string[][] = [];
@@ -328,6 +341,15 @@ export class Rides implements Timetable, Vehicles {
     if (real) return real.half === s ? [s.legs[real.leg] as Leg, real.at] : null;
     return this.planned(s, number, now);
   }
+  /** The same for who looks at it, or wants to get on: where the traffic drives for real, the timetable says nothing. */
+  private shown(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
+    const on = this.state(s, number, now);
+    const { system } = s.line;
+    if (!on || !this.live || (system !== "tram" && system !== "bus")) return on;
+    if (this.real(s, number, now)) return on;
+    const spot = this.spot(s, ...on);
+    return spot && this.live.covers(spot[0], spot[1], now) ? null : on;
+  }
 
   private planned(s: Service, number: number, now: number): [leg: Leg, at: number] | null {
     const time = this.timeOf(s, number, now);
@@ -372,10 +394,11 @@ export class Rides implements Timetable, Vehicles {
   /** Every tram, train and bus on the screen, of the floors you ask for. `now` in seconds. */
   at(now: number, view: Bounds, wanted: (floor: number) => boolean): Uint8Array<ArrayBuffer> {
     this.out.out.clear();
+    this.low.out.clear();
     for (const s of this.services) {
       if (!wanted(s.floor)) continue;
       for (let k = 0; k < s.count; k++) {
-        const [leg, at] = this.state(s, k, now) ?? [];
+        const [leg, at] = this.shown(s, k, now) ?? [];
         if (!leg || at === undefined) continue;
         const middle = this.spot(s, leg, at);
         if (!middle) continue;
@@ -385,6 +408,10 @@ export class Rides implements Timetable, Vehicles {
       }
     }
     return this.out.out.done();
+  }
+  /** What of that lies below the street, in the cutting of the railway. */
+  below(): Uint8Array<ArrayBuffer> {
+    return this.low.out.done();
   }
 
   /** Where one is now, to keep the camera on it. */
@@ -417,7 +444,7 @@ export class Rides implements Timetable, Vehicles {
       if (!isSeen(s.floor, floor)) return;
       const { cars, long } = CARS[s.line.system];
       for (let number = 0; number < s.count; number++) {
-        const [leg, at] = this.state(s, number, now) ?? [];
+        const [leg, at] = this.shown(s, number, now) ?? [];
         if (!leg || at === undefined) continue;
         for (let k = 0; k < cars; k++) {
           const spot = this.spot(s, leg, at + (k - (cars - 1) / 2) * long);
@@ -441,12 +468,13 @@ export class Rides implements Timetable, Vehicles {
     return this.names[s.island]?.[last] ?? "";
   }
 
-  /** Whether it drives this way while it stands at a stop, so its doors are on that side of the road. */
+  /** Whether it stands on the side of who drives this way, so its doors are on that side of the road. */
   private drives(s: Service, c: Call, [dx, dy]: readonly [number, number]): boolean {
     const leg = s.legs[c.leg] as Leg;
     const [p, q] = [this.spot(s, leg, c.at - 1), this.spot(s, leg, c.at + 1)];
     if (!p || !q) return true;
-    return (q[0] - p[0]) * dx + (q[1] - p[1]) * dy > 0;
+    const ahead = (q[0] - p[0]) * dx + (q[1] - p[1]) * dy > 0;
+    return isBack(s.line, c) ? !ahead : ahead;
   }
 
   /** What the stops after a call are called, until the end of the line. */
@@ -550,7 +578,8 @@ export class Rides implements Timetable, Vehicles {
     const here = last && this.names[s.island]?.[s.line.stops[last.stop] as number];
     const ends = last && last.way > 0 && last.stop === s.line.stops.length - 1 && !s.other;
     if (last && (ends || towards === here)) towards = this.endOf(s, last.way > 0 ? -1 : 1);
-    return { id, title: titleOf(s.line), towards, system, island: s.island, line: s.index };
+    const back = last !== undefined && isBack(s.line, last);
+    return { id, title: titleOf(s.line), towards, system, island: s.island, line: s.index, back };
   }
 
   stands(id: RideId, now: number): Standing | null {
@@ -578,7 +607,7 @@ export class Rides implements Timetable, Vehicles {
       if (!systems.includes(system)) continue;
       const { cars, long, wide } = CARS[system];
       for (let number = 0; number < s.count; number++) {
-        const [leg, at] = this.state(s, number, now) ?? [];
+        const [leg, at] = this.shown(s, number, now) ?? [];
         if (!leg || at === undefined) continue;
         const middle = this.spot(s, leg, at);
         if (!middle || Math.hypot(middle[0] - x, middle[1] - y) > (cars * long) / 2 + reach)
@@ -597,7 +626,61 @@ export class Rides implements Timetable, Vehicles {
     return best;
   }
 
-  over(x: number, y: number, now: number, system: System): { vx: number; vy: number } | null {
+  /** Metres per second, while it is at this spot of its way. */
+  private speed(s: Service, number: number, now: number, leg: Leg, at: number): number {
+    const [before, was] = this.state(s, number, now - 0.1) ?? [];
+    return before === leg && was !== undefined ? (at - was) / 0.1 : 0;
+  }
+
+  passing(
+    x: number,
+    y: number,
+    reach: number,
+    now: number,
+    systems: readonly System[],
+  ): Passing | null {
+    let [best, least] = [null as Passing | null, reach];
+    for (const [service, s] of this.services.entries()) {
+      const { system } = s.line;
+      if (!systems.includes(system)) continue;
+      const { cars, long } = CARS[system];
+      const half = (cars * long) / 2;
+      for (let number = 0; number < s.count; number++) {
+        const [leg, at] = this.state(s, number, now) ?? [];
+        const middle = leg && at !== undefined ? this.spot(s, leg, at) : null;
+        if (!leg || at === undefined || !middle) continue;
+        if (Math.hypot(middle[0] - x, middle[1] - y) > half + least) continue;
+        for (let k = -half; k <= half; k += long / 4) {
+          const p = this.spot(s, leg, at + k);
+          const far = p ? Math.hypot(p[0] - x, p[1] - y) : least;
+          if (!p || far >= least) continue;
+          least = far;
+          const v = this.speed(s, number, now, leg, at);
+          best = { id: { service, number }, x: p[0], y: p[1], v };
+        }
+      }
+    }
+    return best;
+  }
+
+  nears(id: RideId, x: number, y: number, now: number, most: number): number | null {
+    const s = this.services[id.service];
+    const [leg, at] = (s && this.state(s, id.number, now)) ?? [];
+    if (!s || !leg || at === undefined) return null;
+    const { cars, long, wide } = CARS[s.line.system];
+    for (let ahead = 0; ahead <= most; ahead += 3) {
+      const p = this.spot(s, leg, at + (cars * long) / 2 + ahead);
+      if (p && Math.hypot(p[0] - x, p[1] - y) < wide / 2 + 1.5) return ahead;
+    }
+    return null;
+  }
+
+  over(
+    x: number,
+    y: number,
+    now: number,
+    system: System,
+  ): { vx: number; vy: number; high: number } | null {
     const { cars, long, wide } = CARS[system];
     const half = (cars * long) / 2;
     for (const s of this.services) {
@@ -611,10 +694,10 @@ export class Rides implements Timetable, Vehicles {
           const p = this.spot(s, leg, at + k);
           if (!p || Math.hypot(p[0] - x, p[1] - y) > wide / 2 + 0.3) continue;
           const q = this.spot(s, leg, at + k + 0.5) ?? p;
-          const [bleg, bat] = this.state(s, number, now - 0.1) ?? [];
-          const v = bleg === leg && bat !== undefined ? (at - bat) / 0.1 : 0;
+          const v = this.speed(s, number, now, leg, at);
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-          return { vx: ((q[0] - p[0]) / len) * v, vy: ((q[1] - p[1]) / len) * v };
+          const [ux, uy] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+          return { vx: ux * v, vy: uy * v, high: p[2] };
         }
       }
     }
@@ -661,13 +744,11 @@ export class Rides implements Timetable, Vehicles {
       const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
       const len = Math.hypot(dx, dy) || 1;
       const m = this.lift(s, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]);
-      const o = this.out.at(m.x, m.y, dx / len, dy / len, m.high + floor);
+      const list = s.line.system === "train" && m.high < SUNK ? this.low : this.out;
+      const o = list.at(m.x, m.y, dx / len, dy / len, m.high + floor);
       const half = long / 2 - 0.25;
       const w = wide / 2;
-      o.box([-half, half], [-w, w], [0, high - 0.4], s.colour, PATTERN.windows);
-      // Mostly seen from above, so the roof has the colour of the line too.
-      o.box([-half + 0.2, half - 0.2], [-w + 0.12, w - 0.12], [high - 0.4, high - 0.1], s.colour);
-      o.box([-half * 0.5, half * 0.3], [-w * 0.45, w * 0.45], [high - 0.1, high + 0.2], PAPER);
+      coach(o, high, [-half, half], [-w, w], s.colour);
       if (k < cars - 1) continue;
       o.box([half - 1.2, half + 0.05], [-w + 0.1, w - 0.1], [1.1, high - 0.6], DARK);
       for (const c of [-w + 0.4, w - 0.4]) {

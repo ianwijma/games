@@ -4,11 +4,13 @@
  */
 import { GameError } from "@games/game";
 import { defineHostTools } from "@games/realtime";
+import { MOST_HEAT } from "../play/law";
+import { isBag } from "../room/checks";
 import { hourAt, type LiveCity } from "../room/city";
 import type { Head, Scratch } from "../room/game";
-import { isBag } from "../room/saved";
+import { bank } from "../room/run";
 import type { TownEvent } from "../room/wire";
-import { CARS, MOST_CASH, SKIES } from "./lists";
+import { CARS, LEFTS, MOST_CASH, SKIES } from "./lists";
 
 /** Metres from the middle of somebody to the middle of the car they get. */
 const BESIDE = 3.2;
@@ -31,6 +33,45 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
         }
         v.earned(n);
         return { note: `${who} gave themselves $${n.toLocaleString("en")}` };
+      }
+      case "heat": {
+        const { police } = city.town;
+        if (police.strength === "off") throw new GameError("There are no police in this world");
+        const more = Math.min(MOST_HEAT, police.fileOf(v).heat + 1);
+        police.accuse(v, more);
+        return { note: `${who} gave themselves heat ${more}` };
+      }
+      case "calm": {
+        city.town.police.forgives(v);
+        return { note: `${who} paid off the police` };
+      }
+      case "call": {
+        if (city.town.police.strength === "off") {
+          throw new GameError("There are no police in this world");
+        }
+        city.town.police.reported(v.hero, false);
+        return { note: `${who} called the police themselves` };
+      }
+      case "bank":
+      case "left": {
+        const { run } = head;
+        if (run?.phase !== "day") throw new GameError("There is no day with a quota now");
+        if (id === "bank") {
+          const { n } = args;
+          if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MOST_CASH) {
+            throw new GameError("That is no amount of money");
+          }
+          v.earned(n);
+          // All they had on them goes along, as at a teller.
+          ctx.emit({ k: "banked", by: actor, much: bank(run, { has: v }) });
+          ctx.emit({ k: "run", run });
+          return { note: `${who} did not even go to the bank` };
+        }
+        const left = LEFTS.find((l) => l.value === args.left);
+        if (!left) throw new GameError("There is no such time");
+        run.until = city.time + Number(left.value);
+        ctx.emit({ k: "run", run });
+        return { note: `${who} turned the clock: ${left.label}` };
       }
       case "hour": {
         const hour = Number(args.hour);
@@ -58,7 +99,8 @@ export const tools = defineHostTools<Head, TownEvent, Scratch>({
         const spot = [x - dy * off, y + dx * off] as const;
         const paint = kind.colours[0]?.[0] ?? [200, 200, 200];
         const car = city.town.free(kind, paint, 0.5, ...spot, Math.atan2(dy, dx));
-        Object.assign(car, { driven: false, h: hero.h });
+        // It is theirs, also when it is a police car or a tank.
+        Object.assign(car, { driven: false, h: hero.h, by: v });
         return { note: `${who} got a ${kind.label} out of thin air` };
       }
       default:

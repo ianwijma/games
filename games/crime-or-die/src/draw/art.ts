@@ -1119,6 +1119,21 @@ const SURFACES = {
   scrub: [0.33, 0.31, 0.19],
   dunes: [0.54, 0.43, 0.28],
   redsand: [0.46, 0.2, 0.11],
+  // A dirt road, and what the wheels leave in it. In a desert it has the colour of the sand there.
+  trail: [0.37, 0.32, 0.25],
+  rut: [0.325, 0.275, 0.21],
+  sandtrail: [0.47, 0.36, 0.22],
+  sandrut: [0.4, 0.3, 0.18],
+  redtrail: [0.37, 0.15, 0.085],
+  redrut: [0.3, 0.115, 0.065],
+  // Dunes behind a beach. They have the colour of its sand, so nobody sees where they begin.
+  marram: [0.6, 0.5, 0.36],
+  // Grass that nobody mows, behind a wild beach.
+  rough: [0.25, 0.32, 0.19],
+  // What a boat leaves behind on the water: white water, the light top of a wave, and the dark side of it.
+  wash: [0.6, 0.7, 0.82],
+  crest: [0.42, 0.56, 0.74],
+  trough: [0.025, 0.045, 0.13],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -1211,6 +1226,8 @@ export const PATH_SURFACE = surfaces(
   "pit",
   "pitwall",
   "fence",
+  "ballast",
+  "wall",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */

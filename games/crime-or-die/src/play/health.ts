@@ -7,8 +7,10 @@
 export const FULL = 100;
 /** Seconds a friend has to help them up, how long that takes, and how much health they get up with. */
 export const [HELP_WINDOW, HELP_TIME, HELPED] = [45, 3, 40];
-/** Seconds between giving up and waking up in the hospital. */
-export const HOSPITAL = 5;
+/** Seconds between giving up and waking up in the hospital. For the last ones it is black, with the bill on it (row 413). */
+export const [HOSPITAL, BLACK] = [5.5, 4] as const;
+/** What it costs to be patched up there, and how many seconds they lie in a bed for it (row 309). */
+export const [PATCH_PRICE, PATCH_TIME] = [40, 10];
 /** Seconds without a scratch before it gets better by itself, how much a second, and up to how much. */
 const [CALM, MENDS, MENDS_TO] = [8, 5, 50];
 /** Health a second for who burns. */
@@ -68,6 +70,11 @@ export class Health {
   /** What it was the last time they got hurt, for who shows it: a number that only grows. */
   blows = 0;
   private calm = Number.POSITIVE_INFINITY;
+  /** So many times as much as others they can take, and their vest too: see `upgrades.ts`. */
+  tough = 1;
+  thick = 1;
+  /** What never runs out. Only a cheat sets it: see `designer/cheats.tsx`. */
+  readonly endless = { health: false, armour: false };
 
   /** Something hurts them. True when that was the last bit. */
   hurt(much: number): boolean {
@@ -75,9 +82,11 @@ export class Health {
     this.calm = 0;
     if (much >= 1) this.blows++;
     // Armour goes first.
-    const caught = Math.min(this.armour, much);
+    const caught = Math.min(this.armour, much / this.thick);
     this.armour -= caught;
-    this.health = Math.max(0, this.health - (much - caught));
+    this.health = Math.max(0, this.health - (much - caught * this.thick) / this.tough);
+    if (this.endless.armour) this.armour = FULL;
+    if (this.endless.health) this.health = FULL;
     return this.health <= 0;
   }
   /** Better, but never more than whole. False when they were whole already. */
@@ -99,9 +108,10 @@ export class Health {
   drop(left = HELP_WINDOW) {
     Object.assign(this, { health: 0, condition: "down", left });
   }
-  /** Nobody came, or they did not want to wait. */
-  leave() {
-    Object.assign(this, { health: 0, condition: "gone", left: HOSPITAL });
+  /** Nobody came, or they did not want to wait. `well`: nothing is wrong with them, they were caught. */
+  leave(well = false) {
+    const health = well ? this.health : 0;
+    Object.assign(this, { health, condition: "gone", left: HOSPITAL });
   }
   /** Somebody helped them up. */
   rise() {
@@ -109,7 +119,8 @@ export class Health {
   }
   /** They wake up in the hospital, as good as new. */
   wake() {
-    Object.assign(this, { health: FULL, armour: 0, condition: "up", left: 0 });
+    const armour = this.endless.armour ? FULL : 0;
+    Object.assign(this, { health: FULL, armour, condition: "up", left: 0 });
     this.calm = Number.POSITIVE_INFINITY;
   }
 
@@ -139,10 +150,14 @@ export interface Friend {
   shop: number;
   /** "down" when they need help: see `PoseState`. */
   state: string;
+  /** They have cash on them. */
+  cash?: boolean;
   /** Which way they look, and how fast they go over the ground: for their ragdoll. */
   dir?: number;
   vx?: number;
   vy?: number;
+  /** Metres per second, for their steps. */
+  v?: number;
 }
 /** Metres from somebody who needs help to who can give it. */
 export const BESIDE = 1.8;

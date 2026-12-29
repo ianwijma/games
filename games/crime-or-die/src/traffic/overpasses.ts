@@ -2,9 +2,25 @@
  * The highways on legs as something you can stand on, bump into and fall off. Everything is cut into
  * short straight pieces, sorted into squares.
  */
-import { type City, Highline, RAMP_HALF } from "../map/index";
+import {
+  type City,
+  Highline,
+  inCutting,
+  LEG_STRIDE,
+  onMap,
+  pointAt,
+  RAIL_STRIDE,
+  RAMP_HALF,
+  SEA_BRIDGE,
+  type Span,
+  type Transit,
+} from "../map/index";
 import type { Surface } from "./hollows";
 
+/** The bridge of the railway begins where its rails lie this high, and its deck is never lower than that. */
+const [ENDS, LEAST] = [-0.45, 0.12];
+/** Metres that it lies over the end of the cutting. */
+const OVER = 4;
 /** So many metres from where a ramp begins there is no wall between it and the deck. */
 const OPENING = 27;
 /** The underside of the deck, and from this height a car fits below it. */
@@ -83,6 +99,76 @@ export class Overpasses {
           ];
           this.stand({ x, y, dir: Math.atan2(dy, dx), long: 1.8, wide: 1.5, h: 0 });
         }
+      }
+    }
+    for (const { transit } of city.islands) this.railway(transit);
+  }
+
+  /** The railway: its bridge over the sea, the decks of its stations, and the platforms down in its cutting. */
+  private railway({ lines, stations }: Transit) {
+    for (const { system, path, rails, legs = new Float32Array(0) } of lines) {
+      if (system !== "train") continue;
+      const points: number[] = [];
+      const add = (d: number, high: number) => {
+        const [x, y] = pointAt(path, d);
+        points.push(x, y, Math.max(LEAST, high));
+      };
+      for (let i = RAIL_STRIDE; i < rails.length; i += RAIL_STRIDE) {
+        const [d, high] = [rails[i] as number, rails[i + 1] as number];
+        if (high < ENDS) continue;
+        if (points.length === 0) {
+          // It begins where the cutting ends, between two spots of the rails, and a bit over it.
+          const before = i - RAIL_STRIDE;
+          const [d0, low] = [rails[before] as number, rails[before + 1] as number];
+          const begins = d0 + ((ENDS - low) / (high - low || 1)) * (d - d0) - OVER;
+          add(begins, ENDS);
+        }
+        add(d, high);
+      }
+      const deck = new Highline(Float32Array.from(points));
+      const steps = Math.max(2, Math.round(deck.long / 8));
+      for (let k = 0; k < steps; k++) {
+        const [a, b] = [(deck.long * k) / steps, (deck.long * (k + 1)) / steps];
+        this.lay(deck, a, b, SEA_BRIDGE);
+        for (const side of [1, -1]) this.wall(deck, a, b, side * SEA_BRIDGE, true, true);
+      }
+      for (let i = 0; i < legs.length; i += LEG_STRIDE) {
+        const [x, y, dx, dy] = legs.subarray(i, i + 4) as unknown as [
+          number,
+          number,
+          number,
+          number,
+        ];
+        // Where the bridge is low, its sides stop who comes by water. A pier would stop who walks on it.
+        const high = this.surfaces(x, y).reduce((z, s) => Math.max(z, s.z), 0);
+        if (high < FITS) continue;
+        this.stand({ x, y, dir: Math.atan2(dy, dx), long: 2.4, wide: SEA_BRIDGE * 2, h: 0 });
+      }
+    }
+    for (const s of stations) {
+      if (!inCutting(s)) continue;
+      /** Something to drive into down there. In pieces, because a wall is looked up by its middle. */
+      const block = (a: Span, b: Span) => {
+        const long = a[1] - a[0];
+        const parts = Math.ceil(long / 8);
+        for (let k = 0; k < parts; k++) {
+          const [x, y] = onMap(s, a[0] + (long * (k + 0.5)) / parts, (b[0] + b[1]) / 2);
+          const box = { long: long / parts, wide: b[1] - b[0], dir: Math.atan2(s.dy, s.dx) };
+          this.stand({ x, y, ...box, h: s.rails });
+        }
+      };
+      for (const { kind, a, b } of s.things) if (kind === "coach" || kind === "wagon") block(a, b);
+      for (const { kind, a, b } of s.floors) {
+        const [long, wide] = [a[1] - a[0], b[1] - b[0]];
+        if (kind === "platform") {
+          block(a, b);
+          continue;
+        }
+        // From the one side of the cutting to the other, and a bit onto the street.
+        const [x, y] = onMap(s, (a[0] + a[1]) / 2, b[0] - 3);
+        const slab = { x, y, dx: -s.dy, dy: s.dx, long: wide + 6, half: long / 2, z0: 0, z1: 0 };
+        const [mx, my] = onMap(s, (a[0] + a[1]) / 2, (b[0] + b[1]) / 2);
+        this.add(this.slabs, mx, my, wide / 2 + long / 2 + 4, slab);
       }
     }
   }

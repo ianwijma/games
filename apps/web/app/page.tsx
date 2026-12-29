@@ -1,6 +1,9 @@
 import Link from "next/link";
-import { catalog } from "../src/catalog";
+import { catalog, isBeta } from "../src/catalog";
+import { solo } from "../src/solo";
 import { Cover } from "./Cover";
+
+const shelf = [...solo, ...catalog];
 
 export default function Home() {
   return (
@@ -11,10 +14,11 @@ export default function Home() {
       </div>
       <div className="felt-label">On the table</div>
       <ul className="shelf">
-        {catalog.map((game) => (
+        {shelf.map((game) => (
           <li key={game.slug}>
             <Link href={`/${game.slug}/`} className="box">
               <Cover slug={game.slug} />
+              {isBeta(game) && <span className="beta">Beta</span>}
               <div className="info">
                 <h2>{game.title}</h2>
                 <p>{game.description}</p>

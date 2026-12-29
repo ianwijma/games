@@ -4,8 +4,10 @@
  * That second one runs on the owner's device, so everybody agrees on which side of a wall they end up.
  */
 import { type Box, inBox } from "../drive/car";
-import type { Inside } from "../shops/inside";
+import { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
+import type { Company } from "./company";
+import { Concourse } from "./concourse";
 import { APART } from "./height";
 import { boxOfKerb, type Nearby } from "./nearby";
 import { CAR, THING, WALL } from "./ragdoll";
@@ -81,9 +83,14 @@ export function solidsNear(
 
 /** Metres high in a shop: a counter, and everything else that stands there. */
 const [COUNTER, SHELF] = [1.05, 1.3];
-/** The same in a shop, a mall or a hotel. The walls of the building do not count there: everybody is in them. */
+/** The same in a shop or a station, for somebody whose floor lies `h` metres above the street. */
+export function solidsOf(place: Company, x: number, y: number, h: number, reach: number): Solid[] {
+  if (place instanceof Inside) return solidsIn(place, x, y, reach);
+  return place instanceof Concourse ? place.solids(x, y, h, reach) : [];
+}
+/** In a shop, a mall or a hotel. The walls of the building do not count there: everybody is in them. */
 export function solidsIn(inside: Inside, x: number, y: number, reach: number): Solid[] {
-  const { room, unit } = inside;
+  const { unit } = inside;
   const { a, b } = inside.toRoom(x, y);
   const dir = Math.atan2(unit.uy, unit.ux);
   const out: Solid[] = [];
@@ -94,13 +101,12 @@ export function solidsIn(inside: Inside, x: number, y: number, reach: number): S
     const box = { ...BLANK, x: mx, y: my, dir, long: a1 - a0, wide: b1 - b0 };
     out.push({ box, what, low: -SKY, top });
   };
-  for (const w of room.walls) if (!inside.isBroken(w)) put(w, WALL, SKY);
-  for (const w of room.halls?.dark ?? []) put(w, WALL, SKY);
-  for (const l of room.halls?.locks ?? []) if (!inside.isOpen(l)) put(l, WALL, SKY);
-  for (const c of room.counters) put(c, THING, COUNTER);
-  for (const c of room.belt?.cells ?? []) put(c, THING, COUNTER);
-  // Of a table with chairs only the table is in the way, as in `Inside.push`.
-  for (const t of room.things) put(t, THING, SHELF, t.thing === "cafe" ? 0.5 : 0.06);
+  for (const w of inside.shut) put(w, WALL, SKY);
+  for (const p of inside.pieces) {
+    if (p.lock && inside.isOpen(p.lock)) continue;
+    if (p.wall || p.lock) put(p, WALL, SKY);
+    else put(p, THING, p.high <= COUNTER ? COUNTER : SHELF, p.less);
+  }
   return out;
 }
 

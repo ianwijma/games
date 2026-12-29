@@ -28,6 +28,8 @@ export const SAVE_LIMITS = {
   /** `kept` keys and the JSON size of the whole record. */
   keptKeys: 1000,
   keptBytes: 16 * 1024 * 1024,
+  /** The JSON size of `setup`, in characters. */
+  setupChars: 64 * 1024,
   /** Entries of `meta.players` and of `run.acts`. */
   players: 64,
   acts: 256,
@@ -62,9 +64,12 @@ export interface SavePlayer {
 
 /** The list columns of a save: what the Continue list shows without unpacking `data`. */
 export interface SaveMeta {
+  /** 0 for a game without days: the list then leaves it out. */
   day: number;
   money: number;
   players: SavePlayer[];
+  /** Which mode it is in, for a game with more than one: a few words, as the list shows them. */
+  mode?: string;
 }
 
 export interface SaveEnvelope {
@@ -93,6 +98,13 @@ export interface SaveEnvelope {
   data: Json;
   /** The owner page's host store at the capture; absent for games that never keep. */
   kept?: Record<string, Json>;
+  /**
+   * What the world was made with: the settings of the room when it began, such as the seed, the map and
+   * the rules (decision 299 of Crime or Die). The lobby shows them. Absent in saves of before that.
+   */
+  setup?: Json;
+  /** Nobody played in it yet: `data` is null, and its first round starts from `setup`. */
+  unplayed?: true;
 }
 
 /** What a hook learns about the save it works on. */
@@ -255,8 +267,9 @@ function readRun(raw: unknown): SaveRun | null {
 /** Checks the list columns; returns a copy with only the known fields, or null. */
 export function readMeta(raw: unknown): SaveMeta | null {
   if (!isPlain(raw)) return null;
-  const { day, money, players } = raw;
+  const { day, money, players, mode } = raw;
   if (!isInt(day, 0) || typeof money !== "number" || !Number.isFinite(money)) return null;
+  if (mode !== undefined && !isStr(mode, 1, 24)) return null;
   if (!Array.isArray(players) || players.length > SAVE_LIMITS.players) return null;
   const list: SavePlayer[] = [];
   for (const p of players) {
@@ -264,7 +277,7 @@ export function readMeta(raw: unknown): SaveMeta | null {
     if (p.device !== undefined && !isStr(p.device, 1, 64)) return null;
     list.push({ id: p.id, name: p.name, ...(p.device !== undefined && { device: p.device }) });
   }
-  return { day, money, players: list };
+  return { day, money, players: list, ...(mode !== undefined && { mode }) };
 }
 
 /**
@@ -314,6 +327,14 @@ export function validateEnvelope(
     if (JSON.stringify(e.kept).length > SAVE_LIMITS.keptBytes) return fail("invalid");
     kept = e.kept as Record<string, Json>;
   }
+  const { setup, unplayed } = e as { setup?: Json; unplayed?: unknown };
+  if (setup !== undefined && JSON.stringify(setup).length > SAVE_LIMITS.setupChars) {
+    return fail("invalid");
+  }
+  // A world nobody played in has no state, and it cannot be over.
+  if (unplayed !== undefined && (unplayed !== true || e.data !== null || e.ended)) {
+    return fail("invalid");
+  }
   return {
     ok: true,
     envelope: {
@@ -332,6 +353,8 @@ export function validateEnvelope(
       meta,
       data: e.data as Json,
       ...(kept !== undefined && { kept }),
+      ...(setup !== undefined && { setup }),
+      ...(unplayed === true && { unplayed }),
     },
   };
 }
@@ -344,6 +367,7 @@ export interface LoadedSave<State> {
   envelope: SaveEnvelope;
   /** `envelope.data` migrated to the build's version. */
   data: Json;
+  /** Null for a world nobody played in (`envelope.unplayed`): it has none yet. */
   state: State;
   /** Recomputed from `state`; the one to store and show. */
   meta: SaveMeta;
@@ -376,6 +400,9 @@ export function loadSave<State>(
     saves.supportsGenerator?.(envelope.generatorVersion) === false
   ) {
     return fail("incompatible");
+  }
+  if (envelope.unplayed) {
+    return { ok: true, envelope, data: null, state: null as State, meta: noMeta() };
   }
   try {
     let data = structuredClone(envelope.data);
@@ -421,6 +448,35 @@ export interface CaptureInput<State> {
   run: SaveRun;
   state: State;
   kept?: Record<string, Json>;
+  setup?: Json;
+}
+
+const noMeta = (): SaveMeta => ({ day: 0, money: 0, players: [] });
+
+/** The envelope of a world that was made, and that nobody played in yet: its name and its settings. */
+export function createUnplayed(
+  game: Pick<SaveGame<unknown>, "id" | "version">,
+  input: Pick<
+    CaptureInput<unknown>,
+    "worldId" | "name" | "createdAt" | "savedAt" | "revision" | "generatorVersion"
+  > & { setup: Json },
+): SaveEnvelope {
+  const { name, setup, generatorVersion, ...own } = input;
+  return {
+    format: SAVE_FORMAT,
+    gameId: game.id,
+    gameVersion: game.version,
+    ...own,
+    name: name.trim(),
+    ...(generatorVersion !== undefined && { generatorVersion }),
+    kind: "leave",
+    ended: false,
+    run: { rng: 0, tick: 0, round: 0, acts: {} },
+    meta: noMeta(),
+    data: null,
+    setup: structuredClone(setup),
+    unplayed: true,
+  };
 }
 
 /**
@@ -448,5 +504,6 @@ export function createEnvelope<State>(
     meta: structuredClone(game.saves.meta(input.state)),
     data: structuredClone(game.saves.toSave(input.state)),
     ...(input.kept !== undefined && { kept: structuredClone(input.kept) }),
+    ...(input.setup !== undefined && { setup: structuredClone(input.setup) }),
   };
 }
