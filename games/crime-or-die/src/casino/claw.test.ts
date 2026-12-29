@@ -46,7 +46,7 @@ describe("what the owner's device believes", () => {
     c.ask(0, OUT + nr, 0, RICH);
     c.ask(0, OUT + nr, 0, RICH);
     expect(c.step(0)).toEqual([{ seat: 0, much: 0, bet: 5, prize }]);
-    expect(c.view(0)).toMatchObject({ out: 1, got: [[prize, false]] });
+    expect(c.view(0)).toMatchObject({ out: 1, got: [[prize, null]] });
     expect(c.view(0).lies.some((l) => l[0] === nr)).toBe(false);
     // Another play, and what came out before is no news any more.
     pays(c);
@@ -59,12 +59,48 @@ describe("what the owner's device believes", () => {
     const [one, two] = c.view(0).lies as [[number, number], [number, number]];
     for (const [nr] of [one, two]) c.ask(0, OUT + nr, 0, RICH);
     expect(c.step(0).map((p) => p.prize)).toEqual([one[1], two[1]]);
+    c.became(0, one[1], false);
     c.became(0, two[1], true);
-    const { got } = c.view(0);
-    expect(got).toHaveLength(2);
-    expect(got[1]).toEqual([two[1], true]);
+    expect(c.view(0).got).toEqual([
+      [one[1], false],
+      [two[1], true],
+    ]);
     const worth = prizeOf(one[1]).pays + prizeOf(two[1]).pays;
     expect(takingsOf(viewOf(c))).toEqual({ round: 2, won: worth, bet: 5 });
+  });
+  test("two of the same are two, and each is a win when it is known what became of it", () => {
+    const c = new Claw("giant", new Rng(4, 2, 3));
+    c.sit(0);
+    pays(c);
+    for (const nr of [0, 1]) c.ask(0, OUT + nr, 0, RICH);
+    c.step(0);
+    const { pays: worth } = prizeOf(BIG_BEAR);
+    const now = () => ({ got: c.view(0).got.map(([, sold]) => sold), ...takingsOf(viewOf(c)) });
+    expect(now()).toEqual({ got: [null, null], round: 0, won: 0, bet: 20 });
+    c.became(0, BIG_BEAR, true);
+    expect(now()).toEqual({ got: [true, null], round: 1, won: worth, bet: 20 });
+    c.became(0, BIG_BEAR, true);
+    expect(now()).toEqual({ got: [true, true], round: 2, won: 2 * worth, bet: 20 });
+  });
+  test("standing up and down again is no new play, but what leans over the hole still counts", () => {
+    const c = new Claw("bright", new Rng(6, 2, 3));
+    c.sit(0);
+    pays(c);
+    const all = c.view(0).lies.map(([nr]) => nr);
+    const falls = (many: number) => {
+      const had = c.view(0).lies.length;
+      for (const nr of all) if (had - c.view(0).lies.length < many) c.ask(0, OUT + nr, 0, RICH);
+      return c.step(0).length;
+    };
+    expect(falls(1)).toBe(1);
+    c.sit(0);
+    // For who sits down next too: they paid for it.
+    expect(falls(1)).toBe(1);
+    for (let n = 0; n < 5; n++) {
+      c.sit(0);
+      falls(AT_ONCE);
+    }
+    expect(c.view(0).lies).toHaveLength(all.length - AT_ONCE);
   });
   test("nobody empties a box with one play, and an empty one takes no money", () => {
     const c = new Claw("bright", new Rng(9, 2, 3));
@@ -255,6 +291,24 @@ describe("the box on the page", () => {
       return;
     }
     throw new Error("Nothing ever fell");
+  });
+  test("what did not count lies in it again when they sit down again", () => {
+    const claw = new Claw("bright", new Rng(12, 1, 8));
+    claw.sit(0);
+    // It hears of the plays, and not of what fell.
+    const deaf = (what: number, much: number) =>
+      what === PLAY ? claw.ask(0, what, much, RICH) > 0 : true;
+    const play = startBox(engine, viewOf(claw), deaf);
+    const rng = new Rng(2, 5, 5);
+    for (let n = 0; n < 12 && play.box.left === 10; n++) plays(claw, play, rng);
+    expect(play.box.left).toBeLessThan(10);
+    const again = startBox(engine, viewOf(claw), deaf, play.keep());
+    expect(again.box.left).toBe(10);
+    // It comes from above, and then they can play.
+    expect(again.ready).toBe(false);
+    for (let n = 0; n < 60; n++) again.step();
+    expect(again.ready).toBe(true);
+    expect(startBox(engine, viewOf(claw), deaf, again.keep()).box.left).toBe(10);
   });
   test("without money it does not go down", () => {
     const claw = new Claw("bright", new Rng(1, 1, 8));

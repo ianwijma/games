@@ -40,8 +40,8 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 Imports go down this table only. A game imports `@games/game` and
 `@games/react`, nothing else from the workspace, and never another game. A
 real-time game may also import `@games/realtime`, a game that draws a machine or a table
-in 3D `@games/stage`, a game with a coin pusher in it `@games/chip-pusher`, one with a claw
-machine `@games/claw`, and one with playing cards `@games/cards`.
+in 3D `@games/stage`, a game with a coin pusher in it `@games/chip-pusher`, one with a
+claw machine `@games/claw`, and one with playing cards `@games/cards`.
 
 ## Commands
 

@@ -108,10 +108,12 @@ export function Claw({ table, cash, keys, bet, handle }: CasinoProps & { table: 
     return true;
   });
 
-  const shown = news && got.length > 0;
+  /** A moment later it is known whether somebody bought it. */
+  const known = got.flatMap(([prize, sold]) => (sold === null ? [] : [prizeText(prize, sold)]));
+  const shown = news && known.length > 0;
   const says = () => {
     if (state !== "plays") return SAYS[state];
-    if (shown) return got.length > 1 ? `${got.length} at once!` : "Got it!";
+    if (shown) return known.length > 1 ? `${known.length} at once!` : "Got it!";
     if (empty) return "Empty. They fill it again tonight";
     if (!hud.ready) return "";
     if (hud.missed) return MISSED[hud.missed];
@@ -125,13 +127,13 @@ export function Claw({ table, cash, keys, bet, handle }: CasinoProps & { table: 
         <Look play={play} box={box} many={lies.length} />
         {shown && (
           <ul className="cod-clawgot">
-            {got.map(([prize, sold], n) => (
+            {known.map((text, n) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: they only come at the end
               <li key={n}>
                 <svg viewBox="0 0 48 48" aria-hidden="true">
-                  <PrizeArt prize={prize} />
+                  <PrizeArt prize={got[n]?.[0] ?? 0} />
                 </svg>
-                {prizeText(prize, sold)}
+                {text}
               </li>
             ))}
           </ul>

@@ -18,6 +18,8 @@ export function kindsOf(name: ClawName): number[] {
 /** All that a page has to remember of a box when somebody walks away. */
 export interface Kept {
   bytes: Uint8Array;
+  /** The numbers of what lies in it. */
+  here: readonly number[];
   /** What fell just before they went, and nobody heard of yet. */
   outs: readonly number[];
 }
@@ -53,13 +55,19 @@ export function startBox(
   let view = first;
   const toys = first.lies.map(([nr, prize]): Toy => ({ kind: kinds.indexOf(prize), tag: nr }));
   /** What somebody took out of it since is gone here too. */
-  const lies = ({ tag }: Toy) => toys.some((t) => t.tag === tag);
-  const box =
-    (kept && engine.load(kept.bytes, { seed, shapes, only: lies })) ??
-    // The same pile for everybody who opens it like this.
-    engine.open({ seed, shapes, toys, full: true });
+  const lies = (tag: number) => toys.some((t) => t.tag === tag);
+  const old = kept && engine.load(kept.bytes, { seed, shapes, only: ({ tag }) => lies(tag) });
+  // The same pile for everybody who opens it like this.
+  const box = old ?? engine.open({ seed, shapes, toys, full: true });
   /** What fell, until the owner's device has heard it. */
-  const outs = (kept?.outs ?? []).filter((tag) => lies({ kind: 0, tag }));
+  const outs = old ? (kept?.outs ?? []).filter(lies) : [];
+  /** The numbers of what lies in it. */
+  const here = new Set(toys.map((t) => t.tag).filter((tag) => !outs.includes(tag)));
+  if (old) {
+    // What fell here and did not count comes in again from above. Only now: by the time that they sit down again, the owner's
+    // device has heard all that this page said before.
+    box.pour(toys.filter(({ tag }) => here.has(tag) && !kept?.here.includes(tag)));
+  }
   let steps = 0;
   /** What this play did so far. */
   let [plays, held, fell] = [false, false, false];
@@ -84,6 +92,7 @@ export function startBox(
       held ||= box.phase === "home" && box.holds;
       for (const { tag } of box.fallen) {
         fell = true;
+        here.delete(tag);
         news.push("out");
         if (!say(OUT + tag, 0)) outs.push(tag);
       }
@@ -94,7 +103,7 @@ export function startBox(
       }
       return news;
     },
-    keep: () => ({ bytes: box.save(), outs: [...outs] }),
+    keep: () => ({ bytes: box.save(), here: [...here], outs: [...outs] }),
   };
   return play;
 }

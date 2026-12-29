@@ -66,12 +66,15 @@ export function takingsOf(t: TableView): Takings {
       const own = t.seats.find((s) => s.seat === t.seat);
       return { round, won: own?.got ?? 0, bet: own?.put ?? 0 };
     }
-    case "claw":
-      // What came out is worth something, also when they keep it. Two things in one play are two wins.
+    case "claw": {
+      // What came out is worth something, also when they keep it. Two things in one play are two wins, and each of them counts as
+      // soon as it is known what became of it.
+      const known = t.got.filter(([, sold]) => sold !== null);
       return {
-        ...{ round: t.out, bet: t.price },
-        won: t.got.reduce((sum, [prize]) => sum + prizeOf(prize).pays, 0),
+        ...{ round: t.out - (t.got.length - known.length), bet: t.price },
+        won: known.reduce((sum, [prize]) => sum + prizeOf(prize).pays, 0),
       };
+    }
     case "cabinet":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     // Its coins fall where they fall: see `designer/pusher`.

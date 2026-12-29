@@ -90,7 +90,7 @@ function saysOf(table: TableView, { won, bet }: Takings): string {
   if (table.game === "slots") return `+${dollars(won)}`;
   // A thing in their pocket is no money yet.
   if (table.game === "claw") {
-    return table.got.some(([, sold]) => !sold) ? "Yours!" : `+${dollars(won)}`;
+    return table.got.some(([, sold]) => sold === false) ? "Yours!" : `+${dollars(won)}`;
   }
   if ("got" in table && table.got !== null && !table.sold) return "Yours!";
   return `+${dollars(table.game === "cabinet" ? won : won - bet)}`;

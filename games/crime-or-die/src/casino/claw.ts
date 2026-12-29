@@ -37,8 +37,8 @@ export type ClawName = keyof typeof CLAWS;
 
 /** One thing in the box: a number of its own, and what it is. A paper bag is -1. */
 export type Lies = [nr: number, prize: number];
-/** What came out, and whether somebody bought it from them at once. */
-export type Got = [prize: number, sold: boolean];
+/** What came out, and whether somebody bought it from them at once. Null: that is not known yet. */
+export type Got = [prize: number, sold: boolean | null];
 export interface ClawView extends View {
   game: "claw";
   kind: ClawName;
@@ -60,6 +60,8 @@ interface Machine {
   lies: Lies[];
   got: Got[];
   out: number;
+  /** So many can still fall for what they paid. What leans over the hole may fall later, also for who sits down next. */
+  may: number;
   /** Seconds until the claw can go down again. */
   busy: number;
 }
@@ -83,7 +85,7 @@ export class Claw implements Game {
       return [nr, kind.big ? BIG_BEAR : drawPrize(rng, kind.bag)];
     });
     const seed = 1 + rng.int(0x7ffffffe);
-    const own: Machine = { seed, round: 0, lies, got: [], out: 0, busy: 0 };
+    const own: Machine = { seed, round: 0, lies, got: [], out: 0, may: 0, busy: 0 };
     this.machines.set(seat, own);
     return own;
   }
@@ -100,25 +102,25 @@ export class Claw implements Game {
   private plays(m: Machine, much: number, cash: number): number {
     const { price } = this.kind;
     if (much !== price || cash < price || m.busy > 0 || m.lies.length === 0) return 0;
-    Object.assign(m, { round: m.round + 1, got: [], busy: TAKES });
+    Object.assign(m, { round: m.round + 1, got: [], may: AT_ONCE, busy: TAKES });
     return price;
   }
   /** Only what is still in there, only after they paid, and not a whole box at once. */
   private falls(seat: number, m: Machine, nr: number) {
-    if (m.round === 0 || m.got.length >= AT_ONCE) return;
+    if (m.may <= 0) return;
     const at = m.lies.findIndex((l) => l[0] === nr);
     const [gone] = at < 0 ? [] : m.lies.splice(at, 1);
     if (!gone) return;
     const [, prize] = gone;
-    m.got.push([prize, false]);
+    m.got.push([prize, null]);
+    m.may--;
     m.out++;
     this.due.push({ seat, much: 0, bet: this.kind.price, prize });
   }
-  /** What became of the last one of these that came out. */
+  /** They hear it one by one, in the order in which things fell. So it is about the first one that has no answer yet. */
   became(seat: number, prize: number, sold: boolean) {
-    const same = this.at(seat).got.filter(([p]) => p === prize);
-    const last = same[same.length - 1];
-    if (last) last[1] = sold;
+    const one = this.at(seat).got.find(([p, known]) => p === prize && known === null);
+    if (one) one[1] = sold;
   }
 
   step(dt: number): Paid[] {
