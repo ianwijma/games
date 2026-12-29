@@ -391,7 +391,8 @@ export function startPlay(
     state: () => ({
       ...setup,
       ...{ chips: hud.chips, worth: hud.worth, jackpot: hud.jackpot, cards: game.cards },
-      ...{ lit: game.lit, gifts: game.gifts, stops: game.stops, still: still > 0 },
+      // `gifts` is a part of the setup, so the blue lamps that are on have another name.
+      ...{ lit: game.lit, blue: game.gifts, stops: game.stops, still: still > 0 },
       ...{ onTable: table.onTable, steps },
     }),
     dispose() {
