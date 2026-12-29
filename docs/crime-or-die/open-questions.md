@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 224 (135 to 138 are used in pull request 53). Design draft: [README.md](README.md).
+The next new question is number 259. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -14,6 +14,7 @@ Questions the lead cannot answer alone.
 
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 - 140 GAME: Does driving feel right? You go where you point, how fast, whether the handbrake is fun, and whether the car brakes for corners by itself. Try it with "Play" or on the driving page.
+- 257 GAME: How close may a [recreated GTA world](worlds/custom-worlds.md#the-worlds-of-gta) come to the original? Row 47 and the rules of the repo say: inspired by, no copied places, names or exact content. The owner settles it in the thread that picks this up.
 
 ## To be confirmed
 
@@ -311,6 +312,20 @@ About [the army](army.md). Built like this so that it can be played.
 - 271 GAME: What does a [claw machine](arcade.md#the-claw-machine) cost, and what if you walk away (feedback 288)? **Proposed:** steering is
   free and you pay when the claw goes down. Stand up in the middle and what it held falls back, without your money. Why: you can look
   around in peace, and nobody walks away from a play that goes wrong.
+
+About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
+
+- 253 GAME: How do drawn and real worlds join the map generator? **Proposed:** as extra starting points on the same page, next to
+  generated islands. Why: everything after the blocks is shared already.
+- 254 GAME: Are the [29 new zones](worlds/shared.md#zones) right, and that empty land becomes nature by its climate?
+  **Proposed:** yes, but keep the seven kinds of nature the game has, and add only those that are new. Why: two versions of a
+  wetland would be confusing.
+- 255 GAME: Which of the 21 famous landmarks stay? **Proposed:** all old ones now, and the modern ones (Sydney Opera House,
+  Tokyo Skytree, Tokyo Tower) after a legal check. Why: name and shape of those may be protected.
+- 256 GAME: What stands [behind the edge](worlds/shared.md#the-edge-of-a-map) of a map on land? **Proposed:** fog first. Why: it is
+  easy, it fits every place, and you no longer see where houses are cut off.
+- 258 GAME: Do sandstorm, volcanic ash and "every climate its own weather" come to the nine kinds the game has? **Proposed:** yes,
+  but only on maps with a desert or a volcano. Why: they looked best of all, and would be odd in a normal city.
 
 ## Watch in the playtest
 

@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Worlds from real places</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="page.css" />
+    <style>
+      .sizebar {
+        height: 1.4rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .sizebar div {
+        height: 100%;
+        background: #f0ad4a;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <nav aria-label="Chapters">
+        <strong>Worlds from real places</strong>
+        <a class="other" target="_blank" rel="noopener" href="https://artifact.wijma.cloud/page/1fvqi6yo">Other page: custom worlds</a>
+      </nav>
+      <div class="pick"><select aria-label="Chapter"></select></div>
+      <main>
+        <div class="reading"></div>
+
+        <section id="start" data-t="In short">
+          <h1>Play in any place on earth</h1>
+          <p class="lead">Search a place, put a frame around it, and it becomes a map.</p>
+          <figure class="hero">
+            <img src="img/place-paris.webp" alt="Paris with the Eiffel Tower, from the side" />
+            <figcaption>Paris, made from the map data</figcaption>
+          </figure>
+          <h2>Three things to know</h2>
+          <ul>
+            <li><b>It works everywhere we tried.</b> 17 places, from Amsterdam to Mount Everest.</li>
+            <li><b>No key is needed.</b> The data is from OpenStreetMap, and it is free.</li>
+            <li><b>Not ready for players.</b> The free servers are often full, and there is no traffic yet.</li>
+          </ul>
+          <h2>From this to that</h2>
+          <div class="pics">
+            <figure>
+              <img loading="lazy" src="img/pick.webp" alt="A frame over the centre of Amsterdam" />
+              <figcaption>You frame this</figcaption>
+            </figure>
+            <figure>
+              <img loading="lazy" src="img/ams-all.webp" alt="The centre of Amsterdam as a game map" />
+              <figcaption>You get this: 4,847 buildings</figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section id="places" data-t="Visit a place">
+          <h1>Visit a place</h1>
+          <p class="lead">Seven places are live. Turn them, change the weather, or drive.</p>
+          <div class="live" data-maps="amsterdam,paris,tokyo,giza,iguazu,everest,hawaii" data-poster="place-amsterdam" data-go="Start with Amsterdam" data-how="The city is made in your browser. Choose another map above."></div>
+          <h2>More places</h2>
+          <div class="pics">
+            <figure><img loading="lazy" src="img/place-newyork.webp" alt="New York" /><figcaption>New York, the south of Manhattan</figcaption></figure>
+            <figure><img loading="lazy" src="img/place-tokyo.webp" alt="Tokyo" /><figcaption>Tokyo, round Tokyo Tower</figcaption></figure>
+            <figure><img loading="lazy" src="img/place-himeji.webp" alt="Himeji" /><figcaption>Himeji, the castle in its park</figcaption></figure>
+            <figure><img loading="lazy" src="img/place-marrakech.webp" alt="Marrakech" /><figcaption>Marrakech, flat roofs and courtyards</figcaption></figure>
+            <figure><img loading="lazy" src="img/place-rio.webp" alt="Rio de Janeiro" /><figcaption>Rio de Janeiro, a shanty town on the hill</figcaption></figure>
+            <figure><img loading="lazy" src="img/place-niagara.webp" alt="Niagara Falls" /><figcaption>Niagara Falls</figcaption></figure>
+            <figure><img loading="lazy" src="img/place-hawaii.webp" alt="Hawaii" /><figcaption>Hawaii: 150 km, shrunk to 9.5</figcaption></figure>
+            <figure><img loading="lazy" src="img/place-bali.webp" alt="Bali" /><figcaption>Bali: 130 km, shrunk to 9</figcaption></figure>
+          </div>
+          <p>All 17 are on the page <a target="_blank" rel="noopener" href="https://artifact.wijma.cloud/page/hopi6wso">Map making findings</a>.</p>
+        </section>
+
+        <section id="how" data-t="How it works">
+          <h1>How it works</h1>
+          <p class="lead">Five steps, from a map of the world to a map of the game.</p>
+          <ol>
+            <li><b>Ask.</b> One question to a map server: which roads, water and green are in this frame?</li>
+            <li><b>Glue.</b> Streets come in pieces. We join them.</li>
+            <li><b>Translate.</b> A motorway becomes our highway. A wood becomes our woodland.</li>
+            <li><b>Guess.</b> What kind of neighbourhood is it? The map does not say, so we look at the houses.</li>
+            <li><b>Hand over.</b> It is the same file as a drawing. So you can change it by hand.</li>
+          </ol>
+          <h2>Try the guess yourself</h2>
+          <div class="play">
+            <p>Move the sliders. This is what the map maker makes of it.</p>
+            <div class="two">
+              <div>
+                <div class="row"><label for="cover">How much ground is covered by houses: <output id="coverout"></output><input type="range" id="cover" min="0" max="70" value="42" /></label></div>
+                <div class="row"><label for="each">How big one house is: <output id="eachout"></output><input type="range" id="each" min="40" max="1400" step="10" value="120" /></label></div>
+                <div class="row"><label for="floors">How many floors: <output id="floorsout"></output><input type="range" id="floors" min="1" max="20" value="4" /></label></div>
+              </div>
+              <div>
+                <p class="result" id="hoodname"></p>
+                <img id="hoodimg" src="img/zone-old-town.webp" alt="Old town" />
+              </div>
+            </div>
+          </div>
+          <p>The real rule also looks at what a building is for, such as a school or a factory.</p>
+        </section>
+
+        <section id="scale" data-t="Try it: area and scale">
+          <h1>Area and scale</h1>
+          <p class="lead">A small area gets bigger. A whole island shrinks.</p>
+          <div class="play">
+            <div class="row"><label for="area">Area in the real world: <output id="areaout"></output><input type="range" id="area" min="0" max="100" value="19" /></label></div>
+            <div class="row"><label for="life" style="display: block"><input type="checkbox" id="life" /> Exactly life size (up to 12 km)</label></div>
+            <p class="result"><output id="scaleout"></output></p>
+            <p>The map becomes <output id="sizeout"></output> wide. The most is 12 km:</p>
+            <div class="sizebar"><div id="sizebar"></div></div>
+            <p id="getout"></p>
+          </div>
+          <h2>Why bigger than life?</h2>
+          <p>Roads in the game are wider than real ones, so cars have room. At life size there is less space left for houses.</p>
+          <div class="pics">
+            <figure><img loading="lazy" src="img/place-amsterdam.webp" alt="Amsterdam at 1.3 times life size" /><figcaption>1.3 times life size: 4,847 buildings</figcaption></figure>
+            <figure><img loading="lazy" src="img/scale-1-1.webp" alt="Amsterdam at life size" /><figcaption>Life size: 2,777 buildings</figcaption></figure>
+          </div>
+        </section>
+
+        <section id="nature" data-t="Try it: what grows here">
+          <h1>What grows here?</h1>
+          <p class="lead">Land without houses gets the nature that belongs there.</p>
+          <div class="play">
+            <div class="row">
+              <button type="button" data-climate="23,2000,0,0">Hawaii, wet side</button>
+              <button type="button" data-climate="24,130,0,0">Hawaii, dry side</button>
+              <button type="button" data-climate="24,500,4000,1">Hawaii, the top</button>
+              <button type="button" data-climate="10,850,0,0">Amsterdam</button>
+              <button type="button" data-climate="24,400,8000,0">Mount Everest</button>
+            </div>
+            <div class="two">
+              <div>
+                <div class="row"><label for="warm">Average of a year at sea level: <output id="warmout"></output><input type="range" id="warm" min="-15" max="30" value="23" /></label></div>
+                <div class="row"><label for="rain">Rain in a year: <output id="rainout"></output><input type="range" id="rain" min="0" max="2500" step="10" value="2000" /></label></div>
+                <div class="row"><label for="up">How high up: <output id="upout"></output><input type="range" id="up" min="0" max="8800" step="100" value="0" /></label></div>
+                <div class="row"><label for="volcano" style="display: block"><input type="checkbox" id="volcano" /> A volcano is close by</label></div>
+                <p>So it is <output id="hereout"></output>. Every kilometre up is 6.5 degrees colder.</p>
+              </div>
+              <div>
+                <p class="result" id="wildname"></p>
+                <img id="wildimg" src="img/zone-jungle.webp" alt="Jungle" />
+              </div>
+            </div>
+          </div>
+          <p>The numbers of the examples are rounded. In Australia and two other regions the sand is red too.</p>
+        </section>
+
+        <section id="data" data-t="Where the data comes from">
+          <h1>Where the data comes from</h1>
+          <p class="lead">Free now, without a key. Not good enough for many players.</p>
+          <div class="scroll">
+            <table>
+              <tr><th>What</th><th>From</th><th>Their rule</th></tr>
+              <tr><td><b>Search</b></td><td>Nominatim</td><td>One question a second</td></tr>
+              <tr><td><b>Streets and houses</b></td><td>Overpass</td><td>Often full. Apps are not welcome on the main one</td></tr>
+              <tr><td><b>Heights</b></td><td>Terrain Tiles</td><td>Name who made them</td></tr>
+              <tr><td><b>Climate</b></td><td>Open-Meteo</td><td>Not for a game that earns money</td></tr>
+            </table>
+          </div>
+          <h2>Three ways to give it to players</h2>
+          <div class="scroll">
+            <table>
+              <tr><th>Way</th><th>Good</th><th>Bad</th></tr>
+              <tr><td><b>Ready-made maps</b> <span class="chip yes">Our advice</span></td><td>No server, always works</td><td>You can't choose your own place</td></tr>
+              <tr><td><b>One file of the world</b></td><td>Any place on earth</td><td>120 GB, and not tried yet</td></tr>
+              <tr><td><b>Our own map server</b></td><td>Nothing to rewrite</td><td>Heavy: 160 GB for Britain and Ireland alone</td></tr>
+            </table>
+          </div>
+          <p>You decided: the free servers for now, our own later.</p>
+          <h2>What we must do</h2>
+          <ul>
+            <li>Show <b>"© OpenStreetMap contributors"</b> in the game.</li>
+            <li>Give the map file to who asks for it. The code and the art stay ours.</li>
+            <li>With real heights: show the full list of who made them.</li>
+          </ul>
+          <p>This is our reading, not legal advice.</p>
+        </section>
+
+        <section id="learned" data-t="What we learned">
+          <h1>What we learned</h1>
+          <p class="lead">The mistakes, so that nobody makes them again.</p>
+          <ul>
+            <li><b>Grass is not a park.</b> The first version made a park of everything green. It felt wrong at once.</li>
+            <li><b>The map has no sea.</b> Only a line, with water on its right. We close it ourselves.</li>
+            <li><b>Real mountain roads have hairpins already.</b> Adding ours made a knot.</li>
+            <li><b>A pyramid stood on a hill of itself.</b> It was in the height data too.</li>
+            <li><b>The Seine had waterfalls.</b> The heights wobble next to a quay. Now water only falls where the map has a waterfall.</li>
+            <li><b>A full server sometimes says "fine",</b> and sends half a city.</li>
+          </ul>
+          <h2>What is not right yet</h2>
+          <figure>
+            <img loading="lazy" src="img/edge-amsterdam.webp" alt="Amsterdam is cut off at a straight edge" />
+            <figcaption>On land the map is cut straight off. Our advice is fog</figcaption>
+          </figure>
+          <ul>
+            <li>You know the streets, but not the houses. They are ours, not the real ones.</li>
+            <li>There are railway yards, but no tracks between them.</li>
+            <li>There is no traffic: that needs the same road network as a drawing.</li>
+          </ul>
+        </section>
+
+        <section id="tasks" data-t="What there is to do">
+          <h1>What there is to do</h1>
+          <p class="lead">You want custom worlds first. Then the first two are done already.</p>
+          <div class="tasks">
+            <details open>
+              <summary>C0 and C1. Shared with custom worlds <span class="chip step">L</span></summary>
+              <p>Bring the old code up to date, and make a road network. See the <a target="_blank" rel="noopener" href="https://artifact.wijma.cloud/page/1fvqi6yo">other page</a>.</p>
+            </details>
+            <details>
+              <summary>R1. Ready-made cities <span class="chip step">M</span></summary>
+              <p>Three real places in the game, as levels.</p>
+              <p><b>Done when:</b> you pick Amsterdam in the lobby, and the credits are on a screen.</p>
+            </details>
+            <details>
+              <summary>R2. A softer edge <span class="chip step">M</span></summary>
+              <p>Fog, so you never see the straight cut.</p>
+            </details>
+            <details>
+              <summary>R3. Buildings you recognise <span class="chip step">M</span></summary>
+              <p>The biggest real buildings keep their own shape and height.</p>
+            </details>
+            <details>
+              <summary>R4. Railways <span class="chip step">M</span></summary>
+              <p>Real lines between the stations, with the trains the game has now.</p>
+            </details>
+            <details>
+              <summary>R5. Try the file of the world <span class="chip step">M</span></summary>
+              <p>Cut one city out, and compare it with what we have.</p>
+              <p><b>This can start now.</b> It needs none of the other tasks.</p>
+            </details>
+            <details>
+              <summary>R6 and R7. Read it, and host it <span class="chip step">L</span></summary>
+              <p>Only if R5 looks good. The server is work for the homelab thread.</p>
+            </details>
+            <details>
+              <summary>R8. Players pick a place <span class="chip step">L</span></summary>
+              <p>Search, frame and play, from the lobby and on a phone.</p>
+            </details>
+          </div>
+          <h2>For the builder</h2>
+          <p>The documents are in the repo, in <code>docs/crime-or-die/worlds/</code>. The code is in <a target="_blank" rel="noopener" href="https://github.com/ianwijma/games/pull/53">pull request 53</a>, and you can play with <a target="_blank" rel="noopener" href="https://games-pr-53.wijma.cloud/crime-or-die/draw/">its preview</a>.</p>
+        </section>
+
+        <div class="turn"><button type="button"></button><button type="button"></button></div>
+        <p class="credit">Real places: © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Heights: Terrain Tiles by Mapzen, USGS and others. Climate: Open-Meteo.</p>
+      </main>
+    </div>
+    <script src="real.js"></script>
+    <script src="page.js"></script>
+  </body>
+</html>
