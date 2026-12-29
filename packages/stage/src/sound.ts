@@ -276,18 +276,23 @@ export function createDesk<Name extends string>(options: {
       const now = playing();
       if (!now || (!going.has(what) && loud <= 0)) return;
       const { ctx, out, made } = now;
+      const highest = Math.min(brightest, ctx.sampleRate / 2.1);
       attempt(() => {
         let own = going.get(what);
         if (!own) {
+          // It begins as it should be now. Only from then on it slides.
           const source = ctx.createBufferSource();
           // Always the same one of them, or it would jump to another.
           source.buffer = made[what][0] as AudioBuffer;
           source.loop = true;
+          source.playbackRate.value = pitch;
           const soft = ctx.createBiquadFilter();
           soft.type = "lowpass";
+          soft.frequency.value = highest;
           const gain = ctx.createGain();
           gain.gain.value = 0;
           const pan = ctx.createStereoPanner();
+          pan.pan.value = aside(x);
           source.connect(soft).connect(gain).connect(pan).connect(out);
           source.start();
           own = { source, soft, gain, pan };
@@ -295,7 +300,7 @@ export function createDesk<Name extends string>(options: {
         }
         const at = ctx.currentTime;
         own.source.playbackRate.setTargetAtTime(pitch, at, 0.05);
-        own.soft.frequency.setTargetAtTime(Math.min(brightest, ctx.sampleRate / 2.1), at, 0.05);
+        own.soft.frequency.setTargetAtTime(highest, at, 0.05);
         own.pan.pan.setTargetAtTime(aside(x), at, 0.03);
         keepGoing(own.gain.gain, loud, at);
       });

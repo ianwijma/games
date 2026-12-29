@@ -105,7 +105,11 @@ it("lets voices go on beside each other, each made once, and silent when nobody 
     desk.goes("rains", { loud: 0.1 });
     wait(0.016);
   }
-  expect(started.map(({ samples }) => samples)).toEqual([50, 60]);
+  // Each begins at its own pitch, and does not slide there first.
+  expect(started).toEqual([
+    { pitch: 1.2, samples: 50 },
+    { pitch: 1, samples: 60 },
+  ]);
   expect(going(ctx.currentTime)).toEqual([0.3, 0.1]);
   // The page is hidden: no more pictures, so no more calls.
   expect(going(ctx.currentTime + 1)).toEqual([0, 0]);
