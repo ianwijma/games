@@ -46,11 +46,15 @@ function onTable(table: Table, gone: ReadonlySet<number>) {
   return tags;
 }
 
-/** Plays `drops` chips, as somebody who aims anywhere. */
+/** Plays `drops` chips, as somebody who aims anywhere, on a small table that is too full: a lot falls soon. */
 function play(seed: number, drops: number) {
   const roll = dice(seed);
   const { game, table: start } = newGame(roll, rules);
-  const table = engine.openPlayed({ seed, ...start, kit: kitOf(SETUP), lighter: true });
+  const chips = start.chips.slice(0, 220);
+  const small = { ...start, chips, size: 0.5, kit: kitOf(SETUP), lighter: true };
+  const table = engine.open({ seed, ...small });
+  // Chips enough for the whole game: free ones would empty the jackpot.
+  game.rack.push(...game.rack);
   // Close to the last blue lamp: new chips come in this short game.
   game.gifts = GIFTS.length - 1;
   game.lit = (GIFTS.at(-1) as number) * rules.each - 5;
@@ -67,9 +71,9 @@ function play(seed: number, drops: number) {
   };
   for (let k = 0; k < drops; k++) {
     const chip = drop(game, rules);
-    if (chip !== null) table.drop((roll(240) - 120) / 10, chip);
+    if (chip !== null) table.drop((roll(200) / 100 - 1) * (halfWidth - 2), chip);
     else if (refill(game)) got.free++;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 6; i++) {
       table.step();
       for (const { what, kind, tag, serial } of table.fallen) {
         gone.add(serial);
@@ -90,14 +94,13 @@ function play(seed: number, drops: number) {
 }
 
 describe("the rules on a real table", () => {
-  // Six seconds of play: on a new table nothing falls until a dozen chips went in. CI is ten times slower than
-  // a desktop, so it may take long there.
-  const LONG = 90_000;
-  it("loses no chip and makes none, except for the ones it gives away", { timeout: LONG }, () => {
+  it("loses no chip and makes none, except for the ones it gives away", () => {
+    // Short, because CI is ten times slower than a desktop, and other tests wait for the same computer.
     // What a table pays in a long game is in the checks of the engine (`check pays`).
-    const { got, before, worthBefore, after, worthAfter } = play(3, 36);
+    const { got, before, worthBefore, after, worthAfter } = play(3, 55);
+    // Both ways off the table have to count.
     expect(got.front).toBeGreaterThan(5);
-    expect(got.front).toBeGreaterThan(got.side);
+    expect(got.side).toBeGreaterThan(5);
     expect([got.jackpots, got.cardsLost]).toEqual([1, 1]);
     // Every jackpot leaves one chip of 25 behind for the next. (Free chips empty the jackpot.)
     expect(got.free).toBe(0);

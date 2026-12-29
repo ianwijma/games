@@ -39,18 +39,7 @@ describe("the table", () => {
     expect([...cards].sort()).toEqual([40, 41, 42]);
     expect(table.onTable).toBe(chips.length + cards.length);
     expect(table.facts.tray).toBeNull();
-  });
-
-  it("gives nothing away to who does nothing", { timeout: 90_000 }, () => {
-    // One swing of the shelf, on a machine with other parts than it was played on. `check start` waits longer.
-    const prizes = [{ width: 4, height: 3, long: 6, weight: 40 }];
-    const kit: Kit = { tray: true, pins: 4, dispensers: ["left", "right"], prizes };
-    const table = engine.openPlayed({ seed: 3, chips: [0], cards: [1, 2], kit, lighter: true });
-    let fell = 0;
-    run(table, 240, () => {
-      fell += table.fallen.length;
-    });
-    expect(fell).toBe(0);
+    // That nothing falls until somebody drops a chip takes long to see: `check start` in `engine/` does.
   });
 
   it("fills a table of any size", () => {
@@ -78,15 +67,15 @@ describe("the table", () => {
     expect(poses[0]).toBeLessThan(-3);
   });
 
-  // CI is ten times slower than a desktop, so this may take long there. The long games are in `engine/`.
-  const LONG = 90_000;
-  it("tells about every piece that falls once, and uses its place again", { timeout: LONG }, () => {
-    const table = engine.openPlayed({ seed: 8, chips: [0], cards: [99], lighter: true });
+  it("tells about every piece that falls once, and uses its place again", () => {
+    // A small table that is too full, so a lot falls soon: CI is ten times slower than a desktop, and other
+    // tests wait for the same computer. The long games are in `engine/`.
+    const chips = Array(220).fill(0);
+    const table = engine.open({ seed: 3, size: 0.5, chips, cards: [99], lighter: true });
     const start = table.onTable;
     const seen = new Set<number>();
     let [told, dropped] = [0, 0];
-    // Nothing falls until a dozen chips went in.
-    run(table, 360, (i) => {
+    run(table, 330, (i) => {
       for (const piece of table.fallen) {
         told++;
         seen.add(piece.serial);
@@ -94,7 +83,7 @@ describe("the table", () => {
         expect(["front", "side"]).toContain(piece.what);
         if (piece.what === "front") expect(piece.z).toBeGreaterThan(table.facts.front);
       }
-      if (i % 10 === 0) table.drop(Math.sin(i) * 12, 1 + (dropped++ % 4));
+      if (i % 6 === 0) table.drop(Math.sin(i) * 5, 1 + (dropped++ % 4));
     });
     expect(told).toBeGreaterThan(5);
     expect(seen.size).toBe(told);
