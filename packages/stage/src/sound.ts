@@ -90,8 +90,10 @@ export interface Desk<Name extends string> {
 
 /** Hits in a tenth of a second. */
 const A_MOMENT = 12;
-/** Other pitches of the same hit, or a pile of chips sounds like a machine gun. */
-const PITCHES = [0.9, 0.95, 1, 1.04, 1.1];
+/** Other pitches of the same hit, or a pile of chips sounds like a machine gun. The first is as it was written. */
+const PITCHES = [1, 0.9, 1.04, 0.95, 1.1];
+/** Milliseconds between making two of them: a picture or two in between, so nobody sees it. */
+const ONE_BY_ONE = 40;
 /** So many seconds after the last call a sound that goes on falls silent. Longer than the slowest picture takes. */
 const LEFT_ALONE = 0.4;
 
@@ -113,7 +115,10 @@ export function createDesk<Name extends string>(options: {
   makeContext?: () => AudioContext;
 }): Desk<Name> {
   const { voices, volume = 0.7, wide = 24, makeContext = () => new AudioContext() } = options;
+  /** `made`: of every voice one at first, and the other pitches when it has been hit. */
   let desk: { ctx: AudioContext; out: AudioNode; made: Record<Name, AudioBuffer[]> } | null = null;
+  /** What has been hit, so its other pitches are made or on their way. */
+  const varied = new Set<Name>();
   let on = true;
   let dead = false;
   let turn = 0;
@@ -131,6 +136,27 @@ export function createDesk<Name extends string>(options: {
       return undefined;
     }
   };
+  const bake = (ctx: AudioContext, voice: Tones | Made, i: number) => {
+    const samples =
+      typeof voice === "function"
+        ? voice(ctx.sampleRate, i + 1)
+        : ring(voice, ctx.sampleRate, PITCHES[i], i + 1);
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    return buffer;
+  };
+  /** Makes the other pitches of a voice. At the first tap they would hold up the page: half a second where it is slow. */
+  const vary = (what: Name) => {
+    setTimeout(() => {
+      const all = desk?.made[what];
+      if (!desk || !all) return;
+      const { ctx } = desk;
+      const next = attempt(() => bake(ctx, voices[what], all.length));
+      if (!next) return;
+      all.push(next);
+      if (all.length < PITCHES.length) vary(what);
+    }, ONE_BY_ONE);
+  };
   const open = () => {
     const ctx = makeContext();
     const out = ctx.createGain();
@@ -138,18 +164,8 @@ export function createDesk<Name extends string>(options: {
     // Many chips at once are loud: this keeps them from crackling.
     const press = ctx.createDynamicsCompressor();
     out.connect(press).connect(ctx.destination);
-    const bake = (voice: Tones | Made) =>
-      PITCHES.map((pitch, i) => {
-        const samples =
-          typeof voice === "function"
-            ? voice(ctx.sampleRate, i + 1)
-            : ring(voice, ctx.sampleRate, pitch, i + 1);
-        const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-        buffer.copyToChannel(samples, 0);
-        return buffer;
-      });
     const made = Object.fromEntries(
-      Object.entries<Tones | Made>(voices).map(([name, voice]) => [name, bake(voice)]),
+      Object.entries<Tones | Made>(voices).map(([name, voice]) => [name, [bake(ctx, voice, 0)]]),
     ) as Record<Name, AudioBuffer[]>;
     return { ctx, out, made };
   };
@@ -179,7 +195,12 @@ export function createDesk<Name extends string>(options: {
       for (const { what, loud, x, pitch } of pick(A_MOMENT - recent.length)) {
         attempt(() => {
           const source = ctx.createBufferSource();
-          source.buffer = made[what][turn++ % PITCHES.length] as AudioBuffer;
+          const all = made[what];
+          source.buffer = all[turn++ % all.length] as AudioBuffer;
+          if (!varied.has(what)) {
+            varied.add(what);
+            vary(what);
+          }
           if (pitch !== undefined) source.playbackRate.value = pitch;
           const gain = ctx.createGain();
           gain.gain.value = loud;
