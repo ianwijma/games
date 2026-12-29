@@ -665,7 +665,8 @@ function drawEffects(life: Life, world: World) {
   const share = Math.min(1, 7 / Math.max(1, young));
   for (const e of effects) {
     if ((e.place ?? 0) !== here || (e.kind === "blast" && e.size < STARS)) continue;
-    if (e.kind === "blast") drawBlast(life, flow, e, now, share, hero);
+    const wet = (e.h ?? 0) < 1 && world.mess.isSea(e.x, e.y);
+    if (e.kind === "blast") drawBlast(life, flow, e, now, share, hero, wet);
     else if (e.kind === "party") drawParty(life, flow, e, now, share);
     else small(life.below || life.shop?.covers(e.x, e.y) ? life.inner : life.solids, e, now);
   }

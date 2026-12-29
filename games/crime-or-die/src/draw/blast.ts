@@ -48,6 +48,8 @@ interface Cast {
   share: number;
   /** Where whoever plays is, seen from the middle. */
   hero: { a: number; b: number };
+  /** It is over the sea, so no ground burns. */
+  wet: boolean;
 }
 
 /** Smoke is thin round whoever plays, or they would not see where they drive. */
@@ -304,7 +306,7 @@ function burning(c: Cast, m: Mood) {
   /** From what a fireball has to what a black cloud has. */
   const mix = (fire: number, cloud: number) => fire + (cloud - fire) * m.dark;
   const { lean } = m;
-  scorch(c);
+  if (!c.wet) scorch(c);
   shock(c, mix(0.3, 0.16), mix(0.5, 0));
   const tone = mix(0.13, 0.04);
   if (m.dark > 0.25) {
@@ -366,6 +368,7 @@ export function drawBlast(
   now: number,
   share: number,
   hero: { x: number; y: number },
+  wet = false,
 ) {
   const h = e.h ?? 0;
   const t = now - e.since;
@@ -373,7 +376,7 @@ export function drawBlast(
   const o = life.roomAt(flow, e.x, e.y, h).at(e.x, e.y, 1, 0, h);
   const own = { a: hero.x - e.x, b: hero.y - e.y };
   const { size } = e;
-  const c: Cast = { o, size, big: bigness(size), t, dice: diceOf(e), share, hero: own };
+  const c: Cast = { o, size, big: bigness(size), t, dice: diceOf(e), share, hero: own, wet };
   burning(c, moodOf(c.dice));
 }
 
