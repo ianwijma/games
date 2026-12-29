@@ -997,6 +997,15 @@ function stateOf({ z, vz, down, v, vx, vy, flails }: World["hero"]) {
   return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
 }
 
+/**
+ * Metres on the short side of the screen while you drive: standing still, and how many more at full speed. That is 200 km/h, and
+ * with nitro it goes a bit further still (feedback 324). In between it goes up evenly: at 100 km/h you see one and a half times as far.
+ */
+const [STANDS, FASTER, FAST, FASTEST] = [44, 44, 200 / 3.6, 1.25] as const;
+export const reachAt = (speed: number) => STANDS + Math.min(FASTEST, speed / FAST) * FASTER;
+/** Something long starts further out already, and further than this a phone has too much to draw. */
+const FURTHEST = 104;
+
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
 export function reachOf(world: World): number {
   const car = carOf(world.hero);
@@ -1019,7 +1028,7 @@ export function reachOf(world: World): number {
   if (isShip(car)) return 96;
   const long = car.long > 30 ? 1.5 : car.long > 12 ? 1.25 : car.long > 6.9 ? 1.15 : 1;
   const big = car.trailer ? 1.35 : isBoat(car) || long < 1.2 ? long : 1.15;
-  return (44 + Math.min(1, speedOf(car) / 38) * 14) * big;
+  return Math.min(FURTHEST, reachAt(speedOf(car)) * big);
 }
 export const isBack = (world: World): boolean => {
   const { car } = world.hero;

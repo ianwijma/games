@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { homeScreen } from "../src/home-screen";
 import { SiteUpdater } from "../src/SiteUpdater";
 import { siteVersion } from "../src/version";
+import { siteViewport } from "../src/viewport";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,11 +16,7 @@ export const metadata: Metadata = {
   other: { "site-version": siteVersion },
 };
 
-export const viewport: Viewport = {
-  viewportFit: "cover",
-  // The room colour (--room in table.css); the viewport API takes a literal value.
-  themeColor: "#1a1411",
-};
+export const viewport: Viewport = siteViewport;
 
 // A release is a bare number ("0.3.0"); other builds are "dev", "sha-…" or "pr-…" and stay as is.
 const versionLabel = /^\d/.test(siteVersion) ? `v${siteVersion}` : siteVersion;
