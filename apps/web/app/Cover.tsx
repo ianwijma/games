@@ -134,6 +134,44 @@ function BlackjackCover() {
   );
 }
 
+/** A brass cup, seen from the side, with its foot at 0, 0. */
+const CUP = {
+  side: "M-23 0C-23-3-21-4-20.500-6C-19.500-20-18-31-9-34.500C-6-35.500-4-36-3.500-38.500H3.500C4-36 6-35.500 9-34.500C18-31 19.500-20 20.500-6C21-4 23-3 23 0Z",
+  line: "M-20.200-10C-10-7.500 10-7.500 20.200-10",
+  shine: "M-14-9C-13.500-19-12-27-6-31",
+};
+
+/** Two friends who have not shown yet what they chose, and one who doubled. */
+function FastPokerCover() {
+  const chip = (x: number, y: number) => (
+    <g key={x} transform={`translate(${x} ${y})`}>
+      <ellipse cy="5" rx="11" ry="5.200" fill={INK} opacity="0.4" />
+      <ellipse cy="3" rx="11" ry="5.200" fill="#b8443a" />
+      <ellipse rx="11" ry="5.200" fill="#e2574c" stroke="#fffaf0" strokeWidth="1" />
+      <ellipse rx="6.500" ry="3" fill="#f7f0e1" />
+    </g>
+  );
+  const cup = (x: number, y: number, turn = 0) => (
+    <g key={x} transform={`translate(${x} ${y}) rotate(${turn})`}>
+      <path d={CUP.side} fill="#e0ab45" />
+      <circle cy="-41" r="4.500" fill="#f0c56a" />
+      <path d={CUP.line} fill="none" stroke="#8a5f10" strokeWidth="1.600" />
+      <path d={CUP.shine} fill="none" stroke="#fff3cf" strokeWidth="3" strokeLinecap="round" />
+    </g>
+  );
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      {[34, 126].map((x) => (
+        <ellipse key={x} cx={x + 3} cy="96" rx="25" ry="7" fill={INK} opacity="0.4" />
+      ))}
+      <ellipse cx="82" cy="98" rx="30" ry="10" fill="none" stroke="#fffaf0" opacity="0.45" />
+      {[69, 93].map((x) => [98, 94, 90].map((y) => <g key={y}>{chip(x, y)}</g>))}
+      {[34, 126].map((x) => cup(x, 95))}
+      {cup(80, 68, 9)}
+    </svg>
+  );
+}
+
 function TicTacToeCover() {
   return (
     <div className="grid3">
@@ -556,6 +594,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
+  "fast-poker": { color: "#23567a", art: FastPokerCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },

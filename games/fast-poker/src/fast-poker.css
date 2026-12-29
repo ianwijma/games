@@ -1,0 +1,636 @@
+/* Fast poker takes the whole screen (`rt-board`): the table is a picture, and all this lies over it. */
+.fp {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.fp-table,
+.fp-table canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.fp-table {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ---- at their place on the table ---- */
+.fp-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fp-name,
+.fp-pot,
+.fp-told {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+}
+.fp-name {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  translate: -50% -21px;
+}
+.fp-name p {
+  max-width: 96px;
+  min-width: 44px;
+  margin: 0;
+  padding: 2px 7px 3px;
+  border-radius: 9px;
+  background: rgb(20 12 7 / 0.78);
+  font-size: 0.875rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.fp-name[data-crowded] p {
+  max-width: 82px;
+  padding: 1px 5px 2px;
+}
+.fp-name b,
+.fp-name span,
+.fp-name i {
+  display: block;
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fp-name i {
+  color: #ffc9b8;
+}
+.fp-name [data-did="chose"] {
+  box-shadow: 0 0 0 2px var(--brass);
+}
+.fp-name [data-did="thinks"] {
+  outline: 2px dashed rgb(255 250 240 / 0.45);
+}
+.fp-name [data-did="double"],
+.fp-name [data-did="all"] {
+  color: #2b1c05;
+  background: linear-gradient(180deg, #f3c768, var(--brass));
+}
+.fp-name [data-did="out"] {
+  opacity: 0.55;
+}
+.fp-name [data-did="won"] {
+  color: #2b1c05;
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+  box-shadow: 0 0 0 3px rgb(255 250 240 / 0.8);
+}
+.fp-name .btn {
+  padding: 4px 10px;
+  pointer-events: auto;
+}
+.fp-pot {
+  translate: -50% -50%;
+  padding: 3px 12px 4px;
+  border-radius: 99px;
+  background: rgb(20 12 7 / 0.84);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.fp-told > div {
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 4px 18px 7px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: var(--lift-2);
+  line-height: 1.15;
+  text-align: center;
+  translate: -50% -50%;
+  animation: fp-told 0.32s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.fp-told b {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+}
+.fp-told span {
+  font-weight: 700;
+}
+.fp-told[data-how="won"] > div {
+  color: #2b1c05;
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+}
+@keyframes fp-told {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
+/* ---- the evening, at the top ---- */
+.fp-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  justify-items: center;
+  gap: 4px 8px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px
+    max(8px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.fp-round {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+button.fp-round {
+  color: var(--paper);
+  background: rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.fp-plate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 10px;
+  padding: 5px 16px 6px;
+  border-radius: 10px;
+  color: #3b2a08;
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+  box-shadow:
+    0 2px 0 var(--brass-dark),
+    0 4px 8px rgb(0 0 0 / 0.4);
+  line-height: 1.2;
+}
+.fp-plate b {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+}
+.fp-plate span {
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+/* ---- your edge of the table ---- */
+.fp-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  gap: 8px;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 4px max(10px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}
+.fp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+}
+.fp-purse {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 14px 3px;
+  border-radius: 99px;
+  background: rgb(20 12 7 / 0.8);
+  font-size: 0.875rem;
+}
+.fp-purse b {
+  font-size: 1.375rem;
+  line-height: 1.2;
+}
+.fp-purse span {
+  color: #ffc9b8;
+}
+.fp-hand {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+}
+.fp-hand[data-how="won"] {
+  color: #ffdf94;
+}
+.fp-hand[data-how="hint"] {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.fp-clock {
+  margin: 0;
+}
+.fp-clock[data-late] {
+  color: #ffd9cf;
+  box-shadow: 0 0 0 2px var(--danger);
+}
+.fp-two {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 10px;
+  /* The row stays when there is nothing in it, so the table stays where it is. */
+  min-height: 52px;
+}
+.fp-three {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.fp-two .btn,
+.fp-three .btn {
+  min-height: 52px;
+  padding-inline: 8px;
+  font-size: 1.125rem;
+}
+.fp .btn.fp-big {
+  gap: 0 10px;
+  min-height: 62px;
+  font-size: 1.375rem;
+}
+.fp-big small {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.fp-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 180px);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  background: rgb(20 12 7 / 0.88);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+/* ---- the end of an evening ---- */
+.fp-over {
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  top: 48%;
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+}
+.fp-over p {
+  margin: 0;
+}
+.fp-standing {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: place;
+}
+.fp-standing li {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: 5px 10px;
+  border-radius: 9px;
+  text-align: left;
+  counter-increment: place;
+}
+.fp-standing li::before {
+  content: counter(place);
+  font-weight: 800;
+}
+.fp-standing li:first-child {
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+}
+.fp-standing li[data-you] span {
+  font-weight: 800;
+}
+
+/* ---- slips of paper over everything ---- */
+.fp-sheet {
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.fp-sheet::backdrop {
+  background: rgb(10 6 4 / 0.6);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.fp-sheet > div {
+  display: grid;
+  gap: 12px;
+  /* So a wide table scrolls by itself, and not the whole slip. */
+  grid-template-columns: minmax(0, 1fr);
+  padding: 18px;
+}
+.fp-sheet h2,
+.fp-sheet p {
+  margin: 0;
+}
+.fp-sheet summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.fp-sheet summary::before {
+  content: "+";
+  width: 1.2em;
+  font-size: 1.25em;
+}
+.fp-sheet details[open] summary::before {
+  content: "–";
+}
+.fp-how {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+.fp-ranks {
+  margin: 0;
+  padding-left: 1.6em;
+  columns: 2;
+  list-style: decimal;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.fp-crew {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fp-crew span {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+/* ---- numbers ---- */
+.fp-lines {
+  margin: 0;
+}
+.fp-lines figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 0.9375rem;
+}
+.fp-lines figcaption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.fp-lines figcaption span::before {
+  content: "";
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.fp-lines [data-line="you"] {
+  --line: #1d6fb8;
+}
+.fp-lines [data-line="other"] {
+  --line: #c2410c;
+}
+.fp-lines svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+.fp-lines svg line {
+  stroke: #dccfae;
+  stroke-width: 1;
+}
+.fp-lines svg line[data-zero] {
+  stroke: #9b8a68;
+}
+.fp-lines svg line[data-now] {
+  stroke: #665646;
+}
+.fp-lines svg text {
+  fill: var(--ink-soft, #665646);
+  font-size: 11.5px;
+}
+.fp-lines svg path {
+  fill: none;
+  stroke: var(--line, #b7a785);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fp-lines svg path[data-line="rest"] {
+  stroke-width: 1.5;
+}
+.fp-lines svg circle {
+  fill: var(--line);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+.fp-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fp-who [aria-pressed="true"] {
+  color: #fffaf0;
+  background: #c2410c;
+}
+.fp-awards {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fp-awards li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 10px;
+  padding: 6px 10px 7px;
+  border-radius: 9px;
+  background: rgb(43 33 26 / 0.07);
+}
+.fp-awards li[data-you] {
+  background: rgb(224 171 69 / 0.35);
+}
+.fp-awards small {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+.fp-scroll {
+  overflow-x: auto;
+}
+.fp-numbers {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 0.9375rem;
+}
+.fp-numbers caption {
+  padding-bottom: 4px;
+  font-weight: 800;
+  text-align: left;
+}
+.fp-numbers th,
+.fp-numbers td {
+  padding: 7px 12px 7px 0;
+  border-bottom: 1px solid var(--paper-edge);
+  text-align: right;
+  white-space: nowrap;
+}
+.fp-numbers th:first-child {
+  position: sticky;
+  left: 0;
+  background: #fbf5e8;
+  text-align: left;
+}
+.fp-numbers [data-you] > * {
+  font-weight: 800;
+}
+.fp-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.fp-tiles > div {
+  padding: 8px 12px 9px;
+  border-radius: 10px;
+  background: rgb(43 33 26 / 0.07);
+}
+.fp-tiles dt {
+  font-size: 0.875rem;
+}
+.fp-tiles dd {
+  margin: 0;
+  line-height: 1.2;
+}
+.fp-tiles b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+.fp-tiles small {
+  font-size: 0.875rem;
+}
+
+/* ---- in the lobby ---- */
+.fp-line {
+  margin: -6px 0 0;
+}
+
+/* ---- the hands that explain it ---- */
+.fp-lesson {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--paper);
+  background: var(--room);
+  overflow: hidden;
+}
+.fp-teaches .fp-says {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  /* As high as the longest text, so the table does not move when another one comes. */
+  min-height: 112px;
+  padding: 10px 14px;
+}
+.fp-three .btn {
+  flex-direction: column;
+  gap: 0;
+  min-height: 62px;
+  line-height: 1.15;
+}
+.fp-three small {
+  font-size: 0.9375rem;
+  opacity: 0.8;
+}
+.fp-three small:empty {
+  display: none;
+}
+.fp-says p {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.32;
+}
+.fp-teaches .fp-hand {
+  min-height: 1.2em;
+}
+
+/* ---- a low screen: everything at the bottom in fewer lines ---- */
+@media (max-height: 560px) {
+  .fp-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    max-width: 860px;
+  }
+  .fp-two,
+  .fp-two .btn,
+  .fp-three .btn,
+  .fp .btn.fp-big {
+    min-height: 48px;
+  }
+  .fp .btn.fp-big {
+    font-size: 1.125rem;
+  }
+  .fp-hint {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 64px);
+  }
+  .fp-teaches .fp-says {
+    grid-column: 1 / span 2;
+    min-height: 74px;
+  }
+  .fp-teaches .fp-hand {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-told > div {
+    animation: none;
+  }
+}

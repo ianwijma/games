@@ -67,6 +67,8 @@ export interface SeatSaid {
   cards: number[];
   /** What came to them at the end. */
   got: number;
+  /** What you have seen them put in, in this hand. */
+  put: number;
 }
 export interface TableSaid {
   /** What lies in the middle. */
@@ -104,7 +106,7 @@ const [PILE, PILES, UNDER] = [12, 5, 8] as const;
 const DECK = 7;
 /** A finger lifts your cards so far. Then they go over by themselves. */
 const LIFTS = 0.7;
-const NOTHING: SeatSaid = { did: "", cards: [], got: 0 };
+const NOTHING: SeatSaid = { did: "", cards: [], got: 0, put: 0 };
 
 /**
  * Somebody turned over their first card, and now comes the second. 0: we know already whether they
@@ -337,7 +339,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
         time = busy(at + how.there);
       }
       puts.set(seat, ante);
-      say(seat, now, { ...NOTHING, did: all && put === ante ? "all" : "" });
+      say(seat, now, { ...NOTHING, did: all && put === ante ? "all" : "", put: ante });
     }
     // What was left of the last hand lies there too.
     tell(time, { pot: (tables.at(-1)?.pot ?? 0) + sum });
@@ -379,7 +381,8 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
       // Two stacks for who doubled, and one for who stayed. Who follows gets the second one.
       const half = doubled ? Math.ceil(much / 2) : much;
       for (const part of [half, much - half]) if (part > 0) layBet(seat, part, at);
-      say(seat, at + 0.16, { did: out ? "out" : all ? "all" : doubled ? "double" : "stay" });
+      const did = out ? "out" : all ? "all" : doubled ? "double" : "stay";
+      say(seat, at + 0.16, { did, put });
       if (!out) continue;
       const cards = hands.get(seat) ?? [];
       if (seat !== own) {
@@ -390,7 +393,7 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
       // Yours stay with you, a bit back: so you can see what would have come of it.
       for (const card of cards) {
         const from = endOf(card);
-        move(card, at + 0.4, shiftCard(from, { ...from, z: from.z + 2.6 }, 0.3));
+        move(card, at + 0.4, shiftCard(from, { ...from, z: from.z + 0.9 }, 0.3));
       }
     }
     return at;
@@ -495,7 +498,8 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
       for (const card of cards) {
         if (!five.has(card.face)) continue;
         const from = endOf(card);
-        const to = { ...from, z: from.z - 0.9, y: (from.y ?? 0) + 0.7 };
+        const far = from.size ?? 1;
+        const to = { ...from, z: from.z - 0.9 * far, y: (from.y ?? 0) + 0.7 * far };
         move(card, time, shiftCard(from, to, 0.24));
       }
     }
@@ -680,8 +684,8 @@ export function createPokerShow(own: number | null, { lift = false } = {}): Poke
     heard: things.heard,
     seat(seat, now) {
       const all = words.get(seat) ?? [];
-      const { did, cards, got } = all[begun(all, now)] ?? NOTHING;
-      return { did, cards, got };
+      const { did, cards, got, put } = all[begun(all, now)] ?? NOTHING;
+      return { did, cards, got, put };
     },
     table(now) {
       const {

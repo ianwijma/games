@@ -46,7 +46,8 @@ export function siteTable(
       { from: [-HALF, -2, back - 3], to: [HALF, 2.6, back + 0.6], round: 1.6, material: WOOD },
       {
         from: [-HALF - rail, -2, front - 0.6],
-        to: [HALF + rail, 2.6, front + 15],
+        // As deep as the highest bar with buttons that a game has.
+        to: [HALF + rail, 2.6, front + 30],
         ...{ round: 1.6, material: WOOD },
       },
       side(-HALF),

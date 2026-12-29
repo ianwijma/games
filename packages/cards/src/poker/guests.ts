@@ -67,14 +67,19 @@ export function guestPicks(
   const { step, phase, board } = view;
   // Who judges badly sees something in every hand: a guess, and not what it is worth.
   const guess = 0.35 + (dice.int(1000) / 1000) * 1.5;
-  const real = chanceToWin(own.cards, board, others, dice) * (others + 1);
+  // With many at the table every try is more work, so there are fewer.
+  const tries = Math.max(60, Math.round(480 / (others + 1)));
+  const real = chanceToWin(own.cards, board, others, dice, tries) * (others + 1);
   /** 1: as good as anybody. */
   const good = real * (1 - dull) + guess * dull;
   const roll = dice.int(1000) / 1000;
+  // Habits have to be strong enough that somebody can learn them in an evening.
   if (phase === "follow") {
-    return good * (1 + stubborn * 0.25) > (FOLLOWS[step] ?? 1) ? "stay" : "out";
+    return good > (FOLLOWS[step] ?? 1) * (1 - stubborn * 0.65) ? "stay" : "out";
   }
-  if (good * (1 + brave * 0.2) > (DOUBLES[step] ?? 1.3)) return "double";
+  // Who never lies does not double on a guess either.
+  const sure = lies > 0 ? good : Math.min(good, real);
+  if (sure > (DOUBLES[step] ?? 1.3) * (1 - brave * 0.22)) return "double";
   if (roll < lies) return "double";
-  return good * (1 + (brave + stubborn) * 0.12) > (STAYS[step] ?? 0.85) ? "stay" : "out";
+  return good > (STAYS[step] ?? 0.85) * (1 - stubborn * 0.5 - brave * 0.15) ? "stay" : "out";
 }

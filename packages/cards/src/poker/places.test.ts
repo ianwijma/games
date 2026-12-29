@@ -30,9 +30,9 @@ function table(many: number, own: number | null): Box[] {
     });
     all.push(round(`bet ${seat}`, places.bet(seat)), round(`cup ${seat}`, places.cup(seat)));
     if (seat !== own) {
-      // Room for a name and what they have, in two lines on a phone.
+      // Room for a name and what they have, in two lines on a phone: 43 px, where 9.5 px is a cm.
       const { x, z } = places.name(seat);
-      all.push({ what: `name ${seat}`, x, z, wide: 4.8, long: 3.4 });
+      all.push({ what: `name ${seat}`, x, z, wide: 4.8, long: 4.6 });
     }
   }
   const [first, last] = [places.board(0), places.board(4)];
@@ -48,6 +48,12 @@ function table(many: number, own: number | null): Box[] {
   all.push({
     ...{ what: "pot", x: (left + right) / 2, z: pot[0]?.z ?? 0, long: chip },
     wide: right - left + chip,
+  });
+  const { deck } = places;
+  const small = deck.size ?? 1;
+  all.push({
+    ...{ what: "deck", x: deck.x, z: deck.z, long: CARD.long * small },
+    wide: CARD.width * small,
   });
   return all;
 }

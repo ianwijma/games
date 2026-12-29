@@ -14,6 +14,7 @@
     "@games/boxed-in": "*",
     "@games/coin-pusher": "*",
     "@games/crime-or-die": "*",
+    "@games/fast-poker": "*",
     "@games/game": "*",
     "@games/mine-or-die": "*",
     "@games/net": "*",

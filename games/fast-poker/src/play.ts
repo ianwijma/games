@@ -1,0 +1,282 @@
+/**
+ * Shows a poker table on one page: takes every new view, lets the cards, chips and cups go there in their
+ * own time, and makes the sounds. It knows no rules, and it decides nothing.
+ */
+import {
+  createPokerShow,
+  createTableDrawer,
+  type Noise,
+  type PokerView,
+  pokerPlaces,
+  pokerSeat,
+  type SeatSaid,
+  siteLook,
+  soundOf,
+  type TableSaid,
+  TUNES,
+  type Tune,
+} from "@games/cards/poker";
+import { copyOf } from "@games/react";
+import { createDesk, type Made, type Paint } from "@games/stage";
+import { scenery } from "./look";
+
+/** What the screen around the table needs to know. It says only what you can see on the table. */
+export interface Hud {
+  /** By seat. */
+  seats: Record<number, SeatSaid>;
+  table: TableSaid;
+  /** All that you need for the next choice lies there. */
+  ready: boolean;
+  /** Cards, chips or cups are still on their way. */
+  moving: boolean;
+  /** Your own cards lie face down, and a finger can lift them. */
+  waits: boolean;
+  /** You can read your own cards at this moment. */
+  seen: boolean;
+}
+
+export interface Play {
+  readonly hud: Hud;
+  watch(listener: () => void): () => void;
+  /**
+   * `slow`: the seats of computer players. They have chosen already, and take their time to show it.
+   * `restored`: it lay there already, so nothing moves.
+   */
+  see(view: PokerView, slow: readonly number[], restored?: boolean): void;
+  resize(width: number, height: number, bars: { top: number; bottom: number }): void;
+  /** Keeps an element at its place on the table: `pot`, `told`, or `name` with a seat. */
+  label(id: string, el: HTMLElement | null): void;
+  /** A finger on the table: it lifts your cards, or hurries when nobody else waits. */
+  press(y: number): void;
+  drag(y: number): void;
+  release(): void;
+  sound: { on: boolean; tap(): void };
+  /** For somebody who tells us what is wrong. */
+  picture(): HTMLCanvasElement | null;
+  dispose(): void;
+}
+
+const KINDS: Noise[] = ["pull", "land", "turn", "chip", "felt", "slide", "sweep", "cup", "lift"];
+/** How loud each kind is beside the others. */
+const LEVEL: Record<Noise, number> = {
+  ...{ pull: 0.3, land: 0.85, turn: 0.4, chip: 0.6, felt: 0.6, slide: 0.35, sweep: 0.3 },
+  ...{ cup: 0.55, lift: 0.32 },
+};
+const voices = Object.fromEntries(
+  KINDS.map((what): [Noise, Made] => [what, (rate, seed) => soundOf(what, rate, seed)]),
+) as Record<Noise, Made>;
+
+/** A finger that only holds lifts them so far: enough to read them. The rest is for dragging up. */
+const HELD = 0.86;
+/** So far (px) a finger goes up to leave them open. */
+const REACH = 120;
+/** From here on you can read them. */
+const READS = 0.6;
+/** Alone, with a finger on the table, everything goes so many times faster. */
+const HURRY = 3;
+const SHARP = 2;
+
+/** How long a computer player seems to think, in seconds. Never by what they chose: they have no idea. */
+export function thinks(seat: number, turn: number): number {
+  const v = Math.sin(seat * 127.1 + turn * 311.7) * 43758.5453;
+  return 0.5 + (v - Math.floor(v)) * 2.1;
+}
+
+export function createPlay(
+  canvas: HTMLCanvasElement,
+  options: {
+    cardBack: Paint;
+    /** Your seat, or -1 when you only look. */
+    own: number;
+    seats: readonly number[];
+    /** Nothing moves. */
+    calm: boolean;
+    /** You lift your own cards. Else they turn over for you. */
+    lift: boolean;
+    /** Nobody else at the table waits, so a finger may hurry it. */
+    alone: boolean;
+  },
+): Play {
+  const { own, seats, calm, alone } = options;
+  const me = own < 0 ? null : own;
+  const places = pokerPlaces(me, seats);
+  const drawer = createTableDrawer(canvas, siteLook(options.cardBack), scenery(places, seats));
+  const desk = createDesk({ voices, wide: 30 });
+  const show = createPokerShow(me, { lift: options.lift });
+
+  let view: PokerView | null = null;
+  let slow: readonly number[] = [];
+  /** What the show has seen: computer players who still "think" have not chosen in there. */
+  let shown = "";
+  /** The time of the table, in seconds. */
+  let clock = 1;
+  let heard = clock;
+  let told = true;
+  const finger = { down: false, from: 0, up: 0, peek: 0 };
+  const labels = new Map<string, HTMLElement>();
+  const listeners = new Set<() => void>();
+  const read = (): Hud => ({
+    seats: Object.fromEntries(seats.map((seat) => [seat, show.seat(seat, clock)])),
+    table: show.table(clock),
+    ready: clock >= show.ready,
+    moving: clock < show.until,
+    waits: me !== null && show.waits(clock),
+    seen: me !== null && (finger.peek > READS || show.seat(me, clock).cards.length === 2),
+  });
+  let hud = read();
+  let known = "";
+
+  // Fonts may come in after the cards were painted.
+  let gone = false;
+  document.fonts?.ready.then(() => !gone && drawer.repaintPieces()).catch(() => {});
+
+  const tune = (notes: Tune) =>
+    desk.notes(notes.map(([hz, after]) => ({ hz, after, seconds: 0.24, loud: 0.13 })));
+
+  /** The table as it looks now: somebody whom the computer plays takes a moment to choose. */
+  function push(restored = false) {
+    if (!view) return;
+    const { hand, step, phase } = view;
+    const turn = hand * 10 + step * 2 + (phase === "follow" ? 1 : 0);
+    const still = calm || restored;
+    const table: PokerView = {
+      ...view,
+      seats: view.seats.map((s) => {
+        const later = s.chose && slow.includes(s.seat) && !still;
+        return later && clock < show.ready + thinks(s.seat, turn) ? { ...s, chose: false } : s;
+      }),
+    };
+    const text = `${turn}.${phase}.${table.seats.map((s) => `${Number(s.chose)}${Number(s.open)}`)}`;
+    if (!restored && text === shown) return;
+    shown = text;
+    if (still) show.rest(table, clock);
+    else show.next(table, clock);
+  }
+
+  function lifts(dt: number) {
+    if (!show.waits(clock)) {
+      finger.peek = 0;
+      return;
+    }
+    // Hold to look, let go and they lie down again. All the way up, and they stay open.
+    const to = finger.down ? HELD + (1 - HELD) * Math.min(1, finger.up / REACH) : 0;
+    finger.peek = calm ? to : finger.peek + (to - finger.peek) * Math.min(1, dt * 12);
+    if (!finger.down || finger.up < REACH) return;
+    show.look(clock);
+    finger.down = false;
+  }
+
+  /** Everybody has seen who won: a tune when it was you. */
+  function tell() {
+    if (told || !view || !show.table(clock).told) return;
+    told = true;
+    const mine = me === null ? null : pokerSeat(view, me);
+    if (mine && mine.got > mine.put) tune(mine.got > 25 * view.unit ? TUNES.natural : TUNES.won);
+  }
+
+  /** On a small phone the names at the far side would go under the bar at the top. */
+  let highest = 0;
+  function put() {
+    for (const [id, el] of labels) {
+      const at =
+        id === "pot"
+          ? places.worth
+          : id === "told"
+            ? places.told
+            : places.name(Number(id.slice(4)));
+      const { x, y } = drawer.onScreen(at.x, at.z);
+      el.style.transform = `translate(${x.toFixed(1)}px, ${Math.max(highest, y).toFixed(1)}px)`;
+    }
+  }
+
+  let last = performance.now();
+  let frame = 0;
+  const draw = (now: number) => {
+    frame = requestAnimationFrame(draw);
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
+    last = now;
+    if (!view) return;
+    const hurries = alone && finger.down && !show.waits(clock) && clock < show.until;
+    clock += dt * (hurries ? HURRY : 1);
+    push();
+    lifts(dt);
+    desk.hits((room) =>
+      show
+        .heard(heard, clock)
+        .slice(0, room)
+        .map(({ what, loud, pitch, x }) => ({
+          ...{ what, x, loud: loud * LEVEL[what] },
+          ...(pitch !== undefined && { pitch }),
+        })),
+    );
+    heard = clock;
+    tell();
+    drawer.draw({ pieces: show.at(clock, finger.peek), hush: calm ? 0 : show.hush(clock) });
+    put();
+    hud = read();
+    const text = JSON.stringify(hud);
+    if (text === known) return;
+    known = text;
+    for (const listener of listeners) listener();
+  };
+  frame = requestAnimationFrame(draw);
+
+  return {
+    get hud() {
+      return hud;
+    },
+    watch(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    see(next, computer, restored = false) {
+      const first = view === null;
+      const ended = next.phase === "show" && (view?.phase !== "show" || view.hand !== next.hand);
+      view = next;
+      slow = computer;
+      push(restored || first);
+      if (restored || first) told = true;
+      else if (ended) told = false;
+    },
+    resize(width, height, bars) {
+      highest = bars.top + 20;
+      drawer.resize({ width, height, ...bars }, Math.min(SHARP, devicePixelRatio || 1));
+    },
+    label(id, el) {
+      if (el) labels.set(id, el);
+      else labels.delete(id);
+    },
+    press(y) {
+      Object.assign(finger, { down: true, from: y, up: 0 });
+    },
+    drag(y) {
+      if (finger.down) finger.up = Math.max(0, finger.from - y);
+    },
+    release() {
+      finger.down = false;
+    },
+    sound: {
+      get on() {
+        return desk.on;
+      },
+      set on(next) {
+        desk.on = next;
+      },
+      tap: () => desk.tap(),
+    },
+    picture() {
+      if (!view) return null;
+      // What a graphics card drew is gone after the picture: so draw it again, and copy it at once.
+      drawer.draw({ pieces: show.at(clock) });
+      return copyOf(canvas);
+    },
+    dispose() {
+      gone = true;
+      cancelAnimationFrame(frame);
+      listeners.clear();
+      labels.clear();
+      desk.dispose();
+      drawer.dispose();
+    },
+  };
+}
