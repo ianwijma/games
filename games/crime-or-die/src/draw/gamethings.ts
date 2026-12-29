@@ -30,6 +30,8 @@ const WOOD: Colour = [128, 82, 52];
 const RED: Colour = [214, 52, 60];
 const BLUE: Colour = [60, 110, 214];
 const GREEN: Colour = [34, 122, 80];
+/** The cloth of poker, as on the table when you sit at it: see `designer/poker/look.ts`. */
+const CLOTH: Colour = [42, 98, 160];
 const PINK: Colour = [255, 92, 176];
 const NEON: Colour[] = [PINK, [90, 230, 255], [150, 255, 120], [255, 214, 70], [186, 110, 255]];
 const TOYS: Colour[] = [
@@ -737,8 +739,8 @@ export const GAMES = {
   poker({ o, dice, clock }) {
     o.box([-0.7, 0.7], [-0.52, 0.52], [0.4, 0.78], WOOD);
     for (const s of [-1, 1]) o.round(s * 0.7, 0, 0.52, [0.4, 0.78], WOOD);
-    o.box([-0.7, 0.7], [-0.42, 0.42], [0.78, 0.8], GREEN);
-    for (const s of [-1, 1]) o.round(s * 0.7, 0, 0.42, [0.78, 0.8], GREEN);
+    o.box([-0.7, 0.7], [-0.42, 0.42], [0.78, 0.8], CLOTH);
+    for (const s of [-1, 1]) o.round(s * 0.7, 0, 0.42, [0.78, 0.8], CLOTH);
     for (let k = 0; k < 5; k++)
       o.box([-0.3 + k * 0.13, -0.2 + k * 0.13], [-0.07, 0.07], [0.8, 0.81], WHITE);
     const pot = 1 + (Math.floor(clock * 0.3 + dice * 9) % 4);

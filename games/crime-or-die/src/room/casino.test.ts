@@ -1,10 +1,10 @@
 /** Two friends in a casino: who sits where, whose money it is, and what is left after a reload (feedback 215). */
+import { HIDDEN, priceOf } from "@games/cards/poker";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type BoardView, FIELD, GO } from "../casino/board";
 import { BOARDS, NUMBERS } from "../casino/boards";
-import { HIDDEN } from "../casino/cards";
 import { levelOf } from "../casino/house";
-import { IN, type PokerView, STAY } from "../casino/poker";
+import { entryOf, IN, type PokerView, SEEN, STAY } from "../casino/poker";
 import { type Place, placesOf } from "../casino/seats";
 import { PULL, type SlotsView, TURNS } from "../casino/slots";
 import { type City, defaults, Finder, makeCity } from "../map/index";
@@ -239,28 +239,41 @@ test("fast poker: a friend's cards are never on your page before the end, and no
   sits(a, 0);
   sits(b, 1);
   const table = (p: Page) => casinos.view(visitor(p)) as PokerView;
-  const all = () => visitor(a).money + visitor(b).money + casinos.houseOf(unit, 0).won;
+  const own = (p: Page) => visitor(p).money + casinos.owed(visitor(p));
+  const all = () => own(a) + own(b) + casinos.houseOf(unit, 0).won;
   const begin = all();
-  let hands = 0;
-  for (let k = 0; k < 4000 && hands < 6; k++) {
+  /** What their page asks for: to be in the next hand, what they won, or to stay. */
+  const asks = (p: Page) => {
+    const v = table(p);
+    const { money } = visitor(p);
+    if (["rest", "show"].includes(v.cards.phase)) {
+      casinos.ask(visitor(p), SEEN, 0);
+      casinos.ask(visitor(p), IN, entryOf(v, money));
+    } else {
+      const price = priceOf(v.cards, v.seat, "stay", money);
+      if (price !== null) casinos.ask(visitor(p), STAY, price);
+    }
+  };
+  let ended = 0;
+  for (let k = 0; k < 4000 && ended < 6; k++) {
     for (const p of [a, b]) {
-      const v = table(p);
-      casinos.ask(visitor(p), v.phase === "wait" ? IN : STAY, 0);
-      for (const s of v.seats) {
-        if (s.seat !== v.seat && v.phase !== "show") {
-          expect(s.cards.every((c) => c === HIDDEN)).toBe(true);
-        }
+      asks(p);
+      const { cards, seat } = table(p);
+      for (const s of cards.seats) {
+        if (s.seat === seat || cards.phase === "show") continue;
+        expect(s.cards.every((c) => c === HIDDEN)).toBe(true);
+        expect(s.under, "what is under the cup of a friend").toBeNull();
       }
     }
-    const { round } = table(a);
     casinos.step();
-    if (table(a).round > round) hands++;
-    // In between it lies on the table.
-    if (["wait", "show"].includes(table(a).phase)) expect(all()).toBe(begin);
-    else expect(all()).toBeLessThanOrEqual(begin);
+    const { cards, round } = table(a);
+    if (cards.phase !== "show") continue;
+    ended = round;
+    // In the middle of a hand some of it lies on the table. What all of them left there stays for the next one.
+    expect(all() + cards.left).toBe(begin);
   }
-  expect(hands).toBe(6);
-  expect(table(a).seats.filter((s) => s.guest)).toHaveLength(2);
+  expect(ended).toBe(6);
+  expect(table(a).guests).toHaveLength(2);
 });
 
 test("a casino lets everybody in, however much the police want them (row 408)", () => {
