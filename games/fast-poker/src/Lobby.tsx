@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import { useBook } from "./book";
-import { ChanceSwitch } from "./Chances";
 import "./fast-poker.css";
 import { Lesson } from "./Lesson";
 import { Sheet } from "./Sheet";
 import { BookPage } from "./Stats";
+import { OwnSwitches } from "./Switches";
 
 /** In the players panel, for everybody: a way in for who has never played poker. */
 export function Learn() {
@@ -21,12 +21,12 @@ export function Learn() {
   );
 }
 
-/** Among the things of this device: how often you win, for who wants to see it, and all your evenings. */
+/** Among the things of this device: what everybody decides for themselves, and all your evenings. */
 export function OnThisDevice() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <ChanceSwitch />
+      <OwnSwitches />
       <button type="button" className="btn block" onClick={() => setOpen(true)}>
         Your book of stats
       </button>

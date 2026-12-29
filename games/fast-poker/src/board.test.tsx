@@ -7,17 +7,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Board } from "./Board";
 import { bookNow, EMPTY_BOOK, forgetBook, writeBook } from "./book";
-import { forgetChances, showChances } from "./Chances";
 import { type Action, type Config, DEFAULTS, game, type State, turnOf } from "./game";
 import type { Hud } from "./play";
 import { Settings } from "./Settings";
+import { CHANCES, LIFTS } from "./Switches";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 /** Everything lies there, unless a test says something else. */
 const table = vi.hoisted(() => ({ hud: {} as Partial<Hud>, tell: () => {} }));
 vi.mock("./svg-paint", () => ({ svgPaint: async () => () => {} }));
 vi.mock("./play", () => ({
-  createPlay: () => {
+  createPlay: (_: unknown, { lift }: { lift: boolean }) => {
     let view: PokerView | null = null;
     let hud: unknown = null;
     const listeners = new Set<() => void>();
@@ -32,7 +32,7 @@ vi.mock("./play", () => ({
           ]),
         ),
         table: { pot: view?.pot ?? 0, board: view?.board ?? [], told: view?.phase === "show" },
-        ...{ ready: true, moving: false, waits: true, seen: false },
+        ...{ ready: true, moving: false, waits: lift, seen: !lift },
         ...table.hud,
       };
       for (const each of listeners) each();
@@ -73,7 +73,8 @@ beforeEach(() => {
   table.hud = {};
   localStorage.clear();
   forgetBook();
-  forgetChances();
+  CHANCES.forget();
+  LIFTS.forget();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -216,6 +217,24 @@ test("what you hold stands there only while you look", async () => {
   expect(hand()).toBe("Hold the table to see your cards");
 });
 
+test("you lift your cards, unless you want them to open by themselves", async () => {
+  const { deal, state, show } = await evening(2);
+  await deal();
+  (pokerSeat(state.table, 0) as { cards: number[] }).cards = [12, 25];
+  await show();
+  expect(hand()).toBe("Hold the table to see your cards");
+  await press("Menu");
+  const lifts = host.querySelector<HTMLInputElement>("[role=switch][id]:not([id*=sound])");
+  expect(lifts?.closest("label")?.textContent).toContain("Lift your cards");
+  expect(lifts?.checked).toBe(true);
+  // The table is made again, with your cards open.
+  await act(async () => lifts?.click());
+  expect(hand()).toBe("A pair of kings");
+  expect(localStorage.getItem("fast-poker:lifts")).toBe("0");
+  LIFTS.forget();
+  expect(LIFTS.get()).toBe(false);
+});
+
 // It counts a bit for every picture, and the machines of CI are many times slower.
 describe("how often you win", { timeout: 40_000 }, () => {
   /** Until it is there. Without anything to wait for: long enough for it to come when it should not. */
@@ -256,7 +275,7 @@ describe("how often you win", { timeout: 40_000 }, () => {
   });
 
   test("only yours, and only while you look at your cards", async () => {
-    showChances(true);
+    CHANCES.set(true);
     await dealt();
     await looks({});
     expect(names()).toEqual(["Mo495", "Sam495"]);
@@ -268,7 +287,7 @@ describe("how often you win", { timeout: 40_000 }, () => {
   });
 
   test("it says the same, whatever cards the others hide", async () => {
-    showChances(true);
+    CHANCES.set(true);
     const said = [];
     for (const theirs of [
       [1, 14],
@@ -288,7 +307,7 @@ describe("how often you win", { timeout: 40_000 }, () => {
   });
 
   test("somebody went under their cup: it does not know that before the cups go up", async () => {
-    showChances(true);
+    CHANCES.set(true);
     const own = await dealt();
     await looks({ seen: true }, isThere);
     const before = names()[0];
@@ -307,7 +326,7 @@ describe("how often you win", { timeout: 40_000 }, () => {
   });
 
   test("all cards lie open and more have to come: then you see it of everybody", async () => {
-    showChances(true);
+    CHANCES.set(true);
     await dealt(2);
     const said = (cards: number[]): SeatSaid => ({ did: "all", cards, got: 0, put: 500 });
     const open = {

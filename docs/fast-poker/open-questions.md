@@ -3,19 +3,11 @@
 Nobody builds on a proposal here before the owner confirms it. Confirmed answers move to
 [decisions.md](decisions.md).
 
-## Open
-
-Only the owner can say this, after playing it.
-
-| #   | Question                                                             |
-| --- | -------------------------------------------------------------------- |
-| 1   | Is the pace right, and does it feel as good as the coin pusher?      |
-| 2   | How does it sound on a phone, above all the brass cups?              |
-| 3   | Is lifting your cards nice in every hand, or too much after a while? |
+Questions 1 to 3 (the pace, the sound, lifting your cards) are answered: decisions 17 and 18.
 
 ## Built like this for now
 
-Easy to change. The owner judges it while playing.
+Easy to change. The owner played with it and said nothing against it.
 
 | #   | Question                                 | Now                                                      | Why                                                                                                               |
 | --- | ---------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |

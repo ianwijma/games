@@ -23,3 +23,6 @@ GAME = about this game. CORE = about code that other games may share.
 | 14  | GAME | There is a small tutorial: one to three hands with all cards open, that explain while you play. After it you know roughly how to play.                         | 2026-12-29 |
 | 15  | GAME | The tutorial points at the cards that it is about, its text is not always in one place, and it says why one move is better than another. As short as possible. | 2026-12-30 |
 | 16  | GAME | The new tutorial is right. The percentages of it are an option in the game itself, and off by default.                                                         | 2026-12-30 |
+| 17  | GAME | The pace of a hand is just right, and the sounds are good, also the brass cups.                                                                                | 2026-12-30 |
+| 18  | GAME | Lifting your cards stays the default, and there is a switch for who wants them to open by themselves.                                                          | 2026-12-30 |
+| 19  | GAME | The standalone game is merged. After that comes the poker table in Crime or Die.                                                                               | 2026-12-30 |

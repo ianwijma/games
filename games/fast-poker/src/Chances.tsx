@@ -1,78 +1,14 @@
 "use client";
 import { openOdds, type PokerView } from "@games/cards/poker";
 import { createRandom } from "@games/game";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { Hud } from "./play";
+import { CHANCES, useSwitch } from "./Switches";
 
 /**
- * How often you win, as in the tutorial. Everybody decides for themselves, on their own device, and it is off
- * until you want it. It only knows what you can know: the others may have any two cards, until those lie open.
+ * How often you win, as in the tutorial, for who wants to see it. It only knows what you can know: the others
+ * may have any two cards, until those lie open.
  */
-const KEY = "fast-poker:chances";
-const listeners = new Set<() => void>();
-let now: boolean | null = null;
-const get = (): boolean => {
-  if (now !== null) return now;
-  try {
-    now = localStorage.getItem(KEY) === "1";
-  } catch {
-    // No storage: then it only lasts as long as the page.
-    now = false;
-  }
-  return now;
-};
-export function showChances(on: boolean): void {
-  now = on;
-  try {
-    localStorage.setItem(KEY, on ? "1" : "0");
-  } catch {
-    // The same.
-  }
-  for (const listener of listeners) listener();
-}
-/** Another tab changed it, or a test did. */
-export function forgetChances(): void {
-  now = null;
-  for (const listener of listeners) listener();
-}
-const watch = (listener: () => void) => {
-  listeners.add(listener);
-  const other = (e: StorageEvent) => e.key === KEY && forgetChances();
-  addEventListener("storage", other);
-  return () => {
-    listeners.delete(listener);
-    removeEventListener("storage", other);
-  };
-};
-const useWanted = (): boolean => useSyncExternalStore(watch, get, () => false);
-
-/** In the lobby and in the menu at the table. */
-export function ChanceSwitch() {
-  const on = useWanted();
-  const id = useId();
-  return (
-    <label className="switch" htmlFor={id}>
-      <input
-        id={id}
-        type="checkbox"
-        role="switch"
-        checked={on}
-        aria-checked={on}
-        aria-describedby={`${id}-detail`}
-        onChange={(e) => showChances(e.target.checked)}
-      />
-      <span className="switch-track" aria-hidden="true">
-        <span className="switch-knob" />
-      </span>
-      <span className="switch-text">
-        <span className="switch-name">Chance of winning</span>
-        <span id={`${id}-detail`} className="muted">
-          {on ? "On" : "Off"}. In percent, while you look at your cards.
-        </span>
-      </span>
-    </label>
-  );
-}
 
 /** What has to be counted now: everybody who still plays, and the cards that you know. */
 interface Question {
@@ -114,7 +50,7 @@ export function useChances(
   seat: number,
   hud: Hud | null,
 ): Partial<Record<number, number>> | null {
-  const on = useWanted();
+  const on = useSwitch(CHANCES);
   const question = on && hud ? questionOf(table, seat, hud) : null;
   const text = question ? JSON.stringify(question) : null;
   const [found, setFound] = useState<{ hand: number; often: Record<number, number> } | null>(null);

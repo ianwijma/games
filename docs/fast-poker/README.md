@@ -15,8 +15,8 @@ the casinos of Crime or Die. Both use the same rules, movement, drawing and soun
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/1zike80e)    |
 | 2. Rules, shared   | Built: `packages/cards/src/poker`                     |
 | 3. Grey table      | [To play](https://artifact.wijma.cloud/page/d6j7ungt) |
-| 4. Standalone game | Built. The owner plays it                             |
-| 5. Crime or Die    | When the owner is happy with the standalone game      |
+| 4. Standalone game | Done, a beta on the site                              |
+| 5. Crime or Die    | Next                                                  |
 
 The pages and the scripts for the numbers are not in the repo: `/home/ian/.t3/userdata/fast-poker/`.
 
@@ -49,9 +49,10 @@ The host picks how it is won (`config.ts`):
   have chosen as soon as they are asked, so nobody waits for them. A page lets them "think" for a moment.
 - **Five tables of them,** each harder. Win an evening at the hardest one that is open, and the next one
   opens, on your own device. Whoever has beaten a table can read what gives its regulars away.
-- **How often you win, in percent,** is an option for yourself, on your own device (`Chances.tsx`). Off by default.
-  It counts what you can know (`openOdds` in `packages/cards`): the others may have any two cards. When all cards
-  lie open and more have to come, you see it of everybody.
+- **Two things everybody decides for themselves,** on their own device (`Switches.tsx`). You lift your cards, or
+  they open by themselves. And how often you win, in percent, is off by default (`Chances.tsx`): it counts what you
+  can know (`openOdds` in `packages/cards`), so the others may have any two cards. When all cards lie open and more
+  have to come, you see it of everybody.
 - **The clock only runs when somebody waits** for somebody else, as in blackjack.
 - **What is written down** (`notes.ts`) is for the stats. Who lied only comes out when the evening is over.
   Your book of all evenings (`book.ts`) stays on your own device.

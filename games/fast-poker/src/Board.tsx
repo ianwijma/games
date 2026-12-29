@@ -24,6 +24,7 @@ import {
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 import { Evening } from "./Stats";
+import { LIFTS, useSwitch } from "./Switches";
 import {
   endText,
   nameOf,
@@ -61,8 +62,9 @@ export function Board(props: GameProps<Action, View, Config>) {
   const { table, chairs, config, stage } = view;
   const slow = useMemo(() => chairs.flatMap((c, k) => (c.guest === null ? [] : [k])), [chairs]);
   const friends = chairs.length - slow.length;
+  const lift = useSwitch(LIFTS);
   const { play, hud, failed, root, picture, label } = useTable(table, {
-    ...{ own: seat, slow, lift: true, alone: friends < 2 },
+    ...{ own: seat, slow, lift, alone: friends < 2 },
   });
   const name = (k: number) => nameOf(chairs[k], players);
   const often = useChances(table, seat, hud);
@@ -140,7 +142,7 @@ export function Board(props: GameProps<Action, View, Config>) {
       if (table.phase === "follow") {
         return `${who.length > 2 ? `${who.length} of them` : who.join(" and ")} doubled. Follow, or go?`;
       }
-      if (table.hand === 1 && table.step === 0) return "Hold the table to see your cards";
+      if (lift && table.hand === 1 && table.step === 0) return "Hold the table to see your cards";
     }
     if (rests && done && isEmpty(view, seat) && emptyIn(config) === "friend") {
       return "You are empty. A friend can give you some";

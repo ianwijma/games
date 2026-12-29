@@ -3,10 +3,10 @@ import { KINDS } from "@games/cards/poker";
 import { SoundToggle, useFeedback } from "@games/react";
 import { useState } from "react";
 import { useBook } from "./book";
-import { ChanceSwitch } from "./Chances";
 import { CAST, CREWS, type View } from "./game";
 import { Sheet } from "./Sheet";
 import { Evening } from "./Stats";
+import { OwnSwitches } from "./Switches";
 import { howItGoes } from "./words";
 
 /** What each of `KINDS` looks like, for who only knows the names. */
@@ -117,7 +117,7 @@ export function Menu({
             The evening so far
           </button>
           <SoundToggle />
-          <ChanceSwitch />
+          <OwnSwitches />
           {feedback && (
             <button
               type="button"
