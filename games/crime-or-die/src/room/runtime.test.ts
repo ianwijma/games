@@ -478,6 +478,34 @@ describe("the days and the quota", () => {
     expect(guest.tally).toMatchObject({ banked: 1500, haul: 1500 });
   });
 
+  test("once the quota is there, standing on NEXT DAY ends the day too (P108)", async () => {
+    const { t, city, head } = await begun(2);
+    const live = city();
+    const [ann, bo] = [idOf(t, 0), idOf(t, 1)];
+    // Before that it means nothing, however long they stand there.
+    for (const i of [0, 1]) t.setControls(i, says(inDen(live.city, 26 + i)));
+    await t.advance(6000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", yes: [] });
+    Object.assign(must(head().run), { banked: 9000, total: 9000 });
+    t.setControls(1, says(inDen(live.city, 10, 14)));
+    await t.advance(1500);
+    expect(runOf(t, 1).yes).toEqual([]);
+    await t.advance(3000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", yes: [ann] });
+    // Whoever walks away again takes it back.
+    t.setControls(0, says(inDen(live.city, 10, 13)));
+    await t.advance(600);
+    expect(runOf(t, 1).yes).toEqual([]);
+    t.setControls(0, says(inDen(live.city)));
+    // The other one says it on the phone, and does not have to be there.
+    const b = must(t.sessions[1]).attach() as Handle;
+    await t.run(b.act({ type: "ready", on: true }));
+    await t.advance(1000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", yes: [bo] });
+    await t.advance(3500);
+    expect(runOf(t, 1)).toMatchObject({ phase: "night", day: 1 });
+  });
+
   test("after a night everything is whole again, and everybody is back at the beginning", async () => {
     const { t, city, head } = await begun(2);
     const live = city();

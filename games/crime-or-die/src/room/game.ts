@@ -39,6 +39,7 @@ import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Run } from "./run";
 import * as days from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
+import { Standers } from "./standers";
 import {
   type Controls,
   type Mood,
@@ -225,6 +226,8 @@ export interface Scratch {
   told: number;
   /** Who went out of the safehouse this morning. */
   leavers: Leavers;
+  /** Who stands on NEXT DAY by day, to end it early. */
+  standers: Standers;
 }
 
 type Tick = RealtimeContext<TownEvent, LiveCity>;
@@ -433,6 +436,17 @@ function turn(head: Head, scratch: Scratch, inputs: readonly TickInput<Controls>
     days.say(run, id, on);
     news = true;
   }
+  // By day the same spot ends it early, once the quota is there (feedback 278). Then they have to stand still on it.
+  if (phase !== "day" || waited || !days.madeIt(run)) scratch.standers.clear();
+  else {
+    for (const { id, here } of team) {
+      const hero = here && city.isAtGo(id) ? city.guests.get(id)?.hero : null;
+      const says = scratch.standers.look(id, hero ?? null, city.time);
+      if (says === null || says === run.yes.includes(id)) continue;
+      days.say(run, id, says);
+      news = true;
+    }
+  }
   const homes = homesOf(city.city).length;
   const terms = { forced: scratch.forced, homes, inside: city.hasDens, owner: ctx.owner };
   const what = days.step(run, city.time, team, terms);
@@ -550,7 +564,7 @@ export const game = defineRealtimeGame<
   },
   createScratch: () => ({
     ...{ ready: false, seats: "", forced: false },
-    ...{ next: null, empty: 0, told: 0, leavers: new Leavers() },
+    ...{ next: null, empty: 0, told: 0, leavers: new Leavers(), standers: new Standers() },
   }),
 
   tick(head, scratch, inputs, ctx) {

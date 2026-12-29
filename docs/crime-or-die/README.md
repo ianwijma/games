@@ -105,6 +105,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 20 (feedback 272): in Quota [the clock waits](day.md#a-day) until the first of you goes out of the safehouse.                           |
 | Built                      | Playtest points, part 21 (feedback 273 to 275): an explosion on the street [blows the glass into the shops](weapons.md#shop-windows-as-built).                |
 | Built                      | Playtest points, part 22 (feedback 277): your dropped bags [at the top of Navigate](screen.md#navigate), with what is in them.                                |
+| Built                      | Playtest points, part 23 (feedback 278): once the quota is there, a card of the phone says so, and you [end the day](day.md#a-day) right on it.               |
 | Next                       | Feedback on the beta. After that everything in [ideas](ideas.md), with the railway and the dirt roads first.                                                  |
 
 ## Player journey

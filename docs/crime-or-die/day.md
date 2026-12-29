@@ -45,9 +45,24 @@ All of it is in `room/run.ts`, without a screen and with tests.
 | It grows      | 10, 20 or 30% of the first day, every day. Or on top of the day before                                     | 53, 115  |
 | What counts   | Only what is in the bank that day. More than the quota does not count for tomorrow                         | 15, 18   |
 | Two minutes   | Everybody hears that the day is almost over, and the clock turns red                                       | 84       |
-| End it early  | In the app "Today", once the quota is there. Everybody who is connected has to agree                       | 113, 128 |
+| End it early  | Once the quota is there: see below. Everybody who is connected has to agree                                | 113, 128 |
 | At the end    | What you still have on you is gone                                                                         | 30       |
 | Leaving       | Whoever leaves the game in the middle of a day leaves their cash behind. A lost connection costs nothing   | 84, 107  |
+
+**The quota is hit** (feedback 278, row 445). Then the phone says so by itself: it shakes, and a card of the app "Today" comes out
+from under the clock.
+
+| The card says        | When                                                  | You answer                 |
+| -------------------- | ----------------------------------------------------- | -------------------------- |
+| "Quota hit!"         | A moment after the cash is in the bank, for everybody | End the day, or keep going |
+| "Ann calls it a day" | A friend wants to go to the next day                  | Me too, or not yet         |
+| "You call it a day"  | You said yes, and it says who still has to            | Not yet after all          |
+| "Call it a day?"     | You stand on NEXT DAY in the safehouse by day         | Stay there for 3 seconds   |
+
+- **It warns** when you still have cash on you, because that is lost.
+- **After 24 seconds** it goes away. The 1 on the app "Today" stays until you looked at it, and there you can do the same.
+- **On NEXT DAY** you say yes by standing still, and take it back by walking off. Before the quota it says how much is still to go.
+- **How:** what it says is `room/card.ts`, the card itself `room/buzz.tsx`, and who stands there `room/standers.ts`.
 
 ## A night
 

@@ -34,6 +34,7 @@ export function Today({
   me,
   here,
   say,
+  read,
 }: {
   run: Run;
   page: RoomPage | null;
@@ -41,7 +42,11 @@ export function Today({
   /** Who is connected now: all of them have to agree. */
   here: readonly PlayerId[];
   say: (on: boolean) => void;
+  /** They look at it, so nothing in it is new any more. */
+  read: () => void;
 }) {
+  // Also what comes in while they look at it: then `read` is another one.
+  useEffect(() => read(), [read]);
   // The clock runs on while they look at it.
   const [, tick] = useState(0);
   useEffect(() => {
@@ -87,8 +92,8 @@ export function Today({
             : !made
               ? "Only what is in the bank counts. You can end the day early once the quota is there."
               : here.length > 1
-                ? `${yes} of ${here.length} want to end the day. It ends when everybody does.`
-                : "What you still have on you is lost at the end of the day."}
+                ? `${yes} of ${here.length} want to end the day. It ends when everybody does. Standing on NEXT DAY in the safehouse counts too.`
+                : "What you still have on you is lost at the end of the day. Standing on NEXT DAY in the safehouse ends it too."}
       </p>
     </div>
   );
@@ -144,8 +149,8 @@ export function useNotices(
       [page.onBanked, page.onWish, page.onTill, page.onHit] = [null, null, null, null];
     };
   }, [page]);
+  // That the quota is there says a card of the phone: see `buzz.tsx`.
   const { day = 0, phase = null, quota = 0 } = run ?? {};
-  const made = run !== null && phase === "day" && madeIt(run);
   const waits = run !== null && isWaiting(run);
   const alone = (run?.crew ?? 1) < 2;
   useEffect(() => {
@@ -164,15 +169,6 @@ export function useNotices(
     const about = `${dollars(banked)} in the bank. Go shopping!`;
     setNotice({ key: `night ${day}`, title: `Day ${day} done`, about });
   }, [phase, day, banked]);
-  useEffect(() => {
-    if (!made) return;
-    // After the one about who brought it.
-    const later = setTimeout(() => {
-      const about = "Go on for the team, or end the day on your phone";
-      setNotice({ key: `made ${day}`, title: "You made the quota!", about });
-    }, 3400);
-    return () => clearTimeout(later);
-  }, [made, day]);
   useEffect(() => {
     if (!page || phase !== "day") return;
     // Once every time their bag gets too full. Not again for a few dollars more or less.

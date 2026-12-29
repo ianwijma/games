@@ -280,6 +280,11 @@ About [the army](army.md). Built like this so that it can be played.
 - 243 GAME: Does [the glass](weapons.md#shop-windows-as-built) hurt players in the shop too (feedback 273)? **Proposed:** yes, half as much
   as the others and never more than 60 of 100. With friendly fire off only when a car explodes, as on the street. Why: it would be odd
   to stand between them without a scratch, but nobody can see it coming.
+- 244 GAME: Does [NEXT DAY](day.md#a-day) in the safehouse end the day too, once the quota is there (feedback 278)? **Proposed:** yes, by
+  standing still on it for 3 seconds. Whoever says yes on the phone does not have to be there. Why: at night you do it that way
+  already, and you asked for a place to gather as well as for a notification.
+- 245 GAME: When does the [coin pusher](feedback.md) come (feedback 279), and what of its design counts here? It is a machine of its own that
+  another thread builds. **Proposed:** after the beta. Why: it is new and big, and the feedback on what is there goes first.
 
 ## Watch in the playtest
 
