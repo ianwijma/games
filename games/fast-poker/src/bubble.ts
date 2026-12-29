@@ -29,7 +29,9 @@ const apart = (a: Box, b: Box): Dot => [
 
 /** An arrow shorter than this does not look like one. */
 const SHORT = 34;
-const [COVERS, NEARER, STEP] = [8, 55, 6] as const;
+/** What is bad about a place, each beside one square pixel of something else that it covers. */
+const [COVERS, NEARER, TIGHT] = [8, 55, 1000] as const;
+const STEP = 6;
 
 export interface Placed {
   left: number;
@@ -69,7 +71,7 @@ export function placeBubble(
       if (cost >= least) continue;
       const far = targets.map((t) => Math.hypot(...apart(own, t)));
       const near = Math.min(...far);
-      cost += near < SHORT ? (SHORT - near) * 400 : (near - SHORT) * NEARER;
+      cost += near < SHORT ? (SHORT - near) * TIGHT : (near - SHORT) * NEARER;
       if (cost >= least) continue;
       least = cost;
       // On a small screen it may have to lie over one of them. Then it points at the next one.
