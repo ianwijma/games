@@ -75,6 +75,7 @@ import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
 import { withWind } from "../sky/wind";
+import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Aims } from "./aims";
@@ -774,14 +775,18 @@ export class LiveCity {
   save(): SavedWorld {
     const { time, log, gone, guests, town } = this;
     const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
-    // A ship is on its round again after a load. Who stood on it swims beside it.
-    const ships = new Set(town.loose.filter(isShip).map((c) => c.from));
+    // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
+    const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
+    const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
     return {
       time,
       log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
       kept: Object.fromEntries([...gone, ...here]),
       // What a buyer is busy with is paid already.
-      cars: town.loose.filter((c) => !town.dealers.has(c) && !isShip(c)).map(savedCar),
+      // And those of the game on a ferry are there again by themselves.
+      cars: town.loose
+        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c))
+        .map(savedCar),
       trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
         return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
       }),
@@ -1023,6 +1028,10 @@ export class LiveCity {
       if (r) return town.offField(r);
       const boat = town.floaters(x, y).find((o) => o.id === name);
       return boat ? town.offRound(boat) : null;
+    }
+    if (kind === "ferry") {
+      const n = Number(name);
+      return town.ships.ferryUnder(v.hero)?.n === n ? town.offLine(n) : null;
     }
     if (kind === "yard") {
       const h = town.haulers(x, y).find((o) => o.id === name);

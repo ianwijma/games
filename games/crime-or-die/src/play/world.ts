@@ -25,7 +25,7 @@ import { type Point, WALL } from "../shops/layout";
 import { onMapOf, type Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
-import type { Sailing } from "../traffic/ferries";
+import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
 import { ashore, boxOfRound, LEAPS } from "./afloat";
@@ -1381,6 +1381,13 @@ export class World extends Indoors implements Guest {
       try_(c, c.vehicle.label, () => c, along, false, floats ? LEAPS : 0, ours);
     }
     if (drovenIn) return best;
+    // At the wheel of a ferry that sails by itself.
+    const ferry = this.ferry();
+    if (ferry && town.ships.atWheel(ferry.n, x, y)) {
+      const { label } = vehicleOf(CRAFT.name);
+      const get = () => town.offLine(ferry.n);
+      return { label, get, along: false, line: false, helm: true };
+    }
     for (const r of town.tractors(x, y)) {
       try_(boxOfTractor(r), TRACTOR.label, () => town.offField(r));
     }
@@ -1765,7 +1772,9 @@ export class World extends Indoors implements Guest {
   }
   /** It went on under them since the last step, and turned. */
   private carried() {
-    const { hero, stood, was, town } = this;
+    const { hero, was, town } = this;
+    // Somebody can have taken the wheel of the ferry they stand on.
+    const stood = this.stood && { ...this.stood, on: town.ships.now(this.stood.on) };
     if (!stood || hero.car !== stood.car || hero.rides || !town.isAfloat(stood.on)) return;
     // Somebody sent them elsewhere.
     if (Math.hypot(hero.x - was.x, hero.y - was.y) > 6) return;

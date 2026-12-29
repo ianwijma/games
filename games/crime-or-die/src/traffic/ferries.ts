@@ -200,8 +200,14 @@ export class Ferries {
     const v = (along(t + 0.05) - along(t - 0.05)) / 0.1;
     return { n, ...this.pose(s, side), v, at: null, to: there, left: takes + LIES - t };
   }
+  /** Those that somebody took the wheel of: they do not sail by the timetable now. */
+  readonly taken = new Set<number>();
+  /** The numbers of those that do. */
+  private get sailing(): number[] {
+    return Array.from({ length: this.many }, (_, n) => n).filter((n) => !this.taken.has(n));
+  }
   all(now: number): Sailing[] {
-    return Array.from({ length: this.many }, (_, n) => this.at(n, now));
+    return this.sailing.map((n) => this.at(n, now));
   }
   /**
    * Something was there at one moment, `h` metres up. When that was on a deck: where the same spot of that deck is at another moment, and
@@ -211,6 +217,7 @@ export class Ferries {
     // Nearly everything stands on the ground, and then this costs nothing.
     if (this.many === 0 || h < CRAFT.deck / 2 || h > CRAFT.deck + 2) return null;
     for (let n = 0; n < this.many; n++) {
+      if (this.taken.has(n)) continue;
       const was = this.at(n, from);
       if (Math.abs(was.x - x) > CRAFT.long || Math.abs(was.y - y) > CRAFT.long) continue;
       const [a, b] = onDeckFrom(was, x, y);
@@ -249,19 +256,23 @@ export class Ferries {
   }
   /** For who waits at a landing: whether one lies there, how long until it leaves or until it comes in, and until the one after it. */
   next(landing: 0 | 1, now: number): { here: boolean; seconds: number; after: number } {
-    const left = this.leaves(landing, now)[0];
+    const [left, next] = this.leaves(landing, now);
     // Not when its ramp goes up already.
-    if (left > RAMP.takes && left <= LIES) return { here: true, seconds: left, after: this.every };
-    const comes = (left <= RAMP.takes ? left + this.every : left) - LIES;
-    return { here: false, seconds: comes, after: comes + this.every };
+    if (left > RAMP.takes && left <= LIES) return { here: true, seconds: left, after: next - left };
+    // Then it is about the one after it.
+    const passed = left <= RAMP.takes ? left + 0.01 : 0;
+    const [first, second] = this.leaves(landing, now + passed);
+    const comes = Math.max(0, first + passed - LIES);
+    return { here: false, seconds: comes, after: comes + second - first };
   }
   /** Seconds until one leaves from this landing, and until the one after it. It can lie there already. */
   leaves(landing: 0 | 1, now: number): [first: number, next: number] {
-    const { every, takes } = this;
-    if (every === 0) return [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    const { every, takes, cycle } = this;
     const first = LIES + (landing === 1 ? takes + LIES : 0);
-    const left = (((first - now) % every) + every) % every;
-    return [left, left + every];
+    // One by one: with one of them gone there is a hole.
+    const all = this.sailing.map((n) => (((first - now - n * every) % cycle) + cycle) % cycle);
+    const [left = Infinity, next = left + cycle] = all.sort((a, b) => a - b);
+    return [left, next];
   }
 }
 

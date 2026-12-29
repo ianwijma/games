@@ -668,6 +668,10 @@ export class Town {
   driverOf(car: Loose): Guest | null {
     return this.guests.find((g) => g.hero.car === car) ?? null;
   }
+  /** Whether that is what this car was before it came loose: see `Loose.from`. */
+  cameFrom(car: Loose, name: string): boolean {
+    return car.from === name;
+  }
   /** Whether its driver says where it is, so a deck does not carry it along. */
   tellsWhere(car: Loose): boolean {
     return this.driverOf(car) !== null;
@@ -1211,6 +1215,10 @@ export class Town {
     this.ships.sailsOn(car, r);
     return car;
   }
+  /** A ferry that somebody takes the wheel of: it leaves its timetable. */
+  offLine(n: number): Loose {
+    return this.ships.offLine(n);
+  }
   /** Whoever steers a boat steps onto the closest pier, or dives off it. */
   private overboard(car: Loose): Walker | null {
     const look = car.aboard.shift();
@@ -1283,12 +1291,12 @@ export class Town {
   /** How high the ground is for who gets out there, of a car that is `h` metres up: a highway, the deck of a ferry, or the street. */
   private floorBeside(x: number, y: number, h: number): number {
     const { highways } = this.flow;
-    const holds = highways.carries(x, y, h) || this.ships.ferryUnder({ x, y, h }) !== null;
+    const holds = highways.carries(x, y, h) || this.ships.onFerry(x, y, h) !== null;
     return holds ? h : Math.min(0, h);
   }
   /** Somebody who gets out there, or falls out. On a ferry the closest street can be far away. */
   private joins(car: Loose, x: number, y: number, look: Look): Walker | null {
-    const far = this.ships.ferryUnder(car) ? 4000 : 60;
+    const far = this.ships.onFerry(car.x, car.y, car.h) ? 4000 : 60;
     return this.flow.people.join(x, y, look, undefined, far);
   }
 

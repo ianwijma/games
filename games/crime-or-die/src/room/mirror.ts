@@ -1221,6 +1221,15 @@ export class Mirror extends Town {
     this.ships.letGo(car);
     return car;
   }
+  override offLine(n: number): Loose {
+    this.send(["pull", `ferry:${n}`]);
+    const car = super.offLine(n);
+    car.aboard = [];
+    return car;
+  }
+  override cameFrom(car: Loose, name: string): boolean {
+    return super.cameFrom(car, name) || this.wasOf(car) === hashText(name);
+  }
   override outOfYard(h: Hauler): Loose {
     this.send(["pull", `yard:${h.id}`]);
     const car = super.outOfYard(h);

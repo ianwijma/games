@@ -113,7 +113,7 @@ export class Drivers {
     if (!look || !car.driven || by.police || town.driverOf(car) || town.police.has(car)) return;
     if (OTHERS.has(car.vehicle.family) || car.vehicle.name === "citybus") return;
     // On a ferry there is nowhere to drive to: out, when it is bad.
-    if (town.ships.ferryUnder(car)) {
+    if (town.ships.onFerry(car.x, car.y, car.h)) {
       if (shot || hard >= NUDGE) this.gives(car, true);
       return;
     }

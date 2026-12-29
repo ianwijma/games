@@ -92,6 +92,43 @@ test("a page says of which moment it speaks on a ferry, and only there", () => {
   for (const at of ["now", null, 1e12]) expect(parseControls({ ...said, at })).toBeNull();
 });
 
+test("one of them takes the wheel, and the other one stays on deck, on both pages", () => {
+  const { room, me, put, ferries, town } = open(0.12);
+  put(0, 0, 6);
+  put(1, -11, 6.6);
+  // Until it sails at full speed.
+  for (let k = 0; k < 60 && Math.abs(ferries.at(0, room.live.time).v) < 20; k++) room.run(1);
+  const before = me(1).town.ships.onFerry(me(1).hero.x, me(1).hero.y, me(1).hero.h);
+  expect(before?.toShip(me(1).hero.x, me(1).hero.y)[0]).toBeCloseTo(-11, 0);
+  expect(me(0).within()?.helm).toBe(true);
+  expect(me(0).use()).toBe(true);
+  let [worst, falls] = [0, 0];
+  for (let k = 0; k < 6 / TICK; k++) {
+    room.run(TICK);
+    const { x, y, h, swims } = me(1).hero;
+    if (swims || h < 1) falls++;
+    const on = me(1).town.ships.onFerry(x, y, h);
+    const [a, b] = on?.toShip(x, y) ?? [99, 99];
+    worst = Math.max(worst, Math.hypot(a + 11, b - 6.6));
+  }
+  expect(falls).toBe(0);
+  expect(worst).toBeLessThan(0.7);
+  // For everybody it is a boat now, and the timetable has one less.
+  const ferry = town.loose.find((c) => c.vehicle.name === CRAFT.name) as Loose;
+  expect(ferry).toBeDefined();
+  expect(room.live.guests.get("p0")?.hero.car).toBe(ferry);
+  for (const o of [town, me(0).town, me(1).town]) {
+    expect([...o.flow.ferries.taken]).toEqual([0]);
+    expect(o.loose.filter((c) => c.vehicle.name === CRAFT.name)).toHaveLength(1);
+  }
+  const { x, y } = room.live.guests.get("p1")?.hero ?? { x: 0, y: 0 };
+  const [a, b] = onDeckFrom(ferry, x, y);
+  expect(Math.hypot(a + 11, b - 6.6)).toBeLessThan(4);
+  // After a break it is an ordinary ferry again.
+  expect(room.save().log.some(([name]) => name.startsWith("ferry:"))).toBe(false);
+  expect(room.save().cars).toEqual([]);
+});
+
 test("a car with somebody in it, and an empty one, stand still on deck for a friend as well", () => {
   const { room, me, put, onPage, town, ferries } = open(0.12);
   put(0, 0, 0);

@@ -13,7 +13,7 @@ Rows 493 to 497. A fast ferry between two islands, for cars and for people on fo
 | 4b  | **With friends:** what they do on deck, seen from another page while it sails                        | Built |
 | 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | Built |
 | 6   | **Other cars:** they drive on and off, and park. One lane of the three stays free for players        | Built |
-| 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | Next  |
+| 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | Built |
 | 8   | **An island of its own,** without a bridge: smugglers, a casino with a hotel, villas, a prison       | Later |
 
 Parts 1 to 7 are one pull request. Part 8 is another one.
@@ -55,6 +55,14 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
   when everybody is off, and on the other side they go on into the traffic. As long as they drive they are cars of the traffic, which
   brake for whoever stands there. On deck each is a loose car with its driver in it, so anybody can steal one. At night there are fewer.
   They are only there close to who plays. Whoever is thrown out of one waits on deck, and walks off over the ramp.
+- **Stealing it:** stand at the wheelhouse and take the wheel, at sea or at a landing. From then on it is a boat like any other, "Ferry
+  Godmother": 90 km/h, a full circle in 38 seconds, and 240 metres before it stands still. Everybody and every car on deck goes along.
+  - The timetable has a hole then, and the signs say "1 of 2 ferries missing". The planner of the transit app does not know it.
+  - It lets a ramp down wherever it lies still with something to drive on before it, such as a quay or a beach.
+  - The drivers on it stay in their cars. When it burns they get out, and when it goes down they jump into the water.
+  - When nobody is within 430 metres it is back on its timetable, but never where somebody would see it come out of nothing. After a
+    save it is back too. In the list of what is gone it is `ferry:0`, like a boat that came off its round.
+  - Only one that somebody took can burn. Those on the timetable cannot be damaged, and sail on through whatever lies in their way.
 - **The drive** of a landing comes out on the road at least 52 metres from a junction. For that the landing moves up to 75 metres along the
   shore. In thirty cities 58 of the 60 landings have a lane that cars can turn in from.
 

@@ -310,8 +310,12 @@ export class Stands {
   /** Something went on another device: the same, by the name `took` gave it there. */
   gone(name: string, x: number, y: number) {
     const [kind, key] = split(name);
-    const { rounds, works } = this.flow;
-    if (kind === "back") {
+    const { rounds, works, ferries } = this.flow;
+    if (kind === "ferry") {
+      if (ferries.taken.has(Number(key))) return;
+      ferries.taken.add(Number(key));
+      this.took?.(name, x, y);
+    } else if (kind === "back") {
       this.bringBack(key, x, y);
       this.took?.(name, x, y);
     } else if (kind === "cart") this.smashCart(key, x, y);
@@ -328,7 +332,8 @@ export class Stands {
     const [kind, key] = split(name);
     // That something came back is no thing of its own.
     if (kind === "back") return;
-    if (kind === "cart") this.flow.carts.smashed.delete(key);
+    if (kind === "ferry") this.flow.ferries.taken.delete(Number(key));
+    else if (kind === "cart") this.flow.carts.smashed.delete(key);
     else if (kind === "field") this.flow.rounds.taken.delete(key);
     else if (kind === "yard") this.flow.works.taken.delete(key);
     else if (this.taken.delete(name)) {

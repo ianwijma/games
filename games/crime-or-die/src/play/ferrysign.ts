@@ -45,7 +45,13 @@ export function ferrySign(
     return say("On board", { towards: nameOf(n), in: there, after: there, via });
   }
   const { here, seconds, after } = ferries.next(n, now);
-  const via = [here ? `Leaves in ${inWords(seconds)}` : `Sails every ${inWords(ferries.every)}`];
+  const name = ends[n]?.name ?? "";
+  const { many, taken } = ferries;
+  // They do not know who took it either.
+  if (taken.size >= many) return { name, list: [] };
+  const gone = taken.size > 0 ? `${taken.size} of ${many} ferries missing` : null;
+  const often = gone ?? `Sails every ${inWords(ferries.every)}`;
   const times = { in: here ? 0 : seconds, after };
-  return say(ends[n]?.name ?? "", { towards: nameOf(1 - n), ...times, via });
+  const via = [here ? `Leaves in ${inWords(seconds)}` : often];
+  return say(name, { towards: nameOf(1 - n), ...times, via });
 }

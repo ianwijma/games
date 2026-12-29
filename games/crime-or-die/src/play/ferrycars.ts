@@ -9,20 +9,13 @@
  */
 import { colourOf, trafficIn } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/index";
-import {
-  CRAFT,
-  LIES,
-  onDeckFrom,
-  onMapFrom,
-  RAMP,
-  rampsOf,
-  type Sailing,
-} from "../traffic/ferries";
+import { CRAFT, LIES, onDeckFrom, onMapFrom, RAMP, type Sailing } from "../traffic/ferries";
 import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "../traffic/ferrylanes";
 import { type Body, type Flow, within } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { LANES } from "./decks";
 import { ridersOf } from "./riders";
+import { isSinking } from "./sinking";
 import type { Loose, Town } from "./town";
 
 /** Metres from somebody who plays to a landing and to a ship, where these cars are there. And where a ship is empty again. */
@@ -124,15 +117,44 @@ export class FerryCars {
       else [s.queue, s.leaves] = [[], []];
     }
     for (const s of ferries.all(now)) this.sails(s);
-    for (const w of flow.people.walkers) if (w.low > 1) this.staysAboard(w);
+    for (const n of ferries.taken) this.stolen(n);
+    for (const w of [...flow.people.walkers]) if (w.low > 1) this.staysAboard(w);
+  }
+
+  /**
+   * Somebody took the wheel of this one. Whoever sits in a car on it stays there and hopes for the best. When it burns they get out, and
+   * when it goes down they jump.
+   */
+  private stolen(n: number) {
+    const { town, flow } = this;
+    const ship = this.ships.get(n);
+    if (!ship) return;
+    ship.trip = "";
+    ship.aboard = ship.aboard.filter(({ car }) => this.isOurs(car));
+    const it = town.ships.stolenOne(n);
+    if (!it) {
+      for (const { car } of ship.aboard) town.remove(car);
+      ship.aboard = [];
+      return;
+    }
+    if (it.damage < 100 && it.fuse === Infinity) return;
+    for (const { car } of ship.aboard) [car.scared, car.next] = [true, 0.2 + car.dice];
+    for (const w of [...flow.people.walkers]) {
+      const [a, b] = onDeckFrom(it, w.x, w.y);
+      if (w.low < 0.5 || Math.abs(a) > CRAFT.long / 2 || Math.abs(b) > CRAFT.wide / 2) continue;
+      if (w.hurt || !isSinking(it)) continue;
+      town.flash("plunge", w.x, w.y);
+      flow.people.leave(w);
+    }
   }
 
   /** Somebody who was thrown out of their car on deck. At sea there is nowhere to go, and at a landing they walk off over the ramp. */
   private staysAboard(w: Walker) {
     const { town, flow } = this;
-    const s = town.ships.ferryUnder({ x: w.x, y: w.y, h: w.low });
-    if (!s || w.state === "fly" || w.state === "lie") return;
-    const open = rampsOf(s).map((down) => down > 0.9);
+    const on = town.ships.onFerry(w.x, w.y, w.low);
+    if (!on || w.state === "fly" || w.state === "lie") return;
+    const s = on.car;
+    const open = town.ships.downs(on).map((down) => down > 0.9);
     const [a, b] = onDeckFrom(s, w.x, w.y);
     const edge = CRAFT.long / 2 - 0.8;
     const [least, most] = [open[0] ? -Infinity : -edge, open[1] ? Infinity : edge];
