@@ -1,9 +1,9 @@
 "use client";
+import { canHold, canNudge, canPull, lineAt, PULLS } from "@games/wheels/slots";
 import { useEffect } from "react";
-import { canHold, canNudge, canPull, PULLS } from "./game";
+import { useKind } from "./kind";
 import { buttonOf, usePlaces } from "./places";
 import type { Hud, Play } from "./play";
-import { DRUMS, NAMES, type Sign, STRIPS } from "./tasks";
 
 /** A button under every drum, the one big button, and the nudge. */
 export function Bar({
@@ -18,6 +18,8 @@ export function Bar({
   onNudging(on: boolean): void;
 }) {
   usePlaces(play);
+  const { machine } = useKind();
+  const drums = machine.strips.length;
   const { game, busy, ready, advice, end } = hud;
   const pulls = !busy && canPull(game);
   const last = game.pulls === 0;
@@ -35,7 +37,7 @@ export function Bar({
       // Whoever writes in a form over the game, or has a sheet open, does not play.
       if (e.target instanceof Element && e.target.closest("dialog, input, textarea")) return;
       const drum = Number(e.key) - 1;
-      if (drum >= 0 && drum < DRUMS) play.hold(drum);
+      if (drum >= 0 && drum < drums) play.hold(drum);
       else if (e.key.toLowerCase() === "n") onNudging(!nudging);
       else if (e.key === " ") {
         // On another button the space bar presses that one.
@@ -49,14 +51,12 @@ export function Bar({
   });
 
   const asked = advice?.do === "hold" ? advice.drums : [];
-  const signs = game.at.map(
-    (place, drum) => NAMES[(STRIPS[drum] as readonly Sign[])[place] as Sign],
-  );
+  const signs = lineAt(machine, game.at).map((sign) => machine.signs[sign]?.name);
   return (
     <>
       <div className="slot-holds">
         {game.held.map((held, drum) => {
-          const { x, wide } = buttonOf(play, drum);
+          const { x, wide } = buttonOf(play, drum, drums);
           return (
             <button
               // biome-ignore lint/suspicious/noArrayIndexKey: the drums never change places

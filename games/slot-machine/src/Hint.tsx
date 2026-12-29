@@ -1,6 +1,7 @@
 "use client";
+import { insteadOf, type Machine, wordsOf } from "@games/wheels/slots";
 import { type RefObject, useLayoutEffect, useRef } from "react";
-import { insteadOf, wordsOf } from "./advice";
+import { useKind } from "./kind";
 import { buttonOf, usePlaces } from "./places";
 import type { Hud, Play } from "./play";
 
@@ -24,7 +25,7 @@ const inBoard = (board: HTMLElement, q: string) => {
   };
 };
 
-function pointing(play: Play, { game, advice, first }: Hud): Pointing | null {
+function pointing(m: Machine, play: Play, { game, advice, first }: Hud): Pointing | null {
   /** A point of the machine, in the board. */
   const on = (board: HTMLElement, { x, y }: { x: number; y: number }) => {
     const [own, view] = [board, board.querySelector(".slot-view") ?? board].map((el) =>
@@ -38,7 +39,7 @@ function pointing(play: Play, { game, advice, first }: Hud): Pointing | null {
   };
   if (first) return { words: "Pull the lever down", at: lever, below: true };
   if (!advice) return null;
-  const words = wordsOf(game, advice);
+  const words = wordsOf(m, game, advice);
   if (advice.do === "tick") {
     const at = (board: HTMLElement) => {
       const { x, low } = inBoard(board, `[data-square="${advice.square}"]`);
@@ -62,14 +63,15 @@ function pointing(play: Play, { game, advice, first }: Hud): Pointing | null {
   const over =
     (drums: readonly number[]): Pointing["at"] =>
     (board) => {
-      const middle = drums.reduce((sum, i) => sum + buttonOf(play, i).x, 0) / drums.length;
+      const all = drums.map((i) => buttonOf(play, i, m.strips.length).x);
+      const middle = all.reduce((sum, x) => sum + x, 0) / all.length;
       return { x: on(board, { x: middle, y: 0 }).x, y: inBoard(board, ".slot-holds").top };
     };
   const { drums } = advice;
   if (drums.some((i) => !game.held[i])) return { words, at: over(drums), below: false };
   const extra = game.held.flatMap((held, i) => (held && !drums.includes(i) ? [i] : []));
   if (extra.length > 0) {
-    return { words: insteadOf(game, advice, extra), at: over(extra), below: false };
+    return { words: insteadOf(m, game, advice, extra), at: over(extra), below: false };
   }
   return { words: drums.length > 0 ? "Now pull the others again" : words, at: lever, below: true };
 }
@@ -89,7 +91,8 @@ export function Hint({
 }) {
   const box = useRef<HTMLParagraphElement>(null);
   usePlaces(play);
-  const now = nudging ? null : pointing(play, hud);
+  const { machine } = useKind();
+  const now = nudging ? null : pointing(machine, play, hud);
   useLayoutEffect(() => {
     const [el, all] = [box.current, board.current];
     if (!el || !all || !now) return;

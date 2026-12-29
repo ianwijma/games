@@ -26,6 +26,7 @@ a card with nine tasks. A game of its own first, and later the slot machines of 
 | Card      | Nine tasks and nine turns: three easy ones, three in between and three hard ones. One card in three has gold      |
 | Nudge     | Moves one drum by one place. Three on a card                                                                      |
 | Coins     | Only your score. 5, 10, 20 or 50 for a task, 25 for three squares in a row, and 100 for a full card               |
+| Jackpot   | Five stars on the line take all that is in it. It begins with 250 coins, and every pull puts 2 in                 |
 | Joker     | Is whatever you need, once                                                                                        |
 | Your book | All 24 tasks, and how often you did each. As long as you miss one that is not gold, one of those is on your card  |
 | Hints     | In your first three turns the machine points at what a good player would do, with the chance. Again from the menu |
@@ -48,7 +49,7 @@ Bots with the code of the game.
 | Does what the hints say    | 339   | 8.6     | 59%       |
 
 **The level of a task is its chance,** for somebody who goes for it and holds the right drums, in one turn
-without a nudge. A test keeps every task to it (`LEVELS` in `tasks.ts`, `chanceOf` in `advice.ts`).
+without a nudge. A test keeps every task of every machine to it (`problemsOf` in `packages/wheels`).
 
 | Easy, 70% or more | Middle, 45% or more   | Hard, 23% or more      | Gold                  |
 | ----------------- | --------------------- | ---------------------- | --------------------- |
@@ -60,7 +61,37 @@ without a nudge. A test keeps every task to it (`LEVELS` in `tasks.ts`, `chanceO
 | 4 the same 74     | 4 lemons 48           | 5 cherries 25          | 5 plums 7             |
 
 - **Measure a rule before you keep it.** With a nudge in every turn, a perfect player filled 85% of the cards.
-- **The advice looks at every way the drums can stop,** so it is true. It takes 2 ms.
+- **The advice looks at every way the drums can stop,** so it is true. It takes 5 ms.
+
+## The jackpot
+
+Measured with a bot that does what the hints say, some 1,400 cards each. 0.39% is the chance for a turn in
+which you only go for the jackpot.
+
+| What it takes | In a turn that goes for it | It comes once in |
+| ------------- | -------------------------- | ---------------- |
+| **5 stars**   | 0.39%                      | **13 cards**     |
+| 5 bells       | 2.1%                       | 2 cards          |
+| 3 jokers      | 4.1%                       | 1 card           |
+| 4 stars       | 4.4%                       | 1 card           |
+
+- **It is a choice too:** the hints go for it about three times in four cards, when the pot is worth more
+  than the square you give up for it. With 250 in it that is nearly never.
+- **On average it pays 870 coins.** More at the start or with every pull makes it bigger, and hardly more
+  often: one in 12 to 14 cards.
+- **It does not count for your best card.** It is luck, and one jackpot would be your best card forever.
+- **It is yours at the moment that the drums stand still,** also when you close the page in the middle.
+- Once in a turn. The turn goes on after it, and the same line may be good for a square.
+
+## Another machine
+
+A machine is data: its signs, drums, tasks, prizes and jackpot (`packages/wheels/README.md`), and what it
+looks like (`Kind` in `games/slot-machine/src/kind.ts`). The site has one, with fruit. To prove that it can be
+anything there is a second one with things of Crime or Die, on drums with 18 places and seven signs. Only a
+preview of a pull request has a page for it: `/slot-machine/street/`, or "Another kind of machine" in the menu.
+
+A preview also has a button for the jackpot at the next pull. A release has none of this:
+`scripts/check-test-tools.mjs` proves it.
 
 ## Fair play
 

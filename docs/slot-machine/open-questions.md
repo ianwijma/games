@@ -19,5 +19,14 @@ Easy to change. The owner judges it while playing.
 | 14  | How rare is a gold task?        | One card in three has one, and it takes a hard one away | Rare enough to be glad to see it. The rarest is done in 7 of 100 turns                       |
 | 15  | How does somebody new learn it? | Hints in the first three turns, on the thing itself     | What the owner asked for at fast poker: point at it, say why, keep it short                  |
 | 16  | Is a full card too easy?        | 59% for a perfect player, under 1% without a plan       | Nobody plays perfectly. Only real people can tell                                            |
+| 17  | How do you win the jackpot?     | Five stars on the line, next to the card                | You see it coming on the drums themselves, and every pull can be the one                     |
+| 18  | How rare and how big is it?     | Once in 13 cards, 870 coins on average                  | A card pays some 330, so it is an event. It begins with 250 and grows by 2 with every pull   |
+
+## For Crime or Die, after the standalone game
+
+| #   | Question                           | Proposal                                                  | Why                                                                            |
+| --- | ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 19  | Does every casino get its own one? | One for each kind of house, not for each building         | A machine is data, but each one needs its own drawings and tasks that work out |
+| 20  | What is on them?                   | Things of that game, like the second machine in a preview | The owner's own idea: "game related things"                                    |
 
 Questions 9 and 10 were about Stop and Build, which were not chosen.

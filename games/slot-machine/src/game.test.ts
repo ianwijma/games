@@ -1,39 +1,38 @@
-import { describe, expect, it } from "vitest";
-import { type Advice, advise, chanceOf, chanceWith, insteadOf, wordsOf } from "./advice";
+/** The rules on the machine of this game. On a machine of any shape they are tested in `packages/wheels`. */
 import {
+  type Advice,
+  advise,
+  chanceOf,
   type Dice,
   finished,
   found,
   type Game,
+  grown,
   hold,
   inBook,
+  isDone,
   isOver,
   lineAt,
   newCard,
   newGame,
   newRecords,
   nudge,
+  placesOf,
+  problemsOf,
   pull,
   ready,
+  type Sign,
   skip,
   tick,
+  wordsOf,
   worth,
-} from "./game";
-import { readSave, SAVE_KEY, writeSave } from "./store";
-import {
-  BELL,
-  CHERRY,
-  JOKER,
-  LEMON,
-  LEVELS,
-  type Level,
-  PLACES,
-  PLUM,
-  type Sign,
-  STAR,
-  STRIPS,
-  TASKS,
-} from "./tasks";
+} from "@games/wheels/slots";
+import { describe, expect, it } from "vitest";
+import { BELL, CHERRY, fruit, JOKER, LEMON, PLUM, STAR } from "./machines/fruit";
+import { fruitKind } from "./machines/fruit-kind";
+import { street } from "./machines/street";
+import { streetKind } from "./machines/street-kind";
+import { keyOf, readSave, writeSave } from "./store";
 
 /** The same numbers in every run. */
 function dice(seed = 5): Dice {
@@ -44,38 +43,51 @@ function dice(seed = 5): Dice {
   };
 }
 const [C, L, P, B, S, J] = [CHERRY, LEMON, PLUM, BELL, STAR, JOKER];
-const task = (id: string) => TASKS.findIndex((t) => t.id === id);
-const done = (id: string, line: Sign[]) => TASKS[task(id)]?.done(line);
+const { strips, tasks } = fruit;
+const PLACES = placesOf(fruit);
+const task = (id: string) => tasks.findIndex((t) => t.id === id);
+const done = (id: string, line: Sign[]) => {
+  const need = tasks[task(id)]?.need;
+  return need && isDone(fruit, need, line);
+};
 /** Drums that show this line. */
-const show = (line: Sign[]) => line.map((s, i) => (STRIPS[i] as readonly Sign[]).indexOf(s));
+const show = (line: Sign[]) => line.map((s, i) => (strips[i] as readonly Sign[]).indexOf(s));
 const CARD = ["plum3", "bell2", "star2", "cherry4", "pairs", "lemon3", "five", "mirror", "ends"];
+const book = newRecords(fruit).book;
 const game = (line: Sign[], over: Partial<Game> = {}): Game => ({
-  ...newGame(newRecords().book, dice()),
+  ...newGame(fruit, book, dice()),
   card: CARD.map(task),
   at: show(line),
   pulls: 2,
   ...over,
 });
 
-describe("the drums", () => {
-  it("have the same signs, so no drum is better than another", () => {
-    const sorted = STRIPS.map((strip) => [...strip].sort().join());
-    expect(new Set(sorted).size).toBe(1);
-    expect(STRIPS.every((strip) => strip.length === PLACES)).toBe(true);
+describe("a machine", () => {
+  it("is as good as it says: this one, and another one with other signs", () => {
+    expect(problemsOf(fruit)).toEqual([]);
+    expect(problemsOf(street)).toEqual([]);
+    // Another shape too, or it would prove little.
+    expect(placesOf(street)).not.toBe(PLACES);
+    expect(street.signs.length).not.toBe(fruit.signs.length);
   });
-  it("never have the same sign twice in a row: a nudge always changes something", () => {
-    for (const strip of STRIPS) {
-      for (const [i, s] of strip.entries()) expect(s).not.toBe(strip[(i + 1) % PLACES]);
+  it("has six tasks of every level here", () => {
+    for (const level of ["easy", "middle", "hard", "gold"]) {
+      expect(tasks.filter((t) => t.level === level)).toHaveLength(6);
     }
   });
-  it("stop on every place as often as on any other", () => {
+  it("is kept under a name of its own", () => {
+    expect(keyOf(fruitKind)).toBe("games:slot-machine");
+    expect(keyOf(streetKind)).not.toBe(keyOf(fruitKind));
+  });
+  it("stops on every place as often as on any other", () => {
     const luck = dice();
-    const times = STRIPS.map(() => Array<number>(PLACES).fill(0));
-    let g = game([C, C, C, C, C], { pulls: 3 });
+    const times = strips.map(() => Array<number>(PLACES).fill(0));
+    const g = game([C, C, C, C, C], { pulls: 3 });
     for (let n = 0; n < 16000; n++) {
-      g = { ...pull({ ...g, pulls: 3 }, luck) };
-      for (const [i, place] of g.at.entries())
-        (times[i] as number[])[place] = ((times[i] as number[])[place] ?? 0) + 1;
+      for (const [i, place] of pull(fruit, g, luck).at.entries()) {
+        const own = times[i] as number[];
+        own[place] = (own[place] ?? 0) + 1;
+      }
     }
     for (const n of times.flat()) expect(Math.abs(n - 1000)).toBeLessThan(150);
   });
@@ -108,33 +120,13 @@ describe("the tasks", () => {
     expect(done("middle", [C, C, J, C, C])).toBe(true);
     expect(done("joker2", [J, C, C, C, S])).toBe(false);
   });
-  it("show on the card what they ask for", () => {
-    for (const t of TASKS) {
-      // What is not shown may be anything: here signs that help nobody.
-      const line = [0, 1, 2, 3, 4].map((i) => t.shows[i] ?? ([C, L, S, C, L] as const)[i]);
-      expect(t.done(line as Sign[]), t.id).toBe(true);
-    }
-    const looks = TASKS.map((t) => t.shows.join());
-    expect(new Set(looks).size).toBe(TASKS.length);
-  });
-  it("have the level that their chance asks for, six in each", () => {
-    const levels = Object.entries(LEVELS) as [Level, number][];
-    for (const [i, t] of TASKS.entries()) {
-      const chance = chanceOf(i);
-      const level = levels.find(([, least]) => chance >= least)?.[0];
-      expect(t.level, `${t.says}: ${(chance * 100).toFixed(1)}%`).toBe(level);
-    }
-    for (const [level] of levels) {
-      expect(TASKS.filter((t) => t.level === level)).toHaveLength(6);
-    }
-  });
 });
 
 describe("a turn", () => {
   it("keeps what is held, and turns the rest", () => {
-    let g = pull(game([C, C, C, C, C], { pulls: 3 }), dice());
+    let g = pull(fruit, game([C, C, C, C, C], { pulls: 3 }), dice());
     g = hold(hold(g, 1), 3);
-    const next = pull(g, dice(99));
+    const next = pull(fruit, g, dice(99));
     expect(next.at[1]).toBe(g.at[1]);
     expect(next.at[3]).toBe(g.at[3]);
     expect(next.at).not.toEqual(g.at);
@@ -142,11 +134,11 @@ describe("a turn", () => {
   });
   it("has three pulls, and none when everything is held", () => {
     let g = game([C, L, C, L, C], { pulls: 3 });
-    for (let i = 0; i < 3; i++) g = pull(g, dice(i + 3));
+    for (let i = 0; i < 3; i++) g = pull(fruit, g, dice(i + 3));
     expect(g.pulls).toBe(0);
-    expect(pull(g, dice())).toBe(g);
+    expect(pull(fruit, g, dice())).toBe(g);
     const stuck = game([C, L, C, L, C], { held: Array(5).fill(true) });
-    expect(pull(stuck, dice())).toBe(stuck);
+    expect(pull(fruit, stuck, dice())).toBe(stuck);
   });
   it("holds nothing before the first pull and after the last one", () => {
     for (const pulls of [3, 0]) {
@@ -156,34 +148,33 @@ describe("a turn", () => {
   });
   it("nudges the sign above or below onto the line, three times on a card", () => {
     let g = game([C, L, C, L, C]);
-    const [first] = STRIPS as [readonly Sign[]];
+    const [first] = strips as [readonly Sign[]];
     const at = g.at[0] as number;
-    expect(lineAt(nudge(g, 0, 1).at)[0]).toBe(first[(at + 1) % PLACES]);
-    expect(lineAt(nudge(g, 0, -1).at)[0]).toBe(first[(at + PLACES - 1) % PLACES]);
-    for (let i = 0; i < 3; i++) g = nudge(g, 0, 1);
+    const sign = (way: 1 | -1) => lineAt(fruit, nudge(fruit, g, 0, way).at)[0];
+    expect(sign(1)).toBe(first[(at + 1) % PLACES]);
+    expect(sign(-1)).toBe(first[(at + PLACES - 1) % PLACES]);
+    for (let i = 0; i < 3; i++) g = nudge(fruit, g, 0, 1);
     expect(g.nudges).toBe(0);
-    expect(nudge(g, 0, 1)).toBe(g);
-    expect(nudge(game([C, L, C, L, C], { pulls: 3 }), 0, 1).nudges).toBe(3);
+    expect(nudge(fruit, g, 0, 1)).toBe(g);
+    expect(nudge(fruit, game([C, L, C, L, C], { pulls: 3 }), 0, 1).nudges).toBe(3);
   });
   it("ticks only what is on the line, and only once", () => {
     const g = game([P, C, P, L, P]);
-    expect(ready(g)).toContain(0);
-    expect(tick(g, 1)).toBe(g);
-    const next = tick(g, 0);
+    expect(ready(fruit, g)).toContain(0);
+    expect(tick(fruit, g, 1)).toBe(g);
+    const next = tick(fruit, g, 0);
     expect(next).toMatchObject({ turn: 2, pulls: 3, coins: 10, held: Array(5).fill(false) });
-    expect(ready({ ...next, pulls: 2 })).not.toContain(0);
+    expect(ready(fruit, { ...next, pulls: 2 })).not.toContain(0);
     // Before the first pull the line of the last turn still lies there. It counts no more.
-    expect(ready(next)).toEqual([]);
+    expect(ready(fruit, next)).toEqual([]);
   });
-  it("pays for a line, for two at once, and for a full card", () => {
+  it("pays for a line, for more at once, and for a full card", () => {
     const but = (square: number) => Array.from({ length: 9 }, (_, i) => i !== square);
-    expect(
-      worth({ card: CARD.map(task), ticked: [false, true, true, ...Array(6).fill(false)] }, 0),
-    ).toMatchObject({ coins: 35, full: false });
-    expect(worth({ card: CARD.map(task), ticked: but(4) }, 4)).toMatchObject({
-      coins: 5 + 4 * 25 + 100,
-      full: true,
-    });
+    const card = CARD.map(task);
+    const row = [false, true, true, ...Array(6).fill(false)];
+    expect(worth(fruit, { card, ticked: row }, 0)).toMatchObject({ coins: 35, full: false });
+    const last = { coins: 5 + 4 * 25 + 100, full: true };
+    expect(worth(fruit, { card, ticked: but(4) }, 4)).toMatchObject(last);
   });
   it("is over after nine, also without a square", () => {
     let g = game([C, L, C, L, C]);
@@ -201,7 +192,9 @@ describe("a card", () => {
     const luck = dice();
     let gold = 0;
     for (let n = 0; n < 600; n++) {
-      const levels = newCard(newRecords().book, luck).map((t) => TASKS[t]?.level);
+      const card = newCard(fruit, book, luck);
+      expect(new Set(card).size).toBe(9);
+      const levels = card.map((t) => tasks[t]?.level);
       const of = (level: string) => levels.filter((l) => l === level).length;
       expect([of("easy"), of("middle"), of("hard") + of("gold")]).toEqual([3, 3, 3]);
       gold += of("gold");
@@ -211,51 +204,40 @@ describe("a card", () => {
   });
   it("always has one that you miss, until only gold is left", () => {
     const luck = dice();
-    for (const [missing, { level }] of TASKS.entries()) {
+    for (const [missing, { level }] of tasks.entries()) {
       if (level === "gold") continue;
-      const book = TASKS.map((_, i) => (i === missing ? 0 : 1));
-      for (let n = 0; n < 40; n++) expect(newCard(book, luck)).toContain(missing);
+      const all = tasks.map((_, i) => (i === missing ? 0 : 1));
+      for (let n = 0; n < 40; n++) expect(newCard(fruit, all, luck)).toContain(missing);
     }
   });
   it("goes in your records", () => {
-    let records = inBook(newRecords(), task("plum3"));
+    let records = inBook(newRecords(fruit), task("plum3"));
     expect(found(records)).toBe(1);
     records = finished(records, game([C, L, C, L, C], { coins: 80 }));
-    records = finished(records, game([C, L, C, L, C], { coins: 60, ticked: Array(9).fill(true) }));
-    expect(records).toMatchObject({ cards: 2, full: 1, best: 80 });
+    // A jackpot does not make it a better card.
+    records = finished(records, game([C, L, C, L, C], { coins: 60, jackpot: 900 }));
+    expect(records).toMatchObject({ cards: 2, full: 0, best: 80 });
   });
 });
 
 describe("the advice", () => {
-  const on = (g: Game) => {
-    const a = advise(g) as Advice;
-    return { a, words: wordsOf(g, a) };
+  const on = (g: Game, pot = 250) => {
+    const a = advise(fruit, g, pot) as Advice;
+    return { a, words: wordsOf(fruit, g, a) };
   };
   it("holds what is nearly there, and says for which task", () => {
-    const only = (id: string) => CARD.map((name) => name !== id);
-    const last = game([P, C, P, L, C], { ticked: only("plum3"), pulls: 1 });
-    const { a, words } = on(last);
-    expect(a).toMatchObject({ do: "hold", drums: [0, 2], square: 0 });
+    const ticked = CARD.map((name) => name !== "plum3");
+    const { a, words } = on(game([P, C, P, L, C], { ticked, pulls: 1 }));
+    expect(a).toMatchObject({ do: "hold", drums: [0, 2], aim: 0 });
     // Three drums turn, and 4 of their 16 places are a plum or a joker: 1 - 0.75 ** 3.
     expect(words).toBe("Hold these 2: 58% for “3\u00a0plums”");
-    // With two pulls every drum has two chances: 1 - 0.75 ** 6.
-    expect(chanceWith({ ...last, pulls: 2 }, 0, [0, 2])).toBeCloseTo(1 - 0.75 ** 6, 5);
   });
   it("names what you go for, and not what is on the line already", () => {
     // Four cherries are there, and the fifth is still to be had: 6 of 16 places are a cherry or a joker.
     const ticked = CARD.map((name) => !["cherry4", "five"].includes(name));
     const { a, words } = on(game([C, C, C, C, B], { ticked, pulls: 1 }));
-    expect(a).toMatchObject({ do: "hold", drums: [0, 1, 2, 3], square: CARD.indexOf("five") });
+    expect(a).toMatchObject({ do: "hold", drums: [0, 1, 2, 3], aim: CARD.indexOf("five") });
     expect(words).toBe("Hold these 4: 38% for “5\u00a0the\u00a0same”");
-  });
-  it("says what a weaker choice costs", () => {
-    const ticked = CARD.map((name) => name !== "plum3");
-    const g = game([P, C, P, L, C], { ticked, pulls: 1 });
-    const a = advise(g) as Advice & { do: "hold" };
-    // One drum less that turns: 1 - 0.75 ** 2.
-    expect(insteadOf(g, a, [1])).toBe("With this one held: 44%. Without: 58%");
-    expect(insteadOf(g, a, [1, 3])).toBe("With these 2 held: 25%. Without: 58%");
-    expect(insteadOf(g, { ...a, square: null }, [1])).toBe("Better let this one turn again");
   });
   it("takes a square when more pulls bring less", () => {
     const ticked = CARD.map((name) => name !== "plum3");
@@ -263,31 +245,43 @@ describe("the advice", () => {
   });
   it("sees that one nudge is enough", () => {
     const ticked = CARD.map((name) => name !== "ends");
-    const [first] = STRIPS as [readonly Sign[]];
+    const [first] = strips as [readonly Sign[]];
     // The bell is just above the line of the first drum.
     const at = show([C, C, C, C, B]);
     at[0] = first.indexOf(B) - 1;
     const g = game([C, C, C, C, B], { ticked, at, pulls: 0 });
-    expect(on(g).a).toMatchObject({ do: "nudge", drum: 0, way: 1, square: 8 });
+    expect(on(g).a).toMatchObject({ do: "nudge", drum: 0, way: 1, aim: 8 });
     expect(on({ ...g, nudges: 0 }).a).toEqual({ do: "skip" });
   });
+  it("gives up a square for a big jackpot that is near, but not for a small one", () => {
+    // Four stars. The fifth, or a joker, is 2 of 16: 13%. And two pairs, no: only the stars count here.
+    const g = game([S, S, S, S, C], { pulls: 1, nudges: 0 });
+    expect(on(g, 2000)).toMatchObject({
+      a: { do: "hold", drums: [0, 1, 2, 3], aim: "jackpot" },
+      words: "Hold these 4: 13% for the jackpot",
+    });
+    expect(chanceOf(fruit, fruit.jackpot?.need ?? { same: 1 })).toBeCloseTo(
+      (1 - 0.875 ** 3) ** 5,
+      6,
+    );
+  });
   it("says nothing before the first pull", () => {
-    expect(advise(game([C, C, C, C, C], { pulls: 3 }))).toBeNull();
+    expect(advise(fruit, game([C, C, C, C, C], { pulls: 3 }), 250)).toBeNull();
   });
   it("is good: whoever follows it does much better than whoever only pulls", () => {
     const play = (follow: boolean, luck: Dice) => {
-      let g = newGame(newRecords().book, luck);
+      let g = newGame(fruit, book, luck);
       while (!isOver(g)) {
-        g = pull(g, luck);
+        g = pull(fruit, g, luck);
         for (;;) {
-          const a = advise(g);
+          const a = advise(fruit, g, 250);
           if (!a) break;
-          if (a.do === "tick") g = tick(g, a.square);
+          if (a.do === "tick") g = tick(fruit, g, a.square);
           else if (a.do === "skip") g = skip(g);
-          else if (a.do === "nudge") g = follow ? nudge(g, a.drum, a.way) : skip(g);
+          else if (a.do === "nudge") g = follow ? nudge(fruit, g, a.drum, a.way) : skip(g);
           else {
             for (const i of follow ? a.drums : []) g = hold(g, i);
-            g = pull(g, luck);
+            g = pull(fruit, g, luck);
           }
           if (g.pulls === 3) break;
           // The next pull begins with nothing held, as when somebody lets all of them go.
@@ -312,18 +306,49 @@ describe("what is kept", () => {
       all,
     };
   };
-  it("comes back as it was", () => {
+  it("comes back as it was, for every kind of machine by itself", () => {
     const to = area();
+    const records = grown(fruit, inBook(newRecords(fruit), 3));
     const save = {
-      game: game([P, C, P, L, C], { turn: 4 }),
-      records: inBook(newRecords(), 3),
+      game: game([P, C, P, L, C], { turn: 4, jackpot: 700, hit: 2 }),
+      records: { ...records, jackpots: 1, biggest: 700 },
       lessons: 1,
     };
-    writeSave(save, to);
-    expect(readSave(to)).toEqual(save);
+    writeSave(fruitKind, save, to);
+    const other = {
+      game: newGame(street, newRecords(street).book, dice()),
+      records: newRecords(street),
+      lessons: 3,
+    };
+    writeSave(streetKind, other, to);
+    expect(readSave(fruitKind, to)).toEqual(save);
+    expect(readSave(streetKind, to)).toEqual(other);
+  });
+  it("still knows a game from before there was a jackpot", () => {
+    // As it was written by the first preview, commit e2178991.
+    const old = {
+      version: 1,
+      game: {
+        card: ["pairs", "star1", "lemon3", "cherry4", "plum3", "middle", "bell3", "each", "rare"],
+        ticked: [true, false, false, false, true, false, false, false, false],
+        at: [3, 0, 15, 7, 9],
+        held: [false, true, false, false, true],
+        ...{ turn: 3, pulls: 1, nudges: 2, coins: 15 },
+      },
+      records: { book: { pairs: 4, plum3: 1, gone: 7 }, cards: 6, full: 1, best: 210 },
+      lessons: 0,
+    };
+    const to = area();
+    to.setItem("games:slot-machine", JSON.stringify(old));
+    const save = readSave(fruitKind, to);
+    expect(save?.game).toMatchObject({ turn: 3, coins: 15, jackpot: 0, hit: 0, at: old.game.at });
+    expect(save?.game?.card.map((t) => tasks[t]?.id)).toEqual(old.game.card);
+    expect(save?.records).toMatchObject({ cards: 6, best: 210, pot: 250, jackpots: 0, biggest: 0 });
+    expect(save?.records.book[task("pairs")]).toBe(4);
+    expect(found(save?.records ?? newRecords(fruit))).toBe(2);
   });
   it("starts a new card when that one was over or is broken, and keeps the book", () => {
-    const records = inBook(newRecords(), 3);
+    const records = inBook(newRecords(fruit), 3);
     for (const over of [
       { turn: 10 },
       { at: [99, 0, 0, 0, 0] },
@@ -331,16 +356,16 @@ describe("what is kept", () => {
       { pulls: -1 },
     ]) {
       const to = area();
-      writeSave({ game: game([C, L, C, L, C], over), records, lessons: 0 }, to);
-      expect(readSave(to)).toEqual({ game: null, records, lessons: 0 });
+      writeSave(fruitKind, { game: game([C, L, C, L, C], over), records, lessons: 0 }, to);
+      expect(readSave(fruitKind, to)).toEqual({ game: null, records, lessons: 0 });
     }
   });
   it("is nothing when it is no game at all", () => {
     for (const text of ["", "{", "null", '{"version":99}', '{"version":1}']) {
       const to = area();
-      to.setItem(SAVE_KEY, text);
-      expect(readSave(to)).toBeNull();
+      to.setItem("games:slot-machine", text);
+      expect(readSave(fruitKind, to)).toBeNull();
     }
-    expect(readSave(null)).toBeNull();
+    expect(readSave(fruitKind, null)).toBeNull();
   });
 });

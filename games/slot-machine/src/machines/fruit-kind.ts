@@ -1,9 +1,9 @@
-/** The signs, painted in code: on the drums, on the card and in the book. */
-import { BELL, CHERRY, JOKER, LEMON, PLUM, type Sign, STAR } from "./tasks";
+/** What the machine of this game looks like: the wood, brass and felt of the site, and fruit on its drums. */
+import type { Kind } from "../kind";
+import { BELL, CHERRY, fruit, JOKER, LEMON, PLUM, STAR } from "./fruit";
+import { type Ctx, glint, INK, shape } from "./paint";
 
-type Ctx = CanvasRenderingContext2D;
-const INK = "#2b211a";
-const HUES: Readonly<Record<Sign, string>> = {
+const HUES: Readonly<Record<number, string>> = {
   [CHERRY]: "#d23b3b",
   [LEMON]: "#f0c22e",
   [PLUM]: "#7d4fb0",
@@ -11,25 +11,6 @@ const HUES: Readonly<Record<Sign, string>> = {
   [STAR]: "#2f9fc4",
   [JOKER]: "#fffaf0",
 };
-
-/** A shape with a dark line around it. */
-function shape(ctx: Ctx, fill: string, path: () => void, line = 0.06) {
-  ctx.beginPath();
-  path();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.lineWidth = line;
-  ctx.strokeStyle = INK;
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.stroke();
-}
-function glint(ctx: Ctx, x: number, y: number, r: number) {
-  ctx.beginPath();
-  ctx.ellipse(x, y, r, r * 0.6, -0.7, 0, Math.PI * 2);
-  ctx.fillStyle = "rgb(255 255 255 / 0.6)";
-  ctx.fill();
-}
 function leaf(ctx: Ctx, x: number, y: number, turn: number) {
   ctx.save();
   ctx.translate(x, y);
@@ -47,7 +28,7 @@ function leaf(ctx: Ctx, x: number, y: number, turn: number) {
   ctx.restore();
 }
 
-const PAINT: Readonly<Record<Sign, (ctx: Ctx, hue: string) => void>> = {
+const PAINT: Readonly<Record<number, (ctx: Ctx, hue: string) => void>> = {
   [CHERRY]: (ctx, hue) => {
     ctx.beginPath();
     ctx.moveTo(-0.2, 0.1);
@@ -111,11 +92,11 @@ const PAINT: Readonly<Record<Sign, (ctx: Ctx, hue: string) => void>> = {
   },
   // A piece of every other sign: it is whatever you need.
   [JOKER]: (ctx, hue) => {
-    for (const [i, sign] of ([CHERRY, LEMON, PLUM, BELL, STAR] as const).entries()) {
+    for (const [i, sign] of [CHERRY, LEMON, PLUM, BELL, STAR].entries()) {
       const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
       shape(
         ctx,
-        HUES[sign],
+        HUES[sign] as string,
         () => {
           ctx.moveTo(0, 0);
           ctx.arc(0, 0, 0.4, a, a + (Math.PI * 2) / 5);
@@ -128,27 +109,34 @@ const PAINT: Readonly<Record<Sign, (ctx: Ctx, hue: string) => void>> = {
   },
 };
 
-/** Paints a sign with its middle at 0, 0, about 1 wide and 1 high. */
-export function paintSign(ctx: Ctx, sign: Sign) {
-  ctx.save();
-  PAINT[sign](ctx, HUES[sign]);
-  ctx.restore();
-}
-
-const SIZE = 96;
-const made = new Map<Sign, string>();
-/** For `src` of an image. Painted once. */
-export function pictureOf(sign: Sign): string {
-  const known = made.get(sign);
-  if (known) return known;
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [SIZE, SIZE];
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return "";
-  ctx.translate(SIZE / 2, SIZE / 2);
-  ctx.scale(SIZE * 0.96, SIZE * 0.96);
-  paintSign(ctx, sign);
-  const url = canvas.toDataURL();
-  made.set(sign, url);
-  return url;
-}
+export const fruitKind: Kind = {
+  id: "slot-machine",
+  title: "Slot machine",
+  machine: fruit,
+  paint(ctx, sign) {
+    ctx.save();
+    PAINT[sign]?.(ctx, HUES[sign] as string);
+    ctx.restore();
+  },
+  // Its felt, wood and brass (`packages/react/src/table.css`).
+  style: {
+    body: { kind: "wood", colour: "#94623a", dark: "#5c391f" },
+    posts: { kind: "wood", colour: "#7a4e2c", dark: "#442a17", along: "y" },
+    metal: { kind: "metal", colour: "#e9b550", dark: "#8f6315" },
+    tray: { kind: "felt", colour: "#1f6b4a", dark: "#154a34" },
+    dark: { kind: "plain", colour: "#241610" },
+    glass: { kind: "glass", colour: "#f3ead8" },
+    ...{ lamps: ["#ffd873", "#6b4a1c"], ink: "#3a2a10" },
+    ...{ paper: "#f7f0e1", behind: "#fff0ce", held: "#ffb93d" },
+    lever: {
+      rod: { kind: "metal", colour: "#e9b550", dark: "#8f6315" },
+      ball: { kind: "plain", colour: "#b8322a" },
+    },
+    coin: { kind: "metal", colour: "#f2c55c", dark: "#8a5a14" },
+    room: "#1a1411",
+    light: {
+      ...{ from: [-14, 34, 40], sun: "#fff0da", strength: 0.76 },
+      ...{ sky: "#fff4e4", ground: "#75655a", around: 0.5, soft: 1.6 },
+    },
+  },
+};

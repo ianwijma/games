@@ -1,20 +1,22 @@
 "use client";
 import { useFeedbackSource } from "@games/react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Bar } from "./Bar";
 import { Book } from "./Book";
 import { Card } from "./Card";
 import { End } from "./End";
 import { Hint } from "./Hint";
+import { type Kind, KindContext } from "./kind";
 import { Menu } from "./Menu";
+import { fruitKind } from "./machines/fruit-kind";
 import { type Hud, type Play, startPlay } from "./play";
 import "./slot-machine.css";
 import { clearSave } from "./store";
 import { TopBar } from "./TopBar";
 import { View } from "./View";
 
-/** The whole game: one player, one machine, no room and no relay. */
-export function SlotMachine() {
+/** The whole game: one player, one machine, no room and no relay. `kind`: which machine, and it stays that one. */
+export function SlotMachine({ kind = fruitKind }: { kind?: Kind }) {
   const board = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const [play, setPlay] = useState<Play | null>(null);
@@ -34,7 +36,7 @@ export function SlotMachine() {
     let own: Play | null = null;
     let watch: ResizeObserver | null = null;
     try {
-      const now = startPlay(canvas, { width: box.clientWidth, height: box.clientHeight });
+      const now = startPlay(kind, canvas, { width: box.clientWidth, height: box.clientHeight });
       own = now;
       now.watch(() => setHud(now.hud));
       const place = () => {
@@ -61,7 +63,7 @@ export function SlotMachine() {
   /** Also when the machine did not start: then it may be the old game that is broken. */
   const startOver = () => {
     play?.discard();
-    clearSave();
+    clearSave(kind);
     setFailed(false);
     setNudging(false);
     setRound((n) => n + 1);
@@ -75,37 +77,43 @@ export function SlotMachine() {
 
   const ready = play && hud;
   return (
-    <div className="rt-board slot" ref={board}>
-      <TopBar>
-        {hud && <Book records={hud.records} />}
-        <Menu onTeach={play ? () => play.teach() : null} onStartOver={startOver} />
-      </TopBar>
-      <div className="slot-card">
-        {ready && <Card hud={hud} onTick={(square) => play.tick(square)} />}
-      </div>
-      <div className="slot-view" ref={view}>
+    <KindContext value={kind}>
+      <div className="rt-board slot" ref={board} style={kind.style.page as CSSProperties}>
+        <TopBar>
+          {hud && <Book records={hud.records} />}
+          <Menu
+            onTeach={play ? () => play.teach() : null}
+            onRig={() => play?.rig()}
+            onStartOver={startOver}
+          />
+        </TopBar>
+        <div className="slot-card">
+          {ready && <Card hud={hud} onTick={(square) => play.tick(square)} />}
+        </div>
+        <div className="slot-view" ref={view}>
+          {ready && (
+            <View play={play} hud={hud} nudging={nudging} onNudged={() => setNudging(false)} />
+          )}
+          {failed && (
+            <div className="paper slip slot-wait" role="alert">
+              <h2>The machine did not start</h2>
+              <p>This game draws in 3D, and this browser cannot do that.</p>
+              <button type="button" className="btn primary block" onClick={() => location.reload()}>
+                Try again
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="slot-bar">
+          {ready && <Bar play={play} hud={hud} nudging={nudging} onNudging={setNudging} />}
+        </div>
         {ready && (
-          <View play={play} hud={hud} nudging={nudging} onNudged={() => setNudging(false)} />
-        )}
-        {failed && (
-          <div className="paper slip slot-wait" role="alert">
-            <h2>The machine did not start</h2>
-            <p>This game draws in 3D, and this browser cannot do that.</p>
-            <button type="button" className="btn primary block" onClick={() => location.reload()}>
-              Try again
-            </button>
-          </div>
+          <>
+            <Hint play={play} hud={hud} nudging={nudging} board={board} />
+            <End play={play} hud={hud} />
+          </>
         )}
       </div>
-      <div className="slot-bar">
-        {ready && <Bar play={play} hud={hud} nudging={nudging} onNudging={setNudging} />}
-      </div>
-      {ready && (
-        <>
-          <Hint play={play} hud={hud} nudging={nudging} board={board} />
-          <End play={play} hud={hud} />
-        </>
-      )}
-    </div>
+    </KindContext>
   );
 }

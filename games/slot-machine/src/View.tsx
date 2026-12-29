@@ -1,9 +1,10 @@
 "use client";
+import { canNudge, TURNS } from "@games/wheels/slots";
 import { useEffect, useRef } from "react";
-import { canNudge, TURNS } from "./game";
+import { useKind } from "./kind";
+import { Pot } from "./Pot";
 import { usePlaces } from "./places";
 import type { Hud, Play } from "./play";
-import { DRUMS } from "./tasks";
 
 /** Moving less than this (px) is a tap. */
 const STILL = 10;
@@ -26,6 +27,7 @@ export function View({
   onNudged(): void;
 }) {
   const area = useRef<HTMLDivElement>(null);
+  const drums = useKind().machine.strips.length;
   usePlaces(play);
   useEffect(() => {
     const el = area.current;
@@ -54,7 +56,7 @@ export function View({
       finger = null;
       if (pulls) return play.letGo();
       if (e.type !== "pointerup") return;
-      for (let drum = 0; drum < DRUMS; drum++) {
+      for (let drum = 0; drum < drums; drum++) {
         const { x: middle, wide } = play.drum(drum);
         const [top, low] = [play.drum(drum, 1.5).y, play.drum(drum, -1.5).y];
         if (Math.abs(x - middle) <= wide / 2 + 2 && y > top && y < low) play.hold(drum);
@@ -71,13 +73,13 @@ export function View({
       el.removeEventListener("pointerup", end);
       el.removeEventListener("pointercancel", end);
     };
-  }, [play]);
+  }, [play, drums]);
 
   const { game, shout, advice, busy } = hud;
   const may = !busy && canNudge(game);
   /** With the advice of a nudge only that arrow is there. */
   const only = advice?.do === "nudge" ? advice : null;
-  const arrows = Array.from({ length: DRUMS }, (_, drum) =>
+  const arrows = Array.from({ length: drums }, (_, drum) =>
     ([1, -1] as const).map((way) => ({ drum, way })),
   )
     .flat()
@@ -89,7 +91,7 @@ export function View({
         Turn {Math.min(game.turn, TURNS)} of {TURNS}
       </p>
       <p className="slot-coins">
-        <b>{hud.coins}</b> coins
+        <b>{hud.coins.toLocaleString("en")}</b> coins
       </p>
       {arrows.map(({ drum, way }) => {
         const { x, y, wide } = play.drum(drum, way);
@@ -112,7 +114,12 @@ export function View({
           </button>
         );
       })}
-      <p className="slot-shout" role="status" data-on={shout !== null}>
+      <Pot hud={hud} />
+      <p
+        className={shout?.jackpot ? "slot-shout jackpot" : "slot-shout"}
+        role="status"
+        data-on={shout !== null}
+      >
         {shout && (
           <>
             {shout.words}

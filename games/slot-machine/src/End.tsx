@@ -1,17 +1,18 @@
 "use client";
 import { useEffect, useRef } from "react";
+import { useKind } from "./kind";
 import type { Hud, Play } from "./play";
-import { TASKS } from "./tasks";
 
 /** When a card is over: what it brought. A new one only comes when you ask for it. */
 export function End({ play, hud }: { play: Play; hud: Hud }) {
   const sheet = useRef<HTMLDialogElement>(null);
+  const { tasks } = useKind().machine;
   const { end, records } = hud;
   useEffect(() => {
     if (end && !sheet.current?.open) sheet.current?.showModal();
   }, [end]);
   if (!end) return null;
-  const { ticked, coins } = end.game;
+  const { ticked, coins, jackpot } = end.game;
   const done = ticked.filter(Boolean).length;
   const next = () => {
     sheet.current?.close();
@@ -39,6 +40,9 @@ export function End({ play, hud }: { play: Play; hud: Hud }) {
         <p className="slot-total">
           <b>{coins}</b> coins
         </p>
+        {jackpot > 0 && (
+          <p className="slot-won">And a jackpot of {jackpot.toLocaleString("en")} coins</p>
+        )}
         <p>
           {end.record && records.cards > 1 ? "Your best card so far" : `Your best: ${records.best}`}
         </p>
@@ -47,7 +51,7 @@ export function End({ play, hud }: { play: Play; hud: Hud }) {
             New in your book:{" "}
             {end.fresh.length > 3
               ? `${end.fresh.length} tasks`
-              : end.fresh.map((t) => TASKS[t]?.says).join(", ")}
+              : end.fresh.map((t) => tasks[t]?.says).join(", ")}
           </p>
         )}
         <button type="button" className="btn primary block" onClick={next}>

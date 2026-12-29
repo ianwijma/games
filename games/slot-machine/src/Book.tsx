@@ -1,8 +1,8 @@
 "use client";
+import { found, type Level, type Records } from "@games/wheels/slots";
 import { useRef } from "react";
 import { Signs } from "./Card";
-import { found, type Records } from "./game";
-import { type Level, PAYS, TASKS } from "./tasks";
+import { useKind } from "./kind";
 
 const LEVELS: readonly { level: Level; name: string }[] = [
   { level: "easy", name: "Easy" },
@@ -13,16 +13,29 @@ const LEVELS: readonly { level: Level; name: string }[] = [
 
 /** The button that says how many tasks you ever did, and the book with all of them behind it. */
 export function Book({ records }: { records: Records }) {
+  const { tasks, pays, jackpot } = useKind().machine;
   const sheet = useRef<HTMLDialogElement>(null);
   const close = () => sheet.current?.close();
   const count = found(records);
+  const facts: readonly (readonly [string, number])[] = [
+    ["Best card", records.best],
+    ["Cards", records.cards],
+    ["Full cards", records.full],
+    ...(jackpot
+      ? ([
+          ["Jackpots", records.jackpots],
+          ["The biggest", records.biggest],
+          ["In it now", records.pot],
+        ] as const)
+      : []),
+  ];
   return (
     <>
       <button
         type="button"
         className="pill slot-count"
         aria-haspopup="dialog"
-        aria-label={`Your book: ${count} of ${TASKS.length} tasks`}
+        aria-label={`Your book: ${count} of ${tasks.length} tasks`}
         onClick={() => sheet.current?.showModal()}
       >
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -35,7 +48,7 @@ export function Book({ records }: { records: Records }) {
           />
         </svg>
         <span>
-          <b>{count}</b> of {TASKS.length}
+          <b>{count}</b> of {tasks.length}
         </span>
       </button>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a dialog by itself */}
@@ -61,31 +74,25 @@ export function Book({ records }: { records: Records }) {
             </button>
           </header>
           <dl>
-            <div>
-              <dt>Best card</dt>
-              <dd>{records.best}</dd>
-            </div>
-            <div>
-              <dt>Cards</dt>
-              <dd>{records.cards}</dd>
-            </div>
-            <div>
-              <dt>Full cards</dt>
-              <dd>{records.full}</dd>
-            </div>
+            {facts.map(([what, n]) => (
+              <div key={what}>
+                <dt>{what}</dt>
+                <dd>{n.toLocaleString("en")}</dd>
+              </div>
+            ))}
           </dl>
           {LEVELS.map(({ level, name }) => (
             <section key={level}>
               <h3>
-                {name} <small>{PAYS[level]} coins</small>
+                {name} <small>{pays[level]} coins</small>
               </h3>
               <ul>
-                {TASKS.map((task, i) => {
+                {tasks.map((task, i) => {
                   if (task.level !== level) return null;
                   const times = records.book[i] ?? 0;
                   return (
                     <li key={task.id} className={times > 0 ? level : "missing"}>
-                      <Signs task={task} />
+                      <Signs shows={task.shows} />
                       <span>{task.says}</span>
                       <b>{times > 0 ? `×${times}` : "Not yet"}</b>
                     </li>

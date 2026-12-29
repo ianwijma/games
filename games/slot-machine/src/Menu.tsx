@@ -1,36 +1,36 @@
 "use client";
 import { useFeedback } from "@games/react";
+import { NUDGES, placesOf, TURNS } from "@games/wheels/slots";
 import { useEffect, useRef, useState } from "react";
-import { FULL_PAYS, LINE_PAYS, NUDGES, TURNS } from "./game";
-import { pictureOf } from "./signs";
-import { JOKER, NAMES, PLACES, type Sign, STRIPS } from "./tasks";
-
-/** What is on a drum, from often to rare. The joker comes last. */
-const ON_A_DRUM = ([0, 1, 2, 3, 4, 5] as const).map((sign) => ({
-  sign,
-  count: (STRIPS[0] as readonly Sign[]).filter((s) => s === sign).length,
-}));
+import { pictureOf, useKind } from "./kind";
+import { TESTING } from "./testing";
 
 /** What pays, and what the chances are. It paints the signs, so it needs a browser. */
 function Facts() {
+  const kind = useKind();
+  const { signs, strips, joker, jackpot, line, full } = kind.machine;
   return (
     <>
       <ul className="slot-facts">
         <li>
           {TURNS} turns, and {NUDGES} nudges on a card
         </li>
-        <li>Three squares in a row: {LINE_PAYS} coins more</li>
-        <li>A full card: {FULL_PAYS} coins more</li>
-        <li>
-          <img src={pictureOf(JOKER)} alt="The joker" width={24} height={24} /> is whatever you need
-        </li>
+        <li>Three squares in a row: {line} coins more</li>
+        <li>A full card: {full} coins more</li>
+        {jackpot && <li>{jackpot.says} on the line: the jackpot</li>}
+        {joker !== null && (
+          <li>
+            <img src={pictureOf(kind, joker)} alt={signs[joker]?.name} width={24} height={24} /> is
+            whatever you need
+          </li>
+        )}
       </ul>
-      <p className="slot-odds">On every drum, out of {PLACES}:</p>
-      <ul className="slot-signs">
-        {ON_A_DRUM.map(({ sign, count }) => (
-          <li key={sign}>
-            <img src={pictureOf(sign)} alt={NAMES[sign]} width={30} height={30} />
-            {count}
+      <p className="slot-odds">On every drum, out of {placesOf(kind.machine)}:</p>
+      <ul className="slot-signs" style={{ gridTemplateColumns: `repeat(${signs.length}, 1fr)` }}>
+        {signs.map(({ id, name }, sign) => (
+          <li key={id}>
+            <img src={pictureOf(kind, sign)} alt={name} width={30} height={30} />
+            {strips[0]?.filter((s) => s === sign).length}
           </li>
         ))}
       </ul>
@@ -38,15 +38,22 @@ function Facts() {
   );
 }
 
+/** From one test page to the other. */
+const otherTest = (id: string) =>
+  id === "slot-machine" ? "/slot-machine/street/" : "/slot-machine/";
+
 /** What you do not need while you play: how it goes, starting over, and feedback. */
 export function Menu({
   onTeach,
+  onRig,
   onStartOver,
 }: {
   /** Null as long as there is no machine. */
   onTeach: (() => void) | null;
+  onRig(): void;
   onStartOver(): void;
 }) {
+  const { id } = useKind();
   const sheet = useRef<HTMLDialogElement>(null);
   // Nobody may throw their book away by accident.
   const [sure, setSure] = useState(false);
@@ -119,6 +126,19 @@ export function Menu({
               <button type="button" className="btn block" onClick={() => setSure(true)}>
                 Start over
               </button>
+              {TESTING && (
+                <div className="slot-tests">
+                  <p>Only in this test version</p>
+                  <button type="button" className="btn block" onClick={closing(onRig)}>
+                    A jackpot at the next pull
+                  </button>
+                  <a className="btn block" href={otherTest(id)}>
+                    {id === "slot-machine"
+                      ? "Another kind of machine"
+                      : "Back to the fruit machine"}
+                  </a>
+                </div>
+              )}
               {onTeach && <Facts />}
             </>
           )}

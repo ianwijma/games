@@ -166,6 +166,35 @@ export function createTunes(luck: () => number): (size: Size) => Note[] {
   };
 }
 
+/** Seconds that a jackpot sounds. */
+export const JACKPOT_SECONDS = 6.4;
+/** Only for a jackpot, and always the same, so you know it: it climbs four times, two bells ring, and a last chord. */
+export function jackpotTune(): Note[] {
+  const climb = [
+    [0, 2, 3, 5],
+    [2, 3, 5, 7],
+    [3, 5, 7, 8],
+    [5, 7, 8, 10],
+  ].flatMap((steps, bar) =>
+    steps.map(
+      (s, i): Note => ({
+        ...{ hz: toneOf(s), after: bar * 0.44 + i * 0.105 },
+        ...{ seconds: 0.26, loud: 0.24 + bar * 0.02 },
+      }),
+    ),
+  );
+  const chord = (after: number, steps: readonly number[], seconds: number): Note[] =>
+    steps.map((s) => ({ hz: toneOf(s), after, seconds, loud: 0.19 }));
+  const bells = Array.from(
+    { length: 36 },
+    (_, i): Note => ({
+      ...{ hz: i % 2 ? 1568 : 2093, after: 2 + i * 0.1 },
+      ...{ seconds: 0.14, loud: 0.12 },
+    }),
+  );
+  return [...climb, ...chord(1.8, [5, 7, 8], 0.6), ...bells, ...chord(5.7, [0, 3, 5, 8, 10], 0.9)];
+}
+
 /** `volume` and the rest as for `createDesk`. */
 export const createSlotSound = (
   options: { volume?: number; makeContext?: () => AudioContext } = {},

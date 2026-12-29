@@ -1,6 +1,11 @@
 /** One player at one machine: runs the rules, the drums, the lever, the coins, the picture and the sound. */
 import { copyOf, soundStore } from "@games/react";
 import {
+  type Advice,
+  advise,
+  canHold,
+  canNudge,
+  canPull,
   coinHits,
   createCoins,
   createDrums,
@@ -10,23 +15,17 @@ import {
   createSlotSound,
   createTunes,
   drumHits,
-  humOf,
-  leverHits,
-  type Size,
-  type SlotVoice,
-  toneOf,
-} from "@games/wheels/slots";
-import { type Advice, advise } from "./advice";
-import {
-  canHold,
-  canNudge,
-  canPull,
   finished,
   type Game,
+  grown,
+  hasJackpot,
   hold,
-  id,
+  humOf,
   inBook,
   isOver,
+  JACKPOT_SECONDS,
+  jackpotTune,
+  leverHits,
   newGame,
   newRecords,
   nudge,
@@ -34,12 +33,18 @@ import {
   pull,
   type Records,
   ready,
+  type Size,
+  type SlotVoice,
   skip,
+  takeJackpot,
   tick,
+  toneOf,
   worth,
-} from "./game";
-import { BULBS, bulb, DRUM_SET, holdLamp, LAMP_COUNT, LINE_LAMP, siteLook } from "./look";
+} from "@games/wheels/slots";
+import type { Kind } from "./kind";
+import { BULBS, bulb, drumSetOf, holdLamp, LINE_LAMP, lampCount, lookOf } from "./look";
 import { readSave, writeSave } from "./store";
+import { TESTING } from "./testing";
 
 /** At most this many device pixels for one of the page. */
 const SHARP = 2;
@@ -47,13 +52,14 @@ const SHARP = 2;
 export const LESSONS = 3;
 /** With less height than this for its width, the board with the name would make the drums smaller. */
 const LOW = 0.88;
-/** The line above the machine with the turn and the coins, in CSS pixels. */
+/** The line above the machine with the turn, the jackpot and the coins, in CSS pixels. */
 const HEAD = 34;
 
 /** What just happened, in big letters. */
 export interface Shout {
   words: string;
   small: string;
+  jackpot?: boolean;
 }
 /** A card that is over. */
 export interface End {
@@ -68,7 +74,7 @@ export interface End {
 export interface Hud {
   game: Game;
   records: Records;
-  /** The coins that were counted out by now. */
+  /** The coins that were counted out by now, with a jackpot. */
   coins: number;
   /** The drums turn, or the coins fall: nothing can be chosen. */
   busy: boolean;
@@ -102,6 +108,8 @@ export interface Play {
   next(): void;
   /** Advice for the next turns, also for who had it before. */
   teach(): void;
+  /** Only in a test version: the next pull is the jackpot. */
+  rig(): void;
   resize(width: number, height: number): void;
   /** In CSS pixels of the canvas: the middle of a drum in a row (1 is above the line), and how wide a drum is. */
   drum(drum: number, row?: number): { x: number; y: number; wide: number };
@@ -115,32 +123,38 @@ export interface Play {
 }
 
 const luck = () => Math.random();
-const buzz = (ms: number) => {
+const buzz = (pattern: number | number[]) => {
   try {
-    navigator.vibrate?.(ms);
+    navigator.vibrate?.(pattern);
   } catch {
     // It is only a feeling.
   }
 };
+const total = (g: Game) => g.coins + g.jackpot;
 const sizeOf = (coins: number): Size => (coins >= 100 ? 3 : coins >= 25 ? 2 : coins >= 10 ? 1 : 0);
 /** Seconds that the lamps run for a win of that size, and until the next turn. */
 const PARTY = [0.5, 1.1, 2.2, 3.6] as const;
 const WAIT = [0.85, 0.95, 1.8, 3] as const;
+/** After the last drum locked it is still for so long, and then the jackpot goes off. */
+const HUSH = 0.45;
 
 /** `place`: how big the machine may be when it starts, in CSS pixels. It fails when a browser cannot draw in 3D. */
 export function startPlay(
+  kind: Kind,
   canvas: HTMLCanvasElement,
   place: { width: number; height: number },
 ): Play {
+  const m = kind.machine;
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const saved = readSave();
-  let records = saved?.records ?? newRecords();
-  let game = saved?.game ?? newGame(records.book, luck);
+  const saved = readSave(kind);
+  let records = saved?.records ?? newRecords(m);
+  let game = saved?.game ?? newGame(m, records.book, luck);
   let lessons = saved?.lessons ?? LESSONS;
   let fresh: number[] = [];
+  let rigged = false;
 
   const name = place.height - HEAD >= place.width * LOW;
-  const drawer = createSlotDrawer(canvas, DRUM_SET, siteLook({ name }));
+  const drawer = createSlotDrawer(canvas, drumSetOf(m), lookOf(kind, { name }));
   const { size } = drawer;
   const drums = createDrums(game.at, size.places);
   const lever = createLever();
@@ -172,17 +186,18 @@ export function startPlay(
   let [paying, end, shout]: [boolean, End | null, Shout | null] = [false, null, null];
   let lines: readonly number[] = [];
   /** The counter goes along with the coins. */
-  let count = { from: game.coins, to: game.coins, since: 0, until: 0 };
+  let count = { from: total(game), to: total(game), since: 0, until: 0 };
   const counted = () => {
     const { from, to, since, until } = count;
     if (now >= until) return to;
-    return Math.round(from + ((to - from) * (now - since)) / (until - since));
+    return Math.round(from + ((to - from) * Math.max(0, now - since)) / (until - since));
   };
   /** Advice takes some milliseconds to work out. What you hold changes nothing in it, so a tap does not wait. */
   let asked: { about: string; advice: Advice | null } = { about: "", advice: null };
   const advised = () => {
-    const about = JSON.stringify([game.card, game.ticked, game.at, game.pulls, game.nudges]);
-    if (asked.about !== about) asked = { about, advice: advise(game) };
+    const { card, ticked, at, pulls, nudges, hit } = game;
+    const about = JSON.stringify([card, ticked, at, pulls, nudges, hit]);
+    if (asked.about !== about) asked = { about, advice: advise(m, game, records.pot) };
     return asked.advice;
   };
   const read = (): Hud => {
@@ -190,7 +205,7 @@ export function startPlay(
     const teach = !busy && !end && lessons > 0;
     return {
       ...{ game, records, busy, lines, shout, end, coins: counted() },
-      ready: busy ? [] : ready(game),
+      ready: busy ? [] : ready(m, game),
       advice: teach ? advised() : null,
       first: teach && lessons === LESSONS && game.turn === 1 && game.pulls === PULLS,
     };
@@ -202,7 +217,7 @@ export function startPlay(
   };
   let discarded = false;
   const save = () => {
-    if (!discarded) writeSave({ game: isOver(game) ? null : game, records, lessons });
+    if (!discarded) writeSave(kind, { game: isOver(game) ? null : game, records, lessons });
   };
   const set = (next: Game) => {
     game = next;
@@ -215,7 +230,7 @@ export function startPlay(
   const held = game.held.map(Number);
   let party = { until: 0, size: 0 as Size };
   let shake = 0;
-  const lamps = Array<number>(LAMP_COUNT).fill(0);
+  const lamps = Array<number>(lampCount(m)).fill(0);
   const bulbs = (i: number) => {
     if (now < party.until) {
       if (party.size === 0) return 0.6;
@@ -238,15 +253,57 @@ export function startPlay(
     }
     changed();
   };
+  /** Pays the jackpot when it lies on the line. It is yours at once, also when you close the page in the middle. */
+  const jackpot = (): boolean => {
+    if (!hasJackpot(m, game)) return false;
+    const { pot } = records;
+    const before = total(game);
+    ({ game, records } = takeJackpot(m, game, records));
+    paying = true;
+    count = { from: before, to: before + pot, since: now + HUSH + 0.6, until: now + HUSH + 4.9 };
+    save();
+    [rowTo, dimTo] = [1, 1];
+    after(HUSH, () => {
+      sound.notes(jackpotTune());
+      hit("trip", 1);
+      buzz([60, 50, 60, 50, 180]);
+      if (!calm.matches) shake = 1.6;
+      party = { until: now + JACKPOT_SECONDS, size: 3 };
+      coins.rain(calm.matches ? 60 : 160, now + 0.2, size.halfHeight + 9, 4.6);
+      shout = { words: "Jackpot!", small: `${pot.toLocaleString("en")} coins`, jackpot: true };
+      changed();
+    });
+    after(HUSH + JACKPOT_SECONDS, () => {
+      // The turn goes on: what lies there may be good for a square too.
+      [paying, shout] = [false, null];
+      [rowTo, dimTo] = [0, 0];
+      changed();
+    });
+    changed();
+    return true;
+  };
   const pulled = () => {
     const before = game;
-    game = pull(game, luck);
+    game = pull(m, game, luck);
     if (game === before) return;
+    if (TESTING && rigged && m.jackpot) {
+      const signs = m.jackpot.shows;
+      const at = m.strips.map((strip, i) => Math.max(0, strip.indexOf(signs[i] ?? 0)));
+      game = { ...game, at, hit: 0 };
+      rigged = false;
+    }
+    records = grown(m, records);
     const turns = game.at.map((place, i) => (game.held[i] ? null : place));
     drums.turn(turns, now, { luck });
     save();
     changed();
   };
+  // The page was closed while the drums still turned.
+  if (hasJackpot(m, game)) {
+    paying = true;
+    after(0.8, jackpot);
+    hud = read();
+  }
 
   // ---- pictures
   const near = (a: number, b: number, seconds: number, rate: number) =>
@@ -274,7 +331,7 @@ export function startPlay(
       buzz(left === 0 ? 12 : 7);
       if (left === 0 && !calm.matches) shake = Math.max(shake, 0.45);
     }
-    if (turned.rest) {
+    if (turned.rest && !jackpot()) {
       changed();
       if (hud.ready.length > 0) sound.notes([{ hz: toneOf(hud.ready.length + 2), loud: 0.2 }]);
     }
@@ -357,16 +414,22 @@ export function startPlay(
       if (hud.busy || !canNudge(game)) return;
       drums.nudge(drum, way, now);
       after(0.075, () => hit("lock", 0.5, size.drumX(drum), 1.35));
-      set(nudge(game, drum, way));
+      const next = nudge(m, game, drum, way);
+      // Nobody can tick a square in the moment before it goes off.
+      if (hasJackpot(m, next)) {
+        paying = true;
+        after(0.3, jackpot);
+      }
+      set(next);
     },
     tick(square) {
       if (hud.busy || !hud.ready.includes(square)) return;
-      const pays = worth(game, square);
+      const pays = worth(m, game, square);
       const task = game.card[square] as number;
       if (records.book[task] === 0) fresh = [...fresh, task];
       records = inBook(records, task);
-      const from = game.coins;
-      game = tick(game, square);
+      const from = total(game);
+      game = tick(m, game, square);
       if (lessons > 0) lessons--;
       paying = true;
       hit("stamp", 0.9);
@@ -376,7 +439,7 @@ export function startPlay(
         sound.notes(tunes(big));
         party = { until: now + PARTY[big], size: big };
         const seconds = coins.spit(Math.min(80, pays.coins), now + 0.1);
-        count = { from, to: game.coins, since: now, until: now + Math.max(0.3, seconds - 0.4) };
+        count = { from, to: total(game), since: now, until: now + Math.max(0.3, seconds - 0.4) };
         lines = pays.lines.flat();
         const small = `${pays.coins} coins`;
         if (pays.full) shout = { words: "Full card!", small };
@@ -399,7 +462,7 @@ export function startPlay(
     next() {
       if (paying) return;
       coins.clear();
-      game = newGame(records.book, luck, game.at);
+      game = newGame(m, records.book, luck, game.at);
       count = { from: 0, to: 0, since: 0, until: 0 };
       [end, fresh] = [null, []];
       hit("key", 0.45);
@@ -410,6 +473,9 @@ export function startPlay(
       lessons = LESSONS;
       save();
       changed();
+    },
+    rig() {
+      rigged = TESTING;
     },
     resize(...next) {
       screen = next;
@@ -429,14 +495,11 @@ export function startPlay(
       return copyOf(canvas);
     },
     state: () => ({
-      ...{ game: id, turn: game.turn, pulls: game.pulls, nudges: game.nudges, coins: game.coins },
-      ...{
-        line: game.at.join(" "),
-        held: game.held.map(Number).join(""),
-        card: game.card.join(" "),
-      },
-      ...{ ticked: game.ticked.map(Number).join(""), turning: drums.turning, paying },
-      ...{ cards: records.cards, best: records.best },
+      ...{ game: kind.id, turn: game.turn, pulls: game.pulls, nudges: game.nudges },
+      ...{ coins: game.coins, jackpot: game.jackpot, pot: records.pot },
+      ...{ line: game.at.join(" "), held: game.held.map(Number).join("") },
+      ...{ card: game.card.join(" "), ticked: game.ticked.map(Number).join("") },
+      ...{ turning: drums.turning, paying, cards: records.cards, best: records.best },
     }),
     discard() {
       discarded = true;

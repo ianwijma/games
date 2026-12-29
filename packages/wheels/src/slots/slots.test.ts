@@ -161,6 +161,23 @@ describe("the coins", () => {
       before = y;
     }
   });
+  it("can rain from above the machine, and end up in the same tray", () => {
+    const { tray } = size;
+    const coins = createCoins(tray, dice());
+    coins.rain(120, 0, 9, 4);
+    // The first ones are still in the air, above the window.
+    const falling = coins.stands(0.2).map(({ at }) => (at as [number, number, number])[1]);
+    expect(Math.max(...falling)).toBeGreaterThan(size.halfHeight);
+    const stands = coins.stands(9);
+    expect(stands).toHaveLength(120);
+    for (const { at } of stands) {
+      const [x, y, z] = at as [number, number, number];
+      expect(Math.abs(x)).toBeLessThanOrEqual(tray.half - COIN.radius);
+      expect(y).toBeLessThan(-size.halfHeight);
+      expect(z).toBeLessThanOrEqual(tray.deep[1] - COIN.radius);
+    }
+    expect(coins.hits(9)).toHaveLength(360);
+  });
   it("take at most about three seconds, however many there are", () => {
     expect(createCoins(size.tray, dice()).spit(50, 0)).toBeLessThan(3.4);
   });

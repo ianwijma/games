@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { type Game, newRecords, ready, type Sign } from "@games/wheels/slots";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bar } from "./Bar";
+import { Book } from "./Book";
 import { Card } from "./Card";
-import { type Game, newRecords, ready } from "./game";
+import { type Kind, KindContext } from "./kind";
+import { fruit } from "./machines/fruit";
+import { fruitKind } from "./machines/fruit-kind";
+import { street } from "./machines/street";
+import { streetKind } from "./machines/street-kind";
+import { Pot } from "./Pot";
 import { buttonOf } from "./places";
 import type { Hud, Play } from "./play";
-import { type Sign, STRIPS, TASKS } from "./tasks";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -15,21 +21,24 @@ declare global {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 // Painting needs a real browser.
-vi.mock("./signs", () => ({ pictureOf: (sign: Sign) => `${sign}.png` }));
+vi.mock("./kind", async (real) => ({
+  ...(await real<typeof import("./kind")>()),
+  pictureOf: (kind: Kind, sign: Sign) => `${kind.machine.signs[sign]?.id}.png`,
+}));
 
 const CARD = ["plum3", "bell2", "star2", "cherry4", "pairs", "lemon3", "five", "mirror", "ends"];
 /** Three plums, a cherry and a lemon. */
 const LINE = [2, 0, 2, 1, 2] as const;
 const game = (over: Partial<Game> = {}): Game => ({
-  card: CARD.map((id) => TASKS.findIndex((t) => t.id === id)),
+  card: CARD.map((id) => fruit.tasks.findIndex((t) => t.id === id)),
   ticked: Array(9).fill(false),
-  at: LINE.map((s, i) => (STRIPS[i] as readonly Sign[]).indexOf(s)),
+  at: LINE.map((s, i) => (fruit.strips[i] as readonly Sign[]).indexOf(s)),
   held: Array(5).fill(false),
-  ...{ turn: 1, pulls: 2, nudges: 3, coins: 0 },
+  ...{ turn: 1, pulls: 2, nudges: 3, coins: 0, jackpot: 0, hit: 0 },
   ...over,
 });
 const hudOf = (g: Game, over: Partial<Hud> = {}): Hud => ({
-  ...{ game: g, records: newRecords(), coins: 0, busy: false, ready: ready(g) },
+  ...{ game: g, records: newRecords(fruit), coins: 0, busy: false, ready: ready(fruit, g) },
   ...{ lines: [], shout: null, advice: null, first: false, end: null },
   ...over,
 });
@@ -41,6 +50,8 @@ describe("the page", () => {
     [...place.querySelectorAll("button")].find((b) => b.textContent?.includes(words));
   const press = (key: string) =>
     act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+  const draw = (what: ReactNode, kind = fruitKind) =>
+    act(() => root.render(<KindContext value={kind}>{what}</KindContext>));
   beforeEach(() => {
     place = document.createElement("div");
     document.body.append(place);
@@ -53,13 +64,38 @@ describe("the page", () => {
 
   it("lets you tick what is on the line, and says so to who cannot see it", () => {
     const onTick = vi.fn();
-    act(() => root.render(<Card hud={hudOf(game())} onTick={onTick} />));
+    draw(<Card hud={hudOf(game())} onTick={onTick} />);
     const plums = button("3 plums");
     expect(plums?.getAttribute("aria-label")).toBe("3 plums, 10 coins, on the line now");
     expect(plums?.getAttribute("aria-disabled")).toBe("false");
     expect(button("2 bells")?.getAttribute("aria-disabled")).toBe("true");
     act(() => plums?.click());
     expect(onTick).toHaveBeenCalledWith(0);
+  });
+
+  it("shows the signs, the tasks and the prizes of the machine that it is about", () => {
+    draw(<Book records={newRecords(street)} />, streetKind);
+    expect(place.textContent).toContain("2 getaway cars");
+    expect(place.textContent).not.toContain("plum");
+    expect(place.querySelector('img[src="donut.png"]')).not.toBeNull();
+    expect(button("of")?.textContent).toBe(`0 of ${street.tasks.length}`);
+  });
+
+  it("says what is in the jackpot, and how you win it when you ask", () => {
+    const records = { ...newRecords(fruit), pot: 1250 };
+    draw(<Pot hud={hudOf(game(), { records })} />);
+    expect(button("Jackpot")?.textContent).toBe("Jackpot 1,250");
+    expect(place.textContent).not.toContain("5 stars");
+    act(() => button("Jackpot")?.click());
+    expect(place.textContent).toContain(
+      "5 stars on the line take all of it. Every pull puts 2 in.",
+    );
+    // Out of the way as soon as the drums turn.
+    draw(<Pot hud={hudOf(game(), { records, busy: true })} />);
+    expect(place.textContent).not.toContain("5 stars");
+    // And a machine may have none.
+    draw(<Pot hud={hudOf(game())} />, { ...fruitKind, machine: { ...fruit, jackpot: null } });
+    expect(place.textContent).toBe("");
   });
 
   describe("what you press", () => {
@@ -69,11 +105,7 @@ describe("the page", () => {
     };
     const onNudging = vi.fn();
     const show = (hud: Hud) =>
-      act(() =>
-        root.render(
-          <Bar play={play as unknown as Play} hud={hud} nudging={false} onNudging={onNudging} />,
-        ),
-      );
+      draw(<Bar play={play as unknown as Play} hud={hud} nudging={false} onNudging={onNudging} />);
     beforeEach(() => vi.clearAllMocks());
 
     it("is a pull as long as there is one, and then the next turn", () => {
@@ -108,10 +140,11 @@ describe("the page", () => {
 
   it("keeps the buttons under the drums, but never too small for a thumb", () => {
     const wide = { drum: drum(66) };
-    expect(buttonOf(wide, 1).x).toBeCloseTo(166);
+    expect(buttonOf(wide, 1, 5).x).toBeCloseTo(166);
     const small = { drum: drum(36) };
-    expect(buttonOf(small, 2).x).toBeCloseTo(small.drum(2).x);
-    for (let i = 0; i < 5; i++) expect(buttonOf(small, i).wide).toBeGreaterThanOrEqual(44);
-    expect(buttonOf(small, 1).x - buttonOf(small, 0).x).toBeGreaterThan(buttonOf(small, 0).wide);
+    expect(buttonOf(small, 2, 5).x).toBeCloseTo(small.drum(2).x);
+    for (let i = 0; i < 5; i++) expect(buttonOf(small, i, 5).wide).toBeGreaterThanOrEqual(44);
+    const [a, b] = [buttonOf(small, 0, 5), buttonOf(small, 1, 5)];
+    expect(b.x - a.x).toBeGreaterThan(a.wide);
   });
 });

@@ -200,6 +200,71 @@
   font-variant-numeric: tabular-nums;
   color: var(--brass);
 }
+/* What is in the jackpot: a small brass plate above the drums. */
+.slot-pot {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  min-height: 30px;
+  padding: 1px 12px 2px;
+  border: 0;
+  border-radius: 9px;
+  color: #3a2a10;
+  background: linear-gradient(180deg, #f8d98d, var(--brass));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.4),
+    0 2px 0 var(--brass-dark);
+  font: 700 0.875rem / 1 var(--font-ui);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+/* A finger needs more than you see. */
+.slot-pot::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.slot-pot b {
+  display: inline-block;
+  font-size: 1.1875rem;
+  font-variant-numeric: tabular-nums;
+  animation: slot-pot 0.25s;
+}
+@keyframes slot-pot {
+  40% {
+    transform: scale(1.18);
+  }
+}
+.slot-pot.asked {
+  box-shadow:
+    0 0 0 3px #fffdf6,
+    0 2px 0 3px var(--brass-dark);
+}
+.slot-view > .slot-pot-why {
+  position: absolute;
+  left: 50%;
+  top: 44px;
+  z-index: 3;
+  width: min(270px, calc(100% - 24px));
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.5);
+  line-height: 1.3;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.slot-pot-why i {
+  display: flex;
+  margin-bottom: 4px;
+}
+.slot-pot-why img {
+  width: 26px;
+  height: 26px;
+}
 .slot-arrow {
   position: absolute;
   display: grid;
@@ -244,6 +309,31 @@
   display: block;
   margin-top: 6px;
   font: 700 1.0625rem / 1 var(--font-ui);
+}
+/* Over the card, and never over the drums: what lies there is what it is all about. */
+.slot-shout.jackpot {
+  --up: -122%;
+  z-index: 3;
+  top: 0;
+  padding: 16px 26px 18px;
+  color: #3a2406;
+  background: linear-gradient(180deg, #fff1b8, #f4c04a);
+  box-shadow:
+    0 0 0 5px #fffdf6,
+    0 0 60px 12px rgb(255 205 90 / 0.65);
+  font-size: clamp(2.5rem, 13vw, 3.75rem);
+}
+.slot-shout.jackpot[data-on="true"] {
+  transform: translate(-50%, var(--up));
+  animation: slot-jackpot 0.5s 0.3s infinite alternate ease-in-out;
+}
+.slot-shout.jackpot small {
+  font-size: 1.5rem;
+}
+@keyframes slot-jackpot {
+  to {
+    transform: translate(-50%, var(--up)) scale(1.06) rotate(-1.5deg);
+  }
 }
 .slot-wait {
   position: absolute;
@@ -454,6 +544,20 @@
   font-weight: 700;
   color: var(--felt);
 }
+.slot-won {
+  padding: 6px 14px;
+  border-radius: 8px;
+  color: #3a2406;
+  background: linear-gradient(180deg, #ffe9a8, #f0c862);
+  font-weight: 800;
+}
+.slot-tests {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 2px dashed var(--brass-dark);
+  border-radius: 10px;
+}
 .slot-book > div {
   padding: 0 14px 16px;
 }
@@ -583,6 +687,12 @@
     width: 20px;
     height: 20px;
   }
+  /* The middle of the card: half of it, and the gap. */
+  .slot-shout.jackpot {
+    --up: -50%;
+    left: -238px;
+    top: 50%;
+  }
 }
 /* A phone on its side: three columns, and nothing above the machine. */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -611,6 +721,12 @@
     --key: 48px;
     grid-area: bar;
   }
+  .slot-shout.jackpot {
+    --up: -50%;
+    left: -45%;
+    top: 50%;
+    font-size: 2.5rem;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .slot-shout {
@@ -618,6 +734,8 @@
   }
   .slot-hold.asked,
   .slot-square.line,
+  .slot-pot b,
+  .slot-shout.jackpot[data-on="true"],
   .slot > .slot-hint {
     animation: none;
   }
