@@ -42,6 +42,8 @@ export function pull(rng: Rng, bet: number, safe: number): { reels: Reels; worth
 
 /** Seconds from the pull until the last reel stands still. Then the money comes, and the next pull can begin. */
 export const TURNS = 2.8;
+/** The part of that after which each reel stands still. */
+export const STANDS = [0.5, 0.71, 0.92] as const;
 
 export interface SlotsView extends View {
   game: "slots";

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Claw machine</title>
+  <rect width="100" height="100" fill="#1f6b4a"/>
+  <path d="M0 0h100v7H0z" fill="#d99f36"/>
+  <path d="M50 7v20" stroke="#d3d8de" stroke-width="5"/>
+  <g fill="#b9773a">
+    <circle cx="31.5" cy="55" r="9"/>
+    <circle cx="68.5" cy="55" r="9"/>
+    <circle cx="50" cy="69" r="24"/>
+  </g>
+  <g fill="#f0d2a2">
+    <circle cx="31.5" cy="55" r="4.8"/>
+    <circle cx="68.5" cy="55" r="4.8"/>
+    <ellipse cx="50" cy="77" rx="10.5" ry="8.5"/>
+  </g>
+  <g fill="#1d1917">
+    <circle cx="40.5" cy="66" r="3.4"/>
+    <circle cx="59.5" cy="66" r="3.4"/>
+    <ellipse cx="50" cy="73.4" rx="4" ry="2.9"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M44 32L22 41l-4 24 9 13M56 32l22 9 4 24-9 13" stroke="#000" stroke-width="7" opacity=".28"/>
+    <path d="M44 30L22 39l-4 24 9 13M56 30l22 9 4 24-9 13" stroke="#dfe3e8" stroke-width="6"/>
+  </g>
+  <circle cx="50" cy="29" r="9.5" fill="#e9b550"/>
+</svg>

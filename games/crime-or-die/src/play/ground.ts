@@ -3,6 +3,7 @@ import type { Car } from "../drive/car";
 import {
   type City,
   holds,
+  inDunes,
   type Poly,
   Stream,
   trailFinderOf,
@@ -24,6 +25,9 @@ const SEA: Under = { grip: 1, drag: 0, water: true };
 /** A dirt road: you slide in a bend, but it hardly slows you down. And a park, a field, or what lies beside a dirt road. */
 const DIRT: Under = { grip: 0.8, drag: 0.35, water: false };
 const GREEN: Under = { grip: 0.6, drag: 1.6, water: false };
+/** A beach, and the loose sand of the dunes behind it. */
+const SAND: Under = { grip: 0.55, drag: 2.5, water: false };
+const DUNE: Under = { grip: 0.5, drag: 3.6, water: false };
 
 /** Round the points of a list with so many numbers per point. */
 function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {
@@ -125,8 +129,9 @@ export class Ground {
     const land = this.shores.some(
       ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
     );
+    if (!land) return SEA;
     // Between the city and the sea it is mostly sand and grass.
-    return land ? { grip: 0.55, drag: 2.5, water: false } : SEA;
+    return inDunes(this.flow.city, x, y) ? DUNE : SAND;
   }
 
   private readonly known = new Map<number, boolean>();

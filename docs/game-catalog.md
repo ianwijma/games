@@ -27,7 +27,8 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 13  | **Crime or Die** (beta, see [crime-or-die/README.md](crime-or-die/README.md))    | Real-time, co-op, 1-8 friends, top-down pixel city, runs resumed at night    | Many fast vehicles and people in sync, a host pinned to the owner, save only at night (decisions 17, 19)                           |
 | 14  | **Coin pusher** (beta, see [chip-pusher/README.md](chip-pusher/README.md))       | Solo for good, on the player's own device, no room and no relay              | Hundreds of chips with real physics on a phone (Rust, WebAssembly), one pusher shared with Crime or Die                            |
 | 15  | **Blackjack** (being built, see [blackjack/README.md](blackjack/README.md))      | Turn-based without turns: 1-5 friends against a dealer                       | A turn-based board that fills the whole screen, a hidden card, deadlines that only run when somebody waits                         |
-| 16  | **Fast poker** (being built, see [fast-poker/README.md](fast-poker/README.md))   | Turn-based without turns: 2-8 friends, everybody chooses at once             | Secret choices of everybody at the same time, computer players in empty seats, statistics of an evening                            |
+| 16  | **Claw machine** (beta, see [claw-machine/README.md](claw-machine/README.md))    | Solo, on the player's own device, no room and no relay                       | A claw with hinges on a rope, and a pile of soft toys (Rust, WebAssembly), one machine shared with Crime or Die                    |
+| 17  | **Fast poker** (being built, see [fast-poker/README.md](fast-poker/README.md))   | Turn-based without turns: 2-8 friends, everybody chooses at once             | Secret choices of everybody at the same time, computer players in empty seats, statistics of an evening                            |
 
 ## What that demands from the core
 
@@ -56,7 +57,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | Host that is silent but connected is replaced (watchdog on the round phase)          | 2, 8, 11        | v1             | `relay-core`, optional `realtimePhase` on `commit`                                       |
 | Voluntary host handoff when the host tab is hidden                                   | 2, 8, 11        | v1             | `handoff` message, used by `@games/realtime`                                             |
 | Canvas game: board fills the screen, frames pulled per animation frame               | 2, 8, 11        | v1             | `RealtimeGameModule` in `react`, `handle.frame()`                                        |
-| A turn-based board that fills the screen (`fullScreen` on the module)                | 15, 16          | v1             | `react` (`Room`, `GameProps.leave`)                                                      |
+| A turn-based board that fills the screen (`fullScreen` on the module)                | 15, 17          | v1             | `react` (`Room`, `GameProps.leave`)                                                      |
 | Per-device sound option, on by default, shown in the lobby                           | 2, 8, 11, 12    | v1             | `react` (`useSound`, `soundStore`)                                                       |
 | A board reads the room's chat lines (`RealtimeBoardProps.chat.messages`)             | 12              | v1             | `react` (`RealtimeBoardProps`), `game` (`session.chat`)                                  |
 | Rooms of up to 20 seats                                                              | 11              | v1             | `maxPlayers` 20 (`MAX_SEATS` in `@games/realtime`)                                       |

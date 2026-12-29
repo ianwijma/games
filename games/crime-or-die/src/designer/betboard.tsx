@@ -108,13 +108,28 @@ export function BetBoard({
   const all = numbers && phase === "bet";
   // Where one of them throws, the others only say that they are ready.
   const goes = thrower === null || thrower === seat ? GOES[game] : "Ready";
+  const wins = (decided > 0 && net > 0) || undefined;
+  const slip = late && `Slip ${dollars(late)} on ${board.fields[lateField]?.label.split(",")[0]}`;
   return (
-    <div className="cod-bets" data-board={game}>
+    <div className="cod-bets" data-board={game} data-shows={phase !== "bet" || undefined}>
       {!all && <Before table={table} />}
-      <div className="cod-cloth">
-        {phase !== "bet" ? (
+      {phase !== "bet" && (
+        // Over everything there is to bet with: nobody needs that now, and so the picture can be big.
+        <div className="cod-stage">
           <Show key={round} table={table} bets={mine} />
-        ) : all ? (
+          <p className="cod-casino-says" data-won={wins} aria-hidden="true">
+            {says}
+          </p>
+          {slip && (
+            <button type="button" className="cod-casino-go" onClick={go}>
+              {slip}
+              {keys && <kbd>Space</kbd>}
+            </button>
+          )}
+        </div>
+      )}
+      <div className="cod-cloth">
+        {all ? (
           <div className="cod-betspots cod-numbers">
             {Array.from({ length: NUMBERS }, (_, n) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: a field is its number.
@@ -132,11 +147,7 @@ export function BetBoard({
       {!all && (
         <>
           <Clock left={left} of={of} />
-          <p
-            className="cod-casino-says"
-            role="status"
-            data-won={(decided > 0 && net > 0) || undefined}
-          >
+          <p className="cod-casino-says" role="status" data-won={wins}>
             {says}
           </p>
         </>
@@ -167,15 +178,11 @@ export function BetBoard({
           <button
             type="button"
             className="cod-casino-go"
-            disabled={!late && (!open || (sum === 0 && !repeats))}
+            disabled={!open || (sum === 0 && !repeats)}
             onClick={go}
           >
-            {late
-              ? `Slip ${dollars(late)} on ${board.fields[lateField]?.label.split(",")[0]}`
-              : repeats
-                ? `Again ${dollars(again)}`
-                : goes}
-            {keys && (late || (open && (sum > 0 || repeats))) && <kbd>Space</kbd>}
+            {repeats ? `Again ${dollars(again)}` : goes}
+            {keys && open && (sum > 0 || repeats) && <kbd>Space</kbd>}
           </button>
         </div>
       )}

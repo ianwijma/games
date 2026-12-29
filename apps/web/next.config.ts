@@ -31,6 +31,8 @@ const config: NextConfig = {
     "@games/boxed-in",
     "@games/cards",
     "@games/chip-pusher",
+    "@games/claw",
+    "@games/claw-machine",
     "@games/coin-pusher",
     "@games/crime-or-die",
     "@games/fast-poker",

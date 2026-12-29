@@ -188,7 +188,7 @@ _On land the map is cut straight off. Our advice is fog (task R2)._
 | C0  | PR 53 up to date           | L    | -     | Shared with the other track: [the steps](shared.md#bring-pr-53-up-to-date)                         |
 | C1  | A network from the drawing | L    | C0    | Shared too: [the notes](custom-worlds.md#notes-for-whoever-starts). Without it there is no traffic |
 | R1  | Ready-made cities          | M    | C2    | Three real places as level files in the game, with their credits on a screen                       |
-| R2  | A softer edge              | M    | C0    | Fog, so you never see the straight cut. Question 256                                               |
+| R2  | A softer edge              | M    | C0    | Fog, so you never see the straight cut. Question 266                                               |
 | R3  | Landmark buildings         | M    | C0    | The biggest real buildings of a place keep their own outline and height                            |
 | R4  | Railways                   | M    | C1    | Real lines between the stations, with the trains the game has now                                  |
 | R5  | Try the world file         | M    | -     | One city cut out of the file (`pmtiles extract`), next to the same city from Overpass              |

@@ -3,13 +3,15 @@
  * the left one, stays the city. What comes of a bet the owner's device draws; here it is only shown. See
  * docs/crime-or-die/casino.md.
  */
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { mixer } from "../sound/mixer";
 import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack";
 import { Cabinet } from "./cabinet";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
-import { Claw } from "./claw";
+import { Claw } from "./claw/Claw";
 import { Key, usePad } from "./ownkeys";
+import { Party } from "./party";
 import { Poker } from "./poker";
 import { Pusher } from "./pusher/Pusher";
 import { Slots } from "./slots";
@@ -33,6 +35,7 @@ export function Casino(props: CasinoProps) {
   const { table, covers, name, keys, leave } = props;
   const panel = useRef<HTMLElement>(null);
   const pad = usePad();
+  useEffect(() => mixer.ready(), []);
   useLayoutEffect(() => {
     const el = panel.current;
     const whole = el?.parentElement;
@@ -68,6 +71,7 @@ export function Casino(props: CasinoProps) {
         )}
       </header>
       <Game {...props} />
+      <Party table={table} />
       <footer>
         <button type="button" onClick={leave}>
           {(keys || pad) && <Key does={pad ? "leave" : "use"} />} Stand up

@@ -14,7 +14,7 @@ Questions the lead cannot answer alone.
 
 - 134 GAME: What is behind a hidden hatch in a court (row 163)? A tunnel to another hatch, a way into the metro, or something else. For now it is only drawn.
 - 140 GAME: Does driving feel right? You go where you point, how fast, whether the handbrake is fun, and whether the car brakes for corners by itself. Try it with "Play" or on the driving page.
-- 257 GAME: How close may a [recreated GTA world](worlds/custom-worlds.md#the-worlds-of-gta) come to the original? Row 47 and the rules of the repo say: inspired by, no copied places, names or exact content. The owner settles it in the thread that picks this up.
+- 267 GAME: How close may a [recreated GTA world](worlds/custom-worlds.md#the-worlds-of-gta) come to the original? Row 47 and the rules of the repo say: inspired by, no copied places, names or exact content. The owner settles it in the thread that picks this up.
 
 ## To be confirmed
 
@@ -288,6 +288,14 @@ About [the army](army.md). Built like this so that it can be played.
   both sides and wild land on one, unless a bus, a tram or a stop needs it. That is about five in most cities, and fifty in a wild one.
   One lane each way, 80% of the grip of asphalt, half the traffic of a street, no lamps. Why: you asked for dirt roads instead of
   avenues, and a chase should feel different there without being a gamble.
+- 253 MAP: Which [beach](map-generator.md#how-it-works) lies where (row 462), and what can you do there? **Proposed:** dunes at parks,
+  countryside and suburbs, fishing boats at the harbour side and poor areas, a wild beach at the countryside, the airport and industry.
+  A city with five beaches or more has every kind, also the cities you have already. Fences, nets and crab pots break. Huts, boats, big
+  logs and big stones stop a car. A car is slower in the dunes than on the beach. The boats on the sand are only there to look at. Why:
+  every coast looked the same, and a chase over the beach should have something in its way.
+- 254 GAME: How does [a win](casino.md#what-you-see-and-hear) look in a casino and an arcade (feedback 288)? **Proposed:** three sizes: more
+  than your bet, from three times your bet, and from ten times. Coins fly over the panel, and how much it is jumps out. Only your own bet
+  back is no win. Why: a small win every few minutes should not look like the safe that you crack once in a hundred evenings.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.
@@ -297,19 +305,26 @@ About [the army](army.md). Built like this so that it can be played.
 - 251 GAME: What does the [coin pusher of a casino](casino.md#the-coin-pusher) cost and pay (feedback 279)? **Proposed:** a chip is $5 in a
   slot hall, $10 in a casino and $25 in a grand casino, and its colour is luck. A card is the jackpot, that starts with ten chips. All in
   all it keeps about 6 of every 100 dollars. Why: a slot machine keeps 8, and here you do more for it.
+- 270 GAME: How often do you win at a [claw machine](arcade.md#the-claw-machine) with real things in it (feedback 288)? **Proposed:** as it
+  comes out of the physics now: 55 in 100 plays at a bright one, 37 at a dark one, 26 at the evidence locker and the giant. The prices
+  stayed. Whoever empties a dark one has about $229 left. Things are lighter and rougher than the real ones, or a pistol never came
+  out at all. Why: the claw never cheats, so only the things can be easier or harder.
+- 271 GAME: What does a [claw machine](arcade.md#the-claw-machine) cost, and what if you walk away (feedback 288)? **Proposed:** steering is
+  free and you pay when the claw goes down. Stand up in the middle and what it held falls back, without your money. Why: you can look
+  around in peace, and nobody walks away from a play that goes wrong.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 
-- 253 GAME: How do drawn and real worlds join the map generator? **Proposed:** as extra starting points on the same page, next to
+- 263 GAME: How do drawn and real worlds join the map generator? **Proposed:** as extra starting points on the same page, next to
   generated islands. Why: everything after the blocks is shared already.
-- 254 GAME: Are the [29 new zones](worlds/shared.md#zones) right, and that empty land becomes nature by its climate?
+- 264 GAME: Are the [29 new zones](worlds/shared.md#zones) right, and that empty land becomes nature by its climate?
   **Proposed:** yes, but keep the seven kinds of nature the game has, and add only those that are new. Why: two versions of a
   wetland would be confusing.
-- 255 GAME: Which of the 21 famous landmarks stay? **Proposed:** all old ones now, and the modern ones (Sydney Opera House,
+- 265 GAME: Which of the 21 famous landmarks stay? **Proposed:** all old ones now, and the modern ones (Sydney Opera House,
   Tokyo Skytree, Tokyo Tower) after a legal check. Why: name and shape of those may be protected.
-- 256 GAME: What stands [behind the edge](worlds/shared.md#the-edge-of-a-map) of a map on land? **Proposed:** fog first. Why: it is
+- 266 GAME: What stands [behind the edge](worlds/shared.md#the-edge-of-a-map) of a map on land? **Proposed:** fog first. Why: it is
   easy, it fits every place, and you no longer see where houses are cut off.
-- 258 GAME: Do sandstorm, volcanic ash and "every climate its own weather" come to the nine kinds the game has? **Proposed:** yes,
+- 268 GAME: Do sandstorm, volcanic ash and "every climate its own weather" come to the nine kinds the game has? **Proposed:** yes,
   but only on maps with a desert or a volcano. Why: they looked best of all, and would be odd in a normal city.
 
 ## Watch in the playtest

@@ -138,6 +138,32 @@ function cameraAt(view: View, tilt: number, screen: Screen): Camera {
   };
 }
 
+/**
+ * The same camera, gone to the side around an upright line through a point, as somebody who leans over to
+ * look past a thing. `angle` in radians: more than 0 is to the right. `across` stays that of the old one.
+ */
+export function aside(camera: Camera, angle: number, around: Point): Camera {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const go = ([x, y, z]: Point, s: number): Point => {
+    const [dx, dz] = [x - around[0], z - around[2]];
+    return [around[0] + dx * c + dz * s, y, around[2] + dz * c - dx * s];
+  };
+  // The camera goes to the right, or everything else to the left: that is the same picture.
+  const origin = go([0, 0, 0], -s);
+  const turn = new Float32Array([
+    ...[c, 0, s, 0],
+    ...[0, 1, 0, 0],
+    ...[-s, 0, c, 0],
+    ...[origin[0], 0, origin[2], 1],
+  ]);
+  return {
+    ...camera,
+    matrix: times(camera.matrix, turn),
+    eye: go(camera.eye, s),
+    onScreen: (p) => camera.onScreen(go(p, -s)),
+  };
+}
+
 /** The light as a camera: everything between `from` and `to` fits, seen along the light. */
 export function sunMatrix(way: Point, from: Point, to: Point): Matrix {
   const l = Math.hypot(...way);
