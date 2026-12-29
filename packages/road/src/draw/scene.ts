@@ -60,6 +60,8 @@ export interface Scene {
   best: number | null;
   /** One picture. `ahead`: seconds since the last step, so it glides on every screen. */
   fill(drive: Drive, show: Show, ahead: number): Frame;
+  /** Only your car on an empty road, from the side of its back: for a picture of it. */
+  portrait(): Frame;
 }
 
 export function createScene(look: RoadLook, own: CarLook): Scene {
@@ -113,9 +115,13 @@ export function createScene(look: RoadLook, own: CarLook): Scene {
         // Around the corner too, so somebody beside it sees it.
         put(side * (half + 0.02), y + 0.05, back - 0.5, [0.12, h + 0.1, 0.5], AMBER, { glow });
       }
-      if (night > 0.3 || on) {
+      // Far away a car is only a few dots. Its lights stay as big for the eye, so you see which lane it is in.
+      const away = Math.max(0, -pose.z);
+      if (night > 0.3 || on || away > 35) {
         const at: Rgb = [pose.x + side * (half - 0.25), (pose.y ?? 0) + y + h / 2, pose.z + back];
-        spots.glow([at[0], at[1], at[2] + 0.12], on ? 2.6 : 1.1, colour, on ? 0.8 : 0.35 * night);
+        const size = Math.max(on ? 2.6 : 1.1, away * (on ? 0.034 : 0.022));
+        const much = on ? 0.9 : 0.35 * Math.max(night, 0.6) + Math.min(0.5, away * 0.005);
+        spots.glow([at[0], at[1], at[2] + 0.12], size, colour, much);
       }
     }
   };
@@ -180,8 +186,12 @@ export function createScene(look: RoadLook, own: CarLook): Scene {
     const { wide, long, tall } = MINE;
     const [half, back] = [wide / 2, long / 2];
     const [paint, second] = [c(car.paint), c(car.second)];
-    const put = putter(pose, tall);
-    const glow = car.shines ? 0.35 : 0;
+    // A bit of light of its own, so you find it back in the dark too.
+    const own = 0.16 * night;
+    const box = putter(pose, tall);
+    const put: Put = (x, y, z, size, colour, more = {}) =>
+      box(x, y, z, size, colour, { glow: own, ...more });
+    const glow = own + (car.shines ? 0.35 : 0);
     const bumper = () => put(0, 0.27, back - 0.02, [wide - 0.3, 0.17, 0.1], DARK);
     if (car.body === "pickup") {
       put(0, 0.32, 0, [wide, 0.42, long], paint, { round: 0.12 });
@@ -505,6 +515,14 @@ export function createScene(look: RoadLook, own: CarLook): Scene {
       }
       side(far, show.eye.z);
       return { boxes, spots, eye: show.eye, far, mine: x };
+    },
+    portrait() {
+      boxes.clear();
+      spots.clear();
+      // Between two lines of the road, where the light of a lamp is.
+      yours(scene.own, { x: LANE / 2, z: 0, yaw: 0.62 }, 0.4, false);
+      const eye = { x: LANE / 2, y: 2.35, z: 6.6, down: 0.27, roll: 0, wide: 0.66 };
+      return { boxes, spots, eye, far: LAMP / 2 + 4, mine: LANE / 2 };
     },
   };
   return scene;

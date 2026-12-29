@@ -19,6 +19,12 @@ export const solo = [
     description: "Steer the claw, drop it, and collect all 24 toys on your shelf. 1 player.",
     beta: true,
   },
+  {
+    slug: "no-brakes",
+    title: "No Brakes",
+    description: "It only goes faster. Dodge the traffic, and wait as long as you dare. 1 player.",
+    beta: true,
+  },
 ] as const;
 
 export type SoloSlug = (typeof solo)[number]["slug"];

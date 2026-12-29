@@ -18,6 +18,7 @@
     "@games/game": "*",
     "@games/mine-or-die": "*",
     "@games/net": "*",
+    "@games/no-brakes": "*",
     "@games/ohno": "*",
     "@games/react": "*",
     "@games/realtime": "*",

@@ -1,0 +1,563 @@
+/* No Brakes takes the whole screen (`rt-board`): the road is a picture, this lies over it. */
+.nb {
+  --edge-l: max(14px, env(safe-area-inset-left));
+  --edge-r: max(14px, env(safe-area-inset-right));
+  --edge-t: max(8px, env(safe-area-inset-top));
+}
+.nb-view,
+.nb-view canvas,
+.nb-hands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nb-view canvas {
+  display: block;
+}
+.nb-hands {
+  touch-action: none;
+}
+.nb-wait {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+.nb-wait.paper {
+  width: min(360px, calc(100% - 32px));
+}
+
+/* The way out, the menu and the sound. */
+.nb-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 10px;
+  padding: var(--edge-t) var(--edge-r) 6px var(--edge-l);
+  pointer-events: none;
+}
+.nb-top.drives {
+  grid-template-columns: auto;
+  justify-content: center;
+}
+.nb-round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--paper);
+  background: rgb(0 0 0 / 0.42);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* The two halves, until you found them. */
+.nb-learn {
+  position: absolute;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: center;
+  width: 50%;
+  color: #fff;
+  font-size: 1.25rem;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.8));
+  pointer-events: none;
+  animation: nb-learn 0.7s ease-in-out infinite alternate;
+  transition: opacity 0.2s;
+}
+.nb-learn.left {
+  --way: -10px;
+  left: 0;
+}
+.nb-learn.right {
+  --way: 10px;
+  right: 0;
+}
+.nb-learn.found {
+  opacity: 0;
+}
+@keyframes nb-learn {
+  to {
+    transform: translateX(var(--way));
+  }
+}
+
+/* Points, speed and what is going on. */
+.nb-meters {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 3px rgb(0 0 0 / 0.85);
+  pointer-events: none;
+}
+.nb-points,
+.nb-speed {
+  position: absolute;
+  top: var(--edge-t);
+  line-height: 1.05;
+}
+.nb-points {
+  left: var(--edge-l);
+}
+.nb-speed {
+  right: var(--edge-r);
+  text-align: right;
+}
+.nb-points > b,
+.nb-speed > b {
+  font-size: 2.1rem;
+  font-weight: 900;
+}
+.nb-points > small,
+.nb-speed > small {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.nb-chain {
+  width: 96px;
+  margin-top: 6px;
+}
+.nb-chain.gone {
+  visibility: hidden;
+}
+.nb-chain span {
+  display: inline-block;
+  padding: 0 11px;
+  border-radius: 10px;
+  color: #2b1c05;
+  background: #ffc94d;
+  font-size: 1.7rem;
+  font-weight: 900;
+  text-shadow: none;
+  transform-origin: left;
+}
+.nb-chain span[hidden] {
+  display: none;
+}
+.nb-chain i {
+  display: block;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 3px;
+  background: #ffc94d;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.nb-notes {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: calc(var(--edge-t) + 118px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.nb-notes [hidden] {
+  display: none;
+}
+.nb-police {
+  position: relative;
+  overflow: hidden;
+  padding: 6px 15px 9px;
+  border-radius: 10px;
+  background: #b5281f;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: none;
+}
+.nb-police i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: #fff;
+  transform-origin: left;
+}
+.nb-line {
+  color: #ffe08a;
+  text-shadow: none;
+  background: rgb(0 0 0 / 0.6);
+}
+.nb-word {
+  position: absolute;
+  top: 40%;
+  font-size: 1.6rem;
+  font-weight: 900;
+  white-space: nowrap;
+  animation: nb-word 0.9s ease-out both;
+}
+.nb-word.left {
+  left: var(--edge-l);
+}
+.nb-word.right {
+  right: var(--edge-r);
+}
+.nb-word.big {
+  color: #ffd45a;
+  font-size: 2.1rem;
+}
+.nb-word.middle {
+  left: 12px;
+  right: 12px;
+  top: 27%;
+  font-size: 1.3rem;
+  text-align: center;
+  white-space: normal;
+  animation-duration: 1.8s;
+}
+.nb-word.middle.big {
+  font-size: 1.9rem;
+}
+@keyframes nb-word {
+  from {
+    transform: translateY(12px) scale(0.6);
+    opacity: 0;
+  }
+  15% {
+    transform: none;
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-30px);
+    opacity: 0;
+  }
+}
+
+/* You were away. */
+.nb-rest {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  font: inherit;
+  font-size: 1.4rem;
+  background: rgb(10 6 20 / 0.6);
+  cursor: pointer;
+}
+.nb-rest .btn {
+  min-width: 190px;
+  min-height: 64px;
+}
+
+/* How far something is. */
+.nb-bar {
+  grid-column: 1 / -1;
+  display: block;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.12);
+}
+.nb-full {
+  display: block;
+  height: 100%;
+  background: var(--brass-dark);
+  transform-origin: left;
+}
+
+/* Before a drive, and after it. */
+.nb-panel {
+  position: absolute;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 10px;
+  width: min(420px, calc(100% - 20px));
+  max-height: calc(100% - 72px);
+  margin: 0;
+  padding: 14px 16px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border-radius: 18px;
+  transform: translateX(-50%);
+  animation: nb-panel 0.22s ease-out;
+}
+@keyframes nb-panel {
+  from {
+    transform: translate(-50%, 40px);
+    opacity: 0;
+  }
+}
+.nb-panel h1,
+.nb-panel p {
+  margin: 0;
+}
+.nb-panel h1 {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1.05;
+}
+.nb-panel h1 span {
+  font-size: 1.1rem;
+}
+.nb-soft {
+  color: var(--ink-soft);
+}
+.nb-result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.nb-result .nb-soft {
+  grid-column: 1 / -1;
+}
+.nb-result mark {
+  padding: 2px 10px;
+  border-radius: 99px;
+  color: #3b2a08;
+  background: var(--brass);
+  font-weight: 800;
+}
+.nb-goals {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nb-goals li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  min-height: 38px;
+  padding: 4px 12px 7px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.06);
+  line-height: 1.2;
+}
+.nb-goals em {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-style: normal;
+  font-weight: 700;
+}
+.nb-goals .nb-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 0;
+}
+.nb-goals .done {
+  background: #d9ecd4;
+  font-weight: 700;
+}
+.nb-goals .done em {
+  color: #1c5a34;
+}
+.nb-goals .done .nb-full {
+  background: #2f8a53;
+}
+.nb-next {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+}
+.nb-won {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  color: #3b2a08;
+  background: #f6d588;
+}
+.nb-go {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+}
+.nb-go .btn {
+  flex-direction: column;
+  gap: 0;
+  min-height: 60px;
+  padding: 6px 8px;
+  line-height: 1.15;
+}
+.nb-go .primary {
+  font-size: 1.45rem;
+}
+.nb-go small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.nb-own {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 2px 4px;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nb-own span:last-child {
+  color: #7a540b;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+/* The menu and the garage. */
+.nb-menu,
+.nb-garage {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  pointer-events: auto;
+}
+.nb-menu {
+  width: min(400px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+}
+.nb-garage {
+  width: min(560px, calc(100% - 16px));
+  max-height: calc(100dvh - 16px);
+}
+.nb-menu::backdrop,
+.nb-garage::backdrop {
+  background: rgb(10 6 20 / 0.65);
+}
+.nb-menu > div,
+.nb-garage > div {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+.nb-menu h2,
+.nb-menu p,
+.nb-garage h2,
+.nb-garage h3 {
+  margin: 0;
+}
+.nb-menu ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.1em;
+}
+.nb-garage header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--ink-soft);
+}
+.nb-garage ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nb-garage li button {
+  display: grid;
+  width: 100%;
+  padding: 0 0 7px;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  color: var(--ink);
+  background: rgb(0 0 0 / 0.07);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.nb-garage li button[aria-pressed="true"] {
+  border-color: var(--brass-dark);
+  background: #f6d588;
+}
+.nb-garage li button.locked {
+  cursor: default;
+}
+.nb-garage img,
+.nb-garage .nb-blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 5px;
+  background: #2c1d4e;
+}
+.nb-garage .locked img {
+  filter: grayscale(1) brightness(0.4);
+}
+.nb-garage li span {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+/* Low and wide, such as a phone on its side: the panel stands beside the road. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .nb-panel {
+    left: auto;
+    right: var(--edge-r);
+    transform: none;
+    animation: none;
+  }
+  /* Not everything fits, so what you need stands on top. */
+  .nb-panel h1,
+  .nb-result {
+    order: -2;
+  }
+  .nb-go {
+    order: -1;
+  }
+  .nb-notes {
+    top: var(--edge-t);
+    left: 25%;
+    right: 25%;
+    padding-top: 50px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-panel,
+  .nb-learn {
+    animation: none;
+  }
+  .nb-word {
+    animation-name: nb-word-calm;
+  }
+  @keyframes nb-word-calm {
+    from,
+    to {
+      opacity: 0;
+    }
+    15%,
+    75% {
+      opacity: 1;
+    }
+  }
+}
