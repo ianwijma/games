@@ -4,9 +4,11 @@ import { CardBack, useFeedbackSource } from "@games/react";
 import { useEffect, useRef, useState } from "react";
 import { Bar, TopBar } from "./Bars";
 import "./coin-pusher.css";
+import { Menu } from "./Menu";
 import { type Hud, type Play, startPlay } from "./play";
 import { Switches } from "./Switches";
 import { readSetup, SETUP, type Setup, writeSetup } from "./setup";
+import { clearSave } from "./store";
 import { svgPaint } from "./svg-paint";
 import { Touch } from "./Touch";
 
@@ -57,8 +59,16 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
     };
   }, [setup]);
 
-  // What goes along with the words of somebody who gives feedback.
   const play = state.at === "play" ? state.play : null;
+  /** Also when the table did not load: then it may be the old one that is broken. */
+  const newGame = () => {
+    play?.discard();
+    clearSave();
+    // The same machine in a new object: it starts again, and finds no save.
+    setSetup((own) => own && { ...own });
+  };
+
+  // What goes along with the words of somebody who gives feedback.
   useFeedbackSource({
     picture: () => play?.picture() ?? null,
     state: () => play?.state() ?? { ...setup, screen: state.at },
@@ -97,15 +107,17 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
         </>
       )}
       <TopBar hud={hud}>
-        {switches && setup && (
-          <Switches
-            setup={setup}
-            onChange={(next) => {
-              writeSetup(next);
-              setSetup(next);
-            }}
-          />
-        )}
+        <Menu onNewGame={newGame}>
+          {switches && setup && (
+            <Switches
+              setup={setup}
+              onChange={(next) => {
+                writeSetup(next);
+                setSetup(next);
+              }}
+            />
+          )}
+        </Menu>
       </TopBar>
       {state.at === "loading" && (
         <p className="pill pusher-wait" role="status">

@@ -9,7 +9,7 @@ const VERSION = 2;
 const MOST = 100_000;
 
 type Area = Pick<Storage, "getItem" | "setItem">;
-const area = (): Area | null => {
+const area = (): Storage | null => {
   try {
     return globalThis.localStorage;
   } catch {
@@ -49,6 +49,15 @@ export function readSave(from: Area | null = area()): { game: Game; table: Uint8
     return { game, table: unpack(data.table) };
   } catch {
     return null;
+  }
+}
+
+/** The next game is a new one. */
+export function clearSave(from: Pick<Storage, "removeItem"> | null = area()) {
+  try {
+    from?.removeItem(SAVE_KEY);
+  } catch {
+    // There was none.
   }
 }
 
