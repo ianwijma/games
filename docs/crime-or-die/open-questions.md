@@ -289,6 +289,10 @@ About [the army](army.md). Built like this so that it can be played.
 - 247 GAME: Is one bullet of any gun enough for [who sits in a car](weapons.md#drivers-as-built) (feedback 283), and does it work on
   everybody? **Proposed:** yes, one bullet, through the door as well as the window, and also officers in their car. Not in a tank, a tram
   or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.
+- 250 GAME: What comes out of the sides of the new [coin pusher](arcade.md#the-coin-pusher) here (feedback 279)? You said in the coin pusher
+  thread that it drops items of this game. **Proposed:** what lies on the coins today: a rubber duck, a gold tooth, a watch, a box of
+  bullets, bottles and grenades. Behind the lights, for who fills them all: a pistol, or a Boom Bear in a dark arcade. Why: those are
+  in the game already, and a gun is worth filling a row of lights for.
 
 ## Watch in the playtest
 
