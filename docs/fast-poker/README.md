@@ -1,8 +1,9 @@
 # Fast poker
 
 You against your friends: the cards and hands of Hold'em, but everybody chooses at the same moment,
-under a brass cup, and all cups go up at once. A game of its own first, and later the poker table in
-the casinos of Crime or Die. Both use the same rules, movement, drawing and sound.
+under a brass cup, and all cups go up at once. A game of its own, and the poker table in the
+[casinos of Crime or Die](../crime-or-die/casino.md#fast-poker). Both use the same rules, movement,
+drawing and sound.
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
@@ -16,7 +17,7 @@ the casinos of Crime or Die. Both use the same rules, movement, drawing and soun
 | 2. Rules, shared   | Built: `packages/cards/src/poker`                     |
 | 3. Grey table      | [To play](https://artifact.wijma.cloud/page/d6j7ungt) |
 | 4. Standalone game | Done, a beta on the site                              |
-| 5. Crime or Die    | Next                                                  |
+| 5. Crime or Die    | Built, and waits for the owner to play it             |
 
 The pages and the scripts for the numbers are not in the repo: `/home/ian/.t3/userdata/fast-poker/`.
 

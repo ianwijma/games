@@ -17,7 +17,7 @@ describe("what this browser keeps", () => {
   });
   test("what they picked, and hints of a later version are left out", () => {
     const own = {
-      ...{ text: 2, clear: true, buzz: false, detail: 3, hints: false },
+      ...{ text: 2, clear: true, buzz: false, detail: 3, hints: false, lift: false, odds: true },
       told: ["walk", "fly", "heat"],
     };
     const back = comfortFrom(JSON.stringify(own));

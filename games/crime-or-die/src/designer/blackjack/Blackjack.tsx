@@ -45,6 +45,7 @@ import { useComfort } from "../comfort";
 import { loudNow } from "../loud";
 import { Party } from "../party";
 import { casinoLook, casinoScenery, clayOf, rackOf, STRAIGHT, valuesOf } from "./look";
+import "../cardtable.css";
 import "./table.css";
 import { betsOf, countText, endText, mateText, withSeats } from "./words";
 
@@ -291,7 +292,7 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
   };
   const at = (e: PointerEvent) => e.clientY - e.currentTarget.getBoundingClientRect().top;
   return (
-    <div className="cod-blackjack">
+    <div className="cod-cardgame cod-blackjack">
       <div className="cod-table">
         <div
           className="cod-table-view"
