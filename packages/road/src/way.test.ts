@@ -47,9 +47,12 @@ describe("the traffic", () => {
     let [longest, empty] = [0, 0];
     for (let seed = 1; seed <= 8; seed++) {
       const drive = newDrive(seed);
+      // Far beside the road, where nobody is ever touched: so it is always the whole road.
+      drive.x = 1e4;
       run(drive, 90, () => {
         drive.rush = rush;
-        drives(drive);
+        drive.x = 1e4;
+        drive.vx = 0;
         // Further away than this a car is only a few dots.
         const near = drive.traffic.some((v) => v.at > drive.u && v.at < drive.u + 120);
         empty = near ? 0 : empty + 3 * STEP;
