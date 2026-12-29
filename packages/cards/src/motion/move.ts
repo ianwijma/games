@@ -38,9 +38,9 @@ export interface Spot {
 /**
  * Something that is heard. `pull`: a card leaves the shoe. `land`: it falls on the cloth. `turn`: it
  * is turned over there. `chip`: a chip on another one. `felt`: a chip on the cloth. `slide`: chips
- * are pushed over it. `sweep`: cards are taken away.
+ * are pushed over it. `sweep`: cards are taken away. `cup`: a brass cup is put down. `lift`: it goes up.
  */
-export type Noise = "pull" | "land" | "turn" | "chip" | "felt" | "slide" | "sweep";
+export type Noise = "pull" | "land" | "turn" | "chip" | "felt" | "slide" | "sweep" | "cup" | "lift";
 export interface Hit {
   what: Noise;
   /** Seconds after the beginning of the move. */

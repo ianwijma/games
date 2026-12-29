@@ -9,6 +9,8 @@ export interface TableLook extends StageLook {
   paper: Colour;
   /** What each chip looks like, by what it is worth. Paints in a circle with radius 1. */
   chips: Readonly<Record<number, Paint>>;
+  /** The brass of the cups that hide a choice. Default: that of the site. */
+  cup?: { colour: Colour; dark: Colour };
   /** Dots over the width of a card. Default 288: sharp when it is a third of a phone wide. */
   dots?: number;
 }

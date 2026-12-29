@@ -22,6 +22,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "fast-poker",
+    title: "Fast poker",
+    description: "Everybody chooses at once, under a cup. Read your friends. 1 to 8 players.",
+    beta: true,
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",
