@@ -193,7 +193,10 @@ describe("your book", () => {
     const { view } = evening(2);
     expect(adds(EMPTY_BOOK, view(), 0, NAMES)).toBe(EMPTY_BOOK);
   });
-  test("a harder table opens when you beat the hardest one that is open", () => {
+  // It plays six evenings, and the machines of CI are many times slower.
+  test("a harder table opens when you beat the hardest one that is open", {
+    timeout: 40_000,
+  }, () => {
     const wins = (book: Book, chosen: Partial<Config>, purses = [5000]) =>
       write({ ...book, seen: [] }, ends(purses, { hands: 6, fill: 5, ...chosen })).beaten;
     expect(wins(EMPTY_BOOK, { crew: 0 })).toBe(1);

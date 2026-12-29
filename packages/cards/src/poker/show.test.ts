@@ -1,7 +1,6 @@
 /** The show of a poker table: everything comes where it belongs, and nothing tells a secret. */
 import { describe, expect, test } from "vitest";
 import type { Dice } from "../cards";
-import { guestPicks, PLAIN } from "./guests";
 import { createPokerShow, type PokerPiece, type PokerShow } from "./show";
 import {
   alive,
@@ -87,11 +86,10 @@ describe("a hand on the page", () => {
       while (!isOver(table)) {
         const [next] = asks(table);
         if (!next) break;
-        pick(
-          table,
-          next.seat,
-          guestPicks(pokerView(table, next.seat), next.seat, { ...PLAIN, brave: 0.6 }, dice),
-        );
+        const roll = dice.int(8);
+        const choice = roll === 0 ? "out" : roll < 6 ? "stay" : "double";
+        // Whoever cannot double any more stays.
+        if (pick(table, next.seat, choice) === null) pick(table, next.seat, "stay");
         now = see(now) + 0.1;
         for (const show of shows) {
           expect(show.table(now).board).toEqual(table.board);
