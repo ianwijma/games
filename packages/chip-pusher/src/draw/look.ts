@@ -43,15 +43,20 @@ export interface Part {
   turn?: Turn;
 }
 
-/** How a flat piece looks: a card or a prize. Paints in millimetres, with the middle at 0, 0. */
+/** How a card or a prize looks. Paints in millimetres, with the middle at 0, 0. */
 export interface FlatLook {
   /** The face of the one with this tag. Only asked for when such a one comes in sight. */
   face(tag: number): Paint;
   back: Paint;
-  /** The colour of its side, and of what `face` and `back` leave empty. */
+  /** The colour of its side, and of what the paintings leave empty. */
   edge: Colour;
-  /** How round its corners are, in centimetres. Default 0.32, as a card. */
+  /** How round its corners are, in centimetres. Default 0.32, as a card. A box has corners of its own. */
   corner?: number;
+  /**
+   * Only for a box, a prize thicker than a centimetre: its two long sides and its two short ones, for all
+   * of this kind the same. Upright when the face is on top. Without them the sides are plain.
+   */
+  sides?: { long: Paint; short: Paint };
 }
 
 /** What stands in a dispenser and waits. It never gets less: a new one comes from behind. */

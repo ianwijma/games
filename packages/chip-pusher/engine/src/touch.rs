@@ -5,6 +5,10 @@
 //! layer push each other sideways and do not climb.
 //!
 //! `check touch` holds this against the exact distance. Never change anything here without it.
+//!
+//! A prize that is thicker than a centimetre is a box with straight sides: see `solid.rs`.
+
+mod solid;
 
 use crate::math::*;
 
@@ -82,7 +86,7 @@ impl Plate {
     pub fn radius(&self) -> f32 {
         match self.shape {
             Shape::Disc(r) => r + self.e,
-            Shape::Rect(hx, hz) => (hx * hx + hz * hz).sqrt() + self.e,
+            Shape::Rect(hx, hz) => (hx * hx + hz * hz + (self.h - self.e) * (self.h - self.e)).sqrt() + self.e,
         }
     }
     /// How far the thing reaches along a direction.
@@ -467,7 +471,17 @@ fn chips(a: &Plate, b: &Plate, ra: f32, rb: f32, d: V3, na: V3, nb: V3, margin: 
 }
 
 /// Contact between two plates. The direction points from `b` to `a`.
+#[inline(always)]
 pub fn collide(a: &Plate, b: &Plate, margin: f32, f: &mut Found) {
+    if a.solid() || b.solid() {
+        solid::collide(a, b, margin, f);
+    } else {
+        flats(a, b, margin, f);
+    }
+}
+
+/// The same for chips, cards and the sides of the machine: things that are flat.
+fn flats(a: &Plate, b: &Plate, margin: f32, f: &mut Found) {
     f.count = 0;
     let cos = a.n.dot(b.n);
     let d = a.c - b.c;

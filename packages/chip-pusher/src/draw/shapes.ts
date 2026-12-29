@@ -8,8 +8,8 @@ export interface Shape {
 }
 
 export const PIECE = 9;
-/** The last number of a vertex. */
-export const SIDE = { edge: 0, face: 1, back: 2 } as const;
+/** The last number of a vertex. `around`: a side of a box that may have a picture. */
+export const SIDE = { edge: 0, face: 1, back: 2, around: 3 } as const;
 
 /** Rings of points around the middle, joined to strips. */
 function rings(sides: number) {
@@ -131,7 +131,8 @@ export function boxShape(
   to: readonly [number, number, number],
   round: number,
   first: number,
-  add: (at: Three, normal: Three) => void,
+  /** `axis` and `side`: which of its six sides this point belongs to. */
+  add: (at: Three, normal: Three, axis: 0 | 1 | 2, side: number) => void,
 ): number[] {
   const middle = from.map((v, i) => (v + (to[i] as number)) / 2) as Three;
   const half = from.map((v, i) => Math.abs((to[i] as number) - v) / 2) as Three;
@@ -164,7 +165,7 @@ export function boxShape(
           at[u] = a.flat * (half[u] - r);
           at[v] = b.flat * (half[v] - r);
           for (const k of [0, 1, 2] as const) at[k] += middle[k] + normal[k] * r;
-          add(at, normal);
+          add(at, normal, axis, side);
         }
       }
       const n = line.length;
@@ -179,4 +180,27 @@ export function boxShape(
     }
   }
   return indices;
+}
+
+/**
+ * A thick prize: a box, with the same picture places on its face and its back as a card. Its four sides
+ * share one picture. The upper half of that is for the long sides, the lower half for the short ones, and
+ * from outside each of them stands upright when the face is on top.
+ */
+export function crateShape(
+  { width, height, long }: { width: number; height: number; long: number },
+  round: number,
+): Shape {
+  const vertices: number[] = [];
+  const half = [width / 2, height / 2, long / 2] as const;
+  const from = half.map((v) => -v) as Three;
+  const indices = boxShape(from, [...half], round, 0, ([x, y, z], normal, axis, side) => {
+    const [u, down] = [side * (axis === 0 ? -z / long : x / width), 0.5 - y / height];
+    const picture =
+      axis === 1
+        ? [0.5 + u, 0.5 + z / long, side > 0 ? SIDE.face : SIDE.back]
+        : [0.5 + u, down / 2 + (axis === 0 ? 0 : 0.5), SIDE.around];
+    vertices.push(x, y, z, ...normal, ...picture);
+  });
+  return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }

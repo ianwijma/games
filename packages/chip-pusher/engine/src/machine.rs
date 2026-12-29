@@ -245,8 +245,9 @@ impl Machine {
             A_CHIP => Some(self.chip(p, q, tag)),
             A_CARD => Some(self.card(p, q, tag)),
             _ => {
-                let Prize { h, weight } = *self.prizes.get((kind - A_PRIZE) as usize)?;
-                let i = self.world.add_card(h, weight / (8.0 * h.x * h.y * h.z), MU_CARD, p, q);
+                let prize = *self.prizes.get((kind - A_PRIZE) as usize)?;
+                let Prize { h, weight } = prize;
+                let i = self.world.add_box(h, prize.edge(), weight / (8.0 * h.x * h.y * h.z), MU_CARD, p, q);
                 Some(self.put(i, kind, tag))
             }
         }

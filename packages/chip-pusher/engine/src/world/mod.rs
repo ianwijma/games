@@ -338,9 +338,14 @@ impl World {
 
     /// `h` is half its size.
     pub fn add_card(&mut self, h: V3, density: f32, mu: f32, pos: V3, q: Quat) -> usize {
+        self.add_box(h, h.y, density, mu, pos, q)
+    }
+
+    /// The same with straight sides, when its edges are less round (`e`) than half its thickness.
+    pub fn add_box(&mut self, h: V3, e: f32, density: f32, mu: f32, pos: V3, q: Quat) -> usize {
         let m = 8.0 * h.x * h.y * h.z * density;
         let i = v3(h.y * h.y + h.z * h.z, h.x * h.x + h.z * h.z, h.x * h.x + h.y * h.y) * (m / 3.0);
-        self.add(Shape::Rect(h.x - h.y, h.z - h.y), h.y, h.y, m, i, mu, pos, q)
+        self.add(Shape::Rect(h.x - e, h.z - e), h.y, e, m, i, mu, pos, q)
     }
 
     #[allow(clippy::too_many_arguments)]

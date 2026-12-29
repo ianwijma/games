@@ -1,4 +1,4 @@
-import type { Facts } from "../engine";
+import { BOX_EDGE, type Facts, FLAT_UNTIL } from "../engine";
 import { grown, type Pieces, PLACE, type Places } from "../motion";
 import { type Camera, fitCamera, type Screen, sunMatrix } from "./camera";
 import { type FlatLook, LAMPS, type Look, light, type Part, type Point, turned } from "./look";
@@ -15,7 +15,7 @@ import {
   SIGN_FRAGMENT,
   SIGN_VERTEX,
 } from "./shaders";
-import { boxShape, cardShape, chipShape, PIECE, type Shape } from "./shapes";
+import { boxShape, cardShape, chipShape, crateShape, PIECE, type Shape } from "./shapes";
 
 /** Everything that is different in every picture. `Motion.between` gives the places. */
 export interface Scene extends Places {
@@ -224,7 +224,8 @@ function build(gl: Gl, look: Look, facts: Facts) {
   // ---- the cards, and every kind of prize: the same thing in another size
   const piles = allPiles(facts, (at) => (look.pile ? look.pile(at.side) : PACK));
   const flat = (its: FlatLook, size: Facts["card"], pile = new Float32Array(0)) => {
-    const shape = many(gl, cardShape(size, its.corner));
+    const thick = size.height > FLAT_UNTIL;
+    const shape = many(gl, thick ? crateShape(size, BOX_EDGE) : cardShape(size, its.corner));
     let faces = flatFaces(gl, its, size);
     let data: Float32Array = new Float32Array(0);
     return {
@@ -240,8 +241,8 @@ function build(gl: Gl, look: Look, facts: Facts) {
         faces.seat(data, all, PLACE);
         shape.set(data, all);
       },
-      get texture() {
-        return faces.texture;
+      get faces() {
+        return faces;
       },
       repaint() {
         gl.deleteTexture(faces.texture);
@@ -437,8 +438,9 @@ function build(gl: Gl, look: Look, facts: Facts) {
       gl.uniform4f(piece.at("uEdge"), 0, 0, 0, 0);
       chips.draw();
       gl.uniform1f(piece.at("uBack"), 0);
-      for (const { its, shape, texture } of flats) {
-        seat(1, gl.TEXTURE_2D_ARRAY, texture);
+      for (const { its, shape, faces } of flats) {
+        seat(1, gl.TEXTURE_2D_ARRAY, faces.texture);
+        gl.uniform1f(piece.at("uAround"), faces.around);
         gl.uniform4f(piece.at("uEdge"), ...light(its.edge), 1);
         shape.draw();
       }
