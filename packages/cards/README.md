@@ -1,21 +1,43 @@
 # Cards
 
-A table with playing cards and chips: the rules of blackjack, how everything moves, how it looks
-in 3D and how it sounds. The blackjack game uses it, and so do the casinos of Crime or Die.
+A table with playing cards and chips: the rules of blackjack and fast poker, how everything moves, how
+it looks in 3D and how it sounds. Both games use it, and so does blackjack in the casinos of Crime or Die.
 
-It knows **no wallet and no clock**, and it decides nothing about looks: a game passes those in.
-Fast poker is the next game for it.
+It knows **no wallet and no clock**, and it decides nothing about looks: a game passes those in. The
+table of the site is in `draw/site.ts`, for who wants that one.
 
-| Part                | What                                                                    | Pure |
-| ------------------- | ----------------------------------------------------------------------- | ---- |
-| `cards.ts`          | Cards as numbers from 0 to 51, and the shoe they come out of            | Yes  |
-| `blackjack/`        | The rules (`table`), chances (`odds`), places, and who moves when       | Yes  |
-| `blackjack/play.ts` | All of it together on one page                                          | No   |
-| `motion/`           | How a card and a chip move: every move is a function of time            | Yes  |
-| `draw/`             | Cards that bend and chips, on `@games/stage`. Plain faces to begin with | No   |
-| `sound.ts`          | Seven sounds as samples, and little tunes. No sound files               | Yes  |
+| Part                | What                                                                          | Pure |
+| ------------------- | ----------------------------------------------------------------------------- | ---- |
+| `cards.ts`          | Cards as numbers from 0 to 51, and the shoe they come out of                  | Yes  |
+| `blackjack/`        | The rules (`table`), chances (`odds`), places, and who moves when             | Yes  |
+| `blackjack/play.ts` | All of it together on one page                                                | No   |
+| `poker/`            | The same for fast poker, with what a hand is worth and computer players       | Yes  |
+| `motion/`           | How a card and a chip move: every move is a function of time                  | Yes  |
+| `draw/`             | Cards that bend, chips and brass cups, on `@games/stage`. Plain faces, a site | No   |
+| `sound.ts`          | Nine sounds as samples, and little tunes. No sound files                      | Yes  |
 
-## The rules
+Fast poker has names of its own for the same things, so it is a door of its own: `@games/cards/poker`.
+
+## The rules of poker
+
+```ts
+const table = openPoker();
+sitDown(table, 0);
+dealPoker(table, [0, 1, 2], 5, random, purseOf); // a step of 5 from everybody: says who pays what
+pick(table, 0, "double", purseOf(0)); // under their cup. The last one makes all cups go up
+finishPoker(table); // time is up: who said nothing is out
+pokerView(table, 0); // what seat 0 may know: no deck, no cards of others, no choices
+guestPicks(pokerView(table, 1), 1, habits, random); // the computer sees what its chair sees
+const odds = openOdds([mine, null, null], board, random); // how often everybody wins, null: any two cards
+while (!odds.more(50)); // in small pieces, or a phone stutters
+odds.often(); // [48, 26, 26]
+```
+
+**Nothing may tell what is still a secret:** not a view, a movement, a sound or how long something
+takes. `show.test.ts` compares two worlds that differ in one secret. Read
+[docs/fast-poker/README.md](../../docs/fast-poker/README.md) before you change something here.
+
+## The rules of blackjack
 
 ```ts
 const table = openTable(RULES, random); // `ctx.random` of a game fits
@@ -51,7 +73,7 @@ show.said(DEALER, now); // what can be read by now: never more than what lies op
 
 `createTableDrawer(canvas, look, scenery)` draws it.
 
-## All of it together
+## Blackjack, all of it together
 
 ```ts
 const play = createPlay(canvas, { look, scenery, own: mySeat, seats, calm });
@@ -71,7 +93,8 @@ play.label("0.0", element); // keeps something of the page at its place
 ## Good to know
 
 - **A card that is peeled over ends half turned round.** So a hidden card is laid down with a turn of minus
-  half a circle.
+  half a circle. And it comes to you while it goes over: one that is only lifted has to go back as far.
+- **`motion/things.ts`** keeps which thing goes where when. Poker uses it, and blackjack still has its own.
 - **The shader does what `onCard` and `onChip` do** (`motion/shape.ts`). Change both. The tests look at
   the functions: nothing goes through the table, jumps, or stretches.
 - **Not every chip of a big bet is drawn.** A stack has at most 14, and knows what it is worth.

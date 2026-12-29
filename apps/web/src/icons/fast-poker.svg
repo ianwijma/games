@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Fast poker</title>
+  <rect width="100" height="100" fill="#23567a"/>
+  <ellipse cx="50" cy="79" rx="37" ry="12" fill="none" stroke="#fffaf0" stroke-width="1.500" opacity="0.5"/>
+  <g>
+    <ellipse cx="36" cy="82" rx="14" ry="6.500" fill="#12304a" opacity="0.5"/>
+    <ellipse cx="65" cy="82" rx="14" ry="6.500" fill="#12304a" opacity="0.5"/>
+    <g fill="#b8443a">
+      <ellipse cx="35" cy="80" rx="14" ry="6.500"/>
+      <ellipse cx="64" cy="80" rx="14" ry="6.500"/>
+    </g>
+    <g fill="#e2574c" stroke="#fffaf0" stroke-width="1.400">
+      <ellipse cx="35" cy="76" rx="14" ry="6.500"/>
+      <ellipse cx="64" cy="76" rx="14" ry="6.500"/>
+      <ellipse cx="35" cy="70" rx="14" ry="6.500"/>
+      <ellipse cx="64" cy="70" rx="14" ry="6.500"/>
+    </g>
+    <ellipse cx="35" cy="70" rx="8" ry="3.600" fill="#f7f0e1"/>
+    <ellipse cx="64" cy="70" rx="8" ry="3.600" fill="#f7f0e1"/>
+  </g>
+  <g transform="translate(51 58) rotate(9)">
+    <path d="M-31 0C-31 -4 -28.500 -5.500 -28 -8C-26.500 -27 -24 -38 -12 -42C-8 -43.300 -5.500 -44 -5 -47H5C5.500 -44 8 -43.300 12 -42C24 -38 26.500 -27 28 -8C28.500 -5.500 31 -4 31 0Z" fill="#e0ab45"/>
+    <circle cy="-50.500" r="6" fill="#f0c56a"/>
+    <path d="M-27.600 -13C-14 -9.500 14 -9.500 27.600 -13" fill="none" stroke="#8a5f10" stroke-width="2.200"/>
+    <path d="M-19 -13C-18.500 -26 -16 -34 -8 -38" fill="none" stroke="#fff3cf" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>
