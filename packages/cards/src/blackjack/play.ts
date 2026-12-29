@@ -103,8 +103,8 @@ export interface Play {
 export const HIDDEN_CARD = "hidden";
 
 const KINDS: Noise[] = ["pull", "land", "turn", "chip", "felt", "slide", "sweep"];
-/** How loud each kind is beside the others. */
-const LEVEL: Record<Noise, number> = {
+/** How loud each kind is beside the others. What is not in here is of another game. */
+const LEVEL: Partial<Record<Noise, number>> = {
   ...{ pull: 0.3, land: 0.85, turn: 0.4, chip: 0.6, felt: 0.6, slide: 0.35, sweep: 0.3 },
 };
 const voices = Object.fromEntries(
@@ -262,7 +262,7 @@ export function createPlay(canvas: HTMLCanvasElement, options: PlayOptions): Pla
         .heard(heard, clock)
         .slice(0, room)
         .map(({ what, loud, pitch, x }) => ({
-          ...{ what, x, loud: loud * LEVEL[what] },
+          ...{ what, x, loud: loud * (LEVEL[what] ?? 0) },
           ...(pitch !== undefined && { pitch }),
         })),
     );
