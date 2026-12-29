@@ -30,10 +30,11 @@ owner says so after playing.
 | 25  | How hard are easy and hard (21)? | A card falls every 140 and every 870 chips. On normal, every 370                   | Easy is what the owner found way too easy. Held down, the button drops about five chips a second.                                                |
 | 18  | How fast is the slot?            | There and back in 4.5 seconds                                                      | The shelf takes four. With the same time they would always meet in the same place.                                                               |
 | 26  | What do the first two cards do?  | They light a lamp each on the front. The third brings the tower                    | Without towers every card gave the jackpot. Now one card alone gives nothing, only the way to the tower.                                         |
-| 27  | How does a new game begin (43)?  | Easy: a tower at once. Normal: one card away from it. Hard: nothing yet            | The owner thought of how hard it is. The menu can set it apart as well.                                                                          |
+| 27  | How does a new game begin (43)?  | Easy: a tower at once. Normal: one card away from it. Hard: nothing yet            | The owner thought of how hard it is. The lobby can set it apart as well.                                                                         |
 | 28  | What is in the present (37)?     | 20 chips, a chip of 500, all stops back, a rubber duck, or an old sock             | A surprise, and two of the five are only funny.                                                                                                  |
 | 29  | How high is the quota (39)?      | 10,000 points in round 1, and twice as many in every next round                    | A guess from six test games: some end in round 1 or 2, some still go on in round 4 after five minutes. It needs people who play.                 |
 | 30  | What is on in a quota game?      | Everything, as in the endless game: cards, towers, stops                           | One machine to learn. A tower is the biggest push there is, so it decides a round.                                                               |
+| 31  | What does your best count for?   | One best for every quota game, whatever the settings                               | Simple. But everybody can choose easy now (46), and then a best on hard says less. One for each level is possible.                               |
 
 ## To be confirmed
 

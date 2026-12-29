@@ -1,5 +1,6 @@
 import { CARDS, type Game, id, STOPS, VALUES } from "./game";
 import { type Best, isBetter, type Run, WAYS, type Way } from "./quota";
+import { readSetup, type Setup, setupFrom } from "./setup";
 
 /** One game per browser for each way to play. It stays where you left it: the table, your chips, the jackpot. */
 export const SAVE_KEY = `games:${id}`;
@@ -42,11 +43,15 @@ const pack = (bytes: Uint8Array) => {
 };
 const unpack = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+/** `setup`: the machine this game was started on. It stays on it, whatever is chosen for the next one. */
+export interface Save {
+  game: Game;
+  table: Uint8Array;
+  setup: Setup;
+}
+
 /** Null when there is none, or when it is broken: then a new game starts. */
-export function readSave(
-  way: Way,
-  from: Area | null = area(),
-): { game: Game; table: Uint8Array } | null {
+export function readSave(way: Way, from: Area | null = area()): Save | null {
   try {
     const data = JSON.parse(from?.getItem(KEYS[way]) ?? "null");
     if (data?.version !== VERSION) return null;
@@ -63,7 +68,9 @@ export function readSave(
       (way === "quota" ? isRun(run) : run === null);
     if (!good) return null;
     const game = { rack, pot, deck, lit, gifts, stops: Math.min(stops, STOPS), cards, best };
-    return { game: { ...game, toTower, hand, run }, table: unpack(data.table) };
+    // Games from before the lobby were on the machine that this device had chosen.
+    const setup = data.setup ? setupFrom(data.setup) : readSetup(from);
+    return { game: { ...game, toTower, hand, run }, table: unpack(data.table), setup };
   } catch {
     return null;
   }
@@ -86,8 +93,8 @@ const keep = (key: string, text: string, to: Area | null) => {
     // Not kept.
   }
 };
-export function writeSave(way: Way, game: Game, table: Uint8Array, to: Area | null = area()) {
-  keep(KEYS[way], JSON.stringify({ version: VERSION, game, table: pack(table) }), to);
+export function writeSave(way: Way, { game, table, setup }: Save, to: Area | null = area()) {
+  keep(KEYS[way], JSON.stringify({ version: VERSION, game, table: pack(table), setup }), to);
 }
 
 /** How you played the last time. */

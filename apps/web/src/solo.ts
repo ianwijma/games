@@ -1,6 +1,5 @@
 /**
- * Games for one player, on their own device: no room, no lobby and no relay. They stand on the shelf
- * with the others, and each has a page of its own in `app/<slug>/page.tsx`, with the three files for the
+ * Games for one player, on their own device: no room and no relay. They stand on the shelf with the others, and each has a page of its own in `app/<slug>/page.tsx`, with the three files for the
  * Home Screen of a phone beside it (home-screen.ts).
  *
  * Not in catalog.ts: that list is also what a release lets the relay accept (scripts/game-ids.mjs).

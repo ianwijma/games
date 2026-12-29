@@ -29,11 +29,20 @@ the working title: the owner still picks the name.
 | New game   | On easy a tower comes up at once, on normal you need one more card for it, and on hard there is nothing yet. It can be set.                         |
 | No chips   | After a second without chips there are 20 free ones, and the jackpot starts over.                                                                   |
 | Your game  | Stays in the browser: table, chips and jackpot. Saved every ten seconds and when you leave.                                                         |
-| Menu       | Three lines at the top. How you play, and a new game: it asks first, because everything goes. Also Feedback.                                        |
+| Menu       | Three lines at the top. Back to the lobby, Feedback, and a new game on the same machine: it asks first, because everything goes.                    |
+
+## The lobby
+
+What you see first, also after a reload. It looks like the lobby of every other game, but it is on
+this device only: no code, no seats, no relay (`src/Lobby.tsx`). You choose how you play, how hard it
+is, how a new game begins, and which parts are on the machine. All of it stays in the browser.
+
+Is there a game going? Then the lobby says what you have in it, and Keep playing goes on. **A game keeps
+the settings it was started with:** they are in its save, and what you change is for a new game.
 
 ## Two ways to play
 
-Both have a table and a save of their own, so going from one to the other in the menu loses nothing.
+Both have a table and a save of their own, so going from one to the other in the lobby loses nothing.
 
 | Way     | What it is                                                                                                                                       |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -46,9 +55,8 @@ came stays in the browser.
 
 ## Its parts
 
-Every part can be off (`src/setup.ts`), and the game goes on without it. In a preview the
-menu also puts them on and off, and changes the level and how a new game begins, while your table stays
-as it is.
+Every part can be off (`src/setup.ts`), and the game works without it. Everybody can switch them in the
+lobby, folded in under "Parts of the machine".
 
 `games/coin-pusher/src/game.ts` has the rules, without a screen or physics.
 `table.test.ts` plays them on the real table and counts every chip.
@@ -56,13 +64,12 @@ as it is.
 ## Where to find it
 
 On the homepage, with the word "Beta" on its box, and at `/coin-pusher/`. **From the next
-release on everybody can play it.** The switches for its parts are only in `next dev` and
-in pull request previews.
+release on everybody can play it.**
 
 It has no room and no relay, so it is in `apps/web/src/solo.ts` and not in `catalog.ts`:
 that list is also what a release lets the relay accept. A solo game has its own page in
 `apps/web/app/<slug>/page.tsx`, with the three files for the Home Screen of a phone beside it,
 and its picture in `Cover.tsx`.
 
-Feedback is in the menu ([docs/feedback.md](../feedback.md)). A picture of the machine goes
+Feedback is in the lobby and in the menu ([docs/feedback.md](../feedback.md)). A picture of the machine goes
 along, with its parts, the level and what you had.

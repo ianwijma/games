@@ -71,7 +71,7 @@ export const SETUP: Setup = {
   begin: "level",
 };
 
-/** What the switches on the screen say about each part (`Switches.tsx`). */
+/** What the switches in the lobby say about each part (`Settings.tsx`). */
 export const SWITCHES: readonly {
   key: Part;
   name: string;
@@ -91,6 +91,9 @@ export const SWITCHES: readonly {
 
 export const isOn = (setup: Setup, key: Part): boolean =>
   setup[key] && (SWITCHES.find((s) => s.key === key)?.needs ?? []).every((k) => setup[k]);
+/** The names of the parts that are off. */
+export const offIn = (setup: Setup): string[] =>
+  SWITCHES.filter(({ key }) => !isOn(setup, key)).map(({ name }) => name);
 
 const KEY = "games:coin-pusher:setup";
 type Area = Pick<Storage, "getItem" | "setItem">;
@@ -102,18 +105,26 @@ const area = (): Area | null => {
   }
 };
 
-/** The choice on this device. What was never chosen is as in `SETUP`. */
-export function readSetup(from: Area | null = area()): Setup {
+/** A setup out of something that was kept. What is not in it, or makes no sense, is as in `SETUP`. */
+export function setupFrom(kept: Partial<Setup> | null): Setup {
   const setup = { ...SETUP };
-  try {
-    const kept = JSON.parse(from?.getItem(KEY) ?? "{}");
-    for (const { key } of SWITCHES) if (typeof kept?.[key] === "boolean") setup[key] = kept[key];
-    if (Object.hasOwn(LEVELS, kept?.level)) setup.level = kept.level;
-    if (Object.hasOwn(BEGINS, kept?.begin)) setup.begin = kept.begin;
-  } catch {
-    // As it was made.
+  if (!kept) return setup;
+  for (const { key } of SWITCHES) {
+    const on = kept[key];
+    if (typeof on === "boolean") setup[key] = on;
   }
+  if (kept.level && Object.hasOwn(LEVELS, kept.level)) setup.level = kept.level;
+  if (kept.begin && Object.hasOwn(BEGINS, kept.begin)) setup.begin = kept.begin;
   return setup;
+}
+
+/** What this device chose for a new game. */
+export function readSetup(from: Area | null = area()): Setup {
+  try {
+    return setupFrom(JSON.parse(from?.getItem(KEY) ?? "null"));
+  } catch {
+    return { ...SETUP };
+  }
 }
 
 export function writeSetup(setup: Setup, to: Area | null = area()) {
