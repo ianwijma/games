@@ -80,7 +80,7 @@ export function Garage({
               </button>
             ))}
           </div>
-          <ul ref={shelf}>
+          <ul ref={shelf} className={what === "street" ? "big" : undefined}>
             {SHELVES.find((s) => s.what === what)?.list.map((it) => {
               const picture = what && all[what]?.[it.id];
               return (
@@ -112,7 +112,7 @@ export function Garage({
                   checked={hud.all}
                   onChange={(e) => play.giveAll(e.target.checked)}
                 />
-                Only in this preview: everything is yours
+                Preview: unlock everything
               </label>
             )}
             <button type="button" className="btn primary block" onClick={close}>

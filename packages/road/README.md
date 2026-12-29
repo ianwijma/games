@@ -62,10 +62,17 @@ sound.play(drive, told, true);
   `way.test.ts`: the driver by the computer (`bot.ts`) misses a way now and then, so it proves nothing.
 - **Behind a van or a truck the lane is always open.** With a low camera you cannot see past one, and a car
   behind it would be a crash that is not your fault.
-- **There is always a car close by.** Rows are a time apart, so at a high speed they are far apart. Cars in
-  lanes that nobody needs fill that up. An empty road looked like a mistake to somebody who played it.
+- **There is always a car close by.** Rows are a time apart, so at a high speed they are far apart. Queues in
+  lanes that nobody needs fill that up: cars so close to each other that nobody drives in between. Spread
+  them out, and they hide what comes after them. An empty road looked like a mistake to somebody who played it.
 - **Something long along the road goes when all of it is behind the camera,** not when its beginning is.
-  `each` in `scene.ts` wants to know how long it is.
+  `each` in `roadside.ts` wants to know how long it is.
+- **A new car to drive** is a function in `draw/cars.ts` (could be real) or `draw/odd.ts` (could not), a name in
+  `Body`, and nothing else. A test checks that it is as wide as the rules say and low enough to see over.
+- **A new street** is a look in `draw/look.ts`, and what stands along it in `draw/roadside.ts`.
+- **New traffic** is a function in `draw/traffic.ts` with how much of the traffic it is. The rules know a car, a
+  van and a truck; how they look is drawn from their number.
 - **A look is only colours,** light, what stands along the road, and big pixels or not. The rules do not know it.
-- **Reduced motion:** `createShow(LOW, { calm: true })` has no shaking, no wind and no pushes of the camera.
+- **Reduced motion:** `createShow(LOW, { calm: true })` has no shaking, no wind, no snow in the air and
+  no pushes of the camera.
 - **The motor falls silent by itself** 0.4 seconds after the last picture, because a hidden tab draws none.

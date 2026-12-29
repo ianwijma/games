@@ -30,17 +30,22 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 | Your line     | Gold over the road, where your furthest drive on that street ended                                                     |
 | Road of today | The same road for everybody, all day, with a best of its own. Every day another street, also one that is not yours yet |
 | Goals         | Three at a time, always in the same order. Each adds metres to what you drove                                          |
-| The garage    | Eight cars and four streets. They come by driving far in all, and they only change how it looks                        |
+| The garage    | Thirty cars and six streets. They come by driving far in all, and they only change how it looks                        |
 | Rest          | A button, Escape, or leaving the page. After it the car pulls up in a second                                           |
 | Your game     | Stays in the browser                                                                                                   |
 
-| Metres in all | New            | Metres in all | New        |
-| ------------- | -------------- | ------------- | ---------- |
-| 1,500         | Taxi           | 30,000        | Hill road  |
-| 4,000         | Farm pickup    | 42,000        | Racer      |
-| 8,000         | Night motorway | 56,000        | Wind-up    |
-| 13,000        | Grandpa        | 75,000        | The table  |
-| 20,000        | Dune buggy     | 100,000       | Gold wedge |
+| Street         | From (km) | Cars that come on the way there                                  |
+| -------------- | --------- | ---------------------------------------------------------------- |
+| Dusk street    | 0         | Wedge                                                            |
+| Night motorway | 8         | Bubble (0.75), Taxi, Pizza car, Farm pickup, Beach day           |
+| Desert road    | 17.5      | Muscle, Ladybird, Grandpa, Rally                                 |
+| Hill road      | 30        | Dune buggy, Borrowed, Bathtub, Fire engine                       |
+| Snow pass      | 45.5      | Hot rod, Cheese, Go-kart, Tractor, Racer                         |
+| The table      | 75        | Sleigh, Shark, Wind-up, Living room, Monster, Little train       |
+|                |           | After it: Lucky dice, UFO, Cat, Rocket, and the Gold wedge (100) |
+
+The exact distances are in `games/no-brakes/src/prizes.ts`. In a preview the garage has a switch that
+unlocks everything, for whoever tries it.
 
 ## What the grey test changed
 
@@ -54,15 +59,24 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 
 With a low camera and this speed, is every crash still your own fault? Measured with the real camera.
 
-| What                                                         | Before  | Now                   |
-| ------------------------------------------------------------ | ------- | --------------------- |
-| Cars in your way that you see for less than half a second    | 2 to 4% | 0.4%, two lanes aside |
-| Roads with a way through, for two minutes                    |         | 200 of 200            |
-| The same for somebody who chooses only five times a second   |         | 100 of 100            |
-| The same for somebody with near misses all the time, so fast |         | 60 of 60              |
+| What                                                         | Before     | Now        |
+| ------------------------------------------------------------ | ---------- | ---------- |
+| Cars in your way that you see for less than half a second    | 2 to 4%    | None       |
+| Roads with a way through, for two minutes                    | 200 of 200 | 400 of 400 |
+| The same for somebody with near misses all the time, so fast | 60 of 60   | 100 of 100 |
 
 - **Vans and trucks hid them.** So the lane behind one is always open now. The menu tells it: it is a trick
   that you can use.
+- **Half as many cars again, and not harder.** The owner wanted way more cars. The new ones drive in queues,
+  only in lanes that nobody can need, and too close to each other to get in between. So nothing that one of
+  them hides is a surprise. With cars spread out over those lanes, one in nine was hidden too long.
+
+| A driver who looks four times a second and forgets one in ten | Before | Now |
+| ------------------------------------------------------------- | ------ | --- |
+| Cars in sight (120 m)                                         | 6      | 9   |
+| Cars that you pass in a minute                                | 174    | 272 |
+| Half of the drives are over before (s)                        | 44     | 71  |
+
 - **The proof is everybody at once** (`packages/road/src/everybody.ts`), not one driver by the computer.
 - **Far cars are only a few dots in big pixels.** Their tail lights stay as big for the eye.
 

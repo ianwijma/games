@@ -1,6 +1,6 @@
 /**
  * The car that you drive. All of them are as wide and as long for the rules, and low: you have to see over
- * it. A new one is a function in `cars.ts` or `odd.ts`, a row here, and its name in `Body`.
+ * it. A new one is a function in `cars.ts` or `odd.ts`, and its name in `Body`.
  */
 import { MINE } from "../drive";
 import * as cars from "./cars";
