@@ -149,6 +149,19 @@ test("two things at once: one is yours, and the other is money", () => {
   expect(visitor(a).money).toBe(had - CLAWS.shady.price + pays);
 });
 
+test("two bears at once are sold twice, and both say so", () => {
+  sits(a, "claw");
+  a.me.play();
+  room.run(0.5);
+  filledWith("bear");
+  room.run(0.5);
+  const had = visitor(a).money;
+  wins(a, 2);
+  expect(claw(a)?.got.map(([, sold]) => sold)).toEqual([true, true]);
+  const { pays } = PRIZES.find((p) => p.id === "bear") as { pays: number };
+  expect(visitor(a).money).toBe(had - CLAWS.shady.price + 2 * pays);
+});
+
 test("a coin pusher takes a coin, and what falls in the truck is in your pocket", () => {
   const pusher = (p: Page) => p.me.table as PusherView;
   sits(a, "pusher");
