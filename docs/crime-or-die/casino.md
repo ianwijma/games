@@ -17,7 +17,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack): that is a fair game (row 480).
+[blackjack](#blackjack): that is a fair game (row 480). The others become fair too, each when it gets its own turn (row 481).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
