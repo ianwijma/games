@@ -154,7 +154,7 @@ function layersOf({ all, meetings }: Trails, island: Isle, pavement: number): Pi
     // The dirt is carried on over the stone.
     const over = pavement * 0.55;
     const { dirt: brown, rut } = dirtOf(parks);
-    const edge = (n: number) => (k: number) => TRAIL + shakes(k, n) * 0.85;
+    const edge = (n: number) => (k: number) => TRAIL + shakes(k, n) * 0.55;
     const [left, right] = [edge(1), edge(2)];
     const middle = () => 0;
     // In two halves, because at a street that crosses askew the end has a corner in the middle.
