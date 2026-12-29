@@ -114,7 +114,11 @@ export const rolling: Made = (rate, seed) => {
     let out = lower * 0.42;
     for (const f of filters) {
       const y = f.much * (x - f.x2) - f.a1 * f.y1 - f.a2 * f.y2;
-      [f.x2, f.x1, f.y2, f.y1] = [f.x1, x, f.y1, y];
+      // One by one, and not as lists: this runs 640,000 times at the first tap on a phone.
+      f.x2 = f.x1;
+      f.x1 = x;
+      f.y2 = f.y1;
+      f.y1 = y;
       out += y * 2.2;
     }
     // Wood is not even: it purrs a little.
