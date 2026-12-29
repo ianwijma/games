@@ -1,8 +1,9 @@
 /** What the blackjack table says, and that a picture keeps its seats. */
 import type { Hand, Outcome, Seat, TableView } from "@games/cards";
 import { describe, expect, test } from "vitest";
-import { valuesOf } from "./look";
-import { countText, endText, mateText, withSeats } from "./words";
+import { DETAILS } from "../../draw/detail";
+import { casinoLook, chipText, valuesOf } from "./look";
+import { betsOf, countText, endText, mateText, withSeats } from "./words";
 
 const [ACE, SIX, SEVEN, EIGHT, NINE, TEN, KING] = [0, 5, 6, 7, 8, 9, 12] as const;
 const hand = (cards: number[], outcome: Outcome, got: number, bet = 50): Hand => ({
@@ -69,6 +70,26 @@ test("whoever comes or goes in the middle of a round does not move the others", 
   expect(seen.seats.map((s) => s.seat)).toEqual([0, 1]);
   expect(seen.seats[0]).toMatchObject({ bet: 0, hands: [] });
   expect(seen.seats[1]).toBe(now.seats[0]);
+});
+
+test("what lies there: one bet before the cards, and then one for each hand", () => {
+  const split = seat(1, hand([EIGHT, KING], "won", 100), hand([EIGHT, SIX], "lost", 0, 100));
+  expect(betsOf(split, "bet")).toEqual([["1.0", 50]]);
+  expect(betsOf(split, "turn")).toEqual([
+    ["1.0", 50],
+    ["1.1", 100],
+  ]);
+  expect(betsOf({ ...seat(2), bet: 0 }, "bet")).toEqual([]);
+});
+
+test("a chip never has more than four figures on it", () => {
+  const all = [5, 25, 250, 500, 1000, 1600, 4000, 8000, 16_000].map(chipText);
+  expect(all).toEqual(["5", "25", "250", "500", "1K", "1600", "4K", "8K", "16K"]);
+});
+
+test("the slider for the graphics makes the pixels of the table bigger and smaller", () => {
+  const sizes = DETAILS.map(({ pixel }) => casinoLook([5, 10, 25, 50], pixel).pixels?.size);
+  expect(sizes).toEqual([3, 2, 2, 1]);
 });
 
 test("every bet of a house can be laid down in its own chips", () => {

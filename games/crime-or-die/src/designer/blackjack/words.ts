@@ -1,5 +1,14 @@
 /** What the blackjack table says in words, and which seats its picture has. Pure. */
-import { countOf, gotOf, putOf, type Seat, seatOf, type TableView } from "@games/cards";
+import {
+  countOf,
+  gotOf,
+  handId,
+  type Phase,
+  putOf,
+  type Seat,
+  seatOf,
+  type TableView,
+} from "@games/cards";
 import type { BlackjackView } from "../../casino/blackjack";
 import { dollars, sumText } from "../casinoparts";
 
@@ -40,6 +49,12 @@ export function mateText(own: Seat | null): string {
   if (!own || own.hands.length === 0) return "";
   const won = gotOf(own) - putOf(own);
   return won === 0 ? "draw" : sumText(won);
+}
+
+/** How much lies on each of their hands, by its `handId`. Before the cards it is one bet. */
+export function betsOf(own: Seat, phase: Phase): (readonly [id: string, much: number])[] {
+  if (phase === "bet") return own.bet > 0 ? [[handId(own.seat, 0), own.bet]] : [];
+  return own.hands.map((h, n) => [handId(own.seat, n), h.bet] as const);
 }
 
 const empty = (seat: number): Seat => ({ seat, bet: 0, last: 0, ready: false, hands: [] });

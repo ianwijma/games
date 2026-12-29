@@ -90,6 +90,9 @@ same dealer who takes their time, but in big pixels.
 - **The dealer is quick when nothing hangs on a card,** and slow when all hangs on it. You can turn that card over with a finger. Alone,
   a finger on the table makes the rest go faster.
 - **The money comes when the chips do.** So nothing on the screen tells how it ends before the cards do. In a save it is yours already.
+- **What a chip is worth** stands on it from rim to rim, and how much lies there stands beside it. The slider "Graphics" makes the
+  pixels of this table finer too: see [screen.md](screen.md#graphics).
+- **Hit and Stand are big and alike,** as in the game on the site. Double and Split are smaller, and say what they cost.
 - **At most a tenth of what is in the safe** on one hand, in chips. "Again" is the same bet as the last time.
 - **Two decks in a shoe,** shuffled again when a third is left. Whoever remembers what is gone knows something. That is
   allowed, and hard.

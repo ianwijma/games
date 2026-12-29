@@ -39,20 +39,25 @@ import {
   WAITS,
 } from "../../casino/blackjack";
 import { nameOf } from "../../casino/cards";
+import { detailOf } from "../../draw/detail";
 import { Card, type CasinoProps, Chips, Clock, dollars } from "../casinoparts";
+import { useComfort } from "../comfort";
 import { loudNow } from "../loud";
 import { Party } from "../party";
-import { casinoLook, casinoScenery, clayOf, rackOf, valuesOf } from "./look";
+import { casinoLook, casinoScenery, clayOf, rackOf, STRAIGHT, valuesOf } from "./look";
 import "./table.css";
-import { countText, endText, mateText, withSeats } from "./words";
+import { betsOf, countText, endText, mateText, withSeats } from "./words";
 
 /** Milliseconds that the owner's device has to answer, before the page believes the table again. */
 const ANSWERS = 1800;
-const CHOICES: readonly { choice: Choice; name: string; key: string }[] = [
-  { choice: "split", name: "Split", key: "4" },
-  { choice: "double", name: "Double", key: "3" },
-  { choice: "stand", name: "Stand", key: "2" },
-];
+/** What each choice is called, and its key. "1" does the same as the key of the big yellow button. */
+const NAMES: Readonly<Record<Choice, readonly [name: string, key: string]>> = {
+  ...{ hit: ["Hit", "Space"], stand: ["Stand", "2"] },
+  ...{ double: ["Double", "3"], split: ["Split", "4"] },
+};
+const KEYS: Readonly<Record<string, Choice>> = {
+  ...{ 1: "hit", 2: "stand", 3: "double", 4: "split" },
+};
 const NOTHING = () => () => {};
 
 /** The chips that they put down and that the table does not show yet. They go at once. Refused: then they come back. */
@@ -117,6 +122,8 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
 
   const box = useRef<HTMLDivElement>(null);
   const values = chips.join();
+  // The same slider as for the city, and it changes at once here too.
+  const { pixel } = detailOf(useComfort().detail);
   useEffect(() => {
     const { current: place } = box;
     if (!place) return;
@@ -126,9 +133,9 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
     let made: Play | null = null;
     try {
       made = createPlay(canvas, {
-        ...{ look: casinoLook(own), scenery: casinoScenery, own: seat, seats },
+        ...{ look: casinoLook(own, pixel), scenery: casinoScenery, own: seat, seats },
         ...{ values: valuesOf(own), volume: 0.8 * loudNow().all, bank: () => rackOf(own) },
-        beside: true,
+        ...{ beside: true, turns: STRAIGHT },
         calm: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       });
     } catch (error) {
@@ -162,7 +169,7 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
       canvas.remove();
       setPlay(null);
     };
-  }, [seat, seats, values]);
+  }, [seat, seats, values, pixel]);
   useEffect(() => play?.see(standing(seen)), [play, seen]);
 
   // --- What they can do ---
@@ -206,11 +213,9 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
     const number = /^(?:Digit|Numpad)([1-4])$/.exec(code)?.[1];
     const go = code === "Space" || code === "Enter" || code === "NumpadEnter";
     if (phase === "turn") {
-      const own = CHOICES.find((c) => c.key === number);
-      if (own) choose(own.choice);
-      else if (go || number === "1") choose("hit");
-      else return false;
-      return true;
+      const own = go ? "hit" : KEYS[number ?? ""];
+      if (own) choose(own);
+      return own !== undefined;
     }
     if (number) add(chips[Number(number) - 1] ?? 0);
     else if (code === "Backspace") undo();
@@ -239,6 +244,11 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
   };
   // It lies on the hidden card, so that one has to be there.
   const cough = phase === "turn" && settled ? hint : undefined;
+  /** What lies in front of everybody, in figures that anybody can read. Not of chips that are gone, or on their way. */
+  const bets = seen.seats
+    .flatMap((s) => betsOf(s, phase).map(([id, much]) => [id, much, s.seat === seat] as const))
+    // Between three friends or more there is no room for theirs.
+    .filter(([id, , mine]) => !told && !hud?.hands[id]?.outcome && (mine || seats.length < 4));
   const ends = told ? endText(table) : null;
   const waits = left !== null && (phase === "bet" ? ready : hand === null);
   const says = () => {
@@ -259,6 +269,26 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
     return hand && hud.ready ? "Another card?" : "";
   };
 
+  /** `look`: which of the two big ones it is. Without it the button is small, and says what it costs. */
+  const move = (choice: Choice, look?: string) => {
+    const [name, key] = NAMES[choice];
+    const more = look ? null : costs(choice);
+    return (
+      <button
+        type="button"
+        className={look}
+        data-first={choice === "hit" || undefined}
+        disabled={!may(choice)}
+        onClick={() => choose(choice)}
+      >
+        <span>
+          {name}
+          {keys && may(choice) && <kbd>{key}</kbd>}
+        </span>
+        {more !== null && <small>{dollars(more)} more</small>}
+      </button>
+    );
+  };
   const at = (e: PointerEvent) => e.clientY - e.currentTarget.getBoundingClientRect().top;
   return (
     <div className="cod-blackjack">
@@ -316,6 +346,16 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
                 </p>
               );
             })}
+            {bets.map(([id, much, mine]) => (
+              <p
+                key={id}
+                className="cod-table-bet"
+                data-small={!mine || undefined}
+                ref={label(`bet${id}`)}
+              >
+                {dollars(much)}
+              </p>
+            ))}
             {cough && (
               <div className="cod-table-cough" ref={label(HIDDEN_CARD)}>
                 <Card card={cough[1]} />
@@ -329,30 +369,16 @@ export function Blackjack(props: CasinoProps & { table: BlackjackView }) {
         {says()}
       </p>
       {phase === "turn" ? (
+        // As in the game on the site: what you do all the time is big, and the two are alike.
         <>
-          <div className="cod-moves" data-three>
-            {CHOICES.map(({ choice, name, key }) => (
-              <button
-                key={choice}
-                type="button"
-                disabled={!may(choice)}
-                onClick={() => choose(choice)}
-              >
-                {name}
-                {keys && may(choice) && <kbd>{key}</kbd>}
-              </button>
-            ))}
+          <div className="cod-moves">
+            {move("double")}
+            {move("split")}
           </div>
-          <button
-            type="button"
-            className="cod-casino-go"
-            data-first
-            disabled={!may("hit")}
-            onClick={() => choose("hit")}
-          >
-            Hit
-            {keys && may("hit") && <kbd>Space</kbd>}
-          </button>
+          <div className="cod-moves">
+            {move("stand", "cod-table-stand")}
+            {move("hit", "cod-casino-go")}
+          </div>
         </>
       ) : (
         <>

@@ -7,7 +7,6 @@ import {
   drawSuit,
   lie,
   type Places,
-  plainChip,
   RANKS,
   rankOf,
   type Shown,
@@ -39,6 +38,52 @@ export function valuesOf(chips: readonly number[]): number[] {
   return [...chips].reverse().concat(SMALL.filter((v) => v < least));
 }
 
+/** Chips lie at most so far turned here, in radians, or you have to read them upside down. */
+export const STRAIGHT = 0.16;
+/** What is written on a chip: thousands with a K, or it gets too small to read. */
+export const chipText = (value: number): string =>
+  value >= 1000 && value % 1000 === 0 ? `${value / 1000}K` : `${value}`;
+/** How big those figures are, by how many there are: as wide as the chip can have. */
+const FIGURES = [1.5, 1.5, 1.34, 1.02, 0.8] as const;
+/** A chip of which big pixels leave something: its colour, and what it is worth from rim to rim. */
+const chip =
+  (value: number, [clay, blocks]: readonly [Colour, Colour]): Paint =>
+  (ctx) => {
+    const disc = (r: number, colour: Colour) => {
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    // A little over the edge, so the rim never mixes with nothing.
+    disc(1.5, clay);
+    ctx.fillStyle = blocks;
+    // Above and below, where no figure lies over them.
+    for (const a of [0.29, 0.5, 0.71, 1.29, 1.5, 1.71]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 1.5, a * Math.PI - 0.17, a * Math.PI + 0.17);
+      ctx.fill();
+    }
+    disc(0.76, clay);
+    const text = chipText(value);
+    ctx.save();
+    // Letters of one pixel high cannot be measured, so they are written a hundred times as big.
+    ctx.scale(0.01, 0.01);
+    ctx.font = `900 ${(FIGURES[text.length] ?? 0.7) * 100}px ${LETTERS}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.lineJoin = "round";
+    const box = ctx.measureText(text);
+    const y = (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 26;
+    ctx.strokeText(text, 0, y);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, 0, y);
+    ctx.restore();
+  };
+
 const FELT: Material = { kind: "felt", colour: "#1f7a5c", dark: "#124534" };
 const WOOD: Material = { kind: "wood", colour: "#7d4a2c", dark: "#4a2a1c" };
 const BRASS: Material = { kind: "metal", colour: GOLD, dark: "#8a5a1c" };
@@ -58,7 +103,7 @@ export function rackOf(chips: readonly number[]): Shown[] {
         x: column(k, FULL.length) + Math.sin(k * 5 + n * 2.3) * 0.05,
         ...{ z: RACK.z, y: 0.35 + n * CHIP.thick * RACK.size, size: RACK.size },
       };
-      const pose = { ...lie(spot), turn: Math.sin(k * 7 + n * 3.1) * 3 };
+      const pose = { ...lie(spot), turn: Math.sin(k * 7 + n * 3.1) * STRAIGHT };
       return { id: `rack${k}.${n}`, kind: "chip", face: chips[k % chips.length] ?? 1, pose };
     }),
   );
@@ -151,14 +196,16 @@ const back: Paint = (ctx) => {
   ctx.fillText("$", 0, 2);
 };
 
-export function casinoLook(chips: readonly number[]): TableLook {
-  const paints = { paper: PAPER, ink: INK, font: LETTERS };
+/** How big a pixel is with the usual graphics, in those of the page. */
+const PIXEL = 2;
+
+/** `pixel`: how big a pixel is, in times the usual size: see `draw/detail.ts`. */
+export function casinoLook(chips: readonly number[], pixel = 1): TableLook {
   return {
     ...{ face, back, paper: PAPER, dots: 160 },
     chips: Object.fromEntries(
       valuesOf(chips).map((value) => {
-        const own = CLAY[chips.indexOf(value)] ?? GREY;
-        return [value, plainChip(value, own, paints)];
+        return [value, chip(value, CLAY[chips.indexOf(value)] ?? GREY)];
       }),
     ),
     room: NIGHT,
@@ -168,7 +215,7 @@ export function casinoLook(chips: readonly number[]): TableLook {
     },
     // On a panel that is wider than it is high it looks more from the front, or the table gets small.
     view: { tilt: [47, 68], wide: 0.24 },
-    pixels: { size: 2, steps: 24, line: INK },
+    pixels: { size: PIXEL * pixel, steps: 24, line: INK },
   };
 }
 
@@ -181,8 +228,9 @@ export function casinoScenery(
   const show: Point[] = [
     [-15.5, 0, 25],
     [15.5, 0, 25],
-    [-15.5, 3, -27.4],
-    [15.5, 3, -27.4],
+    // Up to the highest chip in the rack.
+    [-15.5, 5, -27.4],
+    [15.5, 5, -27.4],
   ];
   const { z } = places.dealer(0, 2);
   return {

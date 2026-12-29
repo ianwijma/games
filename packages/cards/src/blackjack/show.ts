@@ -133,8 +133,11 @@ export interface Show {
   readonly until: number;
 }
 
-/** `values`: which chips there are at this table, the biggest first. */
-export function createShow(own: number | null, values = VALUES): Show {
+/**
+ * `values`: which chips there are at this table, the biggest first. `turns`: how far a chip may lie turned, in
+ * radians. Usually any way round. Where its figure has to be read it lies nearly straight.
+ */
+export function createShow(own: number | null, values = VALUES, turns = PI): Show {
   let things = new Map<string, Thing>();
   let words = new Map<string, Words[]>();
   let hushes: Hush[] = [];
@@ -215,7 +218,7 @@ export function createShow(own: number | null, values = VALUES): Show {
   const onStack = (base: Spot, level: number): Spot => ({
     ...loose(base, 0.7),
     y: level * CHIP.thick * (base.size ?? 1),
-    turn: quirk(count, 3) * PI,
+    turn: quirk(count, 3) * turns,
   });
   /** Chips on a bet, one by one. `from`: the purse of who bets, or the bank for a win. */
   const pay = (key: string, base: Spot, from: Spot, much: number, at: number, quick = false) => {

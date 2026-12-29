@@ -6,6 +6,7 @@
 import { createDesk, createSharpness, type Made } from "@games/stage";
 import { createTableDrawer, type TableScenery } from "../draw/drawer";
 import type { TableLook } from "../draw/look";
+import { CHIP } from "../motion/chip";
 import type { Noise } from "../motion/move";
 import { soundOf, TUNES, type Tune } from "../sound";
 import { countOf } from "./count";
@@ -77,6 +78,8 @@ export interface PlayOptions {
   volume?: number;
   /** Which chips there are at this table, the biggest first. */
   values?: readonly number[];
+  /** How far a chip may lie turned, in radians. Usually any way round. */
+  turns?: number;
   /** The label of the dealer stands beside the cards: in a low picture friends come too close to their corner. */
   beside?: boolean;
 }
@@ -87,7 +90,10 @@ export interface Play {
   /** `restored`: it lay there already, so nothing moves. */
   see(next: Stands, restored?: boolean): void;
   resize(width: number, height: number, bars?: { top: number; bottom: number }): void;
-  /** Keeps an element at its place on the table: `dealer`, `hidden`, a `handId`, or `name` with a seat. */
+  /**
+   * Keeps an element at its place on the table: `dealer`, `hidden`, a `handId`, `bet` with a `handId` (right beside
+   * those chips), or `name` with a seat.
+   */
   label(id: string, el: HTMLElement | null): void;
   /** A finger on the table: it turns the card that the dealer holds, or hurries when nobody waits. */
   press(y: number): void;
@@ -125,9 +131,9 @@ export function createPlay(canvas: HTMLCanvasElement, options: PlayOptions): Pla
   const { own, seats, calm, look, scenery, bank: bankPieces = () => [] } = options;
   const places = placesFor(own, seats);
   const drawer = createTableDrawer(canvas, look, scenery(places, own, seats));
-  const { volume, values } = options;
+  const { volume, values, turns } = options;
   const desk = createDesk({ voices, wide: 30, ...(volume !== undefined && { volume }) });
-  const show = createShow(own, values);
+  const show = createShow(own, values, turns);
   const sharpness = createSharpness(Math.min(SHARP, globalThis.devicePixelRatio || 1));
   let size = { width: 1, height: 1, top: 0, bottom: 0 };
 
@@ -230,8 +236,13 @@ export function createPlay(canvas: HTMLCanvasElement, options: PlayOptions): Pla
       const { x, z } = places.bet(Number(id.slice(4)), 0, 1);
       return [x, z + 2.3];
     }
-    const [seat = 0, hand = 0] = id.split(".").map(Number);
+    const chips = id.startsWith("bet");
+    const [seat = 0, hand = 0] = (chips ? id.slice(3) : id).split(".").map(Number);
     const many = Math.max(1, now ? (seatOf(now.table, seat)?.hands.length ?? 1) : 1);
+    if (chips) {
+      const { x, z, size: big = 1 } = places.bet(seat, hand, many);
+      return [x + CHIP.radius * big + 0.7, z];
+    }
     const lie = Math.max(2, show.said(id, clock).cards.length);
     const mine = seat === own;
     const { x, z, size: big = 1 } = places.card(seat, hand, many, 0, mine ? lie : 1);

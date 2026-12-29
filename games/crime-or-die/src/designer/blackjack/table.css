@@ -68,7 +68,26 @@
   border-color: #ffe08a;
   background: #5c4b14;
 }
+/* What lies there: from the chips to the right, however long it is. */
+.cod-play .cod-casino .cod-table-bet {
+  place-content: center start;
+  color: #ffe08a;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow:
+    2px 0 0 #17101f,
+    -2px 0 0 #17101f,
+    0 2px 0 #17101f,
+    0 -2px 0 #17101f;
+}
+.cod-play .cod-casino .cod-table-bet[data-small] {
+  font-size: 13px;
+}
 .cod-play .cod-casino .cod-table-mate {
+  /* The name does not get lower to make room for what is below it. */
+  grid-auto-rows: max-content;
   gap: 0;
   color: #fff;
   font-size: 14px;
@@ -101,8 +120,26 @@
 .cod-designer .cod-play .cod-casino .cod-blackjack .cod-chips fieldset button {
   border-bottom: 7px solid var(--clay);
 }
-.cod-moves[data-three] {
-  grid-template-columns: 1fr 1fr 1fr;
+/* Two and two. What is written in them never makes one wider than the other. */
+.cod-blackjack .cod-moves {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cod-designer .cod-play .cod-casino .cod-blackjack .cod-moves button {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  line-height: 1.12;
+}
+.cod-blackjack .cod-moves small {
+  color: #c4b8d4;
+  font-size: 14px;
+  font-weight: 600;
+}
+/* As big as "Hit" beside it, but only one of them is yellow. */
+.cod-designer .cod-play .cod-casino .cod-blackjack .cod-table-stand {
+  min-height: 60px;
+  font-size: 21px;
+  font-weight: 800;
 }
 /* It hears whole seconds, and goes on in between. */
 .cod-blackjack > .cod-casino-clock {
@@ -134,22 +171,29 @@
   .cod-blackjack > .cod-casino-says {
     align-self: center;
   }
-  /* Two and two, and "Undo" and "Stand" are as wide as both. */
+  /* Two and two, and "Undo" is as wide as both. */
   .cod-blackjack .cod-chips {
     display: grid;
     gap: 6px;
   }
-  .cod-blackjack .cod-chips fieldset,
-  .cod-moves[data-three] {
+  .cod-blackjack .cod-chips fieldset {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
   }
-  .cod-moves[data-three] > :last-child {
-    grid-column: 1 / -1;
+  .cod-blackjack .cod-moves {
+    gap: 6px;
   }
   .cod-designer .cod-play .cod-casino .cod-blackjack button {
     min-height: 40px;
     padding: 0 6px;
+  }
+  .cod-designer .cod-play .cod-casino .cod-blackjack .cod-moves + .cod-moves button {
+    min-height: 64px;
+    font-size: 19px;
+  }
+  /* There is no room for a second line. */
+  .cod-blackjack .cod-moves small {
+    display: none;
   }
 }
