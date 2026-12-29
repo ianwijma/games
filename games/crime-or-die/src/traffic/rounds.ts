@@ -45,6 +45,17 @@ export const BOATS: Record<BoatName, { long: number; wide: number; speed: number
   boxship: { long: 106, wide: 22, speed: 4.6 },
 };
 
+/** The paint of the fast ones and of the sails. */
+export const PAINTS: readonly (readonly [number, number, number])[] = [
+  [226, 228, 234],
+  [44, 82, 142],
+  [186, 54, 50],
+  [40, 104, 100],
+  [232, 176, 66],
+];
+export const paintOf = ({ dice }: { dice: number }): readonly [number, number, number] =>
+  PAINTS[Math.floor(dice * PAINTS.length)] ?? (PAINTS[0] as readonly [number, number, number]);
+
 /** A closed way, as points with the metres up to each. */
 interface Loop {
   xy: number[];
@@ -338,7 +349,9 @@ function rounderOf(a: Actor, loop: Loop, now: number): Rounder {
   const { id, dice, tractor, boat, speed } = a;
   const [dx, dy] = [(qx - px) / len, (qy - py) / len];
   const [x, y] = [(px + qx) / 2, (py + qy) / 2];
-  return { id, x, y, dx, dy, v: speed, dice: (dice * 97) % 1, tractor, boat };
+  // In steps of one byte, as on the wire: whoever takes it gets the same boat, with the same people on it.
+  const own = Math.floor(((dice * 97) % 1) * 255) / 255;
+  return { id, x, y, dx, dy, v: speed, dice: own, tractor, boat };
 }
 
 /** Round all islands at once, with a wide bend at every corner. There it meets no bridge, no quay and no pier. */

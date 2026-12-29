@@ -152,14 +152,18 @@ export class Hums {
     const { family, drive } = car.vehicle;
     const made = this.rev(car, drive, v, hero.car ? foot : null, dt);
     const id = this.idOf(car);
+    // Off a wave the propeller has no water to push, so the engine screams.
+    const flies = (car.float?.air ?? 0) > 0.06;
     if (made) {
       for (const { name, loud, rate } of voicesOf(made.motor, made.revs)) {
-        all.set(`${id}:${name}`, { name, loud, rate, dull: mouthOf(made.revs) });
+        const dull = mouthOf(made.revs);
+        all.set(`${id}:${name}`, { name, loud, rate: flies ? rate * 1.35 : rate, dull });
       }
     }
     const part = v / DRIVES[drive].top;
     if (family === "boat") {
-      all.set("wash", { name: "wash", loud: Math.min(1, part * 1.2), rate: 0.8 + part * 0.4 });
+      const loud = flies ? 0 : Math.min(1, part * 1.2);
+      all.set("wash", { name: "wash", loud, rate: 0.8 + part * 0.4 });
       return;
     }
     all.set("rolls", { name: "rolls", loud: Math.min(1, (v / 34) ** 1.6), rate: 0.7 + v / 45 });

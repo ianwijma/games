@@ -9,15 +9,7 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import type { Turned } from "../drive/heft";
-import {
-  CARGO,
-  FLOATS,
-  type Rgb,
-  SHIPS,
-  TRAILERS,
-  type TrailerName,
-  VEHICLES,
-} from "../drive/vehicles";
+import { FLEET, type Rgb, TRAILERS, type TrailerName } from "../drive/vehicles";
 import { type Gear, NONE } from "../play/arms";
 import type { Mouth, Strip } from "../play/blocks";
 import type { Haul } from "../play/burglary";
@@ -29,6 +21,7 @@ import type { HoseLine } from "../play/hoses";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
+import type { RaceSight } from "../play/races";
 import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type BagMark, type Drop, FINDS, type Find } from "../play/supplies";
@@ -138,6 +131,8 @@ export interface Wheels {
   braking: boolean;
   /** Its nitro burns. */
   burst: boolean;
+  /** Its lamps are off. */
+  dim: boolean;
   damage: number;
   /** How often it got better, as this device knows. Damage of before the last time does not count. */
   mends: number;
@@ -248,6 +243,8 @@ export type Report =
   | ["sit", shop: number, place: number, stool: number]
   | ["rise" | "cough"]
   | ["job", what: number, on: boolean]
+  /** What they want with a boat race, by its number in `RACE_ASKS`. */
+  | ["race", what: number]
   | ["gate", shop: number]
   | ["door", shop: number, room: number, kicked: boolean]
   | ["search", shop: number, room: number]
@@ -352,10 +349,11 @@ function readPose(v: unknown): Pose | null {
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
   const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, damage, mends } = v;
-  const { arm, trailer: t } = v;
+  const { arm, trailer: t, dim } = v;
   if (!word(ref) || !num(x, FAR) || !num(y, FAR) || !num(dir, 10_000)) return null;
   if (!num(vx, FAST) || !num(vy, FAST) || !num(spin, 60) || !num(h, 200)) return null;
   if (!num(vh, FAST) || !num(steer, 10) || !flag(braking) || !flag(burst)) return null;
+  if (!flag(dim)) return null;
   if (!num(damage, 100) || damage < 0 || !num(mends, 255)) return null;
   if (!(arm === null || num(arm, 10))) return null;
   let trailer: Wheels["trailer"] = null;
@@ -366,7 +364,7 @@ function readWheels(v: unknown): Wheels | null {
   const tilt = v.tilt === null ? null : readTilt(v.tilt);
   if (tilt === undefined) return null;
   const own = { ref, x, y, dir, vx, vy, spin, h, vh, steer };
-  return { ...own, braking, burst, damage, mends, tilt, arm, trailer };
+  return { ...own, braking, burst, dim, damage, mends, tilt, arm, trailer };
 }
 /** From one byte back to a part of one. */
 const ofOne = (v: number) => v / 127;
@@ -468,6 +466,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   rise: [],
   cough: [],
   job: [byte, flag],
+  race: [byte],
   gate: [(v) => num(v, 0xffffffff)],
   door: [(v) => num(v, 0xffffffff), handle, flag],
   search: [(v) => num(v, 0xffffffff), handle],
@@ -573,8 +572,9 @@ export function readSeats(text: string): (Seen | null)[] {
 
 // --- Down: what is close to one player ---
 
-/** Everything that drives, by number. New ones go at the end of the lists in `drive/vehicles.ts`. */
-export const FLEET = [...VEHICLES, ...CARGO, ...FLOATS, ...SHIPS];
+/** Everything that drives, by number. */
+export { FLEET };
+
 const FLEET_AT = new Map(FLEET.map((v, i) => [v.name, i]));
 const TRAILER_NAMES = Object.keys(TRAILERS) as TrailerName[];
 const KINDS: Kind[] = [
@@ -654,6 +654,8 @@ export interface NearCar {
   flat: boolean;
   /** Its nitro burns. */
   burst: boolean;
+  /** Whoever drives it turned its lamps off. */
+  dim: boolean;
   /** How far its turret or its arm is turned. Null: it has none, or it hangs still. */
   arm: number | null;
   /** That turret holds still, because a shell comes. */
@@ -668,7 +670,7 @@ export interface NearCar {
   along: number;
   trailer: { x: number; y: number; dir: number } | null;
   /** `was`: what it came from, as a number, so who hit it knows it again. */
-  look: (CarLook & { was: number; aboard: number }) | null;
+  look: (CarLook & { was: number; aboard: number; mates: number }) | null;
 }
 export interface NearTrailer {
   id: number;
@@ -744,6 +746,8 @@ export interface Near {
   /** What they see of the job they are in, and the car that is locked because of it, or 0. */
   job: JobSight | null;
   locked: number;
+  /** What they see of the boat race they are in, or that a friend asks them for. */
+  race: RaceSight | null;
 }
 
 /** Half a decimetre is close enough for what goes as text. */
@@ -810,6 +814,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   // Every game has another shape, and only who plays has one: so as text.
   w.string(near.table ? JSON.stringify(near.table) : "");
   w.string(near.job ? JSON.stringify(near.job, short) : "");
+  w.string(near.race ? JSON.stringify(near.race) : "");
   w.u16(near.locked);
   w.u8(near.barred.length);
   for (const shop of near.barred.slice(0, 255)) w.u32(shop);
@@ -864,7 +869,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
       w.i16(c.vy * 100);
       w.i8(c.spin * 12);
     }
-    if (c.driver !== null) w.u8(c.driver | (c.along << 4));
+    // At most eight play, so there is a bit left beside the number of whoever drives it.
+    if (c.driver !== null) w.u8(c.driver | (c.dim ? 8 : 0) | (c.along << 4));
     if (c.trailer) {
       spot(c.trailer.x, c.trailer.y);
       w.turn16(c.trailer.dir);
@@ -873,6 +879,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     carLook(w, c.look);
     w.u32(c.look.was);
     w.u8(c.look.aboard);
+    w.u8(c.look.mates);
   });
   list(near.trailers, most * 0.5, (t) => {
     w.u16(t.id);
@@ -1089,6 +1096,8 @@ export function readNear(text: string): Near {
   const table = played ? (JSON.parse(played) as TableView) : null;
   const busy = r.string();
   const job = busy ? (JSON.parse(busy) as JobSight) : null;
+  const races = r.string();
+  const race = races ? (JSON.parse(races) as RaceSight) : null;
   const locked = r.u16();
   const barred = Array.from({ length: r.u8() }, () => r.u32());
   const eyes = r.u8();
@@ -1115,13 +1124,14 @@ export function readNear(text: string): Near {
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
     const who = has(32) ? r.u8() : null;
-    const seats = { driver: who === null ? null : who & 15, along: (who ?? 0) >> 4 };
+    const dim = ((who ?? 0) & 8) > 0;
+    const seats = { driver: who === null ? null : who & 7, dim, along: (who ?? 0) >> 4 };
     let trailer: NearCar["trailer"] = null;
     if (has(2)) {
       const [tx, ty] = spot();
       trailer = { x: tx, y: ty, dir: r.turn16() };
     }
-    const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
+    const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8(), mates: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
     const now = { h, dir, damage, vx, vy, spin, tilt, police, load } as const;
     const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };
@@ -1221,7 +1231,7 @@ export function readNear(text: string): Near {
   const burning = { fires, jets, pools, hoses };
   const things = { bodies, walkers, cars, trailers, ...burning, cranes, missing, drops };
   const who = { ack, money: cash, health, armour, helped, asks, gear, ups, law, jails, table };
-  const own = { ...who, watched, barred, job, locked, car, along, load };
+  const own = { ...who, watched, barred, job, race, locked, car, along, load };
   return { ...own, x, y, ...things, ...road };
 }
 

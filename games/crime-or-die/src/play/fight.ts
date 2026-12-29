@@ -729,7 +729,7 @@ export class Fight {
     // A rocket finds its own way: what drives there now can be gone when it comes. In a shop only this page
     // knows what is in the way.
     const rocket = arm.gun?.shot === "rocket" || arm.mounted === true;
-    const from = outOf(carOf(me.hero), { x, y, h, dir }, far);
+    const from = outOf(carOf(me.hero), { x, y, h, dir }, far, me.hero.rides ? 1 : 0);
     me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
     const thrown = isThrown(arm.gun);
     if (!thrown) this.bang();

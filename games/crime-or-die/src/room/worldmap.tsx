@@ -10,7 +10,7 @@ import { warningFor } from "../designer/weight";
 import type { FromWorker, Job } from "../designer/worker";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
-import { Assembly, type City, type Settings } from "../map/index";
+import { Assembly, type City, type Settings, withQuays } from "../map/index";
 import { CUSTOM, chosenFor, settingsOf } from "./config";
 import type { LobbyPart } from "./Settings";
 
@@ -37,7 +37,7 @@ function useCity(settings: Settings | null): { city: City | null; busy: boolean;
         if (!("step" in data)) return;
         const whole = parts.add(data.step);
         if (!whole) return;
-        setCity(whole);
+        setCity(withQuays(whole));
         setState("done");
         own?.terminate();
       };
