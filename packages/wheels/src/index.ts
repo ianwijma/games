@@ -3,6 +3,19 @@ export { type Around, createRound, type Round, roundPrograms, type Stand } from 
 export { createShape, type Skin } from "./draw/shape";
 export type { Knock } from "./roulette/ball";
 export {
+  BLACK,
+  COLUMNS,
+  DOZENS,
+  EVEN,
+  FIELDS,
+  type Field,
+  HIGH,
+  LOW,
+  ODD,
+  RED,
+  worth,
+} from "./roulette/bets";
+export {
   BALL,
   FRETS,
   PINS,
@@ -22,6 +35,7 @@ export {
   type WheelLook,
   type WheelScene,
 } from "./roulette/draw";
+export { KNOCKS, loudOf, rolling, rollingAt } from "./roulette/sound";
 export {
   findSpin,
   onlyRolls,
