@@ -53,7 +53,7 @@ const FLOATS_FOR = 420;
 const ARMS_IN_IT: readonly Find[] = ["smg", "rocket", "grenade", "rifle", "launcher", "shotgun"];
 /** How often that is, and the least and the most dollars in all the others. */
 const [ARMED, LEAST, MOST] = [0.4, 200, 500] as const;
-/** So wanted is whoever lost it (question 276). */
+/** So wanted is whoever lost it (question 278). */
 const HEAT = 4;
 
 type Spot = { x: number; y: number };

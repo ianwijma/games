@@ -37,7 +37,7 @@ export const BLASTS: readonly Blast[] = [
   { at: 0.9, a: -15, b: 5, bang: SMALL },
   { at: 1.6, a: 10, b: -5, bang: SMALL },
   { at: 2.4, a: 37, b: 2, bang: SMALL },
-  // What it pays is question 276.
+  // What it pays is question 278.
   { at: 4.2, a: 0, b: 0, bang: { wrecks: 26, pushes: 46, spreads: true, pays: 2500 } },
 ];
 /** Seconds after the first blast that it breaks. */

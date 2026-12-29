@@ -45,7 +45,7 @@ Feedback 316 to 318. Nothing sinks one at once: it always goes in this order.
 - **The fire hurts everybody,** whoever lit it: friends too, whatever the rule about friendly fire says, the police, and every boat in
   it. A boat has about six seconds to get out. A wooden pier in it falls apart, one piece after the other.
 - **A container** opens from a boat beside it: cash, or something to shoot with. After seven minutes it goes under. What all of it
-  pays, and how angry the police are, is question 276.
+  pays, and how angry the police are, is question 278.
 - **The camera** goes out close to a ship that burns, so you see all of it.
 - **In [Ship Happens](jobs.md#ship-happens)** the job is over at the first blast. What was brought to the quay by then counts.
 - **Later** there is a ship on that round again, once nobody is within 430 metres.
