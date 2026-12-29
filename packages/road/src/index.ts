@@ -41,3 +41,4 @@ export {
   tap,
   timesOf,
 } from "./drive";
+export { createRoadSound, gearAt, type RoadSound, roadSoundOn } from "./sound";

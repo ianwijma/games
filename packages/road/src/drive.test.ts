@@ -54,7 +54,7 @@ describe("the way through", () => {
         // Some lean over to the next lane more than others. One of them has to get there.
         const all = [1.1, 0.8].some((lean) => {
           const drive = newDrive(seed, rules({ steer, scrape: "end", pace: "normal" }));
-          run(drive, 240, () => drives(drive, lean));
+          run(drive, 240, () => drives(drive, { lean }));
           return !drive.over;
         });
         expect([seed, all]).toEqual([seed, true]);

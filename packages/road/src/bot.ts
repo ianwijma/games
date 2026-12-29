@@ -2,7 +2,7 @@
  * Somebody who drives by themselves: to check that there is always a way through, and to show the game
  * before you touch it. It sees every row that is on the road, and never slips.
  */
-import { KINDS, LANES, laneAt, laneX } from "./course";
+import { KINDS, LANES, laneAt, laneX, STREAM } from "./course";
 import { type Drive, drag, hold, MINE, tap } from "./drive";
 
 /** Lanes that are taken in each row ahead, the nearest first, and where that row begins. */
@@ -51,12 +51,19 @@ export function wayThrough(drive: Drive): number[] {
 
 /**
  * Hands on the wheel for one step. `lean`: how far out of the middle of its lane it goes already for the
- * next one, in metres, when it steers by holding.
+ * next one, in metres, when it steers by holding. `late`: it goes out of the way only when so many seconds
+ * are left for every lane that it has to cross.
  */
-export function drives(drive: Drive, lean = 1.1) {
+export function drives(drive: Drive, { lean = 1.1, late = 99 } = {}) {
   const way = wayThrough(drive);
-  const to = way[0] as number;
+  let to = way[0] as number;
   const { steer } = drive.rules;
+  if (late < 99) {
+    const now = laneAt(drive.x);
+    const from = rowsAhead(drive)[0]?.from ?? 1e9;
+    const left = (from - drive.u) / (drive.speed - STREAM);
+    if (left > late * Math.max(1, Math.abs(to - now))) to = now;
+  }
   if (steer === "lanes") {
     if (to !== drive.lane) tap(drive, to > drive.lane ? 1 : -1);
   } else if (steer === "thumb") {

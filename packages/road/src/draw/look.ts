@@ -88,15 +88,15 @@ export const DUSK: RoadLook = {
 
 /** Toy cars of wood on the felt of the table, with chips, dice and cards along the road. */
 export const TABLE: RoadLook = {
-  sky: { high: "#140d08", low: "#3b2616" },
-  fog: { colour: "#33241a", far: 250 },
+  sky: { high: "#24160c", low: "#8a5a30" },
+  fog: { colour: "#7a5130", far: 290 },
   light: {
-    ...{ from: [-0.35, 1, 0.5], sun: "#ffe2b0", strength: 0.95 },
-    ...{ above: "#fff0d8", below: "#5a3a22", around: 0.42 },
+    ...{ from: [-0.35, 1, 0.6], sun: "#ffe6bd", strength: 1.05 },
+    ...{ above: "#fff2de", below: "#7a5636", around: 0.52 },
   },
   road: {
-    ...{ asphalt: "#4a3324", line: "#f3e3c0", edge: "#d6a545" },
-    ...{ ground: "#1f6b4a", stripe: "#1b6043" },
+    ...{ asphalt: "#6b4a31", line: "#fbeecf", edge: "#e6b450" },
+    ...{ ground: "#2a8059", stripe: "#25744f" },
   },
   night: 0.12,
   lamp: "#ffdf9c",

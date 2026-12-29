@@ -190,7 +190,7 @@ export function createScene(look: RoadLook) {
         for (const s of [-1, 1])
           boxes.add([s * edge, 0, z - 8], [0.35, 0.45, 15.7], wood, { round: 0.15 });
         const s = k % 2 ? 1 : -1;
-        const x = s * (EDGE + 4.6 + hash(k) * 2.5);
+        const x = s * (EDGE + 4.4 + hash(k) * 1.6);
         const what = hash(k, 2);
         if (what < 0.5) {
           const high = 3 + Math.floor(hash(k, 3) * 9);
@@ -230,14 +230,28 @@ export function createScene(look: RoadLook) {
               );
             }
         } else {
-          boxes.add([x, 0, z], [5, 7, 0.14], cream, { round: 0.06 }, [s * -0.35, 0.16, 0]);
-          boxes.add(
-            [x + s * -0.05, 2.5, z + 0.2],
-            [2, 2, 0.14],
-            hash(k, 7) < 0.5 ? (chips[0] as Rgb) : dark,
-            { round: 0.06 },
-            [s * -0.35, 0.16, 0.785],
-          );
+          // A card that leans back, with a diamond on it and one in two corners.
+          const [yaw, lean] = [s * -0.35, -0.14];
+          boxes.add([x, 0, z], [5, 7, 0.14], cream, { round: 0.06 }, [yaw, lean, 0]);
+          const ink = hash(k, 7) < 0.5 ? (chips[0] as Rgb) : dark;
+          for (const [dx, dy, size] of [
+            [0, 2.6, 1.9],
+            [-1.8, 5.5, 0.62],
+            [1.8, 0.7, 0.62],
+          ] as const) {
+            const back = dy * Math.sin(lean) + 0.13;
+            boxes.add(
+              [
+                x + dx * Math.cos(yaw) + back * Math.sin(yaw),
+                dy,
+                z - dx * Math.sin(yaw) + back * Math.cos(yaw),
+              ],
+              [size, size, 0.1],
+              ink,
+              { round: 0.05 },
+              [yaw, lean, 0.785],
+            );
+          }
         }
       });
     } else {
