@@ -9,9 +9,10 @@ import {
   type Scenery,
   type Screen,
   type StageLook,
+  type Triangles,
 } from "@games/stage";
-import { closer } from "../draw/camera";
-import { createRound, roundPrograms } from "../draw/round";
+import { cameraOf, closer, type Shot } from "../draw/camera";
+import { type Around, createRound, type Round, roundPrograms } from "../draw/round";
 import { createShape, type Skin } from "../draw/shape";
 import { PIN_LINES } from "./ball";
 import { BALL, FRETS, PINS, POCKETS, RINGS, type Sign, signOf, WHEEL } from "./bowl";
@@ -42,6 +43,8 @@ export interface WheelScene {
   /** How much closer than normal, and to what. */
   zoom?: number;
   to?: Point;
+  /** Look from here in place of that: for a table with more on it than the wheel. */
+  shot?: Shot;
   /** What lies over the picture now, in CSS pixels. It may change in every picture, unlike the canvas. */
   bars?: { top: number; bottom: number };
 }
@@ -228,18 +231,30 @@ const numbersPaint =
     }
   };
 
-/** `scenery`: what stands around it. The middle of the wheel is at 0, 0, and the floor of a pocket is 0 high. */
+/** Makes one more thing for on the table, such as chips. */
+export type MakeRound = (shape: Triangles, how?: { gloss?: number; around?: Around }) => Round;
+
+/**
+ * `scenery`: what stands around it. The floor of a pocket is 0 high. `at`: where the middle of the wheel is, when that is
+ * not 0, 0. `more` makes what else goes around an axis on that table, and is called again when a phone took the graphics
+ * card away: so keep what it made last.
+ */
 export function createWheelDrawer(
   canvas: HTMLCanvasElement,
   look: WheelLook,
   scenery: Scenery,
+  {
+    at = [0, 0, 0],
+    more = () => [],
+  }: { at?: Point; more?(make: MakeRound): readonly Round[] } = {},
 ): WheelDrawer {
+  const [wx, wy, wz] = at;
   let numbers: ReturnType<typeof createRound> | null = null;
   let owned: readonly (Plate | null)[] = [];
   const stage = createStage<Moment & WheelScene>(canvas, look, scenery, (gl) => {
     const programs = roundPrograms(gl);
     const bowl = createRound(gl, programs, bowlShape(look));
-    bowl.set([{}]);
+    bowl.set([{ at }]);
     const picture: Skin = { kind: "picture", colour: "#ffffff" };
     const wheel = createRound(gl, programs, wheelShape(look, picture), {
       around: {
@@ -256,13 +271,15 @@ export function createWheelDrawer(
       createShape().ball([0, 0, 0], BALL, { kind: "plain", colour: look.ball }).done(),
       { gloss: 0.55 },
     );
-    const all = [bowl, wheel, ball];
+    const others = more((shape, how) => createRound(gl, programs, shape, how));
+    const all = [bowl, wheel, ball, ...others];
     return {
       load(scene) {
         // The picture begins at the fret before pocket 0.
-        wheel.set([{ angle: scene.wheel - Math.PI / POCKETS }]);
+        wheel.set([{ at, angle: scene.wheel - Math.PI / POCKETS }]);
         wheel.light(scene.lit ?? []);
-        ball.set(scene.ball ? [{ at: [scene.ball.x, scene.ball.y, scene.ball.z] }] : []);
+        const { ball: b } = scene;
+        ball.set(b ? [{ at: [wx + b.x, wy + b.y, wz + b.z] }] : []);
       },
       shade: (lay) => {
         for (const one of all) one.shade(lay);
@@ -283,8 +300,9 @@ export function createWheelDrawer(
     },
     draw(scene) {
       const { zoom = 1, to = [0, 0, 0], bars } = scene;
-      const own = zoom > 1.001 || bars;
-      camera = own ? closer(view, { ...screen, ...bars }, zoom, to) : stage.camera;
+      if (scene.shot) camera = cameraOf(scene.shot, look.view.wide, { ...screen, ...bars });
+      else if (zoom > 1.001 || bars) camera = closer(view, { ...screen, ...bars }, zoom, to);
+      else camera = stage.camera;
       stage.draw({ ...scene, camera });
     },
     repaint: stage.repaint,

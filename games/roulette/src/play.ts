@@ -1,0 +1,424 @@
+/**
+ * Shows an evening on one page: the chips on the cloth, the camera that goes up to the wheel, the ball, and all the sounds.
+ * It knows the number as soon as the wheel spins, and it says nothing about it before the ball lies still: not in `hud`, not
+ * in a light and not in a sound.
+ */
+import { type Noise, soundOf, TUNES, type Tune } from "@games/cards";
+import { copyOf } from "@games/react";
+import { createDesk, type Made, type Point, type Screen, type Tones } from "@games/stage";
+import {
+  between,
+  cameraOf,
+  createWheelDrawer,
+  FIELDS,
+  KNOCKS,
+  loudOf,
+  onlyRolls,
+  type Plate,
+  pocketOf,
+  type Round,
+  rolling,
+  rollingAt,
+  type Shot,
+  type Spin,
+  type Stuff,
+  seekSpin,
+  WHEEL,
+  wheelAt,
+  worth,
+} from "@games/wheels";
+import { CHIP, createChips } from "./chips";
+import { BOXES, PLACES } from "./cloth";
+import { CHIPS, type Roll, timesIn, type View } from "./game";
+import {
+  chipShape,
+  colourOf,
+  inkOn,
+  LOOK,
+  markerShape,
+  scenery,
+  TABLE_SHOT,
+  WHEEL_AT,
+  wheelShot,
+} from "./look";
+
+/**
+ * - table: chips go down. up: the camera goes to the wheel, and the ball rolls. told: it lies still.
+ * - pays: back at the table, and the chips go to who won them.
+ */
+export type Stage = "table" | "up" | "told" | "pays";
+
+/** Where a field is on the screen, in CSS pixels, and where your stack stands on it. */
+export interface Cell {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  stack: { x: number; y: number };
+}
+/** What the screen around the table may know by now. */
+export interface Hud {
+  /** While a spin is shown it is the one of that spin, also when the next round has begun already. */
+  view: View;
+  stage: Stage;
+  /** The number, once the ball lies still. */
+  number: number | null;
+  cells: readonly Cell[];
+}
+
+export interface Play {
+  readonly hud: Hud;
+  watch(listener: () => void): () => void;
+  see(view: View): void;
+  resize(width: number, height: number, bars: { top: number; bottom: number }): void;
+  sound: { on: boolean; tap(): void };
+  /** For somebody who tells us what is wrong. */
+  picture(): HTMLCanvasElement | null;
+  dispose(): void;
+}
+
+type Voice = Stuff | Noise | "rolling";
+const NOISES: Noise[] = ["chip", "felt", "slide"];
+const voices = {
+  ...KNOCKS,
+  ...Object.fromEntries(
+    NOISES.map((what): [Noise, Made] => [what, (rate, seed) => soundOf(what, rate, seed)]),
+  ),
+  rolling,
+} as Record<Voice, Tones | Made>;
+const LEVEL: Partial<Record<Noise, number>> = { chip: 0.55, felt: 0.55, slide: 0.4 };
+
+/** Seconds around a spin. The camera begins to go up, and is there; it goes back, and the round is over. */
+const [UP, THERE, BACK, HOME, PAYS, DONE] = [-1.45, -0.2, 1.8, 2.8, 2.5, 5] as const;
+/** So much closer it comes when the ball leaves the rim. */
+const CLOSE = 2;
+/** How fast the wheel turns when nobody looks. */
+const TURN = -1.7;
+const SHARP = 2;
+
+const mix = (a: number, b: number, part: number) => a + (b - a) * part;
+const smooth = (t: number) => {
+  const u = Math.min(1, Math.max(0, t));
+  return u * u * (3 - 2 * u);
+};
+
+/** One spin, as this page shows it. */
+interface Showing {
+  view: View;
+  roll: Roll;
+  /** Seconds since the throw. */
+  t: number;
+  seek: ReturnType<typeof seekSpin> | null;
+  spin: Spin;
+  settled: boolean;
+  told: boolean;
+}
+
+export function createPlay(
+  canvas: HTMLCanvasElement,
+  options: { own: number; names: readonly string[]; calm: boolean; serverNow(): number },
+): Play {
+  const { own, names, calm, serverNow } = options;
+  let plates: (Plate | null)[] = [];
+  let [stacks, marker]: (Round | null)[] = [null, null];
+  const drawer = createWheelDrawer(
+    canvas,
+    LOOK,
+    scenery(() => plates),
+    {
+      at: WHEEL_AT,
+      more(make) {
+        stacks = make(chipShape(), { gloss: 0.06 });
+        marker = make(markerShape());
+        return [stacks, marker];
+      },
+    },
+  );
+  const desk = createDesk<Voice>({ voices, wide: 60 });
+  const chips = createChips(own);
+  const listeners = new Set<() => void>();
+
+  let latest: View | null = null;
+  let showing: Showing | null = null;
+  /** The last round that was shown to its end. */
+  let shown = 0;
+  let hud: Hud | null = null;
+  let known = "";
+  let cells: Cell[] = [];
+  let clock = 1;
+  let wheel = 0.4;
+  let screen: Screen = { width: 1, height: 1 };
+  let bars = { top: 0, bottom: 0 };
+  const eye = { zoom: 1, x: 0, y: 0, z: 0 };
+  let mark: { at: Point; from: number } | null = null;
+
+  // Fonts may come in after the numbers were painted.
+  let gone = false;
+  document.fonts?.ready
+    .then(() => {
+      if (gone) return;
+      drawer.repaintNumbers();
+      drawer.repaint("cloth");
+    })
+    .catch(() => {});
+
+  const tune = (notes: Tune) =>
+    desk.notes(notes.map(([hz, after]) => ({ hz, after, seconds: 0.24, loud: 0.13 })));
+
+  /** The names on the cloth and in the pockets. Only painted when there is a new one. */
+  function names_({ owners }: View) {
+    const next = owners.map((seat): Plate | null => {
+      if (seat === null) return null;
+      const colour = colourOf(seat);
+      return { colour, ink: inkOn(colour), text: names[seat] ?? "?" };
+    });
+    if (JSON.stringify(next) === JSON.stringify(plates)) return;
+    plates = next;
+    drawer.plates(WHEEL.map((n) => next[n] ?? null));
+    drawer.repaint("cloth");
+  }
+
+  function tell() {
+    const view = showing?.view ?? latest;
+    if (!view) return;
+    const { t, spin } = showing ?? { t: 0, spin: null };
+    let stage: Stage = "table";
+    if (spin) stage = t < spin.lies ? "up" : t < spin.lies + (calm ? BACK : HOME) ? "told" : "pays";
+    // The next round has not begun yet: its table is still that of the last one.
+    else if (view.phase === "spin") stage = "pays";
+    const number = stage === "told" || stage === "pays" ? (view.roll?.number ?? null) : null;
+    const text = `${stage} ${number} ${view.phase} ${view.round}`;
+    if (hud && text === known && hud.view === view && hud.cells === cells) return;
+    known = text;
+    hud = { view, stage, number, cells };
+    for (const listener of listeners) listener();
+  }
+
+  /** The table as it is now, when no spin is shown. */
+  function lay(view: View, moves: boolean) {
+    names_(view);
+    mark = null;
+    // Between the end of the show and the next round the cloth is empty.
+    const bets = view.phase === "bet" ? view.bets : view.bets.map(() => []);
+    if (moves && !calm) chips.next(bets, clock);
+    else chips.rest(bets, clock);
+  }
+
+  function begins(view: View, roll: Roll) {
+    const { thrown, number, seed } = roll;
+    showing = {
+      ...{ view, roll, t: (serverNow() - roll.at) / 1000, settled: false, told: false },
+      ...{ seek: seekSpin(thrown, { number, seed, closed: 0 }), spin: onlyRolls(thrown) },
+    };
+    names_(view);
+    mark = null;
+    // After a reload in the middle of it the chips lie there already.
+    if (showing.t > 0 || calm) chips.rest(view.bets, clock);
+    else chips.next(view.bets, clock);
+  }
+
+  function step(dt: number) {
+    const now = showing;
+    if (!now) {
+      wheel += TURN * dt;
+      desk.goes("rolling", { loud: 0 });
+      return;
+    }
+    const before = now.t;
+    // It follows the clock of the server, and only jumps when it is really off.
+    const right = (serverNow() - now.roll.at) / 1000;
+    now.t += dt;
+    const off = right - now.t;
+    const jumps = Math.abs(off) > 0.35;
+    now.t += jumps ? off : off * Math.min(1, dt * 2);
+    if (now.seek) {
+      // A few balls in every picture. With the end of the rim in sight there is no more time for that.
+      const until = performance.now() + (now.t > now.spin.leaves - 1.5 ? 200 : 4);
+      do {
+        const found = now.seek.look(2);
+        if (!found) continue;
+        now.spin = found;
+        now.seek = null;
+      } while (now.seek && performance.now() < until);
+    }
+    const { spin, view, roll, t } = now;
+    wheel = wheelAt(roll.thrown, calm ? spin.leaves : t);
+    if (!jumps) {
+      desk.hits((room) =>
+        spin.knocks
+          .filter(({ at }) => at > before && at <= t)
+          .slice(0, room)
+          .map((knock) => ({ what: knock.what, loud: loudOf(knock) * 0.8, x: knock.x })),
+      );
+    }
+    const speed = t < 0 ? 0 : t < spin.leaves ? spin.speedAt(t) : t < spin.drops ? 2.9 : 0;
+    desk.goes("rolling", { ...rollingAt(speed), x: speed > 0 ? spin.at(t).x : 0 });
+
+    if (t >= spin.lies && !now.told) {
+      now.told = true;
+      const got = view.gains[own] ?? 0;
+      const put = CHIPS * timesIn(view);
+      // A party only for more than you put down.
+      if (!jumps && got > put) tune(got > put * 3 ? TUNES.natural : TUNES.won);
+    }
+    if (t >= spin.lies + PAYS && !now.settled) {
+      now.settled = true;
+      if (calm) chips.rest([], clock);
+      else chips.settle((field) => worth(field, roll.number) > 0, clock);
+      const { x0, x1, z0, z1 } = BOXES[roll.number] as (typeof BOXES)[number];
+      mark = { at: [(x0 + x1) / 2, 0, (z0 + z1) / 2], from: clock };
+    }
+    if (t >= spin.lies + DONE) {
+      showing = null;
+      shown = view.round;
+      // From here on the table is that of the round that has begun in the meantime.
+      if (latest) see(latest);
+    }
+  }
+
+  /** Where the camera is on its way from the cloth to the wheel, from 0 to 1. */
+  function up(): number {
+    if (!showing) return 0;
+    const { t, spin } = showing;
+    if (calm) return t > THERE && t < spin.lies + BACK ? 1 : 0;
+    const there = smooth((t - UP) / (THERE - UP));
+    return there * (1 - smooth((t - spin.lies - BACK) / (HOME - BACK)));
+  }
+  function shot(dt: number, part: number): Shot {
+    let [zoom, x, y, z] = [1, 0, 0, 0];
+    if (showing && !calm) {
+      const { t, spin } = showing;
+      const near = smooth((t - spin.leaves - 0.4) / Math.max(0.6, spin.drops - spin.leaves));
+      const ball = spin.at(Math.max(0, t));
+      zoom = mix(1, CLOSE, near);
+      [x, y, z] = [ball.x * near * 0.86, near * 2, ball.z * near * 0.86];
+    }
+    const by = 1 - Math.exp(-dt * 7);
+    eye.zoom = mix(eye.zoom, zoom, by);
+    eye.x = mix(eye.x, x, by);
+    eye.y = mix(eye.y, y, by);
+    eye.z = mix(eye.z, z, by);
+    const whole = wheelShot(screen.width < screen.height ? 64 : 56);
+    const close: Shot = {
+      tilt: whole.tilt,
+      at: [WHEEL_AT[0] + eye.x, WHEEL_AT[1] + eye.y, WHEEL_AT[2] + eye.z],
+      show: whole.show.map(([a, b, c]): Point => [a / eye.zoom, b / eye.zoom, c / eye.zoom]),
+    };
+    return part <= 0 ? TABLE_SHOT : part >= 1 ? close : between(TABLE_SHOT, close, part);
+  }
+  /** What lights up on the wheel: the numbers that you win with, and in the end only the one. */
+  function lit(): number[] {
+    if (!showing) return [];
+    const { t, spin, view, roll } = showing;
+    if (t >= spin.lies) return WHEEL.map((_, k) => (k === pocketOf(roll.number) ? 1 : 0));
+    const mine = view.bets[own] ?? [];
+    return WHEEL.map((n) => (n > 0 && mine.some(([f]) => FIELDS[f]?.has(n)) ? 0.42 : 0));
+  }
+  function paint(dt: number) {
+    const part = up();
+    stacks?.set(
+      chips.at(clock).map(({ seat, pose }) => ({
+        at: [pose.x, pose.y + (CHIP.thick / 2) * pose.size, pose.z] as Point,
+        ...{ angle: pose.turn, lean: pose.lean, leans: pose.leans, size: pose.size },
+        dye: colourOf(seat),
+      })),
+    );
+    const falls = mark ? Math.max(0, 1 - (clock - mark.from) / 0.28) : 0;
+    marker?.set(mark ? [{ at: [mark.at[0], falls * falls * 16, mark.at[2]] }] : []);
+    const { t, spin } = showing ?? { t: 0, spin: null };
+    // Who wants no movement sees the ball when it lies there.
+    const ball = spin && (!calm || t >= spin.lies) ? spin.at(calm ? spin.leaves : t) : null;
+    drawer.draw({
+      ...{ wheel, ball: calm && spin && ball ? spin.at(t) : ball, lit: lit() },
+      shot: shot(dt, part),
+      bars: { top: bars.top, bottom: mix(bars.bottom, 12, part) },
+    });
+  }
+
+  let last = performance.now();
+  let frame = 0;
+  let heard = clock;
+  const draw = (now: number) => {
+    frame = requestAnimationFrame(draw);
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
+    last = now;
+    if (!latest) return;
+    clock += dt;
+    step(dt);
+    desk.hits((room) =>
+      chips
+        .heard(heard, clock)
+        .slice(0, room)
+        .map(({ what, loud, x, pitch }) => ({
+          ...{ what, x, loud: loud * (LEVEL[what] ?? 0.4) },
+          ...(pitch !== undefined && { pitch }),
+        })),
+    );
+    heard = clock;
+    tell();
+    paint(dt);
+  };
+  frame = requestAnimationFrame(draw);
+
+  function see(view: View) {
+    const first = latest === null;
+    latest = view;
+    const { phase, roll, round } = view;
+    // Everybody was quick: the next ball rolls already, so the last one is over.
+    if (showing && roll && round > showing.view.round) showing = null;
+    if (showing) return;
+    if (phase === "spin" && roll && round > shown) begins(view, roll);
+    else lay(view, !first);
+    tell();
+  }
+
+  return {
+    get hud() {
+      return hud as Hud;
+    },
+    watch(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    see,
+    resize(width, height, next) {
+      screen = { width, height };
+      bars = next;
+      drawer.resize(screen, Math.min(SHARP, devicePixelRatio || 1));
+      const camera = cameraOf(TABLE_SHOT, LOOK.view.wide, { ...screen, ...bars });
+      cells = BOXES.map(({ x0, x1, z0, z1 }, field) => {
+        const corners = [x0, x1].flatMap((x) => [z0, z1].map((z) => camera.onScreen([x, 0, z])));
+        const [xs, ys] = [corners.map((c) => c.x), corners.map((c) => c.y)];
+        const [left, top] = [Math.min(...xs), Math.min(...ys)];
+        const { own: at } = PLACES[field] as (typeof PLACES)[number];
+        return {
+          ...{ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top },
+          stack: camera.onScreen([at.x, 0, at.z]),
+        };
+      });
+      tell();
+    },
+    sound: {
+      get on() {
+        return desk.on;
+      },
+      set on(next) {
+        desk.on = next;
+      },
+      tap: () => desk.tap(),
+    },
+    picture() {
+      if (!latest) return null;
+      // What a graphics card drew is gone after the picture: so draw it again, and copy it at once.
+      paint(0);
+      return copyOf(canvas);
+    },
+    dispose() {
+      gone = true;
+      cancelAnimationFrame(frame);
+      listeners.clear();
+      desk.dispose();
+      drawer.dispose();
+    },
+  };
+}

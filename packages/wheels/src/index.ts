@@ -1,4 +1,4 @@
-export { closer, moved } from "./draw/camera";
+export { between, cameraOf, closer, moved, type Shot } from "./draw/camera";
 export { type Around, createRound, type Round, roundPrograms, type Stand } from "./draw/round";
 export { createShape, type Skin } from "./draw/shape";
 export type { Knock } from "./roulette/ball";
@@ -29,6 +29,7 @@ export {
 } from "./roulette/bowl";
 export {
   createWheelDrawer,
+  type MakeRound,
   OUT,
   type Plate,
   type WheelDrawer,

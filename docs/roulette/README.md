@@ -5,17 +5,36 @@ casinos of Crime or Die. Both use the same wheel, ball, drawing and sound.
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
-- The shared part: `packages/wheels`.
+- The shared part: `packages/wheels`. The game: `games/roulette`.
 
 ## Where it stands
 
-| Step               | State                                                  |
-| ------------------ | ------------------------------------------------------ |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/5f63wo73)     |
-| 2. The ball        | Built: `packages/wheels/src/roulette`                  |
-| 3. Grey wheel      | [To play](https://artifact.wijma.cloud/page/wgiucboh)  |
-| 4. Standalone game | Not started: it waits for the answers on the questions |
-| 5. Crime or Die    | When the owner is happy with the standalone game       |
+| Step               | State                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------- |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/5f63wo73)                                 |
+| 2. The ball        | Built: `packages/wheels/src/roulette`                                              |
+| 3. Grey wheel      | [Played](https://artifact.wijma.cloud/page/wgiucboh). The owner loves the ball     |
+| 4. Standalone game | Built, with a preview. The owner plays it and says more                            |
+| 5. Crime or Die    | When the owner is happy with the standalone game                                   |
+
+## An evening
+
+- **Everybody bets at the same moment,** at a real table that fills the phone. 10 new chips for every
+  spin: play them, because you cannot keep them.
+- **When all are ready the wheel spins.** The camera goes up to the wheel, and closer to the ball when it
+  slows down. Back at the table the chips go where they belong.
+- **Then the four with the fewest points put their name on a number.** The ball in there brings them 20
+  points, whatever they bet on. At the tenth spin every pocket has a name.
+- **Who has the most after ten spins wins.** The last one counts three times.
+
+## Nobody can know the number too early
+
+- **It is drawn when nobody can bet any more** (`spins` in `games/roulette/src/game.ts`).
+- **From then on a view has it,** because every page needs it to show the same ball. Somebody who reads
+  the messages of the relay knows it some seconds early, and can do nothing with it.
+- **The page keeps it to itself** until the ball lies still (`play.ts`): no number, no light, no points and
+  no sound before that. A bug report does not have it either.
+- **How long a spin takes says nothing:** the round goes on at a time that only depends on the throw.
 
 ## The ball
 

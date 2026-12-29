@@ -84,7 +84,13 @@ export function createShape() {
     ring(
       line: readonly (readonly [number, number])[],
       skin: Skin,
-      { parts = 111, smooth = false, picture = [0, 1] as readonly [number, number] } = {},
+      {
+        parts = 111,
+        smooth = false,
+        picture = [0, 1] as readonly [number, number],
+        // Only this part of the round, as the blocks in the edge of a chip.
+        span = [0, PI * 2] as readonly [from: number, to: number],
+      } = {},
     ) {
       const ways = line.slice(1).map(([r, y], k) => {
         const [r0, y0] = line[k] as readonly [number, number];
@@ -98,7 +104,7 @@ export function createShape() {
         v: number,
       ) =>
         Array.from({ length: parts + 1 }, (_, k) => {
-          const a = (k / parts) * PI * 2;
+          const a = span[0] + (k / parts) * (span[1] - span[0]);
           const [c, s] = [cos(a), sin(a)];
           return {
             at: [r * c, y, r * s] as Three,

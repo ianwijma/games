@@ -13,6 +13,35 @@ export function moved(camera: Camera, x: number, z: number): Camera {
   };
 }
 
+/** Something to look at: `show` are points around `at`, and all of them have to be in the picture. */
+export interface Shot {
+  /** How far the camera looks down, in degrees: 90 is straight from above. */
+  tilt: number;
+  at: Point;
+  show: readonly Point[];
+}
+/** On the way from one to the other, for a part of it. They need as many points as each other. */
+export function between(a: Shot, b: Shot, part: number): Shot {
+  const mix = (p: number, q: number) => p + (q - p) * part;
+  const point = (p: Point, q: Point): Point => [mix(p[0], q[0]), mix(p[1], q[1]), mix(p[2], q[2])];
+  return {
+    tilt: mix(a.tilt, b.tilt),
+    at: point(a.at, b.at),
+    show: a.show.map((p, k) => point(p, b.show[k] ?? p)),
+  };
+}
+/** The camera that sees all of a shot, as close as it can. `wide`: how wide it sees, as in the look. */
+export const cameraOf = (
+  { tilt, at: [x, y, z], show }: Shot,
+  wide: number,
+  screen: Screen,
+): Camera =>
+  moved(
+    fitCamera({ tilt, wide, show: show.map(([a, b, c]): Point => [a, b + y, c]) }, screen),
+    x,
+    z,
+  );
+
 /**
  * So much closer than `view` (1 is as it is, 2 is twice as big), with this point where the middle was. It
  * never comes further down or up: only closer.
