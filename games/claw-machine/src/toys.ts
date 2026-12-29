@@ -28,14 +28,6 @@ export const OFTEN: Record<Rarity, number> = { common: 10, rare: 4, gold: 1 };
 
 const GOLD: Dress = { main: "#e9ae34", light: "#f7d683", extra: "#c98a1c", cloth: "gold" };
 
-/** Gold is heavier and smoother, so the claw loses it sooner. That is all that makes it hard to win. */
-const inGold = ({ shape }: Animal): ToyShape => ({
-  ...shape,
-  weight: shape.weight * 1.35,
-  grip: Math.min(shape.grip, 0.42),
-  rolls: Math.min(shape.rolls, 0.05),
-});
-
 const three = (
   animal: Animal,
   [common, dress]: readonly [string, Dress],
@@ -44,7 +36,8 @@ const three = (
 ): ToyKind[] => [
   { name: common, rarity: "common", shape: animal.shape, look: animal.look(dress) },
   { name: rare, rarity: "rare", shape: animal.shape, look: animal.look(other) },
-  { name: gold, rarity: "gold", shape: inGold(animal), look: animal.look(GOLD) },
+  // As easy to hold as the others: the claw does not care. There are only few of them.
+  { name: gold, rarity: "gold", shape: animal.shape, look: animal.look(GOLD) },
 ];
 
 /** A game that is saved knows a toy by its place in this list: a new one goes at the end. */
