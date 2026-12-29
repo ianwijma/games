@@ -1,11 +1,14 @@
-//! The coin pusher itself: a table, a moving shelf, a back wall, side walls with a gap, and a tray.
+//! The coin pusher itself: a table, a moving shelf, a back wall, and side walls with a gap. Everything
+//! else is a part that a game asks for (`parts/`).
 //!
 //! It knows no rules and no money. Every piece carries a number of the game (`tag`), and the machine
 //! only says what happened to it.
 
-use std::collections::VecDeque;
-
 use crate::math::*;
+use crate::parts::dispensers::Dispensers;
+use crate::parts::pins::Pins;
+use crate::parts::tray::{self, Tray};
+use crate::parts::{Kit, Led, Prize};
 use crate::world::*;
 
 // The pieces. `WORLD` has numbers that belong to this size of chip: see `pairs.rs`.
@@ -34,16 +37,8 @@ pub const STROKE: f32 = 2.6;
 pub const ROUND: u32 = 240;
 const DT: f32 = 1.0 / 60.0;
 
-/// The tray in front, where you see what you won: its floor, and how far it goes to the front.
-pub const TRAY_FLOOR: f32 = -9.0;
-pub const TRAY_DEEP: f32 = 12.0;
-/// How thick the walls of the tray are.
-pub const TRAY_WALL: f32 = 0.6;
-/// Its floor is this block: after the table, the shelf, the back wall and the two side walls.
-#[cfg(target_arch = "wasm32")]
-pub(crate) const TRAY_BLOCK: u32 = 5;
-/// The tray shows the last ones. Older ones are taken out from under them.
-const TRAY_HOLDS: usize = 110;
+/// Without pins a chip falls straight out of the slot: from so high, and so far in front of the back.
+pub const SLOT: (f32, f32) = (11.0, 3.0);
 
 /// Under this height a piece has left the table, and nothing can bring it back.
 const FELL: f32 = -5.0;
@@ -55,6 +50,9 @@ const STUCK: u8 = 90;
 /// Where a piece is.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Place {
+    /// On its way to the table: between the pins, or on the slide of a dispenser.
+    Pins,
+    Slide,
     Table,
     /// Over the front, in the tray (or on its way down).
     Tray,
@@ -64,10 +62,15 @@ pub enum Place {
     Empty,
 }
 
+/// What a piece is: a chip, a card, or from here on the prizes of the kit.
+pub const A_CHIP: u8 = 0;
+pub const A_CARD: u8 = 1;
+pub const A_PRIZE: u8 = 2;
+
 #[derive(Clone, Copy)]
 pub struct Piece {
     pub place: Place,
-    pub card: bool,
+    pub kind: u8,
     /// Whatever the game wants to know it by: a value, a picture. The machine never looks at it.
     pub tag: u16,
     /// Counts up with every piece: a place can be used again, this number never.
@@ -83,6 +86,8 @@ pub enum What {
     Side = 1,
     /// Taken off the table to make room for a tower.
     Taken = 2,
+    /// Through the pins, and from here on its way to the shelf. It has not left the table.
+    Through = 3,
 }
 
 #[derive(Clone, Copy)]
@@ -127,8 +132,11 @@ pub struct Machine {
     /// Pictures since the shelf began its round, under `ROUND`.
     pub(crate) tick: u32,
     pub(crate) size: f32,
-    /// Those in the tray, the oldest first.
-    pub(crate) tray: Option<VecDeque<u32>>,
+    // The parts this one has: see `Kit`.
+    pub tray: Option<Tray>,
+    pub pins: Option<Pins>,
+    pub dispensers: Option<Dispensers>,
+    pub prizes: Vec<Prize>,
     pub shelf: usize,
     /// Where the front of the shelf is.
     pub shelf_z: f32,
@@ -153,7 +161,7 @@ impl Machine {
     /// A little faster from 2,500 chips on. A thin stack of 40 chips falls on it.
     pub const LIGHTER: Steps = Steps { looks: 2, subs: 12 };
 
-    pub fn new(steps: Steps, size: f32, tray: bool) -> Machine {
+    pub fn new(steps: Steps, size: f32, kit: &Kit) -> Machine {
         let mut world = World::new(steps);
         let mut block = |c: V3, h: V3, driven: bool| {
             world.blocks.push(Block { c, h, v: V3::ZERO, mu: MU_DECK, driven });
@@ -175,18 +183,7 @@ impl Machine {
         for s in [-1.0, 1.0] {
             block(v3(s * (half_w + 2.0), 10.0, (wall_end + far) * 0.5), v3(2.0, 14.0, (wall_end - far) * 0.5), false);
         }
-        if tray {
-            let (deep, wall, foot) = (TRAY_DEEP * 0.5, TRAY_WALL * 0.5, TRAY_FLOOR - 4.0);
-            // Its floor, and a back that goes on where the front of the table ends.
-            block(v3(0.0, TRAY_FLOOR - 2.0, front + deep), v3(half_w + 2.0, 2.0, deep + 2.0), false);
-            block(v3(0.0, (foot - 2.0) * 0.5, front - 1.0), v3(half_w, (-2.0 - foot) * 0.5, 1.0), false);
-            // The board you look over. Lower than the table, so a card can never lie across.
-            block(v3(0.0, (foot - 1.5) * 0.5, front + TRAY_DEEP + 1.0), v3(half_w + 2.0, (-1.5 - foot) * 0.5, 1.0), false);
-            // What falls at the side cannot roll into the tray.
-            for s in [-1.0, 1.0] {
-                block(v3(s * (half_w + wall), (foot - 2.5) * 0.5, front + deep), v3(wall, (-2.5 - foot) * 0.5, deep), false);
-            }
-        }
+        let tray = kit.tray.then(|| Tray::new(&mut world, half_w, front));
         Machine {
             world,
             pieces: vec![],
@@ -199,7 +196,10 @@ impl Machine {
             serial: 0,
             tick: 0,
             size,
-            tray: tray.then(VecDeque::new),
+            tray,
+            pins: (kit.pins > 0).then(|| Pins::new(half_w, back, kit.pins)),
+            dispensers: (kit.dispensers != [false; 2]).then(|| Dispensers::new(kit.dispensers, half_w)),
+            prizes: kit.prizes.clone(),
             shelf,
             shelf_z: REST,
             half_w,
@@ -213,9 +213,9 @@ impl Machine {
 
     // ------------------------------------------------------------ pieces
 
-    pub(crate) fn put(&mut self, i: usize, card: bool, tag: u16) -> usize {
+    fn put(&mut self, i: usize, kind: u8, tag: u16) -> usize {
         self.serial += 1;
-        let piece = Piece { place: Place::Table, card, tag, serial: self.serial, under: 0 };
+        let piece = Piece { place: Place::Table, kind, tag, serial: self.serial, under: 0 };
         if i == self.pieces.len() {
             self.pieces.push(piece);
         } else {
@@ -225,11 +225,31 @@ impl Machine {
     }
     pub fn chip(&mut self, p: V3, q: Quat, tag: u16) -> usize {
         let i = add_chip(&mut self.world, p, q);
-        self.put(i, false, tag)
+        self.put(i, A_CHIP, tag)
     }
     pub fn card(&mut self, p: V3, q: Quat, tag: u16) -> usize {
         let i = add_card(&mut self.world, p, q);
-        self.put(i, true, tag)
+        self.put(i, A_CARD, tag)
+    }
+    /// Half the size of this kind of piece, lying flat. None when this machine does not have it.
+    pub fn half_size(&self, kind: u8) -> Option<V3> {
+        match kind {
+            A_CHIP => Some(v3(CHIP_R, CHIP_H, CHIP_R)),
+            A_CARD => Some(CARD),
+            _ => self.prizes.get((kind - A_PRIZE) as usize).map(|p| p.h),
+        }
+    }
+    /// A chip, a card or a prize. None when this machine does not have it.
+    pub fn any(&mut self, kind: u8, p: V3, q: Quat, tag: u16) -> Option<usize> {
+        match kind {
+            A_CHIP => Some(self.chip(p, q, tag)),
+            A_CARD => Some(self.card(p, q, tag)),
+            _ => {
+                let Prize { h, weight } = *self.prizes.get((kind - A_PRIZE) as usize)?;
+                let i = self.world.add_card(h, weight / (8.0 * h.x * h.y * h.z), MU_CARD, p, q);
+                Some(self.put(i, kind, tag))
+            }
+        }
     }
     pub fn pose(&self, i: usize) -> (V3, Quat) {
         (self.world.bodies[i].pos, self.world.bodies[i].q)
@@ -278,12 +298,68 @@ impl Machine {
         self.fill_where(&vec![0; n], |_, _| true);
     }
 
-    /// A chip through a slot above the shelf: it leaves on its edge and tips over.
+    /// A chip through the slot. Over the pins, a hair beside its place, so the same moment never gives
+    /// the same way down twice. Without pins it leaves on its edge and tips over.
     pub fn drop(&mut self, x: f32, tag: u16) -> usize {
-        let tilt = self.rng.range(1.1, 1.5);
-        let turn = self.rng.range(-0.5, 0.5);
-        let q = Quat::axis_angle(v3(0.0, 1.0, 0.0), turn).mul(Quat::axis_angle(v3(1.0, 0.0, 0.0), tilt));
-        self.chip(v3(x, 11.0, self.back + 3.0), q, tag)
+        let Some(pins) = &mut self.pins else {
+            let tilt = self.rng.range(1.1, 1.5);
+            let turn = self.rng.range(-0.5, 0.5);
+            let q = Quat::axis_angle(v3(0.0, 1.0, 0.0), turn).mul(Quat::axis_angle(v3(1.0, 0.0, 0.0), tilt));
+            return self.chip(v3(x, SLOT.0, self.back + SLOT.1), q, tag);
+        };
+        let x = x + self.rng.range(-0.1, 0.1);
+        // Its place is known before it is there: the next free one.
+        let (at, q) = (pins.enter(self.world.next() as u32, x), pins.flat());
+        let i = self.chip(at, q, tag);
+        self.led(i, Place::Pins);
+        i
+    }
+
+    /// Something out of the dispenser on this side (-1 left, 1 right). None when there is none, or when
+    /// this machine does not have such a piece.
+    pub fn dispense(&mut self, side: f32, kind: u8, face_down: bool, tag: u16) -> Option<usize> {
+        let h = self.half_size(kind)?;
+        let dispensers = self.dispensers.as_mut().filter(|d| d.has[(side > 0.0) as usize])?;
+        let at = dispensers.enter(self.world.next() as u32, side, h);
+        let mut q = Dispensers::turn(side);
+        // Which end of it is on top is a matter of luck.
+        if self.rng.next() < 0.5 {
+            q = q.mul(Quat { x: 0.0, y: 1.0, z: 0.0, w: 0.0 });
+        }
+        if face_down {
+            q = q.mul(Quat { x: 0.0, y: 0.0, z: 1.0, w: 0.0 });
+        }
+        let i = self.any(kind, at, q, tag)?;
+        self.led(i, Place::Slide);
+        Some(i)
+    }
+
+    /// A part leads this piece from now on: the world does not touch it.
+    pub(crate) fn led(&mut self, i: usize, place: Place) {
+        self.pieces[i].place = place;
+        self.world.lift(i);
+    }
+    /// The parts move what they lead, and let go of what is through.
+    fn lead(&mut self) {
+        let mut all: Vec<Led> = vec![];
+        if let Some(pins) = &mut self.pins {
+            pins.step(DT, &mut self.rng, &mut all, &mut self.world.knocks);
+        }
+        if let Some(dispensers) = &mut self.dispensers {
+            dispensers.step(DT, &mut self.rng, &mut all);
+        }
+        for Led { i, pos, v, w, free } in all {
+            let i = i as usize;
+            let q = self.world.bodies[i].q.spin(w * DT);
+            self.world.lead(i, pos, q, v, w);
+            if free {
+                self.world.let_go(i);
+                if self.pieces[i].place == Place::Pins {
+                    self.events.push(Event { what: What::Through, piece: self.pieces[i], at: pos });
+                }
+                self.pieces[i].place = Place::Table;
+            }
+        }
     }
 
     /// A card that is laid on the pile: it falls flat, a little askew, from just above.
@@ -315,7 +391,7 @@ impl Machine {
     pub fn tower_on_table(&mut self, x: f32, z: f32, layers: usize, tags: &[u16]) {
         for i in 0..self.pieces.len() {
             let p = self.pose(i).0;
-            let room = if self.pieces[i].card { 8.5 } else { 5.0 };
+            let room = if self.pieces[i].kind == A_CHIP { 5.0 } else { 8.5 };
             if self.pieces[i].place == Place::Table && p.z > self.shelf_z && (p.x - x).powi(2) + (p.z - z).powi(2) < room * room {
                 self.events.push(Event { what: What::Taken, piece: self.pieces[i], at: p });
                 self.take(i);
@@ -386,16 +462,14 @@ impl Machine {
             self.shelf_z = next;
         }
         self.world.frame(DT);
+        self.lead();
         for i in 0..self.pieces.len() {
-            if self.pieces[i].place != Place::Empty {
+            if matches!(self.pieces[i].place, Place::Table | Place::Tray | Place::Side) {
                 self.watch(i);
             }
         }
-        if let Some(tray) = &mut self.tray {
-            let old: Vec<u32> = tray.drain(..tray.len().saturating_sub(TRAY_HOLDS)).collect();
-            for i in old {
-                self.take(i as usize);
-            }
+        for i in self.tray.as_mut().map_or(vec![], Tray::old) {
+            self.take(i as usize);
         }
     }
 
@@ -422,7 +496,7 @@ impl Machine {
                 self.fell(i, if front { What::Front } else { What::Side }, p);
             }
         }
-        let kept = self.pieces[i].place == Place::Tray && self.tray.is_some() && p.y > TRAY_FLOOR - 1.0;
+        let kept = self.pieces[i].place == Place::Tray && self.tray.is_some() && p.y > tray::FLOOR - 1.0;
         if p.y < DEEP && self.pieces[i].place != Place::Table && !kept {
             self.forget(i);
         }
@@ -433,7 +507,7 @@ impl Machine {
             self.won += 1;
             self.pieces[i].place = Place::Tray;
             if let Some(tray) = &mut self.tray {
-                tray.push_back(i as u32);
+                tray.on.push_back(i as u32);
             }
         } else {
             self.lost += 1;
@@ -442,7 +516,7 @@ impl Machine {
     }
     fn forget(&mut self, i: usize) {
         if let Some(tray) = &mut self.tray {
-            tray.retain(|k| *k != i as u32);
+            tray.on.retain(|k| *k != i as u32);
         }
         self.take(i);
     }
@@ -451,11 +525,9 @@ impl Machine {
     pub fn serial_now(&self) -> u32 {
         self.serial
     }
-    pub fn has_tray(&self) -> bool {
-        self.tray.is_some()
-    }
+    /// Those on the pins and on a slide count: they are on their way.
     pub fn on_table(&self) -> usize {
-        self.pieces.iter().filter(|p| p.place == Place::Table).count()
+        self.pieces.iter().filter(|p| matches!(p.place, Place::Table | Place::Pins | Place::Slide)).count()
     }
 
     /// One number for the whole table: equal numbers mean equal down to the last bit.

@@ -3,6 +3,8 @@
  * shadows, light from everywhere that gets less in a pile, and the way a screen has colours.
  */
 
+import { LAMPS } from "./look";
+
 const HEAD = "#version 300 es\nprecision highp float;\nprecision highp int;\n";
 
 const LIGHT = `
@@ -100,7 +102,7 @@ void main() {}`;
 export const PART_VERTEX = `${HEAD}
 layout(location=0) in vec3 aAt;
 layout(location=1) in vec3 aNormal;
-layout(location=2) in vec3 aStuff;   // what it is made of, what moves it, which way the grain runs
+layout(location=2) in vec3 aStuff;   // what it is made of, what moves it, its grain or its lamp
 layout(location=3) in vec3 aColour;
 layout(location=4) in vec3 aDark;
 uniform mat4 uCamera;
@@ -120,6 +122,7 @@ void main() {
 export const PART_FRAGMENT = `${HEAD}
 in vec3 vAt, vLocal, vNormal;
 flat in vec3 vStuff, vColour, vDark;
+uniform float uLamps[${LAMPS}];
 out vec4 colour;
 ${LIGHT}
 float dice(vec2 p) {
@@ -154,6 +157,13 @@ void main() {
     float fine = noise(vec2(w.x * 0.9, (across.x * 1.1 + across.y) * 13.0));
     base = mix(vDark, vColour, clamp(line * 0.85 + fine * 0.45 - 0.1, 0.0, 1.0));
     shine = 0.05;
+  } else if (vStuff.x > 3.5) {
+    // A lamp: glass with a glow in it. It is brightest where you look straight into it.
+    float on = uLamps[int(vStuff.z)];
+    float in_ = max(dot(n, normalize(uEye - vAt)), 0.0);
+    vec3 glass = lit(vDark, vAt, n, 0.25);
+    colour = vec4(screen(mix(glass, vColour * (0.55 + 0.9 * in_ * in_), on)), 1.0);
+    return;
   } else {
     // Brass: what it mirrors is brighter above than below.
     vec3 r = reflect(normalize(vAt - uEye), n);

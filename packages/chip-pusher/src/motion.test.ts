@@ -52,10 +52,14 @@ describe("motion", () => {
     const motion = createMotion();
     const none = { serial: 4, pose: [0, 0, 0, 0, 0, 0, 0, -1] };
     const card = { serial: 5, pose: [1, 2, 3, 0, 0, 0, 51, 1] };
-    motion.keep(table([none, card, chip(6, 9)]));
-    const { chips, cards } = motion.between(1);
+    const prize = { serial: 7, pose: [4, 5, 6, 0, 0, 0, 8, 3] };
+    motion.keep(table([none, card, chip(6, 9), prize]));
+    const { chips, cards, prizes } = motion.between(1);
     expect([chips.count, cards.count]).toEqual([1, 1]);
     expect(at(cards.data, 0)).toEqual([1, 2, 3, 0, 0, 0, 1, 51]);
+    // The second kind of prize. The first was never there.
+    expect(prizes.map(({ count }) => count)).toEqual([0, 1]);
+    expect(at((prizes[1] as { data: Float32Array }).data, 0)[0]).toBe(4);
   });
 
   it("grows with the table", () => {

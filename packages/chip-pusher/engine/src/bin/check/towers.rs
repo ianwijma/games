@@ -4,6 +4,7 @@ use crate::rig::*;
 use crate::{said, Said};
 use chip_pusher::machine::*;
 use chip_pusher::math::*;
+use chip_pusher::parts::Kit;
 use chip_pusher::world::GRAVITY;
 
 const PER: usize = 6;
@@ -56,7 +57,7 @@ pub fn whole(lighter: bool) -> Said {
     for (how, most) in [(Build::Crooked, [35, 20]), (Build::Stacks, [35, 20]), (Build::Stairs, [55, 35]), (Build::Bricks, [55, 55])] {
         for count in 1..=4 {
             for layers in [20, most[lighter as usize]] {
-                let mut m = Machine::new(if lighter { Machine::LIGHTER } else { Machine::FULL }, 1.0, false);
+                let mut m = Machine::new(if lighter { Machine::LIGHTER } else { Machine::FULL }, 1.0, &Kit::default());
                 m.fill(300);
                 m.moving = false;
                 run(&mut m, 120);

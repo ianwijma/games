@@ -3,6 +3,7 @@
 
 pub mod machine;
 pub mod math;
+pub mod parts;
 pub mod save;
 pub mod simd;
 pub mod touch;

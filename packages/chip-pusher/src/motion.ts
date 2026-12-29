@@ -9,14 +9,23 @@ export interface Pieces {
   count: number;
 }
 
+/** Where everything is at one moment. */
+export interface Places {
+  chips: Pieces;
+  cards: Pieces;
+  /** In the order of the kit, as far as one of them was ever there. */
+  prizes: readonly Pieces[];
+  shelfZ: number;
+}
+
 export interface Motion {
   /** After every step of the table. */
   keep(table: Table): void;
   /** Where everything is, `part` (0 to 1) of the way from the step before to the last one. */
-  between(part: number): { chips: Pieces; cards: Pieces; shelfZ: number };
+  between(part: number): Places;
 }
 
-const grown = (old: Float32Array, size: number) => {
+export const grown = (old: Float32Array, size: number) => {
   if (old.length >= size) return old;
   const more = new Float32Array(Math.max(size, old.length * 2));
   more.set(old);
@@ -34,8 +43,14 @@ export function createMotion(): Motion {
   let places = 0;
   let shelfWas: number | null = null;
   let shelfIs = 0;
-  const chips: Pieces = { data: new Float32Array(1024 * PLACE), count: 0 };
-  const cards: Pieces = { data: new Float32Array(16 * PLACE), count: 0 };
+  /** By kind: the chips, the cards, and then the prizes. */
+  const kinds: Pieces[] = [];
+  const known = (kind: number) => {
+    while (kinds.length <= kind) {
+      kinds.push({ data: new Float32Array((kinds.length === 0 ? 1024 : 16) * PLACE), count: 0 });
+    }
+    return kinds[kind] as Pieces;
+  };
 
   return {
     keep(table) {
@@ -59,17 +74,15 @@ export function createMotion(): Motion {
       shelfIs = table.shelfZ;
     },
     between(part) {
-      chips.data = grown(chips.data, places * PLACE);
-      cards.data = grown(cards.data, places * PLACE);
-      chips.count = 0;
-      cards.count = 0;
+      for (const pieces of kinds) pieces.count = 0;
       const at = (from: Float32Array, i: number) => from[i] as number;
       for (let o = 0; o < places * POSE; o += POSE) {
         const kind = at(is, o + 7);
         if (kind === KIND.none) continue;
-        const into = kind === KIND.card ? cards : chips;
-        const out = into.data;
+        const into = known(kind);
         const p = into.count++ * PLACE;
+        into.data = grown(into.data, p + PLACE);
+        const out = into.data;
         for (let k = 0; k < 3; k++) {
           const a = at(was, o + k);
           out[p + k] = a + (at(is, o + k) - a) * part;
@@ -89,7 +102,12 @@ export function createMotion(): Motion {
         out[p + 6] = w * l;
         out[p + 7] = at(is, o + 6);
       }
-      return { chips, cards, shelfZ: (shelfWas ?? 0) + (shelfIs - (shelfWas ?? 0)) * part };
+      return {
+        chips: known(KIND.chip),
+        cards: known(KIND.card),
+        prizes: kinds.slice(KIND.prize),
+        shelfZ: (shelfWas ?? 0) + (shelfIs - (shelfWas ?? 0)) * part,
+      };
     },
   };
 }

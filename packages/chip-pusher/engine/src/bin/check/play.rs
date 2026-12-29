@@ -36,7 +36,7 @@ fn tables<T: Send>(count: u32, play: impl Fn(u32) -> T + Sync) -> Vec<T> {
 pub fn pays(aim: Aim) -> Said {
     const DROPS: usize = 600;
     let found = tables(4, |seed| {
-        let mut m = machine(seed + 1, 1.0, true);
+        let mut m = fitted(seed + 1, 1.0, &full());
         m.fill(700);
         run(&mut m, 120);
         let mut before = (0, 0);
@@ -69,9 +69,9 @@ pub fn pays(aim: Aim) -> Said {
 /// get rich by doing nothing.
 pub fn start() -> Said {
     let found = tables(6, |seed| {
-        let mut m = Machine::played(Machine::FULL, seed, &[0], &[0], true);
+        let mut m = Machine::played(Machine::FULL, &full(), seed, &[0], &[0]);
         let on = m.on_table();
-        let mut idle = Machine::played(Machine::FULL, seed, &[0], &[0], true);
+        let mut idle = Machine::played(Machine::FULL, &full(), seed, &[0], &[0]);
         run(&mut idle, 60 * 30);
         let mut first = 0;
         for k in 0..40 {
@@ -93,7 +93,7 @@ pub fn start() -> Said {
 
 /// A full machine: time per picture, with a chip every half second.
 pub fn speed(chips: usize, size: f32) -> Said {
-    let mut m = machine(0, size, true);
+    let mut m = fitted(0, size, &full());
     m.fill(chips);
     run(&mut m, 240);
     let mut t = vec![];
@@ -117,7 +117,7 @@ pub fn speed(chips: usize, size: f32) -> Said {
 /// play the same game.
 pub fn saves() -> Said {
     let found = tables(3, |seed| {
-        let mut m = machine(seed, 1.0, true);
+        let mut m = fitted(seed, 1.0, &full());
         m.fill(700);
         m.deal(3.0, 12.0, 0.3, true, 7);
         run(&mut m, 240);
@@ -130,13 +130,13 @@ pub fn saves() -> Said {
         m.moving = false;
         run(&mut m, 180);
         let bytes = m.save();
-        let mut a = Machine::load(&bytes, Machine::FULL).expect("it loads");
+        let mut a = Machine::load(&bytes, Machine::FULL, &full()).expect("it loads");
         let start: Vec<V3> = (0..a.pieces.len()).map(|i| a.pose(i).0).collect();
         run(&mut a, 90);
         let mut far: Vec<f32> = (0..start.len()).map(|i| (a.pose(i).0 - start[i]).len()).collect();
         far.sort_by(|a, b| a.total_cmp(b));
         let again = |_| {
-            let mut m = Machine::load(&bytes, Machine::FULL).expect("it loads");
+            let mut m = Machine::load(&bytes, Machine::FULL, &full()).expect("it loads");
             m.moving = true;
             for _ in 0..15 {
                 let x = Aim::Anywhere.at(&mut m.rng);
@@ -162,14 +162,14 @@ pub fn saves() -> Said {
 pub fn places() -> Said {
     const DROPS: usize = 500;
     let found = tables(2, |_| {
-        let mut m = machine(5, 1.0, true);
+        let mut m = fitted(5, 1.0, &full());
         m.fill(500);
         let mut told = 0;
         for k in 0..DROPS {
             m.drop(13.0 * libm::sinf(k as f32 * 0.6), (k % 5) as u16);
             for _ in 0..8 {
                 m.frame();
-                told += m.events.len();
+                told += m.events.iter().filter(|e| e.what != What::Through).count();
             }
         }
         (m.hash(), m.pieces.len(), told, m.on_table(), (m.won + m.lost) as usize)

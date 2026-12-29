@@ -14,12 +14,13 @@ export interface Tones {
   tick: readonly [loud: number, seconds: number, dull: number];
 }
 
-/** How the pieces of a game sound when they hit each other, a floor of the machine or a wall. */
+/** How the pieces of a game sound when they hit each other, a floor of the machine, a wall or a pin. */
 export interface Voice {
   piece: Tones;
   floor: Tones;
   wall: Tones;
   card: Tones;
+  pin: Tones;
 }
 
 const FELT: Tones = {
@@ -38,6 +39,16 @@ const WOOD: Tones = {
   tick: [0.3, 0.006, 0.5],
 };
 const CARD: Tones = { tones: [[260, 0.12, 0.02]], tick: [0.6, 0.035, 0.45] };
+/** Thin steel in a wooden board: a small, clear tink. */
+const PIN: Tones = {
+  tones: [
+    [2870, 0.4, 0.05],
+    [4690, 0.24, 0.03],
+    [7350, 0.12, 0.016],
+    [540, 0.16, 0.02],
+  ],
+  tick: [0.2, 0.002, 0.3],
+};
 
 /** Casino chips: a dry click. */
 export const CLAY: Voice = {
@@ -53,6 +64,7 @@ export const CLAY: Voice = {
   floor: FELT,
   wall: WOOD,
   card: CARD,
+  pin: PIN,
 };
 
 /** Metal coins: they ring. */
@@ -69,6 +81,7 @@ export const COINS: Voice = {
   floor: { tones: [[2900, 0.12, 0.03], ...FELT.tones], tick: [0.3, 0.006, 0.5] },
   wall: { tones: [[3300, 0.16, 0.04], ...WOOD.tones], tick: [0.3, 0.004, 0.3] },
   card: CARD,
+  pin: PIN,
 };
 
 /** A hit as samples, from -1 to 1. `pitch` 1 is as written. The same `seed` gives the same tick. */
@@ -194,6 +207,7 @@ export function createSound(
       floor: bake(voice.floor),
       wall: bake(voice.wall),
       card: bake(voice.card),
+      pin: bake(voice.pin),
     };
     return { ctx, out, made };
   };

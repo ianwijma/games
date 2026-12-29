@@ -18,7 +18,8 @@ You need rustup (it gets the version in `rust-toolchain.toml` by itself) and
 | ------------ | ------------------------------------------------------------------- |
 | `world/`     | The engine: pairs, contacts, small steps, rest. Start with `mod.rs` |
 | `touch.rs`   | Where do two flat things touch?                                     |
-| `machine.rs` | The table, the shelf, the tray, towers, and what fell               |
+| `machine.rs` | The table, the shelf, the slot, towers, and what fell               |
+| `parts/`     | What a game can add: tray, pins, dispensers. `mod.rs` says how      |
 | `save.rs`    | A table as bytes, and the table of a new game                       |
 | `web.rs`     | What the page sees. `src/engine.ts` is the other side               |
 | `bin/check/` | Holds it all against the real world                                 |
@@ -39,9 +40,12 @@ Centimetre, gram, second. y is up, z comes to the player. A chip is 24 mm wide,
 - **A resting chip wakes** on a push, on drag and before a hit, and takes along
   what lies on it. A tower rests and wakes as a whole (`tie`). When a chip may rest
   is `NOWHERE` in `world/settle.rs`: higher is a brake.
-- **Parts of the machine stand in each other** (the wall in the shelf, the shelf in
-  the table). A part that ends just above another one has a bottom side, and chips
-  get pushed under it.
+- **A part never changes `world/`.** The pins and the dispensers lead a piece over a way
+  of their own (`lift`, `lead`, `let_go`), and the tuned engine never sees it until it
+  is free. Only the pins bounce.
+- **The blocks of the machine stand in each other** (the wall in the shelf, the shelf in
+  the table). One that ends just above another one has a bottom side, and chips get
+  pushed under it.
 - **A change in what is saved** needs the next `VERSION` in `save.rs`, and
   `played` has to run again. Then every table that players saved starts over.
 - **A change in how a table plays** can change what it pays: run `check pays start`.
