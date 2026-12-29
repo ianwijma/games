@@ -287,6 +287,11 @@ About [the army](army.md). Built like this so that it can be played.
   both sides and wild land on one, unless a bus, a tram or a stop needs it. That is about five in most cities, and fifty in a wild one.
   One lane each way, 80% of the grip of asphalt, half the traffic of a street, no lamps. Why: you asked for dirt roads instead of
   avenues, and a chase should feel different there without being a gamble.
+- 253 MAP: Which [beach](map-generator.md#how-it-works) lies where (row 462), and what can you do there? **Proposed:** dunes at parks,
+  countryside and suburbs, fishing boats at the harbour side and poor areas, a wild beach at the countryside, the airport and industry.
+  A city with five beaches or more has every kind, also the cities you have already. Fences, nets and crab pots break. Huts, boats, big
+  logs and big stones stop a car. A car is slower in the dunes than on the beach. The boats on the sand are only there to look at. Why:
+  every coast looked the same, and a chase over the beach should have something in its way.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

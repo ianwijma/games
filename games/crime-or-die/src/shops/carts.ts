@@ -8,6 +8,7 @@ import {
   type City,
   type Finder,
   hash,
+  isOffBeach,
   measure,
   ROAD,
   SPOT,
@@ -387,6 +388,8 @@ export class Carts {
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
         if (at(4) > 0.5) continue;
         const sand = kind === SPOT.lifeguard || kind === SPOT.parasol;
+        // Nobody sells ice cream on a beach without people.
+        if (sand && isOffBeach(this.city, kind, at(0), at(1))) continue;
         const [dx, dy] = [at(2), at(3)];
         const off = sand ? 4.5 : 8;
         // Beside it, along the water.

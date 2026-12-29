@@ -5,7 +5,7 @@ owner says what gets built, and in which order.
 
 ## Being built
 
-**Beaches with dunes** (L10 of the [feedback](feedback.md#for-later), row 461): more kinds of beach than the one with towels.
+Nothing right now. The last one was [three new beaches](map-generator.md#how-it-works) (L10, row 462).
 
 ## Asked for, or on a list already
 

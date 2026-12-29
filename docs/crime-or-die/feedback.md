@@ -154,7 +154,7 @@ there yet.
 | L7  | Steal machines and supplies from building sites and factories, load them on a flatbed and sell them                              | built (question 238)   |
 | L8  | Sail away with a boat                                                                                                            | built (row 390)        |
 | L9  | Pick the lock of a hotel room without noise, and steal what is in it. Other buildings: bank, flats, offices, church              | built (question 236)   |
-| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | roads built, no dunes  |
+| L10 | More kinds of beach with dunes, and dirt roads instead of avenues through wild land                                              | built (252 and 253)    |
 | L11 | Highways with land and interchanges of their own, instead of a deck above a street. The code of 102 is still there, switched off | -                      |
 | L4  | More police downtown, and heat that comes sooner and rises faster there. It balances the money you make in the crowd             | built (question 235)   |
 
@@ -379,3 +379,4 @@ While playing pull requests 112 to 116. The words are those of the owner, made s
 | 285 | done  | P115. When you move the cursor of a gun over a store, so that you are shooting inside of it, it should show you inside the store                                                                               |
 | 286 | done  | P116. A feedback button in the core, for every game, on a server of its own and not the relay. Soap Tank is the example: private repository, screenshot, version, preview or not, the save when it fits        |
 | 287 | done  | P117. When you add the games to the Home Screen on iOS, the icon is missing                                                                                                                                    |
+| 288 | next  | P118. Beside the 3D coin pusher the other casino games look bleak. All of them have to be of its quality. First a quick round: own sounds, a win you can see, a bigger picture (rows 463 and 464)              |
