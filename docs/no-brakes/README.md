@@ -22,6 +22,7 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 | Part          | What it does                                                                                                           |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | A tap         | Left or right half of the screen: one lane. Two taps are two lanes. On a keyboard the arrows, or A and D               |
+| A swipe       | One lane that way, wherever it begins. The game learns whether you tap or swipe, so a tap does not have to wait        |
 | Speed         | 193 km/h at the start, about 290 after a minute, and it never stops growing                                            |
 | A near miss   | Out of the way with less than 0.45 seconds left. You go faster, and every metre counts up to five times                |
 | A scrape      | You lose speed and the police is on your bumper for 8 seconds. Another bump in that time ends it                       |

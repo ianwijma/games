@@ -53,6 +53,9 @@ sound.play(drive, told, true);
 ## Good to know
 
 - **A drive is plain JSON.** Copy it, keep it, or play it again from its seed and the taps.
+- **`createFingers` tells taps from swipes.** A swipe to the right may begin on the left half, where a tap
+  means left. It learns what somebody does: who taps never waits, and who swipes never goes the wrong way
+  first. When it guessed wrong it makes that good within the same swipe. Keep the `habit` for the next time.
 - **The road never looks at how somebody drives.** So a seed is a road, and the road of a day is a seed.
 - **It is always fair, and a test proves it.** `everybody.ts` drives a road with everybody who could, all at
   once. As long as one of them has touched nothing there is a way. Change something in `course.ts`, and run

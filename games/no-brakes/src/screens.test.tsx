@@ -101,16 +101,31 @@ describe("your hands", () => {
     key(" ");
     expect(play.drive).not.toHaveBeenCalled();
   });
-  it("tap a half of the screen, at the moment that the finger comes down", () => {
-    show(hudOf({ mode: "drive", panel: false }));
+  /** A finger at these places, one after the other, that goes up at the end. */
+  const finger = (...places: number[]) => {
     const area = place.querySelector(".nb-hands") as HTMLElement;
     area.getBoundingClientRect = () => ({ left: 0, width: 400 }) as DOMRect;
-    for (const x of [40, 390]) {
+    const send = (name: string, clientX: number) =>
       act(() => {
-        area.dispatchEvent(new MouseEvent("pointerdown", { clientX: x, bubbles: true }));
+        area.dispatchEvent(new MouseEvent(name, { clientX, bubbles: true }));
       });
-    }
+    for (const [k, x] of places.entries()) send(k === 0 ? "pointerdown" : "pointermove", x);
+    send("pointerup", places.at(-1) ?? 0);
+  };
+  it("tap a half of the screen", () => {
+    localStorage.clear();
+    show(hudOf({ mode: "drive", panel: false }));
+    finger(40);
+    finger(390);
     expect(play.tap.mock.calls).toEqual([[-1], [1]]);
+  });
+  it("swipe, also from the other half, and it is remembered for the next time", () => {
+    localStorage.clear();
+    show(hudOf({ mode: "drive", panel: false }));
+    finger(60, 90, 160);
+    finger(350, 320, 260);
+    expect(play.tap.mock.calls).toEqual([[1], [-1]]);
+    expect(localStorage.getItem("games:no-brakes:hands")).toBe("swipe");
   });
   it("go again with space or a tap on the road, and never steer then", () => {
     show(hudOf({ mode: "over", panel: false }));

@@ -33,4 +33,5 @@ export {
   tap,
   timesOf,
 } from "./drive";
+export { createFingers, type Fingers, type Habit, type Side } from "./fingers";
 export { createRoadSound, gearAt, type RoadSound, roadSoundOn, type Tune } from "./sound";

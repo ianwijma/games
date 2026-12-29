@@ -1,3 +1,4 @@
+import type { Habit } from "@games/road";
 import { type Best, type Game, id, newGame } from "./game";
 import { GOALS } from "./goals";
 import { carOf, streetOf } from "./prizes";
@@ -57,6 +58,24 @@ export function readSave(from: Area | null = area()): Game {
 export function writeSave(game: Game, to: Area | null = area()) {
   try {
     to?.setItem(SAVE_KEY, JSON.stringify({ version: VERSION, game }));
+  } catch {
+    // Not kept.
+  }
+}
+
+/** Whether somebody taps or swipes, so the first one of the next time is right at once. */
+const HABIT_KEY = `${SAVE_KEY}:hands`;
+export function readHabit(from: Area | null = area()): Habit {
+  try {
+    const kept = from?.getItem(HABIT_KEY);
+    return kept === "tap" || kept === "swipe" ? kept : null;
+  } catch {
+    return null;
+  }
+}
+export function writeHabit(habit: Habit, to: Area | null = area()) {
+  try {
+    if (habit) to?.setItem(HABIT_KEY, habit);
   } catch {
     // Not kept.
   }

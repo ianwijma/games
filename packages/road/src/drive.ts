@@ -100,9 +100,11 @@ function fill(drive: Drive) {
   while (drive.next < drive.u + AHEAD) addRow(drive);
 }
 
-/** One lane aside. */
-export function tap(drive: Drive, by: -1 | 1) {
-  drive.lane = Math.max(0, Math.min(LANES - 1, drive.lane + by));
+/** One lane aside. False: there is no lane there. */
+export function tap(drive: Drive, by: -1 | 1): boolean {
+  const was = drive.lane;
+  drive.lane = Math.max(0, Math.min(LANES - 1, was + by));
+  return drive.lane !== was;
 }
 
 /** A driver who wants to be in another lane: first the blinker, then the car. */

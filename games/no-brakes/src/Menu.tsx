@@ -56,7 +56,7 @@ export function Menu({
           ) : (
             <ul>
               <li>
-                <b>Tap left or right:</b> one lane. Keys work too: the arrows, or A and D
+                <b>Tap left or right, or swipe:</b> one lane. Keys work too: the arrows, or A and D
               </li>
               <li>
                 <b>Wait with it.</b> The later you go out of the way, the faster you are and the

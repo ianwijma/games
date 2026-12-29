@@ -1,12 +1,16 @@
 "use client";
+import { createFingers } from "@games/road";
 import { useEffect, useRef, useState } from "react";
 import type { Hud, Play } from "./play";
+import { readHabit, writeHabit } from "./store";
 
 const KEYS: Record<string, -1 | 1> = { ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1 };
 /** Drives in which the two halves still say what they are for. */
 const LEARNS = 2;
+/** So close to the side of the screen (px) a phone takes a swipe for itself. */
+const EDGE = 30;
 
-/** Everything you do while you drive: tap the left or the right half, or press a key. */
+/** Everything you do while you drive: tap a half of the screen, swipe, or press a key. */
 export function Hands({
   play,
   hud,
@@ -29,17 +33,34 @@ export function Hands({
     const el = area.current;
     if (!el) return;
     const go = (side: -1 | 1) => {
-      play.tap(side);
       setFound((all) => (all.includes(side) ? all : [...all, side]));
+      return play.tap(side);
     };
-    // On the way down, not on the way up: every part of a second counts here.
+    const fingers = createFingers({ go, habit: readHabit(), learned: writeHabit });
     const down = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       if (now.current.mode === "drive") {
         const { left, width } = el.getBoundingClientRect();
-        go(e.clientX < left + width / 2 ? -1 : 1);
+        const half = e.clientX < left + width / 2 ? -1 : 1;
+        fingers.down(e.pointerId, e.clientX, half, e.pointerType === "mouse");
+        try {
+          // A swipe may end over the button to rest, or outside of the page.
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          // It is gone already: a very short tap. That one counts all the same.
+        }
       } else if (now.current.mode === "over") play.drive();
+    };
+    const move = (e: PointerEvent) => fingers.move(e.pointerId, e.clientX);
+    const up = (e: PointerEvent) => fingers.up(e.pointerId);
+    const cancel = (e: PointerEvent) => fingers.cancel(e.pointerId);
+    // On an iPhone a swipe from the edge of the screen goes back to the last page, unless this says no.
+    const edge = (e: TouchEvent) => {
+      const x = e.touches[0]?.clientX ?? 0;
+      if (now.current.mode === "drive" && (x < EDGE || x > window.innerWidth - EDGE)) {
+        e.preventDefault();
+      }
     };
     const key = (e: KeyboardEvent) => {
       // A dialog is open, or somebody writes feedback.
@@ -62,10 +83,18 @@ export function Hands({
     };
     const none = (e: Event) => e.preventDefault();
     el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("touchstart", edge, { passive: false });
     el.addEventListener("contextmenu", none);
     window.addEventListener("keydown", key);
     return () => {
       el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", cancel);
+      el.removeEventListener("touchstart", edge);
       el.removeEventListener("contextmenu", none);
       window.removeEventListener("keydown", key);
     };
@@ -91,7 +120,7 @@ export function Hands({
                 strokeLinejoin="round"
               />
             </svg>
-            <b>Tap</b>
+            <b>Tap or swipe</b>
           </div>
         ))}
     </div>

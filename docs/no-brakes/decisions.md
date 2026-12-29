@@ -21,3 +21,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 12  | GAME | It is for one player, for good. No friends, no room.                                                                                                                                          | 2026-12-30 |
 | 13  | GAME | A near miss gives both: more speed, and every metre counts more.                                                                                                                              | 2026-12-30 |
 | 14  | GAME | It goes as fast as "wild" in the grey test, "so it's a quick game".                                                                                                                           | 2026-12-30 |
+| 15  | GAME | Swiping works too, next to tapping. Adds to 7.                                                                                                                                                | 2026-12-30 |

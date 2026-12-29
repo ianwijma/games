@@ -75,8 +75,8 @@ export interface Play {
   watch(listener: () => void): () => void;
   onMoment(listener: (moment: Moment) => void): () => void;
   onWord(listener: (word: Word) => void): () => void;
-  /** One lane to the left or the right. */
-  tap(side: -1 | 1): void;
+  /** One lane to the left or the right. False: there is no lane there, or nobody drives. */
+  tap(side: -1 | 1): boolean;
   /** A new drive. Without a trip: on the same road as the last one. */
   drive(trip?: "today" | "own"): void;
   rest(): void;
@@ -292,9 +292,7 @@ export function startPlay(box: HTMLElement): Play {
       words.add(listener);
       return () => words.delete(listener);
     },
-    tap(side) {
-      if (mode === "drive") tap(drive, side);
-    },
+    tap: (side) => mode === "drive" && tap(drive, side),
     drive(which) {
       if (mode === "drive" || mode === "rest") return;
       if (mode === "over" && performance.now() - ended < TOO_SOON) return;
