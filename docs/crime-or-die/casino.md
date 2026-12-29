@@ -17,7 +17,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack): that is a fair game (row 480). The others become fair too, each when it gets its own turn (row 481).
+[blackjack](#blackjack): that is a fair game (row 487). The others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -76,7 +76,7 @@ A quick round over all games of a casino and an arcade (feedback 288, row 464), 
 
 ## Blackjack
 
-The [game on the site](../blackjack/README.md), at a table of this casino (row 480): the same rules, the same cards that bend and the
+The [game on the site](../blackjack/README.md), at a table of this casino (row 487): the same rules, the same cards that bend and the
 same dealer who takes their time, but in big pixels.
 
 - **Everybody plays against the dealer,** not against each other. When the dealer goes over 21, the whole table wins.
