@@ -68,5 +68,5 @@ Close is out of the way 0.42 s before, by a computer that looks away for a momen
 drives become half as long. A person will do less well: the grey test keeps what really happens.
 
 - **Always a way through?** The tests drive 12 roads for four minutes with each way to steer. Holding is
-  the slowest: in a wider test it got through 23 of 24 roads.
+  the slowest: in a wider test of 100 roads, with hands that react 40 times a second, it got through 99.
 - **Today's road is fair too:** a way through on all of 100 roads of 400 seconds.

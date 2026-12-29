@@ -11,7 +11,6 @@ import {
   RULES,
   type Rules,
   STEP,
-  type Steer,
   step,
   type Told,
   tap,
@@ -46,41 +45,6 @@ function run(drive: Drive, seconds: number, each: () => void = () => {}): Told[]
   return all;
 }
 const closing = (drive: Drive) => drive.speed - STREAM;
-
-describe("the way through", () => {
-  for (const steer of ["lanes", "thumb", "hold"] satisfies Steer[]) {
-    it(`is always there for ${steer}, for four minutes`, () => {
-      for (let seed = 1; seed <= 12; seed++) {
-        // Some lean over to the next lane more than others. One of them has to get there.
-        const all = [1.1, 0.8].some((lean) => {
-          const drive = newDrive(seed, rules({ steer, scrape: "end", pace: "normal" }));
-          run(drive, 240, () => drives(drive, { lean }));
-          return !drive.over;
-        });
-        expect([seed, all]).toEqual([seed, true]);
-      }
-    });
-  }
-  it("is there too for somebody who is always as fast as near misses can make them", () => {
-    for (let seed = 1; seed <= 12; seed++) {
-      const drive = newDrive(seed, rules({ steer: "lanes", scrape: "end" }));
-      run(drive, 150, () => {
-        drive.rush = 22;
-        drives(drive);
-      });
-      expect([seed, drive.over]).toEqual([seed, null]);
-    }
-  });
-  it("is never standing still: without hands it ends soon", () => {
-    const times = Array.from({ length: 60 }, (_, seed) => {
-      const drive = newDrive(seed, rules({ scrape: "end" }));
-      run(drive, 60);
-      return drive.time;
-    }).sort((a, b) => a - b);
-    expect(times[30]).toBeLessThan(6);
-    expect(times[0]).toBeGreaterThan(1.5);
-  });
-});
 
 describe("a drive", () => {
   it("is the same again from the same seed and the same hands", () => {

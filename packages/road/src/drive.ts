@@ -147,7 +147,7 @@ export function hold(drive: Drive, side: number) {
 /** How hard the car goes to where it has to be, and the most metres a second that it goes aside. */
 const PULLS = { lanes: [21, 30], thumb: [19, 21] } as const;
 /** Holding: metres a second aside, what the speed adds to that, and in how many seconds it is there. */
-const [HOLD_SIDE, HOLD_MORE, HOLD_IN] = [8, 0.075, 0.075] as const;
+const [HOLD_SIDE, HOLD_MORE, HOLD_IN] = [8.5, 0.1, 0.06] as const;
 
 function aside(drive: Drive) {
   const { steer } = drive.rules;
