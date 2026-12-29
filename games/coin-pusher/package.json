@@ -17,6 +17,7 @@
   "dependencies": {
     "@games/chip-pusher": "*",
     "@games/react": "*",
+    "@games/stage": "*",
     "react": "19.3.1"
   },
   "devDependencies": {

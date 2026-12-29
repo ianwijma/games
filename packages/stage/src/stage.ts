@@ -13,6 +13,7 @@ import {
 } from "./look";
 import { finish, painted } from "./paint";
 import {
+  GLASS_FRAGMENT,
   PART_FRAGMENT,
   PART_VERTEX,
   PIXEL_FRAGMENT,
@@ -69,7 +70,7 @@ export interface Stage<Scene extends Moment> {
 }
 
 const SHADE = 2048;
-const KINDS = { plain: 0, felt: 1, wood: 2, metal: 3, lamp: 4 } as const;
+const KINDS = { plain: 0, felt: 1, wood: 2, metal: 3, lamp: 4, glass: 5 } as const;
 const GRAIN = { x: 0, y: 1, z: 2 } as const;
 
 /**
@@ -190,7 +191,17 @@ function build<Scene extends Moment>(
   const partShade = program(gl, PART_VERTEX, SHADE_FRAGMENT);
   const sign = program(gl, SIGN_VERTEX, SIGN_FRAGMENT);
   const pixel = look.pixels ? program(gl, PIXEL_VERTEX, PIXEL_FRAGMENT) : null;
-  const box = machine(gl, scenery.parts, mover);
+  const isGlass = ({ material }: Part) => material.kind === "glass";
+  const panes = scenery.parts.filter(isGlass);
+  const box = machine(
+    gl,
+    scenery.parts.filter((p) => !isGlass(p)),
+    mover,
+  );
+  const glass = panes.length > 0 && {
+    own: program(gl, PART_VERTEX, GLASS_FRAGMENT),
+    draw: machine(gl, panes, mover),
+  };
   const nothing = gl.createVertexArray();
 
   // ---- signs
@@ -282,6 +293,7 @@ function build<Scene extends Moment>(
       p.at("uGround"),
       light(look.light.ground).map((c) => c * look.light.around),
     );
+    gl.uniform1f(p.at("uSoft"), look.light.soft ?? 1);
     gl.uniform3fv(p.at("uEye"), camera.eye as unknown as number[]);
     gl.uniform1i(p.at("uShade"), 0);
   };
@@ -329,6 +341,16 @@ function build<Scene extends Moment>(
       gl.uniform1fv(part.at("uLamps"), lamps);
       box();
       things.draw((p) => sunny(p, camera));
+
+      if (glass) {
+        sunny(glass.own, camera);
+        gl.uniform3fv(glass.own.at("uMoves"), moves);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        glass.draw();
+        gl.depthMask(true);
+      }
 
       if (signs.size > 0) {
         sunny(sign, camera);

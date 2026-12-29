@@ -72,6 +72,11 @@ export interface Desk<Name extends string> {
    */
   hits(pick: (room: number) => readonly Heard<Name>[]): void;
   notes(notes: readonly Note[]): void;
+  /**
+   * One tone that goes on, such as a motor: call it in every picture with how high and how loud (0 to 1) it is
+   * now. It slides there, and at 0 it is silent.
+   */
+  hum(hz: number, loud: number): void;
   dispose(): void;
 }
 
@@ -94,6 +99,8 @@ export function createDesk<Name extends string>(options: {
   let turn = 0;
   /** When the hits of the last moment were, in seconds of the context. */
   let recent: number[] = [];
+  /** The tone that goes on. It is only made when somebody asks for it. */
+  let motor: { tones: OscillatorNode[]; gain: GainNode } | null = null;
 
   const attempt = <T>(run: () => T): T | undefined => {
     try {
@@ -188,8 +195,44 @@ export function createDesk<Name extends string>(options: {
         });
       }
     },
+    hum(hz, loud) {
+      const now = playing();
+      if (!now || (!motor && loud <= 0)) return;
+      const { ctx, out } = now;
+      attempt(() => {
+        if (!motor) {
+          const gain = ctx.createGain();
+          gain.gain.value = 0;
+          // Round tones only, and the sharp part of them cut off: a motor behind wood, not a buzz.
+          const soft = ctx.createBiquadFilter();
+          soft.type = "lowpass";
+          soft.frequency.value = 520;
+          const tones = [1, 2.01, 3.02].map((times, i) => {
+            const tone = ctx.createOscillator();
+            tone.type = "triangle";
+            tone.frequency.value = hz * times;
+            const own = ctx.createGain();
+            own.gain.value = [1, 0.45, 0.2][i] as number;
+            tone.connect(own).connect(soft);
+            tone.start();
+            return tone;
+          });
+          soft.connect(gain).connect(out);
+          motor = { tones, gain };
+        }
+        for (const [i, tone] of motor.tones.entries()) {
+          tone.frequency.setTargetAtTime(
+            hz * ([1, 2.01, 3.02][i] as number),
+            ctx.currentTime,
+            0.05,
+          );
+        }
+        motor.gain.gain.setTargetAtTime(Math.max(0, loud), ctx.currentTime, 0.04);
+      });
+    },
     dispose() {
       dead = true;
+      motor = null;
       const ctx = desk?.ctx;
       desk = null;
       if (ctx) attempt(() => ctx.close());
