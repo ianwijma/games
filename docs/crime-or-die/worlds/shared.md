@@ -24,7 +24,7 @@ Compared on 2026-12-29, with `develop` at `68ed961`.
 
 ## Bring PR 53 up to date
 
-Decided by the owner on 2026-12-29 (row 467), as work for a thread of its own. This is what we found when trying the merge
+Decided by the owner on 2026-12-29 (row 477), as work for a thread of its own. This is what we found when trying the merge
 without keeping it.
 
 **The size of it**
@@ -64,8 +64,8 @@ without keeping it.
 - **`clipper-lib` 6.4.2** is a new dependency. It was compared in Node and Chromium, not yet in Firefox and Safari.
 - **CI on the branch is red** because of the formatter: two errors, one of them the layout of `map-from-sketch.md`. This folder
   replaces that page, so delete it there.
-- **Two sets of rows and questions.** Rows 173 to 176 and questions 136 and 140 to 142 of the branch are rows 462 to 465 and
-  questions 253 to 256 here. Drop the changes of the branch in those files.
+- **Two sets of rows and questions.** Rows 173 to 176 and questions 136 and 140 to 142 of the branch are rows 472 to 475 and
+  questions 263 to 266 here. Drop the changes of the branch in those files.
 
 **Good to check after every step**
 
@@ -141,7 +141,7 @@ All in `src/sketch/shape-land.ts`. The order matters.
 - Only roads are closed. On foot or over grass nothing shows that you cannot go on.
 
 Ideas, not built: fog that gets thicker, simple houses behind the edge, mountains or woods around it, a tunnel or toll gate for
-highways, or everything outside under water. Our advice is fog first (question 256).
+highways, or everything outside under water. Our advice is fog first (question 266).
 
 ## Weather, landmarks and driving
 

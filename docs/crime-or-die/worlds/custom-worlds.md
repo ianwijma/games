@@ -118,7 +118,7 @@ What we have already, and what to mind:
 - The study has blocks, road widths, zones per region and a grid of zones for each world. It is the place to begin a
   drawing.
 
-How close a recreated world may come to the original is question 257. Today row 47 and the rules of the repo say: inspired by,
+How close a recreated world may come to the original is question 267. Today row 47 and the rules of the repo say: inspired by,
 with no copied places, names or exact content. The owner settles that in the thread that picks this up.
 
 ## What is missing before you can play on a drawn map
