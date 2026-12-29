@@ -20,10 +20,24 @@ export interface Limb {
   r: number;
 }
 
+/** Something with flat sides and round edges. */
+export interface Block {
+  /** The middle of it. */
+  at: Point;
+  /** How wide, high and deep it is, with its edges. */
+  size: Point;
+  /** How round its edges are: at least 0.4, and at most half of the thinnest side. */
+  r: number;
+  /** How far it leans to the left, in radians, as the player sees it. */
+  lean?: number;
+}
+
 /** What one kind of toy is made of. The middle of it is about 0, 0, 0, and it looks at the player. */
 export interface ToyShape {
-  /** At most 200 of them. Nothing may stick out further than 14 cm. */
+  /** Limbs and blocks: at most 200 together. Nothing may stick out further than 14 cm. */
   limbs: readonly Limb[];
+  /** What has flat sides. With one of these in it, a box works about twice as hard. */
+  blocks?: readonly Block[];
   /** Grams. */
   weight: number;
   /** 0.55 is plush, 0.35 is rubber. What has less slips out of the claw sooner. */
@@ -142,7 +156,7 @@ export interface Engine {
 interface Exports {
   memory: WebAssembly.Memory;
   input(bytes: number): number;
-  kind(mass: number, grip: number, rolls: number): void;
+  kind(limbs: number, mass: number, grip: number, rolls: number): void;
   open(seed: number, toys: number, full: number): void;
   load(seed: number, bytes: number): number;
   save(): number;
@@ -207,13 +221,18 @@ export async function loadEngine(from?: Uint8Array<ArrayBuffer>): Promise<Engine
 function engine(module: WebAssembly.Module): Engine {
   const start = (shapes: readonly ToyShape[]) => {
     const w = new WebAssembly.Instance(module).exports as unknown as Exports;
-    for (const { limbs, weight, grip, rolls } of shapes) {
-      const at = w.input(limbs.length * 28);
-      const view = new DataView(w.memory.buffer, at, limbs.length * 28);
-      for (const [i, { a, b = a, r }] of limbs.entries()) {
-        for (const [k, n] of [...a, ...b, r].entries()) view.setFloat32(i * 28 + k * 4, n, true);
-      }
-      w.kind(weight, grip, rolls);
+    for (const { limbs, blocks = [], weight, grip, rolls } of shapes) {
+      const numbers = [
+        ...limbs.flatMap(({ a, b = a, r }) => [...a, ...b, r]),
+        ...blocks.flatMap(({ at, size, r, lean = 0 }) => [
+          ...[...at, ...size, r],
+          ...[0, 0, Math.sin(lean / 2), Math.cos(lean / 2)],
+        ]),
+      ];
+      const at = w.input(numbers.length * 4);
+      const view = new DataView(w.memory.buffer, at, numbers.length * 4);
+      for (const [k, n] of numbers.entries()) view.setFloat32(k * 4, n, true);
+      w.kind(limbs.length, weight, grip, rolls);
     }
     return w;
   };

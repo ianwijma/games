@@ -1,11 +1,11 @@
 # The claw engine
 
-Physics for claw machines and for nothing else: a few dozen round toys, a box, and a claw
-on a rope. The owner played it beside Box3D and Rapier and chose this one
+Physics for claw machines and for nothing else: a few dozen toys, a box, and a claw on a
+rope. The owner played it beside Box3D and Rapier and chose this one
 (`docs/claw-machine/grey-test.md`).
 
 ```sh
-cargo run --profile checks --bin check                # every check, about ten seconds
+cargo run --profile checks --bin check                # every check, about twenty seconds
 cargo run --profile checks --bin check still plays    # some of them
 FINE=1 cargo run --profile checks --bin check plays   # with very fine steps: the truth. Slow
 sh build.sh                                           # writes ../src/engine.wasm: commit it
@@ -17,7 +17,7 @@ You need rustup (it gets the version in `rust-toolchain.toml` by itself) and `wa
 | File         | What                                                                           |
 | ------------ | ------------------------------------------------------------------------------ |
 | `world.rs`   | The engine: what touches, small steps, hinges, the rope                        |
-| `touch.rs`   | Where do two round things touch? Exact, because everything is balls and rods   |
+| `touch.rs`   | Where do two things touch? Exact, for balls, rods and blocks with round edges  |
 | `machine.rs` | Pouring, the stick, down, grab, up, home, and what fell in the hole            |
 | `rig.rs`     | The box, the hole and the claw: all sizes, and the grip of glass, felt, steel  |
 | `save.rs`    | A machine as bytes                                                             |
@@ -34,6 +34,11 @@ Centimetre, gram, second. y is up, z comes to the player.
   down the new number and let the owner play it.
 - **Never drop `sinks`.** It looks for the deepest place, not for the mean: limbs that went
   through each other never showed in a mean.
+- **With flat sides in the box there are four looks a picture**, not two (`steps_for`). A corner
+  that turns goes so fast that two looks missed it: 12 mm deep for a moment, now 6 at most.
+- **`exact.rs` looks for the direction in which two things are the furthest apart**, and the
+  engine for their nearest places. A search that only climbs got stuck there and saw 3 mm that
+  were not there, so it goes through all directions that can be the one.
 - **A toy needs resistance against rolling and spinning** (`rolls`), or it turns out of the
   claw.
 - **What goes fast looks further ahead** (`near` in `world.rs`), so nothing gets in another

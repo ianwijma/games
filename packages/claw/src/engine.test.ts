@@ -109,6 +109,22 @@ describe("the box", () => {
     expect(won).toBe(1);
   });
 
+  it("knows flat sides: a box lies on one of them, also when it leans in its own shape", () => {
+    const size = [10, 6, 4] as const;
+    const box = (lean: number): ToyShape => ({
+      ...{ limbs: [], blocks: [{ at: [0, 0, 0], size, r: 0.6, lean }] },
+      ...{ weight: 90, grip: 0.5, rolls: 0.05 },
+    });
+    for (const [seed, lean] of [0, 0, 0.5, 0.5].entries()) {
+      const one = engine.open({ seed, shapes: [box(lean)], toys: [{ kind: 0, tag: 1 }] });
+      steps(one, 400);
+      const height = one.poses()[8 + 4 * 9 + 1] as number;
+      const near = Math.min(...size.map((s) => Math.abs(height - s / 2)));
+      expect(near).toBeLessThan(0.05);
+      expect(one.overlap()).toBeLessThan(0.1);
+    }
+  });
+
   it("takes more toys from above, and none in the hole", () => {
     const box = engine.open({ seed: 3, shapes, toys: toys.slice(0, 20), full: true });
     box.pour(toys.slice(20));

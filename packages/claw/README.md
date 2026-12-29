@@ -61,8 +61,9 @@ light })` in your own colours.
   a grip of 0.55, rubber 0.35. A small difference does nothing: gold toys that were heavier
   and smoother were won as often as the others, over 1,800 plays.
 - **Leave `rolls` above 0.** Without it a toy turns out of the claw.
-- **There are no flat sides yet.** A box needs another kind of contact: see
-  `docs/claw-machine/crime-or-die.md`.
+- **What has flat sides is a block** (`blocks`): its size, how round its edges are, and how far
+  it leans. Limbs and blocks go together in one toy, as in a pistol. A box with a block in it
+  works about twice as hard: 0.5 ms a step with 24 things.
 
 ## Good to know
 

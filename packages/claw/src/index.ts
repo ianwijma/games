@@ -23,6 +23,7 @@ export {
 export { createDrawer, type Drawer, portraits, type Scene } from "./draw/drawer";
 export type { Cloth, Look, Part, Piece, Sign, ToyLook } from "./draw/look";
 export {
+  type Block,
   type Box,
   type BoxOptions,
   canPlay,
