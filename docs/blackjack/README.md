@@ -9,13 +9,13 @@ of Crime or Die. Both use the same rules, movement, drawing and sound.
 
 ## Where it stands
 
-| Step               | State                                                   |
-| ------------------ | ------------------------------------------------------- |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/x2eiwofi)      |
-| 2. Rules, shared   | Built: `packages/cards/src/blackjack`                   |
-| 3. Grey table      | [To play](https://artifact.wijma.cloud/page/ye5ds1nx)   |
-| 4. Standalone game | Built, with a preview. The owner plays it and says more |
-| 5. Crime or Die    | When the owner is happy with the standalone game        |
+| Step               | State                                                 |
+| ------------------ | ----------------------------------------------------- |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/x2eiwofi)    |
+| 2. Rules, shared   | Built: `packages/cards/src/blackjack`                 |
+| 3. Grey table      | [To play](https://artifact.wijma.cloud/page/ye5ds1nx) |
+| 4. Standalone game | Built, and in the next release as a beta              |
+| 5. Crime or Die    | Built: see [casino.md](../crime-or-die/casino.md)     |
 
 ## An evening
 
@@ -104,6 +104,15 @@ Worked out with the real rules, 40,000 rounds each, by players who always do the
 | 2            | 29%            | 31%             | 53%                             |
 | 4            | 20%            | 16%             | 66%                             |
 | 5            | 18%            | 13%             | 69%                             |
+
+With cards out of a real shoe, that gets thinner while you play, the house keeps a bit less. Measured with 26
+to 28 million rounds each, give or take 0.04. A player who gets half a chip rounded up has a bit more yet.
+
+| Decks                  | The house keeps |
+| ---------------------- | --------------- |
+| 6                      | 0.15%           |
+| 4, as on the site      | 0.12%           |
+| **2, in Crime or Die** | **0.00%**       |
 
 **Tense** is how far apart the chances are that the next card can bring (`tensionOf`), 0.7 or more
 on a scale of 0 to 1. In an experiment with a game like blackjack, what people said they felt went
