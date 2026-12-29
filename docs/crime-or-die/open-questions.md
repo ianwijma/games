@@ -312,6 +312,11 @@ About [the army](army.md). Built like this so that it can be played.
 - 271 GAME: What does a [claw machine](arcade.md#the-claw-machine) cost, and what if you walk away (feedback 288)? **Proposed:** steering is
   free and you pay when the claw goes down. Stand up in the middle and what it held falls back, without your money. Why: you can look
   around in peace, and nobody walks away from a play that goes wrong.
+- 275 GAME: What is different at [blackjack](casino.md#blackjack) from the game on the site (row 480)? **Proposed:** two decks, because then
+  the house keeps nothing, and no bank to break. A clock of 20 seconds that only runs when somebody waits for you. A friend behind the
+  dealer still sees the hidden card, and their cough lays it open on your table. Why: for the rest you wanted the same game.
+- 276 GAME: Do the other games of a casino keep something (row 364)? **Proposed:** as it is, from 1.1% at baccarat to 8% at a slot machine.
+  Why: you said it about blackjack, but your reason counts for all of them, so this is for you to say.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 
