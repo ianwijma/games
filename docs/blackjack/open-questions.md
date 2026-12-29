@@ -5,11 +5,10 @@ Nobody builds on a proposal here before the owner confirms it. Confirmed answers
 
 ## Open
 
-Only the owner can say this, after playing the [grey table](https://artifact.wijma.cloud/page/ye5ds1nx).
+Only the owner can say this, after playing the standalone game.
 
 | #   | Question                                                                     |
 | --- | ---------------------------------------------------------------------------- |
-| 1   | Does a card feel heavy enough, and is the pace right?                        |
 | 2   | Who turns the tense card of the dealer: the dealer, or you with your finger? |
 
 ## Built like this for now
