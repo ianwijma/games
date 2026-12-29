@@ -1,7 +1,21 @@
 import { readFileSync } from "node:fs";
 import { loadEngine, type Table } from "@games/chip-pusher";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type Dice, drop, fell, type Game, newGame, refill, worth } from "./game";
+import {
+  BONUS,
+  type Dice,
+  drop,
+  fell,
+  type Game,
+  isFull,
+  METER,
+  MOST_CARDS,
+  newGame,
+  prize,
+  refill,
+  worth,
+} from "./game";
+import { kitOf, SETUP } from "./setup";
 import { readSave, SAVE_KEY, writeSave } from "./store";
 
 /** The rules on the real table. */
@@ -34,28 +48,38 @@ function onTable(table: Table, gone: ReadonlySet<number>) {
 function play(seed: number, drops: number) {
   const roll = dice(seed);
   const { game, table: start } = newGame(roll);
-  const table = engine.openPlayed({ seed, ...start, tray: true });
+  const table = engine.openPlayed({ seed, ...start, kit: kitOf(SETUP) });
+  // Close to the next prize, and cards enough, so that new chips come in this short game.
+  game.lit = METER - 8;
+  game.out = MOST_CARDS;
   const gone = new Set<number>();
   const all = () => [...game.rack, ...game.pot, ...onTable(table, gone)];
   const [before, worthBefore] = [all().length, worth(all())];
-  const got = { front: 0, side: 0, cards: 0, jackpots: 0, free: 0 };
+  const got = { front: 0, side: 0, dealt: 0, given: [] as number[], jackpots: 0, free: 0 };
   for (let k = 0; k < drops; k++) {
-    const next = drop(game, roll);
-    if (next) {
-      table.drop((roll(240) - 120) / 10, next.chip);
-      if (next.card !== null) {
-        table.deal({ x: roll(16) - 8, z: -1, turn: 0.3, faceDown: false, tag: next.card });
-      }
-    } else if (refill(game)) got.free++;
-    for (let i = 0; i < 8; i++) {
+    const chip = drop(game);
+    if (chip !== null) table.drop((roll(240) - 120) / 10, chip);
+    else if (refill(game)) got.free++;
+    for (let i = 0; i < 10; i++) {
       table.step();
-      for (const { what, card, tag, serial } of table.fallen) {
+      for (const { what, kind, tag, serial } of table.fallen) {
         gone.add(serial);
-        const news = fell(game, { front: what === "front", card, tag });
+        const news = fell(game, { front: what === "front", card: kind === "card", tag });
         if (news.what === "won") got.front++;
         if (news.what === "lost") got.side++;
         if (news.what === "jackpot") got.jackpots++;
-        if (card) got.cards++;
+      }
+      if (isFull(game)) {
+        const it = prize(game, roll);
+        const from = got.dealt++ % 2 === 0 ? "left" : "right";
+        if ("card" in it) {
+          expect(table.dispense({ from, kind: "card", tag: it.card })).toBe(true);
+          continue;
+        }
+        for (const tag of it.chips) {
+          got.given.push(tag);
+          expect(table.dispense({ from, kind: "chip", tag })).toBe(true);
+        }
       }
     }
   }
@@ -71,8 +95,10 @@ describe("the rules on a real table", () => {
     expect(got.front).toBeGreaterThan(got.side);
     // Every jackpot leaves one chip of 25 behind for the next. (Free chips empty the jackpot.)
     expect(got.free).toBe(0);
-    expect(after - before).toBe(got.jackpots);
-    expect(worthAfter - worthBefore).toBe(got.jackpots * 25);
+    expect(got.dealt).toBeGreaterThan(0);
+    expect(got.given.length).toBeGreaterThanOrEqual(BONUS);
+    expect(after - before).toBe(got.jackpots + got.given.length);
+    expect(worthAfter - worthBefore).toBe(got.jackpots * 25 + worth(got.given));
   });
 });
 
@@ -115,7 +141,7 @@ describe("the save", () => {
       "{",
       JSON.stringify({ ...good, version: 99 }),
       JSON.stringify({ ...good, game: { ...game, rack: [77] } }),
-      JSON.stringify({ ...good, game: { ...game, owed: -1 } }),
+      JSON.stringify({ ...good, game: { ...game, lit: -1 } }),
       JSON.stringify({ ...good, table: "%%%" }),
     ];
     for (const text of broken) expect(readSave(storage({ [SAVE_KEY]: text }))).toBeNull();

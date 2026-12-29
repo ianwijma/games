@@ -22,9 +22,23 @@ export const FREE = 20;
 const POT: readonly number[] = [2];
 
 export const CARDS = 52;
-/** Cards on the table. When one falls, the next is dealt after so many chips. */
+/**
+ * Cards on a new table, and never more than so many. A card needs about 500 chips to get over the
+ * front, so with six of them one falls every 85 chips or so.
+ */
 export const CARDS_ON_TABLE = 3;
-const DEAL_AFTER = 10;
+export const MOST_CARDS = 6;
+/** Chips that come when there are cards enough. */
+export const BONUS = 5;
+/** Lamps to light before the next prize comes. That takes about 20 chips. */
+export const METER = 24;
+/** A chip through the lit lane lights this many at once. */
+export const LANE = 3;
+/**
+ * What lights a lamp: a chip you win, or every chip you drop. Real machines mostly count what goes in,
+ * and do not show it.
+ */
+export type Counts = "wins" | "drops";
 
 export interface Game {
   /** Your chips, by their tags. The first one is dropped next. */
@@ -33,9 +47,10 @@ export interface Game {
   pot: number[];
   /** Cards that still come, the first one next. A new deck comes when it is empty. */
   deck: number[];
-  /** Cards that have to be dealt, and the chips to drop before the next one. */
-  owed: number;
-  wait: number;
+  /** Lamps that are on, up to `METER`. */
+  lit: number;
+  /** Cards on the table. */
+  out: number;
   /** Cards you pushed over the front, and the most your chips were ever worth. */
   cards: number;
   best: number;
@@ -74,8 +89,8 @@ export function newGame(dice: Dice) {
     rack,
     pot: [...POT],
     deck: shuffled(dice),
-    owed: 0,
-    wait: 0,
+    lit: 0,
+    out: CARDS_ON_TABLE,
     cards: 0,
     best: worth(rack),
   };
@@ -83,16 +98,31 @@ export function newGame(dice: Dice) {
   return { game, table: { chips: pick(TABLE_BAG, TABLE_TAGS, dice), cards } };
 }
 
-/** Takes your next chip for the slot. Null when you have none. `card`: this one is dealt as well. */
-export function drop(game: Game, dice: Dice): { chip: number; card: number | null } | null {
+/** Takes your next chip for the slot. Null when you have none. */
+export function drop(game: Game, counts: Counts = "wins"): number | null {
   const chip = game.rack.shift();
   if (chip === undefined) return null;
-  if (game.owed === 0) return { chip, card: null };
-  game.wait--;
-  if (game.wait > 0) return { chip, card: null };
-  game.owed--;
-  game.wait = DEAL_AFTER;
-  return { chip, card: nextCard(game, dice) };
+  if (counts === "drops") light(game, 1);
+  return chip;
+}
+
+/** Lights the next lamps. */
+export function light(game: Game, lamps: number) {
+  game.lit = Math.min(METER, game.lit + lamps);
+}
+
+/** All lamps are on: now something has to come, always. */
+export const isFull = (game: Game) => game.lit >= METER;
+
+/**
+ * What all those lamps were for: a card, or new chips when there are cards enough. They go out, and it
+ * starts again.
+ */
+export function prize(game: Game, dice: Dice): { card: number } | { chips: number[] } {
+  game.lit = 0;
+  if (game.out >= MOST_CARDS) return { chips: pick(RACK_BAG, BONUS, dice) };
+  game.out++;
+  return { card: nextCard(game, dice) };
 }
 
 /** What a player sees of something that fell. */
@@ -104,10 +134,13 @@ export type News =
   | { what: "card lost" };
 
 /** Something left the table: over the front it is yours, at the side it goes to the jackpot. */
-export function fell(game: Game, piece: { front: boolean; card: boolean; tag: number }): News {
+export function fell(
+  game: Game,
+  piece: { front: boolean; card: boolean; tag: number },
+  counts: Counts = "wins",
+): News {
   if (piece.card) {
-    if (game.owed === 0) game.wait = DEAL_AFTER;
-    game.owed++;
+    game.out = Math.max(0, game.out - 1);
     if (!piece.front) return { what: "card lost" };
     const value = worth(game.pot);
     game.rack.push(...game.pot);
@@ -123,6 +156,7 @@ export function fell(game: Game, piece: { front: boolean; card: boolean; tag: nu
   }
   game.rack.push(piece.tag);
   game.best = Math.max(game.best, worth(game.rack));
+  if (counts === "wins") light(game, 1);
   return { what: "won", value };
 }
 

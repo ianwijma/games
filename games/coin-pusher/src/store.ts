@@ -3,7 +3,7 @@ import { CARDS, type Game, id, VALUES } from "./game";
 /** One game per browser. It stays where you left it: the table, your chips and the jackpot. */
 export const SAVE_KEY = `games:${id}`;
 /** Another number, and older games start over. The table has a version of its own. */
-const VERSION = 1;
+const VERSION = 2;
 
 /** More chips than this is not a game somebody played. */
 const MOST = 100_000;
@@ -37,14 +37,14 @@ export function readSave(from: Area | null = area()): { game: Game; table: Uint8
   try {
     const data = JSON.parse(from?.getItem(SAVE_KEY) ?? "null");
     if (data?.version !== VERSION) return null;
-    const { rack, pot, deck, owed, wait, cards, best } = data.game as Game;
+    const { rack, pot, deck, lit, out, cards, best } = data.game as Game;
     const good =
       isList(rack, VALUES.length) &&
       isList(pot, VALUES.length) &&
       isList(deck, CARDS) &&
-      [owed, wait, cards, best].every(isCount);
+      [lit, out, cards, best].every(isCount);
     if (!good) return null;
-    return { game: { rack, pot, deck, owed, wait, cards, best }, table: unpack(data.table) };
+    return { game: { rack, pot, deck, lit, out, cards, best }, table: unpack(data.table) };
   } catch {
     return null;
   }

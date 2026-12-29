@@ -3,7 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bar } from "./Bars";
-import type { Hud } from "./play";
+import type { Hud, Play } from "./play";
+import { Switches } from "./Switches";
+import { SETUP, SWITCHES } from "./setup";
+import { Touch } from "./Touch";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -12,9 +15,10 @@ const hud = (chips: number): Hud => ({
   worth: chips,
   cards: 0,
   jackpot: 25,
+  lamps: { lit: 3, all: 24 },
   empty: chips === 0,
 });
-const play = { drop: vi.fn(), stream: vi.fn(), nudge: vi.fn(), refill: vi.fn() };
+const play = { aims: true, drop: vi.fn(), stream: vi.fn(), nudge: vi.fn(), refill: vi.fn() };
 let root: Root;
 let box: HTMLElement;
 const show = (chips: number) => act(() => root.render(<Bar play={play} hud={hud(chips)} />));
@@ -79,6 +83,61 @@ describe("the Drop button", () => {
     letGo();
     expect(play.stream).toHaveBeenLastCalledWith(false);
     expect(play.refill).not.toHaveBeenCalled();
+  });
+});
+
+describe("the table", () => {
+  const touch = (aims: boolean) => {
+    const table = {
+      ...play,
+      aims,
+      aim: vi.fn(),
+      onNotice: () => () => {},
+    } as unknown as Play;
+    act(() => root.render(<Touch play={table} />));
+    const area = box.querySelector(".pusher-touch") as HTMLElement;
+    area.setPointerCapture = vi.fn();
+    return { area, table };
+  };
+
+  it("takes a tap as a chip at once when the slot goes by itself", () => {
+    const { area, table } = touch(false);
+    send(area, "pointerdown");
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    send(area, "pointerup");
+    expect(play.drop).toHaveBeenCalledTimes(1);
+    expect(table.aim).not.toHaveBeenCalled();
+    send(area, "pointerdown");
+    wait(1000);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    send(area, "pointerup");
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+  });
+
+  it("lets you aim first when the slot follows your finger", () => {
+    const { area, table } = touch(true);
+    send(area, "pointerdown");
+    expect(table.aim).toHaveBeenCalled();
+    expect(play.drop).not.toHaveBeenCalled();
+    send(area, "pointerup");
+    expect(play.drop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the switches", () => {
+  it("put a part on and off, and those that need another one too", () => {
+    const change = vi.fn();
+    const all = { ...SETUP, pins: false };
+    act(() => root.render(<Switches setup={all} onChange={change} />));
+    const switches = [...box.querySelectorAll("input")];
+    expect(switches).toHaveLength(SWITCHES.length);
+    const of = (key: string) => switches[SWITCHES.findIndex((s) => s.key === key)];
+    expect(of("pins")?.checked).toBe(false);
+    // Without pins there is no lane to light.
+    expect(of("lane")?.checked).toBe(false);
+    expect(of("lane")?.disabled).toBe(true);
+    act(() => of("pins")?.click());
+    expect(change).toHaveBeenCalledWith({ ...SETUP, pins: true });
   });
 });
 

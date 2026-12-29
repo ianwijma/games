@@ -1,6 +1,6 @@
 "use client";
 import { CardBack, Logo, useSound } from "@games/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { FREE } from "./game";
 import type { Hud, Play } from "./play";
 import { HOLD } from "./Touch";
@@ -9,7 +9,7 @@ import { HOLD } from "./Touch";
 const OFFER_AFTER = 1000;
 
 /** The way out, what your chips are worth, and the sound. */
-export function TopBar({ hud }: { hud: Hud | null }) {
+export function TopBar({ hud, children }: { hud: Hud | null; children?: ReactNode }) {
   const [sound, setSound] = useSound();
   return (
     <div className="pusher-top">
@@ -21,6 +21,7 @@ export function TopBar({ hud }: { hud: Hud | null }) {
           Worth <b>{hud.worth.toLocaleString("en")}</b>
         </p>
       )}
+      {children}
       <button
         type="button"
         className="pusher-round"
@@ -52,7 +53,7 @@ export function Bar({
   play,
   hud,
 }: {
-  play: Pick<Play, "drop" | "stream" | "nudge" | "refill">;
+  play: Pick<Play, "aims" | "drop" | "stream" | "nudge" | "refill">;
   hud: Hud;
 }) {
   const held = useRef(0);
@@ -73,7 +74,7 @@ export function Bar({
     // Without a finger on the table: arrows aim, and the space bar presses the button.
     const key = (e: KeyboardEvent) => {
       const way = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
-      if (way === 0) return;
+      if (way === 0 || !play.aims) return;
       e.preventDefault();
       play.nudge(way * 0.8);
     };
@@ -162,6 +163,11 @@ export function Bar({
         <CardBack className="pusher-card" aria-hidden="true" />
       </p>
       <p className="sr-only">Jackpot {hud.jackpot.toLocaleString("en")}</p>
+      {hud.lamps && (
+        <p className="sr-only">
+          {hud.lamps.lit} of {hud.lamps.all} lamps are on. A prize comes when all are.
+        </p>
+      )}
     </div>
   );
 }

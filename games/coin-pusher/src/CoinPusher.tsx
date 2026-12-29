@@ -5,23 +5,32 @@ import { useEffect, useRef, useState } from "react";
 import { Bar, TopBar } from "./Bars";
 import "./coin-pusher.css";
 import { type Hud, type Play, startPlay } from "./play";
+import { Switches } from "./Switches";
+import { readSetup, SETUP, type Setup, writeSetup } from "./setup";
 import { svgPaint } from "./svg-paint";
 import { Touch } from "./Touch";
 
 type State = { at: "loading" | "old" | "failed" } | { at: "play"; play: Play };
 
-/** The whole game: one player, one table, no room and no relay. */
-export function CoinPusher() {
+/**
+ * The whole game: one player, one table, no room and no relay. `switches`: a player can put every part
+ * of the machine on and off, and it stays that way on this device.
+ */
+export function CoinPusher({ switches = false }: { switches?: boolean }) {
   const board = useRef<HTMLDivElement>(null);
   const view = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>({ at: "loading" });
   const [hud, setHud] = useState<Hud | null>(null);
+  // Null until the page is there: the server does not know what this device chose.
+  const [setup, setSetup] = useState<Setup | null>(null);
+  useEffect(() => setSetup(switches ? readSetup() : SETUP), [switches]);
 
+  // Another setup is another machine. What lay on the old one was saved when it closed.
   useEffect(() => {
     const box = view.current;
     const card = back.current?.querySelector("svg");
-    if (!box || !card) return;
+    if (!box || !card || !setup) return;
     if (!canPlay()) return setState({ at: "old" });
     let gone = false;
     let play: Play | null = null;
@@ -31,7 +40,7 @@ export function CoinPusher() {
     void Promise.all([loadEngine(), svgPaint(card, 63, 88)])
       .then(([engine, paint]) => {
         if (gone) return;
-        const now = startPlay(canvas, engine, paint);
+        const now = startPlay(canvas, engine, paint, setup);
         play = now;
         setHud(now.hud);
         now.watch(() => setHud(now.hud));
@@ -46,7 +55,7 @@ export function CoinPusher() {
       play?.dispose();
       canvas.remove();
     };
-  }, []);
+  }, [setup]);
 
   // The machine fits between the bars, whatever the screen and however high they are.
   useEffect(() => {
@@ -80,7 +89,17 @@ export function CoinPusher() {
           <Bar play={state.play} hud={hud} />
         </>
       )}
-      <TopBar hud={hud} />
+      <TopBar hud={hud}>
+        {switches && setup && (
+          <Switches
+            setup={setup}
+            onChange={(next) => {
+              writeSetup(next);
+              setSetup(next);
+            }}
+          />
+        )}
+      </TopBar>
       {state.at === "loading" && (
         <p className="pill pusher-wait" role="status">
           Setting the table…

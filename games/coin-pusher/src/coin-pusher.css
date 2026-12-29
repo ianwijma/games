@@ -53,8 +53,33 @@
   cursor: pointer;
   pointer-events: auto;
 }
+/* The parts of the machine, on or off. */
+.pusher-switches {
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.pusher-switches::backdrop {
+  background: rgb(10 6 4 / 0.6);
+}
+.pusher-switches > div {
+  display: grid;
+  gap: 4px;
+  padding: 20px;
+}
+.pusher-switches h2 {
+  margin: 0 0 6px;
+}
+.pusher-switches .btn {
+  margin-top: 10px;
+}
 .pusher-worth {
-  margin: 0;
+  margin: 0 auto;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

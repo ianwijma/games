@@ -10,5 +10,5 @@ export const metadata = {
  * yet, and a game in the catalog is also in the next release.
  */
 export default function CoinPusherPage() {
-  return <CoinPusher />;
+  return <CoinPusher switches />;
 }

@@ -5,18 +5,38 @@ import {
   type Engine,
   type Note,
   type Paint,
+  type Side,
   STEPS,
 } from "@games/chip-pusher";
 import { soundStore } from "@games/react";
-import { type Dice, drop, fell, type Game, type News, newGame, refill, worth } from "./game";
+import {
+  type Counts,
+  type Dice,
+  drop,
+  fell,
+  type Game,
+  isFull,
+  LANE,
+  light,
+  METER,
+  type News,
+  newGame,
+  prize,
+  refill,
+  worth,
+} from "./game";
+import { createLights, FULL, RUN } from "./lights";
 import { siteLook } from "./look";
+import { kitOf, lanesOf, type Setup, sweepAt } from "./setup";
 import { createSharpness } from "./sharpness";
 import { readSave, writeSave } from "./store";
 
 /** Steps between two chips while the finger stays down. */
-const STREAM = 8;
+const STREAM = 10;
 /** The slot stays this far (cm) from the side walls. */
 const MARGIN = 2;
+/** Steps that a lane stays lit when no chip comes through. */
+const LANE_STAYS = 8 * STEPS;
 /** More steps than this in one picture, and the table goes slower instead of the phone. */
 const CATCH_UP = 3;
 const SAVE_EVERY = 10_000;
@@ -29,6 +49,8 @@ export interface Hud {
   worth: number;
   cards: number;
   jackpot: number;
+  /** How far the next prize is, for whoever cannot see the lamps. Null when the machine does not say. */
+  lamps: { lit: number; all: number } | null;
   /** No chips left: the button gives new ones. */
   empty: boolean;
 }
@@ -43,6 +65,8 @@ export interface Notice {
 
 export interface Play {
   readonly hud: Hud;
+  /** The slot follows your finger. Not when it goes by itself. */
+  readonly aims: boolean;
   /** Calls when `hud` has changed. */
   watch(listener: () => void): () => void;
   onNotice(listener: (notice: Notice) => void): () => void;
@@ -64,24 +88,33 @@ const dice: Dice = (n) => Math.floor(Math.random() * n);
 /** The note of a chip that is won: a big one sounds higher. */
 const NOTES = [784, 988, 1175, 1568, 2093] as const;
 const VALUE_NOTE = new Map([1, 5, 25, 100, 500].map((value, i) => [value, NOTES[i] as number]));
-const JACKPOT: readonly Note[] = [784, 988, 1175, 1568, 1976, 2349].map((hz, i) => ({
-  hz,
-  after: i * 0.09,
-  seconds: 0.4,
-  loud: 0.35,
-}));
+const tune = (notes: readonly number[], apart: number, seconds: number, loud: number): Note[] =>
+  notes.map((hz, i) => ({ hz, after: i * apart, seconds, loud }));
+const JACKPOT = tune([784, 988, 1175, 1568, 1976, 2349], 0.09, 0.4, 0.35);
+const METER_FULL = tune([1047, 1319, 1568, 2093], 0.11, 0.3, 0.24);
+const LIT_LANE = tune([1319, 1760], 0.07, 0.2, 0.22);
+/** Every lamp sounds a little higher than the one before, so you hear how far it is. */
+const lampNote = (lit: number): Note => ({ hz: 440 * 2 ** (lit / 16), seconds: 0.1, loud: 0.1 });
 
 /** One player at one table: runs the physics, the rules, the picture and the sound. */
-export function startPlay(canvas: HTMLCanvasElement, engine: Engine, cardBack: Paint): Play {
+export function startPlay(
+  canvas: HTMLCanvasElement,
+  engine: Engine,
+  cardBack: Paint,
+  setup: Setup,
+): Play {
+  const kit = kitOf(setup);
+  const counts: Counts = setup.lamps ? "wins" : "drops";
   const saved = readSave();
-  const kept = saved && engine.load(saved.table);
+  // What is saved lies on the machine as it is now, also when it got other parts since.
+  const kept = saved && engine.load(saved.table, { kit });
   const fresh = newGame(dice);
   const game: Game = saved && kept ? saved.game : fresh.game;
-  const table = kept ?? engine.openPlayed({ seed: dice(2 ** 32), ...fresh.table, tray: true });
+  const table = kept ?? engine.openPlayed({ seed: dice(2 ** 32), ...fresh.table, kit });
   const { facts } = table;
   const drawer = createDrawer(
     canvas,
-    siteLook({ jackpot: () => worth(game.pot), cardBack }),
+    siteLook({ setup, jackpot: () => worth(game.pot), cardBack }),
     facts,
   );
   const motion = createMotion();
@@ -109,6 +142,7 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine, cardBack: P
     worth: worth(game.rack),
     cards: game.cards,
     jackpot: worth(game.pot),
+    lamps: setup.lamps ? { lit: game.lit, all: METER } : null,
     empty: game.rack.length === 0,
   });
   let hud = read();
@@ -122,49 +156,102 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine, cardBack: P
   // ---- the slot
   const reach = facts.halfWidth - MARGIN;
   let slotX = 0;
+  let steps = 0;
+  /** `ago`: so many steps ago. */
+  const slotAt = (ago: number) => (setup.sweep ? sweepAt(steps - ago) * reach : slotX);
   const aimAt = (x: number) => {
     slotX = Math.max(-reach, Math.min(reach, x));
   };
   let streaming = false;
   let sinceDrop = STREAM;
   const dropOne = () => {
-    const next = drop(game, dice);
-    if (!next) return;
+    const chip = drop(game, counts);
+    if (chip === null) return;
     sinceDrop = 0;
-    table.drop(slotX, next.chip);
-    if (next.card !== null) {
+    table.drop(slotAt(0), chip);
+    changed();
+  };
+
+  // ---- the lamps, and the prizes they are for
+  const lights = createLights();
+  const lanes = setup.lane && setup.lamps ? lanesOf(facts) : [];
+  let lane = lanes.length > 0 ? dice(lanes.length) : null;
+  let laneSince = 0;
+  const nextLane = () => {
+    if (lane === null) return;
+    // Another one, never the same.
+    lane = (lane + 1 + dice(lanes.length - 1)) % lanes.length;
+    laneSince = 0;
+  };
+  /** Steps since the last lamp went on, until the prize comes. */
+  let full: number | null = null;
+  let from: Side = dice(2) === 0 ? "left" : "right";
+  const prizeComes = () => {
+    const it = prize(game, dice);
+    const faceDown = Math.random() < 0.3;
+    lights.call(from);
+    // Without dispensers it falls on the shelf from above.
+    if ("chips" in it) {
+      if (!setup.dispensers) table.rain(it.chips);
+      else for (const tag of it.chips) table.dispense({ from, kind: "chip", tag });
+    } else if (setup.dispensers) {
+      table.dispense({ from, kind: "card", tag: it.card, faceDown });
+    } else {
       table.deal({
         x: (Math.random() - 0.5) * (facts.halfWidth * 2 - 12),
         z: facts.rest - 6 + Math.random() * 2,
         turn: (Math.random() - 0.5) * 1.6,
-        faceDown: Math.random() < 0.3,
-        tag: next.card,
+        faceDown,
+        tag: it.card,
       });
     }
+    from = from === "left" ? "right" : "left";
     changed();
+  };
+  const meterStep = () => {
+    if (full === null && isFull(game)) {
+      full = 0;
+      if (setup.lamps) sound.notes(METER_FULL);
+    } else if (full !== null && ++full >= (setup.lamps ? FULL + RUN : 1)) {
+      full = null;
+      prizeComes();
+    }
+    if (++laneSince > LANE_STAYS) nextLane();
+    lights.step({ lit: setup.lamps ? game.lit : 0, full, lane });
   };
 
   const step = () => {
     table.step();
+    steps++;
     motion.keep(table);
     sound.hits(table.knocks);
     sinceDrop++;
     rest--;
     if (streaming && sinceDrop >= STREAM) dropOne();
+    const before = game.lit;
+    for (const { x } of table.through) {
+      const at = lanes.findIndex((way) => x >= way.from && x < way.to);
+      if (at < 0 || at !== lane) continue;
+      light(game, LANE);
+      sound.notes(LIT_LANE);
+      nextLane();
+    }
     let best = 0;
-    for (const { what, card, tag, x, y, z } of table.fallen) {
-      const news = fell(game, { front: what === "front", card, tag });
+    for (const { what, kind, tag, x, y, z } of table.fallen) {
+      const news = fell(game, { front: what === "front", card: kind === "card", tag }, counts);
       if (news.what === "jackpot") sound.notes(JACKPOT);
       if (news.what === "won") best = Math.max(best, news.value);
       const at = drawer.onScreen([x, y, z]);
       for (const listener of noticers) listener({ news, ...at });
     }
-    if (table.fallen.length > 0) changed();
+    if (table.fallen.length > 0 || game.lit !== before) changed();
     const hz = VALUE_NOTE.get(best);
     if (hz && rest <= 0) {
-      sound.notes([{ hz, seconds: 0.16, loud: 0.16 }]);
+      const lamp = setup.lamps && game.lit > before ? [lampNote(game.lit)] : [];
+      sound.notes([{ hz, seconds: 0.16, loud: 0.16 }, ...lamp]);
       rest = 5;
     }
+    meterStep();
   };
 
   // ---- pictures
@@ -184,18 +271,20 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine, cardBack: P
     last = now;
     if (sharpness.saw(took)) redo();
     owed += Math.min(took, 250);
-    let steps = 0;
-    while (owed >= FRAME && steps < CATCH_UP) {
+    let ran = 0;
+    while (owed >= FRAME && ran < CATCH_UP) {
       step();
       owed -= FRAME;
-      steps++;
+      ran++;
     }
     if (owed > FRAME) owed = 0;
+    const part = Math.min(1, owed / FRAME);
     drawer.draw({
-      ...motion.between(Math.min(1, owed / FRAME)),
-      slotX,
+      ...motion.between(part),
+      slotX: slotAt(1 - part),
       // The next chip slides in when the last one is gone.
       next: sinceDrop > 5 ? (game.rack[0] ?? null) : null,
+      lamps: lights.all,
     });
     if (now - savedAt > SAVE_EVERY) {
       savedAt = now;
@@ -216,6 +305,7 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine, cardBack: P
     get hud() {
       return hud;
     },
+    aims: !setup.sweep,
     watch(listener) {
       watchers.add(listener);
       return () => watchers.delete(listener);

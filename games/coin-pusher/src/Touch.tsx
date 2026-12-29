@@ -10,7 +10,10 @@ const STILL = 8;
 const SHOWN = 1100;
 const MOST = 12;
 
-/** The table under your finger: slide to aim, let go to drop, stay for a stream. */
+/**
+ * The table under your finger. When the slot goes by itself, a tap is a chip, right away: you choose the
+ * moment. When it follows you: slide to aim, let go to drop. Stay for a stream.
+ */
 export function Touch({ play }: { play: Play }) {
   const area = useRef<HTMLDivElement>(null);
 
@@ -35,11 +38,12 @@ export function Touch({ play }: { play: Play }) {
       if (finger || (e.pointerType === "mouse" && e.button !== 0)) return;
       finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
       el.setPointerCapture(e.pointerId);
-      aim(e);
+      if (play.aims) aim(e);
+      else play.drop();
       wait();
     };
     const move = (e: PointerEvent) => {
-      if (e.pointerId !== finger?.id) return;
+      if (e.pointerId !== finger?.id || !play.aims) return;
       aim(e);
       if (streaming || Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < STILL) return;
       finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -49,7 +53,7 @@ export function Touch({ play }: { play: Play }) {
       if (e.pointerId !== finger?.id) return;
       finger = null;
       clearTimeout(timer);
-      if (!streaming && e.type === "pointerup") play.drop();
+      if (play.aims && !streaming && e.type === "pointerup") play.drop();
       streaming = false;
       play.stream(false);
     };
