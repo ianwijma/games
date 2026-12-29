@@ -35,6 +35,7 @@ const config: NextConfig = {
     "@games/claw-machine",
     "@games/coin-pusher",
     "@games/crime-or-die",
+    "@games/fast-poker",
     "@games/mine-or-die",
     "@games/realtime",
     "@games/roulette",

@@ -21,3 +21,7 @@ GAME = about this game. CORE = about code that other games may share.
 | 12  | GAME | You bet at a real roulette table that mostly fills the phone, and that looks like one. The board of the grey wheel did not.                                 | 2026-12-30 |
 | 13  | GAME | When everybody is ready the wheel spins, and the camera goes up from the table to the wheel.                                                                | 2026-12-30 |
 | 14  | CORE | The real ball, with the camera of the grey wheel: the whole wheel first, and closer to the ball when it slows down. "Perfect. Love it."                     | 2026-12-30 |
+| 15  | GAME | Everything counts in dollars, in place of chips and points. It stays play money (row 7).                                                                    | 2026-12-30 |
+| 16  | GAME | One tap puts down $10. Tap on your chip and you choose another one: 10, 25, 50 and so on.                                                                   | 2026-12-30 |
+| 17  | GAME | Three ways to play, chosen in the lobby: new money every spin, the same with what you won added to it, and your own money for the whole evening.            | 2026-12-30 |
+| 18  | GAME | The host also chooses how much money you begin with.                                                                                                        | 2026-12-30 |
