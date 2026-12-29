@@ -3,9 +3,10 @@ import type { DispenserFacts, Facts, Kind } from "../engine";
 import { PLACE } from "../motion";
 import type { PileLook } from "./look";
 
-export const PACK: PileLook = { kind: "card", count: 26, faceDown: true };
+/** Not a whole pack: thicker than this does not fit on the side wall. */
+export const PACK: PileLook = { kind: "card", count: 11, faceDown: true };
 
-/** They do not lie quite on each other: between two is this much air, as a part of how thick one is. */
+/** They do not stand quite against each other: this much air, as a part of how thick one is. */
 const AIR = 0.16;
 
 const size = (facts: Facts, kind: PileLook["kind"]) =>
@@ -20,8 +21,8 @@ const times = ([ax, ay, az, aw]: Turn, [bx, by, bz, bw]: Turn): Turn => [
 ];
 
 /**
- * The places of a pile, `PLACE` numbers for each. The first one would be the next to go: it is left out,
- * because it lies where the engine makes the piece that slides.
+ * The places of a pile that stands up, `PLACE` numbers for each. The front one would be the next to go: it
+ * is left out, because it stands where the engine makes the piece that is thrown.
  */
 export function pilePlaces(facts: Facts, at: DispenserFacts, pile: PileLook): Float32Array {
   const one = size(facts, pile.kind);
@@ -30,15 +31,16 @@ export function pilePlaces(facts: Facts, at: DispenserFacts, pile: PileLook): Fl
   const [sin, cos] = [Math.sin(at.slope), Math.cos(at.slope)];
   const out = new Float32Array(pile.count * PLACE);
   for (let k = 0; k < pile.count; k++) {
-    // Nobody lays a pack exactly straight, and without that it looks like one block. Always the same.
+    // Nobody puts a pack down exactly straight, and without that it looks like one block. Always the same.
     const askew = (n: number) => Math.sin((k + 1) * n * 12.9898) * 0.5;
-    const up = one.height * (0.5 + (k + 1) * (1 + AIR));
+    // Behind the front one, so away from the side that its face looks to.
+    const up = -one.height * (0.5 + (k + 1) * (1 + AIR));
     const [along, over] = [one.width / 2 + askew(1) * 0.07, askew(2) * 0.09];
     const slope: Turn = [0, 0, Math.sin((side * at.slope) / 2), Math.cos((side * at.slope) / 2)];
     const turn = askew(3) * 0.02;
     const flip: Turn = pile.faceDown ? [0, 0, 1, 0] : [0, 0, 0, 1];
     const q = times(times(slope, [0, Math.sin(turn / 2), 0, Math.cos(turn / 2)]), flip);
-    const [x, y, z] = at.lip;
+    const [x, y, z] = at.foot;
     out.set(
       [
         x + side * (along * cos - up * sin),

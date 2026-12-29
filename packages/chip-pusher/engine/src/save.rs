@@ -21,7 +21,7 @@ const VERSION: u8 = 1;
 // side, or led by a part. Then these, and which prize it is plus one (0 is a card).
 const FLAT: u8 = 4;
 const FALLS: u8 = 8;
-const SLIDES: u8 = 128;
+const THROWN: u8 = 128;
 /// More prizes than this do not fit in there.
 pub const MOST_PRIZES: usize = 7;
 /// More pieces than this is not a table of ours.
@@ -173,7 +173,7 @@ impl Machine {
                 Place::Tray => 1,
                 Place::Side => 2,
                 Place::Pins => 3,
-                Place::Slide => 3 | SLIDES,
+                Place::Thrown => 3 | THROWN,
                 _ => 0,
             };
             pen.u8(place | (piece.kind != A_CHIP) as u8 * FLAT | falls as u8 * FALLS | (piece.kind.max(A_CARD) - A_CARD) << 4);
@@ -226,11 +226,16 @@ impl Machine {
                 continue;
             }
             let kind = if what & FLAT > 0 { A_CARD + (what >> 4 & 7) } else { A_CHIP };
-            let (i, h) = (m.any(kind, at, q, tag)?, m.half_size(kind)?);
+            let h = m.half_size(kind)?;
+            // The dispensers are beside the table. When they are gone, what they held falls on it.
+            let inside = m.half_w - h.x.max(h.z) - 0.5;
+            let outside = what & 3 == 3 && what & THROWN > 0 && m.dispensers.is_none();
+            let at = if outside { v3(at.x.clamp(-inside, inside), at.y, at.z) } else { at };
+            let i = m.any(kind, at, q, tag)?;
             if what & FALLS > 0 {
                 m.world.kick(i, v, w);
             }
-            match (what & 3, what & SLIDES > 0) {
+            match (what & 3, what & THROWN > 0) {
                 (0, _) => {}
                 (1, _) => {
                     m.pieces[i].place = Place::Tray;
@@ -245,8 +250,8 @@ impl Machine {
                 }
                 (_, true) => {
                     if let Some(dispensers) = &mut m.dispensers {
-                        dispensers.put(i as u32, at, v, h);
-                        m.led(i, Place::Slide);
+                        dispensers.put(i as u32, at, q, v, w, h);
+                        m.led(i, Place::Thrown);
                     }
                 }
             }
@@ -312,10 +317,10 @@ mod tests {
         }
         m.dispense(1.0, A_CARD, false, 1).expect("a card");
         m.dispense(-1.0, A_PRIZE + MOST_PRIZES as u8 - 1, true, 2).expect("a prize");
-        for _ in 0..8 {
+        for _ in 0..3 {
             m.frame();
         }
-        for place in [Place::Table, Place::Pins, Place::Slide] {
+        for place in [Place::Table, Place::Pins, Place::Thrown] {
             assert!(m.pieces.iter().any(|p| p.place == place), "something is on the {place:?}");
         }
         (m, kit)

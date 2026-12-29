@@ -50,9 +50,9 @@ const STUCK: u8 = 90;
 /// Where a piece is.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Place {
-    /// On its way to the table: between the pins, or on the slide of a dispenser.
+    /// On its way to the table: between the pins, or thrown by a dispenser (or about to be).
     Pins,
-    Slide,
+    Thrown,
     Table,
     /// Over the front, in the tray (or on its way down).
     Tray,
@@ -319,8 +319,6 @@ impl Machine {
     /// this machine does not have such a piece.
     pub fn dispense(&mut self, side: f32, kind: u8, face_down: bool, tag: u16) -> Option<usize> {
         let h = self.half_size(kind)?;
-        let dispensers = self.dispensers.as_mut().filter(|d| d.has[(side > 0.0) as usize])?;
-        let at = dispensers.enter(self.world.next() as u32, side, h);
         let mut q = Dispensers::turn(side);
         // Which end of it is on top is a matter of luck.
         if self.rng.next() < 0.5 {
@@ -329,8 +327,10 @@ impl Machine {
         if face_down {
             q = q.mul(Quat { x: 0.0, y: 0.0, z: 1.0, w: 0.0 });
         }
+        let dispensers = self.dispensers.as_mut().filter(|d| d.has[(side > 0.0) as usize])?;
+        let at = dispensers.enter(self.world.next() as u32, side, h, q);
         let i = self.any(kind, at, q, tag)?;
-        self.led(i, Place::Slide);
+        self.led(i, Place::Thrown);
         Some(i)
     }
 
@@ -525,9 +525,9 @@ impl Machine {
     pub fn serial_now(&self) -> u32 {
         self.serial
     }
-    /// Those on the pins and on a slide count: they are on their way.
+    /// Those on the pins and out of a dispenser count: they are on their way.
     pub fn on_table(&self) -> usize {
-        self.pieces.iter().filter(|p| matches!(p.place, Place::Table | Place::Pins | Place::Slide)).count()
+        self.pieces.iter().filter(|p| matches!(p.place, Place::Table | Place::Pins | Place::Thrown)).count()
     }
 
     /// One number for the whole table: equal numbers mean equal down to the last bit.

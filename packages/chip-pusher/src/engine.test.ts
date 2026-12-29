@@ -154,7 +154,8 @@ describe("the table", () => {
     expect(new Set(facts.pins?.at.map(({ up }) => up)).size).toBe(3);
     expect(facts.dispensers).toHaveLength(1);
     expect(facts.dispensers[0]?.side).toBe("right");
-    expect(facts.dispensers[0]?.lip[0]).toBeGreaterThan(10);
+    // Beside the table, not over it.
+    expect(facts.dispensers[0]?.foot[0]).toBeGreaterThan(facts.halfWidth);
     expect(facts.prizes).toEqual([prize]);
     expect(table.dispense({ from: "left", kind: "card", tag: 1 })).toBe(false);
     expect(table.dispense({ from: "right", kind: 1, tag: 1 })).toBe(false);
@@ -181,7 +182,7 @@ describe("the table", () => {
     expect(table.onTable).toBe(4);
   });
 
-  it("slides cards and prizes onto the table from the sides", () => {
+  it("throws cards and prizes onto the table from the sides", () => {
     const prizes = [{ width: 4, long: 5, height: 0.8, weight: 14 }];
     const kit: Kit = { dispensers: ["left", "right"], prizes };
     const table = engine.open({ seed: 5, chips: Array(300).fill(0), kit });
@@ -201,13 +202,19 @@ describe("the table", () => {
       }
       return found;
     };
-    expect(at().get(41)?.y).toBeGreaterThan(8);
+    // They start outside the walls, each on its own side.
+    const { halfWidth } = table.facts;
+    expect(at().get(41)?.x).toBeLessThan(-halfWidth);
+    expect(at().get(43)?.x).toBeGreaterThan(halfWidth);
+    run(table, 4);
+    expect(at().get(42)?.x).toBeLessThan(-halfWidth);
     run(table, 150);
     const lies = at();
-    expect(lies.get(41)?.x).toBeLessThan(0);
     expect(lies.get(42)).toMatchObject({ kind: KIND.prize });
-    expect(lies.get(43)?.x).toBeGreaterThan(0);
-    for (const { y } of lies.values()) expect(y).toBeLessThan(6);
+    for (const { x, y } of lies.values()) {
+      expect(Math.abs(x)).toBeLessThan(halfWidth);
+      expect(y).toBeLessThan(6);
+    }
   });
 
   it("goes on with other parts than it was saved with", () => {

@@ -26,7 +26,7 @@ export interface Kit {
    * say where it lands. Without them it falls straight out of the slot.
    */
   pins?: number;
-  /** A pile with a slide on a side wall, for `dispense`. */
+  /** A pile that stands on a side wall, beside the table, for `dispense`. */
   dispensers?: readonly Side[];
   /** Flat things of other sizes than a card, at most seven. A prize is its number in this list. */
   prizes?: readonly Prize[];
@@ -34,7 +34,7 @@ export interface Kit {
 
 /** Centimetres and grams. Up to a centimetre thick: it stays a flat thing with round edges. */
 export interface Prize {
-  /** Over the slide of a dispenser this side goes first. Not wider than a card is (6.3). */
+  /** In a dispenser it stands on its long side, so this is how high. Not more than a card (6.3). */
   width: number;
   long: number;
   height: number;
@@ -133,9 +133,9 @@ export interface PinFacts {
 
 export interface DispenserFacts {
   side: Side;
-  /** The middle of the edge where the pile ends and the slide begins. */
-  lip: readonly [x: number, y: number, z: number];
-  /** How steep the slide is, in radians. It goes down to the middle of the table. */
+  /** The middle of the edge that the front one of the pile stands on, just outside the side wall. */
+  foot: readonly [x: number, y: number, z: number];
+  /** How steep the pile stands, in radians: 0 is flat. It leans away from the table. */
   slope: number;
 }
 
@@ -161,8 +161,9 @@ export interface Table {
   /** A chip through the slot, at this place over the width. */
   drop(x: number, tag: number): void;
   /**
-   * Something slides out of a dispenser onto the pile. When one is still on its way there, it waits.
-   * False when this machine has no dispenser on that side, or no such prize.
+   * A dispenser throws something into the machine, every time a little harder or softer, so it can land
+   * anywhere. Ask for five, and they come one after the other. False when this machine has no dispenser
+   * on that side, or no such prize.
    */
   dispense(what: { from: Side; kind: Kind; tag: number; faceDown?: boolean }): boolean;
   /** Lays a card on the pile, from nowhere: for a machine without dispensers. `turn` in radians. */
@@ -361,7 +362,7 @@ function readFacts(w: Exports, prizes: readonly Prize[]): Facts {
   };
   const dispensers = list(next(), () => ({
     side: next() < 0 ? ("left" as const) : ("right" as const),
-    lip: [next(), next(), next()] as const,
+    foot: [next(), next(), next()] as const,
     slope: next(),
   }));
   return { ...bare, tray, pins: pins || null, dispensers, prizes };

@@ -1,6 +1,7 @@
 //! The parts of a machine: does every chip come through the pins, can nobody say where, and does what
 //! comes out of a dispenser lie on the pile?
 
+use crate::play::tables;
 use crate::rig::*;
 use crate::{said, Said};
 use chip_pusher::machine::*;
@@ -85,39 +86,44 @@ pub fn spread() -> Said {
     said(good, format!("in at {}", text.join(" | ")))
 }
 
-/// Cards and prizes out of both dispensers, on a table in play: how long until one lies, where, and flat?
+/// Thrown from both sides onto a table in play: does it land on the pile, flat, and every time in another
+/// place?
 pub fn dispensed(kind: u8) -> Said {
-    const ROUNDS: usize = 12;
+    const ROUNDS: u32 = 40;
     let kit = Kit { prizes: vec![Prize { h: v3(2.0, 0.5, 3.0), weight: 24.0 }], ..full() };
-    let mut m = Machine::played(Machine::FULL, &kit, 3, &[0], &[0]);
-    let (mut out, mut flat, mut lost, mut away, mut high) = (0.0f32, 0, 0, vec![], 0.0f32);
-    for k in 0..ROUNDS {
+    let kit = &kit;
+    let throw = |k: u32| {
+        // The same table every time, or one lands on the last one.
+        let mut m = Machine::played(Machine::FULL, kit, k, &[0], &[0]);
         let side = if k % 2 == 0 { -1.0 } else { 1.0 };
         let i = m.dispense(side, kind, k % 3 == 0, 7).expect("this machine has it");
-        let serial = m.pieces[i].serial;
-        for f in 0..240 {
-            if f % 20 == 0 {
-                let x = m.rng.range(-13.0, 13.0);
-                m.drop(x, 0);
-            }
-            if m.pieces[i].place == Place::Slide {
-                out += DT / ROUNDS as f32;
-            }
+        let (mut air, mut through) = (0, 0);
+        for _ in 0..100 {
+            air += (m.pieces[i].place == Place::Thrown) as u32;
             m.frame();
-            if f == 90 && m.pieces[i].serial == serial && m.pieces[i].place == Place::Table {
-                let (p, q) = m.pose(i);
-                flat += (q.axes().1.y.abs() > 0.85) as usize;
-                away.push(p.x * side);
-                high = high.max(p.y);
-            } else if f == 90 {
-                lost += 1;
-            }
+            // In the wall with its middle, once it is a piece like any other.
+            through += (m.pieces[i].place == Place::Table && m.pose(i).0.x.abs() > m.half_w && m.pose(i).0.z < m.wall_end) as u32;
         }
-    }
-    away.sort_by(|a, b| a.total_cmp(b));
-    let (least, most) = (away[0], away[away.len() - 1]);
+        let (p, q) = m.pose(i);
+        (air, through, m.pieces[i].place == Place::Table, q.axes().1.y.abs() > 0.8, (p.x * side, p.z))
+    };
+    // Five on each thread.
+    let found: Vec<_> = tables(ROUNDS / 5, |t| (0..5).map(|r| throw(t * 5 + r)).collect::<Vec<_>>()).into_iter().flatten().collect();
+    let air = found.iter().map(|f| f.0).sum::<u32>() as f32 * DT / ROUNDS as f32;
+    let through: u32 = found.iter().map(|f| f.1).sum();
+    let at: Vec<(f32, f32)> = found.iter().filter(|f| f.2).map(|f| f.4).collect();
+    let flat = found.iter().filter(|f| f.2 && f.3).count();
+    let lost = found.len() - at.len();
+    let n = at.len().max(1) as f32;
+    let share = |a: f32, b: f32| at.iter().filter(|p| p.0 >= a && p.0 < b).count() as f32 / n * 100.0;
+    let (own, middle, other) = (share(5.0, 99.0), share(-5.0, 5.0), share(-99.0, -5.0));
+    let wide = |of: &dyn Fn(&(f32, f32)) -> f32| {
+        let mean = at.iter().map(of).sum::<f32>() / n;
+        (at.iter().map(|p| (of(p) - mean).powi(2)).sum::<f32>() / n).sqrt()
+    };
+    let (across, deep) = (wide(&|p| p.0), wide(&|p| p.1));
     said(
-        flat + 2 >= away.len() && lost <= 1 && least > -4.0 && most < HALF_W,
-        format!("{}: out after {out:.2} s, then it lies {least:.1} to {most:.1} cm from the middle on its own side, at most {high:.1} high, flat {flat} of {}, gone within 1.5 s: {lost}", if kind == A_CARD { "cards" } else { "prizes" }, away.len()),
+        flat + 4 >= at.len() && lost == 0 && through == 0 && across > 4.0 && own.max(middle).max(other) < 65.0,
+        format!("{}: {air:.2} s in the pile and the air | lands on its own side {own:.0}%, in the middle {middle:.0}%, on the other side {other:.0}%, spread {across:.1} cm across and {deep:.1} deep | flat {flat} of {}, off the table {lost}, in a wall {through}", if kind == A_CARD { "cards" } else { "prizes" }, at.len()),
     )
 }

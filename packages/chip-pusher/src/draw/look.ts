@@ -27,7 +27,7 @@ export interface Turn {
   at: Point;
   /** `back`: around a line over the width, the top goes to the back, as a pin board leans. */
   back?: number;
-  /** `left`: around a line to the player, the top goes to the left, as the right slide of a dispenser. */
+  /** `left`: around a line to the player, the top goes to the left. Flat boxes stand up with it. */
   left?: number;
 }
 
@@ -54,7 +54,7 @@ export interface FlatLook {
   corner?: number;
 }
 
-/** What lies in a dispenser and waits: the lowest one goes first, so it never gets less. */
+/** What stands in a dispenser and waits. It never gets less: a new one comes from behind. */
 export interface PileLook {
   kind: "card" | number;
   count: number;
@@ -93,7 +93,7 @@ export interface Look {
   card: FlatLook;
   /** One for every prize of the kit, in the same order. */
   prizes?: readonly FlatLook[];
-  /** What lies in the dispensers. Default: a pack of cards, face down. */
+  /** What stands in the dispensers, about 1.3 cm thick in all. Default: cards, face down. */
   pile?(side: Side): PileLook | null;
   /** Behind the machine. */
   room: Colour;
