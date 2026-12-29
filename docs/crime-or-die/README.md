@@ -120,6 +120,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 33 (row 469, feedback 293): [piers that break](boats.md#piers-that-break-row-469) when you sail into them.                              |
 | Built                      | Playtest points, part 34 (rows 468 and 470, feedback 292 and 294): [three harbours](boats.md#the-three-harbours-row-468) and four boats that race.            |
 | Built                      | Playtest points, part 35 (row 471, feedback 295): [boat races](boats.md#boat-races-row-471) against boats of the game, friends and the clock.                 |
+| Built                      | Playtest points, part 36 (feedback 296 to 304, 309, 312 and 314): [life on the water](boats.md#who-is-on-a-boat), swimming, yachts and small piers.           |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey

@@ -107,6 +107,8 @@ export const DRIVES = {
   gofast: floats(4400, 31),
   sprint: floats(600, 29),
   jetski: floats(390, 26),
+  motoryacht: floats(28000, 14),
+  superyacht: floats(780000, 11),
   /**
    * A hundred metres long: it answers after seconds, and needs half a minute to stop. For `paddle` in `play/afloat.ts`. There
    * `steer` is how far it turns in a second, `bite` how many seconds that takes, and `gripRear` which part of going sideways
@@ -800,7 +802,11 @@ export const FLOATS: Vehicle[] = [
     "boat",
     [4.8, 1.9, 0.9],
     "dinghy",
-    { orange: 25, white: 25, mint: 20, grey: 15, yellow: 15 },
+    // No colour more often than one in five, or two of the same lie side by side all the time (feedback 298).
+    {
+      ...{ orange: 12, white: 14, mint: 12, grey: 9, yellow: 12, red: 10, blue: 10, teal: 9 },
+      ...{ green: 7, cream: 7, wine: 6 },
+    },
     4,
     "low",
   ),
@@ -810,7 +816,10 @@ export const FLOATS: Vehicle[] = [
     "boat",
     [7, 2.4, 1.3],
     "motorboat",
-    { white: 30, red: 20, navy: 20, teal: 15, amber: 15 },
+    {
+      ...{ white: 15, red: 13, navy: 12, teal: 10, amber: 10, sky: 9, black: 8, orange: 8 },
+      ...{ violet: 5, green: 5, cream: 5 },
+    },
     4,
     "mid",
   ),
@@ -820,7 +829,10 @@ export const FLOATS: Vehicle[] = [
     "boat",
     [8.4, 2.9, 2.6],
     "cruiser",
-    { white: 50, cream: 25, navy: 25 },
+    {
+      ...{ white: 19, navy: 15, cream: 11, wine: 11, teal: 11, sky: 10, green: 8, black: 8 },
+      ...{ red: 7 },
+    },
     2,
     "high",
   ),
@@ -874,6 +886,29 @@ export const RACERS: Vehicle[] = [
   make("shallow-grave", "Shallow Grave", "boat", [4, 1.7, 1.6], "sprint", LOUD, 0, "mid"),
   make("jet-lag", "Jet Lag", "boat", [3.3, 1.25, 1.1], "jetski", LOUD, 0, "low"),
 ];
+/** The big ones of who is rich (feedback 300 and 301). They lie in the harbours of `map/quays.ts`. */
+export const YACHTS: Vehicle[] = [
+  make(
+    "liquid-asset",
+    "Liquid Asset",
+    "boat",
+    [17, 4.8, 4.8],
+    "motoryacht",
+    { white: 30, navy: 25, black: 20, silver: 15, wine: 10 },
+    0,
+    "high",
+  ),
+  make(
+    "tax-haven",
+    "Tax Haven",
+    "boat",
+    [58, 11, 14],
+    "superyacht",
+    { white: 45, navy: 30, black: 25 },
+    0,
+    "high",
+  ),
+];
 /** On this one you sit as on a motorbike, so you fall off it as easily. */
 export const isSki = ({ drive: how }: Pick<Vehicle, "drive">): boolean => how === "jetski";
 /** What somebody has in their hands who takes one that sails its round. The big one with containers is there already. */
@@ -891,7 +926,7 @@ export function seatsIn(v: Vehicle): number {
   if (isCargo(v) || v.name === TRAMCAR) return 0;
   if (v.family === "bike") return 2;
   if (v.name === "bobber") return 3;
-  if (v.name === "aquaholic" || v.name === "ferrywell") return 6;
+  if (["aquaholic", "ferrywell", "liquid-asset", "tax-haven"].includes(v.name)) return 6;
   if (v.drive === "tunnel") return 1;
   if (v.drive === "sprint" || isSki(v)) return 2;
   // One at the wheel. The others walk about on deck.
@@ -900,7 +935,10 @@ export function seatsIn(v: Vehicle): number {
 }
 
 /** Everything there is. Both sides of a room count in it, so new ones go at the end. */
-export const FLEET: readonly Vehicle[] = [...VEHICLES, ...CARGO, ...FLOATS, ...SHIPS, ...RACERS];
+export const FLEET: readonly Vehicle[] = [
+  ...VEHICLES,
+  ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS],
+];
 const BY_NAME = new Map(FLEET.map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
   const v = BY_NAME.get(name);

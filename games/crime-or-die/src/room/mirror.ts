@@ -5,10 +5,12 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
+import { knocked } from "../drive/boat";
 import { hang, turnTo } from "../drive/car";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
-import { HITCH, isCargo, seatsIn } from "../drive/vehicles";
+import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
+import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
@@ -33,6 +35,7 @@ import {
   type Loose,
   lastsFor,
   type Shove,
+  SWIMS,
   standing,
   Town,
 } from "../play/town";
@@ -765,6 +768,8 @@ export class Mirror extends Town {
       Object.assign(this.cars.get(car) as Followed, { id: c.id, was });
       this.byId.set(c.id, car);
     }
+    // Some of them can have fallen overboard since they heard of it.
+    if (c.look) [car.driven, car.mates] = [c.look.aboard > 0, c.look.mates];
     const f = this.cars.get(car) as Followed;
     [f.driver, f.along, f.police] = [c.driver, c.along, c.police];
     if (c.look) car.colour = c.look.colour;
@@ -1184,6 +1189,12 @@ export class Mirror extends Town {
   override board(who: Guest, car: Loose) {
     this.returns = false;
     this.boarded = this.send(["in", this.refTo(car)]);
+    // Nobody tells this page what it did itself, so it shows here at once who jumps off a boat.
+    this.allJump(car);
+    if (isBoat(car) && car.driven && !this.crewed(car)) {
+      const { x, y, dry } = ashore(car, this.ground, () => true);
+      if (!dry) this.flash("plunge", x, y, SWIMS + car.dice);
+    }
     [car.idle, car.wild, car.by, car.driven] = [0, false, who, false];
     this.wheel = car;
   }
@@ -1261,6 +1272,7 @@ export class Mirror extends Town {
     f.give = { ...NOTHING };
     Object.assign(own, { vx: own.vx + dvx, vy: own.vy + dvy, spin: own.spin + dspin });
     crashTips(own, dvx, dvy);
+    if (own.float && isBoat(other)) knocked(own.float, hard, other.mass / (own.mass + other.mass));
     me.rammed(hard);
   }
   override runDown(

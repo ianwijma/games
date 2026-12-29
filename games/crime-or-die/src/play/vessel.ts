@@ -47,7 +47,7 @@ export interface Stack {
   dice: number;
 }
 
-/** Half of how wide the deck is there. The same curve as in `draw/boats.ts`. */
+/** Half of how wide the deck is there, and the hull below it: see `draw/ship.ts`. */
 export function halfAt(a: number): number {
   const half = SHIP.wide / 2;
   if (Math.abs(a) > SHIP.long / 2) return 0;

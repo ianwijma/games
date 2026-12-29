@@ -116,7 +116,7 @@ export interface Wish extends Steering {
   off?: boolean;
 }
 
-const [WALK, RUN, SWIM] = [4, 7, 1.7];
+const [WALK, RUN, SWIM, CRAWL] = [4, 7, 1.7, 3.2];
 /** A thumb stick pushed all the way runs. A key is always all the way, so there it takes Shift. */
 const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
@@ -1941,7 +1941,8 @@ export class World extends Indoors implements Guest {
     // With something that heavy nobody runs.
     const { slow } = this.fight.arm;
     const pace = slow ? WALK * slow : runs(wish) ? RUN * quick : WALK;
-    const goal = push * (water ? SWIM : pace);
+    // In the water as on land: slowly by itself, and faster for who would run there (feedback 297).
+    const goal = push * (water ? (runs(wish) ? CRAWL : SWIM) : pace);
     hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
     if (push > 0) {
       const turn = turnTo(Math.atan2(hero.dy, hero.dx), Math.atan2(ay, ax));

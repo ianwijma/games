@@ -1,7 +1,7 @@
 /** The harbours that are added to a finished city (row 468): there is always room for them, and nothing of the old city changes. */
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
-import { vehicleOf } from "../drive/vehicles";
+import { colourOf, vehicleOf } from "../drive/vehicles";
 import { Ground } from "../play/ground";
 import { Flow } from "../traffic/flow";
 import {
@@ -14,8 +14,10 @@ import {
   mooringsOf,
   PATH,
   PRESETS,
+  piersOf,
   type Quay,
   quaysOf,
+  SIZES,
   SPOT,
   SPOT_STRIDE,
   withQuays,
@@ -81,8 +83,54 @@ describe("a city with its harbours", () => {
     expect(quaysOf(raw)).toEqual([]);
   });
 
+  test("the sizes a harbour is planned with are those of the boats", () => {
+    for (const [name, [long, wide]] of Object.entries(SIZES)) {
+      const v = vehicleOf(name);
+      expect([v.long, v.wide], name).toEqual([long, wide]);
+    }
+  });
+
+  test("boats of all sizes lie side by side, and hardly any two of them look the same (feedback 298 and 300)", () => {
+    const lie = mooringsOf(city);
+    let [pairs, twins, sizes] = [0, 0, 0];
+    lie.forEach((a, n) => {
+      const b = lie[n + 1];
+      if (!b || Math.hypot(a.x - b.x, a.y - b.y) > 7 || a.dx * b.dx + a.dy * b.dy < 0.9) return;
+      pairs++;
+      if (a.name !== b.name) sizes++;
+      const paint = ({ name, dice }: typeof a) => colourOf(vehicleOf(name), (dice * 613 * 7) % 1);
+      if (a.name === b.name && paint(a) === paint(b)) twins++;
+    });
+    expect(pairs).toBeGreaterThan(80);
+    expect(twins).toBe(0);
+    expect(sizes / pairs).toBeGreaterThan(0.8);
+  });
+
+  test("the biggest yacht lies in two of them (feedback 301)", () => {
+    const has = (q: Quay) => q.berths.some((b) => b.name === "tax-haven");
+    expect(has(quay("boats"))).toBe(true);
+    expect(has(quay("yachts"))).toBe(true);
+    expect(has(quay("race"))).toBe(false);
+  });
+
+  test("small piers lie all along the coast, each with three or four boats of another size (feedback 309)", () => {
+    const piers = piersOf(city);
+    expect(piers.length).toBeGreaterThan(12);
+    for (const p of piers) {
+      expect(p.berths.length).toBeGreaterThanOrEqual(3);
+      expect(p.berths.length).toBeLessThanOrEqual(4);
+      expect(new Set(p.berths.map((b) => b.name)).size).toBeGreaterThanOrEqual(3);
+      for (const o of [...piers, ...quaysOf(city)]) {
+        if (o !== p) expect(Math.hypot(o.x - p.x, o.y - p.y)).toBeGreaterThan(200);
+      }
+    }
+    const raw2 = withQuays(makeCity(defaults()));
+    expect(piersOf(raw2)).toEqual(piers);
+  });
+
   test("every boat lies in the water, beside something you can stand on, and none of them in another one", () => {
-    for (const q of quaysOf(city)) {
+    const small = piersOf(city).map((p) => ({ kind: `pier ${p.key}`, berths: p.berths }));
+    for (const q of [...quaysOf(city), ...small]) {
       const shapes = q.berths.map((b) => ({ ...b, v: vehicleOf(b.name) }));
       for (const [n, { name, x, y, dx, dy, v }] of shapes.entries()) {
         const at = (a: number, b: number) => [x + dx * a - dy * b, y + dy * a + dx * b] as const;

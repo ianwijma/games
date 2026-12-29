@@ -9,7 +9,7 @@ import { finderOf } from "./finder";
 import { hash, Rng } from "./num";
 import { holds, type Poly, type PolySet, polyAt } from "./poly";
 import type { ZoneName } from "./settings";
-import { pieceOf } from "./shore";
+import { type Piece, pieceOf } from "./shore";
 import { Land, outline, roadsTaken, type Taken } from "./taken";
 import {
   type City,
@@ -50,12 +50,14 @@ export interface Quay {
 
 // --- Where there is room ---
 
-interface Plan {
-  kind: QuayKind;
-  /** Metres to both sides of its middle, and out from its front. */
+/** The water it needs: metres to both sides of its middle, and out from its front. */
+interface Room {
   left: number;
   right: number;
   deep: number;
+}
+interface Plan extends Room {
+  kind: QuayKind;
   /** How well a spot suits it, from the zone behind it. */
   fits: Partial<Record<ZoneName, number>>;
   /** Metres from where a safehouse has its jetty at which it lies best. */
@@ -161,7 +163,7 @@ class Coastline {
 }
 
 /** A frame there when the coast is straight enough and the sea is free. */
-function frameAt(own: Coastline, i: number, plan: Plan): Frame | null {
+function frameAt(own: Coastline, i: number, plan: Room): Frame | null {
   const { island, n } = own;
   const p = pieceOf(island, i);
   if (p.deep > STRIP || p.drop > HIGH || p.sand > 3) return null;
@@ -253,6 +255,19 @@ class Builder {
     this.covers.push(this.poly(all));
     this.gate = this.at(s, -road + 3);
   }
+  /** Metres that the water and the road lie behind the front here. */
+  behind(s: number): { water: number; road: number } {
+    return this.coast.behind(this.f, s) ?? { water: 0, road: 0 };
+  }
+  /** A path straight to the sea, from `d0` to `d1`. */
+  trodden(d0: number, d1: number) {
+    const all = [this.at(-1, d0), this.at(1, d0), this.at(1, d1), this.at(-1, d1)];
+    this.out.path(all, PATH.paved);
+    // Also a bit beside it: whoever walks there does not run into a tree.
+    const wide = [this.at(-2, d0), this.at(2, d0), this.at(2, d1 + 2), this.at(-2, d1 + 2)];
+    this.covers.push(this.poly(wide));
+    this.gate = this.at(0, d0 + 3);
+  }
   /** `ds` and `dd`: which way its front looks. */
   put(name: SpotName, s: number, d: number, ds = 0, dd = 1) {
     const { ax, ay, ox, oy } = this.f;
@@ -278,27 +293,58 @@ class Builder {
       this.put(name, s0 + ((s1 - s0) * k) / many, d0 + ((d1 - d0) * k) / many, ds, dd);
     }
   }
-  /** Boats on both sides of a walkway that runs out to sea at `s`, or on one side of it: `sides`. */
-  row(
-    which: (roll: number) => Moored,
-    { s, half, sides = [-1, 1] }: { s: number; half: number; sides?: number[] },
-    [d0, d1]: readonly [number, number],
-    step: number,
-    full = 0.9,
+  /**
+   * Boats of all sizes beside each other (feedback 300), from one spot along a line to another. Each gets the room it needs, and
+   * is never the same kind as the one before. `put` hears where along that line, and how long it is.
+   */
+  private mixed(
+    mix: Mix,
+    [from, to]: readonly [number, number],
+    full: number,
+    put: (name: Moored, at: number, long: number) => void,
   ) {
-    for (let d = d0; d <= d1; d += step) {
-      for (const side of sides) {
-        const [there, roll] = [this.rng.next(), this.rng.next()];
-        const [name, long] = which(roll);
-        if (there < full) this.boat(name, s + side * (half + 0.6 + long / 2), d, side, 0);
+    const all = Object.entries(mix) as [Moored, number][];
+    let last: Moored | null = null;
+    for (let at = from; ; ) {
+      const others = all.filter(([name]) => name !== last || all.length === 1);
+      let roll = this.rng.next() * others.reduce((sum, [, much]) => sum + much, 0);
+      let name = (others[0] as [Moored, number])[0];
+      for (const [which, much] of others) {
+        if (roll >= 0) name = which;
+        roll -= much;
       }
+      const [long, wide] = SIZES[name];
+      if (at + wide > to) return;
+      if (this.rng.next() < full) put(name, at + wide / 2, long);
+      at += wide + BESIDE;
+      last = name;
     }
+  }
+  /** Along one side of a walkway that runs out to sea at `s`, with their bow away from it. */
+  side(mix: Mix, s: number, side: 1 | -1, line: readonly [number, number], full = 0.9) {
+    this.mixed(mix, line, full, (name, d, long) => {
+      this.boat(name, s + side * (HALF + 0.6 + long / 2), d, side, 0);
+    });
+  }
+  /** Along a pontoon that lies across, `d` metres out. `way` 1: with their bow out to sea. */
+  across(mix: Mix, d: number, way: 1 | -1, line: readonly [number, number], full = 0.9) {
+    this.mixed(mix, line, full, (name, s, long) => {
+      this.boat(name, s, d + way * (0.6 + long / 2), 0, way);
+    });
   }
 }
 
-/** A boat and how long it is, as in `drive/vehicles.ts`. */
-type Moored = readonly [name: string, long: number];
-const always = (name: string, long: number) => (): Moored => [name, long];
+/** How long and wide each boat is that lies in a row, as in `drive/vehicles.ts`. */
+export const SIZES = {
+  ...{ "jet-lag": [3.3, 1.25], "shallow-grave": [4, 1.7], bobber: [4.8, 1.9] },
+  ...{ splashback: [7, 2.4], aquaholic: [8.4, 2.9], "knot-guilty": [10, 3.2] },
+  ...{ "sea-ya": [12, 2.5], "liquid-asset": [17, 4.8] },
+} as const satisfies Record<string, readonly [long: number, wide: number]>;
+type Moored = keyof typeof SIZES;
+/** Which boats, and how many of each compared with the others. */
+type Mix = Partial<Record<Moored, number>>;
+/** Metres of water between two of them, and half the width of a walkway. */
+const [BESIDE, HALF] = [1.4, 1.3] as const;
 
 /** Every kind of boat at a quay of its own, round one basin. */
 function boatHarbour(h: Builder) {
@@ -342,12 +388,11 @@ function boatHarbour(h: Builder) {
   // under it there would be a gap between the pieces that both of them break in, see `traffic/planks.ts`.
   h.deck(-1.3, 1.3, yard - 0.5, 76.2, PATH.planks);
   h.deck(-25, 27, 76, 78.6, PATH.planks);
-  for (let s = -22.6; s <= 25; s += 4.7) h.boat("aquaholic", s, 83.4, 0, 1);
-  for (let s = -23.6; s <= 26; s += 3.6) {
-    if (Math.abs(s) < 3) continue;
-    const small = h.rng.next() < 0.7;
-    h.boat(small ? "bobber" : "splashback", s, small ? 73 : 71.9, 0, -1);
-  }
+  const outside = { aquaholic: 4, "knot-guilty": 3, splashback: 3, "liquid-asset": 2, "sea-ya": 1 };
+  h.across(outside, 78.6, 1, [-24.6, 26.6], 0.95);
+  const inside = { bobber: 5, splashback: 3, aquaholic: 2, "jet-lag": 2, "shallow-grave": 1 };
+  h.across(inside, 76, -1, [-24.6, -2]);
+  h.across(inside, 76, -1, [2, 26.6]);
   h.put("lamp", 0, 77.6);
 
   // Houseboats on the inside of the east quay, then two tugs and the police, close to the way in.
@@ -401,7 +446,13 @@ function boatHarbour(h: Builder) {
     [66, 116],
     [50, 122],
   ]);
-  for (const s of [-44, -31, -18, -5]) h.boat("knot-guilty", s, 115.6, 1, 0);
+  h.boat("knot-guilty", -43.4, 115.1, 1, 0);
+  h.boat("liquid-asset", -28, 114.5, 1, 0);
+  h.boat("aquaholic", -13.4, 115.8, 1, 0);
+  h.boat("knot-guilty", -2.4, 115.6, 1, 0);
+  // Too big for any basin: it lies outside, along the back of the west quay (feedback 301).
+  h.boat("tax-haven", -84.4, 70, 0, 1);
+  h.every("bollard", [-77.2, 44], [-77.2, 100], 8, -1, 0);
 }
 
 /** Tents, cranes, a pontoon where they start, and buoys for a lap in front of it. */
@@ -432,9 +483,8 @@ function raceCorner(h: Builder) {
 
   // The wet pit: go-fasts on one side, and everything with a pump on the other.
   h.deck(36.7, 39.3, front - 0.5, 78, PATH.planks);
-  h.row(always("sea-ya", 12), { s: 38, half: 1.3, sides: [1] }, [41, 76], 5.4, 1);
-  h.row(always("jet-lag", 3.3), { s: 38, half: 1.3, sides: [-1] }, [39, 56], 3, 1);
-  h.row(always("shallow-grave", 4), { s: 38, half: 1.3, sides: [-1] }, [61, 76], 3.8, 1);
+  h.side({ "sea-ya": 4, "liquid-asset": 1, splashback: 1 }, 38, 1, [39.5, 77.6], 1);
+  h.side({ "jet-lag": 5, "shallow-grave": 5, bobber: 1 }, 38, -1, [37, 77.6], 1);
   h.put("lamp", 38, 77);
 
   // Who wants to see it.
@@ -471,7 +521,7 @@ const LAP: readonly Point[] = [
   [-250, 112],
 ];
 
-/** Three long arms, and every boat with others of its size. */
+/** Three long arms with boats of all sizes, from small near the shore road to big at the quay where the biggest one lies. */
 function yachtMarina(h: Builder) {
   const front = 26;
   h.ground(-76, 76, front);
@@ -493,25 +543,34 @@ function yachtMarina(h: Builder) {
   h.every("lamp", [-60, front + 1], [60, front + 1], 20, 1, 0);
   h.every("bench", [-50, front + 1], [50, front + 1], 20, 1, 0);
 
-  const small = (roll: number): Moored => (roll < 0.8 ? ["splashback", 7] : ["bobber", 4.8]);
-  const arms = [
-    { s: -46, step: 3.8, which: small },
-    { s: -13, step: 4.4, which: always("aquaholic", 8.4) },
-    { s: 26, step: 5, which: always("knot-guilty", 10) },
+  // Left and right of each. The biggest ones only where there is room to turn.
+  const small: Mix = { splashback: 5, bobber: 4, "jet-lag": 2 };
+  const middle: Mix = { aquaholic: 5, splashback: 4, bobber: 2 };
+  const big: Mix = { "knot-guilty": 4, aquaholic: 3, splashback: 2, "sea-ya": 2 };
+  const arms: [s: number, left: Mix, right: Mix][] = [
+    [-46, middle, small],
+    [-13, middle, big],
+    [26, middle, big],
   ];
-  for (const { s, step, which } of arms) {
-    h.deck(s - 1.3, s + 1.3, front + 3.8, 105.2, PATH.planks);
-    h.deck(s - 6, s + 6, 105, 107.6, PATH.planks);
-    h.row(which, { s, half: 1.3 }, [front + 8, 101], step, 0.88);
-    h.put("lamp", s, 106.6);
-    h.put("lamp", s, 66);
+  for (const [s, left, right] of arms) {
+    h.deck(s - HALF, s + HALF, front + 3.8, 97.2, PATH.planks);
+    h.deck(s - 6, s + 6, 97, 99.6, PATH.planks);
+    h.side(left, s, -1, [front + 6, 95.6], 0.9);
+    h.side(right, s, 1, [front + 6, 95.6], 0.9);
+    h.put("lamp", s, 98.6);
+    h.put("lamp", s, 62);
   }
-  // Fuel close to the way in.
-  h.deck(57, 59.6, front + 3.8, 73.2, PATH.planks);
-  h.deck(54, 64, 73, 79, PATH.planks);
-  h.put("pump", 58, 75);
-  h.put("kiosk", 61.4, 76, -1, 0);
-  h.boat("aquaholic", 59, 81.4, 1, 0);
+  // Across the ends lie those that are too long for a place beside the others.
+  h.boat("liquid-asset", -13, 102.6, 1, 0);
+  h.boat("liquid-asset", 26, 102.6, 1, 0);
+  // A quay of stone, for one that is as long as a street (feedback 301).
+  h.deck(64, 75, front - 1, 100, PATH.quay);
+  h.boat("tax-haven", 57.7, 64, 0, 1);
+  h.every("bollard", [64.7, 34], [64.7, 90], 8, -1, 0);
+  h.every("lamp", [73.6, 32], [73.6, 92], 20, -1, 0);
+  h.every("palm", [70, 40], [70, 80], 20);
+  h.put("pump", 66, 97);
+  h.put("kiosk", 70.6, 95, -1, 0);
 
   h.wall([
     [-72, 24],
@@ -521,15 +580,43 @@ function yachtMarina(h: Builder) {
     [38, 121],
   ]);
   h.wall([
-    [72, 24],
-    [75, 84],
-    [71, 104],
+    [71, 98],
+    [71, 110],
   ]);
+}
+
+/** Metres that a small pier is long, at least and at most. */
+const PIER = [22, 30] as const;
+/** A wooden pier with three or four boats, all of another size (feedback 309). A path leads there from the road. */
+function smallPier(h: Builder) {
+  const { water, road } = h.behind(0);
+  const long = h.rng.range(...PIER);
+  h.trodden(-road - 1, -water + 0.5);
+  h.deck(-1.1, 1.1, -water - 2.5, long, PATH.planks);
+  h.put("lamp", 0.7, long - 0.7);
+  if (h.rng.next() < 0.6) h.put(h.rng.next() < 0.5 ? "crate" : "barrel", -0.6, long - 1);
+  const pick = (...names: Moored[]) => names[h.rng.int(names.length)] as Moored;
+  const all: Moored[] = [
+    pick("aquaholic", "knot-guilty", "sea-ya"),
+    pick("bobber", "jet-lag", "shallow-grave"),
+    "splashback",
+    pick("bobber", "aquaholic"),
+  ];
+  const first = h.rng.next() < 0.5 ? 1 : -1;
+  const from = [long - 0.5, long - 0.5];
+  for (const [n, name] of all.slice(0, h.rng.next() < 0.6 ? 4 : 3).entries()) {
+    const own = n % 2;
+    const side = own === 0 ? first : -first;
+    const [size, wide] = SIZES[name];
+    const d = (from[own] as number) - wide / 2;
+    h.boat(name, side * (1.1 + 0.6 + size / 2), d, side, 0);
+    from[own] = d - wide / 2 - BESIDE;
+  }
 }
 
 const PLANS: readonly Plan[] = [
   {
-    ...{ kind: "boats", left: 86, right: 92, deep: 134, from: 260, draw: boatHarbour },
+    ...{ kind: "boats", left: 96, right: 92, deep: 134, from: 260, draw: boatHarbour },
     fits: { industry: 1, waterfront: 1, "poor-side": 0.9, downtown: 0.6, suburbs: 0.4 },
   },
   {
@@ -544,10 +631,9 @@ const PLANS: readonly Plan[] = [
 /** Metres between two of them, and at which distance from a safehouse a spot is hardly worth more than one far away. */
 const [APART, FAR] = [330, 1500] as const;
 
-/** The best places first. Only a guess from the shore: `frameAt` says whether it really fits. */
-function placesFor(city: City, plan: Plan): { island: number; i: number; score: number }[] {
-  const finder = finderOf(city);
-  const doors = city.islands.flatMap(({ spots, spotKind }) => {
+/** Where the safehouses on the water are. */
+const doorsOf = (city: City): Point[] =>
+  city.islands.flatMap(({ spots, spotKind }) => {
     const out: Point[] = [];
     for (let n = spotKind.indexOf(SPOT.waterdoor); n >= 0; ) {
       out.push([spots[n * SPOT_STRIDE] as number, spots[n * SPOT_STRIDE + 1] as number]);
@@ -555,24 +641,78 @@ function placesFor(city: City, plan: Plan): { island: number; i: number; score: 
     }
     return out;
   });
-  const all: { island: number; i: number; score: number }[] = [];
-  city.islands.forEach((island, n) => {
+/** Every second piece of a shore that somebody could build on. */
+function shoresOf(city: City): { island: number; i: number; p: Piece }[] {
+  return city.islands.flatMap((island, n) => {
+    const out: { island: number; i: number; p: Piece }[] = [];
     for (let i = 0; i < island.shoreKind.length; i += 2) {
       if (!GOOD.includes(island.shoreKind[i] as number)) continue;
       const p = pieceOf(island, i);
-      if (p.deep > STRIP || p.drop > HIGH || p.sand > 3) continue;
-      const [x, y] = p.at(0);
-      const zone = finder.zoneAt(...p.at(p.deep + 34));
-      const near = Math.min(FAR, ...doors.map((at) => lengthOf(x, y, ...at)));
-      const off = Math.abs(near - plan.from) / FAR;
-      all.push({ island: n, i, score: ((zone && plan.fits[zone]) ?? 0.2) * 0.8 - off });
+      if (p.deep <= STRIP && p.drop <= HIGH && p.sand <= 3) out.push({ island: n, i, p });
     }
+    return out;
+  });
+}
+
+/** The best places first. Only a guess from the shore: `frameAt` says whether it really fits. */
+function placesFor(city: City, plan: Plan): { island: number; i: number; score: number }[] {
+  const finder = finderOf(city);
+  const doors = doorsOf(city);
+  const all = shoresOf(city).map(({ island, i, p }) => {
+    const zone = finder.zoneAt(...p.at(p.deep + 34));
+    const near = Math.min(FAR, ...doors.map((at) => lengthOf(...p.at(0), ...at)));
+    const off = Math.abs(near - plan.from) / FAR;
+    return { island, i, score: ((zone && plan.fits[zone]) ?? 0.2) * 0.8 - off };
   });
   return all.sort((a, b) => b.score - a.score || a.island - b.island || a.i - b.i);
 }
 
+/** A small wooden pier with a few boats. `key` says where it is, so the names of its boats never change. */
+export interface Pier {
+  key: string;
+  island: number;
+  x: number;
+  y: number;
+  berths: readonly Berth[];
+  covers: readonly Poly[];
+}
+/** The room a small pier takes. */
+const SMALL: Room = { left: 15, right: 15, deep: 38 };
+/** Metres between two of them, from the middle of a harbour, and how far one may be from a safehouse to belong to it. */
+const [SPREAD, BESIDE_QUAY, HOME] = [420, 230, 280] as const;
+/** At least one close to every safehouse on the water, and then all along the coast (feedback 309). */
+function piersFor(
+  city: City,
+  quays: readonly Quay[],
+  coastOf: (island: number) => Coastline,
+  extrasOf: (island: number) => Extras,
+): Pier[] {
+  const doors = doorsOf(city);
+  const all = shoresOf(city).map(({ island, i, p }) => {
+    const [x, y] = p.at(0);
+    return { island, i, x, y, near: Math.min(FAR, ...doors.map((at) => lengthOf(x, y, ...at))) };
+  });
+  const homes = all.filter((a) => a.near < HOME).sort((a, b) => a.near - b.near || a.i - b.i);
+  const piers: Pier[] = [];
+  for (const { island, i, x, y } of [...homes, ...all]) {
+    const isClose = (o: { x: number; y: number }, far: number) => gapOf(o.x, o.y, x, y) < far * far;
+    if (piers.some((o) => isClose(o, SPREAD))) continue;
+    if (quays.some((q) => isClose(q, BESIDE_QUAY))) continue;
+    const own = coastOf(island);
+    const f = frameAt(own, i, SMALL);
+    if (!f) continue;
+    const rng = new Rng(hash(city.thingSeed, island, i, 309), 0);
+    const h = new Builder(extrasOf(island), f, own, rng);
+    smallPier(h);
+    const { berths, covers } = h;
+    piers.push({ key: `${island}:${i}`, island, x: f.x, y: f.y, berths, covers });
+  }
+  return piers;
+}
+
 interface Made {
   quays: readonly Quay[];
+  piers: readonly Pier[];
   /** Per island what is built there. */
   extras: ReadonlyMap<number, Extras>;
 }
@@ -582,18 +722,26 @@ function madeFor(city: City): Made {
   if (old) return old;
   const coasts = new Map<number, Coastline>();
   const extras = new Map<number, Extras>();
+  const coastOf = (island: number): Coastline => {
+    const own = coasts.get(island) ?? new Coastline(city, island);
+    coasts.set(island, own);
+    return own;
+  };
+  const extrasOf = (island: number): Extras => {
+    const own = extras.get(island) ?? new Extras();
+    extras.set(island, own);
+    return own;
+  };
   const quays: Quay[] = [];
   PLANS.forEach((plan, k) => {
     for (const { island, i } of placesFor(city, plan)) {
       const [x, y] = pieceOf(city.islands[island] as Island, i).at(0);
       if (quays.some((q) => gapOf(q.x, q.y, x, y) < APART * APART)) continue;
-      const own = coasts.get(island) ?? new Coastline(city, island);
-      coasts.set(island, own);
+      const own = coastOf(island);
       const f = frameAt(own, i, plan);
       if (!f) continue;
-      const out = extras.get(island) ?? new Extras();
-      extras.set(island, out);
-      const h = new Builder(out, f, own, new Rng(hash(city.thingSeed, island, i, 468), k, 0));
+      const rng = new Rng(hash(city.thingSeed, island, i, 468), k, 0);
+      const h = new Builder(extrasOf(island), f, own, rng);
       plan.draw(h);
       const [mx, my] = h.at(0, 60);
       const { gate, berths, covers, lap } = h;
@@ -602,7 +750,7 @@ function madeFor(city: City): Made {
       break;
     }
   });
-  const made = { quays, extras };
+  const made = { quays, piers: piersFor(city, quays, coastOf, extrasOf), extras };
   known.set(city, made);
   return made;
 }
@@ -624,13 +772,14 @@ function joinedPaths(a: PolySet, b: PolySet): PolySet {
 }
 
 const grown = new WeakMap<City, City>();
-const quaysIn = new WeakMap<City, readonly Quay[]>();
+const builtIn = new WeakMap<City, Made>();
 /** The same city with its harbours. Give it a city as the map maker or a file made it. */
 export function withQuays(city: City): City {
-  if (quaysIn.has(city)) return city;
+  if (builtIn.has(city)) return city;
   const old = grown.get(city);
   if (old) return old;
-  const { quays, extras } = madeFor(city);
+  const made = madeFor(city);
+  const { extras } = made;
   const islands = city.islands.map((island, n): Island => {
     const own = extras.get(n);
     if (!own) return island;
@@ -644,22 +793,22 @@ export function withQuays(city: City): City {
     };
   });
   const whole: City = { ...city, islands };
-  quaysIn.set(whole, quays);
+  builtIn.set(whole, made);
   grown.set(city, whole);
   return whole;
 }
-/** The harbours of a city that `withQuays` gave. Of any other one there are none. */
-export const quaysOf = (city: City): readonly Quay[] => quaysIn.get(city) ?? [];
+/** The harbours of a city that `withQuays` gave, and its small piers. Of any other one there are none. */
+export const quaysOf = (city: City): readonly Quay[] => builtIn.get(city)?.quays ?? [];
+export const piersOf = (city: City): readonly Pier[] => builtIn.get(city)?.piers ?? [];
 
 /** Whether something of the old map stood where a harbour is now. `n`: which spot of that island. */
 export function isBuiltOver(city: City, island: number, n: number): boolean {
   const own = city.islands[island];
   if (!own?.later || n >= own.later.spots) return false;
   const [x, y] = [own.spots[n * SPOT_STRIDE] as number, own.spots[n * SPOT_STRIDE + 1] as number];
-  return quaysOf(city).some(
-    (q) =>
-      q.island === island &&
-      gapOf(q.x, q.y, x, y) < 4e4 &&
-      q.covers.some((shape) => holds(shape, x, y)),
-  );
+  const covered = (q: Quay | Pier, far: number) =>
+    q.island === island &&
+    gapOf(q.x, q.y, x, y) < far * far &&
+    q.covers.some((shape) => holds(shape, x, y));
+  return quaysOf(city).some((q) => covered(q, 200)) || piersOf(city).some((q) => covered(q, 90));
 }

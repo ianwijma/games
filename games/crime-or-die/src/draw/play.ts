@@ -1,5 +1,6 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
 import type { Float } from "../drive/boat";
+import { seatOf } from "../drive/boatseats";
 import { forwards, speedOf } from "../drive/car";
 import { buildOf, turned, upOf } from "../drive/heft";
 import { isBoat, type Rgb } from "../drive/vehicles";
@@ -9,9 +10,10 @@ import { isHall } from "../play/company";
 import type { Concourse } from "../play/concourse";
 import { APART } from "../play/height";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
+import { mateOf } from "../play/riders";
 import { windowOf } from "../play/shots";
-import { carOf, STARS } from "../play/town";
-import { isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
+import { carOf, STARS, SWIMS, SWIMS_FOR } from "../play/town";
+import { HELM, isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
 import type { Effect, Loose, World } from "../play/world";
 import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import { OWN } from "../shops/wear";
@@ -29,8 +31,9 @@ import {
   GUNS,
 } from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
-import { seatOf, wake } from "./boats";
+import { wake } from "./boats";
 import { drawHoses } from "./burning";
+import { drawCrew, STOOL } from "./crews";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
@@ -62,8 +65,6 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
-/** How high somebody who sits has the seat under them. */
-const STOOL = 0.44;
 /** The blanket of a cell. */
 const BUNK: Colour = [104, 108, 122];
 /** Who patches them up. */
@@ -119,13 +120,20 @@ function boat(
   life.glow(c.x, c.y, long * 1.5 + 4, [255, 226, 176, 190 * life.dark]);
   life.beams(c.x, c.y, dx, dy, long, false);
 }
+/** How a boat lies on the water, also one that nothing moves yet. */
+const liesNow = (c: Loose, clock: number) =>
+  lying(c) ?? { z: c.float?.z ?? swell(c, clock), pitch: 0, roll: 0 };
+/** Where the floor below a seat of a boat is now. On the big ship that is the deck at the wheel. */
+function floorOf(c: Loose, n: number, clock: number) {
+  const { a, b, high } = isShip(c) ? { ...HELM, high: SHIP.deck + STOOL } : seatOf(c.vehicle, n);
+  return seatOn(c, liesNow(c, clock), [a, b, high - STOOL]);
+}
 /** Whoever sits in a boat. In a car you do not see them. `n`: which seat. */
 function aboard(life: Life, flow: Flow, c: Loose, n: number, look: Look, clock: number) {
-  const { a, b, high } = seatOf(c.vehicle, n);
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
-  const flat = { z: c.float?.z ?? swell(c, clock), pitch: 0, roll: 0 };
-  const at = { ...seatOn(c, lying(c) ?? flat, [a, b, high - STOOL]), dx, dy };
-  drawPerson(waterOf(life, flow, c), look, { ...at, steps: 0, pace: 0, clock, state: "sit" });
+  const at = { ...floorOf(c, n, clock), dx, dy };
+  const state = isShip(c) ? "stand" : "sit";
+  drawPerson(waterOf(life, flow, c), look, { ...at, steps: 0, pace: 0, clock, state });
 }
 
 /** From the inside out: white, blue, and at the end the orange of any other fire. */
@@ -171,7 +179,7 @@ function sittersOf(
   c: Loose,
 ): Pick<Crew, "rider" | "pillion"> {
   const { hero, town, fight } = world;
-  const crew = others.filter((o) => o.car > 0 && town.numbered(o.car) === c);
+  const crew = crewOf(world, others, c);
   const steers = crew.find((o) => o.state === "drive");
   const behind = crew.find((o) => o !== steers);
   const me = carOf(hero) === c && { look: lookOfMe(world), shoots: fight.leans !== null };
@@ -258,7 +266,24 @@ function vehicle(
   life.glow(c.x, c.y, 13, [255, 140, 50, 190], h);
 }
 
+/** Metres per second that somebody swims who fell off a boat, and seconds that they are below first, and at the end again. */
+const [PADDLES, DIVES] = [0.9, 0.7] as const;
+/** Whoever fell in the water comes up again and swims off (feedback 302). Which way and who that is follows from the splash. */
+function swimmer(s: Solids, { x, y, h = 0, since, size }: Effect, now: number) {
+  const old = now - since;
+  if (old < DIVES) return;
+  const dice = size - SWIMS;
+  const way = dice * 97 + x;
+  const [dx, dy] = [Math.cos(way), Math.sin(way)];
+  // At the end they go under. Before that somebody could think they never moved.
+  const sinks = Math.max(0, old - SWIMS_FOR + 1.6) * 0.7;
+  const far = 0.6 + (old - DIVES) * PADDLES;
+  const at = { x: x + dx * far, y: y + dy * far, dx, dy, z: h - sinks };
+  drawPerson(s, mateOf(dice, 0), { ...at, steps: far, pace: PADDLES, clock: now, state: "swim" });
+}
+
 function small(s: Solids, e: Effect, now: number) {
+  if (e.kind === "plunge" && e.size >= SWIMS) swimmer(s, e, now);
   const t = (now - e.since) / 1.6;
   const o = s.at(e.x, e.y, 1, 0, e.h ?? 0);
   if (e.kind === "money") {
@@ -466,7 +491,10 @@ function swingOf({ fight: { blow, arm, winds, spun } }: World): Blow | null {
   return winds ? { part: 0, side: 1 } : null;
 }
 
-/** Somebody leans out of the window of a car and shoots that way. On a bike only their arms move. */
+/**
+ * Somebody leans out of the window of a car and shoots that way. On a bike only their arms move, and in a boat they get up from
+ * their own seat (feedback 312). `seat`: 0 is the one at the wheel.
+ */
 function drawLean(
   life: Life,
   world: World,
@@ -476,10 +504,18 @@ function drawLean(
   arm: number,
   blow: Blow | null,
   clock: number,
+  seat: number,
 ) {
   const { flow } = world;
-  const { x, y } = windowOf(car, dir);
   const [dx, dy] = [Math.cos(dir), Math.sin(dir)];
+  if (isBoat(car)) {
+    const still = { steps: 0, pace: 0, clock, state: "stand" as const };
+    const at = floorOf(car, seat, clock);
+    drawPerson(waterOf(life, flow, car), look, { ...at, dx, dy, ...still, arm, blow });
+    if (blow) drawFlame(life, flow, world, { x: car.x, y: car.y, h: car.h, dir }, arm, clock, car);
+    return;
+  }
+  const { x, y } = windowOf(car, dir);
   const layer = life.layer(flow, x, y, car.h);
   const id = GUNS.get(arm);
   // Out of something tall they lean out higher up.
@@ -487,8 +523,7 @@ function drawLean(
   if (car.vehicle.family === "bike") {
     if (id) gunner(layer.at(x, y, dx, dy, car.h), look, id, blow);
   } else {
-    const z = isBoat(car) ? 0.5 : car.h + up;
-    const still = { steps: 0, pace: 0, clock, state: "stand" as const, z };
+    const still = { steps: 0, pace: 0, clock, state: "stand" as const, z: car.h + up };
     drawPerson(layer, look, { x, y, dx, dy, ...still, arm, blow });
   }
   const from = { x: car.x, y: car.y, h: car.h, dir };
@@ -549,7 +584,8 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
     drawAim(life, flow, world);
     // Nobody leans out of a tank: its turret does that.
     if (isTank(car)) return;
-    drawLean(life, world, car, leans, lookOfMe(world), armed, swingOf(world), clock);
+    const seat = hero.rides ? seatOfMine(world, others, car) : 0;
+    drawLean(life, world, car, leans, lookOfMe(world), armed, swingOf(world), clock, seat);
     return;
   }
   const { run } = world.machines;
@@ -695,11 +731,10 @@ function drawMyself(life: Life, world: World, clock: number) {
     return;
   }
   const { h } = hero;
-  // In the water only the head and shoulders stick out.
-  const z = h + (hero.swims ? -1.05 : hero.z + world.above);
+  const z = h + (hero.swims ? 0 : hero.z + world.above);
   const part = world.climbPart;
   const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch };
-  const own: Pose = { ...pose, z, clock, state, ...hands };
+  const own: Pose = { ...pose, z, clock, state: hero.swims ? "swim" : state, ...hands };
   const how = part === null ? own : { ...own, state: "climb" as const, part };
   const doll = world.town.dolls.of(hero);
   if (doll) {
@@ -834,7 +869,6 @@ const standOf = (o: Other): Pose["state"] => {
   if (o.state === "bed" || o.state === "bunk") return "bed";
   if (o.state === "caught") return "hands";
   if (o.state === "plays") return "sit";
-  if (o.state === "swim") return "stand";
   const plain = o.state !== "station" && o.state !== "hauls";
   if (o.shop === 0 && plain) return o.state as Pose["state"];
   return o.v > 5.5 ? "run" : o.v > 0.2 ? "walk" : "stand";
@@ -844,6 +878,13 @@ function arrow(o: Solids, z: number, colour: Colour) {
     o.beam([-0.9, b * 0.9, z], [0.8, 0, z], 0.36, colour, PATTERN.light, 0.12);
   }
 }
+
+/** The other players in this car or boat. */
+const crewOf = ({ town }: World, others: readonly Other[], c: Loose): Other[] =>
+  others.filter((o) => o.car > 0 && town.numbered(o.car) === c);
+/** The seat of whoever plays here and does not steer: behind the wheel and the others who came along. */
+const seatOfMine = (world: World, others: readonly Other[], c: Loose): number =>
+  crewOf(world, others, c).filter((o) => o.state !== "drive").length + 1;
 
 /** Everybody who sits in a boat, whoever plays here too. The first place is for who steers. */
 function drawCrews(life: Life, others: readonly Other[], world: World, clock: number) {
@@ -861,8 +902,14 @@ function drawCrews(life: Life, others: readonly Other[], world: World, clock: nu
       continue;
     }
     const own = carOf(hero) === c;
-    const crew = others.filter((o) => o.car > 0 && town.numbered(o.car) === c);
+    const crew = crewOf(world, others, c);
     const steers = crew.find((o) => o.state === "drive");
+    // Nobody who plays has the wheel, so somebody of the game can have it. The big ship shows its own crew.
+    const theirs = c.driven && !steers && hero.car !== c;
+    if ((theirs || (c.mates ?? 0) > 0) && !isShip(c)) {
+      const who = { dice: c.dice, clock, steers: theirs, mates: c.mates ?? 0 };
+      drawCrew(waterOf(life, flow, c), c, c.vehicle, who, liesNow(c, clock));
+    }
     if (steers && !steers.leans) aboard(life, flow, c, 0, lookOfOther(steers), clock);
     if (own && hero.car === c && fight.leans === null) {
       aboard(life, flow, c, 0, lookOfMe(world), clock);
@@ -873,8 +920,7 @@ function drawCrews(life: Life, others: readonly Other[], world: World, clock: nu
         if (!o.leans) aboard(life, flow, c, k + 1, lookOfOther(o), clock);
       });
     if (own && hero.rides === c && fight.leans === null) {
-      const seat = crew.length + (steers ? 0 : 1);
-      aboard(life, flow, c, seat, lookOfMe(world), clock);
+      aboard(life, flow, c, seatOfMine(world, others, c), lookOfMe(world), clock);
     }
   }
 }
@@ -889,7 +935,9 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     if (o.state === "drive" || o.state === "along") {
       const car = o.leans && !life.below && world.town.numbered(o.car);
       if (car && !isTank(car)) {
-        drawLean(life, world, car, o.dir, lookOfOther(o), o.arm, o.blow, clock);
+        const crew = crewOf(world, others, car).filter((p) => p.state !== "drive");
+        const seat = o.state === "drive" ? 0 : crew.indexOf(o) + 1;
+        drawLean(life, world, car, o.dir, lookOfOther(o), o.arm, o.blow, clock, seat);
       }
       continue;
     }
@@ -923,7 +971,7 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     const layer = life.layer(flow, o.x, o.y, o.h);
     const doll = world.town.dolls.of(o);
     if (doll) drawDoll(layer, look, doll, false, null);
-    else drawPerson(layer, look, { ...pose, z: o.h + (swims ? -1.05 : o.z), state, part: 0.5 });
+    else drawPerson(layer, look, { ...pose, z: o.h + (swims ? 0 : o.z), state, part: 0.5 });
     const hauls = o.state === "hauls" && !doll;
     if (hauls) sackOn(layer.at(o.x, o.y, dx, dy), o.h, world.job?.looks);
     else if (o.flashy && !doll && !swims) bagOn(layer.at(o.x, o.y, dx, dy), o.h + o.z, clock);

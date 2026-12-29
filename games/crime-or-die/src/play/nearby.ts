@@ -7,6 +7,7 @@ import type { Box } from "../drive/car";
 import { mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import {
   baysOf,
+  berthDice,
   bulkOf,
   type City,
   DESIGNS,
@@ -397,7 +398,7 @@ export class Stands {
         if ((!name && !block && !round) || at(4) > 0.5) continue;
         // One on a pond in a park has nowhere to go: that is only there to look at.
         if (kind === SPOT.boat && this.flow.finder.blockAt(at(0), at(1))) continue;
-        const dice = this.diceOf(s);
+        const dice = kind === SPOT.boat ? berthDice(0, s) : this.diceOf(s);
         const own: Kerb = {
           key: `spot:${n}:${s}`,
           x: at(0),

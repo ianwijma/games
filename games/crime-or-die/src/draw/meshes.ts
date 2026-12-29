@@ -4,6 +4,7 @@ import {
   BUILDING_STRIDE,
   type Built,
   baysOf,
+  berthDice,
   type City,
   DESIGNS,
   type Flotsam,
@@ -513,7 +514,8 @@ export function* layPatch(
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
       if (isOutOfPlace(city, kind, at(0), at(1)) || isOffBeach(city, kind, at(0), at(1))) continue;
       if (isBuiltOver(city, e.island, s)) continue;
-      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
+      const dice = kind === SPOT.boat ? berthDice(0, s) : diceOf(s);
+      put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), dice, at(4));
       if (s % 50 === 0) yield;
     }
     yield;

@@ -34,6 +34,8 @@ export interface Dress {
   clock?: number;
   /** Only the main boxes, for from far away. */
   plain?: boolean;
+  /** A boat that lies tied up, and nobody took it yet. */
+  moored?: boolean;
   /** 0 is new, 100 is a wreck. */
   damage?: number;
   /** How far the front wheels are turned, in radians. */

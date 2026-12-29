@@ -10,9 +10,9 @@
 import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type Box, hang, harm, STEP, speedOf } from "../drive/car";
+import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
-import { type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
+import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
 import {
   type City,
   type House,
@@ -370,6 +370,10 @@ class OpenTown extends Town {
   readonly changed: number[] = [];
   override hangs(car: Loose, kind: TrailerName, dice?: number) {
     super.hangs(car, kind, dice);
+    this.changed.push(car.id);
+  }
+  protected override fallsIn(car: Loose, hard: number) {
+    super.fallsIn(car, hard);
     this.changed.push(car.id);
   }
   /** The shop they are in, or 0. */
@@ -1150,7 +1154,8 @@ export class LiveCity {
         if (Math.hypot(car.x - target.x, car.y - target.y) > BELIEVED + car.long) return;
         const [, , dvx, dvy, dspin, hard] = r;
         const before = target.damage;
-        target.damage = Math.min(100, before + harm(hard, target.mass, car.mass));
+        const much = isBoat(car) && isBoat(target) ? harmAfloat : harm;
+        target.damage = Math.min(100, before + much(hard, target.mass, car.mass));
         target.by = v;
         if (target.damage - before > 4) {
           const hit = { what: "dent", much: (target.damage - before) * 3 };
@@ -1637,6 +1642,7 @@ export class LiveCity {
       trailer: t?.kind ?? null,
       was: c.from ? hashText(c.from) >>> 0 : 0,
       aboard: c.aboard.length,
+      mates: c.mates ?? 0,
     };
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
     const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };

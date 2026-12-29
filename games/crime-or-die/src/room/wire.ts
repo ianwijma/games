@@ -665,7 +665,7 @@ export interface NearCar {
   along: number;
   trailer: { x: number; y: number; dir: number } | null;
   /** `was`: what it came from, as a number, so who hit it knows it again. */
-  look: (CarLook & { was: number; aboard: number }) | null;
+  look: (CarLook & { was: number; aboard: number; mates: number }) | null;
 }
 export interface NearTrailer {
   id: number;
@@ -873,6 +873,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     carLook(w, c.look);
     w.u32(c.look.was);
     w.u8(c.look.aboard);
+    w.u8(c.look.mates);
   });
   list(near.trailers, most * 0.5, (t) => {
     w.u16(t.id);
@@ -1123,7 +1124,7 @@ export function readNear(text: string): Near {
       const [tx, ty] = spot();
       trailer = { x: tx, y: ty, dir: r.turn16() };
     }
-    const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8() } : null;
+    const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8(), mates: r.u8() } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
     const now = { h, dir, damage, vx, vy, spin, tilt, police, load } as const;
     const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };

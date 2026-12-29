@@ -1,5 +1,6 @@
 /** The boats that race (row 470): a tunnel boat, a go-fast, a jet sprint and a jet ski. Used by `boats.ts`. */
-import type { Seats, Shape } from "./boats";
+import { seatsOf } from "../drive/boatseats";
+import type { Shape } from "./boats";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [IRON, WHITE, GLASS, CHROME, SEAT]: [Colour, Colour, Colour, Colour, Colour] = [
@@ -37,37 +38,30 @@ function hangs(o: Solids, a: number, b: number, steer: number, size: number, c: 
   o.beam([a, b, z], [x, y, z], 0.44 * size, c, PATTERN.plain, 0.5);
 }
 
-export const RACER_SEATS: Seats = {
-  "tunnel-vision": { high: 0.66, at: [[-0.15, 0]] },
-  "sea-ya": {
-    high: 1.22,
-    at: [
-      [-1, -0.48],
-      [-1, 0.48],
-      [-2.4, -0.48],
-      [-2.4, 0.48],
-    ],
-  },
-  "shallow-grave": {
-    high: 0.72,
-    at: [
-      [0.05, -0.36],
-      [0.05, 0.36],
-    ],
-  },
-  "jet-lag": {
-    high: 0.86,
-    at: [
-      [-0.35, 0],
-      [-1.05, 0],
-    ],
-  },
-};
+/** The paint of who pays for it, over the nose and along the engine: every racer has another one. */
+const SPONSORS: readonly Colour[] = [
+  [236, 236, 240],
+  [250, 206, 60],
+  [40, 38, 48],
+  [226, 60, 54],
+  [70, 196, 214],
+  [246, 130, 52],
+];
+/** One that stands out on the paint of the hull. */
+function sponsor(c: Colour, dice = 0): Colour {
+  const from = Math.floor(((dice * 7919 * 3) % 1) * SPONSORS.length);
+  for (let k = 0; k < SPONSORS.length; k++) {
+    const s = SPONSORS[(from + k) % SPONSORS.length] as Colour;
+    if (Math.abs(s[0] - c[0]) + Math.abs(s[1] - c[1]) + Math.abs(s[2] - c[2]) > 170) return s;
+  }
+  return WHITE;
+}
 
 export const RACER_SHAPES: Record<string, Shape> = {
   // Two narrow hulls with air between them. Its floor is a wing, and that is what makes it go over.
-  "tunnel-vision"(o, v, c, steer) {
+  "tunnel-vision"(o, v, c, steer, { dice }) {
     const [l, w] = [v.long / 2, v.wide / 2];
+    const paint = sponsor(c, dice);
     for (const s of [-1, 1]) {
       const side = (inner: number, outer = w): readonly [number, number] =>
         s > 0 ? [inner, outer] : [-outer, -inner];
@@ -75,7 +69,8 @@ export const RACER_SHAPES: Record<string, Shape> = {
       // Those points in front of it are the pickles.
       o.box([1.2, 1.9], side(0.66, w - 0.03), [0, 0.5], c);
       o.box([1.9, 2.4], side(0.74, w - 0.08), [0, 0.46], c);
-      o.box([2.4, l], side(0.82, w - 0.12), [0, 0.4], darker(c, 0.8));
+      o.box([2.4, l], side(0.82, w - 0.12), [0, 0.4], paint);
+      o.box([-1.9, -0.5], side(0.62, w - 0.06), [0.52, 0.54], paint);
       o.round(0.75, s * 0.8, 0.21, [0.52, 0.55], against(c));
     }
     o.box([-l + 0.2, 0.9], [-0.56, 0.56], [0.24, 0.5], darker(c, 0.72));
@@ -83,22 +78,22 @@ export const RACER_SHAPES: Record<string, Shape> = {
     o.box([-0.6, 0.5], [-0.33, 0.33], [0.7, 0.71], SEAT);
     o.box([0.45, 0.95], [-0.4, 0.4], [0.7, 1.02], GLASS, PATTERN.plain, 0.72);
     o.box([-2.1, -0.75], [-0.34, 0.34], [0.5, 1.02], c);
-    o.box([-2.1, -0.75], [-0.08, 0.08], [1.02, 1.05], against(c));
+    o.box([-2.1, -0.75], [-0.08, 0.08], [1.02, 1.05], paint);
     hangs(o, -l + 0.1, 0, steer, 1.1, IRON);
   },
   // As long as a bus and hardly wider than a car: nearly all of it is bow.
-  "sea-ya"(o, v, c, steer) {
+  "sea-ya"(o, v, c, steer, { dice }) {
     const l = v.long / 2;
     const high = 0.98;
     dart(o, v.long, v.wide, high, c, -0.05);
-    const stripe = against(c);
+    const stripe = sponsor(c, dice);
     for (const b of [-0.34, 0.34]) {
       o.box([0.5, 3.9], [b - 0.11, b + 0.11], [high, high + 0.03], stripe);
     }
     o.box([4.1, 4.9], [-0.2, 0.2], [high - 0.08, high], stripe);
     o.box([-3.2, -0.2], [-0.98, 0.98], [high, high + 0.03], SEAT);
     o.box([-0.25, 0.35], [-0.96, 0.96], [high, high + 0.5], GLASS, PATTERN.plain, high + 0.08);
-    for (const [a, b] of RACER_SEATS["sea-ya"]?.at ?? []) {
+    for (const [a, b] of seatsOf(v).at) {
       o.box([a - 0.34, a + 0.28], [b - 0.33, b + 0.33], [high + 0.03, high + 0.24], WHITE);
       o.box([a - 0.44, a - 0.3], [b - 0.33, b + 0.33], [high + 0.03, high + 0.62], WHITE);
     }
@@ -111,11 +106,13 @@ export const RACER_SHAPES: Record<string, Shape> = {
     for (const b of [-0.72, 0, 0.72]) hangs(o, -l, b, steer, 1.05, WHITE);
   },
   // A tub with a V8 behind two seats, and a cage for when it leaves the water.
-  "shallow-grave"(o, v, c, steer) {
+  "shallow-grave"(o, v, c, steer, { dice }) {
     const l = v.long / 2;
     dart(o, v.long, v.wide, 0.56, c, 0.3);
+    const stripe = sponsor(c, dice);
+    for (const b of [-0.6, 0.6]) o.box([-1.9, 0.8], [b - 0.1, b + 0.1], [0.56, 0.59], stripe);
     o.box([-0.45, 0.75], [-0.68, 0.68], [0.56, 0.58], SEAT);
-    for (const [a, b] of RACER_SEATS["shallow-grave"]?.at ?? []) {
+    for (const [a, b] of seatsOf(v).at) {
       o.box([a - 0.24, a + 0.24], [b - 0.27, b + 0.27], [0.58, 0.74], IRON);
       o.box([a - 0.36, a - 0.24], [b - 0.27, b + 0.27], [0.58, 1.15], IRON);
     }
@@ -133,9 +130,10 @@ export const RACER_SHAPES: Record<string, Shape> = {
     const [x, y] = [Math.cos(steer), Math.sin(steer)];
     o.beam([-l, 0, 0.3], [-l - 0.3 * x, 0.3 * y, 0.3], 0.26, IRON);
   },
-  "jet-lag"(o, v, c, steer) {
+  "jet-lag"(o, v, c, steer, { dice }) {
     const l = v.long / 2;
     dart(o, v.long, v.wide, 0.4, c, 0.02);
+    dart(o, v.long + 0.05, v.wide + 0.06, 0.24, sponsor(c, dice), 0.02);
     // Where their feet stand.
     for (const b of [-0.4, 0.4]) o.box([-1.4, 0.35], [b - 0.11, b + 0.11], [0.4, 0.42], SEAT);
     o.box([-1.35, 0.15], [-0.23, 0.23], [0.4, 0.84], SEAT);

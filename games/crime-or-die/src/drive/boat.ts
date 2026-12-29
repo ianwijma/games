@@ -107,6 +107,12 @@ const HULLS: Record<string, Hull> = {
     ...{ line: 2.5, draft: 0.2, push: 2100, drag: 880, planes: true, heavy: 10 },
     ...{ skeg: 0.012, sail: 1, wake: 0.1, tight: 1.55, soon: 1.7, jet: true },
   },
+  // Yachts: one that still planes, and one that pushes everything aside.
+  "liquid-asset": {
+    ...{ line: 14.4, draft: 0.95, push: 92000, drag: 64000, planes: true, heavy: 520 },
+    ...{ skeg: 0.3, sail: 42, wake: 0.62, tight: 0.42, soon: 0.36, cuts: 0.6 },
+  },
+  "tax-haven": deep(780000, 50, 2.8, 1.25, [200, 0.7, 0.15, 0.17]),
   // Those that sail their round until somebody takes them: see `traffic/rounds.ts`. From small and slow to as long as a street.
   "knot-guilty": deep(5200, 8.6, 0.8, 1.7, [40, 0.16, 0.42, 0.5]),
   pushover: deep(42000, 11.6, 1.6, 2.6, [20, 0.6, 0.5, 0.45]),
@@ -143,10 +149,12 @@ export interface Float {
   /** Which part of a loop it made backwards: 0 when it lies as it should. And how often it went over. */
   over: number;
   loops: number;
+  /** Seconds that it slides sideways over the water, because another boat hit it (feedback 299). */
+  slips: number;
 }
 export const afloat = (): Float => ({
   ...{ gas: 0, helm: 0, z: 0, vz: 0, pitch: 0, vp: 0, roll: 0, vr: 0 },
-  ...{ air: 0, slam: 0, hits: 0, hard: 0, planes: 0, over: 0, loops: 0 },
+  ...{ air: 0, slam: 0, hits: 0, hard: 0, planes: 0, over: 0, loops: 0, slips: 0 },
 });
 
 /** How high the water is at a spot now, in metres. */
@@ -309,6 +317,13 @@ export function bobs(b: Car, f: Float, dt: number, water: Water) {
   leans(b, f, h, u, dt, lies(b, f, h, u, dt, water));
 }
 
+/** Which part of its hold on the water a boat has lost right after another one hit it. */
+const SLIPS = 0.8;
+/** Another boat ran into it, so hard. `share`: which part of the weight of both was that other one. */
+export function knocked(f: Float, hard: number, share: number) {
+  if (hard > 1.5) f.slips = max(f.slips, min(2.2, hard * 0.32 * share));
+}
+
 /** Smaller steps than the rest of the game takes: a short wave under a fast boat is over in one of those. */
 const PARTS = 2;
 /** One step of `dt` seconds. `manned`: somebody is at the wheel. Without that no wave takes it away. */
@@ -372,6 +387,10 @@ function part(
   let side = swings * FEEL.bite;
   let twist = -engine * swings * FEEL.bite;
 
+  // Hit by another boat it slides on sideways first, and the hull takes hold again little by little.
+  const loose = min(1, f.slips);
+  f.slips = max(0, f.slips - dt);
+  const bites = 1 - SLIPS * loose;
   // It is higher in the water then, but the edges along its bottom bite.
   const draft = h.draft * (1 - 0.12 * planes);
   const lifts = 0.5 * WATER * PI * draft * draft;
@@ -380,7 +399,7 @@ function part(
     // On the plane the bow is out of the water, so it holds on further back: that keeps it straight.
     const much = share * (n === 0 ? 1 - 0.8 * planes : 1 + 0.4 * planes);
     const own = v + where * h.line * b.spin;
-    const holds = -much * (lifts * abs(u) * own + blunt * abs(own) * own) * FEEL.grip * wet;
+    const holds = -much * (lifts * abs(u) * own + blunt * abs(own) * own) * FEEL.grip * bites * wet;
     side += holds;
     twist += where * h.line * holds;
     // Holding on sideways costs speed.
@@ -407,9 +426,11 @@ function part(
     const back = u < -0.5 || (f.gas < 0 && u < 0.5);
     const flows = abs(want.gas) > 0.05 ? 1 : h.jet ? 0.2 : min(1, abs(u) / 6);
     const goal = want.helm * limit * flows * (back ? -0.6 : 1);
-    b.spin += (goal - b.spin) * (1 - exp(-dt * 9 * FEEL.helps * h.soon));
+    b.spin += (goal - b.spin) * (1 - exp(-dt * 9 * FEEL.helps * h.soon * bites));
   }
-  if (abs(b.spin) > limit) b.spin += (sign(b.spin) * limit - b.spin) * (1 - exp(-dt * 6));
+  if (abs(b.spin) > limit) {
+    b.spin += (sign(b.spin) * limit - b.spin) * (1 - exp(-dt * 6 * bites));
+  }
 
   b.vx += (ax * c - ay * s) * dt;
   b.vy += (ax * s + ay * c) * dt;

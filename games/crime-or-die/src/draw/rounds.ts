@@ -1,5 +1,6 @@
 /** Tractors with the machine they pull, and boats with the water they push aside. */
 import { colourOf, ON_ROUND, vehicleOf } from "../drive/vehicles";
+import { matesOn } from "../play/riders";
 import {
   BOATS,
   type BoatName,
@@ -9,6 +10,7 @@ import {
   type Rounder,
 } from "../traffic/rounds";
 import { hull, wake } from "./boats";
+import { drawCrew } from "./crews";
 import type { Life } from "./life";
 import { drawShip } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -21,7 +23,7 @@ const WHITE: Colour = [234, 234, 238];
 const WOOD: Colour = [168, 120, 76];
 const RED: Colour = [196, 60, 50];
 const TRACTOR = vehicleOf("clodhopper");
-const BOXSHIP = vehicleOf("debtor");
+const [BOXSHIP, SPLASHBACK] = [vehicleOf("debtor"), vehicleOf("splashback")];
 
 /** What hangs behind a tractor. `o` stands in the middle of the tractor. */
 function implement(o: Solids, kind: Implement, clock: number) {
@@ -81,23 +83,69 @@ function gulls(o: Solids, clock: number, dice: number) {
   }
 }
 
-const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> = {
-  speedboat(o, dice) {
-    hull(o, 7, 2.5, 0.8, paintOf({ dice }));
-    o.box([-3.1, 0.6], [-0.9, 0.9], [0.8, 0.84], WOOD, PATTERN.planks);
-    o.box([0.5, 0.9], [-1, 1], [0.8, 1.3], [90, 130, 160]);
-    for (const b of [-0.5, 0.5]) o.box([-0.9, -0.3], [b - 0.28, b + 0.28], [0.84, 1.1], WHITE);
-    o.round(-0.5, -0.5, 0.17, [1.1, 1.75], [226, 160, 60]);
-    o.box([-3.8, -3.2], [-0.3, 0.3], [0.3, 1.2], IRON);
+/** The hulls of those that work, those that sail, and their second colours (feedback 298). */
+const [WORKS, SAILS, CLOTHS, HOUSES]: readonly (readonly Colour[])[] = [
+  [
+    [44, 92, 130],
+    [150, 52, 46],
+    [48, 104, 78],
+    [206, 200, 186],
+    [52, 56, 70],
+    [204, 118, 48],
+    [58, 130, 134],
+  ],
+  [
+    [234, 234, 238],
+    [42, 62, 112],
+    [240, 226, 190],
+    [130, 44, 58],
+    [46, 118, 112],
+    [60, 92, 66],
+    [40, 42, 52],
+  ],
+  [
+    [234, 234, 238],
+    [234, 234, 238],
+    [196, 74, 60],
+    [226, 190, 120],
+    [60, 100, 160],
+    [70, 140, 130],
+    [232, 140, 70],
+  ],
+  [
+    [234, 234, 238],
+    [222, 120, 50],
+    [232, 196, 90],
+    [204, 214, 224],
+  ],
+];
+/** One of a list, always the same one for the same dice. `salt` makes it another roll than the last one. */
+const one = (list: readonly Colour[] | undefined, dice: number, salt: number): Colour =>
+  list?.[Math.floor(((dice * 7919 * salt) % 1) * list.length)] ?? WHITE;
+/** `moored`: it lies at a quay, and nobody took it yet. */
+type DrawBoat = (o: Solids, dice: number, clock: number, moored?: boolean) => void;
+
+const BOAT: Record<BoatName, DrawBoat> = {
+  // The same one as at a pier. Who is on it: see `crews.ts`.
+  speedboat(o, dice, clock) {
+    drawVehicle(o, SPLASHBACK, { colour: paintOf({ dice }), dice, clock });
   },
-  sailboat(o, dice, clock) {
-    hull(o, 10, 3.2, 0.9, WHITE);
+  sailboat(o, dice, clock, moored = false) {
+    const paint = one(SAILS, dice, 2);
+    hull(o, 10, 3.2, 0.9, paint);
+    hull(o, 10.05, 3.26, 0.78, one(CLOTHS, dice, 11), 0.62);
     o.box([-3.6, 2.2], [-1.1, 1.1], [0.9, 0.94], WOOD, PATTERN.planks);
     o.box([-0.8, 1.6], [-0.8, 0.8], [0.94, 1.4], WHITE);
     o.box([0.95, 1.1], [-0.08, 0.08], [0.9, 12], [206, 206, 214]);
+    const c = one(CLOTHS, dice, 7);
+    if (moored) {
+      // Rolled up on its boom, and the small one along the wire at the front.
+      o.beam([0.9, 0, 2.1], [-3.5, 0, 2.1], 0.34, c);
+      o.beam([4.7, 0, 1.2], [1.3, 0, 10.6], 0.14, WHITE);
+      return;
+    }
     // The sail leans to one side, or from above you would only see a line.
     const swing = 0.9 + 0.12 * Math.sin(clock * 0.7 + dice * 9);
-    const c = dice > 0.6 ? WHITE : (PAINTS[1 + Math.floor(dice * 6)] ?? WHITE);
     for (let k = 0; k < 6; k++) {
       const z = 2 + k * 1.6;
       const deep = 4.4 * (1 - k / 6.4);
@@ -113,7 +161,8 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
     o.beam([4.7, 0, 1.2], [1.2, 0.5 * swing, 7], 0.5, WHITE, PATTERN.plain, 0.3);
   },
   trawler(o, dice) {
-    hull(o, 16, 5, 1.7, dice > 0.5 ? [44, 92, 130] : [150, 52, 46]);
+    hull(o, 16, 5, 1.7, one(WORKS, dice, 2));
+    hull(o, 16.06, 5.06, 1.62, one(HOUSES, dice, 11), 1.4);
     o.box([-7.4, 5], [-2.1, 2.1], [1.7, 1.74], WOOD, PATTERN.planks);
     o.box([1.4, 4.4], [-1.6, 1.6], [1.7, 4.4], WHITE);
     o.box([1.8, 4.1], [-1.2, 1.2], [4.4, 4.5], [120, 126, 140]);
@@ -144,12 +193,12 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
     o.box([-17.6, -13], [-2.7, 2.7], [1.6, 4.4], WHITE);
     o.box([-17, -13.6], [-2.1, 2.1], [4.4, 4.5], RED);
   },
-  tug(o) {
-    hull(o, 13, 5, 1.8, [40, 44, 62]);
+  tug(o, dice) {
+    hull(o, 13, 5, 1.8, one(WORKS, dice, 4));
     for (let k = -3; k <= 3; k++) {
       for (const b of [-2.6, 2.6]) o.round(k * 1.4 - 1, b, 0.4, [0.9, 1.5], [30, 28, 36]);
     }
-    o.box([-1, 3], [-1.6, 1.6], [1.8, 4.6], [222, 120, 50]);
+    o.box([-1, 3], [-1.6, 1.6], [1.8, 4.6], one(HOUSES, dice, 13));
     o.box([-0.6, 2.6], [-1.2, 1.2], [4.6, 4.7], WHITE);
     o.round(-2, 0, 0.7, [1.8, 5.4], [220, 70, 50]);
   },
@@ -161,10 +210,16 @@ const BOAT: Record<BoatName, (o: Solids, dice: number, clock: number) => void> =
 const GOLD: Colour = [226, 178, 70];
 /** The same one, once somebody took it: by the name of that vehicle. */
 const TAKEN = new Map(Object.entries(ON_ROUND).map(([round, name]) => [name, round as BoatName]));
-/** Draws one that came off its round. False: this is no boat of those. */
-export function drawOffRound(o: Solids, name: string, dice: number, clock: number): boolean {
+/** Draws one that came off its round, or that lies at a quay: `moored`. False: this is no boat of those. */
+export function drawOffRound(
+  o: Solids,
+  name: string,
+  dice: number,
+  clock: number,
+  moored = false,
+): boolean {
   const round = name === "splashback" ? undefined : TAKEN.get(name);
-  if (round) BOAT[round](o, dice, clock);
+  if (round) BOAT[round](o, dice, clock, moored);
   return round !== undefined;
 }
 
@@ -186,9 +241,14 @@ export function drawRound(
     const { sea } = life;
     if (sea && !under && !plain && r.boat !== "boxship") {
       const dir = Math.atan2(r.dy, r.dx);
-      const own = lay(o, r.x, r.y, dir, liesAt(sea, { x: r.x, y: r.y, dir, long, wide }));
+      const at = { x: r.x, y: r.y, dir };
+      const lies = liesAt(sea, { ...at, long, wide });
+      const own = lay(o, r.x, r.y, dir, lies);
       BOAT[r.boat](own, r.dice, clock);
       own.straight();
+      const v = vehicleOf(ON_ROUND[r.boat] ?? "splashback");
+      const { dice } = r;
+      drawCrew(life.solids, at, v, { dice, clock, steers: true, mates: matesOn(v, dice) }, lies);
     } else {
       o.covered = under;
       if (!plain && !sea) wake(o, long, wide, r.v, clock);

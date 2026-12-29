@@ -44,6 +44,12 @@
   font-size: 22px;
   font-variant-numeric: tabular-nums;
 }
+/* On a phone the line of the race lies where a hint would be, and nobody reads one at that speed. */
+@media (max-width: 700px) {
+  .cod-play:has(.cod-job[data-kind="race"]) .cod-hint {
+    visibility: hidden;
+  }
+}
 .cod-job[data-kind="race"][data-end] strong {
   color: #7dff9a;
 }

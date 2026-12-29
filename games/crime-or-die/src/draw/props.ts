@@ -123,17 +123,21 @@ const oneOf = (names: readonly string[]) =>
   });
 
 /** A boat at a pier: the same one that `play/nearby.ts` says somebody can take. */
-const MOORED = standing((dice) => {
-  const vehicle = vehicleOf(mooredBy(again(dice, 5)));
-  return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
-});
+const MOORED: Prop = {
+  solids: (s, dice, rich) => {
+    const vehicle = vehicleOf(mooredBy(again(dice, 5)));
+    const colour = colourOf(vehicle, again(dice, 7));
+    drawVehicle(s, vehicle, { colour, dice, plain: !rich, moored: true });
+  },
+};
 
 /** One that follows from what is there: see `map/moorings.ts`. */
 export function drawMooring(s: Solids, { name, x, y, dx, dy, dice }: Mooring) {
   const vehicle = vehicleOf(name);
   // Those that others sail have a picture of their own.
-  if (drawOffRound(s.at(x, y, dx, dy), name, dice, 0)) return;
-  drawVehicle(s.at(x, y, dx, dy), vehicle, { colour: colourOf(vehicle, again(dice, 7)), dice });
+  if (drawOffRound(s.at(x, y, dx, dy), name, dice, 0, true)) return;
+  const colour = colourOf(vehicle, again(dice, 7));
+  drawVehicle(s.at(x, y, dx, dy), vehicle, { colour, dice, moored: true });
 }
 
 /** Somebody who stands on the pavement, as fits the zone. */

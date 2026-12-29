@@ -21,6 +21,8 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 
 - **At every safehouse** a Bobber lies outside the head of the jetty with the purple roof (feedback 290). It is a real one: until PR 179
   it was painted. So the [door at the water](safehouses.md#the-door-at-the-water) is on that jetty too now, nearly everywhere.
+- **At a small pier** lie three or four, all of another size (feedback 309). There are 25 of those in Dusk City, and 2 to 54 in other
+  cities: all along the coast, at least 420 metres apart, wherever there is no beach.
 - **In a marina** lie 40 to 100 of them together. Every island has one. It has a sail as its pin, on the big map and on the small one.
 - **"Navigate" on the phone** has a group "Boats" near the top: the three closest marinas, and the four closest boats.
 - Without all this they were hard to find (feedback 291): from a safehouse the closest marina is 1 to 2.5 km away in most cities.
@@ -31,9 +33,12 @@ Every city has one of each, also a city that you have already. They are built ou
 
 | Harbour          | Boats | What there is                                                                                                                                                        |
 | ---------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Boat harbour** | 39    | Every kind at its own quay: fishing boats with an ice house and nets, a yard with a blue lift, small and cabin boats, tugs, the police, sailing boats, and the ferry |
-| **Race harbour** | 28    | Tents, cranes, a stand full of people, and [boats that race](#boats-that-race-row-470): ten in a row with their stern against the pontoon. Buoys at sea mark a lap   |
-| **Yacht marina** | 85    | Three long arms, each with one size: speedboats, cabin boats and sailing boats. A club house, boats on shelves, and fuel at the way in                               |
+| **Boat harbour** | 38    | Fishing boats with an ice house and nets, a yard with a blue hoist, a pontoon with all sizes, tugs, the police, the ferry, and a [Tax Haven](#which-boats-there-are) |
+| **Race harbour** | 33    | Tents, cranes, a stand full of people, and [boats that race](#boats-that-race-row-470): ten in a row with their stern against the pontoon. Buoys at sea mark a lap   |
+| **Yacht marina** | 81    | Three long arms with boats of all sizes, a club house, boats on shelves, fuel, and a stone quay with a Tax Haven                                                     |
+
+- **Side by side** lie boats of all sizes (feedback 300), and hardly ever two of the same colour (feedback 298). Every kind has more
+  colours, a second colour of its own, and some have a cover on.
 
 - **Where:** at a stone bank, a sea wall or a green shore, so never on a beach. The boat harbour lies within 700 metres of a safehouse in
   most cities.
@@ -55,6 +60,8 @@ aside.
 | **Reel Deal**, fishing boat | On the sea       | 4     | 31 km/h   | 15 s        | 73 m      | Heavy, so hard to stop           |
 | **Ferrywell**, a ferry      | On the sea       | 6     | 36 km/h   | 27 s        | 127 m     | Long, with eight cars on deck    |
 | **Dead Weight**, a barge    | On a river       | 4     | 22 km/h   | 37 s        | 93 m      | Blocks a whole river             |
+| **Liquid Asset**, a yacht   | In a harbour     | 6     | 50 km/h   | 10 s        | 24 m      | The whole group, in style        |
+| **Tax Haven**, 58 metres    | In two harbours  | 6     | 40 km/h   | 37 s        | 160 m     | A pool, a helipad and four decks |
 
 - **Those that sail a round** go on by themselves until somebody takes the wheel. Come alongside and jump over, or climb in out of the
   water. Whoever steered it steps on to the pier, or dives over the side. The police call it a carjacking.
@@ -68,9 +75,22 @@ aside.
 - **The sea has an end:** 420 metres outside the islands the current takes you back.
 - **Boats on ponds** in parks are only there to look at.
 
+## Who is on a boat
+
+- **Those that sail around are not empty** (feedback 303): you see the skipper at the wheel of an open boat, and on three of four boats
+  others lie in the sun, sit or stand on deck.
+- **Hit one, and they fall in the water** (feedback 302): at about 8 km/h half of them, at twice that all of them. They come up, swim off
+  and are gone after 15 seconds. Nobody is hurt. A small boat against a much bigger one throws nobody off.
+- **Take the wheel, and everybody jumps.**
+- **Two boats that hit each other** get about four times the damage of two cars (feedback 299), and slide away over the water for a second
+  or two before their hull takes hold again.
+- **You shoot from your own seat** (feedback 312), whichever way you aim.
+- **In the water you swim** (feedback 296 and 297): slowly by yourself, and nearly twice as fast with Shift, or with the stick all the way.
+
 ## Boats that race (row 470)
 
-They lie in the [race harbour](#the-three-harbours-row-468), and nowhere else. All four outrun the police on the water.
+They lie in the [race harbour](#the-three-harbours-row-468). The tunnel boat is only there, of the others one lies here and there in
+another harbour or at a small pier. All four outrun the police on the water.
 
 | Boat                             | Seats | Top speed | Full circle | Glides on | What is special                                                            |
 | -------------------------------- | ----- | --------- | ----------- | --------- | -------------------------------------------------------------------------- |
@@ -191,7 +211,10 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - `play/course.ts` is the lap: its marks, and when somebody is past one. `play/races.ts` runs a race, only on the owner's device, and
   steers the boats of the game. Every page gets a `RaceSight` of its own. `draw/races.ts` and `room/race.tsx` show it.
 - `play/docks.ts` finds the piers where somebody buys boats, from the map alone. What they pay is in `play/dealers.ts`.
-- `draw/boats.ts` draws them, and `draw/racers.ts` those that race. Boats at the piers are drawn the same way, so nothing changes when
-  somebody takes one.
+- `draw/boats.ts` draws them, `draw/racers.ts` those that race and `draw/yachts.ts` the two yachts. Boats at the piers are drawn the same
+  way, so nothing changes when somebody takes one. Their dice are steps of one byte for that, as on the wire: see `berthDice`.
+- `drive/boatseats.ts` says where the seats are, and where on deck somebody lies or stands. `draw/crews.ts` draws who is there. How many
+  follows from the dice of the boat (`matesOn`), until `Town.fallsIn` throws them off: then the owner's device tells every page.
+- Who fell in the water is only a splash (`plunge`) with a size from 2 on. Every page draws the swimmer from that by itself.
 - `play/cutters.ts` steers those of the police: it looks for free water in front of it, so it goes round a shore, a pier and a
   ship. It is a loose car too, and drives as yours does.
