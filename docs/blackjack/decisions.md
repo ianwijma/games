@@ -14,3 +14,8 @@ GAME = about this game. CORE = about code that other games may share.
 | 5   | GAME | As its own game: wood, brass and green felt, like the site and the coin pusher. In Crime or Die: big pixels.                                          | 2026-12-29 |
 | 6   | CORE | The drawing and sound code of the coin pusher may be shared. The claw machine makes that package (`packages/stage`), and the cards use it.            | 2026-12-29 |
 | 7   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                                              | 2026-12-29 |
+| 8   | GAME | One to five at a table.                                                                                                                               | 2026-12-29 |
+| 9   | CORE | Everybody chooses at their own pace, and gets their card at once. The dealer plays once, when all are done.                                           | 2026-12-29 |
+| 10  | CORE | You can split a pair into two hands, once in a round, with a second bet.                                                                              | 2026-12-29 |
+| 11  | GAME | What makes you come back is to break the bank: win all chips of the dealer together. Then the next dealer sits down, with more chips and one rule of their own. | 2026-12-29 |
+| 12  | GAME | Without chips, a friend can slide you some with one tap. When all of you are empty the evening is over, and you see how far you got. Alone, empty is over at once. | 2026-12-29 |

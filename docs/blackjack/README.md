@@ -11,10 +11,10 @@ of Crime or Die. Both use the same rules, movement, drawing and sound.
 
 | Step               | State                                                   |
 | ------------------ | ------------------------------------------------------- |
-| 1. Research        | Going on                                                |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/x2eiwofi)      |
 | 2. Rules, shared   | Built: `packages/cards/src/blackjack`                   |
-| 3. Grey table      | Next                                                    |
-| 4. Standalone game | After that, in a pull request with a preview            |
+| 3. Grey table      | [To play](https://artifact.wijma.cloud/page/ye5ds1nx), waits for what the owner thinks of it |
+| 4. Standalone game | Next, in a pull request with a preview                  |
 | 5. Crime or Die    | When the owner is happy with the standalone game        |
 
 ## The rules, and why they look like this
