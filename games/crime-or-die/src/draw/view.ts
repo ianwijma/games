@@ -13,6 +13,7 @@ import {
   type Ground,
   type House,
   heightAt,
+  isOffCourt,
   isSeen,
   type Label,
   type Life,
@@ -44,6 +45,7 @@ import { planesAt } from "../traffic/planes";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { fieldsOf } from "./bays";
+import { bayMesh } from "./beaches";
 import { cutOf, drawBite } from "./bites";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { bridgesMesh, crossingSolids } from "./bridges";
@@ -327,6 +329,8 @@ export class CityView {
   private hills: Layer[] = [];
   private sea!: Mesh;
   private coasts: Layer[] = [];
+  /** Dunes and rough grass behind some of the beaches. */
+  private bays: Layer[] = [];
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
   private paths: Layer[] = [];
@@ -519,6 +523,7 @@ export class CityView {
   private layers(): Layer[][] {
     return [
       this.coasts,
+      this.bays,
       this.hills,
       this.blocks,
       this.lots,
@@ -703,6 +708,22 @@ export class CityView {
             // Tiles rise one after the other, so you see the city grow.
             born: now + (this.buildings.length % 40) * 25,
           });
+        }
+        return;
+      }
+      case "done": {
+        // What kind of beach it is follows from the whole city, and so does where nobody plays volleyball.
+        const { city } = this;
+        if (!city) return;
+        const land = bayMesh(city);
+        if (land.length > 0) this.bays.push(this.flat(land, GROUND_FIELDS));
+        const isles = this.steps.flatMap((s) => (s.type === "built" ? [s.built] : []));
+        for (const [n, field] of this.fields.entries()) {
+          const isle = isles[n];
+          if (!isle) continue;
+          const lines = fieldsOf(isle, (sport, x, y) => isOffCourt(city, sport, x, y));
+          dropMesh(gl, field.mesh);
+          field.mesh = makeMesh(gl, lines, SPORT_FIELDS, this.square);
         }
       }
     }
@@ -1062,6 +1083,7 @@ export class CityView {
     // What a bridge has in the water lies under the land, so it never comes over a street.
     if (this.bridges && faint > 0) layer([this.bridges.banks]);
     layer(this.coasts);
+    layer(this.bays);
     layer(this.hills);
     layer(this.blocks);
     layer(this.lots);

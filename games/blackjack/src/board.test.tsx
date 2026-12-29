@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** The buttons: when they work, and what they ask for. The picture and the sound are left out. */
+import type { TableView } from "@games/cards";
 import { createRandom } from "@games/game";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -15,11 +16,12 @@ const table = vi.hoisted(() => ({ hud: {} as Partial<Hud>, tell: () => {} }));
 vi.mock("./svg-paint", () => ({ svgPaint: async () => () => {} }));
 vi.mock("./play", () => ({
   createPlay: () => {
-    let view: { table: { dealer: number[]; phase: string }; tray: number } | null = null;
+    let view: { table: TableView; tray: number } | null = null;
     let hud: unknown = null;
     const listeners = new Set<() => void>();
     const look = () => {
       hud = {
+        ...{ round: view?.table.round ?? -1, phase: view?.table.phase ?? "bet" },
         dealer: { cards: (view?.table.dealer ?? []).filter((c) => c >= 0), outcome: null },
         ...{ hands: {}, moving: false, told: true, turning: false, tray: view?.tray ?? 0 },
         ready: view?.table.phase === "turn",
@@ -310,6 +312,23 @@ describe("in the lobby", () => {
     expect([...host.querySelectorAll("select")].every((s) => s.disabled)).toBe(true);
     expect(host.querySelector("fieldset")?.disabled).toBe(true);
   });
+});
+
+test("the page has the end of a round first, but says nothing before the table knows of it", async () => {
+  const { does, show } = await evening(1, [TEN, NINE, KING, SEVEN, KING]);
+  does(0, { type: "deal", much: 50 });
+  await show();
+  does(0, { type: "choose", choice: "stand" });
+  // What the table knew a moment ago: nothing moves, and nothing is left to tell.
+  table.hud = { phase: "turn", moving: false, told: true };
+  await show();
+  expect(host.textContent).not.toContain("+50");
+  expect(host.textContent).toContain("150 your chips");
+  expect(button(/^Again/)?.disabled).toBe(true);
+  table.hud = {};
+  await act(async () => table.tell());
+  expect(host.textContent).toContain("+50");
+  expect(host.textContent).toContain("250 your chips");
 });
 
 test("the end, only after you have seen it", async () => {

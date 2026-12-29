@@ -109,6 +109,22 @@ describe("the box", () => {
     expect(won).toBe(1);
   });
 
+  it("knows flat sides: a box lies on one of them, also when it leans in its own shape", () => {
+    const size = [10, 6, 4] as const;
+    const box = (lean: number): ToyShape => ({
+      ...{ limbs: [], blocks: [{ at: [0, 0, 0], size, r: 0.6, lean }] },
+      ...{ weight: 90, grip: 0.5, rolls: 0.05 },
+    });
+    for (const [seed, lean] of [0, 0, 0.5, 0.5].entries()) {
+      const one = engine.open({ seed, shapes: [box(lean)], toys: [{ kind: 0, tag: 1 }] });
+      steps(one, 400);
+      const height = one.poses()[8 + 4 * 9 + 1] as number;
+      const near = Math.min(...size.map((s) => Math.abs(height - s / 2)));
+      expect(near).toBeLessThan(0.05);
+      expect(one.overlap()).toBeLessThan(0.1);
+    }
+  });
+
   it("takes more toys from above, and none in the hole", () => {
     const box = engine.open({ seed: 3, shapes, toys: toys.slice(0, 20), full: true });
     box.pour(toys.slice(20));
@@ -131,6 +147,20 @@ describe("the box", () => {
         .flat();
     const [before, after] = [poses(box), poses(again as Box)];
     for (const [i, v] of before.entries()) expect(after[i]).toBeCloseTo(v, 3);
+  });
+
+  it("opens a saved box without the toys that went since", () => {
+    const box = engine.open({ seed: 4, shapes, toys: toys.slice(0, 12), full: true });
+    // Two of them are still on their way when it is saved.
+    box.pour(toys.slice(12, 14));
+    const gone = [103, 104, 113];
+    const only = ({ tag }: { tag: number }) => !gone.includes(tag);
+    const again = engine.load(box.save(), { seed: 9, shapes, only });
+    expect(again?.left).toBe(11);
+    steps(again as Box, 200);
+    const all = (again as Box).poses();
+    const tags = Array.from({ length: again?.places ?? 0 }, (_, i) => all[8 + (4 + i) * 9 + 8]);
+    expect(tags.sort()).toEqual([100, 101, 102, 105, 106, 107, 108, 109, 110, 111, 112]);
   });
 
   it("does not open what is broken, or what has toys that are gone", () => {

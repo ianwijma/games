@@ -1,6 +1,16 @@
 /** The map maker. Pure: no screen, no React. The map generator page and the game both use it. */
 export { deckHigh } from "./airground";
 export { along, pointAt } from "./along";
+export {
+  type Bay,
+  type BeachKind,
+  bayAt,
+  baysOf,
+  duneFrom,
+  inDunes,
+  isOffBeach,
+  isOffCourt,
+} from "./beaches";
 export { finish } from "./bites";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { codeOf } from "./code";
@@ -15,6 +25,7 @@ export {
   type Storeys,
   storeysAt,
 } from "./floors";
+export { bulkOf, FENCE, type Flotsam, flotsamOf } from "./flotsam";
 export { Assembly, generate, makeCity, stepsOf } from "./generate";
 export {
   type Journey,

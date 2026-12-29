@@ -1,265 +1,242 @@
 /**
- * Blackjack against the house, for up to five at one table. Nobody waits for somebody else: at every step all of them choose
- * at the same moment, and then the cards come. Four decks, the dealer stands on 17, an ace with a ten pays 3 to 2, you can
- * hit, stand and double. Whoever plays well loses about 1% of what they bet. Pure.
+ * Blackjack against the house, for up to five at one table. The rules, and how the cards move, are those of the game on the site:
+ * `@games/cards`. Here is what a casino adds: its money, the clock, and when somebody gets what they won. Pure.
  */
+import {
+  bet,
+  type Choice,
+  choose,
+  clear,
+  costOf,
+  createShow,
+  deal,
+  finish,
+  gotOf,
+  handOf,
+  isOver,
+  leave,
+  openTable,
+  owed,
+  putOf,
+  RULES,
+  type Rules,
+  ready,
+  type Seat,
+  seatOf,
+  secretOf,
+  sit,
+  type Table,
+  type TableView,
+  undo,
+  viewOf,
+} from "@games/cards";
 import type { Rng } from "../map/index";
-import { countOf, HIDDEN, isNatural, Shoe } from "./cards";
 import type { House } from "./house";
 import type { Game, Own, Paid, View } from "./table";
 
-/** What somebody can ask for. With `BET` comes a chip, and with `DOUBLE` as much as they have bet. */
-export const [BET, UNDO, DEAL, HIT, STAND, DOUBLE] = [0, 1, 2, 3, 4, 5] as const;
 /**
- * - bet: chips go on the table. turn: everybody who still plays chooses. dealer: the dealer draws. paid: who got what.
+ * What somebody can ask for. With `BET` come more chips, and with `DOUBLE` and `SPLIT` as much as that costs. `SEEN`: on their
+ * page the chips they won have come to them.
  */
-export type Phase = "bet" | "turn" | "dealer" | "paid";
-/** Seconds to bet, and to choose, when more than one sits there. Alone nobody is in a hurry. */
-export const [BETS, CHOOSES]: readonly [bets: number, chooses: number] = [10, 9];
-/** Seconds between two cards of the dealer, and to look at what came of it. */
-const [DRAWS, LOOKS] = [0.8, 3.4];
-/** What somebody got: they lost, it was a draw, they won, or they won with an ace and a ten. */
-export type Outcome = "lost" | "draw" | "won" | "natural";
+export const [BET, UNDO, DEAL, HIT, STAND, DOUBLE, SPLIT, SEEN] = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+export const ASKS: Readonly<Record<Choice, number>> = {
+  ...{ hit: HIT, stand: STAND, double: DOUBLE, split: SPLIT },
+};
+const CHOICES = new Map(Object.entries(ASKS).map(([choice, what]) => [what, choice as Choice]));
 
-interface Hand {
-  bet: number;
-  /** What they had on it the last time, for "Again". */
-  last: number;
-  /** No more chips: as far as they are concerned the cards can come. */
-  ready: boolean;
-  /** They are in this round. */
-  plays: boolean;
-  cards: number[];
-  /** No more cards. */
-  done: boolean;
-  chose: typeof HIT | typeof STAND | typeof DOUBLE | null;
-  outcome: Outcome | null;
-  /** What they got back, with their own bet in it. */
-  got: number;
-}
-/** A hand as everybody at the table may see it. */
-export interface HandView {
-  seat: number;
-  bet: number;
-  cards: number[];
-  /** In this step they chose already, or they take no more cards. */
-  done: boolean;
-  outcome: Outcome | null;
-  got: number;
-}
+/**
+ * Those of the game on the site, but with two decks: then the house keeps nothing (measured: 0.00%, and 0.12% with four). It is
+ * shuffled a bit sooner, so five friends never run out of cards.
+ */
+export const TABLE: Rules = { ...RULES, decks: 2, least: 0.36 };
+/** Seconds that the others wait for somebody. Alone nobody is in a hurry. */
+export const WAITS = 20;
+/** After so many times that the time was up for somebody, nobody waits for them any more. */
+const PATIENCE = 2;
+/** Seconds after which they get what they won, also when their page never said that it showed it. */
+const GRACE = 4;
+
 export interface BlackjackView extends View {
   game: "blackjack";
   round: number;
-  phase: Phase;
-  /** Seconds left to choose. Null: nobody is in a hurry. */
+  /** All that anybody at the table may know. */
+  cards: TableView;
+  /** Whole seconds left. Null: nobody waits for somebody. */
   left: number | null;
   chips: readonly number[];
-  /** The most on one hand, before doubling. */
+  /** The most on one hand, before doubling and splitting. */
   most: number;
-  dealer: number[];
-  hands: HandView[];
   /** Which of them is yours. */
   seat: number;
-  ready: boolean;
-  last: number;
 }
 
-const fresh = (last = 0): Hand => ({
-  ...{ bet: 0, last, ready: false, plays: false, cards: [], done: false },
-  ...{ chose: null, outcome: null, got: 0 },
-});
-
 export class Blackjack implements Game {
-  private readonly hands = new Map<number, Hand>();
-  private dealer: number[] = [];
-  private phase: Phase = "bet";
-  private left = BETS;
-  private round = 0;
-  private readonly shoe: Shoe;
+  private readonly table: Table;
+  /** How long the pages take to show all of it: the same as they do themselves. */
+  private readonly show = createShow(null);
+  private clock = 0;
+  private left: number | null = null;
+  /** How often time was up for somebody, after each other. */
+  private readonly missed = new Map<number, number>();
+  /** Won, but still on its way over the table. */
+  private readonly due = new Map<number, Paid>();
+  private readonly seen = new Set<number>();
   constructor(
     private readonly house: House,
-    rng: Rng,
+    private readonly rng: Rng,
   ) {
-    this.shoe = new Shoe(rng);
-  }
-
-  private handOf(seat: number): Hand {
-    const old = this.hands.get(seat);
-    if (old) return old;
-    const own = fresh();
-    this.hands.set(seat, own);
-    return own;
-  }
-  /** Those in this round, in the order of their seats. */
-  private get players(): Hand[] {
-    return [...this.hands]
-      .sort(([p], [q]) => p - q)
-      .map(([, h]) => h)
-      .filter((h) => h.plays);
-  }
-  /** Alone at the table: then nothing happens before they say so. */
-  private get alone(): boolean {
-    return this.hands.size < 2;
+    this.table = openTable(TABLE, rng);
   }
 
   sit(seat: number) {
-    this.handOf(seat);
+    sit(this.table, seat);
+    this.missed.delete(seat);
+    this.goesOn(false);
   }
+
   ask(seat: number, what: number, much: number, cash: number): number {
-    const { house, phase } = this;
-    const h = this.handOf(seat);
-    if (phase === "bet") {
-      if (what === BET) {
-        const fits = h.bet + much <= house.most && much <= cash;
-        if (!house.chips.includes(much) || !fits || h.ready) return 0;
-        // The first chip starts the clock for all of them.
-        if (![...this.hands.values()].some((o) => o.bet > 0)) this.left = BETS;
-        h.bet += much;
-        return much;
-      }
-      if (what === UNDO && h.bet > 0) {
-        const back = h.bet;
-        Object.assign(h, { bet: 0, ready: false });
-        return -back;
-      }
-      if (what === DEAL && h.bet > 0) h.ready = true;
+    const own = seatOf(this.table, seat);
+    if (!own) return 0;
+    if (what === SEEN) {
+      if (this.due.has(seat)) this.seen.add(seat);
       return 0;
     }
-    if (phase !== "turn" || !h.plays || h.done || h.chose !== null) return 0;
-    if (what === HIT || what === STAND) h.chose = what;
-    // Only with the first two cards, and only for as much again.
-    if (what === DOUBLE && h.cards.length === 2 && much === h.bet && much <= cash) {
-      h.chose = DOUBLE;
-      house.gets(much);
-      h.bet += much;
-      return much;
+    const costs = this.does(own, what, much, cash);
+    if (costs === null) return 0;
+    this.missed.delete(seat);
+    this.goesOn(CHOICES.has(what));
+    return costs;
+  }
+  /** Null: that is not possible now. */
+  private does(own: Seat, what: number, much: number, cash: number): number | null {
+    const { table, house, rng } = this;
+    const { seat } = own;
+    if (what === BET) {
+      // The first chip takes the cards of the last round away.
+      const lies = table.phase === "bet" ? own.bet : 0;
+      const fits = much >= (house.chips[0] ?? 1) && much <= cash && lies + much <= house.most;
+      if (table.phase === "turn" || own.ready || !fits) return null;
+      clear(table);
+      return bet(table, seat, much) ? much : null;
     }
-    return 0;
+    if (what === UNDO) return table.phase === "bet" && own.bet > 0 ? -undo(table, seat) : null;
+    if (what === DEAL) return own.bet > 0 && ready(table, seat) ? 0 : null;
+    const choice = CHOICES.get(what);
+    const cost = choice ? costOf(table, TABLE, seat, choice) : null;
+    // What they saw when they tapped may be over by now.
+    if (!choice || cost === null || much !== cost || cost > cash) return null;
+    choose(table, TABLE, seat, choice, rng);
+    house.gets(cost);
+    return cost;
+  }
+
+  /** Nobody waits for them any more, until they do something. */
+  private away(seat: number): boolean {
+    return (this.missed.get(seat) ?? 0) >= PATIENCE;
+  }
+  /** Who the others wait for now: everybody who is in this, and those of them who are done. */
+  private get all(): { all: Seat[]; done: Seat[] } {
+    const { phase, seats } = this.table;
+    if (phase === "paid") return { all: [], done: [] };
+    const bets = phase === "bet";
+    const all = seats.filter((s) => (bets ? s.bet > 0 || !this.away(s.seat) : s.hands.length > 0));
+    return { all, done: all.filter((s) => (bets ? s.ready : handOf(s) === null)) };
+  }
+  /** After everything that somebody does. `again`: the others have a whole turn of the clock from now on. */
+  private goesOn(again: boolean) {
+    const { table } = this;
+    const { all, done } = this.all;
+    if (table.phase === "bet" && all.length > 0 && done.length === all.length) this.deals();
+    if (isOver(table)) finish(table, TABLE, this.rng);
+    this.settles();
+    this.show.next(viewOf(table, TABLE), this.clock);
+    const now = this.all;
+    const waits = now.done.length > 0 && now.done.length < now.all.length;
+    if (!waits) this.left = null;
+    else if (this.left === null || again) this.left = WAITS;
+  }
+  private deals() {
+    const { table, house } = this;
+    if (!deal(table, TABLE, this.rng)) return;
+    for (const own of table.seats) if (own.hands.length > 0) house.gets(own.last);
+  }
+  /** The dealer has played, so everybody has something coming. */
+  private settles() {
+    const { phase, seats, round } = this.table;
+    if (phase !== "paid" || round === this.settled) return;
+    this.settled = round;
+    // Whoever did not look yet has it now.
+    this.pay();
+    for (const own of seats) {
+      const much = this.house.gives(gotOf(own));
+      if (much > 0) this.due.set(own.seat, { seat: own.seat, much, bet: putOf(own) });
+    }
+  }
+  /** The last round of which the money is given out. */
+  private settled = 0;
+  private readonly out: Paid[] = [];
+  private pay(who: Iterable<number> = [...this.due.keys()]) {
+    for (const seat of who) {
+      const paid = this.due.get(seat);
+      if (paid) this.out.push(paid);
+      this.due.delete(seat);
+      this.seen.delete(seat);
+    }
   }
 
   step(dt: number): Paid[] {
-    if (this.phase === "bet") this.betting(dt);
-    else if (this.phase === "turn") this.choosing(dt);
-    else {
+    this.clock += dt;
+    if (this.left !== null) {
       this.left -= dt;
-      if (this.left > 0) return [];
-      if (this.phase === "dealer") return this.dealing();
-      this.clear();
+      if (this.left <= 0) this.late();
     }
-    return [];
+    const over = this.table.phase !== "paid" || this.clock > this.show.until + GRACE;
+    if (this.due.size > 0) this.pay(over ? undefined : [...this.seen]);
+    return this.out.splice(0);
   }
-  private betting(dt: number) {
-    const all = [...this.hands.values()];
-    if (!all.some((h) => h.bet > 0)) return;
-    if (!this.alone) this.left -= dt;
-    // Whoever does not bet does not hold up the others for longer than the clock.
-    if (this.left <= 0 || all.every((h) => h.ready)) this.deal();
-  }
-  private deal() {
-    const { shoe, house } = this;
-    shoe.tidy();
-    this.round++;
-    for (const h of this.hands.values()) {
-      h.plays = h.bet > 0;
-      if (!h.plays) continue;
-      house.gets(h.bet);
-      Object.assign(h, { last: h.bet, cards: [shoe.draw(), shoe.draw()] });
-      h.done = isNatural(h.cards);
+  /** Time is up. Chips that lie there play, and whoever says nothing stands. */
+  private late() {
+    const { table } = this;
+    this.left = null;
+    const { all, done } = this.all;
+    for (const { seat, bet: lies } of all.filter((s) => !done.includes(s))) {
+      if (table.phase === "turn" || lies === 0) {
+        this.missed.set(seat, (this.missed.get(seat) ?? 0) + 1);
+      }
     }
-    this.dealer = [shoe.draw(), shoe.draw()];
-    // With 21 the dealer says so at once, before anybody doubles.
-    if (isNatural(this.dealer) || this.players.every((h) => h.done)) this.turnToDealer(1.6);
-    else [this.phase, this.left] = ["turn", CHOOSES];
-  }
-  private choosing(dt: number) {
-    const open = this.players.filter((h) => !h.done);
-    if (!this.alone) this.left -= dt;
-    if (this.left > 0 && open.some((h) => h.chose === null)) return;
-    for (const h of open) {
-      // Nothing said is no more cards.
-      const what = h.chose ?? STAND;
-      if (what !== STAND) h.cards.push(this.shoe.draw());
-      h.done = what !== HIT || countOf(h.cards).sum >= 21;
-      h.chose = null;
-    }
-    this.left = CHOOSES;
-    if (open.every((h) => h.done)) this.turnToDealer(DRAWS);
-  }
-  private turnToDealer(wait: number) {
-    [this.phase, this.left] = ["dealer", wait];
-  }
-  /** One more card for the dealer, or the end of the round. */
-  private dealing(): Paid[] {
-    // Against who is over 21 already, or has an ace with a ten, the dealer needs no more cards.
-    const fights = this.players.some((h) => countOf(h.cards).sum <= 21 && !isNatural(h.cards));
-    if (fights && countOf(this.dealer).sum < 17) {
-      this.dealer.push(this.shoe.draw());
-      this.left = DRAWS;
-      return [];
-    }
-    [this.phase, this.left] = ["paid", LOOKS];
-    return this.pays();
-  }
-  private outcomeOf(h: Hand): Outcome {
-    const [own, other] = [countOf(h.cards).sum, countOf(this.dealer).sum];
-    const [mine, theirs] = [isNatural(h.cards), isNatural(this.dealer)];
-    if (own > 21) return "lost";
-    if (mine || theirs) return mine && theirs ? "draw" : mine ? "natural" : "lost";
-    if (other > 21 || own > other) return "won";
-    return own === other ? "draw" : "lost";
-  }
-  private pays(): Paid[] {
-    const { house } = this;
-    const all = [...this.hands].filter(([, h]) => h.plays);
-    /** How many times their bet they get. */
-    const times = { lost: 0, draw: 1, won: 2, natural: 2.5 } as const;
-    for (const [, h] of all) {
-      h.outcome = this.outcomeOf(h);
-      h.got = house.gives(Math.floor(h.bet * times[h.outcome]));
-    }
-    return all.flatMap(([seat, h]) => (h.got > 0 ? [{ seat, much: h.got, bet: h.bet }] : []));
-  }
-  private clear() {
-    for (const [seat, h] of this.hands) this.hands.set(seat, fresh(h.last));
-    this.dealer = [];
-    [this.phase, this.left] = ["bet", BETS];
+    if (table.phase === "bet") this.deals();
+    else finish(table, TABLE, this.rng);
+    this.goesOn(true);
   }
 
-  /** Before the cards all of it, and then half: whoever leaves in the middle of a hand gives it up. */
+  /** Before the cards all of it, and then half: whoever leaves in the middle of a hand gives it up. What they won is theirs. */
   owed(seat: number): number {
-    const h = this.hands.get(seat);
-    if (!h) return 0;
-    if (this.phase === "bet") return h.bet;
-    return this.phase === "turn" && h.plays && !h.done ? Math.floor(h.bet / 2) : 0;
+    return owed(this.table, seat) + (this.due.get(seat)?.much ?? 0);
   }
   leave(seat: number): number {
-    const much = this.owed(seat);
-    this.hands.delete(seat);
+    const { table, house } = this;
+    const won = this.due.get(seat)?.much ?? 0;
+    this.due.delete(seat);
+    this.seen.delete(seat);
+    const bets = table.phase === "bet";
+    const much = leave(table, seat);
+    this.goesOn(false);
+    // The next one who comes finds an empty table.
+    if (table.seats.length === 0) clear(table);
     // On the table it was not for the house yet.
-    return this.phase === "bet" ? much : this.house.gives(much);
+    return won + (bets ? much : house.gives(much));
   }
+
   view(seat: number): Own<BlackjackView> {
-    const { phase, house, dealer, round } = this;
-    const own = this.handOf(seat);
-    const open = phase === "bet" || phase === "turn";
-    const waits = open && !this.alone && (phase === "turn" || this.left < BETS);
-    const hands = [...this.hands]
-      .sort(([p], [q]) => p - q)
-      .map(([n, h]): HandView => {
-        const { bet, cards, outcome, got } = h;
-        const done = phase === "turn" ? h.done || h.chose !== null : h.ready;
-        return { seat: n, bet, cards: [...cards], done, outcome, got };
-      });
+    const { table, house, left } = this;
     return {
-      ...{ game: "blackjack", round, phase, left: waits ? Math.max(0, this.left) : null },
-      ...{ chips: house.chips, most: house.most, hands, seat },
-      // The second card of the dealer is for nobody, as long as somebody can still choose.
-      dealer: phase === "turn" ? [dealer[0] ?? HIDDEN, HIDDEN] : [...dealer],
-      ...{ ready: own.ready, last: own.last },
+      ...{ game: "blackjack", round: table.round, cards: viewOf(table, TABLE), seat },
+      ...{ left: left === null ? null : Math.max(0, Math.ceil(left)) },
+      ...{ chips: house.chips, most: house.most },
     };
   }
   /** The hidden card, for whoever stands where they should not. Null: there is none now. */
   get secret(): number | null {
-    return this.phase === "turn" ? (this.dealer[1] ?? null) : null;
+    return secretOf(this.table, TABLE);
   }
 }

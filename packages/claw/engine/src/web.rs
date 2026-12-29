@@ -3,7 +3,7 @@
 use crate::machine::*;
 use crate::math::*;
 use crate::rig::*;
-use crate::world::FULL;
+use crate::world::steps_for;
 
 #[derive(Default)]
 struct Page {
@@ -42,18 +42,23 @@ pub extern "C" fn input(bytes: usize) -> *mut u8 {
     input.resize(bytes, 0);
     input.as_mut_ptr()
 }
-/// One more kind of toy: call it for each, before `open` or `load`. The input has seven numbers (f32) for every part: both ends,
-/// and how thick it is.
+/// One more kind of toy: call it for each, before `open` or `load`. The input has seven numbers (f32) for each of its `parts`: both
+/// ends, and how thick it is. Then eleven for every block: the middle, the whole size, how round its edges are, and its turn.
 #[no_mangle]
-pub extern "C" fn kind(mass: f32, grip: f32, rolls: f32) {
+pub extern "C" fn kind(parts: usize, mass: f32, grip: f32, rolls: f32) {
     let numbers: Vec<f32> = page().input.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
-    let parts = numbers.chunks_exact(7).map(|n| Part { a: v3(n[0], n[1], n[2]), b: v3(n[3], n[4], n[5]), r: n[6] }).collect();
-    page().kinds.push(Toy { parts, mass, grip, rolls });
+    let (rods, flat) = numbers.split_at(parts * 7);
+    let parts = rods.chunks_exact(7).map(|n| Part { a: v3(n[0], n[1], n[2]), b: v3(n[3], n[4], n[5]), r: n[6] }).collect();
+    let block = |n: &[f32]| {
+        let turn = Quat { x: n[7], y: n[8], z: n[9], w: n[10] };
+        Block::new(v3(n[0], n[1], n[2]), v3(n[3], n[4], n[5]), n[6], turn.unit())
+    };
+    page().kinds.push(Toy { parts, blocks: flat.chunks_exact(11).map(block).collect(), mass, grip, rolls });
 }
 /// A new machine. The input has its toys. `full`: they lie in it already. Else they are poured in now.
 #[no_mangle]
 pub extern "C" fn open(seed: u32, n: usize, full: u32) {
-    let mut one = Machine::new(FULL, page().kinds.clone(), seed);
+    let mut one = Machine::new(steps_for(&page().kinds), page().kinds.clone(), seed);
     one.pour(&toys(n));
     if full > 0 {
         one.settle(150);
@@ -63,7 +68,7 @@ pub extern "C" fn open(seed: u32, n: usize, full: u32) {
 /// The machine in the input. 0 when it is not one of this version: then nothing is open.
 #[no_mangle]
 pub extern "C" fn load(seed: u32, bytes: usize) -> u32 {
-    page().machine = Machine::load(FULL, page().kinds.clone(), seed, &page().input[..bytes]);
+    page().machine = Machine::load(steps_for(&page().kinds), page().kinds.clone(), seed, &page().input[..bytes]);
     page().machine.is_some() as u32
 }
 /// Writes the machine down, and says how many bytes that is. `saved` says where.

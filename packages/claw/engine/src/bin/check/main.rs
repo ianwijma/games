@@ -13,7 +13,7 @@ use claw::math::*;
 use claw::rig::*;
 use claw::world::*;
 use std::time::Instant;
-use toys::{mix, toys};
+use toys::{flat, mix, toys, BAGS, DARK};
 
 fn steps() -> Steps {
     if std::env::var("FINE").is_ok() {
@@ -125,7 +125,7 @@ fn slides() -> Said {
     // A table with four round feet: it slides and does not roll.
     let feet = [(-4.0, -4.0), (4.0, -4.0), (-4.0, 4.0), (4.0, 4.0)].map(|(x, z)| ball(x, 0.0, z, 1.0)).to_vec();
     let mut w = World::new(steps(), floor());
-    w.toy(0, &Toy { parts: feet, mass: 90.0, grip: 0.55, rolls: 0.0 }, v3(0.0, 1.0, 0.0), Quat::ONE);
+    w.toy(0, &Toy::round(feet, 90.0, 0.55, 0.0), v3(0.0, 1.0, 0.0), Quat::ONE);
     for _ in 0..30 {
         w.frame();
     }
@@ -307,10 +307,131 @@ fn hears() -> Said {
     }
     (pour > 60 && rest == 0 && hand > 3, format!("{pour} hits while 30 toys fall in, {rest} at rest, {hand} of the claw in four plays, {fell} won"))
 }
+/// Things with flat sides, against what the formulas say: they slide, tip over, stand on each other and lie flat.
+fn flats() -> Said {
+    let floor = || vec![Wall { from: v3(-300.0, -20.0, -300.0), to: v3(300.0, 0.0, 300.0), grip: FELT, floor: true }];
+    let one = |size: V3, r: f32| Toy { mass: 90.0, grip: 0.55, rolls: 0.0, parts: vec![], blocks: vec![Block::new(V3::ZERO, size, r, Quat::ONE)] };
+    let flat = |w: &World, i: usize| w.pose(i).1.turn(V3::UP).y;
+    // Kicked, it slides as far as any other thing, and stays flat.
+    let mut w = World::new(steps(), floor());
+    w.toy(0, &one(v3(10.0, 4.0, 10.0), 0.6), v3(0.0, 2.0, 0.0), Quat::about(V3::UP, 0.4));
+    for _ in 0..30 {
+        w.frame();
+    }
+    let from = w.pose(0).0.x;
+    w.kick(0, v3(100.0, 0.0, 0.0), V3::ZERO);
+    for _ in 0..120 {
+        w.frame();
+    }
+    let (far, good) = (w.pose(0).0.x - from, 100.0 * 100.0 / (2.0 * 0.55 * G));
+    // Leaning a bit less than over its edge it falls back, a bit more and it falls over. It rolls on the round edge, so the core counts.
+    let (size, r) = (v3(5.0, 12.0, 5.0), 0.5);
+    let edge = ((size.x * 0.5 - r) / (size.y * 0.5 - r)).atan();
+    let tips = |lean: f32| {
+        let mut w = World::new(steps(), floor());
+        let q = Quat::about(v3(0.0, 0.0, 1.0), -lean);
+        let low = Block::new(V3::ZERO, size, r, q).wide().y;
+        w.toy(0, &one(size, r), v3(0.0, low, 0.0), q);
+        for _ in 0..180 {
+            w.frame();
+        }
+        flat(&w, 0) < 0.5
+    };
+    let off = 1.5f32.to_radians();
+    let tip = !tips(edge - off) && tips(edge + off);
+    // A tower of six stands, a bit askew.
+    let mut w = World::new(steps(), floor());
+    for i in 0..6 {
+        let at = v3((i % 2) as f32 * 0.6, 2.0 + 4.0 * i as f32, (i % 3) as f32 * 0.4);
+        w.toy(i, &one(v3(10.0, 4.0, 8.0), 0.6), at, Quat::about(V3::UP, i as f32 * 0.3));
+    }
+    for _ in 0..60 {
+        w.frame();
+    }
+    let top = w.pose(5).0;
+    for _ in 0..600 {
+        w.frame();
+    }
+    let slip = (w.pose(5).0 - top).len();
+    let tower = (0..6).all(|i| flat(&w, i) > 0.999);
+    // Thrown any way it ends on one of its sides, still, and as high as that side says.
+    let mut dice = Dice(9);
+    let size = v3(10.0, 6.0, 4.0);
+    let (mut lies, mut hop) = (0, 0.0f32);
+    for _ in 0..40 {
+        let mut w = World::new(steps(), floor());
+        w.toy(0, &one(size, 0.6), v3(0.0, 30.0, 0.0), dice.turn());
+        w.kick(0, v3(dice.between(-60.0, 60.0), 0.0, 0.0), v3(dice.between(-9.0, 9.0), dice.between(-9.0, 9.0), dice.between(-9.0, 9.0)));
+        for _ in 0..240 {
+            w.frame();
+        }
+        let y = w.pose(0).0.y;
+        lies += [size.x, size.y, size.z].iter().any(|s| (y - s * 0.5).abs() < 0.05) as u32;
+        hop = hop.max(w.speed(0).0.len().max(w.speed(0).1.len()));
+    }
+    (
+        (far / good - 1.0).abs() < 0.05 && tip && tower && slip < 0.05 && lies == 40 && hop < 0.02,
+        format!("slides {far:.2} cm, the formula says {good:.2} | tips over at {:.1} deg as it should: {tip} | a tower of six stands: {tower}, moves {:.2} mm in 10 s | {lies} of 40 thrown ones lie flat, still {hop:.4}", edge.to_degrees(), slip * 10.0),
+    )
+}
+/// Whole boxes with things that have flat sides: only paper bags, and a bit of everything.
+fn bags() -> Said {
+    let kinds = || [toys(), flat()].concat();
+    let all = each(16, |seed| {
+        let mix: &[u8] = if seed % 2 == 0 { &BAGS } else { &DARK };
+        let steps = if steps() == FULL { steps_for(&kinds()) } else { steps() };
+        let mut m = Machine::new(steps, kinds(), seed);
+        m.pour(&mix.iter().enumerate().map(|(n, k)| (*k, n as u16)).collect::<Vec<_>>());
+        let (mut fall, mut play) = (0.0f64, 0.0f64);
+        while m.pouring() || m.time < 390 {
+            m.frame();
+            fall = fall.max(overlap(&m).worst());
+        }
+        let ids = boxed(&m);
+        let start: Vec<V3> = ids.iter().map(|&i| m.world.pose(i).0).collect();
+        m.settle(300);
+        let rest = overlap(&m).worst();
+        let moved = ids.iter().zip(&start).map(|(&i, s)| (m.world.pose(i).0 - *s).len()).fold(0.0, f32::max);
+        let mut dice = Dice(seed * 17 + 3);
+        let (mut lifted, mut won, mut lost) = (0, 0, 0);
+        for _ in 0..8 {
+            let r = play_one(&mut m, &mut dice, |m| {
+                if m.time % 4 == 0 {
+                    play = play.max(overlap(m).worst());
+                }
+                lost += boxed(m).iter().filter(|&&i| m.world.pose(i).0.x.abs() > HALF_W || m.world.pose(i).0.z.abs() > HALF_D).count();
+            });
+            lifted += r.0 as u32;
+            won += r.1;
+        }
+        (seed % 2, lifted, won, lost, fall, rest, play, moved)
+    });
+    let part = |k: u32, f: fn(&(u32, u32, u32, usize, f64, f64, f64, f32)) -> u32| all.iter().filter(|a| a.0 == k).map(f).sum::<u32>() as f32 / 0.64;
+    let most = |f: fn(&(u32, u32, u32, usize, f64, f64, f64, f32)) -> f64| all.iter().map(f).fold(0.0, f64::max);
+    let (won0, won1) = (part(0, |a| a.2), part(1, |a| a.2));
+    let (fall, rest, play) = (most(|a| a.4), most(|a| a.5), most(|a| a.6));
+    // One that leans on the very edge may still fall over, as in the real world. More than one is not luck.
+    let late = all.iter().filter(|a| a.7 > 0.1).count();
+    let lost: usize = all.iter().map(|a| a.3).sum();
+    (
+        fall < 0.8 && rest < 0.2 && play < 0.5 && late <= 1 && lost == 0 && won0 > 15.0 && won1 > 15.0,
+        format!(
+            "paper bags: lifts {:.0}%, wins {won0:.0}% | of everything: lifts {:.0}%, wins {won1:.0}% | deepest in mm: falling {:.1}, at rest {:.1}, playing {:.1} | boxes where something still moves later: {late} of 16 | out of the box {lost}",
+            part(0, |a| a.1),
+            part(1, |a| a.1),
+            fall * 10.0,
+            rest * 10.0,
+            play * 10.0,
+        ),
+    )
+}
 /// Milliseconds a picture. Never bad: a computer in CI is slow and busy.
 fn speed() -> Said {
+    let kinds = [toys(), flat()].concat();
+    let mut dark = Machine::new(steps_for(&kinds), kinds, 3);
+    dark.pour(&DARK.map(|k| (k, 0)));
     let mut m = poured(3);
-    let mut one = |m: &mut Machine| {
+    let one = |m: &mut Machine| {
         let t = Instant::now();
         for _ in 0..300 {
             m.frame();
@@ -320,12 +441,24 @@ fn speed() -> Said {
     let pour = one(&mut m);
     let rest = one(&mut m);
     m.drop();
-    (true, format!("ms a picture: pouring {pour:.3}, at rest {rest:.3}, playing {:.3}", one(&mut m)))
+    let play = one(&mut m);
+    (true, format!("ms a picture: pouring {pour:.3}, at rest {rest:.3}, playing {play:.3} | 24 things, half of them with flat sides: pouring {:.3}, at rest {:.3}", one(&mut dark), one(&mut dark)))
 }
 
 fn main() {
-    let all: [(&str, fn() -> Said); 9] =
-        [("grey", grey), ("slides", slides), ("claw", claw), ("still", still), ("sinks", sinks), ("plays", plays), ("same", same), ("hears", hears), ("speed", speed)];
+    let all: [(&str, fn() -> Said); 11] = [
+        ("grey", grey),
+        ("slides", slides),
+        ("claw", claw),
+        ("still", still),
+        ("sinks", sinks),
+        ("plays", plays),
+        ("same", same),
+        ("hears", hears),
+        ("flats", flats),
+        ("bags", bags),
+        ("speed", speed),
+    ];
     let asked: Vec<String> = std::env::args().skip(1).collect();
     if let Some(no) = asked.iter().find(|a| all.iter().all(|(n, _)| n != a)) {
         eprintln!("There is no check called {no}");

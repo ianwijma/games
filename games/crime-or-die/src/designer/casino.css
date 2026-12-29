@@ -88,11 +88,13 @@
   gap: 10px;
 }
 .cod-reels {
+  /* How much of a reel can be seen: one sign, and half of what is above and below it. */
+  --rows: 2;
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, var(--reel));
   /* Also when the paper lies there. */
-  grid-template-rows: var(--reel);
+  grid-template-rows: calc(var(--reel) * var(--rows));
   gap: 8px;
   justify-content: center;
   padding: 10px 0;
@@ -108,11 +110,50 @@
   overflow: hidden;
   border: 3px solid #160f22;
   border-radius: 6px;
-  /* Round, as a real reel is. */
-  background: linear-gradient(#b8ad9a, #fbf4e4 22% 78%, #b8ad9a);
+  background: #fbf4e4;
 }
 .cod-reel > div {
   --sign: calc(var(--reel) - 6px);
+  /* The second sign of the strip lies in the middle. */
+  margin-top: calc(var(--reel) * (var(--rows) - 1) / 2 - var(--sign));
+}
+/* Round, as a real reel is. And a line through the middle: only what lies on it counts. */
+.cod-reels::before {
+  position: absolute;
+  inset: 13px 0;
+  z-index: 1;
+  background: linear-gradient(rgb(22 15 34 / 0.62), transparent 27% 73%, rgb(22 15 34 / 0.62));
+  pointer-events: none;
+  content: "";
+}
+.cod-reels::after {
+  position: absolute;
+  top: calc(50% - 11px);
+  right: -2px;
+  left: -2px;
+  z-index: 1;
+  height: 22px;
+  background:
+    linear-gradient(to bottom left, transparent 50%, #ffc76a 0) left top / 13px 50% no-repeat,
+    linear-gradient(to top left, transparent 50%, #ffc76a 0) left bottom / 13px 50% no-repeat,
+    linear-gradient(to bottom right, transparent 50%, #ffc76a 0) right top / 13px 50% no-repeat,
+    linear-gradient(to top right, transparent 50%, #ffc76a 0) right bottom / 13px 50% no-repeat;
+  pointer-events: none;
+  content: "";
+}
+.cod-reels:has(.cod-paper)::before,
+.cod-reels:has(.cod-paper)::after {
+  display: none;
+}
+/* The three that won jump. */
+@keyframes cod-cheers {
+  50% {
+    scale: 1.16;
+  }
+}
+.cod-reels[data-won] .cod-reel [data-line] {
+  display: block;
+  animation: cod-cheers 0.42s ease-in-out 5;
 }
 .cod-reel svg {
   display: block;
@@ -147,6 +188,80 @@
   /* It turns nothing: the sign is there when the reel would stand still. */
   .cod-reel > div[data-turns] {
     animation: cod-reel-fade 0.25s calc(var(--lasts) - 0.25s) both;
+  }
+  .cod-reels[data-won] .cod-reel [data-line] {
+    animation: none;
+  }
+}
+
+/* --- What they won: coins over the whole panel, and how much --- */
+.cod-party {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cod-party canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.cod-play .cod-casino .cod-party b {
+  position: relative;
+  margin-bottom: 12%;
+  color: #ffe08a;
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow:
+    3px 0 0 #17101f,
+    -3px 0 0 #17101f,
+    0 3px 0 #17101f,
+    0 -3px 0 #17101f,
+    0 7px 0 #17101f;
+  animation: cod-party 0.45s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.cod-play .cod-casino .cod-party[data-big="2"] b {
+  font-size: 60px;
+}
+.cod-play .cod-casino .cod-party[data-big="3"] b {
+  font-size: 74px;
+}
+@keyframes cod-party {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+/* The lamps round the panel run, but slowly enough not to flash. */
+.cod-party[data-big="2"]::after,
+.cod-party[data-big="3"]::after {
+  position: absolute;
+  inset: 0;
+  border: 6px dashed #ffc76a;
+  border-radius: inherit;
+  animation: cod-lamps 1s steps(2) infinite;
+  content: "";
+}
+.cod-party[data-big="3"]::after {
+  border-width: 9px;
+}
+@keyframes cod-lamps {
+  50% {
+    border-color: #ff7a5c;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-play .cod-casino .cod-party b,
+  .cod-party::after {
+    animation: none !important;
   }
 }
 .cod-casino-says {
@@ -676,6 +791,7 @@
 .cod-race {
   display: block;
   width: 100%;
+  height: 100%;
 }
 .cod-lane {
   fill: #cfe8da;
@@ -702,32 +818,99 @@
 .cod-casino:has(.cod-numbers) > :is(header, footer) {
   display: none;
 }
-.cod-show {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
+/* While the result comes, it lies over all there is to bet with. That stays where it is below it, so nothing jumps. */
+.cod-bets {
+  position: relative;
 }
-.cod-play .cod-show ul {
+.cod-bets[data-shows] > :not(.cod-stage) {
+  opacity: 0;
+}
+.cod-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   display: grid;
-  gap: 4px;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 6px;
+  overflow: hidden;
+  border: 4px solid #7a4d2a;
+  border-radius: 12px;
+  background: #1f6b4a;
+}
+.cod-stage > :first-child {
+  min-height: 0;
+  /* Everything in it is as big as this fits. */
+  container-type: size;
+}
+/* Two lines of words there are one here, or everything would move. */
+.cod-bets[data-shows] > .cod-casino-says {
+  height: 24px;
+  overflow: hidden;
+}
+/* Also readable over a wheel. */
+.cod-stage .cod-casino-says {
+  position: relative;
+  justify-self: center;
+  padding: 2px 14px;
+  border-radius: 9px;
+  color: #dff3e6;
+  background: rgb(10 24 18 / 0.86);
+}
+.cod-stage .cod-casino-says[data-won] {
+  color: #ffe08a;
+}
+.cod-show {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* The wheel goes on behind the words. */
+  margin: -6px;
+}
+/* What they have on it, over the lower part of the wheel. */
+.cod-play .cod-show ul {
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
 }
 .cod-show li {
   display: flex;
-  justify-content: space-between;
-  padding: 2px 8px;
-  border-radius: 6px;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 8px;
   color: #dff3e6;
-  background: rgb(10 24 18 / 0.55);
-  font-size: 14px;
+  background: rgb(10 24 18 / 0.86);
+  font-size: 15px;
 }
 .cod-show li[data-won] {
   color: #2a1c04;
   background: #ffd34d;
 }
-.cod-spins {
-  width: 156px;
-  height: 156px;
+.cod-bigwheel {
+  --wheel: max(114cqw, 100cqh);
+  position: absolute;
+  place-self: start;
+  top: 6px;
+  left: calc(50% - var(--wheel) / 2);
+  width: var(--wheel);
+  height: var(--wheel);
+}
+.cod-bigwheel svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cod-number {
+  fill: #fff;
+  font-size: 4.6px;
+  font-weight: 800;
 }
 @keyframes cod-spins {
   from {
@@ -745,18 +928,25 @@
     rotate: -2160deg;
   }
 }
-/* Along the rim, and then it drops into its place. */
+/* Along the rim, and then it drops into its place. When it hits something is in `casino/moments.ts` too, for the sound. */
 @keyframes cod-ball-drops {
   0%,
   72% {
-    translate: 0 -7px;
+    translate: 0 -15px;
   }
   80% {
+    translate: 0 1.5px;
+  }
+  85% {
+    translate: 0 -5px;
+  }
+  90% {
     translate: 0 1px;
   }
-  88% {
-    translate: 0 -2.5px;
+  94% {
+    translate: 0 -2px;
   }
+  97%,
   100% {
     translate: 0 0;
   }
@@ -767,7 +957,7 @@
   }
 }
 .cod-whirl {
-  animation: cod-spins var(--lasts) cubic-bezier(0.12, 0.6, 0.25, 1) both;
+  animation: cod-spins var(--lasts) var(--whirl) both;
 }
 .cod-ball {
   animation: cod-ball var(--lasts) cubic-bezier(0.2, 0.5, 0.3, 1) both;
@@ -777,19 +967,91 @@
 }
 .cod-throw {
   display: flex;
-  gap: 8px;
+  gap: 4cqw;
+  margin-bottom: 30px;
 }
 .cod-throw .cod-die {
-  width: 56px;
-  height: 56px;
+  --die: min(29cqw, 62cqh);
+  display: block;
+  width: var(--die);
+  height: var(--die);
+}
+.cod-throw[data-many="2"] .cod-die {
+  --die: min(40cqw, 66cqh);
+}
+/* They jump about in the cup, each in a way of its own, and then every one of them lands. */
+@keyframes cod-tumbles {
+  from {
+    translate: -7% 9%;
+    rotate: -14deg;
+  }
+  35% {
+    translate: 6% -13%;
+    rotate: 11deg;
+  }
+  70% {
+    translate: 9% 7%;
+    rotate: 24deg;
+  }
+  to {
+    translate: -7% 9%;
+    rotate: -14deg;
+  }
+}
+@keyframes cod-lands {
+  from {
+    translate: 0 -26%;
+    scale: 1.22;
+  }
+  55% {
+    translate: 0 0;
+    scale: 0.94;
+  }
+}
+.cod-throw > span {
+  animation: cod-tumbles 0.24s linear infinite;
+}
+.cod-throw > :nth-child(2) {
+  animation-duration: 0.29s;
+  animation-direction: reverse;
+}
+.cod-throw > :nth-child(3) {
+  animation-duration: 0.21s;
+}
+.cod-throw > span[data-lies] {
+  rotate: -5deg;
+  animation: cod-lands 0.3s ease-out both;
+}
+.cod-throw > span[data-lies]:nth-child(2) {
+  rotate: 4deg;
 }
 .cod-sides {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  align-content: space-evenly;
 }
-.cod-sides .cod-hand > div {
-  gap: 4px;
+.cod-play .cod-casino .cod-sides .cod-hand > div {
+  /* Three of them fit beside each other, and two hands above each other. */
+  --card: min(30cqw, (50cqh - 38px) / 1.38);
+  gap: 6px;
+  justify-content: center;
+}
+.cod-sides .cod-hand[data-best] > span {
+  color: #ffe08a;
+}
+.cod-sides .cod-hand[data-best] .cod-card {
+  box-shadow: 0 0 0 4px #ffd34d;
+}
+/* On a low and wide screen they lie beside each other. */
+@media (max-height: 520px) {
+  .cod-sides {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .cod-play .cod-casino .cod-sides .cod-hand > div {
+    --card: min(14cqw, (100cqh - 38px) / 1.38);
+    gap: 4px;
+    justify-content: start;
+  }
 }
 .cod-play .cod-sides .cod-dealt {
   animation: cod-appears 0.01s var(--wait) both;
@@ -809,6 +1071,10 @@
   }
   .cod-throw {
     animation: cod-appears 0.3s calc(var(--lasts) - 0.3s) both;
+  }
+  .cod-throw > span,
+  .cod-throw > span[data-lies] {
+    animation: none;
   }
 }
 
@@ -909,6 +1175,23 @@
     display: none;
   }
 }
+/* Where there is room to the top, all of it is bigger. */
+@media (min-height: 780px) and (max-aspect-ratio: 1 / 1),
+  (min-height: 700px) and (min-aspect-ratio: 1 / 1) {
+  .cod-hand > div {
+    --card: 56px;
+  }
+  .cod-hand[data-big] > div {
+    --card: 78px;
+  }
+  /* Here two hands and the guests have to fit. */
+  .cod-poker .cod-hand > div {
+    --card: 50px;
+  }
+  .cod-poker .cod-hand[data-big] > div {
+    --card: 62px;
+  }
+}
 /* On a low screen the dealer is beside you, and not above you. */
 @media (min-aspect-ratio: 1 / 1) and (max-height: 430px),
   (max-height: 720px) and (max-aspect-ratio: 1 / 1) {
@@ -953,6 +1236,12 @@
     white-space: nowrap;
   }
 }
+/* On a small phone the city has to stay on the screen too. */
+@media (max-height: 720px) and (max-aspect-ratio: 1 / 1) {
+  .cod-reels {
+    --rows: 1.5;
+  }
+}
 @media (min-aspect-ratio: 1 / 1) and (max-height: 400px) {
   .cod-designer .cod-casino,
   .cod-blackjack,
@@ -962,6 +1251,13 @@
   .cod-designer .cod-casino {
     --reel: 21vh;
     padding-block: 8px;
+  }
+  .cod-reels {
+    --rows: 1.4;
+    padding-block: 5px;
+  }
+  .cod-reels::before {
+    inset-block: 8px;
   }
   .cod-designer .cod-play .cod-casino .cod-casino-go {
     min-height: 48px;
@@ -1074,19 +1370,11 @@
     height: 20px;
     font-size: 13px;
   }
-  .cod-race {
-    height: 128px;
-  }
   .cod-bets .cod-numbers {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
-  .cod-spins {
-    width: 104px;
-    height: 104px;
-  }
-  .cod-throw .cod-die {
-    width: 44px;
-    height: 44px;
+  .cod-stage {
+    border-width: 3px;
   }
 }
 /* On a big screen it is as high as it needs, in the corner. */

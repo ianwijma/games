@@ -5,18 +5,17 @@ owner says what gets built, and in which order.
 
 ## Being built
 
-**Beaches with dunes** (L10 of the [feedback](feedback.md#for-later), row 461): more kinds of beach than the one with towels.
+Nothing right now. The last one was [three new beaches](map-generator.md#how-it-works) (L10, row 462).
 
 ## Asked for, or on a list already
 
-| What                   | More                                                                                         | Size   |
-| ---------------------- | -------------------------------------------------------------------------------------------- | ------ |
-| Highways               | L11. With land and interchanges of their own, instead of a deck above a street               | Big    |
-| [Railway](railway.md)  | Shops in the main hall, goods trains that drive, a tunnel below the platforms (question 227) | Medium |
-| [Ships](ships.md)      | A crew on board, containers that open, the inside of the tower, the ferry and the tanker     | Medium |
-| [Boats](boats.md)      | Waves in bad weather, and taking a boat that sails its round                                 | Small  |
-| [Arcade](arcade.md)    | Air hockey against a friend                                                                  | Small  |
-| [Blackjack](casino.md) | Splitting two cards that are the same                                                        | Small  |
+| What                  | More                                                                                         | Size   |
+| --------------------- | -------------------------------------------------------------------------------------------- | ------ |
+| Highways              | L11. With land and interchanges of their own, instead of a deck above a street               | Big    |
+| [Railway](railway.md) | Shops in the main hall, goods trains that drive, a tunnel below the platforms (question 227) | Medium |
+| [Ships](ships.md)     | A crew on board, containers that open, the inside of the tower, the ferry and the tanker     | Medium |
+| [Boats](boats.md)     | Waves in bad weather, and taking a boat that sails its round                                 | Small  |
+| [Arcade](arcade.md)   | Air hockey against a friend                                                                  | Small  |
 
 ## Marked "later" in the plan
 

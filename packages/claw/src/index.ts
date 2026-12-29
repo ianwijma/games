@@ -23,6 +23,7 @@ export {
 export { createDrawer, type Drawer, portraits, type Scene } from "./draw/drawer";
 export type { Cloth, Look, Part, Piece, Sign, ToyLook } from "./draw/look";
 export {
+  type Block,
   type Box,
   type BoxOptions,
   canPlay,
@@ -39,3 +40,4 @@ export {
 } from "./engine";
 export { createMotion, type Motion, type Places } from "./motion";
 export { createSound, type Sound, VOICE, type Voice } from "./sound";
+export { pushStick } from "./stick";
