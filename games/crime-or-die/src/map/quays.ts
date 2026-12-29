@@ -228,6 +228,20 @@ class Builder {
   at(s: number, d: number): Point {
     return spotIn(this.f, s, d);
   }
+  /** Which way along the coast is to the right for who looks at the sea. */
+  get right(): 1 | -1 {
+    const { ax, ay, ox, oy } = this.f;
+    return ay * ox - ax * oy > 0 ? 1 : -1;
+  }
+  /** A line over the ground, half as wide as it says. */
+  stroke(points: Point[], half: number, kind: number) {
+    this.out.stroke(
+      points.map(([s, d]) => this.at(s, d)),
+      false,
+      half,
+      kind,
+    );
+  }
   deck(s0: number, s1: number, d0: number, d1: number, kind: number) {
     this.out.deck([this.at(s0, d0), this.at(s1, d0), this.at(s1, d1), this.at(s0, d1)], kind);
   }
@@ -745,26 +759,74 @@ const LANDING: Room = { left: 38, right: 38, deep: 150, strip: 170 };
 export const [APRON, ARMS] = [34, 30] as const;
 /** Metres between two spots to look at, and what one keeps from a harbour and from a small pier. */
 const [NEXT, OFF_QUAY, OFF_PIER] = [140, 330, 110] as const;
+/** Metres from its drive to a junction: cars brake before the one, and need room for that before the other. And how far it may move for that. */
+const [CROSSING, SHIFTS] = [52, 75] as const;
 /** Square metres of an island that is worth a ferry. */
 const BIG = 2_000_000;
 /** The cosine of a bend it easily takes, 80 degrees, and of the sharpest one, 110. That one has to save so many seconds more. */
 const [SHARP, SHARPEST, BENT] = [0.17, -0.34, 45] as const;
 
 /** Concrete with lanes to wait in, a hall for who comes on foot, and an arm along both sides of the ship. */
+/**
+ * Metres to the right for who drives to the sea: the lane off the ship, the three to wait in, and those on the ship they lead to. The last
+ * one is always free of cars of the game. `line`: metres from the shore where they stop.
+ */
+export const QUEUE = { off: -4.2, at: [1.2, 4.7, 8.2], to: [-3.3, 0, 3.3], line: 15 } as const;
 function ferryLanding(h: Builder) {
+  // On along the right and off along the left, as on any road.
+  const r = h.right;
   h.ground(-34, 34, APRON);
-  // On in the lanes on the left, off along the right.
   h.way(0, 7.4, APRON - 0.6);
-  h.floor(-21, -7.4, 3, APRON - 3, PATH.lot);
+  h.floor(r * 7.4, r * 10.4, -3, 22, PATH.lot);
+  const { at, line } = QUEUE;
+  const paint = (points: Point[]) =>
+    h.stroke(
+      points.map(([s, d]) => [r * s, d]),
+      0.09,
+      PATH.marking,
+    );
+  // Between the two directions, between the lanes, and where they wait.
+  paint([
+    [-0.7, -12],
+    [-0.7, line],
+  ]);
+  for (const s of [(at[0] + at[1]) / 2, (at[1] + at[2]) / 2]) {
+    for (let d = -5; d < line - 1; d += 4) {
+      paint([
+        [s, d],
+        [s, d + 2],
+      ]);
+    }
+  }
+  paint([
+    [-0.7, line],
+    [10, line],
+  ]);
+  // The lanes on to the ramp, and an arrow in the one for everybody.
+  for (const s of [-1.65, 1.65]) {
+    paint([
+      [s + 1.6, line + 5],
+      [s, APRON - 7],
+    ]);
+  }
+  paint([
+    [at[2], 2],
+    [at[2], 7],
+  ]);
+  paint([
+    [at[2] - 0.9, 5.4],
+    [at[2], 7],
+    [at[2] + 0.9, 5.4],
+  ]);
   for (const s of [-13.4, 10.6]) h.deck(s, s + 2.8, APRON - 0.5, APRON + ARMS, PATH.quay);
-  h.put("clubdeck", 23, 17, -1, 0);
-  h.put("kiosk", 23, 28, -1, 0);
-  h.every("lamp", [-22.4, 5], [-22.4, 31], 13, 1, 0);
-  h.every("lamp", [9, 5], [9, 31], 13, -1, 0);
+  h.put("clubdeck", r * -23, 17, r, 0);
+  h.put("kiosk", r * -23, 28, r, 0);
+  h.every("lamp", [r * -9.4, 5], [r * -9.4, 31], 13, r, 0);
+  h.every("lamp", [r * 12, 5], [r * 12, 31], 13, -r, 0);
   h.every("bollard", [-33, APRON - 0.8], [-16, APRON - 0.8], 8);
   h.every("bollard", [16, APRON - 0.8], [33, APRON - 0.8], 8);
-  h.put("mast", -28, 29);
-  h.put("mast", 31, 6);
+  h.put("mast", r * 28, 29);
+  h.put("mast", r * -31, 6);
   h.put("beacon", -12, APRON + ARMS - 1);
   h.put("beacon", 12, APRON + ARMS - 1);
 }
@@ -807,9 +869,44 @@ function ferryFor(
   const fits = (s: Shore): Frame | null => {
     const old = frames.get(s);
     if (old !== undefined) return old;
-    const f = frameAt(coastOf(s.island), s.i, LANDING);
+    const coast = coastOf(s.island);
+    const count = coast.island.shoreKind.length;
+    let f: Frame | null = null;
+    // A bit further along the shore when its drive would come out at a junction.
+    for (let k = 0; k < 40 && !f; k++) {
+      const i = (s.i + (k % 2 === 0 ? k : -k - 1) + count) % count;
+      const [x, y] = pieceOf(coast.island, i).at(0);
+      const good = GOOD.includes(coast.island.shoreKind[i] as number);
+      if (!good || gapOf(x, y, s.x, s.y) > SHIFTS * SHIFTS) continue;
+      const own = frameAt(coast, i, LANDING);
+      const road = own && coast.behind(own, 0, LANDING.strip)?.road;
+      if (!own || !road) continue;
+      const [gx, gy] = spotIn(own, 0, -road);
+      const isAtOne = ([jx, jy]: Point) => gapOf(jx, jy, gx, gy) < CROSSING * CROSSING;
+      if (!crossings(s.island).some(isAtOne)) f = own;
+    }
     frames.set(s, f);
     return f;
+  };
+  /** Where three streets or more meet on an island. */
+  const junctions = new Map<number, Point[]>();
+  const crossings = (n: number): Point[] => {
+    const old = junctions.get(n);
+    if (old) return old;
+    const { nodes, edges } = (city.islands[n] as Island).streets;
+    const ways = new Uint8Array(nodes.length / 2);
+    const count = (k: number) => {
+      ways[k] = (ways[k] as number) + 1;
+    };
+    for (let i = 0; i < edges.length; i += 3) {
+      count(edges[i] as number);
+      count(edges[i + 1] as number);
+    }
+    const own = [...ways.keys()]
+      .filter((k) => (ways[k] as number) > 2)
+      .map((k): Point => [nodes[k * 2] as number, nodes[k * 2 + 1] as number]);
+    junctions.set(n, own);
+    return own;
   };
   interface Found extends Route {
     way: Point[];
@@ -842,7 +939,7 @@ function ferryFor(
     const h = new Builder(extrasOf(s.island), own, coastOf(s.island), rng, strip);
     ferryLanding(h);
     const [x, y] = h.at(0, APRON);
-    const [dx, dy, stop] = [own.ox, own.oy, h.at(11, APRON - 12)];
+    const [dx, dy, stop] = [own.ox, own.oy, h.at(h.right * -11.5, APRON - 12)];
     return { island: s.island, x, y, dx, dy, gate: h.gate, stop, covers: h.covers };
   };
   const { from, to, ends, way, road, gain } = best;

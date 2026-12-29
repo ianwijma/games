@@ -112,6 +112,11 @@ export class Drivers {
     const [look] = car.aboard;
     if (!look || !car.driven || by.police || town.driverOf(car) || town.police.has(car)) return;
     if (OTHERS.has(car.vehicle.family) || car.vehicle.name === "citybus") return;
+    // On a ferry there is nowhere to drive to: out, when it is bad.
+    if (town.ships.ferryUnder(car)) {
+      if (shot || hard >= NUDGE) this.gives(car, true);
+      return;
+    }
     const old = this.all.get(car);
     // Once they are off, one more hit changes nothing.
     if (old && (old.mood === "races" || old.mood === "gets out")) return;

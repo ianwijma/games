@@ -7,13 +7,13 @@ Rows 493 to 497. A fast ferry between two islands, for cars and for people on fo
 | #   | Part                                                                                                 | State |
 | --- | ---------------------------------------------------------------------------------------------------- | ----- |
 | 1   | **The route:** two landings per city, where the ferry saves the most time compared with driving      | Built |
-| 2   | **The landings:** a ramp for cars, lanes to wait in, a hall for who comes on foot, and signs         | Rough |
+| 2   | **The landings:** a ramp for cars, lanes to wait in, a hall for who comes on foot, and signs         | Built |
 | 3   | **The ship:** a car deck with ramps at both ends, a section for passengers, and room for everybody   | Built |
 | 4   | **The timetable:** where it is follows from the clock, and its deck carries people and cars          | Built |
 | 4b  | **With friends:** what they do on deck, seen from another page while it sails                        | Built |
 | 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | Built |
-| 6   | **Other cars:** they drive on and off, and park. At least three places stay free for players         | Next  |
-| 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | To do |
+| 6   | **Other cars:** they drive on and off, and park. One lane of the three stays free for players        | Built |
+| 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | Next  |
 | 8   | **An island of its own,** without a bridge: smugglers, a casino with a hotel, villas, a prison       | Later |
 
 Parts 1 to 7 are one pull request. Part 8 is another one.
@@ -31,8 +31,8 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
   sides a strip for passengers with benches, behind a railing. The wheelhouse stands on one side, so it hides nobody.
 - **Where it is follows from the clock,** as with a train: how far along its route, with a slow start and a slow stop. Every device works
   that out by itself. The way there and the way back lie next to each other, so two of them pass.
-- **One leaves every one to two and a quarter minutes,** from both sides. So there are two to four of them, by how long the route is. It
-  lies there for 35 seconds. In thirty cities a crossing takes 34 seconds to 3 minutes and 40 seconds.
+- **One leaves every one to two and a quarter minutes,** from both sides. So there are two to five of them, by how long the route is. It
+  lies there for 35 seconds. In thirty cities a crossing takes 35 seconds to 4 minutes.
 - **It turns slowly,** at most 23 degrees in a second. A route with a bend of more than 110 degrees is never taken, and one of more than
   80 only when it saves 45 seconds more. The code of all this is `traffic/ferries.ts`.
 - **On its deck** everything goes by the deck and not by the map: a car that stands still there has no speed, however fast the ferry
@@ -48,7 +48,15 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
   trip may walk up to a kilometre between the two. In eight cities 0 to 64% of all trips between its two islands use it, and those are
   200 to 800 seconds quicker.
 - **The signs** say when it comes, when it leaves and where it goes, for who drives there too: `play/ferrysign.ts`.
-- **Room for players:** 27 cars fit on it. Those of the game take 14 places at most, and never the last two of a lane.
+- **Room for players:** 27 cars fit on it, nine in each lane. Those of the game take six at most, in the left and the middle lane, and they
+  leave the first two places of those free. The right lane has an arrow on the landing, and never one of them in it: so whoever plays can
+  always drive on, and always drive off first.
+- **Those other cars** (`play/ferrycars.ts`, their ways in `traffic/ferrylanes.ts`) turn in from the traffic, wait in the lanes, drive on
+  when everybody is off, and on the other side they go on into the traffic. As long as they drive they are cars of the traffic, which
+  brake for whoever stands there. On deck each is a loose car with its driver in it, so anybody can steal one. At night there are fewer.
+  They are only there close to who plays. Whoever is thrown out of one waits on deck, and walks off over the ramp.
+- **The drive** of a landing comes out on the road at least 52 metres from a junction. For that the landing moves up to 75 metres along the
+  shore. In thirty cities 58 of the 60 landings have a lane that cars can turn in from.
 
 ## What was measured
 

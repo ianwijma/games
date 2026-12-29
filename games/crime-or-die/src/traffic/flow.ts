@@ -607,8 +607,47 @@ export class Flow {
     this.extend(b);
     return start;
   }
+  /** The same, but it does not come back: at the end of that way something else happens to it. */
+  turnOff(b: Body, lane: Lane, at: number, way: Line): number | null {
+    // It can still be before the junction where it comes into that lane.
+    const i = b.pieces.findIndex(
+      (p) => p.lane === lane && p.start + at - p.skip - b.s >= b.long / 2 + 22,
+    );
+    const own = b.pieces[i];
+    if (!own) return null;
+    const start = own.start + at - own.skip;
+    b.pieces.length = i + 1;
+    b.pieces.push({ line: way, start, skip: 0 });
+    for (const c of b.crossings) if (c.from >= start) this.junctions.leave(b, c);
+    b.crossings = b.crossings.filter((c) => c.from < start);
+    return start;
+  }
+  /** A car that stood somewhere joins the traffic: over a way of its own, `s` metres along it, and then into a lane at `back`. */
+  joins(
+    { vehicle, colour, dice }: { vehicle: Vehicle; colour: Rgb; dice: number },
+    /** A lane: then it is there already. */
+    way: Line | Lane,
+    s: number,
+    then: { lane: Lane; back: number } | null,
+  ): Body {
+    const b = new Body(-1e9 - ++this.sent, "car", vehicle.long, Math.min(vehicle.wide, 2.6), dice);
+    [b.vehicle, b.colour, b.s, b.was] = [vehicle, colour, s, s];
+    b.top = this.topOf(vehicle, 4, dice);
+    if ("line" in way) {
+      b.pieces = [{ line: way.line, start: 0, skip: 0, lane: way }];
+      this.extend(b);
+    } else b.pieces = [{ line: way, start: 0, skip: 0 }];
+    if (then && !("line" in way)) {
+      const { lane, back } = then;
+      b.pieces.push({ line: lane.line, start: way.long, skip: back, lane });
+      this.extend(b);
+    }
+    this.bodies.push(b);
+    this.put(b);
+    return b;
+  }
   /** Whether a piece of a lane is empty, but for one. */
-  isFree(b: Body, line: Line, from: number, to: number): boolean {
+  isFree(b: Body | null, line: Line, from: number, to: number): boolean {
     for (let s = from; s < to; s += 1.6) {
       line.locate(s, this.spot);
       if (this.crowd.hit(this.spot.x, this.spot.y, 1.1, (who) => who === b)) return false;

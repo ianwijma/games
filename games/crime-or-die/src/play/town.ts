@@ -96,6 +96,7 @@ import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
+import { FerryCars } from "./ferrycars";
 import type { Floor } from "./floor";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
@@ -536,6 +537,8 @@ export class Town {
   readonly police = new Police(this);
   /** Whoever drives a car that was hit, and does not get out at once. */
   readonly drivers = new Drivers(this);
+  /** Cars of the game that go with the ferry. */
+  readonly passengers = new FerryCars(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
   readonly holdups = new Holdups(this);
@@ -615,7 +618,10 @@ export class Town {
     flow.people.keepOut = (w) => this.keepOut(w);
     flow.people.detour = (w, to, but) => this.detour(w, to, but);
     flow.people.onHurt = (w, vx, vy) => this.unleash(w, vx, vy);
-    flow.duty = () => this.police.tick();
+    flow.duty = () => {
+      this.police.tick();
+      this.passengers.tick();
+    };
     flow.brigade.hosing = this.hoses;
   }
 
@@ -1027,7 +1033,7 @@ export class Town {
   }
   /** It is never tidied up, also when nobody is around: a part of a job, or somebody paid for it or is looking for it. */
   private stays(car: Loose): boolean {
-    if (this.jobs.keeps(car)) return true;
+    if (this.jobs.keeps(car) || this.passengers.has(car)) return true;
     if (car.moor && car.damage < 100 && [...this.moored.values()].includes(car)) return true;
     const { from } = car;
     return car.damage < 100 && (placeOf(from) >= 0 || whichOf(from) >= 0 || aimed(from) >= 0);
@@ -1274,6 +1280,18 @@ export class Town {
 
   // --- Who sits in them ---
 
+  /** How high the ground is for who gets out there, of a car that is `h` metres up: a highway, the deck of a ferry, or the street. */
+  private floorBeside(x: number, y: number, h: number): number {
+    const { highways } = this.flow;
+    const holds = highways.carries(x, y, h) || this.ships.ferryUnder({ x, y, h }) !== null;
+    return holds ? h : Math.min(0, h);
+  }
+  /** Somebody who gets out there, or falls out. On a ferry the closest street can be far away. */
+  private joins(car: Loose, x: number, y: number, look: Look): Walker | null {
+    const far = this.ships.ferryUnder(car) ? 4000 : 60;
+    return this.flow.people.join(x, y, look, undefined, far);
+  }
+
   /** The next one gets out and runs off: the driver on the left, everybody else on the right. */
   letOut(car: Loose, danger: boolean): Walker | null {
     if (isBoat(car)) return this.overboard(car);
@@ -1290,9 +1308,9 @@ export class Town {
       const off = side * (car.wide / 2 + 0.55);
       const [x, y] = [car.x + c * long - s * off, car.y + s * long + c * off];
       if (walls.some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
-      const w = this.flow.people.join(x, y, look);
+      const w = this.joins(car, x, y, look);
       if (!w) return null;
-      w.low = this.flow.highways.carries(x, y, car.h) ? car.h : Math.min(0, car.h);
+      w.low = this.floorBeside(x, y, car.h);
       // Away from the door, and a bit away from whoever pulled them out.
       const far = Math.hypot(x - hx, y - hy) || 1;
       const [ax, ay] = [-s * side + ((x - hx) / far) * 0.4, c * side + ((y - hy) / far) * 0.4];
@@ -1355,9 +1373,9 @@ export class Town {
     });
     const free = spots.find((o) => !walls.some((w) => !w.bar && inBox(w, o.x, o.y, BODY)));
     const { k, x, y } = free ?? (spots[0] as (typeof spots)[number]);
-    const w = this.flow.people.join(x, y, look);
+    const w = this.joins(car, x, y, look);
     if (!w) return;
-    w.low = this.flow.highways.carries(x, y, car.h) ? car.h : Math.min(0, car.h);
+    w.low = this.floorBeside(x, y, car.h);
     // An officer still counts as one in this moment.
     w.duty = duty;
     this.dolls.because(w, "shot");
@@ -1370,7 +1388,7 @@ export class Town {
   private empties(car: Loose) {
     if (car.aboard.length === 0) return;
     const burns = car.scared || car.fuse !== Infinity;
-    if (!burns && this.ships.has(car)) return;
+    if (!burns && (this.ships.has(car) || this.passengers.has(car))) return;
     if (speedOf(car) > (burns ? 3 : 1.4)) return;
     car.next -= STEP;
     if (car.next > 0) return;
@@ -1775,7 +1793,8 @@ export class Town {
     const { highways } = flow;
     for (const c of this.loose) {
       // On a ramp or down in a storm drain nobody on the street minds them.
-      if (Math.abs(c.h) > 0.25 && !highways.carries(c.x, c.y, c.h)) continue;
+      const high = Math.abs(c.h) > 0.25;
+      if (high && !highways.carries(c.x, c.y, c.h) && !this.ships.ferryUnder(c)) continue;
       const driver = this.driverOf(c);
       const who = driver ? this.shadowOf(driver) : new Body(-2e9, "car", c.long, c.wide, 0);
       const v = speedOf(c);
@@ -1787,7 +1806,10 @@ export class Town {
     for (const t of this.trailers) put(t, new Body(-2e9, "car", t.long, t.wide, 0));
     for (const { hero, away } of this.guests) {
       // Drivers brake for them, but no harder than a car can. In the air nobody can do a thing.
-      const stands = Math.abs(hero.h) < 0.25 || highways.carries(hero.x, hero.y, hero.h);
+      const stands =
+        Math.abs(hero.h) < 0.25 ||
+        highways.carries(hero.x, hero.y, hero.h) ||
+        this.ships.ferryUnder(hero) !== null;
       if (carOf(hero) || away || hero.z > 0 || !stands) continue;
       const who = new Body(-2e9, "car", 0.7, 0.7, 0);
       [who.dx, who.dy, who.v] = [hero.dx, hero.dy, Math.min(4, hero.v)];

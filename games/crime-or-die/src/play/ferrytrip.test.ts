@@ -118,11 +118,16 @@ describe("a trip with the ferry", () => {
       if (!from || !to) continue;
       const j = trips.plan(from, to, 900 + k * 41);
       const old = without.plan(from, to, 900 + k * 41);
-      if (!j || !old) throw new Error("No way there");
-      expect(j.seconds).toBeLessThan(old.seconds + 60);
+      if (!j) {
+        expect(old).toBeNull();
+        continue;
+      }
+      // From some places there is no other way at all.
+      const before = old?.seconds ?? Infinity;
+      expect(j.seconds).toBeLessThan(before + 60);
       const ferry = ferryIn(j.legs);
       if (!ferry) continue;
-      if (j.seconds < old.seconds - 60) quicker++;
+      if (j.seconds < before - 60) quicker++;
       for (const [i, leg] of j.legs.entries()) {
         const next = j.legs[i + 1];
         expect(leg.kind).toBe(i % 2 === 0 ? "walk" : "ride");
