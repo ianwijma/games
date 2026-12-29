@@ -9,7 +9,7 @@ import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack";
 import { Cabinet } from "./cabinet";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
-import { Claw } from "./claw";
+import { Claw } from "./claw/Claw";
 import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
 import { Poker } from "./poker";

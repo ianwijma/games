@@ -116,7 +116,8 @@ class Walker {
     const all = over ?? (free ? pageOf(root) : null);
     if (all) {
       const { activeElement: el } = document;
-      const way = wayOf(c, !all.querySelector(".cod-citymap"));
+      // The claw of a claw machine moves with it too.
+      const way = wayOf(c, !all.querySelector(".cod-citymap, .cod-clawstick"));
       if (!el || el === all || !all.contains(el)) {
         // Another screen came up, or what they were at is gone. They see where they are before a button does something.
         goToFirst(all);

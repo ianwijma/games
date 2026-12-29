@@ -89,8 +89,11 @@ interface Win {
 function saysOf(table: TableView, { won, bet }: Takings): string {
   if (table.game === "slots") return `+${dollars(won)}`;
   // A thing in their pocket is no money yet.
+  if (table.game === "claw") {
+    return table.got.some(([, sold]) => sold === false) ? "Yours!" : `+${dollars(won)}`;
+  }
   if ("got" in table && table.got !== null && !table.sold) return "Yours!";
-  return `+${dollars(table.game === "cabinet" || table.game === "claw" ? won : won - bet)}`;
+  return `+${dollars(table.game === "cabinet" ? won : won - bet)}`;
 }
 /** Looks at the table, and says so when there is something to celebrate. */
 function useWin(table: TableView | null): Win | null {

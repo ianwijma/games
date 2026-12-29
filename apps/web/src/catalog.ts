@@ -16,6 +16,12 @@ export const catalog = [
     description: "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
   },
   {
+    slug: "blackjack",
+    title: "Blackjack",
+    description: "Break the bank of one dealer after the other. 1 to 5 players, together.",
+    beta: true,
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",

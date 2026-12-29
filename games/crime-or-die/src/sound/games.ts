@@ -115,16 +115,6 @@ export const GAMES = {
       .hiss({ lasts: 0.3, loud: 0.3, pass: "band", from: 1500, to: 900, attack: 0.05 })
       .finish(),
   ),
-  /** The motor of a claw machine: a short bit, that is played again and again. */
-  hoist: once(0.13, () =>
-    new Tape(0.3, 769)
-      .tone({
-        ...{ lasts: 0.29, loud: 0.7, shape: "saw", from: 118, cut: 900 },
-        ...{ attack: 0.07, falls: 1.5, wobble: [17, 0.03] },
-      })
-      .tone({ lasts: 0.29, loud: 0.4, from: 472, attack: 0.07, falls: 1.5 })
-      .finish(),
-  ),
 
   // --- Bonk a Cop and Uncanny ---
   /** A head comes up out of its hole. */
