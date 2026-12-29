@@ -374,6 +374,32 @@ export const GAMES = {
       o.box([-2.25 + k * 0.8, -1.75 + k * 0.8], [-0.5, 0], [0, 0.9], [200, 150, 60]);
     }
   },
+  // The same race in a cabinet for two: the track lies on top of it, so from above you see them run.
+  derby({ o, clock, dice }) {
+    o.box([-0.96, 0.96], [-0.3, 0.46], [0, 1.15], [120, 40, 52]);
+    o.box([-0.9, 0.9], [-0.22, 0.42], [1.15, 1.2], [30, 110, 66]);
+    for (let k = 0; k < 6; k++) {
+      const b = -0.15 + k * 0.1;
+      if (k > 0) o.box([-0.88, 0.88], [b - 0.055, b - 0.045], [1.2, 1.21], WHITE);
+      const own = pick([0.05, 0.035, 0.045, 0.03, 0.055, 0.04], k + dice * 6);
+      const a = -0.8 + ((clock * (0.06 + own) + dice + k * 0.13) % 1) * 1.6;
+      const hop = Math.abs(Math.sin(clock * 9 + k)) * 0.03;
+      o.box([a - 0.06, a + 0.06], [b - 0.04, b + 0.04], [1.21 + hop, 1.33 + hop], pick(CROOKS, k));
+      o.round(a + 0.02, b, 0.03, [1.33 + hop, 1.39 + hop], [240, 201, 160]);
+    }
+    // The car they run to, a panel with buttons for each of the two, and the sign on the back.
+    o.box([0.8, 0.92], [-0.22, 0.42], [1.2, 1.28], GOLD);
+    for (const a of [-0.5, 0.5]) {
+      o.box([a - 0.3, a + 0.3], [-0.5, -0.3], [0, 0.95], IRON);
+      for (let k = 0; k < 3; k++) {
+        const [p, q] = [a - 0.18 + k * 0.18, -0.4];
+        o.round(p, q, 0.045, [0.95, 1], pick(CROOKS, k + (a > 0 ? 3 : 0)));
+      }
+    }
+    const lit = pick(NEON, clock * 1.5 + dice * 5);
+    o.box([-0.9, 0.9], [0.4, 0.5], [1.2, 1.7], DARK);
+    o.box([-0.8, 0.8], [0.36, 0.4], [1.4, 1.62], lit, PATTERN.light);
+  },
   // --- Claws, pushers and coins ---
   claw({ o, clock, dice }) {
     o.box(

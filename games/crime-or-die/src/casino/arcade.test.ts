@@ -2,8 +2,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder, makeCity, Rng } from "../map/index";
 import { roomOf } from "../shops/floors";
+import { PLAYED } from "../shops/games";
 import { Inside } from "../shops/inside";
-import { doorOf, type Point } from "../shops/layout";
+import { SHOP_KINDS } from "../shops/kinds";
+import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
 import { levelAt, levelOf } from "./house";
@@ -41,6 +43,28 @@ describe("the arcades of a city", () => {
   const arcades = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))
     .filter((u) => sortOf(u) === "Arcade");
+  /** The games nobody can play in there. */
+  const missing = (room: Room) => {
+    const there = placesOf(room).map((p) => p.thing.thing);
+    return PLAYED.filter((game) => !game.some((t) => there.includes(t))).map(([small]) => small);
+  };
+  test("each has at least one machine of every game (feedback 331)", () => {
+    expect(arcades.length).toBeGreaterThan(20);
+    for (const u of arcades) {
+      expect(missing(roomOf(u)), `${u.kind.id} of ${u.wide} by ${u.deep}`).toEqual([]);
+    }
+  });
+  test("so has the smallest room there is, however the dice fall", () => {
+    const kinds = SHOP_KINDS.filter((k) => k.things.some((t) => t.unless));
+    expect(kinds.length).toBe(12);
+    for (const kind of kinds) {
+      for (let seed = 0; seed < 100; seed++) {
+        const room = layoutOf(kind, kind.wide[0], kind.deep[0], seed * 7919 + 13);
+        expect(missing(room), `${kind.id}, seed ${seed}`).toEqual([]);
+      }
+    }
+  });
+
   const STEP = 0.25;
   /** Everywhere somebody gets on foot from the door. */
   function floorOf(inside: Inside): Point[] {

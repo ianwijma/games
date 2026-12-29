@@ -1,8 +1,7 @@
 /**
- * Arcades, casinos and clubs, from a black room with six cabinets to a hall with a hundred slots. No arcade
- * has every machine, so you have to look for the one you want. In a casino you can play: see `casino/seats.ts`. In an
- * arcade not yet: there the `Goods` are drinks and coins. Sizes, levels and names come from research 39, where every
- * name was looked up.
+ * Arcades, casinos and clubs, from a black room with six cabinets to a hall with a hundred slots. Every arcade has at
+ * least one machine of each game, and more of what it is known for. Which of them you can play: see `casino/seats.ts`. The
+ * `Goods` of an arcade are drinks and coins. Sizes, levels and names come from research 39, where every name was looked up.
  * Everybody in a club is an adult and wears clothes.
  */
 import type { CasinoFloor } from "./casino";
@@ -88,8 +87,37 @@ const all = (
     };
   });
 
+/**
+ * The machines somebody can play at in an arcade, a line for each game: the small one that fits everywhere, and its bigger sisters.
+ * Nobody has to go from door to door for the one they want (feedback 331). The widest come first, while the walls are still free.
+ */
+export const PLAYED: readonly (readonly [small: ThingName, ...others: ThingName[]])[] = [
+  ["derby", "horserace"],
+  ["bandit"],
+  ["claw", "claws", "giantclaw"],
+  ["pusher", "roundpusher", "pennycarousel"],
+  ["arcadegame", "racer", "racers", "moto"],
+  ["hammer"],
+  ["lightgun", "gunbooth"],
+];
+/** First one of each game, while there is still room, and then what makes this arcade another one than the next. */
+const arcade = (...args: Parameters<typeof all>): Variant[] =>
+  all(...args).map((v) => {
+    const own = v.things ?? [];
+    // A big one that it is known for counts too, and that needs its place before all others.
+    const sure = (t: Fixture) => t.rule === "island" && (t.count?.[0] ?? 0) > 0;
+    const big = own.filter((t) => sure(t) && PLAYED.some((game) => game.includes(t.thing)));
+    // Only what is not there yet: a long table does not fit in every room.
+    const one = (rule: Rule) =>
+      PLAYED.map((game): Fixture => ({ thing: game[0], rule, count: [1, 1], unless: game }));
+    // In the smallest room the walls are full before the last of them, and then it stands free.
+    const small = [...one("wall"), ...one("island")];
+    const rest = own.filter((t) => !big.includes(t));
+    return { ...v, things: [...big, ...small, ...rest] };
+  });
+
 const ARCADES: Variant[] = [
-  ...all(
+  ...arcade(
     {
       list: [
         ["arcadegame", "rows", 0.8],
@@ -158,7 +186,7 @@ const ARCADES: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...arcade(
     {
       list: [
         ["prizewall", "staff", 0.9],
@@ -229,7 +257,7 @@ const ARCADES: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...arcade(
     {
       list: [
         ["pusher", "wall", [3, 8]],
@@ -302,7 +330,7 @@ const ARCADES: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...arcade(
     {
       list: [
         ["claw", "rows", 0.95],

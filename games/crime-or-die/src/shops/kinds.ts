@@ -155,6 +155,8 @@ export const THING_SIZE = {
   stopper: [1.5, 1.5, 1.9],
   boxer: [1, 1.5, 2.1],
   horserace: [5, 3, 1.2],
+  /** The same race for two, for an arcade where that one does not fit. */
+  derby: [2, 1, 1.7],
   claw: [1, 1, 1.9],
   claws: [2, 1, 1.9],
   giantclaw: [2.5, 2.5, 2.9],
@@ -291,6 +293,8 @@ export interface Fixture {
   across?: boolean;
   /** One colour out of the shop's own list, or mixed goods. */
   tone?: number;
+  /** One of these has to be there: this thing comes when none of them stands there yet. */
+  unless?: readonly ThingName[];
 }
 
 /**

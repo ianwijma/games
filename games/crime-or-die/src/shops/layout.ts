@@ -260,14 +260,23 @@ const FOUR = [
   [1, 1],
 ] as const;
 
+/** Is one of these in the room? */
+const stands = (room: Room, names: readonly ThingName[]) =>
+  room.things.some((t) => names.includes(t.thing));
+
 /** Furnishes one shop. The same numbers always give the same room. */
 export function layoutOf(kind: ShopKind, wide: number, deep: number, seed: number): Room {
   const front = doorOf(kind, wide, seed);
   // Now and then the dice make a room where the way is blocked. Then they are thrown again.
+  let spare: Room | null = null;
   for (let k = 0; k < 8; k++) {
     const room = attempt(kind, wide, deep, front, new Rng(seed, 2, k), 1);
-    if (passes(room)) return room;
+    if (!passes(room)) continue;
+    // The same when something that has to be there did not fit. If it never does, then without it.
+    if (kind.things.every((f) => !f.unless || stands(room, f.unless))) return room;
+    spare ??= room;
   }
+  if (spare) return spare;
   return attempt(kind, wide, deep, front, new Rng(seed, 2, 99), 0);
 }
 
@@ -552,6 +561,7 @@ function attempt(
     if (plan && DINING_TABLES.has(thing.thing)) continue;
     // Along those walls stand tables.
     if (plan?.wall && thing.thing === "highbar") continue;
+    if (thing.unless && stands(room, thing.unless)) continue;
     furnish(f, thing, sales, staff, staffTurn, salesRows, cell);
   }
   // The tables of a place where you eat take the floor that is left.
