@@ -25,3 +25,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 16  | GAME | One tap puts down $10. Tap on your chip and you choose another one: 10, 25, 50 and so on.                                                                   | 2026-12-30 |
 | 17  | GAME | Three ways to play, chosen in the lobby: new money every spin, the same with what you won added to it, and your own money for the whole evening.            | 2026-12-30 |
 | 18  | GAME | The host also chooses how much money you begin with.                                                                                                        | 2026-12-30 |
+| 19  | GAME | The standalone game is good. It goes into `develop`, and is in the next release as a beta. After that comes Crime or Die.                                   | 2026-12-30 |

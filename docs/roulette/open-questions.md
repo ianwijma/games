@@ -5,7 +5,8 @@ Nobody builds on a proposal here before the owner confirms it. Confirmed answers
 
 ## Built like this for now
 
-Easy to change. The owner judges it while playing the standalone game.
+Easy to change. The owner played the standalone game with all of this in it and likes it, but did not
+confirm the rows one by one.
 
 | #   | Question                              | Now                                                       | Why                                                                                                                  |
 | --- | ------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |

@@ -14,8 +14,8 @@ casinos of Crime or Die. Both use the same wheel, ball, drawing and sound.
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/5f63wo73)                             |
 | 2. The ball        | Built: `packages/wheels/src/roulette`                                          |
 | 3. Grey wheel      | [Played](https://artifact.wijma.cloud/page/wgiucboh). The owner loves the ball |
-| 4. Standalone game | Built, with a preview. The owner plays it and says more                        |
-| 5. Crime or Die    | When the owner is happy with the standalone game                               |
+| 4. Standalone game | Built, and in the next release as a beta                                       |
+| 5. Crime or Die    | Next                                                                           |
 
 ## An evening
 
