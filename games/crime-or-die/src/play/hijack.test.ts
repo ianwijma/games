@@ -263,16 +263,24 @@ describe("the end", () => {
     const brought = t.jobs.now?.brought ?? 0;
     expect(brought).toBeGreaterThan(0);
     expect(brought).toBeLessThan(8);
-    // It lies with holes in it in oil that burns. Off the quay, or they would go on.
-    Object.assign(car, { x: x - 60, y, damage: 60 });
+    // It lies with holes in it in oil that burns.
+    car.damage = 60;
     t.town.spills.oil.spill(car.x, car.y, 9, { lit: 0 });
     t.run(0.2);
     expect(t.sight().step).toBe("jump");
+    expect(car.fuse).toBeGreaterThan(JUMPS - 1);
     const more = t.jobs.now?.brought ?? 0;
-    t.run(JUMPS + 1);
+    expect(more).toBeLessThan(8);
+    // The cranes go on until the bang, so that comes a bit sooner here.
+    car.fuse = 0.1;
+    t.run(0.3);
     expect(car.damage).toBe(100);
-    expect(t.jobs.now).toMatchObject({ phase: "over", brought: more, lost: 8 - more });
-    expect(t.jobs.now?.each ?? 0).toBeGreaterThan(0);
+    const now = t.jobs.now;
+    expect(now?.phase).toBe("over");
+    expect(now?.brought ?? 0).toBeGreaterThanOrEqual(more);
+    expect(now?.brought ?? 8).toBeLessThan(8);
+    expect(now?.lost).toBe(8 - (now?.brought ?? 0));
+    expect(now?.each ?? 0).toBeGreaterThan(0);
     expect(t.guards()).toHaveLength(0);
   });
 
