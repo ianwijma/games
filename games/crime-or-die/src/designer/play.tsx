@@ -324,11 +324,21 @@ export function Play({
   const brand = usePad();
   const fingers = touches && brand === null;
 
+  /** No finger holds anything any more, whatever the browser said about it. */
+  const letsGo = useCallback(() => {
+    pad.clear();
+    for (const held of [hand, special, helps, horn]) held.current = false;
+    if (stick.current) stick.current.hidden = true;
+  }, [pad]);
+
   useEffect(() => {
     const world = begin ? begin() : view.startPlay();
     if (!world) return;
     const { current: keys } = held;
     view.wish = (): Wish => {
+      // Whoever goes down lets go of everything. The button below their other thumb disappears then, and after that Safari can
+      // forget to say that the first one went up: they would walk on by themselves when they wake up (feedback 336).
+      if (world.vitals.condition !== "up") letsGo();
       const t = pad.stick;
       const goal = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
       // Keys are all or nothing, so the wheel turns there in a moment instead of at once.
@@ -630,8 +640,7 @@ export function Play({
     });
     const away = () => {
       keys.clear();
-      pad.clear();
-      for (const held of [hand, special, helps, horn]) held.current = false;
+      letsGo();
       thumb.cancel();
       mouse.current.down = false;
     };
@@ -661,7 +670,7 @@ export function Play({
       window.removeEventListener("blur", away);
       if (!begin) view.stopPlay();
     };
-  }, [view, onStop, begin, thumb, pad]);
+  }, [view, onStop, begin, thumb, pad, letsGo]);
 
   // Safari begins to select text or shows its magnifier when a thumb stays down, whatever the styles say.
   // Only stopping the touch itself helps, and React cannot do that. Buttons and lists keep theirs, but not those for the
@@ -833,7 +842,15 @@ export function Play({
     onContextMenu: (e: MouseEvent) => e.preventDefault(),
   });
   return (
-    <section className="cod-play" aria-label="Walk and drive around" ref={whole}>
+    <section
+      className="cod-play"
+      aria-label="Walk and drive around"
+      ref={whole}
+      onPointerDownCapture={(e) => {
+        // The first finger on the screen: all others are gone, also those that nobody said that of.
+        if (e.pointerType === "touch" && e.isPrimary) letsGo();
+      }}
+    >
       {vitals && <Hurt v={vitals} />}
       <div
         className="cod-play-pad"
