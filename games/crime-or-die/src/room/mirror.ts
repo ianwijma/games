@@ -21,6 +21,7 @@ import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import { PATROL } from "../play/patrol";
+import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
 import {
@@ -53,6 +54,7 @@ import {
   type Controls,
   FLEET,
   isNewer,
+  MOST_LINES,
   MOST_REPORTS,
   NEUTRAL,
   type Near,
@@ -1295,6 +1297,12 @@ export class Mirror extends Town {
     if (this.spares(car, by)) return;
     super.dent(car, much, vx, vy, by);
     this.send(["dent", this.refTo(car), much, vx, vy]);
+  }
+  /** Who sits in a car only the town knows. The line is seen from the car, because that drove on in the meantime. */
+  override shootsInto(car: Loose, lines: readonly ShotLine[], by: Guest | null) {
+    if (this.spares(car, by)) return;
+    const all = lines.slice(0, MOST_LINES).flatMap(({ a, b, way }) => [a, b, way]);
+    this.send(["seat", this.refTo(car), all.map((v) => Math.round(v * 100) / 100)]);
   }
   /** The town counts the shots of everybody, and lets people run. */
   override bang() {}

@@ -36,6 +36,7 @@ import type { Friend } from "./health";
 import { APART } from "./height";
 import type { End } from "./lives";
 import { boxOfKerb } from "./nearby";
+import { type Line, lineThrough } from "./seats";
 import { fuseOf, SPEED } from "./shells";
 import {
   atFront,
@@ -642,6 +643,7 @@ export class Fight {
     const own = carOf(hero);
     /** What every one of them has to take, together. Two bullets in one are one blow. */
     const hits = new Map<unknown, { n: number; dir: number; stop: Stop }>();
+    const lines = new Map<Loose, Line[]>();
     let air = 0;
     this.ways(dir, gun).forEach((way, k) => {
       const from = { x, y, h, dir: way };
@@ -674,10 +676,17 @@ export class Fight {
       const who = stop.walker ?? stop.friend ?? stop.person;
       const what = who ?? stop.thing ?? stop.cart ?? stop.car?.();
       if (what === undefined || what === null) return;
+      if (stop.car) {
+        // Whoever sits right where it goes through.
+        const car = what as Loose;
+        lines.set(car, [...(lines.get(car) ?? []), lineThrough(car, from)]);
+      }
       const old = hits.get(what);
       if (old) old.n++;
       else hits.set(what, { n: 1, dir: way, stop });
     });
+    // Before the car itself: whoever is hit does not race off any more.
+    for (const [car, all] of lines) town.shootsInto(car, all, me);
     for (const [what, { n, dir: way, stop }] of hits) {
       const [vx, vy] = [Math.cos(way) * arm.push, Math.sin(way) * arm.push];
       const much = (each: number) => Math.min(100, each * n);

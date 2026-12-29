@@ -49,6 +49,7 @@ import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Nearby } from "../play/nearby";
+import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { isParked } from "../play/stage";
@@ -1302,6 +1303,18 @@ export class LiveCity {
       case "dent": {
         const car = this.find(v, r[1]);
         if (car) town.dent(car, r[2], r[3], r[4], v);
+        return;
+      }
+      case "seat": {
+        const car = this.find(v, r[1]);
+        // Only with something that shoots bullets in their hands.
+        if (!car || armOf(v.pose?.arm ?? 0).gun?.shot !== "bullets") return;
+        const [, , all] = r;
+        const lines = Array.from({ length: all.length / 3 }, (_, k): Line => {
+          const [a = 0, b = 0, way = 0] = all.slice(k * 3, k * 3 + 3);
+          return { a, b, way };
+        });
+        town.shootsInto(car, lines, v);
         return;
       }
       case "air": {

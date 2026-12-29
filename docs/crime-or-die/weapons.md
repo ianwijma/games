@@ -330,6 +330,13 @@ decides, with the same odds as on foot. The code is `play/drivers.ts`.
 - **Everybody still gets out** of a car that burns, lies on its roof, has a flat tyre or is nearly a wreck, and out of
   buses, coaches, tractors and motorbikes. The police, medics and firefighters have rules of their own.
 - **At most ten** drive off at the same time. After that they get out, as before.
+- **A bullet through the spot where somebody sits** kills them, and they fall out beside the car, or off the motorbike (feedback 283).
+  Without a driver it rolls on into whatever is there, and it is yours without pulling anybody out. The others in it get out
+  and run.
+  - Every bullet follows its own line: through the bonnet or the boot it hits nobody, and from the right it hits who sits beside the
+    driver first. A shotgun can hit two at once. The seats are in `play/seats.ts`.
+  - It pays and counts as somebody on the street does. Officers in their car too, and that is as bad as on foot.
+  - Not in a tank, a tram or a boat, and not a friend: they lose health with their car as before (proposed, question 247).
 
 ## Weapons inside, as built
 
