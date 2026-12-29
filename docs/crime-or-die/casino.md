@@ -12,6 +12,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | 3   | One board for roulette and all tables like it           | Built |
 | 4   | A tin race, dice, and fast poker against each other     | Built |
 | 5   | Cheating together, and being thrown out for it          | Built |
+| 6   | A [coin pusher](#the-coin-pusher) with chips and cards  | Built |
 
 ## Four kinds of house
 
@@ -23,6 +24,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | On day 1, for one                   | $500       | $1,000       | $2,500        | $5,000         |
 | Bets of a slot machine              | $1 $5 $10  | $1 $5 $20    | $5 $25 $50    | $10 $50 $100   |
 | Chips at a table                    | 5 10 25 50 | 10 25 50 100 | 25 50 100 250 | 50 100 250 500 |
+| A chip for the coin pusher          | -          | $5           | $10           | $25            |
 | The most on something simple, day 1 | $50        | $100         | $250          | $500           |
 
 - **Every city has a grand casino,** on its main island. Before it was up to the dice, and 4 of 30 cities had none. When no
@@ -133,6 +135,19 @@ The only game against each other. The cards and the hands are those of Hold'em, 
 - **What somebody chose** you only hear when all of them did, and it does not show in the pot either. The cards of others go to
   your page at the end, and only of who did not go out.
 - **With friends** there are 12 seconds to choose. Alone there is no clock.
+
+## The coin pusher
+
+The same street as in an [arcade](arcade.md#the-coin-pusher), with chips and playing cards instead of coins and things (question 251).
+
+- **Which chip you drop is luck.** They all cost the same, and there are five colours. For a chip of $10 they are worth $2, $4, $10, $40
+  or $200, and over many of them $10. What the colours are stands below the machine.
+- **A card in the truck is the jackpot.** It begins with ten chips, and four cents of every dollar go into it. All who play at that
+  machine fill it together, and then it starts over.
+- **A blue lamp** brings three chips, and all lamps together a new card.
+- **It gives back 94 of every 100 dollars,** on average over eight tables of 1,500 chips: 84 the worst, 104 the best. One gold chip is a
+  lot, so it goes up and down more than in an arcade.
+- **Where:** a few against the wall of every slot hall, casino and grand casino. Not in a back room.
 
 ## Cheating
 

@@ -1,12 +1,12 @@
 # Crime or Die: ideas for after the first beta
 
-First comes the beta (row 440). This page keeps what was left on that day, so nothing gets lost. Nothing on it is decided: the owner
-says what gets built, and in which order.
+The beta is out since 2026-12-29, as release 0.5.0. This page keeps what was left on that day, so nothing gets lost. Except for the
+dirt roads nothing on it is decided: the owner says what gets built, and in which order.
 
-## Half done
+## Being built
 
-**Dirt roads** through wild land (L10 of the [feedback](feedback.md#for-later)), on the branch `t3/crime-or-die-dirt-roads`. It is
-not a PR yet. The map knows which roads, and they are drawn. Left: traffic, grip, lamps and the maps.
+**Dirt roads** through wild land (L10 of the [feedback](feedback.md#for-later), row 457), on the branch `t3/crime-or-die-dirt-roads`.
+It is not a PR yet. The map knows which roads, and they are drawn. Left: traffic, grip, lamps and the maps.
 
 ## Asked for, or on a list already
 
@@ -40,6 +40,5 @@ Nobody said yes or no to these. They come from the [README](README.md).
 
 ## Only the owner can do these
 
-- **Play and say yes** to the PRs that are stacked, in order.
 - **The proposals** in [open-questions.md](open-questions.md), under "To be confirmed".
 - **The sounds:** a thumb up or down for each of them, on the page that is made for it.

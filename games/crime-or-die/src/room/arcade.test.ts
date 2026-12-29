@@ -2,7 +2,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { ACROSS, AWAY, CLAWS, type Claw, type ClawView, LIFTS, PLAY } from "../casino/claw";
 import { PRIZES, prizeOf } from "../casino/prizes";
-import { type PusherView, unpacked, WORTH } from "../casino/pusher";
+import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
 import { type GameName, placesOf } from "../casino/seats";
 import { type City, defaults, Finder, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
@@ -140,23 +140,43 @@ test("a toy is money at once, and so is what you cannot carry", () => {
   }
 });
 
-test("a coin pusher takes a coin, and what goes over the edge is in your pocket", () => {
+test("a coin pusher takes a coin, and what falls in the truck is in your pocket", () => {
+  const pusher = (p: Page) => p.me.table as PusherView;
   sits(a, "pusher");
   expect(a.me.play()).toBe(true);
   room.run(0.5);
   const had = visitor(a).money;
-  let last = a.me.table as PusherView;
-  for (let n = 0; n < 60; n++) {
-    a.me.bet(n % 5, WORTH);
-    room.run(0.5);
-    last = a.me.table as PusherView;
+  const first = pusher(a);
+  expect(first).toMatchObject({ machine: "coins", price: WORTH, round: 0, won: 0 });
+  for (let n = 0; n < 20; n++) {
+    expect(a.me.bet(DROP, WORTH)).toBe(true);
+    room.run(0.4);
   }
-  expect(last.round).toBe(60);
-  expect(last.won).toBeGreaterThan(0);
-  expect(unpacked(last.pieces).filter(Boolean).length).toBeGreaterThan(30);
-  const things = last.sum - (last.won - 60 * WORTH);
-  expect(things).toBeGreaterThanOrEqual(0);
-  expect(visitor(a).money).toBe(had + last.sum);
+  // Their page saw twelve coins fall, and one of the things.
+  expect(a.me.bet(outOf(0, 12), 0)).toBe(true);
+  const [thing] = pusher(a).lies;
+  if (!thing) throw new Error("Nothing lies there");
+  a.me.bet(WON + thing[0], 0);
+  room.run(0.5);
+  const now = pusher(a);
+  expect(now).toMatchObject({ round: 20, won: 12 * WORTH, things: 1, got: thing[1] });
+  const { find, pays } = prizeOf(thing[1]);
+  expect(now.sum).toBe(-8 * WORTH + (find && !now.sold ? 0 : pays));
+  expect(visitor(a).money).toBe(had + now.sum);
+  // Up and down again: the same table. And a friend who comes after them gets another one.
+  a.me.getUpFromTable();
+  room.run(0.5);
+  sits(b, "pusher");
+  expect(b.me.play()).toBe(true);
+  room.run(0.5);
+  expect(pusher(b).seed).not.toBe(first.seed);
+  expect(pusher(b).round).toBe(0);
+  b.me.getUpFromTable();
+  room.run(0.5);
+  sits(a, "pusher");
+  a.me.play();
+  room.run(0.5);
+  expect(pusher(a)).toMatchObject({ seed: first.seed, round: 20, won: 0 });
 });
 
 test("whoever breaks a machine has all that is in it, once", () => {

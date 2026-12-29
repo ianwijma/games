@@ -22,7 +22,8 @@ export interface CasinoProps {
   /** The casino, for above the machine. */
   name: string;
   keys: boolean;
-  bet: (what: number, much: number) => void;
+  /** False: they do not have that much, or they do not sit here any more. */
+  bet: (what: number, much: number) => boolean;
   leave: () => void;
   /** Who the others in the room are. */
   mates: readonly Mate[];
