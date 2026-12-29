@@ -5,7 +5,7 @@
 import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY, windOn } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
@@ -98,6 +98,7 @@ const Minimap = memo(function Minimap({
         marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
         marks.push(...startMark(world).filter(on));
       }
+      if (world.ownBoat) marks.push({ ...world.ownBoat, colour: DEN, kind: "ship" });
       // On the water it says where they can go in from there.
       point(afloat ? waterDoors : fronts, { colour: DEN, kind: "den" });
       point(world.town.bags, { colour: SACK, kind: "bag" });
@@ -109,6 +110,8 @@ const Minimap = memo(function Minimap({
       // Friends on top: one of them can be the goal.
       marks.push(...(world.friends as Other[]).map(markOf));
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
+      // Only while they sail (row 482).
+      if (car && isBoat(car)) windOn(c, SIZE, world.town.sea.wind);
     };
     draw();
     const timer = setInterval(draw, EVERY);

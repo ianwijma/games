@@ -15,6 +15,7 @@ import {
   speedOf,
   turnTo,
 } from "../drive/car";
+import { ROPE } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
 import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
@@ -125,6 +126,8 @@ export const JUMP = 4;
 const SLOW = 5;
 /** Metres per second between two boats, and nobody jumps from the one to the other. */
 const HOPS = 5;
+/** Metres per second from which on nobody ties a boat up or drops its anchor. */
+const MOORS = 2.5;
 /** What a car loses every second of what the nitro gave it, once that is gone. */
 const FADES = 5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
@@ -2280,6 +2283,19 @@ export class World extends Indoors implements Guest {
     const { race } = this;
     const waits = race?.mine === true && race.phase === "counts" && race.time > 0;
     const goes = waits ? { ...HANDS_OFF, hand: true } : wish;
+    if (car.moor) {
+      // As long as they do nothing it lies there. As soon as they want to sail, it comes loose by itself.
+      if (wish.push > 0.25 || wish.gas > 0.1 || wish.brake > 0.1) {
+        town.moors(this, car, null);
+        this.berth = null;
+      } else {
+        town.drifts(car);
+        car.idle = 0;
+        [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
+        [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
+        return;
+      }
+    }
     const boost = waits ? null : this.burns(car, wish);
     town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
     car.idle = 0;
@@ -2347,6 +2363,60 @@ export class World extends Indoors implements Guest {
     this.holdOn(car, vx, vy);
     // Who flies out of it feels nothing yet: that comes with what they land on.
     if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
+  }
+
+  // --- Tied up, and at anchor (row 479) ---
+
+  /** Where they left their boat, for the maps: until they sail it again, or it turns out to be gone. */
+  private berth: { x: number; y: number; name: string } | null = null;
+  get ownBoat(): { x: number; y: number; name: string } | null {
+    const { berth, hero } = this;
+    if (!berth || Math.hypot(hero.x - berth.x, hero.y - berth.y) > 60) return berth;
+    // This close they would see it.
+    const there = this.loose.some(
+      (c) => c.moor && c.damage < 100 && Math.hypot(c.x - berth.x, c.y - berth.y) < ROPE + 8,
+    );
+    if (!there) this.berth = null;
+    return this.berth;
+  }
+  /** The boat they can tie up or let go: the one they steer, or one beside them that nobody does. */
+  private moorable(): Loose | null {
+    const { hero, town } = this;
+    const { car } = hero;
+    if (car) return isBoat(car) && !isShip(car) && car.damage < 100 ? car : null;
+    if (carOf(hero) || hero.down > 0 || hero.z > 0 || this.away || this.held) return null;
+    let [best, least] = [null as Loose | null, 2.2 + LEAPS];
+    for (const c of this.loose) {
+      if (!isBoat(c) || isShip(c) || c.damage >= 100 || town.driverOf(c) || c.driven) continue;
+      const [dx, dy, k, s] = [hero.x - c.x, hero.y - c.y, Math.cos(c.dir), Math.sin(c.dir)];
+      const far = Math.hypot(
+        Math.max(0, Math.abs(dx * k + dy * s) - c.long / 2),
+        Math.max(0, Math.abs(dy * k - dx * s) - c.wide / 2),
+      );
+      if (far < least) [best, least] = [c, far];
+    }
+    return best;
+  }
+  /** What they can do with it now. Null: there is no boat, or it goes too fast. */
+  canMoor(): { does: "tie" | "anchor" | "free"; car: Loose } | null {
+    const car = this.moorable();
+    if (!car || this.race?.mine) return null;
+    if (car.moor) return { does: "free", car };
+    if (speedOf(car) > MOORS) return null;
+    // A pier or a shore within reach, and otherwise there is the anchor.
+    const { dry } = ashore(car, this.town.ground, () => true);
+    return { does: dry ? "tie" : "anchor", car };
+  }
+  moors(): boolean {
+    const can = this.canMoor();
+    if (!can) return false;
+    const { does, car } = can;
+    const { x, y } = car;
+    const moor = does === "free" ? null : { x, y, rope: does === "tie" ? 0 : ROPE };
+    this.town.moors(this, car, moor);
+    this.berth = moor && { x, y, name: car.vehicle.label };
+    if (moor) [car.vx, car.vy, car.spin] = [0, 0, 0];
+    return true;
   }
 
   /** Turns the lamps of what they drive off, or on again (feedback 311). In the dark the police see it less far then. */

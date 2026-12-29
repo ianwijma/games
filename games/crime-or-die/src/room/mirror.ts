@@ -7,6 +7,7 @@ import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
 import { hang, turnTo } from "../drive/car";
+import { type Moor, ROPE } from "../drive/drift";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { type City, hashText, heightAt } from "../map/index";
@@ -770,7 +771,10 @@ export class Mirror extends Town {
       this.byId.set(c.id, car);
     }
     // Some of them can have fallen overboard since they heard of it.
-    if (c.look) [car.driven, car.mates] = [c.look.aboard > 0, c.look.mates];
+    if (c.look) {
+      [car.driven, car.mates] = [c.look.aboard > 0, c.look.mates];
+      this.holds(car, c.look.moor);
+    }
     const f = this.cars.get(car) as Followed;
     [f.driver, f.along, f.police] = [c.driver, c.along, c.police];
     if (c.look) car.colour = c.look.colour;
@@ -1565,6 +1569,20 @@ export class Mirror extends Town {
     const runs = race.phase === "on" && !race.end;
     const time = runs ? race.time + passed : race.phase === "on" ? race.time : race.time - passed;
     return { ...race, time: Math.max(0, time) };
+  }
+  override moors(who: Guest, car: Loose, moor: Moor | null) {
+    super.moors(who, car, moor);
+    this.send(["moor", this.refTo(car), moor?.rope ?? -1, car.x, car.y]);
+    // The news of now still says how it was.
+    this.heldAt.set(car, this.now);
+  }
+  /** When this page itself tied a boat up or let it go. */
+  private readonly heldAt = new WeakMap<Loose, number>();
+  /** The town says how a boat is held. Where its anchor lies is about where the boat is now. */
+  private holds(car: Loose, how: "tie" | "anchor" | null) {
+    if (this.now - (this.heldAt.get(car) ?? Number.NEGATIVE_INFINITY) < 2) return;
+    if (how === null) car.moor = null;
+    else car.moor ??= { x: car.x, y: car.y, rope: how === "tie" ? 0 : ROPE };
   }
   override asksRace(_by: Guest, what: RaceAsk): boolean {
     this.send(["race", RACE_ASKS.indexOf(what)]);

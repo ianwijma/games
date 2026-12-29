@@ -3,7 +3,7 @@
  * seen from there, so tall buildings lean away from the middle of the screen by themselves.
  */
 import { RAIL_GAP, STACK } from "../map/index";
-import { GRID, SWELLS } from "../play/sea";
+import { GRID, MOST_SWELLS } from "../play/sea";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
 import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
@@ -122,7 +122,7 @@ in float vDeep;
 in vec2 vLand;
 out vec4 colour;
 uniform float uWaves;           // 0: the water lies flat
-uniform vec4 uSwell[${SWELLS.length}];  // radians per metre along x and y, where it is now, and how high
+uniform vec4 uSwell[${MOST_SWELLS}];  // radians per metre along x and y, where it is now, and how high
 uniform sampler2D uShelter;     // where land keeps the waves away
 // How high the dunes are there, from 0 to 1.
 float mound(vec2 p) { return drift(p / 15.0, 61) * 0.72 + drift(p / 6.0, 62) * 0.28; }
@@ -144,9 +144,9 @@ void main() {
       // The same waves as the boats sail on. One side of each catches the light, in steps, as everything here.
       vec2 slope = vec2(0.0);
       float high = 0.0;
-      for (int k = 0; k < ${SWELLS.length}; k++) {
+      for (int k = 0; k < ${MOST_SWELLS}; k++) {
         vec4 w = uSwell[k];
-        if (w.w <= 0.0) continue;
+        if (w.w <= 0.0) break;
         float at = dot(w.xy, vPos) + w.z;
         high += w.w * sin(at);
         slope += w.w * w.xy * cos(at);

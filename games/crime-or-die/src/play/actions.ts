@@ -25,7 +25,7 @@ export type Place = (typeof PLACES)[number];
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
   | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder")
-  | ("report" | "talk" | "belt" | "helmet" | "hatch" | "race");
+  | ("report" | "talk" | "belt" | "helmet" | "hatch" | "race" | "anchor");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -35,7 +35,7 @@ export interface Action {
   short: string;
   act: () => void;
   /** The key that does it, for who has a keyboard: see `keys.ts`. */
-  key?: "use" | "deal" | "arms" | "drop" | "rob" | "wear";
+  key?: "use" | "deal" | "arms" | "drop" | "rob" | "wear" | "moor";
   /** More than one of the same, such as a train on each side of a platform. They open a wheel of their own. */
   more?: { label: string; act: () => void }[];
   /** It is there, but not now: the label says why. */
@@ -209,6 +209,16 @@ export function actionsOf(world: World): Action[] {
   if (hero.car?.trailer && speedOf(hero.car) < 2) {
     const own = { label: "Drop the trailer", short: "Trailer", rare: true };
     all.push({ place: "machine", sign: "trailer", ...own, key: "arms", act: () => world.drop() });
+  }
+  const moor = world.canMoor();
+  if (moor) {
+    const { does, car: boat } = moor;
+    const holds = boat.moor?.rope === 0 ? "Untie the boat" : "Raise the anchor";
+    const label = does === "free" ? holds : does === "tie" ? "Tie the boat up" : "Drop the anchor";
+    const short = does === "free" ? "Let go" : does === "tie" ? "Tie up" : "Anchor";
+    // Never by accident, when all they want is to get off.
+    const own = { label, short, key: "moor", rare: true } as const;
+    all.push({ place: "machine", sign: "anchor", ...own, act: () => world.moors() });
   }
   const friend = world.purse();
   if (friend) {

@@ -573,6 +573,9 @@ export function Play({
         case "lamps":
           world.dims();
           break;
+        case "moor":
+          world.moors();
+          break;
         case "radio":
           hears.turn();
           break;
@@ -1031,6 +1034,16 @@ export function Play({
             Horn
           </button>
         )}
+        {/* It is on the wheel too. But whoever forgets it finds their boat somewhere else. */}
+        {fingers &&
+          awake &&
+          seen?.actions
+            .filter((a) => a.sign === "anchor")
+            .map(({ short, act }) => (
+              <button key="anchor" type="button" className="cod-play-held" onClick={act}>
+                {short}
+              </button>
+            ))}
         {fingers && seen?.lamps && awake && (
           <button type="button" className="cod-play-held" onClick={() => world?.dims()}>
             {seen.lamps === "on" ? "Lamps off" : "Lamps on"}

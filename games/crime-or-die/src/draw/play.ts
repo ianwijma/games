@@ -32,6 +32,7 @@ import {
 } from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
 import { wake } from "./boats";
+import { drawFlag, smokeGoes } from "./breeze";
 import { drawHoses } from "./burning";
 import { drawCrew, STOOL } from "./crews";
 import { drawDealers, isCube } from "./dealers";
@@ -115,6 +116,7 @@ function boat(
     drawVehicle(o, c.vehicle, { colour, dice, steer, damage, ...(mine && !c.dim && { clock }) });
   }
   o.straight();
+  if (damage < 100) drawFlag(s, { ...c, name: c.vehicle.name }, clock);
   o.covered = null;
   if (!mine || c.dim || life.dark < 0.2) return;
   // Over its own deck, so you see who sits there, and two lamps on the bow that look ahead.
@@ -238,14 +240,15 @@ function vehicle(
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;
   const front = c.long * 0.32;
+  const [wx, wy] = smokeGoes();
   for (let k = 0; k < 5; k++) {
     const t = (clock * 0.9 + k / 5) % 1;
     // Over a wreck it starts thin and drifts off, or it would hide the fire below it.
     const wreck = c.damage >= 100 && !burning;
     const wide = (wreck ? 0.1 : 0.3) + t * 0.9;
     const grey = burning ? 40 : wreck ? 70 + t * 40 : 110 + t * 40;
-    const [ox, oy] = wreck ? [0.5 + t * 2.6, 0.3 + t * 1.2] : [t * 1.6, t * 0.7];
-    const o = s.at(c.x + dx * front + ox, c.y + dy * front + oy, 1, 0, h);
+    const goes = wreck ? 0.5 + t * 2.4 : t * 1.45;
+    const o = s.at(c.x + dx * front + wx * goes, c.y + dy * front + wy * goes, 1, 0, h);
     o.round(0, 0, wide, [1.2 + t * 4, 1.5 + t * 4.4], [grey, grey, grey + 6]);
   }
   if (!burning) {

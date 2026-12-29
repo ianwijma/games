@@ -176,7 +176,25 @@ behind you.
 
 - **Behind land it is nearly flat:** in a river, in a harbour, and close to the shore. From 75 metres out you get all of it.
 - **Every boat leaves a wake,** the higher the heavier it is. It pushes who crosses it, and a fast boat jumps off that of a ferry.
-- **A wave never costs damage,** and never takes a boat away that nobody sits in. Big boats hardly feel one.
+- **A wave never costs damage.** Big boats hardly feel one.
+- **They run with the wind** (row 481), a fan of the same waves in seven directions. Only the two closest to the wind are not flat.
+
+## Wind, drifting and the anchor (rows 478 to 482)
+
+| What             | How                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| **The wind**     | Turns 50 degrees between 8:00 and 20:00, and back at night. Rain turns it 10 further, a storm 30         |
+| **A loose boat** | Goes with it, without end: a Splashback 10 metres a minute, a tug 3. In a storm about four times as fast |
+| **Tie it up**    | At a pier or a shore: key Z, or the button "Tie up". Then it lies still, also in a storm                 |
+| **The anchor**   | Anywhere else: the same key, or "Anchor". It swings on 25 metres of rope, with its bow to the anchor     |
+| **Sail again**   | Give gas, and it comes loose by itself                                                                   |
+
+- **Also from the pier:** you can still tie it up when you stepped off already, as long as it is beside you.
+- **Your boat stays for the day** when it is tied up or at anchor, wherever you go (row 480). It is a purple boat on both maps, and
+  "Your boat" in "Navigate". Any other boat goes when nobody is within 260 metres for 20 seconds, and the next day all of them are gone.
+- **Behind houses and in a harbour** a boat still feels 40% of the wind.
+- **Where you see the wind** (row 482): smoke, cranes at night, windsocks at airports, flags in the harbours and on the biggest boats, an
+  arrow in a corner of the small map while you sail, and a line in "Today".
 
 ## How it got this way
 
@@ -187,9 +205,13 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 
 - `drive/boat.ts` is how a boat goes: `sails` for one that somebody steers, `bobs` for one that this device only shows. `HULLS` has
   the numbers of every kind, and `FEEL` what makes it an arcade.
-- `play/sea.ts` is the water. The waves are always the same eight, only how high they are follows from the weather, and where they are
-  from the clock of the room. So every page has the same ones, and nothing goes over the wire. Wakes are only on the own page of
-  everybody, so two pages can differ by a few centimetres. `Shelter` says where land keeps the waves away.
+- `play/sea.ts` is the water. The waves are always the same: eight in each of seven directions. Only how high they are follows from the
+  weather, at most sixteen at a time are not flat, and where they are follows from the clock of the room. So every page has the same
+  ones, and nothing goes over the wire. Wakes are only on the own page of everybody, so two pages can differ by a few centimetres.
+  `Shelter` says where land keeps the waves away.
+- `sky/wind.ts` turns the wind of the weather by the hour, for the page and for the owner's device alike: nothing goes over the wire.
+  `drive/drift.ts` is how a loose boat goes, and `Town.drifts` what it bumps into. `Loose.moor` says where it is held and how many metres
+  of rope it has: 0 is tied up. `draw/breeze.ts` has the flags, the windsocks and where smoke goes.
 - `draw/water.ts` hands both to the shader, draws the wakes as flat pieces on the water, and has the spray.
 - `play/afloat.ts` has the rest: `bank` is how the shore stops a boat, `ashore` where somebody steps off, `hullsBy` what else is on the
   water, and `paddle` how a ship of a hundred metres goes.

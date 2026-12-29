@@ -122,6 +122,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 35 (row 471, feedback 295): [boat races](boats.md#boat-races-row-471) against boats of the game, friends and the clock.                 |
 | Built                      | Playtest points, part 36 (feedback 296 to 304, 309, 312 and 314): [life on the water](boats.md#who-is-on-a-boat), swimming, yachts and small piers.           |
 | Built                      | Playtest points, part 37 (feedback 311, 313, 315 and 319 to 321): [a waypoint of your own](screen.md#the-big-map), lamps you can turn off, and two cheats.    |
+| Built                      | Playtest points, part 38 (rows 478 to 482, feedback 307 and 308): [wind that turns](boats.md#wind-drifting-and-the-anchor-rows-478-to-482), and an anchor.    |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey
@@ -609,6 +610,7 @@ question 214).
 | V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
 | R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
 | H                      | -                                                          | Horn, for as long as you hold it       | -                           | Horn                                    | -                     |
+| Z                      | Tie up the boat beside you, or drop its anchor (row 479)   | -                                      | -                           | Tie it up, or drop the anchor           | -                     |
 | L                      | -                                                          | Lamps off, or on again (feedback 311)  | -                           | The same                                | -                     |
 | C                      | The next one on your phone (proposed)                      | [Next radio station](sound.md)         | As on foot                  | As on foot                              | -                     |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |

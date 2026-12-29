@@ -29,6 +29,7 @@ import {
   type Trailer,
   turnTo,
 } from "../drive/car";
+import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
 import {
   blast,
   crashTips,
@@ -79,7 +80,7 @@ import { isOn, type Plank } from "../traffic/planks";
 import { paintOf, type Rounder } from "../traffic/rounds";
 import { BRAWLS, type Tool, toolOf } from "../traffic/temper";
 import type { Hauler } from "../traffic/works";
-import { ashore, boxOfRound, rams, sail } from "./afloat";
+import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
 import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "./arms";
 import { isSoldier, isTank, OFFICER, paddingOf, type Shooter } from "./army";
 import { bitesAt } from "./bites";
@@ -184,6 +185,8 @@ export interface Loose extends Car {
   heft: Heft | null;
   /** How a boat lies in the water, once it was moved or somebody saw it: see `drive/boat.ts`. */
   float?: Float;
+  /** A boat that is tied up or at anchor (row 479). Without it the wind takes it along. */
+  moor?: Moor | null;
   /** Whoever drives it turned its lamps off (feedback 311). */
   dim?: boolean;
   /** Its nitro burns now. */
@@ -1011,6 +1014,7 @@ export class Town {
   /** It is never tidied up, also when nobody is around: a part of a job, or somebody paid for it or is looking for it. */
   private stays(car: Loose): boolean {
     if (this.jobs.keeps(car)) return true;
+    if (car.moor && car.damage < 100 && [...this.moored.values()].includes(car)) return true;
     const { from } = car;
     return car.damage < 100 && (placeOf(from) >= 0 || whichOf(from) >= 0 || aimed(from) >= 0);
   }
@@ -2890,8 +2894,10 @@ export class Town {
     if (isBoat(car)) {
       // A wreck goes under after a while.
       if (car.damage >= 100 && car.idle > GOES_UNDER) this.remove(car);
-      else if (speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02) this.sails(car, HANDS_OFF);
-      else [car.vx, car.vy, car.spin] = [0, 0, 0];
+      else if (isShip(car) ? speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02 : isGliding(car)) {
+        this.sails(car, HANDS_OFF);
+      } else if (isShip(car)) [car.vx, car.vy, car.spin] = [0, 0, 0];
+      else this.drifts(car);
       return;
     }
     const flies = this.floors.flies(car);
@@ -3021,7 +3027,37 @@ export class Town {
     }
     return null;
   }
-  /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it drifts on. */
+  /** A boat that lies still: it goes with the wind, unless somebody tied it up (row 479). It bumps into nothing hard enough to break. */
+  drifts(car: Loose) {
+    const { ground, sea, flow } = this;
+    drifts(car, sea.windAt(car.x, car.y, LEE), STEP, car.moor ?? null);
+    if (car.moor?.rope === 0) return;
+    car.h = levelOf(car, flow.decks);
+    bank(ground.wet, car);
+    rams(car, flow);
+    for (const o of this.loose) {
+      if (o === car || !isBoat(o) || this.isHeld(o)) continue;
+      // What lies there tied up does not give way.
+      if (Math.hypot(o.x - car.x, o.y - car.y) > (o.long + car.long) / 2) continue;
+      collide(car, o.moor?.rope === 0 ? { ...o, vx: 0, vy: 0, spin: 0, mass: 0 } : o, ON_WATER);
+    }
+    for (const k of this.stands.kerbsNear(car.x, car.y)) {
+      if (k.what !== "car" || this.stands.taken.has(k.key)) continue;
+      if (Math.abs(k.h - car.h) > APART) continue;
+      const box = boxOfKerb(k, this.stands.vehicleAt(k));
+      if (Math.hypot(k.x - car.x, k.y - car.y) > (box.long + car.long) / 2) continue;
+      collide(car, { ...box, vx: 0, vy: 0, spin: 0, mass: 0 });
+    }
+  }
+  /** The last boat that everybody tied up or left at anchor: that one stays for the day (row 480). */
+  private readonly moored = new Map<Guest, Loose>();
+  /** Somebody ties a boat up, drops its anchor, or lets it go again: null. */
+  moors(who: Guest, car: Loose, moor: Moor | null) {
+    car.moor = moor;
+    if (moor) this.moored.set(who, car);
+    else if (this.moored.get(who) === car) this.moored.delete(who);
+  }
+  /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it glides on. */
   sails(car: Loose, wish: Steering, boost: Boost | null = null) {
     const { ground, sea } = this;
     this.sailed.add(car);

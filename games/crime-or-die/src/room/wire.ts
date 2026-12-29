@@ -245,6 +245,8 @@ export type Report =
   | ["job", what: number, on: boolean]
   /** What they want with a boat race, by its number in `RACE_ASKS`. */
   | ["race", what: number]
+  /** A boat that they let go (-1), tied up (0), or left there at an anchor with so many metres of rope. */
+  | ["moor", string, rope: number, x: number, y: number]
   | ["gate", shop: number]
   | ["door", shop: number, room: number, kicked: boolean]
   | ["search", shop: number, room: number]
@@ -467,6 +469,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   cough: [],
   job: [byte, flag],
   race: [byte],
+  moor: [word, (v) => num(v, 100), (v) => num(v, FAR), (v) => num(v, FAR)],
   gate: [(v) => num(v, 0xffffffff)],
   door: [(v) => num(v, 0xffffffff), handle, flag],
   search: [(v) => num(v, 0xffffffff), handle],
@@ -630,6 +633,9 @@ export interface NearWalker {
   burns: boolean;
   look: { look: Look; hangs: boolean } | null;
 }
+/** How a boat is held: not at all, tied up, or at anchor. */
+const HELD = [null, "tie", "anchor"] as const;
+type Held = (typeof HELD)[number];
 export interface NearCar {
   id: number;
   x: number;
@@ -670,7 +676,7 @@ export interface NearCar {
   along: number;
   trailer: { x: number; y: number; dir: number } | null;
   /** `was`: what it came from, as a number, so who hit it knows it again. */
-  look: (CarLook & { was: number; aboard: number; mates: number }) | null;
+  look: (CarLook & { was: number; aboard: number; mates: number; moor: Held }) | null;
 }
 export interface NearTrailer {
   id: number;
@@ -880,6 +886,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u32(c.look.was);
     w.u8(c.look.aboard);
     w.u8(c.look.mates);
+    w.u8(HELD.indexOf(c.look.moor));
   });
   list(near.trailers, most * 0.5, (t) => {
     w.u16(t.id);
@@ -1131,7 +1138,8 @@ export function readNear(text: string): Near {
       const [tx, ty] = spot();
       trailer = { x: tx, y: ty, dir: r.turn16() };
     }
-    const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8(), mates: r.u8() } : null;
+    const crew = () => ({ was: r.u32(), aboard: r.u8(), mates: r.u8() });
+    const look = has(1) ? { ...readCarLook(r), ...crew(), moor: HELD[r.u8()] ?? null } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
     const now = { h, dir, damage, vx, vy, spin, tilt, police, load } as const;
     const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };

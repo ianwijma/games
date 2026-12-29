@@ -49,6 +49,7 @@ import { fieldsOf } from "./bays";
 import { bayMesh } from "./beaches";
 import { cutOf, drawBite } from "./bites";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
+import { drawPoles, setBreeze } from "./breeze";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
@@ -1221,7 +1222,10 @@ export class CityView {
       const moving = this.moving.out;
       moving.clear();
       const gone = this.play?.taken ?? null;
+      const { wind, swell = wind } = sky.weather;
+      works.vane = Math.atan2(swell[1], swell[0]);
       drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
+      if (this.city) drawPoles(this.moving, this.city, view, camera.height, this.moment, gone);
       if (camera.height < HERDS && this.city) {
         const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
         const hero = this.play && !this.play.inside ? this.play.hero : null;
@@ -1918,6 +1922,7 @@ export class CityView {
     flow.hour = hour;
     flow.people.wet = this.sky.weather.rain;
     alive.dark = this.sky.dark;
+    setBreeze(this.sky.weather.swell ?? this.sky.weather.wind);
     alive.calm = look.lightning !== true || !this.flashes;
     alive.gone = this.play?.taken ?? null;
     alive.dolls = this.play?.town.dolls ?? null;

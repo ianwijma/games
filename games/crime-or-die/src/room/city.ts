@@ -11,6 +11,7 @@ import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
+import { type Moor, ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
 import {
@@ -72,6 +73,7 @@ import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
+import { withWind } from "../sky/wind";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Aims } from "./aims";
@@ -164,13 +166,12 @@ export function momentAt(settings: Settings, hour: number): number {
  * The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). `sky`: the kind
  * that a cheat asked for.
  */
-export const weatherIn = (settings: Settings, time: number, sky: string | null = null) =>
-  weatherAt(
-    sky ?? String(settings.weather),
-    hash(hashText(String(settings.seed)), 9, 0, 0),
-    time,
-    numberOf(settings, "weather-strength") / 100,
-  );
+export function weatherIn(settings: Settings, time: number, sky: string | null = null, later = 0) {
+  const seed = hash(hashText(String(settings.seed)), 9, 0, 0);
+  const strength = numberOf(settings, "weather-strength") / 100;
+  const plain = weatherAt(sky ?? String(settings.weather), seed, time, strength);
+  return withWind(plain, hourAt(settings, time, later), seed, time);
+}
 
 /** One player, as the town knows them. */
 export class Visitor implements Guest {
@@ -374,6 +375,10 @@ class OpenTown extends Town {
   }
   protected override fallsIn(car: Loose, hard: number) {
     super.fallsIn(car, hard);
+    this.changed.push(car.id);
+  }
+  override moors(who: Guest, car: Loose, moor: Moor | null) {
+    super.moors(who, car, moor);
     this.changed.push(car.id);
   }
   /** The shop they are in, or 0. */
@@ -820,7 +825,7 @@ export class LiveCity {
       else if (v.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
     }
     const hour = hourAt(settings, this.time, this.mood.later);
-    const weather = weatherIn(settings, this.time, this.mood.sky);
+    const weather = weatherIn(settings, this.time, this.mood.sky, this.mood.later);
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
     flow.cars = numberOf(settings, "traffic") * day;
     flow.walkers = numberOf(settings, "walkers");
@@ -1047,6 +1052,17 @@ export class LiveCity {
       case "race": {
         const what = RACE_ASKS[r[1]];
         if (what) town.asksRace(v, what);
+        return;
+      }
+      case "moor": {
+        const boat = this.find(v, r[1]);
+        const [, , rope, x, y] = r;
+        // Where it lay on their page. Somebody else can sail it by now.
+        const mine = boat && (town.driverOf(boat) ?? v) === v;
+        if (!boat || !mine || !isBoat(boat) || isShip(boat)) return;
+        if (Math.hypot(boat.x - x, boat.y - y) > BELIEVED) return;
+        if (rope >= 0) Object.assign(boat, { x, y, vx: 0, vy: 0, spin: 0 });
+        town.moors(v, boat, rope < 0 ? null : { x, y, rope: Math.min(rope, ROPE) });
         return;
       }
       case "gate": {
@@ -1644,6 +1660,7 @@ export class LiveCity {
       was: c.from ? hashText(c.from) >>> 0 : 0,
       aboard: c.aboard.length,
       mates: c.mates ?? 0,
+      moor: !c.moor ? null : c.moor.rope === 0 ? ("tie" as const) : ("anchor" as const),
     };
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
     const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };

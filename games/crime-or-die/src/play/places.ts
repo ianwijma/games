@@ -106,6 +106,7 @@ export function placesOf(
     | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
     | ("ownCars" | "givers" | "wanted" | "hits" | "marinas")
   > & {
+    ownBoat?: World["ownBoat"];
     hero: { x: number; y: number };
     railway?: boolean;
   },
@@ -123,6 +124,12 @@ export function placesOf(
       "Your cars",
       world.ownCars.map(({ place, name, x, y }) => {
         return { id: `own-${place}`, name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
+      }),
+    ),
+    list(
+      "Your boat",
+      (world.ownBoat ? [world.ownBoat] : []).map(({ name, x, y }) => {
+        return { id: "own-boat", name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
       }),
     ),
     list(
@@ -226,6 +233,7 @@ export function spotOf(world: World, id: string): Spot | null {
   if (friend) return { x: friend.x, y: friend.y, friend: friend.id };
   const bag = bagOf(world, id);
   if (bag) return { x: bag.x, y: bag.y, bag: bag.id };
+  if (id === "own-boat") return world.ownBoat;
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return { x: own.x, y: own.y };
   const hit = hitOf(world, id);
@@ -251,6 +259,8 @@ export function teleport(world: World, id: string): boolean {
   if (friend) return world.visitPavement(friend.x, friend.y);
   const bag = bagOf(world, id);
   if (bag) return world.visitPavement(bag.x, bag.y);
+  const { ownBoat: boat } = world;
+  if (id === "own-boat") return boat ? world.visitSpot(boat.x, boat.y) : false;
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return world.visitPavement(own.x, own.y);
   const hit = hitOf(world, id);

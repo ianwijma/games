@@ -158,6 +158,78 @@ describe("one boat runs into another", () => {
   });
 });
 
+describe("a boat that you leave (row 479)", () => {
+  test("drifts away with the wind, further and further", () => {
+    const { world, town, own, run } = atSea();
+    town.sea.wind = [2.4, 1.2];
+    world.leave();
+    run(1);
+    const { x, y } = own;
+    run(60);
+    const far = Math.hypot(own.x - x, own.y - y);
+    expect(far).toBeGreaterThan(6);
+    expect(own.x).toBeGreaterThan(x);
+    run(60);
+    expect(Math.hypot(own.x - x, own.y - y)).toBeGreaterThan(far * 1.7);
+  });
+
+  test("stays within 25 metres of its anchor, and comes loose when you want to sail", () => {
+    const { world, town, own, run } = atSea();
+    town.sea.wind = [9, 4.5];
+    expect(world.canMoor()?.does).toBe("anchor");
+    // Not while it still goes fast.
+    own.vx = 6;
+    expect(world.canMoor()).toBeNull();
+    own.vx = 0;
+    expect(world.moors()).toBe(true);
+    const { x, y } = own;
+    world.leave();
+    run(150);
+    expect(Math.hypot(own.x - x, own.y - y)).toBeGreaterThan(15);
+    expect(Math.hypot(own.x - x, own.y - y)).toBeLessThan(26);
+    expect(world.ownBoat).toMatchObject({ x, y });
+    Object.assign(world.hero, { x: own.x, y: own.y + own.wide / 2 + 0.6 });
+    run(0.1);
+    expect(world.canMoor()?.does).toBe("free");
+    expect(world.getIn()).toBe(true);
+    run(1);
+    expect(own.moor).toBeTruthy();
+    run(1, { gas: 1 });
+    expect(own.moor).toBeNull();
+    expect(world.ownBoat).toBeNull();
+  });
+
+  test("lies still when you tie it up at a pier, also when a storm blows", () => {
+    const { world, town, hero, run } = start();
+    const [berth] = world.boats(1);
+    world.visitBoat(berth?.key ?? "");
+    run(0.1);
+    world.getIn();
+    const own = carOf(hero) as Loose;
+    town.sea.wind = [9, 4.5];
+    expect(world.canMoor()?.does).toBe("tie");
+    expect(world.moors()).toBe(true);
+    const { x, y } = own;
+    world.leave();
+    run(40);
+    expect([own.x, own.y]).toEqual([x, y]);
+  });
+
+  test("is still there when you come back, but only when it is held (row 480)", () => {
+    const stays = (held: boolean) => {
+      const { world, town, own, run, hero } = atSea();
+      if (held) world.moors();
+      world.leave();
+      run(0.2);
+      Object.assign(hero, { x: SPOT.x, y: SPOT.y, swims: false });
+      run(24);
+      return town.loose.includes(own);
+    };
+    expect(stays(true)).toBe(true);
+    expect(stays(false)).toBe(false);
+  });
+});
+
 describe("in the water and at the wheel", () => {
   test("you swim faster when you would run on land (feedback 297)", () => {
     const { world, hero, run } = atSea();

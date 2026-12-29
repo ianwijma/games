@@ -23,8 +23,13 @@ const PARTS = [
   [0.48, 1.42, -0.33],
   [0.3, 0.41, -0.8],
 ] as const;
-/** Where they run to: with the wind, and that always comes from the same side. In radians. */
-const WAY = 0.47;
+/**
+ * Where they run to: with the wind (row 481). They cannot turn themselves: one degree would move a wave far from the middle of the
+ * map by five of its own lengths. So there is a fan of the same waves in fixed directions, so many radians apart, and only the two
+ * closest to the wind are not flat. Then nothing jumps, because only heights change.
+ */
+const [WAY, FAN, APART_BY] = [0.47, 7, Math.PI / 9] as const;
+const MIDDLE = (FAN - 1) / 2;
 /** Metres from one top to the next: in a breeze, and in a storm. */
 const APART = [11, 17] as const;
 /** Metres from the lowest to the highest spot in a storm, and with how much of that the long waves begin. */
@@ -40,23 +45,37 @@ export interface Swell {
   at: number;
 }
 /** Always the same waves. Only how high they are changes, or the whole sea would jump when the wind does. */
-export const SWELLS: readonly Swell[] = APART.flatMap((apart, set) =>
-  PARTS.map(([, wide, off], n) => {
-    const k = TAU / (apart * wide);
-    // Long waves run faster than short ones. That is what makes a sea look like one.
-    const way = WAY + off;
-    return { kx: k * cos(way), ky: k * sin(way), om: sqrt(G * k), at: n * 1.9 + set * 0.7 };
-  }),
-);
-/** How high all waves together are in this weather, in metres. */
-export function sizeOf({ wind }: Pick<Weather, "wind">): number {
-  return STORM * min(1, hypot(wind[0], wind[1]) / BLOWS) ** 0.9;
+export const SWELLS: readonly Swell[] = Array.from({ length: FAN }, (_, d) =>
+  APART.flatMap((apart, set) =>
+    PARTS.map(([, wide, off], n) => {
+      const k = TAU / (apart * wide);
+      // Long waves run faster than short ones. That is what makes a sea look like one.
+      const way = WAY + off + (d - MIDDLE) * APART_BY;
+      const at = n * 1.9 + set * 0.7 + (d - MIDDLE) * 2.3;
+      return { kx: k * cos(way), ky: k * sin(way), om: sqrt(G * k), at };
+    }),
+  ),
+).flat();
+/** The most of them that are not flat at one moment: those of two directions. */
+export const MOST_SWELLS = PARTS.length * APART.length * 2;
+/** How high all waves together are in this weather, in metres, and which way they run. */
+export function sizeOf({ wind, swell = wind }: Pick<Weather, "wind" | "swell">): number {
+  return STORM * min(1, hypot(swell[0], swell[1]) / BLOWS) ** 0.9;
 }
+export const wayOf = ({ wind, swell = wind }: Pick<Weather, "wind" | "swell">): number =>
+  atan2(swell[1], swell[0]);
 /** Of every one of `SWELLS` how high it is, in metres. */
-export function heightsOf(size: number): number[] {
+export function heightsOf(size: number, way: number = WAY): number[] {
   const long = min(1, max(0, (size - BREEZE) / (STORM - BREEZE)));
   const sets = [min(size, BREEZE) * (1 - long), STORM * long];
-  return sets.flatMap((s) => PARTS.map(([high]) => s * high * 0.29));
+  // Further round than the fan goes they stay as they are.
+  const at = min(FAN - 1, max(0, MIDDLE + (way - WAY) / APART_BY));
+  return Array.from({ length: FAN }, (_, d) => {
+    const off = abs(at - d);
+    // Together two of them are as high as one alone, wherever in between the wind is.
+    const much = off >= 1 ? 0 : cos((off * Math.PI) / 2);
+    return sets.flatMap((s) => PARTS.map(([high]) => s * high * 0.29 * much));
+  }).flat();
 }
 
 // --- Shelter ---
@@ -215,8 +234,13 @@ export class Sea {
   readonly tips: Crest[] = [];
   /** What the weather makes of it, and how hard it blows out there. */
   size = 0;
+  way: number = WAY;
   heights = heightsOf(0);
+  /** Those that are not flat now, by their number in `SWELLS`. */
+  awake: number[] = [];
   wind: Wind = [0, 0];
+  /** The same in the city, and without gusts: for who says what the weather is like. */
+  air: Wind = [0, 0];
   now = 0;
   private readonly trails = new Map<object | string, { x: number; y: number; last: Crest }>();
   private looked = -1;
@@ -225,18 +249,21 @@ export class Sea {
 
   /** The weather of this moment. */
   blows(weather: Weather) {
-    const size = sizeOf(weather);
-    if (abs(size - this.size) > 0.001) [this.size, this.heights] = [size, heightsOf(size)];
+    const [size, way] = [sizeOf(weather), wayOf(weather)];
+    if (abs(size - this.size) > 0.001 || abs(way - this.way) > 0.002) {
+      [this.size, this.way, this.heights] = [size, way, heightsOf(size, way)];
+      this.awake = this.heights.flatMap((high, n) => (high > 0 ? [n] : []));
+    }
     this.wind = [weather.wind[0] * OPEN, weather.wind[1] * OPEN];
+    this.air = weather.swell ?? weather.wind;
   }
 
   /** How high the waves of the weather are there, before land takes something off them. */
   private swell(x: number, y: number): number {
     let sum = 0;
     const { heights, now } = this;
-    for (let n = 0; n < SWELLS.length; n++) {
+    for (const n of this.awake) {
       const high = heights[n] as number;
-      if (high === 0) continue;
       const w = SWELLS[n] as Swell;
       sum += high * sin(w.kx * x + w.ky * y - w.om * now + w.at);
     }
@@ -264,9 +291,9 @@ export class Sea {
       return sum;
     };
   }
-  /** How hard it blows there: hardly behind the houses. */
-  windAt(x: number, y: number): Wind {
-    const open = this.shelter.at(x, y);
+  /** How hard it blows there: hardly behind the houses. `least`: which part of it is left there at least. */
+  windAt(x: number, y: number, least = 0): Wind {
+    const open = max(least, this.shelter.at(x, y));
     return [this.wind[0] * open, this.wind[1] * open];
   }
 
