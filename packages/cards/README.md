@@ -87,14 +87,14 @@ play.label("0.0", element); // keeps something of the page at its place
   shown it.
 - **`foreseeBet`** is the table as it will be when the host has heard which chips you put down.
 - **`values`** are the chips of this table, and `look.chips` has a painting for each of them.
-- The table of the site is `games/blackjack/src/look.ts`, and that of a casino in Crime or Die, in big pixels,
-  `games/crime-or-die/src/designer/blackjack/look.ts`.
+- The table of the site with what a dealer has on it is `games/blackjack/src/look.ts`, and that of a casino in
+  Crime or Die, in big pixels, `games/crime-or-die/src/designer/blackjack/look.ts`.
 
 ## Good to know
 
 - **A card that is peeled over ends half turned round.** So a hidden card is laid down with a turn of minus
   half a circle. And it comes to you while it goes over: one that is only lifted has to go back as far.
-- **`motion/things.ts`** keeps which thing goes where when. Poker uses it, and blackjack still has its own.
+- **`motion/things.ts`** keeps which thing goes where when. Both games plan their moves on it.
 - **The shader does what `onCard` and `onChip` do** (`motion/shape.ts`). Change both. The tests look at
   the functions: nothing goes through the table, jumps, or stretches.
 - **Not every chip of a big bet is drawn.** A stack has at most 14, and knows what it is worth.

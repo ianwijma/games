@@ -1,36 +1,24 @@
-/** The table of the site as a blackjack table: felt, wood and brass, in the light of one lamp. */
+/**
+ * The table of the site as a blackjack table. The felt, the wood, the chips and the light are those of all
+ * card games on the site (`draw/site.ts` in `@games/cards`). Here is what a dealer has on it.
+ */
 import {
+  BRASS,
   CHIP,
+  feltRing,
   lie,
   type Places,
-  plainChip,
-  plainFace,
   type Shown,
-  type TableLook,
+  siteTable,
   type TableScenery,
 } from "@games/cards";
-import type { Colour, Material, Paint, Part, Point, Sign } from "@games/stage";
+import type { Material, Paint, Part, Point, Sign } from "@games/stage";
 
-const [INK, PAPER, CREAM] = ["#2b211a", "#f7f0e1", "#fffaf0"] as const;
-const DISPLAY = '"Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
+export { CLAY, siteLook } from "@games/cards";
+
 const PLAIN = '"Nunito", ui-rounded, "SF Pro Rounded", system-ui, "Segoe UI", sans-serif';
-
-/** What a chip of this value looks like: its clay, and the blocks in it. As in the coin pusher. */
-export const CLAY: Readonly<Record<number, readonly [Colour, Colour]>> = {
-  1: ["#3f8fd9", CREAM],
-  5: ["#e2574c", CREAM],
-  25: ["#9a68d1", CREAM],
-  100: ["#2a2220", "#e0ab45"],
-  500: ["#e0ab45", CREAM],
-};
-
-const FELT: Material = { kind: "felt", colour: "#25785a", dark: "#154a34" };
-const WOOD: Material = { kind: "wood", colour: "#94623a", dark: "#5a371e" };
-const BRASS: Material = { kind: "metal", colour: "#f0c56a", dark: "#8a5f10" };
+const FELT = { colour: "#25785a", dark: "#154a34" } as const;
 const DARK: Material = { kind: "plain", colour: "#241a15" };
-
-/** Half as wide as the table is, with its rail. On a phone that stands up you do not see the sides. */
-const HALF = 27;
 const [BACK, FRONT] = [-31, 28] as const;
 
 /** The columns of chips in front of the dealer: what they are worth, and how many are in a full one. */
@@ -61,31 +49,11 @@ export function bankPieces(part: number): Shown[] {
   });
 }
 
-function parts(): Part[] {
-  const rail = 1.7;
-  const side = (x: number): Part[] => [
-    {
-      from: [x - rail, -2, BACK - 1],
-      to: [x + rail, 2.4, FRONT + 1],
-      ...{ round: 1.6, material: { ...WOOD, along: "z" } },
-    },
-  ];
+/** What stands in front of the dealer. */
+function dealerParts(): Part[] {
   const [left, right] = [column(0) - 2.3, column(COLUMNS.length - 1) + 2.3];
   return [
-    { from: [-HALF, -3, BACK], to: [HALF, 0, FRONT], round: 0, material: FELT },
-    { from: [-HALF, -2, BACK - 3], to: [HALF, 2.6, BACK + 0.6], round: 1.6, material: WOOD },
-    // In front it is broad: that is what your buttons lie on.
-    {
-      from: [-HALF - rail, -2, FRONT - 0.6],
-      to: [HALF + rail, 2.6, FRONT + 15],
-      ...{ round: 1.6, material: WOOD },
-    },
-    ...side(-HALF),
-    ...side(HALF),
-    // A line of brass along the wood.
-    { from: [-HALF, 0, BACK + 0.7], to: [HALF, 0.12, BACK + 1], round: 0.05, material: BRASS },
-    { from: [-HALF, 0, FRONT - 1], to: [HALF, 0.12, FRONT - 0.7], round: 0.05, material: BRASS },
-    // The tray with the chips of the dealer.
+    // The tray with their chips.
     {
       from: [left, 0, RACK.z - 2.3],
       to: [right, 0.35, RACK.z + 2.3],
@@ -115,19 +83,6 @@ function parts(): Part[] {
     { from: [-19.6, 0, -28.4], to: [-12.6, 0.5, -19.2], round: 0.2, material: DARK },
   ];
 }
-
-const ring =
-  (r: number): Paint =>
-  (ctx) => {
-    ctx.strokeStyle = "rgb(255 250 240 / 0.42)";
-    ctx.lineWidth = 0.14;
-    for (const each of [r, r + 0.42]) {
-      ctx.beginPath();
-      ctx.arc(0, 0, each, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.lineWidth = 0.07;
-    }
-  };
 
 /** Words along a wide arc, as on every real table. */
 const arc =
@@ -160,7 +115,7 @@ function signs(places: Places, own: number | null, seats: readonly number[]): Re
     const wide = r * 2 + 1.4;
     all[`bet${seat}`] = {
       ...{ at: [x, 0.02, z], width: wide, height: wide, faces: "up", sharp: 34 },
-      paint: ring(r),
+      paint: feltRing(r),
     };
   }
   // With friends there is no room for it. Then it is only in the menu.
@@ -171,27 +126,6 @@ function signs(places: Places, own: number | null, seats: readonly number[]): Re
     };
   }
   return all;
-}
-
-export function siteLook(cardBack: Paint): TableLook {
-  const style = { black: "#241d19", red: "#c8322b", font: DISPLAY } as const;
-  return {
-    face: (card) => plainFace(card, style),
-    back: cardBack,
-    paper: CREAM,
-    chips: Object.fromEntries(
-      Object.entries(CLAY).map(([value, clay]) => [
-        value,
-        plainChip(Number(value), clay, { paper: PAPER, ink: INK, font: DISPLAY }),
-      ]),
-    ),
-    room: "#1a1411",
-    light: {
-      from: [-0.3, 1, -0.34],
-      ...{ sun: "#fff4e2", strength: 0.8, sky: "#fff1dc", ground: "#6b5a48", around: 0.42 },
-    },
-    view: { tilt: [56, 70], wide: 0.24 },
-  };
 }
 
 /** What stands on the table for these seats. `own`: yours, or null when you only look. */
@@ -207,16 +141,16 @@ export function scenery(
     [15.6, 3, -27.6],
   ];
   const { z } = places.dealer(0, 2);
+  const { parts, reach } = siteTable(FELT, { back: BACK, front: FRONT, deep: 15 });
   return {
-    parts: parts(),
+    parts: [...parts, ...dealerParts()],
     signs: signs(places, own, seats),
-    show,
+    ...{ show, reach },
     close: [
       [-11, 0, z + 14],
       [11, 0, z + 14],
       [-10, 0, z - 9],
       [10, 0, z - 9],
     ],
-    reach: { from: [-HALF - 3, -3, BACK - 4], to: [HALF + 3, 14, FRONT + 8] },
   };
 }
