@@ -12,7 +12,7 @@ import {
   titleOf,
   type Walk,
 } from "../map/index";
-import type { Goal, Guide, News } from "./guide";
+import { follow, type Goal, type Guide, type News } from "./guide";
 import { getOn, type Travel } from "./travel";
 import type { World } from "./world";
 
@@ -42,7 +42,10 @@ const [AGAIN, BETTER] = [8, 25];
 /** Metres a friend moves before it is another trip. In the same area the last walk takes care of it. */
 const MOVED = 450;
 
-type Knows = Pick<World, "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices">;
+type Knows = Pick<
+  World,
+  "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices" | "town"
+>;
 type Aboard = Extract<Travel, { kind: "ride" }>;
 interface Spot {
   x: number;
@@ -93,11 +96,8 @@ export class Transit {
     const { goal, world } = this;
     const { travels, hero } = world;
     if (!goal || !travels) return;
-    if (goal.friend !== undefined) {
-      const friend = world.friends.find((f) => f.id === goal.friend);
-      if (!friend) return this.end("gone");
-      Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
-    }
+    const over = follow(goal, world);
+    if (over) return this.end(over);
     if (travels.now?.kind === "ride") return this.aboard(travels.now, now);
     this.from = "";
     const leg = this.journey?.legs[this.at];

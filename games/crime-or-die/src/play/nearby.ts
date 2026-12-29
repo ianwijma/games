@@ -24,7 +24,7 @@ import { doorsOf, levelsOf, roomOf } from "../shops/floors";
 import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
 import { doorOf, type Rect, type Room } from "../shops/layout";
 import { floorIn, frontKey, homeOf, minus, type Piece, piecesOf } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
 import { type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
@@ -267,7 +267,7 @@ export class Stands {
     if (this.taken.has(key)) return;
     this.taken.add(key);
     // What burns inside of a building, or closes for the day, changes nothing on the street.
-    if (!/^(?:char|ash|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
+    if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);
@@ -552,13 +552,19 @@ export class Stands {
       if (!this.opened.has(idOf(h))) continue;
       for (const u of this.unitsOf(h)) {
         if (!this.isOpen(u)) continue;
-        const [dx, dy] = [x - u.x, y - u.y];
-        const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
-        const off = Math.hypot(Math.max(0, -a, a - u.wide), Math.max(0, -b, b - u.deep));
+        const off = offUnit(u, x, y);
         if (off < least) [best, least] = [u, off];
       }
     }
     return best;
+  }
+  /** The shops with a door on the street that have something within so many metres of a spot. */
+  unitsNear(x: number, y: number, reach: number): Unit[] {
+    const near: Unit[] = [];
+    for (const h of this.flow.finder.housesIn(x - reach, y - reach, x + reach, y + reach)) {
+      for (const u of this.unitsOf(h)) if (offUnit(u, x, y) < reach) near.push(u);
+    }
+    return near;
   }
   private readonly wounds = new Map<string, { size: number; broken: Piece[] }>();
   /** The shops within so many metres that somebody drove into, and all that is broken there: for who shows them from afar. */
@@ -765,6 +771,11 @@ const split = (name: string): [string, string] => {
   return [name.slice(0, at), name.slice(at + 1)];
 };
 
+/** Metres from a spot to a shop: 0 in there. */
+function offUnit(u: Unit, x: number, y: number): number {
+  const { a, b } = inUnit(u, x, y);
+  return Math.hypot(Math.max(0, -a, a - u.wide), Math.max(0, -b, b - u.deep));
+}
 /** Whether a spot lies on the carpet before the door of a shop. */
 function inDoorway(doors: readonly Unit[], x: number, y: number): boolean {
   return doors.some((u) => {

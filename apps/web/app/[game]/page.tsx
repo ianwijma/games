@@ -1,14 +1,16 @@
 import { notFound } from "next/navigation";
-import { catalog, findCatalogEntry } from "../../src/catalog";
+import { findCatalogEntry } from "../../src/catalog";
+import { everyGame, homeScreen } from "../../src/home-screen";
 import { GameClient } from "./GameClient";
 
 export const dynamicParams = false;
 
-export const generateStaticParams = () => catalog.map((g) => ({ game: g.slug }));
+export const generateStaticParams = everyGame;
 
 export async function generateMetadata({ params }: { params: Promise<{ game: string }> }) {
   const entry = findCatalogEntry((await params).game);
-  return entry ? { title: entry.title, description: entry.description } : {};
+  if (!entry) return {};
+  return { title: entry.title, description: entry.description, ...homeScreen(entry.slug) };
 }
 
 export default async function GamePage({ params }: { params: Promise<{ game: string }> }) {

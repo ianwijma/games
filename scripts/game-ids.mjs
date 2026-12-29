@@ -3,7 +3,8 @@
 // release that adds a game also lets the relay accept it (docs/releasing.md).
 //
 // The list is the catalog (apps/web/src/catalog.ts). The relay checks a game's `id`, not its
-// slug, so this fails when a slug has no game with that id in games/<slug>/src/game.ts.
+// slug, so this fails when a slug has no game with that id in the file its package exports as
+// "./game". Without that export it is games/<slug>/src/game.ts.
 //
 // Usage: node scripts/game-ids.mjs
 import { existsSync, readFileSync } from "node:fs";
@@ -22,6 +23,13 @@ export function definesGame(source, id) {
   return source.split("\n").some((line) => line.trim() === `id: "${id}",`);
 }
 
+/** The file in a game's folder that defines it. */
+function gameFile(folder) {
+  const manifest = path.join(folder, "package.json");
+  const { exports = {} } = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")) : {};
+  return path.join(folder, exports["./game"] ?? path.join("src", "game.ts"));
+}
+
 /** The ids of the games in the catalog under `root`, sorted. Throws when the catalog is not usable. */
 export function gameIds(root) {
   const catalog = path.join(root, "apps", "web", "src", "catalog.ts");
@@ -32,7 +40,7 @@ export function gameIds(root) {
     if (slugs.indexOf(slug) !== slugs.lastIndexOf(slug)) {
       throw new Error(`"${slug}" is in ${catalog} more than once`);
     }
-    const game = path.join(root, "games", slug, "src", "game.ts");
+    const game = gameFile(path.join(root, "games", slug));
     if (!existsSync(game) || !definesGame(readFileSync(game, "utf8"), slug)) {
       throw new Error(
         `"${slug}" is in ${catalog}, but ${game} does not define a game with id "${slug}"`,

@@ -270,6 +270,29 @@ About [the army](army.md). Built like this so that it can be played.
 - 240 GAME: Which colours do [clothes](screen.md#what-is-for-sale) come in (feedback 270)? **Proposed:** the same twelve everywhere, one
   tap after the thing itself. The first one is what you began with. Pants make the police forget you too. Why: with a slider for any
   colour somebody can still look like an officer, and twelve fit on a phone without scrolling.
+- 241 GAME: What about [the morning before the clock runs](day.md#a-day) (feedback 272)? **Proposed:** it waits as long as you like, the
+  shops and the table with jobs work, and a friend who comes in then still counts for the quota. The front door and the door at the
+  water both count as going out. A car out of the garage waits outside, and that alone does not start the clock. Why: nothing is lost by
+  waiting, so nobody has to push the others.
+- 242 GAME: How much may a massive explosion [pay](day.md#what-damage-pays) (feedback 274)? **Proposed:** as it comes out now. In a busy
+  shopping street a tanker with all it sets off brings $4,500 to $8,900, so it can be the whole quota of the first day. Why: you
+  asked for a ton of cash, and it takes a tanker, a way through the traffic, and getting away from it.
+- 243 GAME: Does [the glass](weapons.md#shop-windows-as-built) hurt players in the shop too (feedback 273)? **Proposed:** yes, half as much
+  as the others and never more than 60 of 100. With friendly fire off only when a car explodes, as on the street. Why: it would be odd
+  to stand between them without a scratch, but nobody can see it coming.
+- 244 GAME: Does [NEXT DAY](day.md#a-day) in the safehouse end the day too, once the quota is there (feedback 278)? **Proposed:** yes, by
+  standing still on it for 3 seconds. Whoever says yes on the phone does not have to be there. Why: at night you do it that way
+  already, and you asked for a place to gather as well as for a notification.
+- 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
+  at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
+  asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.
+- 247 GAME: Is one bullet of any gun enough for [who sits in a car](weapons.md#drivers-as-built) (feedback 283), and does it work on
+  everybody? **Proposed:** yes, one bullet, through the door as well as the window, and also officers in their car. Not in a tank, a tram
+  or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.
+- 250 GAME: What comes out of the sides of the new [coin pusher](arcade.md#the-coin-pusher) here (feedback 279)? You said in the coin pusher
+  thread that it drops items of this game. **Proposed:** what lies on the coins today: a rubber duck, a gold tooth, a watch, a box of
+  bullets, bottles and grenades. Behind the lights, for who fills them all: a pistol, or a Boom Bear in a dark arcade. Why: those are
+  in the game already, and a gun is worth filling a row of lights for.
 
 ## Watch in the playtest
 

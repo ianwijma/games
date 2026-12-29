@@ -1,6 +1,7 @@
 # Crime or Die: game design draft
 
-Status: most of this page is built. [Design status](#design-status) says what, with a page for every part. "Crime or Die" is a codename (row 1).
+Status: the first beta. Most of this page is built: [design status](#design-status) says what, with a page for every part. The beta is
+called "Crime or Die", and that name can still change (rows 1 and 441).
 Mechanics only. No tech, no build specs.
 
 - "Row 52" is a row in [decisions.md](decisions.md), the source of truth.
@@ -21,6 +22,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Decided (rows 1 to 166)    | Loop, quota, cash and banking, police, death and arrest, vehicles, weapons, shop, settings, controls, HUD, day end, game over, audio, and the main map rules. |
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
+| Tried, not in the game     | [First person](first-person-trial.md): it works, but it does not fit this game for now. The code stays on a branch of its own.                                |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
 | Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
@@ -99,7 +101,17 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | From the list for later: [supplies](day.md#supplies-and-machines) from building sites, onto your own truck and sold (L7).                                     |
 | Built                      | Playing in an arcade, parts 2 and 3: [three games](arcade.md#quick-hands) that ask for quick hands, and the [Boom Bear](arcade.md#the-boom-bear).             |
 | Built                      | Playtest points, part 19 (feedback 270 and 271): shirts and pants [in a colour you pick](screen.md#what-is-for-sale), and an icon for your friends.           |
-| Next                       | The first beta (row 440): a card in the home menu of the site. After that everything in [ideas](ideas.md), the railway and the dirt roads first.              |
+| Built                      | The first beta (rows 440 to 443): a card in the home menu of the site. The game is in every release from now on, without the cheats.                          |
+| Built                      | Playtest points, part 20 (feedback 272): in Quota [the clock waits](day.md#a-day) until the first of you goes out of the safehouse.                           |
+| Built                      | Playtest points, part 21 (feedback 273 to 275): an explosion on the street [blows the glass into the shops](weapons.md#shop-windows-as-built).                |
+| Built                      | Playtest points, part 22 (feedback 277): your dropped bags [at the top of Navigate](screen.md#navigate), with what is in them.                                |
+| Built                      | Playtest points, part 23 (feedback 278): once the quota is there, a card of the phone says so, and you [end the day](day.md#a-day) right on it.               |
+| Built                      | Playtest points, part 24 (feedback 281): no fence stands on a bridge or across a road any more, also in the cities you have already.                          |
+| Built                      | Playtest points, part 25 (feedback 282, 284 and 285): from the street [you aim and shoot into a shop](weapons.md#shop-windows-as-built), through its window.  |
+| Built                      | Playtest points, part 26 (feedback 283): a bullet through the spot where somebody sits [kills them](weapons.md#drivers-as-built), and they fall out.          |
+| Built                      | Playtest points, part 27 (feedback 276): on a computer you pick [how good the picture is](screen.md#graphics). On High the parked cars have all their parts.  |
+| Built                      | Playtest points, part 28 (feedback 286 and 287): an icon for every game on the Home Screen, and [feedback](../feedback.md) out of the game.                   |
+| Next                       | Feedback on the beta. After that everything in [ideas](ideas.md), with the railway and the dirt roads first.                                                  |
 
 ## Player journey
 
@@ -107,7 +119,7 @@ One run, end to end. Each step links to its section.
 
 1. **Lobby**: the owner picks the settings; friends join with the code ([Lobby and settings](#lobby-and-settings)).
 2. **Run start**: everyone has fists and a bat, $0 and no car ([Lobby and settings](#lobby-and-settings)).
-3. **Morning**: a 15 s vote picks the team's safehouse; bought cars wait there. Then the clock starts ([The day](#the-day)).
+3. **Morning**: a 15 s vote picks the team's safehouse; bought cars wait there. The clock starts when the first one goes out ([The day](#the-day)).
 4. **Day, 15 min**: earn by damage, car theft, jobs and store hold-ups ([Earning: damage to cash](#earning-damage-to-cash), [Earning routes](#earning-routes)); move on foot, by car, bike, boat or transit ([Getting around](#getting-around-decision-24)); use weapons and pickups ([Weapons and pickups](#weapons-and-pickups)).
 5. **Carry and bank**: cash is at risk until banked; you can drop your bag for a runner ([Carried cash and banking](#carried-cash-and-banking)).
 6. **Heat**: police chase, and shoot from heat 3; get out of the search circle unseen to lose them ([Police](#police-decision-22)). Downed or arrested: a teammate can save you ([Downed, arrested, respawn](#downed-arrested-respawn-decision-23)).
@@ -188,7 +200,7 @@ History, not the chosen style: round 1 styles ([a](mockups/a-sunny-poster.webp),
 | Point          | Rule                                                                                                                                                                   |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Start          | One safehouse for the whole team (row 43), picked by a 15 s vote on the map. Majority wins; the owner breaks ties (row 55). No votes: yesterday's safehouse (row 135). |
-| Length         | 15 minutes, or what the owner picked (rows 16 and 296). The clock starts after the vote (row 135).                                                                     |
+| Length         | 15 minutes, or what the owner picked (rows 16 and 296). The clock starts when the first player goes out of the safehouse (row 444).                                    |
 | Bought cars    | Wait at the morning safehouse (proposed). Boats: see [The night](#the-night-shop-screen-decision-25).                                                                  |
 | Changes daily  | Traffic, people, parked cars, wanted cars, jobs, open stores, police patrols (row 9).                                                                                  |
 | Same every day | The map: islands, bridges, streets, buildings, ramps, transit lines, safehouses (row 9).                                                                               |

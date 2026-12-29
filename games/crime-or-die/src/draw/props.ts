@@ -99,11 +99,11 @@ export function parkedIn(zone: ZoneName, dice: number): { vehicle: Vehicle; colo
   const vehicle = trafficIn(zone, PARKS, 12, [again(dice, 1), again(dice, 3)]);
   return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
 }
-/** A parked vehicle: only its main boxes, because there are very many. */
+/** A parked vehicle: only its main boxes, because there are very many, unless somebody wants all of it. */
 const standing = (which: (dice: number) => { vehicle: Vehicle; colour: Rgb }): Prop => ({
-  solids: (s, dice) => {
+  solids: (s, dice, rich) => {
     const { vehicle, colour } = which(dice);
-    drawVehicle(s, vehicle, { colour, dice, plain: true });
+    drawVehicle(s, vehicle, { colour, dice, plain: !rich });
   },
 });
 const CARS_IN = ZONES.map((zone) => standing((dice) => parkedIn(zone, dice)));

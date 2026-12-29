@@ -82,11 +82,13 @@ At a till, a counter or a stall every button says three things: what it is, what
 | Chat     | The chat of the room. It has no button of its own any more              | Everybody                   |
 | Radio    | All the stations, wherever you are: see [the radio](sound.md#the-radio) | Everybody                   |
 | Settings | Sound and how loud, flashes, friendly fire, and "End this round"        | The owner changes the rules |
+| Feedback | Tell us about a bug or an idea: see [feedback](../feedback.md)          | When it can be sent         |
 | Cheats   | See below                                                               | Previews and `next dev`     |
 
 - **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.
 - **In Settings** are also [your own keys, two ways to steer, and what a controller does](controls.md) (rows 21, 52, 438 and
-  439). The owner says there how long the others wait when their connection is gone.
+  439), and on a computer [how good the picture is](#graphics). The owner says there how long the others wait when their
+  connection is gone.
 - **To stop** (feedback 238): "Save and quit" is always below the apps. For friends of the owner it says "Quit". It takes two
   taps, so nobody leaves by accident.
 - **News** (row 287): the clock shakes and shows a red number, and so does the app that has it. An app says so with
@@ -137,6 +139,24 @@ On the phone in the game: Settings, "Easier to play" (row 79). This device keeps
 - **"Shaking" is only there** when something can. An iPhone cannot for a web page, but a controller on it can.
 - **How:** `designer/comfort.ts` keeps it, and the styles are in `hints.css`. What shakes when is in `designer/buzz.ts`.
 
+## Graphics
+
+On the phone in the game: Settings, "Graphics" (row 446, feedback 276). A slider for how good the picture is. Only on a computer: a
+phone has no such screen, and always Normal. This device keeps it, and it changes at once, also while you play.
+
+| Step    | Pixels           | Parked cars and moored boats          | Streets past the edge of the screen |
+| ------- | ---------------- | ------------------------------------- | ----------------------------------- |
+| Low     | 1.5 times as big | Their main boxes                      | Ready from 20 metres                |
+| Normal  | As designed      | Their main boxes                      | Ready from 20 metres                |
+| High    | As designed      | All their parts, like those that move | Ready from 90 metres                |
+| Highest | Half as big      | All their parts, like those that move | Ready from 90 metres                |
+
+- **What it costs:** all parts are about half as many boxes again in a street, and no work worth measuring to make. The pixels are what
+  a slow graphics card feels: Highest has nine times as many as Low.
+- **What moves has all its parts in every step.** Without them it saves less than half a millisecond per picture, and there would
+  be no headlights and sirens.
+- **How:** the steps are `DETAILS` in `draw/detail.ts`, and the view reads its own `detail`.
+
 ## The bill and Stats
 
 What you did in one life is on a bill at the end of it, from the hospital or from the police (rows 412 to 414). The app has all of
@@ -171,12 +191,15 @@ upright it stays upright. An app asks for that with `wide` in its entry.
   away.
 - **How:** the same squares as the minimap, in eight sizes (`draw/squares.ts`). As long as a sharp one is not there yet
   you see the blurred one from further away.
-- **To go somewhere:** tap a spot, a friend or a hospital, then "Navigate" or "Transit".
+- **To go somewhere:** tap a spot, a friend, a bag or a hospital, then "Navigate" or "Transit".
 
 ## Navigate
 
-Open the app, or press N. Pick a place or a friend from the list, or a spot on the big map (rows 281 to 283).
+Open the app, or press N. Pick a place, a bag or a friend from the list, or a spot on the big map (rows 281 to 283).
 
+- **Your bags** are at the very top of the list (feedback 277): every bag with cash that you dropped, the closest first, with
+  what is in it and how far it is. Below your friends are the bags of the others. A bag stays the goal while it moves on the
+  deck of a ship, and when somebody else picks it up it says "Somebody has it now".
 - **The way** is a pink line on the minimap and on the big map, with a pin at its end. Under the minimap it says how far
   it still is. Tap that to stop or to go somewhere else.
 - **On foot** it is the shortest way, **in a car** the quickest one, so more over big roads. It changes when you get in

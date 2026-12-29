@@ -156,13 +156,14 @@ export function drawShots(life: Life, flow: Flow, world: World) {
     if (old < 0 || old >= 1) continue;
     const t = outOf(car, shot, shot.far);
     const [c, s] = [Math.cos(t.dir), Math.sin(t.dir)];
-    const o = life.roomAt(flow, t.x, t.y, t.h).at(t.x, t.y, c, s, t.h);
+    const line = life.line(flow, t);
     const from = Math.min(t.far, MUZZLE);
     // Not the whole way at once: it runs along the line.
     const [a, b] = [from + (t.far - from) * old * 0.7, from + (t.far - from) * (0.45 + old * 0.55)];
-    if (b > a) o.box([a, b], [-0.035, 0.035], [1.12, 1.18], [255, 236, 170], PATTERN.light);
+    if (b > a) line.box([a, b], [-0.035, 0.035], [1.12, 1.18], [255, 236, 170], PATTERN.light);
     // An SMG would flash eleven times a second.
     if (old > 0.6 || !first || life.calm) continue;
+    const o = line.at(0);
     const r = 0.26 * (1 - old);
     o.box([from, from + r * 2.4], [-r / 2, r / 2], [1.08, 1.24], [255, 214, 110], PATTERN.light);
     o.box([from, from + r], [-r, r], [1.1, 1.2], [255, 244, 200], PATTERN.light);
@@ -184,14 +185,15 @@ export function drawFlame(
   if (gun?.shot !== "flame") return;
   const { x, y, h, dir, far } = outOf(car, from, world.fight.flame(from, reach, car));
   const [c, s] = [Math.cos(dir), Math.sin(dir)];
-  const o = life.roomAt(flow, x, y, h).at(x, y, c, s, h);
+  const line = life.line(flow, { x, y, h, dir });
   const goes = Math.max(0.6, far + 0.4 - 1.2);
   for (let k = 0; k < 18; k++) {
     const t = (clock * 2.7 + k / 18) % 1;
     // It widens on its way, and the end of it is only smoke.
     const side = Math.sin(k * 7.3 + clock * 11) * t * goes * 0.17;
     const r = 0.14 + t * 0.85;
-    puff(o, 1.15 + t * goes, side, 1 + t * 0.5, r, 1.25 - t * 0.85, 1 - t ** 3 * 0.75, 0.12);
+    const a = 1.15 + t * goes;
+    puff(line.at(a), a, side, 1 + t * 0.5, r, 1.25 - t * 0.85, 1 - t ** 3 * 0.75, 0.12);
   }
   const on = 1.2 + goes * 0.55;
   life.glow(x + c * on, y + s * on, 7 + goes * 0.8, [255, 150, 60, 150], h);
@@ -356,16 +358,19 @@ export function drawAim(life: Life, flow: Flow, world: World) {
   const sight = fight.sight(fight.aims);
   const own = { x: hero.x, y: hero.y, h: hero.h, dir: fight.aims };
   const { x, y, h, dir, far } = outOf(carOf(hero), own, sight.far);
-  const o = life.roomAt(flow, x, y, h).at(x, y, Math.cos(dir), Math.sin(dir), h);
-  const hot = sight.walker || sight.friend || sight.car;
+  const line = life.line(flow, { x, y, h, dir });
+  const hot =
+    sight.walker || sight.friend || sight.car || (sight.person !== undefined && !world.safe);
   const colour: Colour = hot ? [255, 96, 84] : [255, 236, 170];
   const { gun } = fight.arm;
   const drops = gun && comesDown(gun) ? gun.shot : null;
   for (let a = MUZZLE + 0.5; a < far - 0.4; a += 0.9) {
     // What comes down goes up first, as in `spotOf`.
     const z = drops ? highAt(drops, a / Math.max(1, far), far) : 1;
-    o.box([a, a + 0.34], [-0.05, 0.05], [z, z + 0.04], colour, PATTERN.light);
+    line.at(a).box([a, a + 0.34], [-0.05, 0.05], [z, z + 0.04], colour, PATTERN.light);
   }
+  // The mark at its end lies in there too.
+  const o = line.at(far);
   if (drops) {
     // As big as the fire will be, or where a grenade wrecks everything.
     const wide = wideOf(drops);

@@ -3,7 +3,7 @@
  * 282). The way itself is on both maps. Also what leads somebody at all, for this app and for Transit: `useGuide`.
  */
 import { useEffect, useMemo, useState } from "react";
-import { type Goal, Guide } from "../play/guide";
+import { type Goal, Guide, type News } from "../play/guide";
 import { farText, spotOf } from "../play/places";
 import { Transit } from "../play/transit";
 import type { World } from "../play/world";
@@ -12,8 +12,13 @@ import { sayTransit } from "./transit";
 
 /** Milliseconds between two looks at where they are, and how many houses it works out meanwhile. */
 const [EVERY, HOUSES] = [120, 4];
-/** Seconds it goes on saying that they are there. */
+/** Seconds it goes on saying that they are there, and what it says when it is over. */
 const SAYS = 5;
+const ENDED: Readonly<Record<News["why"], string>> = {
+  there: "You are there",
+  gone: "Left the city",
+  taken: "Somebody has it now",
+};
 
 /** What there is to say under the minimap about where they go. */
 export interface Going {
@@ -23,7 +28,7 @@ export interface Going {
   about: string;
   /** Of the line they take. */
   colour?: string;
-  /** It is over: they are there, or the friend they went to left the city. */
+  /** It is over: they are there, or the friend or the bag they went to is gone. */
   end: "there" | "gone" | null;
 }
 /** Everything that leads somebody. Only one app does so at a time. */
@@ -78,8 +83,8 @@ export function useGuide(world: World | null): Leads | null {
         by = "navigate";
         next = { by, title: farText(guide.metres), about: goal.name, end: null };
       } else if (news && now < until) {
-        const title = news.why === "there" ? "You are there" : "Left the city";
-        next = { by, title, about: news.name, end: news.why };
+        const end = news.why === "there" ? "there" : "gone";
+        next = { by, title: ENDED[news.why], about: news.name, end };
       }
       setGoing((old) => (same(old, next) ? old : next));
     }, EVERY);

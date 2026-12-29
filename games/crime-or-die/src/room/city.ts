@@ -39,7 +39,7 @@ import { isTank } from "../play/army";
 import type { Haul } from "../play/burglary";
 import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
-import { isHall, shopId } from "../play/company";
+import { type Company, isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
@@ -49,6 +49,7 @@ import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Nearby } from "../play/nearby";
+import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { isParked } from "../play/stage";
@@ -59,9 +60,9 @@ import {
   type Guest,
   type Hero,
   type Loose,
+  type Shove,
   type Sight,
   Town,
-  wrecksIn,
 } from "../play/town";
 import { noOwn, type OwnSteps, showsFrom, UPS, type UpId } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
@@ -390,7 +391,12 @@ class OpenTown extends Town {
     const id = by instanceof Visitor ? by.id : "";
     const other = size !== BOOM && { size };
     this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...other });
-    this.wrecks(x, y, h, shop, wrecksIn(size), by);
+    this.tears(x, y, h, shop, size, by);
+  }
+  /** Somebody in a shop is hit by what nobody's page did itself: so every page still has to show it. */
+  override brawled(place: Company, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
+    const shove = { vx: cm(vx), vy: cm(vy), hurts, burns };
+    this.events.push({ k: "inside", by: "", shop: place.id, n, down, ...shove });
   }
   override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {
     // Only who is in there sees it.
@@ -607,9 +613,18 @@ export class LiveCity {
     if (shop === 0) return null;
     return densOf(this.city).find((u) => shopId(hashText(u.key)) === shop) ?? null;
   }
+  /** There is a safehouse to stand in. */
+  get hasDens(): boolean {
+    return densOf(this.city).length > 0;
+  }
+  /** Whether somebody is in a safehouse. Null: their page did not say yet where they are. */
+  isInDen(id: string): boolean | null {
+    const v = this.guests.get(id);
+    return v?.pose ? this.denOf(v) !== null : null;
+  }
   /** Whether somebody stands where the next day begins. Null: this city has no safehouse to stand in. */
   isAtGo(id: string): boolean | null {
-    if (densOf(this.city).length === 0) return null;
+    if (!this.hasDens) return null;
     const v = this.guests.get(id);
     const den = v && this.denOf(v);
     return Boolean(den && isAtGo(den, inUnit(den, v.hero.x, v.hero.y)));
@@ -741,8 +756,8 @@ export class LiveCity {
       }),
       traffic: this.flow.away(),
       yards: [...this.flow.works.taken],
-      cash: town.supplies.bags.map(({ x, y, h, much, shop }) => {
-        return { x: cm(x), y: cm(y), h: cm(h), much, shop };
+      cash: town.supplies.bags.map(({ x, y, h, much, shop, whose }) => {
+        return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
       }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
     };
@@ -1290,6 +1305,18 @@ export class LiveCity {
         if (car) town.dent(car, r[2], r[3], r[4], v);
         return;
       }
+      case "seat": {
+        const car = this.find(v, r[1]);
+        // Only with something that shoots bullets in their hands.
+        if (!car || armOf(v.pose?.arm ?? 0).gun?.shot !== "bullets") return;
+        const [, , all] = r;
+        const lines = Array.from({ length: all.length / 3 }, (_, k): Line => {
+          const [a = 0, b = 0, way = 0] = all.slice(k * 3, k * 3 + 3);
+          return { a, b, way };
+        });
+        town.shootsInto(car, lines, v);
+        return;
+      }
       case "air": {
         const { flying } = town;
         if (!flying || Math.hypot(flying.x - hero.x, flying.y - hero.y) > this.reachOf(v)) return;
@@ -1323,8 +1350,12 @@ export class LiveCity {
         const [, shop, n, much, vx, vy, hurts, burns, who] = r;
         // Who is there only the pages know, but it has to be the shop they are in.
         if (!ARMS_INSIDE || shop === 0) return;
-        // Or one that somebody drove into: whoever is outside, or in there in a car, reaches them too.
-        if (shop !== v.shop && !town.stands.isOpenAt(shop, hero.x, hero.y, PANES)) return;
+        // Or one close by: whoever is outside, or in there in a car, reaches them too, through a window or a door.
+        const near = () =>
+          town.stands
+            .unitsNear(hero.x, hero.y, PANES)
+            .some((u) => !u.mall?.den && shopId(hashText(u.key)) === shop);
+        if (shop !== v.shop && (v.shop !== 0 || !near())) return;
         const { down, again } = town.tally(shop, n, much, v, { who, hurts });
         const shove = { vx, vy, hurts: hurts || again, burns };
         town.events.push({ k: "inside", by: v.id, shop, n, down, ...shove });
@@ -1549,7 +1580,7 @@ export class LiveCity {
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),
       closed: town.closed,
-      bags: town.bags,
+      bags: town.supplies.bagsFor(v),
       // You hear it before you see it.
       air: town.flying && inside(town.flying, HEARD) ? town.flying : null,
       table: town.casinos.view(v),

@@ -5,6 +5,12 @@
  */
 export const catalog = [
   {
+    slug: "crime-or-die",
+    title: "Crime or Die",
+    description: "Rob a pixel city and bank the quota before nightfall. 1 to 8 players, co-op.",
+    beta: true,
+  },
+  {
     slug: "mine-or-die",
     title: "Mine or Die",
     description: "Mine, build and feed the pit to meet the daily quota. 1 to 4 players, co-op.",
@@ -24,8 +30,18 @@ export const catalog = [
     title: "Tic-tac-toe",
     description: "Three in a row wins. Two players, optional turn timer.",
   },
-] as const;
+] as const satisfies readonly Entry[];
+
+interface Entry {
+  slug: string;
+  title: string;
+  description: string;
+  /** It is still being made, and its box says so. */
+  beta?: boolean;
+}
 
 export type Slug = (typeof catalog)[number]["slug"];
+
+export const isBeta = (entry: Entry): boolean => entry.beta === true;
 
 export const findCatalogEntry = (slug: string) => catalog.find((g) => g.slug === slug);

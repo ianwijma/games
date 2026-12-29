@@ -7,6 +7,7 @@ import type { Cart } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
 import type { Piece } from "../shops/pieces";
+import { inUnit, type Unit } from "../shops/units";
 import type { Walker } from "../traffic/people";
 import { isTank } from "./army";
 import type { Friend } from "./health";
@@ -35,6 +36,8 @@ export interface Stop<F = Friend> {
   hard?: boolean;
   /** The wall of a building: on the street a shop window can be there. In a shop: it is a window. */
   glass?: boolean;
+  /** Windows it went through on its way, and after how many metres: they break. */
+  panes?: readonly number[];
 }
 
 /** Metres from the middle of somebody that a bullet still hits. A bit more than they are wide. */
@@ -127,6 +130,8 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   friends: readonly F[],
   /** Who came in from the street. */
   others: readonly Walker[] = [],
+  /** It comes from the street, and glass does not stop it. */
+  through = false,
 ): Stop<F> {
   const { unit, people } = inside;
   const from = inside.toRoom(x, y);
@@ -144,11 +149,13 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   };
   for (const r of inside.shut) meet(ahead(r), { hard: true });
   const low: { piece: Piece; far: number }[] = [];
+  const glass: number[] = [];
   for (const piece of inside.pieces) {
     if (piece.lock && inside.isOpen(piece.lock)) continue;
     const far = ahead(piece);
     if (far === null) continue;
     if (piece.high < TALL) low.push({ piece, far });
+    else if (piece.pane && through) glass.push(far);
     else if (piece.pane) meet(far, { hard: true, glass: true });
     else meet(far, { hard: true, piece });
   }
@@ -164,9 +171,46 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
     const { a, b } = inside.toRoom(walker.x, walker.y);
     meet(roundAhead({ x: a, y: b }, BROAD, from.a, from.b, c, s), { walker });
   }
+  const panes = glass.filter((far) => far < best.far);
+  if (panes.length > 0) best = { ...best, panes };
   const under = low.filter((l) => l.far < best.far).sort((p, q) => q.far - p.far);
   return under.length > 0 ? { ...best, grazed: under.map((l) => l.piece) } : best;
 }
+
+/** Metres that the outside of a building can lie before the shop in it, as the street knows it. */
+const FRONT = 0.8;
+/**
+ * Whether a line from the street goes into a shop (feedback 284 and 285): through a window, whole or broken, through its door,
+ * or through a hole in it. Gives back after how many metres, or null when it ends against a wall. `pieces`: of the whole shop.
+ */
+export function entryOf(
+  unit: Unit,
+  pieces: readonly Piece[],
+  gone: ReadonlySet<string>,
+  { x, y, dir }: Muzzle,
+  reach: number,
+): number | null {
+  const { a, b } = inUnit(unit, x, y);
+  const [mx, my] = [Math.cos(dir), Math.sin(dir)];
+  const [c, s] = [mx * unit.ux + my * unit.uy, my * unit.ux - mx * unit.uy];
+  const still = { dir: 0, vx: 0, vy: 0, spin: 0, mass: 0 };
+  const ahead = ({ a0, a1, b0, b1 }: Rect) => {
+    const box = { x: (a0 + a1) / 2, y: (b0 + b1) / 2, long: a1 - a0, wide: b1 - b0, ...still };
+    return boxAhead(box, a, b, c, s);
+  };
+  const far = ahead({ a0: 0, a1: unit.wide, b0: 0, b1: unit.deep });
+  // Whoever stands in there already is no reason to look in from the street.
+  if (far === null || far === 0 || far > reach) return null;
+  const stops = pieces.some((p) => {
+    if (!p.wall || p.pane || gone.has(p.key)) return false;
+    const wall = ahead(p);
+    return wall !== null && wall < far + FRONT;
+  });
+  return stops ? null : far;
+}
+/** Whether what stopped it on the street is the front of the shop that it goes into there. */
+export const atFront = (stop: Pick<Stop, "far" | "glass">, entry: number): boolean =>
+  stop.far > entry + FRONT || (stop.glass === true && stop.far > entry - FRONT);
 
 /**
  * The first thing on the way of a bullet. `friends`: the other players it can hit. `own`: the car it comes out

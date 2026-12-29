@@ -42,6 +42,7 @@ its own browser memory. See [limitations.md](limitations.md).
 ```
 apps/
   relay/        Node process: WebSocket + health endpoint around relay-core
+  feedback/     Node process: makes GitHub issues of what players send. See feedback.md.
   web/          The site (games.wijma.cloud). Next.js, static export. Mounts games.
 packages/
   protocol/     Wire types, limits, validation, encode/decode. No dependencies.
@@ -49,6 +50,7 @@ packages/
   net/          Client: transports, RoomClient (connect, resume, reconnect, clock).
   game/         defineGame + the session core (lobby, host, replica, driver slot) + the turn-based driver + test harness.
   realtime/     defineRealtimeGame + the real-time driver: tick loop in a worker, snapshots, batches, test table.
+  feedback/     What a feedback report is, for the page and the server. No dependencies.
   react/        Hooks and the default lobby/shell UI, for both kinds of game.
   chip-pusher/  A coin pusher for more than one game: physics in Rust (WebAssembly), drawing, sound. No dependencies.
 games/
@@ -63,7 +65,7 @@ Dependency direction is one way: `protocol` ← `relay-core` ← `net` ← `game
 
 Packages are consumed as TypeScript source (their `exports` point at `src/`).
 There is no build step for packages, so there is nothing to rebuild or get stale
-between an edit and a test run. Only the two apps build.
+between an edit and a test run. Only the apps build.
 
 One exception: the physics of `chip-pusher` are Rust. The compiled file is in git, so only
 whoever changes the physics needs Rust. CI builds it again and fails when the bytes differ

@@ -10,6 +10,7 @@ import {
   elected,
   GOES,
   highlights,
+  isWaiting,
   LENGTHS,
   type Member,
   newRun,
@@ -79,6 +80,43 @@ describe("a day", () => {
     bo.arrived = false;
     step(slow, 161, [ann, bo]);
     expect(slow.phase).toBe("day");
+  });
+
+  test("out of a safehouse its clock waits for the first one who goes out", () => {
+    const [ann, bo] = [member("ann"), member("bo")];
+    const run = newRun(NORMAL, 100, 2);
+    const inside = { inside: true };
+    expect(step(run, 100, [ann, bo], inside)).toBe("dawn");
+    expect(run).toMatchObject({ phase: "day", day: 1, quota: 6250, until: 0 });
+    expect(isWaiting(run)).toBe(true);
+    // However long they shop, nothing of the day is gone.
+    expect(step(run, 100 + DAY * 2, [ann, bo], inside)).toBe("none");
+    expect(run).toMatchObject({ phase: "day", until: 0, line: [], heats: [] });
+    expect(readRun(JSON.parse(JSON.stringify(run)))).toEqual(run);
+    expect(say(run, "ann", true)).toBe(false);
+    // Who comes in now still counts.
+    const cy = member("cy");
+    expect(step(run, 5000, [ann, bo, cy], inside)).toBe("changed");
+    expect(run).toMatchObject({ crew: 3, quota: 7500, until: 0 });
+    bo.out = true;
+    expect(step(run, 5010, [ann, bo, cy], inside)).toBe("changed");
+    expect(run).toMatchObject({ phase: "day", since: 5010, until: 5010 + DAY, quota: 7500 });
+    // Back in does not stop it any more, and later nobody changes the quota.
+    bo.out = false;
+    expect(step(run, 5011, [ann, bo], inside)).toBe("none");
+    expect(run).toMatchObject({ until: 5010 + DAY, crew: 3, quota: 7500 });
+    for (const m of [ann, bo, cy]) brings(run, m, 3000);
+    expect(step(run, 5010 + DAY, [ann, bo, cy], inside)).toBe("changed");
+    expect(run.phase).toBe("night");
+    expect(run.report?.line).toHaveLength(31);
+  });
+
+  test("whose connection is gone does not start it", () => {
+    const [ann, bo] = [member("ann"), member("bo", { here: false, out: true })];
+    const run = newRun(NORMAL, 100, 2);
+    step(run, 100, [ann, bo], { inside: true });
+    expect(step(run, 101, [ann, bo], { inside: true })).toBe("none");
+    expect(isWaiting(run)).toBe(true);
   });
 
   test("lasts as long as the owner picked, today and tomorrow, and on the clock always as many hours", () => {

@@ -450,6 +450,12 @@ export class Patrol {
     Object.assign(o, { w: null, ...OUTSIDE });
     this.seats();
   }
+  /** Number so much of those who still sit in the car is shot in there (feedback 283). */
+  shotAt(seat: number) {
+    const gone = this.officers.filter((o) => !o.w)[seat];
+    this.officers = this.officers.filter((o) => o !== gone);
+    this.seats();
+  }
   /** Who burns with the car, or gets pulled out of it. */
   private seats() {
     if (this.car) this.car.aboard = this.officers.flatMap((o) => (o.w ? [] : [o.look]));

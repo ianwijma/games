@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { cleanCodeInput, parseCode } from "./code";
+import { FeedbackButton } from "./feedback/Dialog";
 import { Button, cardClass, inputClass } from "./ui";
 import { HOME_SCREEN_LINE, STILL_OLD_HELP } from "./worlds";
 
@@ -254,6 +255,9 @@ export function Entry(props: EntryProps) {
             Multiplayer is not available right now.
           </p>
         )}
+      </div>
+      <div className="fb-door">
+        <FeedbackButton />
       </div>
     </div>
   );

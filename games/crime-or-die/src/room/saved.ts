@@ -50,6 +50,8 @@ export interface SavedCash {
   much: number;
   /** The shop it lies in, or 0. */
   shop: number;
+  /** The player who dropped it. A save from before 29 December 2026 does not say. */
+  whose?: string;
 }
 /** A loose car. It stands still: whoever drove it says where it is as soon as they are back. */
 export interface SavedCar {
@@ -204,7 +206,8 @@ export function readWorld(raw: unknown): SavedWorld {
     const much = num(c.much);
     if (much < 0) throw new Error("less than nothing");
     // Some saves say whether it was hot. After a load the police are after nobody, so that means nothing any more.
-    return { ...spot(c), h: num(c.h, HIGH), much, shop: num(c.shop ?? 0, 0xffffffff) };
+    const own = c.whose === undefined ? {} : { whose: text(c.whose, 80) };
+    return { ...spot(c), h: num(c.h, HIGH), much, shop: num(c.shop ?? 0, 0xffffffff), ...own };
   };
   const taken = (v: unknown): [number, number] => {
     const [id, until] = pair(v);

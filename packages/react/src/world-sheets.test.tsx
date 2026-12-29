@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /// <reference types="node" />
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { Closed } from "./Room";
+import { savedWorldText } from "./owner";
+import { Closed, useSavedWorld } from "./Room";
 import { UpdateNoticeView } from "./UpdateNotice";
 import { FencedBar, SaveSheet, WorldSlips } from "./WorldSheets";
 import { ExportBackupButton, type LobbyWorlds, WorldSaveProvider } from "./world-context";
@@ -219,6 +220,54 @@ describe("the owner's offer and what guests see after a move", () => {
     await click(button("Continue in new version"));
     expect(onMove).toHaveBeenCalledTimes(1);
     expect(button("Reload")).toBeTruthy();
+  });
+});
+
+/** The closed screen as a room shows it to its owner, with these worlds on the device. */
+function Away({ list, pickedId }: Pick<LobbyWorlds, "list" | "pickedId">) {
+  const [worlds] = useState({ worlds: { list, pickedId } });
+  const savedWorld = useSavedWorld(worlds, true);
+  return (
+    <Closed reason="bye" why="owner-gone" fixed isOwner savedWorld={savedWorld} onExit={() => {}} />
+  );
+}
+
+describe("the owner was away until the room closed", () => {
+  const entry = { worldId: "w", name: "World of Ann", ended: false };
+  const shown = async (list: () => Promise<unknown>, pickedId: string | null = "w") => {
+    const own = list as LobbyWorlds["list"];
+    await act(async () => root.render(<Away list={own} pickedId={pickedId} />));
+    return host.textContent;
+  };
+
+  test("reads that their world is saved, and where it is", async () => {
+    const text = await shown(async () => [{ ...entry, worldId: "x", name: "Other" }, entry]);
+    expect(text).toContain("The room was closed while you were away.");
+    expect(text).toContain(savedWorldText("World of Ann"));
+    expect(savedWorldText("World of Ann")).toContain("My worlds");
+  });
+
+  test("reads nothing of the kind when it is not on this device, ended, or cannot be read", async () => {
+    const none = [
+      async () => [],
+      async () => [{ ...entry, worldId: "x" }],
+      async () => [{ ...entry, ended: true }],
+      () => Promise.reject(new Error("no database")),
+    ];
+    for (const list of none) {
+      expect(await shown(list)).not.toContain("saved");
+      await act(async () => root.render(null));
+    }
+    expect(await shown(async () => [entry], null)).not.toContain("saved");
+  });
+
+  test("a guest reads nothing about saves", async () => {
+    await act(async () =>
+      root.render(
+        <Closed reason="bye" why="owner-gone" fixed savedWorld="World of Ann" onExit={() => {}} />,
+      ),
+    );
+    expect(host.textContent).not.toContain("World of Ann");
   });
 });
 

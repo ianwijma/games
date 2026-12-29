@@ -248,9 +248,31 @@ Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, 
 - **Through a broken one** you walk and shoot. So a shop on the street has a second way in.
 - **Everybody sees it**, also who joins later. It is in the save, and nothing repairs it yet.
 - **The people in the shop** run away from it. They never use the hole themselves.
-- **From the street** a bullet breaks the window, but does not hit who is in the shop. Once somebody drove into it, it does.
+- **From the street** you aim a gun through a window or an open door, and the shop opens up as long as you do (feedback 284 and
+  285): you see who is in there, and the line of your aim goes on inside. The bullet breaks the glass, flies on and hits them. It
+  works the same with a mouse, a thumb and a controller, on foot and out of a car, up to 34 metres away. Never into a safehouse,
+  and not through a wall. A friend in there is not hit (proposed, question 246).
 - **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
 - The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
+
+An explosion on the street does more (feedback 273 to 275):
+
+| What               | A car at the kerb                          | A tanker                                    |
+| ------------------ | ------------------------------------------ | ------------------------------------------- |
+| Windows break      | Within 6 metres                            | Within 24 metres                            |
+| The glass flies in | 2 to 3 metres                              | Up to 12 metres                             |
+| Who stands there   | Dies right behind it, and is cut behind it | Dies within some 5 metres, is cut behind it |
+| Fire in the shop   | Within 5 metres, 2 out of 5 times          | Within 20 metres, about half of the times   |
+
+- **All of it counts for whoever caused it**, also when they stand a street away, and never for a friend who stands closer.
+- **One amount:** everything that one explosion after the other does is paid at once, when it is over. So the tenth person pays
+  as much as the first one. See [what damage pays](day.md#what-damage-pays).
+- **The glass stays** on the floor of the shop, and so does who lies there, for who comes in later.
+- **Players** in the shop are cut too: half as much, and never more than 60 of 100. With friendly fire off only by a car that
+  explodes.
+- **A wreck or a tree** that burns within 3 metres of a broken window can light that shop as well, but that takes a while.
+- **How it works:** `play/shards.ts`, only on the owner's device. When no page has that shop ready, everybody in it stands where
+  who comes in first would find them.
 
 ## People hit back, as built
 
@@ -308,6 +330,13 @@ decides, with the same odds as on foot. The code is `play/drivers.ts`.
 - **Everybody still gets out** of a car that burns, lies on its roof, has a flat tyre or is nearly a wreck, and out of
   buses, coaches, tractors and motorbikes. The police, medics and firefighters have rules of their own.
 - **At most ten** drive off at the same time. After that they get out, as before.
+- **A bullet through the spot where somebody sits** kills them, and they fall out beside the car, or off the motorbike (feedback 283).
+  Without a driver it rolls on into whatever is there, and it is yours without pulling anybody out. The others in it get out
+  and run.
+  - Every bullet follows its own line: through the bonnet or the boot it hits nobody, and from the right it hits who sits beside the
+    driver first. A shotgun can hit two at once. The seats are in `play/seats.ts`.
+  - It pays and counts as somebody on the street does. Officers in their car too, and that is as bad as on foot.
+  - Not in a tank, a tram or a boat, and not a friend: they lose health with their car as before (proposed, question 247).
 
 ## Weapons inside, as built
 

@@ -1349,6 +1349,9 @@ export class World extends Indoors implements Guest {
     line?.act();
     return line !== null || this.getIn() || this.workCrane() || this.play();
   }
+  protected get barrel() {
+    return this.fight.barrel;
+  }
   protected get self(): this {
     return this;
   }

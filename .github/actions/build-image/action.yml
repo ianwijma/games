@@ -1,13 +1,13 @@
 name: Build image
 description: >-
-  Build one of the repo's images (games-relay or games-web) from the checked-out source and push
+  Build one of the repo's images (games-relay, games-web or games-feedback) from the checked-out source and push
   it to ghcr.io/ianwijma. Used by images.yml (develop), preview.yml (pull request previews) and
   release.yml (releases).
   The caller checks out the commit to build first.
 
 inputs:
   image:
-    description: games-relay or games-web
+    description: games-relay, games-web or games-feedback
     required: true
   sha:
     description: Full commit SHA being built (the checked-out commit). Goes in the image labels.
@@ -81,6 +81,10 @@ runs:
             build_args="NEXT_PUBLIC_RELAY_URL=$RELAY_URL"
             # One build arg per line.
             if [ -n "$SITE_VERSION" ]; then build_args="$build_args"$'\n'"SITE_VERSION=$SITE_VERSION"; fi ;;
+          games-feedback)
+            dockerfile=apps/feedback/Dockerfile
+            description="Takes feedback from the games and makes GitHub issues of it"
+            build_args="" ;;
           *) echo "::error::unknown image $IMAGE"; exit 1 ;;
         esac
         {

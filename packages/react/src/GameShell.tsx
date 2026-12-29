@@ -17,6 +17,7 @@ import { parseCode } from "./code";
 import { deviceMeta } from "./device";
 import { downloadFile, sharedSaveStore } from "./download";
 import { Entry, type EntryWorlds, OLD_BROWSER_TEXT } from "./Entry";
+import { FeedbackProvider, useFeedbackRoom } from "./feedback/context";
 import { createLeaver, finishLeave, isLeaving, seatKey } from "./leave";
 import { type LobbySave, watchLobbySave } from "./lobby-save";
 import {
@@ -106,6 +107,8 @@ export interface GameShellProps {
   siteVersion?: string | undefined;
   /** Tests: the save store to use (default: the page's own, IndexedDB `games-saves`). */
   saveStore?: SaveStore | undefined;
+  /** The address of the feedback server (docs/feedback.md). Without it nothing asks for feedback. */
+  feedbackUrl?: string | null | undefined;
 }
 
 /** The room this browser was last in, per game, so the game page leads back to it without the link. */
@@ -137,7 +140,20 @@ const storedName = () => {
   }
 };
 
-export function GameShell({
+export function GameShell({ feedbackUrl = null, ...props }: GameShellProps) {
+  const { title, definition } = props.game;
+  return (
+    <FeedbackProvider
+      url={feedbackUrl}
+      game={{ id: definition.id, title }}
+      version={props.siteVersion ?? "dev"}
+    >
+      <Shell {...props} />
+    </FeedbackProvider>
+  );
+}
+
+function Shell({
   game,
   relayUrl,
   initialCode,
@@ -728,6 +744,18 @@ function Active({
     [],
   );
   const onMoveOffer = useCallback(() => void actionRef.current.move().catch(() => {}), []);
+  useFeedbackRoom({
+    room: () => {
+      const snap = session?.getSnapshot();
+      if (!snap?.phase) return null;
+      const { isOwner, players, phase } = snap;
+      return { owner: isOwner, players: players.length, phase, online: run.op.kind !== "local" };
+    },
+    save: async () => {
+      const file = await worldRef.current?.backupNow();
+      return file ? new Blob([new Uint8Array(file.bytes)], { type: file.mime }) : null;
+    },
+  });
 
   if (leaving && leaver.current) {
     const retry = () => {
