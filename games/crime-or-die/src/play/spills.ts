@@ -45,12 +45,14 @@ const [CHARS, BURNS, SWEATS, ROASTS] = [15, 16, 5, 14] as const;
 const [HOLDS, LONGER] = [9, 14] as const;
 /** Seconds until the last of its fires burns, and that each needs to come up. */
 const [ALL_LIT, COMES] = [17, 3] as const;
+/** Metres from the side of a ship that explodes at which nobody has to worry much any more. */
+const FAR_ENOUGH = 38;
 /** Seconds that a container floats before it goes under. */
 const FLOATS_FOR = 420;
 /** What is in one, when it is not cash: something to shoot with. */
 const ARMS_IN_IT: readonly Find[] = ["smg", "rocket", "grenade", "rifle", "launcher", "shotgun"];
 /** How often that is, and the least and the most dollars in all the others. */
-const [ARMED, LEAST, MOST] = [0.4, 300, 800] as const;
+const [ARMED, LEAST, MOST] = [0.4, 200, 500] as const;
 /** So wanted is whoever lost it (question 276). */
 const HEAT = 4;
 
@@ -112,6 +114,15 @@ export class Spills {
     // On a bridge nobody feels it.
     if (h > 1.5 || !this.oil.fireAt(x, y)) return 0;
     return inBoat ? SWEATS : BURNS;
+  }
+  /** Somebody is on a ship that explodes in a moment, or too close to it: which part of the time is left, from 1 to 0. */
+  danger({ hero, away }: Pick<Guest, "hero" | "away">): { left: number; aboard: boolean } | null {
+    if (away) return null;
+    const { x, y } = hero;
+    const ship = this.town.loose.find((c) => isDoomed(c) && inBox(c, x, y, FAR_ENOUGH));
+    if (!ship) return null;
+    const aboard = carOf(hero) === ship || this.town.ships.under(x, y, hero.h) !== null;
+    return { left: max(0, 1 - this.burnsFor(ship) / JUMPS), aboard };
   }
   /** The container beside the boat that somebody sits in. */
   beside(who: Guest): Loose | null {

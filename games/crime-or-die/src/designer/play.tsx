@@ -430,7 +430,8 @@ export function Play({
       // In a station their own page knows who holds on to them.
       const grip = Math.max(law.grip, grab);
       const by = own ? (isBoat(own) ? "sails" : "drives") : hero.swims ? "swims" : "walks";
-      return { ...law, grip, by, lost, arrested, edge, news, guards };
+      const ship = town.spills.danger(world);
+      return { ...law, grip, by, lost, arrested, edge, news, guards, ship };
     };
     const timer = setInterval(() => {
       const { rides, swims } = world.hero;

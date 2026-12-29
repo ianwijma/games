@@ -21,17 +21,39 @@ it sails, and take the wheel. The job on top of it is [Ship Happens](jobs.md#shi
 | **Take the wheel**    | At the door of the tower, on the yellow mat. One at a time. The others go on walking about              |
 | **Steer**             | It answers after seconds, turns a quarter in half a minute, and does 27 km/h at most                    |
 | **Let go**            | You stand on the mat again. Without anybody at the wheel it glides on, slower and slower                |
-| **Run into the land** | The shore stops the whole length of it. A bump costs a ship nothing, but a small boat before it is gone |
+| **Run into the land** | The shore stops the whole length of it. A hard bump makes a hole in it. A small boat before it is lost. |
 
 - **Nobody steals it from you:** as long as somebody has the wheel, nobody else can take it.
 - **When nobody is close any more,** a ship that still keeps its course goes on with its round. One that you steered away and left
   is on its round again too.
 - **After a reload of the owner's page** all ships are on their round. Who stood on one swims beside it.
 
+## How one is lost (rows 483 to 486)
+
+Feedback 316 to 318. Nothing sinks one at once: it always goes in this order.
+
+| Step               | What happens                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| 1. **Holes**       | An explosion right beside it, or a hard bump. About six rockets, and it leaks. Holes alone never sink it        |
+| 2. **Oil**         | It runs out at the stern: a trail while it sails, a puddle that grows when it lies still. It stays four minutes |
+| 3. **Fire**        | A bottle, a flamethrower, any explosion or a burning boat lights it. It runs over the oil at 40 km/h            |
+| 4. **25 seconds**  | The ship burns, its railing is gone, and its horn sounds seven short blasts and a long one: jump off, anywhere  |
+| 5. **Five blasts** | Back, middle, middle, front, and then the big one. Whoever still has the wheel does not get through that        |
+| 6. **Two halves**  | They go down in about 50 seconds, the broken ends first. Nobody can stand on them                               |
+| 7. **Sea of fire** | The oil that was left burns for three to five minutes. About ten containers float in it                         |
+
+- **The fire hurts everybody,** whoever lit it: friends too, whatever the rule about friendly fire says, the police, and every boat in
+  it. A boat has about six seconds to get out. A wooden pier in it falls apart, one piece after the other.
+- **A container** opens from a boat beside it: cash, or something to shoot with. After seven minutes it goes under. What all of it
+  pays, and how angry the police are, is question 276.
+- **The camera** goes out close to a ship that burns, so you see all of it.
+- **In [Ship Happens](jobs.md#ship-happens)** the job is over at the first blast. What was brought to the quay by then counts.
+- **Later** there is a ship on that round again, once nobody is within 430 metres.
+
 ## Not there yet
 
 - **A crew.** Only the ship of the job has guards on board. On all others there is nobody.
-- **Containers that open.** In the job they go one by one, and cost or pay something.
+- **Containers that open** on deck. Only those that float do, after the ship is lost.
 - **Going into the tower.** It has a door, and no inside.
 - **Other ships** you can walk on, such as the ferry and the tanker.
 - **The police at sea:** see [boats.md](boats.md).
@@ -49,3 +71,10 @@ it sails, and take the wheel. The job on top of it is [Ship Happens](jobs.md#shi
 - **Who goes along:** whoever plays does that on their own page (`World.carried`). Everybody else, bags and blood are moved by
   `Ships.drags`.
 - A name such as `back:field:...` in the list of what is gone says that something is not gone any more.
+- **A ship that is lost:** `play/shipwreck.ts` has the numbers, `play/oil.ts` the patches and how fire goes from one to the next, and
+  `play/spills.ts` what all of that does to the town. Only the owner's device decides. How far a wreck is goes in `Loose.sunk`, as for
+  every boat, and every page counts that by itself.
+- **On the wire** a patch comes when something about it is new, and again every three seconds. A page lets it grow and burn by itself,
+  and forgets it after nine seconds without a word. A container that floats is a loose one that lies lower than any street
+  (`bobs`).
+- **On the screen** `draw/ship.ts` draws one half by cutting every box where the ship breaks, between two rows of containers.

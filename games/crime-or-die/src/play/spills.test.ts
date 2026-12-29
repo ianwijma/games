@@ -138,13 +138,20 @@ describe("a container ship that is lost", () => {
     };
     run(3, lasts);
     expect(lights()).toBe(true);
+    expect(town.spills.danger(world)).toBeNull();
     run(4, lasts);
     expect(isDoomed(car)).toBe(true);
+    // One of the rockets can have thrown them off.
+    stands(HELM.a + 2, 0);
+    const warned = town.spills.danger(world);
+    expect(warned?.aboard).toBe(true);
+    expect(warned?.left ?? 1).toBeLessThan(0.98);
     // Over the side, where a railing was.
     stands(-20, SHIP.wide / 2 - 0.8);
     const before = town.stands.floating.length;
     run(2.5, lasts, { push: 1, toward: car.dir + Math.PI / 2 });
     expect(hero.swims).toBe(true);
+    expect(town.spills.danger(world)?.aboard).toBe(false);
     expect(before).toBeGreaterThan(10);
     // Back up there, until it is over.
     stands(HELM.a + 3, 3);
@@ -239,8 +246,8 @@ describe("what floats after that", () => {
       expect(world.found?.times).toBe(found + 1);
       if (world.score > before) {
         cash++;
-        expect(world.score - before).toBeGreaterThanOrEqual(300);
-        expect(world.score - before).toBeLessThanOrEqual(800);
+        expect(world.score - before).toBeGreaterThanOrEqual(200);
+        expect(world.score - before).toBeLessThanOrEqual(500);
       } else arms++;
       run(0.3);
     }
