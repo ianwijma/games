@@ -2,6 +2,7 @@
 
 use chip_pusher::machine::*;
 use chip_pusher::math::*;
+use chip_pusher::parts::Kit;
 use chip_pusher::world::*;
 
 pub struct Rig(pub World);
@@ -48,9 +49,16 @@ impl Rig {
     }
 }
 
-/// The machine of the checks: another number is another table.
+/// The machine of most checks has no parts, except for a tray: another number is another table.
 pub fn machine(seed: u32, size: f32, tray: bool) -> Machine {
-    let mut m = Machine::new(Machine::FULL, size, tray);
+    fitted(seed, size, &Kit { tray, ..Kit::default() })
+}
+/// Every part at once, as the coin pusher game has it.
+pub fn full() -> Kit {
+    Kit { tray: true, pins: 5, dispensers: [true; 2], prizes: vec![] }
+}
+pub fn fitted(seed: u32, size: f32, kit: &Kit) -> Machine {
+    let mut m = Machine::new(Machine::FULL, size, kit);
     m.build = Build::Bricks;
     m.rng = Rng(0x1234_5678 ^ seed.wrapping_mul(7919));
     m

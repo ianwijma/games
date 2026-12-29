@@ -1,8 +1,9 @@
 import type { Facts } from "../engine";
-import { type Pieces, PLACE } from "../motion";
+import { grown, type Pieces, PLACE, type Places } from "../motion";
 import { type Camera, fitCamera, type Screen, sunMatrix } from "./camera";
-import { type Look, light, type Part, type Point } from "./look";
-import { cardFaces, chipFaces, finish, painted } from "./pictures";
+import { type FlatLook, LAMPS, type Look, light, type Part, type Point, turned } from "./look";
+import { chipFaces, finish, flatFaces, painted } from "./pictures";
+import { allPiles, PACK } from "./piles";
 import {
   PART_FRAGMENT,
   PART_VERTEX,
@@ -16,15 +17,14 @@ import {
 } from "./shaders";
 import { boxShape, cardShape, chipShape, PIECE, type Shape } from "./shapes";
 
-/** Everything that is somewhere else in every picture. `Motion.between` gives the first three. */
-export interface Scene {
-  chips: Pieces;
-  cards: Pieces;
-  shelfZ: number;
+/** Everything that is different in every picture. `Motion.between` gives the places. */
+export interface Scene extends Places {
   /** Where the slot stands. */
   slotX?: number;
   /** The tag of the chip that waits in the slot. */
   next?: number | null;
+  /** How much every lamp is on, from 0 to 1. The place in the list is its number. */
+  lamps?: readonly number[];
 }
 
 export interface Drawer {
@@ -42,11 +42,8 @@ export interface Drawer {
   dispose(): void;
 }
 
-/** Chips leave the slot here (`Machine::drop`). */
-export const SLOT = { y: 11, fromBack: 3 };
-
 const SHADE = 2048;
-const KINDS = { plain: 0, felt: 1, wood: 2, metal: 3 } as const;
+const KINDS = { plain: 0, felt: 1, wood: 2, metal: 3, lamp: 4 } as const;
 const MOVES = { shelf: 1, slot: 2 } as const;
 const GRAIN = { x: 0, y: 1, z: 2 } as const;
 
@@ -87,7 +84,7 @@ export function createDrawer(canvas: HTMLCanvasElement, look: Look, facts: Facts
     },
     repaint: (name) => kit.repaint(name),
     repaintPieces: () => kit.repaintPieces(),
-    slotUnder: (x, y) => camera.across(x, y, facts.back + SLOT.fromBack),
+    slotUnder: (x, y) => camera.across(x, y, facts.slot.z),
     onScreen: (point) => camera.onScreen(point),
     dispose() {
       canvas.removeEventListener("webglcontextlost", lost);
@@ -176,7 +173,7 @@ function many(gl: Gl, shape: Shape) {
 function machine(gl: Gl, parts: readonly Part[]) {
   const vertices: number[] = [];
   const indices: number[] = [];
-  for (const { from, to, round = 0.1, material, moves } of parts) {
+  for (const { from, to, round = 0.1, material, moves, turn } of parts) {
     const colour = light(material.colour);
     const dark = material.dark
       ? light(material.dark)
@@ -184,13 +181,19 @@ function machine(gl: Gl, parts: readonly Part[]) {
     const stuff = [
       KINDS[material.kind],
       moves ? MOVES[moves] : 0,
-      GRAIN[material.along ?? "x"],
+      material.kind === "lamp" ? (material.lamp ?? 0) : GRAIN[material.along ?? "x"],
     ] as const;
-    indices.push(
-      ...boxShape(from, to, round, vertices.length / 15, (at, normal) =>
-        vertices.push(...at, ...normal, ...stuff, ...colour, ...dark),
+    // One by one: a machine has more triangles than fit in one call.
+    const triangles = boxShape(from, to, round, vertices.length / 15, (at, normal) =>
+      vertices.push(
+        ...(turn ? turned(at, turn) : at),
+        ...(turn ? turned(normal, turn, true) : normal),
+        ...stuff,
+        ...colour,
+        ...dark,
       ),
     );
+    for (const i of triangles) indices.push(i);
   }
   const array = gl.createVertexArray();
   gl.bindVertexArray(array);
@@ -215,16 +218,48 @@ function build(gl: Gl, look: Look, facts: Facts) {
   const sign = program(gl, SIGN_VERTEX, SIGN_FRAGMENT);
   const pixel = look.pixels ? program(gl, PIXEL_VERTEX, PIXEL_FRAGMENT) : null;
   const chips = many(gl, chipShape(facts.chip));
-  const cards = many(gl, cardShape(facts.card));
   const box = machine(gl, look.parts(facts));
   const nothing = gl.createVertexArray();
 
+  // ---- the cards, and every kind of prize: the same thing in another size
+  const piles = allPiles(facts, (at) => (look.pile ? look.pile(at.side) : PACK));
+  const flat = (its: FlatLook, size: Facts["card"], pile = new Float32Array(0)) => {
+    const shape = many(gl, cardShape(size, its.corner));
+    let faces = flatFaces(gl, its, size);
+    let data: Float32Array = new Float32Array(0);
+    return {
+      its,
+      shape,
+      /** Those on the table, and those that wait in a dispenser. */
+      set(on: Pieces | undefined) {
+        const count = (on?.count ?? 0) * PLACE;
+        data = grown(data, count + pile.length);
+        if (on) data.set(on.data.subarray(0, count));
+        data.set(pile, count);
+        const all = (count + pile.length) / PLACE;
+        faces.seat(data, all, PLACE);
+        shape.set(data, all);
+      },
+      get texture() {
+        return faces.texture;
+      },
+      repaint() {
+        gl.deleteTexture(faces.texture);
+        faces = flatFaces(gl, its, size);
+      },
+    };
+  };
+  const flats = [
+    flat(look.card, facts.card, piles.get("card")),
+    ...facts.prizes.map((size, i) => {
+      const its = look.prizes?.[i];
+      if (!its) throw new Error(`Nobody says how prize ${i} looks`);
+      return flat(its, size, piles.get(i));
+    }),
+  ];
+
   // ---- faces
-  const faces = () => ({
-    chips: chipFaces(gl, look.chips),
-    cards: cardFaces(gl, look.cardBack, look.card, look.cardEdge),
-  });
-  let face = faces();
+  let chipFace = chipFaces(gl, look.chips);
 
   // ---- signs
   const signs = new Map(
@@ -258,8 +293,8 @@ function build(gl: Gl, look: Look, facts: Facts) {
   const from = light(look.light.sun).map((c) => c * look.light.strength);
   const sun = sunMatrix(
     look.light.from,
-    [-facts.halfWidth - 5, low, facts.back - 3],
-    [facts.halfWidth + 5, 14, far],
+    [-facts.halfWidth - 5, low, Math.min(facts.back, facts.slot.z) - 3],
+    [facts.halfWidth + 5, facts.slot.y + 3, far],
   );
   const l = Math.hypot(...look.light.from);
   const way = look.light.from.map((v) => v / l);
@@ -325,29 +360,26 @@ function build(gl: Gl, look: Look, facts: Facts) {
     gl.bindTexture(target, texture);
   };
   /** The pieces with the numbers of their pictures, and the chip in the slot. */
-  let chipData = new Float32Array(0);
-  let cardData = new Float32Array(0);
-  const load = ({ chips: c, cards: k, slotX = 0, next }: Scene) => {
-    const size = (c.count + 1) * PLACE;
-    if (chipData.length < size) chipData = new Float32Array(size * 2);
+  let chipData: Float32Array = new Float32Array(0);
+  const load = ({ chips: c, cards, prizes, slotX = 0, next }: Scene) => {
+    chipData = grown(chipData, (c.count + 1) * PLACE);
     chipData.set(c.data.subarray(0, c.count * PLACE));
     let count = c.count;
     if (next !== undefined && next !== null) {
-      // It stands on its edge, with its face to the player.
-      const [s, co] = [Math.sin(Math.PI / 4), Math.cos(Math.PI / 4)];
-      chipData.set([slotX, SLOT.y, facts.back + SLOT.fromBack, s, 0, 0, co, next], count * PLACE);
+      // It stands on its edge, with its face to the player, and leans back as far as it will fall.
+      const { y, z, lean } = facts.slot;
+      const half = Math.PI / 4 - lean / 2;
+      chipData.set([slotX, y, z, Math.sin(half), 0, 0, Math.cos(half), next], count * PLACE);
       count++;
     }
     const [last, chipOf] = [look.chips.length - 1, look.chipOf ?? ((tag: number) => tag)];
     for (let i = 7; i < count * PLACE; i += PLACE) {
       chipData[i] = Math.min(chipOf(chipData[i] as number), last);
     }
-    if (cardData.length < k.count * PLACE) cardData = new Float32Array(k.count * PLACE * 2);
-    cardData.set(k.data.subarray(0, k.count * PLACE));
-    face.cards.seat(cardData, k.count, PLACE);
     chips.set(chipData, count);
-    cards.set(cardData, k.count);
+    for (const [i, kind] of flats.entries()) kind.set(i === 0 ? cards : prizes[i - 1]);
   };
+  const lamps = new Float32Array(LAMPS);
   const room = light(look.room).map((c) => c ** (1 / 2.2)) as [number, number, number];
 
   return {
@@ -358,9 +390,9 @@ function build(gl: Gl, look: Look, facts: Facts) {
     },
     repaint: paintSign,
     repaintPieces() {
-      gl.deleteTexture(face.chips);
-      gl.deleteTexture(face.cards.texture);
-      face = faces();
+      gl.deleteTexture(chipFace);
+      chipFace = chipFaces(gl, look.chips);
+      for (const kind of flats) kind.repaint();
     },
     draw(scene: Scene, camera: Camera) {
       const moves = [...[0, 0, 0], ...[0, 0, scene.shelfZ], ...[scene.slotX ?? 0, 0, 0]];
@@ -383,7 +415,7 @@ function build(gl: Gl, look: Look, facts: Facts) {
       pieceShade.use();
       gl.uniformMatrix4fv(pieceShade.at("uCamera"), false, sun);
       chips.draw();
-      cards.draw();
+      for (const { shape } of flats) shape.draw();
       gl.disable(gl.POLYGON_OFFSET_FILL);
 
       // And the player?
@@ -395,17 +427,21 @@ function build(gl: Gl, look: Look, facts: Facts) {
       seat(0, gl.TEXTURE_2D, shade);
       sunny(part, camera);
       gl.uniform3fv(part.at("uMoves"), moves);
+      for (let i = 0; i < LAMPS; i++) lamps[i] = scene.lamps?.[i] ?? 0;
+      gl.uniform1fv(part.at("uLamps"), lamps);
       box();
       sunny(piece, camera);
       gl.uniform1i(piece.at("uPictures"), 1);
-      seat(1, gl.TEXTURE_2D_ARRAY, face.chips);
+      seat(1, gl.TEXTURE_2D_ARRAY, chipFace);
       gl.uniform1f(piece.at("uBack"), -1);
       gl.uniform4f(piece.at("uEdge"), 0, 0, 0, 0);
       chips.draw();
-      seat(1, gl.TEXTURE_2D_ARRAY, face.cards.texture);
       gl.uniform1f(piece.at("uBack"), 0);
-      gl.uniform4f(piece.at("uEdge"), ...light(look.cardEdge), 1);
-      cards.draw();
+      for (const { its, shape, texture } of flats) {
+        seat(1, gl.TEXTURE_2D_ARRAY, texture);
+        gl.uniform4f(piece.at("uEdge"), ...light(its.edge), 1);
+        shape.draw();
+      }
 
       if (signs.size > 0) {
         sunny(sign, camera);
@@ -417,13 +453,15 @@ function build(gl: Gl, look: Look, facts: Facts) {
         gl.bindVertexArray(nothing);
         for (const { it, texture } of signs.values()) {
           const move = it.moves ? MOVES[it.moves] * 3 : 0;
-          const [x, y, z] = it.at;
+          const { turn } = it;
+          const way = (p: Point) => (turn ? turned(p, turn, true) : p);
+          const [x, y, z] = turn ? turned(it.at, turn) : it.at;
           const m = (i: number) => moves[move + i] as number;
           gl.uniform3f(sign.at("uMiddle"), x + m(0), y + m(1), z + m(2));
-          gl.uniform3f(sign.at("uRight"), it.width, 0, 0);
+          gl.uniform3f(sign.at("uRight"), ...way([it.width, 0, 0]));
           const up = it.faces === "up";
-          gl.uniform3f(sign.at("uDown"), 0, up ? 0 : -it.height, up ? it.height : 0);
-          gl.uniform3f(sign.at("uFaces"), 0, up ? 1 : 0, up ? 0 : 1);
+          gl.uniform3f(sign.at("uDown"), ...way(up ? [0, 0, it.height] : [0, -it.height, 0]));
+          gl.uniform3f(sign.at("uFaces"), ...way(up ? [0, 1, 0] : [0, 0, 1]));
           seat(1, gl.TEXTURE_2D, texture);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }

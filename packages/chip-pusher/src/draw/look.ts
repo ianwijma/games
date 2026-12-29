@@ -1,4 +1,4 @@
-import type { Facts } from "../engine";
+import type { Facts, Side } from "../engine";
 
 /** x (to the right), y (up), z (to the player), in centimetres. */
 export type Point = readonly [number, number, number];
@@ -7,23 +7,60 @@ export type Colour = `#${string}`;
 
 /** What a part is made of. */
 export interface Material {
-  kind: "plain" | "felt" | "wood" | "metal";
+  /** A lamp has its `colour` when it is on, and `dark` when it is off. */
+  kind: "plain" | "felt" | "wood" | "metal" | "lamp";
   colour: Colour;
   /** The dark of the grain, of the cloth or of the shine. Default: a darker `colour`. */
   dark?: Colour;
   /** Wood: which way the grain runs. Default: over the width. */
   along?: "x" | "y" | "z";
+  /** A lamp: its number in `Scene.lamps`, below `LAMPS`. Two lamps may share one. */
+  lamp?: number;
+}
+
+/** A machine has at most this many lamps that go on and off by themselves. */
+export const LAMPS = 64;
+
+/** A box that does not stand straight: make it upright, and it is turned around this line. */
+export interface Turn {
+  /** Any point of the line. */
+  at: Point;
+  /** `back`: around a line over the width, the top goes to the back, as a pin board leans. */
+  back?: number;
+  /** `left`: around a line to the player, the top goes to the left, as the right slide of a dispenser. */
+  left?: number;
 }
 
 /** A box of the machine, with round edges. It is only a picture: the physics know the table alone. */
 export interface Part {
   from: Point;
   to: Point;
-  /** How round its edges are. */
+  /** How round its edges are. As round as it is thick, it is a rod or a ball. */
   round?: number;
   material: Material;
   /** What takes it along: the shelf (then `from` and `to` are for a shelf at z = 0) or the slot. */
   moves?: "shelf" | "slot";
+  turn?: Turn;
+}
+
+/** How a flat piece looks: a card or a prize. Paints in millimetres, with the middle at 0, 0. */
+export interface FlatLook {
+  /** The face of the one with this tag. Only asked for when such a one comes in sight. */
+  face(tag: number): Paint;
+  back: Paint;
+  /** The colour of its side, and of what `face` and `back` leave empty. */
+  edge: Colour;
+  /** How round its corners are, in centimetres. Default 0.32, as a card. */
+  corner?: number;
+}
+
+/** What lies in a dispenser and waits: the lowest one goes first, so it never gets less. */
+export interface PileLook {
+  kind: "card" | number;
+  count: number;
+  /** The face that they all have. */
+  tag?: number;
+  faceDown?: boolean;
 }
 
 /** Paints on a canvas with its middle at 0, 0. */
@@ -40,6 +77,7 @@ export interface Sign {
   /** Dots per centimetre. Default 24. */
   sharp?: number;
   moves?: "shelf" | "slot";
+  turn?: Turn;
   /** Paints in centimetres, on nothing. `drawer.repaint(name)` calls it again. */
   paint: Paint;
 }
@@ -51,13 +89,12 @@ export interface Look {
   chips: readonly Paint[];
   /** Which of those a tag has. Default: the tag is its number in the list. */
   chipOf?(tag: number): number;
-  /**
-   * The face of the card with this tag. Paints in millimetres on 63 by 88, on a card of `cardEdge`.
-   * Only asked for when such a card comes in sight.
-   */
-  card(tag: number): Paint;
-  cardBack: Paint;
-  cardEdge: Colour;
+  /** 63 by 88 millimetres. */
+  card: FlatLook;
+  /** One for every prize of the kit, in the same order. */
+  prizes?: readonly FlatLook[];
+  /** What lies in the dispensers. Default: a pack of cards, face down. */
+  pile?(side: Side): PileLook | null;
   /** Behind the machine. */
   room: Colour;
   light: {
@@ -91,6 +128,15 @@ export interface Look {
     /** Dark lines around everything. */
     line?: Colour;
   };
+}
+
+/** Where a point of an upright box is after its turn. `way`: it is a direction, not a point. */
+export function turned([x, y, z]: Point, { at, back = 0, left = 0 }: Turn, way = false): Point {
+  const [ox, oy, oz] = way ? [0, 0, 0] : at;
+  const [dx, dy, dz] = [x - ox, y - oy, z - oz];
+  const [sb, cb, sl, cl] = [Math.sin(back), Math.cos(back), Math.sin(left), Math.cos(left)];
+  const [ry, rz] = [dy * cb + dz * sb, dz * cb - dy * sb];
+  return [ox + dx * cl - ry * sl, oy + ry * cl + dx * sl, oz + rz];
 }
 
 /** A colour as three numbers from 0 to 1, as light and not as a screen has it. */

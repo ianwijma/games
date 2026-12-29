@@ -4,15 +4,26 @@
 //! is what presses on what: the engine finds that again in the first pictures, and `check saves`
 //! says how far a chip moves by that.
 //!
+//! Also not saved are the parts of the machine: the game says which ones it has when it loads. So a
+//! machine can get a new part, and the games that people have going on just go on.
+//!
 //! Whoever changes this gives `VERSION` the next number. A table of another version does not load.
 
 use std::collections::VecDeque;
 
 use crate::machine::*;
 use crate::math::*;
+use crate::parts::Kit;
 use crate::world::Steps;
 
 const VERSION: u8 = 1;
+// The first byte of a piece. Its two lowest bits say where it is: on the table, in the tray, at the
+// side, or led by a part. Then these, and which prize it is plus one (0 is a card).
+const FLAT: u8 = 4;
+const FALLS: u8 = 8;
+const SLIDES: u8 = 128;
+/// More prizes than this do not fit in there.
+pub const MOST_PRIZES: usize = 7;
 /// More pieces than this is not a table of ours.
 const MOST: usize = 12_000;
 /// Steps in a centimetre: a place is right to 0.006 mm.
@@ -104,13 +115,13 @@ impl Machine {
     /// A new table that is already in balance: about 600 chips and 3 cards. The tags go to the pieces
     /// one by one, and start again when there are too few. Half of the seeds give it mirrored, and
     /// after a few chips no two are alike.
-    pub fn played(steps: Steps, seed: u32, chips: &[u16], cards: &[u16], tray: bool) -> Machine {
-        let from = Machine::load(PLAYED, steps).expect("the table was made with this version");
-        Machine::anew(&from, steps, seed, chips, cards, tray)
+    pub fn played(steps: Steps, kit: &Kit, seed: u32, chips: &[u16], cards: &[u16]) -> Machine {
+        let from = Machine::load(PLAYED, steps, &Kit::default()).expect("the table was made with this version");
+        Machine::anew(&from, steps, kit, seed, chips, cards)
     }
     /// What lies on this table as a new one, with other tags.
-    pub fn anew(from: &Machine, steps: Steps, seed: u32, chips: &[u16], cards: &[u16], tray: bool) -> Machine {
-        let mut m = Machine::new(steps, from.size, tray);
+    pub fn anew(from: &Machine, steps: Steps, kit: &Kit, seed: u32, chips: &[u16], cards: &[u16]) -> Machine {
+        let mut m = Machine::new(steps, from.size, kit);
         m.rng = Rng::seeded(seed);
         m.tick = from.tick;
         m.shelf_z = from.shelf_z;
@@ -130,7 +141,7 @@ impl Machine {
                 p.x = -p.x;
                 q = Quat { y: -q.y, z: -q.z, ..q };
             }
-            if piece.card {
+            if piece.kind == A_CARD {
                 m.card(p, q, tag(cards, &mut card));
             } else {
                 m.chip(p, q, tag(chips, &mut chip));
@@ -141,8 +152,8 @@ impl Machine {
 
     pub fn save(&self) -> Vec<u8> {
         // The tray last, the oldest first, so that order comes back as well.
-        let loose = (0..self.pieces.len()).filter(|i| matches!(self.pieces[*i].place, Place::Table | Place::Side));
-        let tray = self.tray.iter().flatten().map(|i| *i as usize);
+        let loose = (0..self.pieces.len()).filter(|i| !matches!(self.pieces[*i].place, Place::Tray | Place::Empty));
+        let tray = self.tray.iter().flat_map(|t| &t.on).map(|i| *i as usize);
         let all: Vec<usize> = loose.chain(tray).collect();
         let mut pen = Pen(Vec::with_capacity(32 + all.len() * 16));
         pen.u8(VERSION);
@@ -158,12 +169,14 @@ impl Machine {
             let (piece, body) = (&self.pieces[i], &self.world.bodies[i]);
             let (v, w) = self.world.motion(i);
             let falls = !body.rests && (v.len2() > 1.0 || w.len2() > 1.0);
-            pen.u8(match piece.place {
+            let place = match piece.place {
                 Place::Tray => 1,
                 Place::Side => 2,
+                Place::Pins => 3,
+                Place::Slide => 3 | SLIDES,
                 _ => 0,
-            } | (piece.card as u8) << 2
-                | (falls as u8) << 3);
+            };
+            pen.u8(place | (piece.kind != A_CHIP) as u8 * FLAT | falls as u8 * FALLS | (piece.kind.max(A_CARD) - A_CARD) << 4);
             pen.u16(piece.tag);
             pen.v3(v3(body.pos.x / self.size, body.pos.y, body.pos.z / self.size), FINE);
             pen.0.extend(&pack_turn(body.q).to_le_bytes()[..6]);
@@ -175,8 +188,10 @@ impl Machine {
         pen.0
     }
 
-    /// None when these bytes are not a table of this version.
-    pub fn load(bytes: &[u8], steps: Steps) -> Option<Machine> {
+    /// On a machine with these parts. What was in a part that it does not have goes to the table, or is
+    /// gone: what lay in a tray was won long ago. None when these bytes are not a table of this version,
+    /// or have a prize that this machine does not know.
+    pub fn load(bytes: &[u8], steps: Steps, kit: &Kit) -> Option<Machine> {
         let mut eye = Eye(bytes);
         if eye.u8()? != VERSION {
             return None;
@@ -187,7 +202,7 @@ impl Machine {
         if !(0.5..=3.0).contains(&size) || tick >= ROUND || flags > 3 {
             return None;
         }
-        let mut m = Machine::new(steps, size, flags & 1 > 0);
+        let mut m = Machine::new(steps, size, kit);
         m.moving = flags & 2 > 0;
         m.tick = tick;
         m.shelf_z = m.shelf_at(tick);
@@ -200,31 +215,46 @@ impl Machine {
         }
         let mut in_tray = VecDeque::new();
         for _ in 0..count {
-            let kind = eye.u8()?;
+            let what = eye.u8()?;
             let tag = eye.u16()?;
             let p = eye.v3(FINE)?;
             let q = eye.some::<6>()?;
             let q = unpack_turn(u64::from_le_bytes([q[0], q[1], q[2], q[3], q[4], q[5], 0, 0]));
             let at = v3(p.x * size, p.y, p.z * size);
-            let i = if kind & 4 > 0 { m.card(at, q, tag) } else { m.chip(at, q, tag) };
-            if kind & 8 > 0 {
-                let (v, w) = (eye.v3(SPEED)?, eye.v3(SPIN)?);
+            let (v, w) = if what & FALLS > 0 { (eye.v3(SPEED)?, eye.v3(SPIN)?) } else { (V3::ZERO, V3::ZERO) };
+            if what & 3 == 1 && m.tray.is_none() {
+                continue;
+            }
+            let kind = if what & FLAT > 0 { A_CARD + (what >> 4 & 7) } else { A_CHIP };
+            let (i, h) = (m.any(kind, at, q, tag)?, m.half_size(kind)?);
+            if what & FALLS > 0 {
                 m.world.kick(i, v, w);
             }
-            m.pieces[i].place = match kind & 3 {
-                0 => Place::Table,
-                1 => Place::Tray,
-                2 => Place::Side,
-                _ => return None,
-            };
-            if kind & 3 == 1 {
-                in_tray.push_back(i as u32);
+            match (what & 3, what & SLIDES > 0) {
+                (0, _) => {}
+                (1, _) => {
+                    m.pieces[i].place = Place::Tray;
+                    in_tray.push_back(i as u32);
+                }
+                (2, _) => m.pieces[i].place = Place::Side,
+                (_, false) => {
+                    if let Some(pins) = &mut m.pins {
+                        pins.put(i as u32, at, v, w);
+                        m.led(i, Place::Pins);
+                    }
+                }
+                (_, true) => {
+                    if let Some(dispensers) = &mut m.dispensers {
+                        dispensers.put(i as u32, at, v, h);
+                        m.led(i, Place::Slide);
+                    }
+                }
             }
         }
         // The pieces were counted again from 1. The next one gets the number it would have had.
         m.serial = serial.max(m.serial);
-        if m.tray.is_some() {
-            m.tray = Some(in_tray);
+        if let Some(tray) = &mut m.tray {
+            tray.on = in_tray;
         }
         // Nothing may come after it: then it is something else.
         eye.0.is_empty().then_some(m)
@@ -234,6 +264,7 @@ impl Machine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::parts::Prize;
 
     #[test]
     fn a_turn_comes_back() {
@@ -249,24 +280,61 @@ mod tests {
 
     #[test]
     fn a_table_comes_back_and_nonsense_does_not() {
-        let mut m = Machine::new(Machine::FULL, 1.0, true);
-        m.fill_where(&(0..200).map(|k| k * 3).collect::<Vec<u16>>(), |_, _| true);
-        m.deal(2.0, 12.0, 0.4, true, 40_000);
-        for _ in 0..30 {
-            m.frame();
-        }
+        let (m, kit) = busy();
         let bytes = m.save();
-        let back = Machine::load(&bytes, Machine::FULL).expect("it loads");
+        let load = |bytes: &[u8]| Machine::load(bytes, Machine::FULL, &kit);
+        let back = load(&bytes).expect("it loads");
         assert_eq!(back.save(), bytes, "and saves the same again");
-        assert_eq!(back.pieces.iter().map(|p| p.tag as u32).sum::<u32>(), m.pieces.iter().map(|p| p.tag as u32).sum::<u32>());
+        let seen = |m: &Machine| m.pieces.iter().map(|p| (p.place, p.kind, p.tag)).collect::<Vec<_>>();
+        assert_eq!(seen(&back), seen(&m));
         for cut in [0, 1, 20, bytes.len() - 1] {
-            assert!(Machine::load(&bytes[..cut], Machine::FULL).is_none(), "cut at {cut}");
+            assert!(load(&bytes[..cut]).is_none(), "cut at {cut}");
         }
         let mut other = bytes.clone();
         other[0] = VERSION + 1;
-        assert!(Machine::load(&other, Machine::FULL).is_none(), "another version");
+        assert!(load(&other).is_none(), "another version");
         other = bytes;
         other.push(0);
-        assert!(Machine::load(&other, Machine::FULL).is_none(), "something behind it");
+        assert!(load(&other).is_none(), "something behind it");
+    }
+
+    /// A machine with every part, and something in each of them.
+    fn busy() -> (Machine, Kit) {
+        let kit = Kit { tray: true, pins: 5, dispensers: [true; 2], prizes: vec![Prize { h: v3(2.0, 0.2, 2.5), weight: 12.0 }; MOST_PRIZES] };
+        let mut m = Machine::new(Machine::FULL, 1.0, &kit);
+        m.fill_where(&(0..200).map(|k| k * 3).collect::<Vec<u16>>(), |_, _| true);
+        m.deal(2.0, 12.0, 0.4, true, 40_000);
+        for k in 0..40 {
+            if k % 10 == 0 {
+                m.drop(k as f32 - 15.0, k);
+            }
+            m.frame();
+        }
+        m.dispense(1.0, A_CARD, false, 1).expect("a card");
+        m.dispense(-1.0, A_PRIZE + MOST_PRIZES as u8 - 1, true, 2).expect("a prize");
+        for _ in 0..8 {
+            m.frame();
+        }
+        for place in [Place::Table, Place::Pins, Place::Slide] {
+            assert!(m.pieces.iter().any(|p| p.place == place), "something is on the {place:?}");
+        }
+        (m, kit)
+    }
+
+    #[test]
+    fn a_table_goes_on_with_other_parts() {
+        let (m, kit) = busy();
+        let bytes = m.save();
+        // Parts that are gone: what was in them falls on the table, and nothing is lost.
+        let bare = Kit { prizes: kit.prizes, ..Kit::default() };
+        let mut less = Machine::load(&bytes, Machine::FULL, &bare).expect("it loads");
+        assert_eq!(less.on_table(), m.on_table());
+        assert!(less.pieces.iter().all(|p| p.place == Place::Table));
+        for _ in 0..60 {
+            less.frame();
+        }
+        assert_eq!(less.on_table() + (less.won + less.lost) as usize, m.on_table());
+        // A prize that nobody knows any more is not a table we can show.
+        assert!(Machine::load(&bytes, Machine::FULL, &Kit::default()).is_none());
     }
 }

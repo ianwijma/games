@@ -11,12 +11,15 @@ use chip_pusher::math::*;
 use chip_pusher::touch::*;
 use chip_pusher::world::*;
 
-fn plate(p: V3, q: Quat, card: bool) -> Plate {
+/// A prize as thick as they get: half its size.
+const PRIZE: V3 = v3(2.0, 0.4, 2.5);
+
+/// A chip, or something flat of this half size.
+fn plate(p: V3, q: Quat, flat: Option<V3>) -> Plate {
     let (ax, n, az) = q.axes();
-    if card {
-        Plate { c: p, ax, n, az, shape: Shape::Rect(CARD.x - CARD.y, CARD.z - CARD.y), h: CARD.y, e: CARD.y, fixed_face: false }
-    } else {
-        Plate { c: p, ax, n, az, shape: Shape::Disc(CHIP_R - BEVEL), h: CHIP_H, e: BEVEL, fixed_face: false }
+    match flat {
+        Some(h) => Plate { c: p, ax, n, az, shape: Shape::Rect(h.x - h.y, h.z - h.y), h: h.y, e: h.y, fixed_face: false },
+        None => Plate { c: p, ax, n, az, shape: Shape::Disc(CHIP_R - BEVEL), h: CHIP_H, e: BEVEL, fixed_face: false },
     }
 }
 
@@ -81,24 +84,28 @@ pub fn touch(poses: usize) -> Said {
         ("table", block(v3(0.0, -2.0, -5.0), v3(15.0, 2.0, 25.0))),
         ("side wall", block(v3(17.0, 10.0, -8.5), v3(2.0, 14.0, 21.5))),
     ];
-    let mut rows: Vec<(String, Option<Block>, bool, bool)> = vec![];
+    let mut rows: Vec<(String, Option<Block>, Option<V3>, Option<V3>)> = vec![];
     for (name, b) in parts {
-        rows.push((format!("chip on {name}"), Some(b), false, false));
-        rows.push((format!("card on {name}"), Some(b), true, false));
+        rows.push((format!("chip on {name}"), Some(b), None, None));
+        rows.push((format!("card on {name}"), Some(b), Some(CARD), None));
+        rows.push((format!("prize on {name}"), Some(b), Some(PRIZE), None));
     }
-    rows.push(("chip on chip".into(), None, false, false));
-    rows.push(("chip on card".into(), None, false, true));
-    rows.push(("card on card".into(), None, true, true));
+    rows.push(("chip on chip".into(), None, None, None));
+    rows.push(("chip on card".into(), None, None, Some(CARD)));
+    rows.push(("card on card".into(), None, Some(CARD), Some(CARD)));
+    rows.push(("chip on prize".into(), None, None, Some(PRIZE)));
+    rows.push(("prize on card".into(), None, Some(PRIZE), Some(CARD)));
     let mut good = true;
     let mut text = format!("{poses} poses each. Not found, too deep, pushed the wrong way:");
-    for (name, block, card, other_card) in rows {
+    for (name, block, flat, other) in rows {
         let (mut n, mut lost, mut off, mut wrong) = (0, 0, 0, 0);
+        let reach = |flat: Option<V3>| flat.map_or(CHIP_R, |h| (h.x * h.x + h.z * h.z).sqrt());
         while n < poses {
             let q = some_turn(&mut r);
-            let mut a = plate(V3::ZERO, q, card);
-            let b = plate(V3::ZERO, some_turn(&mut r), other_card);
+            let mut a = plate(V3::ZERO, q, flat);
+            let b = plate(V3::ZERO, some_turn(&mut r), other);
             // Somewhere close to the other thing.
-            let size = if card { 5.4 } else { 1.2 };
+            let size = reach(flat);
             a.c = match &block {
                 Some(s) => {
                     let mut p = s.c + v3(r.range(-1.0, 1.0) * s.h.x, r.range(-1.0, 1.0) * s.h.y, r.range(-1.0, 1.0) * s.h.z);
@@ -112,7 +119,7 @@ pub fn touch(poses: usize) -> Said {
                     }
                     p
                 }
-                None => some_way(&mut r) * r.range(0.0, size + if other_card { 5.4 } else { 1.2 }),
+                None => some_way(&mut r) * r.range(0.0, size + reach(other)),
             };
             let gap = |a: &Plate, w: V3| match &block {
                 Some(s) => (a.c - s.c).dot(w) - a.reach(w) - w.x.abs() * s.h.x - w.y.abs() * s.h.y - w.z.abs() * s.h.z,
@@ -129,11 +136,11 @@ pub fn touch(poses: usize) -> Said {
             }
             n += 1;
             let mut f = Found::new();
-            let other = match &block {
+            let face = match &block {
                 Some(s) => block_face(s, &a),
                 None => b,
             };
-            collide(&a, &other, 0.02, &mut f);
+            collide(&a, &face, 0.02, &mut f);
             if f.count == 0 || f.lowest() > 0.0 {
                 lost += 1;
             } else {
@@ -142,8 +149,8 @@ pub fn touch(poses: usize) -> Said {
             }
         }
         let part = |k: usize| k as f32 / n as f32 * 100.0;
-        // Two cards that cut through each other are rare, and the hardest to see.
-        let most = if card && other_card { 7.0 } else { 3.5 };
+        // Two flat things that cut through each other are rare, and the hardest to see.
+        let most = if flat.is_some() && other.is_some() { 7.0 } else { 3.5 };
         good &= part(lost) < most;
         text += &format!("\n{name:18} {:5.1}% {:5.1}% {:5.1}%{}", part(lost), part(off), part(wrong), if part(lost) < most { "" } else { "  <- too many" });
     }
@@ -204,7 +211,7 @@ pub fn gaps(seed: u32, seconds: usize) -> Said {
                     *d = d.max(s);
                 }
             };
-            if piece.card {
+            if piece.kind == A_CARD {
                 for (x, z) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0), (0.0, 0.0)] {
                     look(p + ax * (CARD.x * x) + az * (CARD.z * z));
                 }
@@ -260,7 +267,7 @@ pub fn overlap(seed: u32) -> Said {
         m.frame();
     }
     let mut r = Rng(77);
-    let mut all: Vec<Plate> = (0..m.pieces.len()).filter(|i| m.pieces[*i].place != Place::Empty).map(|i| (m.pose(i), m.pieces[i].card)).map(|((p, q), card)| plate(p, q, card)).collect();
+    let mut all: Vec<Plate> = (0..m.pieces.len()).filter(|i| m.pieces[*i].place != Place::Empty).map(|i| (m.pose(i), m.pieces[i].kind)).map(|((p, q), kind)| plate(p, q, (kind == A_CARD).then_some(CARD))).collect();
     all.sort_by(|a, b| a.c.x.total_cmp(&b.c.x));
     let (mut half, mut one, mut worst) = (0, 0, 0.0f32);
     for (i, a) in all.iter().enumerate() {

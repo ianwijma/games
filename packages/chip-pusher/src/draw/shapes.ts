@@ -136,7 +136,8 @@ export function boxShape(
   const middle = from.map((v, i) => (v + (to[i] as number)) / 2) as Three;
   const half = from.map((v, i) => Math.abs((to[i] as number) - v) / 2) as Three;
   const r = Math.min(round, ...half);
-  const soft = r > 0.03 ? 4 : 0;
+  // Small ones need fewer points: a board can have forty pins.
+  const soft = r > 0.45 ? 4 : r > 0.25 ? 3 : r > 0.03 ? 2 : 0;
   // Points across one side: up to 45 degrees around each edge, and the flat part in between.
   const line = [-1, 1].flatMap((side) => {
     const bent = Array.from({ length: soft + 1 }, (_, k) => ({

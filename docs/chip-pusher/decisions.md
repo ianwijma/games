@@ -21,3 +21,7 @@ GAME = about this game. CORE = about code that other games may share.
 | 11  | GAME | In Crime or Die the pusher is for one player and runs on their own device. It is not synced to the other players.                                                     | 2026-12-29 |
 | 12  | GAME | The standalone game has the look of the site's table. In Crime or Die the pusher has the look of Crime or Die. Settles 9.                                             | 2026-12-29 |
 | 13  | GAME | The research is done. Build the standalone game now, in a basic version (3). Crime or Die gets its pusher as a feedback item.                                         | 2026-12-29 |
+| 14  | GAME | The slot goes from left to right by itself. A chip then falls through a short field of pins, as in pachinko, so you cannot really guess where it lands. Refines 3.    | 2026-12-29 |
+| 15  | CORE | The machine is configurable: everything on it is a part that can be on or off, so new things can be added without bloating the machine.                               | 2026-12-29 |
+| 16  | CORE | Cards come from the side, not from nowhere: a pile with a slide, as on real machines. What it drops is free: cards here, items of the game in Crime or Die.           | 2026-12-29 |
+| 17  | GAME | A special item only comes when you pass a threshold, and that has to be clear to see: lights and indicators, as on real machines. Each of them can be off (15).       | 2026-12-29 |

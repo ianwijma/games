@@ -12,6 +12,7 @@
 
 mod calm;
 mod contacts;
+mod parts;
 mod physics;
 mod play;
 mod rig;
@@ -55,7 +56,9 @@ fn checks() -> Vec<Check> {
         check("edge", "Does a chip tip over when its middle passes the edge?", parts![physics::edge()]),
         check("bounce", "Does a chip lie where it falls?", parts![physics::bounce()]),
         check("land", "Where does a dropped chip end up?", parts![physics::land(false), physics::land(true)]),
-        check("creep", "Does a table at rest stay as it is?", parts![physics::creep()]),
+        check("pins", "Does every chip come through the pins, and can nobody say where?", parts![parts::through(5, 8), parts::through(5, 30), parts::through(1, 8), parts::through(8, 8), parts::spread()]),
+        check("dispense", "Does what comes from the side lie on the pile?", parts![parts::dispensed(chip_pusher::machine::A_CARD), parts::dispensed(chip_pusher::machine::A_PRIZE)]),
+        check("creep","Does a table at rest stay as it is?", parts![physics::creep()]),
         check("stands", "Do towers stand?", parts![towers::stands(1, 40), towers::stands(6, 20), towers::stands(6, 60)]),
         check("whole", "Is every way of stacking whole, and does it stand?", parts![towers::whole(false), towers::whole(true)]),
         check("over", "Does a tower fall when it is built over the edge?", parts![towers::over()]),

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { canPlay, type Engine, KIND, loadEngine, POSE, type Table } from "./engine";
+import { canPlay, type Engine, KIND, type Kit, loadEngine, POSE, type Table } from "./engine";
 
 let engine: Engine;
 beforeAll(async () => {
@@ -80,7 +80,7 @@ describe("the table", () => {
       for (const piece of table.fallen) {
         told++;
         seen.add(piece.serial);
-        expect(piece.card ? [99] : [0, 1, 2, 3, 4]).toContain(piece.tag);
+        expect(piece.kind === "card" ? [99] : [0, 1, 2, 3, 4]).toContain(piece.tag);
         expect(["front", "side"]).toContain(piece.what);
         if (piece.what === "front") expect(piece.z).toBeGreaterThan(table.facts.front);
       }
@@ -105,11 +105,12 @@ describe("the table", () => {
   });
 
   it("goes on where it was saved", () => {
-    const table = engine.openPlayed({ seed: 2, chips: [3, 4], cards: [11], tray: true });
+    const kit: Kit = { tray: true, pins: 5, dispensers: ["left"] };
+    const table = engine.openPlayed({ seed: 2, chips: [3, 4], cards: [11], kit });
     run(table, 100, (i) => i % 15 === 0 && table.drop(0, 2));
     const bytes = table.save();
     expect(bytes.length).toBeLessThan(16_000);
-    const [a, b] = [engine.load(bytes), engine.load(bytes)] as [Table, Table];
+    const [a, b] = [engine.load(bytes, { kit }), engine.load(bytes, { kit })] as [Table, Table];
     expect(a.onTable).toBe(table.onTable);
     expect(a.shelfZ).toBeCloseTo(table.shelfZ, 4);
     expect(a.moving).toBe(true);
@@ -139,6 +140,87 @@ describe("the table", () => {
     expect(table.fallen.every((piece) => piece.what === "taken")).toBe(true);
     expect(table.onTable).toBe(before - taken + 60);
     expect(tagsOf(table).chips.filter((tag) => tag === 2)).toHaveLength(60);
+  });
+
+  it("has only the parts of its kit", () => {
+    const bare = engine.open({ seed: 1, chips: [] });
+    expect(bare.facts).toMatchObject({ tray: null, pins: null, dispensers: [], prizes: [] });
+    expect(bare.dispense({ from: "left", kind: "card", tag: 1 })).toBe(false);
+
+    const prize = { width: 4, long: 5, height: 0.8, weight: 14 };
+    const kit: Kit = { tray: true, pins: 3, dispensers: ["right"], prizes: [prize] };
+    const { facts, ...table } = engine.open({ seed: 1, chips: [], kit });
+    expect(facts.tray?.floor).toBeLessThan(0);
+    expect(new Set(facts.pins?.at.map(({ up }) => up)).size).toBe(3);
+    expect(facts.dispensers).toHaveLength(1);
+    expect(facts.dispensers[0]?.side).toBe("right");
+    expect(facts.dispensers[0]?.lip[0]).toBeGreaterThan(10);
+    expect(facts.prizes).toEqual([prize]);
+    expect(table.dispense({ from: "left", kind: "card", tag: 1 })).toBe(false);
+    expect(table.dispense({ from: "right", kind: 1, tag: 1 })).toBe(false);
+  });
+
+  it("lets a chip bounce down the pins, and says where it came out", () => {
+    const table = engine.open({ seed: 5, chips: [], kit: { pins: 5 } });
+    const out: number[] = [];
+    let ticks = 0;
+    for (const tag of [11, 12, 13, 14]) {
+      table.drop(0, tag);
+      run(table, 200, () => {
+        ticks += table.knocks.filter(({ on }) => on === "pin").length;
+        for (const chip of table.through) {
+          expect(chip.tag).toBe(tag);
+          out.push(chip.x);
+        }
+      });
+    }
+    // The same place in the slot, and every time another place on the shelf.
+    expect(out).toHaveLength(4);
+    expect(new Set(out.map(Math.round)).size).toBeGreaterThan(2);
+    expect(ticks).toBeGreaterThan(8);
+    expect(table.onTable).toBe(4);
+  });
+
+  it("slides cards and prizes onto the table from the sides", () => {
+    const prizes = [{ width: 4, long: 5, height: 0.8, weight: 14 }];
+    const kit: Kit = { dispensers: ["left", "right"], prizes };
+    const table = engine.open({ seed: 5, chips: Array(300).fill(0), kit });
+    table.moving = false;
+    // Two on one side: the second waits for the first.
+    expect(table.dispense({ from: "left", kind: "card", tag: 41 })).toBe(true);
+    expect(table.dispense({ from: "left", kind: 0, tag: 42 })).toBe(true);
+    expect(table.dispense({ from: "right", kind: "card", tag: 43, faceDown: true })).toBe(true);
+    const at = () => {
+      const poses = table.poses();
+      const found = new Map<number, { x: number; y: number; kind: number }>();
+      for (let i = 0; i < poses.length; i += POSE) {
+        const [x, y, , , , , tag, kind] = poses.subarray(i, i + POSE) as unknown as number[];
+        if ((kind as number) > KIND.chip) {
+          found.set(tag as number, { x: x as number, y: y as number, kind: kind as number });
+        }
+      }
+      return found;
+    };
+    expect(at().get(41)?.y).toBeGreaterThan(8);
+    run(table, 150);
+    const lies = at();
+    expect(lies.get(41)?.x).toBeLessThan(0);
+    expect(lies.get(42)).toMatchObject({ kind: KIND.prize });
+    expect(lies.get(43)?.x).toBeGreaterThan(0);
+    for (const { y } of lies.values()) expect(y).toBeLessThan(6);
+  });
+
+  it("goes on with other parts than it was saved with", () => {
+    const old = engine.openPlayed({ seed: 2, chips: [3, 4], cards: [11] });
+    const bytes = old.save();
+    const kit: Kit = { tray: true, pins: 5, dispensers: ["left", "right"] };
+    const now = engine.load(bytes, { kit }) as Table;
+    expect(now.onTable).toBe(old.onTable);
+    expect(now.facts.pins).not.toBeNull();
+    now.drop(0, 1);
+    run(now, 20);
+    // And back again, with a chip on its way: it falls on the shelf.
+    expect(engine.load(now.save())?.onTable).toBe(now.onTable);
   });
 
   it("keeps two tables apart", () => {

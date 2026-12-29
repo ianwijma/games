@@ -31,6 +31,7 @@ describe("which hits are heard", () => {
     expect(what(knock(100, "chip"))).toBe("piece");
     expect(what(knock(100, "floor"))).toBe("floor");
     expect(what(knock(100, "wall"))).toBe("wall");
+    expect(what(knock(60, "pin"))).toBe("pin");
     expect(what(knock(100, "card"))).toBe("card");
     expect(what(knock(100, "floor", "card"))).toBe("card");
   });

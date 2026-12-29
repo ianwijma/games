@@ -1,7 +1,11 @@
 /** What a look paints on a canvas, as textures on the graphics card. */
-import type { Colour, Paint } from "./look";
+import type { Colour, FlatLook, Paint } from "./look";
 
 type Gl = WebGL2RenderingContext;
+interface Size {
+  width: number;
+  long: number;
+}
 
 /** A canvas of this size, painted with the middle at 0, 0 and `unit` dots for one. */
 export function painted(
@@ -72,9 +76,10 @@ export function chipFaces(gl: Gl, paints: readonly Paint[]) {
   return all.texture;
 }
 
-const CARD = { width: 256, height: 358 };
-/** So many different cards can be seen at once. */
-export const CARDS_SEEN = 24;
+/** Dots over the width of a card or a prize. */
+const FLAT = 256;
+/** So many different ones of a kind can be seen at once. */
+export const FACES_SEEN = 24;
 
 export interface Seats {
   /** The layer for this tag, and whether it still has to be painted. */
@@ -105,21 +110,25 @@ export function createSeats(count: number): Seats {
   };
 }
 
-/** The back of the cards, and the faces of those that are in sight: 52 of them are too much. */
-export function cardFaces(gl: Gl, back: Paint, face: (tag: number) => Paint, edge: Colour) {
-  const all = stack(gl, CARD.width, CARD.height, CARDS_SEEN + 1);
-  const card = (paint: Paint) => painted(CARD.width, CARD.height, CARD.width / 63, paint, edge);
-  all.put([[0, card(back)]]);
-  const seats = createSeats(CARDS_SEEN);
+/**
+ * The back of the cards, or of one kind of prize, and the faces of those that are in sight: all 52
+ * cards are too much. The size is in centimetres, the painting in millimetres.
+ */
+export function flatFaces(gl: Gl, { back, face, edge }: FlatLook, size: Size) {
+  const height = Math.round((FLAT * size.long) / size.width);
+  const all = stack(gl, FLAT, height, FACES_SEEN + 1);
+  const one = (paint: Paint) => painted(FLAT, height, FLAT / (size.width * 10), paint, edge);
+  all.put([[0, one(back)]]);
+  const seats = createSeats(FACES_SEEN);
   return {
     texture: all.texture,
-    /** Puts the layer of every card in the place of its tag, and paints the new ones. */
+    /** Puts the layer of every piece in the place of its tag, and paints the new ones. */
     seat(data: Float32Array, count: number, stride: number) {
       const fresh: [number, HTMLCanvasElement][] = [];
       for (let i = stride - 1; i < count * stride; i += stride) {
         const tag = data[i] as number;
         const at = seats.of(tag);
-        if (at.fresh) fresh.push([at.layer, card(face(tag))]);
+        if (at.fresh) fresh.push([at.layer, one(face(tag))]);
         data[i] = at.layer;
       }
       if (fresh.length > 0) all.put(fresh);

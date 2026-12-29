@@ -235,6 +235,8 @@ pub struct Knock {
 pub enum With {
     Body(u32),
     Block(u32),
+    /// Not from in here: a pin of the board above the shelf (`parts/pins.rs`).
+    Pin,
 }
 
 /// A contact and its two sides, so most contacts can be skipped without looking them up.
@@ -394,6 +396,11 @@ impl World {
         self.bodies.len() - 1
     }
 
+    /// The place that the next new thing gets.
+    pub fn next(&self) -> usize {
+        self.vacant.last().map_or(self.bodies.len(), |i| *i as usize)
+    }
+
     /// Its speed and its spin.
     pub fn motion(&self, i: usize) -> (V3, V3) {
         (v(self.hot[i].v), v(self.hot[i].w))
@@ -406,6 +413,31 @@ impl World {
         self.bodies[i].wake = false;
         self.bodies[i].rests = false;
         self.bodies[i].still = 0.0;
+        self.state[i] = AWAKE;
+        self.stale = true;
+    }
+
+    /// Takes something out for a while, before it has touched anything. It keeps its place, and somebody
+    /// else moves it (`lead`) until `let_go`.
+    pub fn lift(&mut self, i: usize) {
+        self.bodies[i].alive = false;
+        self.state[i] = GONE;
+        self.stale = true;
+    }
+    pub fn lead(&mut self, i: usize, pos: V3, q: Quat, speed: V3, spin: V3) {
+        let b = &mut self.bodies[i];
+        b.pos = pos;
+        b.q = q;
+        b.turn();
+        self.hot[i].v = r(speed);
+        self.hot[i].w = r(spin);
+    }
+    /// And back in, where it is and as fast as it goes.
+    pub fn let_go(&mut self, i: usize) {
+        let b = &mut self.bodies[i];
+        b.alive = true;
+        b.spot = b.pos;
+        b.mean_pos = b.pos;
         self.state[i] = AWAKE;
         self.stale = true;
     }
