@@ -1,3 +1,4 @@
+"use client";
 import { useEffect } from "react";
 
 /** The part of the browser this needs. Tests give another one. */
