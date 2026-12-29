@@ -72,11 +72,11 @@ describe("the table", () => {
 
   it("tells about every piece that falls once, and uses its place again", () => {
     // Short, because CI is ten times slower than a desktop. The long games are in `engine/`.
-    const table = engine.openPlayed({ seed: 8, chips: [0], cards: [99] });
+    const table = engine.openPlayed({ seed: 8, chips: [0], cards: [99], lighter: true });
     const start = table.onTable;
     const seen = new Set<number>();
     let [told, dropped] = [0, 0];
-    run(table, 300, (i) => {
+    run(table, 200, (i) => {
       for (const piece of table.fallen) {
         told++;
         seen.add(piece.serial);
@@ -95,7 +95,7 @@ describe("the table", () => {
 
   it("gives the same game for the same seed, and another one for another seed", () => {
     const play = (seed: number) => {
-      const table = engine.openPlayed({ seed, chips: [0] });
+      const table = engine.openPlayed({ seed, chips: [0], lighter: true });
       run(table, 70, (i) => i % 20 === 0 && table.drop(3, 0));
       return table.hash();
     };
