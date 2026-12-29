@@ -11,6 +11,8 @@ import {
   PARK,
   PATH,
   ROAD,
+  TRAIL,
+  trailsIn,
   WATER,
   WATER_STRIDE,
 } from "../map/index";
@@ -32,6 +34,7 @@ export const INK = {
   main: "#d9d3e6",
   river: "#2a4c86",
   park: "#2c5a3f",
+  trail: "#d3a873",
   deck: "#f3c969",
 };
 /** What kind of park a lot can be without being green on the map. */
@@ -243,6 +246,20 @@ export class Squares {
       if (!near(part, ax, ay, 120)) continue;
       const [bx, by] = [nodes[b * 2] as number, nodes[b * 2 + 1] as number];
       line(ax, ay, bx, by, Math.max((widths[road] ?? 12) * 0.62, 1 / sharp), INK.main);
+    }
+    // A dirt road is a dashed line through the green. From far away there is nothing to see of it.
+    for (const { line: trail, wide } of sharp < 0.06 ? [] : trailsIn(this.city, island).all) {
+      const [mx, my] = [trail[0] as number, trail[1] as number];
+      const [nx, ny] = [trail[trail.length - 2] as number, trail[trail.length - 1] as number];
+      const far = Math.hypot(nx - mx, ny - my) + 80;
+      if (!near(part, (mx + nx) / 2, (my + ny) / 2, far)) continue;
+      follow(c, trail, 2);
+      [c.strokeStyle, c.lineWidth] = [INK.park, wide * 2 + 1];
+      c.stroke();
+      [c.strokeStyle, c.lineWidth] = [INK.trail, Math.max(TRAIL * 1.5, 1.2 / sharp)];
+      c.setLineDash([Math.max(16, 4 / sharp), Math.max(12, 3.4 / sharp)]);
+      c.stroke();
+      c.setLineDash([]);
     }
     c.strokeStyle = INK.deck;
     for (const { line: deck, half } of island.viaducts) {

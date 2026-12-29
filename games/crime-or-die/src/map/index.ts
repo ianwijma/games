@@ -69,6 +69,19 @@ export {
   thingsOnBlock,
   thingsOnLot,
 } from "./things";
+export {
+  type Cut,
+  cutAt,
+  DIRT_ROAD,
+  type Isle,
+  type Meeting,
+  TRAIL,
+  TRAIL_HALF,
+  type Trail,
+  type Trails,
+  trailFinderOf,
+  trailsIn,
+} from "./trails";
 export { COACH, SEA_BRIDGE } from "./trainstation";
 export { TRAM_HALF } from "./tramstop";
 export { DRIVE, pieceOf, rideAt, rideTime, STOP_LONG, systemsOf } from "./transit";

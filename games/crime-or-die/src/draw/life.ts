@@ -1,7 +1,7 @@
 /** Everything alive on the streets as boxes for the graphics card: cars, people and traffic lights. */
 
 import { HITCH } from "../drive/vehicles";
-import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import { type City, heightAt, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
 import { ofArmy } from "../play/army";
 import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
@@ -12,6 +12,7 @@ import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import type { Walker } from "../traffic/people";
+import { isSmall } from "../traffic/roads";
 import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
@@ -375,7 +376,7 @@ export class Life {
         const off = arm.stretch.half + 0.6;
         const [x, y] = [spot.x - dy * off, spot.y + dx * off];
         const o = this.solids.at(x, y, dx, dy);
-        const reach = arm.stretch.road === ROAD.street ? 2.4 : 4.6;
+        const reach = isSmall(arm.stretch.road) ? 2.4 : 4.6;
         o.box([-0.1, 0.1], [-0.1, 0.1], [0, 5.4], [46, 42, 56]);
         o.box([-0.08, 0.08], [-reach, 0], [5.3, 5.45], [46, 42, 56]);
         for (const b of [-reach, 0]) {

@@ -96,12 +96,12 @@ export interface Service {
   place: (number: number, now: number) => { leg: number; at: number } | null;
 }
 
-/** Metres per second by class of road: nothing, highway, boulevard, avenue, street. */
-export const SPEED = [0, 21, 14, 12.5, 9];
+/** Metres per second by class of road: nothing, highway, boulevard, avenue, street, and a dirt road. */
+export const SPEED = [0, 21, 14, 12.5, 9, 8];
 /** How many cars there are, compared with a street. */
-const BUSY = [0, 2.6, 2.4, 2, 1];
+const BUSY = [0, 2.6, 2.4, 2, 1, 0.5];
 /** The longest that may drive there on its own. */
-const LONGEST = [0, 17, 17, 17, 10];
+const LONGEST = [0, 17, 17, 17, 10, 10];
 const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number; brake: number }> =
   {
     car: { top: 0, gain: 2.4, brake: 2.8 },
