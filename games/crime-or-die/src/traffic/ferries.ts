@@ -46,6 +46,22 @@ export interface Sailing {
   left: number;
 }
 export type Pose = Pick<Sailing, "x" | "y" | "dir">;
+export interface Shifted {
+  x: number;
+  y: number;
+  /** Radians. */
+  turned: number;
+}
+/** What a message says about somebody or something: where it was at the moment `t`, and how high. */
+export interface Told {
+  t: number;
+  x: number;
+  y: number;
+  h: number;
+  dir: number;
+  vx?: number;
+  vy?: number;
+}
 
 /** Seconds from the one landing to the other, and how far it is after so many of them. Slowly off, and as slowly in again. */
 function sailTime(metres: number): number {
@@ -179,6 +195,34 @@ export class Ferries {
   }
   all(now: number): Sailing[] {
     return Array.from({ length: this.many }, (_, n) => this.at(n, now));
+  }
+  /**
+   * Something was there at one moment, `h` metres up. When that was on a deck: where the same spot of that deck is at another moment, and
+   * how far it turned in between. Null: it was on none. So nobody lags behind who is told about over the wire.
+   */
+  shift(x: number, y: number, h: number, from: number, to: number): Shifted | null {
+    // Nearly everything stands on the ground, and then this costs nothing.
+    if (this.many === 0 || h < CRAFT.deck / 2 || h > CRAFT.deck + 2) return null;
+    for (let n = 0; n < this.many; n++) {
+      const was = this.at(n, from);
+      if (Math.abs(was.x - x) > CRAFT.long || Math.abs(was.y - y) > CRAFT.long) continue;
+      const [a, b] = onDeckFrom(was, x, y);
+      if (Math.abs(a) > CRAFT.long / 2 + 1 || Math.abs(b) > CRAFT.wide / 2 + 0.5) continue;
+      const is = this.at(n, to);
+      const [px, py] = onMapFrom(is, a, b);
+      return { x: px, y: py, turned: is.dir - was.dir };
+    }
+    return null;
+  }
+  /** What was told about something at the moment `t`, as it is at the moment `to` when it stood on a deck. Otherwise as it was. */
+  sailed<S extends Told>(s: S, to: number): S {
+    const at = this.shift(s.x, s.y, s.h, s.t, to);
+    if (!at) return s;
+    const { x, y, turned } = at;
+    const [c, n] = [Math.cos(turned), Math.sin(turned)];
+    const { vx = 0, vy = 0 } = s;
+    const goes = s.vx === undefined ? {} : { vx: vx * c - vy * n, vy: vx * n + vy * c };
+    return { ...s, x, y, dir: s.dir + turned, ...goes };
   }
   /** Seconds until one leaves from this landing, and until the one after it. It can lie there already. */
   leaves(landing: 0 | 1, now: number): [first: number, next: number] {

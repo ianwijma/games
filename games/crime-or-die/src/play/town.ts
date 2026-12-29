@@ -662,6 +662,10 @@ export class Town {
   driverOf(car: Loose): Guest | null {
     return this.guests.find((g) => g.hero.car === car) ?? null;
   }
+  /** Whether its driver says where it is, so a deck does not carry it along. */
+  tellsWhere(car: Loose): boolean {
+    return this.driverOf(car) !== null;
+  }
   /** The loose car with this number. */
   numbered(id: number): Loose | null {
     return this.loose.find((c) => c.id === id) ?? null;

@@ -341,7 +341,10 @@ export class RoomPage {
     for (const m of this.mates.values()) {
       const at = m.track.at(now);
       if (!at) continue;
-      const { a, b } = at;
+      // On a ferry both messages count for where its deck is now.
+      const { ferries } = this.world.flow;
+      const moment = this.view.stepAt(now);
+      const [a, b] = [ferries.sailed(at.a, moment), ferries.sailed(at.b, moment)];
       const t = Math.min(at.part, 2);
       const inside = Math.min(1, t);
       m.steps += b.v * passed;

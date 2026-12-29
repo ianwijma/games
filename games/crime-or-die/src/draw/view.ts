@@ -1721,6 +1721,11 @@ export class CityView {
     return near * (goal / near) ** (part * part * (3 - 2 * part));
   }
 
+  /** The moment of the last step in a picture of this moment. Whoever stands on a ferry is drawn there: see `clock` in `play/ships.ts`. */
+  stepAt(moment: number): number {
+    const from = Math.max(Math.min(this.played, moment), moment - 0.1);
+    return from + Math.floor((moment - from) / STEP) * STEP;
+  }
   /** Lets them move up to this moment, and keeps the camera on them. */
   private runPlay(play: World, wide: number) {
     play.grip = gripOf(this.sky.weather);

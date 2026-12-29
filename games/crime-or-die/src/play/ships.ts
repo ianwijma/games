@@ -100,6 +100,11 @@ export class Ships {
   get decks(): Vessel[] {
     return [...this.vessels.values(), ...this.crossings.map((c) => c.vessel)];
   }
+  /** Whether that is on the deck of a ferry. */
+  onFerry({ x, y, h }: { x: number; y: number; h: number }): boolean {
+    const on = this.under(x, y, h);
+    return on !== null && this.crossings.some((c) => c.vessel === on);
+  }
   /** What you can stand and drive on: those decks, and the ramps of ferries that are down. */
   get floors(): Ramp[] {
     const ramps = this.crossings.flatMap(({ ramps: both, down }) =>
@@ -249,7 +254,8 @@ export class Ships {
     for (const v of decks) {
       // Whoever drives or sails says themselves where they are.
       const cars = town.loose.filter(
-        (o) => o !== v.car && !isBoat(o) && !town.driverOf(o) && v.carries(o.h) && v.held(o.x, o.y),
+        (o) =>
+          o !== v.car && !isBoat(o) && !town.tellsWhere(o) && v.carries(o.h) && v.held(o.x, o.y),
       );
       const own: Rider[] = [
         ...walkers.filter((w) => v.carries(w.low) && v.held(w.x, w.y)),

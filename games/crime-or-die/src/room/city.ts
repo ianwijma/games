@@ -188,6 +188,9 @@ export class Visitor implements Guest {
   away = false;
   money: number;
   pose: Pose | null = null;
+  /** The car they drive, as they last said, and on a ferry the moment that this and `pose` are about. */
+  wheels: Wheels | null = null;
+  at: number | null = null;
   see: [number, number] = [60, 40];
   /** The last of their reports that was handled. */
   done = 0;
@@ -878,6 +881,7 @@ export class LiveCity {
     const steps = Math.round(TICK / STEP);
     for (let k = 0; k < steps; k++) {
       town.ships.clock = this.time - (steps - 1 - k) * STEP;
+      for (const v of all) this.sailsAlong(v, town.ships.clock);
       town.begin();
       for (const { hero, pose } of all) {
         if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
@@ -894,6 +898,20 @@ export class LiveCity {
 
   // --- What a player says ---
 
+  /**
+   * Whoever is on a ferry goes along with it until their page says something again. That was about a moment that is gone already, and
+   * at 90 km/h they would stand metres behind their own spot on the deck.
+   */
+  private sailsAlong(v: Visitor, now: number) {
+    const { hero, pose, wheels: own, at: t } = v;
+    if (t === null || !pose) return;
+    const { ferries } = this.flow;
+    const { x, y, dir } = ferries.sailed({ ...pose, t }, now);
+    Object.assign(hero, { x, y, dx: Math.cos(dir), dy: Math.sin(dir) });
+    if (!own || !hero.car) return;
+    const w = ferries.sailed({ ...own, t }, now);
+    Object.assign(hero.car, { x: w.x, y: w.y, dir: w.dir, vx: w.vx, vy: w.vy });
+  }
   private take(v: Visitor, c: Controls) {
     v.see = [Math.min(260, Math.max(20, c.see[0])), Math.min(260, Math.max(20, c.see[1]))];
     c.r.forEach((r, i) => {
@@ -920,6 +938,7 @@ export class LiveCity {
       v.stats.now.bullets += (p.blows - v.pose.blows) & 255;
     }
     v.pose = p;
+    [v.wheels, v.at] = [w, c.at ?? null];
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
     // They woke up in the hospital. Who was helped up by a friend is not that well (row 84).
@@ -1504,7 +1523,10 @@ export class LiveCity {
     // Which way they look stays: they can shoot out of the window.
     const at = rides && { x: rides.x, y: rides.y, h: rides.h };
     const has = { cash: v.money > 0, flashy: v.flashy };
-    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
+    // On a ferry: where that is by now.
+    const pose =
+      v.at === null ? v.pose : this.flow.ferries.sailed({ ...v.pose, t: v.at }, this.time);
+    return { ...pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
   }
 
   /** The message for one player, packed. Null: they do not play. */

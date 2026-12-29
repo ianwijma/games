@@ -10,8 +10,8 @@ Rows 493 to 497. A fast ferry between two islands, for cars and for people on fo
 | 2   | **The landings:** a ramp for cars, lanes to wait in, a hall for who comes on foot, and signs         | Rough |
 | 3   | **The ship:** a car deck with ramps at both ends, a section for passengers, and room for everybody   | Built |
 | 4   | **The timetable:** where it is follows from the clock, and its deck carries people and cars          | Built |
-| 4b  | **With friends:** what they do on deck, seen from another page while it sails                        | Next  |
-| 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | To do |
+| 4b  | **With friends:** what they do on deck, seen from another page while it sails                        | Built |
+| 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | Next  |
 | 6   | **Other cars:** they drive on and off, and park. At least three places stay free for players         | To do |
 | 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | To do |
 | 8   | **An island of its own,** without a bridge: smugglers, a casino with a hotel, villas, a prison       | Later |
