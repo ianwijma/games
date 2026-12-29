@@ -148,8 +148,26 @@ export interface Box {
 
 export interface Engine {
   open(options: BoxOptions): Box;
-  /** A saved box, or null when these bytes are not one of this version, or have a shape that is not there. */
-  load(bytes: Uint8Array, options: Pick<BoxOptions, "seed" | "shapes">): Box | null;
+  /**
+   * A saved box, or null when these bytes are not one of this version, or have a shape that is not there.
+   * `only`: which toys are still in it, when some went since.
+   */
+  load(
+    bytes: Uint8Array,
+    options: Pick<BoxOptions, "seed" | "shapes"> & { only?: (toy: Toy) => boolean },
+  ): Box | null;
+}
+
+/** The bytes of a box without some of its toys. How they lie in there: `engine/src/save.rs`. */
+function without(bytes: Uint8Array, only: (toy: Toy) => boolean): Uint8Array {
+  const parts = [bytes.subarray(0, 1)];
+  for (let at = 1; at + 4 <= bytes.length; ) {
+    const size = bytes[at + 3] === 0 ? 4 : 32;
+    const [kind = 0, low = 0, high = 0] = bytes.subarray(at, at + 3);
+    if (only({ kind, tag: low + high * 256 })) parts.push(bytes.subarray(at, at + size));
+    at += size;
+  }
+  return Uint8Array.from(parts.flatMap((part) => [...part]));
 }
 
 /** What `engine/src/web.rs` offers. */
@@ -200,7 +218,7 @@ export function canPlay(): boolean {
 let file: Promise<WebAssembly.Module> | null = null;
 
 /**
- * Gets the physics (about 40 KB) the first time, and only then: call it when somebody opens a machine. It
+ * Gets the physics (about 57 KB) the first time, and only then: call it when somebody opens a machine. It
  * fails when the file cannot be fetched, and tries again the next time.
  */
 export async function loadEngine(from?: Uint8Array<ArrayBuffer>): Promise<Engine> {
@@ -243,7 +261,8 @@ function engine(module: WebAssembly.Module): Engine {
       w.open(seed >>> 0, toys.length, full ? 1 : 0);
       return box(w);
     },
-    load(bytes, { seed, shapes }) {
+    load(saved, { seed, shapes, only }) {
+      const bytes = only ? without(saved, only) : saved;
       const w = start(shapes);
       const at = w.input(bytes.length);
       new Uint8Array(w.memory.buffer, at, bytes.length).set(bytes);

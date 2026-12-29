@@ -1,7 +1,8 @@
 # Claw machine: what Crime or Die needs from it
 
-From the builder of Crime or Die, on 2026-12-29. The standalone game comes first. Nothing here
-is built, and the interface is not fixed yet.
+From the builder of Crime or Die, on 2026-12-29. **Built since then:** how it works there is in
+[arcade.md](../crime-or-die/arcade.md#the-claw-machine), and the shapes are in
+`games/crime-or-die/src/designer/claw/things.ts`. This page is what was asked for.
 
 ## The interface
 
@@ -44,5 +45,6 @@ From `games/crime-or-die/src/casino/prizes.ts`. How smooth it is comes from ther
 | Boom Bear            | 0.6    | Yes, the bear with other paint   |
 | Paper bag (evidence) | -      | No, flat sides                   |
 
-So three of the fourteen have flat sides. Our own engine does not have such shapes yet: they are added first, and tested
-on the grey table (decision 9 in [decisions.md](decisions.md)).
+So three of the fourteen have flat sides. Our own engine got them for this: blocks with round edges, that slide, tip over and
+stand on each other as the formulas say (`check flats` and `check bags` in `packages/claw/engine`). In the end the watch, the vest
+and the pistol have blocks too.

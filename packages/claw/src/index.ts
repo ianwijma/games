@@ -40,3 +40,4 @@ export {
 } from "./engine";
 export { createMotion, type Motion, type Places } from "./motion";
 export { createSound, type Sound, VOICE, type Voice } from "./sound";
+export { pushStick } from "./stick";

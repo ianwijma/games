@@ -149,6 +149,20 @@ describe("the box", () => {
     for (const [i, v] of before.entries()) expect(after[i]).toBeCloseTo(v, 3);
   });
 
+  it("opens a saved box without the toys that went since", () => {
+    const box = engine.open({ seed: 4, shapes, toys: toys.slice(0, 12), full: true });
+    // Two of them are still on their way when it is saved.
+    box.pour(toys.slice(12, 14));
+    const gone = [103, 104, 113];
+    const only = ({ tag }: { tag: number }) => !gone.includes(tag);
+    const again = engine.load(box.save(), { seed: 9, shapes, only });
+    expect(again?.left).toBe(11);
+    steps(again as Box, 200);
+    const all = (again as Box).poses();
+    const tags = Array.from({ length: again?.places ?? 0 }, (_, i) => all[8 + (4 + i) * 9 + 8]);
+    expect(tags.sort()).toEqual([100, 101, 102, 105, 106, 107, 108, 109, 110, 111, 112]);
+  });
+
   it("does not open what is broken, or what has toys that are gone", () => {
     const bytes = engine.open({ seed: 4, shapes, toys, full: true }).save();
     const load = (b: Uint8Array, s: readonly ToyShape[] = shapes) =>

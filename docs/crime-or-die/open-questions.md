@@ -304,6 +304,13 @@ About [the army](army.md). Built like this so that it can be played.
 - 251 GAME: What does the [coin pusher of a casino](casino.md#the-coin-pusher) cost and pay (feedback 279)? **Proposed:** a chip is $5 in a
   slot hall, $10 in a casino and $25 in a grand casino, and its colour is luck. A card is the jackpot, that starts with ten chips. All in
   all it keeps about 6 of every 100 dollars. Why: a slot machine keeps 8, and here you do more for it.
+- 270 GAME: How often do you win at a [claw machine](arcade.md#the-claw-machine) with real things in it (feedback 288)? **Proposed:** as it
+  comes out of the physics now: 55 in 100 plays at a bright one, 37 at a dark one, 26 at the evidence locker and the giant. The prices
+  stayed. Whoever empties a dark one has about $229 left. Things are lighter and rougher than the real ones, or a pistol never came
+  out at all. Why: the claw never cheats, so only the things can be easier or harder.
+- 271 GAME: What does a [claw machine](arcade.md#the-claw-machine) cost, and what if you walk away (feedback 288)? **Proposed:** steering is
+  free and you pay when the claw goes down. Stand up in the middle and what it held falls back, without your money. Why: you can look
+  around in peace, and nobody walks away from a play that goes wrong.
 
 ## Watch in the playtest
 

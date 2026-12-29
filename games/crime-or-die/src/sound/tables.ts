@@ -4,7 +4,6 @@
  */
 import type { BoardView } from "../casino/board";
 import { BOARDS, luckOf, RIM, sides } from "../casino/boards";
-import { LIFTS } from "../casino/claw";
 import {
   BALL_HITS,
   BALL_LEAVES,
@@ -55,12 +54,11 @@ export function heardOf(t: TableView): Heard {
       const cards = t.board.length + (t.phase === "wait" ? 0 : 2);
       return { ...none, cards, chips: t.pot, over: t.phase === "show" && own.bet > 0 };
     }
-    case "claw":
-      return { ...none, chips: t.price, rolls: t.phase === "lift" };
     case "slots":
     case "cabinet":
-    // Its coins make their own sound, where they fall: see `designer/pusher/play.ts`.
+    // What moves in these makes its own sound, where it falls: see `play.ts` in `designer/pusher/` and `designer/claw/`.
     case "pusher":
+    case "claw":
       return none;
     default: {
       const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
@@ -142,15 +140,6 @@ function boardSounds({ game, result }: BoardView): Due[] {
       );
   }
 }
-/** A claw that goes down, and comes up again. */
-function lift(): Due[] {
-  const out: Due[] = [];
-  for (let t = 0; t < LIFTS * 0.9; t += 0.19) {
-    // Down it goes slower than up.
-    out.push([t, "hoist", { rate: t < LIFTS * 0.3 ? 0.85 : 1.1 }]);
-  }
-  return out;
-}
 /** The reels stop one after the other, so there is less and less to hear. */
 function slots(): Due[] {
   const out: Due[] = [[0, "chip"]];
@@ -199,7 +188,7 @@ export class Tables {
     };
     const { game } = table;
     const fresh = now.round !== was.round;
-    if (game === "pusher") return;
+    if (game === "pusher" || game === "claw") return;
     if (game === "slots") {
       if (!fresh) return;
       all(slots());
@@ -209,10 +198,7 @@ export class Tables {
     const cards = Math.min(MOST_CARDS, now.cards - (fresh ? 0 : was.cards));
     for (let k = 0; k < cards; k++) say(k * DEALS, "card", { rate: 0.94 + (k % 3) * 0.06 });
     if (now.chips > (fresh ? 0 : was.chips)) say(0, "chip");
-    if (now.rolls && !was.rolls) {
-      if (game === "claw") all(lift());
-      else if ("result" in table) all(boardSounds(table));
-    }
+    if (now.rolls && !was.rolls && "result" in table) all(boardSounds(table));
     const paid = now.won > 0 && was.won === 0;
     if (paid) say(0, WINS[bigOf(now)]);
     else if (now.over && !was.over && now.won === 0) say(0.1, "rake");
