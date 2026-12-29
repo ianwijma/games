@@ -119,15 +119,21 @@ const sum = (sizes: readonly number[]) => sizes.reduce((a, b) => a + b, 0);
 const [A_CARD, A_CHIP, A_CUP] = [sum(CARD_PLACE), sum(CHIP_PLACE), sum(CUP_PLACE)];
 const BRASS = { colour: "#f0c56a", dark: "#8a5f10" } as const;
 
+const createCups = (gl: Gl) => ({
+  shade: program(gl, CUP_VERTEX, SHADE_FRAGMENT),
+  brass: program(gl, CUP_VERTEX, CUP_FRAGMENT),
+  shape: many(gl, cupShape(), { point: CUP_POINT, place: CUP_PLACE }),
+});
+
 function createPieces(gl: Gl, look: TableLook): Things<TableScene> & { repaint(): void } {
   const programs = {
     card: [program(gl, CARD_VERTEX, SHADE_FRAGMENT), program(gl, CARD_VERTEX, PIECE_FRAGMENT)],
     chip: [program(gl, CHIP_VERTEX, SHADE_FRAGMENT), program(gl, CHIP_VERTEX, PIECE_FRAGMENT)],
-    cup: [program(gl, CUP_VERTEX, SHADE_FRAGMENT), program(gl, CUP_VERTEX, CUP_FRAGMENT)],
   } as const;
   const cards = many(gl, cardShape(), { point: CARD_POINT, place: CARD_PLACE });
   const chips = many(gl, chipShape(), { point: CHIP_POINT, place: CHIP_PLACE });
-  const cups = many(gl, cupShape(), { point: CUP_POINT, place: CUP_PLACE });
+  /** Made when the first cup comes: most tables never have one. */
+  let cups: ReturnType<typeof createCups> | null = null;
 
   const dots = look.dots ?? 288;
   const faces = [look.back, ...Array.from({ length: 52 }, (_, card) => look.face(card))];
@@ -175,17 +181,18 @@ function createPieces(gl: Gl, look: TableLook): Things<TableScene> & { repaint()
       }
       cards.set(cardData, count.card);
       chips.set(chipData, count.chip);
-      cups.set(cupData, count.cup);
       anyCups = count.cup > 0;
+      if (anyCups) cups ??= createCups(gl);
+      cups?.shape.set(cupData, count.cup);
     },
     shade(lay) {
       lay(programs.card[0]);
       cards.draw();
       lay(programs.chip[0]);
       chips.draw();
-      if (!anyCups) return;
-      lay(programs.cup[0]);
-      cups.draw();
+      if (!anyCups || !cups) return;
+      lay(cups.shade);
+      cups.shape.draw();
     },
     draw(lay) {
       for (const [own, shape, { texture }, shine] of [
@@ -199,13 +206,12 @@ function createPieces(gl: Gl, look: TableLook): Things<TableScene> & { repaint()
         gl.uniform1f(own.at("uShine"), shine);
         shape.draw();
       }
-      if (!anyCups) return;
-      const [, own] = programs.cup;
+      if (!anyCups || !cups) return;
       const { colour, dark } = look.cup ?? BRASS;
-      lay(own);
-      gl.uniform3fv(own.at("uBright"), light(colour));
-      gl.uniform3fv(own.at("uDark"), light(dark));
-      cups.draw();
+      lay(cups.brass);
+      gl.uniform3fv(cups.brass.at("uBright"), light(colour));
+      gl.uniform3fv(cups.brass.at("uDark"), light(dark));
+      cups.shape.draw();
     },
   };
 }
