@@ -219,6 +219,27 @@ describe("money", () => {
     up.table.sit(0);
     expect(up.view().cards).toMatchObject({ phase: "bet", dealer: [] });
   });
+  test("a win that is on its way does not get lost when they get up in that same moment", () => {
+    // The next round is over at once, before the money of the last one was given out.
+    const again = () => {
+      const t = wins();
+      t.cards(ACE, SEVEN, KING, TEN + 13);
+      t.bets(100);
+      expect(t.view().cards.phase).toBe("paid");
+      expect(t.table.owed(0)).toBe(200 + 250);
+      return t;
+    };
+    const up = again();
+    expect(up.table.leave(0)).toBe(200 + 250);
+    expect(up.table.owed(0)).toBe(0);
+    // And not twice, also not to who sits down there next.
+    up.table.sit(0);
+    up.run(30);
+    expect(up.cash[0]).toBe(1e6 - 200);
+    const stays = again();
+    stays.run(30);
+    expect(stays.cash[0]).toBe(1e6 - 200 + 450);
+  });
   test("an ace with a ten pays 3 to 2, and half a dollar is for them", () => {
     const t = sits(1, 0);
     t.cards(ACE, SEVEN, KING, TEN);
