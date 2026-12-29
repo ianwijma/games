@@ -23,7 +23,7 @@ beforeAll(async () => {
   const engine = await loadEngine(new Uint8Array(readFileSync(file)));
   factsOf = (setup) => engine.open({ seed: 1, chips: [], kit: kitOf(setup) }).facts;
 });
-const off = SWITCHES.reduce<Setup>((setup, { key }) => ({ ...setup, [key]: false }), SETUP);
+const off: Setup = { ...SETUP, ...Object.fromEntries(SWITCHES.map(({ key }) => [key, false])) };
 /** The numbers of the lamps that are drawn. */
 const lampsOf = (setup: Setup) =>
   cabinet(factsOf(setup), setup).flatMap(({ material }) => material.lamp ?? []);
