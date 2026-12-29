@@ -156,8 +156,8 @@ phone has no such screen, and always Normal. This device keeps it, and it change
 - **What moves has all its parts in every step.** Without them it saves less than half a millisecond per picture, and there would
   be no headlights and sirens.
 - **How:** the steps are `DETAILS` in `draw/detail.ts`, and the view reads its own `detail`.
-- **At a table of blackjack and a claw machine** the pixels follow it too (`designer/blackjack/`, `designer/claw/`). Not yet at a
-  coin pusher.
+- **At a table of blackjack or poker and a claw machine** the pixels follow it too (`designer/cardlook.ts`, `designer/claw/`). Not yet
+  at a coin pusher.
 
 ## The bill and Stats
 

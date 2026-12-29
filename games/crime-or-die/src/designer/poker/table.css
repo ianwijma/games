@@ -1,0 +1,92 @@
+/* What only the poker table has. The picture and its labels are in `cardtable.css`. */
+/* A chair is as wide as it is on the table, or a name lies on the one beside it. */
+.cod-fastpoker .cod-table-mate b {
+  max-width: min(92px, var(--chair, 58px));
+}
+/* It stands above their cards, and is never on them however small the picture is. */
+.cod-fastpoker .cod-table-mate:not([data-you]) {
+  place-content: end center;
+}
+/* Also when there is nothing to say, or the name jumps. */
+.cod-fastpoker .cod-table-mate span {
+  min-height: 1.2em;
+}
+/* What somebody did stands out: who doubled, who is out, and who has the pot. */
+.cod-fastpoker .cod-table-mate[data-did="out"] {
+  opacity: 0.6;
+}
+.cod-play
+  .cod-casino
+  .cod-fastpoker
+  .cod-table-mate:is([data-did="double"], [data-did="all"], [data-did="won"])
+  span {
+  padding: 0 5px;
+  border-radius: 5px;
+  color: #17101f;
+  background: #ffe08a;
+  font-weight: 800;
+  text-shadow: none;
+}
+.cod-play .cod-casino .cod-table-pot {
+  color: #ffe08a;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow:
+    2px 0 0 #17101f,
+    -2px 0 0 #17101f,
+    0 2px 0 #17101f,
+    0 -2px 0 #17101f;
+}
+/* How often you win: on or off, at the edge of the table. */
+.cod-designer .cod-play .cod-casino .cod-table-odds {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  color: #c4b8d4;
+  background: none;
+  font-size: 18px;
+  text-shadow:
+    1px 1px 0 #17101f,
+    -1px 1px 0 #17101f,
+    1px -1px 0 #17101f,
+    -1px -1px 0 #17101f;
+}
+.cod-designer .cod-play .cod-casino .cod-table-odds[aria-pressed="true"] {
+  color: #ffe08a;
+}
+/* One line, whatever comes of a hand: or the whole panel jumps. */
+.cod-fastpoker > .cod-casino-says,
+.cod-fastpoker > .cod-casino-says[data-won] {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  /* Beside the table there is room below, but not to the side. */
+  .cod-fastpoker > .cod-casino-says,
+  .cod-fastpoker > .cod-casino-says[data-won] {
+    font-size: 16px;
+    white-space: normal;
+  }
+  .cod-designer .cod-play .cod-casino .cod-fastpoker .cod-moves button {
+    min-height: 44px;
+    padding: 0 2px;
+    font-size: 13px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .cod-play .cod-casino .cod-fastpoker .cod-table-mate {
+    font-size: 12px;
+  }
+  .cod-designer .cod-play .cod-casino .cod-fastpoker .cod-casino-go {
+    padding: 0 2px;
+    font-size: 16px;
+  }
+}

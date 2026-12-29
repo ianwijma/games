@@ -3,6 +3,7 @@
  * here, so what somebody hears is what they see. Pure.
  */
 import { gotOf, putOf, seatOf } from "@games/cards";
+import { pokerSeat } from "@games/cards/poker";
 import { prizeOf } from "./prizes";
 import type { TableView } from "./table";
 
@@ -63,8 +64,9 @@ export function takingsOf(t: TableView): Takings {
       return own ? { round, won: gotOf(own), bet: putOf(own) } : none;
     }
     case "poker": {
-      const own = t.seats.find((s) => s.seat === t.seat);
-      return { round, won: own?.got ?? 0, bet: own?.put ?? 0 };
+      // What nobody could answer just comes back, so that is no win.
+      const own = pokerSeat(t.cards, t.seat);
+      return own ? { round, won: own.got, bet: own.put } : none;
     }
     case "claw": {
       // What came out is worth something, also when they keep it. Two things in one play are two wins, and each of them counts as
