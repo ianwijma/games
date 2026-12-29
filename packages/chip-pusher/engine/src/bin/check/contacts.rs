@@ -11,8 +11,11 @@ use chip_pusher::math::*;
 use chip_pusher::touch::*;
 use chip_pusher::world::*;
 
-/// A prize as thick as they get: half its size.
-const PRIZE: V3 = v3(2.0, 0.4, 2.5);
+/// A prize as thick as we promise: half its size. From 2 cm on too many contacts with the side wall are
+/// missed (4 to 5%), although a box of 3 cm played well in 100 seconds on a table: it lay flat, sank into
+/// nothing, and fell over the front. A thick one also has edges as round as half its height, so for a
+/// real box this needs a shape of its own.
+const PRIZE: V3 = v3(2.0, 0.5, 3.0);
 
 /// A chip, or something flat of this half size.
 fn plate(p: V3, q: Quat, flat: Option<V3>) -> Plate {

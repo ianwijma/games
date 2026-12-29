@@ -88,7 +88,7 @@ pub fn spread() -> Said {
 /// Cards and prizes out of both dispensers, on a table in play: how long until one lies, where, and flat?
 pub fn dispensed(kind: u8) -> Said {
     const ROUNDS: usize = 12;
-    let kit = Kit { prizes: vec![Prize { h: v3(2.0, 0.4, 2.5), weight: 14.0 }], ..full() };
+    let kit = Kit { prizes: vec![Prize { h: v3(2.0, 0.5, 3.0), weight: 24.0 }], ..full() };
     let mut m = Machine::played(Machine::FULL, &kit, 3, &[0], &[0]);
     let (mut out, mut flat, mut lost, mut away, mut high) = (0.0f32, 0, 0, vec![], 0.0f32);
     for k in 0..ROUNDS {
