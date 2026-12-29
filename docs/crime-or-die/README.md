@@ -123,6 +123,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 35 (row 471, feedback 295): [boat races](boats.md#boat-races-row-471) against boats of the game, friends and the clock.                 |
 | Built                      | Playtest points, part 36 (feedback 296 to 304, 309, 312 and 314): [life on the water](boats.md#who-is-on-a-boat), swimming, yachts and small piers.           |
 | Built                      | Playtest points, part 37 (feedback 311, 313, 315 and 319 to 321): [a waypoint of your own](screen.md#the-big-map), lamps you can turn off, and two cheats.    |
+| Built                      | Playtest points, part 39 (feedback 322 to 324 and 333): no zooming and no locked phone in any game, and a camera that goes out with speed.                    |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey
@@ -159,7 +160,7 @@ The screens on the way: [HUD and screens](#hud-and-screens). Sound, hints and ac
 | Style     | "R2: Dusk shopfronts": lit shopfronts, neon doors, pools of light (row 29).                                                      |
 | Scale     | Buildings at 3x the R2 lot size; player, car and tram keep their size (row 35).                                                  |
 | On screen | On foot, one building front about fills a landscape phone. Driving fast, the zoom-out shows a few streets around you. (proposed) |
-| Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (row 12).                                                   |
+| Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (row 12): 44 metres standing still, 88 at 200 km/h.         |
 | Tone      | Cartoon (row 14), with a little blood (row 220). People knocked over get up again and run. (proposed)                            |
 | People    | Hitting people pays like hitting objects (row 14).                                                                               |
 | Police    | Our own force, "the Patrol". (name proposed)                                                                                     |
