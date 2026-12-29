@@ -129,7 +129,8 @@ describe("the shops", () => {
         const tables = room.things.filter((t) => TABLES.includes(t.thing));
         const slots = room.things.filter((t) => t.thing === "slot" || t.thing === "bandit");
         expect(tables.length, name).toBeGreaterThan(1);
-        expect(slots.length, name).toBeGreaterThan(5);
+        // Five in the smallest slot hall there is, beside a table of every game.
+        expect(slots.length, name).toBeGreaterThan(4);
         expect(room.tables?.dealers.length, name).toBeGreaterThan(0);
         for (const d of room.tables?.dealers ?? []) {
           const on = (t: { a0: number; a1: number; b0: number; b1: number }) =>

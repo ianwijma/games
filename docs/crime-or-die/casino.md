@@ -28,6 +28,9 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | A chip for the coin pusher          | -          | $5           | $10           | $25            |
 | The most on something simple, day 1 | $50        | $100         | $250          | $500           |
 
+- **Every game is in every casino** (feedback 332): slots, blackjack, roulette, baccarat, fast poker, both dice games, the money wheel,
+  Tin Crooks and the coin pusher. At least one of each in a slot hall, a casino and a grand casino. A back room is too small for that, so
+  it keeps to slots and a few tables for cards and roulette (question 279). In a slot hall the race is a cabinet for two.
 - **Every city has a grand casino,** on its main island. Before it was up to the dice, and 4 of 30 cities had none. When no
   building was meant for one, the best one downtown or at the beach becomes it. "Always a grand casino" in the
   [map maker](map-generator.md) turns that off (question 230).
@@ -144,7 +147,7 @@ throws, and a bet can stay on the table for more than one throw.
 - **Every race has other odds,** from 1 to 1 up to 39 to 1. The house always keeps 8.4%.
 - **Who wins is drawn first,** and then they run for ten seconds in a way that fits. The winner comes from behind, some of them
   trip, and everybody at the machine sees the same race. How they run is in `casino/race.ts`.
-- **Where:** one machine in the bigger casinos, beside the tables, and in some slot halls.
+- **Where:** a cabinet for two against the wall of every slot hall and casino, and the long table for six in the bigger ones.
 
 ## Fast poker
 

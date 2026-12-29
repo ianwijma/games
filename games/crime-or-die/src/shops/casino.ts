@@ -12,6 +12,8 @@ import type { Grid, Rect, Stand, Turn } from "./layout";
 export interface CasinoFloor {
   /** What the pits are filled with. One that is in here twice comes twice as often. */
   tables: readonly ThingName[];
+  /** Of these there is at least one, when there is room for it (feedback 332). */
+  every?: readonly ThingName[];
   machine: ThingName;
   /** What else stands between the pits, when there is room for it. */
   also: readonly ("bar" | "poker" | "salon" | "ring" | "race")[];
@@ -44,6 +46,8 @@ const CELL = 0.5;
 const CLEAR = { front: 0, round: 0 };
 /** In cells of half a metre: how deep a pit and a bank of slots are, and the way between two of them. */
 const [PIT, BANK, AISLE] = [12, 6, 4];
+/** So wide is a pit with a table of every game in it. */
+const FULL = 25;
 /** The strip at the door, and before the cage, where nothing stands. */
 const [ENTRY, CAGE] = [5, 4];
 const SALON: Rgb = [70, 34, 92];
@@ -55,17 +59,29 @@ const cells = (t: ThingName): [number, number] => {
   return [Math.round(long / CELL), Math.round(deep / CELL)];
 };
 
-/** Furnishes the floor from the door to row `end`, where the cage begins. */
-export function casinoFloor(f: Maker, plan: CasinoFloor, end: number): Tables {
+/** Furnishes the floor from the door, so many metres along the street, to row `end`, where the cage begins. */
+export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: number): Tables {
   const { grid, rng } = f;
   const out: Tables = { rugs: [], dealers: [], players: [] };
   const a = (i: number) => grid.a0 + i * CELL;
   const b = (j: number) => grid.b0 + j * CELL;
-  const put = (thing: ThingName, i: number, j: number, turn: Turn) =>
-    f.try({ thing, rule: "island" }, i, j, turn, CLEAR);
+  const there = new Set<ThingName>();
+  const put = (thing: ThingName, i: number, j: number, turn: Turn) => {
+    const stands = f.try({ thing, rule: "island" }, i, j, turn, CLEAR);
+    if (stands) there.add(thing);
+    return stands;
+  };
   // Along both walls stand slots, with room to walk.
-  const side = grid.cols < 30 ? 5 : 7;
+  const every = plan.every ?? [];
+  const narrow = grid.cols < (every.length > 0 ? 38 : 30);
+  const side = narrow ? 5 : 7;
   const [i0, i1] = [side, grid.cols - side];
+  if (narrow && every.length > 0) {
+    // Both ways along the pit take the place of the money wheel. So it stands beside the window, away from the door.
+    const left = grid.col(door) > grid.cols / 2;
+    const [, m] = cells("moneywheel");
+    put("moneywheel", left ? 0 : grid.cols - m, 0, left ? 1 : 3);
+  }
 
   /** A row of tables. `up`: the players sit on the side of the street. Gives back how wide it became. */
   const row = (tables: readonly ThingName[], i: number, j: number, up: boolean) => {
@@ -82,14 +98,25 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, end: number): Tables {
       at += n + 1;
     }
   };
-  /** As many tables as fit in so many cells. */
-  const fill = (from: readonly ThingName[], room: number): ThingName[] => {
+  /** As many tables as fit in so many cells. First those of `every` that are not there yet, nor in the row `beside` it. */
+  const fill = (
+    from: readonly ThingName[],
+    room: number,
+    every: readonly ThingName[],
+    beside: readonly ThingName[] = [],
+  ): ThingName[] => {
     const list: ThingName[] = [];
     let left = room + 1;
     for (let k = 0; k < 12; k++) {
-      const fits = from.filter((t) => cells(t)[0] + 1 <= left);
+      const fit = (t: ThingName) => cells(t)[0] + 1 <= left;
+      const due = every.filter(
+        (t) => fit(t) && !there.has(t) && !beside.includes(t) && !list.includes(t),
+      );
+      const fits = due.length > 0 ? due : from.filter(fit);
       if (fits.length === 0) break;
-      const t = fits[rng.int(fits.length)] as ThingName;
+      // In a short row they go in the order of the list, because that is how all of them fit.
+      const next = due.length > 0 && room < FULL ? 0 : rng.int(fits.length);
+      const t = fits[next] as ThingName;
       list.push(t);
       left -= cells(t)[0] + 1;
     }
@@ -97,8 +124,18 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, end: number): Tables {
   };
   const longOf = (list: readonly ThingName[]) =>
     list.reduce((sum, t) => sum + cells(t)[0] + 1, 0) - 1;
-  const pit = (i: number, j: number, room: number, from: readonly ThingName[], rug: Rgb) => {
-    const [near, far] = [fill(from, room - 2), fill(from, room - 2)];
+  const pit = (
+    i: number,
+    j: number,
+    room: number,
+    from: readonly ThingName[],
+    rug: Rgb,
+    must = every,
+  ) => {
+    // The ropes stand at both ends. In a narrow house they stand on the way along it.
+    const long = must.length > 0 && room < FULL ? room : room - 2;
+    const near = fill(from, long, must);
+    const far = fill(from, long, must, near);
     const wide = Math.max(longOf(near), longOf(far));
     const start = i + Math.floor((room - wide) / 2);
     out.rugs.push({
@@ -164,7 +201,7 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, end: number): Tables {
   };
   if (!add("pit", PIT)) {
     // Too shallow for a pit: one row of tables, with the dealers at the back.
-    row(fill(plan.tables, i1 - i0), i0, ENTRY + 1, true);
+    row(fill(plan.tables, i1 - i0, every), i0, ENTRY + 1, true);
     return out;
   }
   if (add("banks", BANK)) bands.reverse();
@@ -202,7 +239,8 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, end: number): Tables {
         i += wide + AISLE;
       } else if (what === "salon" && rest >= 11) {
         const wide = Math.min(rest, 20);
-        pit(i, j, wide, ["baccarat", "blackjack"], SALON);
+        // For high stakes, so no dice.
+        pit(i, j, wide, ["baccarat", "blackjack"], SALON, []);
         i += wide + AISLE;
       } else if (what === "race" && rest >= 10) {
         // With room before it for everybody who only wants to shout.
@@ -214,8 +252,11 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, end: number): Tables {
       } else {
         // Leave room for the bar when that is still to come.
         const next = also[0] ? 16 : 0;
-        const wide = rest - next >= 14 ? Math.min(rest - next, 34) : rest;
-        pit(i, j, wide, plan.tables, plan.rug);
+        const least = every.every((t) => there.has(t)) ? 14 : FULL;
+        const wide = rest - next >= least ? Math.min(rest - next, 34) : rest;
+        // Poker gets a corner of its own, when that is still to come.
+        const must = every.filter((t) => t !== "poker" || !also.includes("poker"));
+        pit(i, j, wide, plan.tables, plan.rug, must);
         i += wide + AISLE;
       }
     }

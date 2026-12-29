@@ -517,6 +517,7 @@ function attempt(
     room.tables = casinoFloor(
       f,
       kind.casino,
+      door,
       kind.till === "back" ? grid.row(staff.b0 - 1) : salesRows,
     );
   }
@@ -712,8 +713,11 @@ function furnish(
       drop([0, salesRows + 1, cols, grid.rows], 0, 1, 30);
       return;
     }
-    case "island":
-      return drop([1, 2, cols - 1, sales.j1 - 1], 2, 0, Number.isFinite(wanted) ? wanted * 16 : 60);
+    case "island": {
+      // What has to be there looks longer for a place.
+      const tries = thing.unless ? 150 : Number.isFinite(wanted) ? wanted * 16 : 60;
+      return drop([1, 2, cols - 1, sales.j1 - 1], 2, 0, tries);
+    }
     case "rows": {
       const aisle = Math.round((thing.aisle ?? 1.5) / CELL);
       const [i0, i1] = [2, cols - 2];
