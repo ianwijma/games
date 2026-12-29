@@ -54,18 +54,22 @@ A machine is a table, a moving shelf and a slot. Everything else is a part that 
 ask for in the `kit`. What you leave out is not there: it takes no time, `facts` has
 no measures of it, and nobody draws it.
 
-| Part         | In the kit                          | What it does                                                                                          |
-| ------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `tray`       | `true`                              | In front, where what you win falls down in sight                                                      |
-| `pins`       | rows, 1 to 8                        | A chip bounces down a leaning board. Nobody can say where it lands                                    |
-| `dispensers` | `["left", "right"]`                 | A pile beside the table, so it hides nothing. `dispense` throws in a card, a chip or a prize          |
-| `prizes`     | `[{ width, long, height, weight }]` | Flat things of other sizes, up to seven kinds, at most 1 cm thick. A prize is its number in this list |
+| Part         | In the kit                          | What it does                                                                                 |
+| ------------ | ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| `tray`       | `true`                              | In front, where what you win falls down in sight                                             |
+| `pins`       | rows, 1 to 8                        | A chip bounces down a leaning board. Nobody can say where it lands                           |
+| `dispensers` | `["left", "right"]`                 | A pile beside the table, so it hides nothing. `dispense` throws in a card, a chip or a prize |
+| `prizes`     | `[{ width, long, height, weight }]` | Up to seven kinds of things in your own size. A prize is its number in this list             |
 
 - **The save does not know the kit.** Give a machine a new part, and the games that
   people have going on just go on with it. Only a prize that is gone breaks a save.
 - **When something is dispensed is up to the game**, as is what lights a lamp. The
   machine only says what happened.
-- `check pins` and `check dispense` hold the parts against what they promise.
+- **A prize up to 1 cm thick is flat**, with round edges as a card. **What is thicker is a
+  box** with straight sides, up to 3.5 cm: it tips over, leans, and can lie on every
+  side. Tried and measured with a small crate of 4 by 6 by 3 cm, 40 grams.
+- `check pins`, `check dispense` and `check crates` hold the parts against what they
+  promise.
 
 To add a part: a file in `engine/src/parts/` (its `mod.rs` says how), a line in `Kit`
 and in `facts` (`web.rs` and `engine.ts`), a check, and a function in the look of the
@@ -96,9 +100,11 @@ and `cabinet.ts` beside it draws every part.
 - **Leaning things**: make a box upright and give it a `turn`, as the pin board and
   the dispensers have.
 - **What stands in a dispenser** is `look.pile(side)`: cards by default, or so many of
-  a prize. There is room for about 1.3 cm.
+  a prize. There is room for about 1.3 cm. A box does not fit in that pile: give it
+  `null` or cards, and the box is there from the moment that it is thrown.
 - Faces are painted on a canvas: a chip in a circle with radius 1, a card in
-  millimetres. No image files. A prize on a card is another painting.
+  millimetres. No image files. A prize on a card is another painting. A box also has
+  `sides`: one painting for its long sides and one for its short ones.
 - `pixels` makes chunky pixels: the size of a pixel, how many steps a colour has
   (with a checker in between), and dark lines around everything.
 - `drawer.repaint("name")` paints one sign again, such as a number that changed.

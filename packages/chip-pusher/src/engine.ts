@@ -32,14 +32,21 @@ export interface Kit {
   prizes?: readonly Prize[];
 }
 
-/** Centimetres and grams. Up to a centimetre thick: it stays a flat thing with round edges. */
+/**
+ * Centimetres and grams. Up to a centimetre thick it is a flat thing with round edges, as a card. What is
+ * thicker is a box with straight sides, such as a small crate, and it can lie on every side.
+ */
 export interface Prize {
   /** In a dispenser it stands on its long side, so this is how high. Not more than a card (6.3). */
   width: number;
   long: number;
+  /** Not more than 3.5: the side wall has no room for more. */
   height: number;
   weight: number;
 }
+/** From here a prize is a box, and how round its edges are. The same numbers as in `engine/src/parts`. */
+export const FLAT_UNTIL = 1;
+export const BOX_EDGE = 0.15;
 
 /** A chip, a card, or the number of a prize in `Kit.prizes`. */
 export type Kind = "chip" | "card" | number;

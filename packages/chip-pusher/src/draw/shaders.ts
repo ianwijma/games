@@ -84,13 +84,15 @@ flat in float vLayer;
 in float vSide;
 uniform sampler2DArray uPictures;
 uniform float uBack;     // the layer of the back, or -1: the same on both sides
+uniform float uAround;   // the layer of the sides of a box, or -1: they have no picture
 uniform vec4 uEdge;      // the colour of the side, with w = 1 when it has one of its own
 out vec4 colour;
 ${LIGHT}
 void main() {
-  float layer = vSide > 1.5 && uBack >= 0.0 ? uBack : vLayer;
+  bool around = vSide > 2.5;
+  float layer = around ? max(uAround, 0.0) : vSide > 1.5 && uBack >= 0.0 ? uBack : vLayer;
   vec3 base = texture(uPictures, vec3(vUv, layer)).rgb;
-  if (vSide < 0.5 && uEdge.w > 0.5) base = uEdge.rgb;
+  if ((vSide < 0.5 && uEdge.w > 0.5) || (around && uAround < 0.0)) base = uEdge.rgb;
   colour = vec4(screen(lit(base, vAt, normalize(vNormal), 0.05)), 1.0);
 }`;
 

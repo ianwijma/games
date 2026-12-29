@@ -217,6 +217,29 @@ describe("the table", () => {
     }
   });
 
+  it("has thick prizes that lie on a side as a box does", () => {
+    const crate = { width: 4, height: 3, long: 6, weight: 40 };
+    const kit: Kit = { dispensers: ["left", "right"], prizes: [crate] };
+    const table = engine.open({ seed: 5, chips: [], kit });
+    table.moving = false;
+    table.dispense({ from: "left", kind: 0, tag: 1 });
+    table.dispense({ from: "right", kind: 0, tag: 2 });
+    run(table, 240);
+    const { shelfTop } = table.facts;
+    const poses = table.poses();
+    const high: number[] = [];
+    for (let i = 0; i < poses.length; i += POSE) {
+      if (poses[i + 7] === KIND.prize) high.push(poses[i + 1] as number);
+    }
+    // On the bare shelf or on the table: its middle is half of one of its sizes above that.
+    expect(high).toHaveLength(2);
+    for (const y of high) {
+      const halves = [0, shelfTop].flatMap((ground) => [2, 1.5, 3].map((h) => ground + h));
+      expect(Math.min(...halves.map((h) => Math.abs(h - y)))).toBeLessThan(0.03);
+    }
+    expect(engine.load(table.save(), { kit })?.onTable).toBe(2);
+  });
+
   it("goes on with other parts than it was saved with", () => {
     const old = engine.openPlayed({ seed: 2, chips: [3, 4], cards: [11] });
     const bytes = old.save();

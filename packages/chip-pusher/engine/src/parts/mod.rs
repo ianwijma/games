@@ -19,11 +19,24 @@ pub mod tray;
 
 use crate::math::*;
 
-/// The size of a flat prize: half of its width, thickness and length, and what it weighs in grams.
+/// The size of a prize: half of its width, thickness and length, and what it weighs in grams.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Prize {
     pub h: V3,
     pub weight: f32,
+}
+impl Prize {
+    /// How round its edges are. Up to a centimetre thick it is flat, with an edge like that of a card.
+    /// What is thicker is a box with straight sides (`touch/solid.rs`).
+    pub fn edge(&self) -> f32 {
+        const FLAT: f32 = 0.5;
+        const BOX: f32 = 0.15;
+        if self.h.y > FLAT {
+            BOX
+        } else {
+            self.h.y
+        }
+    }
 }
 
 /// The parts of one machine. The default is a bare table with a shelf.

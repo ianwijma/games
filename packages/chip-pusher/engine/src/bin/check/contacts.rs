@@ -8,20 +8,23 @@ use crate::rig::*;
 use crate::{said, Said};
 use chip_pusher::machine::*;
 use chip_pusher::math::*;
+use chip_pusher::parts::Prize;
 use chip_pusher::touch::*;
 use chip_pusher::world::*;
 
-/// A prize as thick as we promise: half its size. From 2 cm on too many contacts with the side wall are
-/// missed (4 to 5%), although a box of 3 cm played well in 100 seconds on a table: it lay flat, sank into
-/// nothing, and fell over the front. A thick one also has edges as round as half its height, so for a
-/// real box this needs a shape of its own.
+/// Half the size of a prize that is still a flat thing, as thick as those can be, and of a small crate. A
+/// flat thing that is thicker misses too many contacts with the side wall (4 to 5% at 2 cm).
 const PRIZE: V3 = v3(2.0, 0.5, 3.0);
+pub const CRATE: V3 = v3(2.0, 1.5, 3.0);
 
-/// A chip, or something flat of this half size.
+/// A chip, or a card or a prize of this half size.
 fn plate(p: V3, q: Quat, flat: Option<V3>) -> Plate {
     let (ax, n, az) = q.axes();
     match flat {
-        Some(h) => Plate { c: p, ax, n, az, shape: Shape::Rect(h.x - h.y, h.z - h.y), h: h.y, e: h.y, fixed_face: false },
+        Some(h) => {
+            let e = Prize { h, weight: 1.0 }.edge();
+            Plate { c: p, ax, n, az, shape: Shape::Rect(h.x - e, h.z - e), h: h.y, e, fixed_face: false }
+        }
         None => Plate { c: p, ax, n, az, shape: Shape::Disc(CHIP_R - BEVEL), h: CHIP_H, e: BEVEL, fixed_face: false },
     }
 }
@@ -92,12 +95,18 @@ pub fn touch(poses: usize) -> Said {
         rows.push((format!("chip on {name}"), Some(b), None, None));
         rows.push((format!("card on {name}"), Some(b), Some(CARD), None));
         rows.push((format!("prize on {name}"), Some(b), Some(PRIZE), None));
+        rows.push((format!("crate on {name}"), Some(b), Some(CRATE), None));
     }
     rows.push(("chip on chip".into(), None, None, None));
     rows.push(("chip on card".into(), None, None, Some(CARD)));
     rows.push(("card on card".into(), None, Some(CARD), Some(CARD)));
     rows.push(("chip on prize".into(), None, None, Some(PRIZE)));
     rows.push(("prize on card".into(), None, Some(PRIZE), Some(CARD)));
+    rows.push(("chip on crate".into(), None, None, Some(CRATE)));
+    rows.push(("crate on chip".into(), None, Some(CRATE), None));
+    rows.push(("crate on card".into(), None, Some(CRATE), Some(CARD)));
+    rows.push(("crate on prize".into(), None, Some(CRATE), Some(PRIZE)));
+    rows.push(("crate on crate".into(), None, Some(CRATE), Some(CRATE)));
     let mut good = true;
     let mut text = format!("{poses} poses each. Not found, too deep, pushed the wrong way:");
     for (name, block, flat, other) in rows {
@@ -152,8 +161,16 @@ pub fn touch(poses: usize) -> Said {
             }
         }
         let part = |k: usize| k as f32 / n as f32 * 100.0;
-        // Two flat things that cut through each other are rare, and the hardest to see.
-        let most = if flat.is_some() && other.is_some() { 7.0 } else { 3.5 };
+        // Two flat things that cut through each other are rare, and the hardest to see. With a crate nothing
+        // is missed, except for what is almost nothing.
+        let crate_ = [flat, other].contains(&Some(CRATE));
+        let most = if crate_ {
+            1.0
+        } else if flat.is_some() && other.is_some() {
+            7.0
+        } else {
+            3.5
+        };
         good &= part(lost) < most;
         text += &format!("\n{name:18} {:5.1}% {:5.1}% {:5.1}%{}", part(lost), part(off), part(wrong), if part(lost) < most { "" } else { "  <- too many" });
     }

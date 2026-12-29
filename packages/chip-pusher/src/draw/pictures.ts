@@ -4,6 +4,7 @@ import type { Colour, FlatLook, Paint } from "./look";
 type Gl = WebGL2RenderingContext;
 interface Size {
   width: number;
+  height: number;
   long: number;
 }
 
@@ -110,18 +111,42 @@ export function createSeats(count: number): Seats {
   };
 }
 
+/** Both sides of a box in one picture, each stretched over its half, as `crateShape` expects them. */
+const allSides =
+  ({ long, short }: NonNullable<FlatLook["sides"]>, size: Size, high: number): Paint =>
+  (ctx) => {
+    const half = high / 2;
+    for (const [paint, wide, y] of [
+      [long, size.long, -half],
+      [short, size.width, 0],
+    ] as const) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-FLAT / 2, y, FLAT, half);
+      ctx.clip();
+      ctx.translate(0, y + half / 2);
+      ctx.scale(FLAT / (wide * 10), half / (size.height * 10));
+      paint(ctx);
+      ctx.restore();
+    }
+  };
+
 /**
  * The back of the cards, or of one kind of prize, and the faces of those that are in sight: all 52
  * cards are too much. The size is in centimetres, the painting in millimetres.
  */
-export function flatFaces(gl: Gl, { back, face, edge }: FlatLook, size: Size) {
+export function flatFaces(gl: Gl, { back, face, edge, sides }: FlatLook, size: Size) {
   const height = Math.round((FLAT * size.long) / size.width);
-  const all = stack(gl, FLAT, height, FACES_SEEN + 1);
+  const around = sides ? FACES_SEEN + 1 : -1;
+  const all = stack(gl, FLAT, height, FACES_SEEN + (sides ? 2 : 1));
   const one = (paint: Paint) => painted(FLAT, height, FLAT / (size.width * 10), paint, edge);
   all.put([[0, one(back)]]);
+  if (sides) all.put([[around, painted(FLAT, height, 1, allSides(sides, size, height), edge)]]);
   const seats = createSeats(FACES_SEEN);
   return {
     texture: all.texture,
+    /** The layer with the sides of a box, or -1. */
+    around,
     /** Puts the layer of every piece in the place of its tag, and paints the new ones. */
     seat(data: Float32Array, count: number, stride: number) {
       const fresh: [number, HTMLCanvasElement][] = [];

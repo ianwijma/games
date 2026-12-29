@@ -14,15 +14,15 @@ sh build.sh                             # writes ../src/engine.wasm: commit it
 You need rustup (it gets the version in `rust-toolchain.toml` by itself) and
 `wasm-opt` 120. With other versions the file is another one, and CI says so.
 
-| File         | What                                                                |
-| ------------ | ------------------------------------------------------------------- |
-| `world/`     | The engine: pairs, contacts, small steps, rest. Start with `mod.rs` |
-| `touch.rs`   | Where do two flat things touch?                                     |
-| `machine.rs` | The table, the shelf, the slot, towers, and what fell               |
-| `parts/`     | What a game can add: tray, pins, dispensers. `mod.rs` says how      |
-| `save.rs`    | A table as bytes, and the table of a new game                       |
-| `web.rs`     | What the page sees. `src/engine.ts` is the other side               |
-| `bin/check/` | Holds it all against the real world                                 |
+| File         | What                                                                 |
+| ------------ | -------------------------------------------------------------------- |
+| `world/`     | The engine: pairs, contacts, small steps, rest. Start with `mod.rs`  |
+| `touch.rs`   | Where do two flat things touch? `touch/solid.rs`: the same for boxes |
+| `machine.rs` | The table, the shelf, the slot, towers, and what fell                |
+| `parts/`     | What a game can add: tray, pins, dispensers. `mod.rs` says how       |
+| `save.rs`    | A table as bytes, and the table of a new game                        |
+| `web.rs`     | What the page sees. `src/engine.ts` is the other side                |
+| `bin/check/` | Holds it all against the real world                                  |
 
 Centimetre, gram, second. y is up, z comes to the player. A chip is 24 mm wide,
 1.9 mm thick and 6.7 g; a card 63 by 88 by 1 mm and 7.8 g.
