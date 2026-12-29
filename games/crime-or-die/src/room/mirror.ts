@@ -6,7 +6,7 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import { hang, turnTo } from "../drive/car";
+import { hang, STEP, turnTo } from "../drive/car";
 import { type Moor, ROPE } from "../drive/drift";
 import { blast, crashTips, giveHeft, hasHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
@@ -25,6 +25,7 @@ import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import { PATROL } from "../play/patrol";
 import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
+import type { Raft } from "../play/rafts";
 import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
@@ -67,6 +68,7 @@ import {
   type NearBody,
   type NearCar,
   type NearCrane,
+  type NearRaft,
   type NearWalker,
   type Pose,
   packControls,
@@ -502,6 +504,7 @@ export class Mirror extends Town {
       f.id = near.car;
       this.byId.set(near.car, own);
     }
+    this.adrift(near.rafts);
     for (const c of near.cars) this.car(t, c);
     this.lifted(t, near);
     this.hangers(near.trailers);
@@ -604,6 +607,8 @@ export class Mirror extends Town {
     this.puppets.clear();
     this.folk.clear();
     this.cranes.clear();
+    // They stay where they are until there is news of them.
+    this.floats.clear();
     this.doubts = 0;
     const { car: drives, rides } = this.me?.hero ?? {};
     const own = [drives, rides, this.me?.machines.holds].filter((c) => !!c);
@@ -1399,12 +1404,59 @@ export class Mirror extends Town {
     else this.send(["panel", key, vx, vy]);
   }
   override splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
-    if (this.stands.taken.has(p.key)) return;
+    if (this.stands.taken.has(p.key) && !this.rafts.of(p.key)) return;
     super.splinter(p, vx, vy, by);
     this.send(["panel", p.key, vx, vy]);
   }
-  /** What nothing holds up any more, the owner's device says. */
+  /** What nothing holds to the land any more, and what falls apart in two, the owner's device says. */
   protected override hangsLoose() {}
+  protected override comesOff(key: string) {
+    this.rafts.of(key)?.planks.delete(key);
+  }
+  /** Where the owner's device has each part of a pier that floats. */
+  private readonly floats = new Map<Raft, NearRaft>();
+  /** News about those that are close. A device that took over counts from the start again, so what was here before is made again. */
+  private adrift(all: readonly NearRaft[] | null) {
+    if (!all) return;
+    const { rafts, floats } = this;
+    for (const news of all) {
+      const { id, look, vx, vy, spin } = news;
+      let raft = rafts.all.find((r) => r.id === id);
+      if (look && (!raft || raft.stamp !== look.stamp || !floats.has(raft))) {
+        const { planks } = this.ground;
+        const part = look.keys.map((key) => planks.of(key)).filter((p) => p !== undefined);
+        if (part.length === 0) continue;
+        raft = rafts.comes(id, look.stamp, part, news);
+      }
+      if (!raft) continue;
+      Object.assign(raft, { vx, vy, spin });
+      floats.set(raft, { ...news });
+    }
+    for (const raft of floats.keys()) if (!rafts.all.includes(raft)) floats.delete(raft);
+    // Close by they hear of all of them, so one that is not in there fell apart.
+    const { x, y } = this.me?.focus() ?? { x: Infinity, y: Infinity };
+    if (all.length >= 8) return;
+    for (const raft of [...floats.keys()]) {
+      if (all.some((o) => o.id === raft.id) || Math.hypot(raft.x - x, raft.y - y) > 150) continue;
+      rafts.drop(raft);
+      floats.delete(raft);
+    }
+  }
+  /** They go on as they were told, and slowly to where they really are. */
+  private floatOn() {
+    for (const [raft, at] of this.floats) {
+      [at.x, at.y, at.dir] = [at.x + at.vx * STEP, at.y + at.vy * STEP, at.dir + at.spin * STEP];
+      const was = { x: raft.x, y: raft.y, dir: raft.dir };
+      const on = this.mess.stains.filter((o) => Math.abs(o.h) < 0.6 && raft.at(o.x, o.y));
+      const k = 0.06;
+      raft.place({
+        x: raft.x + (at.x - raft.x) * k,
+        y: raft.y + (at.y - raft.y) * k,
+        dir: raft.dir + turnTo(raft.dir, at.dir) * k,
+      });
+      raft.carry(was, on);
+    }
+  }
   /** What is below a car that comes down from a crane, the owner's device says. */
   protected override crush() {}
   override uncouple(car: Loose): boolean {
@@ -1684,6 +1736,7 @@ export class Mirror extends Town {
       if (c !== car && f.own > this.shownAt && !this.isHeld(c)) this.roll(c);
     }
     this.shells.step(false);
+    this.floatOn();
     this.ships.drags();
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {

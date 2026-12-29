@@ -89,7 +89,7 @@ import { isStanding, trainAt } from "./tracks";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
 import { BOOST, gripOf, Tank, WILD } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import { HELM, isShip, lookoutOf, SHIP, type Vessel } from "./vessel";
+import { type Floating, HELM, isShip, lookoutOf, SHIP } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 
 export { keyOf, type ParkedLook } from "./nearby";
@@ -1715,35 +1715,36 @@ export class World extends Indoors implements Guest {
     this.stands();
   }
 
-  // --- On the deck of a ship: see `ships.ts` ---
+  // --- On the deck of a ship, or on a part of a pier that floats: see `ships.ts` and `rafts.ts` ---
 
-  /** The ship they stand on, where on its deck that is, and which way it looked then. */
+  /** What they stand on, where on it that is, and which way it was turned then. */
   private stood: {
-    ship: Vessel;
+    on: Floating;
     a: number;
     b: number;
-    dir: number;
+    way: number;
     x: number;
     y: number;
   } | null = null;
   private stands() {
     const { hero, town } = this;
     const { x, y, h } = hero;
-    const ship = carOf(hero) || this.away ? null : town.ships.under(x, y, h);
-    const [a, b] = ship?.toShip(x, y) ?? [0, 0];
-    this.stood = ship && { ship, a, b, dir: ship.car.dir, x, y };
+    const free = !carOf(hero) && !this.away;
+    const on = free ? (town.ships.under(x, y, h) ?? town.rafts.under(x, y, h)) : null;
+    const [a, b] = on?.toOwn(x, y) ?? [0, 0];
+    this.stood = on && { on, a, b, way: on.way, x, y };
   }
-  /** The ship sailed on under them since the last step, and turned. */
+  /** It went on under them since the last step, and turned. */
   private carried() {
     const { hero, stood, was, town } = this;
-    if (!stood || carOf(hero) || !town.loose.includes(stood.ship.car as Loose)) return;
+    if (!stood || carOf(hero) || !town.isAfloat(stood.on)) return;
     // Somebody sent them elsewhere.
     if (Math.hypot(hero.x - was.x, hero.y - was.y) > 6) return;
-    const { ship, a, b, dir } = stood;
-    const [mx, my] = ship.toMap(a, b);
+    const { on, a, b, way } = stood;
+    const [mx, my] = on.toMap(a, b);
     // And whatever else moved them in between.
     const [x, y] = [mx + hero.x - stood.x, my + hero.y - stood.y];
-    const [c, s] = [Math.cos(ship.car.dir - dir), Math.sin(ship.car.dir - dir)];
+    const [c, s] = [Math.cos(on.way - way), Math.sin(on.way - way)];
     const turned = (dx: number, dy: number) => [dx * c - dy * s, dx * s + dy * c] as const;
     [hero.dx, hero.dy] = turned(hero.dx, hero.dy);
     this.goes = turned(...this.goes);
@@ -2403,8 +2404,9 @@ export class World extends Indoors implements Guest {
     if (!car || this.race?.mine) return null;
     if (car.moor) return { does: "free", car };
     if (speedOf(car) > MOORS) return null;
-    // A pier or a shore within reach, and otherwise there is the anchor.
-    const { dry } = ashore(car, this.town.ground, () => true);
+    // A pier or a shore within reach, and otherwise there is the anchor. What floats itself holds nothing.
+    const { rafts } = this.town;
+    const { dry } = ashore(car, this.town.ground, (x, y) => rafts.under(x, y) === null);
     return { does: dry ? "tie" : "anchor", car };
   }
   moors(): boolean {

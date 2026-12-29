@@ -46,7 +46,7 @@ const AROUND = Array.from({ length: 8 }, (_, k) => {
 });
 
 /** Whether the shore stops it here, and which way the water is from a dry spot. */
-function outward(wet: Ground["wet"], x: number, y: number): [number, number] | null {
+export function outward(wet: Ground["wet"], x: number, y: number): [number, number] | null {
   let [nx, ny] = [0, 0];
   for (const [c, s] of AROUND) {
     if (!wet(x + c * 1.6, y + s * 1.6)) continue;

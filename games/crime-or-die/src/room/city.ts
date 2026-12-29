@@ -52,6 +52,7 @@ import { type Law, noLaw, type Strength } from "../play/law";
 import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Nearby } from "../play/nearby";
 import { RACE_ASKS } from "../play/races";
+import type { Raft } from "../play/rafts";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -90,6 +91,7 @@ import {
   type NearBody,
   type NearCar,
   type NearCrane,
+  type NearRaft,
   type NearWalker,
   type PlayerLook,
   type Pose,
@@ -113,7 +115,11 @@ const SHIPS = 260;
 /** How often something new comes with its looks, and after how many seconds again. */
 const [TELL, AGAIN] = [3, 3];
 /** The most of each that come with their looks in one message. */
-const LOOKS = { cars: 10, bodies: 14, walkers: 20 };
+const LOOKS = { cars: 10, bodies: 14, walkers: 20, rafts: 3 };
+/** Metres in which they hear of parts of piers that float, the most of them, and in every how many messages. */
+const [ADRIFT, MOST_ADRIFT, SLOWLY] = [260, 12, 4] as const;
+/** From here on down their numbers are among those of everything else that has looks. */
+const RAFTED = -100_000;
 /** Metres from a player to what they can say they did something to. */
 const REACH = 110;
 /** Seconds before somebody whose page does not play any more has left the table. */
@@ -188,6 +194,8 @@ export class Visitor implements Guest {
   readonly told = new Map<number, { times: number; at: number }>();
   /** Whose looks are in the message that is made now, and at which place in its lists. */
   readonly shown: { list: keyof typeof LOOKS; index: number; key: number }[] = [];
+  /** Messages since the last one about what floats, and how many of those had come loose by then. */
+  adrift = { quiet: 0, stamps: 0 };
   /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
   sent = -1;
   /** How many bytes of the file of an old city went to them. */
@@ -379,6 +387,10 @@ class OpenTown extends Town {
   }
   override moors(who: Guest, car: Loose, moor: Moor | null) {
     super.moors(who, car, moor);
+    this.changed.push(car.id);
+  }
+  protected override slips(car: Loose) {
+    super.slips(car);
     this.changed.push(car.id);
   }
   /** The shop they are in, or 0. */
@@ -775,16 +787,23 @@ export class LiveCity {
         return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
       }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
+      rafts: town.rafts.all.map(({ planks, x, y, dir }) => {
+        return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
+      }),
     };
   }
   /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards, cash, found }: SavedWorld) {
+  load({ log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld) {
     const { town, flow } = this;
     town.supplies.keepAway(found);
     for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
     for (const [name, x, y] of log) {
       town.stands.gone(name, x, y);
       town.holdups.wasShut(name, x, y);
+    }
+    for (const { keys, ...at } of rafts) {
+      const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);
+      if (part.length > 0) town.rafts.launch(part, at);
     }
     // Now they count as taken at this moment. When it really was says when a new one comes.
     for (const [name, when] of yards) flow.works.taken.set(name, when);
@@ -1220,7 +1239,9 @@ export class LiveCity {
           const plank = town.ground.planks.of(r[1]);
           const { car } = hero;
           if (!plank || !car) return;
-          const far = Math.hypot(plank.x - car.x, plank.y - car.y);
+          // It can have floated away from its pier.
+          const [x, y] = town.rafts.of(r[1])?.toMap(plank.x, plank.y) ?? [plank.x, plank.y];
+          const far = Math.hypot(x - car.x, y - car.y);
           if (far < car.long + 25) town.splinter(plank, r[2], r[3], v);
           return;
         }
@@ -1560,6 +1581,7 @@ export class LiveCity {
       ...own,
       ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),
     ].map((c, i) => this.carFor(v, c, looks("cars", i, -c.id)));
+    const rafts = this.raftsFor(v, x, y, looks);
     if (v.told.size > 600) {
       for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
     }
@@ -1604,6 +1626,7 @@ export class LiveCity {
       walkers,
       cars,
       trailers: closest(town.trailers, MORE_CARS + 12, 20),
+      rafts,
       fires: trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water })),
       jets: [...this.jets, ...flow.brigade.jets].filter((j) => inside(j, 20)),
       cranes: [...this.guests.values()].flatMap(({ rig }): NearCrane[] => {
@@ -1636,6 +1659,29 @@ export class LiveCity {
     };
   }
 
+  /** The parts of piers that float round a spot, the closest first. Null: they do not have to hear of those now. */
+  private raftsFor(
+    v: Visitor,
+    x: number,
+    y: number,
+    looks: (list: "rafts", index: number, key: number) => boolean,
+  ): NearRaft[] | null {
+    const { all, stamps } = this.town.rafts;
+    const { adrift } = v;
+    if (++adrift.quiet < SLOWLY && adrift.stamps === stamps) return null;
+    v.adrift = { quiet: 0, stamps };
+    const far = (r: Raft) => Math.hypot(r.x - x, r.y - y) - r.far;
+    return all
+      .filter((r) => far(r) < ADRIFT)
+      .sort((a, b) => far(a) - far(b))
+      .slice(0, MOST_ADRIFT)
+      .map((r, i) => {
+        const { id, stamp, dir, vx, vy, spin } = r;
+        const tells = looks("rafts", i, RAFTED - stamp);
+        const look = tells ? { stamp, keys: [...r.planks.keys()] } : null;
+        return { id, x: r.x, y: r.y, dir, vx, vy, spin, look };
+      });
+  }
   private carFor(v: Visitor, c: Loose, looks: boolean): NearCar {
     const driver = this.town.driverOf(c) as Visitor | null;
     // Whoever sits beside a driver whose connection is gone hears that the wheel is free.

@@ -97,7 +97,7 @@ import {
   type PatchIndex,
   wholeBoxShape,
 } from "./meshes";
-import { drawStumps, holeMesh, holesIn } from "./piers";
+import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
@@ -1968,8 +1968,10 @@ export class CityView {
         const passed = Math.min(0.1, Math.max(0, this.moment - this.sprayed));
         this.sprayed = this.moment;
         if (passed > 0) this.spray.draw(alive.solids, this.play.town, camera, passed);
-        const { torn } = this.play.town.ground;
-        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment);
+        const { ground, rafts } = this.play.town;
+        const { torn } = ground;
+        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment, rafts.floated);
+        drawRafts(alive, rafts, view);
       }
       if (this.play) drawPlay(alive, this.others, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);

@@ -125,6 +125,7 @@ import {
 import { PATROL } from "./patrol";
 import { Police } from "./police";
 import { type RaceAsk, type RaceSight, Races } from "./races";
+import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
 import { farmer, matesOn, ridersOf, skipper } from "./riders";
 import { Sea } from "./sea";
 import { type Line, seatHit, seatOf } from "./seats";
@@ -140,7 +141,7 @@ import { type BagMark, type Drop, Supplies } from "./supplies";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps, type UpId } from "./upgrades";
-import { isShip, SHIP } from "./vessel";
+import { type Floating, isShip, type Rider, SHIP } from "./vessel";
 import { whichOf } from "./wanted";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
 
@@ -405,8 +406,6 @@ const ON_STREET = 0.3;
 const SMASHED = { small: 4, pole: 10, fence: 3, cart: 40, pier: 8 } as const;
 /** Metres per second from which a boat breaks a pier: slower it only bumps against it, however heavy it is. */
 const PLOUGHS = 2.2;
-/** Seconds until the first piece goes that nothing holds up any more, from there to the next, and for all of them at most. */
-const FALLS = { first: 0.5, next: 0.14, most: 7 } as const;
 /** And for somebody who is knocked over (row 14). */
 const PERSON = 25;
 /** Seconds after an explosion in which the next one belongs to it, and the most that all of them together take. */
@@ -559,6 +558,8 @@ export class Town {
   fronts = false;
   /** The container ships close to somebody, with everything on their deck. */
   readonly ships = new Ships(this);
+  /** Parts of piers that float around. */
+  readonly rafts = new Rafts();
   /** Loose cars by what they were before. */
   readonly known = new Map<string, Loose>();
   private made = 0;
@@ -574,8 +575,10 @@ export class Town {
     this.ground = new Ground(flow);
     this.sea = new Sea(flow.city);
     this.ground.carries = (x, y, h) => this.ships.under(x, y, h) !== null;
+    this.ground.floats = (x, y, h) => this.rafts.under(x, y, h) !== null;
     this.stands.onPier = (key, gone) => {
       if (!this.ground.planks.tell(key, gone)) return;
+      if (!gone) this.rafts.back(key);
       // Where somebody can stand is another place now.
       this.ground.forget();
       this.berths.clear();
@@ -1627,7 +1630,7 @@ export class Town {
     this.trade();
     this.supplies.step();
     this.shells.step(true);
-    this.collapses();
+    this.goesAdrift();
     this.fall();
     this.spread.step(STEP);
     this.paysOut();
@@ -2343,10 +2346,8 @@ export class Town {
     if (k.pole) this.show({ kind: "topple", x, y, h, vx, vy });
     else this.show({ kind: "shatter", x, y, h, vx, vy, made: k.made ?? "metal" });
   }
-  // --- Piers (row 469): see `traffic/planks.ts` ---
+  // --- Piers (row 469): see `traffic/planks.ts`, and `rafts.ts` for what floats away ---
 
-  /** Pieces that are fully loose from the land, and when each of them goes. */
-  private readonly loosened = new Map<Plank, { at: number; by: Guest | null }>();
   /** What stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
   private sturdy: readonly Spot[] | null = null;
   private isSturdy(p: Plank): boolean {
@@ -2360,7 +2361,17 @@ export class Town {
   splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
     const { stands, flow } = this;
     const { x, y, key } = p;
-    if (stands.taken.has(key)) return;
+    if (stands.taken.has(key)) {
+      const raft = this.rafts.of(key);
+      if (!raft) return;
+      // It floats somewhere else by now.
+      const [mx, my] = raft.toMap(x, y);
+      this.rubble(by, "pier", SMASHED.pier, mx, my);
+      this.show({ kind: "shatter", x: mx, y: my, h: 0, vx, vy, made: "boards" });
+      this.flash("plunge", mx, my);
+      this.comesOff(key);
+      return;
+    }
     this.rubble(by, "pier", SMASHED.pier, x, y);
     stands.take(key, x, y);
     this.show({ kind: "shatter", x, y, h: 0, vx, vy, made: "boards" });
@@ -2375,28 +2386,111 @@ export class Town {
       flow.people.leave(w);
       this.flash("plunge", w.x, w.y, SWIMS + w.look.dice);
     }
-    this.hangsLoose(p, by);
+    this.hangsLoose(p);
   }
-  /** What nothing holds up any more goes too, one after the other. Only the device of the owner says so. */
-  protected hangsLoose(p: Plank, by: Guest | null) {
-    const all = this.ground.planks.loosenedBy(p).filter((o) => !this.loosened.has(o));
-    const next = Math.min(FALLS.next, FALLS.most / Math.max(1, all.length));
-    all.forEach((o, k) => {
-      if (!this.isSturdy(o)) this.loosened.set(o, { at: this.now + FALLS.first + k * next, by });
-    });
-  }
-  private collapses() {
-    for (const [p, { at, by }] of this.loosened) {
-      if (this.now < at) continue;
-      this.loosened.delete(p);
-      this.splinter(p, 0, 0, by);
+  /** What nothing holds to the land any more floats away (feedback 305). Only the device of the owner says so. */
+  protected hangsLoose(p: Plank) {
+    for (const part of this.ground.planks.loosenedBy(p)) {
+      // What stays whatever happens stands on posts that hold the rest too.
+      if (!part.some((o) => this.isSturdy(o))) this.castsOff(part);
     }
+  }
+  private castsOff(part: readonly Plank[]) {
+    const { stands, flow, ground, rafts } = this;
+    rafts.launch(part);
+    for (const { key, x, y } of part) stands.take(key, x, y);
+    for (const p of part) {
+      // The jolt throws over what stands on it.
+      for (const k of stands.kerbsNear(p.x, p.y)) {
+        if (k.what === "car" || stands.taken.has(k.key) || !isOn(p, k.x, k.y)) continue;
+        stands.take(k.key, k.x, k.y);
+        if (k.pole) this.show({ kind: "topple", x: k.x, y: k.y, h: k.h, vx: 1, vy: 1 });
+      }
+    }
+    // And who walks there jumps off.
+    for (const w of [...flow.people.walkers]) {
+      if (Math.abs(w.low) > 1 || w.state === "lie" || !part.some((p) => isOn(p, w.x, w.y)))
+        continue;
+      flow.people.leave(w);
+      this.flash("plunge", w.x, w.y, SWIMS + w.look.dice);
+    }
+    // The boats that were tied to it float freely now (feedback 306).
+    const holds = (x: number, y: number) => !ground.wet(x, y);
+    const isNear = ({ x, y }: Spot) => rafts.near(x, y, 60);
+    for (const k of stands.moored) {
+      if (stands.taken.has(k.key) || !isNear(k)) continue;
+      if (hangsOn(boxOfKerb(k, stands.vehicleAt(k)), part, holds)) this.unpark(k);
+    }
+    for (const c of this.loose) {
+      if (c.moor?.rope === 0 && isNear(c) && hangsOn(c, part, holds)) this.slips(c);
+    }
+    while (rafts.all.length > MOST_RAFTS) {
+      const [least] = [...rafts.all].sort((a, b) => a.planks.size - b.planks.size);
+      if (!least) break;
+      const { x, y } = least;
+      this.show({ kind: "shatter", x, y, h: 0, vx: 0, vy: 0, made: "boards" });
+      rafts.drop(least);
+    }
+  }
+  /** Whether that is still a ship, or a part of a pier, that somebody can stand on. */
+  isAfloat(on: Floating): boolean {
+    return (
+      (this.ships.all as Floating[]).includes(on) || (this.rafts.all as Floating[]).includes(on)
+    );
+  }
+  /** What a boat was tied to is gone. */
+  protected slips(car: Loose) {
+    for (const [who, own] of this.moored) if (own === car) this.moored.delete(who);
+    car.moor = null;
+  }
+  /** A piece breaks off one that floats. What is left can be two of them. */
+  protected comesOff(key: string) {
+    this.rafts.loses(key);
+  }
+  private readonly rafted: { raft: Raft; was: Pose }[] = [];
+  /** One step for the parts of piers that float, with all that lies on them. */
+  private goesAdrift() {
+    const { rafts, rafted, stands, sea, ground } = this;
+    if (rafts.all.length === 0) return;
+    rafted.length = 0;
+    for (const raft of rafts.all) {
+      rafted.push({ raft, was: { x: raft.x, y: raft.y, dir: raft.dir } });
+    }
+    const riders = rafted.map(({ raft }) => this.liesOn(raft));
+    // Those that somebody steers say themselves where they are.
+    const steered = this.loose.filter((c) => isBoat(c) && this.driverOf(c));
+    rafts.step(ground.wet, (x, y) => sea.windAt(x, y, LEE), steered);
+    rafted.forEach(({ raft, was }, k) => {
+      raft.carry(was, riders[k] ?? []);
+    });
+    // About once a second: against a boat at a pier, and then that one is loose too.
+    if (this.now % 1 >= STEP) return;
+    for (const k of stands.moored) {
+      if (stands.taken.has(k.key) || !rafts.near(k.x, k.y, 40)) continue;
+      const box = boxOfKerb(k, stands.vehicleAt(k));
+      if (rafts.all.some((r) => leansOn(box, r))) this.unpark(k);
+    }
+  }
+  /** What goes along with one because it lies there. Whoever plays does that on their own page: see `World.carried`. */
+  private liesOn(raft: Raft): Rider[] {
+    const { mess, supplies, flow } = this;
+    const on = (o: Spot, h: number) => Math.abs(h) < 0.6 && raft.at(o.x, o.y) !== null;
+    const cars = this.loose.filter((c) => !isBoat(c) && !this.driverOf(c) && on(c, c.h));
+    return [
+      ...mess.stains.filter((o) => on(o, o.h)),
+      ...supplies.bags.filter((o) => on(o, o.h)),
+      ...flow.people.walkers.filter((w) => on(w, w.low)),
+      ...cars,
+    ];
   }
   /** A boat goes through the pieces it hits, when it is heavy and fast enough. Those that hold stop it, as a quay does. */
   private ploughs(car: Loose, driver: Guest) {
     const { planks } = this.ground;
+    const { rafts } = this;
     const tonnes = car.mass / 1000;
-    if (speedOf(car) < PLOUGHS || planks.near(car.x, car.y, car.long / 2 + 2).length === 0) return;
+    if (speedOf(car) < PLOUGHS) return;
+    const adrift = rafts.near(car.x, car.y, car.long / 2 + 2);
+    if (!adrift && planks.near(car.x, car.y, car.long / 2 + 2).length === 0) return;
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const [rows, cols] = [Math.ceil(car.long / 1.4), Math.ceil(car.wide / 1.2)];
     for (let i = 0; i <= rows; i++) {
@@ -2410,10 +2504,13 @@ export class Town {
         const on = Math.max(1.2 / Math.max(v, 1), STEP * 2);
         const x = car.x + c * along - s * side + car.vx * on;
         const y = car.y + s * along + c * side + car.vy * on;
-        const p = planks.at(x, y);
-        const energy = 0.5 * tonnes * v * v;
+        const floats = adrift ? rafts.plankAt(x, y) : null;
+        const p = floats?.plank ?? planks.at(x, y);
+        // One that floats gives way, and that takes a part of the blow.
+        const gives = floats ? floats.raft.mass / (floats.raft.mass + car.mass) : 1;
+        const energy = 0.5 * tonnes * v * v * gives;
         if (!p || p.holds > energy || v < PLOUGHS) continue;
-        if (planks.isAshore(p) || this.isSturdy(p)) continue;
+        if (!floats && (planks.isAshore(p) || this.isSturdy(p))) continue;
         this.splinter(p, car.vx * 0.5, car.vy * 0.5, driver);
         const part = p.holds / energy;
         const keeps = 1 - clamp(0.45 / (tonnes + 3) + part * 0.3, 0.005, 0.4);
@@ -3035,6 +3132,7 @@ export class Town {
     car.h = levelOf(car, flow.decks);
     bank(ground.wet, car);
     rams(car, flow);
+    for (const raft of this.rafts.all) raft.meets(car);
     for (const o of this.loose) {
       if (o === car || !isBoat(o) || this.isHeld(o)) continue;
       // What lies there tied up does not give way.
@@ -3077,7 +3175,8 @@ export class Town {
       if (mass > car.mass * TOWERS) continue;
       if (collide({ ...car }, boxOfRound(r)) > 1.5) this.offRound(r);
     }
-    const hard = Math.max(shore, rams(car, this.flow));
+    const adrift = this.rafts.all.map((raft) => raft.meets(car));
+    const hard = Math.max(shore, rams(car, this.flow), ...adrift);
     this.crash(car);
     const driver = this.driverOf(car);
     // Back on the water after a jump.

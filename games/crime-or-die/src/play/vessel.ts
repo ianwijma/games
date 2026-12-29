@@ -147,13 +147,23 @@ export interface Rider {
   /** Where it was a step ago, to draw what lies in between. */
   px?: number;
   py?: number;
-  /** Which way it looks. */
+  /** Which way it looks. A car has that in radians. */
   dx?: number;
   dy?: number;
+  dir?: number;
+}
+
+/** Something that carries who stands on it while it moves: a ship, or a loose part of a pier. */
+export interface Floating {
+  /** From its own plan to the map, and back. */
+  toMap(a: number, b: number): [number, number];
+  toOwn(x: number, y: number): [number, number];
+  /** Which way it is turned. */
+  readonly way: number;
 }
 
 /** One ship that sails. */
-export class Vessel {
+export class Vessel implements Floating {
   readonly stacks: Stack[];
   /** What stops people and bullets on its deck. The same boxes all the time, moved along with the ship. */
   readonly walls: Wall[] = [];
@@ -189,6 +199,12 @@ export class Vessel {
   }
   toShip(x: number, y: number): [number, number] {
     return planned(this.car, x, y);
+  }
+  toOwn(x: number, y: number): [number, number] {
+    return this.toShip(x, y);
+  }
+  get way(): number {
+    return this.car.dir;
   }
   /** Whether that lies on its deck, or at most so many metres outside of it. */
   holds(x: number, y: number, more = 0): boolean {
