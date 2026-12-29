@@ -2,6 +2,7 @@
 import type { PokerView } from "@games/cards/poker";
 import { CardBack, soundStore, useSound } from "@games/react";
 import {
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
   type RefObject,
@@ -179,6 +180,8 @@ export function Name({
   under,
   did,
   owes = 0,
+  chance,
+  you = false,
   crowded,
   children,
 }: {
@@ -188,16 +191,26 @@ export function Name({
   did: string;
   /** What the bank lent them. */
   owes?: number;
+  /** How often they win, in hundreds: a line that is as long. Only where all cards lie open. */
+  chance?: number;
+  /** This is about yourself. */
+  you?: boolean;
   /** Many of them stand beside each other. */
   crowded: boolean;
   children?: ReactNode;
 }) {
   return (
-    <div className="fp-name" ref={refer} data-crowded={crowded || undefined}>
+    <div
+      className="fp-name"
+      ref={refer}
+      data-crowded={crowded || undefined}
+      data-you={you || undefined}
+    >
       <p data-did={did || undefined}>
         <b>{name}</b>
         <span>{under}</span>
         {owes > 0 && <i>owes {owes.toLocaleString("en")}</i>}
+        {chance !== undefined && <em style={{ "--part": chance / 100 } as CSSProperties} />}
       </p>
       {children}
     </div>

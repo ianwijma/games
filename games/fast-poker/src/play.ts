@@ -5,8 +5,12 @@
 import {
   createPokerShow,
   createTableDrawer,
+  lie,
   type Noise,
+  onCard,
+  type PokerPiece,
   type PokerView,
+  type Pose,
   pokerPlaces,
   pokerSeat,
   type SeatSaid,
@@ -18,10 +22,13 @@ import {
 } from "@games/cards/poker";
 import { copyOf } from "@games/react";
 import { createDesk, type Made, type Paint } from "@games/stage";
+import type { Dot } from "./bubble";
 import { scenery } from "./look";
 
 /** What the screen around the table needs to know. It says only what you can see on the table. */
 export interface Hud {
+  /** Which table this is about (`momentOf`). Until it is yours, all of this is about the one before. */
+  moment: string;
   /** By seat. */
   seats: Record<number, SeatSaid>;
   table: TableSaid;
@@ -33,6 +40,23 @@ export interface Hud {
   waits: boolean;
   /** You can read your own cards at this moment. */
   seen: boolean;
+}
+
+/** One name for each moment of an evening. */
+export const momentOf = ({
+  hand,
+  step,
+  phase,
+  seats,
+}: Pick<PokerView, "hand" | "step" | "phase"> & { seats: readonly { open: boolean }[] }): string =>
+  [hand, step, phase, seats.filter((s) => s.open).length].join();
+
+/** Where a card is on the screen. */
+export interface Lies {
+  card: number;
+  /** One of your own two. */
+  mine: boolean;
+  corners: Dot[];
 }
 
 export interface Play {
@@ -51,6 +75,14 @@ export interface Play {
   drag(y: number): void;
   release(): void;
   sound: { on: boolean; tap(): void };
+  /** For somebody who explains the game: everything goes quicker, because you only look. */
+  quick: boolean;
+  /** Your own cards turn over, as if you had lifted them. */
+  look(): void;
+  /** These cards come up a bit, because it is about them. */
+  raise(cards: readonly number[]): void;
+  /** Every card that lies open, and your own two anyhow: where its corners are, in CSS pixels. */
+  lies(): Lies[];
   /** For somebody who tells us what is wrong. */
   picture(): HTMLCanvasElement | null;
   dispose(): void;
@@ -116,6 +148,7 @@ export function createPlay(
   const labels = new Map<string, HTMLElement>();
   const listeners = new Set<() => void>();
   const read = (): Hud => ({
+    moment: view ? momentOf(view) : "",
     seats: Object.fromEntries(seats.map((seat) => [seat, show.seat(seat, clock)])),
     table: show.table(clock),
     ready: clock >= show.ready,
@@ -192,6 +225,45 @@ export function createPlay(
     }
   }
 
+  /** The cards that it is about, and how far each of them has come up by now, from 0 to 1. */
+  let about: readonly number[] = [];
+  const raised = new Map<number, number>();
+  let quick = false;
+  function raises(dt: number) {
+    for (const card of about) if (!raised.has(card)) raised.set(card, 0);
+    for (const [card, up] of raised) {
+      const to = about.includes(card) ? 1 : 0;
+      const next = calm ? to : up + (to - up) * Math.min(1, dt * 11);
+      if (to === 0 && next < 0.01) raised.delete(card);
+      else raised.set(card, next);
+    }
+  }
+  /** Face up on the table: whoever looks can see which one it is. */
+  const isOpen = ({ kind, face, pose }: PokerPiece) =>
+    kind === "card" && face >= 0 && Math.cos(pose.roll) > 0.9 && pose.peel === 0;
+  const pieces = () =>
+    show.at(clock, finger.peek).map((piece) => {
+      const up = raised.get(piece.face);
+      if (up === undefined || !isOpen(piece)) return piece;
+      const { x, y, z, size } = piece.pose;
+      // Up is also away from you on the screen, so it comes to you as much: else it goes under a name.
+      const to = { x, y: y + 1.4 * up, z: z + 1.5 * up, size: size * (1 + 0.05 * up) };
+      return { ...piece, pose: { ...piece.pose, ...to } };
+    });
+  const corners = (pose: Pose): Dot[] =>
+    (
+      [
+        [-0.5, -0.5],
+        [0.5, -0.5],
+        [0.5, 0.5],
+        [-0.5, 0.5],
+      ] as const
+    ).map(([u, v]) => {
+      const [x, y, z] = onCard(pose, u, v, 1);
+      const on = drawer.onScreen(x, z, y);
+      return [on.x, on.y];
+    });
+
   let last = performance.now();
   let frame = 0;
   const draw = (now: number) => {
@@ -200,9 +272,10 @@ export function createPlay(
     last = now;
     if (!view) return;
     const hurries = alone && finger.down && !show.waits(clock) && clock < show.until;
-    clock += dt * (hurries ? HURRY : 1);
+    clock += dt * (hurries || quick ? HURRY : 1);
     push();
     lifts(dt);
+    raises(dt);
     desk.hits((room) =>
       show
         .heard(heard, clock)
@@ -214,7 +287,7 @@ export function createPlay(
     );
     heard = clock;
     tell();
-    drawer.draw({ pieces: show.at(clock, finger.peek), hush: calm ? 0 : show.hush(clock) });
+    drawer.draw({ pieces: pieces(), hush: calm ? 0 : show.hush(clock) });
     put();
     news();
   };
@@ -271,6 +344,30 @@ export function createPlay(
         desk.on = next;
       },
       tap: () => desk.tap(),
+    },
+    get quick() {
+      return quick;
+    },
+    set quick(next) {
+      quick = next;
+    },
+    look: () => show.look(clock),
+    raise(cards) {
+      about = [...cards];
+    },
+    lies() {
+      if (!view) return [];
+      const mine = me === null ? [] : (pokerSeat(view, me)?.cards ?? []);
+      const open = pieces().filter(isOpen);
+      const out = open.map(({ face, pose }) => ({
+        ...{ card: face, mine: mine.includes(face), corners: corners(pose) },
+      }));
+      if (me === null || out.some((o) => o.mine)) return out;
+      // Face down they do not say which ones they are, but they do lie there.
+      const down = mine.map((card, k) => ({
+        ...{ card, mine: true, corners: corners(lie(places.card(me, k))) },
+      }));
+      return [...out, ...down];
     },
     picture() {
       if (!view) return null;

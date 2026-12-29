@@ -1,12 +1,12 @@
-/** What the screen says, what goes in your book, and the hands that explain it. */
-import { alive, handWorth, pokerSeat, priceOf } from "@games/cards/poker";
+/** What the screen says, and what goes in your book. */
+import { pokerSeat } from "@games/cards/poker";
 import { createRandom } from "@games/game";
 import { describe, expect, test } from "vitest";
 import { adds, type Book, EMPTY_BOOK, readBook } from "./book";
 import { DEFAULTS, WAYS } from "./config";
-import { type Config, CREWS, game, isRest, netOf, type State, turnOf, type View } from "./game";
+import { type Config, CREWS, game, isRest, type State, turnOf, type View } from "./game";
 import { marks } from "./Stats";
-import { cardsOf, goesByItself, LESSONS, lessonPicks, lessonTable } from "./school";
+import { cardsOf } from "./school";
 import {
   awardsOf,
   endText,
@@ -216,46 +216,5 @@ describe("your book", () => {
     expect(readBook('{"won":3,"net":"x","beaten":99,"rivals":{"Mo":{"they":1}}}')).toEqual({
       ...{ ...EMPTY_BOOK, won: 3, beaten: CREWS.length },
     });
-  });
-});
-
-describe("poker in three hands", () => {
-  test.each(LESSONS.map((l, k) => [l.title, k] as const))("%s", (_, hand) => {
-    const lesson = LESSONS[hand] as (typeof LESSONS)[number];
-    const all = [...lesson.hands.flatMap(cardsOf), ...cardsOf(lesson.board)];
-    expect(all.every((c) => c >= 0 && c < 52)).toBe(true);
-    expect(new Set(all).size).toBe(13);
-    let table = lessonTable(hand);
-    let asked = 0;
-    for (const { says, goes } of lesson.steps) {
-      // Four short lines on a small phone.
-      expect(says.length, says).toBeLessThan(108);
-      if (goes === "next" || goes === "lift") continue;
-      expect(priceOf(table, 0, goes), says).not.toBeNull();
-      table = lessonPicks(table, hand, asked++, goes);
-      while (goesByItself(table)) table = lessonPicks(table, hand, asked++, null);
-    }
-    // Everything that was written down for the others was used, and the hand is over.
-    expect(asked).toBe(lesson.others.length);
-    expect(table.phase).toBe("show");
-    const wins = [0, 1, 0][hand];
-    expect(table.seats.filter((s) => s.got > 0).map((s) => s.seat)).toEqual([wins]);
-  });
-  test("what the words say is true", () => {
-    const worth = (hand: number, seat: number) =>
-      handWorth([
-        ...cardsOf(LESSONS[hand]?.hands[seat] as string),
-        ...cardsOf(LESSONS[hand]?.board as string),
-      ]);
-    // Three kings and three nines.
-    expect([worth(0, 0).kind, worth(0, 1).kind]).toEqual([3, 3]);
-    for (const seat of [1, 2, 3]) {
-      expect(worth(0, 0).score).toBeGreaterThan(worth(0, seat).score);
-      // In the hand with the lie nearly everybody has more than you.
-      if (seat < 3) expect(worth(2, seat).score).toBeGreaterThan(worth(2, 0).score);
-    }
-    expect(worth(2, 0).kind).toBe(0);
-    expect(alive(lessonTable(2)).every((s) => !s.open)).toBe(true);
-    expect(netOf(evening(2).view(), 0)).toBe(0);
   });
 });

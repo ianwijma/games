@@ -8,13 +8,28 @@ import { Sheet } from "./Sheet";
 import { Evening } from "./Stats";
 import { howItGoes } from "./words";
 
-/** What beats what, the best one first. */
-export function Ranks() {
+/** What each of `KINDS` looks like, for who only knows the names. */
+const LIKE = [
+  "the highest one counts",
+  "9 9",
+  "K K Q Q",
+  "7 7 7",
+  "5 6 7 8 9",
+  "five of one suit",
+  "K K K 4 4",
+  "9 9 9 9",
+  "both in one",
+];
+/** What beats what, the best one first. `mark`: the one that you have. */
+export function Ranks({ mark }: { mark?: number }) {
   return (
     <ol className="fp-ranks">
-      {[...KINDS].reverse().map((kind) => (
-        <li key={kind}>{kind}</li>
-      ))}
+      {KINDS.map((kind, k) => (
+        <li key={kind} data-mark={k === mark || undefined}>
+          <b>{kind}</b>
+          <span>{LIKE[k]}</span>
+        </li>
+      )).reverse()}
     </ol>
   );
 }

@@ -58,11 +58,19 @@ The host picks how it is won (`config.ts`):
 In the lobby, for who has never played (`school.ts`). All cards lie open in the first two hands: what wins,
 and when to go. In the third one they are closed, and you lie. It takes about two minutes.
 
+- **The words stand at what they are about** (`Points.tsx`, `bubble.ts`): an arrow goes there, those cards come
+  up, and the rest gets darker. They never lie over it, and they wait until everything lies still.
+- **Why, and not only what.** With open cards everybody's name says how often they win. So you see that you are
+  far ahead, or have no chance.
+- **Every button works.** One that is worth less says why, and only then the best one lights up. Twice nothing
+  is lit at all, and you find out by yourself.
+- **Short.** One line, at most three short ones under it, and seven of the fifteen steps are something to do.
+
 It follows two people who teach beginners. Ashley Adams begins with
 [the betting, and not with the list of hands](https://www.pokernews.com/strategy/teaching-poker-to-the-compete-newbie-29186.htm).
 Chris Moneymaker plays
 [open hands first, and then turns the cards face down](https://www.pokernews.com/strategy/teaching-poker-to-beginners-with-chris-moneymaker-29704.htm).
-A test plays every lesson to the end, and checks that what the words say is true.
+`school.test.ts` plays every hand to the end, and counts that every number in the words is true.
 
 ## Nothing gives you away
 
