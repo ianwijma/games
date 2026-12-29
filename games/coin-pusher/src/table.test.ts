@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { loadEngine, type Table } from "@games/chip-pusher";
+import { KIND, loadEngine, type Table } from "@games/chip-pusher";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   BONUS,
@@ -11,14 +11,18 @@ import {
   newGame,
   refill,
   STOPS,
+  TOWER,
   takeCard,
   takeGift,
+  takeTower,
   worth,
 } from "./game";
 import { kitOf, rulesOf, SETUP } from "./setup";
 import { readSave, SAVE_KEY, writeSave } from "./store";
 
-const rules = rulesOf(SETUP);
+/** Usual chips and no towers: a jackpot that you get at once is quick to count. */
+const PLAIN = { ...SETUP, sizes: false, towers: false };
+const rules = rulesOf(PLAIN);
 
 /** The rules on the real table. */
 let engine: Awaited<ReturnType<typeof loadEngine>>;
@@ -41,7 +45,9 @@ function onTable(table: Table, gone: ReadonlySet<number>) {
   const tags: number[] = [];
   for (let i = 0; i < table.places; i++) {
     const [tag, kind] = poses.subarray(i * 8 + 6, i * 8 + 8) as unknown as [number, number];
-    if (kind === 0 && !gone.has(serials[i] as number)) tags.push(tag);
+    // A chip of any size.
+    const chip = kind === KIND.chip || kind > KIND.sized;
+    if (chip && !gone.has(serials[i] as number)) tags.push(tag);
   }
   return tags;
 }
@@ -52,7 +58,7 @@ function play(seed: number, drops: number) {
   const { game, table: start } = newGame(roll, rules);
   // Without cards of its own: the two below are the only ones that fall.
   const chips = start.chips.slice(0, 260);
-  const table = engine.open({ seed, size: 0.5, chips, kit: kitOf(SETUP), lighter: true });
+  const table = engine.open({ seed, size: 0.5, chips, kit: kitOf(PLAIN), lighter: true });
   // Chips enough for the whole game: free ones would empty the jackpot.
   game.rack.push(...game.rack);
   // Close to the last blue lamp: new chips come in this short game.
@@ -110,6 +116,31 @@ describe("the rules on a real table", () => {
   });
 });
 
+describe("a tower on a real table", () => {
+  it("brings the jackpot back, every chip in its own size, with a present on it", () => {
+    const roll = dice(3);
+    const { game } = newGame(roll, rulesOf(SETUP));
+    game.pot = Array.from({ length: 70 }, (_, i) => i % 5);
+    game.toTower = TOWER.cards;
+    const kit = kitOf(SETUP);
+    const table = engine.open({ seed: 3, chips: Array(60).fill(1), kit });
+    for (let i = 0; i < 30; i++) table.step();
+    table.moving = false;
+    const tags = takeTower(game, "cards", roll);
+    expect(table.raise({ tags, top: { kind: 0, tag: 0 } })).toBe(true);
+    let steps = 0;
+    while (table.rising && steps++ < 400) table.step();
+    expect(steps).toBeLessThan(300);
+    // Nothing had to make room, and nothing came from nowhere.
+    expect(worth(onTable(table, new Set()))).toBe(60 * 5 + worth(tags));
+    expect(table.onTable).toBe(60 + 70 + 1);
+    // A save has all of it, and a machine without towers still loads that.
+    for (const setup of [SETUP, PLAIN]) {
+      expect(engine.load(table.save(), { kit: kitOf(setup) })?.onTable).toBe(table.onTable);
+    }
+  });
+});
+
 describe("the save", () => {
   const storage = (start: Record<string, string> = {}) => {
     const kept = { ...start };
@@ -146,6 +177,19 @@ describe("the save", () => {
     const { gifts: _, stops: __, ...before } = { ...game, lit: 30, out: 2 };
     area.setItem(SAVE_KEY, JSON.stringify({ ...old, game: before }));
     expect(readSave(area)?.game).toEqual({ ...game, lit: 30, gifts: 0, stops: STOPS });
+  });
+
+  it("goes on with a game from before the towers, on the machine as it is now", () => {
+    const { game, bytes } = some();
+    const area = storage();
+    writeSave(game, bytes, area);
+    const old = JSON.parse(area.kept[SAVE_KEY] as string);
+    const { toTower: _, hand: __, ...before } = game;
+    area.setItem(SAVE_KEY, JSON.stringify({ ...old, game: before }));
+    const back = readSave(area);
+    expect(back?.game).toEqual({ ...game, toTower: 0, hand: [] });
+    const table = engine.load(back?.table as Uint8Array, { kit: kitOf(SETUP) });
+    expect(table?.onTable).toBeGreaterThan(700);
   });
 
   it("starts over when it is broken, old or not there", () => {
