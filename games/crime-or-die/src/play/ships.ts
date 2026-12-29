@@ -4,11 +4,13 @@
  * docs/crime-or-die/ships.md. No screen.
  */
 import { HANDS_OFF, type Steering, turnTo } from "../drive/car";
-import { colourOf, vehicleOf } from "../drive/vehicles";
+import { colourOf, ON_ROUND, vehicleOf } from "../drive/vehicles";
 import type { Course, Rounder } from "../traffic/rounds";
+import { planOf } from "./decks";
 import { isBroken } from "./shipwreck";
+import { isSinking } from "./sinking";
 import type { Loose, Town } from "./town";
-import { isShip, type Rider, SHIP, Vessel } from "./vessel";
+import { boardsAt, deckFor, isShip, type Rider, SHIP, Vessel } from "./vessel";
 
 /** Metres from a player at which one becomes real, and at which it goes back to its round when nobody needs it any more. */
 const [WAKES, SLEEPS] = [190, 430] as const;
@@ -16,8 +18,8 @@ const [WAKES, SLEEPS] = [190, 430] as const;
 const EVERY = 0.5;
 /** Metres ahead on its course that it steers for, and metres per second that it sails there. */
 const [AHEAD, CRUISES] = [95, 4.6] as const;
-/** As high as the deck of a ship. */
-const onDeck = (h: number): boolean => Math.abs(h - SHIP.deck) < 1.5;
+/** Nobody can stand on it any more: it broke in two, or it goes down. */
+const isLost = (car: Loose): boolean => (isShip(car) ? isBroken(car) : isSinking(car));
 /** The name of a round in the list of what is gone: see `Stands.gone`. */
 const nameOf = (r: Pick<Rounder, "id">) => `field:${r.id}`;
 
@@ -31,6 +33,16 @@ interface Sails {
   v: number;
 }
 
+/** A way on board: where they come down, how high that is, and the boat itself. */
+export interface Way {
+  x: number;
+  y: number;
+  h: number;
+  label: string;
+  /** Just over the side, and not up a ladder. */
+  low: boolean;
+  get: () => Loose;
+}
 export class Ships {
   private readonly vessels = new Map<Loose, Vessel>();
   private readonly sails = new Map<Loose, Sails>();
@@ -63,14 +75,42 @@ export class Ships {
   }
   /** The ship whose deck lies under that spot, for who is as high as that deck. */
   under(x: number, y: number, h: number): Vessel | null {
-    if (h < SHIP.deck - 1.5 || h > SHIP.deck + 2) return null;
-    return this.all.find((v) => v.holds(x, y)) ?? null;
+    if (h < 0.2) return null;
+    for (const v of this.vessels.values()) if (v.carries(h) && v.holds(x, y)) return v;
+    return null;
   }
-  /** The ladder that somebody in the water or in a boat can grab. */
-  ladder(x: number, y: number): { x: number; y: number } | null {
+  /**
+   * How somebody beside one gets on board, and which one that is: up the ladder of a container ship, or over the side of a boat with a
+   * low deck. That one can still lie at its pier, or sail its round: then it becomes a real one first. `swims`: only out of the water
+   * or a boat somebody gets to a ladder.
+   */
+  ladder(x: number, y: number, swims = true, but: Loose | null = null): Way | null {
     for (const v of this.vessels.values()) {
+      const car = v.car as Loose;
+      if (car === but || (v.plan.ladder && !swims)) continue;
       const at = v.ladder(x, y);
-      if (at) return at;
+      const { deck: h, ladder } = v.plan;
+      const { label } = car.vehicle;
+      if (at) return { ...at, h, label, low: ladder === null, get: () => car };
+    }
+    const { town } = this;
+    const { stands } = town;
+    for (const k of stands.kerbsNear(x, y)) {
+      if (k.what !== "car" || !k.name || stands.taken.has(k.key)) continue;
+      const vehicle = stands.vehicleAt(k);
+      const plan = planOf(vehicle);
+      const at = plan && boardsAt(plan, { x: k.x, y: k.y, dir: Math.atan2(k.dy, k.dx) }, x, y);
+      if (!at) continue;
+      const own = { x: at[0], y: at[1], h: plan.deck, label: vehicle.label, low: true };
+      return { ...own, get: () => town.boards(k) };
+    }
+    for (const r of town.floaters(x, y)) {
+      const vehicle = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
+      const plan = planOf(vehicle);
+      const at = plan && boardsAt(plan, { x: r.x, y: r.y, dir: Math.atan2(r.dy, r.dx) }, x, y);
+      if (!at) continue;
+      const own = { x: at[0], y: at[1], h: plan.deck, label: vehicle.label, low: true };
+      return { ...own, get: () => town.offRound(r) };
     }
     return null;
   }
@@ -79,16 +119,17 @@ export class Ships {
   begin() {
     const { town, vessels } = this;
     for (const [car, v] of vessels) {
-      // In two parts it carries nobody any more, and the blood on it goes down with it.
-      if (isBroken(car)) {
+      // Then it carries nobody any more, and the blood on it goes down with it.
+      if (isLost(car)) {
         const { stains } = town.mess;
-        const left = stains.filter((o) => !onDeck(o.h) || !v.holds(o.x, o.y, 1));
+        const left = stains.filter((o) => !v.carries(o.h) || !v.holds(o.x, o.y, 1));
         stains.splice(0, stains.length, ...left);
       }
-      if (isBroken(car) || !town.loose.includes(car)) vessels.delete(car);
+      if (isLost(car) || !town.loose.includes(car)) vessels.delete(car);
     }
     for (const car of town.loose) {
-      if (isShip(car) && !vessels.has(car) && !isBroken(car)) vessels.set(car, new Vessel(car));
+      if (vessels.has(car) || !deckFor(car.vehicle) || isLost(car)) continue;
+      vessels.set(car, new Vessel(car));
     }
     for (const v of vessels.values()) v.follow();
     // Off a ship that burns they can jump anywhere: its railing is the first thing that goes.
@@ -107,20 +148,23 @@ export class Ships {
       this.goBack();
     }
     const { flow, supplies } = this.town;
-    this.drags([
-      ...flow.people.walkers.filter((w) => onDeck(w.low)),
-      ...supplies.bags.filter((o) => onDeck(o.h)),
-    ]);
+    this.drags(flow.people.walkers, supplies.bags);
   }
   /**
    * What is on a deck goes along with it: people who do not play, bags, and blood. Whoever plays does that by themselves,
    * on their own page: see `World.carried`.
    */
-  drags(more: readonly Rider[] = []) {
+  drags(
+    walkers: readonly (Rider & { low: number })[] = [],
+    bags: readonly (Rider & { h: number })[] = [],
+  ) {
     if (this.vessels.size === 0) return;
-    const all = [...more, ...this.town.mess.stains.filter((o) => onDeck(o.h))];
+    const { stains } = this.town.mess;
     for (const v of this.vessels.values()) {
-      const own = all.filter((r) => v.held(r.x, r.y));
+      const own: Rider[] = [
+        ...walkers.filter((w) => v.carries(w.low) && v.held(w.x, w.y)),
+        ...[...bags, ...stains].filter((o) => v.carries(o.h) && v.held(o.x, o.y)),
+      ];
       const turned = v.carry(own);
       const [c, s] = [Math.cos(turned), Math.sin(turned)];
       for (const r of own) {

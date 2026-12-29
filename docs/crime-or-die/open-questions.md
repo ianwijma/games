@@ -349,6 +349,9 @@ About [the army](army.md). Built like this so that it can be played.
 - 276 GAME: What does it bring to sink a [container ship](ships.md#how-one-is-lost-rows-483-to-486), and how angry are the police (feedback
   318)? **Proposed:** $2,500 for whoever lit it, 200 to 500 dollars or a weapon in each container, and four police lights at once. Why:
   all together that is about as much as a mission. With more nobody would do those any more.
+- 277 GAME: What does the main button do beside a [big boat](ships.md#the-other-decks-feedback-330) (feedback 330)? **Proposed:** it takes
+  the wheel at once, as with every other boat, and a second button lets you walk on deck. Why: most who come there want to sail it, and
+  nothing changes for them.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

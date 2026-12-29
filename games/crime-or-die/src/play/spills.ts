@@ -103,6 +103,8 @@ export class Spills {
   heat({ x, y, h }: Spot & { h: number }, inBoat: boolean): number {
     const { ships } = this.town;
     const ship = ships.under(x, y, h);
+    // On the deck of a yacht or a ferry it is as in any other boat.
+    if (ship && !isShip(ship.car)) return this.oil.fireAt(x, y) ? SWEATS : 0;
     if (ship) {
       const car = ship.car as Loose;
       if (this.burnsFor(car) < 0) return 0;

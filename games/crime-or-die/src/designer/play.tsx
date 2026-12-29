@@ -560,7 +560,7 @@ export function Play({
           fight.take(nextOfAll(fight.armed, fight.gear, fight.only, does === "next" ? 1 : -1));
           break;
         case "deal":
-          if (!world.deposit() && !world.enters()) world.sell();
+          if (!world.deposit() && !world.enters() && !world.sell()) world.overTheSide();
           break;
         case "drop":
           if (!world.hauls || !world.handles()) world.putDown();

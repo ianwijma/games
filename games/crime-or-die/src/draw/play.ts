@@ -169,6 +169,18 @@ function boat(
 /** How a boat lies on the water, also one that nothing moves yet. */
 const liesNow = (c: Loose, clock: number) =>
   lying(c) ?? { z: c.float?.z ?? swell(c, clock), pitch: 0, roll: 0 };
+/**
+ * Metres that the deck somebody stands on is drawn higher than it counts: a big boat goes up and down on the waves, and a helipad lies
+ * on top of it.
+ */
+function liftAt({ town }: World, x: number, y: number, h: number, clock: number): number {
+  const on = town.ships.under(x, y, h);
+  if (!on || isShip(on.car)) return 0;
+  const [a, b] = on.toShip(x, y);
+  const { deck, bump } = on.plan;
+  const { z } = seatOn(on.car, liesNow(on.car as Loose, clock), [a, b, deck]);
+  return z - deck + bump(a, b);
+}
 /** Where the floor below a seat of a boat is now. On the big ship that is the deck at the wheel. */
 function floorOf(c: Loose, n: number, clock: number) {
   const { a, b, high } = isShip(c) ? { ...HELM, high: SHIP.deck + STOOL } : seatOf(c.vehicle, n);
@@ -811,7 +823,7 @@ function drawMyself(life: Life, world: World, clock: number) {
     }
     return;
   }
-  const { h } = hero;
+  const h = hero.h + liftAt(world, hero.x, hero.y, hero.h, clock);
   const z = h + (hero.swims ? 0 : hero.z + world.above);
   const part = world.climbPart;
   const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch };
@@ -1049,20 +1061,21 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     }
     const swims = o.state === "swim";
     if (swims && flow.decks.over(o.x, o.y)) continue;
-    const layer = life.layer(flow, o.x, o.y, o.h);
+    const h = o.h + liftAt(world, o.x, o.y, o.h, clock);
+    const layer = life.layer(flow, o.x, o.y, h);
     const doll = world.town.dolls.of(o);
     if (doll) drawDoll(layer, look, doll, false, null);
-    else drawPerson(layer, look, { ...pose, z: o.h + (swims ? 0 : o.z), state, part: 0.5 });
+    else drawPerson(layer, look, { ...pose, z: h + (swims ? 0 : o.z), state, part: 0.5 });
     const hauls = o.state === "hauls" && !doll;
-    if (hauls) sackOn(layer.at(o.x, o.y, dx, dy), o.h, world.job?.looks);
-    else if (o.flashy && !doll && !swims) bagOn(layer.at(o.x, o.y, dx, dy), o.h + o.z, clock);
-    if (o.blow) drawFlame(life, flow, world, o, o.arm, clock);
+    if (hauls) sackOn(layer.at(o.x, o.y, dx, dy), h, world.job?.looks);
+    else if (o.flashy && !doll && !swims) bagOn(layer.at(o.x, o.y, dx, dy), h + o.z, clock);
+    if (o.blow) drawFlame(life, flow, world, { ...o, h }, o.arm, clock);
     if (o.state === "down") {
-      cross(layer.at(o.x, o.y, 1, 0, o.h), over);
-      life.glow(o.x, o.y, 9, [255, 60, 56, 110 + 50 * Math.sin(clock * 3)], o.h);
+      cross(layer.at(o.x, o.y, 1, 0, h), over);
+      life.glow(o.x, o.y, 9, [255, 60, 56, 110 + 50 * Math.sin(clock * 3)], h);
     }
-    if (o.burns) flames(layer.at(o.x, o.y, 1, 0, o.h), o.z + 0.5, 0.75, clock);
-    if (!swims) ringOf(layer.at(o.x, o.y, 1, 0, o.h), o.colour, 0);
+    if (o.burns) flames(layer.at(o.x, o.y, 1, 0, h), o.z + 0.5, 0.75, clock);
+    if (!swims) ringOf(layer.at(o.x, o.y, 1, 0, h), o.colour, 0);
   }
 }
 

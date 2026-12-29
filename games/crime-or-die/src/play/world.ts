@@ -64,6 +64,7 @@ import type { RaceAsk, RaceSight } from "./races";
 import { HELMET, type Safety, safetyOf } from "./safety";
 import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
+import type { Way } from "./ships";
 import type { Muzzle } from "./shots";
 import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
@@ -124,6 +125,8 @@ const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 export const JUMP = 4;
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 const SLOW = 5;
+/** Metres from the edge of a low deck that they can step off it. */
+const SIDE = 1.3;
 /** Metres per second between two boats, and nobody jumps from the one to the other. */
 const HOPS = 5;
 /** Metres per second from which on nobody ties a boat up or drops its anchor. */
@@ -1358,9 +1361,10 @@ export class World extends Indoors implements Guest {
     };
     for (const c of this.loose) {
       if (Machines.isBox(c) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
-      if (isShip(c)) {
-        // Only at the door of its bridge, and with nobody there yet.
-        const there = h > SHIP.deck - 1 && town.ships.of(c)?.atHelm(x, y);
+      const own = town.ships.of(c);
+      if (isShip(c) || (own?.carries(h) && own.holds(x, y))) {
+        // On its deck: only at its wheel, and with nobody there yet.
+        const there = own?.carries(h) && own.atHelm(x, y);
         if (!there || town.driverOf(c) || !town.hasSeat(c)) continue;
         return { label: c.vehicle.label, get: () => c, along: false, line: false, helm: true };
       }
@@ -1418,7 +1422,9 @@ export class World extends Indoors implements Guest {
    */
   use(): boolean {
     if (this.held) return false;
-    if (this.getUpFromTable() || this.usesWaterDoor() || this.climbAboard()) return true;
+    // On a low deck they get with a key of its own: this one is for its wheel.
+    const climbs = this.ladder()?.low === false && this.climbAboard();
+    if (this.getUpFromTable() || this.usesWaterDoor() || climbs) return true;
     if (this.pullsOpen() || this.jumpsOver()) return true;
     if (this.leave() || this.pickUp()) return true;
     // Down again goes with another key.
@@ -1487,11 +1493,13 @@ export class World extends Indoors implements Guest {
     const drove = car === hero.car;
     const at = this.beside(car, drove);
     if (!at) return false;
-    const { x, y, side, swims } = at;
-    const h = isShip(car) ? SHIP.deck : isBoat(car) ? 0 : car.h;
+    const { x, y, side, swims, deck } = at;
+    const h = deck ?? (isBoat(car) ? 0 : car.h);
     Object.assign(hero, { x, y, car: null, rides: null, dx: c, dy: s, v: 0, h, swims });
+    // From its middle to its wheel can be many metres, and nobody sent them there.
+    if (deck !== undefined) this.was = { x, y };
     // Out of a boat they jump in the water, however fast it goes. And from the wheel of a ship they step on its deck.
-    if (v <= JUMP || swims || isShip(car)) return true;
+    if (v <= JUMP || swims || deck !== undefined) return true;
     // Out of a car that drives: over the ground beside it, while the car goes on without them.
     const keep = Math.min(0.85, 15 / v);
     const [vx, vy] = [car.vx * keep - s * side * 3, car.vy * keep + c * side * 3];
@@ -1505,18 +1513,23 @@ export class World extends Indoors implements Guest {
   private beside(
     car: Loose,
     drove: boolean,
-  ): { x: number; y: number; side: number; swims: boolean } | null {
+  ): { x: number; y: number; side: number; swims: boolean; deck?: number } | null {
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const walls = this.near.wallsAt(car.h).filter((w) => !w.bar);
-    const ship = isShip(car) ? this.town.ships.of(car) : null;
-    if (ship) {
-      const [x, y] = ship.toMap(HELM.a, HELM.b);
-      return { x, y, side: 1, swims: false };
-    }
+    const ship = this.town.ships.of(car);
+    /** On its own deck, at the wheel. */
+    const stays = () => {
+      if (!ship) return null;
+      const { helm, deck } = ship.plan;
+      const [x, y] = ship.toMap(helm.a, helm.b);
+      return { x, y, side: 1, swims: false, deck };
+    };
+    if (isShip(car)) return stays();
     if (isBoat(car)) {
       const free = (x: number, y: number) => !walls.some((w) => inBox(w, x, y, BODY));
       const { x, y, dry } = ashore(car, this.town.ground, free);
-      return { x, y, side: -1, swims: !dry };
+      // At a pier they step off it. At sea they stay on board, if there is room to stand.
+      return (dry ? null : stays()) ?? { x, y, side: -1, swims: !dry };
     }
     for (const side of drove ? [-1, 1] : [1, -1]) {
       const off = side * (car.wide / 2 + 0.6);
@@ -1761,13 +1774,60 @@ export class World extends Indoors implements Guest {
     [hero.x, hero.y] = [x, y];
     this.was = { x, y };
   }
-  /** The ladder of a ship right beside them, for who swims there or sits in a boat. */
-  ladder(): { x: number; y: number } | null {
+  /**
+   * How they get on the deck right beside them: up the ladder of a ship, for who swims there or sits in a boat. Over the side of a big
+   * boat with a low deck, also from the pier it lies at (feedback 330).
+   */
+  ladder(): Way | null {
     const { hero, town } = this;
     if (this.held || this.away || hero.down > 0 || hero.z > 0) return null;
     const car = carOf(hero);
-    if (car ? !isBoat(car) || isShip(car) : !hero.swims) return null;
-    return town.ships.ladder(hero.x, hero.y);
+    if (car && (!isBoat(car) || isShip(car))) return null;
+    // From a deck or a bridge nobody steps over.
+    if (!car && !hero.swims && Math.abs(hero.h) > 0.6) return null;
+    return town.ships.ladder(hero.x, hero.y, hero.swims || car !== null, car);
+  }
+  /** Off a low deck again: on the pier beside it, or into the water. Null: they do not stand at the side of one. */
+  overSide(): { x: number; y: number; dry: boolean } | null {
+    const { hero, town } = this;
+    if (this.held || this.away || carOf(hero) || hero.down > 0 || hero.z > 0) return null;
+    const on = town.ships.under(hero.x, hero.y, hero.h);
+    if (!on || on.plan.ladder) return null;
+    const [a, b] = on.toShip(hero.x, hero.y);
+    const { half, from, to } = on.plan;
+    const side = Math.sign(b) || 1;
+    /** Over its side, over the stern and over the bow, as far as they stand close enough to that. */
+    const outs: ((far: number) => [number, number])[] = [];
+    if (half(a) - Math.abs(b) < SIDE) outs.push((far) => on.toMap(a, side * (half(a) + far)));
+    if (a - from < SIDE) outs.push((far) => on.toMap(from - far, b));
+    if (to - a < SIDE) outs.push((far) => on.toMap(to + far, b));
+    const walls = this.near.wallsAt(0).filter((w) => !w.bar);
+    for (let far = 0.6; far <= SIDE + LEAPS; far += 0.35) {
+      for (const out of outs) {
+        const [x, y] = out(far);
+        const [fx, fy] = out(far + 0.35);
+        const dry = !this.ground(x, y, true).water && !this.ground(fx, fy, true).water;
+        if (dry && !walls.some((w) => inBox(w, x, y, BODY))) return { x, y, dry };
+      }
+    }
+    for (const out of outs) {
+      const [x, y] = out(0.8);
+      if (town.ground.wet(x, y)) return { x, y, dry: false };
+    }
+    return null;
+  }
+  stepsOff(): boolean {
+    const at = this.overSide();
+    if (!at) return false;
+    const { x, y, dry } = at;
+    Object.assign(this.hero, { x, y, h: 0, z: 0, vz: 0, v: 0, swims: !dry });
+    this.was = { x, y };
+    if (!dry) this.town.flash("plunge", x, y);
+    return true;
+  }
+  /** On a low deck, or off it again: the same key does both. */
+  overTheSide(): boolean {
+    return this.stepsOff() || (this.ladder()?.low === true && this.climbAboard());
   }
   /** The boat right beside the one they sit in, when they could jump over to its wheel. */
   alongside(): { label: string; get: () => Loose } | null {
@@ -1812,13 +1872,16 @@ export class World extends Indoors implements Guest {
     const car = get();
     if (car.damage < 100 && !this.town.driverOf(car)) this.drives(car);
   }
-  /** Up that ladder. */
+  /** Up that ladder, or over that side. */
   climbAboard(): boolean {
-    const at = this.ladder();
-    if (!at) return false;
+    const way = this.ladder();
+    if (!way) return false;
+    // From here on it is a real one, if it only lay at its pier or sailed its round.
+    way.get();
+    const { x, y, h } = way;
     const still = { v: 0, z: 0, vz: 0, swims: false, car: null, rides: null };
-    Object.assign(this.hero, at, still, { h: SHIP.deck });
-    this.was = { ...at };
+    Object.assign(this.hero, { x, y, h }, still);
+    this.was = { x, y };
     return true;
   }
   /** The container of a lost ship that floats beside their boat, when they can pull it open. */

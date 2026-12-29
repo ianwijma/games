@@ -1204,6 +1204,15 @@ export class LiveCity {
       case "pull":
         this.find(v, r[1]);
         return;
+      case "boards": {
+        const [, key] = r;
+        // Only when nobody was first: by then it can be at sea.
+        const k = v.near.kerbs.find((o) => o.key === key && o.what === "car");
+        if (k && !town.stands.taken.has(key) && Math.hypot(k.x - hero.x, k.y - hero.y) < REACH) {
+          town.boards(k);
+        }
+        return;
+      }
       case "unbox": {
         const box = this.find(v, r[1]);
         const boat = hero.car ?? hero.rides;

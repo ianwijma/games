@@ -50,12 +50,29 @@ Feedback 316 to 318. Nothing sinks one at once: it always goes in this order.
 - **In [Ship Happens](jobs.md#ship-happens)** the job is over at the first blast. What was brought to the quay by then counts.
 - **Later** there is a ship on that round again, once nobody is within 430 metres.
 
+## The other decks (feedback 330)
+
+You can walk about on three more, wherever they are: at their pier, on their round, or with a friend at the wheel.
+
+| Boat            | What you walk on                                         | What is there                                       |
+| --------------- | -------------------------------------------------------- | --------------------------------------------------- |
+| **Tax Haven**   | The lowest deck, 3.7 metres up, from the pool to the bow | The pool with its beds, the cabins, and a helipad   |
+| **Ferrywell**   | The car deck, 2.7 metres up, all round                   | Eight cars that you cannot take, and the wheelhouse |
+| **Dead Weight** | The deck, 1.7 metres up, all round                       | Five heaps of cargo, and the cabin at the stern     |
+
+- **On board:** "Walk onto the Ferrywell", anywhere along its side. From the pier, out of the water, or out of a boat beside it. The key
+  for a deal does it (<kbd>R</kbd>), because <kbd>E</kbd> still takes its wheel at once (question 277).
+- **Off again:** at the railing, with the same key. Onto the pier when that is right beside it, and into the water when it is not.
+- **The wheel** is before the cabins. Let go of it at sea and you stand on deck, instead of in the water. At a pier you step ashore.
+- **It stays where it is** when you step on it at its pier: tied up, until somebody sails it. A ferry on its round sails on with you.
+- **One that sinks** carries nobody any more.
+
 ## Not there yet
 
 - **A crew.** Only the ship of the job has guards on board. On all others there is nobody.
 - **Containers that open** on deck. Only those that float do, after the ship is lost.
-- **Going into the tower.** It has a door, and no inside.
-- **Other ships** you can walk on, such as the ferry and the tanker.
+- **Going into the tower,** or into the cabins of the others. They have a door, and no inside.
+- **The upper decks** of the Tax Haven, and the **tanker** at the quay.
 - **The police at sea:** see [boats.md](boats.md).
 - **A small shift between two screens:** on the screen of who steers, friends on deck stand up to two metres behind where they are,
   because the news is on its way.
@@ -71,6 +88,9 @@ Feedback 316 to 318. Nothing sinks one at once: it always goes in this order.
 - **Who goes along:** whoever plays does that on their own page (`World.carried`). Everybody else, bags and blood are moved by
   `Ships.drags`.
 - A name such as `back:field:...` in the list of what is gone says that something is not gone any more.
+- **Another boat to walk on** is one more plan in `play/decks.ts`: how high its deck lies, its outline, what stands on it, and where the
+  wheel is. A test walks over every plan and says when a lane is too narrow. Its picture has to follow the same numbers.
+- **On the waves** a deck counts as flat. Only the picture lifts whoever stands on it (`liftAt` in `draw/play.ts`).
 - **A ship that is lost:** `play/shipwreck.ts` has the numbers, `play/oil.ts` the patches and how fire goes from one to the next, and
   `play/spills.ts` what all of that does to the town. Only the owner's device decides. How far a wreck is goes in `Loose.sunk`, as for
   every boat, and every page counts that by itself.

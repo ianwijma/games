@@ -608,7 +608,7 @@ export class Town {
       else Object.assign(w, { vx: 0, vy: 0 });
       return 0;
     };
-    flow.people.deckAt = (x, y, h) => (this.ships.under(x, y, h) ? SHIP.deck : null);
+    flow.people.deckAt = (x, y, h) => this.ships.under(x, y, h)?.plan.deck ?? null;
     flow.people.onClash = (o, vx, vy) => this.splash(o.x, o.y, vx, vy, o.low);
     // Only guests are ever anybody's foe: see `punch`.
     flow.people.onBlow = (w, foe) => this.mugs(w, foe as Guest);
@@ -1108,6 +1108,12 @@ export class Town {
     return car;
   }
 
+  /** Somebody steps on a boat that lies at its pier. It stays tied up there, until somebody has the wheel. */
+  boards(k: Kerb): Loose {
+    const boat = this.unpark(k);
+    boat.moor = { x: boat.x, y: boat.y, rope: 0 };
+    return boat;
+  }
   /** What one in the traffic is called, for `Loose.from`. */
   protected refOf(b: Body): string {
     return `body:${b.id}`;

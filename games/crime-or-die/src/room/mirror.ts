@@ -1165,6 +1165,13 @@ export class Mirror extends Town {
     this.send(["pull", k.key]);
     return super.unpark(k);
   }
+  /** Not with a "pull": then the wind would take it along. */
+  override boards(k: Kerb): Loose {
+    this.send(["boards", k.key]);
+    const boat = super.unpark(k);
+    boat.moor = { x: boat.x, y: boat.y, rope: 0 };
+    return boat;
+  }
   override unstack(k: Kerb): Loose {
     this.send(["pull", k.key]);
     return super.unstack(k);

@@ -75,7 +75,8 @@ export function actionsOf(world: World): Action[] {
     const own = { label: "Put the sack down", short: "Put down", rare: true };
     all.push({ place: "put down", sign: "put", ...own, key: "drop", act: () => world.handles() });
   }
-  if (world.ladder()) {
+  const ladder = world.ladder();
+  if (ladder && !ladder.low) {
     const own = { label: "Climb on board", short: "Climb up", key: "use" } as const;
     all.push({ place: "transit", sign: "ladder", ...own, act: () => world.climbAboard() });
   }
@@ -187,6 +188,17 @@ export function actionsOf(world: World): Action[] {
     const label = door.helm ? "Take the wheel" : what;
     const sign = door.helm ? "wheel" : door.along ? "seat" : "car";
     all.push({ place: "vehicle", sign, label, short, key: "use", act: () => world.getIn() });
+  }
+  // After its wheel: most who come to a boat want to sail it.
+  if (ladder?.low) {
+    const own = { label: `Walk onto the ${ladder.label}`, short: "On deck", key: "deal" } as const;
+    all.push({ place: "transit", sign: "ladder", ...own, act: () => world.climbAboard() });
+  }
+  const off = world.overSide();
+  if (off) {
+    const label = off.dry ? "Step off the boat" : "Jump in the water";
+    const own = { label, short: off.dry ? "Step off" : "Jump in", key: "deal" } as const;
+    all.push({ place: "transit", sign: "out", ...own, act: () => world.stepsOff() });
   }
   if (!boards) all.push(...rides());
   const crane = world.crane();

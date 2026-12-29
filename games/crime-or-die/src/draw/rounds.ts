@@ -12,6 +12,7 @@ import {
 import { hull, wake } from "./boats";
 import { drawCrew } from "./crews";
 import type { Life } from "./life";
+import { drawRailing } from "./rails";
 import { drawShip } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
@@ -179,9 +180,11 @@ const BOAT: Record<BoatName, DrawBoat> = {
       o.box([a - 2, a + 2], [b - 0.9, b + 0.9], [2.65, 4], PAINTS[k % 5] as Colour);
       o.box([a - 0.9, a + 0.7], [b - 0.8, b + 0.8], [4, 4.05], [40, 48, 66]);
     }
-    o.box([8, 13], [-4, 4], [2.6, 5.4], WHITE);
-    o.box([9.4, 12], [-3.4, 3.4], [5.4, 7.4], [44, 92, 150]);
+    // Narrow enough to walk past it on both sides (feedback 330).
+    o.box([8, 13], [-2.7, 2.7], [2.6, 5.4], WHITE);
+    o.box([9.4, 12], [-2.5, 2.5], [5.4, 7.4], [44, 92, 150]);
     o.round(7, 0, 1, [5.4, 8], RED);
+    drawRailing(o, "ferrywell", STEEL);
     const t = (clock * 0.3) % 1;
     o.round(7 - t * 6, t, 0.8 + t, [8 + t * 3, 8.4 + t * 3], [120, 118, 126]);
   },
@@ -189,9 +192,18 @@ const BOAT: Record<BoatName, DrawBoat> = {
     hull(o, 38, 7.5, 1.6, [62, 58, 70]);
     const c: Colour = dice > 0.66 ? [60, 58, 66] : dice > 0.33 ? [206, 178, 120] : [150, 86, 62];
     for (let a = -11; a < 14; a += 2.5) o.box([a, a + 2.5], [-3, 3], [1.6, 1.7], IRON);
-    for (let k = 0; k < 5; k++) o.heap(-8.4 + k * 4.9, 0, 2.7, 1.7, c);
+    // On top of its deck, and not below it: there you only saw the tips. With room to walk past on both sides.
+    for (let k = 0; k < 5; k++) {
+      for (let n = 0; n < 4; n++) {
+        const shade = 0.82 + n * 0.1;
+        const own: Colour = [c[0] * shade, c[1] * shade, c[2] * shade];
+        const up = 1.7 + n * 0.4;
+        o.round(-8.2 + k * 4.8, 0, 2.3 * (1 - n * 0.24), [up, up + 0.4], own);
+      }
+    }
     o.box([-17.6, -13], [-2.7, 2.7], [1.6, 4.4], WHITE);
     o.box([-17, -13.6], [-2.1, 2.1], [4.4, 4.5], RED);
+    drawRailing(o, "dead-weight", IRON);
   },
   tug(o, dice) {
     hull(o, 13, 5, 1.8, one(WORKS, dice, 4));

@@ -228,6 +228,8 @@ export type Report =
   | ["mend", string]
   /** They pull this container open, that floats beside their boat. */
   | ["unbox", string]
+  /** They step on this boat, that lay at its pier: it stays tied up there. */
+  | ["boards", string]
   | ["look", top: Rgb | null, hair: Rgb | null, legs: Rgb | null]
   | ["help" | "rob", string]
   | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
@@ -445,6 +447,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   ],
   mend: [text],
   unbox: [text],
+  boards: [text],
   look: [paint, paint, paint],
   help: [(v) => word(v, 80)],
   punch: [handle, part, speed, speed, flag],
