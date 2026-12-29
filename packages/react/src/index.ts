@@ -3,6 +3,7 @@ export { cleanCodeInput, inviteLink, parseCode } from "./code";
 export { deviceMeta, getDeviceId } from "./device";
 export {
   type FeedbackApi,
+  FeedbackProvider,
   type FeedbackSource,
   useFeedback,
   useFeedbackSource,
