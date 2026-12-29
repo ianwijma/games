@@ -57,8 +57,8 @@ export function listenTo(view: CityView, world: World, day: () => DayNow | null)
   const wake = () => mixer.wake();
   const tapped = ({ target }: MouseEvent) => {
     const on = target instanceof Element && target.closest("button, a, input, select, summary");
-    // Not over the sound they want to hear.
-    if (on && !on.closest(".cod-sounds")) mixer.play("tap");
+    // Not over the sound they want to hear, nor over a hammer or a steering wheel: those make their own.
+    if (on && !on.closest(".cod-sounds, .cod-holes, .cod-casino .cod-steers")) mixer.play("tap");
   };
   turned();
   louder();

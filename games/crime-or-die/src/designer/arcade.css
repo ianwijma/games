@@ -177,6 +177,48 @@
     translate: 0 70%;
   }
 }
+/* What they hit. It is only there to see it go. */
+.cod-holes .cod-struck,
+.cod-holes .cod-burst {
+  position: absolute;
+  animation: cod-struck 0.32s ease-in both;
+}
+.cod-holes .cod-struck[data-game="cans"] {
+  animation-name: cod-flies;
+}
+.cod-holes .cod-burst {
+  height: 96%;
+  animation: cod-burst 0.28s ease-out both;
+}
+@keyframes cod-struck {
+  35% {
+    translate: 0 16%;
+    scale: 1.2 0.55;
+  }
+  to {
+    opacity: 0;
+    translate: 0 75%;
+    scale: 1 0.7;
+  }
+}
+@keyframes cod-flies {
+  to {
+    opacity: 0;
+    translate: 45% -80%;
+    rotate: 260deg;
+  }
+}
+@keyframes cod-burst {
+  from {
+    opacity: 0.9;
+    scale: 0.5;
+  }
+  to {
+    opacity: 0;
+    scale: 1.25;
+    rotate: 24deg;
+  }
+}
 .cod-holes b {
   position: absolute;
   inset: auto 0 10%;
@@ -218,6 +260,10 @@
 @media (prefers-reduced-motion: reduce) {
   .cod-holes svg {
     animation: none;
+  }
+  .cod-holes .cod-struck,
+  .cod-holes .cod-burst {
+    display: none;
   }
 }
 @media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {

@@ -35,7 +35,7 @@ export const NO_ZONE = 255;
 /** In how many directions the rows of a field can run. */
 export const ROW_WAYS = 55;
 /** Width of the pavement along the beach, in metres. */
-const PROMENADE = 5;
+export const PROMENADE = 5;
 
 function triangle(
   out: Packer,
