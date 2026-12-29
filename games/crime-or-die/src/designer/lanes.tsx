@@ -11,11 +11,14 @@ import {
   stepRoad,
 } from "../casino/lanes";
 import type { Rng } from "../map/index";
+import { mixer } from "../sound/mixer";
 
 /** The picture in pixels, how wide a lane is, where the first one begins, and where the car stands. */
 const [WIDE, TALL, LANE, SIDE, MINE] = [112, 128, 22, 12, 108] as const;
 /** Pixels of one metre, and how big a car is. */
 const [METRE, CAR_W, CAR_L] = [3.1, 12, 16] as const;
+/** Metres per second at the start, and seconds of one bit of the sound of its engine. */
+const [FIRST, ROARS] = [newRoad().speed, 0.13] as const;
 const PAINT = ["#e0503f", "#4b83d6", "#f2c53d", "#d9deec", "#5fb56b", "#c07be0"] as const;
 const across = (x: number) => SIDE + (x + 0.5) * LANE;
 
@@ -111,12 +114,23 @@ export function Lanes(p: {
     if (on) road.current = newRoad();
     const own = road.current;
     const { dice: rng } = now.current;
-    let [frame, last, told] = [0, performance.now(), 0];
+    let [frame, last, told, roars] = [0, performance.now(), 0, 0];
     const step = (at: number) => {
       // A page that was away for a moment does not jump over the traffic.
       const dt = Math.min(0.05, (at - last) / 1000);
       last = at;
-      if (on) stepRoad(own, rng, dt);
+      if (on) {
+        const { coins } = own;
+        stepRoad(own, rng, dt);
+        if (own.coins > coins) mixer.play("coin", { rate: 1.1 + (own.coins % 5) * 0.06 });
+        if (own.over) mixer.play("crunch");
+        else if (own.time >= roars) {
+          // Its engine only goes up, as the car does.
+          const rate = Math.min(2.4, 0.8 + (own.speed - FIRST) * 0.05);
+          mixer.play("putter", { rate });
+          roars = own.time + ROARS / rate;
+        }
+      }
       drawRoad(c, own, calm);
       if (on && (own.over || at - told > 120)) {
         told = at;

@@ -114,7 +114,8 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 28 (feedback 286 and 287): an icon for every game on the Home Screen, and [feedback](../feedback.md) out of the game.                   |
 | Built                      | Playtest points, part 29 (feedback 279): [a coin pusher](arcade.md#the-coin-pusher) with real coins, in the arcades and now in the casinos too.               |
 | Built                      | From the list for later: [three new beaches](map-generator.md#how-it-works) (L10, row 462): dunes, a wild one, and one with fishing boats.                    |
-| Next                       | A quick round over the casino and arcade games (row 464), and feedback on the beta. After that what the owner picks from [ideas](ideas.md).                   |
+| Built                      | Playtest points, part 30 (feedback 288): a quick round over the [casino and arcade](casino.md#what-you-see-and-hear) games: own sounds, a win you see.        |
+| Next                       | Feedback on the beta. After that what the owner picks from [ideas](ideas.md).                                                                                 |
 
 ## Player journey
 

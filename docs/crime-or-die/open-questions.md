@@ -292,6 +292,9 @@ About [the army](army.md). Built like this so that it can be played.
   A city with five beaches or more has every kind, also the cities you have already. Fences, nets and crab pots break. Huts, boats, big
   logs and big stones stop a car. A car is slower in the dunes than on the beach. The boats on the sand are only there to look at. Why:
   every coast looked the same, and a chase over the beach should have something in its way.
+- 254 GAME: How does [a win](casino.md#what-you-see-and-hear) look in a casino and an arcade (feedback 288)? **Proposed:** three sizes: more
+  than your bet, from three times your bet, and from ten times. Coins fly over the panel, and how much it is jumps out. Only your own bet
+  back is no win. Why: a small win every few minutes should not look like the safe that you crack once in a hundred evenings.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

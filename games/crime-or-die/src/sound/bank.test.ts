@@ -1,7 +1,7 @@
 /** Every sound and every tune: that they can be made, and that nothing of it ticks, roars or falls silent. */
 import { describe, expect, test } from "vitest";
 import { BAND, BASE } from "./band";
-import { BANK, GROUPS, NAMES, type SoundName } from "./bank";
+import { AT_A_GAME, BANK, GROUPS, NAMES, type SoundName } from "./bank";
 import { Dice, levelAt, peakOf, RATE, Tape } from "./dsp";
 import { gearAt, motorOf, type Revs, revsAt, runs, voicesOf } from "./gears";
 import { FIRES } from "./motors";
@@ -56,8 +56,11 @@ describe("the sounds", () => {
     for (const name of ["pistol", "crash", "crowd", "diesel"] as const) {
       expect(BANK[name].make()).toEqual(clip(name));
     }
-    const bytes = NAMES.reduce((sum, name) => sum + clip(name).length * 4, 0);
-    expect(bytes).toBeLessThan(30e6);
+    const weigh = (names: SoundName[]) =>
+      names.reduce((sum, name) => sum + clip(name).length * 4, 0);
+    expect(weigh(NAMES.filter((name) => !AT_A_GAME.has(name)))).toBeLessThan(30e6);
+    // On top of that, but only for who sits down in a casino or an arcade.
+    expect(weigh([...AT_A_GAME])).toBeLessThan(1.5e6);
   });
   test("the list to hear them one by one has all of them but the band", () => {
     const listed = GROUPS.flatMap(([, names]) => names);
