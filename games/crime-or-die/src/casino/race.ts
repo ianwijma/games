@@ -31,6 +31,9 @@ export const tripOf = (luck: number, who: number): number => {
 /** Whether somebody lies on their nose at this moment of the race. */
 export const trips = (luck: number, who: number, t: number): boolean =>
   t > 0 && t < 1 && Math.floor(t * LEGS) === tripOf(luck, who);
+/** The parts of the race at which one of them falls. */
+export const tripsAt = (luck: number): number[] =>
+  NAMES.map((_, who) => tripOf(luck, who) / LEGS).filter((part) => part > 0);
 
 /**
  * Where one of them is: 0 at the start, 1 at the car. `order`: who came in as first, as second, and so on. `t`: which part of

@@ -1,5 +1,5 @@
 /** What the machines and the tables of a casino have in common on the screen. */
-import type { ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import { nameOf, RANKS, rankOf, suitOf } from "../casino/cards";
 import type { TableView } from "../casino/table";
 
@@ -32,6 +32,16 @@ export interface CasinoProps {
   handle: RefObject<CasinoKeys | null>;
 }
 
+/** The time that is left for all of them. It is always there, so nothing below it moves. */
+export function Clock({ left, of }: { left: number | null; of: number }) {
+  const style = { "--part": left === null ? 0 : left / of } as CSSProperties;
+  return (
+    <div className="cod-casino-clock" data-late={(left ?? 9) < 3 || undefined} style={style}>
+      {left !== null && <time>{Math.ceil(left)} s</time>}
+    </div>
+  );
+}
+
 /** What they put in. `on`: which one is chosen. Null: every tap puts another one down. */
 export function Chips({
   all,
@@ -39,6 +49,7 @@ export function Chips({
   room,
   keys,
   off = false,
+  clay,
   choose,
   children,
 }: {
@@ -48,6 +59,8 @@ export function Chips({
   room: number;
   keys: boolean;
   off?: boolean;
+  /** The colours that the chips have on the table. */
+  clay?: readonly string[];
   choose: (n: number) => void;
   children?: ReactNode;
 }) {
@@ -61,6 +74,7 @@ export function Chips({
             aria-pressed={on === null ? undefined : n === on}
             data-poor={room < c || undefined}
             disabled={off || (on === null && room < c)}
+            style={clay ? ({ "--clay": clay[n] } as CSSProperties) : undefined}
             onClick={() => choose(n)}
           >
             {dollars(c)}

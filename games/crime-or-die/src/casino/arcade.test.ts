@@ -1,4 +1,4 @@
-/** The machines of an arcade: the claw, what is in them, and whether somebody can get to them. */
+/** The machines of an arcade: what falls out of them, and whether somebody can get to them. */
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder, makeCity, Rng } from "../map/index";
 import { roomOf } from "../shops/floors";
@@ -6,129 +6,11 @@ import { Inside } from "../shops/inside";
 import { doorOf, type Point } from "../shops/layout";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
-import { ACROSS, AWAY, CLAWS, Claw, type ClawView, holdsAt, LIFTS, PLAY } from "./claw";
 import { levelAt, levelOf } from "./house";
-import { BAGS, type BagName, drawPrize, PRIZES, prizeOf } from "./prizes";
+import { BAGS, type BagName, drawPrize, prizeOf } from "./prizes";
 import { placesOf } from "./seats";
 
 vi.setConfig({ testTimeout: 60_000 });
-const RICH = 1_000_000;
-
-/** One play that ends exactly there. What came out, or null. */
-function play(c: Claw, x: number, y: number): number | null {
-  const cost = (c.view(0) as ClawView).price;
-  expect(c.ask(0, PLAY, cost, RICH)).toBe(cost);
-  c.ask(0, ACROSS + x, 0, 0);
-  c.ask(0, AWAY + y, 0, 0);
-  for (let t = 0; t < LIFTS + 0.2; t += 0.1) {
-    for (const { prize } of c.step(0.1)) if (prize !== undefined) return prize;
-  }
-  return null;
-}
-
-describe("a claw machine", () => {
-  test("takes the money first, and then two taps", () => {
-    const c = new Claw(CLAWS.bright, new Rng(1, 2, 3));
-    c.sit(0);
-    expect(c.view(0)).toMatchObject({ phase: "idle", price: 5, round: 0, got: null });
-    expect(c.ask(0, PLAY, 5, 4)).toBe(0);
-    expect(c.ask(0, PLAY, 1, RICH)).toBe(0);
-    // Nothing moves before they paid.
-    c.ask(0, ACROSS + 50, 0, 0);
-    expect(c.view(0)).toMatchObject({ phase: "idle", x: null });
-    expect(c.ask(0, PLAY, 5, RICH)).toBe(5);
-    expect(c.ask(0, PLAY, 5, RICH)).toBe(0);
-    expect(c.owed(0)).toBe(5);
-    // The second tap says nothing before the first one.
-    c.ask(0, AWAY + 50, 0, 0);
-    expect(c.view(0)).toMatchObject({ phase: "aim", x: null, y: null });
-    c.ask(0, ACROSS + 40, 0, 0);
-    expect(c.view(0)).toMatchObject({ phase: "aim", x: 0.4, y: null });
-    c.ask(0, AWAY + 60, 0, 0);
-    expect(c.view(0)).toMatchObject({ phase: "lift", x: 0.4, y: 0.6 });
-  });
-  test("straight above it holds nearly everything, and only just it holds nearly nothing", () => {
-    expect(holdsAt(1, 0.15)).toBeGreaterThan(0.9);
-    for (const { slips } of PRIZES) {
-      expect(holdsAt(1, slips)).toBeGreaterThan(0.6);
-      expect(holdsAt(0, slips)).toBeLessThan(0.1);
-      expect(holdsAt(0.7, slips)).toBeGreaterThan(holdsAt(0.4, slips));
-    }
-  });
-  test("whoever aims well empties it, and then it stays empty", () => {
-    for (let k = 0; k < 20; k++) {
-      const c = new Claw(CLAWS.shady, new Rng(5, k, 3));
-      c.sit(0);
-      const had = c.view(0).toys.length;
-      expect(had).toBeGreaterThan(6);
-      let won = 0;
-      for (let n = 0; n < 60; n++) {
-        const [toy] = c.view(0).toys;
-        if (!toy) break;
-        const prize = play(c, toy[1], toy[2]);
-        if (prize !== null) won++;
-        expect(c.view(0).toys.length).toBe(had - won);
-      }
-      expect(won).toBe(had);
-      expect(c.ask(0, PLAY, 5, RICH)).toBe(0);
-      expect(c.worth).toBe(0);
-    }
-  });
-  test("what slips lies closer to the hole, and never falls in", () => {
-    let slipped = 0;
-    for (let k = 0; k < 300; k++) {
-      const c = new Claw(CLAWS.bright, new Rng(6, k, 3));
-      c.sit(0);
-      const [, x, y] = c.view(0).toys[0] as [number, number, number];
-      if (play(c, Math.max(0, x - 7), y) !== null) continue;
-      const [, u, v] = c.view(0).toys[0] as [number, number, number];
-      if (u === x && v === y) continue;
-      slipped++;
-      expect(u + v).toBeLessThan(x + y + 8);
-      expect(u >= 24 || v >= 24).toBe(true);
-    }
-    expect(slipped).toBeGreaterThan(50);
-  });
-  test("a miss moves nothing", () => {
-    const c = new Claw(CLAWS.bright, new Rng(1, 1, 1));
-    c.sit(0);
-    const { toys } = c.view(0);
-    // In the hole nothing ever lies.
-    expect(play(c, 0, 0)).toBeNull();
-    expect(c.view(0).toys).toEqual(toys);
-  });
-  test("whoever walks away gets what is theirs, and leaves the rest for the next one", () => {
-    const c = new Claw(CLAWS.bright, new Rng(2, 1, 1));
-    c.sit(0);
-    const had = c.view(0).toys.length;
-    c.ask(0, PLAY, 5, RICH);
-    expect(c.leave(0)).toBe(5);
-    expect(c.view(0)).toMatchObject({ phase: "idle", got: null });
-    expect(c.view(0).toys.length).toBe(had);
-    for (let k = 0; k < 50 && c.view(0).phase === "idle"; k++) {
-      const [prize, x, y] = c.view(0).toys[0] as [number, number, number];
-      c.ask(0, PLAY, 5, RICH);
-      c.ask(0, ACROSS + x, 0, 0);
-      c.ask(0, AWAY + y, 0, 0);
-      if (!c.view(0).lift?.holds) {
-        c.step(LIFTS + 1);
-        continue;
-      }
-      const left = c.view(0).toys.length;
-      expect(c.leave(0)).toBe(prizeOf(prize).pays);
-      expect(c.view(0).toys.length).toBe(left - 1);
-      return;
-    }
-    throw new Error("It never held anything");
-  });
-  test("what is in the bags goes to nobody's page", () => {
-    const c = new Claw(CLAWS.evidence, new Rng(1, 9, 1));
-    c.sit(0);
-    expect(c.view(0).bags).toBe(true);
-    expect(c.view(0).toys.every(([prize]) => prize === -1)).toBe(true);
-    expect(c.view(0).toys.length).toBeGreaterThan(4);
-  });
-});
 
 describe("what falls out", () => {
   test("a shady place has more that a child should not win", () => {

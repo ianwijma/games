@@ -23,7 +23,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Open owner questions       | See [open-questions.md](open-questions.md). Small gaps with a proposed answer are in [Open points](#open-points).                                             |
 | Waits for playtest numbers | Exact timings, respawn spots, item and target prices (row 96). Every map range in [map.md](map.md).                                                           |
 | Tried, not in the game     | [First person](first-person-trial.md): it works, but it does not fit this game for now. The code stays on a branch of its own.                                |
-| Tried, not in the game     | [Worlds you draw, and worlds from real places](worlds/README.md) (rows 462 to 467): both work as a proof of concept. Drawn worlds go on first.                |
+| Tried, not in the game     | [Worlds you draw, and worlds from real places](worlds/README.md) (rows 472 to 477): both work as a proof of concept. Drawn worlds go on first.                |
 | Built                      | The city and playing together in it: [into the game](into-the-game.md), chunk 4 (row 266).                                                                    |
 | Built                      | [Weapons and health](weapons.md), chunk 5, and [the screen and the phone](screen.md), chunk 6.                                                                |
 | Built                      | [Ragdolls and blood](ragdolls.md): whoever is hit falls by real physics. [Cars with real weight](car-physics.md): they lean, jump and flip.                   |
@@ -114,7 +114,9 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | From the list for later: [dirt roads](map-generator.md#how-it-works) through wild land (L10). You slide there, and nobody parks along them.                   |
 | Built                      | Playtest points, part 28 (feedback 286 and 287): an icon for every game on the Home Screen, and [feedback](../feedback.md) out of the game.                   |
 | Built                      | Playtest points, part 29 (feedback 279): [a coin pusher](arcade.md#the-coin-pusher) with real coins, in the arcades and now in the casinos too.               |
-| Next                       | Feedback on the beta, and beaches with dunes (row 461). After that what the owner picks from [ideas](ideas.md).                                               |
+| Built                      | From the list for later: [three new beaches](map-generator.md#how-it-works) (L10, row 462): dunes, a wild one, and one with fishing boats.                    |
+| Built                      | Playtest points, part 30 (feedback 288): a quick round over the [casino and arcade](casino.md#what-you-see-and-hear) games: own sounds, a win you see.        |
+| Next                       | Feedback on the beta. After that what the owner picks from [ideas](ideas.md).                                                                                 |
 
 ## Player journey
 

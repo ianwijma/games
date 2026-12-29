@@ -12,6 +12,7 @@
   "dependencies": {
     "@games/blackjack": "*",
     "@games/boxed-in": "*",
+    "@games/claw-machine": "*",
     "@games/coin-pusher": "*",
     "@games/crime-or-die": "*",
     "@games/game": "*",

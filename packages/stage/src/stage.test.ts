@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boxShape } from "./box";
-import { fitCamera, sunMatrix } from "./camera";
+import { aside, fitCamera, sunMatrix } from "./camera";
 import { light, type Point, turned } from "./look";
 
 const show: Point[] = [
@@ -47,6 +47,23 @@ describe("the camera", () => {
     expect(long([48, 62], 844)).toBeGreaterThan(long(48, 844) * 1.1);
     // Without space to spare there is nothing to win.
     expect(long([48, 62], 400)).toBeCloseTo(long(48, 400));
+  });
+
+  it("leans over to look from the side", () => {
+    const screen = { width: 390, height: 844 };
+    const straight = fitCamera({ tilt: 24, wide: 0.3, show }, screen);
+    const right = aside(straight, 0.3, [0, 0, 0]);
+    expect(right.eye[0]).toBeGreaterThan(20);
+    expect(right.eye[1]).toBe(straight.eye[1]);
+    // What is on the line stays. From the right, what is in front of it goes to the left.
+    const x = (camera: typeof right, p: Point) => camera.onScreen(p).x;
+    expect(x(right, [0, 5, 0])).toBeCloseTo(x(straight, [0, 5, 0]));
+    expect(x(right, [0, 5, 15])).toBeLessThan(x(straight, [0, 5, 15]) - 10);
+    // The numbers for the graphics card say the same.
+    const at = (i: number) => right.matrix[i] as number;
+    const p = [4, 9, -7] as const;
+    const row = (r: number) => at(r) * p[0] + at(4 + r) * p[1] + at(8 + r) * p[2] + at(12 + r);
+    expect(((row(0) / row(3) + 1) / 2) * screen.width).toBeCloseTo(x(right, p), 3);
   });
 
   it("sees everything from the sun", () => {

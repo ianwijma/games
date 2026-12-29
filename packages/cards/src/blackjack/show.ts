@@ -6,7 +6,7 @@
  */
 import { HIDDEN } from "../cards";
 import { shiftCard, slideCard, sweepCard, turnCard } from "../motion/card";
-import { CHIP, chipsFor, pushChip, tossChip } from "../motion/chip";
+import { CHIP, chipsFor, pushChip, tossChip, VALUES } from "../motion/chip";
 import {
   clamp,
   type Hit,
@@ -133,7 +133,11 @@ export interface Show {
   readonly until: number;
 }
 
-export function createShow(own: number | null): Show {
+/**
+ * `values`: which chips there are at this table, the biggest first. `turns`: how far a chip may lie turned, in
+ * radians. Usually any way round. Where its figure has to be read it lies nearly straight.
+ */
+export function createShow(own: number | null, values = VALUES, turns = PI): Show {
   let things = new Map<string, Thing>();
   let words = new Map<string, Words[]>();
   let hushes: Hush[] = [];
@@ -214,14 +218,15 @@ export function createShow(own: number | null): Show {
   const onStack = (base: Spot, level: number): Spot => ({
     ...loose(base, 0.7),
     y: level * CHIP.thick * (base.size ?? 1),
-    turn: quirk(count, 3) * PI,
+    turn: quirk(count, 3) * turns,
   });
   /** Chips on a bet, one by one. `from`: the purse of who bets, or the bank for a win. */
   const pay = (key: string, base: Spot, from: Spot, much: number, at: number, quick = false) => {
     const stack = stackOf(key);
     stack.worth += much;
     let time = at;
-    for (const [row, value] of chipsFor(much, Math.max(1, HIGHEST - stack.chips)).entries()) {
+    const chips = chipsFor(much, Math.max(1, HIGHEST - stack.chips), values);
+    for (const [row, value] of chips.entries()) {
       const thing = add(`${key}#${stack.chips}`, "chip", value);
       const to = onStack(base, stack.chips);
       stack.chips++;
