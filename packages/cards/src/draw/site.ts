@@ -25,13 +25,10 @@ export const BRASS: Material = { kind: "metal", colour: "#f0c56a", dark: "#8a5f1
 /** Half as wide as the table is, with its rail. On a phone that stands up you do not see the sides. */
 const HALF = 27;
 
-/**
- * From the far side to yours. In front the rail is broad: that is what your buttons lie on. `deep` is how far
- * it goes on there: as far as the highest bar with buttons that the game has.
- */
+/** From the far side to yours. In front the rail is broad: that is what your buttons lie on. */
 export function siteTable(
   felt: { colour: Colour; dark: Colour },
-  { back, front, deep = 30 }: { back: number; front: number; deep?: number },
+  { back, front }: { back: number; front: number },
 ): { parts: Part[]; reach: { from: Point; to: Point } } {
   const rail = 1.7;
   const side = (x: number): Part => ({
@@ -49,7 +46,8 @@ export function siteTable(
       { from: [-HALF, -2, back - 3], to: [HALF, 2.6, back + 0.6], round: 1.6, material: WOOD },
       {
         from: [-HALF - rail, -2, front - 0.6],
-        to: [HALF + rail, 2.6, front + deep],
+        // As deep as the highest bar with buttons that a game has.
+        to: [HALF + rail, 2.6, front + 30],
         ...{ round: 1.6, material: WOOD },
       },
       side(-HALF),

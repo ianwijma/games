@@ -11,7 +11,7 @@ import { clamp, type Move, mix, PI, quirk, type Spot, smooth } from "../motion/m
 import { begun, createThings, endOf, type HeardAt, type Piece, type Thing } from "../motion/things";
 import { isBust } from "./count";
 import { tensionOf } from "./odds";
-import { type Places, placesFor } from "./places";
+import { type Layout, type Places, placesFor } from "./places";
 import { type Hand, type Outcome, RULES, type Rules, type TableView } from "./table";
 
 /** All times in one place, in seconds: this is what makes it feel quick or slow. */
@@ -96,9 +96,14 @@ export interface Show {
 
 /**
  * `values`: which chips there are at this table, the biggest first. `turns`: how far a chip may lie turned, in
- * radians. Usually any way round. Where its figure has to be read it lies nearly straight.
+ * radians. Usually any way round. Where its figure has to be read it lies nearly straight. `layout`: which table it is.
  */
-export function createShow(own: number | null, values = VALUES, turns = PI): Show {
+export function createShow(
+  own: number | null,
+  values = VALUES,
+  turns = PI,
+  layout: Layout = placesFor,
+): Show {
   const things = createThings<Shown["kind"]>();
   /**
    * The cards that lie there, of the dealer and of every hand. One that is taken away is not in here any more, also
@@ -112,7 +117,7 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
   /** The hands of this round of which the chips went already, or are on their way. */
   const settled = new Set<string>();
   let last: TableView | null = null;
-  let places: Places = placesFor(own, []);
+  let places: Places = layout(own, []);
   let [shoe, until] = [0, 0];
   let count = 0;
 
@@ -164,8 +169,8 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
   const room = (who: string, spot: (k: number, n: number) => Spot, n: number, at: number) => {
     for (const [k, card] of cardsOf(who).entries()) {
       const to = spot(k, n);
-      if (Math.abs(endOf(card).x - to.x) < 0.3) continue;
-      const { turn, faceDown } = endOf(card);
+      const { x, z, turn, faceDown } = endOf(card);
+      if (Math.max(Math.abs(x - to.x), Math.abs(z - to.z)) < 0.3) continue;
       move(card, at, shiftCard(endOf(card), { ...to, turn, faceDown }));
     }
   };
@@ -282,7 +287,8 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
           room(who, spot, many, start + 0.12);
           // The one card of a double lies across, as at every real table.
           const across = hand.doubled && k === hand.cards.length - 1 ? PI / 2 : 0;
-          const to = { ...spot(k, many), turn: across };
+          const at = spot(k, many);
+          const to = { ...at, turn: (at.turn ?? 0) + across };
           const there = deal(who, hand.cards[k] ?? HIDDEN, to, start);
           const own = hand.cards.slice(0, k + 1);
           const bust = isBust(own);
@@ -398,7 +404,7 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
     next(view, now, rules = RULES) {
       forget(now);
       const seats = view.seats.map((s) => s.seat);
-      places = placesFor(own, seats);
+      places = layout(own, seats);
       shoe = Math.max(shoe, now);
       const before = last;
       const other = before !== null && before.round !== view.round;

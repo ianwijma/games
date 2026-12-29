@@ -87,8 +87,16 @@ play.label("0.0", element); // keeps something of the page at its place
   shown it.
 - **`foreseeBet`** is the table as it will be when the host has heard which chips you put down.
 - **`values`** are the chips of this table, and `look.chips` has a painting for each of them.
-- The table of the site with what a dealer has on it is `games/blackjack/src/look.ts`, and that of a casino in
-  Crime or Die, in big pixels, `games/crime-or-die/src/designer/blackjack/look.ts`.
+- **The game chooses its table:** `layout` says where everything lies, and `scenery` what stands there. Both have to
+  be of the same table.
+
+| Table                      | `layout`            | `scenery`                                             |
+| -------------------------- | ------------------- | ----------------------------------------------------- |
+| Narrow, for a small screen | None: the default   | `games/crime-or-die/src/designer/blackjack/look.ts`   |
+| Official, half a circle    | `roundPlaces(tall)` | `games/blackjack/src/official.ts`, on `draw/round.ts` |
+
+`tall`: a screen that stands up sees the middle of that same table from close by. What real tables look like is in
+[docs/blackjack/tables.md](../../docs/blackjack/tables.md).
 
 ## Good to know
 
