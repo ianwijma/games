@@ -21,6 +21,7 @@ import {
 } from "../drive/vehicles";
 import {
   type City,
+  DIRT_ROAD,
   type Finder,
   finderOf,
   finish,
@@ -96,12 +97,12 @@ export interface Service {
   place: (number: number, now: number) => { leg: number; at: number } | null;
 }
 
-/** Metres per second by class of road: nothing, highway, boulevard, avenue, street. */
-export const SPEED = [0, 21, 14, 12.5, 9];
+/** Metres per second by class of road: nothing, highway, boulevard, avenue, street, and a dirt road. */
+export const SPEED = [0, 21, 14, 12.5, 9, 8];
 /** How many cars there are, compared with a street. */
-const BUSY = [0, 2.6, 2.4, 2, 1];
+const BUSY = [0, 2.6, 2.4, 2, 1, 0.5];
 /** The longest that may drive there on its own. */
-const LONGEST = [0, 17, 17, 17, 10];
+const LONGEST = [0, 17, 17, 17, 10, 10];
 const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number; brake: number }> =
   {
     car: { top: 0, gain: 2.4, brake: 2.8 },
@@ -114,6 +115,8 @@ const PACE: Record<"car" | "heavy" | "bus" | "tram", { top: number; gain: number
 export const TICK = 0.1;
 /** Metres round the screen where everything still drives. */
 const ROUND = 90;
+/** Metres outside of the picture where a tram that comes in can still be seen: half its length. */
+const EDGE = 16;
 /** More than this many seconds at once: everything starts again. */
 const GAP = 1.6;
 const MOST_CARS = 900;
@@ -174,6 +177,10 @@ export class Body implements Mover {
   vehicle: Vehicle | undefined;
   colour: Rgb = [200, 200, 200];
   trailer: TrailerName | null = null;
+  /** For something that is only in the crowd: the loose car it stands for. See `Town.tell`. */
+  loose: object | null = null;
+  /** And whoever drives that leans on the horn, so whoever is before it steps aside. */
+  horns = false;
   constructor(
     /** For a car the number of its place, so it is the same car on every device. */
     readonly id: number,
@@ -378,6 +385,13 @@ export class Flow {
     if (!b) return null;
     return { leg: b.leg, at: b.was + (b.s - b.was) * this.part(now) };
   }
+  /**
+   * Whether everything that drives at a spot is known here. A tram that the timetable has there and this has not is late,
+   * or finds its place taken. Whoever would draw it there anyway draws it through the traffic (feedback 179 and 180).
+   */
+  covers(x: number, y: number, now: number): boolean {
+    return Math.abs(now - this.now) < 1 && within(this.view, x, y, EDGE);
+  }
 
   /** Takes a car out of the traffic, because somebody hit it or drives off with it. */
   take(b: Body) {
@@ -530,7 +544,10 @@ export class Flow {
     this.rescue.step();
     this.brigade.step();
     this.freight.step();
+    this.duty?.();
   }
+  /** The police, who know the town and not only the traffic. Whoever keeps the town sets it. */
+  duty: (() => void) | null = null;
 
   /** Every lane at street level in the area. */
   lanesNear(): Lane[] {
@@ -666,6 +683,15 @@ export class Flow {
       }
     }
 
+    // A car keeps the speed of the road where it began, but not on dirt. Whoever has a siren does not mind.
+    for (const p of b.car && b.stop === null ? b.pieces : []) {
+      if (p.lane?.stretch.road !== DIRT_ROAD || b.s > p.start + p.line.long - p.skip) continue;
+      const most = (SPEED[DIRT_ROAD] as number) * (0.86 + b.dice * 0.26);
+      const far = Math.max(0, p.start - nose);
+      limit = Math.min(limit, Math.sqrt(most * most + 2 * brake * 0.8 * far));
+      break;
+    }
+
     const reach = Math.min(90, Math.max(9, v * 1.6 + (v * v) / (2 * brake) + 7));
     // Looking far ahead is most of the work, so it does not happen in every step: less often out of
     // sight, but always when somebody is close.
@@ -736,7 +762,10 @@ export class Flow {
       if (b.car && b.stop === null && b.still > 5 && far < 3) this.elsewhere(b, c);
       return false;
     }
-    return this.junctions.ask(b, c, this.now);
+    if (!this.junctions.ask(b, c, this.now)) return false;
+    // From now on it has to go. How long it waited for this does not count: a bus does not get away in one step.
+    b.still = 0;
+    return true;
   }
 
   /** The road it wants is full. It takes one with room instead, or cars would block each other in a circle. */

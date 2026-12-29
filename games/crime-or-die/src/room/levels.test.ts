@@ -6,8 +6,11 @@ import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
 import { defaults, fromQuery, GENERATOR_VERSION, makeCity, toQuery } from "../map/index";
+import { noGarage } from "../play/garage";
+import { NO_JOBS } from "../play/jobs";
+import { NOTHING_WANTED } from "../play/wanted";
 import { LiveCity } from "./city";
-import type { Config } from "./config";
+import { type Config, tidyConfig } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
 import {
   fromText,
@@ -145,8 +148,12 @@ describe("a save of an older map maker", () => {
   const world = must(game.world);
   /** As a save of that version has it. */
   const saveOf = (live: LiveCity, code = live.city.code) => {
-    const rules = { friendly: true, later: 0, sky: null };
-    const data = written({ map: "", code: "", start: 0, ...rules, players: {} }, live);
+    const [police, ammo, breaks] = ["normal", "normal", "walls"] as const;
+    const rules = { friendly: true, wait: 3, police, ammo, breaks, later: 0, sky: null, run: null };
+    const city = { map: "", code: "", start: 0, since: 0, dice: null, home: null };
+    const lists = { wanted: NOTHING_WANTED, hits: {} };
+    const own = { jobs: NO_JOBS, garage: noGarage(), ...lists, players: {} };
+    const data = written({ ...city, ...rules, ...own }, live);
     const map = toQuery(live.settings, { changedOnly: true, generator: OLD });
     return { head: { ...data.head, map, code }, world: data.world };
   };
@@ -161,7 +168,7 @@ describe("a save of an older map maker", () => {
     const save = saveOf(live);
     await keepLevel(city.code, file);
     await oldCityOf(load(save));
-    const config = { map: "One island", seed: "", friendly: true };
+    const config = tidyConfig({ map: "One island" });
     const again = world.create({ config, seed: 1, save: save as never });
     expect(again.city.code).toBe(city.code);
     expect(again.town.stands.taken.has(lamp.key)).toBe(true);
@@ -174,7 +181,7 @@ describe("a save of an older map maker", () => {
   test("without its file it says why it does not open", async () => {
     const other = saveOf(new LiveCity(city, settings, 100), "QQQQQQ");
     await oldCityOf(load(other));
-    const config = { map: "One island", seed: "", friendly: true };
+    const config = tidyConfig({ map: "One island" });
     const make = () => world.create({ config, seed: 1, save: other as never });
     // Only the text of a GameError reaches the owner's screen.
     expect(make).toThrow(GameError);

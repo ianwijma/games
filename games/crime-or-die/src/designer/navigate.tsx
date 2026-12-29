@@ -3,7 +3,7 @@
  * 282). The way itself is on both maps. Also what leads somebody at all, for this app and for Transit: `useGuide`.
  */
 import { useEffect, useMemo, useState } from "react";
-import { type Goal, Guide } from "../play/guide";
+import { type Goal, Guide, type News, Waypoint } from "../play/guide";
 import { farText, spotOf } from "../play/places";
 import { Transit } from "../play/transit";
 import type { World } from "../play/world";
@@ -12,8 +12,13 @@ import { sayTransit } from "./transit";
 
 /** Milliseconds between two looks at where they are, and how many houses it works out meanwhile. */
 const [EVERY, HOUSES] = [120, 4];
-/** Seconds it goes on saying that they are there. */
+/** Seconds it goes on saying that they are there, and what it says when it is over. */
 const SAYS = 5;
+const ENDED: Readonly<Record<News["why"], string>> = {
+  there: "You are there",
+  gone: "Left the city",
+  taken: "Somebody has it now",
+};
 
 /** What there is to say under the minimap about where they go. */
 export interface Going {
@@ -23,13 +28,15 @@ export interface Going {
   about: string;
   /** Of the line they take. */
   colour?: string;
-  /** It is over: they are there, or the friend they went to left the city. */
+  /** It is over: they are there, or the friend or the bag they went to is gone. */
   end: "there" | "gone" | null;
 }
 /** Everything that leads somebody. Only one app does so at a time. */
 export interface Leads {
   guide: Guide;
   transit: Transit;
+  /** Their own pin on the maps. Nothing leads there. */
+  waypoint: Waypoint;
   going: Going | null;
   /** Goes there with this app, and forgets where they went before. */
   go: (by: Going["by"], goal: Goal) => void;
@@ -45,10 +52,13 @@ export function useGuide(world: World | null): Leads | null {
     if (!world) return null;
     const guide = new Guide(world);
     const transit = new Transit(world, guide);
+    const waypoint = new Waypoint(world);
     return {
       guide,
       transit,
+      waypoint,
       go: (by: Going["by"], goal: Goal) => {
+        waypoint.set(null);
         // This stops the guide as well.
         transit.stop();
         if (by === "transit") transit.go(goal);
@@ -60,14 +70,17 @@ export function useGuide(world: World | null): Leads | null {
   const [going, setGoing] = useState<Going | null>(null);
   useEffect(() => {
     if (!own || !world) return;
-    const { guide, transit } = own;
+    const { guide, transit, waypoint } = own;
     let [until, last] = [0, guide.news];
     let by: Going["by"] = "navigate";
+    world.lead = (goal) => own.go("navigate", goal);
+    world.mark = (goal) => waypoint.set(goal);
     const timer = setInterval(() => {
       const now = performance.now() / 1000;
       world.explore(HOUSES);
       guide.look(now);
       transit.look(now);
+      waypoint.look();
       const { goal } = guide;
       const news = transit.news ?? guide.news;
       if (news !== last) [until, last] = [now + SAYS, news];
@@ -77,12 +90,15 @@ export function useGuide(world: World | null): Leads | null {
         by = "navigate";
         next = { by, title: farText(guide.metres), about: goal.name, end: null };
       } else if (news && now < until) {
-        const title = news.why === "there" ? "You are there" : "Left the city";
-        next = { by, title, about: news.name, end: news.why };
+        const end = news.why === "there" ? "there" : "gone";
+        next = { by, title: ENDED[news.why], about: news.name, end };
       }
       setGoing((old) => (same(old, next) ? old : next));
     }, EVERY);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      [world.lead, world.mark] = [null, null];
+    };
   }, [own, world]);
   return useMemo(() => own && { ...own, going }, [own, going]);
 }

@@ -30,6 +30,8 @@ export const PATTERN = {
   /** A puff of fire or smoke with a rough edge. Its colour says how hot it is instead: see `blast.ts`. */
   blaze: 13,
 } as const;
+/** Where a direction goes to when something is turned in space. */
+type Way = (x: number, y: number, z: number) => [number, number, number];
 /** How much bigger the box of a puff is than the puff. */
 export const PUFF_ROOM = 1.3;
 
@@ -60,6 +62,43 @@ export class Solids {
     return this;
   }
 
+  /** Boxes that do not stand straight up. They take more bytes, so they have a list of their own. */
+  readonly tips = new Packer();
+  private turned: { x: number; y: number; z: number; weight: number; way: Way } | null = null;
+  /**
+   * What follows is built as if it stood on the street, and drawn turned in space: `way` gives where a direction of
+   * it goes to. It turns round its weight, `weight` metres above its wheels, and that is `z` above the street.
+   * `straight` ends it.
+   */
+  tilt(x: number, y: number, z: number, weight: number, way: Way): this {
+    this.at(x, y);
+    [this.x, this.y] = [0, 0];
+    this.turned = { x, y, z, weight, way };
+    return this;
+  }
+  straight() {
+    this.turned = null;
+  }
+  /** One box, turned: the line through its middle, and which way its side and its top are. */
+  private tilted(
+    { x, y, z, weight, way }: NonNullable<Solids["turned"]>,
+    [x0, y0, x1, y1]: [number, number, number, number],
+    [a, b, c, d]: [number, number, number, number],
+    width: number,
+    colour: Colour,
+    pattern: number,
+  ) {
+    const p = way(x0, y0, (a + b) / 2 - weight);
+    const q = way(x1, y1, (c + d) / 2 - weight);
+    const long = Math.hypot(x1 - x0, y1 - y0) || 1;
+    const side = way((-(y1 - y0) / long) * width, ((x1 - x0) / long) * width, 0);
+    const top = way(0, 0, (b - a + d - c) / 2);
+    const [from, to] = [z + p[2], z + q[2]];
+    this.tips.f(x + p[0], y + p[1], x + q[0], y + q[1], from, from, to, to, width, this.base);
+    this.tips.f(...side, ...top);
+    this.tips.b(colour[0], colour[1], colour[2], pattern);
+  }
+
   private world(a: number, b: number): [number, number] {
     return [this.x + a * this.dx - b * this.dy, this.y + a * this.dy + b * this.dx];
   }
@@ -71,6 +110,10 @@ export class Solids {
     colour: Colour,
     pattern: number,
   ) {
+    if (this.turned) {
+      this.tilted(this.turned, ends, heights, width, colour, pattern);
+      return;
+    }
     if (this.covered?.((ends[0] + ends[2]) / 2, (ends[1] + ends[3]) / 2)) return;
     const [a, b, c, d] = heights;
     const { floor } = this;
@@ -168,6 +211,8 @@ export class Solids {
 }
 
 export const SOLID_BYTES = 44;
+/** The same for one that is turned in space. */
+export const TILTED_BYTES = 68;
 
 /** Metres that a shadow reaches at most, at any hour: see `lightAt`. It can fall onto the screen from outside. */
 const SHADOW = 45;

@@ -409,6 +409,8 @@ export function createRealtimeSession<
           throw new GameError("The saved world is still loading. Try again.");
         }
       }
+      // A world nobody played in has nothing to go on from: its first round is a fresh one.
+      if ((startSave as { unplayed?: unknown } | null)?.unplayed === true) dropStartSave();
       const usedSave = saveGame !== null && startSave !== null;
       if (saveGame && startSave !== null) {
         // Continue (2B): the world of a stored save. Ended worlds cannot be continued (d31). A save
@@ -3600,6 +3602,16 @@ export function createRealtimeSession<
     },
     area: areaReader,
     retryLoad: () => retryRun?.(),
+    pickSave(envelope) {
+      const { phase, isOwner } = core.getSnapshot();
+      if (!saveGame || phase !== "lobby" || !isOwner) return false;
+      startSave = envelope ?? null;
+      startKept = null;
+      // Whatever is still being read was asked for the world before this one.
+      startAsk = "done";
+      sharedLoad = null;
+      return true;
+    },
     approveJoiners: () => approveReader?.() ?? false,
     joiners: () => joinersReader?.() ?? [],
     letIn: (id) => letInCall?.(id) ?? false,

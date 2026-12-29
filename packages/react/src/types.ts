@@ -17,6 +17,8 @@ export interface GameProps<A, V, C> {
   act(action: A): Promise<void>;
   backToLobby(): Promise<void>;
   serverNow(): number;
+  /** Leaves the room at once: ask first. Only for a `fullScreen` game, the shell has a button for others. */
+  leave(): void;
 }
 
 /** Lobby settings editor; `disabled` for everyone but the owner. */
@@ -36,10 +38,10 @@ export type SettingsComponent<C> = ComponentType<{
   // biome-ignore lint/suspicious/noExplicitAny: the shape is whatever the game's `savedLobby` returns
   saved?: any;
   /**
-   * 2C, the room's published meta (host-set, for example `{ saveBytes }`), or null when the room has
-   * none. Absent only where the shell has no room.
+   * 2C, the room's published meta (host-set, for example `{ saveBytes, name }` of the world), or null
+   * when the room has none. Absent only where the shell has no room.
    */
-  roomMeta?: { saveBytes?: number | null; moved?: boolean } | null;
+  roomMeta?: { saveBytes?: number | null; name?: string; moved?: boolean } | null;
   /**
    * 2C, the editor reports that its draft cannot start a game (a typed value it refused, say):
    * a reason line while it holds, null once it is fine again. The shell disables Start meanwhile.
@@ -123,6 +125,12 @@ export interface GameModule<S, A extends { type: string }, V, C> {
   title: string;
   description: string;
   Board: ComponentType<GameProps<A, V, C>>;
+  /**
+   * The board fills the whole screen, without the table of the site around it, as a real-time game
+   * does. Then it has to offer a way out (`GameProps.leave`), feedback (`useFeedback`) and the sound
+   * itself. The shell still shows errors and the chat.
+   */
+  fullScreen?: boolean;
   /** Optional settings editor shown in the lobby; `disabled` for everyone but the owner. */
   Settings?: SettingsComponent<C>;
   /**
@@ -250,6 +258,17 @@ export interface RealtimeGameModule<
    * Online, the worker loads the tools itself (`runRealtimeWorker(game, { tools })`).
    */
   hostTools?: () => Promise<AnyHostTools>;
+  /**
+   * With `definition.saves`, `Settings` is about the world: it goes in the World part of the lobby, and
+   * a saved world keeps what was picked there. What belongs to the room and may change for every round,
+   * such as friendly fire, goes here.
+   */
+  RoomSettings?: SettingsComponent<C>;
+  /**
+   * With `definition.saves`: a small map of the world, beside its settings in the lobby. For everybody;
+   * `disabled` for all but the owner. The game may open its own map maker from it.
+   */
+  WorldMap?: SettingsComponent<C>;
   /** With `definition.saves`: the version of a seeded generator, put on the saves of a new world. */
   generatorVersion?: number;
   /**

@@ -1,6 +1,6 @@
 /** The one list of places, the search in it, and where they are. */
 import { describe, expect, test, vi } from "vitest";
-import { clockOf } from "../designer/top";
+import { clockOf } from "../designer/clock";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { defaults, makeCity } from "../map/index";
@@ -12,7 +12,11 @@ import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const ALL = placesOf({ malls: [], hotels: [] });
+const NOTHING = {
+  ...{ malls: [], hotels: [], banks: [], dens: [], ownCars: [], givers: [], wanted: [] },
+  ...{ stations: [], hospitals: [], warehouses: [], boats: () => [], hits: [], marinas: [] },
+};
+const ALL = placesOf({ ...NOTHING, hero: { x: 0, y: 0 } });
 const found = (words: string) => search(ALL, words).flatMap((g) => g.places);
 
 describe("the search in the list of places", () => {

@@ -9,6 +9,8 @@ import { pageVersion } from "../sw/route.js";
 
 /** Not precached: the worker itself, the version file the page polls, and source maps. */
 const EXCLUDED = new Set(["sw.js", "version.json"]);
+/** Nor what a phone asks for once, when somebody puts a game on their Home Screen. It comes from the network then. */
+const FOR_HOME_SCREEN = /(^|\/)(apple-touch-icon\.png|icon-512\.png|manifest\.json)$/;
 
 /** The site version of this build. Same fallback as src/version.ts. */
 export function siteVersion(env = process.env) {
@@ -44,8 +46,27 @@ export function assertRoundTrip(urls, origin = "http://x") {
  * @param {string[]} files paths relative to out/, with "/" separators
  */
 export function buildPrecacheList(files) {
-  const urls = files.filter((file) => !EXCLUDED.has(file) && !file.endsWith(".map")).map(toUrl);
+  const urls = files
+    .filter((f) => !EXCLUDED.has(f) && !FOR_HOME_SCREEN.test(f) && !f.endsWith(".map"))
+    .map(toUrl);
   return [...new Set(urls)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
+ * What is wrong with the icons of a page: one for the browser tab, one for the Home Screen of an iPhone, which takes nothing
+ * else than a PNG, and the manifest that opens it full screen. Nobody sees it in a build when one is gone.
+ * @param {string} html
+ * @param {string[]} urls every file of the export
+ */
+export function iconProblems(html, urls) {
+  return ["icon", "apple-touch-icon", "manifest"].flatMap((rel) => {
+    const link = html.match(new RegExp(`<link rel="${rel}"[^>]*>`))?.[0];
+    const href = link?.match(/href="([^"?]+)/)?.[1];
+    if (!href) return [`no <link rel="${rel}">`];
+    if (!urls.includes(href)) return [`${href} is not in the export`];
+    if (rel === "apple-touch-icon" && !href.endsWith(".png")) return [`${href} is not a PNG`];
+    return [];
+  });
 }
 
 /** Every file below `dir`, as paths relative to it with "/" separators. */
@@ -88,9 +109,15 @@ export function main() {
     throw new Error(`${outDir} does not exist: run \`next build\` first (output: "export")`);
   }
   const version = siteVersion();
-  const urls = buildPrecacheList(listFiles(outDir));
+  const files = listFiles(outDir);
+  const urls = buildPrecacheList(files);
   if (!urls.includes("/")) throw new Error("out/ has no index.html: the build looks incomplete");
   assertRoundTrip(urls);
+  const all = files.map(toUrl);
+  for (const page of files.filter((file) => /(^|\/)index\.html$/.test(file))) {
+    const problems = iconProblems(readFileSync(join(outDir, page), "utf8"), all);
+    if (problems.length > 0) throw new Error(`out/${page}: ${problems.join(", ")}`);
+  }
   // The worker refuses to install unless `/` declares its version, so check that at build time.
   const declared = pageVersion(readFileSync(join(outDir, "index.html"), "utf8"));
   if (declared !== version) {

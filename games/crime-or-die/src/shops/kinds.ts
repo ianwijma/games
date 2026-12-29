@@ -4,6 +4,8 @@
  * things. The names and the ideas are in docs/crime-or-die/research/31-shops-and-interiors.md.
  */
 import type { ZoneName } from "../map/index";
+import { RESPRAY } from "../play/law";
+import type { UpId } from "../play/upgrades";
 import { BACK } from "./back";
 import type { CasinoFloor } from "./casino";
 import { CHAINS } from "./chains";
@@ -112,6 +114,12 @@ export const THING_SIZE = {
   barbecue: [1.5, 1, 1.2],
   stall: [1.5, 1.5, 1.9],
   basins: [2, 0.5, 1.7],
+  // Banks.
+  boxwall: [2, 0.5, 2],
+  cashshelf: [1, 1, 1.4],
+  counting: [2, 1, 1],
+  writingtable: [1.5, 0.5, 1.1],
+  pillar: [1, 1, 3],
   // Post, butchers, florists and restaurants.
   parcels: [2, 1, 1.7],
   lockers: [2, 0.5, 1.9],
@@ -193,6 +201,74 @@ export const THING_SIZE = {
   suitcases: [1, 0.5, 0.7],
   cleancart: [1.5, 1, 1],
   pod: [1, 2, 1.8],
+  // Police stations: see `draw/policethings.ts`.
+  workdesk: [2, 1, 1.2],
+  console: [2, 1, 1.4],
+  lectern: [1, 1, 1.2],
+  cabinets: [2, 1, 1.4],
+  evidencerack: [2, 1, 1.9],
+  screenwall: [4, 0.5, 2],
+  caseboard: [2, 0.5, 2],
+  wantedboard: [2, 0.5, 2],
+  presswall: [4, 0.5, 2.4],
+  custodydesk: [4, 1, 1.3],
+  cuffbench: [2, 0.5, 0.5],
+  fingerprinter: [1, 1, 1.6],
+  heightwall: [2, 0.5, 2.2],
+  cellbed: [2, 1, 0.6],
+  steeltoilet: [1, 1, 0.8],
+  steeltable: [2, 2, 0.8],
+  labbench: [3, 1, 1.3],
+  gymbench: [2, 2, 1.2],
+  parked: [5, 2, 1.6],
+  sink: [1, 1, 1],
+  kennel: [2, 2, 1.2],
+  rangebooth: [1, 1, 1.4],
+  targets: [1, 1, 1.8],
+  // Hospitals: see `draw/hospitalthings.ts`.
+  hospitalbed: [1, 2, 1],
+  stretcher: [1, 2, 0.9],
+  dripstand: [1, 1, 1.8],
+  medcart: [1, 1, 1],
+  crashcart: [1, 1, 1.2],
+  wardmachine: [1, 1, 1.4],
+  optable: [2, 1, 1],
+  optools: [2, 1, 1],
+  carm: [2, 1, 1.5],
+  basin: [1, 1, 1.1],
+  xraytable: [3, 2, 1],
+  ctscanner: [3, 2, 1.9],
+  baycurtain: [3, 1, 2],
+  sterileshelf: [2, 1, 1.8],
+  analyser: [2, 2, 1.4],
+  bloodfridge: [2, 1, 2],
+  passbox: [2, 2, 1.8],
+  bigwasher: [2, 2, 1.8],
+  ironer: [4, 2, 1.2],
+  rollcage: [1, 1, 1.5],
+  hospitalstove: [2, 2, 1.2],
+  foodline: [5, 1, 1],
+  wastebins: [2, 1, 1.1],
+  coldwall: [3, 1, 1.9],
+  morguewall: [3, 2, 1.9],
+  slab: [2, 1, 0.9],
+  numbers: [1, 1, 1.2],
+  wardcounter: [4, 1, 1.1],
+  pillrobot: [6, 2, 1.8],
+  wheelchair: [1, 1, 1],
+  ambulancebay: [6, 2.5, 2.8],
+  lightwell: [9, 7, 1.1],
+  giftshelf: [2, 1, 1.6],
+  skeleton: [1, 1, 1.9],
+  saint: [4, 4, 2.7],
+  magnet: [4, 3, 2.1],
+  oprobot: [2, 1, 2.3],
+  partytable: [2, 1, 1.4],
+  finds: [3, 1, 1.2],
+  treadmill: [2, 1, 1.4],
+  walkbars: [12, 1, 1],
+  eyechart: [2, 0.5, 2],
+  goldbed: [2, 2, 1.2],
 } as const satisfies Record<string, readonly [number, number, number]>;
 export type ThingName = keyof typeof THING_SIZE;
 
@@ -231,22 +307,52 @@ export type Effect =
   | "molotov"
   | "rocket"
   | "flamer"
+  | "grenade"
+  | "minigun"
+  | "launcher"
+  | "fireworks"
+  | "revolver"
+  | "rifle"
+  | "sniper"
   | "bullets"
   | "hair"
+  // Something for on top, and something for their legs. Both in a colour that they pick: see `wear.ts`.
   | "clothes"
+  | "trousers"
   | "shoes"
   | "repair"
+  // Another colour for the car they drove last, so the police do not know it any more. Or only other number plates.
+  | "paint"
+  | "plates"
   | "bag"
   | "coffee"
+  // With alcohol in it: see `play/drink.ts`.
+  | "booze"
   | "room"
-  | "floor";
+  | "floor"
+  // Ten seconds in a bed of a hospital.
+  | "patch"
+  // The next step of something that stays better: see `play/upgrades.ts`.
+  | "upgrade"
+  // Something with a car of the team, or something in it that gets better: see `play/garage.ts`.
+  | ("garage" | "nitro" | "tyres");
 export interface Goods {
   name: string;
   price: number;
+  /** It costs nothing: they get so much for it. */
+  gives?: number;
   /** What it does now. `bag`: you carry it, for when there is something to do with it. */
   does: Effect;
   /** Whoever stands at the till has it already, and one is enough. */
   theirs?: boolean;
+  /** Which step of which upgrade this is, and what it does. */
+  up?: { id: UpId; step: number; says: string };
+  /** How many steps of it they have, of what gets better for a car. */
+  steps?: number;
+  /** What it does, when that does not follow from anything else. */
+  tells?: string;
+  /** It is on this button since a moment ago, so nobody can have meant it yet. */
+  soon?: boolean;
 }
 
 export interface ShopKind {
@@ -352,10 +458,17 @@ const OWN: ShopKind[] = [
       item("Shotgun", 900, "shotgun"),
       item("SMG", 1200, "smg"),
       item("3 molotovs", 90, "molotov"),
+      item("3 grenades", 150, "grenade"),
       item("Flamethrower", 1800, "flamer"),
       item("Rocket launcher", 3500, "rocket"),
       item("Box of bullets", 60, "bullets"),
       item("Vest", 350, "vest"),
+      item("Fireworks", 600, "fireworks"),
+      item("Grenade launcher", 2800, "launcher"),
+      item("Minigun", 6500, "minigun"),
+      item("Revolver", 700, "revolver"),
+      item("Assault rifle", 2200, "rifle"),
+      item("Sniper rifle", 3000, "sniper"),
     ],
   },
   {
@@ -1119,7 +1232,8 @@ const OWN: ShopKind[] = [
     goods: [
       item("Kayak", 180),
       item("Soap", 2),
-      item("Teal hoodie", 35, "clothes"),
+      item("Hoodie", 35, "clothes"),
+      item("Sweatpants", 25, "trousers"),
       item("Scented candle", 12),
     ],
   },
@@ -1261,7 +1375,8 @@ const OWN: ShopKind[] = [
       { thing: "safe", rule: "back", count: [1, 1] },
     ],
     goods: [
-      item("Silk suit", 600, "clothes"),
+      item("Silk jacket", 600, "clothes"),
+      item("Pants with a crease", 380, "trousers"),
       item("Perfume", 90),
       item("Umbrella", 140),
       item("Gloves", 60),
@@ -1306,6 +1421,7 @@ const OWN: ShopKind[] = [
     goods: [
       item("Plain jacket", 45, "clothes"),
       item("Loud shirt", 30, "clothes"),
+      item("Pants", 35, "trousers"),
       item("Hat", 15, "hair"),
     ],
   },
@@ -1387,6 +1503,7 @@ const OWN: ShopKind[] = [
     ],
     goods: [
       item("Dead man's cardigan", 12, "clothes"),
+      item("Dead man's pants", 9, "trousers"),
       item("Old wig", 8, "hair"),
       item("Stuffed owl", 30),
     ],
@@ -1654,7 +1771,12 @@ const OWN: ShopKind[] = [
       { thing: "shelf", rule: "rows", aisle: 1.5, fill: 0.8, tone: 3 },
       { thing: "crates", rule: "back", count: [2, 5] },
     ],
-    goods: [item("Repair kit", 70, "repair"), item("Hubcap", 25), item("Fluffy dice", 12)],
+    goods: [
+      item("Repair kit", 70, "repair"),
+      item("Respray", RESPRAY, "paint"),
+      item("Hubcap", 25),
+      item("Fluffy dice", 12),
+    ],
   },
   {
     id: "barber",

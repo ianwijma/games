@@ -75,9 +75,19 @@ So the work is split.
 - **Reports.** What you did to the town: hit a car, knocked somebody over, broke a lamp, got in, got out,
   bought something. They have numbers and go along with every pose until the owner's device has said which
   number it has. So nothing is lost, and nothing happens twice.
+- **Who hits a car decides how that goes** (2026-12-25). A page is 0.14 seconds behind the town, so there the other
+  car is metres further on. The report of a hit says where both were on the page, and when. The town does that crash
+  over, and lets the car catch up. Before, it came back through you, also when you played alone.
+- **Players who ram each other** (2026-12-25). Each page moves only its own car. Yours adds up what it does to the
+  speed of the other one, and tells them ten times a second at most (`ram`). They feel it then, unless they saw the
+  same blow themselves. On your page their car reels by itself as long as you touch it, but a lorry just drives on.
+  Before, whoever was hit from behind felt nothing, and a head-on crash threw both back almost twice as hard.
 - **Near.** What is close to you, the closest first, at most about 2 KB. Cars and people you did not see
   before come with their looks in three messages, and again every few seconds. Only so many looks go in one
   message, and what did not fit counts as not told.
+- **Trams and buses** come before all cars in that message, however far they are. Where a page looks, it only shows those it
+  heard of, and never one by its timetable: that one would drive through the traffic (feedback 179 and 180). Further away
+  there is only the timetable.
 - **Damage.** It only grows, so of two versions the highest is true. When a garage or a fire engine makes a
   car better, a counter on the car goes up, and then the version with the newest counter is true.
 - **What is gone.** Broken lamps, taken cars: as news at once, and in a list that also comes in when you were
@@ -113,8 +123,11 @@ So the work is split.
 - **Out of a car.** A shot counts from the middle of the car, or whoever aims would miss by as much as the window is
   off. The picture lets it begin at the window. News from a fast car is old when it comes, so the owner's device
   then believes hits from further away.
-- **Friendly fire** is in the head, so everybody and every save has it. The owner changes it with the only action
-  this game has. While it is off a page does not send blows on friends, and the owner's device refuses them too.
+- **Friendly fire** is in the head, so everybody and every save has it. The owner changes it with an action of the
+  game. While it is off a page does not send blows on friends, and the owner's device refuses them too.
+- **When the connection of the owner is gone** everybody waits, 3 minutes as usual. In Settings the owner makes that 1, 5
+  or 10 (rows 52 and 84, question 222). It is in the head too: the core asks for it with `ownerWaitMs`.
+- **A friend who is new on a later day** begins with a pistol and a box of bullets (row 135).
 - **People who hit back.** The owner's device moves them and says when a blow lands. Your own device takes the
   health. What they fight with follows from their look, so it costs nothing on the wire. One bit that changes with
   every blow lets each page show it.

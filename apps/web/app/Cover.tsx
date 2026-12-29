@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Slug } from "../src/catalog";
+import type { SoloSlug } from "../src/solo";
 
 /**
  * The picture on each game's box. Drawn here, not imported from the game, so the overview page
@@ -84,6 +85,51 @@ function OhnoCover() {
       <MiniCard x={115} y={66} turn={16} fill="#f3c22b">
         <Figure>+2</Figure>
       </MiniCard>
+    </svg>
+  );
+}
+
+const SPADE =
+  "M0-13C-2-7-10-3-10 3.500-10 9-3 10.500-1 6.500-1.300 10-2.500 12-4.500 13.500H4.500C2.500 12 1.300 10 1 6.500 3 10.500 10 9 10 3.500 10-3 2-7 0-13Z";
+const HEART = "M0 12C-8 4-12 0-12-5.500-12-10.500-4-12 0-6 4-12 12-10.500 12-5.500 12 0 8 4 0 12Z";
+
+/** Twenty-one, and the chips that come with it. */
+function BlackjackCover() {
+  const card = (letter: string, suit: string, colour: string) => (
+    <g fill={colour}>
+      <text
+        x="-13"
+        y="-16"
+        textAnchor="middle"
+        fontSize="17"
+        fontWeight={900}
+        style={{ fontFamily: "var(--font-display)" }}
+      >
+        {letter}
+      </text>
+      <path d={suit} transform="translate(2 8)" />
+    </g>
+  );
+  const stack = (x: number, y: number, clay: string, high: number) =>
+    Array.from({ length: high }, (_, k) => (
+      // biome-ignore lint/suspicious/noArrayIndexKey: a chip in a drawing
+      <g key={k} transform={`translate(${x + (k % 2)} ${y - k * 5})`}>
+        <ellipse cy="4" rx="15" ry="7.500" fill={INK} opacity="0.35" />
+        <ellipse cy="2.500" rx="15" ry="7.500" fill={clay} />
+        <ellipse rx="15" ry="7.500" fill={clay} stroke="#fffaf0" strokeWidth="1" />
+        <ellipse rx="9" ry="4.300" fill="#f7f0e1" />
+      </g>
+    ));
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <MiniCard x={56} y={56} turn={-13} fill="#fffaf0">
+        {card("A", SPADE, "#241d19")}
+      </MiniCard>
+      <MiniCard x={92} y={54} turn={9} fill="#fffaf0">
+        {card("K", HEART, "#c8322b")}
+      </MiniCard>
+      {stack(122, 98, "#9a68d1", 3)}
+      {stack(38, 102, "#e0ab45", 2)}
     </svg>
   );
 }
@@ -314,14 +360,281 @@ function MineOrDieCover() {
   );
 }
 
-const COVERS: Record<Slug, { color: string; art: () => ReactNode }> = {
+/** The box from the front: the claw has a bear by its head, above a pile of other toys. */
+function ClawMachineCover() {
+  /** Two ears, a head, a face: small enough to be any animal. */
+  const toy = (x: number, y: number, fur: string, face: string, tall = 0) => (
+    <g key={`${x} ${y}`} transform={`translate(${x} ${y})`}>
+      <ellipse cx="-6.500" cy={-8 - tall} rx="3.6" ry={4 + tall} fill={fur} />
+      <ellipse cx="6.500" cy={-8 - tall} rx="3.6" ry={4 + tall} fill={fur} />
+      <circle r="11" fill={fur} />
+      <ellipse cy="4" rx="5" ry="3.8" fill={face} />
+      <g fill="#1d1917">
+        <circle cx="-4" cy="-1.500" r="1.5" />
+        <circle cx="4" cy="-1.500" r="1.5" />
+        <ellipse cy="2.6" rx="1.8" ry="1.3" />
+      </g>
+    </g>
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <rect x="6" y="6" width="148" height="108" rx="8" fill="#94623a" />
+      <rect x="18" y="24" width="124" height="78" fill="#1f6b4a" />
+      <rect x="6" y="17" width="148" height="8" rx="2" fill="#e9b550" />
+      {Array.from({ length: 11 }, (_, i) => 15 + i * 13).map((x) => (
+        <circle key={x} cx={x} cy="21" r="2.3" fill={x % 3 === 1 ? "#a87619" : "#fff0b8"} />
+      ))}
+      <path d="M92 25v10" stroke="#c4cad1" strokeWidth="3.4" />
+      {/* the pile, from the back to the front */}
+      {toy(62, 78, "#a98ad8", "#efe6ff", 5)}
+      {toy(86, 82, "#e58a3a", "#fff0dc")}
+      {toy(130, 80, "#86c93f", "#eff5bf")}
+      {toy(110, 88, "#3f9fd8", "#d8f0ff")}
+      {toy(134, 95, "#d2475a", "#ffd7d2")}
+      {toy(72, 95, "#f6c829", "#fff1b8")}
+      {toy(95, 97, "#efe9e2", "#f7c6cf", 5)}
+      {/* the hole, with glass around it */}
+      <rect x="18" y="88" width="34" height="14" fill="#120d0a" />
+      <path d="M18 70h34v32h-34z" fill="#dff1ee" opacity="0.14" />
+      <path d="M18 70h34v32" fill="none" stroke="#e9b550" strokeWidth="2.4" />
+      {/* the one that it has */}
+      <g transform="rotate(-7 92 52)">
+        {toy(92, 57, "#b9773a", "#f0d2a2")}
+        <g
+          fill="none"
+          stroke="#e6eaee"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M89 39l-12 4-3 13 6 9M95 39l12 4 3 13-6 9" />
+        </g>
+        <circle cx="92" cy="38" r="5.5" fill="#e9b550" />
+      </g>
+      <rect x="6" y="101" width="148" height="4" fill="#e9b550" />
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
+/** The machine from the front: a half moon of lamps, a full table, and a card that tips over the edge. */
+function CoinPusherCover() {
+  const chip = (x: number, y: number, clay: string, blocks = "#fffaf0", flat = 1) => (
+    <g key={`${x} ${y}`} transform={`translate(${x} ${y}) scale(1 ${flat})`}>
+      <circle cy="1.6" r="9" fill="#000" opacity="0.3" />
+      <circle r="9" fill={clay} />
+      <circle
+        r="7.6"
+        fill="none"
+        stroke={blocks}
+        strokeWidth="2.8"
+        strokeDasharray="3.1 4.86"
+        strokeDashoffset={x}
+      />
+      <circle r="5.3" fill="#f7f0e1" />
+    </g>
+  );
+  const [blue, red, violet, gold] = ["#3f8fd9", "#e2574c", "#9a68d1", "#e0ab45"];
+  const pin = (x: number, y: number) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.5" />;
+  /** Thirteen in half a circle, from left to right. Three of them are blue. */
+  const lamp = (i: number) => {
+    const a = Math.PI * (1 - i / 12);
+    const [on, off] = i % 4 === 2 ? ["#6fc0ff", "#1c4a75"] : ["#ffd75e", "#47300f"];
+    const [x, y] = [80 + 32 * Math.cos(a), 49 - 32 * Math.sin(a)].map((v) => v.toFixed(1));
+    return <circle key={i} cx={x} cy={y} r="2.7" fill={i < 9 ? on : off} />;
+  };
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <rect x="6" y="6" width="148" height="108" rx="8" fill="#94623a" />
+      <rect x="20" y="12" width="120" height="76" rx="2" fill="#1f6b4a" />
+      <g fill="#ffd77e">
+        {[29, 131].map((x) => pin(x, 20))}
+        {[37, 123].map((x) => pin(x, 33))}
+        {[29, 131].map((x) => pin(x, 46))}
+      </g>
+      <path d="M48 50a32 32 0 0 1 64 0" fill="none" stroke="#d99f36" strokeWidth="9" />
+      {Array.from({ length: 13 }, (_, i) => lamp(i))}
+      {chip(71, 36, red)}
+      {chip(90, 43, blue)}
+      <rect x="20" y="106" width="120" height="8" fill="#5c391f" />
+      <rect x="20" y="84" width="120" height="22" fill="#1a1411" />
+      {/* the pile, from the back to the front */}
+      {[31, 48, 66, 84, 101, 118, 130].map((x, i) =>
+        chip(x, 60 + (i % 2) * 2, [blue, red, violet, blue, red, "#2a2220", blue][i] as string),
+      )}
+      {[29, 45, 60, 111, 128].map((x, i) =>
+        chip(
+          x,
+          72 + (i % 2) * 2,
+          [red, blue, "#2a2220", violet, red][i] as string,
+          i === 2 ? gold : undefined,
+        ),
+      )}
+      <rect x="20" y="82" width="120" height="4.6" rx="1.4" fill="#e9b550" />
+      <rect x="20" y="82" width="120" height="1.5" rx="0.7" fill="#ffe2a0" />
+      {/* the card that wins the jackpot */}
+      <g transform="translate(86 80) rotate(14)">
+        <rect x="-14" y="-18" width="29" height="40" rx="3" fill="#000" opacity="0.3" />
+        <rect x="-15" y="-20" width="29" height="40" rx="3" fill="#fffaf0" stroke="#d8cba9" />
+        <path
+          d="M-.5 11C-5 6-10.5 2.500-10.500-2.500c0-6 7.500-7 10-1.500 2.500-5.500 10-4.500 10 1.500C9.500 2.500 4 6-.5 11z"
+          fill="#c8322b"
+        />
+      </g>
+      {chip(46, 97, blue, "#fffaf0", 0.62)}
+      {chip(121, 99, gold, "#fffaf0", 0.5)}
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#442a17"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
+/**
+ * A street of the city from above, at a slant: a red car with cash flying out of it, and the police behind it. Everything lies
+ * on a grid that turns as a whole, so it is drawn as if the street ran from left to right.
+ */
+function CrimeOrDieCover() {
+  const roof = (x: number, y: number, w: number, h: number, wall: string, top: string) => (
+    <>
+      <rect x={x} y={y} width={w} height={h} fill={wall} />
+      <rect x={x + 4} y={y + 4} width={w - 8} height={h - 8} fill={top} />
+    </>
+  );
+  const bill = (x: number, y: number, turn: number) => (
+    <rect
+      x={x}
+      y={y}
+      width="9"
+      height="5"
+      fill="#7fe08b"
+      stroke="#2d6b3b"
+      strokeWidth="0.8"
+      transform={`rotate(${turn} ${x + 4.5} ${y + 2.5})`}
+    />
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <defs>
+        <radialGradient id="cod-red">
+          <stop offset="0" stopColor="#ff4a4a" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#ff4a4a" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="cod-blue">
+          <stop offset="0" stopColor="#4a8cff" stopOpacity="0.8" />
+          <stop offset="1" stopColor="#4a8cff" stopOpacity="0" />
+        </radialGradient>
+        <clipPath id="cod-frame">
+          <rect x="6" y="6" width="148" height="108" rx="8" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#cod-frame)">
+        <rect x="6" y="6" width="148" height="108" fill="#251c33" />
+        <g transform="rotate(-24 80 60)">
+          {/* the pavement, the street and its lines */}
+          <rect x="-30" y="34" width="230" height="52" fill="#5a4a72" />
+          <rect x="-30" y="39" width="230" height="42" fill="#33284a" />
+          {[-10, 22, 54, 86, 118, 150].map((x) => (
+            <rect key={x} x={x} y="59" width="16" height="2.6" fill="#f2b04c" />
+          ))}
+          {/* the roofs on both sides, and a park */}
+          {roof(2, -14, 40, 42, "#7a2f3f", "#93404f")}
+          <rect x="12" y="-2" width="9" height="9" fill="#c9b8d6" />
+          {roof(50, -14, 52, 42, "#2f4d63", "#3c6079")}
+          <rect x="82" y="6" width="10" height="10" fill="#8fe3ff" />
+          {roof(112, -14, 50, 42, "#6b4a2c", "#85603c")}
+          {roof(-6, 92, 46, 44, "#3d3657", "#4c446b")}
+          <rect x="50" y="92" width="44" height="44" fill="#2f6350" />
+          <circle cx="62" cy="102" r="7" fill="#3f8066" />
+          <circle cx="80" cy="106" r="8" fill="#3f8066" />
+          {roof(104, 92, 60, 44, "#7a2f5c", "#96406f")}
+          {bill(66, 44, 20)}
+          {bill(60, 70, -32)}
+          {bill(74, 64, 48)}
+          {bill(52, 52, -10)}
+          {/* the patrol car, with its light on */}
+          <circle cx="30" cy="64" r="26" fill="url(#cod-blue)" />
+          <circle cx="26" cy="74" r="20" fill="url(#cod-red)" />
+          <rect x="10" y="59" width="36" height="18" rx="3.5" fill="#15131f" />
+          <rect x="11" y="60" width="34" height="16" rx="3" fill="#f1eef7" />
+          <rect x="11" y="60" width="9" height="16" fill="#2b3f86" />
+          <rect x="36" y="60" width="9" height="16" rx="2" fill="#2b3f86" />
+          <rect x="19" y="62" width="5" height="12" fill="#20293f" />
+          <rect x="31" y="62" width="4.5" height="12" fill="#20293f" />
+          <rect x="25.5" y="60.5" width="4" height="7.5" fill="#4a8cff" />
+          <rect x="25.5" y="68" width="4" height="7.5" fill="#ff4a4a" />
+          {/* the car that gets away */}
+          <path d="M136 46 L190 34 L190 70 L136 58z" fill="#ffe9a8" opacity="0.3" />
+          <rect x="94" y="42" width="42" height="20" rx="4" fill="#15131f" />
+          <rect x="95" y="43" width="40" height="18" rx="3.5" fill="#e23d3d" />
+          <rect x="95" y="50" width="40" height="4" fill="#fff" opacity="0.9" />
+          <rect x="104" y="45" width="6" height="14" fill="#2a1420" />
+          <rect x="118" y="45" width="6" height="14" fill="#2a1420" />
+          <rect x="110" y="45" width="8" height="14" fill="#f05a5a" />
+          <rect x="133" y="44" width="3" height="4" fill="#fff3c0" />
+          <rect x="133" y="56" width="3" height="4" fill="#fff3c0" />
+        </g>
+      </g>
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
+const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> = {
+  "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
+  "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
+  "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
+  blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
 };
 
-export function Cover({ slug }: { slug: Slug }) {
+export function Cover({ slug }: { slug: Slug | SoloSlug }) {
   const { color, art: Art } = COVERS[slug];
   return (
     <div className="cover" style={{ "--c": color } as CSSProperties} aria-hidden="true">

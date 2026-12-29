@@ -1,19 +1,26 @@
 /** Everything alive on the streets as boxes for the graphics card: cars, people and traffic lights. */
 
 import { HITCH } from "../drive/vehicles";
-import { type City, heightAt, ROAD, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import { type City, heightAt, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import { ofArmy } from "../play/army";
+import type { Dolls } from "../play/dolls";
 import type { Garage } from "../play/garages";
 import type { Mess } from "../play/mess";
+import type { Sea } from "../play/sea";
+import type { Strays } from "../play/strays";
 import type { Inside } from "../shops/inside";
 import { alleysOf } from "../traffic/alleys";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import type { Walker } from "../traffic/people";
+import { isSmall } from "../traffic/roads";
 import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
-import { drawPerson, type Pose } from "./folk";
+import { drawDoll } from "./doll";
+import { drawPerson, drawStray, fleeOf, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
+import { drawCall } from "./law";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -27,6 +34,11 @@ const LIGHTS: Record<"green" | "amber" | "red", Colour> = {
 
 /** From higher than this only the main boxes of a car are drawn, and no people. In metres of map on screen. */
 const [PLAIN_CARS, PLAIN_FOLK, NO_FOLK, NO_CARTS] = [420, 150, 520, 300];
+
+/** Metres per second from which somebody runs, and does not walk any more. */
+const RUNS = 3.2;
+/** Metres of a long line that are looked up at once: whether they are in a shop. */
+const PIECE = 0.4;
 
 const FOUNTAINS = new WeakMap<City, [number, number][]>();
 /** Where all the fountains of a city are. */
@@ -78,11 +90,15 @@ export class Life {
   readonly solids: Solids;
   readonly glows = new Packer();
   /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
-  readonly inner = new Solids(() => this.level);
+  readonly inner = new Solids((x, y) => (this.below ? heightAt(this.terrain, x, y) : this.level));
   level = 0;
+  /** This is a picture of the metro: everything in it counts from the street, as it does up there. */
+  below = false;
   /** What is down in a storm drain, and what is below a bridge there: you see that through the deck. */
   readonly low: Solids;
   readonly ghost: Solids;
+  /** What hangs in the air over everything else. */
+  readonly above: Solids;
   /** The car park building whoever plays is in, and between which heights things are seen there. */
   garage: Garage | null = null;
   storey = { low: 0, high: 0 };
@@ -93,22 +109,45 @@ export class Life {
   dark = 1;
   /** Whoever looks does not want flashes. */
   calm = false;
+  /** Who is a ragdoll now. */
+  dolls: Dolls | null = null;
+  /** Dogs that ran away from whoever walked them. */
+  strays: Strays | null = null;
   /** What crashes and blows leave behind, for who flinches now. */
   mess: Mess | null = null;
-  constructor(terrain: Terrain) {
+  /** The waves that boats lie on, where somebody plays. Then their wakes are drawn on the water itself. */
+  sea: Sea | null = null;
+  constructor(private readonly terrain: Terrain) {
     this.solids = new Solids((x, y) => heightAt(terrain, x, y));
     this.low = new Solids((x, y) => heightAt(terrain, x, y));
     this.ghost = new Solids((x, y) => heightAt(terrain, x, y));
+    this.above = new Solids((x, y) => heightAt(terrain, x, y));
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
-  shop: Pick<Inside, "covers"> | null = null;
+  shop: Pick<Inside, "covers" | "open" | "unit"> | null = null;
+  /**
+   * A safehouse goes on below the street, so what drives and walks up there is not in it (feedback 236). And an officer in
+   * the hall of a mall is not on the floor above it.
+   */
+  private get apart(): boolean {
+    const { den, level = 0 } = this.shop?.unit.mall ?? {};
+    return den !== undefined || level !== 0;
+  }
+  /** The same for a car: with its nose in a shop that is open to the street, all of it belongs there. */
+  layerOf(flow: Flow, c: { x: number; y: number; h: number; dir: number; long: number }): Solids {
+    if (this.shop?.open && Math.abs(c.h) < 1) {
+      const [dx, dy] = [(Math.cos(c.dir) * c.long) / 2, (Math.sin(c.dir) * c.long) / 2];
+      for (const k of [1, -1]) if (this.shop.covers(c.x + dx * k, c.y + dy * k)) return this.inner;
+    }
+    return this.layer(flow, c.x, c.y, c.h);
+  }
   /** How far the floor there lies above the ground: the tiles of a shop would hide what lies flat on it. */
   floor(x: number, y: number): number {
     return this.shop?.covers(x, y) ? 0.05 : 0;
   }
   /** Where something at this height belongs. */
   layer(flow: Flow | null, x: number, y: number, h: number): Solids {
-    if (this.shop?.covers(x, y)) return this.inner;
+    if (this.below || (!this.apart && this.shop?.covers(x, y))) return this.inner;
     // In a car park building only what is on the floor you see, or on its ramp.
     if (this.garage?.holds(x, y)) {
       const { low, high } = this.storey;
@@ -117,15 +156,55 @@ export class Life {
     if (h > -1.2) return this.solids;
     return flow?.decks.over(x, y) ? this.ghost : this.low;
   }
+  /** Upstairs a page only hears of who is on that floor too. The street is above a safehouse, so nobody from there is in it. */
+  private folkAt(flow: Flow, { x, y, low }: Walker): Solids {
+    const up = (this.shop?.unit.mall?.level ?? 0) !== 0;
+    return up ? this.roomAt(flow, x, y, low) : this.layer(flow, x, y, low);
+  }
+  /** The same for what is in the room with them, wherever that is: shots, and a bag on the floor. */
+  roomAt(flow: Flow, x: number, y: number, h: number): Solids {
+    return this.apart && this.shop?.covers(x, y) ? this.inner : this.layer(flow, x, y, h);
+  }
 
+  /**
+   * A straight line that can go into a shop or out of it, such as a shot (feedback 282): what is in there has a layer of its own,
+   * and under its floor nobody would see the rest. `at`: the layer so many metres along it, in the measures of the line. `box`:
+   * a box along it, in as many pieces as there are layers.
+   */
+  line(flow: Flow, { x, y, h, dir }: { x: number; y: number; h: number; dir: number }) {
+    const [c, s] = [Math.cos(dir), Math.sin(dir)];
+    const layer = (a: number) => this.roomAt(flow, x + c * a, y + s * a, h);
+    const at = (a: number) => layer(a).at(x, y, c, s, h);
+    type Box = Parameters<Solids["box"]>;
+    const box = ([a0, a1]: Box[0], ...more: [Box[1], Box[2], Box[3], Box[4]?, Box[5]?]) => {
+      let from = a0;
+      for (let a = a0; a < a1; ) {
+        const now = layer(a);
+        const next = Math.min(a1, a + PIECE);
+        if (next === a1 || layer(next) !== now) {
+          at(a).box([from, next], ...more);
+          from = next;
+        }
+        a = next;
+      }
+    };
+    return { at, box };
+  }
+
+  /** Begins a new picture. */
+  clear() {
+    for (const s of [
+      ...[this.solids, this.low, this.ghost, this.above],
+      ...[this.inner, this.unseen],
+    ]) {
+      s.out.clear();
+      s.tips.clear();
+    }
+    this.glows.clear();
+  }
   /** Works out one picture. `now` in seconds, `height` is how many metres fit on the screen. */
   fill(flow: Flow, now: number, view: Bounds, height: number, people: boolean) {
-    this.solids.out.clear();
-    this.low.out.clear();
-    this.ghost.out.clear();
-    this.inner.out.clear();
-    this.unseen.out.clear();
-    this.glows.clear();
+    this.clear();
     const part = flow.part(now);
     const on = (x: number, y: number, more: number) =>
       x > view.x0 - more && x < view.x1 + more && y > view.y0 - more && y < view.y1 + more;
@@ -162,9 +241,22 @@ export class Life {
     }
     if (height < 700) this.signals(flow, now, on);
     if (!people || height > NO_FOLK) return;
+    for (const d of this.strays?.all ?? []) {
+      if (!on(d.x, d.y, 2)) continue;
+      const layer = this.layer(flow, d.x, d.y, d.h);
+      drawStray(layer.at(d.x, d.y, d.dx, d.dy, d.h), d.sort, d.steps);
+    }
     const plain = height > PLAIN_FOLK;
     for (const w of flow.people.walkers) {
       if (!on(w.x, w.y, 3)) continue;
+      const doll = this.dolls?.of(w);
+      // Who hits back while they flinch has to show what is in their hands, and a ragdoll has nothing there.
+      if (doll && !(w.state === "fight" && doll.mode === "flinch")) {
+        const dizzy = w.state === "lie" && !w.hurt && doll.asleep ? now : null;
+        const own = this.layer(flow, doll.x, doll.y, doll.floor.z);
+        drawDoll(own, w.look, doll, plain, dizzy);
+        continue;
+      }
       const pose = {
         x: w.px + (w.x - w.px) * part,
         y: w.py + (w.y - w.py) * part,
@@ -191,17 +283,25 @@ export class Life {
       const state =
         w.state === "fly" || w.state === "lie"
           ? w.state
-          : w.state === "flee" || w.state === "dodge" || w.kind.runs
-            ? "run"
-            : w.v > 0.1
-              ? "walk"
-              : // At a fire they hold up their hands.
-                w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
-                ? "hands"
-                : w.state === "work" && flow.rescue.kneels(w)
-                  ? "kneel"
-                  : "stand";
-      drawPerson(this.layer(flow, w.x, w.y, w.low), w.look, { ...pose, state });
+          : w.state === "flee"
+            ? fleeOf(w.look)
+            : w.state === "dodge" || w.kind.runs || w.v > RUNS
+              ? "run"
+              : w.v > 0.1
+                ? "walk"
+                : // At a fire they hold up their hands.
+                  w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
+                  ? "hands"
+                  : w.state === "work" && flow.rescue.kneels(w)
+                    ? "kneel"
+                    : w.state === "work" && w.kind.name === "firefighter"
+                      ? "busy"
+                      : w.state === "call"
+                        ? "phone"
+                        : "stand";
+      const layer = this.folkAt(flow, w);
+      drawPerson(layer, w.look, { ...pose, state });
+      if (w.state === "call") drawCall(layer, w.x, w.y, w.low + 2.4, now);
     }
   }
 
@@ -233,7 +333,7 @@ export class Life {
     drawVehicle(this.solids, vehicle, dress);
     if (plain) return;
     this.beams(x, y, dx, dy, long, b.braking, b.h);
-    if (b.stop === null) return;
+    if (b.stop === null || ofArmy(vehicle.name)) return;
     // An ambulance on its way lights up the street, red and blue in turn.
     const red = Math.sin(now * 11) > 0;
     this.glow(x + dx * 1.5, y + dy * 1.5, 15, red ? [255, 40, 40, 150] : [50, 90, 255, 170]);
@@ -279,7 +379,7 @@ export class Life {
         const off = arm.stretch.half + 0.6;
         const [x, y] = [spot.x - dy * off, spot.y + dx * off];
         const o = this.solids.at(x, y, dx, dy);
-        const reach = arm.stretch.road === ROAD.street ? 2.4 : 4.6;
+        const reach = isSmall(arm.stretch.road) ? 2.4 : 4.6;
         o.box([-0.1, 0.1], [-0.1, 0.1], [0, 5.4], [46, 42, 56]);
         o.box([-0.08, 0.08], [-reach, 0], [5.3, 5.45], [46, 42, 56]);
         for (const b of [-reach, 0]) {

@@ -1,8 +1,18 @@
 /** What lies under a spot of the city: road, grass, sand or water, and which way the street runs there. */
 import type { Car } from "../drive/car";
-import { type City, holds, type Poly, Stream, type ZoneName } from "../map/index";
+import {
+  type City,
+  holds,
+  inDunes,
+  type Poly,
+  Stream,
+  trailFinderOf,
+  type Water,
+  type ZoneName,
+} from "../map/index";
 import type { Flow } from "../traffic/flow";
 import { Piers } from "../traffic/piers";
+import { Planks } from "../traffic/planks";
 
 type Bounds = readonly [x0: number, y0: number, x1: number, y1: number];
 /** How much grip it gives, how much it slows down, and whether it is water. */
@@ -13,6 +23,12 @@ export interface Under {
 }
 const ROAD: Under = { grip: 1, drag: 0, water: false };
 const SEA: Under = { grip: 1, drag: 0, water: true };
+/** A dirt road: you slide in a bend, but it hardly slows you down. And a park, a field, or what lies beside a dirt road. */
+const DIRT: Under = { grip: 0.8, drag: 0.35, water: false };
+const GREEN: Under = { grip: 0.6, drag: 1.6, water: false };
+/** A beach, and the loose sand of the dunes behind it. */
+const SAND: Under = { grip: 0.55, drag: 2.5, water: false };
+const DUNE: Under = { grip: 0.5, drag: 3.6, water: false };
 
 /** Round the points of a list with so many numbers per point. */
 function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {
@@ -25,10 +41,49 @@ function boundsOf(xy: ArrayLike<number>, stride: number): Bounds {
   return b;
 }
 
+/**
+ * A river, from bank to bank, exactly as it is drawn: in pieces of 40 metres, each with four corners. A circle round every
+ * point of its line is not enough: between two of them it left ground up to thirteen metres into the water.
+ */
+class Bed {
+  /** Of every piece the corners, x and y in turns: left, left, right, right. */
+  private readonly pieces: Float64Array;
+  private readonly box: Bounds;
+  constructor(water: Water) {
+    const stream = new Stream(water);
+    const corners: number[] = [];
+    for (let k = 0; k + 1 < stream.count; k++) {
+      const [from, to] = [stream.half(k), stream.half(k + 1)];
+      corners.push(...stream.spot(k, from), ...stream.spot(k + 1, to));
+      corners.push(...stream.spot(k + 1, -to), ...stream.spot(k, -from));
+    }
+    this.pieces = Float64Array.from(corners);
+    this.box = boundsOf(corners, 2);
+  }
+  holds(x: number, y: number): boolean {
+    const { box, pieces } = this;
+    if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) return false;
+    for (let p = 0; p < pieces.length; p += 8) {
+      let inside = false;
+      for (let i = 0, j = 6; i < 8; j = i, i += 2) {
+        const [ax, ay] = [pieces[p + i] as number, pieces[p + i + 1] as number];
+        const [bx, by] = [pieces[p + j] as number, pieces[p + j + 1] as number];
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  }
+}
+
 export class Ground {
   private readonly piers: Piers;
   private readonly shores: { poly: Poly; box: Bounds }[];
-  private readonly rivers: { stream: Stream; box: Bounds }[];
+  private readonly rivers: Bed[];
+  /** The box round all islands. */
+  private readonly world: Bounds;
+  /** Whether the deck of a ship carries somebody there, who is as high as that. */
+  carries: (x: number, y: number, h: number) => boolean = () => false;
 
   constructor(private readonly flow: Flow) {
     const { city }: { city: City } = flow;
@@ -41,10 +96,12 @@ export class Ground {
       }
       return { poly, box: boundsOf(shore, 2) };
     });
+    this.world = boundsOf(
+      this.shores.flatMap(({ box }) => box),
+      2,
+    );
     this.rivers = city.islands.flatMap(({ waters }) =>
-      waters
-        .filter((w) => w.kind === "river")
-        .map((w) => ({ stream: new Stream(w), box: boundsOf(w.line, 7) })),
+      waters.filter((w) => w.kind === "river").map((w) => new Bed(w)),
     );
   }
 
@@ -55,36 +112,84 @@ export class Ground {
     below = false,
     h = 0,
   ): Under {
-    if (h > 0.1 && this.flow.highways.carries(x, y, h)) return ROAD;
+    if (h > 0.1 && (this.flow.highways.carries(x, y, h) || this.carries(x, y, h))) return ROAD;
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
       const soft = block.zone === "parks" || block.zone === "countryside";
-      return soft ? { grip: 0.6, drag: 1.6, water: false } : ROAD;
+      return soft ? GREEN : ROAD;
     }
     const deck = this.flow.decks.over(x, y) !== null;
     if (deck && !below) return ROAD;
     const built = deck ? null : this.piers.at(x, y);
-    if (built !== null) return built ? ROAD : SEA;
-    if (!deck && this.onRoad(x, y)) return ROAD;
+    // A piece of a pier that somebody sailed into is gone.
+    if (built !== null) return built && !this.torn?.isHole(x, y) ? ROAD : SEA;
+    const trail = trailFinderOf(this.flow.city).at(x, y);
+    if (trail) return trail === "dirt" ? DIRT : GREEN;
+    if (!deck && this.onRoad(x, y, below)) return ROAD;
     if (this.flow.hollows.at(x, y)) return { grip: 0.9, drag: 0.4, water: false };
-    for (const { stream, box } of this.rivers) {
-      if (x < box[0] - 90 || x > box[2] + 90 || y < box[1] - 90 || y > box[3] + 90) continue;
-      const { line } = stream.water;
-      for (let i = 0; i + 6 < line.length; i += 7) {
-        const d = Math.hypot((line[i] as number) - x, (line[i + 1] as number) - y);
-        if (d < (line[i + 2] as number)) return SEA;
-      }
-    }
+    if (this.rivers.some((r) => r.holds(x, y))) return SEA;
     const land = this.shores.some(
       ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
     );
+    if (!land) return SEA;
     // Between the city and the sea it is mostly sand and grass.
-    return land ? { grip: 0.55, drag: 2.5, water: false } : SEA;
+    return inDunes(this.flow.city, x, y) ? DUNE : SAND;
   }
 
-  private onRoad(x: number, y: number): boolean {
+  private pieces: Planks | null = null;
+  /** The wooden piers in pieces, and which of those are gone. Made when somebody asks for them first. */
+  get planks(): Planks {
+    this.pieces ??= new Planks(
+      this.flow.city,
+      (x, y) => this.isOpen(x, y) && !this.piers.isStone(x, y),
+    );
+    return this.pieces;
+  }
+  /** The same, but only when something of them broke: for who draws them. */
+  get torn(): Planks | null {
+    return this.pieces && this.pieces.holes.size > 0 ? this.pieces : null;
+  }
+  isRiver(x: number, y: number): boolean {
+    return this.rivers.some((r) => r.holds(x, y));
+  }
+  /** Water, when no pier would be there: a river, or outside of every shore. */
+  private isOpen(x: number, y: number): boolean {
+    if (this.isRiver(x, y)) return true;
+    return !this.shores.some(
+      ({ poly, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(poly, x, y),
+    );
+  }
+  /** A piece of a pier broke, or is whole again. */
+  forget() {
+    this.known.clear();
+  }
+
+  private readonly known = new Map<number, boolean>();
+  /** Water where a boat fits: under a bridge as well. By the metre, because a hull asks for many spots in every step. */
+  wet = (x: number, y: number): boolean => {
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    const key = (i + 5e4) * 1e5 + j + 5e4;
+    const old = this.known.get(key);
+    if (old !== undefined) return old;
+    if (this.known.size > 4e4) this.known.clear();
+    const { water } = this.at(i + 0.5, j + 0.5, true);
+    this.known.set(key, water);
+    return water;
+  };
+  /** Metres that a spot lies outside the box round all islands. */
+  out(x: number, y: number): { x: number; y: number } {
+    const [x0, y0, x1, y1] = this.world;
+    const past = (v: number, lo: number, hi: number) => (v < lo ? v - lo : v > hi ? v - hi : 0);
+    return { x: past(x, x0, x1), y: past(y, y0, y1) };
+  }
+
+  /** `below`: the edge of a bridge is no road for who is in the water beside it. */
+  private onRoad(x: number, y: number, below: boolean): boolean {
     const near = this.flow.roads.stretchesIn(x - 60, y - 60, x + 60, y + 60);
-    return near.some((s) => s.line.nearest(x, y).off < s.half + 1.5);
+    return near.some((s) => {
+      if (s.line.nearest(x, y).off >= s.half + 1.5) return false;
+      return !below || !this.flow.decks.over(x, y, 3);
+    });
   }
 
   /** The way the street runs, to line a car up with. */

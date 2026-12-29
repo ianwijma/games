@@ -68,7 +68,12 @@ export interface Car extends Box {
   trailer: Trailer | null;
   /** 0 is new, 100 is a wreck. */
   damage: number;
+  /** It drives on its rims. */
+  flat: boolean;
 }
+
+/** What flat tyres leave of the grip of a car and of how fast it can go, and how much every second takes off above that. */
+const [FLAT_GRIP, FLAT_TOP, RIMS] = [0.62, 0.5, 5];
 
 const TAU = Math.PI * 2;
 const { abs, atan2, cos, exp, hypot, max, min, sign, sin, sqrt } = Math;
@@ -142,6 +147,7 @@ export function parked(
     braking: false,
     trailer: null,
     damage: 0,
+    flat: false,
   };
   if (trailer) hang(car, trailer, dir);
   return car;
@@ -168,9 +174,25 @@ export function hang(car: Car, kind: TrailerName, dir: number) {
   };
 }
 
-/** One step of `STEP` seconds. `grip` is 1 on a dry road, less on grass, in the rain and on snow. */
-export function drive(car: Car, input: Steering, grip: number, drag = 0, help?: Help) {
+/** Nitro that burns: how much harder it pulls, and how much faster it can go. */
+export interface Boost {
+  pull: number;
+  top: number;
+}
+/**
+ * One step of `STEP` seconds. `road` is 1 on a dry road, less on grass, in the rain and on snow. `boost`: nitro burns, so it pulls
+ * and goes so many times as much, and with the gas all the way down.
+ */
+export function drive(
+  car: Car,
+  input: Steering,
+  road: number,
+  drag = 0,
+  help?: Help,
+  boost: Boost | null = null,
+) {
   const p = driveOf(car);
+  const grip = car.flat ? road * FLAT_GRIP : road;
   const { a, b, least, lock } = shapeOf(p, car.wide);
   const { axles } = p;
   const dt = STEP;
@@ -269,15 +291,19 @@ export function drive(car: Car, input: Steering, grip: number, drag = 0, help?: 
   }
 
   // A worn car pulls less.
-  const pull = p.pull * (car.damage > 25 ? 0.75 : 1);
+  const pull = p.pull * (car.damage > 25 ? 0.75 : 1) * (boost?.pull ?? 1);
+  const top = p.top * (boost?.top ?? 1);
+  if (boost && brake === 0) gas = 1;
   car.braking = back ? u > 0.5 : brake > 0.05 || hand > 0;
   if (back) {
     const goal = -(car.trailer ? 3 : min(8, p.top * 0.3)) * (thumb ? input.push : brake);
     if (u > goal) u -= min(u - goal, (u > 0 ? p.brake * grip : pull * 0.7) * dt);
   } else {
-    const goal = p.top * (thumb ? input.push : 1);
+    const goal = top * (thumb && !boost ? input.push : 1) * (car.flat ? FLAT_TOP : 1);
+    // Rims do not roll.
+    if (car.flat && u > p.top * FLAT_TOP) u = calm(u, RIMS * dt);
     if (gas > 0 && u < goal) {
-      const left = max(0, 1 - (max(u, 0) / (1.02 * p.top)) ** 2);
+      const left = max(0, 1 - (max(u, 0) / (1.02 * top)) ** 2);
       u += min(goal - u, pull * gas * left * dt);
     }
     u = calm(u, p.brake * (brake + 0.35 * hand) * grip * dt);
@@ -326,11 +352,19 @@ export const inBox = (b: Box, x: number, y: number, more = 0): boolean => {
   return abs(dx * c + dy * s) <= b.long / 2 + more && abs(dy * c - dx * s) <= b.wide / 2 + more;
 };
 
+/** Which part of the speed they come back with, and how much they hold on to each other along the side. */
+export interface Bounce {
+  back: number;
+  rubs: number;
+}
+const ON_LAND: Bounce = { back: 0.15, rubs: 0.25 };
+/** Two hulls on the water: smooth, wet and nothing that holds them (feedback 299). */
+export const ON_WATER: Bounce = { back: 0.5, rubs: 0.05 };
 /**
  * Pushes two boxes out of each other. Each loses the speed it had into the other one, and spins when it
  * was hit off its middle. Along a wall it slides on. Says how hard it was, in metres per second.
  */
-export function collide(A: Box, B: Box): number {
+export function collide(A: Box, B: Box, how: Bounce = ON_LAND): number {
   const far = hypot(A.long, A.wide) / 2 + hypot(B.long, B.wide) / 2;
   if (abs(A.x - B.x) > far || abs(A.y - B.y) > far) return 0;
   let deep = Infinity;
@@ -388,11 +422,11 @@ export function collide(A: Box, B: Box): number {
   };
   const weight = (x: number, y: number) =>
     ia + ib + (ax * y - ay * x) ** 2 * ja + (bx * y - by * x) ** 2 * jb;
-  const j = (-1.15 * into) / weight(nx, ny);
+  const j = (-(1 + how.back) * into) / weight(nx, ny);
   push(nx, ny, j);
   const [tx, ty] = [-ny, nx];
   const along = vx * tx + vy * ty;
-  push(tx, ty, -clamp(along / weight(tx, ty), -0.25 * j, 0.25 * j));
+  push(tx, ty, -clamp(along / weight(tx, ty), -how.rubs * j, how.rubs * j));
   return -into;
 }
 
@@ -423,6 +457,9 @@ export function collideTrailer(car: Car, other: Box): number {
 /** How much a hit hurts. A wall counts as endlessly heavy. One hit never kills a car that was whole. */
 export const harm = (hard: number, own: number, other: number): number =>
   hard < 4 ? 0 : min(90, (hard - 4) ** 2 * 0.35 * (other > 0 ? other / (own + other) : 1));
+/** The same for a boat that is hit by another one: a hull is thin, so it counts sooner. */
+export const harmAfloat = (hard: number, own: number, other: number): number =>
+  hard < 2 ? 0 : min(90, (hard - 2) ** 1.7 * 1.5 * (other / (own + other)));
 
 /** Whether the lorry stands right under the front of a loose trailer, to click it on. */
 export function couples(car: Car, t: Box): boolean {

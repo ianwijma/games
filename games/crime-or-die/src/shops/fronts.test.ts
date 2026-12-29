@@ -6,11 +6,13 @@ import {
   hasAwning,
   makeCity,
   PATH,
+  PRESETS,
   polyAt,
   SPOT,
   SPOT_STRIDE,
   ZONES,
 } from "../map/index";
+import { civicDoor, civicsOf } from "./civic";
 import { isOutOfPlace } from "./fronts";
 import { doorOf } from "./layout";
 import { onMapOf, unitsOf } from "./units";
@@ -38,6 +40,28 @@ describe("the pavement before a shop", () => {
     }
     expect(stays).toBeGreaterThan(300);
     expect(goes).toBeGreaterThan(300);
+  });
+
+  test("of a hospital has no statue right before the door, and every other one stays", () => {
+    const preset = PRESETS.find((p) => p.name === "Twelve islands");
+    const islands = makeCity({ ...defaults(), ...preset?.settings, seed: "ward-Twelve islands-3" });
+    let [stays, goes] = [0, 0];
+    for (const island of islands.islands) {
+      for (let n = 0; n < island.spotKind.length; n++) {
+        if (island.spotKind[n] !== SPOT.statue) continue;
+        const at = (k: number) => island.spots[n * SPOT_STRIDE + k] as number;
+        if (!isOutOfPlace(islands, SPOT.statue, at(0), at(1))) {
+          stays++;
+          continue;
+        }
+        goes++;
+        const doors = civicsOf(islands).map(civicDoor);
+        const near = Math.min(...doors.map(([x, y]) => Math.hypot(x - at(0), y - at(1))));
+        expect(near).toBeLessThan(6);
+      }
+    }
+    expect(goes).toBe(1);
+    expect(stays).toBeGreaterThan(3);
   });
 
   test("has no awning in industry or at a casino, and in every other area some do and some do not", () => {

@@ -21,12 +21,13 @@ import {
   polyAt,
   tightBox,
 } from "./poly";
+import { halfWay, railsIn } from "./railway";
 import { cutAlong, toWater } from "./rivers";
 import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONE_LABELS, ZONES } from "./settings";
 import { THEMES } from "./themes";
 import { BELT } from "./towns";
 import { layTransit } from "./transit";
-import { type District, type Ground, type Label, ROAD, type Widths } from "./types";
+import { type District, type Ground, type Label, ROAD, type Water, type Widths } from "./types";
 import { layViaducts } from "./viaducts";
 
 const middle = (b: Box, t: number): [number, number] => {
@@ -361,7 +362,13 @@ export function layStreets(
   settings: Settings,
   plan: Plan,
   seeds: { roads: number; zones: number; districts: number; streets: number; transit: number },
-  { plans, warp, bridges, terrain }: Pick<Layout, "plans" | "warp" | "bridges" | "terrain">,
+  {
+    plans,
+    warp,
+    bridges,
+    terrain,
+    rails,
+  }: Pick<Layout, "plans" | "warp" | "bridges" | "terrain" | "rails">,
   widths: Widths,
 ): Ground {
   const edge = edgeOf(plan);
@@ -465,6 +472,18 @@ export function layStreets(
       crossings.filter((c) => c.water === i),
     ),
   );
+  const cutting = plan.routes.findIndex((r) => r.kind === "railway");
+  const railway = rails && [rails.from, rails.to].includes(plan.index) && cutting >= 0;
+  const main = railway && rails.from === plan.index;
+  const railIn = railway
+    ? railsIn(
+        waters[cutting] as Water,
+        crossings.filter((c) => c.water === cutting),
+        halfWay(rails.sea, main === true),
+        widths,
+        { main: main === true, to: plans[main ? rails.to : rails.from]?.name ?? "" },
+      )
+    : null;
   const blocks = list.pack();
   const roads = makeNetwork(cells, crossings, warp);
   const middle = warp(plan.x, plan.y);
@@ -485,6 +504,7 @@ export function layStreets(
     station: station < 0 ? null : centroid(polyAt(blocks, station)),
     plans,
     blockDistrict,
+    rails: railIn,
     seed: seeds.transit,
   });
   const small = makeNetwork(whole, crossings, warp, true);

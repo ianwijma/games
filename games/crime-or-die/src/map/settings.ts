@@ -684,6 +684,17 @@ export const MAP_SETTINGS: Setting[] = [
       hint: "In each direction of a line. The trip planner counts on it too",
     }),
   ]),
+  {
+    kind: "toggle",
+    group: "Transit",
+    name: "railway",
+    label: "Railway to another island",
+    value: true,
+    hint: "In a cutting through the city and over a low bridge. It needs two islands, and room on both",
+  },
+  num("Transit", "train-every", "Railway: one every", 3, [1, 15], [0.25, 240], 0.5, {
+    unit: "min",
+  }),
 
   num("Streets", "street-width", "Street width", 11, [5, 30], [2, 200], 1, { unit: "m" }),
   num("Streets", "pavement-width", "Pavement width", 3, [1, 12], [0, 100], 0.5, { unit: "m" }),
@@ -742,6 +753,14 @@ export const MAP_SETTINGS: Setting[] = [
     unit: "%",
     hint: "A block of their own, with a helipad, a garden and an ambulance bay",
   }),
+  {
+    kind: "toggle",
+    group: "Buildings",
+    name: "grand-casino",
+    label: "Always a grand casino",
+    value: true,
+    hint: "Without this it is up to the dice whether the main island has one",
+  },
   num("Buildings", "roof-terraces", "Roofs with a terrace", 45, [0, 100], [0, 100], 1, {
     unit: "%",
     hint: "Bars, pools and gardens, where the roof has room for one",

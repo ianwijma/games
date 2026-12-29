@@ -5,7 +5,10 @@ import { feetOf } from "./highways";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city = makeCity({ ...defaults(), ...RAISED, seed: "a", "more-centres": "none" });
+const city = makeCity({
+  ...{ ...defaults(), ...RAISED },
+  ...{ seed: "a", "more-centres": "none", railway: false },
+});
 const all = city.islands.flatMap((i) => i.viaducts);
 /** One with a full interchange: on and off, both ways. */
 const own = all.find((v) => v.ramps.length >= 4) as Viaduct;

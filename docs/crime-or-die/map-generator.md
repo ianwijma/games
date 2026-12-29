@@ -12,8 +12,9 @@ makes and shows it. Wireframes: [mockups/map-generator/](mockups/map-generator/)
 - On your machine: `npm run dev`, then `http://localhost:3000/crime-or-die/map/`.
 - On a phone: put the `preview` label on a pull request and open
   `/crime-or-die/map/` on its preview site.
-- It is never part of a release: the file is called `page.preview.tsx`, and
-  `scripts/check-test-tools.mjs` checks it.
+- This page is never part of a release: the file is called `page.preview.tsx`, and
+  `scripts/check-test-tools.mjs` checks it. The map maker itself is: it opens from the
+  lobby of the game.
 
 ## Parts
 
@@ -89,6 +90,8 @@ loose word, in quotes.
 | Parks        | `parks.ts` lays out walking and forest parks, `sports.ts` sports parks. Close to downtown they are paved, lit and have more courts; further out they get a pond, dirt paths and bigger fields.                                                                                                                                                                                                             |
 | Sports parks | One plan: a main path with a square, fields in rows along it, courts of one kind inside one fence, a loop round it all (row 168). It tries 25 places for the square and keeps the best. Per sport you set how many parks have it, and the least and the most in one park.                                                                                                                                  |
 | Blocks       | Main roads cut the island in big blocks, each big block gets a zone, streets cut it in blocks, blocks become lots. Whatever is city and not a block is road.                                                                                                                                                                                                                                               |
+| Dirt roads   | `map/trails.ts`: a road with open land on both sides, and wild land on one of them, is of dirt. It follows from the finished map, so nothing is stored and no old map changes. One lane each way, less grip, no lamps and no parked cars. A road with a bus, a tram, a stop or stairs to the metro stays an avenue. Everything that has to do with a road asks there.                                      |
+| Beaches      | `map/beaches.ts`: every bay is a beach with towels, with dunes, a wild one or one with fishing boats (row 462). It follows from the finished map too. What lies behind the coast road decides which, a funfair always has towels, and with five beaches a city has every kind. `map/flotsam.ts` lays things on them. Everything that has to do with a beach asks there.                                    |
 | Curves       | The whole map is bent a little at the end, everywhere in the same way, so roads and blocks keep fitting.                                                                                                                                                                                                                                                                                                   |
 | Small things | Lamps, hydrants, trees, cars and people are never stored. Each patch of 125 m works out its own from the seed when you look at it.                                                                                                                                                                                                                                                                         |
 | Drawing      | Plain WebGL 2 in a few small files. The camera looks straight down, so tall buildings lean outward by themselves (row 12). No drawing library: less to download on a phone.                                                                                                                                                                                                                                |
@@ -173,7 +176,7 @@ places are our own (row 170).
 | 1c  | Shores and shops  | A natural coast in seven kinds, real harbours, funfair piers, marinas, islets, shop terraces, life on roofs, sports parks with one plan, 24 presets of which 14 follow a GTA map, three more CLI commands                                                                                               | Built               |
 | 2   | The full recipe   | The rest of map.md: the 2 other road plans, river, storm channel, hills with height, five kinds of airport, farmland, transit with a metro you can look into, jumps, banking spots, safehouses, landmarks, 20 district themes. The map score, with weak spots shown on the map                          | Built               |
 | 3   | Life and art      | Cars that drive, people that walk, boats, buses and trams that wait for each other and for the rest of the traffic instead of driving through it (row 185), more buildings per zone, a page to look at one building up close, walk or drive around yourself, day and night, weather, shops to walk into | First version built |
-| 3b  | Railway           | A real railway between the islands: low bridges, small stops, one main station with many tracks and a tunnel under them (row 183). Six station plans are ready in [research 27](research/27-train-stations-and-tram-stops.md), part C                                                                   | Later               |
+| 3b  | Railway           | [A real railway](railway.md) between the main island and a neighbour, in a cutting and over a low bridge: small stops, and one main station with many tracks (row 183). The tunnel under them comes later                                                                                               | First version built |
 | 4   | Into the game     | Save a map as a level file that never changes, the game loads it, walls and roads the game can use, speed work for phones                                                                                                                                                                               | First version built |
 
 ## Ideas (proposed)
@@ -201,12 +204,13 @@ countryside, settings for everything new.
 - A bridge that meets the coast road at a sharp angle looks untidy there.
 - Two bridges of one island can cross each other's path on wild settings.
 - Cliffs only look high from the sea side.
-- No spits, dunes or gardens with a jetty yet.
+- No spits or gardens with a jetty yet.
 - Transit has no depots, and trams and elevated trains stay on their island. The
-  metro and buses go to the next one.
+  metro, buses and [the railway](railway.md) go to the next one.
 - Nothing of chunk 3 is measured on a phone yet. Traffic takes about 0.2 ms a step
   on a fast desktop.
-- Boats cannot be stolen yet, and nobody drives in the harbour or on the airport.
+- Boats at a pier can be stolen (see [boats.md](boats.md)), those that sail their round cannot. Nobody drives in the harbour or
+  on the airport.
 - In a shop you can only buy. Food, medicine and a vest work
   ([weapons and health](weapons.md)), guns do nothing yet. No holding up. Only
   malls have upper floors.
@@ -215,7 +219,6 @@ countryside, settings for everything new.
   0.6% of all moments a car is looked at.
 - An ambulance needs a road within 80 m. Without one, or when it cannot get there
   in time, somebody gets up by themselves after almost two minutes.
-- Boats at a pier carry you, but they do not sail.
 - `play/height.ts` lets you and loose cars stand, fall and land. The traffic itself
   always stays at street level: nobody else drives through a storm drain.
 - `traffic/fences.ts` turns the fence strips of the map into seven kinds of fence. Where
@@ -232,8 +235,6 @@ countryside, settings for everything new.
   parasols outside a shop are not solid.
 - The names of the shops were only searched on the web, not checked as trademarks.
 - Snow is never part of changing weather, because there are palm trees.
-- No railway between the islands yet, so no big train stations with many tracks.
-  That is chunk 3b.
 - No lifts in the stations (row 181 says later), and no elevated station with a
   house beside it: that needs a lot of its own.
 - About two in three elevated line ends have no room for a loop. The train changes

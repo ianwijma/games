@@ -15,10 +15,16 @@ export interface Stain {
   since: number;
   /** How high the ground is there. */
   h: number;
+  /** In which station of the metro it is, or 0: see `Mess.place`. */
+  place: number;
+  /** On a wall instead: how high above the ground its middle is. `dx, dy` points away from that wall. */
+  wall?: number;
+  /** Seconds it takes to get this big. */
+  grows?: number;
 }
 /** Something small that flies, and then lies there. */
 export interface Bit {
-  kind: "blood" | "wreck" | "spark" | "plank" | "mesh" | "leaf" | "paper";
+  kind: "blood" | "wreck" | "spark" | "plank" | "mesh" | "leaf" | "paper" | "glass";
   x: number;
   y: number;
   z: number;
@@ -32,6 +38,7 @@ export interface Bit {
   since: number;
   /** How high the ground is there. `z` counts from it. */
   h: number;
+  place: number;
 }
 /** A lamp that falls: from where, which way, and since when. */
 export interface Pole {
@@ -42,6 +49,17 @@ export interface Pole {
   since: number;
   down: boolean;
 }
+/** Something that can be heard: see `sound/ears.ts`. What it is, where, and how hard: what that means depends on what it is. */
+export interface Noise {
+  what: string;
+  x: number;
+  y: number;
+  h: number;
+  place: number;
+  hard: number;
+  since: number;
+}
+const MOST_NOISES = 48;
 /** Metres high, seconds until it lies there, and until its light is out. */
 export const POLE = { high: 5.9, falls: 0.85, light: 1.2 } as const;
 const MOST_POLES = 40;
@@ -55,17 +73,24 @@ interface Spot {
 
 /** Seconds a stain stays, a piece lies there, and that piece burns. */
 export const [STAIN_LIFE, WRECK_LIFE, WRECK_BURNS] = [45, 16, 7];
-const [MOST_STAINS, MOST_BITS] = [260, 110];
+const [MOST_STAINS, MOST_BITS] = [320, 130];
+/** From so many metres per second on no fist and no bullet broke the glass, but an explosion. */
+const BLOWN_IN = 5;
 /** Seconds somebody flinches after a blow. */
 export const FLINCH = 0.34;
 /** Metres of trail wheels leave once they are wet, and metres between two marks. */
 const [TRAIL, EVERY] = [16, 0.55];
+
+/** `Mess.place` of who is below the street, but in no station: in a train. */
+export const UNDER = -1;
 
 export class Mess {
   readonly stains: Stain[] = [];
   readonly bits: Bit[] = [];
   /** Street lamps that fell over. They stay there. */
   readonly poles: Pole[] = [];
+  /** What made a noise lately. The newest comes last. */
+  readonly noises: Noise[] = [];
   /** Who burns, and until when. */
   readonly fires = new Map<Spot, number>();
   private readonly wet = new Map<object, { left: number; x: number; y: number }>();
@@ -77,23 +102,39 @@ export class Mess {
   private roll(): number {
     return unit(hash(this.thrown++, 7, 3, 71));
   }
+  /** Overnight somebody cleaned it all up. */
+  clean() {
+    for (const list of [this.stains, this.bits, this.poles, this.noises]) list.length = 0;
+    for (const all of [this.fires, this.wet, this.bled]) all.clear();
+  }
 
   /** How high the ground is where it happens now. */
   floor = 0;
-  private stain(s: Omit<Stain, "since" | "h">, h = this.floor) {
-    this.stains.push({ ...s, h, since: this.now });
+  /**
+   * The station of the metro whoever plays here is in, or 0. It lies right below the street, so what happened down there
+   * may not show up there, nor the other way round.
+   */
+  place = 0;
+  noise(what: string, x: number, y: number, hard = 1, h = this.floor) {
+    this.noises.push({ what, x, y, h, place: this.place, hard, since: this.now });
+    if (this.noises.length > MOST_NOISES) this.noises.shift();
+  }
+  private stain(s: Omit<Stain, "since" | "h" | "place">, h = this.floor) {
+    this.stains.push({ ...s, h, place: this.place, since: this.now });
     if (this.stains.length > MOST_STAINS) this.stains.shift();
   }
-  private bit(b: Omit<Bit, "since" | "dice" | "turn" | "h">) {
-    const own = { since: this.now, dice: this.roll(), turn: this.roll() * 6.28, h: this.floor };
+  private bit(b: Omit<Bit, "since" | "dice" | "turn" | "h" | "place">) {
+    const { place, floor: h } = this;
+    const own = { since: this.now, dice: this.roll(), turn: this.roll() * 6.28, h, place };
     this.bits.push({ ...b, ...own });
     if (this.bits.length > MOST_BITS) this.bits.shift();
   }
 
-  /** Drops that fly on with somebody who is hit. */
+  /** Drops that fly on with somebody who is hit. The harder, the more: 3 for a fist, 12 for a fast car. */
   splash(x: number, y: number, vx: number, vy: number) {
     const v = Math.hypot(vx, vy) || 1;
-    for (let k = 0; k < 7; k++) {
+    const count = Math.round(Math.min(12, 2 + v * 0.55));
+    for (let k = 0; k < count; k++) {
       const aside = (this.roll() - 0.5) * 5;
       const on = 0.25 + this.roll() * 0.45;
       this.bit({
@@ -107,6 +148,57 @@ export class Mess {
         size: 0.1 + this.roll() * 0.1,
       });
     }
+  }
+
+  // What a ragdoll leaves behind: see `dolls.ts`. `much` goes from 0 to 1.
+
+  /** A limb lands on the street: a mark of `size` metres, longer when it came in fast. */
+  spot(x: number, y: number, vx: number, vy: number, size: number, h: number) {
+    const v = Math.hypot(vx, vy);
+    const turn = this.roll() * 6.28;
+    const [dx, dy] = v > 0.5 ? [vx / v, vy / v] : [Math.cos(turn), Math.sin(turn)];
+    // Never as long as a pool, or wheels would get wet from every drop.
+    const long = Math.min(0.95, size * (1.1 + v * 0.05));
+    this.stain({ x, y, dx, dy, long, wide: size * (0.7 + this.roll() * 0.4) }, h);
+  }
+  /** Somebody slides on: one piece of the trail, as long as the way they went. */
+  drag(x: number, y: number, ex: number, ey: number, wide: number, h: number) {
+    const far = Math.hypot(ex, ey) || 1;
+    const [dx, dy] = [ex / far, ey / far];
+    // They roll as much as they slide, so it has holes and is never a straight line.
+    if (this.roll() < 0.3) return;
+    const off = (this.roll() - 0.5) * 0.34;
+    const own = { x: x - dy * off, y: y + dx * off, dx, dy };
+    const long = Math.min(0.98, far * (0.6 + this.roll() * 0.6));
+    this.stain({ ...own, long, wide: wide * (0.45 + this.roll() * 0.7) }, h);
+  }
+  /** Against a wall: a splat on it that runs down, and some on the street before it. `nx, ny`: away from it. */
+  smack(x: number, y: number, z: number, nx: number, ny: number, much: number, h: number) {
+    const size = 0.35 + much * 0.9;
+    const high = Math.max(0.3, z);
+    const [wx, wy] = [x - nx * 0.12, y - ny * 0.12];
+    this.stain({ x: wx, y: wy, dx: nx, dy: ny, long: size, wide: size * 0.8, wall: high }, h);
+    for (let k = 0; k < 2 + much * 3; k++) {
+      const off = (this.roll() - 0.5) * size * 0.8;
+      const long = Math.min(high - 0.05, size * (0.5 + this.roll()));
+      const at = { x: wx - ny * off, y: wy + nx * off, dx: nx, dy: ny };
+      this.stain({ ...at, long, wide: 0.07, wall: high - long / 2, grows: 1.6 }, h);
+    }
+    const on = { x: x + nx * 0.2, y: y + ny * 0.2, dx: -ny, dy: nx };
+    this.stain({ ...on, long: Math.min(0.95, size), wide: 0.2 + much * 0.25, grows: 2.2 }, h);
+  }
+  /** Drops from a hard blow, all ways but mostly along. */
+  spray(x: number, y: number, z: number, vx: number, vy: number, much: number, h: number) {
+    const before = this.floor;
+    this.floor = h;
+    for (let k = 0; k < 1 + much * 7; k++) {
+      const [angle, v] = [this.roll() * 6.28, 0.6 + this.roll() * (1 + much * 2.4)];
+      const [ox, oy] = [Math.cos(angle) * v, Math.sin(angle) * v];
+      const own = { x, y, z: Math.max(0.1, z), vx: vx * 0.35 + ox, vy: vy * 0.35 + oy };
+      const size = 0.05 + this.roll() * (0.04 + much * 0.08);
+      this.bit({ kind: "blood", ...own, vz: 0.8 + this.roll() * (1 + much * 2), size });
+    }
+    this.floor = before;
   }
 
   /** A few drops, from a blow that does not knock them over. Just enough to see that it landed. */
@@ -135,14 +227,24 @@ export class Mess {
     return t < FLINCH ? 1 - t / FLINCH : 0;
   }
 
-  /** Somebody comes to rest: a small pool under them, once. */
-  rests(who: object, x: number, y: number) {
+  /**
+   * Somebody comes to rest: a pool under them that grows, once. `size` in metres: who only fell over has a
+   * spot, and who needs an ambulance lies in it.
+   */
+  rests(who: object, x: number, y: number, size = 1.1) {
     if (this.bled.has(who)) return;
     this.bled.add(who);
     const turn = this.roll() * 6.28;
     const [dx, dy] = [Math.cos(turn), Math.sin(turn)];
-    this.stain({ x, y, dx, dy, long: 1.1 + this.roll() * 0.5, wide: 0.8 });
-    this.stain({ x: x + dy * 0.5, y: y - dx * 0.5, dx: dy, dy: -dx, long: 0.7, wide: 0.6 });
+    if (size < 0.6) {
+      this.stain({ x, y, dx, dy, long: size * 1.2, wide: size, grows: 1.5 });
+      return;
+    }
+    const long = size * (1 + this.roll() * 0.4);
+    this.stain({ x, y, dx, dy, long, wide: size * 0.72, grows: 6 });
+    const off = size * 0.45;
+    const beside = { x: x + dy * off, y: y - dx * off, dx: dy, dy: -dx };
+    this.stain({ ...beside, long: size * 0.65, wide: size * 0.55, grows: 9 });
   }
   gotUp(who: object) {
     this.bled.delete(who);
@@ -162,7 +264,7 @@ export class Mess {
     let w = this.wet.get(what);
     for (const s of this.stains) {
       // Fresh pools only, not the lines of another car.
-      if (s.long < 1 || this.now - s.since > 20) continue;
+      if (s.long < 1 || s.wall !== undefined || this.now - s.since > 20) continue;
       const [ex, ey] = [s.x - x, s.y - y];
       if (Math.abs(ex * dx + ey * dy) > long / 2 || Math.abs(ey * dx - ex * dy) > half + 0.4)
         continue;
@@ -195,8 +297,22 @@ export class Mess {
 
   /** Something a car drives through flies apart, on with that car. `what` is what it was made of. */
   shatter(x: number, y: number, vx: number, vy: number, what: string) {
+    if (what === "glass") {
+      this.noise("glass", x, y);
+      // Many small pieces, mostly the way of the blow, and a few back. Of an explosion a whole street comes down at once.
+      const count = Math.hypot(vx, vy) > BLOWN_IN ? 10 : 16;
+      for (let k = 0; k < count; k++) {
+        const [on, aside] = [this.roll() * 1.1 - 0.15, (this.roll() - 0.5) * 3.4];
+        const at = { x: x + (this.roll() - 0.5) * 1.6, y: y + (this.roll() - 0.5) * 1.6 };
+        const flies = { vx: vx * on + aside, vy: vy * on + (this.roll() - 0.5) * 3.4 };
+        const up = { z: 0.5 + this.roll() * 1.4, vz: this.roll() * 2 };
+        this.bit({ kind: "glass", ...at, ...flies, ...up, size: 0.05 + this.roll() * 0.09 });
+      }
+      return;
+    }
     const leaves = what === "hedge" || what === "thick" || what === "plants";
     const wood = what === "picket" || what === "boards" || what === "wood";
+    this.noise(leaves || what === "bags" ? "leaves" : wood ? "wood" : what, x, y);
     const count = leaves ? 10 : what === "bags" ? 9 : 7;
     for (let k = 0; k < count; k++) {
       const [on, aside] = [0.5 + this.roll() * 0.6, (this.roll() - 0.5) * 6];
@@ -237,6 +353,7 @@ export class Mess {
     const v = Math.hypot(vx, vy) || 1;
     this.poles.push({ x, y, dx: vx / v, dy: vy / v, since: this.now, down: false });
     if (this.poles.length > MOST_POLES) this.poles.shift();
+    this.noise("pole", x, y);
     this.sparks(x, y, 0.4, 8);
   }
   /** A bullet hits something hard. */
@@ -270,6 +387,7 @@ export class Mess {
       if (t < POLE.falls && this.roll() < dt * 14) this.sparks(p.x, p.y, 0.5, 3);
       if (p.down || t < POLE.falls) continue;
       p.down = true;
+      this.noise("metal", p.x, p.y, 1, 0);
       this.sparks(p.x + p.dx * POLE.high, p.y + p.dy * POLE.high, 0.2, 14);
     }
     for (let k = this.bits.length - 1; k >= 0; k--) {

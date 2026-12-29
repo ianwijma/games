@@ -2,11 +2,12 @@ name: Preview
 
 # Per-PR preview deployments (see "Preview deployments" in docs/deployment.md).
 #
-# For an open PR from a branch in this repo that has the `preview` label, this pushes two images
+# For an open PR from a branch in this repo that has the `preview` label, this pushes three images
 # built from the PR's head commit, without waiting for CI:
 #
 #   ghcr.io/ianwijma/games-web:pr-<n>-<head sha>     NEXT_PUBLIC_RELAY_URL=wss://games-relay-pr-<n>.wijma.cloud/ws
 #   ghcr.io/ianwijma/games-relay:pr-<n>-<head sha>
+#   ghcr.io/ianwijma/games-feedback:pr-<n>-<head sha>   only to try by hand, no preview runs it
 #
 # The homelab's Argo CD ApplicationSet (pull request generator, same label) builds these exact tags
 # from its {{number}} and {{head_sha}}, so do not change the format without changing it there.
@@ -62,7 +63,9 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        image: [games-relay, games-web]
+        # Previews share one feedback server (docs/feedback.md), so nothing runs its image by itself. It
+        # is there to try a change of that server by hand before it is merged.
+        image: [games-relay, games-web, games-feedback]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,7 +170,7 @@ jobs:
           fi
 
   cleanup:
-    # Delete every pr-<n>-* version of both packages. Versions with any other tag (sha-*, develop)
+    # Delete every pr-<n>-* version of the packages. Versions with any other tag (sha-*, develop)
     # are never touched, and neither are untagged versions.
     if: >-
       github.event.action == 'closed' &&
@@ -179,7 +182,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [games-relay, games-web]
+        image: [games-relay, games-web, games-feedback]
     steps:
       - name: Delete pr-${{ env.PR }}-* versions of ${{ matrix.image }}
         env:

@@ -1,0 +1,267 @@
+import type { Facts, Look, Paint, Sign } from "@games/chip-pusher";
+import { cabinet, heights, outline } from "./cabinet";
+import { cardOf, LANE, type Suit, VALUES } from "./game";
+import { lanesOf, type Setup } from "./setup";
+
+const INK = "#2b211a";
+const PAPER = "#f7f0e1";
+const CREAM = "#fffaf0";
+const DISPLAY = '"Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
+const PLAIN = '"Nunito", ui-rounded, "SF Pro Rounded", system-ui, "Segoe UI", sans-serif';
+
+const label = (
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  y: number,
+  size: number,
+  gap: number,
+) => {
+  ctx.font = `800 ${size}px ${PLAIN}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // Not `letterSpacing`: Safari does not have it on a canvas.
+  const all = [...text];
+  const wide = all.map((c) => ctx.measureText(c).width + gap);
+  let x = -(wide.reduce((a, b) => a + b, 0) - gap) / 2;
+  for (const [i, c] of all.entries()) {
+    const own = wide[i] as number;
+    ctx.fillText(c, x + (own - gap) / 2, y);
+    x += own;
+  }
+};
+
+/** On every lane how many lamps it lights. On one that is dark you hardly see it. */
+const laneSign = (f: Facts, { y, z, lean }: NonNullable<Facts["pins"]>): Sign => ({
+  at: [0, y + 0.67, z + 0.05],
+  width: f.halfWidth * 2,
+  height: 1.1,
+  faces: "front",
+  turn: { at: [0, y, z], back: lean },
+  paint: (ctx) => {
+    ctx.fillStyle = "#0f2a1e";
+    ctx.font = `900 1.05px ${PLAIN}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const { from, to } of lanesOf(f)) ctx.fillText(`+${LANE}`, (from + to) / 2, 0.04);
+  },
+});
+
+/** What is printed on the machine. `jackpot` says how much is in it. */
+export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<string, Sign> {
+  const { plate, line, card, back } = heights(f, setup);
+  // Everything on the plate goes with its size.
+  const s = plate.height / 5.4;
+  return {
+    ...(f.pins && setup.lane && setup.lamps && { lanes: laneSign(f, f.pins) }),
+    ...(setup.lamps && {
+      card: {
+        at: [0, card.y, back - 0.42],
+        width: card.width,
+        height: card.height,
+        faces: "front",
+        sharp: 40,
+        paint: paintSmallCard(card),
+      } satisfies Sign,
+    }),
+    jackpot: {
+      at: [0, plate.y, back - 0.17],
+      width: plate.width - 0.6,
+      height: plate.height - 0.2,
+      faces: "front",
+      paint: (ctx) => {
+        ctx.fillStyle = "#3a2a10";
+        label(ctx, "JACKPOT", -1.55 * s, 1.1 * s, 0.42 * s);
+        ctx.font = `800 ${3.3 * s}px ui-monospace, "SF Mono", Menlo, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(jackpot().toLocaleString("en"), 0, 0.9 * s);
+      },
+    },
+    how: {
+      at: [0, line, back - 0.67],
+      width: 28,
+      height: 3.2,
+      faces: "front",
+      paint: (ctx) => {
+        ctx.fillStyle = "#a9d3bf";
+        if (!setup.lamps) return label(ctx, "PUSH A CARD OVER THE EDGE TO WIN IT", 0, 0.92, 0.12);
+        label(ctx, "ALL LAMPS ON: A CARD DROPS", -0.75, 0.98, 0.12);
+        label(ctx, "PUSH IT OFF FOR THE JACKPOT", 0.75, 0.98, 0.12);
+      },
+    },
+  };
+}
+
+/** What a chip of this value looks like: its clay, and the blocks in it. */
+const CLAY: Record<(typeof VALUES)[number], [clay: string, blocks: string]> = {
+  1: ["#3f8fd9", CREAM],
+  5: ["#e2574c", CREAM],
+  25: ["#9a68d1", CREAM],
+  100: ["#2a2220", "#e0ab45"],
+  500: ["#e0ab45", CREAM],
+};
+
+export function paintChip(value: (typeof VALUES)[number]): Paint {
+  const [clay, blocks] = CLAY[value];
+  return (ctx) => {
+    const round = (r: number) => {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    ctx.fillStyle = clay;
+    // A little over the edge, so the rim never mixes with nothing.
+    round(1.4);
+    ctx.fillStyle = blocks;
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 1.4, a - 0.22, a + 0.22);
+      ctx.fill();
+    }
+    round(0.67);
+    ctx.fillStyle = PAPER;
+    round(0.6);
+    ctx.fillStyle = INK;
+    const text = String(value);
+    ctx.font = `900 ${[0.86, 0.7, 0.5][text.length - 1]}px ${DISPLAY}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    // The middle of the figures, not of the line they stand on.
+    const box = ctx.measureText(text);
+    ctx.fillText(text, 0, (box.actualBoundingBoxAscent - box.actualBoundingBoxDescent) / 2);
+  };
+}
+
+/** A suit as a shape: letters would come out as emoji on some phones. In a box of 2 by 2. */
+function drawSuit(ctx: CanvasRenderingContext2D, suit: Suit, x: number, y: number, size: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 2, size / 2);
+  ctx.beginPath();
+  if (suit === "diamonds") {
+    ctx.moveTo(0, -1);
+    ctx.quadraticCurveTo(0.35, -0.42, 0.76, 0);
+    ctx.quadraticCurveTo(0.35, 0.42, 0, 1);
+    ctx.quadraticCurveTo(-0.35, 0.42, -0.76, 0);
+    ctx.quadraticCurveTo(-0.35, -0.42, 0, -1);
+  } else if (suit === "clubs") {
+    for (const [cx, cy] of [
+      [0, -0.52],
+      [-0.48, 0.16],
+      [0.48, 0.16],
+    ] as const) {
+      ctx.moveTo(cx + 0.44, cy);
+      ctx.arc(cx, cy, 0.44, 0, Math.PI * 2);
+    }
+    ctx.rect(-0.16, -0.2, 0.32, 0.5);
+  } else {
+    // A heart, and upside down it is a spade.
+    if (suit === "spades") ctx.scale(1, -1);
+    const up = suit === "spades" ? -0.18 : 0;
+    ctx.moveTo(0, 0.95 + up * 0.3);
+    ctx.bezierCurveTo(-0.35, 0.45, -0.98, 0.12, -0.96, -0.42);
+    ctx.bezierCurveTo(-0.94, -0.92, -0.28, -1.02, 0, -0.5);
+    ctx.bezierCurveTo(0.28, -1.02, 0.94, -0.92, 0.96, -0.42);
+    ctx.bezierCurveTo(0.98, 0.12, 0.35, 0.45, 0, 0.95 + up * 0.3);
+    if (suit === "spades") ctx.scale(1, -1);
+  }
+  ctx.fill();
+  if (suit === "spades" || suit === "clubs") {
+    ctx.beginPath();
+    ctx.moveTo(0, 0.2);
+    ctx.quadraticCurveTo(-0.06, 0.8, -0.38, 0.98);
+    ctx.lineTo(0.38, 0.98);
+    ctx.quadraticCurveTo(0.06, 0.8, 0, 0.2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** Where the figures of a number card stand: columns -1, 0, 1 and rows from -1 (top) to 1. */
+const PIPS: Record<string, readonly (readonly [number, number])[]> = {
+  "2": [
+    [0, -1],
+    [0, 1],
+  ],
+  "3": [
+    [0, -1],
+    [0, 0],
+    [0, 1],
+  ],
+};
+const corners = (rows: readonly number[]) =>
+  rows.flatMap((y) => [[-1, y] as const, [1, y] as const]);
+PIPS["4"] = corners([-1, 1]);
+PIPS["5"] = [...corners([-1, 1]), [0, 0]];
+PIPS["6"] = corners([-1, 0, 1]);
+PIPS["7"] = [...corners([-1, 0, 1]), [0, -0.5]];
+PIPS["8"] = [...corners([-1, 0, 1]), [0, -0.5], [0, 0.5]];
+PIPS["9"] = [...corners([-1, -0.33, 0.33, 1]), [0, 0]];
+PIPS["10"] = [...corners([-1, -0.33, 0.33, 1]), [0, -0.66], [0, 0.66]];
+
+export function paintCard(tag: number): Paint {
+  const { rank, suit } = cardOf(tag);
+  return (ctx) => {
+    ctx.fillStyle = suit === "hearts" || suit === "diamonds" ? "#c8322b" : "#1c1715";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const turn of [0, Math.PI]) {
+      ctx.save();
+      ctx.rotate(turn);
+      ctx.font = `900 ${rank === "10" ? 12 : 14}px ${DISPLAY}`;
+      ctx.fillText(rank, -24, -34.5);
+      drawSuit(ctx, suit, -24, -22.5, 9);
+      ctx.restore();
+    }
+    const pips = PIPS[rank];
+    if (pips) {
+      for (const [x, y] of pips) {
+        ctx.save();
+        ctx.translate(x * 11, y * 26);
+        if (y > 0) ctx.rotate(Math.PI);
+        drawSuit(ctx, suit, 0, 0, 15);
+        ctx.restore();
+      }
+    } else if (rank === "A") {
+      drawSuit(ctx, suit, 0, 0, 46);
+    } else {
+      ctx.font = `900 44px ${DISPLAY}`;
+      ctx.fillText(rank, 0, -8);
+      drawSuit(ctx, suit, 0, 24, 19);
+    }
+  };
+}
+
+/** A card so small that only its heart is left. */
+const paintSmallCard =
+  ({ width, height }: { width: number; height: number }): Paint =>
+  (ctx) => {
+    ctx.fillStyle = CREAM;
+    ctx.beginPath();
+    ctx.roundRect(-width / 2, -height / 2, width, height, 0.26);
+    ctx.fill();
+    ctx.fillStyle = "#c8322b";
+    drawSuit(ctx, "hearts", 0, 0, 1.6);
+  };
+
+export function siteLook(options: { setup: Setup; jackpot: () => number; cardBack: Paint }): Look {
+  return {
+    parts: (f) => cabinet(f, options.setup),
+    signs: (f) => signs(f, options.setup, options.jackpot),
+    chips: VALUES.map(paintChip),
+    card: { face: paintCard, back: options.cardBack, edge: CREAM },
+    room: "#1a1411",
+    light: {
+      from: [-0.28, 1, 0.42],
+      sun: "#fff4e2",
+      strength: 0.78,
+      sky: "#fff1dc",
+      ground: "#6b5a48",
+      around: 0.42,
+    },
+    // Far away with a long lens: the back is not much wider than the table, so the table is large.
+    view: { tilt: [48, 62], wide: 0.24, show: (f) => outline(f, options.setup) },
+  };
+}

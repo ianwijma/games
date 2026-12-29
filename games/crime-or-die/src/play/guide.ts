@@ -2,6 +2,8 @@
  * Leads somebody along the streets to a place, a spot of their own on the map, or a friend who moves (rows 281, 282).
  * It is for their own device alone. Whoever shows the world asks it a few times a second where to go: `look`.
  */
+import { isBoat } from "../drive/vehicles";
+import { type JobPlace, placeOf } from "./jobplace";
 import type { Spot } from "./places";
 import { Streets } from "./streets";
 import { carOf } from "./town";
@@ -9,9 +11,40 @@ import type { World } from "./world";
 
 export interface Goal extends Spot {
   name: string;
+  /** They have to go there by boat, so no street leads there. */
+  sea?: boolean;
+  /** It is what the job they are in is about now. It moves along with that, and is over when the job goes on. */
+  job?: JobPlace["what"];
 }
-/** What it says after the last step. */
-export type News = { name: string; why: "there" | "gone" };
+/** What it says after the last step. "taken": it was a bag, and somebody else has it now. */
+export type News = { name: string; why: "there" | "gone" | "taken" };
+
+/** Metres a bag has to be somewhere else before it moved: on the deck of a ship. Closer the page does not know it. */
+const SHIFTS = 3;
+/** Takes along a goal that can move: a friend, or a bag with cash. Gives back why it is over, or null when it goes on. */
+export function follow(
+  goal: Goal,
+  world: Pick<World, "friends" | "town" | "job" | "hero">,
+): News["why"] | null {
+  const { friends, town } = world;
+  if (goal.job !== undefined) {
+    const next = placeOf(world);
+    if (next?.what !== goal.job) return "gone";
+    Object.assign(goal, { x: next.x, y: next.y });
+  }
+  if (goal.friend !== undefined) {
+    const friend = friends.find((f) => f.id === goal.friend);
+    if (!friend) return "gone";
+    Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
+  }
+  if (goal.bag !== undefined) {
+    const bag = town.bags.find((b) => b.id === goal.bag);
+    if (!bag) return "taken";
+    const { x, y } = bag;
+    if (Math.hypot(x - goal.x, y - goal.y) > SHIFTS) Object.assign(goal, { x, y });
+  }
+  return null;
+}
 
 /** Metres from the way before it looks for another one. The widest road is a bit wider than that. */
 const LOST = 30;
@@ -20,7 +53,28 @@ const [FEET, WHEELS] = [8, 18];
 /** A friend has to go so many metres, and so many seconds pass, before the way to them is worked out again. */
 const [MOVED, AGAIN] = [35, 2.5];
 
-type Knows = Pick<World, "hero" | "friends" | "travels" | "flow">;
+type Knows = Pick<World, "hero" | "friends" | "travels" | "flow" | "town" | "job">;
+
+/**
+ * A spot they pointed at on the map (feedback 313): a pin on both maps, and no way that leads there. It goes away when they are
+ * there, when they take it away, or when something leads them there after all.
+ */
+export class Waypoint {
+  goal: Goal | null = null;
+  constructor(private readonly world: Pick<Knows, "hero" | "friends" | "town" | "job">) {}
+  /** Keeps what it gets, so whoever set it can see that it is still the same one. */
+  set(goal: Goal | null) {
+    this.goal = goal;
+  }
+  look() {
+    const { goal, world } = this;
+    if (!goal) return;
+    const { hero } = world;
+    const near = carOf(hero) ? WHEELS : FEET;
+    const there = Math.hypot(goal.x - hero.x, goal.y - hero.y) < near;
+    if (follow(goal, world) || (there && goal.friend === undefined)) this.goal = null;
+  }
+}
 
 export class Guide {
   goal: Goal | null = null;
@@ -56,16 +110,16 @@ export class Guide {
     const { goal, world } = this;
     if (!goal) return;
     const { hero } = world;
-    if (goal.friend !== undefined) {
-      const friend = world.friends.find((f) => f.id === goal.friend);
-      if (!friend) return this.end("gone");
-      Object.assign(goal, { x: friend.x, y: friend.y, name: friend.name });
-    }
+    const over = follow(goal, world);
+    if (over) return this.end(over);
     const straight = Math.hypot(goal.x - hero.x, goal.y - hero.y);
-    const drives = carOf(hero) !== null;
-    // In a train or a station the streets do not matter: it goes on where they come out.
-    if (world.travels?.now) {
-      [this.way, this.metres] = [[], straight];
+    const car = carOf(hero);
+    const drives = car !== null;
+    const sails = goal.sea === true || (car !== null && isBoat(car));
+    if (sails && straight < WHEELS && goal.friend === undefined) return this.end("there");
+    // On the water, in a train or in a station the streets do not matter: it goes on where they come out.
+    if (sails || world.travels?.now) {
+      [this.way, this.lead, this.metres] = [[], sails ? null : this.lead, straight];
       return;
     }
     this.plan(goal, drives, now);

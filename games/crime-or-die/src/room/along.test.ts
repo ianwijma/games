@@ -13,6 +13,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
+  railway: false,
 };
 const city: City = makeCity(settings);
 const HERE = testSpot(city);
@@ -92,7 +93,8 @@ describe("beside somebody who drives", () => {
     join(1);
     const seen = (pages[0] as Page).others[1];
     expect(seen).toMatchObject({ state: "along", car: car.id });
-    const names = { name: "", colour: [1, 2, 3], top: null, hair: null, steps: 0 } as const;
+    const plain = { top: null, hair: null, legs: null } as const;
+    const names = { name: "", colour: [1, 2, 3], ...plain, steps: 0 } as const;
     const list = [0, 1].map((n) => ({
       ...names,
       id: `p${n}`,

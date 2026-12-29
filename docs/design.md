@@ -122,6 +122,9 @@ These are requirements, not suggestions.
   Tapping a card raises it before it is played, so a mis-tap is recoverable.
 - **Respect the device edges.** Pad with `env(safe-area-inset-*)`. Game screens
   set `overscroll-behavior: none` so a drag does not reload the page.
+- **The screen stays on** while somebody is in a room, in the lobby and in the
+  round. The shell does that for every game (`stay-awake.ts` in
+  `packages/react`), so a game does nothing for it.
 - **The main action is a full-width button** at the bottom on phones.
 - **No hover-only information.** Anything shown on hover is also reachable by
   tap.
@@ -215,6 +218,10 @@ redraws them.
   table seen from above with an invite code on it: five seats taken and the
   sixth open, marked with a plus. It says what the site is for: there is a seat
   for you, and the code gets you into it.
+- **On the Home Screen of a phone** the site shows the logo, and every game an
+  icon of its own from `apps/web/src/icons/`. From there they open full screen,
+  like an app. The build turns the drawings into PNG files, because phones take
+  nothing else (`apps/web/src/home-screen.ts`).
 - **The card back** (`CardBack`) is near-black with the logo repeated faintly
   across it, a brass frame, and one full logo in a brass ring. It is shown in
   the Ohno! example above.

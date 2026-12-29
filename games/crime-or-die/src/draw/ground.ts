@@ -31,11 +31,11 @@ import { standsAlong } from "../traffic/fences";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { boundsIn, Packer, type Tile, tilesOf } from "./gl";
 
-const NO_ZONE = 255;
+export const NO_ZONE = 255;
 /** In how many directions the rows of a field can run. */
 export const ROW_WAYS = 55;
 /** Width of the pavement along the beach, in metres. */
-const PROMENADE = 5;
+export const PROMENADE = 5;
 
 function triangle(
   out: Packer,
@@ -135,7 +135,7 @@ export function hillMesh(land: Terrain): Uint8Array<ArrayBuffer> {
 }
 
 /** Fills a polygon. Shapes with dents are cut up ear by ear. */
-function fill(out: Packer, p: Poly, surface: number, zone: number, land: Terrain) {
+export function fill(out: Packer, p: Poly, surface: number, zone: number, land: Terrain) {
   const n = p.x.length;
   const at = (k: number): [number, number] => [p.x[k] as number, p.y[k] as number];
   const tri = (a: number, b: number, c: number) => {
@@ -395,7 +395,7 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
 }
 
 /** Bytes per point of everything that lies flat. */
-const POINT = 12;
+export const POINT = 12;
 /** Bytes per point of a road line. */
 const LINE_POINT = 32;
 
@@ -443,6 +443,15 @@ export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Til
   for (let i = 0; i < shorePaths; i++) path(out, paths, i, land);
   if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
   yield* lotPathTiles(b, land, side, (kind) => !THIN.includes(kind));
+}
+
+/** What `map/quays.ts` added to the finished island, on top of all the rest. */
+export function* laterTiles(b: Built, land: Terrain): Generator<Tile> {
+  const out = new Packer();
+  for (let i = b.later?.paths ?? Infinity; i < b.paths.kind.length; i++) {
+    path(out, b.paths, i, land);
+  }
+  if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
 }
 
 const FENCES: number[] = [PATH.fence, PATH.picket, PATH.hedge, PATH.boards];

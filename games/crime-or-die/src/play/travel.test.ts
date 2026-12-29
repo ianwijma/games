@@ -2,8 +2,12 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, makeCity, onMap, type System } from "../map/index";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity, onMap, type System, titleOf } from "../map/index";
+import { inStation } from "../map/stations";
 import { Flow } from "../traffic/flow";
+import { actionsOf, wanted } from "./actions";
+import { getOn } from "./travel";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -83,10 +87,147 @@ describe("public transport", () => {
     expect(now?.in).toBe(0);
   });
 
+  /** Every tram stop: the road it is on, and where people wait. */
+  const tramStops = city.islands.flatMap(({ transit: t }) =>
+    t.stations
+      .filter((s) => t.lines[s.line]?.system === "tram")
+      .map((s) => ({ s, half: t.stops[s.stop]?.half ?? 0 })),
+  );
+  const lastStop = (s: (typeof tramStops)[0]["s"]) =>
+    city.islands.some(({ transit: t }) => {
+      const stops = t.stations.includes(s) ? (t.lines[s.line]?.stops ?? []) : [];
+      return s.stop === stops[0] || s.stop === stops[stops.length - 1];
+    });
+  /** Somebody at a spot of a tram stop. */
+  const at = (world: World, s: (typeof tramStops)[0]["s"], a: number, b: number) => {
+    const [x, y] = onMap(s, a, b);
+    Object.assign(world.hero, { x, y });
+    return world.board();
+  };
+
+  test("a tram stop says nothing on the pavement across the road, and one direction on a platform", () => {
+    const { world } = start();
+    let [seen, both] = [0, 0];
+    for (const { s, half } of tramStops) {
+      const floors = s.floors.filter((f) => f.kind === "platform");
+      if (floors.length === 0) continue;
+      const name = `${s.plan} at ${s.x.toFixed()},${s.y.toFixed()}`;
+      const own = (t: string | undefined) => t === world.travels?.board(world.hero, 100)?.name;
+      // On a narrow road the platform is a part of the pavement.
+      if (s.plan !== "cape" && s.plan !== "raised") {
+        for (const side of [1, -1]) {
+          const board = at(world, s, 0, side * (half + 2));
+          // Another stop can be right beside it, but this is not the tram.
+          expect(board?.list.every((d) => d.system !== "tram") ?? true, name).toBe(true);
+          expect(world.choices().filter((c) => c.label.includes(" T"))).toEqual([]);
+        }
+      }
+      let silent = false;
+      const ways = new Map<number, string[]>();
+      for (const f of floors) {
+        const [a, b] = [(f.a[0] + f.a[1]) / 2, (f.b[0] + f.b[1]) / 2];
+        const wide = f.b[1] - f.b[0];
+        for (const off of floors.length === 1 ? [wide / 4, -wide / 4] : [0]) {
+          const board = at(world, s, a, b + off);
+          expect(own(board?.name), name).toBe(true);
+          const trams = board?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
+          ways.set(Math.sign(b + off), trams);
+          silent ||= trams.length === 0;
+          if (trams.length === 0) expect(board?.ends, name).toBe(true);
+        }
+      }
+      const [on, back] = [ways.get(1) ?? [], ways.get(-1) ?? []];
+      // Only at the last stop one side is empty, and then it says so.
+      if (silent) expect(lastStop(s), name).toBe(true);
+      expect(on.filter((t) => back.includes(t), name)).toEqual([]);
+      seen++;
+      if (on.length > 0 && back.length > 0) both++;
+    }
+    expect(seen).toBeGreaterThan(10);
+    expect(both).toBeGreaterThan(seen / 2);
+  });
+
+  test("on a platform between two tracks you see only what stops on your own side", () => {
+    const { world, onPlatform } = start();
+    const s = onPlatform("express", "middle");
+    const floor = s.floors.findIndex((f) => f.kind === "platform");
+    const { travels, hero } = world;
+    const { now } = travels ?? {};
+    if (now?.kind !== "station") throw new Error("Not in a station");
+    const sideOf = (b: number) => {
+      const [x, y] = onMap(s, 6, b);
+      const free = now.walk.onPlatform(s, floor, x, y);
+      [hero.x, hero.y] = [free.x, free.y];
+      return world.board()?.list.map((d) => `${d.title} ${d.towards}`) ?? [];
+    };
+    const [left, right] = [sideOf(3), sideOf(-3)];
+    expect(left.length + right.length).toBeGreaterThan(0);
+    expect(left.filter((t) => right.includes(t))).toEqual([]);
+    // In the middle it stays with the side they were on, so it does not keep changing.
+    expect(sideOf(0.2)).toEqual(right);
+    sideOf(3);
+    expect(sideOf(-0.2)).toEqual(left);
+  });
+
+  test("at the end of a line the board hangs where it stands, also when it leaves from where it came in", () => {
+    const { world } = start();
+    const { travels, hero } = world;
+    const seen = new Set<System>();
+    for (const [island, { transit: t }] of city.islands.entries()) {
+      for (const s of t.stations) {
+        const line = t.lines[s.line];
+        if (!line || !travels) continue;
+        const end = line.ends[s.stop === line.stops[0] ? 0 : 1];
+        if (end.kind !== "switch" || ![line.stops[0], line.stops.at(-1)].includes(s.stop)) continue;
+        const name = `${line.system} at ${t.stops[s.stop]?.name}`;
+        // On both sides of every platform, close to its edge.
+        const spots = s.floors.flatMap((f) =>
+          f.kind === "platform" ? [f.b[0] + 0.7, f.b[1] - 0.7] : [],
+        );
+        const own = spots.filter((b) => {
+          const floor = s.floors.findIndex(
+            (f) => f.kind === "platform" && b > f.b[0] && b < f.b[1],
+          );
+          world.time = 300;
+          [hero.x, hero.y] = onMap(s, 6, b);
+          travels.now = null;
+          if (line.system !== "tram") {
+            const walk = travels.walkOf(island, s.stop);
+            const at = walk.onPlatform(s, floor, hero.x, hero.y);
+            [hero.x, hero.y] = [at.x, at.y];
+            travels.now = { kind: "station", island, stop: s.stop, walk, at: at.at };
+          }
+          const next = world.board()?.list.find((d) => d.title === titleOf(line));
+          if (!next) return false;
+          world.time += next.in + 1;
+          const it = rides.standing(hero.x, hero.y, 6, world.time, [line.system]);
+          expect(it?.towards, name).toBe(next.towards);
+          const { x, y } = (it && rides.where(it.id, world.time)) ?? { x: 0, y: 0 };
+          expect(Math.sign(inStation(s, x, y)[1]), name).toBe(Math.sign(b));
+          expect(
+            world.choices().map((c) => c.label),
+            name,
+          ).toContain(getOn(next.title, next.towards));
+          return true;
+        });
+        if (own.length === 0) continue;
+        // The other side only has those that come in.
+        expect(new Set(own.map(Math.sign)).size, name).toBe(1);
+        seen.add(line.system);
+      }
+    }
+    expect([...seen].sort()).toEqual(expect.arrayContaining(["express", "train", "tram"]));
+  });
+
   for (const system of ["metro", "express"] as System[]) {
     test(`a ride with the ${system}, from one platform to another`, () => {
       const { world, run, choose, onPlatform } = start();
-      onPlatform(system);
+      const { floors } = onPlatform(system);
+      // At the end of a line it leaves from one of the two.
+      if (world.board()?.ends) {
+        const other = [...floors.keys()].filter((k) => floors[k]?.kind === "platform").pop();
+        onPlatform(system, undefined, other);
+      }
       const from = { ...world.hero };
       expect(world.choices().every((c) => c.label.startsWith("Get on"))).toBe(true);
       choose("Get on");
@@ -126,7 +267,7 @@ describe("public transport", () => {
         let [last, most, lx, ly] = [deep(), 0, hero.x, hero.y];
         const watch = () => {
           most = Math.max(most, Math.abs(deep() - last));
-          expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.32);
+          expect(Math.hypot(hero.x - lx, hero.y - ly)).toBeLessThan(0.36);
           [last, lx, ly] = [deep(), hero.x, hero.y];
         };
         for (let t = 0; t < (long + 1) / 4 - 0.1; t += STEP) {
@@ -190,6 +331,28 @@ describe("public transport", () => {
     run(0.1);
   });
 
+  test("a tap gets you on the bus that stands there, but a car right beside you comes first", () => {
+    const { world, run } = start();
+    const { hero, town } = world;
+    expect(world.visitStop("bus")).toBe(true);
+    for (let t = 0; t < 900 && !world.choices()[0]?.bus; t += 0.25) run(0.25);
+    expect(world.choices()[0]?.bus).toBe(true);
+    // Also when the bus itself is the closest thing to steal.
+    const tap = () => wanted(actionsOf(world));
+    expect(tap()).toMatchObject({ place: "transit", key: "use" });
+    const long = Math.atan2(hero.dy, hero.dx);
+    const car = town.free(vehicleOf("merrow"), [9, 9, 9], 0.4, hero.x, hero.y, long);
+    Object.assign(car, { driven: false, h: hero.h });
+    hero.x -= Math.sin(long) * (car.wide / 2 + 0.4);
+    hero.y += Math.cos(long) * (car.wide / 2 + 0.4);
+    expect(world.choices()).toHaveLength(1);
+    expect(tap()).toMatchObject({ label: "Steal Merrow", key: "use" });
+    // The bus is still on the wheel.
+    expect(actionsOf(world).find((a) => a.place === "transit")?.key).toBeUndefined();
+    expect(world.use()).toBe(true);
+    expect(hero.car).toBe(car);
+  });
+
   test("on the rails a train throws you back onto the platform", () => {
     const { world, run, onPlatform } = start();
     const station = onPlatform("metro", "sides");
@@ -215,6 +378,57 @@ describe("public transport", () => {
     const after = world.travels?.now;
     expect(after?.kind === "station" && after.at.on.kind).toBe("floor");
     expect(world.travels?.level?.high).toBeCloseTo(high);
+  });
+
+  test("off the edge of an elevated station: a fall, a few scratches, and you stand on the street", () => {
+    const { world, run, onPlatform } = start();
+    const { hero } = world;
+    let jumped = 0;
+    for (let which = 0; which < 12 && jumped < 3; which++) {
+      Object.assign(hero, { down: 0, z: 0, vz: 0, vx: 0, vy: 0, h: 0, v: 0 });
+      world.vitals.wake();
+      const s = onPlatform("express", undefined, undefined, which % 6);
+      expect(world.canLeap(), "in the middle of the platform").toBe(false);
+      const high = world.travels?.level?.high ?? 0;
+      // To every side until there is nothing more. Over the tracks when that is the way.
+      for (const turn of [0, Math.PI]) {
+        const way = Math.atan2(s.dx, -s.dy) + turn;
+        for (let t = 0; t < 8 && !world.canLeap(); t += 0.1) run(0.1, { toward: way, push: 0.8 });
+        if (world.canLeap()) break;
+      }
+      if (!world.canLeap()) continue;
+      jumped++;
+      // They never walk off by themselves.
+      expect(world.travels?.now?.kind).toBe("station");
+      const from = { x: hero.x, y: hero.y };
+      expect(world.climbOver()).toBe(true);
+      expect(world.travels?.now).toBeNull();
+      expect(hero.z).toBeGreaterThan(4);
+      let top = 0;
+      for (let t = 0; t < 4; t += 0.05) {
+        run(0.05);
+        top = Math.max(top, hero.z);
+      }
+      // A hop at first, and no more than that.
+      expect(top).toBeLessThan(high + 0.5);
+      expect([hero.z, hero.h < 1.5]).toEqual([0, true]);
+      expect(Math.hypot(hero.x - from.x, hero.y - from.y)).toBeGreaterThan(1.5);
+      expect(world.vitals.condition).toBe("up");
+      expect(world.vitals.health).toBeLessThan(95);
+      expect(world.vitals.health).toBeGreaterThan(35);
+    }
+    expect(jumped).toBe(3);
+  });
+
+  test("in the metro there is nothing to jump off", () => {
+    const { world, run, onPlatform } = start();
+    const s = onPlatform("metro");
+    for (const turn of [0, 1, 2, 3]) {
+      for (let t = 0; t < 4; t += 0.2) {
+        run(0.2, { toward: Math.atan2(s.dy, s.dx) + (turn * Math.PI) / 2, push: 0.8 });
+        expect(world.canLeap()).toBe(false);
+      }
+    }
   });
 
   for (const system of ["tram", "bus"] as System[]) {

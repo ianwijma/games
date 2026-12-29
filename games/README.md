@@ -18,13 +18,25 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
    player's device (a colour-blind aid, say) go in a `Preferences` component instead: the lobby
    shows it to everyone under "On this device", and it stores its own value. Keep such options off
    the board.
+   **Feedback** works by itself (`docs/feedback.md`). A game with a canvas calls
+   `useFeedbackSource({ picture, state })` in its board, so a report has a picture and says what
+   was going on.
+   **The whole screen** is for a board with `fullScreen: true` on its module, as a table in 3D
+   (`games/blackjack`). Then the shell shows no buttons of its own: the board has a menu with the
+   sound, feedback and a way out (`leave`, ask first).
 5. `src/index.ts` exports a `GameModule` (definition, title, description, Board, Settings). Keep the
    `exports["./game"]` entry in `package.json`: it lets logic be imported without React.
-6. Register it in the web app, in three places: `apps/web/src/catalog.ts` (slug, title,
-   description; plain strings), `apps/web/src/games.ts` (a dynamic `import()`) and
-   `apps/web/app/Cover.tsx` (the picture on its box; the type checker fails until it is there). Add
+6. Register it in the web app, in four places: `apps/web/src/catalog.ts` (slug, title,
+   description; plain strings), `apps/web/src/games.ts` (a dynamic `import()`),
+   `apps/web/app/Cover.tsx` (the picture on its box; the type checker fails until it is there) and
+   `apps/web/src/icons/<slug>.svg` (its icon on the Home Screen of a phone: 100 by 100, filled to
+   the edges, without text; the build fails until it is there). Add
    `@games/<name>` to `apps/web/package.json` dependencies and to `transpilePackages` in
    `apps/web/next.config.ts`, then `npm install`.
+
+A game for one player that needs no room goes another way: no `defineGame`, a place in
+`apps/web/src/solo.ts` instead of the catalog, and a page of its own. `games/coin-pusher` and
+`games/claw-machine` are two.
 
 ## Rules
 
@@ -160,7 +172,9 @@ Opt-ins (all optional; a game without them behaves as always):
 ### Saves (opt-in, fixed-owner games)
 
 A world that outlives its room. Add `saves` to the definition and the owner's device keeps the
-world in IndexedDB; the shell shows New world, Continue and Import file before a room exists.
+world in IndexedDB. The lobby gets a World part: the owner makes a new world there, picks one of
+this device or imports a file, and everybody sees which one it is. A world is the same thing as its
+save: what it was made with, the players and all they have.
 Mine or Die (`games/mine-or-die/src/saves.ts`) is the example. The types are in
 `packages/game/src/save.ts`. Every hook is pure and deterministic.
 
@@ -175,9 +189,19 @@ Mine or Die (`games/mine-or-die/src/saves.ts`) is the example. The types are in
 | `fits(state)`                 | Optional. The game's own size limit on a loaded state. False: refused as incompatible.                                                                                        |
 | `supportsGenerator(version)`  | Optional. False for a `generatorVersion` this build cannot generate; the world is never loaded with other terrain.                                                            |
 
-On the module (`RealtimeGameModule`): `generatorVersion` (a seeded generator's version, put on the
-saves of a new world) and `savedLobby(data)` (what the lobby of a Continue room shows about the
-loaded world; the result is the `saved` prop of `Settings`).
+On the module (`RealtimeGameModule`), all optional:
+
+| Module field       | What                                                                                                                            |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `Settings`         | What a world is made with. It stands in the World part, and for a saved world it is something to read: use `Facts`.             |
+| `RoomSettings`     | What may be another every evening, such as friendly fire. It gets a slip of its own, "This room".                               |
+| `WorldMap`         | A small map beside `Settings`, drawn by every page from the config. `disabled` for all but the owner. It may open a map maker.  |
+| `savedLobby(data)` | What the lobby shows of a saved world: the `saved` prop of the three above, on the owner's page only. Write it into the config. |
+| `generatorVersion` | The version of a seeded generator, put on the saves of a new world.                                                             |
+
+A new world starts with `defaultConfig`, so `Settings` draws a seed when there is none, and never
+because it was opened again: the seed that is there belongs to the world. The config of a world
+nobody played in is kept with it.
 
 On the board, `useWorldSave()` from `@games/react` is `null` for guests, games without `saves` and
 local play. For the owner it has `saveDayEnd({ ended })` (call it when the day-end sequence starts;
@@ -262,8 +286,9 @@ Required tests for a real-time game:
 
 ### Register it in the web app
 
-Same three places as a turn-based game: `apps/web/src/catalog.ts`, `apps/web/src/games.ts`
-(`() => import("@games/<name>").then((m) => m.<module>)`) and `apps/web/app/Cover.tsx`. Then:
+Same four places as a turn-based game: `apps/web/src/catalog.ts`, `apps/web/src/games.ts`
+(`() => import("@games/<name>").then((m) => m.<module>)`), `apps/web/app/Cover.tsx` and
+`apps/web/src/icons/<slug>.svg`. Then:
 
 - Add `@games/<name>` to `apps/web/package.json` and run `npm install`.
 - Add `@games/<name>` and `@games/realtime` to `transpilePackages` in

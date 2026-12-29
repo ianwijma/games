@@ -52,6 +52,11 @@ Policy:
 
 1. **In git, with a budget.** SVG, WebP, Opus, WOFF2 only. No file over 500 KB.
    No game over 20 MB of assets. `scripts/check-assets.mjs` enforces this in CI.
+   Two compiled files are allowed as well, by their full names: the engines of
+   `packages/chip-pusher` (200 KB) and `packages/claw` (135 KB). CI builds them
+   again from the Rust source beside them and fails when the bytes differ, so
+   nobody has to trust a file they cannot read. Another one needs a place in that
+   job first.
 2. **Outside git, with a manifest**, once a game outgrows the budget. Files go
    to object storage under a content hash; the repo commits a small manifest of
    path to hash. Cloudflare R2's free tier is 10 GB with free egress
@@ -347,6 +352,7 @@ server, so the browser decides how long a save lives.
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Another tab's room blocks a move | "Continue in new version" removes the site pin. A live room mark of another tab keeps the pin, so the move stops with "Still the old version".                                              |
 | iPhone eviction                  | Safari deletes the storage of a site not used for 7 days unless it runs from the Home Screen. The game asks for persistent storage and shows "Export backup".                               |
+| Home Screen on an iPhone         | As far as known a game there has storage of its own, so worlds made in the browser do not come along: export them there and import them here. Not tried on a real iPhone yet.               |
 | Private windows                  | IndexedDB lasts only until the window closes. This cannot be detected; Export backup is the only help.                                                                                      |
 | Crash loses a stretch            | A crash of the owner's device loses play since the last save (world start, day end, background, drain, link loss, leave). See "What a save loses" below.                                    |
 | One writer per world             | A second tab that opens the same world fences the first: it stops saving and offers Export backup.                                                                                          |

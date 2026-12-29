@@ -1,6 +1,6 @@
 /** Before the worker loads a city of an older map maker, it opens the file of that city. */
+import { isBag } from "./checks";
 import { isOld, keptLevel, openOld, putOld } from "./levels";
-import { isBag } from "./saved";
 
 /** The map of the save in a message of the runtime, when it is one that has to come from a file. */
 function mapIn(message: unknown): { code: string } | null {

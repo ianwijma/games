@@ -14,7 +14,7 @@ export interface CasinoFloor {
   tables: readonly ThingName[];
   machine: ThingName;
   /** What else stands between the pits, when there is room for it. */
-  also: readonly ("bar" | "poker" | "salon" | "ring")[];
+  also: readonly ("bar" | "poker" | "salon" | "ring" | "race")[];
   /** The carpet below a pit, and below the salon. */
   rug: Rgb;
 }
@@ -204,6 +204,10 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, end: number): Tables {
         const wide = Math.min(rest, 20);
         pit(i, j, wide, ["baccarat", "blackjack"], SALON);
         i += wide + AISLE;
+      } else if (what === "race" && rest >= 10) {
+        // With room before it for everybody who only wants to shout.
+        put("horserace", i, j + 4, 0);
+        i += 10 + AISLE;
       } else if (what === "ring" && rest >= 8) {
         for (const down of [0, 4]) if (put("slotring", i, j + down, 0)) break;
         i += 8 + AISLE;

@@ -43,6 +43,9 @@ export interface Falls {
   vh: number;
 }
 
+/** Metres above somebody from where it is a roof, and not what they stand on. */
+const HANGS = 1.6;
+
 export class Floors {
   ramps: Ramp[] = [];
   constructor(
@@ -52,6 +55,15 @@ export class Floors {
     private readonly highways: Overpasses | null = null,
   ) {}
 
+  /** Something hangs over whoever is at this height here: a bridge, a highway on legs, or the next floor of a car park. */
+  covered(x: number, y: number, h: number): boolean {
+    if (h < -HANGS && this.decks.over(x, y)) return true;
+    const over = [
+      ...(this.garages?.at(x, y)?.surfaces(x, y) ?? []),
+      ...(this.highways?.surfaces(x, y) ?? []),
+    ];
+    return over.some((s) => s.z > h + HANGS);
+  }
   /** What carries you there when you are at height `h`. Null: a wall you cannot get up. */
   at(x: number, y: number, h: number): Surface | null {
     const low = this.hollows.at(x, y);

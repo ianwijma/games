@@ -224,6 +224,8 @@ export interface RealtimeCapture<State = unknown> {
     savedAt: number;
     revision: number;
     generatorVersion?: number;
+    /** What the world was made with (`SaveEnvelope.setup`). */
+    setup?: Json;
   }): SaveEnvelope;
 }
 
@@ -461,6 +463,13 @@ export interface RealtimeSession<State, Controls, Action, Config, Snapshot, Even
    * head. Does nothing otherwise.
    */
   retryLoad(): void;
+  /**
+   * The owner picks another world in the lobby: the next Start on this page begins from this stored
+   * envelope, as with `fromSave`, or with null as a fresh world. It takes the place of whatever the
+   * page was made with or was still reading. Also after Back to lobby. False, and nothing changes,
+   * outside the lobby, on a guest's page and for a game without `saves`.
+   */
+  pickSave(envelope: unknown): boolean;
   /**
    * The definition's `approveJoiners` as last evaluated (the worker's while a run is active, the
    * page's otherwise). Meaningful on the host (the owner's page).

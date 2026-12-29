@@ -29,6 +29,7 @@ const WORDS: Record<System, string> = {
   express: "Elevated",
   tram: "Tram",
   bus: "Bus",
+  train: "Train",
 };
 
 /** The stop under a finger, when it is one you can see there. */

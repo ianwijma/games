@@ -1,7 +1,8 @@
 /**
  * Arcades, casinos and clubs, from a black room with six cabinets to a hall with a hundred slots. No arcade
- * has every machine, so you have to look for the one you want. You cannot play on them yet: `Goods` of these
- * places are drinks and coins. Sizes, levels and names come from research 39, where every name was looked up.
+ * has every machine, so you have to look for the one you want. In a casino you can play: see `casino/seats.ts`. In an
+ * arcade not yet: there the `Goods` are drinks and coins. Sizes, levels and names come from research 39, where every
+ * name was looked up.
  * Everybody in a club is an adult and wears clothes.
  */
 import type { CasinoFloor } from "./casino";
@@ -516,6 +517,8 @@ const CASINOS: Variant[] = [
         ["atm", "wall", FEW],
         ["highbar", "wall", [1, 1]],
         ["robotroulette", "island", [0, 1]],
+        ["horserace", "island", [0, 1]],
+        ["pusher", "wall", [2, 4]],
         ["slot", "wall", 0.85],
         ["safe", "back", FEW],
       ],
@@ -576,11 +579,12 @@ const CASINOS: Variant[] = [
       casino: {
         tables: ["blackjack", "blackjack", "roulette", "craps", "sicbo"],
         machine: "slot",
-        also: ["bar", "poker", "ring"],
+        also: ["bar", "race", "poker", "ring"],
         rug: [30, 74, 62],
       },
       list: [
         ["plant", "corner", SOME],
+        ["pusher", "wall", [2, 4]],
         ["slot", "wall", 0.85],
         ["safe", "back", SOME],
       ],
@@ -629,7 +633,7 @@ const CASINOS: Variant[] = [
         casino: {
           tables: ["blackjack", "roulette", "craps"],
           machine: "slot",
-          also: ["poker", "bar", "poker"],
+          also: ["poker", "race", "bar", "poker"],
           rug: [40, 42, 96],
         },
       },
@@ -653,7 +657,7 @@ const CASINOS: Variant[] = [
       casino: {
         tables: ["blackjack", "roulette", "blackjack", "craps", "sicbo"],
         machine: "slot",
-        also: ["bar", "salon", "poker", "ring"],
+        also: ["bar", "race", "salon", "poker", "ring"],
         rug: [120, 30, 48],
       },
       list: [
@@ -661,6 +665,7 @@ const CASINOS: Variant[] = [
         ["moneywheel", "corner", [1, 1]],
         ["velvet", "corner", FEW],
         ["plant", "wall", SOME],
+        ["pusher", "wall", [2, 5]],
         ["slot", "wall", 0.8],
         ["safe", "back", SOME],
       ],

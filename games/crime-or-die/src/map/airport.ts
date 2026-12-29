@@ -3,7 +3,7 @@
  * longer the runway. `airground.ts` fills it.
  */
 import { AIR_PLANS, type AirPlan, type AirPlanName, type Spot } from "./airplans";
-import { bendy, type Point } from "./extras";
+import { bendy, type Point, polyOf } from "./extras";
 import { type Plan, radiusAt, type Warp } from "./islands";
 import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, type Rng, sin, TAU, turn } from "./num";
@@ -79,6 +79,16 @@ function near(ground: Poly, u: number, v: number, room: number): boolean {
     if (dx * dx + dy * dy < room * room) return true;
   }
   return false;
+}
+
+/** Whether an airport lies there, or less than so many metres from it. A runway in the sea counts too. */
+export function isAirport(s: Site, x: number, y: number, room: number): boolean {
+  const [u, v] = toFlat(s, x, y);
+  if (near(groundOf(s), u, v, room)) return true;
+  const { strip } = s.plan;
+  if (!strip) return false;
+  const land = polyOf(strip.land.map((p) => onSite(s, p)));
+  return near(land, u, v, room);
 }
 
 /** Which plans fit an island this many kilometres across, with how often each comes up. */

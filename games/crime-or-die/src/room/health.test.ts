@@ -44,9 +44,11 @@ describe("health", () => {
   });
 
   test("a car at 50 km/h hurts, at 100 it is the end", () => {
-    expect(painOf("hit", 50 / 3.6)).toBeGreaterThan(35);
-    expect(painOf("hit", 50 / 3.6)).toBeLessThan(60);
-    expect(painOf("hit", 100 / 3.6)).toBeGreaterThan(FULL);
+    // The bumper, and then the street: they come down with 12 and with 18 metres per second.
+    expect(painOf("hit", 50 / 3.6) + painOf("land", 12)).toBeGreaterThan(35);
+    expect(painOf("hit", 50 / 3.6) + painOf("land", 12)).toBeLessThan(60);
+    expect(painOf("hit", 100 / 3.6) + painOf("land", 18)).toBeGreaterThan(FULL);
+    expect(painOf("wall", 14)).toBeGreaterThan(painOf("land", 14) * 1.5);
     // Stepping off a pavement or a wall of a metre is nothing.
     expect(painOf("fall", Math.sqrt(2 * 9.8 * 1))).toBe(0);
     expect(painOf("fall", Math.sqrt(2 * 9.8 * 12))).toBeGreaterThan(80);

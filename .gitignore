@@ -4,6 +4,7 @@ build/
 .next/
 .turbo/
 coverage/
+target/
 *.log
 .env
 .env.*
