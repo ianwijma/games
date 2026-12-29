@@ -113,12 +113,13 @@ export class Spots extends Heap {
   shadow(x: number, z: number, wide: number, long: number, much: number) {
     this.add([x, 0.02, z], wide, long, 0, [0, 0, 0], 0, much);
   }
-  glow(at: Rgb, size: number, c: Rgb, much: number) {
-    this.add(at, size, size, 1, c, much, 0);
+  /** `covers`: how much of what is behind it goes away. 0 is only light. */
+  glow(at: Rgb, size: number, c: Rgb, much: number, covers = 0) {
+    this.add(at, size, size, 1, c, much, covers);
   }
   /** A stripe along the road. */
-  streak(at: Rgb, wide: number, long: number, c: Rgb, much: number) {
-    this.add(at, wide, long, 2, c, much, 0);
+  streak(at: Rgb, wide: number, long: number, c: Rgb, much: number, covers = 0) {
+    this.add(at, wide, long, 2, c, much, covers);
   }
 }
 

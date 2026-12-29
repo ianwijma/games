@@ -94,6 +94,8 @@ export interface Course extends Luck {
   open: number[];
   /** Lanes of the last row with something in them that you cannot see past. */
   tall: number[];
+  /** Where the last thing in every lane ends. */
+  fronts: number[];
   next: number;
   /** How hard it is there. */
   hard: number;
@@ -106,12 +108,17 @@ export function newCourse(seed: number): Course {
   const next = (speedAt(FROM) - STREAM) * 2.4;
   return {
     ...{ luck: seed >>> 0, traffic: [], rows: 0, free: 1, open: [1], next, hard: FROM },
-    ...{ tall: [], rest: 15, ids: 0 },
+    ...{ tall: [], fronts: [0, 0, 0, 0], rest: 15, ids: 0 },
   };
 }
 
 /** Rows in a stretch where your lane stays free, to breathe. There are cars in it: an empty road looks broken. */
 const EASY = 3;
+/** Metres between two cars in a queue: at least, and at most so many more. How often one more comes. */
+const QUEUE = [4.5, 3.5] as const;
+const OFTEN = 0.85;
+/** Metres that stay free between a queue and the next row. */
+const ROOM = 9;
 /** A car that drives so much further than the start of its row. */
 function put(course: Course, kind: Kind, lane: number, to: number, further: number) {
   const { long } = KINDS[kind];
@@ -121,7 +128,9 @@ function put(course: Course, kind: Kind, lane: number, to: number, further: numb
     ...{ at: course.next + further + long / 2, x: laneX(lane) + off, blinks: -1 },
     ...{ inWay: false, spare: 9, room: 9, passed: false, touched: false },
   });
-  return further + long;
+  const end = further + long;
+  for (const l of [lane, to]) course.fronts[l] = course.next + end;
+  return end;
 }
 /** Which way it goes from the free lane of the last row to that of the next one. */
 function nextFree(course: Course, easy: boolean): number {
@@ -144,24 +153,29 @@ export function addRow(course: Course) {
   const easy = course.rest <= EASY;
   const free = nextFree(course, easy);
 
-  // Rows are a time apart, so the faster it goes the more metres are between them. Cars that are in nobody's
-  // way fill that up: never between a lane where you can be now and the free one of this row.
+  // Rows are a time apart, so the faster it goes the more metres are between them. Behind the last row, cars
+  // that are in nobody's way fill that up: never between a lane where you can be and the free one of this row.
   const [low, high] = [Math.min(free, ...course.open), Math.max(free, ...course.open)];
   const gap = closing * beatOf(hard);
   if (course.rows > 0) {
     let some = false;
     for (let lane = 0; lane < LANES; lane++) {
       if ((lane >= low && lane <= high) || course.tall.includes(lane)) continue;
-      if (chance(course) > 0.85) continue;
-      put(course, "car", lane, lane, -gap * (0.42 + chance(course) * 0.22));
-      some = true;
+      // A queue: they are too close to drive in between, so what one of them hides is no surprise.
+      let at = (course.fronts[lane] as number) - from;
+      for (;;) {
+        at += QUEUE[0] + chance(course) * QUEUE[1];
+        if (at + KINDS.car.long > -ROOM || chance(course) > OFTEN) break;
+        at = put(course, "car", lane, lane, at);
+        some = true;
+      }
     }
     if (some) course.rows++;
   }
 
   // Two lanes aside takes longer, so there is more road for it.
   if (Math.abs(free - was) > 1) course.next += closing * 0.4;
-  const full = easy ? 0.5 : grows(0.42, 0.86, hard, 55);
+  const full = easy ? 0.55 : grows(0.55, 0.88, hard, 55);
   // You cannot see past a van or a truck. So behind one the lane is always open: nobody is hidden there.
   const taken = new Set([free, ...course.tall]);
   const tall: number[] = [];

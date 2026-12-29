@@ -8,23 +8,19 @@ import {
   STEP,
   step,
 } from "@games/road";
-import { CARS, STREETS } from "./prizes";
+import { CARS, type Prize, STREETS } from "./prizes";
 
 /** The size of a picture, in dots. */
 export const WIDE = 264;
 export const TALL = 186;
 const DOTS = 2;
 
-/** Pictures of every car and every street, drawn by the game itself. They are made once, when somebody looks. */
-export interface Pictures {
-  cars: Record<string, string>;
-  streets: Record<string, string>;
-}
-let made: Pictures | null = null;
+/** Pictures by the name of what is on them. */
+export type Pictures = Record<string, string>;
 
-export function pictures(): Pictures {
-  if (made) return made;
-  const all: Pictures = { cars: {}, streets: {} };
+/** Every car, on an empty road. */
+function cars(): Pictures {
+  const all: Pictures = {};
   const canvas = document.createElement("canvas");
   const parked = {
     ...DUSK,
@@ -36,25 +32,41 @@ export function pictures(): Pictures {
   for (const { id, look } of CARS) {
     drawer.draw(createScene(parked, look).portrait());
     // In the same breath: the picture is gone after this frame.
-    all.cars[id] = canvas.toDataURL();
+    all[id] = canvas.toDataURL();
   }
   drawer.dispose();
-  for (const { id, look } of STREETS) {
-    const own = document.createElement("canvas");
-    const sharp = { ...look, pixels: look.pixels && { ...look.pixels, size: 1.5 } };
-    const road = createDrawer(own, sharp);
-    road.resize(WIDE / DOTS, TALL / DOTS, DOTS);
-    const drive = newDrive(6);
-    const show = createShow();
-    for (let k = 0; k < 9 / STEP; k++) {
-      if (k % 3 === 0) drives(drive);
-      step(drive);
-      if (k % 4 === 0) show.next(drive, [], STEP * 4);
-    }
-    road.draw(createScene(sharp, (CARS[0] as (typeof CARS)[number]).look).fill(drive, show, 0));
-    all.streets[id] = own.toDataURL();
-    road.dispose();
-  }
-  made = all;
   return all;
+}
+/** The same moment of the same drive in every street. */
+function streets(): Pictures {
+  const all: Pictures = {};
+  const drive = newDrive(6);
+  const show = createShow();
+  for (let k = 0; k < 9 / STEP; k++) {
+    if (k % 3 === 0) drives(drive);
+    step(drive);
+    if (k % 4 === 0) show.next(drive, [], STEP * 4);
+  }
+  const own = (CARS[0] as (typeof CARS)[number]).look;
+  for (const { id, look } of STREETS) {
+    const canvas = document.createElement("canvas");
+    const sharp = { ...look, pixels: look.pixels && { ...look.pixels, size: 1.5 } };
+    const drawer = createDrawer(canvas, sharp);
+    drawer.resize(WIDE / DOTS, TALL / DOTS, DOTS);
+    drawer.draw(createScene(sharp, own).fill(drive, show, 0));
+    all[id] = canvas.toDataURL();
+    drawer.dispose();
+  }
+  return all;
+}
+
+const made: Partial<Record<Prize["what"], Pictures>> = {};
+/** Drawn by the game itself, once, when somebody looks. Without WebGL there are none, and only names. */
+export function pictures(what: Prize["what"]): Pictures {
+  try {
+    made[what] ??= what === "car" ? cars() : streets();
+    return made[what];
+  } catch {
+    return {};
+  }
 }

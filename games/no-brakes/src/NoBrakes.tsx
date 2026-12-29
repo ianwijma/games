@@ -10,8 +10,11 @@ import { TopBar } from "./TopBar";
 
 type State = { at: "loading" | "failed" } | { at: "play"; play: Play };
 
-/** The whole game: one player on their own device, no room and no relay. */
-export function NoBrakes() {
+/**
+ * The whole game: one player on their own device, no room and no relay. `switches`: a player can take every
+ * car and every street without driving for it.
+ */
+export function NoBrakes({ switches = false }: { switches?: boolean }) {
   const view = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>({ at: "loading" });
   const [hud, setHud] = useState<Hud | null>(null);
@@ -21,7 +24,7 @@ export function NoBrakes() {
     if (!box) return;
     let play: Play;
     try {
-      play = startPlay(box);
+      play = startPlay(box, { switches });
     } catch (error) {
       // No WebGL 2: an old browser, or a graphics card that is not allowed.
       console.error(error);
@@ -39,7 +42,7 @@ export function NoBrakes() {
       watch.disconnect();
       play.dispose();
     };
-  }, []);
+  }, [switches]);
 
   const play = state.at === "play" ? state.play : null;
   // What goes along with the words of somebody who gives feedback.
@@ -61,7 +64,7 @@ export function NoBrakes() {
               <span className="btn primary">Go on</span>
             </button>
           )}
-          {hud.panel && <Panel play={play} hud={hud} />}
+          {hud.panel && <Panel play={play} hud={hud} switches={switches} />}
         </>
       )}
       <TopBar play={play} hud={hud} />

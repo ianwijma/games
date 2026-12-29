@@ -8,7 +8,15 @@ import { nextAfter, type Prize, streetOf } from "./prizes";
 import { Bar, big, far } from "./words";
 
 /** Before a drive and after it: how it went, what to go for, and the button to go again. */
-export function Panel({ play, hud }: { play: Pick<Play, "drive" | "choose">; hud: Hud }) {
+export function Panel({
+  play,
+  hud,
+  switches,
+}: {
+  play: Pick<Play, "drive" | "choose" | "giveAll">;
+  hud: Hud;
+  switches?: boolean;
+}) {
   const { news, game, trip, day } = hud;
   const go = useRef<HTMLButtonElement>(null);
   // Space and Enter go again, and somebody who hears the page is told where they are.
@@ -22,12 +30,15 @@ export function Panel({ play, hud }: { play: Pick<Play, "drive" | "choose">; hud
   const today = roadOf(day);
   const todays = bestOn(game, { street: today.street, day });
   const onToday = news !== null && trip.day !== null;
+  const prizes = news?.prizes ?? [];
   return (
     <section className="paper nb-panel" aria-label={news ? "How it went" : "No Brakes"}>
       {news ? <Result hud={hud} /> : <h1>No Brakes</h1>}
-      {news?.prizes.map((prize) => (
+      {/* After a long drive there can be more. The best ones, and the rest waits in the garage. */}
+      {prizes.slice(-2).map((prize) => (
         <Won key={prize.it.id} prize={prize} play={play} />
       ))}
+      {prizes.length > 2 && <p className="nb-soft">And {prizes.length - 2} more in your garage</p>}
       <Goals hud={hud} />
       <Next metres={game.metres} />
       <div className="nb-go">
@@ -51,7 +62,7 @@ export function Panel({ play, hud }: { play: Pick<Play, "drive" | "choose">; hud
           </button>
         )}
       </div>
-      <Garage play={play} hud={hud} />
+      <Garage play={play} hud={hud} switches={switches} />
     </section>
   );
 }

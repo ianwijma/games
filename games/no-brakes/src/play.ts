@@ -23,7 +23,7 @@ import {
 import { bestOn, dayOf, finish, type Game, type News, newGame, roadOf, type Trip } from "./game";
 import { count, doneBy, GOALS, newTally, type Tally, textOf } from "./goals";
 import { carOf, streetOf } from "./prizes";
-import { readCalm, readSave, writeCalm, writeSave } from "./store";
+import { readAll, readCalm, readSave, writeAll, writeCalm, writeSave } from "./store";
 
 /** At most this many device pixels for one of the page. */
 const SHARP = 2;
@@ -49,6 +49,8 @@ export interface Hud {
   /** The day of the road of today, as the clock says now. */
   day: string;
   calm: boolean;
+  /** Every car and every street can be taken. Only in a preview. */
+  all: boolean;
 }
 /** What changes in every picture. */
 export interface Moment {
@@ -82,6 +84,8 @@ export interface Play {
   rest(): void;
   goOn(): void;
   choose(what: "car" | "street", id: string): void;
+  /** Everything at once, or only what you drove for. What you drove stays the same. */
+  giveAll(all: boolean): void;
   setCalm(calm: boolean): void;
   startOver(): void;
   resize(width: number, height: number): void;
@@ -94,8 +98,10 @@ export interface Play {
 const NEAR = ["Close", "Very close", "By a hair!"] as const;
 const luck = () => Math.floor(Math.random() * 2 ** 32);
 
-export function startPlay(box: HTMLElement): Play {
-  let game: Game = readSave();
+/** `switches`: whoever tries a preview may have everything at once. */
+export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
+  let all = switches && readAll();
+  let game: Game = readSave(undefined, all);
   let calm = readCalm();
   let mode: Mode = "idle";
   let panel = true;
@@ -144,7 +150,7 @@ export function startPlay(box: HTMLElement): Play {
   const moments = new Set<(moment: Moment) => void>();
   const words = new Set<(word: Word) => void>();
   const read = (): Hud => ({
-    ...{ mode, panel, trip, news, calm, day: dayOf(new Date()) },
+    ...{ mode, panel, trip, news, calm, all, day: dayOf(new Date()) },
     game: { ...game, best: { ...game.best }, done: [...game.done] },
   });
   let hud = read();
@@ -179,6 +185,12 @@ export function startPlay(box: HTMLElement): Play {
     trip = { street: game.street, day: null };
     start(luck());
     scene.best = null;
+  };
+  /** Another car or street: the road behind the panel shows it at once. */
+  const again = () => {
+    idle();
+    scene.own = carOf(game.car).look;
+    changed();
   };
   const over = (why: News["why"]) => {
     mode = "over";
@@ -319,16 +331,20 @@ export function startPlay(box: HTMLElement): Play {
       changed();
     },
     choose(what, id) {
-      if (what === "car" && carOf(id).at <= game.metres) game.car = carOf(id).id;
-      if (what === "street" && streetOf(id).at <= game.metres) game.street = streetOf(id).id;
+      const it = what === "car" ? carOf(id) : streetOf(id);
+      if (all || it.at <= game.metres) game[what] = it.id;
       writeSave(game);
-      if (mode === "idle" || mode === "over") {
-        // The road behind the panel shows it at once.
-        news = null;
-        idle();
-        scene.own = carOf(game.car).look;
-      }
-      changed();
+      news = null;
+      again();
+    },
+    giveAll(next) {
+      if (!switches) return;
+      all = next;
+      writeAll(all);
+      // Without it you are back in what you have.
+      writeSave(game);
+      game = readSave(undefined, all);
+      again();
     },
     setCalm(next) {
       calm = next;
@@ -340,9 +356,7 @@ export function startPlay(box: HTMLElement): Play {
       writeSave(game);
       news = null;
       panel = true;
-      idle();
-      scene.own = carOf(game.car).look;
-      changed();
+      again();
     },
     resize(width, height) {
       size = [Math.max(1, width), Math.max(1, height)];

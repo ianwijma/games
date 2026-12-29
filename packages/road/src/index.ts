@@ -15,7 +15,17 @@ export {
   type Vehicle,
 } from "./course";
 export { createDrawer, type Drawer, type Eye, type Frame } from "./draw/drawer";
-export { type CarLook, DAY, DUSK, NIGHT, type RoadLook, TABLE } from "./draw/look";
+export {
+  type Body,
+  type CarLook,
+  DAY,
+  DESERT,
+  DUSK,
+  NIGHT,
+  type RoadLook,
+  SNOW,
+  TABLE,
+} from "./draw/look";
 export { createScene, type Scene } from "./draw/scene";
 export { type CameraLook, createShow, LOW, type Show } from "./draw/show";
 export {

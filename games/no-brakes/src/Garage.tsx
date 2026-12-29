@@ -1,57 +1,47 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Pictures, pictures, TALL, WIDE } from "./pictures";
 import type { Hud, Play } from "./play";
-import { CARS, type Car, carOf, STREETS, type Street, streetOf } from "./prizes";
+import { CARS, carOf, type Prize, STREETS, streetOf } from "./prizes";
 import { far } from "./words";
 
+const SHELVES = [
+  { what: "car", name: "Cars", list: CARS },
+  { what: "street", name: "Streets", list: STREETS },
+] as const;
+
 /** Your cars and streets, with pictures, and how far the others still are. */
-export function Garage({ play, hud }: { play: Pick<Play, "choose">; hud: Hud }) {
+export function Garage({
+  play,
+  hud,
+  switches = false,
+}: {
+  play: Pick<Play, "choose" | "giveAll">;
+  hud: Hud;
+  /** Only in a preview: somebody who tries the game can have everything at once. */
+  switches?: boolean;
+}) {
   const sheet = useRef<HTMLDialogElement>(null);
-  const [all, setAll] = useState<Pictures | null>(null);
+  const shelf = useRef<HTMLUListElement>(null);
+  const [what, setWhat] = useState<Prize["what"] | null>(null);
+  const [all, setAll] = useState<Partial<Record<Prize["what"], Pictures>>>({});
   const { game } = hud;
   const close = () => sheet.current?.close();
   const open = () => {
     sheet.current?.showModal();
-    // Twelve pictures take a moment, so the sheet is there first.
-    if (!all) {
-      setTimeout(() => {
-        try {
-          setAll(pictures());
-        } catch {
-          // Then there are only names.
-          setAll({ cars: {}, streets: {} });
-        }
-      }, 30);
-    }
+    setWhat("car");
   };
-  const shelf = (what: "car" | "street", list: readonly (Car | Street)[], own: string) => (
-    <ul>
-      {list.map(({ id, name, at }) => {
-        const yours = at <= game.metres;
-        const picture = all?.[what === "car" ? "cars" : "streets"][id];
-        return (
-          <li key={id}>
-            <button
-              type="button"
-              aria-pressed={own === id}
-              aria-disabled={!yours}
-              className={yours ? undefined : "locked"}
-              onClick={() => yours && play.choose(what, id)}
-            >
-              {picture ? (
-                <img src={picture} alt="" width={WIDE} height={TALL} />
-              ) : (
-                <span className="nb-blank" style={{ aspectRatio: `${WIDE} / ${TALL}` }} />
-              )}
-              <b>{name}</b>
-              {!yours && <span>In {far(at - game.metres)}</span>}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  useEffect(() => {
+    if (!what) return;
+    // What you have now may be far down.
+    const own = shelf.current?.querySelector("[aria-pressed=true]");
+    own?.scrollIntoView?.({ block: "center" });
+    // So many pictures take a moment, so the sheet is there first.
+    const soon = setTimeout(() => setAll((was) => ({ ...was, [what]: pictures(what) })), 30);
+    return () => clearTimeout(soon);
+  }, [what]);
+  const yours = ({ at }: { at: number }) => hud.all || at <= game.metres;
+  const own = { car: game.car, street: game.street };
   return (
     <>
       <button type="button" className="nb-own" aria-haspopup="dialog" onClick={open}>
@@ -67,19 +57,68 @@ export function Garage({ play, hud }: { play: Pick<Play, "choose">; hud: Hud }) 
         aria-labelledby="nb-garage-title"
         // A tap beside it closes it as well.
         onClick={(e) => e.target === e.currentTarget && close()}
+        onClose={() => setWhat(null)}
       >
         <div>
           <header>
             <h2 id="nb-garage-title">Garage</h2>
             <span>You drove {far(game.metres)}</span>
           </header>
-          <h3>Cars</h3>
-          {shelf("car", CARS, game.car)}
-          <h3>Streets</h3>
-          {shelf("street", STREETS, game.street)}
-          <button type="button" className="btn primary block" onClick={close}>
-            Done
-          </button>
+          {/* biome-ignore lint/a11y/useSemanticElements: these are two tabs and no form */}
+          <div className="nb-tabs" role="group" aria-label="What to change">
+            {SHELVES.map((s) => (
+              <button
+                key={s.what}
+                type="button"
+                aria-pressed={what === s.what}
+                onClick={() => setWhat(s.what)}
+              >
+                {s.name}{" "}
+                <small>
+                  {s.list.filter(yours).length} of {s.list.length}
+                </small>
+              </button>
+            ))}
+          </div>
+          <ul ref={shelf}>
+            {SHELVES.find((s) => s.what === what)?.list.map((it) => {
+              const picture = what && all[what]?.[it.id];
+              return (
+                <li key={it.id}>
+                  <button
+                    type="button"
+                    aria-pressed={what !== null && own[what] === it.id}
+                    aria-disabled={!yours(it)}
+                    className={yours(it) ? undefined : "locked"}
+                    onClick={() => what && yours(it) && play.choose(what, it.id)}
+                  >
+                    {picture ? (
+                      <img src={picture} alt="" width={WIDE} height={TALL} />
+                    ) : (
+                      <span className="nb-blank" style={{ aspectRatio: `${WIDE} / ${TALL}` }} />
+                    )}
+                    <b>{it.name}</b>
+                    {!yours(it) && <span>In {far(it.at - game.metres)}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <footer>
+            {switches && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={hud.all}
+                  onChange={(e) => play.giveAll(e.target.checked)}
+                />
+                Only in this preview: everything is yours
+              </label>
+            )}
+            <button type="button" className="btn primary block" onClick={close}>
+              Done
+            </button>
+          </footer>
         </div>
       </dialog>
     </>

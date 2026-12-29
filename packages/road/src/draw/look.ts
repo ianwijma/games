@@ -28,17 +28,25 @@ export interface RoadLook {
   /** The traffic. */
   cars: { paints: readonly Colour[]; glass: Colour; tyre: Colour; wheel?: Colour };
   /** What stands along the road. */
-  side: "none" | "plain" | "city" | "trees" | "table";
+  side: "none" | "plain" | "city" | "trees" | "table" | "desert" | "snow";
   walls?: readonly Colour[];
+  /** Flakes in the air. */
+  snows?: boolean;
   /** How round everything is: 1 is a toy, 0 a box. */
   round: number;
   /** Chunky pixels: how big, in CSS pixels, how many steps a colour has, and dark lines around things. */
   pixels?: { size: number; steps: number; line?: Colour };
 }
 
+/** The models of `cars.ts`, and those of `odd.ts`. */
+export type Body =
+  | ("wedge" | "taxi" | "bubble" | "pizza" | "pickup" | "beach" | "muscle" | "oldtimer" | "rally")
+  | ("buggy" | "borrowed" | "fire" | "hotrod" | "kart" | "tractor" | "racer" | "monster")
+  | ("ladybird" | "bathtub" | "cheese" | "sleigh" | "shark" | "toy" | "sofa" | "train" | "dice")
+  | ("ufo" | "cat" | "rocket");
 /** A car that you can drive. */
 export interface CarLook {
-  body: "wedge" | "taxi" | "pickup" | "oldtimer" | "buggy" | "racer" | "toy";
+  body: Body;
   paint: Colour;
   second: Colour;
   /** It gives a bit of light. */
@@ -116,6 +124,59 @@ export const DAY: RoadLook = {
   side: "trees",
   round: 0.4,
   pixels: { size: 3.6, steps: 14, line: "#26303c" },
+};
+
+/** Orange sand, flat mountains, cacti, and a dinosaur now and then. */
+export const DESERT: RoadLook = {
+  sky: {
+    ...{ high: "#2f9fc0", low: "#ffd7a1", bands: 8 },
+    sun: { colour: "#fff3c9", size: 0.075 },
+  },
+  fog: { colour: "#f3bd8c", far: 330 },
+  light: {
+    ...{ from: [0.45, 0.8, 0.35], sun: "#fff0d0", strength: 0.75 },
+    ...{ above: "#ffe9d2", below: "#a8664a", around: 0.52 },
+  },
+  road: {
+    ...{ asphalt: "#6b5a62", line: "#fff3d6", edge: "#ffd25a" },
+    ...{ ground: "#dd9557", stripe: "#d0854a" },
+  },
+  night: 0,
+  lamp: "#fff1c9",
+  cars: {
+    ...{ glass: "#2b2a3a", tyre: "#241d24", wheel: "#d9cdbd" },
+    paints: ["#f4efe4", "#2c8fb0", "#c8372d", "#4b9a63", "#6a4f9a", "#3b4252"],
+  },
+  side: "desert",
+  round: 0.3,
+  pixels: { size: 3.6, steps: 14, line: "#3a2028" },
+};
+
+/** Over the mountains in the snow, early in the morning: the lamps are still on. */
+export const SNOW: RoadLook = {
+  sky: {
+    ...{ high: "#5f8fcf", low: "#ffdcd6", bands: 8 },
+    sun: { colour: "#fff1dc", size: 0.05 },
+  },
+  fog: { colour: "#d5def0", far: 290 },
+  light: {
+    ...{ from: [0.5, 0.7, 0.3], sun: "#ffe3c8", strength: 0.42 },
+    ...{ above: "#cfdcff", below: "#7f90b8", around: 0.6 },
+  },
+  road: {
+    ...{ asphalt: "#4c5670", line: "#ffffff", edge: "#ff9d3b" },
+    ...{ ground: "#e6eefb", stripe: "#d3def2" },
+  },
+  night: 0.32,
+  lamp: "#ffcf86",
+  cars: {
+    ...{ glass: "#1f2838", tyre: "#1a1e2a", wheel: "#9fb0c8" },
+    paints: ["#d8372f", "#2566c4", "#f0b429", "#2f8f63", "#7a4bb0", "#343c50"],
+  },
+  side: "snow",
+  snows: true,
+  round: 0.3,
+  pixels: { size: 3.6, steps: 14, line: "#25304a" },
 };
 
 /** Toy cars on the wood of a table, with chips, dice and cards along the road. */

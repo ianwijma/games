@@ -2,12 +2,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Garage } from "./Garage";
 import { finish, newGame, type Trip } from "./game";
 import { newTally } from "./goals";
 import { Hands } from "./Hands";
 import { Meters } from "./Meters";
 import { Panel } from "./Panel";
 import type { Hud, Moment, Word } from "./play";
+import { CARS, STREETS } from "./prizes";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -17,7 +19,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const HOME: Trip = { street: "dusk", day: null };
 const hudOf = (more: Partial<Hud> = {}): Hud => ({
   ...{ mode: "idle", panel: true, trip: HOME, game: newGame(), news: null },
-  ...{ day: "2026-12-30", calm: false, ...more },
+  ...{ day: "2026-12-30", calm: false, all: false },
+  ...more,
 });
 let root: Root;
 let place: HTMLElement;
@@ -35,7 +38,7 @@ const button = (text: string) =>
   [...place.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
 
 describe("the panel", () => {
-  const play = { drive: vi.fn(), choose: vi.fn() };
+  const play = { drive: vi.fn(), choose: vi.fn(), giveAll: vi.fn() };
   beforeEach(() => vi.clearAllMocks());
   const show = (hud: Hud) => act(() => root.render(<Panel play={play} hud={hud} />));
   const goals = () => [...place.querySelectorAll(".nb-goals li")].map((li) => li.textContent);
@@ -44,7 +47,7 @@ describe("the panel", () => {
     show(hudOf());
     expect(place.querySelector("h1")?.textContent).toBe("No Brakes");
     expect(goals()).toHaveLength(3);
-    expect(place.querySelector(".nb-next")?.textContent).toContain("Taxi1.5 km to go");
+    expect(place.querySelector(".nb-next")?.textContent).toContain("Bubble750 m to go");
     act(() => button("Drive")?.click());
     act(() => button("Road of today")?.click());
     expect(play.drive.mock.calls).toEqual([["own"], ["today"]]);
@@ -63,10 +66,21 @@ describe("the panel", () => {
     // Two done on top, and then three that are open.
     expect(goals()).toHaveLength(5);
     expect(goals()[0]).toBe("Just miss a carDone! +500 m");
-    act(() => button("Take it")?.click());
+    const won = [...place.querySelectorAll(".nb-won")];
+    expect(won.map((w) => w.querySelector("b")?.textContent)).toEqual(["Bubble", "Taxi"]);
+    act(() => won[1]?.querySelector("button")?.click());
     expect(play.choose).toHaveBeenCalledWith("car", "taxi");
     act(() => button("Again")?.click());
     expect(play.drive).toHaveBeenCalledWith("own");
+  });
+
+  it("shows the two best of a lot of new things, and counts the rest", () => {
+    const game = newGame();
+    const news = finish(game, HOME, { ...newTally(), points: 9000, metres: 5000 }, "crash");
+    show(hudOf({ mode: "over", game, news }));
+    const won = [...place.querySelectorAll(".nb-won b")].map((b) => b.textContent);
+    expect(won).toEqual(["Farm pickup", "Beach day"]);
+    expect(place.textContent).toContain("And 3 more in your garage");
   });
 
   it("goes again on the road of today when you were there", () => {
@@ -77,6 +91,50 @@ describe("the panel", () => {
     act(() => button("Again")?.click());
     act(() => button("Your own road")?.click());
     expect(play.drive.mock.calls).toEqual([["today"], ["own"]]);
+  });
+});
+
+describe("the garage", () => {
+  const play = { choose: vi.fn(), giveAll: vi.fn() };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // jsdom has no dialogs yet.
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+  });
+  const show = (hud: Hud, switches = false) => {
+    act(() => root.render(<Garage play={play} hud={hud} switches={switches} />));
+    act(() => button("Change")?.click());
+  };
+  const things = () => [...place.querySelectorAll<HTMLButtonElement>(".nb-garage li button")];
+  const game = { ...newGame(), metres: 9000, car: "taxi" };
+
+  it("has a tab for cars and one for streets, and says how many are yours", () => {
+    show(hudOf({ game }));
+    expect(button("Cars")?.textContent).toBe(`Cars 6 of ${CARS.length}`);
+    expect(button("Streets")?.textContent).toBe(`Streets 2 of ${STREETS.length}`);
+    expect(things()).toHaveLength(CARS.length);
+    expect(things().filter((b) => b.getAttribute("aria-pressed") === "true")).toHaveLength(1);
+    act(() => button("Streets")?.click());
+    expect(things()).toHaveLength(STREETS.length);
+  });
+  it("gives only what you drove for", () => {
+    show(hudOf({ game }));
+    act(() => button("Rocket")?.click());
+    expect(play.choose).not.toHaveBeenCalled();
+    expect(button("Rocket")?.textContent).toBe("RocketIn 83 km");
+    act(() => button("Bubble")?.click());
+    expect(play.choose).toHaveBeenCalledWith("car", "bubble");
+    expect(place.querySelector("input")).toBe(null);
+  });
+  it("gives everything in a preview, when somebody asks for it", () => {
+    show(hudOf({ game }), true);
+    act(() => place.querySelector("input")?.click());
+    expect(play.giveAll).toHaveBeenCalledWith(true);
+    show(hudOf({ game, all: true }), true);
+    act(() => button("Rocket")?.click());
+    expect(play.choose).toHaveBeenCalledWith("car", "rocket");
   });
 });
 

@@ -45,6 +45,8 @@ export interface Wreck {
   push: number;
 }
 export interface Show {
+  /** No shaking, no stripes, no snow in the air and no pushes of the camera. */
+  readonly calm: boolean;
   eye: Eye;
   time: number;
   /** Metres that it slides on after the crash. */
@@ -58,7 +60,7 @@ export interface Show {
   policeV: number;
   /** The car sinks at the back when it gets a push. */
   squat: number;
-  /** Goes on in every picture. `calm`: no shaking, no stripes and no pushes of the camera. */
+  /** Goes on in every picture. */
   next(drive: Drive, told: readonly Told[], dt: number): void;
 }
 
@@ -90,6 +92,7 @@ export function createShow(look: CameraLook = LOW, options: { calm?: boolean } =
     }
   };
   const show: Show = {
+    calm,
     eye: { x: 0, y: look.up, z: look.back, down: (look.down * Math.PI) / 180, roll: 0, wide: 1.2 },
     ...{ time: 0, after: 0, wreck: null, bits: [], streaks: [], police: 1, policeX: 0, policeV: 0 },
     squat: 0,

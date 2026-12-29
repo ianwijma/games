@@ -433,7 +433,6 @@
   margin: auto;
   padding: 0;
   border: 0;
-  overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   pointer-events: auto;
@@ -441,25 +440,33 @@
 .nb-menu {
   width: min(400px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
+  overflow: auto;
 }
 .nb-garage {
   width: min(560px, calc(100% - 16px));
   max-height: calc(100dvh - 16px);
+  overflow: hidden;
 }
 .nb-menu::backdrop,
 .nb-garage::backdrop {
   background: rgb(10 6 20 / 0.65);
 }
-.nb-menu > div,
-.nb-garage > div {
+.nb-menu > div {
   display: grid;
   gap: 12px;
   padding: 18px;
 }
+/* The top and the button stay where they are, and what is between them scrolls. */
+.nb-garage > div {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 10px;
+  height: min(720px, calc(100dvh - 16px));
+  padding-top: 14px;
+}
 .nb-menu h2,
 .nb-menu p,
-.nb-garage h2,
-.nb-garage h3 {
+.nb-garage h2 {
   margin: 0;
 }
 .nb-menu ul {
@@ -473,14 +480,61 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
+  margin: 0 16px;
   color: var(--ink-soft);
+}
+.nb-tabs {
+  display: grid;
+  margin: 0 16px;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.09);
+}
+.nb-tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--ink-soft);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.nb-tabs button[aria-pressed="true"] {
+  color: var(--ink);
+  background: #fff8e8;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.nb-tabs small {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.nb-garage footer {
+  display: grid;
+  gap: 8px;
+  margin: 0 16px 14px;
+}
+.nb-garage footer label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.nb-garage footer input {
+  width: 22px;
+  height: 22px;
 }
 .nb-garage ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  align-content: start;
+  gap: 8px;
   margin: 0;
-  padding: 0;
+  padding: 2px 16px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 .nb-garage li button {

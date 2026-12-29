@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drives } from "./bot";
+import { KINDS } from "./course";
 import { type Drive, newDrive, STEP, step } from "./drive";
 import { lasts } from "./everybody";
 
@@ -60,5 +61,25 @@ describe("the traffic", () => {
       });
     }
     expect(longest).toBeLessThan(0.7);
+  });
+  it("is busy from the start, and nobody drives into somebody else", () => {
+    let [cars, looks] = [0, 0];
+    for (let seed = 1; seed <= 8; seed++) {
+      const drive = newDrive(seed);
+      run(drive, 60, () => {
+        drive.x = 1e4;
+        drive.vx = 0;
+        cars += drive.traffic.filter((v) => v.at > drive.u && v.at < drive.u + 120).length;
+        looks++;
+      });
+      for (const a of drive.traffic) {
+        for (const b of drive.traffic) {
+          if (a.id >= b.id || (a.to !== b.to && a.lane !== b.lane)) continue;
+          const room = Math.abs(a.at - b.at) - (KINDS[a.kind].long + KINDS[b.kind].long) / 2;
+          expect(room).toBeGreaterThan(3);
+        }
+      }
+    }
+    expect(cars / looks).toBeGreaterThan(8);
   });
 });

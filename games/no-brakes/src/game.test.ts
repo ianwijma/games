@@ -69,11 +69,25 @@ describe("the garage", () => {
     expect(new Set([...CARS, ...STREETS].map((x) => x.id)).size).toBe(PRIZES.length);
   });
   it("gives everything that you drove past, once", () => {
-    expect(between(0, 1499)).toEqual([]);
-    expect(between(1000, 4000).map((p) => p.it.id)).toEqual(["taxi", "pickup"]);
+    expect(between(0, 749)).toEqual([]);
+    expect(between(1000, 4000).map((p) => p.it.id)).toEqual(["taxi", "pizza", "pickup"]);
     expect(between(4000, 4000)).toEqual([]);
-    expect(nextAfter(4000)?.it.id).toBe("night");
+    expect(nextAfter(5500)?.it.id).toBe("night");
     expect(nextAfter(100_000)).toBe(null);
+  });
+  it("never lets you wait longer than a few good drives", () => {
+    const at = PRIZES.map((p) => p.it.at).filter((n) => n > 0);
+    const waits = at.map((n, k) => n - (at[k - 1] ?? 0));
+    expect(Math.max(...waits)).toBeLessThanOrEqual(8000);
+    // And a car that nobody can tell from another one is no prize.
+    expect(new Set(CARS.map((x) => x.name)).size).toBe(CARS.length);
+  });
+  it("takes nothing away from those who drove before there was so much", () => {
+    const had = { taxi: 1500, pickup: 4000, night: 8000, oldtimer: 13_000, buggy: 20_000 };
+    const later = { day: 30_000, racer: 42_000, toy: 56_000, table: 75_000, gold: 100_000 };
+    for (const [id, at] of Object.entries({ ...had, ...later })) {
+      expect([id, PRIZES.find((p) => p.it.id === id)?.it.at]).toEqual([id, at]);
+    }
   });
 });
 
@@ -96,7 +110,7 @@ describe("after a drive", () => {
     expect(news.goals).toEqual([0, 1]);
     // 600 and twice 500: enough for the taxi.
     expect(game.metres).toBe(1600);
-    expect(news.prizes.map((p) => p.it.id)).toEqual(["taxi"]);
+    expect(news.prizes.map((p) => p.it.id)).toEqual(["bubble", "taxi"]);
     expect(finish(game, HOME, tally({ metres: 600, misses: 1 }), "crash").goals).toEqual([]);
   });
 });
@@ -104,8 +118,8 @@ describe("after a drive", () => {
 describe("the road of today", () => {
   it("is the same all day and another one tomorrow, and comes to every street", () => {
     expect(roadOf("2026-12-30")).toEqual(roadOf("2026-12-30"));
-    const days = ["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"].map(roadOf);
-    expect(new Set(days.map((d) => d.seed)).size).toBe(4);
+    const days = STREETS.map((_, k) => roadOf(dayOf(new Date(2026, 11, 28 + k))));
+    expect(new Set(days.map((d) => d.seed)).size).toBe(STREETS.length);
     expect(new Set(days.map((d) => d.street))).toEqual(new Set(STREETS.map((s) => s.id)));
   });
   it("follows the clock on the wall", () => {
@@ -134,6 +148,12 @@ describe("what is kept", () => {
     const place = box();
     writeSave(game, place);
     expect(readSave(place)).toEqual(game);
+  });
+  it("has only what is yours, unless everything is", () => {
+    const place = box();
+    writeSave({ ...newGame(), metres: 2000, car: "rocket", street: "snow" }, place);
+    expect(readSave(place)).toMatchObject({ metres: 2000, car: "wedge", street: "dusk" });
+    expect(readSave(place, true)).toMatchObject({ metres: 2000, car: "rocket", street: "snow" });
   });
   it("is a new game when there is nothing or only nonsense", () => {
     for (const text of [undefined, "", "{", "[]", '{"version":99,"game":{}}', '{"version":1}']) {

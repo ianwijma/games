@@ -8,10 +8,11 @@ import { siteVersion } from "../../src/version";
 const [, , { slug, title, description }] = solo;
 export const metadata = { title, description, ...homeScreen(slug) };
 
+/** Taking every car and street without driving for it is only in `next dev` and in PR previews. */
 export default function NoBrakesPage() {
   return (
     <FeedbackProvider url={feedbackUrl} game={{ id: slug, title }} version={siteVersion}>
-      <NoBrakes />
+      <NoBrakes switches={process.env.NEXT_PUBLIC_TEST_TOOLS === "1"} />
     </FeedbackProvider>
   );
 }
