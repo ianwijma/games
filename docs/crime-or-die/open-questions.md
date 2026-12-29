@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 279. Design draft: [README.md](README.md).
+The next new question is number 280. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -346,6 +346,10 @@ About [the army](army.md). Built like this so that it can be played.
 - 275 GAME: What is different at [blackjack](casino.md#blackjack) from the game on the site (row 487)? **Proposed:** two decks, because then
   the house keeps nothing, and no bank to break. A clock of 20 seconds that only runs when somebody waits for you. A friend behind the
   dealer still sees the hidden card, and their cough lays it open on your table. Why: for the rest you wanted the same game.
+- 276 GAME: What is different at [fast poker](casino.md#fast-poker) from the game on the site (row 490)? **Proposed:** no evenings, only one
+  hand after the other. Ten guests of the casino, who play badly in a back room and well in a grand casino. With less money than a hand
+  costs you are all in. A % on the table turns on how often you win. Why: here you play for the quota, and with your own money. The owner
+  played it like this, and nothing has to change (row 491).
 - 277 GAME: What does the main button do beside a [big boat](ships.md#the-other-decks-feedback-330) (feedback 330)? **Proposed:** it takes
   the wheel at once, as with every other boat, and a second button lets you walk on deck. Why: most who come there want to sail it, and
   nothing changes for them.

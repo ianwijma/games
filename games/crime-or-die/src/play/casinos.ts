@@ -54,7 +54,7 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
   baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
   craps: (house, rng) => new BoardGame("craps", house, rng),
   race: (house, rng) => new BoardGame("race", house, rng),
-  poker: (house, rng) => new Poker(house, rng),
+  poker: (house, rng, shop) => new Poker(house, rng, levelOf(shop) ?? 0),
 };
 /** Metres to a stool from which somebody can sit down on it. A bit more than on their page: that can be ahead. */
 const REACH = 6;
