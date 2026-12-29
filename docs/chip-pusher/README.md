@@ -15,8 +15,8 @@ the working title: the owner still picks the name.
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Slot       | Goes from left to right and back by itself. Tap anywhere, press Drop or the space bar: that is the moment. Hold for a stream.                             |
 | Pins       | Five rows on a leaning board. From one place in the slot at most a third of the chips lands on the same spot.                                             |
-| Lamps      | 24, down both sides of the pins. A chip you win lights one, a chip through the lit lane three. All on: they run down, and a prize slides in.              |
-| Dispensers | A pack of cards on each side wall, with a slide. The prize is a card, or five chips when there are six cards on the table.                                |
+| Lamps      | 24, down both sides of the pins. A chip you win lights one, a chip through the lit lane three. All on: they run down, and a prize comes.                  |
+| Dispensers | Cards that stand up on each side wall, beside the table. One is thrown in and can land anywhere. With six cards on the table it is five chips.            |
 | Chips      | 1, 5, 25, 100 and 500. A chip you win is a chip you drop again, in the order you won them. New are only prizes, free chips and the first 25 of a jackpot. |
 | Front      | Yours.                                                                                                                                                    |
 | Side gaps  | To the jackpot on the brass plate.                                                                                                                        |

@@ -10,7 +10,7 @@ export interface Setup {
   pins: boolean;
   /** The slot goes to and fro by itself, and you choose the moment. Off: it follows your finger. */
   sweep: boolean;
-  /** Prizes slide in from the sides. Off: they fall from above. */
+  /** Prizes are thrown in from the sides. Off: they fall from above. */
   dispensers: boolean;
   /**
    * Lamps count what you win, and a prize comes when all of them are on. Off: the machine counts the
@@ -38,7 +38,7 @@ export const SWITCHES: readonly {
 }[] = [
   { key: "sweep", name: "The slot moves by itself" },
   { key: "pins", name: "Board with pins" },
-  { key: "dispensers", name: "Prizes slide in from the sides" },
+  { key: "dispensers", name: "Prizes come from the sides" },
   { key: "lamps", name: "Lamps count to the next prize" },
   { key: "lane", name: "Lit lane in the pins", needs: ["pins", "lamps"] },
 ];

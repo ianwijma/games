@@ -7,7 +7,6 @@ import { lanesOf, type Setup } from "./setup";
 const RAIL: Material = { kind: "wood", colour: "#94623a", dark: "#5c391f" };
 const DARK: Material = { kind: "wood", colour: "#7a4e2c", dark: "#442a17", along: "z" };
 const BRASS: Material = { kind: "metal", colour: "#e9b550", dark: "#a87619" };
-const STEEL: Material = { kind: "metal", colour: "#cfd3d6", dark: "#767d84" };
 const FELT: Material = { kind: "felt", colour: "#1f6b4a", dark: "#154a34" };
 const HOLE: Material = { kind: "plain", colour: "#1a1411" };
 const [ON, OFF]: [Colour, Colour] = ["#ffc93c", "#47300f"];
@@ -261,14 +260,20 @@ function tray(f: Facts): Part[] {
   ];
 }
 
-/** A pile on the side wall with a slide under it. The pile itself comes from the drawer. */
-function dispenser(f: Facts, { side, lip, slope }: Facts["dispensers"][number]): Part[] {
+/** How thick the pile in a dispenser is, with what holds it. */
+const THICK = 1.45;
+
+/**
+ * A stand on the side wall that holds a pile upright. All of it is beside the table, so it hides no chips.
+ * The pile itself comes from the drawer.
+ */
+function dispenser(f: Facts, { side, foot, slope }: Facts["dispensers"][number]): Part[] {
   const s = side === "right" ? 1 : -1;
-  const [x, y, z] = lip;
+  const [x, y, z] = foot;
   const { width, long } = f.card;
   const half = long / 2 + 0.12;
-  const turn: Turn = { at: lip, left: s * slope };
-  /** `out`: away from the middle of the table. All of it lies flat here, and goes down to the middle. */
+  const turn: Turn = { at: foot, left: s * slope };
+  /** All of it lies flat here. `out`: from its foot to its top. `up`: to the side that looks at the table. */
   const box = (
     out: readonly [number, number],
     up: readonly [number, number],
@@ -285,26 +290,27 @@ function dispenser(f: Facts, { side, lip, slope }: Facts["dispensers"][number]):
       turn,
     };
   };
-  const cheek = { ...RAIL, along: "x" } as const;
+  const post = [s * (f.halfWidth + 0.7), s * (f.halfWidth + RIM - 0.7)] as const;
   return [
-    // What it stands on.
+    // The post it stands on.
     {
-      from: [Math.min(s * f.halfWidth, s * (f.halfWidth + RIM)), 5, z - half],
-      to: [Math.max(s * f.halfWidth, s * (f.halfWidth + RIM)), y + 0.75, z + half],
-      round: 0.2,
+      from: [Math.min(...post), 5.5, z - 2.6],
+      to: [Math.max(...post), y - 0.5, z + 2.6],
+      round: 0.3,
       material: DARK,
     },
-    // The slide goes on under the pile.
-    box([-3.7, width + 0.2], [-0.3, -0.02], [-half, half], 0.1, STEEL),
-    box([-3.7, -1.2], [-0.3, 0.5], [-half - 0.3, -half], 0.1, STEEL),
-    box([-3.7, -1.2], [-0.3, 0.5], [half, half + 0.3], 0.1, STEEL),
-    box([-1.2, width + 0.7], [-1.4, 2.3], [-half - 0.6, -half], 0.28, cheek),
-    box([-1.2, width + 0.7], [-1.4, 2.3], [half, half + 0.6], 0.28, cheek),
-    box([width + 0.1, width + 0.7], [-1.2, 2.6], [-half, half], 0.28, { ...cheek, along: "z" }),
-    // The gate: only the lowest one fits under it.
-    box([-0.45, -0.1], [0.3, 1.5], [-half, half], 0.1, BRASS),
-    // It lights up on the side where you see it when something comes.
-    box([-0.7, width + 0.2], [2.05, 2.6], [half + 0.06, half + 0.54], 0.24, {
+    // The board behind it, the edge it stands on, and a side at both ends.
+    box([-0.4, width + 0.4], [-THICK - 0.4, -THICK], [-half - 0.4, half + 0.4], 0.18, {
+      ...RAIL,
+      along: "z",
+    }),
+    box([-0.4, -0.04], [-THICK - 0.4, 0.22], [-half - 0.4, half + 0.4], 0.14, BRASS),
+    box([-0.4, 0.4], [0.06, 0.22], [-half - 0.4, half + 0.4], 0.08, BRASS),
+    ...[-half - 0.4, half + 0.02].map((at) =>
+      box([-0.4, width * 0.8], [-THICK - 0.4, 0.22], [at, at + 0.38], 0.16, RAIL),
+    ),
+    // It lights up on the side that looks at you when something comes.
+    box([0.3, width * 0.74], [-THICK + 0.1, -0.12], [half + 0.2, half + 0.75], 0.27, {
       kind: "lamp",
       colour: ON,
       dark: OFF,
@@ -357,15 +363,12 @@ export function outline(f: Facts): Point[] {
     [out + 0.1, 6.5, f.wallEnd],
     [0, -3.4, board + 3],
   ];
-  for (const { lip, slope } of f.dispensers) {
-    // The outer corner of the pile.
-    const [x, y, z] = lip;
-    const long = f.card.width + 0.7;
-    points.push([
-      x + Math.sign(x) * long * Math.cos(slope),
-      y + long * Math.sin(slope) + 1.8,
-      z + 5,
-    ]);
+  for (const { foot, slope } of f.dispensers) {
+    // The outer corner at the top of the board behind the pile.
+    const [x, y, z] = foot;
+    const [long, thick] = [f.card.width + 0.4, THICK + 0.4];
+    const out = long * Math.cos(slope) + thick * Math.sin(slope);
+    points.push([x + Math.sign(x) * out, y + long * Math.sin(slope), z + 5]);
   }
   return points;
 }
