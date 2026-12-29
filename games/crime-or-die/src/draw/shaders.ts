@@ -961,6 +961,20 @@ void main() {
     colour = vec4(mix(c * (uTint + flares(true) * 0.55), uFogColour, fogAt()) * uDim, sheer());
     return;
   }
+  if (pattern == ${PATTERN.oil}) {
+    if (vLight.y < 0.5) discard;
+    vec2 q = (vAt.xy / vAt.z * 2.0 - 1.0) * ${PUFF_ROOM.toFixed(2)};
+    float own = vLook.b * 211.0;
+    float n = drift(vAt.xy / 1.9 + own + uTime * 0.06, 73) * 0.6 + drift(vAt.xy / 0.8 + own, 74) * 0.4;
+    float d = length(q) + (n - 0.5) * 0.5;
+    if (d > 0.94) discard;
+    // Nearly black, and here and there the colours of a thin film, in steps like the rest of the picture.
+    float film = fract(n * 2.6 + d * 1.7 + uTime * 0.02);
+    c = vec3(0.045, 0.040, 0.065);
+    if (d > 0.35 && film < 0.24) c += film < 0.08 ? vec3(0.10, 0.03, 0.13) : film < 0.16 ? vec3(0.02, 0.10, 0.13) : vec3(0.12, 0.09, 0.03);
+    colour = vec4(finish(c * (uTint + flares(true) * 0.4)), sheer());
+    return;
+  }
   float grain = hash(ivec2(floor(vAt.xy * 4.0)), 31);
   c *= vLight.x * 0.86 * (0.95 + 0.1 * mix(0.5, grain, seen(0.25)));
   vec3 glow = vec3(0.0);
@@ -1025,7 +1039,7 @@ void main() {
   float z = uCap * p.z / (uCap + p.z);
   gl_Position = lift(p.xy + uSun * z, iBase - uGround + 0.02);
   // Fire and smoke have no shadow: it would be a square one.
-  if (drowns() || int(iLook.a + 0.5) == ${PATTERN.blaze}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (drowns() || int(iLook.a + 0.5) >= ${PATTERN.blaze}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`;
 
 export const SPRITE_VERTEX = `${COMMON}

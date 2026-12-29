@@ -29,6 +29,8 @@ export const PATTERN = {
   stars: 12,
   /** A puff of fire or smoke with a rough edge. Its colour says how hot it is instead: see `blast.ts`. */
   blaze: 13,
+  /** Oil on water, with a rough edge and a thin shine of colours. Its colour says nothing, but blue is another number for each. */
+  oil: 14,
 } as const;
 /** On top of a pattern: whatever is below the water of the sea fades away in it. */
 export const DROWNS = 64;

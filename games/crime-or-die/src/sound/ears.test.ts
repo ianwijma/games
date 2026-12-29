@@ -11,7 +11,7 @@ import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { SkyNow } from "./around";
 import { Dial } from "./dial";
 import { Ears } from "./ears";
-import { Hums } from "./hums";
+import { abandons, Hums } from "./hums";
 import type { Hear, Keeps, Speaker } from "./mixer";
 import { STATIONS } from "./songs";
 
@@ -398,5 +398,34 @@ describe("what goes on", () => {
     at(0).mess.fires.clear();
     run(0.2);
     expect(tin(0).loud("burning")).toBe(0);
+  });
+
+  test("oil that burns on the sea crackles too, from its edge", () => {
+    const { x, y } = at(0).hero;
+    const patch = { id: 1, stamp: 0, x: x + 14, y, wide: 9, old: 60, lit: 5, burns: 60, by: null };
+    // Of the town that runs it, so their page hears of it as well.
+    room.live.town.spills.oil.all.push(patch);
+    run(0.6);
+    expect(tin(0).loud("burning")).toBeGreaterThan(0.3);
+    patch.lit = 60;
+    run(12);
+    expect(tin(0).loud("burning")).toBe(0);
+  });
+
+  test("a ship that burns sounds the alarm of ships: seven short ones and a long one", () => {
+    const blasts: number[] = [];
+    let on = 0;
+    for (let t = 0; t < 9.9; t += 0.01) {
+      if (abandons(t)) on += 0.01;
+      else if (on > 0) {
+        blasts.push(on);
+        on = 0;
+      }
+    }
+    expect(blasts.map((b) => (b < 1 ? "short" : "long"))).toEqual([
+      ...Array.from({ length: 7 }, () => "short"),
+      "long",
+    ]);
+    expect(abandons(-1)).toBe(false);
   });
 });

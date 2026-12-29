@@ -18,6 +18,7 @@ import {
   type Running,
   TICK,
 } from "./jobs";
+import { isDoomed } from "./shipwreck";
 import { crosses, leastOf } from "./stage";
 import { carOf, type Guest, type Loose, type Town } from "./town";
 import { BOX, HELM, HOUSE, LADDER, SHIP, STEERS, type Vessel } from "./vessel";
@@ -284,6 +285,11 @@ export class Hijack implements Running {
 
   tick() {
     const { town, jobs, minds, posted, ship } = this;
+    if (ship.car.damage >= 100) {
+      // It is lost, with all that was still on it. What they brought before counts (row 486).
+      this.lost = this.total - this.brought;
+      return;
+    }
     for (const p of posted) p.guard.post = this.at(p.a, p.b);
     const guards = posted.map((p) => p.guard);
     if (minds.calm && guards.some((g) => guards.some((o) => g.finds(o, this.clear)))) {
@@ -441,6 +447,7 @@ export class Hijack implements Running {
   private stepOf(who: Guest): JobStep {
     const { ship, opened, quay, driver } = this;
     const { hero } = who;
+    if (isDoomed(ship.car as Loose)) return "jump";
     if (!this.isOn(who)) {
       const car = carOf(hero);
       const swims = hero.swims && between(hero, ship.car) < 80;

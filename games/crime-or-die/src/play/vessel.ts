@@ -140,6 +140,8 @@ const planned = ({ x, y, dir }: Pose, px: number, py: number): [number, number] 
   const [c, s, ex, ey] = [Math.cos(dir), Math.sin(dir), px - x, py - y];
   return [ex * c + ey * s, ey * c - ex * s];
 };
+/** Where whoever steers it stands, on the map. */
+export const helmOf = (ship: Pose): [number, number] => mapped(ship, HELM.a, HELM.b);
 /** Somebody or something on its deck: it goes where the ship goes, and turns with it. */
 export interface Rider {
   x: number;
@@ -167,6 +169,8 @@ export class Vessel implements Floating {
   readonly stacks: Stack[];
   /** What stops people and bullets on its deck. The same boxes all the time, moved along with the ship. */
   readonly walls: Wall[] = [];
+  /** The same without its railing. */
+  readonly inner: readonly Wall[];
   readonly deck: Ramp;
   private readonly slabs: Slab[];
   /** Where it was when somebody last asked it to carry them. */
@@ -180,6 +184,7 @@ export class Vessel implements Floating {
     for (const { long, wide } of this.slabs) {
       this.walls.push({ x: 0, y: 0, dir: 0, long, wide, ...STILL, h: SHIP.deck });
     }
+    this.inner = this.walls.slice(0, -RAILS.length);
     const [a0, a1, z, half] = [-SHIP.long / 2, SHIP.long / 2, SHIP.deck, SHIP.wide / 2];
     this.deck = { x: 0, y: 0, dx: 1, dy: 0, a0, a1, z0: z, z1: z, half };
     this.was = { x: car.x, y: car.y, dir: car.dir };

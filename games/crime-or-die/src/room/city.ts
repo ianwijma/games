@@ -91,6 +91,7 @@ import {
   type NearBody,
   type NearCar,
   type NearCrane,
+  type NearOil,
   type NearRaft,
   type NearWalker,
   type PlayerLook,
@@ -115,11 +116,11 @@ const SHIPS = 260;
 /** How often something new comes with its looks, and after how many seconds again. */
 const [TELL, AGAIN] = [3, 3];
 /** The most of each that come with their looks in one message. */
-const LOOKS = { cars: 10, bodies: 14, walkers: 20, rafts: 3 };
+const LOOKS = { cars: 10, bodies: 14, walkers: 20, rafts: 3, oil: 12 };
 /** Metres in which they hear of parts of piers that float, the most of them, and in every how many messages. */
 const [ADRIFT, MOST_ADRIFT, SLOWLY] = [260, 12, 4] as const;
 /** From here on down their numbers are among those of everything else that has looks. */
-const RAFTED = -100_000;
+const [RAFTED, OILED] = [-100_000, -200_000] as const;
 /** Metres from a player to what they can say they did something to. */
 const REACH = 110;
 /** Seconds before somebody whose page does not play any more has left the table. */
@@ -1203,6 +1204,13 @@ export class LiveCity {
       case "pull":
         this.find(v, r[1]);
         return;
+      case "unbox": {
+        const box = this.find(v, r[1]);
+        const boat = hero.car ?? hero.rides;
+        const near = box && boat && Math.hypot(box.x - boat.x, box.y - boat.y) < boat.long + 20;
+        if (near) town.unboxes(v, box);
+        return;
+      }
       case "shove": {
         const target = this.find(v, r[1]);
         if (target && !town.driverOf(target)) town.shove(target, r[2], r[3], v);
@@ -1582,6 +1590,12 @@ export class LiveCity {
       ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),
     ].map((c, i) => this.carFor(v, c, looks("cars", i, -c.id)));
     const rafts = this.raftsFor(v, x, y, looks);
+    // Every patch counts on by itself on their page, so only what is new about it has to go there.
+    const oil: NearOil[] = [];
+    for (const p of town.spills.oil.all) {
+      if (Math.hypot(p.x - x, p.y - y) > ADRIFT) continue;
+      if (looks("oil", oil.length, OILED - p.stamp)) oil.push(p);
+    }
     if (v.told.size > 600) {
       for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
     }
@@ -1627,6 +1641,7 @@ export class LiveCity {
       cars,
       trailers: closest(town.trailers, MORE_CARS + 12, 20),
       rafts,
+      oil,
       fires: trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water })),
       jets: [...this.jets, ...flow.brigade.jets].filter((j) => inside(j, 20)),
       cranes: [...this.guests.values()].flatMap(({ rig }): NearCrane[] => {

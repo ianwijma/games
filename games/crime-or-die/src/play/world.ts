@@ -89,7 +89,7 @@ import { isStanding, trainAt } from "./tracks";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
 import { BOOST, gripOf, Tank, WILD } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import { type Floating, HELM, isShip, lookoutOf, SHIP } from "./vessel";
+import { type Floating, HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 
 export { keyOf, type ParkedLook } from "./nearby";
@@ -433,7 +433,10 @@ export class World extends Indoors implements Guest {
   blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0) {
     const { hero } = this;
     const own = car !== null && carOf(hero) === car;
-    if (own) Object.assign(hero, { car: null, rides: null, x: car.x + 1.5, y: car.y + 1.5 });
+    if (own) {
+      const [ax, ay] = isShip(car) ? helmOf(car) : [car.x + 1.5, car.y + 1.5];
+      Object.assign(hero, { car: null, rides: null, x: ax, y: ay });
+    }
     if (carOf(hero) || this.shop !== shop || this.aboard || this.safe) return;
     const [dx, dy] = [hero.x - x, hero.y - y];
     const far = Math.hypot(dx, dy) || 1;
@@ -699,6 +702,13 @@ export class World extends Indoors implements Guest {
       if (walks && shells.holds(hero.x, hero.y, hero.h, this.shop, whose)) {
         this.mess.ignite(hero, 2.5);
         this.hurt(POOL_HURTS * STEP, "fire");
+      }
+      const inBoat = carOf(hero) !== null;
+      // Oil that burns hurts everybody, whoever lit it (row 485).
+      const heat = this.away || hero.z > 1 ? 0 : this.town.spills.heat(hero, inBoat);
+      if (heat > 0) {
+        if (!inBoat && !hero.swims) this.mess.ignite(hero, 2.5);
+        this.hurt(heat * STEP, "fire");
       }
     } else if (!this.arrested) hero.down = Math.max(hero.down, 0.5);
     // Everybody else left. Who just came in does not know yet who is here.
@@ -1409,7 +1419,7 @@ export class World extends Indoors implements Guest {
   use(): boolean {
     if (this.held) return false;
     if (this.getUpFromTable() || this.usesWaterDoor() || this.climbAboard()) return true;
-    if (this.jumpsOver()) return true;
+    if (this.pullsOpen() || this.jumpsOver()) return true;
     if (this.leave() || this.pickUp()) return true;
     // Down again goes with another key.
     if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
@@ -1810,6 +1820,15 @@ export class World extends Indoors implements Guest {
     Object.assign(this.hero, at, still, { h: SHIP.deck });
     this.was = { ...at };
     return true;
+  }
+  /** The container of a lost ship that floats beside their boat, when they can pull it open. */
+  floating(): Loose | null {
+    return this.held || this.away ? null : this.town.spills.beside(this);
+  }
+  pullsOpen(): boolean {
+    const box = this.floating();
+    if (box) this.town.unboxes(this, box);
+    return box !== null;
   }
 
   /** A pool of blood under them when they lie there. Water puts out who burns. */

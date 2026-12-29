@@ -79,6 +79,10 @@ export function actionsOf(world: World): Action[] {
     const own = { label: "Climb on board", short: "Climb up", key: "use" } as const;
     all.push({ place: "transit", sign: "ladder", ...own, act: () => world.climbAboard() });
   }
+  if (world.floating()) {
+    const own = { label: "Pull the container open", short: "Open it", key: "use" } as const;
+    all.push({ place: "pick up", sign: "sack", ...own, act: () => world.pullsOpen() });
+  }
   const over = world.alongside();
   if (over) {
     const says = { label: `Jump over to the ${over.label}`, short: "Jump over" };

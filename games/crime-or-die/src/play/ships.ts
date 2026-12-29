@@ -6,6 +6,7 @@
 import { HANDS_OFF, type Steering, turnTo } from "../drive/car";
 import { colourOf, vehicleOf } from "../drive/vehicles";
 import type { Course, Rounder } from "../traffic/rounds";
+import { isBroken } from "./shipwreck";
 import type { Loose, Town } from "./town";
 import { isShip, type Rider, SHIP, Vessel } from "./vessel";
 
@@ -77,12 +78,22 @@ export class Ships {
   /** Before anybody moves: every ship that is there, with its deck and its walls where it is now. */
   begin() {
     const { town, vessels } = this;
-    for (const car of vessels.keys()) if (!town.loose.includes(car)) vessels.delete(car);
+    for (const [car, v] of vessels) {
+      // In two parts it carries nobody any more, and the blood on it goes down with it.
+      if (isBroken(car)) {
+        const { stains } = town.mess;
+        const left = stains.filter((o) => !onDeck(o.h) || !v.holds(o.x, o.y, 1));
+        stains.splice(0, stains.length, ...left);
+      }
+      if (isBroken(car) || !town.loose.includes(car)) vessels.delete(car);
+    }
     for (const car of town.loose) {
-      if (isShip(car) && !vessels.has(car)) vessels.set(car, new Vessel(car));
+      if (isShip(car) && !vessels.has(car) && !isBroken(car)) vessels.set(car, new Vessel(car));
     }
     for (const v of vessels.values()) v.follow();
-    town.stands.floating = vessels.size > 0 ? this.all.flatMap((v) => v.walls) : [];
+    // Off a ship that burns they can jump anywhere: its railing is the first thing that goes.
+    const wallsOf = (v: Vessel) => (town.spills.burnsFor(v.car as Loose) < 0 ? v.walls : v.inner);
+    town.stands.floating = vessels.size > 0 ? this.all.flatMap(wallsOf) : [];
   }
 
   // --- Only on the device of the owner ---
@@ -164,7 +175,7 @@ export class Ships {
       const far = town.closest(car.x, car.y)?.far ?? Number.POSITIVE_INFINITY;
       if (isThere && (far < SLEEPS || town.driverOf(car) || town.jobs.keeps(car))) continue;
       // Nobody has to see how one that sank is on its round again.
-      if (!isThere && !isShip(car) && far < SLEEPS) continue;
+      if (!isThere && (!isShip(car) || isBroken(car)) && far < SLEEPS) continue;
       if (isThere) town.remove(car);
       woken.delete(car);
       sails.delete(car);

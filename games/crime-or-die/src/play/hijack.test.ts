@@ -6,6 +6,7 @@ import { HANDS_OFF, STEP, type Steering, speedOf } from "../drive/car";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
 import type { JobSight } from "./jobs";
+import { JUMPS } from "./shipwreck";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { HELM, leftOf, SHIP, stacksOf, type Vessel } from "./vessel";
@@ -251,6 +252,28 @@ describe("the end", () => {
     // And the ship is still theirs to steer.
     expect(t.a.hero.car).toBe(t.ship.car);
     expect(speedOf(t.ship.car)).toBeLessThan(2);
+  });
+
+  test("a ship that explodes ends it, and what they brought before still counts (row 486)", () => {
+    const t = steers();
+    const [, x, y] = t.mark("drop") ?? ["", 0, 0];
+    const car = t.ship.car as Loose;
+    Object.assign(car, { x, y, vx: 0, vy: 0 });
+    t.run(0.9);
+    const brought = t.jobs.now?.brought ?? 0;
+    expect(brought).toBeGreaterThan(0);
+    expect(brought).toBeLessThan(8);
+    // It lies with holes in it in oil that burns. Off the quay, or they would go on.
+    Object.assign(car, { x: x - 60, y, damage: 60 });
+    t.town.spills.oil.spill(car.x, car.y, 9, { lit: 0 });
+    t.run(0.2);
+    expect(t.sight().step).toBe("jump");
+    const more = t.jobs.now?.brought ?? 0;
+    t.run(JUMPS + 1);
+    expect(car.damage).toBe(100);
+    expect(t.jobs.now).toMatchObject({ phase: "over", brought: more, lost: 8 - more });
+    expect(t.jobs.now?.each ?? 0).toBeGreaterThan(0);
+    expect(t.guards()).toHaveLength(0);
   });
 
   test("when everybody leaves the ship behind, that was it", () => {

@@ -23,6 +23,7 @@ import { DOES, type Does, type JobSight } from "../play/jobs";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
+import type { Patch } from "../play/oil";
 import { PATROL } from "../play/patrol";
 import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Raft } from "../play/rafts";
@@ -69,6 +70,7 @@ import {
   type NearBody,
   type NearCar,
   type NearCrane,
+  type NearOil,
   type NearRaft,
   type NearWalker,
   type Pose,
@@ -108,6 +110,10 @@ const PUSH = 0.1;
 const FALLS = 2.2;
 /** How many messages in a row say that something is not on their hook, before that is true. 15 a second. */
 const DOUBTS = 30;
+/** Seconds without a word about a patch of oil, and then it is not there any more. They hear of each every three. */
+const FORGETS_OIL = 9;
+/** How far down a wreck is that somebody only comes across later: see `Loose.sunk`. */
+const LATE = 0.15;
 /** Metres round the screen where traffic lights are known. */
 const LIGHTS = 90;
 
@@ -506,6 +512,7 @@ export class Mirror extends Town {
       this.byId.set(near.car, own);
     }
     this.adrift(near.rafts);
+    this.slicks(near.oil);
     for (const c of near.cars) this.car(t, c);
     this.lifted(t, near);
     this.hangers(near.trailers);
@@ -769,6 +776,8 @@ export class Mirror extends Town {
           f.own = this.shownAt;
         }
         if (c.look.trailer) hang(car, c.look.trailer, c.trailer?.dir ?? c.dir);
+        // It exploded before they came here.
+        if (c.damage > 99 && isBoat(car)) car.sunk = LATE;
         this.cars.set(car, f);
       }
       car.aboard = [];
@@ -1416,6 +1425,27 @@ export class Mirror extends Town {
   }
   /** A wreck that goes down does that here as well, all of them in `step`. When it is gone the owner's device says. */
   protected override goesUnder() {}
+  /** What is in it the owner's device says. */
+  override unboxes(_by: Guest, box: Loose) {
+    if (this.once(`box:${this.refTo(box)}`)) this.send(["unbox", this.refTo(box)]);
+  }
+  /** When this page heard of each patch of oil last. */
+  private readonly oiled = new WeakMap<Patch, number>();
+  /** Oil on the sea. It gets wider and burns on here by itself, but the owner's device says where it lies and what burns. */
+  private slicks(news: readonly NearOil[]) {
+    const { oil } = this.spills;
+    for (const { id, ...own } of news) {
+      const old = oil.all.find((p) => p.id === id);
+      const patch: Patch = old ?? { id, stamp: 0, by: null, ...own };
+      // Nothing jumps because a message was a bit late.
+      const lit = own.lit < 0 ? own.lit : Math.max(patch.lit, own.lit);
+      if (old) Object.assign(old, { ...own, lit, old: Math.max(old.old, own.old) });
+      else oil.all.push(patch);
+      this.oiled.set(patch, this.now);
+    }
+    const heard = (p: Patch) => this.now - (this.oiled.get(p) ?? 0) < FORGETS_OIL;
+    if (!oil.all.every(heard)) oil.all.splice(0, oil.all.length, ...oil.all.filter(heard));
+  }
   /** Where the owner's device has each part of a pier that floats. */
   private readonly floats = new Map<Raft, NearRaft>();
   /** News about those that are close. A device that took over counts from the start again, so what was here before is made again. */
@@ -1740,6 +1770,7 @@ export class Mirror extends Town {
     }
     this.shells.step(false);
     this.floatOn();
+    this.spills.oil.step(STEP, false);
     for (const c of this.loose) if (isSinking(c)) sinks(c);
     this.ships.drags();
     this.dirty();

@@ -135,6 +135,7 @@ import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
 import { isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
+import { bobs, Spills } from "./spills";
 import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
@@ -470,7 +471,7 @@ const CRUSHES = 2.5;
 const BIG = 6.9;
 
 /** How far an explosion reaches, in metres, and what it pays. */
-interface Bang {
+export interface Bang {
   /** Within this it all explodes too, one after the other. */
   wrecks: number;
   /** Within this it all flies away. */
@@ -563,6 +564,8 @@ export class Town {
   readonly ships = new Ships(this);
   /** Parts of piers that float around. */
   readonly rafts = new Rafts();
+  /** The oil of a container ship, and how one is lost. */
+  readonly spills = new Spills(this);
   /** Loose cars by what they were before. */
   readonly known = new Map<string, Loose>();
   private made = 0;
@@ -1609,6 +1612,7 @@ export class Town {
   begin() {
     this.now += STEP;
     this.waves();
+    this.spills.begin();
     this.ships.begin();
     const decks = this.ships.all.map((v) => v.deck);
     const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
@@ -1635,6 +1639,7 @@ export class Town {
     this.supplies.step();
     this.shells.step(true);
     this.goesAdrift();
+    this.spills.step();
     this.fall();
     this.spread.step(STEP);
     this.paysOut();
@@ -2354,7 +2359,7 @@ export class Town {
 
   /** What stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
   private sturdy: readonly Spot[] | null = null;
-  private isSturdy(p: Plank): boolean {
+  isSturdy(p: Plank): boolean {
     this.sturdy ??= [
       ...this.waterDoors,
       ...this.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : [])),
@@ -2568,6 +2573,11 @@ export class Town {
   /** The flame of a flamethrower ends there, in a shop or in one that is open to the street. */
   kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
     this.spread.light(x, y, h, shop, 1.1, 0.4, by);
+    if (shop === 0) this.spills.oil.light(x, y, 1.1, by);
+  }
+  /** They pull a container open that floats beside their boat. */
+  unboxes(by: Guest, box: Loose) {
+    this.spills.opens(by, box);
   }
   /** Whether these two are in the same place there: a shop that somebody drove into belongs to the street. */
   together(a: number, b: number, x: number, y: number): boolean {
@@ -3000,9 +3010,13 @@ export class Town {
       this.remove(car);
       return;
     }
+    if (bobs(car)) {
+      this.drifts(car);
+      return;
+    }
     if (isBoat(car)) {
       // A wreck explodes first, and then it goes under.
-      if (isSinking(car) && !isShip(car)) this.goesUnder(car);
+      if (isSinking(car)) this.goesUnder(car);
       if (isShip(car) ? speedOf(car) > 0.05 || Math.abs(car.spin) > 0.02 : isGliding(car)) {
         this.sails(car, HANDS_OFF);
       } else if (isShip(car)) [car.vx, car.vy, car.spin] = [0, 0, 0];
@@ -3273,14 +3287,16 @@ export class Town {
   // --- Fire and water ---
 
   private burn(car: Loose) {
-    // Steel does not burn.
+    // Steel does not burn. And a ship only burns when its oil does: see `spills.ts`.
     if (Machines.isBox(car)) car.damage = 0;
+    if (isShip(car)) return;
     if (car.damage < 85) return;
     if (car.fuse === Infinity) {
       car.fuse = car.damage >= 100 ? 2.5 : 6;
       this.flee(car);
     }
     if (car.fuse < -1) return;
+    if (isBoat(car)) this.spills.oil.light(car.x, car.y, car.long / 2, car.by);
     // In a shop it does not burn alone.
     this.spread.light(car.x, car.y, car.h, 0, car.long / 2 + 0.7, 0.2 * STEP, car.by);
     car.fuse -= STEP;
@@ -3421,9 +3437,14 @@ export class Town {
         if (boxesOf(b).some((o) => inBox(o, x, y, near))) this.derail(b, by);
       } else if (away(b.x, b.y)[2] < pushes && b.vehicle) this.outOfTraffic(b);
     }
+    if (Math.abs(h) < SHIP.deck + 3) this.spills.oil.light(x, y, Math.max(1.5, wrecks), by);
     for (const c of this.loose) {
-      // A ship of a hundred metres does not mind.
-      if (c === car || isShip(c)) continue;
+      if (c === car) continue;
+      // A ship of a hundred metres does not move because of that, but it does get a hole.
+      if (isShip(c)) {
+        this.spills.hit(c, x, y, bang, by);
+        continue;
+      }
       const [nx, ny, middle] = away(c.x, c.y);
       // Of something long the end can be close by.
       const far = Math.max(0, middle - Math.max(0, c.long / 2 - 2.5));

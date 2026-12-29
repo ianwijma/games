@@ -130,6 +130,7 @@ import {
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
+import { drawOil, drawOilFire, oilLight } from "./spill";
 import { drawSprites } from "./sprites";
 import { trailTiles } from "./trails";
 import { lineColour, trackMesh, transitGlows, transitSolids } from "./transit";
@@ -1018,7 +1019,8 @@ export class CityView {
     if (play && floor >= 0) {
       const blasts = flaresOf(play.effects, play.now, calm, sky.dark);
       const fires = firelight(play.town.flames, play.now, calm, sky.dark, camera);
-      flares = [...blasts, ...fires].filter(onScreen).slice(0, MOST_FLARES);
+      const seas = oilLight(play.town.spills, play.now, calm, sky.dark, camera);
+      flares = [...blasts, ...fires, ...seas].filter(onScreen).slice(0, MOST_FLARES);
     }
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
@@ -1975,8 +1977,10 @@ export class CityView {
         const passed = Math.min(0.1, Math.max(0, this.moment - this.sprayed));
         this.sprayed = this.moment;
         if (passed > 0) this.spray.draw(alive.solids, this.play.town, camera, passed);
-        const { ground, rafts } = this.play.town;
+        const { ground, rafts, spills } = this.play.town;
         const { torn } = ground;
+        drawOil(alive, spills, view);
+        drawOilFire(alive, spills, view, this.moment);
         if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment, rafts.floated);
         drawRafts(alive, rafts, view);
       }

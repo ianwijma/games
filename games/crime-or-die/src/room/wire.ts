@@ -21,6 +21,7 @@ import type { HoseLine } from "../play/hoses";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
+import type { Patch } from "../play/oil";
 import type { RaceSight } from "../play/races";
 import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -225,6 +226,8 @@ export type Report =
   | ["bag", x: number, y: number, lost: boolean]
   | ["grab", number]
   | ["mend", string]
+  /** They pull this container open, that floats beside their boat. */
+  | ["unbox", string]
   | ["look", top: Rgb | null, hair: Rgb | null, legs: Rgb | null]
   | ["help" | "rob", string]
   | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
@@ -441,6 +444,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
     ...[at, at, speed, speed],
   ],
   mend: [text],
+  unbox: [text],
   look: [paint, paint, paint],
   help: [(v) => word(v, 80)],
   punch: [handle, part, speed, speed, flag],
@@ -697,6 +701,8 @@ export interface NearRaft {
   /** What it is made of, only told when that is new: another stamp for everything it ever was, and the names of its pieces. */
   look: { stamp: number; keys: string[] } | null;
 }
+/** Oil on the sea: see `play/oil.ts`. It only comes when something about it is new, and again every few seconds. */
+export type NearOil = Pick<Patch, "id" | "x" | "y" | "wide" | "old" | "lit" | "burns">;
 /** A crane that somebody works by hand. */
 export interface NearCrane {
   key: string;
@@ -739,6 +745,7 @@ export interface Near {
   trailers: NearTrailer[];
   /** They go so slowly that not every message says where they are. Null: this one does not. */
   rafts: NearRaft[] | null;
+  oil: NearOil[];
   /** Trees that burn, and water on its way. */
   fires: { x: number; y: number; h: number; left: number; water: number }[];
   jets: { x: number; y: number; tx: number; ty: number }[];
@@ -786,6 +793,7 @@ export interface Packed {
   bodies: number;
   walkers: number;
   rafts: number;
+  oil: number;
 }
 /** The pieces of a raft by the pier they come from: which rows and columns of that, one bit for each. */
 function packPlanks(w: Writer, keys: readonly string[]) {
@@ -902,7 +910,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     return n;
   };
   // Whoever stands on one falls in the water without it, so they come first.
-  w.u8(near.rafts ? 1 : 0);
+  w.u8((near.rafts ? 1 : 0) | (near.oil.length > 0 ? 2 : 0));
   const rafts = !near.rafts
     ? 0
     : list(near.rafts, most * 0.3, (o) => {
@@ -915,6 +923,18 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
         w.i16(o.spin * 1e4);
         if (o.look) packPlanks(w, o.look.keys);
       });
+  const oil =
+    near.oil.length === 0
+      ? 0
+      : list(near.oil, most * 0.37, (o) => {
+          w.u16(o.id);
+          spot(o.x, o.y);
+          w.u8(o.wide * 10);
+          w.u8(o.old * 10);
+          // 0 does not burn yet.
+          w.u16(o.lit < 0 ? 0 : 1 + Math.round(o.lit * 10));
+          w.u16(Math.round(o.burns * 10));
+        });
   const cars = list(near.cars, most * 0.45, (c) => {
     const still = c.vx === 0 && c.vy === 0 && c.spin === 0;
     w.u16(c.id);
@@ -1087,7 +1107,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     }
     if (p.look) folkLook(w, p.look.look, p.look.hangs);
   });
-  return { text: w.text(), cars, bodies, walkers, rafts };
+  return { text: w.text(), cars, bodies, walkers, rafts, oil };
 }
 /** Whether a count that starts again at 0 after 255 is newer than another one. */
 export const isNewer = (a: number, b: number): boolean => {
@@ -1194,7 +1214,16 @@ export function readNear(text: string): Near {
     const look = stamp > 0 ? { stamp, keys: readPlanks(r) } : null;
     return { id, x: rx, y: ry, dir, vx, vy, spin, look };
   };
-  const rafts = r.u8() === 1 ? list(float) : null;
+  const swims = r.u8();
+  const rafts = swims & 1 ? list(float) : null;
+  const oil = !(swims & 2)
+    ? []
+    : list((): NearOil => {
+        const id = r.u16();
+        const [ox, oy] = spot();
+        const [wide, old, lit, burns] = [r.u8() / 10, r.u8() / 10, r.u16(), r.u16() / 10];
+        return { id, x: ox, y: oy, wide, old, lit: lit === 0 ? -1 : (lit - 1) / 10, burns };
+      });
   const cars = list((): NearCar => {
     const [id, bits] = [r.u16(), r.u8()];
     const has = (bit: number) => (bits & bit) > 0;
@@ -1316,7 +1345,8 @@ export function readNear(text: string): Near {
   });
   const road = { strips, closed, bags, air };
   const burning = { fires, jets, pools, hoses };
-  const things = { bodies, walkers, cars, trailers, rafts, ...burning, cranes, missing, drops };
+  const afloat = { rafts, oil };
+  const things = { bodies, walkers, cars, trailers, ...afloat, ...burning, cranes, missing, drops };
   const who = { ack, money: cash, health, armour, helped, asks, gear, ups, law, jails, table };
   const own = { ...who, watched, barred, job, race, locked, car, along, load };
   return { ...own, x, y, ...things, ...road };
