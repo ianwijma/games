@@ -93,10 +93,11 @@ export function drawFerry(o: Solids, down: readonly [number, number], clock: num
       const fall = (s: number) => deck + up * s - low * deck * s;
       const [p, q] = [l + out * s0, l + out * s1];
       const [a0, a1] = end > 0 ? [p, q] : [-q, -p];
-      const z = Math.max(0.04, fall(s1));
-      const top = Math.max(z + 0.06, fall(s0));
-      o.box([a0, a1], [-RAMP.half, RAMP.half], [Math.min(z, top - 0.06), top], ASPHALT);
-      if (n % 2 === 0) o.box([a0, a1], [-0.9, 0.9], [top, top + 0.01], YELLOW);
+      // Every part goes on where the one before it ends, or you look through it.
+      const [z, top] = [fall(s0), fall(s1)].sort((i, j) => i - j) as [number, number];
+      const high = Math.max(0.1, top + 0.08);
+      o.box([a0, a1], [-RAMP.half, RAMP.half], [Math.max(0, z - 0.06), high], ASPHALT);
+      if (n % 2 === 0) o.box([a0, a1], [-0.9, 0.9], [high, high + 0.01], YELLOW);
     }
   }
 }

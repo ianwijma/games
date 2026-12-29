@@ -1635,7 +1635,8 @@ export class Town {
         const { x, y } = g.focus();
         return flow.rounds.at(flow.time, x - AWASH, y - AWASH, x + AWASH, y + AWASH);
       });
-    sea.step(flow.time, boats, near, rounds, (car) => sailed.has(car));
+    const ferries = flow.ferries.all(this.ships.clock ?? flow.time);
+    sea.step(flow.time, boats, near, rounds, (car) => sailed.has(car), ferries);
     sailed.clear();
   }
   /** After everybody moved: one step of `STEP` seconds for everything else. */
