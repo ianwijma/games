@@ -1,44 +1,4 @@
-/* The blackjack table. What is around it is the panel of a casino: see `casino.css`. */
-.cod-blackjack {
-  display: grid;
-  gap: 8px;
-}
-.cod-table {
-  position: relative;
-  height: min(37vh, 440px);
-  overflow: hidden;
-  border-radius: 8px;
-  background: #120c1e;
-}
-.cod-table-view {
-  position: absolute;
-  inset: 0;
-  touch-action: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-.cod-table-view canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
-/* Everything in here has its place from the picture: the corner of it, and from there it goes to the middle. */
-.cod-table-labels {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.cod-table-labels > * {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-content: center;
-  place-items: center;
-  width: 0;
-  height: 0;
-}
+/* What only the blackjack table has. The picture and its labels are in `cardtable.css`. */
 .cod-play .cod-casino .cod-table-sum {
   color: #fff;
   font-size: 17px;
@@ -85,30 +45,6 @@
 .cod-play .cod-casino .cod-table-bet[data-small] {
   font-size: 13px;
 }
-.cod-play .cod-casino .cod-table-mate {
-  /* The name does not get lower to make room for what is below it. */
-  grid-auto-rows: max-content;
-  gap: 0;
-  color: #fff;
-  font-size: 14px;
-  line-height: 1.2;
-  text-align: center;
-  text-shadow:
-    1px 1px 0 #17101f,
-    -1px 1px 0 #17101f,
-    1px -1px 0 #17101f,
-    -1px -1px 0 #17101f;
-}
-.cod-table-mate b {
-  max-width: 58px;
-  overflow: hidden;
-  border-bottom: 3px solid var(--own, #c4b8d4);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cod-table-mate span {
-  white-space: nowrap;
-}
 /* What a friend behind the dealer told: it lies on the hidden card, and the dealer does not know. */
 .cod-table-cough {
   --card: 34px;
@@ -119,10 +55,6 @@
 /* Which chip on the table this button is. */
 .cod-designer .cod-play .cod-casino .cod-blackjack .cod-chips fieldset button {
   border-bottom: 7px solid var(--clay);
-}
-/* Two and two. What is written in them never makes one wider than the other. */
-.cod-blackjack .cod-moves {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .cod-designer .cod-play .cod-casino .cod-blackjack .cod-moves button {
   display: grid;
@@ -141,36 +73,7 @@
   font-size: 21px;
   font-weight: 800;
 }
-/* It hears whole seconds, and goes on in between. */
-.cod-blackjack > .cod-casino-clock {
-  transition: background-size 1s linear;
-}
-/* On a small phone the city has to stay on the screen too. */
-@media (max-height: 720px) and (max-aspect-ratio: 1 / 1) {
-  .cod-table {
-    height: 31vh;
-  }
-}
-@media (min-aspect-ratio: 1 / 1) {
-  /* Beside the city there is room to the top. */
-  .cod-table {
-    height: min(56vh, 560px);
-  }
-}
 @media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
-  /* The table stands beside its buttons, so it can be as high as the screen. */
-  .cod-blackjack {
-    grid-template-rows: auto 1fr auto auto;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    gap: 6px 10px;
-  }
-  .cod-table {
-    grid-row: 1 / 5;
-    height: calc(100vh - 96px);
-  }
-  .cod-blackjack > .cod-casino-says {
-    align-self: center;
-  }
   /* Two and two, and "Undo" is as wide as both. */
   .cod-blackjack .cod-chips {
     display: grid;
@@ -180,13 +83,6 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
-  }
-  .cod-blackjack .cod-moves {
-    gap: 6px;
-  }
-  .cod-designer .cod-play .cod-casino .cod-blackjack button {
-    min-height: 40px;
-    padding: 0 6px;
   }
   .cod-designer .cod-play .cod-casino .cod-blackjack .cod-moves + .cod-moves button {
     min-height: 64px;

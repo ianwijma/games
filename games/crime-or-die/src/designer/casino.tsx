@@ -12,7 +12,7 @@ import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Claw } from "./claw/Claw";
 import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
-import { Poker } from "./poker";
+import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
 import { Slots } from "./slots";
 import "./casino.css";
@@ -71,8 +71,8 @@ export function Casino(props: CasinoProps) {
         )}
       </header>
       <Game {...props} />
-      {/* At blackjack the cards have to say it first: see `blackjack/Blackjack.tsx`. */}
-      {table?.game !== "blackjack" && <Party table={table} />}
+      {/* At a card table the cards have to say it first: see `blackjack/Blackjack.tsx` and `poker/Poker.tsx`. */}
+      {table?.game !== "blackjack" && table?.game !== "poker" && <Party table={table} />}
       <footer>
         <button type="button" onClick={leave}>
           {(keys || pad) && <Key does={pad ? "leave" : "use"} />} Stand up

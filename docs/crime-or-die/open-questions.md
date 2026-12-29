@@ -346,9 +346,10 @@ About [the army](army.md). Built like this so that it can be played.
 - 275 GAME: What is different at [blackjack](casino.md#blackjack) from the game on the site (row 487)? **Proposed:** two decks, because then
   the house keeps nothing, and no bank to break. A clock of 20 seconds that only runs when somebody waits for you. A friend behind the
   dealer still sees the hidden card, and their cough lays it open on your table. Why: for the rest you wanted the same game.
-- 279 GAME: Which houses have [every game of a casino](casino.md#four-kinds-of-house) (feedback 332)? **Proposed:** the slot hall, the
-  casino and the grand casino. A back room stays as it is. Why: half of the back rooms are too small for all ten games, and where they do
-  fit, half of its slot machines have to go.
+- 276 GAME: What is different at [fast poker](casino.md#fast-poker) from the game on the site (row 490)? **Proposed:** no evenings, only one
+  hand after the other. Ten guests of the casino, who play badly in a back room and well in a grand casino. With less money than a hand
+  costs you are all in. A % on the table turns on how often you win. Why: here you play for the quota, and with your own money. The owner
+  played it like this, and nothing has to change (row 491).
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

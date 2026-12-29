@@ -17,7 +17,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack): that is a fair game (row 487). The others become fair too, each when it gets its own turn (row 488).
+[blackjack](#blackjack) and [fast poker](#fast-poker): those are fair games (rows 487 and 490). The others become fair too, each when it
+gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -25,7 +26,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | On day 1, for one                   | $500       | $1,000       | $2,500        | $5,000         |
 | Bets of a slot machine              | $1 $5 $10  | $1 $5 $20    | $5 $25 $50    | $10 $50 $100   |
 | Chips at a table                    | 5 10 25 50 | 10 25 50 100 | 25 50 100 250 | 50 100 250 500 |
-| A chip for the coin pusher          | -          | $5           | $10           | $25            |
+| A chip for the coin pusher          | $5         | $5           | $10           | $25            |
 | The most on something simple, day 1 | $50        | $100         | $250          | $500           |
 
 - **Every game is in every house, always** (row 492): slots, blackjack, roulette, baccarat, fast poker, both dice games, the money wheel,
@@ -153,18 +154,34 @@ throws, and a bet can stay on the table for more than one throw.
 
 ## Fast poker
 
-The only game against each other. The cards and the hands are those of Hold'em, but the betting is ours.
+The [game on the site](../fast-poker/README.md), at a table of this casino (row 490): the same cards that you lift, the same brass cups
+and the same sounds, but in big pixels and with your own money. The only game here against each other.
 
-- **Everybody chooses at the same moment,** three times: after your own two cards, after three on the table, and after the last
-  two. Stay, double, or out. When somebody doubles, the others follow or go, once in every step.
-- **A step costs 1, 2 and 4 times the first one,** so a hand costs at most 14 times that. You need that much to begin, and so
-  nobody is ever all in.
-- **It says what you have,** such as "Two pair". You do not need to know the list.
-- **Guests of the casino** fill the table up to four, with money of the house. They choose by their cards alone, now and then
-  one of them bluffs, and they never know what you chose.
-- **What somebody chose** you only hear when all of them did, and it does not show in the pot either. The cards of others go to
-  your page at the end, and only of who did not go out.
-- **With friends** there are 12 seconds to choose. Alone there is no clock.
+- **Everybody chooses at the same moment,** under a cup, three times: after your own two cards, after three on the table, and after the
+  last two. Stay, double, or out. When somebody doubles, the others follow or go, once in every step.
+- **You pay one step to be in a hand,** and staying costs 1, 2 and 4 steps. So a hand costs at most 15. **With less money you are all
+  in:** you stay to the end, and win from each of the others at most what you put in yourself.
+- **The house keeps nothing.** When all of them go at the same moment, the pot stays for the next hand. It is for the house only when
+  nobody is left at the table.
+- **Guests of the casino** fill the table up to four, with money of the house. There are ten of them, and each has a habit: Dolores
+  follows everything, and Moe goes as soon as somebody doubles. They see what anybody on their stool would see, and no more.
+- **In a better house they play better,** and show less of their habits. What somebody wins there who plays well and has no habits, in
+  steps a hand, over about 6,000 hands each:
+
+  | Back room | Slot hall | Casino | Grand casino |
+  | --------- | --------- | ------ | ------------ |
+  | +0.7      | +0.4      | +0.1   | -0.1         |
+
+  Give or take 0.2 to 0.3. A step is the smallest chip of that house.
+
+- **Friends sit down in between.** A guest gets up for them, and they are in from the next hand.
+- **The clock only runs when somebody waits for you,** for 20 seconds. After two times that it ran out nobody waits for you, until you
+  do something again.
+- **What somebody chose** you only see when all cups go up, and nothing tells it before: not the pot, a sound, or how long it takes. The
+  cards of others go to your page at the end, and only of who did not go out. The money comes when the chips do.
+- **Two switches under "Comfort":** you lift your cards or they turn over by themselves, and how often you win. That last one is also the
+  % on the table, and it is off until you want it.
+- **Whoever gets up in the middle of a hand** is out, and what they put in stays in the pot.
 
 ## The coin pusher
 
@@ -212,7 +229,8 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, the coin pusher and the claw machine make
-  their own sounds, where they move.
-- **Blackjack** is `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
-  `casino/blackjack.ts` (money and the clock) and `designer/blackjack/` (the look and the buttons).
+- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, the coin pusher and the claw
+  machine make their own sounds, where they move.
+- **Blackjack and fast poker** are `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
+  `casino/blackjack.ts` and `casino/poker.ts` (money and the clock), `designer/blackjack/` and `designer/poker/` (the table and the
+  buttons), and for both of them `designer/cardlook.ts` and `designer/cardtable.css` (cards, chips, wood and brass in big pixels).

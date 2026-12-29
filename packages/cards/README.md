@@ -1,7 +1,7 @@
 # Cards
 
 A table with playing cards and chips: the rules of blackjack and fast poker, how everything moves, how
-it looks in 3D and how it sounds. Both games use it, and so does blackjack in the casinos of Crime or Die.
+it looks in 3D and how it sounds. Both games use it, and so do their tables in the casinos of Crime or Die.
 
 It knows **no wallet and no clock**, and it decides nothing about looks: a game passes those in. The
 table of the site is in `draw/site.ts`, for who wants that one.
@@ -12,6 +12,7 @@ table of the site is in `draw/site.ts`, for who wants that one.
 | `blackjack/`        | The rules (`table`), chances (`odds`), places, and who moves when             | Yes  |
 | `blackjack/play.ts` | All of it together on one page                                                | No   |
 | `poker/`            | The same for fast poker, with what a hand is worth and computer players       | Yes  |
+| `poker/play.ts`     | All of it together on one page, and `often.ts`: how often you win, meanwhile  | No   |
 | `motion/`           | How a card and a chip move: every move is a function of time                  | Yes  |
 | `draw/`             | Cards that bend, chips and brass cups, on `@games/stage`. Plain faces, a site | No   |
 | `sound.ts`          | Nine sounds as samples, and little tunes. No sound files                      | Yes  |
@@ -89,6 +90,32 @@ play.label("0.0", element); // keeps something of the page at its place
 - **`values`** are the chips of this table, and `look.chips` has a painting for each of them.
 - The table of the site is `games/blackjack/src/look.ts`, and that of a casino in Crime or Die, in big pixels,
   `games/crime-or-die/src/designer/blackjack/look.ts`.
+
+## Fast poker, all of it together
+
+```ts
+const play = createPokerPlay(canvas, {
+  look,
+  scenery,
+  own: mySeat,
+  seats,
+  calm,
+  lift: true,
+  alone,
+});
+play.see(view, computers, true); // it lies there already. `computers`: the seats that take a moment to think
+play.see(view, computers); // and from here on it moves
+play.watch(() => play.hud); // what can be read on the table now, and when somebody may choose
+const question = oddsQuestion(view, mySeat, play.hud); // how often do I win? Null: nothing to say
+const stop = countOdds(question, mySeat, random, (often) => show(often[mySeat]));
+```
+
+- **Only believe `hud`.** The view has the choices of all of them a moment before the cups go up.
+- **`low: true`** is another table, for a picture that is wider than it is high: all others in one row, and
+  your cup beside your cards.
+- **`values`** are what the chips of this table are worth, and `lift: false` turns your cards over by themselves.
+- The table of the site is `games/fast-poker/src/look.ts`, and that of a casino in Crime or Die
+  `games/crime-or-die/src/designer/poker/look.ts`.
 
 ## Good to know
 
