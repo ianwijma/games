@@ -8,6 +8,7 @@ import { colourOf, DRIVES, type Vehicle } from "../drive/vehicles";
 import { hash, unit } from "../map/index";
 import { hullsBy } from "./afloat";
 import { type Course, courseOf, type Mark, partOf, passes, RING, type Spot } from "./course";
+import { boxOfKerb, type Kerb } from "./nearby";
 import { skipper } from "./riders";
 import type { Guest, Loose, Town } from "./town";
 
@@ -72,8 +73,11 @@ const LANES = [-12, 11, -20, 18, -28] as const;
 const [GONE, LOST] = [7, 420] as const;
 /** Seconds between two looks. */
 const TICK = 0.1;
-/** Which way a boat of the game looks for free water, in radians from where it wants to go. */
-const FEELERS = [0, 0.18, -0.18, 0.4, -0.4, 0.75, -0.75, 1.2, -1.2] as const;
+/** Which way a boat of the game looks for free water, in radians from where it wants to go. At a dead end it turns round. */
+const FEELERS = [
+  ...[0, 0.18, -0.18, 0.4, -0.4, 0.75, -0.75, 1.2, -1.2],
+  ...[1.8, -1.8, 2.5, -2.5, Math.PI],
+] as const;
 
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -428,13 +432,16 @@ export class Races {
   }
   /** To a spot, round what lies in the way. `want`: metres per second. */
   private steersTo(car: Loose, goal: Spot, want: number): Steering {
-    const { ground, flow, loose } = this.town;
+    const { ground, flow, loose, stands } = this.town;
     const v = speedOf(car);
     const to = Math.atan2(goal.y - car.y, goal.x - car.x);
     const ahead = Math.min(12 + v * 0.9, between(car, goal) + 6);
     // Whoever lies still there too. Those that race along keep out of each other's way by themselves.
     const slow = (c: Loose) => c !== car && speedOf(c) < v - 9 && between(c, car) < ahead + 9;
-    const hulls = [...hullsBy(flow, car.x, car.y), ...loose.filter(slow)];
+    // And the boats that lie at a pier.
+    const lies = (k: Kerb) => !stands.taken.has(k.key) && between(k, car) < ahead + 9;
+    const tied = stands.moored.filter(lies).map((k) => boxOfKerb(k, stands.vehicleAt(k)));
+    const hulls = [...hullsBy(flow, car.x, car.y), ...loose.filter(slow), ...tied];
     const clear = (way: number) =>
       [0.2, 0.4, 0.6, 0.8, 1].every((part) => {
         const [x, y] = [car.x + Math.cos(way) * ahead * part, car.y + Math.sin(way) * ahead * part];
