@@ -16,6 +16,7 @@ export type { HeardAt, Piece } from "../motion/things";
 export { soundOf, TUNES, type Tune } from "../sound";
 export { CUP } from "./cup";
 export { chanceToWin, guestPicks, type Habits, PLAIN } from "./guests";
+export { type Odds, openOdds } from "./odds";
 export { type PokerPlaces, pokerPlaces } from "./places";
 export { type HandWorth, handText, handWorth, heightOf, KINDS } from "./ranks";
 export {

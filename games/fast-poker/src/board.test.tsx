@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Board } from "./Board";
 import { bookNow, EMPTY_BOOK, forgetBook, writeBook } from "./book";
+import { forgetChances, showChances } from "./Chances";
 import { type Action, type Config, DEFAULTS, game, type State, turnOf } from "./game";
 import type { Hud } from "./play";
 import { Settings } from "./Settings";
@@ -72,6 +73,7 @@ beforeEach(() => {
   table.hud = {};
   localStorage.clear();
   forgetBook();
+  forgetChances();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -212,6 +214,111 @@ test("what you hold stands there only while you look", async () => {
   table.hud = {};
   await act(async () => table.tell());
   expect(hand()).toBe("Hold the table to see your cards");
+});
+
+// It counts a bit for every picture, and the machines of CI are many times slower.
+describe("how often you win", { timeout: 40_000 }, () => {
+  /** Until it is there. Without anything to wait for: long enough for it to come when it should not. */
+  const counted = async (there?: () => boolean) => {
+    for (let n = 0; n < (there ? 5000 : 40) && !there?.(); n++) {
+      await act(async () => new Promise((done) => setTimeout(done, 5)));
+    }
+  };
+  const isThere = () => names().some((n) => n?.includes("%"));
+  const ACES = [0, 13];
+  const dealt = async (friends = 3) => {
+    const own = await evening(friends);
+    await own.deal();
+    (pokerSeat(own.state.table, 0) as { cards: number[] }).cards = ACES;
+    await own.show();
+    return own;
+  };
+  const looks = async (hud: Partial<Hud>, there?: () => boolean) => {
+    table.hud = hud;
+    await act(async () => table.tell());
+    await counted(there);
+  };
+
+  test("off, until you want it", async () => {
+    await dealt();
+    await looks({ seen: true });
+    expect(names()).toEqual(["Mo495", "Sam495"]);
+    // The switch is in the menu too.
+    await press("Menu");
+    const wanted = [...host.querySelectorAll<HTMLInputElement>("[role=switch]")].at(-1);
+    expect(wanted?.closest("label")?.textContent).toContain("Chance of winning");
+    expect(wanted?.checked).toBe(false);
+    await act(async () => wanted?.click());
+    expect(localStorage.getItem("fast-poker:chances")).toBe("1");
+    await counted(isThere);
+    // Two aces against two others with any cards.
+    expect(names()[0]).toMatch(/^You7[1-6]%$/);
+  });
+
+  test("only yours, and only while you look at your cards", async () => {
+    showChances(true);
+    await dealt();
+    await looks({});
+    expect(names()).toEqual(["Mo495", "Sam495"]);
+    await looks({ seen: true }, isThere);
+    expect(names()).toHaveLength(3);
+    expect(names().slice(1)).toEqual(["Mo495", "Sam495"]);
+    await looks({ seen: false });
+    expect(names()).toEqual(["Mo495", "Sam495"]);
+  });
+
+  test("it says the same, whatever cards the others hide", async () => {
+    showChances(true);
+    const said = [];
+    for (const theirs of [
+      [1, 14],
+      [12, 25],
+    ]) {
+      const own = await dealt();
+      (pokerSeat(own.state.table, 1) as { cards: number[] }).cards = theirs;
+      await own.show();
+      await looks({ seen: true }, isThere);
+      said.push(names()[0]);
+      table.hud = {};
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+    expect(said[0]).toContain("%");
+    expect(said[1]).toBe(said[0]);
+  });
+
+  test("somebody went under their cup: it does not know that before the cups go up", async () => {
+    showChances(true);
+    const own = await dealt();
+    await looks({ seen: true }, isThere);
+    const before = names()[0];
+    own.picks(1, "out");
+    await own.show();
+    await counted();
+    expect(names()[0]).toBe(before);
+    own.picks(0, "stay");
+    own.picks(2, "stay");
+    await own.show();
+    await counted(() => names()[0] !== before);
+    // Against one instead of two, and with three cards on the table.
+    expect(names()[0]).toMatch(/^You\d+%$/);
+    expect(names()[0]).not.toBe(before);
+    expect(names()[1]).toBe("MoOut");
+  });
+
+  test("all cards lie open and more have to come: then you see it of everybody", async () => {
+    showChances(true);
+    await dealt(2);
+    const said = (cards: number[]): SeatSaid => ({ did: "all", cards, got: 0, put: 500 });
+    const open = {
+      ...{ seen: true, moving: true, seats: { 0: said(ACES), 1: said([12, 25]) } },
+      table: { pot: 1000, board: [], told: false },
+    };
+    await looks(open, isThere);
+    const [you, mo] = names();
+    expect(you).toMatch(/^You8\d%$/);
+    expect(mo).toMatch(/^Mo1\d%$/);
+  });
 });
 
 test("a second tap does nothing, and refused means that your cup comes back", async () => {

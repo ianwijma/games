@@ -715,6 +715,13 @@ button.fp-round {
 .fp-name [data-did="double"] em::after {
   background: #6d4a08;
 }
+/*
+ * In a game yours stands aside, because you lift your cards there. In the open hands of the tutorial nobody
+ * lifts anything, and further to the middle it leaves room for an arrow to the first card on the table.
+ */
+.fp-lesson .fp-name[data-you] {
+  translate: calc(-50% + 34px) -21px;
+}
 /* The button that is meant. */
 .fp .btn.fp-lit {
   animation: fp-lit 0.9s ease-in-out infinite alternate;

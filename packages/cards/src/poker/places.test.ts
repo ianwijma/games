@@ -29,11 +29,11 @@ function table(many: number, own: number | null): Box[] {
       wide: CARD.width * size + Math.abs(a.x - b.x),
     });
     all.push(round(`bet ${seat}`, places.bet(seat)), round(`cup ${seat}`, places.cup(seat)));
-    if (seat !== own) {
-      // Room for a name and what they have, in two lines on a phone: 43 px, where 9.5 px is a cm.
-      const { x, z } = places.name(seat);
-      all.push({ what: `name ${seat}`, x, z, wide: 4.8, long: 4.6 });
-    }
+    // Room for a name and what they have, in two lines on a phone: 43 px, where 9.5 px is a cm. Yours is
+    // closer by, and has a line more: 48 px, where 11.5 px is a cm.
+    const { x, z } = places.name(seat);
+    const [wide, long] = seat === own ? [4.6, 4.3] : [4.8, 4.6];
+    all.push({ what: `name ${seat}`, x, z, wide, long });
   }
   const [first, last] = [places.board(0), places.board(4)];
   const size = first.size ?? 1;
@@ -71,6 +71,12 @@ describe.each([2, 3, 4, 5, 6, 7, 8])("with %i at the table", (many) => {
         expect(apart, `${a.what} on ${b.what}`).toBeGreaterThan(-0.36);
       }
     }
+  });
+  test("how often you win stands beside your cards, also when you lift them", () => {
+    const places = pokerPlaces(0, [...Array(many).keys()]);
+    const { x, size = 1 } = places.card(0, 0);
+    // They only go up and down on the screen, so beside them is enough.
+    expect(places.name(0).x + 2.3).toBeLessThan(x - (CARD.width * size) / 2 - 0.5);
   });
   test("two stacks fit under a cup", () => {
     const places = pokerPlaces(0, [...Array(many).keys()]);

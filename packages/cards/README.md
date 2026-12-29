@@ -28,6 +28,9 @@ pick(table, 0, "double", purseOf(0)); // under their cup. The last one makes all
 finishPoker(table); // time is up: who said nothing is out
 pokerView(table, 0); // what seat 0 may know: no deck, no cards of others, no choices
 guestPicks(pokerView(table, 1), 1, habits, random); // the computer sees what its chair sees
+const odds = openOdds([mine, null, null], board, random); // how often everybody wins, null: any two cards
+while (!odds.more(50)); // in small pieces, or a phone stutters
+odds.often(); // [48, 26, 26]
 ```
 
 **Nothing may tell what is still a secret:** not a view, a movement, a sound or how long something

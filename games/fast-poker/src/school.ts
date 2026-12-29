@@ -6,7 +6,7 @@
  */
 import {
   dealPoker,
-  handWorth,
+  openOdds,
   openPoker,
   type PokerChoice,
   type PokerTable,
@@ -275,29 +275,21 @@ export function lessonShows(table: PokerTable, hand: number): PokerTable {
 }
 
 /**
- * How often each of them wins, in hundreds, with these cards on the table: at least three. It counts every
- * way in which it can go on, without the cards that everybody can see. `out`: who does not play any more.
+ * How often each of them wins, in hundreds, with these cards on the table: at least three, so every way in
+ * which it can go on is counted at once. `out`: who does not play any more. Everybody saw their cards too.
  */
 export function chances(
   hands: readonly (readonly number[])[],
   board: readonly number[],
   out: readonly boolean[],
 ): number[] {
-  const known = new Set([...hands.flat(), ...board]);
-  const left = Array.from({ length: 52 }, (_, c) => c).filter((c) => !known.has(c));
-  const won = hands.map(() => 0);
-  let all = 0;
-  const count = (cards: readonly number[]) => {
-    const scores = hands.map((own, k) => (out[k] ? -1 : handWorth([...own, ...cards]).score));
-    const best = Math.max(...scores);
-    const many = scores.filter((s) => s === best).length;
-    for (const [k, s] of scores.entries()) if (s === best) won[k] = (won[k] ?? 0) + 1 / many;
-    all++;
-  };
-  const goOn = (cards: readonly number[], from: number) => {
-    if (cards.length >= 5) return count(cards);
-    for (let k = from; k < left.length; k++) goOn([...cards, left[k] as number], k + 1);
-  };
-  goOn(board, 0);
-  return won.map((w) => (100 * w) / all);
+  const odds = openOdds(
+    hands.filter((_, k) => !out[k]),
+    board,
+    { int: () => 0 },
+    hands.filter((_, k) => out[k]).flat(),
+  );
+  odds.more(Number.POSITIVE_INFINITY);
+  const often = odds.often();
+  return hands.map((_, k) => (out[k] ? 0 : (often.shift() ?? 0)));
 }

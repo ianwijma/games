@@ -49,6 +49,9 @@ The host picks how it is won (`config.ts`):
   have chosen as soon as they are asked, so nobody waits for them. A page lets them "think" for a moment.
 - **Five tables of them,** each harder. Win an evening at the hardest one that is open, and the next one
   opens, on your own device. Whoever has beaten a table can read what gives its regulars away.
+- **How often you win, in percent,** is an option for yourself, on your own device (`Chances.tsx`). Off by default.
+  It counts what you can know (`openOdds` in `packages/cards`): the others may have any two cards. When all cards
+  lie open and more have to come, you see it of everybody.
 - **The clock only runs when somebody waits** for somebody else, as in blackjack.
 - **What is written down** (`notes.ts`) is for the stats. Who lied only comes out when the evening is over.
   Your book of all evenings (`book.ts`) stays on your own device.
@@ -82,6 +85,8 @@ Hidden cards are the game, so this is the most important rule for every change:
 - **The movement is a leak too.** A cup goes down the same way over nothing, one stack or two. There
   are no chips to see or hear before all cups go up, not even on your own phone: the friend beside you
   hears it. Your own buttons only say "Your cup is down".
+- **How often you win says what you have.** So it only stands there while you can see your own cards, and it
+  never knows more than you: not what the others hide, and not who is out before the cups go up.
 - **Time is a leak too.** How long a card takes only depends on what everybody can see. The last card
   on the table always takes as long, also when it makes your hand.
 - **The tests compare two worlds** that differ in one secret, moment by moment: `show.test.ts` what is

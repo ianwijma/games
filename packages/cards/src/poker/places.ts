@@ -101,8 +101,15 @@ export function pokerPlaces(own: number | null, seats: readonly number[]): Poker
   /** The chips in the middle, the deck, and the cards that are out. */
   const line = crowded ? 0.6 : -5.2;
   const yours = crowded
-    ? { bet: { x: 13.2, z: 22.6, size: 1.02 }, cup: { x: 13.2, z: 16.6, size: 1.02 } }
-    : { bet: { x: 0, z: 10.6, size: 1.06 }, cup: { x: 8.8, z: 10.6, size: 1.06 } };
+    ? {
+        ...{ bet: { x: 13.2, z: 22.6, size: 1.02 }, cup: { x: 13.2, z: 16.6, size: 1.02 } },
+        name: { x: -12.4, z: 17.4 },
+      }
+    : {
+        ...{ bet: { x: 0, z: 10.6, size: 1.06 }, cup: { x: 8.8, z: 10.6, size: 1.06 } },
+        // Beside where your cards come when you lift them, or it lies over what they are.
+        name: { x: -12.4, z: 10.6 },
+      };
   const bet = (seat: number) => (seat === own ? yours.bet : chair(seat).bet);
 
   return {
@@ -115,7 +122,8 @@ export function pokerPlaces(own: number | null, seats: readonly number[]): Poker
       const aside = row(CARD.width * size * 0.52, k, 2);
       return { x: x + aside, z, y: k * CARD.thick * size, size, turn: (0.5 - k) * 0.12 };
     },
-    name: (seat) => (seat === own ? { x: -9.4, z: yours.bet.z } : chair(seat).name),
+    // Yours is for how often you win. It stands beside your cup, or beside your cards when the cup is there.
+    name: (seat) => (seat === own ? yours.name : chair(seat).name),
     chair: apartOf(n),
     bet,
     cup: (seat) => (seat === own ? yours.cup : chair(seat).cup),

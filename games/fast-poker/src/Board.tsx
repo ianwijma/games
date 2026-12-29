@@ -4,6 +4,7 @@ import { GameOver, type GameProps, useFeedbackSource } from "@games/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bar } from "./Bar";
 import { adds, bookNow, useBook, writeBook } from "./book";
+import { useChances } from "./Chances";
 import { emptyIn } from "./config";
 import { Name, useTable } from "./Felt";
 import "./fast-poker.css";
@@ -64,6 +65,7 @@ export function Board(props: GameProps<Action, View, Config>) {
     ...{ own: seat, slow, lift: true, alone: friends < 2 },
   });
   const name = (k: number) => nameOf(chairs[k], players);
+  const often = useChances(table, seat, hud);
 
   useFeedbackSource({
     picture: () => play?.picture() ?? null,
@@ -184,8 +186,24 @@ export function Board(props: GameProps<Action, View, Config>) {
         <div className="fp-labels">
           {chairs.map((chair, k) => {
             const said = hud.seats[k];
-            if (k === seat || !said) return null;
+            const much = often?.[k];
+            const chance = much === undefined ? undefined : Math.round(much);
+            // Your own place only says how often you win, and only while you can see your cards: whoever
+            // looks over your shoulder knows what you have by it.
+            if (!said || (k === seat && (chance === undefined || !hud.seen))) return null;
             const has = seenChips(view, k, said, done);
+            const under =
+              chance === undefined ? underName(said, hud.table.board, has) : `${chance}%`;
+            if (k === seat) {
+              return (
+                <Name
+                  // biome-ignore lint/suspicious/noArrayIndexKey: the place in the list is their seat
+                  key={k}
+                  refer={label(`name${k}`)}
+                  {...{ name: "You", under, chance, you: true, did: "", crowded: false }}
+                />
+              );
+            }
             const gift = gives && rests && done && chair.guest === null && isEmpty(view, k);
             return (
               <Name
@@ -193,7 +211,8 @@ export function Board(props: GameProps<Action, View, Config>) {
                 key={k}
                 refer={label(`name${k}`)}
                 name={name(k)}
-                under={view.away[k] ? "away" : underName(said, hud.table.board, has)}
+                under={view.away[k] ? "away" : under}
+                chance={view.away[k] ? undefined : chance}
                 did={view.away[k] ? "out" : said.did}
                 owes={view.owes[k] ?? 0}
                 crowded={chairs.length > 5}
