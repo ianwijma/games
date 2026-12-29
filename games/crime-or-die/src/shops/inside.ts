@@ -9,7 +9,7 @@ import { LIES, type Pose } from "./duty";
 import { type Lock, lockKey } from "./hotel";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import { type Lift, stallAt } from "./mall";
-import { ashKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
+import { ashKey, BLOWN, blownKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
 import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
 
@@ -53,7 +53,7 @@ const [FLEES, RUSH] = [4.2, 6];
  * Seconds on the floor after a punch. After something worse they stay there (feedback 136): no ambulance comes in here,
  * so after five minutes they are gone, and somebody else comes in through the door.
  */
-const [DAZED, HURT] = [5, 300];
+export const [DAZED, HURT] = [5, 300];
 /** Metres from which an officer in a station sees what somebody does. */
 const NOTICES = 14;
 /** Metres that those who go after the same one keep between them. */
@@ -154,6 +154,11 @@ export class Inside implements Company {
     const down = hurts ? HURT : DAZED;
     Object.assign(p, { down, hurt: hurts, va, vb, v: 0, path: [], rush: 0 });
     if (burns) p.burns = 5;
+  }
+  /** Number so much went down before anybody looked in here, and lies there for so many seconds more. */
+  lay(n: number, seconds: number) {
+    const p = this.people[n];
+    if (p && p.down <= 0) Object.assign(p, { down: seconds, hurt: true, v: 0, path: [], rush: 0 });
   }
   /** A blow that leaves them standing: they turn to who did it, and after a moment they run. */
   stagger(n: number, vx: number, vy: number) {
@@ -615,6 +620,11 @@ export class Inside implements Company {
   }
   /** Whether something that is gone burned. */
   isAsh = (p: Piece): boolean => this.taken.has(ashKey(p.key));
+  /** An explosion on the street blew the glass of the windows in: for so many metres it lies on the floor. 0: none did. */
+  get strewn(): number {
+    for (let m = BLOWN; m > 0; m--) if (this.taken.has(blownKey(this.unit, m))) return m;
+    return 0;
+  }
   /** What broke here since somebody asked last. */
   news(): Piece[] {
     this.look();

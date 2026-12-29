@@ -204,7 +204,12 @@ export abstract class Indoors {
       if (floor === unit.key) inside.opened.set(Number(number), how);
     }
     this.shops.set(unit.key, inside);
+    this.town.opens(inside);
     return inside;
+  }
+  /** Everybody in the shop with this number, when it is ready here: for the glass of an explosion. */
+  knows(shop: number): Inside | null {
+    return [...this.shops.values()].find((s) => s.id === shop) ?? null;
   }
 
   protected shopAt(x: number, y: number): Inside | null {

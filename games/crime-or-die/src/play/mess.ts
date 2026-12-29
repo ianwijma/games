@@ -74,6 +74,8 @@ interface Spot {
 /** Seconds a stain stays, a piece lies there, and that piece burns. */
 export const [STAIN_LIFE, WRECK_LIFE, WRECK_BURNS] = [45, 16, 7];
 const [MOST_STAINS, MOST_BITS] = [320, 130];
+/** From so many metres per second on no fist and no bullet broke the glass, but an explosion. */
+const BLOWN_IN = 5;
 /** Seconds somebody flinches after a blow. */
 export const FLINCH = 0.34;
 /** Metres of trail wheels leave once they are wet, and metres between two marks. */
@@ -297,8 +299,9 @@ export class Mess {
   shatter(x: number, y: number, vx: number, vy: number, what: string) {
     if (what === "glass") {
       this.noise("glass", x, y);
-      // Many small pieces, mostly the way of the blow, and a few back.
-      for (let k = 0; k < 16; k++) {
+      // Many small pieces, mostly the way of the blow, and a few back. Of an explosion a whole street comes down at once.
+      const count = Math.hypot(vx, vy) > BLOWN_IN ? 10 : 16;
+      for (let k = 0; k < count; k++) {
         const [on, aside] = [this.roll() * 1.1 - 0.15, (this.roll() - 0.5) * 3.4];
         const at = { x: x + (this.roll() - 0.5) * 1.6, y: y + (this.roll() - 0.5) * 1.6 };
         const flies = { vx: vx * on + aside, vy: vy * on + (this.roll() - 0.5) * 3.4 };

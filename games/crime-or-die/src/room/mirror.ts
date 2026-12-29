@@ -891,11 +891,12 @@ export class Mirror extends Town {
   /** Somebody in a shop was hit. Who did it saw it already, but not when several blows count as one. */
   private within(e: Extract<TownEvent, { k: "inside" }>, myself: string | null) {
     if (e.by === myself && !e.down) return;
-    // Also for a shop they only walk past: when they come in, the same people lie there.
+    // Also for a shop they only walk past, or are not even close to: when they come in, the same people lie there.
     const { me } = this;
+    if (e.down && e.hurts) this.remembers(e.shop, e.n);
     for (const place of me ? [...me.shops.values(), ...me.halls] : []) {
       if (place.id !== e.shop) continue;
-      if (place === me?.company) this.brawled(place, e.n, e.down, e);
+      if (place === me?.company || place === me?.hole) this.brawled(place, e.n, e.down, e);
       else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
     }
   }

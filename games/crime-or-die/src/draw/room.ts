@@ -619,9 +619,32 @@ function shards(s: Solids, x: number, y: number, dx: number, dy: number, long: n
     o.box([a - r, a + r], [b - r * 0.7, b + r * 0.7], [0.05, 0.08], c);
   }
 }
+/** What an explosion on the street blew in through this window (feedback 273): most of it close by, and a few pieces far in. */
+function blown(s: Solids, u: Unit, w: Rect, flat: boolean, far: number) {
+  const seed = (w.a0 + u.x) * 12.9 + (w.b0 + u.y) * 78.2;
+  const dice = (k: number) => {
+    const v = Math.sin(seed + k * 37.7) * 43758.5;
+    return v - Math.floor(v);
+  };
+  const long = flat ? w.a1 - w.a0 : w.b1 - w.b0;
+  // Away from the outside it is in.
+  const way = flat ? (w.b0 < u.deep / 2 ? 1 : -1) : w.a0 < u.wide / 2 ? 1 : -1;
+  const [a, b] = [(w.a0 + w.a1) / 2, (w.b0 + w.b1) / 2];
+  const box = boxesIn(s, u);
+  for (let k = 0; k < Math.min(70, long * far * 3); k++) {
+    const d = 0.4 + dice(k) ** 1.6 * far;
+    const along = (dice(k + 200) - 0.5) * (long + d * 0.6);
+    const [ga, gb] = flat ? [a + along, b + d * way] : [a + d * way, b + along];
+    const r = 0.05 + dice(k + 400) * 0.1;
+    const edge = WALL + r;
+    if (ga < edge || ga > u.wide - edge || gb < edge || gb > u.deep - edge) continue;
+    const c: Colour = dice(k + 600) < 0.45 ? [226, 246, 252] : [150, 196, 212];
+    box({ a0: ga - r, a1: ga + r, b0: gb - r * 0.7, b1: gb + r * 0.7 }, [0.05, 0.08], c);
+  }
+}
 /** The windows of the shops: glass on a low wall, so you see who comes, or what is left of it. */
 function panes(s: Solids, inside: Inside, seen: (x: number, y: number) => boolean) {
-  const { unit: u, room } = inside;
+  const { unit: u, room, strewn } = inside;
   for (const w of room.walls) {
     if (!w.glass) continue;
     const [x, y] = onMapOf(u, (w.a0 + w.a1) / 2, (w.b0 + w.b1) / 2);
@@ -647,6 +670,8 @@ function panes(s: Solids, inside: Inside, seen: (x: number, y: number) => boolea
       o.box([a - 0.05, a + 0.05], [-0.03, 0.03], [0.14, high], PANE, PATTERN.light);
     }
     shards(s, x, y, dx, dy, long, 0);
+    const outer = w.a0 < 0.05 || w.b0 < 0.05 || w.a1 > u.wide - 0.05 || w.b1 > u.deep - 0.05;
+    if (outer && strewn > 0) blown(s, u, w, flat, strewn);
   }
 }
 /**

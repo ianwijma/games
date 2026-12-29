@@ -39,7 +39,7 @@ import { isTank } from "../play/army";
 import type { Haul } from "../play/burglary";
 import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
-import { isHall, shopId } from "../play/company";
+import { type Company, isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
@@ -59,9 +59,9 @@ import {
   type Guest,
   type Hero,
   type Loose,
+  type Shove,
   type Sight,
   Town,
-  wrecksIn,
 } from "../play/town";
 import { noOwn, type OwnSteps, showsFrom, UPS, type UpId } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
@@ -390,7 +390,12 @@ class OpenTown extends Town {
     const id = by instanceof Visitor ? by.id : "";
     const other = size !== BOOM && { size };
     this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...other });
-    this.wrecks(x, y, h, shop, wrecksIn(size), by);
+    this.tears(x, y, h, shop, size, by);
+  }
+  /** Somebody in a shop is hit by what nobody's page did itself: so every page still has to show it. */
+  override brawled(place: Company, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
+    const shove = { vx: cm(vx), vy: cm(vy), hurts, burns };
+    this.events.push({ k: "inside", by: "", shop: place.id, n, down, ...shove });
   }
   override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {
     // Only who is in there sees it.
