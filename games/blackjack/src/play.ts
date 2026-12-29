@@ -20,7 +20,7 @@ import {
 } from "@games/cards";
 import { copyOf } from "@games/react";
 import { createDesk, type Made, type Paint } from "@games/stage";
-import { dealerOf, type View } from "./game";
+import { rulesOf, type View } from "./game";
 import { bankPieces, scenery, siteLook } from "./look";
 
 /** What the screen around the table needs to know. It says only what you can see on the table. */
@@ -238,7 +238,7 @@ export function createPlay(
       return () => listeners.delete(listener);
     },
     see(next, restored = false) {
-      const { rules } = dealerOf(next);
+      const rules = rulesOf(next);
       const before = view;
       view = next;
       const fresh = next.table.phase === "paid" && next.table.round !== before?.table.round;

@@ -17,6 +17,7 @@ import {
   handOf,
   openTable,
   putOf,
+  type Rules,
   type Seat,
   seatOf,
   sit,
@@ -26,12 +27,12 @@ import {
   viewOf,
 } from "@games/cards";
 import { defineGame, GameError, type PlayerId, type Random } from "@games/game";
-import { DEALERS, type Dealer, LEAST, PURSE } from "./dealers";
+import { type Config, DEFAULTS, readConfig, rulesFor } from "./config";
+import { DEALERS, type Dealer, LEAST } from "./dealers";
 
-export { DEALERS, type Dealer, LEAST, PURSE } from "./dealers";
+export { type Config, DEFAULTS } from "./config";
+export { DEALERS, type Dealer, LEAST } from "./dealers";
 
-/** How long the others wait for the last one, to bet and to choose, in ms. */
-export const [BETS, CHOOSES] = [15_000, 20_000] as const;
 /** After so many times that the clock ran out for somebody, nobody waits for them any more. */
 const PATIENCE = 2;
 
@@ -56,6 +57,8 @@ export interface Best {
 }
 
 export interface State {
+  /** What was chosen in the lobby. */
+  config: Config;
   /** Their place in the list is their seat. */
   players: PlayerId[];
   table: Table;
@@ -92,19 +95,26 @@ export interface View extends Omit<State, "table" | "missed"> {
   /** Nobody waits for them. */
   away: boolean[];
 }
-export type Config = Record<string, never>;
+
+/** What a state and a view both have, and what says how it goes at this table. */
+type Setting = Pick<State, "config" | "dealer" | "players">;
 
 export const dealerOf = ({ dealer }: Pick<State, "dealer">): Dealer => DEALERS[dealer] as Dealer;
-const bankOf = ({ dealer, players }: Pick<State, "dealer" | "players">): number =>
-  dealerOf({ dealer }).bank * players.length;
+/** The rules with the dealer who sits there now. */
+export const rulesOf = ({ config, dealer, players }: Setting): Rules =>
+  rulesFor(config, dealer, players.length);
+/** The chips that a dealer sits down with. Default: the one who sits there now. */
+export const bankOf = ({ config, dealer, players }: Setting, which = dealer): number =>
+  dealerOf({ dealer: which }).bank[config.level] * players.length;
 
 /** The most that somebody can put on a hand now. */
 export function mostOf(
-  state: Pick<State, "dealer" | "purses">,
+  state: Pick<State, "config" | "dealer" | "purses">,
   seat: number,
   lies: number,
 ): number {
-  return Math.min(dealerOf(state).most, (state.purses[seat] ?? 0) + lies);
+  const { config, purses } = state;
+  return Math.min(dealerOf(state).most[config.level], (purses[seat] ?? 0) + lies);
 }
 /** What one tap gives to a friend: a third of what you have, in whole chips. */
 export const giftOf = (purse: number): number =>
@@ -127,7 +137,7 @@ const joins = (state: State, own: Seat) =>
   own.bet > 0 || ((state.purses[own.seat] ?? 0) > 0 && !isAway(state, own.seat));
 
 function openFor(state: State, random: Random): Table {
-  const table = openTable(dealerOf(state).rules, random);
+  const table = openTable(rulesOf(state), random);
   for (const seat of state.players.keys()) sit(table, seat);
   return table;
 }
@@ -150,7 +160,7 @@ function dealWhenReady(state: State, random: Random, late = false): void {
   const { table } = state;
   const all = table.seats.filter((own) => joins(state, own));
   if (!late && !all.every((own) => own.ready)) return;
-  if (deal(table, dealerOf(state).rules, random)) {
+  if (deal(table, rulesOf(state), random)) {
     state.rounds++;
     settle(state);
   }
@@ -175,31 +185,32 @@ function settle(state: State): void {
   else if (purses.every((much) => much <= 0)) state.stage = "over";
 }
 
-/** The clock only runs when somebody waits for somebody else. */
+/** The clock only runs when somebody waits for somebody else, and when the table wants one. */
 function clock(state: State, now: number, again: boolean): void {
-  const { table, stage } = state;
+  const { table, stage, config } = state;
   const bets = table.phase === "bet";
   const all = bets
     ? table.seats.filter((own) => joins(state, own))
     : table.seats.filter((own) => own.hands.length > 0);
   const done = all.filter((own) => (bets ? own.ready : handOf(own) === null)).length;
   const waits = stage === "play" && table.phase !== "paid" && done > 0 && done < all.length;
-  if (!waits) state.deadline = null;
-  else if (state.deadline === null || again) state.deadline = now + (bets ? BETS : CHOOSES);
+  if (!waits || config.wait === 0) state.deadline = null;
+  else if (state.deadline === null || again) state.deadline = now + config.wait * 1000;
 }
 
 export const game = defineGame<State, Action, View, Config>({
   id: "blackjack",
-  version: 1,
+  version: 2,
   minPlayers: 1,
   maxPlayers: 5,
-  defaultConfig: {},
-  validateConfig: () => ({}),
+  defaultConfig: DEFAULTS,
+  validateConfig: readConfig,
 
-  setup({ players, random }) {
+  setup({ players, config, random }) {
     const state: State = {
-      ...{ players: [...players], table: null as unknown as Table, dealer: 0, tray: 0 },
-      ...{ purses: players.map(() => PURSE), missed: players.map(() => 0) },
+      ...{ config: { ...config }, players: [...players], table: null as unknown as Table },
+      ...{ dealer: config.first, tray: 0 },
+      ...{ purses: players.map(() => config.chips), missed: players.map(() => 0) },
       ...{ stage: "play", deadline: null, gift: null, best: null, rounds: 0 },
     };
     state.table = openFor(state, random);
@@ -211,7 +222,7 @@ export const game = defineGame<State, Action, View, Config>({
     const seat = state.players.indexOf(actor);
     if (seat < 0) throw new GameError("You do not sit at this table");
     const { table, purses } = state;
-    const { rules } = dealerOf(state);
+    const rules = rulesOf(state);
     if (state.stage === "over") throw new GameError("The evening is over");
     // Two friends tap at the same moment: the second one asks for what is there already.
     if (action.type === "next" && state.stage === "play") return;
@@ -228,6 +239,7 @@ export const game = defineGame<State, Action, View, Config>({
     } else if (action.type === "give") {
       const to = state.players.indexOf(action.to);
       const much = giftOf(purses[seat] ?? 0);
+      if (!state.config.gifts) throw new GameError("Nobody gives chips away at this table");
       if (to < 0 || to === seat) throw new GameError("Nobody sits there");
       if (!isEmpty(state, to)) throw new GameError("They still have chips");
       if (much === 0) throw new GameError("You do not have enough yourself");
@@ -269,7 +281,7 @@ export const game = defineGame<State, Action, View, Config>({
       dealWhenReady(state, random, true);
     } else if (table.phase === "turn") {
       for (const own of table.seats) if (handOf(own)) late(own);
-      finish(table, dealerOf(state).rules, random);
+      finish(table, rulesOf(state), random);
       settle(state);
     }
     clock(state, now, true);
@@ -280,7 +292,7 @@ export const game = defineGame<State, Action, View, Config>({
   view({ table, missed, ...state }) {
     return {
       ...state,
-      table: viewOf(table, dealerOf(state).rules),
+      table: viewOf(table, rulesOf(state)),
       bank: bankOf(state),
       away: missed.map((_, seat) => isAway({ missed }, seat)),
     };

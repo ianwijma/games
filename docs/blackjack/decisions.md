@@ -20,3 +20,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 11  | GAME | What makes you come back is to break the bank: win all chips of the dealer together. Then the next dealer sits down, with more chips and one rule of their own.    | 2026-12-29 |
 | 12  | GAME | Without chips, a friend can slide you some with one tap. When all of you are empty the evening is over, and you see how far you got. Alone, empty is over at once. | 2026-12-29 |
 | 13  | CORE | The feel of the grey table is good: how cards and chips move, sound and take their time. The standalone game keeps it.                                             | 2026-12-29 |
+| 14  | GAME | The table is set in the lobby, before the first card: the chips you begin with, how hard it is, where you begin, and the rules.                                    | 2026-12-29 |
