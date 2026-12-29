@@ -36,8 +36,8 @@ export const [SAILS, DRIVES, BOARDS] = [25, 25, 40] as const;
 const CELL = 80;
 /** Metres that it keeps from the shore and from a bridge, and from the middle of a harbour. */
 const [CLEAR, BESIDE] = [110, 210] as const;
-/** Metres straight out from a landing before it may turn. */
-const STRAIGHT = 190;
+/** Metres straight out from a landing to its first bend. It is long, so it needs room to turn. */
+export const STRAIGHT = 300;
 /** Seconds of a crossing that is long enough. Every second more has to save this much more: nobody wants to sit there for ever. */
 const [ENOUGH, BORED] = [150, 0.8] as const;
 /** A way along streets is so much longer than a straight line. */
@@ -309,6 +309,17 @@ export function routesOf(
   }
   const worth = ({ gain, long }: Route) => gain - Math.max(0, long / SAILS - ENOUGH) * BORED;
   return found.sort((p, q) => worth(q) - worth(p) || p.from.i - q.from.i || p.to.i - q.to.i);
+}
+
+/** The cosine of the sharpest bend in a way: 1 is straight on, and -1 is right back. */
+export function sharpest(path: readonly Point[]): number {
+  let least = 1;
+  for (let k = 1; k + 1 < path.length; k++) {
+    const [[ax, ay], [bx, by], [cx, cy]] = path.slice(k - 1, k + 2) as [Point, Point, Point];
+    const both = far(ax, ay, bx, by) * far(bx, by, cx, cy) || 1;
+    least = Math.min(least, ((bx - ax) * (cx - bx) + (by - ay) * (cy - by)) / both);
+  }
+  return least;
 }
 
 /** Straight out of the one landing, with as few bends as there can be, and straight into the other one. */

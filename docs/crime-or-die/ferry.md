@@ -6,10 +6,10 @@ Rows 493 to 497. A fast ferry between two islands, for cars and for people on fo
 
 | #   | Part                                                                                                 | State |
 | --- | ---------------------------------------------------------------------------------------------------- | ----- |
-| 1   | **The route:** two landings per city, where the ferry saves the most time compared with driving      | Next  |
-| 2   | **The landings:** a ramp for cars, lanes to wait in, a hall for who comes on foot, and signs         | To do |
-| 3   | **The ship:** a car deck with ramps at both ends, a section for passengers, and room for everybody   | To do |
-| 4   | **The timetable:** where it is follows from the clock, and its deck carries people and cars          | To do |
+| 1   | **The route:** two landings per city, where the ferry saves the most time compared with driving      | Built |
+| 2   | **The landings:** a ramp for cars, lanes to wait in, a hall for who comes on foot, and signs         | Rough |
+| 3   | **The ship:** a car deck with ramps at both ends, a section for passengers, and room for everybody   | Next  |
+| 4   | **The timetable:** where it is follows from the clock, and its deck carries people and cars          | Half  |
 | 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | To do |
 | 6   | **Other cars:** they drive on and off, and park. At least three places stay free for players         | To do |
 | 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | To do |
@@ -30,8 +30,10 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
   sides a strip for passengers with benches, behind a railing. The wheelhouse stands on one side, so it hides nobody.
 - **Where it is follows from the clock,** as with a train: how far along its route, with a slow start and a slow stop. Every device works
   that out by itself. The way there and the way back lie next to each other, so two of them pass.
-- **Every two minutes one leaves,** from both sides. So there are three to six of them, by how long the route is. It lies there for 35
-  seconds.
+- **One leaves every one to two and a quarter minutes,** from both sides. So there are two to four of them, by how long the route is. It
+  lies there for 35 seconds. In thirty cities a crossing takes 34 seconds to 3 minutes and 40 seconds.
+- **It turns slowly,** at most 23 degrees in a second. A route with a bend of more than 110 degrees is never taken, and one of more than
+  80 only when it saves 45 seconds more. The code of all this is `traffic/ferries.ts`.
 - **On its deck** everything goes by the deck and not by the map: a car that stands still there has no speed, however fast the ferry
   sails. Only who leaves the deck gets the speed of the ship.
 - **Room for players:** 27 cars fit on it. Those of the game take 14 places at most, and never the last two of a lane.

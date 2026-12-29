@@ -6,7 +6,7 @@
  */
 import { Extras, type Point } from "./extras";
 import { finderOf } from "./finder";
-import { routesOf, type Shore, type Spot } from "./landings";
+import { type Route, routesOf, type Shore, type Spot, sharpest } from "./landings";
 import { hash, Rng } from "./num";
 import { holds, type Poly, type PolySet, polyAt } from "./poly";
 import type { ZoneName } from "./settings";
@@ -742,9 +742,11 @@ const LANDING: Room = { left: 38, right: 38, deep: 150, strip: 170 };
 /** Metres from the shore to the front, and out from there along both sides of the ship. */
 export const [APRON, ARMS] = [34, 30] as const;
 /** Metres between two spots to look at, and what one keeps from a harbour and from a small pier. */
-const [NEXT, OFF_QUAY, OFF_PIER] = [260, 330, 110] as const;
+const [NEXT, OFF_QUAY, OFF_PIER] = [140, 330, 110] as const;
 /** Square metres of an island that is worth a ferry. */
 const BIG = 2_000_000;
+/** The cosine of a bend it easily takes, 80 degrees, and of the sharpest one, 110. That one has to save so many seconds more. */
+const [SHARP, SHARPEST, BENT] = [0.17, -0.34, 45] as const;
 
 /** Concrete with lanes to wait in, a hall for who comes on foot, and an arm along both sides of the ship. */
 function ferryLanding(h: Builder) {
@@ -807,22 +809,41 @@ function ferryFor(
     frames.set(s, f);
     return f;
   };
-  for (const { from, to, path, road, gain } of routesOf(city, shores, quays)) {
-    const [f, g] = [fits(from), fits(to)];
-    if (!f || !g) continue;
-    const build = (s: Shore, own: Frame): Landing => {
-      const rng = new Rng(hash(city.thingSeed, s.island, s.i, 493), 0);
-      const strip = LANDING.strip ?? STRIP;
-      const h = new Builder(extrasOf(s.island), own, coastOf(s.island), rng, strip);
-      ferryLanding(h);
-      const [x, y] = h.at(0, APRON);
-      return { island: s.island, x, y, dx: own.ox, dy: own.oy, gate: h.gate, covers: h.covers };
-    };
-    const landings = [build(from, f), build(to, g)] as const;
-    const [a, b] = landings.map(({ x, y, dx, dy }) => ({ x, y, ox: dx, oy: dy })) as [Spot, Spot];
-    return { landings, path: path(a, b), road, gain };
+  interface Found extends Route {
+    way: Point[];
+    ends: [Frame, Frame];
   }
-  return null;
+  // A ship as long as a street does not turn round on the spot. With a sharper bend it has to save a good bit more.
+  let best = null as Found | null;
+  for (const r of routesOf(city, shores, quays)) {
+    if (best && r.gain < best.gain + BENT) continue;
+    const ends = [fits(r.from), fits(r.to)] as const;
+    if (!ends[0] || !ends[1]) continue;
+    const [a, b] = ends.map((own): Spot => {
+      const [x, y] = spotIn(own as Frame, 0, APRON);
+      return { x, y, ox: (own as Frame).ox, oy: (own as Frame).oy };
+    }) as [Spot, Spot];
+    const way = r.path(a, b);
+    const bend = sharpest(way);
+    if (bend < SHARPEST) continue;
+    const found: Found = { ...r, way, ends: [ends[0], ends[1]] };
+    if (bend >= SHARP) {
+      best = !best || best.gain < r.gain + BENT ? found : best;
+      break;
+    }
+    best ??= found;
+  }
+  if (!best) return null;
+  const build = (s: Shore, own: Frame): Landing => {
+    const rng = new Rng(hash(city.thingSeed, s.island, s.i, 493), 0);
+    const strip = LANDING.strip ?? STRIP;
+    const h = new Builder(extrasOf(s.island), own, coastOf(s.island), rng, strip);
+    ferryLanding(h);
+    const [x, y] = h.at(0, APRON);
+    return { island: s.island, x, y, dx: own.ox, dy: own.oy, gate: h.gate, covers: h.covers };
+  };
+  const { from, to, ends, way, road, gain } = best;
+  return { landings: [build(from, ends[0]), build(to, ends[1])], path: way, road, gain };
 }
 
 interface Made {

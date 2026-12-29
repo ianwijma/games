@@ -1,7 +1,7 @@
 /** Where the ferry goes (rows 493 and 494): that every city has a line, that it is quicker than driving, and that nothing is in its way. */
 import { describe, expect, test, vi } from "vitest";
 import { defaults, ferryOf, holds, makeCity, piersOf, quaysOf, withQuays } from "./index";
-import { SAILS } from "./landings";
+import { SAILS, sharpest } from "./landings";
 import type { City } from "./types";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
@@ -42,6 +42,8 @@ describe.each(["", "a", "b", "e", "k"])("the ferry of city %s", (seed) => {
     const long = path.slice(1).reduce((sum, q, k) => sum + far(path[k] as [number, number], q), 0);
     expect(long / SAILS).toBeLessThan(240);
     expect(ferry.gain).toBeGreaterThan(20);
+    // And it never has to turn round.
+    expect(sharpest(path)).toBeGreaterThan(-0.35);
   });
 
   test("begins and ends at its landings, straight out to sea", () => {
