@@ -1,7 +1,8 @@
 # Slot machine: open questions
 
 Nobody builds on a proposal here before the owner confirms it. Confirmed answers move to
-[decisions.md](decisions.md). Questions 1 to 4 (which game, friends, look, feel) are rows 8 to 11 there.
+[decisions.md](decisions.md). Questions 1 to 4 (which game, friends, look, feel) are rows 8 to 11 there,
+17 and 18 (the jackpot) rows 14 and 15.
 
 ## Built like this for now
 
@@ -19,8 +20,6 @@ Easy to change. The owner judges it while playing.
 | 14  | How rare is a gold task?        | One card in three has one, and it takes a hard one away | Rare enough to be glad to see it. The rarest is done in 7 of 100 turns                       |
 | 15  | How does somebody new learn it? | Hints in the first three turns, on the thing itself     | What the owner asked for at fast poker: point at it, say why, keep it short                  |
 | 16  | Is a full card too easy?        | 59% for a perfect player, under 1% without a plan       | Nobody plays perfectly. Only real people can tell                                            |
-| 17  | How do you win the jackpot?     | Five stars on the line, next to the card                | You see it coming on the drums themselves, and every pull can be the one                     |
-| 18  | How rare and how big is it?     | Once in 13 cards, 870 coins on average                  | A card pays some 330, so it is an event. It begins with 250 and grows by 2 with every pull   |
 
 ## For Crime or Die, after the standalone game
 

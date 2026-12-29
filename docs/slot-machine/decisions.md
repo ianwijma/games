@@ -20,3 +20,5 @@ GAME = about this game. CORE = about code that other games may share.
 | 11  | CORE | One pull feels good as it is in the grey machine: the lever, the drums and the sound. The real game keeps it.                                                                          | 2026-12-30 |
 | 12  | GAME | There has to be a way to get a jackpot. From playing the standalone game. How you win it is question 17.                                                                               | 2026-12-30 |
 | 13  | CORE | What is on a machine, and what you can get, has to be configurable. In Crime or Die it could have things of that game, or every casino a machine of its own: an idea, not decided yet. | 2026-12-30 |
+| 14  | GAME | You win the jackpot with five stars on the line, next to the card. Not with a full card or a square of its own. Answers question 17.                                                   | 2026-12-30 |
+| 15  | GAME | The jackpot is special and big: about once in 12 cards, some 1,670 coins. Not often and small, and not once in a lifetime. Answers question 18.                                        | 2026-12-30 |

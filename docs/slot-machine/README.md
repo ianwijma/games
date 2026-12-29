@@ -26,7 +26,7 @@ a card with nine tasks. A game of its own first, and later the slot machines of 
 | Card      | Nine tasks and nine turns: three easy ones, three in between and three hard ones. One card in three has gold      |
 | Nudge     | Moves one drum by one place. Three on a card                                                                      |
 | Coins     | Only your score. 5, 10, 20 or 50 for a task, 25 for three squares in a row, and 100 for a full card               |
-| Jackpot   | Five stars on the line take all that is in it. It begins with 250 coins, and every pull puts 2 in                 |
+| Jackpot   | Five stars on the line take all that is in it. It begins with 250 coins, and every pull puts 5 in                 |
 | Joker     | Is whatever you need, once                                                                                        |
 | Your book | All 24 tasks, and how often you did each. As long as you miss one that is not gold, one of those is on your card  |
 | Hints     | In your first three turns the machine points at what a good player would do, with the chance. Again from the menu |
@@ -40,7 +40,8 @@ on your own drums). The owner played all three and chose Card.
 
 ## Numbers
 
-Bots with the code of the game.
+Bots with the code of the game, from before there was a jackpot. With it, who does what the hints say gets
+some 330 coins for a card: now and then a square is given up for the jackpot.
 
 | Card                       | Coins | Squares | Full card |
 | -------------------------- | ----- | ------- | --------- |
@@ -65,20 +66,20 @@ without a nudge. A test keeps every task of every machine to it (`problemsOf` in
 
 ## The jackpot
 
-Measured with a bot that does what the hints say, some 1,400 cards each. 0.39% is the chance for a turn in
-which you only go for the jackpot.
+The owner chose five stars, and a big pot. Measured with a bot that does what the hints say: 2,600 cards for
+five stars, some 1,400 for the others. 0.39% is the chance for a turn in which you only go for the jackpot.
 
 | What it takes | In a turn that goes for it | It comes once in |
 | ------------- | -------------------------- | ---------------- |
-| **5 stars**   | 0.39%                      | **13 cards**     |
+| **5 stars**   | 0.39%                      | **11 cards**     |
 | 5 bells       | 2.1%                       | 2 cards          |
 | 3 jokers      | 4.1%                       | 1 card           |
 | 4 stars       | 4.4%                       | 1 card           |
 
-- **It is a choice too:** the hints go for it about three times in four cards, when the pot is worth more
+- **It is a choice too:** the hints go for it about four times in three cards, when the pot is worth more
   than the square you give up for it. With 250 in it that is nearly never.
-- **On average it pays 870 coins.** More at the start or with every pull makes it bigger, and hardly more
-  often: one in 12 to 14 cards.
+- **On average it pays 1,600 coins,** and a card some 330. With 2 coins for every pull it was 870 coins, once
+  in 13 cards: what goes in makes it bigger, and hardly more often.
 - **It does not count for your best card.** It is luck, and one jackpot would be your best card forever.
 - **It is yours at the moment that the drums stand still,** also when you close the page in the middle.
 - Once in a turn. The turn goes on after it, and the same line may be good for a square.

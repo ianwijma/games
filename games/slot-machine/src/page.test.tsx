@@ -88,7 +88,7 @@ describe("the page", () => {
     expect(place.textContent).not.toContain("5 stars");
     act(() => button("Jackpot")?.click());
     expect(place.textContent).toContain(
-      "5 stars on the line take all of it. Every pull puts 2 in.",
+      "5 stars on the line take all of it. Every pull puts 5 in.",
     );
     // Out of the way as soon as the drums turn.
     draw(<Pot hud={hudOf(game(), { records, busy: true })} />);

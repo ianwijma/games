@@ -92,6 +92,6 @@ export const fruit: Machine = {
   ...{ line: 25, full: 100 },
   jackpot: {
     ...{ says: "5 stars", shows: [S, S, S, S, S], need: { some: 5, of: S } },
-    ...{ starts: 250, grows: 2 },
+    ...{ starts: 250, grows: 5 },
   },
 };
