@@ -3,7 +3,7 @@
  * it is a car like all others: see `FLOATS` in `drive/vehicles.ts`. See docs/crime-or-die/boats.md. No screen.
  */
 import { afloat, sails } from "../drive/boat";
-import { type Box, type Car, collide, STEP, type Steering, turnTo } from "../drive/car";
+import { type Boost, type Box, type Car, collide, STEP, type Steering, turnTo } from "../drive/car";
 import { DRIVES } from "../drive/vehicles";
 import { type City, SPOT, SPOT_STRIDE } from "../map/index";
 import type { Decks } from "../traffic/decks";
@@ -131,8 +131,9 @@ const STEERS = 6;
  * How a ship of a hundred metres goes. The bow turns first, and the rest follows a lot later: until then it slides sideways,
  * and that costs speed. No wave moves it. All smaller ones: see `drive/boat.ts`.
  */
-export function paddle(b: Car, input: Steering, dt: number) {
-  const p = DRIVES[b.vehicle.drive];
+export function paddle(b: Car, input: Steering, dt: number, boost: Boost | null = null) {
+  const own = DRIVES[b.vehicle.drive];
+  const p = { ...own, top: own.top * (boost?.top ?? 1) };
   const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
   let u = b.vx * c + b.vy * s;
   let v = b.vy * c - b.vx * s;
@@ -147,7 +148,7 @@ export function paddle(b: Car, input: Steering, dt: number) {
   // Straight behind you: pick a side and keep it.
   if (Math.abs(off) > 2.9) off = Math.abs(off) * b.side;
   else if (off !== 0) b.side = Math.sign(off);
-  const gas = thumb ? input.push : input.gas;
+  const gas = boost ? 1 : thumb ? input.push : input.gas;
   const turn = thumb ? clamp(off * 1.8, -1, 1) : input.turn;
 
   const speed = Math.abs(u);
@@ -156,7 +157,8 @@ export function paddle(b: Car, input: Steering, dt: number) {
   const swing = turn * p.steer * bites * (u < -0.3 ? -1 : 1);
   b.spin += (swing - b.spin) * (1 - Math.exp(-dt / p.bite));
 
-  const pull = p.pull * (b.damage > 25 ? 0.75 : 1);
+  // Five times as much of nearly nothing you would not notice on something this heavy.
+  const pull = p.pull * (b.damage > 25 ? 0.75 : 1) * (boost ? boost.pull * 2 : 1);
   if (b.back) {
     const goal = -p.top * 0.24 * (thumb ? input.push : input.brake);
     if (u > goal) u -= Math.min(u - goal, (u > 0 ? p.brake : pull * 0.5) * dt);
@@ -189,20 +191,23 @@ interface Waters {
   decks: Decks;
   sea: Sea;
   manned: boolean;
+  /** Its nitro burns. */
+  boost?: Boost | null;
 }
 /** One step on the water. `wish`: what whoever steers it wants. Says how hard it hit the shore. */
 export function sail(car: Loose, wish: Steering, waters: Waters): number {
-  const { ground, decks, sea, manned } = waters;
+  const { ground, decks, sea, manned, boost = null } = waters;
   const { wet } = ground;
   // On a beach: somebody pushes it off first.
   const off = wet(car.x, car.y) ? null : seaward(wet, car.x, car.y);
   if (off) {
     [car.vx, car.vy, car.spin] = [off[0] * SLIDES, off[1] * SLIDES, 0];
     [car.x, car.y] = [car.x + car.vx * STEP, car.y + car.vy * STEP];
-  } else if (isShip(car)) paddle(car, wish, STEP);
+  } else if (isShip(car)) paddle(car, wish, STEP, boost);
   else {
     car.float ??= afloat();
-    sails(car, car.float, wish, STEP, sea.round(car), sea.windAt(car.x, car.y), manned);
+    const wind = sea.windAt(car.x, car.y);
+    sails(car, car.float, wish, STEP, sea.round(car), wind, manned, boost);
   }
   // Nobody sails out of the world.
   const past = ground.out(car.x, car.y);

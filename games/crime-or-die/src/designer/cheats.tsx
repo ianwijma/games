@@ -53,6 +53,13 @@ const ENDLESS: readonly {
       if (on) vitals.protect();
     },
   },
+  {
+    ...{ name: "Nitro everything", about: "Hold the button in any car or boat, also the big ship" },
+    is: ({ wild }) => wild,
+    set: (w, on) => {
+      w.wild = on;
+    },
+  },
 ];
 
 /** What only changes whoever plays here. Their own device keeps count of that, so nobody else has to agree. */
@@ -247,6 +254,29 @@ export function Sounds() {
         </section>
       ))}
     </>
+  );
+}
+
+/** The third button for a spot on the big map (feedback 319): they are there at once, also in the water. */
+export function Jump({
+  world,
+  spot,
+  close,
+}: {
+  world: World;
+  spot: { x: number; y: number };
+  close: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        world.visitSpot(spot.x, spot.y);
+        close();
+      }}
+    >
+      Teleport
+    </button>
   );
 }
 

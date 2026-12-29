@@ -323,6 +323,9 @@ About [the army](army.md). Built like this so that it can be played.
   that two cars get from it, and both slide away for a second or two. From about 8 km/h half of the people on deck fall in the water, from
   twice that all of them. They swim off, and nobody is hurt or pays for it. When you take the wheel, everybody jumps. Why: you asked for
   more, and it should be funny and not a crime.
+- 269 GAME: How much do [lamps that are off](police.md#losing-them) help (feedback 311)? **Proposed:** in the middle of the night the police
+  see you from less than half as far, by day it does nothing, and the helicopter and whoever knows you from close by see you as before.
+  You see less of the road yourself, and that is the price. Why: it should be a choice, and not something that you always do.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

@@ -29,6 +29,7 @@ import { carOf, type Loose } from "../play/town";
 import type { Board } from "../play/travel";
 import type { Wish, World } from "../play/world";
 import type { Fitting } from "../shops/wear";
+import { lightAt } from "../sky/day";
 import type { Plays } from "../sound/dial";
 import { mixer } from "../sound/mixer";
 import { ActionWheel } from "./actionwheel";
@@ -69,6 +70,10 @@ const CHEATS =
 const TELEPORT =
   process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
     ? lazy(() => import("./cheats").then(({ Teleport }) => ({ default: Teleport })))
+    : null;
+const JUMP =
+  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
+    ? lazy(() => import("./cheats").then(({ Jump }) => ({ default: Jump })))
     : null;
 const SOUNDS =
   process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
@@ -160,6 +165,8 @@ interface Seen {
   /** What the radio plays, and whether they are at the wheel of something with a horn. */
   radio: Plays;
   horn: boolean;
+  /** Those of what they drive, as soon as it gets dark. Null: there is nothing to turn off. */
+  lamps: "on" | "off" | null;
   /** What somebody who is new is told now. */
   hint: HintId | null;
 }
@@ -195,6 +202,15 @@ function wordsOf(all: readonly Action[]): (Action & { does: Does | null })[] {
     );
 }
 
+/** From this dark on the button for the lamps is there: by day they would only wonder what it is for. */
+const DUSK = 0.25;
+function lampsOf({ hero, flow }: World): Seen["lamps"] {
+  const { car } = hero;
+  if (!car || car.damage >= 100) return null;
+  if (car.dim) return "off";
+  return lightAt(flow.hour).lamps > DUSK ? "on" : null;
+}
+
 /** "now", "40 s", "3 min". */
 const waitText = (seconds: number) =>
   seconds < 1
@@ -215,7 +231,8 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
     return says("Upside down", s.along ? "The driver can roll it back" : how, 100 - s.damage);
   }
   if (s.car !== null) {
-    const what = s.flat ? `${s.car}, flat tyres` : s.wears ? `${s.car}, ${s.wears}` : s.car;
+    const more = s.flat ? "flat tyres" : s.lamps === "off" ? "lamps off" : s.wears;
+    const what = more ? `${s.car}, ${more}` : s.car;
     const own = s.along ? `Riding along in the ${what}` : what;
     // The price goes on as it gets dented.
     const about = s.wish === null ? own : `${own}, wanted for $${s.wish.toLocaleString("en")}`;
@@ -468,6 +485,7 @@ export function Play({
         plays: world.seat && { name: world.place()?.name ?? "Casino", table: world.table },
         radio,
         horn: world.hero.car !== null && world.hero.car.damage < 100,
+        lamps: lampsOf(world),
       });
     }, BEAT);
     const down = (e: KeyboardEvent) => {
@@ -551,6 +569,9 @@ export function Play({
           break;
         case "wear":
           world.wear();
+          break;
+        case "lamps":
+          world.dims();
           break;
         case "radio":
           hears.turn();
@@ -695,7 +716,18 @@ export function Play({
     all.push(
       {
         ...{ id: "map", name: "Map", colour: "#f0c33c", icon: APP_ICONS.map, wide: true },
-        screen: () => <CityMap {...own} squares={squares} />,
+        screen: (close) => (
+          <CityMap
+            {...{ ...own, squares }}
+            more={(spot) =>
+              JUMP && (
+                <Suspense fallback={null}>
+                  <JUMP {...{ world, spot, close }} />
+                </Suspense>
+              )
+            }
+          />
+        ),
       },
       {
         ...{ id: "navigate", name: "Navigate", colour: "#ff5cc8", icon: APP_ICONS.navigate },
@@ -861,6 +893,7 @@ export function Play({
           }
           news={news}
           guide={leads?.guide ?? null}
+          waypoint={leads?.waypoint ?? null}
           going={leads?.going ?? null}
           open={() => setPhone("apps")}
           openMap={() => setPhone("map")}
@@ -996,6 +1029,11 @@ export function Play({
         {fingers && seen?.horn && awake && (
           <button type="button" className="cod-play-held" {...hold(horn)}>
             Horn
+          </button>
+        )}
+        {fingers && seen?.lamps && awake && (
+          <button type="button" className="cod-play-held" onClick={() => world?.dims()}>
+            {seen.lamps === "on" ? "Lamps off" : "Lamps on"}
           </button>
         )}
         {seen?.special && (

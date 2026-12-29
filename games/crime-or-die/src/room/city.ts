@@ -1634,7 +1634,8 @@ export class LiveCity {
     const held = this.town.isHeld(c);
     // Whoever jumped out of it took their foot off the gas.
     const burst = c.burst === true && seat >= 0;
-    const own = { fuse, doused, held, flat: c.flat, burst, police, ...who } as const;
+    const dim = c.dim === true && seat >= 0;
+    const own = { fuse, doused, held, flat: c.flat, burst, dim, police, ...who } as const;
     const look = {
       vehicle: fleetAt(c.vehicle.name),
       colour: c.colour,
@@ -1700,8 +1701,8 @@ function savedCar(c: Loose): SavedCar {
 
 /** Their own device knows best where their car is. Only damage counts from both. */
 function wheels(car: Loose, w: Wheels) {
-  const { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst } = w;
-  Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst });
+  const { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, dim } = w;
+  Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, dim });
   Object.assign(car, { idle: 0, wild: false });
   car.arm = w.arm ?? undefined;
   if (w.tilt && hasHeft(car)) giveHeft(car, w.tilt);

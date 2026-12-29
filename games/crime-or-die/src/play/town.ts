@@ -9,6 +9,7 @@ import type { TableView } from "../casino/table";
 import { type Float, knocked } from "../drive/boat";
 import { deckOf } from "../drive/boatseats";
 import {
+  type Boost,
   type Box,
   type Car,
   collide,
@@ -183,6 +184,8 @@ export interface Loose extends Car {
   heft: Heft | null;
   /** How a boat lies in the water, once it was moved or somebody saw it: see `drive/boat.ts`. */
   float?: Float;
+  /** Whoever drives it turned its lamps off (feedback 311). */
+  dim?: boolean;
   /** Its nitro burns now. */
   burst?: boolean;
   /** Supplies that somebody stole and put on it: how many. See `stock.ts`. */
@@ -3019,14 +3022,14 @@ export class Town {
     return null;
   }
   /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it drifts on. */
-  sails(car: Loose, wish: Steering) {
+  sails(car: Loose, wish: Steering, boost: Boost | null = null) {
     const { ground, sea } = this;
     this.sailed.add(car);
     const manned = wish !== HANDS_OFF;
     const at = this.driverOf(car);
     if (at && manned && !isShip(car)) this.ploughs(car, at);
     const loops = car.float?.loops ?? 0;
-    const shore = sail(car, wish, { ground, decks: this.flow.decks, sea, manned });
+    const shore = sail(car, wish, { ground, decks: this.flow.decks, sea, manned, boost });
     // The wind got below it, and it went over backwards. Whoever steers it is strapped in.
     if ((car.float?.loops ?? 0) > loops) {
       car.damage = Math.min(100, car.damage + OVER);

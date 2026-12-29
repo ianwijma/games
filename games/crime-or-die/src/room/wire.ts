@@ -131,6 +131,8 @@ export interface Wheels {
   braking: boolean;
   /** Its nitro burns. */
   burst: boolean;
+  /** Its lamps are off. */
+  dim: boolean;
   damage: number;
   /** How often it got better, as this device knows. Damage of before the last time does not count. */
   mends: number;
@@ -347,10 +349,11 @@ function readPose(v: unknown): Pose | null {
 function readWheels(v: unknown): Wheels | null {
   if (!isBag(v)) return null;
   const { ref, x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, damage, mends } = v;
-  const { arm, trailer: t } = v;
+  const { arm, trailer: t, dim } = v;
   if (!word(ref) || !num(x, FAR) || !num(y, FAR) || !num(dir, 10_000)) return null;
   if (!num(vx, FAST) || !num(vy, FAST) || !num(spin, 60) || !num(h, 200)) return null;
   if (!num(vh, FAST) || !num(steer, 10) || !flag(braking) || !flag(burst)) return null;
+  if (!flag(dim)) return null;
   if (!num(damage, 100) || damage < 0 || !num(mends, 255)) return null;
   if (!(arm === null || num(arm, 10))) return null;
   let trailer: Wheels["trailer"] = null;
@@ -361,7 +364,7 @@ function readWheels(v: unknown): Wheels | null {
   const tilt = v.tilt === null ? null : readTilt(v.tilt);
   if (tilt === undefined) return null;
   const own = { ref, x, y, dir, vx, vy, spin, h, vh, steer };
-  return { ...own, braking, burst, damage, mends, tilt, arm, trailer };
+  return { ...own, braking, burst, dim, damage, mends, tilt, arm, trailer };
 }
 /** From one byte back to a part of one. */
 const ofOne = (v: number) => v / 127;
@@ -651,6 +654,8 @@ export interface NearCar {
   flat: boolean;
   /** Its nitro burns. */
   burst: boolean;
+  /** Whoever drives it turned its lamps off. */
+  dim: boolean;
   /** How far its turret or its arm is turned. Null: it has none, or it hangs still. */
   arm: number | null;
   /** That turret holds still, because a shell comes. */
@@ -864,7 +869,8 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
       w.i16(c.vy * 100);
       w.i8(c.spin * 12);
     }
-    if (c.driver !== null) w.u8(c.driver | (c.along << 4));
+    // At most eight play, so there is a bit left beside the number of whoever drives it.
+    if (c.driver !== null) w.u8(c.driver | (c.dim ? 8 : 0) | (c.along << 4));
     if (c.trailer) {
       spot(c.trailer.x, c.trailer.y);
       w.turn16(c.trailer.dir);
@@ -1118,7 +1124,8 @@ export function readNear(text: string): Near {
     const [vx, vy] = still ? [0, 0] : [r.i16() / 100, r.i16() / 100];
     const spin = still ? 0 : r.i8() / 12;
     const who = has(32) ? r.u8() : null;
-    const seats = { driver: who === null ? null : who & 15, along: (who ?? 0) >> 4 };
+    const dim = ((who ?? 0) & 8) > 0;
+    const seats = { driver: who === null ? null : who & 7, dim, along: (who ?? 0) >> 4 };
     let trailer: NearCar["trailer"] = null;
     if (has(2)) {
       const [tx, ty] = spot();

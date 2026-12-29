@@ -30,6 +30,8 @@ export interface Dress {
   /** 0 to 1, for the small differences: a roof rack, a load. */
   dice: number;
   braking?: boolean;
+  /** Whoever drives it turned its lamps off. */
+  dim?: boolean;
   /** Seconds on the clock, for sirens and things that turn. Not given: it stands parked. */
   clock?: number;
   /** Only the main boxes, for from far away. */
@@ -113,7 +115,7 @@ function lamps(s: Solids, v: Vehicle, d: Dress, z = 0.55) {
     const [p, q] = side > 0 ? [w - 0.55, w - 0.08] : [-w + 0.08, -w + 0.55];
     // High enough to be seen from above: white in front, red behind.
     const top = Math.max(z + 0.22, Math.min(0.9, v.high * 0.62));
-    s.box([l - 0.3, l + 0.03], [p, q], [z, top], LAMP, PATTERN.light);
+    s.box([l - 0.3, l + 0.03], [p, q], [z, top], d.dim ? CHROME : LAMP, d.dim ? 0 : PATTERN.light);
     const on = d.braking === true;
     s.box([-l - 0.03, -l + 0.2], [p, q], [z, top], on ? BRAKE : TAIL, on ? PATTERN.light : 0);
   }

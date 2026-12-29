@@ -4,7 +4,7 @@
  * at once, as in an arcade: that is what the owner chose. Every kind has a hull of its own, so they do not all feel the same.
  * Where the numbers come from: docs/crime-or-die/research/52-boats-that-move.md. Always the same steps, no screen, no dice.
  */
-import { type Car, type Steering, turnTo } from "./car";
+import { type Boost, type Car, type Steering, turnTo } from "./car";
 import { DRIVES, type Vehicle } from "./vehicles";
 
 const [G, WATER] = [9.81, 1025] as const;
@@ -335,9 +335,10 @@ export function sails(
   water: Water = FLAT,
   wind: Wind = CALM,
   manned = true,
+  boost: Boost | null = null,
 ) {
   f.slam = 0;
-  for (let k = 0; k < PARTS; k++) part(b, f, wish, dt / PARTS, water, wind, manned ? 1 : 0);
+  for (let k = 0; k < PARTS; k++) part(b, f, wish, dt / PARTS, water, wind, manned ? 1 : 0, boost);
   b.steer = -f.helm * 0.5;
   b.braking = false;
   b.marks = false;
@@ -354,13 +355,17 @@ function part(
   water: Water,
   wind: Wind,
   manned: number,
+  boost: Boost | null,
 ) {
   const h = hullOf(b.vehicle);
-  const { mass, top } = DRIVES[b.vehicle.drive];
+  const { mass, top: own } = DRIVES[b.vehicle.drive];
+  // The push and what the water takes off grow together, or it would never stop getting faster.
+  const [top, quick] = [own * (boost?.top ?? 1), FEEL.quick * (boost?.pull ?? 1)];
   const [c, s] = [cos(b.dir), sin(b.dir)];
   const u = b.vx * c + b.vy * s;
   const v = b.vy * c - b.vx * s;
   const want = asks(b, wish, u);
+  if (boost) want.gas = 1;
   f.gas += (want.gas - f.gas) * (1 - exp((-dt * h.soon) / FEEL.lag));
   f.helm += clamp(want.helm - f.helm, -dt * 4.5, dt * 4.5);
 
@@ -373,10 +378,10 @@ function part(
   const thrust = h.push - (h.push - h.drag) * (max(0, u) / top);
   const astern = h.push * BACKWARDS * max(0, 1 + min(0, u) / (top * ASTERN));
   const pushes = f.gas >= 0 ? f.gas * max(0, thrust) : f.gas * astern;
-  const push = pushes * FEEL.quick * wet * (b.damage > HURT ? LIMPS : 1);
+  const push = pushes * quick * wet * (b.damage > HURT ? LIMPS : 1);
   const coasts = abs(want.gas) < 0.05 ? 1 / FEEL.glide : 1;
   // Backwards the flat stern goes first.
-  const slows = resistance(h, mass, top, u) * FEEL.quick * coasts * (u < 0 ? 3 : 1) * wet;
+  const slows = resistance(h, mass, top, u) * quick * coasts * (u < 0 ? 3 : 1) * wet;
   const angle = f.helm * LOCK;
   const engine = h.line * 0.46;
   // The part below the engine is a rudder too, for as long as water flows past it.

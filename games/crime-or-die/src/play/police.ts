@@ -6,6 +6,7 @@
 import { inBox, speedOf } from "../drive/car";
 import { hash, hashText, unit } from "../map/index";
 import { densOf } from "../shops/den";
+import { lightAt } from "../sky/day";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import {
@@ -62,6 +63,7 @@ import {
   SLIPS,
   type Strength,
   TEAM,
+  UNLIT,
   UNSEEN,
   WAR,
   WINDOW,
@@ -407,9 +409,13 @@ export class Police {
     }
     return out;
   }
-  /** Whether one of them sees somebody. A bag that is too full they see from further away (row 84). */
+  /**
+   * Whether one of them sees somebody. A bag that is too full they see from further away (row 84), and in the dark a car without
+   * lamps only from close by (feedback 311).
+   */
   private spies(e: Eye, { hero, flashy }: Guest, loud = false): boolean {
-    return this.sees(e, hero, hero.h, loud, flashy ? FULL_BAG.sight : 1);
+    const dim = carOf(hero)?.dim ? 1 - UNLIT * lightAt(this.town.flow.hour).lamps : 1;
+    return this.sees(e, hero, hero.h, loud, (flashy ? FULL_BAG.sight : 1) * dim);
   }
   private sees(e: Eye, at: Spot, h: number, loud = false, more = 1): boolean {
     const [dx, dy] = [at.x - e.x, at.y - e.y];

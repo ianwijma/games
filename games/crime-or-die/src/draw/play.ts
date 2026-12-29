@@ -102,7 +102,7 @@ function boat(
   if (isShip(c)) {
     drawShip(o, { colour, dice: c.dice, left: leftOf(stacksOf(c.dice), gone) });
     o.covered = null;
-    if (life.dark < 0.2) return;
+    if (life.dark < 0.2 || c.dim) return;
     for (const [a, b, size] of LAMPS) {
       const [x, y] = [c.x + dx * a - dy * b, c.y + dy * a + dx * b];
       life.glow(x, y, size, [255, 226, 176, 150 * life.dark], SHIP.deck);
@@ -111,11 +111,12 @@ function boat(
   }
   const { dice, steer, damage } = c;
   if (damage >= 100 || !drawOffRound(o, c.vehicle.name, dice, clock)) {
-    drawVehicle(o, c.vehicle, { colour, dice, steer, damage, ...(mine && { clock }) });
+    // Without a clock a boat lies there as at a pier: with its lamps out.
+    drawVehicle(o, c.vehicle, { colour, dice, steer, damage, ...(mine && !c.dim && { clock }) });
   }
   o.straight();
   o.covered = null;
-  if (!mine || life.dark < 0.2) return;
+  if (!mine || c.dim || life.dark < 0.2) return;
   // Over its own deck, so you see who sits there, and two lamps on the bow that look ahead.
   life.glow(c.x, c.y, long * 1.5 + 4, [255, 226, 176, 190 * life.dark]);
   life.beams(c.x, c.y, dx, dy, long, false);
@@ -147,10 +148,13 @@ const NITRO: readonly Colour[] = [
 function drawNitro(life: Life, o: Solids, c: Loose, clock: number) {
   const back = -c.long / 2;
   const pipes = c.wide < 1.2 ? [0] : [-c.wide * 0.28, c.wide * 0.28];
+  // Behind a ship as wide as a street nobody would see the flame of a car.
+  const big = Math.min(8, Math.max(1, c.wide / 2.6));
   for (const [k, b] of pipes.entries()) {
-    const long = 2.1 + Math.sin(clock * 47 + k * 2.3) * 0.45 + Math.sin(clock * 31 + k) * 0.3;
+    const flicker = Math.sin(clock * 47 + k * 2.3) * 0.45 + Math.sin(clock * 31 + k) * 0.3;
+    const long = (2.1 + flicker) * big;
     for (let n = 3; n >= 0; n--) {
-      const [far, r] = [(long * (n + 1)) / 4, 0.07 + 0.055 * (4 - n)];
+      const [far, r] = [(long * (n + 1)) / 4, (0.07 + 0.055 * (4 - n)) * big];
       const at = back - far + long / 8;
       const z = 0.42 + n * 0.02;
       const across: [number, number] = [b - r, b + r];
@@ -158,7 +162,7 @@ function drawNitro(life: Life, o: Solids, c: Loose, clock: number) {
     }
   }
   const [x, y] = [c.x + Math.cos(c.dir) * (back - 1), c.y + Math.sin(c.dir) * (back - 1)];
-  life.glow(x, y, 6.5, [110, 180, 255, 190], c.h);
+  life.glow(x, y, 6.5 * big, [110, 180, 255, 190], c.h);
 }
 
 interface Crew {
@@ -206,6 +210,7 @@ function vehicle(
     colour: c.damage >= 100 ? ([44, 38, 40] as const) : c.colour,
     dice: c.dice,
     braking: mine && c.braking,
+    dim: c.dim === true,
     clock,
     steer: c.steer,
     damage: c.damage,
@@ -224,7 +229,7 @@ function vehicle(
     drawVehicle(own, c.vehicle, dress);
     s.straight();
   } else drawVehicle(s.at(c.x, c.y, dx, dy, h), c.vehicle, dress);
-  const shines = mine && !floats && (!heft || upOf(heft) > 0.6);
+  const shines = mine && !c.dim && !floats && (!heft || upOf(heft) > 0.6);
   if (shines) life.beams(c.x, c.y, dx, dy, c.long, c.braking, h);
   if (law) drawSiren(life, c, clock);
   if (c.flat && !floats) drawRims(s, c, clock);

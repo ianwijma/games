@@ -452,7 +452,8 @@ function boatHarbour(h: Builder) {
   h.boat("knot-guilty", -2.4, 115.6, 1, 0);
   // Too big for any basin: it lies outside, along the back of the west quay (feedback 301).
   h.boat("tax-haven", -84.4, 70, 0, 1);
-  h.every("bollard", [-77.2, 44], [-77.2, 100], 8, -1, 0);
+  // Not at the edge itself: whoever wants to get on it has to stand there.
+  h.every("bollard", [-75.4, 44], [-75.4, 100], 8, -1, 0);
 }
 
 /** Tents, cranes, a pontoon where they start, and buoys for a lap in front of it. */
@@ -566,7 +567,7 @@ function yachtMarina(h: Builder) {
   // A quay of stone, for one that is as long as a street (feedback 301).
   h.deck(64, 75, front - 1, 100, PATH.quay);
   h.boat("tax-haven", 57.7, 64, 0, 1);
-  h.every("bollard", [64.7, 34], [64.7, 90], 8, -1, 0);
+  h.every("bollard", [66.6, 34], [66.6, 90], 8, -1, 0);
   h.every("lamp", [73.6, 32], [73.6, 92], 20, -1, 0);
   h.every("palm", [70, 40], [70, 80], 20);
   h.put("pump", 66, 97);

@@ -174,6 +174,11 @@ export function hang(car: Car, kind: TrailerName, dir: number) {
   };
 }
 
+/** Nitro that burns: how much harder it pulls, and how much faster it can go. */
+export interface Boost {
+  pull: number;
+  top: number;
+}
 /**
  * One step of `STEP` seconds. `road` is 1 on a dry road, less on grass, in the rain and on snow. `boost`: nitro burns, so it pulls
  * and goes so many times as much, and with the gas all the way down.
@@ -184,7 +189,7 @@ export function drive(
   road: number,
   drag = 0,
   help?: Help,
-  boost: { pull: number; top: number } | null = null,
+  boost: Boost | null = null,
 ) {
   const p = driveOf(car);
   const grip = car.flat ? road * FLAT_GRIP : road;

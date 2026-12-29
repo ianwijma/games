@@ -1,8 +1,9 @@
 /**
  * The map on the phone (feedback 134): drag, scroll or pinch as on the page of the map maker, from the street you stand
- * in up to the whole city. It stays with you until you drag it away. Tap a spot, a friend or a hospital to go there.
+ * in up to the whole city. It stays with you until you drag it away. Tap a spot, a friend or a hospital: that is your waypoint
+ * then, on the small map too.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
@@ -110,19 +111,24 @@ const whereIs = (world: World, { friend, x, y }: Goal): { x: number; y: number }
 export function CityMap({
   world,
   squares,
-  leads: { guide, transit, going, go, stop: halt },
+  leads: { guide, transit, waypoint, going, go, stop: halt },
+  more,
 }: {
   world: World;
   squares: Squares;
   leads: Leads;
+  /** Another button for the spot they pointed at. Only a test version has one: see `cheats.tsx`. */
+  more?: (spot: { x: number; y: number }) => ReactNode;
 }) {
-  /** What they pointed at last. */
-  const [picked, setPicked] = useState<Goal | null>(null);
-  const pick = useRef<Goal | null>(null);
-  const choose = useCallback((goal: Goal | null) => {
-    pick.current = goal;
-    setPicked(goal);
-  }, []);
+  /** What they pointed at: their waypoint, that stays when the map is put away (feedback 313). */
+  const [picked, setPicked] = useState<Goal | null>(waypoint.goal);
+  const choose = useCallback(
+    (goal: Goal | null) => {
+      waypoint.set(goal);
+      setPicked(goal);
+    },
+    [waypoint],
+  );
   const canvas = useRef<HTMLCanvasElement>(null);
   const map = useRef<BigMap | null>(null);
   /** It stays with whoever plays. Also what the button says, so that is state. */
@@ -172,8 +178,12 @@ export function CityMap({
       const own = [...ownOn(world), ...wantedOn(world), ...giverMarks(world), ...bagsOn(world)];
       const tasks = [...hitMarks(world), ...jobMarks(world), ...raceMarks(world)];
       pins = [...near, ...ships, ...shut, ...own, ...tasks, ...friends];
-      const goal = pick.current ?? transit.goal ?? guide.goal;
-      const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];
+      // They got there with the map in their hands, or the friend they pointed at left.
+      setPicked(waypoint.goal);
+      const goals = [waypoint.goal, transit.goal ?? guide.goal];
+      const flag = goals.flatMap((goal): Pin[] =>
+        goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [],
+      );
       const { at: leg, journey } = transit;
       // The walk they are on is the pink line already.
       const rest = journey?.legs.slice(journey.legs[leg]?.kind === "walk" ? leg + 1 : leg);
@@ -255,7 +265,7 @@ export function CityMap({
       el.removeEventListener("pointercancel", up);
       map.current = null;
     };
-  }, [world, squares, guide, transit, turn, choose]);
+  }, [world, squares, guide, transit, waypoint, turn, choose]);
 
   const zoom = (factor: number) => {
     const [big, el] = [map.current, canvas.current];
@@ -273,7 +283,7 @@ export function CityMap({
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys and + and - move it, as on the map page
         tabIndex={0}
         role="img"
-        aria-label="Map of the city. Drag to move, scroll or pinch to zoom, tap a spot to go there."
+        aria-label="Map of the city. Drag to move, scroll or pinch to zoom, tap a spot to set your waypoint."
       />
       <div className="cod-citymap-goal">
         {picked && straight !== null ? (
@@ -282,7 +292,7 @@ export function CityMap({
               <b>{picked.name}</b>
               <small>{area ? `${area}, ${farText(straight)}` : farText(straight)}</small>
             </p>
-            <button type="button" aria-label="Forget this spot" onClick={() => choose(null)}>
+            <button type="button" aria-label="Take the waypoint away" onClick={() => choose(null)}>
               ✕
             </button>
             <div>
@@ -298,6 +308,7 @@ export function CityMap({
                   {by === "navigate" ? "Navigate" : "Transit"}
                 </button>
               ))}
+              {spot && more?.(spot)}
             </div>
           </>
         ) : under ? (
@@ -314,7 +325,7 @@ export function CityMap({
           <small>
             {pad
               ? `Move the map, and ${writtenOn("a", pad)} picks the middle`
-              : "Tap a spot to go there"}
+              : "Tap a spot to set your waypoint"}
           </small>
         )}
       </div>

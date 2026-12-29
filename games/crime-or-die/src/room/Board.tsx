@@ -23,11 +23,12 @@ import type { Config } from "./config";
 import { floats, Gains } from "./gains";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
 import { HitLine } from "./hitlist";
+import { JobCallCard, useJobCall } from "./jobcall";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { Morning } from "./morning";
 import { useUnread } from "./news";
 import { KeepsDay, Night, NightLine } from "./night";
-import { JobLine, JobTalk, type Wants } from "./oddjobs";
+import { JobLine, JobTalk, toDo, type Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
 import { RaceLine } from "./race";
 import { quotaOf } from "./run";
@@ -318,7 +319,10 @@ export function Board(props: Props) {
     .filter((id) => players.find((p) => p.id === id)?.connected !== false)
     .map((id) => ({ id, name: nameOf(id) }));
   const buzz = useBuzz(inside && !busy ? page : null, run, me, here);
-  const apps = roomApps(props, own, news, page, wants, buzz, useFeedback());
+  const call = useJobCall(inside && !busy && !night ? page : null);
+  const apps = roomApps(props, own, news, page, wants, buzz, call, useFeedback());
+  const next =
+    head && toDo(head.jobs, page?.world?.job ?? null, me, (id) => (id === me ? "You" : nameOf(id)));
   useFeedbackSource({
     picture: () => page?.picture() ?? null,
     state: () => ({
@@ -375,6 +379,9 @@ export function Board(props: Props) {
             {head && !night && <RaceLine page={page} name={nameOf} />}
             {head && !night && <HitLine page={page} />}
             <BuzzCard buzz={buzz} say={(on) => act({ type: "ready", on })} />
+            {!buzz.card && call.rings && page.world && next && (
+              <JobCallCard world={page.world} read={call.read} {...next} />
+            )}
             {night && (
               <NightLine
                 {...{ run, page, me, here, making, isOwner }}

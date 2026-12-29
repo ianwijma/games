@@ -43,6 +43,9 @@ function deck(o: Solids, a0: number, a1: number, half: number, z: number, high: 
   const pane: [number, number] = [z + high * 0.38, z + high * 0.78];
   o.box([a0 + 0.4, a1 + 0.25], [-half - 0.03, half + 0.03], pane, GLASS);
   o.box([a1 + 0.9, a1 + 1.16], [-half * 0.62, half * 0.62], pane, GLASS);
+  // The windscreen leans back, so from above you see it, and which end is the front.
+  const slopes: [number, number] = [z + high * 0.92, z + high * 0.95];
+  o.box([a1 + 0.25, a1 + 1], [-half * 0.64, half * 0.64], slopes, GLASS);
 }
 /** So many beds side by side for in the sun, over a width of twice `half` round `at`. */
 const beds = (o: Solids, a: number, half: number, z: number, many: number, at = 0) => {
