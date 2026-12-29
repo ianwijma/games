@@ -22,12 +22,16 @@ export const FREE = 20;
 const POT: readonly number[] = [2];
 
 export const CARDS = 52;
-/** Chips that come when there are cards enough. */
+/** Lamps in the half moon. With all of them on a card comes, always. */
+export const METER = 25;
+/** On the way to a card new chips come, every time that so many lamps are on. Those lamps are blue. */
+export const GIFTS: readonly number[] = [5, 9, 13, 17, 21];
+/** So many chips. */
 export const BONUS = 5;
-/** Lamps to light before the next prize comes. */
-export const METER = 24;
 /** A chip through the lit lane counts for this many. */
 export const LANE = 3;
+/** So many times you can stop the shelf. Every blue lamp and every card gives one back. */
+export const STOPS = 3;
 
 /** How generous the machine is. `setup.ts` has the levels. */
 export interface Rules {
@@ -36,14 +40,15 @@ export interface Rules {
    * goes in, and do not show it.
    */
   counts: "wins" | "drops";
-  /** Chips for one lamp. */
-  each: number;
   /**
-   * Cards on a new table, and never more than so many. This decides how often one falls: a card needs
-   * hundreds of chips to get over the front, however many there are.
+   * Chips for one lamp. This decides how often a card falls: in a long game as many fall as come, because
+   * a card needs hundreds of chips to get over the front.
    */
+  each: number;
+  /** Cards on a new table. */
   start: number;
-  most: number;
+  /** Do the blue lamps give chips? */
+  gifts: boolean;
 }
 /** Chips for all lamps together. */
 export const fullAt = ({ each }: Pick<Rules, "each">) => METER * each;
@@ -55,10 +60,12 @@ export interface Game {
   pot: number[];
   /** Cards that still come, the first one next. A new deck comes when it is empty. */
   deck: number[];
-  /** Chips that counted for the lamps since the last prize. */
+  /** Chips that counted for the lamps since the last card came. */
   lit: number;
-  /** Cards on the table. */
-  out: number;
+  /** Blue lamps since then. */
+  gifts: number;
+  /** How often you can still stop the shelf. */
+  stops: number;
   /** Cards you pushed over the front, and the most your chips were ever worth. */
   cards: number;
   best: number;
@@ -98,7 +105,8 @@ export function newGame(dice: Dice, { start }: Pick<Rules, "start">) {
     pot: [...POT],
     deck: shuffled(dice),
     lit: 0,
-    out: start,
+    gifts: 0,
+    stops: STOPS,
     cards: 0,
     best: worth(rack),
   };
@@ -119,22 +127,35 @@ export function light(game: Game, chips: number, rules: Rules) {
   game.lit = Math.min(fullAt(rules), game.lit + chips);
 }
 
-/** All lamps are on: now something has to come, always. */
-export const isFull = (game: Game, rules: Rules) => game.lit >= fullAt(rules);
+/** All lamps are on: now a card has to come. */
+export const isFull = (game: Game, rules: Pick<Rules, "each">) => game.lit >= fullAt(rules);
 
-/**
- * What all those lamps were for: a card, or new chips when there are cards enough. They go out, and it
- * starts again.
- */
-export function prize(
-  game: Game,
-  dice: Dice,
-  { most }: Rules,
-): { card: number } | { chips: number[] } {
+const oneStopBack = (game: Game) => {
+  game.stops = Math.min(STOPS, game.stops + 1);
+};
+
+/** The card that all those lamps were for. They go out, and it starts again. */
+export function takeCard(game: Game, dice: Dice): number {
   game.lit = 0;
-  if (game.out >= most) return { chips: pick(RACK_BAG, BONUS, dice) };
-  game.out++;
-  return { card: nextCard(game, dice) };
+  game.gifts = 0;
+  oneStopBack(game);
+  return nextCard(game, dice);
+}
+
+/** The next blue lamp is on: what comes for it. Null when it is not. */
+export function takeGift(game: Game, dice: Dice, { each, gifts }: Rules): number[] | null {
+  const next = GIFTS[game.gifts];
+  if (next === undefined || game.lit < next * each) return null;
+  game.gifts++;
+  oneStopBack(game);
+  return gifts ? pick(RACK_BAG, BONUS, dice) : [];
+}
+
+/** Takes one of your stops. False when you have none. */
+export function takeStop(game: Game): boolean {
+  if (game.stops === 0) return false;
+  game.stops--;
+  return true;
 }
 
 /** What a player sees of something that fell. */
@@ -152,7 +173,6 @@ export function fell(
   rules: Rules,
 ): News {
   if (piece.card) {
-    game.out = Math.max(0, game.out - 1);
     if (!piece.front) return { what: "card lost" };
     const value = worth(game.pot);
     game.rack.push(...game.pot);

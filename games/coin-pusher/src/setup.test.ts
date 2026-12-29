@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { type Facts, LAMPS, loadEngine } from "@games/chip-pusher";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cabinet, LAMP, outline } from "./cabinet";
-import { METER, type Rules } from "./game";
+import { GIFTS, METER, type Rules } from "./game";
 import { createLights, FULL, RUN } from "./lights";
 import {
   isOn,
@@ -35,15 +35,35 @@ describe("the parts of the machine", () => {
     expect(level).toBe("normal");
     const [all, none] = [cabinet(factsOf(SETUP), SETUP), cabinet(factsOf(off), off)];
     expect(all.length).toBeGreaterThan(none.length + 60);
+    // The half moon stands higher than the board without it.
+    const top = (parts: typeof all) => Math.max(...parts.map(({ to }) => to[1]));
+    expect(top(all)).toBeGreaterThan(top(cabinet(factsOf(SETUP), { ...SETUP, lamps: false })) + 3);
     expect(lampsOf(off)).toEqual([]);
     expect(kitOf(off)).toEqual({ tray: true, pins: 0, dispensers: [] });
   });
 
   it("have a lamp for everything, each with a number of its own", () => {
     const lamps = lampsOf(SETUP);
-    expect(lamps).toHaveLength(METER + 8 + 2);
+    // The half moon, the lanes, the dispensers and the card.
+    expect(lamps).toHaveLength(METER + 8 + 2 + 1);
     expect(new Set(lamps).size).toBe(lamps.length);
     expect(Math.max(...lamps)).toBeLessThan(LAMPS);
+  });
+
+  it("have a blue lamp wherever chips come, and those are in balance", () => {
+    const blue = (setup: Setup) => {
+      const colours = new Map<number, string>();
+      for (const { material } of cabinet(factsOf(setup), setup)) {
+        if (material.lamp !== undefined) colours.set(material.lamp, material.colour);
+      }
+      const first = colours.get(LAMP.meter);
+      return Array.from({ length: METER }, (_, i) => i + 1).filter(
+        (n) => colours.get(LAMP.meter + n - 1) !== first,
+      );
+    };
+    expect(blue(SETUP)).toEqual(GIFTS);
+    expect(blue({ ...SETUP, gifts: false })).toEqual([]);
+    expect(GIFTS.map((n) => METER + 1 - n).reverse()).toEqual(GIFTS);
   });
 
   it("make sense in every mix", () => {
@@ -51,14 +71,16 @@ describe("the parts of the machine", () => {
       const setup = { ...off };
       for (const [i, { key }] of SWITCHES.entries()) setup[key] = (n & (1 << i)) > 0;
       const facts = factsOf(setup);
-      const lamps = lampsOf(setup);
+      const parts = cabinet(facts, setup);
+      const lamps = parts.flatMap(({ material }) => material.lamp ?? []);
       expect(lamps.includes(LAMP.meter)).toBe(setup.lamps);
+      expect(lamps.includes(LAMP.card)).toBe(setup.lamps);
       expect(lamps.includes(LAMP.lane)).toBe(isOn(setup, "lane"));
       expect(lamps.includes(LAMP.dispenser.left)).toBe(setup.dispensers);
-      for (const { from, to } of cabinet(facts, setup)) {
-        for (const k of [0, 1, 2] as const) expect(to[k]).toBeGreaterThan(from[k]);
-      }
-      expect(outline(facts).flat().every(Number.isFinite)).toBe(true);
+      // One question for all boxes: a hundred for each of the mixes is slow.
+      const good = parts.every(({ from, to }) => to.every((v, k) => v > (from[k] as number)));
+      expect(good).toBe(true);
+      expect(outline(facts, setup).flat().every(Number.isFinite)).toBe(true);
     }
   });
 
@@ -83,7 +105,7 @@ describe("the parts of the machine", () => {
 });
 
 describe("the levels", () => {
-  it("get harder: fewer cards on the table, and more chips for the next prize", () => {
+  it("get harder: fewer cards on a new table, and more chips for the next one", () => {
     const [easy, normal, hard] = (["easy", "normal", "hard"] as const).map((level) =>
       rulesOf({ ...SETUP, level }),
     ) as [Rules, Rules, Rules];
@@ -91,12 +113,11 @@ describe("the levels", () => {
       [easy, normal],
       [normal, hard],
     ] as const) {
-      expect(b.most).toBeLessThan(a.most);
       expect(b.each).toBeGreaterThan(a.each);
       expect(b.start).toBeLessThan(a.start);
     }
-    for (const { start, most } of [easy, normal, hard]) expect(start).toBeLessThanOrEqual(most);
     expect(rulesOf({ ...SETUP, lamps: false }).counts).toBe("drops");
+    expect(rulesOf({ ...SETUP, gifts: false }).gifts).toBe(false);
   });
 });
 
@@ -128,25 +149,31 @@ describe("the lights", () => {
     return lights;
   };
 
-  it("show how far the next prize is", () => {
+  it("show how far the next card is", () => {
     const { all } = shown(60, { lit: 5, full: null, lane: 2 });
     expect(all.slice(0, METER).map(Math.round)).toEqual([
       ...Array(5).fill(1),
-      ...Array(19).fill(0),
+      ...Array(METER - 5).fill(0),
     ]);
-    // A lamp that needs two chips is half on after the first.
+    // Halfway to the next lamp, that one is half on.
     expect(shown(60, { lit: 5.5, full: null, lane: null }).all[5]).toBeCloseTo(0.5);
     expect(all[LAMP.lane + 2]).toBeGreaterThan(0.5);
     expect(all[LAMP.lane + 3]).toBeCloseTo(0);
+    expect(all[LAMP.card]).toBeCloseTo(0);
   });
 
-  it("run down when all are on, and are out when the prize comes", () => {
-    expect(shown(60, { lit: METER, full: 0, lane: null }).all[0]).toBeCloseTo(1);
-    const half = shown(60, { lit: METER, full: FULL + RUN / 2, lane: null }).all;
-    expect(half[0]).toBeCloseTo(0);
-    expect(half[METER - 1]).toBeCloseTo(1);
-    const end = shown(60, { lit: METER, full: FULL + RUN, lane: null }).all;
-    expect(Math.max(...end.slice(0, METER))).toBeCloseTo(0);
+  it("run to the side of the card when all are on, and are out when it comes", () => {
+    const full = (steps: number, from: "left" | "right") =>
+      shown(60, { lit: METER, full: { steps, from }, lane: null }).all;
+    expect(full(0, "left")[0]).toBeCloseTo(1);
+    expect(full(0, "left")[METER - 1]).toBeCloseTo(1);
+    expect(full(0, "left")[LAMP.card]).toBeCloseTo(1);
+    const [left, right] = [full(FULL + RUN / 2, "left"), full(FULL + RUN / 2, "right")];
+    expect([left[0], left[METER - 1]].map((n) => Math.round(n as number))).toEqual([1, 0]);
+    expect([right[0], right[METER - 1]].map((n) => Math.round(n as number))).toEqual([0, 1]);
+    for (const from of ["left", "right"] as const) {
+      expect(Math.max(...full(FULL + RUN, from).slice(0, METER))).toBeCloseTo(0);
+    }
   });
 
   it("light the dispenser that gives something, for a while", () => {

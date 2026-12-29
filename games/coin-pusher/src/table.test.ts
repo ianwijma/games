@@ -6,12 +6,13 @@ import {
   type Dice,
   drop,
   fell,
-  fullAt,
   type Game,
-  isFull,
+  GIFTS,
   newGame,
-  prize,
   refill,
+  STOPS,
+  takeCard,
+  takeGift,
   worth,
 } from "./game";
 import { kitOf, rulesOf, SETUP } from "./setup";
@@ -50,9 +51,9 @@ function play(seed: number, drops: number) {
   const roll = dice(seed);
   const { game, table: start } = newGame(roll, rules);
   const table = engine.openPlayed({ seed, ...start, kit: kitOf(SETUP), lighter: true });
-  // Close to the next prize, and cards enough, so that new chips come in this short game.
-  game.lit = fullAt(rules) - 5;
-  game.out = rules.most + 2;
+  // Close to the last blue lamp: new chips come in this short game.
+  game.gifts = GIFTS.length - 1;
+  game.lit = (GIFTS.at(-1) as number) * rules.each - 5;
   // One card that falls over the front, and one at the side: by themselves they need hundreds of chips.
   const { front, halfWidth } = table.facts;
   table.deal({ x: 0, z: front + 5, turn: 0, faceDown: false, tag: 50 });
@@ -62,7 +63,7 @@ function play(seed: number, drops: number) {
   const [before, worthBefore] = [all().length, worth(all())];
   const got = {
     ...{ front: 0, side: 0, jackpots: 0, cardsLost: 0 },
-    ...{ dealt: 0, given: [] as number[], free: 0 },
+    ...{ given: [] as number[], free: 0 },
   };
   for (let k = 0; k < drops; k++) {
     const chip = drop(game, rules);
@@ -78,20 +79,13 @@ function play(seed: number, drops: number) {
         if (news.what === "jackpot") got.jackpots++;
         if (news.what === "card lost") got.cardsLost++;
       }
-      if (isFull(game, rules)) {
-        const it = prize(game, roll, rules);
-        const from = got.dealt++ % 2 === 0 ? "left" : "right";
-        if ("card" in it) {
-          expect(table.dispense({ from, kind: "card", tag: it.card })).toBe(true);
-          continue;
-        }
-        for (const tag of it.chips) {
-          got.given.push(tag);
-          expect(table.dispense({ from, kind: "chip", tag })).toBe(true);
-        }
+      for (const tag of takeGift(game, roll, rules) ?? []) {
+        got.given.push(tag);
+        expect(table.dispense({ from: "left", kind: "chip", tag })).toBe(true);
       }
     }
   }
+  expect(table.dispense({ from: "right", kind: "card", tag: takeCard(game, roll) })).toBe(true);
   return { game, got, before, worthBefore, after: all().length, worthAfter: worth(all()) };
 }
 
@@ -105,8 +99,7 @@ describe("the rules on a real table", () => {
     expect([got.jackpots, got.cardsLost]).toEqual([1, 1]);
     // Every jackpot leaves one chip of 25 behind for the next. (Free chips empty the jackpot.)
     expect(got.free).toBe(0);
-    expect(got.dealt).toBeGreaterThan(0);
-    expect(got.given.length).toBeGreaterThanOrEqual(BONUS);
+    expect(got.given).toHaveLength(BONUS);
     expect(after - before).toBe(got.jackpots + got.given.length);
     expect(worthAfter - worthBefore).toBe(got.jackpots * 25 + worth(got.given));
   });
@@ -138,6 +131,16 @@ describe("the save", () => {
     expect(engine.load(back?.table as Uint8Array)?.onTable).toBeGreaterThan(400);
     // A browser keeps about 5 MB.
     expect(area.kept[SAVE_KEY]?.length).toBeLessThan(30_000);
+  });
+
+  it("goes on with a game from before the half moon", () => {
+    const { game, bytes } = some();
+    const area = storage();
+    writeSave(game, bytes, area);
+    const old = JSON.parse(area.kept[SAVE_KEY] as string);
+    const { gifts: _, stops: __, ...before } = { ...game, lit: 30, out: 2 };
+    area.setItem(SAVE_KEY, JSON.stringify({ ...old, game: before }));
+    expect(readSave(area)?.game).toEqual({ ...game, lit: 30, gifts: 0, stops: STOPS });
   });
 
   it("starts over when it is broken, old or not there", () => {

@@ -1,8 +1,16 @@
 "use client";
+import { STEPS } from "@games/chip-pusher";
 import { CardBack, Logo, useSound } from "@games/react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { FREE } from "./game";
-import type { Hud, Play } from "./play";
+import { type Hud, type Play, STILL } from "./play";
 import { HOLD } from "./Touch";
 
 /** So long without chips (ms), and there are free ones. */
@@ -53,26 +61,39 @@ export function Bar({
   play,
   hud,
 }: {
-  play: Pick<Play, "aims" | "drop" | "stream" | "nudge" | "refill">;
+  play: Pick<Play, "aims" | "drop" | "stream" | "nudge" | "stop" | "refill">;
   hud: Hud;
 }) {
   const held = useRef(0);
-  const start = () => {
+  /** What holds the button down: this finger, or a key. Another finger may stop the shelf meanwhile. */
+  const down = useRef<number | "key" | null>(null);
+  const start = (by: number | "key") => {
     clearTimeout(held.current);
+    down.current = by;
     play.drop();
     held.current = window.setTimeout(() => play.stream(true), HOLD);
   };
-  const stop = useCallback(() => {
-    clearTimeout(held.current);
-    play.stream(false);
-  }, [play]);
+  const end = useCallback(
+    (e?: Event) => {
+      if (down.current === null) return;
+      if (e && "pointerId" in e && e.pointerId !== down.current) return;
+      if (e && "key" in e && e.key !== " " && e.key !== "Enter") return;
+      down.current = null;
+      clearTimeout(held.current);
+      play.stream(false);
+    },
+    [play],
+  );
   useEffect(() => {
     // Letting go is heard on the whole page, not on the button: with your last chip it changes into
     // another button under your finger, and that one never hears it. Chips would keep coming.
     const ends = ["pointerup", "pointercancel", "keyup", "blur"] as const;
-    for (const end of ends) window.addEventListener(end, stop);
-    // Without a finger on the table: arrows aim, and the space bar presses the button.
+    for (const name of ends) window.addEventListener(name, end);
+    // Without a finger on the table: arrows aim, S stops the shelf, and the space bar presses the button.
     const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "s" && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) {
+        return play.stop();
+      }
       const way = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
       if (way === 0 || !play.aims) return;
       e.preventDefault();
@@ -80,11 +101,11 @@ export function Bar({
     };
     window.addEventListener("keydown", key);
     return () => {
-      for (const end of ends) window.removeEventListener(end, stop);
+      for (const name of ends) window.removeEventListener(name, end);
       window.removeEventListener("keydown", key);
-      stop();
+      end();
     };
-  }, [play, stop]);
+  }, [play, end]);
 
   // The free chips empty the jackpot, so nobody may take them by accident: they are offered after a
   // moment without chips, or the next tap of a fast finger is on them.
@@ -139,17 +160,17 @@ export function Bar({
           className="btn primary pusher-drop"
           // Not `disabled`: then it would not hear a finger that waits for the next chip.
           aria-disabled={hud.empty}
-          onPointerDown={() => {
+          onPointerDown={(e) => {
             keys.current = false;
-            start();
+            start(e.pointerId);
           }}
-          onPointerLeave={stop}
+          onPointerLeave={(e) => end(e.nativeEvent)}
           onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.repeat || (e.key !== " " && e.key !== "Enter")) return;
             e.preventDefault();
             keys.current = true;
-            start();
+            start("key");
           }}
         >
           Drop
@@ -162,13 +183,41 @@ export function Bar({
         </span>
         <CardBack className="pusher-card" aria-hidden="true" />
       </p>
+      {hud.stops && <Stop stops={hud.stops} onStop={play.stop} />}
       <p className="sr-only">Jackpot {hud.jackpot.toLocaleString("en")}</p>
       {hud.lamps && (
         <p className="sr-only">
-          {hud.lamps.lit} of {hud.lamps.all} lamps are on. A prize comes when all are.
+          {hud.lamps.lit} of {hud.lamps.all} lamps are on. A card comes when all are.
         </p>
       )}
     </div>
+  );
+}
+
+/** The button that stops the shelf, with a dot for every time you still can. */
+function Stop({ stops, onStop }: { stops: NonNullable<Hud["stops"]>; onStop(): void }) {
+  const { left, all, still } = stops;
+  return (
+    <button
+      type="button"
+      className={still ? "pusher-stop still" : "pusher-stop"}
+      aria-label={`Stop the shelf, ${left} left`}
+      aria-keyshortcuts="S"
+      // Not `disabled`: a finger that is too early would fall through it, and drop a chip.
+      aria-disabled={left === 0 || still}
+      // At once, not when the finger goes up: it is about the moment.
+      onPointerDown={onStop}
+      onClick={(e) => e.detail === 0 && onStop()}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{ "--still": `${(STILL / STEPS) * 1000}ms` } as CSSProperties}
+    >
+      <span>Stop</span>
+      <span className="pusher-dots">
+        {Array.from({ length: all }, (_, i) => i + 1).map((n) => (
+          <i key={n} className={n <= left ? "on" : ""} />
+        ))}
+      </span>
+    </button>
   );
 }
 

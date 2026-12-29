@@ -1,6 +1,6 @@
 /** The machine as boxes, part by part. What is not in the setup is not in the list. */
 import type { Colour, Facts, Material, Part, Point, Turn } from "@games/chip-pusher";
-import { METER } from "./game";
+import { GIFTS, METER } from "./game";
 import { lanesOf, type Setup } from "./setup";
 
 /** The table of the site, standing up: its felt, wood and brass (`packages/react/src/table.css`). */
@@ -15,28 +15,62 @@ const [ON, OFF]: [Colour, Colour] = ["#ffc93c", "#47300f"];
 const RIM = 3.6;
 const GAP = 2.6;
 
-/** The numbers of the lamps: those of the meter, one for every lane, and one for every dispenser. */
-export const LAMP = { meter: 0, lane: METER, dispenser: { left: METER + 16, right: METER + 17 } };
+/** The lamps that give chips are as blue as a chip of one. */
+const [BLUE_ON, BLUE_OFF]: [Colour, Colour] = ["#5ab4ff", "#1c4a75"];
 
-/** Where the plate with the jackpot hangs: its middle, and the top of the machine. */
-export function heights(f: Facts) {
-  if (!f.pins) return { plate: 19.8, line: 15.75, top: 25, back: f.back };
-  // Above the board with the pins, and that leans back.
-  const { y, z, lean } = f.pins;
-  const long = f.pins.start + 2.4;
-  const [top, back] = [y + long * Math.cos(lean), z - long * Math.sin(lean)];
-  return { plate: top + 6.2, line: top + 1.65, top: top + 10.2, back };
+/**
+ * The numbers of the lamps: those of the half moon, one for every lane, one for every dispenser, and the
+ * one behind the picture of a card.
+ */
+export const LAMP = {
+  meter: 0,
+  lane: METER,
+  dispenser: { left: METER + 16, right: METER + 17 },
+  card: METER + 18,
+};
+
+/** The half moon: how far its lamps are from its middle, how wide its brass is, and the wood around it. */
+const MOON = { lamps: 9.4, brass: 0.95, wood: 11.6 };
+
+/** Where everything above the pins hangs. `lamps`: with the half moon, or a plain board. */
+export function heights(f: Facts, { lamps }: Pick<Setup, "lamps">) {
+  let [low, line, back] = [17.1, 15.75, f.back];
+  if (f.pins) {
+    // Above the board with the pins, and that leans back.
+    const { y, z, lean } = f.pins;
+    const long = f.pins.start + 2.4;
+    low = y + long * Math.cos(lean) + 3.5;
+    line = low - 1.85;
+    back = z - long * Math.sin(lean);
+  }
+  const plate = lamps ? { width: 12.4, height: 4.4 } : { width: 14.8, height: 5.4 };
+  const wall = low + (lamps ? 4.2 : 6.9);
+  return {
+    /** The lines of text under the plate. */
+    line,
+    /** The plate with the jackpot: its middle, and its size. */
+    plate: { y: low + plate.height / 2, ...plate },
+    /** The middle of the half moon, on the line where it is cut in two. */
+    moon: low + 0.4,
+    /** The picture of a card in it. */
+    card: { y: low + 6.55, width: 2.2, height: 3 },
+    /** How high the wall goes, and the machine. */
+    wall,
+    top: lamps ? low + 0.4 + MOON.wood : wall,
+    /** The front of the board that it all hangs on. */
+    back,
+  };
 }
 
 export function cabinet(f: Facts, setup: Setup): Part[] {
   return [
     ...table(f),
     ...sides(f),
-    ...(f.pins ? pinBoard(f, f.pins, setup) : straightBack(f)),
-    ...header(f),
+    ...(f.pins ? pinBoard(f, f.pins, setup) : straightBack(f, setup)),
+    ...header(f, setup),
     ...tray(f),
     ...f.dispensers.flatMap((at) => dispenser(f, at)),
-    ...(setup.lamps ? meter(f) : []),
+    ...(setup.lamps ? halfMoon(f, setup) : []),
   ];
 }
 
@@ -79,10 +113,10 @@ function table(f: Facts): Part[] {
 }
 
 /** Without pins: a wall behind the shelf, and the slot on a rail in front of it. */
-function straightBack(f: Facts): Part[] {
+function straightBack(f: Facts, setup: Setup): Part[] {
   const [w, out] = [f.halfWidth, f.halfWidth + RIM];
   const { y, z } = f.slot;
-  const top = heights(f).top;
+  const top = heights(f, setup).wall;
   return [
     {
       from: [-out, f.tray?.floor ?? -9, f.back - 4],
@@ -185,26 +219,102 @@ function pinBoard(f: Facts, pins: NonNullable<Facts["pins"]>, setup: Setup): Par
 }
 
 /** The plate with the jackpot, and the wall it hangs on. */
-function header(f: Facts): Part[] {
+function header(f: Facts, setup: Setup): Part[] {
   const out = f.halfWidth + RIM;
-  const { plate, top, back } = heights(f);
+  const { plate, wall, back } = heights(f, setup);
+  const low = plate.y - plate.height / 2;
   const hang: Part = {
-    from: [-7.4, plate - 2.7, back - 0.9],
-    to: [7.4, plate + 2.7, back - 0.2],
+    from: [-plate.width / 2, low, back - 0.9],
+    to: [plate.width / 2, low + plate.height, back - 0.2],
     round: 0.34,
     material: BRASS,
   };
+  // Without pins it hangs on the wall behind the shelf.
   if (!f.pins) return [hang];
   return [
     hang,
-    { from: [-out, plate - 7, back - 4], to: [out, top, back - 0.9], round: 1.3, material: RAIL },
+    { from: [-out, low - 4.3, back - 4], to: [out, wall, back - 0.9], round: 1.3, material: RAIL },
     {
-      from: [1.9 - out, plate - 6, back - 1.2],
-      to: [out - 1.9, top - 1.4, back - 0.7],
+      from: [1.9 - out, low - 3.3, back - 1.2],
+      to: [out - 1.9, wall - 1.4, back - 0.7],
       round: 0.24,
       material: FELT,
     },
   ];
+}
+
+/** Pieces of a ring that together look round. */
+const PIECES = 18;
+
+/**
+ * The half moon above the plate: it fills with light from left to right, and when it is full a card comes.
+ * That is why there is a picture of one in the middle.
+ */
+function halfMoon(f: Facts, setup: Setup): Part[] {
+  const { moon, card, back } = heights(f, setup);
+  const { lamps, brass, wood } = MOON;
+  /** Half a ring out of straight pieces, each turned a little further than the one before. */
+  const ring = (
+    [inner, outer]: readonly [number, number],
+    [behind, front]: readonly [number, number],
+    round: number,
+    material: Material,
+  ): Part[] =>
+    Array.from({ length: PIECES }, (_, i) => {
+      // As long as its share of the outside, and its round ends lie in its neighbours.
+      const half = outer * Math.tan(Math.PI / PIECES / 2) + round;
+      return {
+        from: [-half, moon + inner, back + behind],
+        to: [half, moon + outer, back + front],
+        round,
+        material,
+        turn: { at: [0, moon, 0], left: Math.PI * ((i + 0.5) / PIECES - 0.5) },
+      };
+    });
+  const parts = [
+    ...ring([lamps - 1.4, wood], [-4, -0.9], 0.9, RAIL),
+    ...ring([lamps - brass, lamps + brass], [-0.95, -0.35], 0.2, BRASS),
+  ];
+  // The cloth in it: boxes, with all their corners behind the brass.
+  for (const [low, high] of [
+    [0, 5],
+    [5, 7.5],
+    [7.5, 9],
+    [9, 9.6],
+  ] as const) {
+    const x = Math.sqrt((lamps + brass) ** 2 - high ** 2);
+    parts.push({
+      from: [-x, moon + low, back - 1.6],
+      to: [x, moon + high, back - 0.7],
+      // No edges: together they are one piece.
+      round: 0,
+      material: FELT,
+    });
+  }
+  parts.push({
+    from: [-card.width / 2 - 0.4, card.y - card.height / 2 - 0.4, back - 0.9],
+    to: [card.width / 2 + 0.4, card.y + card.height / 2 + 0.4, back - 0.45],
+    round: 0.22,
+    material: { kind: "lamp", colour: ON, dark: "#123f2c", lamp: LAMP.card },
+  });
+  for (let i = 0; i < METER; i++) {
+    const blue = setup.gifts && GIFTS.includes(i + 1);
+    const r = blue ? 0.68 : 0.5;
+    const a = Math.PI * (1 - i / (METER - 1));
+    const [x, y] = [lamps * Math.cos(a), moon + lamps * Math.sin(a)];
+    parts.push({
+      from: [x - r, y - r, back - 0.25 - r],
+      to: [x + r, y + r, back - 0.25 + r],
+      round: r,
+      material: {
+        kind: "lamp",
+        colour: blue ? BLUE_ON : ON,
+        dark: blue ? BLUE_OFF : OFF,
+        lamp: LAMP.meter + i,
+      },
+    });
+  }
+  return parts;
 }
 
 /** The side walls, and the gaps in front of them where chips are lost. */
@@ -319,46 +429,15 @@ function dispenser(f: Facts, { side, foot, slope }: Facts["dispensers"][number])
   ];
 }
 
-/**
- * Two rows of lamps that say how far the next card is, one down each side. They go on from the top, left
- * and right in turn, and end at the dispensers: that is where the card comes from.
- */
-function meter(f: Facts): Part[] {
-  const [each, r] = [METER / 2, 0.5];
-  // On the rails beside the pins, or on the wall when there are none.
-  const [x, low, high, z] = f.pins
-    ? [f.halfWidth + RIM / 2, f.pins.y + 2.2, f.pins.y + f.pins.start + 1.7, f.pins.z + 1.1]
-    : [f.halfWidth - 0.1, 8.6, heights(f).top - 3.2, f.back - 0.7];
-  const turn: Turn | null = f.pins && { at: [0, f.pins.y, f.pins.z], back: f.pins.lean };
-  const at = (row: number) => high - ((high - low) * row) / (each - 1);
-  const parts: Part[] = [-1, 1].map((s) => ({
-    from: [s * x - 0.85, low - 0.9, z - 0.3],
-    to: [s * x + 0.85, high + 0.9, z + 0.12],
-    round: 0.2,
-    material: BRASS,
-    ...(turn && { turn }),
-  }));
-  for (let i = 0; i < METER; i++) {
-    const [cx, cy] = [i % 2 === 0 ? -x : x, at(i >> 1)];
-    parts.push({
-      from: [cx - r, cy - r, z - r + 0.2],
-      to: [cx + r, cy + r, z + r + 0.2],
-      round: r,
-      material: { kind: "lamp", colour: ON, dark: OFF, lamp: LAMP.meter + i },
-      ...(turn && { turn }),
-    });
-  }
-  return parts;
-}
-
-/** What has to be in the picture: the plate at the top, both sides, and the board in front. */
-export function outline(f: Facts): Point[] {
+/** What has to be in the picture: the top, both sides, and the board in front. */
+export function outline(f: Facts, setup: Setup): Point[] {
   const out = f.halfWidth + RIM;
   const board = f.front + (f.tray?.deep ?? 0);
-  const { top, back } = heights(f);
+  const { wall, top, back } = heights(f, setup);
   const points: Point[] = [
-    [-out, top + 0.4, back - 1],
-    [out, top + 0.4, back - 1],
+    [0, top + 0.4, back - 1],
+    [-out, wall + 0.4, back - 1],
+    [out, wall + 0.4, back - 1],
     [-out - 0.1, 6.5, f.wallEnd],
     [out + 0.1, 6.5, f.wallEnd],
     [0, -3.4, board + 3],

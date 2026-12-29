@@ -9,14 +9,18 @@ import {
   fell,
   fullAt,
   type Game,
+  GIFTS,
   isFull,
   LANE,
   light,
   METER,
   newGame,
-  prize,
   type Rules,
   refill,
+  STOPS,
+  takeCard,
+  takeGift,
+  takeStop,
   VALUES,
   worth,
 } from "./game";
@@ -29,13 +33,14 @@ const dice = (seed: number): Dice => {
     return Math.floor((state / 0x80000000) * n);
   };
 };
-const rules: Rules = { counts: "wins", each: 2, start: 3, most: 4 };
+const rules: Rules = { counts: "wins", each: 2, start: 3, gifts: true };
 const game = (over: Partial<Game> = {}): Game => ({
   rack: [0, 1, 2],
   pot: [2],
   deck: [5, 6, 7],
   lit: 0,
-  out: 3,
+  gifts: 0,
+  stops: 1,
   cards: 0,
   best: 31,
   ...over,
@@ -92,26 +97,39 @@ describe("the lamps", () => {
   });
 
   it("bring a card when all are on, and start again", () => {
-    const g = game({ lit: fullAt(rules) - 1 });
+    const g = game({ lit: fullAt(rules) - 1, gifts: GIFTS.length });
     expect(isFull(g, rules)).toBe(false);
     light(g, LANE, rules);
     expect(g.lit).toBe(fullAt(rules));
     expect(isFull(g, rules)).toBe(true);
-    expect(prize(g, dice(1), rules)).toEqual({ card: 5 });
-    expect(g).toMatchObject({ lit: 0, out: 4, deck: [6, 7] });
+    expect(takeCard(g, dice(1))).toBe(5);
+    expect(g).toMatchObject({ lit: 0, gifts: 0, deck: [6, 7] });
     expect(isFull(g, rules)).toBe(false);
   });
 
-  it("bring chips when there are cards enough: something always comes", () => {
-    const g = game({ lit: fullAt(rules), out: rules.most });
-    expect(isFull(g, rules)).toBe(true);
-    const got = prize(g, dice(1), rules) as { chips: number[] };
-    expect(got.chips).toHaveLength(BONUS);
-    expect(got.chips.every((tag) => tag in VALUES)).toBe(true);
-    expect(g).toMatchObject({ lit: 0, out: rules.most, deck: [5, 6, 7] });
-    // One falls, and the next prize is a card again.
-    fell(g, { front: true, card: true, tag: 9 }, rules);
-    expect(prize(g, dice(1), rules)).toEqual({ card: 5 });
+  it("bring chips at every blue one on the way, once", () => {
+    const g = game();
+    const at: number[] = [];
+    while (!isFull(g, rules)) {
+      light(g, 1, rules);
+      const chips = takeGift(g, dice(1), rules);
+      if (!chips) continue;
+      at.push(g.lit / rules.each);
+      expect(chips).toHaveLength(BONUS);
+      expect(chips.every((tag) => tag in VALUES)).toBe(true);
+      expect(takeGift(g, dice(1), rules)).toBeNull();
+    }
+    expect(at).toEqual(GIFTS);
+    takeCard(g, dice(1));
+    light(g, 5 * rules.each, rules);
+    expect(takeGift(g, dice(1), rules)).toHaveLength(BONUS);
+  });
+
+  it("bring only the card on a machine without gifts", () => {
+    const g = game({ lit: 5 * rules.each });
+    expect(takeGift(g, dice(1), { ...rules, gifts: false })).toEqual([]);
+    // It is a blue lamp all the same: you get a stop back.
+    expect(g).toMatchObject({ gifts: 1, stops: 2 });
   });
 
   it("count what you drop on a machine that says nothing", () => {
@@ -127,6 +145,20 @@ describe("the lamps", () => {
   });
 });
 
+it("lets you stop the shelf a few times, and gives those back one by one", () => {
+  const g = game({ stops: STOPS });
+  expect(Array.from({ length: STOPS + 1 }, () => takeStop(g))).toEqual([
+    ...Array(STOPS).fill(true),
+    false,
+  ]);
+  expect(g.stops).toBe(0);
+  takeCard(g, dice(1));
+  expect(g.stops).toBe(1);
+  // Never more than on a new machine.
+  for (let i = 0; i < STOPS + 2; i++) takeCard(g, dice(1));
+  expect(g.stops).toBe(STOPS);
+});
+
 describe("cards", () => {
   it("win the jackpot over the front", () => {
     const g = game({ pot: [2, 4, 0] });
@@ -136,19 +168,19 @@ describe("cards", () => {
     });
     expect(g.rack).toEqual([0, 1, 2, 2, 4, 0]);
     expect(g.pot).toEqual([2]);
-    expect(g).toMatchObject({ cards: 1, out: 2 });
+    expect(g.cards).toBe(1);
   });
 
   it("win nothing at the side", () => {
     const g = game();
     expect(fell(g, { front: false, card: true, tag: 9 }, rules)).toEqual({ what: "card lost" });
     expect(g.rack).toHaveLength(3);
-    expect(g).toMatchObject({ cards: 0, out: 2 });
+    expect(g.cards).toBe(0);
   });
 
   it("start a new deck when it is empty", () => {
     const g = game({ deck: [] });
-    prize(g, dice(3), rules);
+    takeCard(g, dice(3));
     expect(g.deck).toHaveLength(CARDS - 1);
     expect(new Set(g.deck).size).toBe(CARDS - 1);
   });
@@ -170,7 +202,7 @@ it("starts with chips, a table and a jackpot that is not empty", () => {
     expect(g.rack).toHaveLength(40);
     expect(worth(g.pot)).toBe(25);
     expect(table.cards).toHaveLength(start);
-    expect(g).toMatchObject({ lit: 0, out: start });
+    expect(g).toMatchObject({ lit: 0, gifts: 0, stops: STOPS });
     expect(g.deck).toHaveLength(CARDS - start);
     expect(table.cards.some((card) => g.deck.includes(card))).toBe(false);
     // Every value lies on the table.

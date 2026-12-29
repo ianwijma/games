@@ -48,21 +48,33 @@ const laneSign = (f: Facts, { y, z, lean }: NonNullable<Facts["pins"]>): Sign =>
 
 /** What is printed on the machine. `jackpot` says how much is in it. */
 export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<string, Sign> {
-  const { plate, line, back } = heights(f);
+  const { plate, line, card, back } = heights(f, setup);
+  // Everything on the plate goes with its size.
+  const s = plate.height / 5.4;
   return {
     ...(f.pins && setup.lane && setup.lamps && { lanes: laneSign(f, f.pins) }),
+    ...(setup.lamps && {
+      card: {
+        at: [0, card.y, back - 0.42],
+        width: card.width,
+        height: card.height,
+        faces: "front",
+        sharp: 40,
+        paint: paintSmallCard(card),
+      } satisfies Sign,
+    }),
     jackpot: {
-      at: [0, plate, back - 0.17],
-      width: 14,
-      height: 5.2,
+      at: [0, plate.y, back - 0.17],
+      width: plate.width - 0.6,
+      height: plate.height - 0.2,
       faces: "front",
       paint: (ctx) => {
         ctx.fillStyle = "#3a2a10";
-        label(ctx, "JACKPOT", -1.55, 1.1, 0.42);
-        ctx.font = `800 3.3px ui-monospace, "SF Mono", Menlo, monospace`;
+        label(ctx, "JACKPOT", -1.55 * s, 1.1 * s, 0.42 * s);
+        ctx.font = `800 ${3.3 * s}px ui-monospace, "SF Mono", Menlo, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(jackpot().toLocaleString("en"), 0, 0.9);
+        ctx.fillText(jackpot().toLocaleString("en"), 0, 0.9 * s);
       },
     },
     how: {
@@ -73,8 +85,8 @@ export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<str
       paint: (ctx) => {
         ctx.fillStyle = "#a9d3bf";
         if (!setup.lamps) return label(ctx, "PUSH A CARD OVER THE EDGE TO WIN IT", 0, 0.92, 0.12);
-        label(ctx, "ALL LAMPS ON: A PRIZE COMES", -0.75, 0.98, 0.12);
-        label(ctx, "PUSH A CARD OFF FOR THE JACKPOT", 0.75, 0.98, 0.12);
+        label(ctx, "ALL LAMPS ON: A CARD DROPS", -0.75, 0.98, 0.12);
+        label(ctx, "PUSH IT OFF FOR THE JACKPOT", 0.75, 0.98, 0.12);
       },
     },
   };
@@ -222,6 +234,18 @@ export function paintCard(tag: number): Paint {
   };
 }
 
+/** A card so small that only its heart is left. */
+const paintSmallCard =
+  ({ width, height }: { width: number; height: number }): Paint =>
+  (ctx) => {
+    ctx.fillStyle = CREAM;
+    ctx.beginPath();
+    ctx.roundRect(-width / 2, -height / 2, width, height, 0.26);
+    ctx.fill();
+    ctx.fillStyle = "#c8322b";
+    drawSuit(ctx, "hearts", 0, 0, 1.6);
+  };
+
 export function siteLook(options: { setup: Setup; jackpot: () => number; cardBack: Paint }): Look {
   return {
     parts: (f) => cabinet(f, options.setup),
@@ -238,6 +262,6 @@ export function siteLook(options: { setup: Setup; jackpot: () => number; cardBac
       around: 0.42,
     },
     // Far away with a long lens: the back is not much wider than the table, so the table is large.
-    view: { tilt: [48, 62], wide: 0.24, show: outline },
+    view: { tilt: [48, 62], wide: 0.24, show: (f) => outline(f, options.setup) },
   };
 }

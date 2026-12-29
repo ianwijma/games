@@ -14,12 +14,16 @@ export interface Setup {
   /** Prizes are thrown in from the sides. Off: they fall from above. */
   dispensers: boolean;
   /**
-   * Lamps count what you win, and a prize comes when all of them are on. Off: the machine counts the
-   * chips you drop and says nothing, as most real ones do.
+   * A half moon of lamps counts what you win, and a card comes when it is full. Off: the machine counts
+   * the chips you drop and says nothing, as most real ones do.
    */
   lamps: boolean;
   /** One way through the pins is lit: a chip through there counts for more. Needs both. */
   lane: boolean;
+  /** On the way to a card chips come: at the blue lamps, or without a word when there are no lamps. */
+  gifts: boolean;
+  /** A button that stops the shelf for a moment. You can press it a few times, and win those back. */
+  stop: boolean;
   /** How hard it is to get a card over the edge. */
   level: Level;
 }
@@ -27,15 +31,11 @@ export interface Setup {
 export type Level = "easy" | "normal" | "hard";
 export type Part = Exclude<keyof Setup, "level">;
 
-/**
- * How often a card comes, and how many there are: that decides how often one falls. In test games of 700
- * chips, as fast as a finger on Drop gives them, one fell every 140 chips on easy, every 350 on normal and
- * every 560 on hard.
- */
-export const LEVELS: Record<Level, { name: string } & Omit<Rules, "counts">> = {
-  easy: { name: "Easy", each: 1, start: 3, most: 6 },
-  normal: { name: "Normal", each: 2, start: 2, most: 2 },
-  hard: { name: "Hard", each: 3, start: 1, most: 1 },
+/** How often a card comes: that decides how often one falls. */
+export const LEVELS: Record<Level, { name: string } & Pick<Rules, "each" | "start">> = {
+  easy: { name: "Easy", each: 4, start: 3 },
+  normal: { name: "Normal", each: 12, start: 2 },
+  hard: { name: "Hard", each: 30, start: 1 },
 };
 
 export const SETUP: Setup = {
@@ -44,6 +44,8 @@ export const SETUP: Setup = {
   dispensers: true,
   lamps: true,
   lane: true,
+  gifts: true,
+  stop: true,
   level: "normal",
 };
 
@@ -57,8 +59,10 @@ export const SWITCHES: readonly {
   { key: "sweep", name: "The slot moves by itself" },
   { key: "pins", name: "Board with pins" },
   { key: "dispensers", name: "Prizes come from the sides" },
-  { key: "lamps", name: "Lamps count to the next prize" },
+  { key: "lamps", name: "Half moon of lamps" },
+  { key: "gifts", name: "Blue lamps give chips" },
   { key: "lane", name: "Lit lane in the pins", needs: ["pins", "lamps"] },
+  { key: "stop", name: "Stop button" },
 ];
 
 export const isOn = (setup: Setup, key: Part): boolean =>
@@ -95,9 +99,9 @@ export function writeSetup(setup: Setup, to: Area | null = area()) {
   }
 }
 
-export const rulesOf = ({ lamps, level }: Setup): Rules => {
-  const { each, start, most } = LEVELS[level];
-  return { counts: lamps ? "wins" : "drops", each, start, most };
+export const rulesOf = ({ lamps, gifts, level }: Setup): Rules => {
+  const { each, start } = LEVELS[level];
+  return { counts: lamps ? "wins" : "drops", each, start, gifts };
 };
 
 /** Rows of pins. */

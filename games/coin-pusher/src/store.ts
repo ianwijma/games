@@ -1,4 +1,4 @@
-import { CARDS, type Game, id, VALUES } from "./game";
+import { CARDS, type Game, id, STOPS, VALUES } from "./game";
 
 /** One game per browser. It stays where you left it: the table, your chips and the jackpot. */
 export const SAVE_KEY = `games:${id}`;
@@ -37,14 +37,16 @@ export function readSave(from: Area | null = area()): { game: Game; table: Uint8
   try {
     const data = JSON.parse(from?.getItem(SAVE_KEY) ?? "null");
     if (data?.version !== VERSION) return null;
-    const { rack, pot, deck, lit, out, cards, best } = data.game as Game;
+    // Games from before the half moon have no blue lamps and no stops: those begin as in a new one.
+    const { rack, pot, deck, lit, gifts = 0, stops = STOPS, cards, best } = data.game as Game;
     const good =
       isList(rack, VALUES.length) &&
       isList(pot, VALUES.length) &&
       isList(deck, CARDS) &&
-      [lit, out, cards, best].every(isCount);
+      [lit, gifts, stops, cards, best].every(isCount);
     if (!good) return null;
-    return { game: { rack, pot, deck, lit, out, cards, best }, table: unpack(data.table) };
+    const game = { rack, pot, deck, lit, gifts, stops: Math.min(stops, STOPS), cards, best };
+    return { game, table: unpack(data.table) };
   } catch {
     return null;
   }

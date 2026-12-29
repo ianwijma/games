@@ -200,6 +200,83 @@
   height: auto;
 }
 
+/* Stops the shelf. It sits on the front board of the machine, under your thumb. */
+.pusher-stop {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(100% + 2px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 5px;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 4px solid var(--brass);
+  border-radius: 50%;
+  color: #fffaf0;
+  background: radial-gradient(circle at 50% 30%, #e2574c, #a8322a);
+  box-shadow: 0 4px 0 #6d4a10;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pusher-stop:focus-visible {
+  outline: 3px solid #fffaf0;
+  outline-offset: 2px;
+}
+.pusher-stop[aria-disabled="true"] {
+  background: #55403a;
+}
+.pusher-stop.still,
+.pusher-stop:not([aria-disabled="true"]):active {
+  box-shadow: 0 1px 0 #6d4a10;
+  transform: translateY(3px);
+}
+/* While the shelf stands still: a ring that runs out. */
+.pusher-stop.still::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(#fffaf0 var(--part), transparent 0);
+  mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  animation: pusher-still var(--still) linear both;
+}
+@property --part {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@keyframes pusher-still {
+  from {
+    --part: 100%;
+  }
+  to {
+    --part: 0%;
+  }
+}
+.pusher-dots {
+  display: flex;
+  gap: 5px;
+}
+.pusher-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.45);
+}
+.pusher-dots .on {
+  background: #ffc93c;
+  box-shadow: 0 0 6px #ffc93c;
+}
+
 /* What you won, where it fell. */
 .pusher-plus {
   position: absolute;

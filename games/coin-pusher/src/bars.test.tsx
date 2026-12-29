@@ -10,22 +10,37 @@ import { Touch } from "./Touch";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const hud = (chips: number): Hud => ({
+const hud = (chips: number, stops: Hud["stops"] = null): Hud => ({
   chips,
   worth: chips,
   cards: 0,
   jackpot: 25,
-  lamps: { lit: 3, all: 24 },
+  lamps: { lit: 3, all: 25 },
+  stops,
   empty: chips === 0,
 });
-const play = { aims: true, drop: vi.fn(), stream: vi.fn(), nudge: vi.fn(), refill: vi.fn() };
+const play = {
+  aims: true,
+  drop: vi.fn(),
+  stream: vi.fn(),
+  nudge: vi.fn(),
+  stop: vi.fn(),
+  refill: vi.fn(),
+};
 let root: Root;
 let box: HTMLElement;
-const show = (chips: number) => act(() => root.render(<Bar play={play} hud={hud(chips)} />));
+const show = (chips: number, stops?: Hud["stops"]) =>
+  act(() => root.render(<Bar play={play} hud={hud(chips, stops)} />));
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const button = () => box.querySelector("button") as HTMLButtonElement;
-const send = (to: EventTarget, type: string) =>
-  act(() => void to.dispatchEvent(new Event(type, { bubbles: true })));
+/** `finger`: which one, on a screen that feels more than one. */
+const send = (to: EventTarget, type: string, finger?: number) => {
+  const event = new Event(type, { bubbles: true });
+  if (finger !== undefined) Object.defineProperty(event, "pointerId", { value: finger });
+  act(() => void to.dispatchEvent(event));
+};
+const press = (type: "keydown" | "keyup", key: string) =>
+  act(() => void button().dispatchEvent(new KeyboardEvent(type, { key, bubbles: true })));
 /** What a browser does when a finger goes up there: also a click, wherever the finger went down. */
 const letGo = () => {
   send(button(), "pointerup");
@@ -63,11 +78,9 @@ describe("the Drop button", () => {
 
   it("works with the space bar", () => {
     show(5);
-    act(
-      () => void button().dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })),
-    );
+    press("keydown", " ");
     expect(play.drop).toHaveBeenCalledTimes(1);
-    send(button(), "keyup");
+    press("keyup", " ");
     wait(1000);
     expect(play.stream).not.toHaveBeenCalledWith(true);
   });
@@ -83,6 +96,58 @@ describe("the Drop button", () => {
     letGo();
     expect(play.stream).toHaveBeenLastCalledWith(false);
     expect(play.refill).not.toHaveBeenCalled();
+  });
+});
+
+describe("the Stop button", () => {
+  const stopButton = () => box.querySelector(".pusher-stop") as HTMLButtonElement;
+  const some = { left: 2, all: 3, still: false };
+
+  it("is only there on a machine that has it, and says how many are left", () => {
+    show(5);
+    expect(stopButton()).toBeNull();
+    show(5, some);
+    expect(stopButton().getAttribute("aria-label")).toBe("Stop the shelf, 2 left");
+    expect(stopButton().querySelectorAll("i")).toHaveLength(3);
+    expect(stopButton().querySelectorAll("i.on")).toHaveLength(2);
+    expect(stopButton().getAttribute("aria-disabled")).toBe("false");
+    show(5, { ...some, left: 0 });
+    expect(stopButton().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("stops at once, and only once for a tap", () => {
+    show(5, some);
+    send(stopButton(), "pointerdown");
+    expect(play.stop).toHaveBeenCalledTimes(1);
+    const click = new MouseEvent("click", { bubbles: true, detail: 1 });
+    act(() => void stopButton().dispatchEvent(click));
+    expect(play.stop).toHaveBeenCalledTimes(1);
+    // The keyboard and a screen reader make a click without a finger.
+    act(() => stopButton().click());
+    expect(play.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not end the stream of the finger on Drop", () => {
+    show(5, some);
+    send(button(), "pointerdown", 1);
+    wait(1000);
+    send(stopButton(), "pointerdown", 2);
+    send(stopButton(), "pointerup", 2);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    send(button(), "pointerup", 1);
+    expect(play.stream).toHaveBeenLastCalledWith(false);
+  });
+
+  it("has a key, also while the space bar is down", () => {
+    show(5, some);
+    press("keydown", " ");
+    wait(1000);
+    press("keydown", "s");
+    press("keyup", "s");
+    expect(play.stop).toHaveBeenCalledTimes(1);
+    expect(play.stream).toHaveBeenLastCalledWith(true);
+    press("keyup", " ");
+    expect(play.stream).toHaveBeenLastCalledWith(false);
   });
 });
 

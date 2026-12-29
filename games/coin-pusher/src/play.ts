@@ -20,8 +20,11 @@ import {
   METER,
   type News,
   newGame,
-  prize,
   refill,
+  STOPS,
+  takeCard,
+  takeGift,
+  takeStop,
   worth,
 } from "./game";
 import { createLights, FULL, RUN } from "./lights";
@@ -32,6 +35,8 @@ import { readSave, writeSave } from "./store";
 
 /** Steps between two chips while the finger stays down. */
 const STREAM = 10;
+/** Steps that the shelf stands still after a press on Stop. */
+export const STILL = 3 * STEPS;
 /** The slot stays this far (cm) from the side walls. */
 const MARGIN = 2;
 /** Steps that a lane stays lit when no chip comes through. */
@@ -48,8 +53,10 @@ export interface Hud {
   worth: number;
   cards: number;
   jackpot: number;
-  /** How far the next prize is, for whoever cannot see the lamps. Null when the machine does not say. */
+  /** How far the next card is, for whoever cannot see the lamps. Null when the machine does not say. */
   lamps: { lit: number; all: number } | null;
+  /** How often you can still stop the shelf, and whether it stands still now. Null without that button. */
+  stops: { left: number; all: number; still: boolean } | null;
   /** No chips left: the button gives new ones. */
   empty: boolean;
 }
@@ -76,6 +83,8 @@ export interface Play {
   drop(): void;
   /** A chip again and again, until it is false. */
   stream(on: boolean): void;
+  /** Stops the shelf for `STILL` steps. Does nothing when it stands still already, or cannot. */
+  stop(): void;
   refill(): void;
   /** `bars`: how much of the top and the bottom lies under something else. */
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
@@ -91,7 +100,11 @@ const tune = (notes: readonly number[], apart: number, seconds: number, loud: nu
   notes.map((hz, i) => ({ hz, after: i * apart, seconds, loud }));
 const JACKPOT = tune([784, 988, 1175, 1568, 1976, 2349], 0.09, 0.4, 0.35);
 const METER_FULL = tune([1047, 1319, 1568, 2093], 0.11, 0.3, 0.24);
+const BLUE_LAMP = tune([1175, 1568], 0.09, 0.22, 0.2);
 const LIT_LANE = tune([1319, 1760], 0.07, 0.2, 0.22);
+/** The brake of the shelf, and when it lets go. */
+const BRAKE = tune([196, 147], 0.05, 0.12, 0.4);
+const LET_GO = tune([147, 196], 0.05, 0.1, 0.25);
 /** Every lamp sounds a little higher than the one before, so you hear how far it is. */
 const lampNote = (lit: number): Note => ({ hz: 440 * 2 ** (lit / 16), seconds: 0.1, loud: 0.1 });
 
@@ -133,6 +146,11 @@ export function startPlay(
   /** Steps until the next note: a row of chips is one sound, not ten. */
   let rest = 0;
 
+  /** Steps that the shelf still stands still. */
+  let still = 0;
+  // Also when this game was saved while it stood still.
+  table.moving = true;
+
   // ---- what the page knows
   const watchers = new Set<() => void>();
   const noticers = new Set<(notice: Notice) => void>();
@@ -142,6 +160,7 @@ export function startPlay(
     cards: game.cards,
     jackpot: worth(game.pot),
     lamps: setup.lamps ? { lit: Math.floor(game.lit / rules.each), all: METER } : null,
+    stops: setup.stop ? { left: game.stops, all: STOPS, still: still > 0 } : null,
     empty: game.rack.length === 0,
   });
   let hud = read();
@@ -171,6 +190,21 @@ export function startPlay(
     changed();
   };
 
+  // ---- the shelf
+  const stop = () => {
+    if (!setup.stop || still > 0 || !takeStop(game)) return;
+    still = STILL;
+    table.moving = false;
+    sound.notes(BRAKE);
+    changed();
+  };
+  const stillStep = () => {
+    if (still === 0 || --still > 0) return;
+    table.moving = true;
+    sound.notes(LET_GO);
+    changed();
+  };
+
   // ---- the lamps, and the prizes they are for
   const lights = createLights();
   const lanes = setup.lane && setup.lamps ? lanesOf(facts) : [];
@@ -182,41 +216,57 @@ export function startPlay(
     lane = (lane + 1 + dice(lanes.length - 1)) % lanes.length;
     laneSince = 0;
   };
-  /** Steps since the last lamp went on, until the prize comes. */
+  /** Steps since the last lamp went on, until the card comes. */
   let full: number | null = null;
   let from: Side = dice(2) === 0 ? "left" : "right";
-  const prizeComes = () => {
-    const it = prize(game, dice, rules);
+  // Without dispensers everything falls on the shelf from above.
+  const cardComes = () => {
+    const tag = takeCard(game, dice);
     const faceDown = Math.random() < 0.3;
-    lights.call(from);
-    // Without dispensers it falls on the shelf from above.
-    if ("chips" in it) {
-      if (!setup.dispensers) table.rain(it.chips);
-      else for (const tag of it.chips) table.dispense({ from, kind: "chip", tag });
-    } else if (setup.dispensers) {
-      table.dispense({ from, kind: "card", tag: it.card, faceDown });
-    } else {
+    if (setup.dispensers) table.dispense({ from, kind: "card", tag, faceDown });
+    else {
       table.deal({
         x: (Math.random() - 0.5) * (facts.halfWidth * 2 - 12),
         z: facts.rest - 6 + Math.random() * 2,
         turn: (Math.random() - 0.5) * 1.6,
         faceDown,
-        tag: it.card,
+        tag,
       });
     }
+    came();
+  };
+  const chipsCome = (tags: readonly number[]) => {
+    if (setup.lamps) sound.notes(BLUE_LAMP);
+    if (tags.length === 0) return changed();
+    if (!setup.dispensers) table.rain(tags);
+    else for (const tag of tags) table.dispense({ from, kind: "chip", tag });
+    came();
+  };
+  /** Something came from this side: the next time it is the other one. */
+  const came = () => {
+    lights.call(from);
     from = from === "left" ? "right" : "left";
     changed();
   };
   const meterStep = () => {
-    if (full === null && isFull(game, rules)) {
+    if (full !== null) {
+      if (++full >= (setup.lamps ? FULL + RUN : 1)) {
+        full = null;
+        cardComes();
+      }
+    } else if (isFull(game, rules)) {
       full = 0;
       if (setup.lamps) sound.notes(METER_FULL);
-    } else if (full !== null && ++full >= (setup.lamps ? FULL + RUN : 1)) {
-      full = null;
-      prizeComes();
+    } else {
+      const chips = takeGift(game, dice, rules);
+      if (chips) chipsCome(chips);
     }
     if (++laneSince > LANE_STAYS) nextLane();
-    lights.step({ lit: setup.lamps ? game.lit / rules.each : 0, full, lane });
+    lights.step({
+      lit: setup.lamps ? game.lit / rules.each : 0,
+      full: setup.lamps && full !== null ? { steps: full, from } : null,
+      lane,
+    });
   };
 
   const step = () => {
@@ -251,6 +301,7 @@ export function startPlay(
       rest = 5;
     }
     meterStep();
+    stillStep();
   };
 
   // ---- pictures
@@ -319,6 +370,7 @@ export function startPlay(
     stream(on) {
       streaming = on;
     },
+    stop,
     refill() {
       if (refill(game)) changed();
     },
