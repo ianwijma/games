@@ -46,8 +46,8 @@ const CELL = 0.5;
 const CLEAR = { front: 0, round: 0 };
 /** In cells of half a metre: how deep a pit and a bank of slots are, and the way between two of them. */
 const [PIT, BANK, AISLE] = [12, 6, 4];
-/** So wide is a pit with a table of every game in it. */
-const FULL = 25;
+/** So wide is a pit with a table of every game in it, and below this one they do not fit in there at all. */
+const [FULL, SHORT] = [25, 22];
 /** The strip at the door, and before the cage, where nothing stands. */
 const [ENTRY, CAGE] = [5, 4];
 const SALON: Rgb = [70, 34, 92];
@@ -65,10 +65,11 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
   const out: Tables = { rugs: [], dealers: [], players: [] };
   const a = (i: number) => grid.a0 + i * CELL;
   const b = (j: number) => grid.b0 + j * CELL;
-  const there = new Set<ThingName>();
+  /** How many there are of each so far. */
+  const there = new Map<ThingName, number>();
   const put = (thing: ThingName, i: number, j: number, turn: Turn) => {
     const stands = f.try({ thing, rule: "island" }, i, j, turn, CLEAR);
-    if (stands) there.add(thing);
+    if (stands) there.set(thing, (there.get(thing) ?? 0) + 1);
     return stands;
   };
   // Along both walls stand slots, with room to walk.
@@ -76,6 +77,8 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
   const narrow = grid.cols < (every.length > 0 ? 38 : 30);
   const side = narrow ? 5 : 7;
   const [i0, i1] = [side, grid.cols - side];
+  // One pit of such a narrow house has no room for every game. There a row of tables stands before it instead of slots.
+  const short = every.length > 0 && i1 - i0 < SHORT;
   if (narrow && every.length > 0) {
     // Both ways along the pit take the place of the money wheel. So it stands beside the window, away from the door.
     const left = grid.col(door) > grid.cols / 2;
@@ -98,7 +101,10 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
       at += n + 1;
     }
   };
-  /** As many tables as fit in so many cells. First those of `every` that are not there yet, nor in the row `beside` it. */
+  /**
+   * As many tables as fit in so many cells. First those of `every` that are not there yet, nor in the row `beside` it. Then a
+   * second one of each, and after that what this house is known for.
+   */
   const fill = (
     from: readonly ThingName[],
     room: number,
@@ -109,13 +115,15 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
     let left = room + 1;
     for (let k = 0; k < 12; k++) {
       const fit = (t: ThingName) => cells(t)[0] + 1 <= left;
-      const due = every.filter(
-        (t) => fit(t) && !there.has(t) && !beside.includes(t) && !list.includes(t),
-      );
-      const fits = due.length > 0 ? due : from.filter(fit);
-      if (fits.length === 0) break;
+      const many = (t: ThingName) =>
+        (there.get(t) ?? 0) + [...beside, ...list].filter((o) => o === t).length;
+      const due = [1, 2].map((least) => every.filter((t) => fit(t) && many(t) < least));
+      // One table more in a narrow house takes the wall from the slots: then the way to the till fills the aisle beside it.
+      const some = short ? due.slice(0, 1) : [...due, from.filter(fit)];
+      const fits = some.find((list) => list.length > 0);
+      if (!fits) break;
       // In a short row they go in the order of the list, because that is how all of them fit.
-      const next = due.length > 0 && room < FULL ? 0 : rng.int(fits.length);
+      const next = fits === due[0] && room < FULL ? 0 : rng.int(fits.length);
       const t = fits[next] as ThingName;
       list.push(t);
       left -= cells(t)[0] + 1;
@@ -191,9 +199,9 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
 
   // From the door to the back: slots, tables, slots, tables. What is left over makes the aisles wider.
   const room = end - CAGE - ENTRY;
-  const bands: ("banks" | "pit")[] = [];
+  const bands: ("banks" | "tables" | "pit")[] = [];
   let left = room + AISLE;
-  const add = (band: "banks" | "pit", deep: number) => {
+  const add = (band: "banks" | "tables" | "pit", deep: number) => {
     if (left < deep + AISLE) return false;
     left -= deep + AISLE;
     bands.push(band);
@@ -204,8 +212,9 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
     row(fill(plan.tables, i1 - i0, every), i0, ENTRY + 1, true);
     return out;
   }
-  if (add("banks", BANK)) bands.reverse();
+  if (add(short ? "tables" : "banks", BANK)) bands.reverse();
   while (
+    !short &&
     add(
       bands[bands.length - 1] === "pit" ? "banks" : "pit",
       bands[bands.length - 1] === "pit" ? BANK : PIT,
@@ -218,6 +227,18 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
   for (const band of bands) {
     if (band === "banks") {
       banks(i0, i1, j);
+      j += BANK + AISLE + more;
+      continue;
+    }
+    if (band === "tables") {
+      const list = fill(plan.tables, i1 - i0, every);
+      const wide = longOf(list);
+      const start = i0 + Math.floor((i1 - i0 - wide) / 2);
+      out.rugs.push({
+        ...{ a0: a(start) - 0.5, a1: a(start + wide) + 0.5 },
+        ...{ b0: b(j) - 0.4, b1: b(j + BANK) + 0.4, colour: plan.rug },
+      });
+      row(list, start, j, true);
       j += BANK + AISLE + more;
       continue;
     }
@@ -254,8 +275,9 @@ export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: numb
         const next = also[0] ? 16 : 0;
         const least = every.every((t) => there.has(t)) ? 14 : FULL;
         const wide = rest - next >= least ? Math.min(rest - next, 34) : rest;
-        // Poker gets a corner of its own, when that is still to come.
-        const must = every.filter((t) => t !== "poker" || !also.includes("poker"));
+        // Poker gets a corner of its own, when that is still to come. With one pit it may not get that far.
+        const corner = also.includes("poker") && bands.filter((o) => o === "pit").length > 1;
+        const must = every.filter((t) => t !== "poker" || !corner);
         pit(i, j, wide, plan.tables, plan.rug, must);
         i += wide + AISLE;
       }

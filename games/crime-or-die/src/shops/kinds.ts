@@ -293,8 +293,12 @@ export interface Fixture {
   across?: boolean;
   /** One colour out of the shop's own list, or mixed goods. */
   tone?: number;
-  /** One of these has to be there: this thing comes when none of them stands there yet. */
-  unless?: readonly ThingName[];
+  /** What counts as the same thing. One of these has to be there, and only what is missing from `count` comes. */
+  same?: readonly ThingName[];
+  /** So many of `same` have to be there, or the room is made again. Left out: one. */
+  least?: number;
+  /** One for every so many square metres of the shop, but never fewer or more than `count`. */
+  per?: number;
 }
 
 /**
