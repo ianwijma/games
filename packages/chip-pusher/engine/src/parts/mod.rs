@@ -5,7 +5,7 @@
 //! | --------------- | ----------------------------------------------------------------- |
 //! | `tray.rs`       | In front: where you see what you won                              |
 //! | `pins.rs`       | Between the slot and the shelf: a chip bounces down               |
-//! | `dispensers.rs` | On the side walls: a card or a prize slides onto the pile         |
+//! | `dispensers.rs` | On the side walls: throws a card or a prize onto the pile         |
 //!
 //! A part never touches the engine in `world/`. There are two ways to be a part:
 //!

@@ -16,7 +16,7 @@ const open = async () => {
   return engine.open({ seed: 1, chips: [], kit });
 };
 
-it("lays a pile where the engine takes a piece from", async () => {
+it("stands a pile where the engine takes a piece from, beside the table", async () => {
   for (const [i, side] of (["left", "right"] as const).entries()) {
     for (const kind of ["card", 0] as const) {
       const table = await open();
@@ -28,7 +28,7 @@ it("lays a pile where the engine takes a piece from", async () => {
       const at = table.facts.dispensers[i] as Facts["dispensers"][number];
       const pile = pilePlaces(table.facts, at, { kind, count: 3, faceDown: true, tag: 9 });
       const thick = kind === "card" ? table.facts.card.height : 0.8;
-      // The first of the pile lies right on top of the one that goes.
+      // The first of the pile stands right behind the one that goes.
       const far = Math.hypot(...[0, 1, 2].map((k) => (pile[k] as number) - (goes[k] as number)));
       expect(far).toBeGreaterThan(thick);
       expect(far).toBeLessThan(thick * 1.4 + 0.1);
@@ -44,6 +44,9 @@ it("lays a pile where the engine takes a piece from", async () => {
       };
       for (const [k, v] of up(goes).entries()) expect(up(pile)[k]).toBeCloseTo(v, 3);
       expect(pile[PLACE - 1]).toBe(9);
+      for (let k = 0; k < pile.length; k += PLACE) {
+        expect(Math.abs(pile[k] as number)).toBeGreaterThan(table.facts.halfWidth);
+      }
     }
   }
 });

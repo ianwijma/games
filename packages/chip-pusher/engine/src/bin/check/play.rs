@@ -22,7 +22,7 @@ impl Aim {
 }
 
 /// The same work for a few tables at once, each on a thread of its own.
-fn tables<T: Send>(count: u32, play: impl Fn(u32) -> T + Sync) -> Vec<T> {
+pub fn tables<T: Send>(count: u32, play: impl Fn(u32) -> T + Sync) -> Vec<T> {
     std::thread::scope(|s| {
         let play = &play;
         let all: Vec<_> = (0..count).map(|seed| s.spawn(move || play(seed))).collect();

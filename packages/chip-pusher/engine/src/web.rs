@@ -246,8 +246,8 @@ pub extern "C" fn facts() -> *const f32 {
     let sides: Vec<f32> = [-1.0, 1.0].into_iter().filter(|s| w.dispensers.as_ref().is_some_and(|d| d.has[(*s > 0.0) as usize])).collect();
     out.push(sides.len() as f32);
     for side in sides {
-        let lip = w.dispensers.as_ref().map_or(V3::ZERO, |d| d.lip(side));
-        out.extend([side, lip.x, lip.y, lip.z, dispensers::SLOPE]);
+        let foot = w.dispensers.as_ref().map_or(V3::ZERO, |d| d.foot(side));
+        out.extend([side, foot.x, foot.y, foot.z, dispensers::SLOPE]);
     }
     out.as_ptr()
 }

@@ -25,3 +25,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 15  | CORE | The machine is configurable: everything on it is a part that can be on or off, so new things can be added without bloating the machine.                               | 2026-12-29 |
 | 16  | CORE | Cards come from the side, not from nowhere: a pile with a slide, as on real machines. What it drops is free: cards here, items of the game in Crime or Die.           | 2026-12-29 |
 | 17  | GAME | A special item only comes when you pass a threshold, and that has to be clear to see: lights and indicators, as on real machines. Each of them can be off (15).       | 2026-12-29 |
+| 18  | CORE | What stands at the sides may not hang over the table: it is raised, so it hides no chips. What it drops lands more at random, not always in one place. Refines 16.    | 2026-12-29 |

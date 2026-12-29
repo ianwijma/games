@@ -58,7 +58,7 @@ no measures of it, and nobody draws it.
 | ------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `tray`       | `true`                              | In front, where what you win falls down in sight                                                      |
 | `pins`       | rows, 1 to 8                        | A chip bounces down a leaning board. Nobody can say where it lands                                    |
-| `dispensers` | `["left", "right"]`                 | A pile on a side wall with a slide. `dispense` sends a card, a chip or a prize                        |
+| `dispensers` | `["left", "right"]`                 | A pile beside the table, so it hides nothing. `dispense` throws in a card, a chip or a prize          |
 | `prizes`     | `[{ width, long, height, weight }]` | Flat things of other sizes, up to seven kinds, at most 1 cm thick. A prize is its number in this list |
 
 - **The save does not know the kit.** Give a machine a new part, and the games that
@@ -94,9 +94,9 @@ and `cabinet.ts` beside it draws every part.
 - **Lamps**: give a box a material of the kind `lamp` with a number below 64, and
   `scene.lamps` says how much each of them is on.
 - **Leaning things**: make a box upright and give it a `turn`, as the pin board and
-  the slides have.
-- **What lies in a dispenser** is `look.pile(side)`: a pack of cards by default, or
-  so many of a prize.
+  the dispensers have.
+- **What stands in a dispenser** is `look.pile(side)`: cards by default, or so many of
+  a prize. There is room for about 1.3 cm.
 - Faces are painted on a canvas: a chip in a circle with radius 1, a card in
   millimetres. No image files. A prize on a card is another painting.
 - `pixels` makes chunky pixels: the size of a pixel, how many steps a colour has
