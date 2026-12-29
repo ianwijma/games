@@ -30,6 +30,7 @@ import {
   type Totals,
   type Transit,
   type Widths,
+  withQuays,
 } from "../map/index";
 import type { Bite } from "../play/bites";
 import type { Garage } from "../play/garages";
@@ -77,6 +78,7 @@ import {
   coastRoadMesh,
   fenceTiles,
   hillMesh,
+  laterTiles,
   lotTiles,
   markTiles,
   pathTiles,
@@ -609,7 +611,8 @@ export class CityView {
   /** Adds a part of the city as the map maker hands it out. */
   add(step: Step) {
     if (step.type === "coast") this.clear();
-    this.city = this.parts.add(step);
+    const whole = this.parts.add(step);
+    this.city = whole && withQuays(whole);
     this.steps.push(step);
     switch (step.type) {
       case "coast": {
@@ -731,6 +734,13 @@ export class CityView {
         if (!city) return;
         const land = bayMesh(city);
         if (land.length > 0) this.bays.push(this.flat(land, GROUND_FIELDS));
+        // The harbours that were added to the finished map.
+        for (const isle of city.islands) {
+          if (!isle.later) continue;
+          this.pile(this.paths, laterTiles(isle, this.terrain), GROUND_FIELDS);
+          const big = bigSolids(isle, this.terrain, isle.later.spots);
+          this.bigs.push(...this.boxes(big, this.bounds));
+        }
         const isles = this.steps.flatMap((s) => (s.type === "built" ? [s.built] : []));
         for (const [n, field] of this.fields.entries()) {
           const isle = isles[n];

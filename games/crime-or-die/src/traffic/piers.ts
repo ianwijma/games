@@ -2,7 +2,16 @@
  * What people built out into the water, and where they dug water into the land: piers, quays and jetties. It says
  * where you can walk. What you see on top counts, as in the picture.
  */
-import { type City, holds, PATH, type Poly, polyAt, SPOT, SPOT_STRIDE } from "../map/index";
+import {
+  type City,
+  holds,
+  isShorePath,
+  PATH,
+  type Poly,
+  polyAt,
+  SPOT,
+  SPOT_STRIDE,
+} from "../map/index";
 
 const HARD = new Set<number>([
   PATH.planks,
@@ -30,16 +39,20 @@ const CELL = 60;
 interface Piece {
   poly: Poly;
   dry: boolean;
+  stone: boolean;
 }
 
 export class Piers {
   private readonly cells = new Map<string, Piece[]>();
 
   constructor(city: City) {
-    for (const { paths, shorePaths, spots, spotKind } of city.islands) {
-      for (let i = 0; i < shorePaths; i++) {
+    for (const island of city.islands) {
+      const { paths, spots, spotKind } = island;
+      for (let i = 0; i < paths.kind.length; i++) {
+        if (!isShorePath(island, i)) continue;
         const kind = paths.kind[i] as number;
-        if (HARD.has(kind) || WET.has(kind)) this.add(polyAt(paths, i), HARD.has(kind));
+        if (!HARD.has(kind) && !WET.has(kind)) continue;
+        this.add(polyAt(paths, i), HARD.has(kind), kind !== PATH.planks);
       }
       for (let n = 0; n < spotKind.length; n++) {
         // Into a boat at a pier you get in, so that is no floor: see `play/afloat.ts`.
@@ -58,21 +71,21 @@ export class Piers {
             poly.y.push(y + a * dy + b * dx);
             poly.tag.push(0);
           }
-          this.add(poly, true);
+          this.add(poly, true, false);
         }
       }
     }
   }
 
-  private add(poly: Poly, dry: boolean) {
+  private add(poly: Poly, dry: boolean, stone: boolean) {
     const cell = (v: number) => Math.floor(v / CELL);
     const [x0, x1] = [cell(Math.min(...poly.x)), cell(Math.max(...poly.x))];
     const [y0, y1] = [cell(Math.min(...poly.y)), cell(Math.max(...poly.y))];
     for (let i = x0; i <= x1; i++) {
       for (let j = y0; j <= y1; j++) {
         const list = this.cells.get(`${i},${j}`);
-        if (list) list.push({ poly, dry });
-        else this.cells.set(`${i},${j}`, [{ poly, dry }]);
+        if (list) list.push({ poly, dry, stone });
+        else this.cells.set(`${i},${j}`, [{ poly, dry, stone }]);
       }
     }
   }
@@ -85,5 +98,10 @@ export class Piers {
       if (holds(poly, x, y)) return dry;
     }
     return null;
+  }
+  /** Whether there is a quay of stone, under whatever else lies there: a wooden pier that hangs on one stands as firm as on land. */
+  isStone(x: number, y: number): boolean {
+    const list = this.cells.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? [];
+    return list.some(({ poly, dry, stone }) => dry && stone && holds(poly, x, y));
   }
 }

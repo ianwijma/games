@@ -2,9 +2,12 @@
  * Where many boats lie together (feedback 291): the marinas and the long quays of a city, for the maps and for "Go to". Found from
  * the boats themselves, so it is right for every city. No screen.
  */
+import type { QuayKind } from "../map/index";
 import type { Kerb } from "./nearby";
 
 export interface Marina {
+  /** What it says on the maps: those of `map/quays.ts` are not all the same. */
+  name: string;
   /** The boats that lie there, also those that somebody took. */
   boats: readonly Kerb[];
   /** Its middle. */
@@ -13,6 +16,18 @@ export interface Marina {
 }
 /** Metres between two boats that belong together, and how many make it a place to go to. */
 const [CLOSE, MANY] = [32, 8] as const;
+
+const NAMES: Readonly<Record<QuayKind, string>> = {
+  ...{ boats: "Boat harbour", race: "Race harbour", yachts: "Yacht marina" },
+};
+/** By the names of the boats that belong there: see `map/moorings.ts`. */
+function nameOf(boats: readonly Kerb[]): string {
+  for (const [kind, name] of Object.entries(NAMES)) {
+    const own = boats.filter((k) => k.key.startsWith(`moor:${kind}:`));
+    if (own.length * 2 > boats.length) return name;
+  }
+  return "Marina";
+}
 
 /** The biggest ones first. */
 export function marinasOf(moored: readonly Kerb[]): Marina[] {
@@ -45,7 +60,7 @@ export function marinasOf(moored: readonly Kerb[]): Marina[] {
     if (boats.length < MANY) continue;
     const middle = (pick: (k: Kerb) => number) =>
       boats.reduce((sum, k) => sum + pick(k), 0) / boats.length;
-    out.push({ boats, x: middle((k) => k.x), y: middle((k) => k.y) });
+    out.push({ name: nameOf(boats), boats, x: middle((k) => k.x), y: middle((k) => k.y) });
   }
   return out.sort((a, b) => b.boats.length - a.boats.length);
 }

@@ -76,8 +76,8 @@ const buyersOn = (world: World): Pin[] =>
 
 /** And where many boats lie together (feedback 291). */
 const marinasOn = (world: World): Pin[] =>
-  world.town.marinas.map(({ x, y, boats }) => {
-    return { x, y, colour: SAIL, kind: "sail", name: `Marina, ${boats.length} boats` };
+  world.town.marinas.map(({ name, x, y, boats }) => {
+    return { x, y, colour: SAIL, kind: "sail", name: `${name}, ${boats.length} boats` };
   });
 
 /** And the cars that the team paid for. */

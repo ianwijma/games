@@ -6,6 +6,7 @@ import { DRIVES, vehicleOf } from "./vehicles";
 
 const SMALL = ["bobber", "splashback", "aquaholic", "patrol-boat"] as const;
 const BIG = ["knot-guilty", "pushover", "reel-deal", "ferrywell", "dead-weight"] as const;
+const RACING = ["tunnel-vision", "sea-ya", "shallow-grave", "jet-lag"] as const;
 const topOf = (name: string) => DRIVES[vehicleOf(name).drive].top;
 
 function launch(name: string, v = 0) {
@@ -108,13 +109,94 @@ describe("every boat", () => {
   });
 });
 
-describe("waves", () => {
-  /** Tops 12 metres apart that come straight at it, so high. */
-  const waves =
-    (high: number): Water =>
-    (x) =>
-      (high / 2) * Math.sin((x / 12) * Math.PI * 2);
+/** Tops 12 metres apart that come straight at it, so high. */
+const waves =
+  (high: number): Water =>
+  (x) =>
+    (high / 2) * Math.sin((x / 12) * Math.PI * 2);
 
+describe("boats that race (row 470)", () => {
+  test("all of them are faster than anything else on the water, also than the police", () => {
+    const police = topOf("patrol-boat");
+    for (const name of RACING) {
+      expect(topOf(name), name).toBeGreaterThan(police);
+      const { most } = feelOf(name);
+      expect(most / topOf(name), name).toBeGreaterThan(0.95);
+      expect(most / topOf(name), name).toBeLessThan(1.05);
+    }
+  });
+
+  test("each has something of its own: the fastest, the widest turns, the quickest away, and the smallest", () => {
+    const [tunnel, fast, sprint, ski] = RACING.map((name) => feelOf(name));
+    if (!tunnel || !fast || !sprint || !ski) throw new Error("no boats");
+    expect(tunnel.most).toBeGreaterThan(fast.most * 1.15);
+    expect(fast.turns).toBeGreaterThan(tunnel.turns * 1.8);
+    expect(sprint.speeds).toBeLessThan(ski.speeds);
+    expect(sprint.speeds).toBeLessThan(tunnel.speeds * 0.8);
+    expect(sprint.turns).toBeLessThan(tunnel.turns);
+  });
+
+  /** One big wave, and flat water behind it. */
+  const ramp: Water = (x) => (x > 20 && x < 44 ? 1.3 * Math.sin(((x - 20) / 24) * Math.PI) : 0);
+
+  test("a tunnel boat that flies too long at full speed goes over once, all the way round, and sails on", () => {
+    const { b, f, run } = launch("tunnel-vision", topOf("tunnel-vision"));
+    let turned = 0;
+    const wish = { push: 1, toward: 0 };
+    run(
+      2.6,
+      wish,
+      () => {
+        turned = Math.max(turned, f.pitch);
+        return false;
+      },
+      ramp,
+    );
+    expect(f.loops).toBe(1);
+    expect(turned).toBeGreaterThan(5.5);
+    expect(speedOf(b)).toBeLessThan(topOf("tunnel-vision") * 0.75);
+    run(6, wish);
+    expect(f.over).toBe(0);
+    expect(Math.abs(f.pitch)).toBeLessThan(0.3);
+    expect(speedOf(b)).toBeGreaterThan(topOf("tunnel-vision") * 0.9);
+    expect(f.loops).toBe(1);
+  });
+
+  test("with less gas it stays the right way up, and no other boat ever goes over", () => {
+    const loops = (name: string, push: number) => {
+      const { f, run } = launch(name, topOf(name) * push);
+      run(8, { push, toward: 0 }, undefined, ramp);
+      return f.loops;
+    };
+    expect(loops("tunnel-vision", 1)).toBeGreaterThan(0);
+    expect(loops("tunnel-vision", 0.6)).toBe(0);
+    for (const name of [...RACING.slice(1), ...SMALL]) expect(loops(name, 1), name).toBe(0);
+  });
+
+  test("a go-fast cuts through waves that throw the others about", () => {
+    const part = (name: string) => {
+      const { b, run } = launch(name);
+      run(30, { push: 1, toward: 0 }, undefined, waves(0.6));
+      return b.x / 30 / topOf(name);
+    };
+    const own = part("sea-ya");
+    for (const name of ["tunnel-vision", "shallow-grave", "jet-lag"]) {
+      expect(own, name).toBeGreaterThan(part(name) * 1.05);
+    }
+  });
+
+  test("one with a pump hardly steers without gas, and a boat with an engine behind it still does", () => {
+    const turned = (name: string) => {
+      const { b, run } = launch(name, 15);
+      run(0.8, { gas: 0, turn: 1 });
+      return Math.abs(b.dir);
+    };
+    expect(turned("jet-lag")).toBeLessThan(turned("bobber") * 0.5);
+    expect(turned("shallow-grave")).toBeLessThan(turned("splashback") * 0.6);
+  });
+});
+
+describe("waves", () => {
   test("a fast one flies off them and comes down, a slow one goes over them, a big one hardly moves", () => {
     const jump = (name: string, part = 1) => {
       const { f, run } = launch(name, topOf(name) * part);

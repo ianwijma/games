@@ -15,6 +15,7 @@ import {
   flotsamOf,
   type House,
   hashText,
+  isBuiltOver,
   isOffBeach,
   measure,
   mooringsOf,
@@ -176,6 +177,11 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.logs]: [6.8, 3.1],
   [SPOT.redrock]: [3, 3],
   [SPOT.column]: [1.5, 1.5],
+  // In a harbour of `map/quays.ts`, as `draw/props-quays.ts` draws them.
+  ...{ [SPOT.icehouse]: [26, 14], [SPOT.netshed]: [18, 12], [SPOT.drystack]: [20, 40] },
+  ...{ [SPOT.boatstand]: [8, 3], [SPOT.racetrailer]: [5.6, 2.2], [SPOT.davit]: [1.6, 1.6] },
+  // Of the club house only the house: you walk on its deck.
+  ...{ [SPOT.clubdeck]: [9.6, 20], [SPOT.racestand]: [13, 44], [SPOT.startlights]: [0.4, 0.4] },
 };
 /** What gives way when a car hits it, by its setting. */
 const BREAKS = new Set([
@@ -383,6 +389,7 @@ export class Stands {
         const round = trunk ?? ROUND_SPOT[kind];
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
         if ((block || round) && isOffBeach(this.city, kind, at(0), at(1))) continue;
+        if ((name || block || round) && isBuiltOver(this.city, n, s)) continue;
         if (kind === SPOT.dirtramp) {
           this.heaps.push({ x: at(0), y: at(1), dx: at(2), dy: at(3), ...EARTH_RAMP });
         }

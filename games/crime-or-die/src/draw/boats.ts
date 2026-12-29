@@ -1,6 +1,7 @@
 /** Boats: the hull, the water they push aside, and those somebody who plays can take. */
 import type { Rgb, Vehicle } from "../drive/vehicles";
 import { beacon, isBlack, letters } from "./livery";
+import { RACER_SEATS, RACER_SHAPES } from "./racers";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const FOAM: Colour = [120, 156, 190];
@@ -51,8 +52,10 @@ export function hull(o: Solids, long: number, wide: number, high: number, c: Col
   }
 }
 
+export type Seats = Record<string, { high: number; at: readonly (readonly [number, number])[] }>;
 /** Where they sit: metres along the boat, and to the side. The first place has the wheel. */
-const SEATS: Record<string, { high: number; at: readonly (readonly [number, number])[] }> = {
+const SEATS: Seats = {
+  ...RACER_SEATS,
   bobber: {
     high: 0.72,
     at: [
@@ -163,8 +166,9 @@ export interface Afloat {
   damage?: number;
 }
 
-type Shape = (o: Solids, v: Vehicle, c: Colour, steer: number, d: Afloat) => void;
+export type Shape = (o: Solids, v: Vehicle, c: Colour, steer: number, d: Afloat) => void;
 const SHAPES: Record<string, Shape> = {
+  ...RACER_SHAPES,
   bobber(o, v, c, steer) {
     hull(o, v.long, v.wide, 0.5, c);
     // Open, so you see the floor between its sides.
@@ -229,7 +233,8 @@ export function drawBoat(o: Solids, v: Vehicle, d: Afloat) {
   const { colour, steer = 0, clock } = d;
   const shape = SHAPES[v.name] ?? (SHAPES.splashback as (typeof SHAPES)[string]);
   shape(o, v, colour as Colour, steer, d);
-  if (clock === undefined) return;
+  // Those that race have no lamps, only the one that is as long as a bus.
+  if (clock === undefined || (v.name in RACER_SHAPES && v.long < 10)) return;
   // Red on the left and green on the right, as at sea.
   const a = v.long * 0.36;
   const top = BOW[v.name] ?? 0.8;

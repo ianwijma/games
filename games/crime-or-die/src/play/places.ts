@@ -152,8 +152,8 @@ export function placesOf(
     list("Closest banks", world.banks.slice(0, MOST_BANKS).map(by(bankDoor))),
     // The places with many boats first, and then single ones close by (feedback 291).
     list("Boats", [
-      ...world.marinas.slice(0, MOST_MARINAS).map(({ n, left, far }) => {
-        return { id: `marina-${n}`, name: `Marina, ${left} boats`, sort: farText(far) };
+      ...world.marinas.slice(0, MOST_MARINAS).map(({ n, name, left, far }) => {
+        return { id: `marina-${n}`, name: `${name}, ${left} boats`, sort: farText(far) };
       }),
       ...world.boats().map(({ key, label, x, y }) => {
         const sort = farText(Math.hypot(x - hero.x, y - hero.y));

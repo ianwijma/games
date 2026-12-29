@@ -231,6 +231,7 @@ const LIES: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.trawler]: [25, 6.8],
   [SPOT.tug]: [23, 8.8],
   [SPOT.barge]: [43, 9.2],
+  [SPOT.houseboat]: [20, 5.2],
 };
 const lying = new WeakMap<City, Box[]>();
 function hullsOf(city: City): Box[] {

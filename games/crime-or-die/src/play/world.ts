@@ -16,7 +16,7 @@ import {
   turnTo,
 } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Inside, Person } from "../shops/inside";
@@ -1111,13 +1111,13 @@ export class World extends Indoors implements Guest {
     return this.town.boatsNear(this.hero.x, this.hero.y, most);
   }
   /** Where many boats lie together, the closest one first, with how many are left there. `n`: its number in the town. */
-  get marinas(): { n: number; x: number; y: number; left: number; far: number }[] {
+  get marinas(): { n: number; name: string; x: number; y: number; left: number; far: number }[] {
     const { hero, town } = this;
     const { taken } = town.stands;
     return town.marinas
-      .map(({ x, y, boats }, n) => {
+      .map(({ name, x, y, boats }, n) => {
         const left = boats.reduce((sum, k) => sum + (taken.has(k.key) ? 0 : 1), 0);
-        return { n, x, y, left, far: Math.hypot(x - hero.x, y - hero.y) };
+        return { n, name, x, y, left, far: Math.hypot(x - hero.x, y - hero.y) };
       })
       .filter((m) => m.left > 0)
       .sort((p, q) => p.far - q.far);
@@ -2409,12 +2409,13 @@ export class World extends Indoors implements Guest {
   private holdOn(car: Loose, vx: number, vy: number) {
     const { hero, hardest } = this;
     if (hero.car !== car || isTank(car)) return;
-    const bike = car.vehicle.family === "bike";
+    const wheels = car.vehicle.family === "bike";
+    const bike = wheels || isSki(car.vehicle);
     const slip = Math.abs(vy * Math.cos(car.dir) - vx * Math.sin(car.dir));
     const lost = Math.hypot(vx - car.vx, vy - car.vy);
     const chance = (hardest - (bike ? 9 : 12)) / (bike ? 14 : 16);
     const dice = Math.abs(Math.sin(this.town.now * 77.7 + car.dice * 40));
-    if (chance <= dice * 0.9 && !(bike && slip > SLIP)) return;
+    if (chance <= dice * 0.9 && !(wheels && slip > SLIP)) return;
     const v = Math.hypot(vx, vy);
     if (v < 3) return;
     if (this.belted) {

@@ -3,7 +3,7 @@
  * fully loose from the land after that falls apart too. The numbers come from docs/crime-or-die/research/53-piers-that-break.md.
  * Which pieces are gone is a list of names that everybody gets, as with fences. No screen.
  */
-import { type City, PATH, type Poly, polyAt } from "../map/index";
+import { type City, isShorePath, PATH, type Poly, polyAt } from "../map/index";
 
 export interface Plank {
   /** Its name in the list of what is gone. */
@@ -93,16 +93,18 @@ export class Planks {
   /** Those that are gone now. */
   readonly holes = new Map<string, Plank>();
 
-  /** `wet`: whether there is water below a spot, when no pier would be there. `more`: decks that are not on the map itself. */
+  /** `wet`: whether there is water below a spot, when no pier would be there. `more`: decks that are not on the map, for tests. */
   constructor(
     city: City,
     private readonly wet: (x: number, y: number) => boolean,
     more: readonly (readonly [string, Poly])[] = [],
   ) {
     const decks: (readonly [string, Poly])[] = [...more];
-    city.islands.forEach(({ paths, shorePaths }, island) => {
-      for (let i = 0; i < shorePaths; i++) {
-        if (paths.kind[i] === PATH.planks) decks.push([`${island}:${i}`, polyAt(paths, i)]);
+    city.islands.forEach((isle, island) => {
+      const { paths } = isle;
+      for (let i = 0; i < paths.kind.length; i++) {
+        if (paths.kind[i] !== PATH.planks || !isShorePath(isle, i)) continue;
+        decks.push([`${island}:${i}`, polyAt(paths, i)]);
       }
     });
     for (const [name, poly] of decks) {

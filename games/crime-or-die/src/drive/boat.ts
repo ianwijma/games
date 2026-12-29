@@ -30,6 +30,12 @@ export interface Hull {
   /** How tightly it can turn, and how soon it does what somebody asks. The Splashback is 1. */
   tight: number;
   soon: number;
+  /** Which part of a wave it feels. A long and narrow bow cuts through them. */
+  cuts?: number;
+  /** A pump instead of a propeller: without gas there is hardly anything that steers. */
+  jet?: boolean;
+  /** Seconds in the air at nearly full speed until the wind gets below it, and it goes over backwards. */
+  blows?: number;
 }
 /** One that never planes. `pull`: metres per second that it gets faster every second. */
 const deep = (
@@ -84,6 +90,23 @@ const HULLS: Record<string, Hull> = {
     ...{ line: 6.7, draft: 0.42, push: 11000, drag: 6300, planes: true, heavy: 52 },
     ...{ skeg: 0.065, sail: 8, wake: 0.32, tight: 1, soon: 0.9 },
   },
+  // Boats that race (row 470). Two narrow hulls with air between them, a long bow that cuts through waves, and two with a pump.
+  "tunnel-vision": {
+    ...{ line: 4.6, draft: 0.2, push: 3700, drag: 1750, planes: true, heavy: 15 },
+    ...{ skeg: 0.032, sail: 3, wake: 0.16, tight: 1.4, soon: 1.7, blows: 0.62 },
+  },
+  "sea-ya": {
+    ...{ line: 10, draft: 0.6, push: 18500, drag: 10800, planes: true, heavy: 95 },
+    ...{ skeg: 0.11, sail: 9, wake: 0.44, tight: 0.62, soon: 0.65, cuts: 0.5 },
+  },
+  "shallow-grave": {
+    ...{ line: 3.3, draft: 0.16, push: 4300, drag: 1500, planes: true, heavy: 14 },
+    ...{ skeg: 0.02, sail: 2, wake: 0.13, tight: 1.75, soon: 2, jet: true },
+  },
+  "jet-lag": {
+    ...{ line: 2.5, draft: 0.2, push: 2100, drag: 880, planes: true, heavy: 10 },
+    ...{ skeg: 0.012, sail: 1, wake: 0.1, tight: 1.55, soon: 1.7, jet: true },
+  },
   // Those that sail their round until somebody takes them: see `traffic/rounds.ts`. From small and slow to as long as a street.
   "knot-guilty": deep(5200, 8.6, 0.8, 1.7, [40, 0.16, 0.42, 0.5]),
   pushover: deep(42000, 11.6, 1.6, 2.6, [20, 0.6, 0.5, 0.45]),
@@ -117,10 +140,13 @@ export interface Float {
   hard: number;
   /** From 0 in the water to 1 on top of it. */
   planes: number;
+  /** Which part of a loop it made backwards: 0 when it lies as it should. And how often it went over. */
+  over: number;
+  loops: number;
 }
 export const afloat = (): Float => ({
   ...{ gas: 0, helm: 0, z: 0, vz: 0, pitch: 0, vp: 0, roll: 0, vr: 0 },
-  ...{ air: 0, slam: 0, hits: 0, hard: 0, planes: 0 },
+  ...{ air: 0, slam: 0, hits: 0, hard: 0, planes: 0, over: 0, loops: 0 },
 });
 
 /** How high the water is at a spot now, in metres. */
@@ -220,7 +246,7 @@ function lies(b: Car, f: Float, h: Hull, u: number, dt: number, water: Water): S
     // On the plane it only touches the water with a short flat piece, so a short wave is a ramp. In the water its whole
     // length lies over that wave, and hardly feels it.
     const slope = f.planes > 0.01 ? up + ((at(1, 0) - at(-1, 0)) / 2 - up) * f.planes : up;
-    if (h.planes) lifts += 5.4 * clamp(u * slope, -3.5, 5.5) * FEEL.waves;
+    if (h.planes) lifts += 5.4 * clamp(u * slope, -3.5, 5.5) * FEEL.waves * (h.cuts ?? 1);
     // Water slows it down when it comes down on it, but does not hold a planing boat that goes up.
     lifts -= 4.6 * f.vz * (f.vz > 0 ? 1 - 0.8 * f.planes : 1);
   }
@@ -234,8 +260,29 @@ function lies(b: Car, f: Float, h: Hull, u: number, dt: number, water: Water): S
   if (hit > 0.5) [f.hits, f.hard] = [f.hits + 1, hit];
   return { up, across: (tips + tails) / 2, twists: tips - tails, hit };
 }
+/** Seconds of a loop, metres per second it goes up with, from which part of its top speed that happens, and what it slows down. */
+const LOOP = { lasts: 1.1, up: 5.2, from: 0.8, slows: 1.1 } as const;
+/** One with a flat floor that flies too long goes over backwards, all the way round: it comes down on its floor again. */
+function tumbles(b: Car, f: Float, h: Hull, u: number, dt: number) {
+  if (f.over > 0) {
+    f.over += dt / LOOP.lasts;
+    if (f.over >= 1) f.over = 0;
+    return;
+  }
+  const { top } = DRIVES[b.vehicle.drive];
+  if (h.blows === undefined || f.air < h.blows || u < top * LOOP.from) return;
+  [f.over, f.loops] = [dt / LOOP.lasts, f.loops + 1];
+  f.vz = max(f.vz, LOOP.up);
+}
 /** How it looks: bow up over the hump, and leaning into a turn when it planes. */
 function leans(b: Car, f: Float, h: Hull, u: number, dt: number, { up, across }: Slopes) {
+  tumbles(b, f, h, u, dt);
+  if (f.over > 0) {
+    [f.pitch, f.vp, f.roll, f.vr] = [f.over * PI * 2, 0, f.roll * (1 - 3 * dt), 0];
+    return;
+  }
+  // All the way round is where it began.
+  if (f.pitch > PI) f.pitch -= PI * 2;
   const x = abs(u) / humpOf(h);
   const rises = h.planes ? 0.13 * exp(-(((x - 1.1) / 0.6) ** 2)) * max(0, f.gas) : 0;
   const bowUp = 0.02 + rises + 0.035 * f.planes;
@@ -358,7 +405,7 @@ function part(
   b.spin += (twist / turns) * dt;
   if (wet) {
     const back = u < -0.5 || (f.gas < 0 && u < 0.5);
-    const flows = abs(want.gas) > 0.05 ? 1 : min(1, abs(u) / 6);
+    const flows = abs(want.gas) > 0.05 ? 1 : h.jet ? 0.2 : min(1, abs(u) / 6);
     const goal = want.helm * limit * flows * (back ? -0.6 : 1);
     b.spin += (goal - b.spin) * (1 - exp(-dt * 9 * FEEL.helps * h.soon));
   }
@@ -366,6 +413,11 @@ function part(
 
   b.vx += (ax * c - ay * s) * dt;
   b.vy += (ax * s + ay * c) * dt;
+  // With its floor in the wind it hardly gets any further.
+  if (f.over > 0) {
+    const keeps = exp(-dt * LOOP.slows);
+    [b.vx, b.vy] = [b.vx * keeps, b.vy * keeps];
+  }
   // It comes down flat on the water: that costs speed.
   if (slopes.hit > 0.8) {
     const keeps = 1 - min(0.16, (slopes.hit - 0.8) * 0.04);

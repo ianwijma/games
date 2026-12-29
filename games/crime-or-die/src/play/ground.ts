@@ -139,7 +139,10 @@ export class Ground {
   private pieces: Planks | null = null;
   /** The wooden piers in pieces, and which of those are gone. Made when somebody asks for them first. */
   get planks(): Planks {
-    this.pieces ??= new Planks(this.flow.city, (x, y) => this.isOpen(x, y));
+    this.pieces ??= new Planks(
+      this.flow.city,
+      (x, y) => this.isOpen(x, y) && !this.piers.isStone(x, y),
+    );
     return this.pieces;
   }
   /** The same, but only when something of them broke: for who draws them. */

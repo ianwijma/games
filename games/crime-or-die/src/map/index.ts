@@ -53,6 +53,7 @@ export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
+export { isBuiltOver, type Quay, type QuayKind, quaysOf, withQuays } from "./quays";
 export * from "./settings";
 export { hasAwning } from "./shops";
 export {

@@ -47,6 +47,11 @@ const MOTORS: Readonly<Record<keyof typeof DRIVES, Motor | null>> = {
   ...{ dinghy: motor("outboard", "outboard", 34, 130, ONE) },
   ...{ motorboat: motor("outboard", "sportHigh", 30, 165, ONE) },
   ...{ patrolboat: motor("outboard", "sportHigh", 28, 150, ONE) },
+  // Those that race: one that screams, two V8s, and a pump behind a motorbike's engine.
+  ...{ tunnel: motor("sportLow", "sportHigh", 36, 330, ONE) },
+  ...{ gofast: motor("muscleLow", "muscleHigh", 24, 165, ONE) },
+  ...{ sprint: motor("muscleLow", "sportHigh", 30, 250, ONE) },
+  ...{ jetski: motor("outboard", "bikeHigh", 36, 215, ONE) },
   yacht: motor("outboard", "outboard", 24, 70, ONE),
   ...{ tug: motor("ship", "diesel", 13, 40, ONE), trawler: motor("ship", "diesel", 11, 32, ONE) },
   ...{ ferry: motor("ship", "ship", 9, 20, ONE), barge: motor("ship", "ship", 8, 17, ONE) },

@@ -44,7 +44,9 @@ import { HARBOUR } from "./props-harbour";
 import { LANDMARKS } from "./props-landmarks";
 import { NATURE } from "./props-nature";
 import { PLACES } from "./props-places";
+import { QUAYS } from "./props-quays";
 import { ROOFS, SHOPS } from "./props-shops";
+import { drawOffRound } from "./rounds";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 
@@ -129,6 +131,8 @@ const MOORED = standing((dice) => {
 /** One that follows from what is there: see `map/moorings.ts`. */
 export function drawMooring(s: Solids, { name, x, y, dx, dy, dice }: Mooring) {
   const vehicle = vehicleOf(name);
+  // Those that others sail have a picture of their own.
+  if (drawOffRound(s.at(x, y, dx, dy), name, dice, 0)) return;
   drawVehicle(s.at(x, y, dx, dy), vehicle, { colour: colourOf(vehicle, again(dice, 7)), dice });
 }
 
@@ -196,6 +200,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...LANDMARKS,
   ...PLACES,
   ...NATURE,
+  ...QUAYS,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,

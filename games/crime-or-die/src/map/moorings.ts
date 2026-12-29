@@ -1,9 +1,10 @@
 /**
  * Boats that lie somewhere because of what is there, and not because the map maker put them there: one at the jetty of every
- * safehouse (feedback 290). Worked out from the finished map, so a city that somebody has already gets them too, and its code
- * stays the same.
+ * safehouse (feedback 290), and all those in the harbours of `quays.ts`. Worked out from the finished map, so a city that
+ * somebody has already gets them too, and its code stays the same.
  */
-import { hash, unit } from "./num";
+import { hash, hashText, unit } from "./num";
+import { quaysOf } from "./quays";
 import { type City, SPOT, SPOT_STRIDE } from "./types";
 
 export interface Mooring {
@@ -49,6 +50,12 @@ export function mooringsOf(city: City): readonly Mooring[] {
       all.push({ key, name: "bobber", x, y, dx: -dy * side, dy: dx * side, dice });
     }
   });
+  for (const { kind, island, berths } of quaysOf(city)) {
+    berths.forEach((berth, n) => {
+      const dice = unit(hash(city.thingSeed, island, n, hashText(kind)));
+      all.push({ ...berth, key: `moor:${kind}:${n}`, dice });
+    });
+  }
   known.set(city, all);
   return all;
 }

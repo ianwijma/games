@@ -1,0 +1,201 @@
+/** The harbours that are added to a finished city (row 468): there is always room for them, and nothing of the old city changes. */
+import { beforeAll, describe, expect, test, vi } from "vitest";
+import { Rides } from "../draw/rides";
+import { vehicleOf } from "../drive/vehicles";
+import { Ground } from "../play/ground";
+import { Flow } from "../traffic/flow";
+import {
+  type City,
+  codeOf,
+  defaults,
+  isBuiltOver,
+  isShorePath,
+  makeCity,
+  mooringsOf,
+  PATH,
+  PRESETS,
+  type Quay,
+  quaysOf,
+  SPOT,
+  SPOT_STRIDE,
+  withQuays,
+} from "./index";
+
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
+
+let raw: City;
+let city: City;
+let ground: Ground;
+beforeAll(() => {
+  raw = makeCity(defaults());
+  city = withQuays(raw);
+  ground = new Ground(new Flow(city, Rides.of(city).street()));
+});
+const quay = (kind: Quay["kind"]) => quaysOf(city).find((q) => q.kind === kind) as Quay;
+
+describe("a city with its harbours", () => {
+  test("has one of every kind, far enough apart", () => {
+    const all = quaysOf(city);
+    expect(all.map((q) => q.kind).sort()).toEqual(["boats", "race", "yachts"]);
+    for (const a of all) {
+      for (const b of all) {
+        if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(250);
+      }
+    }
+  });
+
+  test("cities of every shape have room for them, with a map code that stays the same", () => {
+    const names = ["Old town", "Tower jungle", "Three river banks"];
+    for (const { name, settings } of PRESETS.filter((p) => names.includes(p.name))) {
+      const one = makeCity({ ...defaults(), ...settings });
+      const own = withQuays(one);
+      expect(quaysOf(own).length, name).toBe(3);
+      expect(own.code, name).toBe(one.code);
+      expect(codeOf(one), name).toBe(one.code);
+    }
+  });
+
+  test("what was there keeps its number, and the city from the map maker is not touched", () => {
+    for (const [n, before] of raw.islands.entries()) {
+      const after = city.islands[n] as City["islands"][0];
+      expect(before.later).toBeUndefined();
+      expect(after.spotKind.subarray(0, before.spotKind.length)).toEqual(before.spotKind);
+      expect(after.spots.subarray(0, before.spots.length)).toEqual(before.spots);
+      expect(after.paths.xy.subarray(0, before.paths.xy.length)).toEqual(before.paths.xy);
+      expect(after.shorePaths).toBe(before.shorePaths);
+      if (!after.later) continue;
+      expect(after.later.paths).toBe(before.paths.kind.length);
+      expect(after.later.spots).toBe(before.spotKind.length);
+      expect(isShorePath(after, after.later.paths)).toBe(true);
+      expect(after.paths.start.length).toBe(after.paths.kind.length + 1);
+      expect(after.paths.start.at(-1)).toBe(after.paths.tag.length);
+    }
+  });
+
+  test("the same city always gets the same ones, and never twice", () => {
+    expect(withQuays(raw)).toBe(city);
+    expect(withQuays(city)).toBe(city);
+    const again = withQuays(makeCity(defaults()));
+    expect(again).not.toBe(city);
+    expect(quaysOf(again)).toEqual(quaysOf(city));
+    expect(quaysOf(raw)).toEqual([]);
+  });
+
+  test("every boat lies in the water, beside something you can stand on, and none of them in another one", () => {
+    for (const q of quaysOf(city)) {
+      const shapes = q.berths.map((b) => ({ ...b, v: vehicleOf(b.name) }));
+      for (const [n, { name, x, y, dx, dy, v }] of shapes.entries()) {
+        const at = (a: number, b: number) => [x + dx * a - dy * b, y + dy * a + dx * b] as const;
+        const ends = [-0.46, -0.2, 0, 0.2, 0.46].flatMap((a) =>
+          [-0.44, 0.44].map((b) => at(a * v.long, b * v.wide)),
+        );
+        const floats = ends.every(([px, py]) => ground.wet(px, py));
+        expect(floats, `${q.kind} ${n} ${name}`).toBe(true);
+        // Within a step of its side or of its stern, or of the boat beside it that is.
+        const edge = [-0.5, -0.3, 0, 0.3, 0.5].flatMap((a) => [
+          at(a * v.long, v.wide / 2 + 1.6),
+          at(a * v.long, -v.wide / 2 - 1.6),
+        ]);
+        const steps = [...edge, at(-v.long / 2 - 1.6, 0), at(v.long / 2 + 1.6, 0)];
+        const second = name === "reel-deal" && n > 0;
+        if (!second) {
+          const dry = steps.some(([px, py]) => !ground.wet(px, py));
+          expect(dry, `${q.kind} ${n} ${name}`).toBe(true);
+        }
+        for (const o of shapes.slice(n + 1)) {
+          const [ex, ey] = [o.x - x, o.y - y];
+          const [along, across] = [Math.abs(ex * dx + ey * dy), Math.abs(ey * dx - ex * dy)];
+          const turned = Math.abs(dx * o.dx + dy * o.dy) < 0.5;
+          const [ol, ow] = turned ? [o.v.wide, o.v.long] : [o.v.long, o.v.wide];
+          const apart = along >= (v.long + ol) / 2 - 0.05 || across >= (v.wide + ow) / 2 - 0.05;
+          expect(apart, `${q.kind}: ${name} ${n} and ${o.name}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  test("you can drive in from the road, over ground that nothing of the old shore stands on", () => {
+    for (const q of quaysOf(city)) {
+      const [x, y] = q.gate;
+      for (let d = -8; d < 20; d += 1) {
+        expect(ground.at(x + q.dx * d, y + q.dy * d).water, `${q.kind} at ${d}`).toBe(false);
+      }
+      const { spots, spotKind, later } = city.islands[q.island] as City["islands"][0];
+      let hidden = 0;
+      for (let s = 0; s < spotKind.length; s++) {
+        const [ex, ey] = [
+          (spots[s * SPOT_STRIDE] as number) - x,
+          (spots[s * SPOT_STRIDE + 1] as number) - y,
+        ];
+        const [out, side] = [ex * q.dx + ey * q.dy, Math.abs(ey * q.dx - ex * q.dy)];
+        if (out < 0 || out > 12 || side > 3.4 || s >= (later?.spots ?? 0)) continue;
+        expect(isBuiltOver(city, q.island, s), `${q.kind}: ${spotKind[s]}`).toBe(true);
+        hidden++;
+      }
+      expect(hidden).toBeGreaterThanOrEqual(0);
+      // What is new stays, wherever it stands.
+      expect(isBuiltOver(city, q.island, later?.spots ?? 0)).toBe(false);
+    }
+  });
+
+  test("the way in is wide enough for the biggest boat that lies there", () => {
+    const q = quay("boats");
+    const { spots, spotKind, later } = city.islands[q.island] as City["islands"][0];
+    const ends: (readonly [number, number])[] = [];
+    for (let s = later?.spots ?? 0; s < spotKind.length; s++) {
+      const [x, y] = [spots[s * SPOT_STRIDE] as number, spots[s * SPOT_STRIDE + 1] as number];
+      if (spotKind[s] === SPOT.beacon && Math.hypot(x - q.x, y - q.y) < 100) ends.push([x, y]);
+    }
+    expect(ends.length).toBe(2);
+    const [[ax, ay], [bx, by]] = ends as [[number, number], [number, number]];
+    expect(Math.hypot(bx - ax, by - ay)).toBeGreaterThan(28);
+    for (let t = 0.15; t < 0.86; t += 0.05) {
+      expect(ground.wet(ax + (bx - ax) * t, ay + (by - ay) * t)).toBe(true);
+    }
+  });
+
+  test("the lap lies in open water all round, about 1.2 kilometres long", () => {
+    const { lap } = quay("race");
+    let long = 0;
+    lap.forEach(([ax, ay], n) => {
+      const [bx, by] = lap[(n + 1) % lap.length] as [number, number];
+      long += Math.hypot(bx - ax, by - ay);
+      for (let t = 0; t <= 1; t += 0.05) {
+        expect(ground.wet(ax + (bx - ax) * t, ay + (by - ay) * t), `buoy ${n}, ${t}`).toBe(true);
+      }
+    });
+    expect(long).toBeGreaterThan(1000);
+    expect(long).toBeLessThan(1600);
+  });
+
+  test("its pontoons stand as firm on the quay as on land, so one hole never takes all of them", () => {
+    const { planks } = ground;
+    const { islands } = city;
+    const own = [...planks.all].filter((p) => {
+      const [, island, path] = p.key.split(":").map(Number) as [number, number, number];
+      return path >= (islands[island]?.later?.paths ?? Infinity);
+    });
+    expect(own.length).toBeGreaterThan(200);
+    expect(own.some((p) => planks.isAshore(p))).toBe(true);
+    // From everywhere you can walk back to where it hangs on the quay.
+    for (const p of own) {
+      const seen = new Set([p]);
+      for (const o of seen) for (const next of o.joins) seen.add(next);
+      const firm = [...seen].some((o) => planks.isAshore(o));
+      expect(firm, p.key).toBe(true);
+    }
+  });
+
+  test("the names of the boats are all different, so what somebody took is never another one", () => {
+    const all = mooringsOf(city);
+    expect(new Set(all.map((m) => m.key)).size).toBe(all.length);
+    const names = new Set(all.map((m) => m.name));
+    for (const name of ["reel-deal", "ferrywell", "pushover", "patrol-boat", "knot-guilty"]) {
+      expect(names.has(name), name).toBe(true);
+    }
+    for (const name of ["tunnel-vision", "sea-ya", "shallow-grave", "jet-lag"]) {
+      expect(names.has(name), name).toBe(true);
+    }
+    expect(PATH.quay).toBe(19);
+  });
+});

@@ -7,7 +7,7 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 
 | What              | How                                                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Find one**      | About 450 lie at the piers, quays and beaches of the city, and one at every safehouse. Your phone knows where |
+| **Find one**      | About 600 lie at the piers, quays and beaches of the city, and one at every safehouse. Your phone knows where |
 | **Get in**        | From a pier or a beach, over at most 3.6 metres of water. Or climb in while you swim                          |
 | **Sail**          | As you drive a car. It answers at once, as in an arcade, and slides a bit in a turn. That costs speed         |
 | **Stop**          | There are no brakes, only the engine the other way. On a phone that is the button "Brake"                     |
@@ -24,6 +24,21 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 - **In a marina** lie 40 to 100 of them together. Every island has one. It has a sail as its pin, on the big map and on the small one.
 - **"Navigate" on the phone** has a group "Boats" near the top: the three closest marinas, and the four closest boats.
 - Without all this they were hard to find (feedback 291): from a safehouse the closest marina is 1 to 2.5 km away in most cities.
+
+### The three harbours (row 468)
+
+Every city has one of each, also a city that you have already. They are built out into the sea, and a car drives in from the coast road.
+
+| Harbour          | Boats | What there is                                                                                                                                                        |
+| ---------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Boat harbour** | 39    | Every kind at its own quay: fishing boats with an ice house and nets, a yard with a blue lift, small and cabin boats, tugs, the police, sailing boats, and the ferry |
+| **Race harbour** | 28    | Tents, cranes, a stand full of people, and [boats that race](#boats-that-race-row-470): ten in a row with their stern against the pontoon. Buoys at sea mark a lap   |
+| **Yacht marina** | 85    | Three long arms, each with one size: speedboats, cabin boats and sailing boats. A club house, boats on shelves, and fuel at the way in                               |
+
+- **Where:** at a stone bank, a sea wall or a green shore, so never on a beach. The boat harbour lies within 700 metres of a safehouse in
+  most cities.
+- **You can take every boat** there but the houseboats. What lies on stands in the yard stays there.
+- **The pontoons break** as other [piers](#piers-that-break-row-469) do. The quays do not.
 
 ## Which boats there are
 
@@ -52,6 +67,22 @@ aside.
 - **On fire it explodes** as a car does, and a wreck goes under after five seconds.
 - **The sea has an end:** 420 metres outside the islands the current takes you back.
 - **Boats on ponds** in parks are only there to look at.
+
+## Boats that race (row 470)
+
+They lie in the [race harbour](#the-three-harbours-row-468), and nowhere else. All four outrun the police on the water.
+
+| Boat                             | Seats | Top speed | Full circle | Glides on | What is special                                                            |
+| -------------------------------- | ----- | --------- | ----------- | --------- | -------------------------------------------------------------------------- |
+| **Tunnel Vision**, a tunnel boat | 1     | 133 km/h  | 5 s         | 72 m      | The fastest. In the air for too long at full speed, it goes over backwards |
+| **Sea Ya**, a go-fast            | 4     | 111 km/h  | 10 s        | 59 m      | Its long bow cuts through waves: the fastest one in a storm. Turns wide    |
+| **Shallow Grave**, a jet sprint  | 2     | 104 km/h  | 4 s         | 49 m      | At nearly full speed in 3 seconds, and turns the quickest. Made for rivers |
+| **Jet Lag**, a jet ski           | 2     | 94 km/h   | 4 s         | 41 m      | You sit on it as on a motorbike, so a hard bump throws you off             |
+
+- **Going over** costs most of your speed and some damage. Whoever steers is strapped in, and it lands the right way up. When it is clear
+  that never happens without the wake of another boat, in the rain about once a minute, in a storm every 18 seconds. A bit less gas
+  prevents it.
+- **The last two have a pump** instead of a propeller. Without gas they hardly steer.
 
 ## Piers that break (row 469)
 
@@ -132,7 +163,13 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - `Ground.wet` says where the water is, by the metre, and remembers it.
 - `map/moorings.ts` has the boats that follow from what is there, such as those at the safehouses. The map does not change for them,
   so a city that somebody has already gets them too. `play/marinas.ts` finds where many lie together, from the boats themselves.
+- `map/quays.ts` builds the three harbours. The map maker knows nothing of them: `withQuays` gives the finished city again with
+  their decks, things and berths at the end of every list. So the code of a map stays the same, and every number in a save too. The
+  owner's device (`LiveCity`) and every page (`draw/view.ts`) both do that. `Built.later` says where the new part begins, and
+  `isBuiltOver` which things of the old shore are gone. The plans to scale are in
+  [research 54](research/54-harbours-with-many-boats.md), the pictures in `draw/props-quays.ts`.
 - `play/docks.ts` finds the piers where somebody buys boats, from the map alone. What they pay is in `play/dealers.ts`.
-- `draw/boats.ts` draws them. Boats at the piers are drawn the same way, so nothing changes when somebody takes one.
+- `draw/boats.ts` draws them, and `draw/racers.ts` those that race. Boats at the piers are drawn the same way, so nothing changes when
+  somebody takes one.
 - `play/cutters.ts` steers those of the police: it looks for free water in front of it, so it goes round a shore, a pier and a
   ship. It is a loose car too, and drives as yours does.

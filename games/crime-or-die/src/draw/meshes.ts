@@ -11,6 +11,7 @@ import {
   flotsamOf,
   hasAwning,
   heightAt,
+  isBuiltOver,
   isOffBeach,
   type Life,
   type Mooring,
@@ -378,10 +379,10 @@ function* alleyItems(city: City, [i, j]: readonly [number, number]): Generator<v
   );
 }
 
-/** Cranes, ships and towers of one island: big enough to see from far away. */
-export function bigSolids(b: Built, terrain: Terrain): Uint8Array<ArrayBuffer> {
+/** Cranes, ships and towers of one island: big enough to see from far away. `from`: only the things from that one on. */
+export function bigSolids(b: Built, terrain: Terrain, from = 0): Uint8Array<ArrayBuffer> {
   const solids = new Solids((x, y) => heightAt(terrain, x, y));
-  for (let s = 0; s < b.spotKind.length; s++) {
+  for (let s = from; s < b.spotKind.length; s++) {
     const prop = SPOTS[b.spotKind[s] as number] as Prop;
     if (!prop.big) continue;
     const at = (k: number) => b.spots[s * SPOT_STRIDE + k] as number;
@@ -511,6 +512,7 @@ export function* layPatch(
       const kind = island.spotKind[s] as number;
       if (empty(SPOT_LIFE[kind]) || taken?.has(`spot:${e.island}:${s}`)) continue;
       if (isOutOfPlace(city, kind, at(0), at(1)) || isOffBeach(city, kind, at(0), at(1))) continue;
+      if (isBuiltOver(city, e.island, s)) continue;
       put(SPOTS[kind] as Prop, -1, at(0), at(1), at(2), at(3), diceOf(s), at(4));
       if (s % 50 === 0) yield;
     }

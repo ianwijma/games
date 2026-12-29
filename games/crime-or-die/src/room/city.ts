@@ -20,6 +20,7 @@ import {
   hashText,
   numberOf,
   type Settings,
+  withQuays,
   ZONES,
 } from "../map/index";
 import { AFLOAT } from "../play/afloat";
@@ -479,6 +480,8 @@ export class LiveCity {
   }
   /** A town in which nothing happened yet. */
   private build(): [Flow, OpenTown] {
+    // As on every page: see `draw/view.ts`.
+    this.city = withQuays(this.city);
     const rides = Rides.of(this.city);
     const flow = new Flow(this.city, rides.street());
     rides.live = flow;

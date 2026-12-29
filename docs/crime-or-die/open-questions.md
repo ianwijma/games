@@ -306,6 +306,14 @@ About [the army](army.md). Built like this so that it can be played.
   speed: a Bobber only breaks a jetty, a Splashback everything when it goes fast, and a tug nearly everything. Every piece costs a bit of
   speed and a dent, and pays $8. It is whole again the next day. A funfair pier never breaks. Why: heavy boats get something that only
   they can do, and nobody loses a pier for good.
+- 259 GAME: How do the four [race boats](boats.md#boats-that-race-row-470) (row 470) differ? **Proposed:** the tunnel boat is the fastest,
+  and goes over backwards when it flies too long at full speed. The go-fast turns wide and wins in a storm. The jet sprint turns the
+  quickest, and off the jet ski you fall. Real ones are up to twice as fast. Why: each of them should be the best one somewhere, and at
+  real speed nobody can steer between the piers.
+- 260 GAME: Where are the three [harbours](boats.md#the-three-harbours-row-468) (row 468), and what is in them? **Proposed:** one of each
+  in every city, also in those that people have already, never on a beach, and the boat harbour close to a safehouse. You can take every
+  boat there, also the police boat and the ferry. The race boats are only in the race harbour. Why: boats were hard to find, and a boat
+  that you only see there gives you a reason to go.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

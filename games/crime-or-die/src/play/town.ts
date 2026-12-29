@@ -436,6 +436,8 @@ const TOW = vehicleOf("goliard");
 const TRAM_TOUGH = 6000;
 /** How much of a blow is left when a boat hits a quay or a ship, and seconds until a wreck of one goes under. */
 const [SOFT, GOES_UNDER] = [0.7, 5];
+/** The damage of a race boat that goes over backwards. */
+const OVER = 14;
 /** How much more it costs a car when it is a tank that drives into it. */
 const CRUSHES = 2.5;
 /** Longer than this, and an explosion sets everything on fire that it pushes away. */
@@ -2944,7 +2946,13 @@ export class Town {
     const manned = wish !== HANDS_OFF;
     const at = this.driverOf(car);
     if (at && manned && !isShip(car)) this.ploughs(car, at);
+    const loops = car.float?.loops ?? 0;
     const shore = sail(car, wish, { ground, decks: this.flow.decks, sea, manned });
+    // The wind got below it, and it went over backwards. Whoever steers it is strapped in.
+    if ((car.float?.loops ?? 0) > loops) {
+      car.damage = Math.min(100, car.damage + OVER);
+      this.flash("shout", car.x, car.y);
+    }
     // One on its round that feels a bump comes off it. Much bigger ones do not even notice.
     for (const r of this.floaters(car.x, car.y)) {
       const { mass } = DRIVES[vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback").drive];
