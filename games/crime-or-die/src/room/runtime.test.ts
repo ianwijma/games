@@ -281,18 +281,60 @@ describe("the days and the quota", () => {
     const [x, y] = onMapOf(den, across(den, a), b);
     return pose(x, y, { shop: shopId(hashText(den.key)), state: "inside" });
   };
-  /** Everybody's device is in the city, so the first day begins. */
-  const begun = async (players: number, more: Partial<Config> = {}) => {
+  /** Everybody's device is in the city, so it is the first day, and they stand in the safehouse. */
+  const wakes = async (players: number, more: Partial<Config> = {}) => {
     const own = await open(players, { mode: "quota", ...more });
     const { x, y } = own.city().home;
     for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(x + i, y)));
     await own.t.advance(400);
     await votes(own.t, Array(players).fill(0));
-    const { home } = own.city();
-    for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(home.x + i, home.y)));
-    await own.t.advance(200);
+    for (let i = 0; i < players; i++) own.t.setControls(i, says(inDen(own.city().city)));
+    await own.t.advance(1500);
     return own;
   };
+  /** The same, and then they go out, so the day begins. */
+  const begun = async (players: number, more: Partial<Config> = {}) => {
+    const own = await wakes(players, more);
+    const { home } = own.city();
+    for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(home.x + i, home.y)));
+    await own.t.advance(600);
+    return own;
+  };
+
+  test("the day begins when the first one goes out of the safehouse, for everybody (P102)", async () => {
+    const { t, city } = await wakes(2, { minutes: 5 });
+    const live = city();
+    const clock = () => hourAt(live.settings, live.time, must(t.game(1)).game.later);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", day: 1, until: 0 });
+    // A minute of shopping would be three hours of a day this short.
+    await t.advance(60_000);
+    expect(runOf(t, 1)).toMatchObject({ phase: "day", until: 0, line: [] });
+    expect(clock()).toBeGreaterThan(7.9);
+    expect(clock()).toBeLessThan(8.3);
+    // At the table in there they can already pick a job.
+    const { code, police } = must(t.game(1)).game;
+    const id = must(cardsOf(code, 1, police !== "off")[0]);
+    t.setControls(1, says(inDen(live.city, 19.9, 10.8)));
+    await t.advance(300);
+    const h = must(t.sessions[1]).attach() as Handle;
+    const asks = async (what: Asked) => (await t.run(h.act({ type: "job", id, what }))).outcome;
+    expect(await asks("join")).toBe("accepted");
+    expect(await asks("leave")).toBe("accepted");
+    expect(runOf(t, 0).until).toBe(0);
+    // Only one of them goes, and the clock runs for both.
+    t.setControls(0, says(pose(live.home.x, live.home.y)));
+    await t.advance(800);
+    for (const i of [0, 1]) {
+      const left = runOf(t, i).until - live.time;
+      expect(left).toBeGreaterThan(297);
+      expect(left).toBeLessThan(300);
+    }
+    expect(clock()).toBeCloseTo(8, 0);
+    // Back in, the day goes on.
+    t.setControls(0, says(inDen(live.city)));
+    await t.advance(3000);
+    expect(runOf(t, 0).until - live.time).toBeLessThan(297);
+  });
 
   test("a friend who is new on a later day has a pistol, and on the first day nobody has (row 135)", async () => {
     const { t, city, head } = await begun(1);

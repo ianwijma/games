@@ -951,6 +951,13 @@ body:has(.cod-play) * {
 .cod-clock small ~ time {
   line-height: 19px;
 }
+/* Everybody is still in the safehouse. */
+.cod-clock[data-waits] time {
+  color: #a9c3c9;
+}
+.cod-clock[data-waits] small {
+  color: #ffd66e;
+}
 .cod-play .cod-clock small ~ kbd {
   margin: 0;
   line-height: 13px;

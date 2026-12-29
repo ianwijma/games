@@ -108,6 +108,8 @@ export interface DayNow {
   day: number;
   /** Seconds left. Null: it did not begin yet. */
   left: number | null;
+  /** The clock stands still until the first one goes out of the safehouse. */
+  waits?: boolean;
   banked: number;
   quota: number;
 }
@@ -220,7 +222,12 @@ export function Top({
   const counts = day !== null && day.left !== null;
   const time = counts ? countdown(day.left ?? 0) : clock;
   const late = counts && (day.left ?? 0) <= LATE;
-  const says = counts ? `Day ${day.day}, ${time} left` : `It is ${clock}`;
+  const waits = counts && day.waits === true;
+  const says = waits
+    ? `Day ${day.day} did not begin yet. It lasts ${time}`
+    : counts
+      ? `Day ${day.day}, ${time} left`
+      : `It is ${clock}`;
   const banked = day
     ? `, $${day.banked.toLocaleString("en")} of $${day.quota.toLocaleString("en")} in the bank`
     : "";
@@ -298,10 +305,11 @@ export function Top({
           key={news}
           data-news={news > 0 || undefined}
           data-late={late || undefined}
+          data-waits={waits || undefined}
           aria-label={`Phone. ${says}${news > 0 ? `. ${news} new` : ""}`}
           onClick={open}
         >
-          {counts && <small>Day {day.day}</small>}
+          {counts && <small>{waits ? "Paused" : `Day ${day.day}`}</small>}
           <time>{time}</time>
           {keys && <Key does="apps" />}
           <News n={news} />

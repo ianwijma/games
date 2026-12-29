@@ -6,17 +6,26 @@ import type { DayNow } from "../designer/top";
 import { newsOf } from "../play/hitlist";
 import { labelOf } from "../play/wanted";
 import type { RoomPage } from "./page";
-import { EVENING, LAST_CALL, madeIt, type Run } from "./run";
+import { EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "./run";
 
 export const dollars = (n: number): string => `$${Math.round(n).toLocaleString("en")}`;
 
 /** How the day stands, for the top of the screen. */
 export const dayNow = (run: Run, now: number): DayNow => ({
   day: run.day,
-  left: run.phase === "day" ? Math.max(0, run.until - now) : null,
+  waits: isWaiting(run),
+  left: isWaiting(run)
+    ? run.rules.minutes * 60
+    : run.phase === "day"
+      ? Math.max(0, run.until - now)
+      : null,
   banked: run.banked,
   quota: run.quota,
 });
+
+/** When the clock starts, as long as everybody is in the safehouse (feedback 272). */
+const whoFirst = (players: number): string =>
+  players > 1 ? "when the first of you goes out" : "when you go out";
 
 /** What the phone says about the day. Whoever wants to end it early says so here (rows 113 and 128). */
 export function Today({
@@ -39,7 +48,7 @@ export function Today({
     const timer = setInterval(() => tick((n) => n + 1), 500);
     return () => clearInterval(timer);
   }, []);
-  const { left } = dayNow(run, page?.now ?? run.since);
+  const { left, waits } = dayNow(run, page?.now ?? run.since);
   const [made, night] = [madeIt(run), run.phase === "night"];
   const mine = me !== null && run.yes.includes(me);
   const yes = run.yes.filter((id) => here.includes(id)).length;
@@ -49,7 +58,7 @@ export function Today({
       <h3>Day {run.day}</h3>
       <p className="cod-today-clock">
         <strong>{left !== null ? countdown(left) : night ? "Done" : "Not begun yet"}</strong>
-        {left !== null && <span>until {clockOf(EVENING)}</span>}
+        {left !== null && <span>{waits ? "not begun yet" : `until ${clockOf(EVENING)}`}</span>}
       </p>
       <dl data-made={made || undefined}>
         <div>
@@ -73,11 +82,13 @@ export function Today({
       <p className="cod-app-note">
         {night
           ? "The next day begins when everybody stands on NEXT DAY, in the safehouse."
-          : !made
-            ? "Only what is in the bank counts. You can end the day early once the quota is there."
-            : here.length > 1
-              ? `${yes} of ${here.length} want to end the day. It ends when everybody does.`
-              : "What you still have on you is lost at the end of the day."}
+          : waits
+            ? `The clock starts ${whoFirst(here.length)}.`
+            : !made
+              ? "Only what is in the bank counts. You can end the day early once the quota is there."
+              : here.length > 1
+                ? `${yes} of ${here.length} want to end the day. It ends when everybody does.`
+                : "What you still have on you is lost at the end of the day."}
       </p>
     </div>
   );
@@ -135,11 +146,18 @@ export function useNotices(
   }, [page]);
   const { day = 0, phase = null, quota = 0 } = run ?? {};
   const made = run !== null && phase === "day" && madeIt(run);
+  const waits = run !== null && isWaiting(run);
+  const alone = (run?.crew ?? 1) < 2;
   useEffect(() => {
     if (phase !== "day") return;
+    if (waits) {
+      const about = `The clock starts ${whoFirst(alone ? 1 : 2)}`;
+      setNotice({ key: `morning ${day}`, title: `Day ${day}`, about });
+      return;
+    }
     const about = `Bring ${dollars(quota)} to the bank before ${clockOf(EVENING)}`;
-    setNotice({ key: `day ${day}`, title: `Day ${day}`, about });
-  }, [phase, day, quota]);
+    setNotice({ key: `day ${day}`, title: `Day ${day} begins`, about });
+  }, [phase, day, quota, waits, alone]);
   const { banked = 0 } = run?.report ?? {};
   useEffect(() => {
     if (phase !== "night") return;
@@ -176,7 +194,7 @@ export function useNotices(
     let said = false;
     const timer = setInterval(() => {
       const { run: r } = now.current;
-      if (!r || said || !(r.until - page.now <= LAST_CALL)) return;
+      if (!r || said || isWaiting(r) || !(r.until - page.now <= LAST_CALL)) return;
       said = true;
       const about = "What is not in the bank by then is lost";
       // Whoever comes in for the last half minute sees it on the clock.
