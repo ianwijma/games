@@ -1,66 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fitCamera, sunMatrix } from "./camera";
-import { light, type Point } from "./look";
 import { createSeats } from "./pictures";
-import { boxShape, cardShape, chipShape, crateShape, PIECE, type Shape, SIDE } from "./shapes";
-
-const show: Point[] = [
-  [-18, 25, -12],
-  [18, 25, -12],
-  [-19, 6, 13],
-  [19, 6, 13],
-  [0, -3, 35],
-];
-
-describe("the camera", () => {
-  const screens = [
-    { width: 360, height: 640, top: 56, bottom: 90 },
-    { width: 390, height: 844, top: 56, bottom: 90 },
-    { width: 844, height: 390, top: 50, bottom: 80 },
-    { width: 1920, height: 1080 },
-  ];
-  for (const screen of screens) {
-    it(`has everything in the picture at ${screen.width} by ${screen.height}`, () => {
-      const camera = fitCamera({ tilt: [48, 62], wide: 0.24, show }, screen);
-      for (const point of show) {
-        const { x, y } = camera.onScreen(point);
-        expect(x).toBeGreaterThanOrEqual(-0.5);
-        expect(x).toBeLessThanOrEqual(screen.width + 0.5);
-        expect(y).toBeGreaterThanOrEqual((screen.top ?? 0) - 0.5);
-        expect(y).toBeLessThanOrEqual(screen.height - (screen.bottom ?? 0) + 0.5);
-      }
-    });
-  }
-
-  it("finds the place under a finger", () => {
-    const camera = fitCamera({ tilt: 50, wide: 0.3, show }, { width: 390, height: 844 });
-    for (const x of [-12, 0, 7.5]) {
-      const on = camera.onScreen([x, 11, -8]);
-      expect(camera.across(on.x, on.y, -8)).toBeCloseTo(x, 3);
-    }
-  });
-
-  it("looks down more on a tall screen, and the table gets longer", () => {
-    const long = (tilt: number | [number, number], height: number) => {
-      const camera = fitCamera({ tilt, wide: 0.24, show }, { width: 390, height });
-      return camera.onScreen([0, 0, 20]).y - camera.onScreen([0, 0, -11]).y;
-    };
-    expect(long([48, 62], 844)).toBeGreaterThan(long(48, 844) * 1.1);
-    // Without space to spare there is nothing to win.
-    expect(long([48, 62], 400)).toBeCloseTo(long(48, 400));
-  });
-
-  it("sees everything from the sun", () => {
-    const m = sunMatrix([-0.3, 1, 0.4], [-20, -10, -14], [20, 14, 35]);
-    for (const x of [-20, 20])
-      for (const y of [-10, 14])
-        for (const z of [-14, 35])
-          for (const r of [0, 1, 2]) {
-            const at = (i: number) => m[i * 4 + r] as number;
-            expect(Math.abs(at(0) * x + at(1) * y + at(2) * z + at(3))).toBeLessThanOrEqual(1.0001);
-          }
-  });
-});
+import { cardShape, chipShape, crateShape, PIECE, type Shape, SIDE } from "./shapes";
 
 /** Every triangle has to look outside, or it is not drawn. */
 function looksOut({ vertices, indices }: Shape, each: number) {
@@ -129,19 +69,6 @@ describe("the shapes", () => {
     expect(at(2, 1.5)[6]).toBeGreaterThan(0.9);
     expect(at(2, 1.5)[7]).toBeLessThan(at(2, -1.5)[7] as number);
   });
-
-  it("makes boxes, sharp and round", () => {
-    for (const round of [0, 0.02, 0.5, 9]) {
-      const vertices: number[] = [];
-      const indices = boxShape([-3, 0, -1], [3, 2, 1], round, 0, (at, normal) =>
-        vertices.push(...at, ...normal),
-      );
-      looksOut({ vertices: new Float32Array(vertices), indices: new Uint16Array(indices) }, 6);
-      const xs = vertices.filter((_, i) => i % 6 === 0);
-      expect(Math.max(...xs)).toBeCloseTo(3);
-      expect(Math.min(...xs)).toBeCloseTo(-3);
-    }
-  });
 });
 
 describe("the faces of the cards", () => {
@@ -155,10 +82,4 @@ describe("the faces of the cards", () => {
     expect(seats.of(10).fresh).toBe(false);
     expect(seats.of(11)).toEqual({ layer: 2, fresh: true });
   });
-});
-
-it("reads colours as light", () => {
-  expect(light("#ffffff")).toEqual([1, 1, 1]);
-  expect(light("#000000")).toEqual([0, 0, 0]);
-  expect(light("#800000")[0]).toBeCloseTo(0.22, 2);
 });

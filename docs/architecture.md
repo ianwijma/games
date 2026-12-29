@@ -52,7 +52,8 @@ packages/
   realtime/     defineRealtimeGame + the real-time driver: tick loop in a worker, snapshots, batches, test table.
   feedback/     What a feedback report is, for the page and the server. No dependencies.
   react/        Hooks and the default lobby/shell UI, for both kinds of game.
-  chip-pusher/  A coin pusher for more than one game: physics in Rust (WebAssembly), drawing, sound. No dependencies.
+  stage/        Draws a machine (WebGL 2): boxes of wood, brass and felt, lamps, signs, one sun with shadows. And its sound. No dependencies.
+  chip-pusher/  A coin pusher for more than one game: physics in Rust (WebAssembly), and its chips and cards on the stage.
 games/
   tic-tac-toe/  The template game. Copy it to start a new one.
   boxed-in/     The real-time game. The worked example for `@games/realtime`.

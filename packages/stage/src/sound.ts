@@ -1,0 +1,198 @@
+/**
+ * What a machine sounds like. No sound files: every hit is a few tones that die out quickly, worked out
+ * once when the first sound may be heard.
+ *
+ * A sound that fails is a silence, never a broken game.
+ */
+
+/** Something that is hit: its own tones, and the tick of the hit itself. */
+export interface Tones {
+  /** Each: hertz, how loud, and in how many seconds it dies out. */
+  tones: readonly (readonly [hz: number, loud: number, seconds: number])[];
+  /** The tick: how loud, in how many seconds it is gone, and how dull it is (0 sharp, 1 dull). */
+  tick: readonly [loud: number, seconds: number, dull: number];
+}
+
+/** A hit as samples, from -1 to 1. `pitch` 1 is as written. The same `seed` gives the same tick. */
+export function ring(voice: Tones, rate: number, pitch = 1, seed = 1): Float32Array<ArrayBuffer> {
+  const longest = Math.max(voice.tick[1], ...voice.tones.map(([, , s]) => s));
+  // Seven times the time to die out is a thousandth: silence.
+  const out = new Float32Array(Math.ceil(longest * 7 * rate));
+  for (const [hz, loud, seconds] of voice.tones) {
+    const step = (hz * pitch * Math.PI * 2) / rate;
+    // Higher than this the samples cannot follow.
+    if (step >= Math.PI) continue;
+    for (let i = 0; i < out.length; i++) {
+      out[i] = (out[i] as number) + loud * Math.sin(step * i) * Math.exp(-i / (seconds * rate));
+    }
+  }
+  const [loud, seconds, dull] = voice.tick;
+  let state = seed >>> 0 || 1;
+  let soft = 0;
+  for (let i = 0; i < out.length; i++) {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    const noise = (state >>> 0) / 2 ** 31 - 1;
+    soft += (noise - soft) * (1 - dull * 0.95);
+    out[i] = (out[i] as number) + loud * soft * Math.exp(-i / (seconds * rate));
+  }
+  const top = out.reduce((a, b) => Math.max(a, Math.abs(b)), 0.001);
+  for (let i = 0; i < out.length; i++) out[i] = ((out[i] as number) / top) * 0.9;
+  return out;
+}
+
+/** A hit that is worth hearing. */
+export interface Heard<Name extends string = string> {
+  what: Name;
+  /** 0 to 1. */
+  loud: number;
+  x: number;
+}
+
+/** A tone of the game itself, such as for a win. */
+export interface Note {
+  hz: number;
+  /** Seconds from now. */
+  after?: number;
+  /** Seconds in which it dies out. Default 0.25. */
+  seconds?: number;
+  /** 0 to 1. Default 0.3. */
+  loud?: number;
+}
+
+export interface Desk<Name extends string> {
+  /** From a tap or a key: a browser only lets sound begin there. Call it on every one. */
+  tap(): void;
+  /** Whether it may be heard. */
+  on: boolean;
+  /**
+   * Hits of this moment. `pick` chooses them, and hears how many more fit: more than that is noise, and
+   * work for nothing. It is not asked when nobody can hear it.
+   */
+  hits(pick: (room: number) => readonly Heard<Name>[]): void;
+  notes(notes: readonly Note[]): void;
+  dispose(): void;
+}
+
+/** Hits in a tenth of a second. */
+const A_MOMENT = 12;
+/** Other pitches of the same hit, or a pile of chips sounds like a machine gun. */
+const PITCHES = [0.9, 0.95, 1, 1.04, 1.1];
+
+export function createDesk<Name extends string>(options: {
+  voices: Readonly<Record<Name, Tones>>;
+  volume?: number;
+  /** How far aside something is that you hear on that side, in centimetres. */
+  wide?: number;
+  makeContext?: () => AudioContext;
+}): Desk<Name> {
+  const { voices, volume = 0.7, wide = 24, makeContext = () => new AudioContext() } = options;
+  let desk: { ctx: AudioContext; out: AudioNode; made: Record<Name, AudioBuffer[]> } | null = null;
+  let on = true;
+  let dead = false;
+  let turn = 0;
+  /** When the hits of the last moment were, in seconds of the context. */
+  let recent: number[] = [];
+
+  const attempt = <T>(run: () => T): T | undefined => {
+    try {
+      const result = run();
+      if (result instanceof Promise) result.catch(() => {});
+      return result;
+    } catch {
+      return undefined;
+    }
+  };
+  const open = () => {
+    const ctx = makeContext();
+    const out = ctx.createGain();
+    out.gain.value = volume;
+    // Many chips at once are loud: this keeps them from crackling.
+    const press = ctx.createDynamicsCompressor();
+    out.connect(press).connect(ctx.destination);
+    const bake = (tones: Tones) =>
+      PITCHES.map((pitch, i) => {
+        const samples = ring(tones, ctx.sampleRate, pitch, i + 1);
+        const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+        buffer.copyToChannel(samples, 0);
+        return buffer;
+      });
+    const made = Object.fromEntries(
+      Object.entries<Tones>(voices).map(([name, tones]) => [name, bake(tones)]),
+    ) as Record<Name, AudioBuffer[]>;
+    return { ctx, out, made };
+  };
+  /** Only while its clock runs. Started on a clock that stands still, all of it comes at once later. */
+  const playing = () => (on && desk?.ctx.state === "running" ? desk : null);
+
+  return {
+    tap() {
+      if (dead || !on) return;
+      desk ??= attempt(open) ?? null;
+      const ctx = desk?.ctx;
+      if (ctx && ctx.state !== "running") attempt(() => ctx.resume());
+    },
+    get on() {
+      return on;
+    },
+    set on(next) {
+      on = next;
+      const ctx = desk?.ctx;
+      if (ctx) attempt(() => (next ? ctx.resume() : ctx.suspend()));
+    },
+    hits(pick) {
+      const now = playing();
+      if (!now) return;
+      const { ctx, out, made } = now;
+      recent = recent.filter((t) => t > ctx.currentTime - 0.1);
+      for (const { what, loud, x } of pick(A_MOMENT - recent.length)) {
+        attempt(() => {
+          const source = ctx.createBufferSource();
+          source.buffer = made[what][turn++ % PITCHES.length] as AudioBuffer;
+          const gain = ctx.createGain();
+          gain.gain.value = loud;
+          const pan = ctx.createStereoPanner();
+          pan.pan.value = Math.max(-0.7, Math.min(0.7, x / wide));
+          source.connect(gain).connect(pan).connect(out);
+          source.start();
+          recent.push(ctx.currentTime);
+        });
+      }
+    },
+    notes(notes) {
+      const now = playing();
+      if (!now) return;
+      const { ctx, out } = now;
+      for (const { hz, after = 0, seconds = 0.25, loud = 0.3 } of notes) {
+        attempt(() => {
+          const at = ctx.currentTime + after;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0, at);
+          gain.gain.linearRampToValueAtTime(loud, at + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds * 4);
+          gain.connect(out);
+          // A tone and a softer one far above it: a little bell.
+          for (const [times, part] of [
+            [1, 1],
+            [2.76, 0.22],
+          ] as const) {
+            const tone = ctx.createOscillator();
+            tone.frequency.value = hz * times;
+            const own = ctx.createGain();
+            own.gain.value = part;
+            tone.connect(own).connect(gain);
+            tone.start(at);
+            tone.stop(at + seconds * 4);
+          }
+        });
+      }
+    },
+    dispose() {
+      dead = true;
+      const ctx = desk?.ctx;
+      desk = null;
+      if (ctx) attempt(() => ctx.close());
+    },
+  };
+}
