@@ -27,6 +27,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 13  | **Crime or Die** (beta, see [crime-or-die/README.md](crime-or-die/README.md))    | Real-time, co-op, 1-8 friends, top-down pixel city, runs resumed at night    | Many fast vehicles and people in sync, a host pinned to the owner, save only at night (decisions 17, 19)                           |
 | 14  | **Coin pusher** (beta, see [chip-pusher/README.md](chip-pusher/README.md))       | Solo for good, on the player's own device, no room and no relay              | Hundreds of chips with real physics on a phone (Rust, WebAssembly), one pusher shared with Crime or Die                            |
 | 15  | **Blackjack** (being built, see [blackjack/README.md](blackjack/README.md))      | Turn-based without turns: 1-5 friends against a dealer                       | A turn-based board that fills the whole screen, a hidden card, deadlines that only run when somebody waits                         |
+| 16  | **Claw machine** (beta, see [claw-machine/README.md](claw-machine/README.md))    | Solo, on the player's own device, no room and no relay                       | A claw with hinges on a rope, and a pile of soft toys (Rust, WebAssembly), one machine shared with Crime or Die                    |
 
 ## What that demands from the core
 
