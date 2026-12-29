@@ -155,9 +155,9 @@ phone has no such screen, and always Normal. This device keeps it, and it change
   a slow graphics card feels: Highest has nine times as many as Low.
 - **What moves has all its parts in every step.** Without them it saves less than half a millisecond per picture, and there would
   be no headlights and sirens.
-- **At a claw machine** the pixels follow it too, also while the claw is on its way (`designer/claw/`). Not yet at a coin pusher.
 - **How:** the steps are `DETAILS` in `draw/detail.ts`, and the view reads its own `detail`.
-- **At a table of blackjack** the pixels follow it too (`designer/blackjack/`). Not yet at a claw machine and a coin pusher.
+- **At a table of blackjack and a claw machine** the pixels follow it too (`designer/blackjack/`, `designer/claw/`). Not yet at a
+  coin pusher.
 
 ## The bill and Stats
 
