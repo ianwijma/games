@@ -35,6 +35,7 @@ import { Carts } from "../shops/carts";
 import { type Blaze, Brigade } from "./brigade";
 import { Crowd } from "./crowd";
 import { Decks } from "./decks";
+import { Ferries } from "./ferries";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
@@ -256,6 +257,8 @@ export class Flow {
   time = 0;
   /** Tractors at work and boats. */
   readonly rounds: Rounds;
+  /** The ferries, on their timetable. */
+  readonly ferries: Ferries;
   readonly carts: Carts;
   /** Where roads go over water. */
   readonly decks: Decks;
@@ -321,6 +324,7 @@ export class Flow {
     this.works = new Works(city, this.finder, this.hollows);
     this.freight = new Freight(this);
     this.rounds = new Rounds(city, this.finder, this.decks);
+    this.ferries = new Ferries(city);
     this.carts = new Carts(city, this.finder);
     this.lines = services.flatMap((s) => s.legs.map((_, leg): [Service, number] => [s, leg]));
   }

@@ -1620,9 +1620,8 @@ export class Town {
     this.waves();
     this.spills.begin();
     this.ships.begin();
-    const decks = this.ships.all.map((v) => v.deck);
     const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
-    this.floors.ramps = [...ramps, ...decks];
+    this.floors.ramps = [...ramps, ...this.ships.floors];
   }
   /** Those that went over the water in this step by what somebody wants, or by how fast they went. */
   private readonly sailed = new Set<object>();
@@ -2450,7 +2449,7 @@ export class Town {
   /** Whether that is still a ship, or a part of a pier, that somebody can stand on. */
   isAfloat(on: Floating): boolean {
     return (
-      (this.ships.all as Floating[]).includes(on) || (this.rafts.all as Floating[]).includes(on)
+      (this.ships.decks as Floating[]).includes(on) || (this.rafts.all as Floating[]).includes(on)
     );
   }
   /** What a boat was tied to is gone. */

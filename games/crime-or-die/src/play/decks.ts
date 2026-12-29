@@ -118,8 +118,49 @@ const PLANS: Readonly<Record<string, Plan>> = {
     helm: { a: -11.7, b: 0 },
   })),
 };
+/**
+ * The ferry with a timetable (rows 493 to 496). Both ends are the same, and open: a gate closes them at sea. Three lanes for cars in the
+ * middle, a strip for passengers along both sides behind a railing, and the wheelhouse on one of those, so it hides nobody.
+ */
+export const LANES = {
+  /** The middle of each lane, half of how wide the three are together, and how far they go to both ends. */
+  at: [-3.3, 0, 3.3],
+  half: 5.1,
+  end: 30,
+  /** Metres of a place for one car, and how many there are in a lane. */
+  place: 6.4,
+  many: 9,
+} as const;
+/** The gate across one end of it: 1 is the end of the second landing. */
+export const gateAt = (end: 1 | -1): Slab => ({
+  ...{ a: end * 30.7, b: 0, long: 0.3, wide: 17, turn: 0 },
+});
+function ferryPlan(): Plan {
+  const { long, wide } = vehicleOf("godmother");
+  const [to, side, inside] = [long / 2, wide / 2 - 0.12, LANES.half + 0.1];
+  const bar = (a0: number, a1: number, b: number): Slab => ({
+    ...{ a: (a0 + a1) / 2, b, long: a1 - a0, wide: 0.16, turn: 0 },
+  });
+  // The way from the strips to the cars: in the middle, and at both ends.
+  const inner = [-1, 1].flatMap((s) => [bar(-27, -3, s * inside), bar(3, 27, s * inside)]);
+  return {
+    ...{ long, wide, deck: 1.2, from: -to, to, ladder: null, bump: () => 0 },
+    half: (a) => (abs(a) > to ? 0 : wide / 2),
+    // The wheelhouse, and the benches back to back along the railing.
+    solid: [
+      box(-4, 4, 0.85, 7.55),
+      ...[-22, -14, 10, 18].map((a) => box(a, a + 5, 0.35, 7.6)),
+      ...[-22, -14, -5, 4, 12, 20].map((a) => box(a, a + 5, 0.35, -7.6)),
+    ],
+    rails: [bar(-to, to, -side), bar(-to, to, side), ...inner],
+    helm: { a: 0, b: 6 },
+  };
+}
+const FERRY = ferryPlan();
+
 /** The deck of this one. Null: nobody walks on it. The container ship has its own: see `vessel.ts`. */
-export const planOf = ({ name }: Pick<Vehicle, "name">): Plan | null => PLANS[name] ?? null;
+export const planOf = ({ name }: Pick<Vehicle, "name">): Plan | null =>
+  name === "godmother" ? FERRY : (PLANS[name] ?? null);
 
 /** Metres from its side that somebody can still step over to it, and how far inside they come down. */
 const [STEPS_OVER, INSIDE] = [2.6, 0.62] as const;

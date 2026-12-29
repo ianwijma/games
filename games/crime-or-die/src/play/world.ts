@@ -1748,27 +1748,39 @@ export class World extends Indoors implements Guest {
     way: number;
     x: number;
     y: number;
+    /** The car that they drove there. */
+    car: Loose | null;
   } | null = null;
   private stands() {
     const { hero, town } = this;
-    const { x, y, h } = hero;
-    const free = !carOf(hero) && !this.away;
+    const { car } = hero;
+    // The car that they drive on a ferry goes along with them in it. Whoever sits beside them goes where the car goes.
+    const { x, y, h } = car && !isBoat(car) ? car : hero;
+    const free = !this.away && !hero.rides && !(car && isBoat(car));
     const on = free ? (town.ships.under(x, y, h) ?? town.rafts.under(x, y, h)) : null;
     const [a, b] = on?.toOwn(x, y) ?? [0, 0];
-    this.stood = on && { on, a, b, way: on.way, x, y };
+    this.stood = on && { on, a, b, way: on.way, x, y, car };
   }
   /** It went on under them since the last step, and turned. */
   private carried() {
     const { hero, stood, was, town } = this;
-    if (!stood || carOf(hero) || !town.isAfloat(stood.on)) return;
+    if (!stood || hero.car !== stood.car || hero.rides || !town.isAfloat(stood.on)) return;
     // Somebody sent them elsewhere.
     if (Math.hypot(hero.x - was.x, hero.y - was.y) > 6) return;
-    const { on, a, b, way } = stood;
+    const { on, a, b, way, car } = stood;
     const [mx, my] = on.toMap(a, b);
-    // And whatever else moved them in between.
-    const [x, y] = [mx + hero.x - stood.x, my + hero.y - stood.y];
     const [c, s] = [Math.cos(on.way - way), Math.sin(on.way - way)];
     const turned = (dx: number, dy: number) => [dx * c - dy * s, dx * s + dy * c] as const;
+    if (car) {
+      [car.x, car.y] = [mx + car.x - stood.x, my + car.y - stood.y];
+      [car.vx, car.vy] = turned(car.vx, car.vy);
+      car.dir += on.way - way;
+      Object.assign(hero, { x: car.x, y: car.y });
+      this.was = { x: car.x, y: car.y };
+      return;
+    }
+    // And whatever else moved them in between.
+    const [x, y] = [mx + hero.x - stood.x, my + hero.y - stood.y];
     [hero.dx, hero.dy] = turned(hero.dx, hero.dy);
     this.goes = turned(...this.goes);
     [hero.x, hero.y] = [x, y];

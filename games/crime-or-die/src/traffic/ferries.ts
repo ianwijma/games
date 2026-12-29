@@ -10,8 +10,15 @@ import { SAILS, STRAIGHT } from "../map/landings";
 
 /** Metres of the ship, and from the water to the deck with the cars. */
 export const CRAFT = { long: 62, wide: 17, deck: 1.2, name: "godmother" } as const;
-/** Metres between the ship and the front of a landing. Its ramp lies over that. */
+/** Metres between the ship and the front of a landing. Its ramp lies over that: so long, half as wide, and seconds to come down. */
 const GAP = 1;
+export const RAMP = { long: 8, half: 7.8, takes: 3 } as const;
+/** How far the ramp at each end is down, from 0 to 1, that of the first landing first. */
+export function rampsOf({ at, left }: Pick<Sailing, "at" | "left">): [number, number] {
+  if (at === null) return [0, 0];
+  const down = Math.max(0, Math.min(1, left / RAMP.takes, (LIES - left) / RAMP.takes));
+  return at === 0 ? [down, 0] : [0, down];
+}
 /** Metres per second that it gets faster in every second, and slower again before it is there. */
 const GAIN = 2;
 /** Seconds that it lies at a landing, and between two of them at most. */

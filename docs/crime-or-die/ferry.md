@@ -36,6 +36,12 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
   80 only when it saves 45 seconds more. The code of all this is `traffic/ferries.ts`.
 - **On its deck** everything goes by the deck and not by the map: a car that stands still there has no speed, however fast the ferry
   sails. Only who leaves the deck gets the speed of the ship.
+- **In the code** a ferry is a `Vessel` (`play/vessel.ts`), as every deck you walk on. Only its place comes from the timetable and not from an
+  engine: `Ships.begin` puts it there before anybody moves. Its plan is one more in `play/decks.ts`, "Ferry Godmother".
+- **Its ends** are open while it lies there: then a ramp of 8 metres goes from the deck down to the concrete, as wide as the lanes and the
+  strips. At sea a gate closes both, so nobody drives into the water by accident.
+- **A car on deck** is moved along before every step, also the one somebody sits in. On the page of a friend it is told where it stood on the
+  deck at that moment, and shown at the same spot of the deck now. Otherwise it would lie metres behind.
 - **Room for players:** 27 cars fit on it. Those of the game take 14 places at most, and never the last two of a lane.
 
 ## What was measured
