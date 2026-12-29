@@ -10,9 +10,9 @@
 import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type Box, hang, harm, STEP, speedOf } from "../drive/car";
+import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
-import { type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
+import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
 import {
   type City,
   type House,
@@ -20,6 +20,7 @@ import {
   hashText,
   numberOf,
   type Settings,
+  withQuays,
   ZONES,
 } from "../map/index";
 import { AFLOAT } from "../play/afloat";
@@ -49,6 +50,7 @@ import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Nearby } from "../play/nearby";
+import { RACE_ASKS } from "../play/races";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -370,6 +372,10 @@ class OpenTown extends Town {
     super.hangs(car, kind, dice);
     this.changed.push(car.id);
   }
+  protected override fallsIn(car: Loose, hard: number) {
+    super.fallsIn(car, hard);
+    this.changed.push(car.id);
+  }
   /** The shop they are in, or 0. */
   where = 0;
   override show(s: Sight, car?: Loose, of?: Guest) {
@@ -479,6 +485,8 @@ export class LiveCity {
   }
   /** A town in which nothing happened yet. */
   private build(): [Flow, OpenTown] {
+    // As on every page: see `draw/view.ts`.
+    this.city = withQuays(this.city);
     const rides = Rides.of(this.city);
     const flow = new Flow(this.city, rides.street());
     rides.live = flow;
@@ -522,7 +530,9 @@ export class LiveCity {
   }
   /** The same city without anything that happened in it, and everybody at the beginning. */
   private renew() {
+    const { best } = this.town.races;
     [this.flow, this.town] = this.build();
+    this.town.races.best = best;
     this.home = this.start();
     this.town.supplies.home = this.home;
     this.log.length = 0;
@@ -818,6 +828,7 @@ export class LiveCity {
     flow.people.wet = weather.rain;
     town.police.strength = this.police;
     town.grip = gripOf(weather);
+    town.sea.blows(weather);
     const all = [...this.guests.values()];
     flow.advance(
       this.time,
@@ -963,7 +974,9 @@ export class LiveCity {
     const { x, y } = v.hero;
     if (kind === "field") {
       const r = town.tractors(x, y).find((o) => o.id === name);
-      return r ? town.offField(r) : null;
+      if (r) return town.offField(r);
+      const boat = town.floaters(x, y).find((o) => o.id === name);
+      return boat ? town.offRound(boat) : null;
     }
     if (kind === "yard") {
       const h = town.haulers(x, y).find((o) => o.id === name);
@@ -1029,6 +1042,11 @@ export class LiveCity {
       case "job": {
         const what = DOES[r[1]];
         if (what) town.jobDoes(v, what, r[2]);
+        return;
+      }
+      case "race": {
+        const what = RACE_ASKS[r[1]];
+        if (what) town.asksRace(v, what);
         return;
       }
       case "gate": {
@@ -1136,7 +1154,8 @@ export class LiveCity {
         if (Math.hypot(car.x - target.x, car.y - target.y) > BELIEVED + car.long) return;
         const [, , dvx, dvy, dspin, hard] = r;
         const before = target.damage;
-        target.damage = Math.min(100, before + harm(hard, target.mass, car.mass));
+        const much = isBoat(car) && isBoat(target) ? harmAfloat : harm;
+        target.damage = Math.min(100, before + much(hard, target.mass, car.mass));
         target.by = v;
         if (target.damage - before > 4) {
           const hit = { what: "dent", much: (target.damage - before) * 3 };
@@ -1180,6 +1199,15 @@ export class LiveCity {
         return;
       }
       case "panel": {
+        if (r[1].startsWith("pier:")) {
+          // Only out of a boat, and right where that is.
+          const plank = town.ground.planks.of(r[1]);
+          const { car } = hero;
+          if (!plank || !car) return;
+          const far = Math.hypot(plank.x - car.x, plank.y - car.y);
+          if (far < car.long + 25) town.splinter(plank, r[2], r[3], v);
+          return;
+        }
         const p = v.near.panels.find((o) => o.key === r[1]);
         if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name, v);
         return;
@@ -1587,6 +1615,7 @@ export class LiveCity {
       watched: town.watched(v),
       barred: town.barred(v),
       job: town.jobOf(v),
+      race: town.raceOf(v),
       locked: town.jobs.locked,
     };
   }
@@ -1605,7 +1634,8 @@ export class LiveCity {
     const held = this.town.isHeld(c);
     // Whoever jumped out of it took their foot off the gas.
     const burst = c.burst === true && seat >= 0;
-    const own = { fuse, doused, held, flat: c.flat, burst, police, ...who } as const;
+    const dim = c.dim === true && seat >= 0;
+    const own = { fuse, doused, held, flat: c.flat, burst, dim, police, ...who } as const;
     const look = {
       vehicle: fleetAt(c.vehicle.name),
       colour: c.colour,
@@ -1613,6 +1643,7 @@ export class LiveCity {
       trailer: t?.kind ?? null,
       was: c.from ? hashText(c.from) >>> 0 : 0,
       aboard: c.aboard.length,
+      mates: c.mates ?? 0,
     };
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
     const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };
@@ -1670,8 +1701,8 @@ function savedCar(c: Loose): SavedCar {
 
 /** Their own device knows best where their car is. Only damage counts from both. */
 function wheels(car: Loose, w: Wheels) {
-  const { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst } = w;
-  Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst });
+  const { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, dim } = w;
+  Object.assign(car, { x, y, dir, vx, vy, spin, h, vh, steer, braking, burst, dim });
   Object.assign(car, { idle: 0, wild: false });
   car.arm = w.arm ?? undefined;
   if (w.tilt && hasHeft(car)) giveHeft(car, w.tilt);

@@ -56,7 +56,7 @@ pub struct Kit {
     /// Flat things of other sizes than a card.
     pub prizes: Vec<Prize>,
     /// Chips of other sizes than the usual one: half of how wide each of them is. A chip of size 0 is a
-    /// usual one, size 1 is the first of these. All are equally thick.
+    /// usual one, size 1 is the first of these. All have the same shape: a wider one is also thicker.
     pub chips: Vec<f32>,
     /// Half as wide as the widest chip that goes through the slot. The pins stand as far apart as that one
     /// needs. None: all of them do.

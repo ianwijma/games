@@ -48,10 +48,21 @@ export {
   toQuery,
 } from "./link";
 export { FLATS_LEVELS, MALL_FLOOR, type MallStyle } from "./malls";
+export { berthDice, type Mooring, mooringsOf } from "./moorings";
 export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
+export {
+  isBuiltOver,
+  type Pier,
+  piersOf,
+  type Quay,
+  type QuayKind,
+  quaysOf,
+  SIZES,
+  withQuays,
+} from "./quays";
 export * from "./settings";
 export { hasAwning } from "./shops";
 export {

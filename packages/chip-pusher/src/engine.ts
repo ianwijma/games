@@ -30,7 +30,7 @@ export interface Kit {
   dispensers?: readonly Side[];
   /** Flat things of other sizes than a card, at most seven. A prize is its number in this list. */
   prizes?: readonly Prize[];
-  /** Chips of other sizes beside the usual one of 24 mm. All chips are equally thick. */
+  /** Chips of other sizes beside the usual one of 24 mm. All have the same shape: wider is also thicker. */
   chips?: ChipSizes;
   /** A round place in the table where a tower comes up, for `raise`. */
   lift?: boolean;
@@ -259,7 +259,7 @@ export interface Engine {
   /** A new table that somebody just filled. It takes a hundred chips before it gives one back. */
   open(options: TableOptions): Table;
   /**
-   * A new table of size 1 that was played until it gives back what it gets: about 720 chips, everything
+   * A new table of size 1 that was played until it gives back what it gets: 720 chips or 500 with sizes, everything
    * at rest. Their tags are handed out one by one, and start again when there are too few. It has as
    * many cards as you give tags for, at most three, and with fewer it leaves out those that are the
    * closest to falling. This is the one to start a game with.
@@ -469,7 +469,11 @@ function readFacts(w: Exports, { prizes = [], chips }: Kit): Facts {
   }));
   const lift = next() > 0 ? { x: next(), z: next() } : null;
   const flaps = next() > 0 ? { low: next(), high: next(), long: next() } : null;
-  const sizes = (chips?.wide ?? []).map((wide) => ({ ...bare.chip, radius: wide / 2 }));
+  // All of one shape: a wider chip is also thicker (`chip_h` in `machine.rs`).
+  const sizes = (chips?.wide ?? []).map((wide) => {
+    const radius = wide / 2;
+    return { ...bare.chip, radius, height: (bare.chip.height * radius) / bare.chip.radius };
+  });
   return { ...bare, chips: sizes, tray, pins: pins || null, dispensers, prizes, lift, flaps };
 }
 

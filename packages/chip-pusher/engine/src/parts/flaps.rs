@@ -4,7 +4,6 @@
 //! They wait inside the side walls, a little further from the table than the wall itself: there nobody
 //! touches them.
 
-use crate::machine::MU_DECK;
 use crate::math::*;
 use crate::world::{Block, World};
 
@@ -33,7 +32,8 @@ impl Flaps {
         let long = front - wall_end;
         let blocks = [0; 2].map(|_| {
             let h = v3(THICK * 0.5, (HIGH - LOW) * 0.5, long * 0.5);
-            world.blocks.push(Block { c: V3::ZERO, h, v: V3::ZERO, mu: MU_DECK, driven: true });
+            // Perfectly smooth. A board with grip takes a chip that stands against it along into the wall.
+            world.blocks.push(Block { c: V3::ZERO, h, v: V3::ZERO, mu: 0.0, driven: true });
             world.blocks.len() - 1
         });
         let flaps = Flaps { blocks, closed: false, out: 0.0, half_w, wall_end, long };

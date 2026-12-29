@@ -193,6 +193,22 @@ describe("what the police see", () => {
     expect(sees(70, 9000, -1)).toBe(false);
   });
 
+  test("in the dark they see a car without lamps less far, and by day that makes no difference (feedback 311)", () => {
+    const sees = (x: number, hour: number, dim: boolean) => {
+      const { me, police, run, patrol, seat, flow } = start();
+      flow.hour = hour;
+      patrol(-x, 0, 0);
+      seat().dim = dim;
+      police.crime(me, "blow", HERE.x + 400, HERE.y);
+      run(0.15);
+      return me.heat > 0;
+    };
+    expect(sees(45, 1, false)).toBe(true);
+    expect(sees(45, 1, true)).toBe(false);
+    expect(sees(20, 1, true)).toBe(true);
+    expect(sees(45, 13, true)).toBe(true);
+  });
+
   test("not through a building", () => {
     const { police, flow, town } = start();
     const [house] = flow.finder.housesIn(HERE.x - 60, HERE.y - 60, HERE.x + 60, HERE.y + 60);

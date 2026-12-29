@@ -142,6 +142,7 @@ export class Ears {
     this.shells(world, here, first);
     this.noises(world, here, first);
     this.dents(world, here);
+    this.slams(world, here);
     this.voices(world, here, first);
     this.mates(world, here, dt);
     if (this.was) this.own(world, this.was, now);
@@ -182,6 +183,16 @@ export class Ears {
       if (!t.hard || this.dice() > 0.5) continue;
       const end = { x: t.x + Math.cos(t.dir) * t.far, y: t.y + Math.sin(t.dir) * t.far };
       this.from(here, "ping", end, REACH.breaks, 0.8, true);
+    }
+  }
+  private readonly hits = new WeakMap<Loose, number>();
+  /** Boats that come down on the water after a jump. A soft one nobody hears: there are a lot of those on a rough sea. */
+  private slams({ loose }: World, here: Here) {
+    for (const c of loose) {
+      if (!c.float || c.float.hits === (this.hits.get(c) ?? 0)) continue;
+      this.hits.set(c, c.float.hits);
+      const { hard } = c.float;
+      if (hard > 1.4) this.from(here, "splash", c, REACH.body, Math.min(1, hard / 5));
     }
   }
   private shells({ town, shop }: World, here: Here, first: boolean) {
@@ -236,6 +247,7 @@ export class Ears {
       if (!own) say(hard < COINS ? "coin" : "cash", REACH.money);
     } else if (what === "shout") say(this.one(SHOUTS), REACH.voice);
     else if (what === "party") say("party", REACH.blast);
+    else if (what === "plunge") say("splash", REACH.body);
     else if (what === "hit") {
       say(hard > 3 ? "body" : "thud", REACH.body, Math.min(1.3, 0.6 + hard / 12));
     } else if (what === "nick") say("thud", REACH.body, 0.8);

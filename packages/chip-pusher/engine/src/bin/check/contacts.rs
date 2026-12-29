@@ -25,7 +25,7 @@ fn plate(p: V3, q: Quat, r: f32, flat: Option<V3>) -> Plate {
             let e = Prize { h, weight: 1.0 }.edge();
             Plate { c: p, ax, n, az, shape: Shape::Rect(h.x - e, h.z - e), h: h.y, e, fixed_face: false }
         }
-        None => Plate { c: p, ax, n, az, shape: Shape::Disc(r - BEVEL), h: CHIP_H, e: BEVEL, fixed_face: false },
+        None => Plate { c: p, ax, n, az, shape: Shape::Disc(r - BEVEL), h: chip_h(r), e: BEVEL, fixed_face: false },
     }
 }
 
@@ -113,9 +113,13 @@ pub fn touch(poses: usize, chips: [f32; 2]) -> Said {
         rows.retain(|row| row.2.is_none() || (row.1.is_none() && row.3.is_none()));
     }
     let mut good = true;
-    let mut text = format!("{poses} poses each, chips of {:.0} and {:.0} mm. Not found, too deep, pushed the wrong way:", chips[0] * 20.0, chips[1] * 20.0);
+    let mut text = format!("{poses} poses each, chips of {:.0} and {:.0} mm. Not found, too deep, pushed the wrong way, and 90% of what is not found is less deep than:", chips[0] * 20.0, chips[1] * 20.0);
+    // All chips have the same shape. What the contact code rounds off at an edge grows along with them, so two
+    // big ones go that much deeper as well.
+    let scale = (chips[0].min(chips[1]) / CHIP_R).max(1.0);
     for (name, block, flat, other) in rows {
         let (mut n, mut lost, mut off, mut wrong) = (0, 0, 0, 0);
+        let mut unseen: Vec<f32> = vec![];
         let reach = |flat: Option<V3>, chip: f32| flat.map_or(chip, |h| (h.x * h.x + h.z * h.z).sqrt());
         while n < poses {
             let q = some_turn(&mut r);
@@ -145,10 +149,10 @@ pub fn touch(poses: usize, chips: [f32; 2]) -> Said {
             let axes = [v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0), a.n, b.n];
             let (sep, way) = exact(&|w| gap(&a, w), &axes, &mut r);
             // Bring it to a depth that happens in play.
-            let want = -r.range(0.01, 0.15);
+            let want = -r.range(0.01, 0.15) * scale;
             a.c += way * (want - sep);
             let (sep, way) = exact(&|w| gap(&a, w), &axes, &mut r);
-            if !(-0.16..=-0.008).contains(&sep) {
+            if !(-0.16 * scale..=-0.008 * scale).contains(&sep) {
                 continue;
             }
             n += 1;
@@ -160,6 +164,7 @@ pub fn touch(poses: usize, chips: [f32; 2]) -> Said {
             collide(&a, &face, 0.02, &mut f);
             if f.count == 0 || f.lowest() > 0.0 {
                 lost += 1;
+                unseen.push(-sep);
             } else {
                 off += (f.lowest() < sep - 0.1) as usize;
                 wrong += (f.n.dot(way) < 0.0) as usize;
@@ -177,7 +182,10 @@ pub fn touch(poses: usize, chips: [f32; 2]) -> Said {
             3.5
         };
         good &= part(lost) < most;
-        text += &format!("\n{name:18} {:5.1}% {:5.1}% {:5.1}%{}", part(lost), part(off), part(wrong), if part(lost) < most { "" } else { "  <- too many" });
+        // What is not found is a sliver, and it is seen a moment later: this says how thick those are.
+        unseen.sort_by(f32::total_cmp);
+        let sliver = unseen.get(unseen.len() * 9 / 10).map_or(0.0, |d| d * 10.0);
+        text += &format!("\n{name:18} {:5.1}% {:5.1}% {:5.1}%  {sliver:.1} mm{}", part(lost), part(off), part(wrong), if part(lost) < most { "" } else { "  <- too many" });
     }
     said(good, text)
 }
@@ -250,11 +258,11 @@ pub fn gaps(seed: u32, seconds: usize, kit: &Kit) -> Said {
                     look(p + ax * (CARD.x * x) + az * (CARD.z * z));
                 }
             } else if piece.kind == A_CHIP {
-                let r = m.chip_r(piece.size) - BEVEL;
+                let r = m.chip_r(piece.size);
                 for k in 0..24 {
                     let a = k as f32 * std::f32::consts::TAU / 24.0;
                     for s in [-1.0, 1.0] {
-                        look(p + (ax * a.cos() + az * a.sin()) * r + n * (s * CHIP_H));
+                        look(p + (ax * a.cos() + az * a.sin()) * (r - BEVEL) + n * (s * chip_h(r)));
                     }
                 }
             }

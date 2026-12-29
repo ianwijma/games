@@ -76,7 +76,7 @@ fn checks() -> Vec<Check> {
             parts::spread(ROWS, big, &big_among),
         ]),
         check("lift", "Does a tower come up whole, and go over the front in play?", parts![parts::lifted(1, &Kit { chips: vec![], pins: 5, ..sized() }, 120), parts::lifted(3, &sized(), 210)]),
-        check("flaps", "Is nothing lost at the sides when the gaps are closed?", parts![parts::flapped(1, &sized())]),
+        check("flaps", "Is nothing lost at the sides when the gaps are closed?", parts![parts::flapped(1, &sized()), parts::flapped(2, &sized())]),
         check("dispense", "Does what comes from the side lie on the pile?", parts![parts::dispensed(chip_pusher::machine::A_CARD), parts::dispensed(chip_pusher::machine::A_PRIZE), parts::dispensed(chip_pusher::machine::A_PRIZE + 1)]),
         check("crates", "Do thick prizes play as real boxes?", parts![parts::crates(1), parts::crates(4)]),
         check("creep","Does a table at rest stay as it is?", parts![physics::creep()]),

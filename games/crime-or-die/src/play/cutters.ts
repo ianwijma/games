@@ -196,7 +196,7 @@ export class Cutter {
     const { who } = target;
     const at = carOf(who.hero) ?? who.hero;
     this.shot = police.now + gun.every * (1 + police.dice() * 0.8);
-    const from = windowOf(car, Math.atan2(at.y - car.y, at.x - car.x));
+    const from = windowOf(car, Math.atan2(at.y - car.y, at.x - car.x), 1);
     police.fires({ ...from, h: car.h }, who, SHAKY, shooterOf(kind), { own: car, gun });
   }
 

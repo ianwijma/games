@@ -651,6 +651,8 @@ export abstract class Indoors {
   }
   /** Shows them the way somewhere, with the line on the maps. Null: nobody shows that. */
   lead: ((goal: Goal) => void) | null = null;
+  /** Sets their waypoint: a pin on both maps, without a line. */
+  mark: ((goal: Goal | null) => void) | null = null;
   /** What they pay for the car they sit in, as it is now. Null: nobody asks for one. */
   get wish(): number | null {
     const car = carOf(this.hero);

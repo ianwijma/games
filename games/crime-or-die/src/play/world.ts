@@ -16,7 +16,7 @@ import {
   turnTo,
 } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Inside, Person } from "../shops/inside";
@@ -26,12 +26,13 @@ import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, LEAPS } from "./afloat";
+import { ashore, boxOfRound, LEAPS } from "./afloat";
 import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
 import { isTank } from "./army";
 import { CHAINS, type Gain } from "./combo";
 import type { Company } from "./company";
 import type { Concourse } from "./concourse";
+import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, feltOf, swayAt } from "./drink";
 import { Fight } from "./fight";
@@ -58,6 +59,7 @@ import type { End, Past } from "./lives";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Kerb, type Panel, type ParkedLook, pushOut } from "./nearby";
+import type { RaceAsk, RaceSight } from "./races";
 import { HELMET, type Safety, safetyOf } from "./safety";
 import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
@@ -84,7 +86,7 @@ import {
 } from "./town";
 import { isStanding, trainAt } from "./tracks";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
-import { BOOST, gripOf, Tank } from "./tuning";
+import { BOOST, gripOf, Tank, WILD } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
 import { HELM, isShip, lookoutOf, SHIP, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
@@ -114,13 +116,15 @@ export interface Wish extends Steering {
   off?: boolean;
 }
 
-const [WALK, RUN, SWIM] = [4, 7, 1.7];
+const [WALK, RUN, SWIM, CRAWL] = [4, 7, 1.7, 3.2];
 /** A thumb stick pushed all the way runs. A key is always all the way, so there it takes Shift. */
 const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
 export const JUMP = 4;
 /** Faster than this nobody gets into a car, in the traffic or beside a friend. */
 const SLOW = 5;
+/** Metres per second between two boats, and nobody jumps from the one to the other. */
+const HOPS = 5;
 /** What a car loses every second of what the nitro gave it, once that is gone. */
 const FADES = 5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
@@ -803,6 +807,30 @@ export class World extends Indoors implements Guest {
   get job(): JobSight | null {
     return this.town.jobOf(this);
   }
+  // --- A boat race: see `races.ts` ---
+
+  get race(): RaceSight | null {
+    return this.town.raceOf(this);
+  }
+  /** Whether they lie in the ring where one begins, with a boat that may take part. */
+  get canRace(): boolean {
+    return this.town.races.inRing(this) !== null;
+  }
+  asksRace(what: RaceAsk): boolean {
+    return this.town.asksRace(this, what);
+  }
+  /** What the key for it does: begin or join one, or not wait for the rest. False: there is none here. */
+  enters(): boolean {
+    const { race } = this;
+    if (race?.mine) return race.phase === "asks" && this.asksRace("go");
+    return this.canRace && this.asksRace("race");
+  }
+  /** What they have to pass next, while they race. */
+  get nextMark(): Mark | null {
+    const { race } = this;
+    if (!race?.mine || race.end || race.phase === "over") return null;
+    return this.town.races.course?.marks[race.next] ?? null;
+  }
   /** They carry a sack. */
   get hauls(): boolean {
     const { hero } = this;
@@ -1033,6 +1061,16 @@ export class World extends Indoors implements Guest {
     this.send({ ...this.town.ground.pavement(x, y), h: 0, z: 0 });
     return true;
   }
+  /** On that very spot, also in the water. Only in a building there is no room: then it is the pavement before it. */
+  visitSpot(x: number, y: number): boolean {
+    for (const h of this.flow.finder.housesIn(x, y, x, y)) {
+      const [dx, dy] = [x - h.x, y - h.y];
+      const [a, b] = [Math.abs(dx * h.ux + dy * h.uy), Math.abs(dy * h.ux - dx * h.uy)];
+      if (a < h.width / 2 + 0.6 && b < h.depth / 2 + 0.6) return this.visitPavement(x, y);
+    }
+    this.send({ x, y, h: 0, z: 0 });
+    return true;
+  }
   /** On the closest airport, beside the stand where a plane leaves or lands next. */
   airportSpot(): Before | null {
     const { x, y } = this.hero;
@@ -1108,6 +1146,28 @@ export class World extends Indoors implements Guest {
   boats(most = 4): ReturnType<Town["boatsNear"]> {
     return this.town.boatsNear(this.hero.x, this.hero.y, most);
   }
+  /** Where many boats lie together, the closest one first, with how many are left there. `n`: its number in the town. */
+  get marinas(): { n: number; name: string; x: number; y: number; left: number; far: number }[] {
+    const { hero, town } = this;
+    const { taken } = town.stands;
+    return town.marinas
+      .map(({ name, x, y, boats }, n) => {
+        const left = boats.reduce((sum, k) => sum + (taken.has(k.key) ? 0 : 1), 0);
+        return { n, name, x, y, left, far: Math.hypot(x - hero.x, y - hero.y) };
+      })
+      .filter((m) => m.left > 0)
+      .sort((p, q) => p.far - q.far);
+  }
+  /** Beside the closest boat of one of those. */
+  marinaAt(n: number): { x: number; y: number } | null {
+    const one = this.town.marinas[n];
+    return one ? this.town.berthAt(one, this.hero.x, this.hero.y) : null;
+  }
+  visitMarina(n: number): boolean {
+    const at = this.marinaAt(n);
+    if (at) this.send({ x: at.x, y: at.y });
+    return at !== null;
+  }
   boatAt(key: string): { x: number; y: number } | null {
     const k = this.town.stands.moored.find((o) => o.key === key);
     return k ? this.town.berth(k) : null;
@@ -1174,6 +1234,8 @@ export class World extends Indoors implements Guest {
     if (this.machines.run) return this.machines.holds ? "Let go" : null;
     if (!car) return null;
     const { name } = car.vehicle;
+    // With the cheat everything has it. What the machine itself does still happens too.
+    if (this.wild) return "Nitro";
     if (name === "fire-engine") return "Water";
     const { nitro } = this;
     if (nitro) return nitro.burns || nitro.wait === 0 ? "Nitro" : `Nitro in ${nitro.wait}`;
@@ -1303,6 +1365,10 @@ export class World extends Indoors implements Guest {
     for (const r of town.tractors(x, y)) {
       try_(boxOfTractor(r), TRACTOR.label, () => town.offField(r));
     }
+    for (const r of h > -APART || this.hero.swims ? town.floaters(x, y) : []) {
+      const { label } = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
+      try_(boxOfRound(r), label, () => town.offRound(r), false, false, LEAPS);
+    }
     for (const r of town.haulers(x, y)) {
       if (Math.abs(r.h - h) > APART) continue;
       const label = vehicleOf(r.vehicle).label;
@@ -1340,6 +1406,7 @@ export class World extends Indoors implements Guest {
   use(): boolean {
     if (this.held) return false;
     if (this.getUpFromTable() || this.usesWaterDoor() || this.climbAboard()) return true;
+    if (this.jumpsOver()) return true;
     if (this.leave() || this.pickUp()) return true;
     // Down again goes with another key.
     if ((this.job?.can !== "put" && this.handles()) || this.openGate()) return true;
@@ -1529,6 +1596,7 @@ export class World extends Indoors implements Guest {
   /** One step of `STEP` seconds for them and for the town. */
   step(wish: Wish) {
     this.town.begin();
+    this.crosses();
     this.move(wish);
     this.town.step();
   }
@@ -1687,6 +1755,49 @@ export class World extends Indoors implements Guest {
     if (car ? !isBoat(car) || isShip(car) : !hero.swims) return null;
     return town.ships.ladder(hero.x, hero.y);
   }
+  /** The boat right beside the one they sit in, when they could jump over to its wheel. */
+  alongside(): { label: string; get: () => Loose } | null {
+    const { hero, town } = this;
+    const own = carOf(hero);
+    if (!own || !isBoat(own) || isShip(own) || this.held || this.away) return null;
+    const near = (b: Box): boolean => {
+      // As fast as theirs, or nobody lands on it. And its side within reach of one of five spots of theirs.
+      if (Math.hypot(b.vx - own.vx, b.vy - own.vy) > HOPS) return false;
+      const [c, s] = [Math.cos(own.dir), Math.sin(own.dir)];
+      return [-0.4, -0.2, 0, 0.2, 0.4].some((k) => {
+        const a = k * own.long;
+        return inBox(b, own.x + c * a, own.y + s * a, own.wide / 2 + LEAPS);
+      });
+    };
+    for (const c of this.loose) {
+      if (c === own || !isBoat(c) || isShip(c) || c.damage >= 100 || town.isHeld(c)) continue;
+      if (town.driverOf(c) || town.crewed(c) || !town.hasSeat(c) || !near(c)) continue;
+      return { label: c.vehicle.label, get: () => c };
+    }
+    for (const r of town.floaters(own.x, own.y)) {
+      if (!near(boxOfRound(r))) continue;
+      const { label } = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
+      return { label, get: () => town.offRound(r) };
+    }
+    return null;
+  }
+  /** Where they land in a moment. First they let go of their own boat, and that has to be known everywhere. */
+  private crossing: { get: () => Loose; in: number } | null = null;
+  jumpsOver(): boolean {
+    const to = this.alongside();
+    if (!to) return false;
+    this.crossing = { get: to.get, in: 3 };
+    Object.assign(this.hero, { car: null, rides: null, v: 0, z: 0, vz: 0, h: 0, swims: true });
+    return true;
+  }
+  private crosses() {
+    if (!this.crossing || --this.crossing.in > 0) return;
+    const { get } = this.crossing;
+    this.crossing = null;
+    if (carOf(this.hero) || this.hero.down > 0) return;
+    const car = get();
+    if (car.damage < 100 && !this.town.driverOf(car)) this.drives(car);
+  }
   /** Up that ladder. */
   climbAboard(): boolean {
     const at = this.ladder();
@@ -1842,7 +1953,8 @@ export class World extends Indoors implements Guest {
     // With something that heavy nobody runs.
     const { slow } = this.fight.arm;
     const pace = slow ? WALK * slow : runs(wish) ? RUN * quick : WALK;
-    const goal = push * (water ? SWIM : pace);
+    // In the water as on land: slowly by itself, and faster for who would run there (feedback 297).
+    const goal = push * (water ? (runs(wish) ? CRAWL : SWIM) : pace);
     hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
     if (push > 0) {
       const turn = turnTo(Math.atan2(hero.dy, hero.dx), Math.atan2(ay, ax));
@@ -2164,7 +2276,12 @@ export class World extends Indoors implements Guest {
     const { hero, town } = this;
     this.hardest = 0;
     const [vx, vy] = [car.vx, car.vy];
-    town.sails(car, car.damage >= 100 ? HANDS_OFF : wish);
+    // Nobody is off before the others: until the start their engine only holds them where they are.
+    const { race } = this;
+    const waits = race?.mine === true && race.phase === "counts" && race.time > 0;
+    const goes = waits ? { ...HANDS_OFF, hand: true } : wish;
+    const boost = waits ? null : this.burns(car, wish);
+    town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
     car.idle = 0;
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
     const ship = isShip(car) ? town.ships.of(car) : null;
@@ -2199,10 +2316,10 @@ export class World extends Indoors implements Guest {
     const grip = under.grip * town.grip * gripOf(tune);
     const drag = under.drag * (rough ? 0.4 : 1);
     const from = { x: car.x, y: car.y };
-    const boost = this.burns(car, wish) ? BOOST : null;
+    const boost = this.burns(car, wish);
     const drives = () => {
       drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help, boost);
-      if (!boost && tune.nitro > 0) this.fades(car);
+      if (!boost && (this.wild || tune.nitro > 0)) this.fades(car);
     };
     this.hardest = 0;
     if (hasHeft(car)) {
@@ -2232,6 +2349,14 @@ export class World extends Indoors implements Guest {
     if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
   }
 
+  /** Turns the lamps of what they drive off, or on again (feedback 311). In the dark the police see it less far then. */
+  dims(): boolean {
+    const { car } = this.hero;
+    if (!car || car.damage >= 100) return false;
+    car.dim = !car.dim;
+    return true;
+  }
+
   // --- Nitro: see `tuning.ts` ---
 
   /** The tanks of the cars of the team, as this page knows them: whoever sits at the wheel lets go. */
@@ -2243,9 +2368,12 @@ export class World extends Indoors implements Guest {
     this.tanks.set(from, own);
     return own;
   }
+  /** Everything they drive or sail has nitro that never runs out, for as long as they hold the button (feedback 315). A cheat. */
+  wild = false;
   /** How full that of the car they drive is, from 0 to 1, whether it burns, and seconds to wait. Null: it has none. */
   get nitro(): { full: number; burns: boolean; wait: number } | null {
     const { car } = this.hero;
+    if (this.wild && car) return { full: 1, burns: this.lit === car, wait: 0 };
     const tune = car && this.town.tuneOf(car);
     if (!car || !tune || tune.nitro === 0) return null;
     const tank = this.tankOf(car);
@@ -2255,20 +2383,26 @@ export class World extends Indoors implements Guest {
   boosts(): boolean {
     const { car } = this.hero;
     if (!car || car.damage >= 100 || car.flat) return false;
+    if (this.wild) return true;
     return this.tankOf(car).burst(this.town.tuneOf(car));
   }
-  /** Whether it burns in this step. Whoever brakes stops it. */
-  private burns(car: Loose, wish: Wish): boolean {
-    const tank = this.tanks.get(car.from);
-    if (!tank || tank.left <= 0) return false;
-    if (wish.brake > 0 || wish.hand || car.damage >= 100 || car.back) {
-      tank.stop();
-      return false;
+  /** What it does in this step. Null: it does not burn. Whoever brakes stops it. */
+  private burns(car: Loose, wish: Wish): typeof BOOST | typeof WILD | null {
+    const stops = wish.brake > 0 || wish.hand || car.damage >= 100 || car.back;
+    if (this.wild) {
+      if (stops || wish.special !== true) return null;
+    } else {
+      const tank = this.tanks.get(car.from);
+      if (!tank || tank.left <= 0) return null;
+      if (stops) {
+        tank.stop();
+        return null;
+      }
     }
     this.shake = Math.max(this.shake, 0.05);
     this.lit = car;
     car.burst = true;
-    return true;
+    return this.wild ? WILD : BOOST;
   }
   /** What it gave them wears off again, down to what the car can do by itself. */
   private fades(car: Loose) {
@@ -2336,12 +2470,13 @@ export class World extends Indoors implements Guest {
   private holdOn(car: Loose, vx: number, vy: number) {
     const { hero, hardest } = this;
     if (hero.car !== car || isTank(car)) return;
-    const bike = car.vehicle.family === "bike";
+    const wheels = car.vehicle.family === "bike";
+    const bike = wheels || isSki(car.vehicle);
     const slip = Math.abs(vy * Math.cos(car.dir) - vx * Math.sin(car.dir));
     const lost = Math.hypot(vx - car.vx, vy - car.vy);
     const chance = (hardest - (bike ? 9 : 12)) / (bike ? 14 : 16);
     const dice = Math.abs(Math.sin(this.town.now * 77.7 + car.dice * 40));
-    if (chance <= dice * 0.9 && !(bike && slip > SLIP)) return;
+    if (chance <= dice * 0.9 && !(wheels && slip > SLIP)) return;
     const v = Math.hypot(vx, vy);
     if (v < 3) return;
     if (this.belted) {

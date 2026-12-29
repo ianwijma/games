@@ -1,7 +1,6 @@
 /** A container ship, as `play/vessel.ts` has its plan: somebody can walk between all of this. */
 import { BOX_PAINT, type Rgb } from "../drive/vehicles";
 import { BOX, HELM, HOUSE, halfAt, LADDER, RAILS, SHIP, stacksOf } from "../play/vessel";
-import { hull } from "./boats";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [DECK, HATCH, RAIL, PAPER, GLASS, DARK]: Colour[] = [
@@ -31,7 +30,18 @@ export interface ShipDress {
 export function drawShip(o: Solids, { colour, dice, plain = false, left }: ShipDress) {
   const c = colour as Colour;
   const z = SHIP.deck;
-  hull(o, SHIP.long, SHIP.wide, z, c);
+  // Exactly below its deck: where that is still wide a hull as of a small boat is narrow already (feedback 314).
+  const back = -SHIP.long / 2;
+  for (let a = back; a < SHIP.bow; a += 11.125) {
+    const to = Math.min(SHIP.bow, a + 11.125);
+    o.box([a, to], [-SHIP.wide / 2, SHIP.wide / 2], [0, z], c);
+  }
+  const step = (SHIP.long / 2 - SHIP.bow) / 14;
+  for (let k = 0; k < 14; k++) {
+    const a = SHIP.bow + k * step;
+    const half = halfAt(a);
+    o.box([a, a + step], [-half, half], [0, z], c);
+  }
   // The deck, a bit smaller than the hull, so its edge shows as a line of paint.
   for (let a = -52.4; a < SHIP.bow; a += 11.05) {
     o.box([a, Math.min(SHIP.bow, a + 11.05)], [-10.6, 10.6], [z, z + 0.03], DECK as Colour);

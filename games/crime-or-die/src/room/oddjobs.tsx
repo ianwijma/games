@@ -28,6 +28,7 @@ import { farText } from "../play/places";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";
 import "./oddjobs.css";
+import { type JobCall, NextPlace } from "./jobcall";
 import type { RoomPage } from "./page";
 import { quotaOf, type Run } from "./run";
 import { dollars } from "./today";
@@ -134,10 +135,12 @@ interface Deck {
 export function OddJobs({
   page,
   lead,
+  call,
   ...deck
-}: Deck & { page: RoomPage | null; lead: (goal: Goal) => void }) {
+}: Deck & { page: RoomPage | null; lead: (goal: Goal) => void; call: JobCall }) {
   useBeat();
   const world = page?.world ?? null;
+  const says = toDo(deck.jobs, world?.job ?? null, deck.me, deck.name);
   const foot = (id: JobId) => {
     const who = world?.town.givers.find((g) => g.id === id);
     if (!world || !who) return null;
@@ -157,7 +160,25 @@ export function OddJobs({
       </>
     );
   };
-  return <Cards {...deck} begins={false} foot={foot} sight={world?.job ?? null} />;
+  return (
+    <>
+      {world && says && call.goes && (
+        // Another thing to do is another one, so its button starts again.
+        <NextPlace key={says.says} {...{ world, lead, read: call.read, ...says }} />
+      )}
+      <Cards {...deck} begins={false} foot={foot} sight={world?.job ?? null} />
+    </>
+  );
+}
+/** The job this one is in, and what there is to do in it now. Null: they are in none. */
+export function toDo(
+  { now }: JobBoard,
+  sight: JobSight | null,
+  me: PlayerId | null,
+  name: Names,
+): { title: string; says: string } | null {
+  if (now?.phase !== "on" || me === null || !now.crew.includes(me)) return null;
+  return { title: JOBS[now.id].name, says: lineOf(now, sight, name) };
 }
 
 /**

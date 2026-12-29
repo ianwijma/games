@@ -119,7 +119,7 @@ const PLAYED: &[u8] = include_bytes!("played.bin");
 const PLAYED_SIZES: &[u8] = include_bytes!("played-sizes.bin");
 
 impl Machine {
-    /// A new table that is already in balance: about 720 chips, and as many cards as there are tags for,
+    /// A new table that is already in balance: 720 chips or 500 with sizes, and as many cards as there are tags for,
     /// at most 3. The tags of the chips go to them one by one, and start again when there are too few.
     /// Half of the seeds give it mirrored, and after a few chips no two are alike.
     pub fn played(steps: Steps, kit: &Kit, seed: u32, chips: &[Chip], cards: &[u16]) -> Machine {
@@ -199,7 +199,7 @@ impl Machine {
                 _ => 0,
             };
             let which = if piece.kind == A_CHIP { piece.size } else { piece.kind - A_CARD };
-            pen.u8(place | (piece.kind != A_CHIP) as u8 * FLAT | falls as u8 * FALLS | (which & 7) << 4);
+            pen.u8(place | ((piece.kind != A_CHIP) as u8 * FLAT) | (falls as u8 * FALLS) | ((which & 7) << 4));
             pen.u16(piece.tag);
             pen.v3(v3(body.pos.x / self.size, body.pos.y, body.pos.z / self.size), FINE);
             pen.0.extend(&pack_turn(body.q).to_le_bytes()[..6]);
@@ -295,11 +295,12 @@ impl Machine {
     /// A tower that was on its way up when the table was saved goes on. The lowest one of it says how far it
     /// was. Without a lift it falls on the table, from above everything that lies there.
     fn rise_again(&mut self, on: &[usize]) {
-        let lowest = on.iter().map(|i| self.pose(*i).0.y).fold(f32::MAX, f32::min);
+        let half = |m: &Machine, i: usize| m.half_of(m.pieces[i].kind, m.pieces[i].size).map_or(0.0, |h| h.y);
+        let lowest = on.iter().map(|i| self.pose(*i).0.y - half(self, *i)).fold(f32::MAX, f32::min);
         if on.is_empty() {
             return;
         }
-        let left = CHIP_H + 0.001 - lowest;
+        let left = 0.001 - lowest;
         let Some(mut lift) = self.lift.take() else {
             for &i in on {
                 self.world.bodies[i].pos.y += left + 8.0;
@@ -312,7 +313,7 @@ impl Machine {
             let end = self.pose(i).0 + v3(0.0, left, 0.0);
             if self.pieces[i].kind == A_CHIP {
                 wide = wide.max((end.x - lift.at.x).hypot(end.z - lift.at.z) + self.chip_r(self.pieces[i].size));
-                high = high.max(end.y + CHIP_H);
+                high = high.max(end.y + half(self, i));
             } else {
                 top = self.half_of(self.pieces[i].kind, 0);
             }

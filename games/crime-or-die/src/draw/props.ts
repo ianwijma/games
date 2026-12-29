@@ -11,7 +11,14 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { type SpotName, THINGS, type ThingKind, ZONES, type ZoneName } from "../map/index";
+import {
+  type Mooring,
+  type SpotName,
+  THINGS,
+  type ThingKind,
+  ZONES,
+  type ZoneName,
+} from "../map/index";
 import { kindFor, type Look, lookOf } from "../traffic/folk";
 import { figure } from "./folk";
 import {
@@ -37,8 +44,10 @@ import { HARBOUR } from "./props-harbour";
 import { LANDMARKS } from "./props-landmarks";
 import { NATURE } from "./props-nature";
 import { PLACES } from "./props-places";
+import { QUAYS } from "./props-quays";
 import { ROOFS, SHOPS } from "./props-shops";
-import { type Colour, PATTERN } from "./solids";
+import { drawOffRound } from "./rounds";
+import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 
 const COATS: Colour[] = [
@@ -114,10 +123,22 @@ const oneOf = (names: readonly string[]) =>
   });
 
 /** A boat at a pier: the same one that `play/nearby.ts` says somebody can take. */
-const MOORED = standing((dice) => {
-  const vehicle = vehicleOf(mooredBy(again(dice, 5)));
-  return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
-});
+const MOORED: Prop = {
+  solids: (s, dice, rich) => {
+    const vehicle = vehicleOf(mooredBy(again(dice, 5)));
+    const colour = colourOf(vehicle, again(dice, 7));
+    drawVehicle(s, vehicle, { colour, dice, plain: !rich, moored: true });
+  },
+};
+
+/** One that follows from what is there: see `map/moorings.ts`. */
+export function drawMooring(s: Solids, { name, x, y, dx, dy, dice }: Mooring) {
+  const vehicle = vehicleOf(name);
+  // Those that others sail have a picture of their own.
+  if (drawOffRound(s.at(x, y, dx, dy), name, dice, 0, true)) return;
+  const colour = colourOf(vehicle, again(dice, 7));
+  drawVehicle(s.at(x, y, dx, dy), vehicle, { colour, dice, moored: true });
+}
 
 /** Somebody who stands on the pavement, as fits the zone. */
 export function standingIn(zone: ZoneName, dice: number): Look | null {
@@ -183,6 +204,7 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ...LANDMARKS,
   ...PLACES,
   ...NATURE,
+  ...QUAYS,
   lamp: LAMP,
   bench: BENCH,
   tree: STREET_TREE,

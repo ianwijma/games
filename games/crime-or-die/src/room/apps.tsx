@@ -17,6 +17,7 @@ import type { Buzz } from "./buzz";
 import type { Config } from "./config";
 import { type Action, type Gone, type Head, WAITS } from "./game";
 import { YourHits } from "./hitlist";
+import type { JobCall } from "./jobcall";
 import type { useUnread } from "./news";
 import { OddJobs, type Wants } from "./oddjobs";
 import { COLOURS, type RoomPage } from "./page";
@@ -188,6 +189,8 @@ export function roomApps(
   wants: Wants,
   /** What the app about the day has to say. */
   buzz: Pick<Buzz, "news" | "read">,
+  /** Where a job sends them next. */
+  call: JobCall,
   /** Null: no report can be sent now, so there is no app for it. */
   feedback: FeedbackApi | null,
 ): App[] {
@@ -215,10 +218,13 @@ export function roomApps(
       : []),
     {
       ...{ id: "jobs", name: "Odd Jobs", colour: "#ffd65c", icon: APP_ICONS.jobs },
-      // Somebody wants to do one, and waits for a friend.
-      news: jobs.now?.phase === "asks" && me !== null && !jobs.now.crew.includes(me) ? 1 : 0,
+      // Somebody wants to do one, and waits for a friend. Or theirs goes on somewhere else.
+      news:
+        call.rings || (jobs.now?.phase === "asks" && me !== null && !jobs.now.crew.includes(me))
+          ? 1
+          : 0,
       screen: (_close, _open, lead) => (
-        <OddJobs {...{ jobs, cards, run, me, here, name, wants, page, lead }} />
+        <OddJobs {...{ jobs, cards, run, me, here, name, wants, page, lead, call }} />
       ),
     },
     {
