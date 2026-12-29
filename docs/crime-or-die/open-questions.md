@@ -314,6 +314,11 @@ About [the army](army.md). Built like this so that it can be played.
   in every city, also in those that people have already, never on a beach, and the boat harbour close to a safehouse. You can take every
   boat there, also the police boat and the ferry. The race boats are only in the race harbour. Why: boats were hard to find, and a boat
   that you only see there gives you a reason to go.
+- 261 GAME: How does a [boat race](boats.md#boat-races-row-471) (row 471) go, and what does it pay? **Proposed:** from a ring at the race
+  harbour, two laps round eight buoys, against up to four boats of your own kind and every friend who joins within 15 seconds. The first
+  place pays 9% of what the day asks for, the third 2.5%, and every next race of that day 40% less. A lap against the clock pays for a
+  medal, once a day. The police do not mind. Why: a race takes two minutes, so it should pay as an errand does, and not become the only
+  thing people do.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

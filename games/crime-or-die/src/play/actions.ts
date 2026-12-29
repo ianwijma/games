@@ -25,7 +25,7 @@ export type Place = (typeof PLACES)[number];
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
   | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder")
-  | ("report" | "talk" | "belt" | "helmet" | "hatch");
+  | ("report" | "talk" | "belt" | "helmet" | "hatch" | "race");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -125,6 +125,23 @@ export function actionsOf(world: World): Action[] {
     const label = offers === "board" ? "Look at the jobs" : `Talk to ${offers.name}`;
     const says = { label, short: offers === "board" ? "Jobs" : "Talk", key: "use" } as const;
     all.push({ place: "machine", sign: "talk", ...says, act: () => world.talks() });
+  }
+  const { race } = world;
+  if (race?.mine) {
+    if (race.phase === "asks") {
+      const says = { label: "Start the race now", short: "Start now", key: "deal" } as const;
+      all.push({ place: "deal", sign: "race", ...says, act: () => world.asksRace("go") });
+    } else if (race.phase !== "over") {
+      const own = { label: "Give up the race", short: "Give up", rare: true };
+      all.push({ place: "deal", sign: "race", ...own, act: () => world.asksRace("stop") });
+    }
+  } else if (world.canRace) {
+    const joins = race?.phase === "asks";
+    const says = { label: joins ? "Join the race" : "Race around the buoys", short: "Race" };
+    const act = () => world.asksRace("race");
+    const alone = { label: "Against the clock", act: () => world.asksRace("clock") };
+    const more = joins ? {} : { more: [{ label: "Against other boats", act }, alone] };
+    all.push({ place: "deal", sign: "race", ...says, key: "deal", act, ...more });
   }
   const sale = world.sale();
   if (sale) {

@@ -21,6 +21,7 @@ import type { HoseLine } from "../play/hoses";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
+import type { RaceSight } from "../play/races";
 import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
 import { type BagMark, type Drop, FINDS, type Find } from "../play/supplies";
@@ -240,6 +241,8 @@ export type Report =
   | ["sit", shop: number, place: number, stool: number]
   | ["rise" | "cough"]
   | ["job", what: number, on: boolean]
+  /** What they want with a boat race, by its number in `RACE_ASKS`. */
+  | ["race", what: number]
   | ["gate", shop: number]
   | ["door", shop: number, room: number, kicked: boolean]
   | ["search", shop: number, room: number]
@@ -460,6 +463,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   rise: [],
   cough: [],
   job: [byte, flag],
+  race: [byte],
   gate: [(v) => num(v, 0xffffffff)],
   door: [(v) => num(v, 0xffffffff), handle, flag],
   search: [(v) => num(v, 0xffffffff), handle],
@@ -737,6 +741,8 @@ export interface Near {
   /** What they see of the job they are in, and the car that is locked because of it, or 0. */
   job: JobSight | null;
   locked: number;
+  /** What they see of the boat race they are in, or that a friend asks them for. */
+  race: RaceSight | null;
 }
 
 /** Half a decimetre is close enough for what goes as text. */
@@ -803,6 +809,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
   // Every game has another shape, and only who plays has one: so as text.
   w.string(near.table ? JSON.stringify(near.table) : "");
   w.string(near.job ? JSON.stringify(near.job, short) : "");
+  w.string(near.race ? JSON.stringify(near.race) : "");
   w.u16(near.locked);
   w.u8(near.barred.length);
   for (const shop of near.barred.slice(0, 255)) w.u32(shop);
@@ -1082,6 +1089,8 @@ export function readNear(text: string): Near {
   const table = played ? (JSON.parse(played) as TableView) : null;
   const busy = r.string();
   const job = busy ? (JSON.parse(busy) as JobSight) : null;
+  const races = r.string();
+  const race = races ? (JSON.parse(races) as RaceSight) : null;
   const locked = r.u16();
   const barred = Array.from({ length: r.u8() }, () => r.u32());
   const eyes = r.u8();
@@ -1214,7 +1223,7 @@ export function readNear(text: string): Near {
   const burning = { fires, jets, pools, hoses };
   const things = { bodies, walkers, cars, trailers, ...burning, cranes, missing, drops };
   const who = { ack, money: cash, health, armour, helped, asks, gear, ups, law, jails, table };
-  const own = { ...who, watched, barred, job, locked, car, along, load };
+  const own = { ...who, watched, barred, job, race, locked, car, along, load };
   return { ...own, x, y, ...things, ...road };
 }
 

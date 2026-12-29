@@ -29,6 +29,7 @@ import { useUnread } from "./news";
 import { KeepsDay, Night, NightLine } from "./night";
 import { JobLine, JobTalk, type Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
+import { RaceLine } from "./race";
 import { quotaOf } from "./run";
 import { dayNow, useNotices } from "./today";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
@@ -371,6 +372,7 @@ export function Board(props: Props) {
             {head && !night && (
               <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
             )}
+            {head && !night && <RaceLine page={page} name={nameOf} />}
             {head && !night && <HitLine page={page} />}
             <BuzzCard buzz={buzz} say={(on) => act({ type: "ready", on })} />
             {night && (

@@ -8,6 +8,7 @@ import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
 import { CHOP, DEN, HULL, PRICE, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
+import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
 import { bagName, farText } from "../play/places";
@@ -143,7 +144,7 @@ export function CityMap({
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
     const places = [...hospitalsOf(world), ...banksOn(world), ...densOn(world)];
-    const water = [...marinasOn(world), ...waterDoorsOn(world)];
+    const water = [...marinasOn(world), ...waterDoorsOn(world), ...startMark(world)];
     const fixed = [...buyersOn(world), ...water, ...places];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
@@ -169,7 +170,7 @@ export function CityMap({
       const friends = (world.friends as Other[]).map(pinOf);
       const ships = shipsOn(world).filter(inView);
       const own = [...ownOn(world), ...wantedOn(world), ...giverMarks(world), ...bagsOn(world)];
-      const tasks = [...hitMarks(world), ...jobMarks(world)];
+      const tasks = [...hitMarks(world), ...jobMarks(world), ...raceMarks(world)];
       pins = [...near, ...ships, ...shut, ...own, ...tasks, ...friends];
       const goal = pick.current ?? transit.goal ?? guide.goal;
       const flag: Pin[] = goal ? [{ ...whereIs(world, goal), colour: WAY, kind: "goal" }] : [];

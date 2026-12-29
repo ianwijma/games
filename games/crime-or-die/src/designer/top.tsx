@@ -7,6 +7,7 @@ import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
 import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
+import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
@@ -98,6 +99,7 @@ const Minimap = memo(function Minimap({
       marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
       marks.push(...lawMarks(world).filter(on), ...shutMarks(world));
       // Friends on top: one of them can be the goal.
+      marks.push(...startMark(world).filter(on), ...raceMarks(world));
       marks.push(...jobMarks(world), ...(world.friends as Other[]).map(markOf));
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
     };

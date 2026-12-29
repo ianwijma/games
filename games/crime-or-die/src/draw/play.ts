@@ -39,6 +39,7 @@ import { drawChopper, drawLasers, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { isBlack } from "./livery";
 import { drawParty } from "./party";
+import { drawRace } from "./races";
 import { stateIn } from "./room";
 import { drawOffRound } from "./rounds";
 import { drawShip, LAMPS } from "./ship";
@@ -505,6 +506,7 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   drawGivers(life, world, clock);
   drawWanted(life, world, clock);
   drawHits(life, world, clock);
+  drawRace(life, world, clock);
   const [ship, off] = world.job?.ship ?? [0, 0];
   const about = ship ? world.town.numbered(ship) : null;
   if (about) UNLOADED.set(about, off);

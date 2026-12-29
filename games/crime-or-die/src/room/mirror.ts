@@ -21,6 +21,7 @@ import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import { PATROL } from "../play/patrol";
+import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
 import type { Drop } from "../play/supplies";
@@ -473,6 +474,7 @@ export class Mirror extends Town {
     if (near.ack >= this.sat) this.table = me?.seat ? near.table : null;
     [this.eyes, this.shutFor] = [near.watched, near.barred];
     [this.job, this.locked] = [near.job, near.locked];
+    [this.race, this.raced] = [near.race, this.now];
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
     this.lines = near.hoses;
@@ -1536,6 +1538,24 @@ export class Mirror extends Town {
     if (this.job && what !== "work") {
       this.job = { ...this.job, carries: what === "take", can: "none" };
     }
+  }
+
+  // --- A boat race ---
+
+  private race: RaceSight | null = null;
+  /** When the owner's device said so. Its clock runs on here, so nobody sees it wait for the next message. */
+  private raced = 0;
+  override raceOf(): RaceSight | null {
+    const { race } = this;
+    if (!race) return null;
+    const passed = this.now - this.raced;
+    const runs = race.phase === "on" && !race.end;
+    const time = runs ? race.time + passed : race.phase === "on" ? race.time : race.time - passed;
+    return { ...race, time: Math.max(0, time) };
+  }
+  override asksRace(_by: Guest, what: RaceAsk): boolean {
+    this.send(["race", RACE_ASKS.indexOf(what)]);
+    return true;
   }
 
   /** The owner's device opens it, and says so to everybody. */

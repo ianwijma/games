@@ -119,6 +119,7 @@ import {
 } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
+import { type RaceAsk, type RaceSight, Races } from "./races";
 import { farmer, ridersOf, skipper } from "./riders";
 import { Sea } from "./sea";
 import { type Line, seatHit, seatOf } from "./seats";
@@ -514,6 +515,7 @@ export class Town {
   readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
+  readonly races = new Races(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -780,6 +782,17 @@ export class Town {
   /** They do something for it, or hold on to something for as long as `on`. */
   jobDoes(by: Guest, what: Does, on = true) {
     this.jobs.does(by, what, on);
+  }
+
+  // --- A boat race: see `races.ts` ---
+
+  /** What somebody sees of the one they are in, or that a friend asks them for. */
+  raceOf(by: Guest): RaceSight | null {
+    return this.races.sight(by);
+  }
+  /** They want to begin or join one, or to stop. False: not here, or not now. */
+  asksRace(by: Guest, what: RaceAsk): boolean {
+    return this.races.asks(by, what);
   }
 
   // --- In a warehouse ---
@@ -1572,12 +1585,14 @@ export class Town {
     this.holdups.step(STEP);
     this.burglaries.step(STEP);
     this.jobs.step();
+    this.races.step();
     for (const c of [...this.loose]) {
       // On a hook it hangs straight.
       if (this.isHeld(c)) c.heft = null;
       else if (this.police.has(c)) this.manned(c, this.police.unitOf(c)?.wish ?? HANDS_OFF);
       else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
       else if (this.jobs.has(c)) this.manned(c, this.jobs.wishOf(c));
+      else if (this.races.has(c)) this.manned(c, this.races.wishOf(c));
       else if (this.ships.has(c)) this.manned(c, this.ships.wishOf(c));
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
@@ -1587,7 +1602,8 @@ export class Town {
     for (const t of this.trailers) this.slide(t, 5);
     for (const c of [...this.loose]) {
       this.burn(c);
-      if (!this.police.has(c) && !this.drivers.has(c) && !this.jobs.has(c)) this.empties(c);
+      const has = this.police.has(c) || this.drivers.has(c) || this.jobs.has(c);
+      if (!has && !this.races.has(c)) this.empties(c);
       // Whoever plays feels it on their own page.
       if (Math.abs(c.h) > ON_STREET && !this.driverOf(c)) this.rammed(c);
     }
@@ -1606,7 +1622,8 @@ export class Town {
     if (isBoat(car)) {
       car.idle = 0;
       this.sails(car, wish);
-      if (this.police.has(car)) car.damage = damage + (car.damage - damage) * 0.25;
+      const knows = this.police.has(car) || this.races.has(car);
+      if (knows) car.damage = damage + (car.damage - damage) * 0.25;
       return;
     }
     const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);

@@ -84,6 +84,26 @@ They lie in the [race harbour](#the-three-harbours-row-468), and nowhere else. A
   prevents it.
 - **The last two have a pump** instead of a propeller. Without gas they hardly steer.
 
+## Boat races (row 471)
+
+They begin in the ring of light on the water at the [race harbour](#the-three-harbours-row-468), behind the black and white line. Sail
+into it with any boat up to 17 metres long, and press "Race" (R).
+
+| Race                  | How                                                                                                          | What it pays                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| **Against boats**     | Up to four boats of the game, of the same kind as yours. Two laps, or one with a slow boat                   | $450 for the first, $250 for the second and $130 for the third place |
+| **Against friends**   | Everybody in the room sees that you wait: 15 seconds to sail into the ring too. Boats of the game fill it up | The same, by place                                                   |
+| **Against the clock** | Hold the button and pick it. One lap alone                                                                   | $100 for bronze, $180 more for silver and $300 more for gold         |
+
+- **Those are the amounts of a first day alone.** They grow with what the day asks for. Every place that pays makes the next race of that
+  day pay 40% less, and every medal pays once a day for every kind of boat.
+- **Round the outside of every buoy.** Up to 14 metres inside of it still counts. An arrow before your bow points at the next one, and so
+  does the yellow pin on the small map.
+- **Nobody is off before the others:** until "Go!" your engine only holds you where you are.
+- **It is over for you** when you are out of your boat for 7 seconds, when it burns out, or when you give up: hold the button for that.
+- **Medals** go by the kind of boat: 44 seconds for gold with a tunnel boat, and two minutes with a Bobber.
+- **The police** do not mind a race. When they were after you already, they still are.
+
 ## Piers that break (row 469)
 
 Sail into a wooden pier, and it breaks: 3 by 3 metres at a time. What is fully loose from the land after that falls apart too, piece by
@@ -168,6 +188,8 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
   owner's device (`LiveCity`) and every page (`draw/view.ts`) both do that. `Built.later` says where the new part begins, and
   `isBuiltOver` which things of the old shore are gone. The plans to scale are in
   [research 54](research/54-harbours-with-many-boats.md), the pictures in `draw/props-quays.ts`.
+- `play/course.ts` is the lap: its marks, and when somebody is past one. `play/races.ts` runs a race, only on the owner's device, and
+  steers the boats of the game. Every page gets a `RaceSight` of its own. `draw/races.ts` and `room/race.tsx` show it.
 - `play/docks.ts` finds the piers where somebody buys boats, from the map alone. What they pay is in `play/dealers.ts`.
 - `draw/boats.ts` draws them, and `draw/racers.ts` those that race. Boats at the piers are drawn the same way, so nothing changes when
   somebody takes one.

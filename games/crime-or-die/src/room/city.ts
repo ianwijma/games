@@ -50,6 +50,7 @@ import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";
 import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Nearby } from "../play/nearby";
+import { RACE_ASKS } from "../play/races";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -525,7 +526,9 @@ export class LiveCity {
   }
   /** The same city without anything that happened in it, and everybody at the beginning. */
   private renew() {
+    const { best } = this.town.races;
     [this.flow, this.town] = this.build();
+    this.town.races.best = best;
     this.home = this.start();
     this.town.supplies.home = this.home;
     this.log.length = 0;
@@ -1035,6 +1038,11 @@ export class LiveCity {
       case "job": {
         const what = DOES[r[1]];
         if (what) town.jobDoes(v, what, r[2]);
+        return;
+      }
+      case "race": {
+        const what = RACE_ASKS[r[1]];
+        if (what) town.asksRace(v, what);
         return;
       }
       case "gate": {
@@ -1602,6 +1610,7 @@ export class LiveCity {
       watched: town.watched(v),
       barred: town.barred(v),
       job: town.jobOf(v),
+      race: town.raceOf(v),
       locked: town.jobs.locked,
     };
   }
