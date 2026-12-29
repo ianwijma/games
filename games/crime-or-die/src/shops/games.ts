@@ -518,6 +518,7 @@ const CASINOS: Variant[] = [
         ["highbar", "wall", [1, 1]],
         ["robotroulette", "island", [0, 1]],
         ["horserace", "island", [0, 1]],
+        ["pusher", "wall", [2, 4]],
         ["slot", "wall", 0.85],
         ["safe", "back", FEW],
       ],
@@ -583,6 +584,7 @@ const CASINOS: Variant[] = [
       },
       list: [
         ["plant", "corner", SOME],
+        ["pusher", "wall", [2, 4]],
         ["slot", "wall", 0.85],
         ["safe", "back", SOME],
       ],
@@ -663,6 +665,7 @@ const CASINOS: Variant[] = [
         ["moneywheel", "corner", [1, 1]],
         ["velvet", "corner", FEW],
         ["plant", "wall", SOME],
+        ["pusher", "wall", [2, 5]],
         ["slot", "wall", 0.8],
         ["safe", "back", SOME],
       ],

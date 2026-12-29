@@ -8,8 +8,7 @@
 :is(.cod-claw, .cod-pusher) .cod-casino-says[data-won] {
   font-size: 17px;
 }
-.cod-clawbox,
-.cod-tray {
+.cod-clawbox {
   display: block;
   width: 100%;
   max-height: 38vh;
@@ -24,63 +23,55 @@
   /* Open they reach further out. */
   translate: 0 calc(var(--open, 1) * -2px + 3px);
 }
-.cod-tray {
+/* --- The coin pusher: a street full of coins, drawn with the graphics card --- */
+.cod-street {
+  position: relative;
+  height: min(45vh, 480px);
+  overflow: hidden;
   border-radius: 8px;
-  background: #0c0713;
-}
-/* From one piece of news to the next one. */
-.cod-lies {
-  transition: transform 0.12s linear;
-}
-@keyframes cod-falls {
-  to {
-    opacity: 0;
-    translate: 0 14px;
-  }
-}
-.cod-falls {
-  animation: cod-falls var(--lasts) ease-in both;
-}
-.cod-casino .cod-lanes {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  min-width: 0;
-}
-.cod-designer .cod-play .cod-casino .cod-lanes button {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 52px;
-  padding: 0;
-  border-color: #ffe6a8;
-  color: #2a1c04;
-  background: #f0b13c;
+  background: #120c1e;
   touch-action: manipulation;
+  user-select: none;
+  cursor: pointer;
 }
-.cod-designer .cod-play .cod-casino .cod-lanes button:disabled {
-  border-color: var(--edge);
-  color: #c4b8d4;
-  background: #352a4a;
+.cod-street canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
-.cod-lanes svg {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* What the colours of the chips are worth. */
+.cod-chipkey {
+  display: flex;
+  justify-content: space-between;
+  color: #f3ecf7;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
-.cod-designer .cod-play .cod-casino .cod-lanes kbd {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: none;
-  font-size: 14px;
+.cod-chipkey i {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #f3ecf7;
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+/* A finger stays on it, and that must not select the words. */
+.cod-pusher .cod-casino-go {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.cod-designer .cod-play .cod-casino .cod-pusher .cod-casino-go[data-held] {
+  background: #ffe08a;
+}
+@media (min-aspect-ratio: 1 / 1) {
+  /* Beside the city there is room to the top. */
+  .cod-street {
+    height: min(60vh, 660px);
+  }
 }
 /* --- A road, a hammer and a light gun --- */
 .cod-cabinet {
@@ -247,15 +238,37 @@
   .cod-cabinet-screen {
     height: 46vh;
   }
-  .cod-claw,
-  .cod-pusher {
+  .cod-claw {
     gap: 5px;
   }
-  .cod-clawbox,
-  .cod-tray {
+  .cod-clawbox {
     max-height: 46vh;
   }
-  .cod-designer .cod-play .cod-casino .cod-lanes button {
-    min-height: 44px;
+  /* The street stands beside its button, so it can be as high as the screen. */
+  .cod-pusher {
+    grid-template-rows: 1fr auto;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .cod-street {
+    grid-row: 1 / 3;
+    height: calc(100vh - 100px);
+  }
+  .cod-pusher .cod-casino-says {
+    align-self: center;
+  }
+  /* One under the other. */
+  .cod-chipkey {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 4px 10px;
+    justify-content: start;
+    text-align: left;
+  }
+  .cod-designer .cod-play .cod-casino .cod-pusher .cod-casino-go {
+    min-height: 64px;
+    padding: 4px 10px;
+    line-height: 1.15;
+    white-space: normal;
   }
 }

@@ -11,7 +11,7 @@ import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Claw } from "./claw";
 import { Key, usePad } from "./ownkeys";
 import { Poker } from "./poker";
-import { Pusher } from "./pusher";
+import { Pusher } from "./pusher/Pusher";
 import { Slots } from "./slots";
 import "./casino.css";
 import "./arcade.css";
@@ -59,6 +59,11 @@ export function Casino(props: CasinoProps) {
         {table?.game === "slots" && (
           <p>
             In the safe <b>{dollars(table.safe)}</b>
+          </p>
+        )}
+        {table?.game === "pusher" && table.machine === "chips" && (
+          <p>
+            Jackpot <b>{dollars(table.pot)}</b>
           </p>
         )}
       </header>

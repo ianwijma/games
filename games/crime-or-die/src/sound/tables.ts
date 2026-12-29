@@ -50,10 +50,8 @@ export function heardOf(t: TableView): Heard {
     const thing = t.got === null ? 0 : prizeOf(t.got).pays;
     return { ...none, chips: t.price, won: t.paid + thing, bet: t.price };
   }
-  if (t.game === "pusher") {
-    const thing = t.got === null ? 0 : prizeOf(t.got).pays;
-    return { ...none, chips: t.price, won: t.won + thing, bet: t.price };
-  }
+  // Its coins make their own sound, where they fall: see `designer/pusher/play.ts`.
+  if (t.game === "pusher") return none;
   const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
   const rolls = t.phase !== "bet";
   return { ...none, chips, rolls, won: t.phase === "paid" ? t.won : 0, bet: t.decided };
@@ -96,13 +94,7 @@ export class Tables {
     const say = (name: SoundName, after = 0, how: Hear = {}) =>
       this.due.push({ at: at + after, name, how });
     const fresh = now.round !== was.round;
-    if (game === "pusher") {
-      // Coins fall at any moment, also between two of theirs.
-      if (fresh) say("chip");
-      const more = now.won - was.won;
-      if (more > 0) say(more >= now.bet * REAL ? "win" : "coin");
-      return;
-    }
+    if (game === "pusher") return;
     if (game === "slots") {
       if (!fresh) return;
       say("chip");

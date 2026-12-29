@@ -927,7 +927,7 @@ export function Play({
           {...seen.plays}
           {...{ covers, cash: seen.score, handle: casino, mates: view.others }}
           keys={!fingers && !brand}
-          bet={(what, much) => world?.bet(what, much)}
+          bet={(what, much) => world?.bet(what, much) ?? false}
           leave={() => world?.getUpFromTable()}
         />
       )}

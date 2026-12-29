@@ -11,7 +11,7 @@ import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
 import { prizeOf } from "../casino/prizes";
-import { Pusher } from "../casino/pusher";
+import { Pusher, WORTH } from "../casino/pusher";
 import { dealersOf, type GameName, type Place, placesOf } from "../casino/seats";
 import { Slots } from "../casino/slots";
 import type { Game, TableView } from "../casino/table";
@@ -34,7 +34,13 @@ function clawOf({ kind }: Unit, { thing }: Placed) {
 }
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
-  pusher: (_, rng) => new Pusher(rng),
+  pusher: (house, rng, shop) => {
+    const big = DARK.includes(shop.kind.id) ? "darkfull" : "full";
+    if (levelOf(shop) === null) {
+      return new Pusher({ machine: "coins", price: WORTH, big, house: null }, rng);
+    }
+    return new Pusher({ machine: "chips", price: house.push, big, house }, rng);
+  },
   cabinet: (_, rng, { kind }, { thing }) => {
     const what =
       thing === "hammer" ? "hammer" : /^(?:lightgun|gunbooth)$/.test(thing) ? "cans" : "lanes";
@@ -151,7 +157,7 @@ export class Casinos {
     this.stand(by);
     const house = this.houseOf(shop, level);
     const game = this.gameOf({ unit, place }, shop, house);
-    game.sit(stool);
+    game.sit(stool, nameOf(by));
     this.seated.set(by, { unit, place, stool, shop, house, game, sum: 0, sold: false, x, y });
     return true;
   }

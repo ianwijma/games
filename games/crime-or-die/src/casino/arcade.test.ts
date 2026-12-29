@@ -1,4 +1,4 @@
-/** The machines of an arcade: the claw, the coin pusher, what is in them, and whether somebody can get to them. */
+/** The machines of an arcade: the claw, what is in them, and whether somebody can get to them. */
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder, makeCity, Rng } from "../map/index";
 import { roomOf } from "../shops/floors";
@@ -9,7 +9,6 @@ import { unitsOf } from "../shops/units";
 import { ACROSS, AWAY, CLAWS, Claw, type ClawView, holdsAt, LIFTS, PLAY } from "./claw";
 import { levelAt, levelOf } from "./house";
 import { BAGS, type BagName, drawPrize, PRIZES, prizeOf } from "./prizes";
-import { DEEP, LANES, Pusher, packed, plateAt, unpacked, WIDE, WORTH } from "./pusher";
 import { placesOf } from "./seats";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -142,80 +141,16 @@ describe("what falls out", () => {
     expect(shady("bright")).toBeLessThan(0.08);
     expect(shady("bright")).toBeGreaterThan(0.01);
     expect(shady("shady")).toBeGreaterThan(0.35);
-    // And one thing in every machine goes off.
-    const bangs = (bag: object) => Object.keys(bag).filter((id) => /^(grenades|teddy)$/.test(id));
-    for (const bag of Object.values(BAGS)) expect(bangs(bag).length).toBeGreaterThan(0);
+    // And one thing in every machine goes off, or shoots.
+    const bad = (bag: object) =>
+      Object.keys(bag).filter((id) => /^(grenades|teddy|pistol)$/.test(id));
+    for (const bag of Object.values(BAGS)) expect(bad(bag).length).toBeGreaterThan(0);
   });
-  test("a bear that ticks is only in the machines with a claw", () => {
+  test("a bear that ticks is in a claw machine, and behind all the lamps of a dark coin pusher", () => {
     expect(BAGS.bright).toHaveProperty("teddy");
     expect(BAGS.shady).toHaveProperty("teddy");
-    expect(BAGS.coins).not.toHaveProperty("teddy");
-  });
-});
-
-describe("a coin pusher", () => {
-  /** So many coins, one at a time. What came back, and what else fell out. */
-  function plays(seed: number, coins: number) {
-    const p = new Pusher(new Rng(4, seed, 3));
-    p.sit(0);
-    const dice = new Rng(8, seed, 1);
-    let [back, worth, most] = [0, 0, 0];
-    for (let n = 0; n < coins; ) {
-      if (p.ask(0, dice.int(LANES), WORTH, RICH) > 0) n++;
-      for (const { much, prize } of p.step(0.05)) {
-        back += much;
-        if (prize !== undefined) worth += prizeOf(prize).pays;
-      }
-      most = Math.max(most, unpacked(p.view(0).pieces).filter(Boolean).length);
-    }
-    return { p, back: back / (coins * WORTH), worth: worth / (coins * WORTH), most };
-  }
-  test("gives back less than goes in, but not much less", () => {
-    const all = [1, 2, 3].map((seed) => plays(seed, 500));
-    const mean = (of: (r: (typeof all)[number]) => number) =>
-      all.reduce((s, r) => s + of(r), 0) / 3;
-    expect(mean((r) => r.back)).toBeGreaterThan(0.55);
-    expect(mean((r) => r.back)).toBeLessThan(0.85);
-    expect(mean((r) => r.back + r.worth)).toBeGreaterThan(0.72);
-    expect(mean((r) => r.back + r.worth)).toBeLessThan(1);
-    // Neither does it fill up, nor does it run empty.
-    for (const r of all) {
-      expect(r.most).toBeLessThan(100);
-      expect(unpacked(r.p.view(0).pieces).filter(Boolean).length).toBeGreaterThan(30);
-    }
-  });
-  test("nothing falls while nobody puts anything in, after a moment", () => {
-    const p = new Pusher(new Rng(4, 4, 4));
-    p.sit(0);
-    for (let t = 0; t < 30; t += 0.05) p.step(0.05);
-    for (let t = 0; t < 30; t += 0.05) expect(p.step(0.05)).toEqual([]);
-  });
-  test("asks for a coin, one after the other", () => {
-    const p = new Pusher(new Rng(4, 4, 4));
-    p.sit(0);
-    expect(p.ask(0, 0, WORTH, WORTH - 1)).toBe(0);
-    expect(p.ask(0, 0, 1, RICH)).toBe(0);
-    expect(p.ask(0, LANES, WORTH, RICH)).toBe(0);
-    expect(p.ask(0, 0, WORTH, RICH)).toBe(WORTH);
-    expect(p.ask(0, 0, WORTH, RICH)).toBe(0);
-    p.step(0.4);
-    expect(p.ask(0, 0, WORTH, RICH)).toBe(WORTH);
-    expect(p.view(0).round).toBe(2);
-  });
-  test("the plate goes out and back without a jump", () => {
-    for (let t = 0; t < 10; t += 0.02) {
-      expect(Math.abs(plateAt(t + 0.02) - plateAt(t))).toBeLessThan(0.06);
-    }
-  });
-  test("a page reads where everything lies", () => {
-    const all = [{ what: -1, x: 0, y: 3.2 }, null, { what: 9, x: WIDE, y: DEEP }];
-    const read = unpacked(packed(all));
-    expect(read[1]).toBeNull();
-    for (const k of [0, 2]) {
-      expect(read[k]?.what).toBe(all[k]?.what);
-      expect(read[k]?.x).toBeCloseTo(all[k]?.x ?? -1, 1);
-      expect(read[k]?.y).toBeCloseTo(all[k]?.y ?? -1, 1);
-    }
+    expect(BAGS.darkfull).toHaveProperty("teddy");
+    for (const bag of [BAGS.coins, BAGS.full]) expect(bag).not.toHaveProperty("teddy");
   });
 });
 
