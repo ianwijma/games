@@ -1,0 +1,140 @@
+/** The sea: waves that follow from the weather and the clock, shelter behind land, and the wakes that boats leave. */
+import { describe, expect, test, vi } from "vitest";
+import { afloat } from "../drive/boat";
+import { type Car, HANDS_OFF, parked, STEP } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, defaults, makeCity } from "../map/index";
+import { WEATHERS } from "../sky/weather";
+import { sail } from "./afloat";
+import { type Crest, fades, heightsOf, LASTS, Sea, Shelter, sizeOf } from "./sea";
+import type { Loose } from "./town";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+const city: City = makeCity(defaults());
+/** An island of a hundred metres square, and nothing else. */
+const ISLAND = {
+  islands: [{ shore: new Float32Array([0, 0, 100, 0, 100, 100, 0, 100]) }],
+} as unknown as City;
+const everywhere = () => true;
+const nobody = () => [];
+
+describe("the waves", () => {
+  test("a storm has high ones, fog hardly any, and they never jump when the weather changes", () => {
+    const size = (name: keyof typeof WEATHERS) => sizeOf(WEATHERS[name]);
+    expect(size("storm")).toBeGreaterThan(0.75);
+    expect(size("rain")).toBeGreaterThan(size("clear") * 1.3);
+    expect(size("fog")).toBeLessThan(size("clear"));
+    // From one weather into the next every wave only gets a bit higher or lower.
+    let last = heightsOf(0);
+    for (let s = 0; s <= 0.8; s += 0.005) {
+      const now = heightsOf(s);
+      for (const [n, high] of now.entries()) {
+        expect(Math.abs(high - (last[n] ?? 0))).toBeLessThan(0.006);
+        expect(high).toBeGreaterThanOrEqual(0);
+      }
+      last = now;
+    }
+  });
+
+  test("everybody has the same ones at the same moment, and they move", () => {
+    const at = { x: 900, y: 900, dir: 0, vx: 0, vy: 0, long: 7, wide: 2.4 };
+    const seas = [new Sea(ISLAND), new Sea(ISLAND)] as const;
+    for (const s of seas) {
+      s.blows(WEATHERS.storm);
+      for (let t = 100; t < 101; t += STEP) s.step(t, [], everywhere, nobody, everywhere);
+      s.step(101, [], everywhere, nobody, everywhere);
+    }
+    const [a, b] = seas.map((s) => s.round(at)(903, 901));
+    expect(a).toBe(b);
+    seas[0].step(102, [], everywhere, nobody, everywhere);
+    expect(Math.abs(seas[0].round(at)(903, 901) - (b ?? 0))).toBeGreaterThan(0.01);
+  });
+
+  test("land keeps them away: nearly none at the shore and in a river, all of them out at sea", () => {
+    const one = new Shelter(ISLAND);
+    expect(one.at(50, 50)).toBeCloseTo(0.08);
+    expect(one.at(-3, 50)).toBeLessThan(0.15);
+    expect(one.at(-40, 50)).toBeGreaterThan(0.4);
+    expect(one.at(-90, 50)).toBeCloseTo(1);
+    expect(one.at(-900, 50)).toBe(1);
+    // It never jumps from one spot to the next.
+    for (let x = -120; x < 0; x++) {
+      expect(Math.abs(one.at(x, 50) - one.at(x + 1, 50))).toBeLessThan(0.05);
+    }
+    const real = new Shelter(city);
+    const rivers = city.islands.flatMap((i) => i.waters.filter((w) => w.kind === "river"));
+    expect(rivers.length).toBeGreaterThan(0);
+  });
+});
+
+describe("a wake", () => {
+  /** A boat that goes east at this speed for so many seconds, past a spot. */
+  const passes = (name: string, v: number, seconds = 8) => {
+    const sea = new Sea(ISLAND);
+    const b: Car = Object.assign(parked(vehicleOf(name), 1000, 1000, 0), { vx: v });
+    let t = 50;
+    for (; t < 50 + seconds; t += STEP) {
+      b.x += b.vx * STEP;
+      sea.step(t, [b], everywhere, nobody, everywhere);
+    }
+    return { sea, b, t };
+  };
+  /** The highest it makes the water along a line across it, so many metres behind that boat. */
+  const highest = ({ sea, b }: ReturnType<typeof passes>, behind: number) => {
+    const at = { x: b.x - behind, y: 1000, dir: 0, vx: 0, vy: 0, long: 7, wide: 2.4 };
+    const water = sea.round(at);
+    let most = 0;
+    for (let y = 980; y < 1020; y += 0.2) most = Math.max(most, water(at.x, y));
+    return most;
+  };
+
+  test("lies behind a boat on both sides, gets lower, and is gone after a while", () => {
+    const own = passes("aquaholic", 10);
+    expect(highest(own, 15)).toBeGreaterThan(0.15);
+    expect(highest(own, 60)).toBeLessThan(highest(own, 15));
+    expect(highest(own, -15)).toBe(0);
+    const { sea, b } = own;
+    let { t } = own;
+    b.vx = 0;
+    for (const until = t + LASTS + 1; t < until; t += STEP) {
+      sea.step(t, [b], everywhere, nobody, everywhere);
+    }
+    expect(sea.crests).toHaveLength(0);
+    expect(fades(LASTS)).toBe(0);
+  });
+
+  test("a small boat makes a small one, and nobody holds on to what is gone", () => {
+    const [small, big] = ["bobber", "aquaholic"].map((name) => highest(passes(name, 10), 12));
+    expect(small).toBeLessThan((big ?? 0) * 0.6);
+    const { sea } = passes("splashback", 20, 40);
+    // Fifteen seconds of it, a metre and a half apart.
+    expect(sea.crests.length).toBeLessThan(230);
+    let [n, c] = [0, sea.crests.at(-1) ?? null] as [number, Crest | null];
+    for (; c; c = c.before) n++;
+    expect(n).toBeLessThanOrEqual(sea.crests.length + 1);
+  });
+
+  test("pushes a boat that crosses it, on a sea without any wind", () => {
+    const { sea, b, t } = passes("aquaholic", 11, 6);
+    const own = parked(vehicleOf("splashback"), b.x - 30, 985, Math.PI / 2) as Loose;
+    Object.assign(own, { vy: 14, float: afloat() });
+    const ground = { wet: () => true, out: () => ({ x: 0, y: 0 }) } as never;
+    const decks = { over: () => null } as never;
+    let [low, high] = [0, 0];
+    for (let k = 0; k < 150; k++) {
+      sea.step(t + k * STEP, [b, own], everywhere, nobody, everywhere);
+      sail(own, { ...HANDS_OFF, gas: 0.6 }, { ground, decks, sea, manned: true });
+      const z = own.float?.z ?? 0;
+      [low, high] = [Math.min(low, z), Math.max(high, z)];
+    }
+    expect(own.y).toBeGreaterThan(1010);
+    expect(high - low).toBeGreaterThan(0.12);
+  });
+
+  test("a clock that jumps, as after a save, begins with a clean sea", () => {
+    const { sea, b } = passes("splashback", 12);
+    expect(sea.crests.length).toBeGreaterThan(10);
+    sea.step(5000, [b], everywhere, nobody, everywhere);
+    expect(sea.crests.length).toBeLessThan(2);
+  });
+});

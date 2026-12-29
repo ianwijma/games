@@ -372,8 +372,15 @@ const signs = (f: Facts, s: Style): Record<string, Sign> => ({
   },
 });
 
-/** `prizes`: what can lie in it, as places in `PRIZES`, in the order of the kinds of the box. -1 is a paper bag. */
-export function clawLook(kind: ClawName, prizes: readonly number[]): Look {
+/**
+ * `prizes`: what can lie in it, as places in `PRIZES`, in the order of the kinds of the box. -1 is a paper bag. `pixel`: how big
+ * the pixels are now, 1 is usual. The stage asks for it at every `resize`.
+ */
+export function clawLook(
+  kind: ClawName,
+  prizes: readonly number[],
+  pixel: () => number = () => 1,
+): Look {
   const own = STYLES[kind];
   return {
     parts: (f) => [...hall(f), ...cabinet(f, own, kind === "evidence")],
@@ -405,6 +412,12 @@ export function clawLook(kind: ClawName, prizes: readonly number[]): Look {
         ];
       },
     },
-    pixels: { size: 2, steps: 22, line: INK },
+    pixels: {
+      get size() {
+        return 2 * pixel();
+      },
+      steps: 22,
+      line: INK,
+    },
   };
 }

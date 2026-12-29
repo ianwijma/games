@@ -12,7 +12,9 @@ import {
   useState,
 } from "react";
 import type { ClawView } from "../../casino/claw";
+import { detailOf } from "../../draw/detail";
 import { type CasinoProps, dollars } from "../casinoparts";
+import { useComfort } from "../comfort";
 import { doesNow, usePad, walkWord } from "../ownkeys";
 import { listenPad } from "../pads";
 import { PrizeArt, prizeText } from "../prizeart";
@@ -40,8 +42,10 @@ export function Claw({ table, cash, keys, bet, handle }: CasinoProps & { table: 
   const [hud, setHud] = useState(START);
   const box = useRef<HTMLDivElement>(null);
   const play = useRef<Play | null>(null);
-  const now = useRef({ table, bet });
-  now.current = { table, bet };
+  // The slider for the graphics counts here too, also while the claw is on its way.
+  const { pixel } = detailOf(useComfort().detail);
+  const now = useRef({ table, bet, pixel });
+  now.current = { table, bet, pixel };
 
   // Another seed is another box. How things lay in the old one is kept when it closes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: everything else is read when it is needed
@@ -54,7 +58,8 @@ export function Claw({ table, cash, keys, bet, handle }: CasinoProps & { table: 
     // A canvas of its own every time: one whose graphics card was given back stays empty.
     const canvas = document.createElement("canvas");
     place.append(canvas);
-    const size = () => play.current?.resize(place.clientWidth, place.clientHeight);
+    const size = () =>
+      play.current?.resize(place.clientWidth, place.clientHeight, now.current.pixel);
     const watch = new ResizeObserver(size);
     void loadEngine()
       .then((engine) => {
@@ -80,6 +85,10 @@ export function Claw({ table, cash, keys, bet, handle }: CasinoProps & { table: 
     };
   }, [seed]);
   useLayoutEffect(() => play.current?.hears(table), [table]);
+  useLayoutEffect(() => {
+    const { current: place } = box;
+    if (place) play.current?.resize(place.clientWidth, place.clientHeight, pixel);
+  }, [pixel]);
 
   /** What fell out is news for a moment, all of it together. */
   const [news, setNews] = useState(false);

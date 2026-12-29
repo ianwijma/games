@@ -3,7 +3,7 @@
  * 282). The way itself is on both maps. Also what leads somebody at all, for this app and for Transit: `useGuide`.
  */
 import { useEffect, useMemo, useState } from "react";
-import { type Goal, Guide, type News } from "../play/guide";
+import { type Goal, Guide, type News, Waypoint } from "../play/guide";
 import { farText, spotOf } from "../play/places";
 import { Transit } from "../play/transit";
 import type { World } from "../play/world";
@@ -35,6 +35,8 @@ export interface Going {
 export interface Leads {
   guide: Guide;
   transit: Transit;
+  /** Their own pin on the maps. Nothing leads there. */
+  waypoint: Waypoint;
   going: Going | null;
   /** Goes there with this app, and forgets where they went before. */
   go: (by: Going["by"], goal: Goal) => void;
@@ -50,10 +52,13 @@ export function useGuide(world: World | null): Leads | null {
     if (!world) return null;
     const guide = new Guide(world);
     const transit = new Transit(world, guide);
+    const waypoint = new Waypoint(world);
     return {
       guide,
       transit,
+      waypoint,
       go: (by: Going["by"], goal: Goal) => {
+        waypoint.set(null);
         // This stops the guide as well.
         transit.stop();
         if (by === "transit") transit.go(goal);
@@ -65,15 +70,17 @@ export function useGuide(world: World | null): Leads | null {
   const [going, setGoing] = useState<Going | null>(null);
   useEffect(() => {
     if (!own || !world) return;
-    const { guide, transit } = own;
+    const { guide, transit, waypoint } = own;
     let [until, last] = [0, guide.news];
     let by: Going["by"] = "navigate";
     world.lead = (goal) => own.go("navigate", goal);
+    world.mark = (goal) => waypoint.set(goal);
     const timer = setInterval(() => {
       const now = performance.now() / 1000;
       world.explore(HOUSES);
       guide.look(now);
       transit.look(now);
+      waypoint.look();
       const { goal } = guide;
       const news = transit.news ?? guide.news;
       if (news !== last) [until, last] = [now + SAYS, news];
@@ -90,7 +97,7 @@ export function useGuide(world: World | null): Leads | null {
     }, EVERY);
     return () => {
       clearInterval(timer);
-      world.lead = null;
+      [world.lead, world.mark] = [null, null];
     };
   }, [own, world]);
   return useMemo(() => own && { ...own, going }, [own, going]);

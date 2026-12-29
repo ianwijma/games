@@ -58,6 +58,9 @@ const drive = (
   loose,
 });
 
+const floats = (mass: number, top: number): Drive =>
+  drive(mass, 3.4, 0.45, 12, top, 1.7, 1.7, 1, 5, 4, 0.3, 1, 0);
+
 /** Every way of driving there is. A vehicle takes the one that fits it best. */
 export const DRIVES = {
   small: drive(1100, 2.5, 0.42, 10, 26, 22, 23, 0.3, 10, 20, 0.05, 7, 0),
@@ -89,14 +92,28 @@ export const DRIVES = {
   fire: drive(13000, 4.6, 0.52, 18.5, 24, 11, 12.5, 0.45, 4.3, 10, 0.19, 2.8, 0),
   bike: drive(230, 1.45, 0.5, 6.5, 38, 24, 25, 0.55, 17, 18, 0.03, 9, 0.15),
   scooter: drive(150, 1.35, 0.5, 5.5, 20, 18, 19, 0.6, 7, 13, 0.04, 8, 0),
+  /** On water: how heavy, and how fast. The rest of how a boat goes is in `boat.ts`. */
+  dinghy: floats(420, 13),
+  motorboat: floats(1800, 23),
+  cruiser: floats(5200, 17),
+  patrolboat: floats(2600, 24),
+  yacht: floats(5200, 6.5),
+  tug: floats(42000, 8),
+  trawler: floats(60000, 8.5),
+  ferry: floats(420000, 10),
+  barge: floats(900000, 6),
+  /** Boats that race (row 470): a bit slower than the real ones, or nobody can steer them between the piers. */
+  tunnel: floats(620, 37),
+  gofast: floats(4400, 31),
+  sprint: floats(600, 29),
+  jetski: floats(390, 26),
+  motoryacht: floats(28000, 14),
+  superyacht: floats(780000, 11),
   /**
-   * On water, for `paddle` in `play/afloat.ts`. There `steer` is how far it turns in a second, `bite` how many seconds that
-   * takes, and `gripRear` which part of going sideways the water takes off every second. The axles do nothing.
+   * A hundred metres long: it answers after seconds, and needs half a minute to stop. For `paddle` in `play/afloat.ts`. There
+   * `steer` is how far it turns in a second, `bite` how many seconds that takes, and `gripRear` which part of going sideways
+   * the water takes off every second. The axles do nothing.
    */
-  dinghy: drive(420, 2.4, 0.46, 8.5, 13, 2, 2, 1, 5, 3.6, 0.22, 1.5, 0),
-  motorboat: drive(1500, 3.4, 0.44, 12.5, 23, 1.7, 1.7, 1, 7.5, 4.6, 0.3, 1.15, 0),
-  cruiser: drive(4200, 3.8, 0.45, 16, 17, 1.4, 1.4, 1, 4.2, 3.2, 0.5, 0.8, 0),
-  /** A hundred metres long: it answers after seconds, and needs half a minute to stop. */
   boxship: drive(5200000, 60, 0.5, 200, 7.5, 0.5, 0.5, 1, 0.42, 0.3, 2.6, 0.075, 0),
 } satisfies Record<string, Drive>;
 
@@ -785,7 +802,11 @@ export const FLOATS: Vehicle[] = [
     "boat",
     [4.8, 1.9, 0.9],
     "dinghy",
-    { orange: 25, white: 25, mint: 20, grey: 15, yellow: 15 },
+    // No colour more often than one in five, or two of the same lie side by side all the time (feedback 298).
+    {
+      ...{ orange: 12, white: 14, mint: 12, grey: 9, yellow: 12, red: 10, blue: 10, teal: 9 },
+      ...{ green: 7, cream: 7, wine: 6 },
+    },
     4,
     "low",
   ),
@@ -795,7 +816,10 @@ export const FLOATS: Vehicle[] = [
     "boat",
     [7, 2.4, 1.3],
     "motorboat",
-    { white: 30, red: 20, navy: 20, teal: 15, amber: 15 },
+    {
+      ...{ white: 15, red: 13, navy: 12, teal: 10, amber: 10, sky: 9, black: 8, orange: 8 },
+      ...{ violet: 5, green: 5, cream: 5 },
+    },
     4,
     "mid",
   ),
@@ -805,7 +829,10 @@ export const FLOATS: Vehicle[] = [
     "boat",
     [8.4, 2.9, 2.6],
     "cruiser",
-    { white: 50, cream: 25, navy: 25 },
+    {
+      ...{ white: 19, navy: 15, cream: 11, wine: 11, teal: 11, sky: 10, green: 8, black: 8 },
+      ...{ red: 7 },
+    },
     2,
     "high",
   ),
@@ -828,12 +855,67 @@ export const SHIPS: Vehicle[] = [
     "Patrol boat",
     "boat",
     [7.8, 2.6, 2.2],
-    "motorboat",
+    "patrolboat",
     { white: 1, black: 1 },
     0,
     "mid",
   ),
+  // They sail their round, until somebody takes one: see `traffic/rounds.ts`. Their paint follows from their dice.
+  make("knot-guilty", "Knot Guilty", "boat", [10, 3.2, 3], "yacht", { white: 1 }, 0, "mid"),
+  make("pushover", "Pushover", "boat", [13, 5, 4.7], "tug", { navy: 1 }, 0, "high"),
+  make("reel-deal", "Reel Deal", "boat", [16, 5, 4.5], "trawler", { blue: 1 }, 0, "high"),
+  make("ferrywell", "Ferrywell", "boat", [34, 10, 7], "ferry", { white: 1 }, 0, "high"),
+  make("dead-weight", "Dead Weight", "boat", [38, 7.5, 4.5], "barge", { grey: 1 }, 0, "high"),
 ];
+const LOUD: Partial<Record<ColourName, number>> = {
+  ...{ red: 20, blue: 20, yellow: 20, teal: 15, orange: 15, violet: 10 },
+};
+/** Boats that race (row 470). They lie where the races are, and nowhere else. */
+export const RACERS: Vehicle[] = [
+  make("tunnel-vision", "Tunnel Vision", "boat", [5.6, 2.1, 1.2], "tunnel", LOUD, 0, "high"),
+  make(
+    "sea-ya",
+    "Sea Ya",
+    "boat",
+    [12, 2.5, 1.7],
+    "gofast",
+    { yellow: 25, red: 20, white: 20, black: 20, orange: 15 },
+    0,
+    "high",
+  ),
+  make("shallow-grave", "Shallow Grave", "boat", [4, 1.7, 1.6], "sprint", LOUD, 0, "mid"),
+  make("jet-lag", "Jet Lag", "boat", [3.3, 1.25, 1.1], "jetski", LOUD, 0, "low"),
+];
+/** The big ones of who is rich (feedback 300 and 301). They lie in the harbours of `map/quays.ts`. */
+export const YACHTS: Vehicle[] = [
+  make(
+    "liquid-asset",
+    "Liquid Asset",
+    "boat",
+    [17, 4.8, 4.8],
+    "motoryacht",
+    { white: 30, navy: 25, black: 20, silver: 15, wine: 10 },
+    0,
+    "high",
+  ),
+  make(
+    "tax-haven",
+    "Tax Haven",
+    "boat",
+    [58, 11, 14],
+    "superyacht",
+    { white: 45, navy: 30, black: 25 },
+    0,
+    "high",
+  ),
+];
+/** On this one you sit as on a motorbike, so you fall off it as easily. */
+export const isSki = ({ drive: how }: Pick<Vehicle, "drive">): boolean => how === "jetski";
+/** What somebody has in their hands who takes one that sails its round. The big one with containers is there already. */
+export const ON_ROUND: Readonly<Record<string, string>> = {
+  ...{ speedboat: "splashback", sailboat: "knot-guilty", tug: "pushover" },
+  ...{ trawler: "reel-deal", ferry: "ferrywell", barge: "dead-weight" },
+};
 export const isBoat = ({ vehicle }: { vehicle: Vehicle }): boolean => vehicle.family === "boat";
 /** Which one lies at a pier. */
 export const mooredBy = (roll: number): string =>
@@ -844,13 +926,20 @@ export function seatsIn(v: Vehicle): number {
   if (isCargo(v) || v.name === TRAMCAR) return 0;
   if (v.family === "bike") return 2;
   if (v.name === "bobber") return 3;
-  if (v.name === "aquaholic") return 6;
+  if (["aquaholic", "ferrywell", "liquid-asset", "tax-haven"].includes(v.name)) return 6;
+  if (v.drive === "tunnel") return 1;
+  if (v.drive === "sprint" || isSki(v)) return 2;
   // One at the wheel. The others walk about on deck.
   if (v.drive === "boxship") return 1;
   return v.drive === "tractor" || v.drive === "tracks" || v.name === "boxgrabber" ? 1 : 4;
 }
 
-const BY_NAME = new Map([...VEHICLES, ...CARGO, ...FLOATS, ...SHIPS].map((v) => [v.name, v]));
+/** Everything there is. Both sides of a room count in it, so new ones go at the end. */
+export const FLEET: readonly Vehicle[] = [
+  ...VEHICLES,
+  ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS],
+];
+const BY_NAME = new Map(FLEET.map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
   const v = BY_NAME.get(name);
   if (!v) throw new Error(`No vehicle called ${name}`);

@@ -136,6 +136,8 @@ You cannot steal one: they never get out of it.
 - When nobody of the police sees you for 1.5 seconds, a blue circle shows on both maps, round where they saw you last, and the
   lights at the top of the screen get dim and slow. While they see you those are a siren: all that are on have one colour, and
   change together between red and blue, twice in a second (row 334).
+- **Turn off your lamps** (feedback 311) with L, or the button on a phone that is there as soon as it gets dark. In the middle of the
+  night a patrol car sees you from 25 metres then, instead of 55. By day it makes no difference, and the helicopter does not care.
 - **Do they see you?** Below the lights it says "They see you" in red, or "Hidden" in blue with a crossed-out eye (row 425).
 - **Leave the circle** unseen and your heat is 0 at once (row 58).
 - **Or stay hidden** (row 423). "Hidden" fills up from the left, and when it is full they give up. Being seen for a moment

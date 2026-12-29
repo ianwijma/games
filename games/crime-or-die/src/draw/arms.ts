@@ -154,7 +154,7 @@ export function drawShots(life: Life, flow: Flow, world: World) {
   for (const { car, first, since, ...shot } of world.fight.traces) {
     const old = (world.now - since) / FLASH;
     if (old < 0 || old >= 1) continue;
-    const t = outOf(car, shot, shot.far);
+    const t = outOf(car, shot, shot.far, car && car === world.hero.rides ? 1 : 0);
     const [c, s] = [Math.cos(t.dir), Math.sin(t.dir)];
     const line = life.line(flow, t);
     const from = Math.min(t.far, MUZZLE);
@@ -357,7 +357,7 @@ export function drawAim(life: Life, flow: Flow, world: World) {
   if (fight.aims === null) return;
   const sight = fight.sight(fight.aims);
   const own = { x: hero.x, y: hero.y, h: hero.h, dir: fight.aims };
-  const { x, y, h, dir, far } = outOf(carOf(hero), own, sight.far);
+  const { x, y, h, dir, far } = outOf(carOf(hero), own, sight.far, hero.rides ? 1 : 0);
   const line = life.line(flow, { x, y, h, dir });
   const hot =
     sight.walker || sight.friend || sight.car || (sight.person !== undefined && !world.safe);

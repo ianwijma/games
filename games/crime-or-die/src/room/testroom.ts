@@ -6,7 +6,7 @@ import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import type { City, Settings } from "../map/index";
+import { type City, type Settings, withQuays } from "../map/index";
 import { type Wish, World } from "../play/world";
 import { besideHome, LiveCity, TICK } from "./city";
 import { Mirror, MirrorFlow } from "./mirror";
@@ -108,15 +108,18 @@ export class TestRoom {
   private readonly pending = new Map<string, TownEvent[]>();
   private ticks = 0;
 
+  /** With its harbours, as every page and the owner's device have it. */
+  private readonly city: City;
   constructor(
-    private readonly city: City,
+    raw: City,
     private readonly settings: Settings,
     players: number,
     /** Seconds from one device to the other. */
     private readonly late = 0.05,
     start = 100,
   ) {
-    this.pages = Array.from({ length: players }, (_, i) => new Page(`p${i}`, city));
+    this.city = withQuays(raw);
+    this.pages = Array.from({ length: players }, (_, i) => new Page(`p${i}`, this.city));
     this.live = this.begin(start);
   }
   private begin(start: number, saved?: SavedWorld): LiveCity {

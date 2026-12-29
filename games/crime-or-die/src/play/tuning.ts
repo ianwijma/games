@@ -33,6 +33,8 @@ export const burstOf = ({ nitro }: Tune): number => at(BURSTS, nitro);
 export const FILLS = 18;
 /** How much harder a car pulls in a burst, and how much faster it can go. */
 export const BOOST = { pull: 2.1, top: 1.28 } as const;
+/** The same with the cheat that gives everything nitro, also a container ship (feedback 315). */
+export const WILD = { pull: 5, top: 2.3 } as const;
 
 /** What a step does, in a few words. */
 export const saysOfPart = (part: Part, step: number): string => {

@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 259. Design draft: [README.md](README.md).
+The next new question is number 276. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -296,6 +296,37 @@ About [the army](army.md). Built like this so that it can be played.
 - 254 GAME: How does [a win](casino.md#what-you-see-and-hear) look in a casino and an arcade (feedback 288)? **Proposed:** three sizes: more
   than your bet, from three times your bet, and from ten times. Coins fly over the panel, and how much it is jumps out. Only your own bet
   back is no win. Why: a small win every few minutes should not look like the safe that you crack once in a hundred evenings.
+- 256 GAME: Which [boats](boats.md#which-boats-there-are) are there, and how different are they (feedback 289)? **Proposed:** the three at
+  the piers, and all that sail a round: a sailing boat, a tug, a fishing boat, a ferry and a barge. The heavier one is, the later it
+  answers and the more it pushes aside. You jump over to one from your own boat, or climb in out of the water. Nobody buys a ferry or a
+  barge, and a round has one less until you are far away. Why: they were there already, and nobody could have them.
+- 257 GAME: How rough does the [sea](boats.md#waves-and-wakes) get (row 467)? **Proposed:** by the weather: hardly any waves in fog, low
+  ones when it is clear, and in a storm a fast boat flies off them. Behind land, in rivers and in harbours it is nearly flat. A wake
+  pushes you too. No wave ever costs damage. Why: the way out over the sea should be another one in a storm, and never bad luck.
+- 258 GAME: Which boat breaks which [pier](boats.md#piers-that-break-row-469) (row 469), and what does it cost? **Proposed:** by weight and
+  speed: a Bobber only breaks a jetty, a Splashback everything when it goes fast, and a tug nearly everything. Every piece costs a bit of
+  speed and a dent, and pays $8. It is whole again the next day. A funfair pier never breaks. Why: heavy boats get something that only
+  they can do, and nobody loses a pier for good.
+- 259 GAME: How do the four [race boats](boats.md#boats-that-race-row-470) (row 470) differ? **Proposed:** the tunnel boat is the fastest,
+  and goes over backwards when it flies too long at full speed. The go-fast turns wide and wins in a storm. The jet sprint turns the
+  quickest, and off the jet ski you fall. Real ones are up to twice as fast. Why: each of them should be the best one somewhere, and at
+  real speed nobody can steer between the piers.
+- 260 GAME: Where are the three [harbours](boats.md#the-three-harbours-row-468) (row 468), and what is in them? **Proposed:** one of each
+  in every city, also in those that people have already, never on a beach, and the boat harbour close to a safehouse. You can take every
+  boat there, also the police boat and the ferry. The tunnel boat is only in the race harbour. Why: boats were hard to find, and a boat
+  that you only see there gives you a reason to go.
+- 261 GAME: How does a [boat race](boats.md#boat-races-row-471) (row 471) go, and what does it pay? **Proposed:** from a ring at the race
+  harbour, two laps round eight buoys, against up to four boats of your own kind and every friend who joins within 15 seconds. The first
+  place pays 9% of what the day asks for, the third 2.5%, and every next race of that day 40% less. A lap against the clock pays for a
+  medal, once a day. The police do not mind. Why: a race takes two minutes, so it should pay as an errand does, and not become the only
+  thing people do.
+- 262 GAME: What does a [bump between two boats](boats.md#who-is-on-a-boat) do (feedback 299 and 302)? **Proposed:** four times the damage
+  that two cars get from it, and both slide away for a second or two. From about 8 km/h half of the people on deck fall in the water, from
+  twice that all of them. They swim off, and nobody is hurt or pays for it. When you take the wheel, everybody jumps. Why: you asked for
+  more, and it should be funny and not a crime.
+- 269 GAME: How much do [lamps that are off](police.md#losing-them) help (feedback 311)? **Proposed:** in the middle of the night the police
+  see you from less than half as far, by day it does nothing, and the helicopter and whoever knows you from close by see you as before.
+  You see less of the road yourself, and that is the price. Why: it should be a choice, and not something that you always do.
 - 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
   at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
   asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.

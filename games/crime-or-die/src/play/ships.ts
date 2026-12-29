@@ -25,6 +25,9 @@ interface Sails {
   course: Course;
   /** How far along it is, in metres. */
   s: number;
+  /** Metres ahead that it steers for, and metres per second. */
+  ahead: number;
+  v: number;
 }
 
 export class Ships {
@@ -136,10 +139,19 @@ export class Ships {
     const dir = Math.atan2(r.dy, r.dx);
     const car = town.free(vehicle, colourOf(vehicle, r.dice), r.dice, r.x, r.y, dir, nameOf(r));
     Object.assign(car, { vx: r.dx * r.v, vy: r.dy * r.v, driven: false, aboard: [] });
-    this.sails.set(car, { course, s: course.at(time) });
+    this.sails.set(car, { course, s: course.at(time), ahead: AHEAD, v: CRUISES });
     this.woken.add(car);
     this.vessels.set(car, new Vessel(car));
     return car;
+  }
+  /** A smaller boat that just came off its round. It goes on along it, as long as nobody takes the wheel. */
+  sailsOn(car: Loose, r: Rounder) {
+    const { rounds, time } = this.town.flow;
+    const course = rounds.courseOf(r.id);
+    if (!course) return;
+    const ahead = Math.max(16, car.long * 0.9);
+    this.sails.set(car, { course, s: course.at(time), ahead, v: r.v });
+    this.woken.add(car);
   }
   /**
    * Nobody is close to it any more, whoever steered it there: then it is gone, and on its round there is a ship again. Not
@@ -151,6 +163,8 @@ export class Ships {
       const isThere = town.loose.includes(car);
       const far = town.closest(car.x, car.y)?.far ?? Number.POSITIVE_INFINITY;
       if (isThere && (far < SLEEPS || town.driverOf(car) || town.jobs.keeps(car))) continue;
+      // Nobody has to see how one that sank is on its round again.
+      if (!isThere && !isShip(car) && far < SLEEPS) continue;
       if (isThere) town.remove(car);
       woken.delete(car);
       sails.delete(car);
@@ -178,10 +192,14 @@ export class Ships {
       if (Math.hypot(bx - car.x, by - car.y) >= Math.hypot(ax - car.x, ay - car.y)) break;
       own.s = (own.s + 2) % course.long;
     }
-    const [x, y] = course.spot(own.s + AHEAD);
+    const [x, y] = course.spot(own.s + own.ahead);
     const off = turnTo(car.dir, Math.atan2(y - car.y, x - car.x));
     const v = car.vx * Math.cos(car.dir) + car.vy * Math.sin(car.dir);
+    if (!isShip(car)) {
+      const turn = Math.max(-1, Math.min(1, off * 2.4 - car.spin * 0.7));
+      return { ...HANDS_OFF, gas: Math.max(0, Math.min(1, (own.v - v) * 0.6)), turn };
+    }
     const turn = Math.max(-1, Math.min(1, off * 3 - car.spin * 12));
-    return { ...HANDS_OFF, gas: v < CRUISES ? 1 : 0, turn };
+    return { ...HANDS_OFF, gas: v < own.v ? 1 : 0, turn };
   }
 }
