@@ -26,6 +26,9 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
    `@games/<name>` to `apps/web/package.json` dependencies and to `transpilePackages` in
    `apps/web/next.config.ts`, then `npm install`.
 
+A game for one player that needs no room goes another way: no `defineGame`, a place in
+`apps/web/src/solo.ts` instead of the catalog, and a page of its own. `games/coin-pusher` is one.
+
 ## Rules
 
 - State, Action, View and Config are plain JSON (no Map, Set, Date, class instances, undefined).

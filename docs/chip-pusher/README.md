@@ -32,8 +32,10 @@ button with the two sliders puts them on and off while your table stays as it is
 
 ## Where to find it
 
-`/coin-pusher/`, in `next dev` and in pull request previews only. A game in
-`apps/web/src/catalog.ts` is in the next release, so it goes in there when it has its
-name and the owner says so. Two things have to change then, because every game in the
-catalog has a room today: `[game]/GameClient.tsx` shows the entry screen and the lobby,
-and `scripts/game-ids.mjs` lists each one for the relay. A solo game needs neither.
+On the homepage, with the word "Beta" on its box, and at `/coin-pusher/`. **From the next
+release on everybody can play it.** The switches for its parts are only in `next dev` and
+in pull request previews.
+
+It has no room and no relay, so it is in `apps/web/src/solo.ts` and not in `catalog.ts`:
+that list is also what a release lets the relay accept. A solo game has its own page in
+`apps/web/app/<slug>/page.tsx` and its picture in `Cover.tsx`.

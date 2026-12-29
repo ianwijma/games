@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Slug } from "../src/catalog";
+import type { SoloSlug } from "../src/solo";
 
 /**
  * The picture on each game's box. Drawn here, not imported from the game, so the overview page
@@ -314,14 +315,97 @@ function MineOrDieCover() {
   );
 }
 
-const COVERS: Record<Slug, { color: string; art: () => ReactNode }> = {
+/** The machine from the front: a chip between the pins, a full table, and a card that tips over the edge. */
+function CoinPusherCover() {
+  const chip = (x: number, y: number, clay: string, blocks = "#fffaf0", flat = 1) => (
+    <g key={`${x} ${y}`} transform={`translate(${x} ${y}) scale(1 ${flat})`}>
+      <circle cy="1.6" r="9" fill="#000" opacity="0.3" />
+      <circle r="9" fill={clay} />
+      <circle
+        r="7.6"
+        fill="none"
+        stroke={blocks}
+        strokeWidth="2.8"
+        strokeDasharray="3.1 4.86"
+        strokeDashoffset={x}
+      />
+      <circle r="5.3" fill="#f7f0e1" />
+    </g>
+  );
+  const [blue, red, violet, gold] = ["#3f8fd9", "#e2574c", "#9a68d1", "#e0ab45"];
+  const pin = (x: number, y: number) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.5" />;
+  const lamp = (x: number, i: number) => (
+    <circle key={i} cx={x} cy={20 + i * 7.4} r="2.7" fill={i < 5 ? "#ffcf4a" : "#47300f"} />
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <rect x="6" y="6" width="148" height="108" rx="8" fill="#94623a" />
+      <rect x="20" y="12" width="120" height="76" rx="2" fill="#1f6b4a" />
+      <g fill="#ffd77e">
+        {[34, 57, 80, 103, 126].map((x) => pin(x, 20))}
+        {[45.5, 68.5, 91.5, 114.5].map((x) => pin(x, 32))}
+        {[34, 57, 80, 103, 126].map((x) => pin(x, 44))}
+      </g>
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => lamp(13, i))}
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => lamp(147, i))}
+      {chip(68, 21, red)}
+      {chip(99, 36, blue)}
+      <rect x="20" y="106" width="120" height="8" fill="#5c391f" />
+      <rect x="20" y="84" width="120" height="22" fill="#1a1411" />
+      {/* the pile, from the back to the front */}
+      {[31, 48, 66, 84, 101, 118, 130].map((x, i) =>
+        chip(x, 60 + (i % 2) * 2, [blue, red, violet, blue, red, "#2a2220", blue][i] as string),
+      )}
+      {[29, 45, 60, 111, 128].map((x, i) =>
+        chip(
+          x,
+          72 + (i % 2) * 2,
+          [red, blue, "#2a2220", violet, red][i] as string,
+          i === 2 ? gold : undefined,
+        ),
+      )}
+      <rect x="20" y="82" width="120" height="4.6" rx="1.4" fill="#e9b550" />
+      <rect x="20" y="82" width="120" height="1.5" rx="0.7" fill="#ffe2a0" />
+      {/* the card that wins the jackpot */}
+      <g transform="translate(86 80) rotate(14)">
+        <rect x="-14" y="-18" width="29" height="40" rx="3" fill="#000" opacity="0.3" />
+        <rect x="-15" y="-20" width="29" height="40" rx="3" fill="#fffaf0" stroke="#d8cba9" />
+        <path
+          d="M-.5 11C-5 6-10.5 2.500-10.500-2.500c0-6 7.500-7 10-1.500 2.500-5.500 10-4.500 10 1.500C9.500 2.500 4 6-.5 11z"
+          fill="#c8322b"
+        />
+      </g>
+      {chip(46, 97, blue, "#fffaf0", 0.62)}
+      {chip(121, 99, gold, "#fffaf0", 0.5)}
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#442a17"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
+const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> = {
+  "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
 };
 
-export function Cover({ slug }: { slug: Slug }) {
+export function Cover({ slug }: { slug: Slug | SoloSlug }) {
   const { color, art: Art } = COVERS[slug];
   return (
     <div className="cover" style={{ "--c": color } as CSSProperties} aria-hidden="true">

@@ -11,7 +11,7 @@ Design page: <https://artifact.wijma.cloud/page/okocurnv>. Grey table:
 | #   | Question                                                              |
 | --- | --------------------------------------------------------------------- |
 | 1   | How many chips feel right? The owner wants many more than the design. |
-| 2   | The name of the game.                                                 |
+| 2   | The name of the game. In the beta it is "Coin pusher".                |
 
 ## Built like this for now
 
