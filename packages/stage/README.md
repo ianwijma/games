@@ -32,6 +32,7 @@ stage.draw({ moves: [[0, 0, shelfZ]], lamps, ...yourOwn });
 | ------------------------------ | --------------------------------------------------------------------------- |
 | A leaning thing                | A box that stands upright, with a `turn`                                    |
 | A lamp                         | A box with a material of the kind `lamp` and a number below 64              |
+| What is no box, such as a bend | `forms`: your own points and triangles. `packages/cards/src/draw/round.ts`  |
 | Chunky pixels                  | `look.pixels`: the size of a pixel, how many steps a colour has, dark lines |
 | Another camera in one picture  | `stage.draw({ ...scene, camera })`                                          |
 | Where a point is on the screen | `stage.camera.onScreen(point)`                                              |

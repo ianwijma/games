@@ -128,6 +128,11 @@ void main() {
     float fine = noise(vec2(w.x * 0.9, (across.x * 1.1 + across.y) * 13.0));
     base = mix(vDark, vColour, clamp(line * 0.85 + fine * 0.45 - 0.1, 0.0, 1.0));
     shine = 0.05;
+  } else if (vStuff.x > 5.5) {
+    // Leather over something soft: small creases, and a wide, dull shine.
+    float crease = noise(flatAt * 5.0) * 0.55 + noise(flatAt * 13.0) * 0.45;
+    base = mix(vDark, vColour, 0.62 + 0.5 * crease);
+    shine = 0.09;
   } else if (vStuff.x > 3.5) {
     // A lamp: glass with a glow in it. It is brightest where you look straight into it.
     float on = uLamps[int(vStuff.z)];
