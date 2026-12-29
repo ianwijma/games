@@ -69,9 +69,9 @@ pub fn pays(aim: Aim) -> Said {
 /// get rich by doing nothing.
 pub fn start() -> Said {
     let found = tables(6, |seed| {
-        let mut m = Machine::played(Machine::FULL, &full(), seed, &[0], &[0]);
+        let mut m = Machine::played(Machine::FULL, &full(), seed, &[0], &[0; 3]);
         let on = m.on_table();
-        let mut idle = Machine::played(Machine::FULL, &full(), seed, &[0], &[0]);
+        let mut idle = Machine::played(Machine::FULL, &full(), seed, &[0], &[0; 3]);
         run(&mut idle, 60 * 30);
         let mut first = 0;
         for k in 0..40 {

@@ -38,7 +38,7 @@ drawer.draw({ ...motion.between(part), slotX, next: tagOfTheNextChip, lamps });
 
 | You want                        | Call                                                                                   |
 | ------------------------------- | -------------------------------------------------------------------------------------- |
-| A new table, already in balance | `engine.openPlayed({ seed, chips, cards, kit })`: about 640 chips and 3 cards          |
+| A new table, already in balance | `engine.openPlayed({ seed, chips, cards, kit })`: about 640 chips and up to 3 cards    |
 | A table of another size         | `engine.open({ seed, size, chips, cards, kit })`: takes a hundred chips before it pays |
 | A chip in                       | `table.drop(x, tag)`, x from `-facts.halfWidth + 2` to `facts.halfWidth - 2`           |
 | Something from the side         | `table.dispense({ from: "left", kind, tag, faceDown })`                                |
