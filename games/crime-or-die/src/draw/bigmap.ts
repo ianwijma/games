@@ -15,8 +15,9 @@ const ROOM = 6;
 export interface Pin extends Mark {
   /** What stands beside it. */
   name?: string;
-  /** Which friend it is. */
+  /** Which friend it is, or which bag with cash. */
   friend?: string;
+  bag?: number;
 }
 /** Pixels from a pin to a finger that still points at it. */
 const FINGER = 24;

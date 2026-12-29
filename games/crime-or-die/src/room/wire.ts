@@ -31,7 +31,7 @@ import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
 import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
-import { type Drop, FINDS, type Find } from "../play/supplies";
+import { type BagMark, type Drop, FINDS, type Find } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
 import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import type { Wanted } from "../play/wanted";
@@ -719,8 +719,8 @@ export interface Near {
   /** Spikes on the road, and the bridges that are closed, wherever those are. */
   strips: Strip[];
   closed: Mouth[];
-  /** All bags with cash, wherever they lie: for the maps. */
-  bags: readonly { x: number; y: number }[];
+  /** All bags with cash, wherever they lie: for the maps and for Navigate. `mine`: of the player who hears this. */
+  bags: readonly BagMark[];
   /** The police helicopter, when it is close enough to see or hear. */
   air: Flying | null;
   /** How it stands at the machine or the table they play at. */
@@ -929,10 +929,12 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.turn16(Math.atan2(m.dy, m.dx));
     w.u8(m.half * 10);
   });
-  // The same. Even the most there can be take 160 bytes.
+  // The same. Even the most there can be take 400 bytes.
   list(near.bags, most * 0.8, (b) => {
+    w.u16(b.id);
     w.i16(b.x - ox);
     w.i16(b.y - oy);
+    w.u32(Math.min(0x7fffffff, Math.round(b.much)) * 2 + (b.mine ? 1 : 0));
   });
   const { air } = near;
   const gun = { off: 0, aims: 16, fires: 32 }[air?.gun ?? "off"];
@@ -1165,7 +1167,10 @@ export function readNear(text: string): Near {
     const [mx, my, dir] = [x + r.i16(), y + r.i16(), r.turn16()];
     return { x: mx, y: my, dx: Math.cos(dir), dy: Math.sin(dir), half: r.u8() / 10 };
   });
-  const bags = list(() => ({ x: x + r.i16(), y: y + r.i16() }));
+  const bags = list((): BagMark => {
+    const [id, bx, by, much] = [r.u16(), x + r.i16(), y + r.i16(), r.u32()];
+    return { id, x: bx, y: by, much: Math.floor(much / 2), mine: much % 2 === 1 };
+  });
   const up = r.u8();
   let air: Flying | null = null;
   if (up > 0) {

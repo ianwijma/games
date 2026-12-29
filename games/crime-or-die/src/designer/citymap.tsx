@@ -10,7 +10,7 @@ import { CHOP, DEN, HULL, PRICE, SACK, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
-import { farText } from "../play/places";
+import { bagName, farText } from "../play/places";
 import { carOf } from "../play/town";
 import { AROUND, labelOf } from "../play/wanted";
 import type { World } from "../play/world";
@@ -86,7 +86,9 @@ const wantedOn = (world: World): Pin[] =>
 
 /** The bags with cash, of anybody (feedback 185). */
 const bagsOn = (world: World): Pin[] =>
-  world.town.bags.map(({ x, y }) => ({ x, y, colour: SACK, kind: "bag", name: "Bag of cash" }));
+  world.town.bags.map(({ id, x, y, much }) => {
+    return { x, y, colour: SACK, kind: "bag", name: bagName(much), bag: id };
+  });
 
 /** The container ships, those that sail their round and those somebody is close to. */
 const shipsOn = ({ flow, town }: World): Pin[] =>
@@ -194,7 +196,9 @@ export function CityMap({
       const pin = big.pinAt(px, py, pins);
       const [x, y] = pin ? [pin.x, pin.y] : big.toMap(px, py);
       const name = pin?.name ?? "Your spot";
-      choose({ name, x, y, ...(pin?.friend === undefined ? {} : { friend: pin.friend }) });
+      const { friend, bag } = pin ?? {};
+      const moves = { ...(friend !== undefined && { friend }), ...(bag !== undefined && { bag }) };
+      choose({ name, x, y, ...moves });
     };
     // With a controller the stick moves it, the triggers zoom, and A picks what is in the middle.
     let before = performance.now();

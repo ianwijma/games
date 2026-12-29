@@ -755,8 +755,8 @@ export class LiveCity {
       }),
       traffic: this.flow.away(),
       yards: [...this.flow.works.taken],
-      cash: town.supplies.bags.map(({ x, y, h, much, shop }) => {
-        return { x: cm(x), y: cm(y), h: cm(h), much, shop };
+      cash: town.supplies.bags.map(({ x, y, h, much, shop, whose }) => {
+        return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
       }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
     };
@@ -1563,7 +1563,7 @@ export class LiveCity {
       // Far enough for the minimap.
       strips: closest(town.strips, 80, MOST_DROPS),
       closed: town.closed,
-      bags: town.bags,
+      bags: town.supplies.bagsFor(v),
       // You hear it before you see it.
       air: town.flying && inside(town.flying, HEARD) ? town.flying : null,
       table: town.casinos.view(v),
