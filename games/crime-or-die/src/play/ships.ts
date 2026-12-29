@@ -77,6 +77,11 @@ const ENDS = [-1, 1] as const;
 const LOW = 0.9;
 export class Ships {
   private readonly crossings: Crossing[] = [];
+  /**
+   * The moment of this step, for where the ferries are. The clock of the traffic only moves on once for all the steps of a picture, and
+   * in that time a ferry goes half a metre. Null: by the clock of the traffic.
+   */
+  clock: number | null = null;
   private readonly vessels = new Map<Loose, Vessel>();
   private readonly sails = new Map<Loose, Sails>();
   /** Those that came off their round, whoever steers them now. */
@@ -105,7 +110,7 @@ export class Ships {
   /** Puts every ferry where its timetable says it is now. */
   private crosses() {
     const { ferries, time } = this.town.flow;
-    for (const s of ferries.all(time)) {
+    for (const s of ferries.all(this.clock ?? time)) {
       const own = this.crossings[s.n] ?? newCrossing();
       this.crossings[s.n] = own;
       const { vessel, gates, ramps } = own;

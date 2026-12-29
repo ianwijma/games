@@ -1732,6 +1732,7 @@ export class CityView {
     this.played = Math.max(this.played, this.moment - 0.1);
     while (this.played + STEP <= this.moment) {
       this.played += STEP;
+      play.town.ships.clock = this.played;
       play.step(this.wish());
     }
     this.enter(play, passed);
@@ -1941,6 +1942,8 @@ export class CityView {
     alive.sea = this.play?.town.sea ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);
+    // At the moment of the last step, as whoever stands on it.
+    alive.sails = this.play?.town.ships.clock ?? null;
     alive.fill(flow, this.moment, view, camera.height, people);
     if (this.play || this.peeked) {
       const { shop } = this;

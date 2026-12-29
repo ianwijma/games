@@ -127,6 +127,8 @@ export class Life {
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
   shop: Pick<Inside, "covers" | "open" | "unit"> | null = null;
+  /** The moment at which the ferries are drawn, when somebody plays: see `clock` in `play/ships.ts`. */
+  sails: number | null = null;
   /**
    * A safehouse goes on below the street, so what drives and walks up there is not in it (feedback 236). And an officer in
    * the hall of a mall is not on the floor above it.
@@ -218,7 +220,7 @@ export class Life {
       drawRound(this, r, now, height > PLAIN_CARS, under);
     }
     for (const r of flow.rounds.left) if (on(r.x, r.y, 12)) drawLeft(this, r);
-    for (const s of flow.ferries.all(now)) {
+    for (const s of flow.ferries.all(this.sails ?? now)) {
       if (!on(s.x, s.y, 45)) continue;
       const [dx, dy] = [Math.cos(s.dir), Math.sin(s.dir)];
       drawFerry(this.solids.at(s.x, s.y, dx, dy), rampsOf(s), now);

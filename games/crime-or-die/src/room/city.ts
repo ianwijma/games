@@ -875,7 +875,9 @@ export class LiveCity {
         flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);
       }
     }
-    for (let k = 0; k < Math.round(TICK / STEP); k++) {
+    const steps = Math.round(TICK / STEP);
+    for (let k = 0; k < steps; k++) {
+      town.ships.clock = this.time - (steps - 1 - k) * STEP;
       town.begin();
       for (const { hero, pose } of all) {
         if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
