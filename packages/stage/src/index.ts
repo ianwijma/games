@@ -1,5 +1,6 @@
 export { boxShape } from "./box";
 export {
+  aside,
   type Camera,
   fitCamera,
   type Matrix,
@@ -25,5 +26,6 @@ export {
 } from "./look";
 export { finish, painted } from "./paint";
 export { HEAD, LIGHT, SHADE_FRAGMENT, TURN } from "./shaders";
+export { createSharpness } from "./sharpness";
 export { createDesk, type Desk, type Heard, type Note, ring, type Tones } from "./sound";
 export { createStage, type Moment, type Scenery, type Stage, type Things } from "./stage";

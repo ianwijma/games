@@ -63,17 +63,25 @@ jobs:
       - run: npm ci
       - run: npm test -w @games/crime-or-die -- ${{ matrix.tests }}
 
-  # The physics of the chip pusher are Rust, and the compiled file is in git, so nobody needs Rust for
-  # the site. This builds it again from the source: another file, and somebody forgot build.sh (or put
-  # in something else). Then the checks hold the physics against the real world. A pull request that
-  # does not touch the engine skips it.
-  chip-engine:
-    name: chip engine
+  # The physics of the chip pusher and of the claw machine are Rust, and the compiled files are in git, so
+  # nobody needs Rust for the site. This builds them again from the source: another file, and somebody
+  # forgot build.sh (or put in something else). Then the checks hold the physics against the real world.
+  # A pull request that does not touch an engine skips it.
+  engine:
+    name: ${{ matrix.package }} engine
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: chip-pusher
+            check: cargo run --release --locked --bin check quick
+          - package: claw
+            check: cargo run --release --locked --bin check
     defaults:
       run:
-        working-directory: packages/chip-pusher/engine
+        working-directory: packages/${{ matrix.package }}/engine
     env:
       # The same version as WASM_OPT_VERSION in build.sh.
       BINARYEN: binaryen-version_120
@@ -105,10 +113,10 @@ jobs:
           rustup toolchain install
           sh build.sh "$RUNNER_TEMP/engine.wasm"
           cmp "$RUNNER_TEMP/engine.wasm" ../src/engine.wasm || {
-            echo "::error::packages/chip-pusher/src/engine.wasm is not what the source gives. Run packages/chip-pusher/engine/build.sh and commit the file."
+            echo "::error::packages/${{ matrix.package }}/src/engine.wasm is not what the source gives. Run packages/${{ matrix.package }}/engine/build.sh and commit the file."
             exit 1
           }
       - if: steps.changed.outputs.yes
         run: cargo test --release --locked --lib
       - if: steps.changed.outputs.yes
-        run: cargo run --release --locked --bin check quick
+        run: ${{ matrix.check }}

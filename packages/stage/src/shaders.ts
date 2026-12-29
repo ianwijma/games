@@ -11,6 +11,7 @@ export const LIGHT = `
 uniform highp sampler2DShadow uShade;
 uniform mat4 uSunMatrix;
 uniform vec3 uSunWay, uSun, uSky, uGround, uEye;
+uniform float uSoft;
 
 float sunAt(vec3 p, vec2 off) {
   vec4 s = uSunMatrix * vec4(p, 1.0);
@@ -18,17 +19,28 @@ float sunAt(vec3 p, vec2 off) {
 }
 /** How much of the sun gets here (x), and how open it is above here (y). */
 vec2 open(vec3 p, vec3 n) {
-  vec3 q = p + n * 0.05;
-  vec2 near = vec2(uSunMatrix[0][0], uSunMatrix[1][1]);
+  vec3 q = p + n * (0.05 * uSoft);
+  vec2 near = vec2(uSunMatrix[0][0], uSunMatrix[1][1]) * uSoft;
   float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 1.5708;
   mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
   float sun = 0.0, wide = 0.0;
   for (int i = 0; i < 4; i++) {
     vec2 d = turn * vec2(i < 2 ? 1.0 : -1.0, (i & 1) == 0 ? 1.0 : -1.0);
     sun += sunAt(q, d * 0.055 * near);
-    wide += sunAt(p + n * 0.28 + vec3(0.0, 0.1, 0.0), d.yx * 0.42 * near);
+    wide += sunAt(p + n * (0.28 * uSoft) + vec3(0.0, 0.1 * uSoft, 0.0), d.yx * 0.42 * near);
   }
-  return vec2(sun, wide) * 0.25;
+  vec2 o = vec2(sun, wide) * 0.25;
+  if (uSoft > 1.0) {
+    // Four are too few for a wide shadow: it would look like a net. So another ring of them, further in.
+    vec2 more = vec2(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 d = turn * (i < 2 ? vec2(i == 0 ? 0.75 : -0.75, 0.0) : vec2(0.0, i == 2 ? 0.75 : -0.75));
+      more.x += sunAt(q, d * 0.055 * near);
+      more.y += sunAt(p + n * (0.28 * uSoft) + vec3(0.0, 0.1 * uSoft, 0.0), d.yx * 0.42 * near);
+    }
+    o = mix(o, more * 0.25, 0.5);
+  }
+  return o;
 }
 /** \`shine\`: how glossy. */
 vec3 lit(vec3 base, vec3 p, vec3 n, float shine) {
@@ -132,6 +144,24 @@ void main() {
     shine = 0.35;
   }
   colour = vec4(screen(lit(base, vAt, n, shine)), 1.0);
+}`;
+
+/** Glass of the machine: you hardly see it straight on, more at its edges, with a slanting light in it. */
+export const GLASS_FRAGMENT = `${HEAD}
+in vec3 vAt, vLocal, vNormal;
+flat in vec3 vStuff, vColour, vDark;
+out vec4 colour;
+${LIGHT}
+void main() {
+  vec3 n = normalize(vNormal);
+  vec3 see = normalize(uEye - vAt);
+  float edge = 1.0 - abs(dot(n, see));
+  vec3 a = abs(n);
+  vec2 flatAt = a.y > a.x && a.y > a.z ? vLocal.xz : a.x > a.z ? vLocal.zy : vLocal.xy;
+  float slant = fract((flatAt.x + flatAt.y * 0.55) * 0.021 + 0.13);
+  float shine = smoothstep(0.0, 0.03, slant) * smoothstep(0.2, 0.17, slant) + 0.6 * smoothstep(0.24, 0.25, slant) * smoothstep(0.29, 0.28, slant);
+  float much = 0.03 + 0.055 * shine + 0.4 * edge * edge * edge;
+  colour = vec4(screen(vColour * (uSky + uSun * 0.6)) * much, much);
 }`;
 
 /** Something printed on the machine: a picture with nothing around it. */

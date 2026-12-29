@@ -16,33 +16,33 @@ Expected to go the way of `@games/chip-pusher`, and the builder has no objection
 
 ## The four machines
 
-| Machine  | A play | In it       | What                                     |
-| -------- | ------ | ----------- | ---------------------------------------- |
+| Machine  | A play | In it       | What                                      |
+| -------- | ------ | ----------- | ----------------------------------------- |
 | Bright   | $5     | 10 toys     | Toys, and rarely a watch, vest, Boom Bear |
-| Dark     | $5     | 10 toys     | Toys, and the shady things               |
-| Evidence | $10    | 7 bags      | All in paper bags that look the same     |
-| Giant    | $20    | 3 big bears | Bears as big as you                      |
+| Dark     | $5     | 10 toys     | Toys, and the shady things                |
+| Evidence | $10    | 7 bags      | All in paper bags that look the same      |
+| Giant    | $20    | 3 big bears | Bears as big as you                       |
 
 ## The shapes
 
 From `games/crime-or-die/src/casino/prizes.ts`. How smooth it is comes from there too: 0 is rough, 1 slips at once.
 
-| Prize                 | Smooth | Round enough for balls and rods? |
-| --------------------- | ------ | -------------------------------- |
-| Rubber spider         | 0.1    | Yes                              |
-| Rubber duck           | 0.25   | Yes, it is in the grey test      |
-| Bear with one eye     | 0.15   | Yes, it is in the grey test      |
-| Gold tooth            | 0.7    | Yes                              |
-| Watch                 | 0.55   | Mostly, it is flat               |
-| Box of bullets        | 0.35   | No, flat sides                   |
-| Vest                  | 0.4    | Mostly, it is flat               |
-| Bottles with a rag    | 0.6    | Yes                              |
-| Pistol                | 0.65   | Mostly                           |
-| Grenades              | 0.8    | Yes                              |
-| Big bear              | 0.75   | Yes, the bear in another size    |
-| Sandwich              | 0.3    | No, flat sides                   |
-| Boom Bear             | 0.6    | Yes, the bear with other paint   |
-| Paper bag (evidence)  | -      | No, flat sides                   |
+| Prize                | Smooth | Round enough for balls and rods? |
+| -------------------- | ------ | -------------------------------- |
+| Rubber spider        | 0.1    | Yes                              |
+| Rubber duck          | 0.25   | Yes, it is in the grey test      |
+| Bear with one eye    | 0.15   | Yes, it is in the grey test      |
+| Gold tooth           | 0.7    | Yes                              |
+| Watch                | 0.55   | Mostly, it is flat               |
+| Box of bullets       | 0.35   | No, flat sides                   |
+| Vest                 | 0.4    | Mostly, it is flat               |
+| Bottles with a rag   | 0.6    | Yes                              |
+| Pistol               | 0.65   | Mostly                           |
+| Grenades             | 0.8    | Yes                              |
+| Big bear             | 0.75   | Yes, the bear in another size    |
+| Sandwich             | 0.3    | No, flat sides                   |
+| Boom Bear            | 0.6    | Yes, the bear with other paint   |
+| Paper bag (evidence) | -      | No, flat sides                   |
 
 So three of the fourteen have flat sides. Box3D and Rapier have such shapes. Our own engine would need them added, or
 has to do with rounded ones. That counts when the engine is chosen (question 1 in [open-questions.md](open-questions.md)).
