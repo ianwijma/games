@@ -29,7 +29,20 @@ the working title: the owner still picks the name.
 | New game   | On easy a tower comes up at once, on normal you need one more card for it, and on hard there is nothing yet. It can be set.                         |
 | No chips   | After a second without chips there are 20 free ones, and the jackpot starts over.                                                                   |
 | Your game  | Stays in the browser: table, chips and jackpot. Saved every ten seconds and when you leave.                                                         |
-| Menu       | Three lines at the top. New game: it asks first, because everything goes. Also Feedback.                                                            |
+| Menu       | Three lines at the top. How you play, and a new game: it asks first, because everything goes. Also Feedback.                                        |
+
+## Two ways to play
+
+Both have a table and a save of their own, so going from one to the other in the menu loses nothing.
+
+| Way     | What it is                                                                                                                                       |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Endless | As above. Your table stays for days.                                                                                                             |
+| Quota   | Rounds. Every round gives 40 new chips and asks for twice as many points. What you win counts, and you keep it. No chips left before that: over. |
+
+In a quota game what falls in one push of the shelf counts together: 5 chips twice, 10 three times,
+20 five times and 40 ten times. `games/coin-pusher/src/quota.ts` has these rules. The furthest you ever
+came stays in the browser.
 
 ## Its parts
 

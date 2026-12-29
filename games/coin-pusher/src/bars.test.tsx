@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Bar } from "./Bars";
+import { Bar, Over, TopBar } from "./Bars";
 import { RACK_SIZE } from "./game";
 import { Menu } from "./Menu";
 import type { Hud, Play } from "./play";
@@ -21,6 +21,7 @@ const hud = (chips: number, stops: Hud["stops"] = null): Hud => ({
   tower: null,
   stops,
   empty: chips === 0,
+  run: null,
 });
 const play = {
   aims: true,
@@ -197,8 +198,41 @@ describe("the table", () => {
   });
 });
 
+describe("a quota game", () => {
+  const run = { round: 3, points: 400, over: false, quota: 60_000, best: null, record: false };
+  const best = { round: 4, points: 10 };
+
+  it("shows how far the round is, and gives no free chips", () => {
+    act(() => root.render(<TopBar hud={{ ...hud(5), run }} />));
+    const bar = box.querySelector("progress");
+    expect([bar?.value, bar?.max]).toEqual([400, 60_000]);
+    expect(box.textContent).toContain("Round 3");
+    act(() => root.render(<Bar play={play} hud={{ ...hud(0), run }} />));
+    wait(3000);
+    expect(button().textContent).toBe("Drop");
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("ends with how far you came, and lets you play again", () => {
+    const [again, endless] = [vi.fn(), vi.fn()];
+    const over = (more: object) =>
+      act(() =>
+        root.render(<Over run={{ ...run, ...more }} onAgain={again} onEndless={endless} />),
+      );
+    over({ best });
+    expect(box.textContent).toContain("Over in round 3");
+    expect(box.textContent).toContain("Your best: round 4");
+    act(() => button().click());
+    expect(again).toHaveBeenCalledTimes(1);
+    over({ best: { round: 3, points: 400 }, record: true });
+    expect(box.textContent).toContain("A new record!");
+    expect(box.textContent).not.toContain("Your best");
+  });
+});
+
 describe("the menu", () => {
   const start = vi.fn();
+  const goTo = vi.fn();
   const sheet = () => box.querySelector("dialog") as HTMLDialogElement;
   const named = (text: string) =>
     [...sheet().querySelectorAll("button")].find((b) => b.textContent === text);
@@ -212,8 +246,19 @@ describe("the menu", () => {
       this.open = false;
       this.dispatchEvent(new Event("close"));
     };
-    act(() => root.render(<Menu onNewGame={start} />));
+    act(() => root.render(<Menu way="endless" onWay={goTo} onNewGame={start} />));
     act(() => button().click());
+  });
+
+  it("lets you choose how you play, and says what that is", () => {
+    const [endless, quota] = [...sheet().querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    expect([endless?.checked, quota?.checked]).toEqual([true, false]);
+    act(() => quota?.click());
+    expect(goTo).toHaveBeenCalledWith("quota");
+    act(() => root.render(<Menu way="quota" onWay={goTo} onNewGame={start} />));
+    expect(sheet().textContent).toContain("Big pushes count more");
+    tap("New game");
+    expect(sheet().textContent).toContain("in round 1");
   });
 
   it("starts a new game only after it asked", () => {

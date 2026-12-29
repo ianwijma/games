@@ -1,5 +1,5 @@
 "use client";
-import { useId } from "react";
+import { OneOf } from "./OneOf";
 import { BEGINS, type BeginBy, isOn, LEVELS, type Level, type Setup, SWITCHES } from "./setup";
 
 /**
@@ -43,33 +43,5 @@ export function Switches({ setup, onChange }: { setup: Setup; onChange(setup: Se
         </label>
       ))}
     </section>
-  );
-}
-
-/** One of a few, next to each other. */
-function OneOf<Key extends string>({
-  title,
-  all,
-  now,
-  onChange,
-}: {
-  title: string;
-  all: readonly (readonly [Key, string])[];
-  now: Key;
-  onChange(key: Key): void;
-}) {
-  const group = useId();
-  return (
-    <fieldset className="pusher-levels">
-      <legend>{title}</legend>
-      <div>
-        {all.map(([key, name]) => (
-          <label key={key}>
-            <input type="radio" name={group} checked={now === key} onChange={() => onChange(key)} />
-            <span>{name}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }

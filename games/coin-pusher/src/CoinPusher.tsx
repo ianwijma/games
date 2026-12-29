@@ -2,13 +2,14 @@
 import { canPlay, loadEngine } from "@games/chip-pusher";
 import { CardBack, useFeedbackSource } from "@games/react";
 import { useEffect, useRef, useState } from "react";
-import { Bar, TopBar } from "./Bars";
+import { Bar, Over, TopBar } from "./Bars";
 import "./coin-pusher.css";
 import { Menu } from "./Menu";
 import { type Hud, type Play, startPlay } from "./play";
+import type { Way } from "./quota";
 import { Switches } from "./Switches";
 import { readSetup, SETUP, type Setup, writeSetup } from "./setup";
-import { clearSave } from "./store";
+import { clearSave, readWay, writeWay } from "./store";
 import { svgPaint } from "./svg-paint";
 import { Touch } from "./Touch";
 
@@ -26,9 +27,14 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
   const [hud, setHud] = useState<Hud | null>(null);
   // Null until the page is there: the server does not know what this device chose.
   const [setup, setSetup] = useState<Setup | null>(null);
-  useEffect(() => setSetup(switches ? readSetup() : SETUP), [switches]);
+  const [way, setWay] = useState<Way>("endless");
+  useEffect(() => {
+    setWay(readWay());
+    setSetup(switches ? readSetup() : SETUP);
+  }, [switches]);
 
-  // Another setup is another machine. What lay on the old one was saved when it closed.
+  // Another setup is another machine, and another way to play has a table of its own. What lay on the old one
+  // was saved when it closed.
   useEffect(() => {
     const box = view.current;
     const card = back.current?.querySelector("svg");
@@ -42,7 +48,7 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
     void Promise.all([loadEngine(), svgPaint(card, 63, 88)])
       .then(([engine, paint]) => {
         if (gone) return;
-        const now = startPlay(canvas, engine, paint, setup);
+        const now = startPlay(canvas, engine, paint, setup, way);
         play = now;
         setHud(now.hud);
         now.watch(() => setHud(now.hud));
@@ -57,15 +63,24 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
       play?.dispose();
       canvas.remove();
     };
-  }, [setup]);
+  }, [setup, way]);
 
   const play = state.at === "play" ? state.play : null;
   /** Also when the table did not load: then it may be the old one that is broken. */
   const newGame = () => {
     play?.discard();
-    clearSave();
+    clearSave(way);
     // The same machine in a new object: it starts again, and finds no save.
     setSetup((own) => own && { ...own });
+  };
+  const goTo = (next: Way) => {
+    // A game that is over is not one to come back to.
+    if (hud?.run?.over) {
+      play?.discard();
+      clearSave(way);
+    }
+    writeWay(next);
+    setWay(next);
   };
 
   // What goes along with the words of somebody who gives feedback.
@@ -107,7 +122,7 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
         </>
       )}
       <TopBar hud={hud}>
-        <Menu onNewGame={newGame}>
+        <Menu way={way} onWay={goTo} onNewGame={newGame}>
           {switches && setup && (
             <Switches
               setup={setup}
@@ -119,6 +134,7 @@ export function CoinPusher({ switches = false }: { switches?: boolean }) {
           )}
         </Menu>
       </TopBar>
+      {hud?.run?.over && <Over run={hud.run} onAgain={newGame} onEndless={() => goTo("endless")} />}
       {state.at === "loading" && (
         <p className="pill pusher-wait" role="status">
           Setting the table…

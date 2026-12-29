@@ -2,9 +2,30 @@
 import { useFeedback } from "@games/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { RACK_SIZE } from "./game";
+import { OneOf } from "./OneOf";
+import { WAYS, type Way } from "./quota";
 
-/** What you do not need while you play: a new game, and feedback. `children`: more of it, below those. */
-export function Menu({ onNewGame, children }: { onNewGame(): void; children?: ReactNode }) {
+const NAMES: Record<Way, string> = { endless: "Endless", quota: "Quota" };
+const ABOUT: Record<Way, string> = {
+  endless: "Your table stays for days.",
+  quota: "Reach the points of every round before your chips are gone. Big pushes count more.",
+};
+
+/**
+ * What you do not need while you play: how you play, a new game, and feedback. `children`: more of it, below
+ * those. Both ways keep a game of their own, so going from one to the other loses nothing.
+ */
+export function Menu({
+  way,
+  onWay,
+  onNewGame,
+  children,
+}: {
+  way: Way;
+  onWay(way: Way): void;
+  onNewGame(): void;
+  children?: ReactNode;
+}) {
   const sheet = useRef<HTMLDialogElement>(null);
   // Your table stays for days, so nobody may throw it away by accident.
   const [sure, setSure] = useState(false);
@@ -48,7 +69,7 @@ export function Menu({ onNewGame, children }: { onNewGame(): void; children?: Re
           {sure && (
             <p>
               This table goes, with your chips, your cards and the jackpot. You begin again with{" "}
-              {RACK_SIZE} chips.
+              {RACK_SIZE} chips{way === "quota" && ", in round 1"}.
             </p>
           )}
           <button ref={keep} type="button" className="btn primary block" onClick={close}>
@@ -68,6 +89,15 @@ export function Menu({ onNewGame, children }: { onNewGame(): void; children?: Re
             </button>
           ) : (
             <>
+              <div>
+                <OneOf
+                  title="How you play"
+                  all={WAYS.map((one) => [one, NAMES[one]])}
+                  now={way}
+                  onChange={onWay}
+                />
+                <p className="pusher-about">{ABOUT[way]}</p>
+              </div>
               <button type="button" className="btn block" onClick={() => setSure(true)}>
                 New game
               </button>

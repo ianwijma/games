@@ -18,7 +18,7 @@ import {
   worth,
 } from "./game";
 import { kitOf, rulesOf, SETUP } from "./setup";
-import { readSave, SAVE_KEY, writeSave } from "./store";
+import { readBest, readSave, readWay, SAVE_KEY, writeBest, writeSave, writeWay } from "./store";
 
 /** Usual chips and no towers: a jackpot that you get at once is quick to count. */
 const PLAIN = { ...SETUP, sizes: false, towers: false };
@@ -160,8 +160,8 @@ describe("the save", () => {
   it("brings back the game and the table", () => {
     const { game, bytes } = some();
     const area = storage();
-    writeSave(game, bytes, area);
-    const back = readSave(area);
+    writeSave("endless", game, bytes, area);
+    const back = readSave("endless", area);
     expect(back?.game).toEqual(game);
     expect(back?.table).toEqual(bytes);
     expect(engine.load(back?.table as Uint8Array)?.onTable).toBeGreaterThan(400);
@@ -172,21 +172,21 @@ describe("the save", () => {
   it("goes on with a game from before the half moon", () => {
     const { game, bytes } = some();
     const area = storage();
-    writeSave(game, bytes, area);
+    writeSave("endless", game, bytes, area);
     const old = JSON.parse(area.kept[SAVE_KEY] as string);
     const { gifts: _, stops: __, ...before } = { ...game, lit: 30, out: 2 };
     area.setItem(SAVE_KEY, JSON.stringify({ ...old, game: before }));
-    expect(readSave(area)?.game).toEqual({ ...game, lit: 30, gifts: 0, stops: STOPS });
+    expect(readSave("endless", area)?.game).toEqual({ ...game, lit: 30, gifts: 0, stops: STOPS });
   });
 
   it("goes on with a game from before the towers, on the machine as it is now", () => {
     const { game, bytes } = some();
     const area = storage();
-    writeSave(game, bytes, area);
+    writeSave("endless", game, bytes, area);
     const old = JSON.parse(area.kept[SAVE_KEY] as string);
     const { toTower: _, hand: __, ...before } = game;
     area.setItem(SAVE_KEY, JSON.stringify({ ...old, game: before }));
-    const back = readSave(area);
+    const back = readSave("endless", area);
     expect(back?.game).toEqual({ ...game, toTower: 0, hand: [] });
     const table = engine.load(back?.table as Uint8Array, { kit: kitOf(SETUP) });
     expect(table?.onTable).toBeGreaterThan(700);
@@ -195,9 +195,9 @@ describe("the save", () => {
   it("starts over when it is broken, old or not there", () => {
     const { game, bytes } = some();
     const area = storage();
-    expect(readSave(area)).toBeNull();
-    expect(readSave(null)).toBeNull();
-    writeSave(game, bytes, area);
+    expect(readSave("endless", area)).toBeNull();
+    expect(readSave("endless", null)).toBeNull();
+    writeSave("endless", game, bytes, area);
     const good = JSON.parse(area.kept[SAVE_KEY] as string);
     const broken = [
       "{",
@@ -206,7 +206,35 @@ describe("the save", () => {
       JSON.stringify({ ...good, game: { ...game, lit: -1 } }),
       JSON.stringify({ ...good, table: "%%%" }),
     ];
-    for (const text of broken) expect(readSave(storage({ [SAVE_KEY]: text }))).toBeNull();
+    for (const text of broken) {
+      expect(readSave("endless", storage({ [SAVE_KEY]: text }))).toBeNull();
+    }
+  });
+
+  it("keeps a quota game beside the endless one", () => {
+    const [endless, quota] = [some(), some()];
+    quota.game.run = { round: 3, points: 1200, over: false };
+    const area = storage();
+    writeSave("endless", endless.game, endless.bytes, area);
+    writeSave("quota", quota.game, quota.bytes, area);
+    expect(readSave("endless", area)?.game.run).toBeNull();
+    expect(readSave("quota", area)?.game.run).toEqual(quota.game.run);
+    // Neither of them is taken for the other.
+    const swapped = storage({ [SAVE_KEY]: area.kept[`${SAVE_KEY}:quota`] as string });
+    expect(readSave("endless", swapped)).toBeNull();
+  });
+
+  it("remembers how you played, and how far you came", () => {
+    const area = storage();
+    expect([readWay(area), readBest(area)]).toEqual(["endless", null]);
+    writeWay("quota", area);
+    expect(readWay(area)).toBe("quota");
+    expect(writeBest({ round: 2, points: 500 }, area)).toBe(true);
+    expect(writeBest({ round: 1, points: 9000 }, area)).toBe(false);
+    expect(writeBest({ round: 2, points: 501 }, area)).toBe(true);
+    expect(readBest(area)).toEqual({ round: 2, points: 501 });
+    for (const key of Object.keys(area.kept)) area.kept[key] = "{";
+    expect([readWay(area), readBest(area)]).toEqual(["endless", null]);
   });
 
   it("goes on when the storage is full", () => {
@@ -217,6 +245,6 @@ describe("the save", () => {
       },
     };
     const { game, bytes } = some();
-    expect(() => writeSave(game, bytes, full)).not.toThrow();
+    expect(() => writeSave("endless", game, bytes, full)).not.toThrow();
   });
 });

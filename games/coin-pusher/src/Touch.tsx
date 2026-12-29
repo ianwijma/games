@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { TOWER } from "./game";
 import type { Notice, Play } from "./play";
+import { ROUND_CHIPS } from "./quota";
 
 /** Stay this long on one spot (ms), and chips keep coming. */
 export const HOLD = 350;
@@ -108,6 +109,10 @@ export function big(news: Notice["news"]): string | null {
       return `A tower of ${news.chips} chips`;
     case "present":
       return `In the present: ${news.name.toLowerCase()}`;
+    case "push":
+      if (news.round !== null) return `Round ${news.round}! ${ROUND_CHIPS} new chips`;
+      if (news.times === 1) return null;
+      return `${news.chips} chips × ${news.times}: ${news.points.toLocaleString("en")}`;
     default:
       return null;
   }
