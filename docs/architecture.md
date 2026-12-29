@@ -52,6 +52,7 @@ packages/
   realtime/     defineRealtimeGame + the real-time driver: tick loop in a worker, snapshots, batches, test table.
   feedback/     What a feedback report is, for the page and the server. No dependencies.
   react/        Hooks and the default lobby/shell UI, for both kinds of game.
+  chip-pusher/  A coin pusher for more than one game: physics in Rust (WebAssembly), drawing, sound. No dependencies.
 games/
   tic-tac-toe/  The template game. Copy it to start a new one.
   boxed-in/     The real-time game. The worked example for `@games/realtime`.
@@ -65,6 +66,10 @@ Dependency direction is one way: `protocol` ← `relay-core` ← `net` ← `game
 Packages are consumed as TypeScript source (their `exports` point at `src/`).
 There is no build step for packages, so there is nothing to rebuild or get stale
 between an edit and a test run. Only the apps build.
+
+One exception: the physics of `chip-pusher` are Rust. The compiled file is in git, so only
+whoever changes the physics needs Rust. CI builds it again and fails when the bytes differ
+(`packages/chip-pusher/engine/README.md`).
 
 ## The relay
 

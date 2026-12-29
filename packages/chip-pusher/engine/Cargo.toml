@@ -1,0 +1,35 @@
+[package]
+name = "chip-pusher-engine"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "The physics of the chip pusher: chips, cards, a table and a shelf. Nothing else."
+
+[lib]
+name = "chip_pusher"
+crate-type = ["cdylib", "rlib"]
+
+# The checks: `cargo run --release --bin check -- <name>`, or all of them with check.sh.
+[[bin]]
+name = "check"
+path = "src/bin/check/main.rs"
+
+# Makes src/played.bin, the table a new game starts with.
+[[bin]]
+name = "played"
+path = "src/bin/played.rs"
+
+[dependencies]
+libm = "=0.2.16"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+# For the checks: builds in seconds. The numbers are the same, only the times are a little worse.
+[profile.checks]
+inherits = "release"
+lto = "off"
+codegen-units = 16

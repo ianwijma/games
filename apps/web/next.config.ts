@@ -28,6 +28,7 @@ const config: NextConfig = {
   transpilePackages: [
     "@games/react",
     "@games/boxed-in",
+    "@games/chip-pusher",
     "@games/crime-or-die",
     "@games/mine-or-die",
     "@games/realtime",

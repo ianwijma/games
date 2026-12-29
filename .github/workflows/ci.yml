@@ -62,3 +62,53 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test -w @games/crime-or-die -- ${{ matrix.tests }}
+
+  # The physics of the chip pusher are Rust, and the compiled file is in git, so nobody needs Rust for
+  # the site. This builds it again from the source: another file, and somebody forgot build.sh (or put
+  # in something else). Then the checks hold the physics against the real world. A pull request that
+  # does not touch the engine skips it.
+  chip-engine:
+    name: chip engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/chip-pusher/engine
+    env:
+      # The same version as WASM_OPT_VERSION in build.sh.
+      BINARYEN: binaryen-version_120
+      BINARYEN_SHA256: ddb097af51d1bdb17300d986b0de7d97422f1933dedb4c9eda3510e0bf4076cc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit and its parents: the first parent is what the pull request goes into.
+          fetch-depth: 2
+      - id: changed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . ../src/engine.wasm "$GITHUB_WORKSPACE/.github/workflows/ci.yml"; then
+            echo "The engine did not change."
+          else
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.yes
+        name: Get wasm-opt
+        run: |
+          file="$BINARYEN-x86_64-linux.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$file" "https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN#binaryen-}/$file"
+          echo "$BINARYEN_SHA256  $RUNNER_TEMP/$file" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$BINARYEN/bin" >> "$GITHUB_PATH"
+      # rustup is on the machine, and gets the version of rust-toolchain.toml by itself.
+      - if: steps.changed.outputs.yes
+        name: Build it, and compare
+        run: |
+          rustup toolchain install
+          sh build.sh "$RUNNER_TEMP/engine.wasm"
+          cmp "$RUNNER_TEMP/engine.wasm" ../src/engine.wasm || {
+            echo "::error::packages/chip-pusher/src/engine.wasm is not what the source gives. Run packages/chip-pusher/engine/build.sh and commit the file."
+            exit 1
+          }
+      - if: steps.changed.outputs.yes
+        run: cargo test --release --locked --lib
+      - if: steps.changed.outputs.yes
+        run: cargo run --release --locked --bin check quick
