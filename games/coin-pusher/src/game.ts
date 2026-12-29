@@ -95,7 +95,7 @@ function nextCard(game: Game, dice: Dice): number {
 }
 
 /** Tags for the chips on a new table: more than there are. */
-const TABLE_TAGS = 700;
+const TABLE_TAGS = 800;
 
 /** A new game, and what lies on its table. */
 export function newGame(dice: Dice, { start }: Pick<Rules, "start">) {
