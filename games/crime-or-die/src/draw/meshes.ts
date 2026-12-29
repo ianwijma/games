@@ -13,6 +13,8 @@ import {
   heightAt,
   isOffBeach,
   type Life,
+  type Mooring,
+  mooringsOf,
   SPOT,
   SPOT_LIFE,
   SPOT_STRIDE,
@@ -53,7 +55,7 @@ import { GATE_ROOF, gateway } from "./depot";
 import { drawFence } from "./fences";
 import { Packer, type Tile, tilesOf } from "./gl";
 import type { Prop, SpriteLook } from "./palette";
-import { SPOT_PROPS, thingProp } from "./props";
+import { drawMooring, SPOT_PROPS, thingProp } from "./props";
 import { buildingSigns } from "./roofsigns";
 import { putSign } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";
@@ -247,6 +249,8 @@ export interface PatchEntry {
   beds?: Bed[];
   /** What lies on a beach without towels. */
   flotsam?: Flotsam[];
+  /** Boats that follow from what is there. */
+  moorings?: Mooring[];
   /** Alleys run through this square. */
   alleys?: readonly [number, number];
 }
@@ -343,6 +347,11 @@ export function indexPatches(city: City): PatchIndex {
       patch.flotsam ??= [];
       patch.flotsam.push(f);
     }
+  }
+  for (const m of mooringsOf(city)) {
+    const patch = patchOf([m.x], [m.y]);
+    patch.moorings ??= [];
+    patch.moorings.push(m);
   }
   // Only where the alleys are. What is in them is worked out with the patch.
   for (const s of alleysOf(city).strips) {
@@ -482,6 +491,7 @@ export function* layPatch(
   }
   for (const b of index.get(key)?.beds ?? []) drawBed(solids, b);
   for (const f of index.get(key)?.flotsam ?? []) if (!taken?.has(f.key)) drawFlotsam(solids, f);
+  for (const m of index.get(key)?.moorings ?? []) if (!taken?.has(m.key)) drawMooring(solids, m);
   yield;
   const alleys = index.get(key)?.alleys;
   for (const i of alleys ? yield* alleyItems(city, alleys) : []) {

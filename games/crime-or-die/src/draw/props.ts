@@ -11,7 +11,14 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { type SpotName, THINGS, type ThingKind, ZONES, type ZoneName } from "../map/index";
+import {
+  type Mooring,
+  type SpotName,
+  THINGS,
+  type ThingKind,
+  ZONES,
+  type ZoneName,
+} from "../map/index";
 import { kindFor, type Look, lookOf } from "../traffic/folk";
 import { figure } from "./folk";
 import {
@@ -38,7 +45,7 @@ import { LANDMARKS } from "./props-landmarks";
 import { NATURE } from "./props-nature";
 import { PLACES } from "./props-places";
 import { ROOFS, SHOPS } from "./props-shops";
-import { type Colour, PATTERN } from "./solids";
+import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 
 const COATS: Colour[] = [
@@ -118,6 +125,12 @@ const MOORED = standing((dice) => {
   const vehicle = vehicleOf(mooredBy(again(dice, 5)));
   return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
 });
+
+/** One that follows from what is there: see `map/moorings.ts`. */
+export function drawMooring(s: Solids, { name, x, y, dx, dy, dice }: Mooring) {
+  const vehicle = vehicleOf(name);
+  drawVehicle(s.at(x, y, dx, dy), vehicle, { colour: colourOf(vehicle, again(dice, 7)), dice });
+}
 
 /** Somebody who stands on the pavement, as fits the zone. */
 export function standingIn(zone: ZoneName, dice: number): Look | null {

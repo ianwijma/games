@@ -104,6 +104,7 @@ import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
 import { ARMOUR, CREEPS, chanceOf, GUN, type Law, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
 import { Machines } from "./machines";
+import { type Marina, marinasOf } from "./marinas";
 import { Mess } from "./mess";
 import {
   boxOfKerb,
@@ -2826,6 +2827,22 @@ export class Town {
       if (out.length >= most) break;
     }
     return out;
+  }
+  private havens: readonly Marina[] | null = null;
+  /** Where many boats lie together, the biggest ones first. */
+  get marinas(): readonly Marina[] {
+    this.havens ??= marinasOf(this.stands.moored);
+    return this.havens;
+  }
+  /** The boat of such a place that somebody can step into from the closest to a spot, and from where. */
+  berthAt({ boats }: Marina, x: number, y: number): (Spot & { key: string }) | null {
+    const { taken } = this.stands;
+    const far = (k: Kerb) => Math.hypot(k.x - x, k.y - y);
+    for (const k of boats.filter((o) => !taken.has(o.key)).sort((p, q) => far(p) - far(q))) {
+      const at = this.berth(k);
+      if (at) return { ...at, key: k.key };
+    }
+    return null;
   }
   /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it drifts on. */
   sails(car: Loose, wish: Steering) {

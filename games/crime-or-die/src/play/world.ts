@@ -1110,6 +1110,28 @@ export class World extends Indoors implements Guest {
   boats(most = 4): ReturnType<Town["boatsNear"]> {
     return this.town.boatsNear(this.hero.x, this.hero.y, most);
   }
+  /** Where many boats lie together, the closest one first, with how many are left there. `n`: its number in the town. */
+  get marinas(): { n: number; x: number; y: number; left: number; far: number }[] {
+    const { hero, town } = this;
+    const { taken } = town.stands;
+    return town.marinas
+      .map(({ x, y, boats }, n) => {
+        const left = boats.reduce((sum, k) => sum + (taken.has(k.key) ? 0 : 1), 0);
+        return { n, x, y, left, far: Math.hypot(x - hero.x, y - hero.y) };
+      })
+      .filter((m) => m.left > 0)
+      .sort((p, q) => p.far - q.far);
+  }
+  /** Beside the closest boat of one of those. */
+  marinaAt(n: number): { x: number; y: number } | null {
+    const one = this.town.marinas[n];
+    return one ? this.town.berthAt(one, this.hero.x, this.hero.y) : null;
+  }
+  visitMarina(n: number): boolean {
+    const at = this.marinaAt(n);
+    if (at) this.send({ x: at.x, y: at.y });
+    return at !== null;
+  }
   boatAt(key: string): { x: number; y: number } | null {
     const k = this.town.stands.moored.find((o) => o.key === key);
     return k ? this.town.berth(k) : null;

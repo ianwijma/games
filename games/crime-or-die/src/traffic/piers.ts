@@ -20,11 +20,10 @@ const HARD = new Set<number>([
 const WET = new Set<number>([PATH.water, PATH.basin]);
 /** Boxes that carry you, from the middle of a thing: along its way, and to the side. */
 type Floor = readonly [a0: number, a1: number, b0: number, b1: number];
-/** The way in by boat, as `draw/props-places.ts` draws it: the pier with its head, and its boat. */
+/** The way in by boat, as `draw/props-places.ts` draws it: the pier with its head. Its boat is a real one: see `map/moorings.ts`. */
 const JETTY: readonly Floor[] = [
   [-4.4, 14, -2, 2],
   [10, 14, -6, 6],
-  [4, 9.6, 2, 4.3],
 ];
 const CELL = 60;
 

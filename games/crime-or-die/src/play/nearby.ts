@@ -17,6 +17,7 @@ import {
   hashText,
   isOffBeach,
   measure,
+  mooringsOf,
   SPOT,
   SPOT_STRIDE,
   THINGS,
@@ -411,6 +412,11 @@ export class Stands {
     });
     for (const bay of baysOf(this.city)) {
       for (const f of flotsamOf(this.city, bay)) this.washUp(f);
+    }
+    for (const m of mooringsOf(this.city)) {
+      const own: Kerb = { ...m, zone: "suburbs", what: "car", h: AFLOAT };
+      intoCell(this.spots, own);
+      this.moored.push(own);
     }
   }
   /** Fences in the dunes and nets between posts, by the square of 60 metres they stand in. */

@@ -7,7 +7,7 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 
 | What              | How                                                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Find one**      | About 450 lie at the piers, quays and beaches of the city. "Closest boats" is a group in "Go to" on the phone |
+| **Find one**      | About 450 lie at the piers, quays and beaches of the city, and one at every safehouse. Your phone knows where |
 | **Get in**        | From a pier or a beach, over at most 3.6 metres of water. Or climb in while you swim                          |
 | **Sail**          | As you drive a car. It answers at once, as in an arcade, and slides a bit in a turn. That costs speed         |
 | **Stop**          | There are no brakes, only the engine the other way. On a phone that is the button "Brake"                     |
@@ -16,6 +16,14 @@ Rows 24 and 390 to 392, and feedback L8: steal a boat and sail away. The contain
 | **Take friends**  | They sit in it, and you see them. Whoever sits in it can take the wheel when that is free                     |
 | **Get out**       | On to the closest pier or shore, at most 3.3 metres away. Otherwise you swim                                  |
 | **Under bridges** | It fits under every bridge. Nothing on the bridge touches it                                                  |
+
+## Where to find one
+
+- **At every safehouse** a Bobber lies outside the head of the jetty with the purple roof (feedback 290). It is a real one: until PR 179
+  it was painted. So the [door at the water](safehouses.md#the-door-at-the-water) is on that jetty too now, nearly everywhere.
+- **In a marina** lie 40 to 100 of them together. Every island has one. It has a sail as its pin, on the big map and on the small one.
+- **"Navigate" on the phone** has a group "Boats" near the top: the three closest marinas, and the four closest boats.
+- Without all this they were hard to find (feedback 291): from a safehouse the closest marina is 1 to 2.5 km away in most cities.
 
 ## Which boats there are
 
@@ -102,6 +110,8 @@ Speedboat, Real and Arcade. They chose Arcade (row 467). What is behind it: [res
 - Its `h` is -1.1, a bit below the street: you can step over and shoot at who stands on a pier. Under a bridge it is -3, so it is
   out of reach of what drives there. Whoever sits in it counts as standing on the street, or they would land below it.
 - `Ground.wet` says where the water is, by the metre, and remembers it.
+- `map/moorings.ts` has the boats that follow from what is there, such as those at the safehouses. The map does not change for them,
+  so a city that somebody has already gets them too. `play/marinas.ts` finds where many lie together, from the boats themselves.
 - `play/docks.ts` finds the piers where somebody buys boats, from the map alone. What they pay is in `play/dealers.ts`.
 - `draw/boats.ts` draws them. Boats at the piers are drawn the same way, so nothing changes when somebody takes one.
 - `play/cutters.ts` steers those of the police: it looks for free water in front of it, so it goes round a shore, a pier and a

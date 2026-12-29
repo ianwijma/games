@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { shutMarks } from "../draw/law";
-import { CHOP, DEN, HULL, PRICE, SACK, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, HULL, PRICE, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/guide";
@@ -74,6 +74,12 @@ const buyersOn = (world: World): Pin[] =>
     return { x, y, colour: CHOP, kind: what === "dock" ? "ship" : "chop", name };
   });
 
+/** And where many boats lie together (feedback 291). */
+const marinasOn = (world: World): Pin[] =>
+  world.town.marinas.map(({ x, y, boats }) => {
+    return { x, y, colour: SAIL, kind: "sail", name: `Marina, ${boats.length} boats` };
+  });
+
 /** And the cars that the team paid for. */
 const ownOn = (world: World): Pin[] =>
   world.ownCars.map(({ x, y, name }) => ({ x, y, colour: DEN, kind: "chop", name }));
@@ -137,7 +143,8 @@ export function CityMap({
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
     const places = [...hospitalsOf(world), ...banksOn(world), ...densOn(world)];
-    const fixed = [...buyersOn(world), ...waterDoorsOn(world), ...places];
+    const water = [...marinasOn(world), ...waterDoorsOn(world)];
+    const fixed = [...buyersOn(world), ...water, ...places];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {

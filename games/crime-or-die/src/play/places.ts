@@ -55,6 +55,7 @@ const STOPS: readonly (readonly [System, string])[] = [
 ];
 /** How many banks and warehouses are in the list. Further away nobody brings their cash. */
 const MOST_BANKS = 4;
+const MOST_MARINAS = 3;
 const floors = (n: number | undefined) => `${n ?? 1} floor${n === 1 ? "" : "s"}`;
 
 /** The shops by kind, the same in every city. */
@@ -103,7 +104,7 @@ export function placesOf(
   world: Pick<
     World,
     | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
-    | ("ownCars" | "givers" | "wanted" | "hits")
+    | ("ownCars" | "givers" | "wanted" | "hits" | "marinas")
   > & {
     hero: { x: number; y: number };
     railway?: boolean;
@@ -149,6 +150,16 @@ export function placesOf(
     ),
     list("Safehouses", world.dens.map(by((u) => denDoor(u)))),
     list("Closest banks", world.banks.slice(0, MOST_BANKS).map(by(bankDoor))),
+    // The places with many boats first, and then single ones close by (feedback 291).
+    list("Boats", [
+      ...world.marinas.slice(0, MOST_MARINAS).map(({ n, left, far }) => {
+        return { id: `marina-${n}`, name: `Marina, ${left} boats`, sort: farText(far) };
+      }),
+      ...world.boats().map(({ key, label, x, y }) => {
+        const sort = farText(Math.hypot(x - hero.x, y - hero.y));
+        return { id: `boat-${key}`, name: label, sort };
+      }),
+    ]),
     list("Hospitals", world.hospitals.map(by(civicDoor))),
     list("Police stations", world.stations.map(by(civicDoor))),
     list(
@@ -174,13 +185,6 @@ export function placesOf(
     list(
       "Closest warehouses",
       world.warehouses.slice(0, MOST_BANKS).map(by((u) => beforeGate(u, 4))),
-    ),
-    list(
-      "Closest boats",
-      world.boats().map(({ key, label, x, y }) => {
-        const sort = farText(Math.hypot(x - hero.x, y - hero.y));
-        return { id: `boat-${key}`, name: label, sort };
-      }),
     ),
     ...shops,
     list(
@@ -235,6 +239,7 @@ export function spotOf(world: World, id: string): Spot | null {
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
   if (buyer) return world.closestDealer(buyer[0]);
   if (id.startsWith("boat-")) return world.boatAt(id.slice(5));
+  if (id.startsWith("marina-")) return world.marinaAt(Number(id.slice(7)));
   if (id === "airport") return world.airportSpot();
   if (id.startsWith("cart-")) return world.cartSpot(id);
   return id.startsWith("mall:") ? world.mallDoor(id) : world.shopDoor(id);
@@ -259,6 +264,7 @@ export function teleport(world: World, id: string): boolean {
   const buyer = BUYERS.find(([what]) => `buyer-${what}` === id);
   if (buyer) return world.visitDealer(buyer[0]);
   if (id.startsWith("boat-")) return world.visitBoat(id.slice(5));
+  if (id.startsWith("marina-")) return world.visitMarina(Number(id.slice(7)));
   if (id === "airport") return world.visitAirport();
   if (id.startsWith("cart-")) return Boolean(world.visitCart(id));
   if (id.startsWith("mall:")) return world.visitMall(id);

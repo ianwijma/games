@@ -4,7 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { FLOATS, isBoat, mooredBy, ON_ROUND, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults, makeCity, mooringsOf, SPOT as SPOTS } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { BOATS, type BoatName } from "../traffic/rounds";
 import { AFLOAT, BELOW, hullsBy, levelOf, seaward } from "./afloat";
@@ -108,13 +108,61 @@ describe("boats at the piers", () => {
 
   test("the phone knows the closest ones, and leads there", () => {
     const { world, run } = start();
-    const list = placesOf(world).find((g) => g.name === "Closest boats");
-    expect(list?.places.length).toBe(4);
-    const id = list?.places[0]?.id ?? "";
+    const list = placesOf(world).find((g) => g.name === "Boats");
+    const one = list?.places.filter((p) => p.id.startsWith("boat-")) ?? [];
+    expect(one.length).toBe(4);
+    const id = one[0]?.id ?? "";
     expect(spotOf(world, id)).not.toBeNull();
     expect(teleport(world, id)).toBe(true);
     run(0.1);
-    expect(world.within()?.label).toBe(list?.places[0]?.name);
+    expect(world.within()?.label).toBe(one[0]?.name);
+  });
+
+  test("and where many of them lie together (feedback 291)", () => {
+    const { world, town, run } = start();
+    const [first] = placesOf(world).find((g) => g.name === "Boats")?.places ?? [];
+    expect(first?.name).toMatch(/^Marina, \d+ boats$/);
+    expect(town.marinas.length).toBeGreaterThan(1);
+    // The one with the most boats, and nobody counts one twice.
+    expect(town.marinas[0]?.boats.length).toBeGreaterThan(25);
+    const all = town.marinas.flatMap((m) => m.boats);
+    expect(new Set(all).size).toBe(all.length);
+    expect(teleport(world, first?.id ?? "")).toBe(true);
+    run(0.1);
+    expect(world.within()).not.toBeNull();
+    expect(world.getIn()).toBe(true);
+    // One less, and no other place.
+    const again = placesOf(world).find((g) => g.name === "Boats")?.places[0];
+    expect(again?.id).toBe(first?.id);
+    const many = (name = "") => Number(name.match(/\d+/)?.[0]);
+    expect(many(again?.name)).toBe(many(first?.name) - 1);
+  });
+
+  test("at the jetty of every safehouse lies one that somebody can take, and sail away with (feedback 290)", () => {
+    const { world, town, hero, run, wet } = start();
+    const all = mooringsOf(city);
+    const kinds = city.islands.flatMap((i) => [...i.spotKind]);
+    const jetties = kinds.filter((k) => k === SPOTS.waterdoor);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.length).toBe(jetties.length);
+    for (const m of all) {
+      expect(wet(m.x, m.y)).toBe(true);
+      // From the head of the jetty, on dry feet.
+      expect(world.visitBoat(m.key), m.key).toBe(true);
+      run(0.1);
+      expect(hero.swims).toBe(false);
+      expect(world.within()?.label, m.key).toBe("Bobber");
+      expect(world.getIn()).toBe(true);
+      const own = carOf(hero) as Loose;
+      expect(own.from).toBe(m.key);
+      run(4, { gas: 1 });
+      expect(Math.hypot(own.x - m.x, own.y - m.y), m.key).toBeGreaterThan(8);
+      expect(own.damage).toBeLessThan(20);
+      Object.assign(hero, { car: null, swims: false });
+      town.remove(own);
+      // It is not there twice.
+      expect(town.stands.taken.has(m.key)).toBe(true);
+    }
   });
 });
 

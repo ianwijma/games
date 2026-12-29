@@ -48,6 +48,7 @@ export {
   toQuery,
 } from "./link";
 export { FLATS_LEVELS, MALL_FLOOR, type MallStyle } from "./malls";
+export { type Mooring, mooringsOf } from "./moorings";
 export { Ways } from "./network";
 export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";

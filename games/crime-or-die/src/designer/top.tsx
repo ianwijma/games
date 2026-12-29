@@ -5,7 +5,7 @@
 import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, DEN, drawMinimap, type Mark, SACK, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
@@ -58,6 +58,9 @@ const Minimap = memo(function Minimap({
     const { waterDoors } = world.town;
     const chops = world.dealers.all.filter((p) => p.what === "chop");
     const docks = world.dealers.all.filter((p) => p.what === "dock");
+    const marinas = world.town.marinas.map(({ x, y }): Mark => {
+      return { x, y, colour: SAIL, kind: "sail" };
+    });
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -89,6 +92,8 @@ const Minimap = memo(function Minimap({
       point(world.town.bags, { colour: SACK, kind: "bag" });
       if (to) marks.push({ x: to.x, y: to.y, colour: WAY, kind: "goal" });
       const on = (m: Mark) => Math.abs(m.x - x) < metres / 2 && Math.abs(m.y - y) < metres / 2;
+      // Only when it is close: along the edge it would be in the way all day.
+      marks.push(...marinas.filter(on));
       // Whoever has a job you run into: only the big map says where all of them are.
       marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
       marks.push(...lawMarks(world).filter(on), ...shutMarks(world));
