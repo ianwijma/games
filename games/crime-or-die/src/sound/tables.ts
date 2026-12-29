@@ -43,22 +43,16 @@ export function heardOf(t: TableView): Heard {
   const own = takingsOf(t);
   const none = { ...own, cards: 0, chips: 0, rolls: false, over: false };
   switch (t.game) {
-    case "blackjack":
-      return {
-        ...none,
-        cards: t.dealer.length + sum(t.hands.map((h) => h.cards.length)),
-        chips: sum(t.hands.map((h) => h.bet)),
-        over: t.phase === "paid" && own.bet > 0,
-      };
     case "poker": {
       const cards = t.board.length + (t.phase === "wait" ? 0 : 2);
       return { ...none, cards, chips: t.pot, over: t.phase === "show" && own.bet > 0 };
     }
     case "slots":
     case "cabinet":
-    // What moves in these makes its own sound, where it falls: see `play.ts` in `designer/pusher/` and `designer/claw/`.
+    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `designer/claw/` and `designer/blackjack/`.
     case "pusher":
     case "claw":
+    case "blackjack":
       return none;
     default: {
       const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
@@ -188,7 +182,7 @@ export class Tables {
     };
     const { game } = table;
     const fresh = now.round !== was.round;
-    if (game === "pusher" || game === "claw") return;
+    if (game === "pusher" || game === "claw" || game === "blackjack") return;
     if (game === "slots") {
       if (!fresh) return;
       all(slots());

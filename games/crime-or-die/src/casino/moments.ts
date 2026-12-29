@@ -2,6 +2,7 @@
  * When what happens while a wheel turns, dice roll and cards are dealt, and how big a win is. The picture and the sound both ask
  * here, so what somebody hears is what they see. Pure.
  */
+import { gotOf, putOf, seatOf } from "@games/cards";
 import { prizeOf } from "./prizes";
 import type { TableView } from "./table";
 
@@ -58,8 +59,8 @@ export function takingsOf(t: TableView): Takings {
     case "slots":
       return { round, won: t.won, bet: t.bet };
     case "blackjack": {
-      const own = t.hands.find((h) => h.seat === t.seat);
-      return { round, won: own?.got ?? 0, bet: own?.bet ?? 0 };
+      const own = seatOf(t.cards, t.seat);
+      return own ? { round, won: gotOf(own), bet: putOf(own) } : none;
     }
     case "poker": {
       const own = t.seats.find((s) => s.seat === t.seat);

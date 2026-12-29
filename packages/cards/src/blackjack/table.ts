@@ -279,7 +279,8 @@ export function finish(table: Table, rules: Rules, dice: Dice): void {
   }
   for (const hand of all) {
     hand.outcome ??= against(hand, table.dealer, rules);
-    hand.got = Math.floor(hand.bet * backOf(hand.outcome, rules));
+    // Half a chip is for who won it, and not for the house.
+    hand.got = Math.ceil(hand.bet * backOf(hand.outcome, rules));
   }
   table.phase = "paid";
 }

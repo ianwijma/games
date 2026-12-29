@@ -9,7 +9,7 @@ export { drawSuit } from "../draw/faces";
 export type { TableLook } from "../draw/look";
 export { BRASS, CLAY, DISPLAY, feltRing, siteLook, siteTable } from "../draw/site";
 export { CARD } from "../motion/card";
-export { CHIP, chipsFor, VALUES, type Value } from "../motion/chip";
+export { CHIP, chipsFor, VALUES } from "../motion/chip";
 export { type Hit, lie, type Noise, type Pose, type Spot } from "../motion/move";
 export { onCard, onChip } from "../motion/shape";
 export type { HeardAt, Piece } from "../motion/things";

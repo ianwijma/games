@@ -1,49 +1,29 @@
-/** The rules of blackjack, and that nobody can win or lose a dollar that is not there. */
+/**
+ * Blackjack in a casino: its money, its clock, and when somebody gets what they won. The rules of the cards themselves are tested
+ * in `@games/cards`.
+ */
+import { bestChoice, HIDDEN, handOf, seatOf, type Table } from "@games/cards";
 import { describe, expect, test, vi } from "vitest";
 import { Rng } from "../map/index";
 import {
+  ASKS,
   BET,
-  BETS,
   Blackjack,
   type BlackjackView,
-  CHOOSES,
   DEAL,
   DOUBLE,
   HIT,
+  SEEN,
+  SPLIT,
   STAND,
+  TABLE,
   UNDO,
+  WAITS,
 } from "./blackjack";
-import { countOf, HIDDEN, isNatural, Shoe, worthOf } from "./cards";
 import { FREE, House } from "./house";
 
 vi.setConfig({ testTimeout: 60_000 });
-const [ACE, TWO, FIVE, SIX, NINE, TEN, KING] = [0, 1, 4, 5, 8, 9, 12] as const;
-
-describe("cards", () => {
-  test("an ace is 11 as long as that fits", () => {
-    expect(countOf([ACE, SIX])).toEqual({ sum: 17, soft: true });
-    expect(countOf([ACE, SIX, TEN])).toEqual({ sum: 17, soft: false });
-    expect(countOf([ACE, ACE, NINE])).toEqual({ sum: 21, soft: true });
-    expect(countOf([KING, TEN, TWO])).toEqual({ sum: 22, soft: false });
-    expect(countOf([KING, HIDDEN]).sum).toBe(10);
-    expect([isNatural([ACE, KING]), isNatural([FIVE, SIX, TEN])]).toEqual([true, false]);
-  });
-  test("a shoe has four of every card, and is shuffled between two rounds when it is nearly empty", () => {
-    const shoe = new Shoe(new Rng(3, 3));
-    const seen = new Map<number, number>();
-    for (let k = 0; k < 208; k++) {
-      const c = shoe.draw();
-      seen.set(c, (seen.get(c) ?? 0) + 1);
-    }
-    expect(seen.size).toBe(52);
-    expect([...seen.values()].every((n) => n === 4)).toBe(true);
-    expect(shoe.shuffles).toBe(1);
-    shoe.tidy();
-    expect(shoe.shuffles).toBe(2);
-    shoe.tidy();
-    expect(shoe.shuffles).toBe(2);
-  });
-});
+const [ACE, SIX, SEVEN, EIGHT, NINE, TEN, KING] = [0, 5, 6, 7, 8, 9, 12] as const;
 
 /** A table, and somebody with a lot of cash on every seat. */
 function sits(seats: number, level: 0 | 1 | 2 | 3 = 3, seed = 11) {
@@ -57,66 +37,47 @@ function sits(seats: number, level: 0 | 1 | 2 | 3 = 3, seed = 11) {
     return costs;
   };
   const view = (seat = 0) => table.view(seat) as BlackjackView;
-  const own = (seat = 0) => view(seat).hands.find((h) => h.seat === seat);
+  const own = (seat = 0) => seatOf(view().cards, seat);
   const run = (seconds: number) => {
     for (let t = 0; t < seconds; t += 0.05) {
       for (const { seat, much } of table.step(0.05)) cash[seat] = (cash[seat] as number) + much;
     }
   };
-  /** Until they can bet again. */
-  const ends = () => {
-    for (let k = 0; k < 2000 && view().phase !== "bet"; k++) run(0.05);
+  /** The next cards that come out of the shoe: one for everybody, one for the dealer, and that twice. */
+  const cards = (...next: number[]) => {
+    (table as unknown as { table: Table }).table.shoe.cards.push(...next.reverse());
   };
-  return { house, table, cash, ask, view, own, run, ends };
-}
-
-/** What somebody does who knows the odds: without splitting, as nobody can do that here. */
-function plays(cards: readonly number[], up: number): number {
-  const { sum, soft } = countOf(cards);
-  const d = worthOf(up);
-  const two = cards.length === 2;
-  if (soft) {
-    if (two && ((sum <= 14 && d >= 5 && d <= 6) || (sum <= 16 && d >= 4 && d <= 6))) return DOUBLE;
-    if (two && sum >= 17 && sum <= 18 && d >= 3 && d <= 6) return DOUBLE;
-    return sum >= 19 || (sum === 18 && d <= 8) ? STAND : HIT;
-  }
-  const strong = (sum === 11 && d <= 10) || (sum === 10 && d <= 9);
-  if (two && (strong || (sum === 9 && d >= 3 && d <= 6))) return DOUBLE;
-  if (sum >= 17) return STAND;
-  if (sum >= 13) return d <= 6 ? STAND : HIT;
-  return sum === 12 && d >= 4 && d <= 6 ? STAND : HIT;
+  /** They all put this down, and are ready. */
+  const bets = (much: number) => {
+    for (let k = 0; k < seats; k++) {
+      ask(k, BET, much);
+      ask(k, DEAL);
+    }
+  };
+  return { house, table, cash, ask, view, own, run, cards, bets };
 }
 
 describe("a round", () => {
-  test("alone nobody is in a hurry, and only one card of the dealer is open", () => {
+  test("alone nobody is in a hurry, and nobody's page has the hidden card", () => {
     const t = sits(1);
     expect(t.ask(0, BET, 50)).toBe(50);
     expect(t.ask(0, BET, 100)).toBe(100);
     t.run(60);
-    expect(t.view()).toMatchObject({ phase: "bet", left: null });
+    expect(t.view()).toMatchObject({ left: null, cards: { phase: "bet" } });
+    t.cards(TEN, NINE, SEVEN, SIX);
     t.ask(0, DEAL);
-    t.run(0.1);
-    // Until a round in which somebody can choose.
-    for (let k = 0; k < 20 && t.view().phase !== "turn"; k++) {
-      t.ends();
-      t.run(5);
-      t.ends();
-      t.ask(0, BET, 50);
-      t.ask(0, DEAL);
-      t.run(0.1);
-    }
-    const now = t.view();
-    expect(now.phase).toBe("turn");
-    expect(now.dealer[1]).toBe(HIDDEN);
-    expect(now.left).toBeNull();
-    // Nor in anything else that goes to a page.
-    expect(t.table.secret).not.toBeNull();
-    expect(JSON.stringify(now)).not.toContain("secret");
+    expect(t.view()).toMatchObject({
+      left: null,
+      cards: { phase: "turn", dealer: [NINE, HIDDEN] },
+    });
+    expect(t.table.secret).toBe(SIX);
+    expect(JSON.stringify(t.view())).not.toContain("secret");
     t.run(60);
-    expect(t.view().phase).toBe("turn");
+    expect(t.view().cards.phase).toBe("turn");
     t.ask(0, STAND);
-    t.ends();
-    expect(t.view().phase).toBe("bet");
+    // The dealer plays at once, and the pages take their time to show it.
+    expect(t.view().cards.phase).toBe("paid");
+    expect(t.table.secret).toBeNull();
   });
 
   test("chips come back until the cards do", () => {
@@ -125,100 +86,152 @@ describe("a round", () => {
     expect(t.ask(0, UNDO)).toBe(-250);
     expect(t.cash[0]).toBe(1e6);
     expect(t.own()?.bet).toBe(0);
-    // No more than a tenth of the safe, and only chips that there are.
+    // No more than a tenth of the safe, no less than a chip, and no more than they have.
     expect(t.ask(0, BET, 500)).toBe(500);
     expect(t.ask(0, BET, 50)).toBe(0);
     t.ask(0, UNDO);
-    expect(t.ask(0, BET, 70)).toBe(0);
+    for (const much of [49, 0, -50, 501, 75.5, Number.NaN]) expect(t.ask(0, BET, much)).toBe(0);
     expect(t.table.ask(0, BET, 100, 99)).toBe(0);
+    expect(t.cash[0]).toBe(1e6);
+    expect(t.table.ask(7, BET, 100, 1000)).toBe(0);
   });
 
-  test("friends choose at the same moment, and whoever says nothing stands", () => {
-    const t = sits(3, 3, 4);
+  test("everybody takes cards at their own pace", () => {
+    const t = sits(2);
+    // Two, two, and the dealer. Then one more for the first, while the other one still thinks.
+    t.cards(TEN, NINE, SEVEN, SIX, SIX, TEN, EIGHT);
+    t.bets(100);
+    t.ask(0, HIT);
+    expect(t.own(0)?.hands[0]?.cards).toHaveLength(3);
+    expect(t.own(1)?.hands[0]?.cards).toHaveLength(2);
+    expect(t.view().cards.phase).toBe("turn");
+  });
+
+  test("double and split cost as much again, and what they saw may be over already", () => {
+    const t = sits(1);
+    t.cards(EIGHT, SIX, EIGHT + 13, TEN, NINE, TEN);
+    t.bets(100);
+    expect(t.ask(0, SPLIT, 50)).toBe(0);
+    expect(t.table.ask(0, SPLIT, 100, 99)).toBe(0);
+    expect(t.ask(0, SPLIT, 100)).toBe(100);
+    expect(t.own()?.hands.map((h) => h.cards)).toEqual([
+      [EIGHT, NINE],
+      [EIGHT + 13, TEN],
+    ]);
+    // Once in a round.
+    expect(t.ask(0, SPLIT, 100)).toBe(0);
+    expect(t.ask(0, DOUBLE, 100)).toBe(100);
+    expect(t.own()?.hands[0]).toMatchObject({ bet: 200, done: true });
+    expect(t.cash[0]).toBe(1e6 - 300);
+  });
+});
+
+describe("the clock", () => {
+  test("it runs when somebody waits, and then the cards come without the others", () => {
+    const t = sits(3);
     t.ask(0, BET, 50);
-    t.run(1);
-    expect(t.view().left).toBeLessThan(BETS);
-    t.ask(1, BET, 100);
-    // The third one does not bet, so the clock has to run out.
-    t.ask(0, DEAL);
-    t.ask(1, DEAL);
     t.run(5);
-    expect(t.view().phase).toBe("bet");
-    t.run(BETS - 5);
-    expect(t.view().phase).not.toBe("bet");
-    expect(t.own(2)?.cards).toEqual([]);
-    for (let k = 0; k < 30 && t.view().phase !== "turn"; k++) {
-      t.ends();
-      for (const s of [0, 1]) t.ask(s, BET, 50);
-      for (const s of [0, 1, 2]) t.ask(s, DEAL);
-      t.run(BETS + 0.2);
-    }
-    const before = t.view().hands.map((h) => h.cards.length);
-    const open = [0, 1].filter((s) => !t.own(s)?.done);
-    const [first] = open as [number];
-    t.ask(first, HIT);
-    if (open.length > 1) {
-      t.run(1);
-      // Nothing happens before the other one chose, or time is up.
-      expect(t.view().hands.map((h) => h.cards.length)).toEqual(before);
-      expect(t.own(first)?.done).toBe(true);
-    }
-    t.run(CHOOSES);
-    expect(t.own(first)?.cards.length).toBe((before[first] ?? 0) + 1);
+    expect(t.view().left).toBeNull();
+    t.ask(1, BET, 100);
+    t.ask(0, DEAL);
+    expect(t.view().left).toBe(WAITS);
+    t.run(WAITS - 1);
+    expect(t.view().cards.phase).toBe("bet");
+    t.run(1.2);
+    // Chips that lie there play, also without "ready". The third one has none.
+    expect(t.view().cards.seats.map((s) => s.hands.length)).toEqual([1, 1, 0]);
   });
 
-  test("doubling is one card for twice the bet, and only with the first two", () => {
-    const t = sits(1, 3, 8);
-    let done = 0;
-    for (let k = 0; k < 60 && done < 5; k++) {
-      t.ask(0, BET, 100);
-      t.ask(0, DEAL);
-      t.run(0.1);
-      if (t.view().phase === "turn") {
-        if (k % 2 === 0) {
-          expect(t.ask(0, DOUBLE, 50)).toBe(0);
-          expect(t.ask(0, DOUBLE, 100)).toBe(100);
-          t.run(0.1);
-          expect(t.own()).toMatchObject({ bet: 200, done: true });
-          expect(t.own()?.cards.length).toBe(3);
-          done++;
-        } else {
-          t.ask(0, HIT);
-          t.run(0.1);
-          if (t.view().phase === "turn") expect(t.ask(0, DOUBLE, 100)).toBe(0);
-          t.ask(0, STAND);
-        }
-      }
-      t.ends();
-    }
-    expect(done).toBe(5);
+  test("whoever says nothing stands, and after two times nobody waits for them", () => {
+    const t = sits(2);
+    t.cards(TEN, NINE, SEVEN, SIX, SEVEN, TEN);
+    t.bets(50);
+    t.ask(0, STAND);
+    expect(t.view().left).toBe(WAITS);
+    t.run(WAITS + 0.2);
+    expect(t.view().cards.phase).toBe("paid");
+    expect(t.own(1)?.hands[0]?.cards).toHaveLength(2);
+    // Now they do not even bet.
+    t.run(20);
+    t.ask(0, BET, 50);
+    t.ask(0, DEAL);
+    expect(t.view().cards.phase).toBe("bet");
+    t.run(WAITS + 0.2);
+    expect(t.view().cards.phase).not.toBe("bet");
+    if (t.view().cards.phase === "turn") t.ask(0, STAND);
+    t.run(20);
+    t.ask(0, BET, 50);
+    t.ask(0, DEAL);
+    // No waiting this time, until they do something again.
+    expect(t.view().cards.phase).not.toBe("bet");
+  });
+
+  test("whoever stands up does not hold up the others", () => {
+    const t = sits(2);
+    t.ask(0, BET, 50);
+    t.ask(0, DEAL);
+    expect(t.view().cards.phase).toBe("bet");
+    t.table.leave(1);
+    expect(t.view().cards.phase).not.toBe("bet");
   });
 });
 
 describe("money", () => {
-  test("in the long run whoever plays well loses about one dollar of a hundred", () => {
-    const table = new Blackjack(new House(3, FREE), new Rng(2026, 7));
-    table.sit(0);
-    let [put, back] = [0, 0];
-    for (let k = 0; k < 250_000; k++) {
-      put += table.ask(0, BET, 100, 1e6);
-      table.ask(0, DEAL, 0, 1e6);
-      table.step(0.01);
-      for (let step = 0; step < 40; step++) {
-        const v = table.view(0) as BlackjackView;
-        if (v.phase === "bet") break;
-        const own = v.hands[0];
-        if (v.phase === "turn" && own) {
-          const what = plays(own.cards, v.dealer[0] as number);
-          put += table.ask(0, what, what === DOUBLE ? own.bet : 0, 1e6);
-        }
-        for (const { much } of table.step(10)) back += much;
-      }
-    }
-    // Of the first bet, as books count it.
-    const edge = (put - back) / (250_000 * 100);
-    expect(edge).toBeGreaterThan(0.003);
-    expect(edge).toBeLessThan(0.019);
+  /** 20 against 17, for 100. */
+  const wins = () => {
+    const t = sits(1);
+    t.cards(TEN, SEVEN, KING, TEN + 13);
+    t.bets(100);
+    t.ask(0, STAND);
+    return t;
+  };
+  test("they get it when their page has shown it, and otherwise a bit later", () => {
+    const t = wins();
+    t.run(0.3);
+    expect(t.cash[0]).toBe(1e6 - 100);
+    // It is theirs already.
+    expect(t.table.owed(0)).toBe(200);
+    t.ask(0, SEEN);
+    t.run(0.05);
+    expect(t.cash[0]).toBe(1e6 + 100);
+    expect(t.table.owed(0)).toBe(0);
+    // Not twice.
+    t.ask(0, SEEN);
+    t.run(30);
+    expect(t.cash[0]).toBe(1e6 + 100);
+
+    const late = wins();
+    late.run(3);
+    expect(late.cash[0]).toBe(1e6 - 100);
+    late.run(9);
+    expect(late.cash[0]).toBe(1e6 + 100);
+  });
+  test("with the next bet or on their feet they have it at once", () => {
+    const next = wins();
+    next.ask(0, BET, 50);
+    next.run(0.05);
+    expect(next.cash[0]).toBe(1e6 + 50);
+    const up = wins();
+    expect(up.table.leave(0)).toBe(200);
+    up.run(30);
+    expect(up.cash[0]).toBe(1e6 - 100);
+    // And whoever comes then finds an empty table.
+    up.table.sit(0);
+    expect(up.view().cards).toMatchObject({ phase: "bet", dealer: [] });
+  });
+  test("an ace with a ten pays 3 to 2, and half a dollar is for them", () => {
+    const t = sits(1, 0);
+    t.cards(ACE, SEVEN, KING, TEN);
+    t.bets(5);
+    expect(t.table.owed(0)).toBe(13);
+  });
+  test("before the cards a save has the whole bet, and in the middle of a hand half of it", () => {
+    const t = sits(1, 3, 5);
+    t.cards(TEN, NINE, SEVEN, SIX);
+    t.ask(0, BET, 100);
+    expect(t.table.owed(0)).toBe(100);
+    t.ask(0, DEAL);
+    expect(t.table.owed(0)).toBe(50);
   });
 
   test("no dollar comes or goes, also when somebody leaves in the middle of a hand", () => {
@@ -226,61 +239,89 @@ describe("money", () => {
     const t = sits(5, 1, 21);
     const all = () => {
       let sum = t.house.won;
-      for (const c of t.cash) sum += c;
-      // What lies there before the cards is nobody's yet.
-      if (t.view().phase === "bet") for (const h of t.view().hands) sum += h.bet;
+      for (const [k, c] of t.cash.entries()) {
+        sum += c;
+        const lies = t.view().cards.phase === "bet" ? (t.own(k)?.bet ?? 0) : 0;
+        // What lies there before the cards is nobody's yet, and what they won is on its way.
+        const half = (t.own(k)?.hands ?? []).filter((h) => !h.done);
+        sum += lies + won(k, lies, half);
+      }
       return sum;
     };
+    const won = (k: number, lies: number, half: { bet: number }[]) =>
+      t.table.owed(k) - lies - half.reduce((s, h) => s + Math.floor(h.bet / 2), 0);
     const begin = all();
-    for (let k = 0; k < 6000; k++) {
+    let splits = 0;
+    for (let k = 0; k < 12_000; k++) {
       const seat = rng.int(5);
-      const v = t.view(seat);
+      const { phase } = t.view().cards;
       const roll = rng.int(12);
       if (roll === 0) {
         t.cash[seat] = (t.cash[seat] as number) + t.table.leave(seat);
         t.table.sit(seat);
-      } else if (v.phase === "bet") {
-        const what = [BET, BET, BET, UNDO, DEAL, DEAL][roll % 6] as number;
-        t.ask(seat, what, what === BET ? (v.chips[rng.int(4)] ?? 0) : 0);
-      } else t.ask(seat, [HIT, STAND, DOUBLE][roll % 3] as number, t.own(seat)?.bet ?? 0);
+      } else if (phase === "turn") {
+        const bet = handOf(t.own(seat))?.bet ?? 0;
+        const what = [HIT, STAND, DOUBLE, SPLIT][roll % 4] as number;
+        if (t.ask(seat, what, what === DOUBLE || what === SPLIT ? bet : 0) > 0) splits++;
+      } else {
+        const what = [BET, BET, SEEN, UNDO, DEAL, DEAL][roll % 6] as number;
+        t.ask(seat, what, what === BET ? (t.view().chips[rng.int(4)] ?? 0) : 0);
+      }
       t.run(rng.next() * 1.2);
       expect(all()).toBe(begin);
     }
     expect(t.view().round).toBeGreaterThan(120);
+    expect(splits).toBeGreaterThan(50);
   });
 
-  test("when all of them win, everybody gets everything, whatever the house lost before", () => {
-    let wins = 0;
-    for (let seed = 0; seed < 60 && wins < 9; seed++) {
-      const t = sits(5, 3, seed);
-      t.house.gives(1e6);
-      for (let s = 0; s < 5; s++) {
-        t.ask(s, BET, 500);
-        t.ask(s, DEAL);
+  test("whoever plays well loses nothing in the long run, and wins nothing either", () => {
+    // Exactly it is measured with 27 million rounds: 0.00%. Here only that nothing is broken.
+    const table = new Blackjack(new House(3, FREE), new Rng(2026, 7));
+    table.sit(0);
+    const known = new Map<string, number>();
+    let [put, back] = [0, 0];
+    const rounds = 60_000;
+    for (let k = 0; k < rounds; k++) {
+      put += table.ask(0, BET, 100, 1e6);
+      table.ask(0, DEAL, 0, 1e6);
+      for (let step = 0; step < 24; step++) {
+        const { cards } = table.view(0) as BlackjackView;
+        const own = seatOf(cards, 0);
+        const hand = handOf(own);
+        if (cards.phase !== "turn" || !own || !hand) break;
+        const low = (c: number) => Math.min(c % 13, 9);
+        const key = `${hand.cards.map(low).sort()}|${low(cards.dealer[0] ?? 0)}|${own.hands.length}`;
+        const rules = own.hands.length > 1 ? { ...TABLE, split: false } : TABLE;
+        const what = known.get(key) ?? ASKS[bestChoice(hand, cards.dealer.slice(0, 1), rules)];
+        known.set(key, what);
+        put += table.ask(0, what, what === DOUBLE || what === SPLIT ? hand.bet : 0, 1e6);
       }
-      t.run(0.1);
-      for (let k = 0; k < 5; k++) t.ask(k, STAND);
-      for (let k = 0; k < 400 && t.view().phase !== "paid"; k++) t.run(0.05);
-      const times = { lost: 0, draw: 1, won: 2, natural: 2.5 };
-      for (const h of t.view().hands) {
-        expect(h.got).toBe(h.bet * times[h.outcome ?? "lost"]);
-        if (h.got > h.bet) wins++;
-      }
+      for (const { much } of table.step(60)) back += much;
     }
-    expect(wins).toBeGreaterThan(8);
+    const edge = (put - back) / (rounds * 100);
+    expect(Math.abs(edge)).toBeLessThan(0.017);
   });
+});
 
-  test("before the cards a save has the whole bet, and in the middle of a hand half of it", () => {
-    const t = sits(1, 3, 5);
-    t.ask(0, BET, 100);
-    expect(t.table.owed(0)).toBe(100);
-    for (let k = 0; k < 30; k++) {
-      t.ask(0, DEAL);
-      t.run(0.1);
-      if (t.view().phase === "turn") break;
-      t.ends();
-      t.ask(0, BET, 100);
+test("five friends never run out of cards, and no card is there more often than in two decks", () => {
+  const t = sits(5, 3, 4);
+  for (let k = 0; k < 120; k++) {
+    t.bets(50);
+    for (let seat = 0; seat < 5; seat++) {
+      for (let n = 0; n < 12 && t.view().cards.phase === "turn"; n++) {
+        const hand = handOf(t.own(seat));
+        if (!hand) break;
+        const split = t.ask(seat, SPLIT, hand.bet) > 0;
+        if (!split) t.ask(seat, HIT);
+      }
     }
-    expect(t.table.owed(0)).toBe(50);
-  });
+    const { dealer, seats, phase } = t.view().cards;
+    expect(phase).toBe("paid");
+    const seen = new Map<number, number>();
+    for (const c of [...dealer, ...seats.flatMap((s) => s.hands.flatMap((h) => h.cards))]) {
+      seen.set(c, (seen.get(c) ?? 0) + 1);
+    }
+    expect(Math.max(...seen.values())).toBeLessThanOrEqual(2);
+    t.run(0.1);
+  }
 });

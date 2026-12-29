@@ -1,19 +1,20 @@
 # Cards
 
 A table with playing cards and chips: the rules of blackjack and fast poker, how everything moves, how
-it looks in 3D and how it sounds. Both games use it, and the casinos of Crime or Die will.
+it looks in 3D and how it sounds. Both games use it, and so does blackjack in the casinos of Crime or Die.
 
 It knows **no wallet and no clock**, and it decides nothing about looks: a game passes those in. The
 table of the site is in `draw/site.ts`, for who wants that one.
 
-| Part         | What                                                                          | Pure |
-| ------------ | ----------------------------------------------------------------------------- | ---- |
-| `cards.ts`   | Cards as numbers from 0 to 51, and the shoe they come out of                  | Yes  |
-| `blackjack/` | The rules (`table`), chances (`odds`), places, and who moves when             | Yes  |
-| `poker/`     | The same for fast poker, with what a hand is worth and computer players       | Yes  |
-| `motion/`    | How a card and a chip move: every move is a function of time                  | Yes  |
-| `draw/`      | Cards that bend, chips and brass cups, on `@games/stage`. Plain faces, a site | No   |
-| `sound.ts`   | Nine sounds as samples, and little tunes. No sound files                      | Yes  |
+| Part                | What                                                                          | Pure |
+| ------------------- | ----------------------------------------------------------------------------- | ---- |
+| `cards.ts`          | Cards as numbers from 0 to 51, and the shoe they come out of                  | Yes  |
+| `blackjack/`        | The rules (`table`), chances (`odds`), places, and who moves when             | Yes  |
+| `blackjack/play.ts` | All of it together on one page                                                | No   |
+| `poker/`            | The same for fast poker, with what a hand is worth and computer players       | Yes  |
+| `motion/`           | How a card and a chip move: every move is a function of time                  | Yes  |
+| `draw/`             | Cards that bend, chips and brass cups, on `@games/stage`. Plain faces, a site | No   |
+| `sound.ts`          | Nine sounds as samples, and little tunes. No sound files                      | Yes  |
 
 Fast poker has names of its own for the same things, so it is a door of its own: `@games/cards/poker`.
 
@@ -67,8 +68,24 @@ show.said(DEALER, now); // what can be read by now: never more than what lies op
   what lies open, or waiting would tell you which card it is.
 - **All times are in `PACE`,** and all places in `places.ts`.
 
-`createTableDrawer(canvas, look, scenery)` draws it. `games/blackjack/src/look.ts` is the table of the
-site, and `games/blackjack/src/play.ts` puts the show, the drawing and the sound together.
+`createTableDrawer(canvas, look, scenery)` draws it.
+
+## Blackjack, all of it together
+
+```ts
+const play = createPlay(canvas, { look, scenery, own: mySeat, seats, calm });
+play.see({ table, rules, tray, bank }, true); // it lies there already
+play.see({ table, rules, tray, bank }); // and from here on it moves
+play.watch(() => play.hud); // what can be read on the table now
+play.label("0.0", element); // keeps something of the page at its place
+```
+
+- **`hasSeen(hud, table)` before you say how a round ended.** A page has the end a moment before the table has
+  shown it.
+- **`foreseeBet`** is the table as it will be when the host has heard which chips you put down.
+- **`values`** are the chips of this table, and `look.chips` has a painting for each of them.
+- The table of the site is `games/blackjack/src/look.ts`, and that of a casino in Crime or Die, in big pixels,
+  `games/crime-or-die/src/designer/blackjack/look.ts`.
 
 ## Good to know
 

@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { mixer } from "../sound/mixer";
 import { BetBoard } from "./betboard";
-import { Blackjack } from "./blackjack";
+import { Blackjack } from "./blackjack/Blackjack";
 import { Cabinet } from "./cabinet";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Claw } from "./claw/Claw";
@@ -71,7 +71,8 @@ export function Casino(props: CasinoProps) {
         )}
       </header>
       <Game {...props} />
-      <Party table={table} />
+      {/* At blackjack the cards have to say it first: see `blackjack/Blackjack.tsx`. */}
+      {table?.game !== "blackjack" && <Party table={table} />}
       <footer>
         <button type="button" onClick={leave}>
           {(keys || pad) && <Key does={pad ? "leave" : "use"} />} Stand up
