@@ -113,11 +113,28 @@ type Wise = Pick<Rules, "double" | "split" | "many" | "stands" | "draws">;
 interface Asked {
   rules: Wise;
   dealer: Ends;
-  known: Map<string, number>;
+  /** What hitting is worth with this sum and so many cards. */
+  known: Map<number, number>;
+}
+/** The same questions come back all the time: a dealer has few open cards, and a game few rules. */
+const asks = new Map<string, Asked>();
+function askOf(open: readonly number[], rules: Wise): Asked {
+  const sum = sumOf(open);
+  const { double, split, many, stands, draws } = rules;
+  const key = [sum.low, sum.ace, open.length === 1, double, split, many, stands, draws].join();
+  const known = asks.get(key);
+  if (known) return known;
+  const fresh: Asked = {
+    rules: { double, split, many, stands, draws },
+    dealer: endsOf(sum, open.length === 1, stands),
+    known: new Map(),
+  };
+  asks.set(key, fresh);
+  return fresh;
 }
 
 function hitting(asked: Asked, sum: Sum, cards: number): number {
-  const key = `${sum.low}${sum.ace ? "a" : "-"}${cards}`;
+  const key = (sum.low * 2 + (sum.ace ? 1 : 0)) * 32 + cards;
   const known = asked.known.get(key);
   if (known !== undefined) return known;
   let much = 0;
@@ -148,9 +165,7 @@ export function worthOfChoices(
   dealer: number | readonly number[],
   rules: Wise,
 ): Worth {
-  const open = onlyOpen(typeof dealer === "number" ? [dealer] : dealer);
-  const then = endsOf(sumOf(open), open.length === 1, rules.stands);
-  const asked: Asked = { rules, dealer: then, known: new Map() };
+  const asked = askOf(onlyOpen(typeof dealer === "number" ? [dealer] : dealer), rules);
   const sum = sumOf(hand.cards);
   const out: Worth = {
     stand: standing(bestOf(sum), asked.dealer, rules),

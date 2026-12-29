@@ -265,21 +265,21 @@ test("nobody's page ever gets the hidden card or the shoe", () => {
   }
 });
 
-test("whole evenings of good players: no chip appears or vanishes, and each one ends", () => {
-  let [won, far] = [0, 0];
-  for (let seed = 1; seed <= 60; seed++) {
-    const seats = 1 + (seed % 5);
-    const own = evening(seats, seed);
-    const { state, does, view } = own;
+/** How the evenings below ended: past how many dealers they got. */
+const ended: { past: number; won: boolean }[] = [];
+test.each([1, 2, 3, 4, 5])("evenings with %i: no chip appears or vanishes", (seats) => {
+  for (let n = 1; n <= 12; n++) {
+    const own = evening(seats, n * 5 + seats);
+    const { state, does } = own;
     for (let turn = 0; state.stage !== "over"; turn++) {
-      expect(turn).toBeLessThan(40_000);
+      if (turn > 40_000) throw new Error("This evening never ends");
       if (state.stage === "broke") {
         does(0, { type: "next" });
         continue;
       }
       if (state.table.phase !== "turn") {
         for (let k = 0; k < seats; k++) {
-          if (!isEmpty(view(), k)) continue;
+          if (!isEmpty(state, k)) continue;
           const rich = state.purses.indexOf(Math.max(...state.purses));
           if (giftOf(state.purses[rich] ?? 0) > 0) does(rich, { type: "give", to: `p${k}` });
         }
@@ -310,12 +310,13 @@ test("whole evenings of good players: no chip appears or vanishes, and each one 
       expect(bank).toBeGreaterThan(0);
       expect(Math.min(...state.purses)).toBeGreaterThanOrEqual(0);
     }
-    far += state.dealer;
-    if (state.tray === 0) won++;
+    ended.push({ past: state.dealer, won: state.tray === 0 });
   }
-  // Most evenings get past the first dealer, and few past the last one.
-  expect(far / 60).toBeGreaterThan(0.8);
-  expect(won).toBeLessThan(20);
+});
+test("most of those evenings got past the first dealer, and few past the last one", () => {
+  expect(ended).toHaveLength(60);
+  expect(ended.reduce((sum, e) => sum + e.past, 0) / 60).toBeGreaterThan(0.8);
+  expect(ended.filter((e) => e.won).length).toBeLessThan(20);
 });
 
 // --- With the runtime: a host that goes away, and deadlines ---
