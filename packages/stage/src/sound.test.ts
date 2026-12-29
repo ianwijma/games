@@ -59,8 +59,6 @@ it("plays what a package worked out itself, beside its hits, and higher when ask
   const voices = { paper, click: { tones: [[900, 1, 0.01]], tick: [0, 0.001, 0] } } as const;
   const desk = createDesk({ voices, makeContext: () => ctx });
   desk.tap();
-  // A few of the same kind, so two after each other are not alike.
-  expect(new Set(paper.mock.calls.map(([, seed]) => seed)).size).toBeGreaterThan(2);
   expect(paper).toHaveBeenCalledWith(8000, 1);
   desk.hits(() => [
     { what: "paper", loud: 1, x: 0, pitch: 1.5 },
@@ -70,6 +68,46 @@ it("plays what a package worked out itself, beside its hits, and higher when ask
     { pitch: 1.5, samples: 77 },
     { pitch: 1, samples: 560 },
   ]);
+});
+
+it("makes one of each voice at the first tap, and a few more of what is hit, one at a time", () => {
+  vi.useFakeTimers();
+  const { ctx, started } = fakeContext();
+  // Another one of the same kind is one sample longer, so you see which was played.
+  const chip = vi.fn<Made>((_, seed) => new Float32Array(10 + seed));
+  const never = vi.fn<Made>(() => new Float32Array(9));
+  const desk = createDesk({ voices: { chip, never }, makeContext: () => ctx });
+  const hit = () => desk.hits(() => [{ what: "chip", loud: 1, x: 0 }]);
+  desk.tap();
+  desk.tap();
+  expect([chip, never].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
+  hit();
+  hit();
+  // Nothing more while the hit itself is heard, and then never two in one go.
+  expect(chip).toHaveBeenCalledTimes(1);
+  for (const made of [2, 3, 4, 5]) {
+    vi.advanceTimersToNextTimer();
+    expect(chip).toHaveBeenCalledTimes(made);
+  }
+  expect(vi.getTimerCount()).toBe(0);
+  started.length = 0;
+  for (let i = 0; i < 5; i++) hit();
+  // Now two after each other are not alike.
+  expect(new Set(started.map(({ samples }) => samples)).size).toBe(5);
+  expect(never).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
+});
+
+it("makes nothing more after it is put away", () => {
+  vi.useFakeTimers();
+  const chip = vi.fn<Made>(() => new Float32Array(9));
+  const desk = createDesk({ voices: { chip }, makeContext: () => fakeContext().ctx });
+  desk.tap();
+  desk.hits(() => [{ what: "chip", loud: 1, x: 0 }]);
+  desk.dispose();
+  vi.runAllTimers();
+  expect(chip).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
 });
 
 it("hums as long as it is called, and falls silent by itself when the page draws no more pictures", () => {
