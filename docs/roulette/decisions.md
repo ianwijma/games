@@ -15,3 +15,9 @@ GAME = about this game. CORE = about code that other games may share.
 | 6   | GAME | The casino keeps nothing, at every game. In Crime or Die roulette becomes fair when it gets its own turn.                                                                  | 2026-12-29 |
 | 7   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                                                                   | 2026-12-29 |
 | 8   | GAME | In Crime or Die: big pixels.                                                                                                                                               | 2026-12-29 |
+| 9   | GAME | As its own game: wood, brass and felt, as the claw machine and the card table.                                                                                             | 2026-12-30 |
+| 10  | GAME | An evening is ten spins, and the wheel becomes yours: pockets get names, and the ball in your pocket brings a prize. Who has the most after ten spins wins.                | 2026-12-30 |
+| 11  | GAME | Up to twenty players ("easily twenty").                                                                                                                                    | 2026-12-30 |
+| 12  | GAME | You bet at a real roulette table that mostly fills the phone, and that looks like one. The board of the grey wheel did not.                                                | 2026-12-30 |
+| 13  | GAME | When everybody is ready the wheel spins, and the camera goes up from the table to the wheel.                                                                               | 2026-12-30 |
+| 14  | CORE | The real ball, with the camera of the grey wheel: the whole wheel first, and closer to the ball when it slows down. "Perfect. Love it."                                    | 2026-12-30 |

@@ -24,7 +24,12 @@ export interface Stand {
   angle?: number;
   /** The axis stands up, or lies from left to right as that of a drum. */
   axis?: "up" | "across";
+  /** An axis that stands up leans over: how far, and to which side. As a chip that has not come to rest. */
+  lean?: number;
+  leans?: number;
   size?: number;
+  /** The colour of what is `dyed` on it. Default: white. */
+  dye?: Colour;
 }
 
 /** What goes around a thing, and which fields of it are lit. */
@@ -46,12 +51,26 @@ export interface Round {
   draw(lay: (p: Program) => void): void;
 }
 
+/** Numbers for every one that is drawn. */
+const EACH = ROUND_PLACE.reduce((a, b) => a + b, 0);
 const { SQRT1_2, cos, sin } = Math;
 /** As a quaternion. `across`: the axis that stood up now points to the right. */
-function turnOf({ angle = 0, axis = "up" }: Stand): readonly [number, number, number, number] {
+function turnOf(stand: Stand): readonly [number, number, number, number] {
+  const { angle = 0, axis = "up", lean = 0, leans = 0 } = stand;
   const [y, w] = [sin(-angle / 2), cos(angle / 2)];
-  if (axis === "up") return [0, y, 0, w];
-  return [-y * SQRT1_2, y * SQRT1_2, -w * SQRT1_2, w * SQRT1_2];
+  if (axis === "across") return [-y * SQRT1_2, y * SQRT1_2, -w * SQRT1_2, w * SQRT1_2];
+  if (lean === 0) return [0, y, 0, w];
+  // First around itself, and then over a line on the floor.
+  const [s, c] = [sin(lean / 2), cos(lean / 2)];
+  const [lx, lz] = [sin(leans) * s, -cos(leans) * s];
+  return [lx * w - lz * y, c * y, lz * w + lx * y, c * w];
+}
+/** Colours that were used already, as light. */
+const dyes = new Map<Colour, readonly [number, number, number]>();
+function dyeOf(colour: Colour = "#ffffff") {
+  const known = dyes.get(colour) ?? light(colour);
+  dyes.set(colour, known);
+  return known;
 }
 
 /** One shape, drawn as often as you like. The programs are made once for each stage: see `roundPrograms`. */
@@ -80,9 +99,10 @@ export function createRound(
   repaint();
   return {
     set(stands) {
-      const data = new Float32Array(stands.length * 8);
+      const data = new Float32Array(stands.length * EACH);
       for (const [k, stand] of stands.entries()) {
-        data.set([...(stand.at ?? [0, 0, 0]), stand.size ?? 1, ...turnOf(stand)], k * 8);
+        const { at = [0, 0, 0], size = 1, dye } = stand;
+        data.set([...at, size, ...turnOf(stand), ...dyeOf(dye)], k * EACH);
       }
       all.set(data, stands.length);
     },

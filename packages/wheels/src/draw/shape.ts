@@ -9,12 +9,13 @@ const { PI, cos, hypot, sin } = Math;
 
 /** What a part is made of. `picture`: the picture that goes around it, see `band`. */
 export interface Skin {
-  kind: "plain" | "wood" | "metal" | "picture";
+  /** `dyed`: every one that is drawn has a colour of its own, over this one. */
+  kind: "plain" | "dyed" | "wood" | "metal" | "picture";
   colour: Colour;
   /** The dark of the grain or of the shine. Default: a darker `colour`. */
   dark?: Colour;
 }
-const KINDS = { plain: 0, wood: 1, metal: 2, picture: 3 } as const;
+const KINDS = { dyed: -1, plain: 0, wood: 1, metal: 2, picture: 3 } as const;
 /** Numbers of one point: place, normal, what it is made of with its place on the picture, and two colours. */
 export const SHAPE_POINT = [3, 3, 3, 3, 3] as const;
 const EACH = 15;

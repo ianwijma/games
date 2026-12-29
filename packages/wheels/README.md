@@ -6,15 +6,15 @@ files.
 
 It knows **no bets, no clock and no wallet**, and it decides nothing about looks: a game passes those in.
 
-| Part                | What                                                                       | Pure | Who             |
-| ------------------- | -------------------------------------------------------------------------- | ---- | --------------- |
-| `draw/`             | Shapes that go around an axis, with a picture and lights around them       | No   | Shared          |
-| `turn/`             | A thing that turns and stops exactly on a drawn place. Not there yet       | Yes  | Shared          |
-| `roulette/bowl.ts`  | The order of the numbers, and the sizes. The ball and the drawing use both | Yes  | Roulette        |
-| `roulette/ball.ts`  | A real ball that falls: one ball, round things, 3 KB                       | Yes  | Roulette        |
-| `roulette/spin.ts`  | A whole spin that ends in the number that was drawn                        | Yes  | Roulette        |
-| `roulette/sound.ts` | Five hits and a ball that rolls, after a recording of a real one           | Yes  | Roulette        |
-| `slots/`            | Not there yet                                                              |      | Slot machine    |
+| Part                | What                                                                       | Pure | Who          |
+| ------------------- | -------------------------------------------------------------------------- | ---- | ------------ |
+| `draw/`             | Shapes that go around an axis, with a picture and lights around them       | No   | Shared       |
+| `turn/`             | A thing that turns and stops exactly on a drawn place. Not there yet       | Yes  | Shared       |
+| `roulette/bowl.ts`  | The order of the numbers, and the sizes. The ball and the drawing use both | Yes  | Roulette     |
+| `roulette/ball.ts`  | A real ball that falls: one ball, round things, 3 KB                       | Yes  | Roulette     |
+| `roulette/spin.ts`  | A whole spin that ends in the number that was drawn                        | Yes  | Roulette     |
+| `roulette/sound.ts` | Five hits and a ball that rolls, after a recording of a real one           | Yes  | Roulette     |
+| `slots/`            | Not there yet                                                              |      | Slot machine |
 
 The slot machine writes the first version of `turn/`: the wheel of roulette never stops, so it does not
 need it.

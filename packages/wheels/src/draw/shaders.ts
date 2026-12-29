@@ -4,8 +4,8 @@ import { HEAD, LIGHT, TURN } from "@games/stage";
 /** At most so many fields around one thing can light up. */
 export const FIELDS = 64;
 
-/** What `many` wants to know of every one that is drawn: its place with its size, and its turn. */
-export const ROUND_PLACE = [4, 4] as const;
+/** What `many` wants to know of every one that is drawn: its place with its size, its turn, and its colour. */
+export const ROUND_PLACE = [4, 4, 3] as const;
 
 export const ROUND_VERTEX = `${HEAD}
 layout(location=0) in vec3 aAt;
@@ -15,6 +15,7 @@ layout(location=3) in vec3 aColour;
 layout(location=4) in vec3 aDark;
 layout(location=5) in vec4 aPlace;    // x y z, and its size
 layout(location=6) in vec4 aTurn;     // as a quaternion
+layout(location=7) in vec3 aDye;
 uniform mat4 uCamera;
 out vec3 vAt, vLocal, vNormal;
 out vec2 vUv;
@@ -27,7 +28,7 @@ void main() {
   vNormal = turned(aTurn, aNormal);
   vUv = aStuff.yz;
   vKind = aStuff.x;
-  vColour = aColour;
+  vColour = aStuff.x < -0.5 ? aColour * aDye : aColour;
   vDark = aDark;
   gl_Position = uCamera * vec4(vAt, 1.0);
 }`;
