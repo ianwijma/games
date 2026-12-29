@@ -9,6 +9,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Games", template: "%s | Games" },
   description: "Small multiplayer games you can play with friends. No account needed.",
+  // For the browser tab, and for the Home Screen of an iPhone. Named one, Next no longer finds the other by itself.
+  icons: {
+    icon: { url: "/icon.svg", sizes: "any", type: "image/svg+xml" },
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+  },
   // Every page says which site version it is; the service worker checks it on install.
   other: { "site-version": siteVersion },
 };
