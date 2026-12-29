@@ -21,3 +21,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 11  | GAME | The claw always grabs as hard as it can. It never cheats: when a toy slips, that is only the physics.                                                                       | 2026-12-29 |
 | 12  | GAME | You come back to collect all toys: a shelf with every toy that you ever won, also rare ones. New machines with other toys can come later.                                   | 2026-12-29 |
 | 13  | GAME | First the standalone game, for the owner to play. Small open points get a sensible choice, written down as "built like this for now". After that Crime or Die.              | 2026-12-29 |
+| 14  | GAME | When more toys fall in the hole at once, each of them gets a card. From playing the standalone game, which the owner loves.                                                 | 2026-12-29 |

@@ -2,7 +2,7 @@
 
 Three engines play exactly the same machine: the same toys, claw, motor and rules. Only the
 physics differ. Play it at <https://artifact.wijma.cloud/page/u9qpcap3>. Measured on
-2026-12-29 on PopOS. The owner did not play yet, so nothing is chosen.
+2026-12-29 on PopOS. The owner played it and chose ours: decision 9 in [decisions.md](decisions.md).
 
 | What                                            | Ours        | Box3D 0.5.0  | Rapier 0.36.1 |
 | ----------------------------------------------- | ----------- | ------------ | ------------- |
