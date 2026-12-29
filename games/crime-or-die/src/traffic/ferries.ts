@@ -5,11 +5,15 @@
  * See docs/crime-or-die/ferry.md. No screen.
  */
 import type { Point } from "../map/extras";
-import { type City, type Ferry, ferryOf } from "../map/index";
+import { type City, type Ferry, ferryOf, type Sails } from "../map/index";
+import type { End } from "../map/journey";
 import { SAILS, STRAIGHT } from "../map/landings";
 
 /** Metres of the ship, and from the water to the deck with the cars. */
 export const CRAFT = { long: 62, wide: 17, deck: 1.2, name: "godmother" } as const;
+/** Its colour on signs and for a trip, with white letters on it. On the sea of a map that would be hard to see: there it is `FOAM`. */
+export const LIVERY = [28, 158, 158] as const;
+export const FOAM = [236, 242, 250] as const;
 /** Metres between the ship and the front of a landing. Its ramp lies over that: so long, half as wide, and seconds to come down. */
 const GAP = 1;
 export const RAMP = { long: 8, half: 7.8, takes: 3 } as const;
@@ -91,7 +95,7 @@ const ease = (t: number) => {
 class Track {
   private readonly at: number[] = [0];
   readonly long: number;
-  constructor(private readonly points: readonly Point[]) {
+  constructor(readonly points: readonly Point[]) {
     const { at } = this;
     for (let k = 1; k < points.length; k++) {
       at.push((at[k - 1] as number) + far(points[k - 1] as Point, points[k] as Point));
@@ -154,6 +158,9 @@ export class Ferries {
     this.cycle = (this.takes + LIES) * 2;
     this.many = Math.max(1, Math.ceil(this.cycle / WAITS));
     this.every = this.cycle / this.many;
+    this.ends = this.ferry.landings.map(({ island, stop: [x, y] }) => {
+      return { island, name: `${city.islands[island]?.name ?? "Ferry"} landing`, x, y };
+    });
   }
 
   /** So many metres from the first landing. `side`: 1 on the way there, -1 on the way back. */
@@ -223,6 +230,30 @@ export class Ferries {
     const { vx = 0, vy = 0 } = s;
     const goes = s.vx === undefined ? {} : { vx: vx * c - vy * n, vy: vx * n + vy * c };
     return { ...s, x, y, dir: s.dir + turned, ...goes };
+  }
+  /** Its way from the front of the first landing to that of the second, for a map. */
+  get way(): readonly Point[] {
+    return this.track?.points ?? [];
+  }
+  /** What each landing is called, and where who comes on foot waits. Empty: no ferry sails here. */
+  readonly ends: readonly End[] = [];
+  /** For who plans a trip. Whoever comes when its ramp goes up is too late. */
+  get sails(): Sails | null {
+    const { ends, every, cycle: round, takes } = this;
+    const [a, b] = ends;
+    if (!a || !b) return null;
+    const comes = [0, LIES + takes] as const;
+    const leaves = [LIES - RAMP.takes, LIES * 2 + takes - RAMP.takes] as const;
+    const path = Float32Array.from(this.way.flat());
+    return { ends: [a, b], path, every, round, comes, leaves };
+  }
+  /** For who waits at a landing: whether one lies there, how long until it leaves or until it comes in, and until the one after it. */
+  next(landing: 0 | 1, now: number): { here: boolean; seconds: number; after: number } {
+    const left = this.leaves(landing, now)[0];
+    // Not when its ramp goes up already.
+    if (left > RAMP.takes && left <= LIES) return { here: true, seconds: left, after: this.every };
+    const comes = (left <= RAMP.takes ? left + this.every : left) - LIES;
+    return { here: false, seconds: comes, after: comes + this.every };
   }
   /** Seconds until one leaves from this landing, and until the one after it. It can lie there already. */
   leaves(landing: 0 | 1, now: number): [first: number, next: number] {

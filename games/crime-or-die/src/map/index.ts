@@ -29,11 +29,13 @@ export { bulkOf, FENCE, type Flotsam, flotsamOf } from "./flotsam";
 export { Assembly, generate, makeCity, stepsOf } from "./generate";
 export {
   type Journey,
+  type Kind as TripKind,
   type Leg,
   leavingAt,
   type Place as TripPlace,
   type Ride,
   type Run,
+  type Sails,
   type Timetable,
   Trips,
   type Walk,

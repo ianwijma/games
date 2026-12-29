@@ -19,6 +19,7 @@ import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { civicDoor } from "../shops/civic";
 import { denDoor } from "../shops/den";
+import { FOAM } from "../traffic/ferries";
 import { writtenOn } from "./controller";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
@@ -80,6 +81,12 @@ const buyersOn = (world: World): Pin[] =>
 const marinasOn = (world: World): Pin[] =>
   world.town.marinas.map(({ name, x, y, boats }) => {
     return { x, y, colour: SAIL, kind: "sail", name: `${name}, ${boats.length} boats` };
+  });
+
+/** And where the ferry leaves (row 493). */
+const landingsOn = (world: World): Pin[] =>
+  world.landings.map(({ x, y, to }) => {
+    return { x, y, colour: FOAM, kind: "ship", name: `Ferry to ${to}` };
   });
 
 /** And the cars that the team paid for, and the boat they left somewhere. */
@@ -156,7 +163,7 @@ export function CityMap({
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
     const places = [...hospitalsOf(world), ...banksOn(world), ...densOn(world)];
     const water = [...marinasOn(world), ...waterDoorsOn(world), ...startMark(world)];
-    const fixed = [...buyersOn(world), ...water, ...places];
+    const fixed = [...landingsOn(world), ...buyersOn(world), ...water, ...places];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {

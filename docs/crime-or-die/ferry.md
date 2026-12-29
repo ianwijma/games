@@ -11,8 +11,8 @@ Rows 493 to 497. A fast ferry between two islands, for cars and for people on fo
 | 3   | **The ship:** a car deck with ramps at both ends, a section for passengers, and room for everybody   | Built |
 | 4   | **The timetable:** where it is follows from the clock, and its deck carries people and cars          | Built |
 | 4b  | **With friends:** what they do on deck, seen from another page while it sails                        | Built |
-| 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | Next  |
-| 6   | **Other cars:** they drive on and off, and park. At least three places stay free for players         | To do |
+| 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | Built |
+| 6   | **Other cars:** they drive on and off, and park. At least three places stay free for players         | Next  |
 | 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | To do |
 | 8   | **An island of its own,** without a bridge: smugglers, a casino with a hotel, villas, a prison       | Later |
 
@@ -43,6 +43,11 @@ The design to build by. Everything here that rows 493 to 497 do not say is a pro
   strips. At sea a gate closes both, so nobody drives into the water by accident.
 - **A car on deck** is moved along before every step, also the one somebody sits in. On the page of a friend it is told where it stood on the
   deck at that moment, and shown at the same spot of the deck now. Otherwise it would lie metres behind.
+- **In the transit app** it is a line between the two landings, but not one of an island: `Sails` in `map/journey.ts`. So the code of a city
+  stays the same. There is nothing to press: whoever stands on its deck is on board. Hardly any landing has a stop round the corner, so a
+  trip may walk up to a kilometre between the two. In eight cities 0 to 64% of all trips between its two islands use it, and those are
+  200 to 800 seconds quicker.
+- **The signs** say when it comes, when it leaves and where it goes, for who drives there too: `play/ferrysign.ts`.
 - **Room for players:** 27 cars fit on it. Those of the game take 14 places at most, and never the last two of a lane.
 
 ## What was measured

@@ -5,7 +5,7 @@
  */
 import { HANDS_OFF, parked, type Steering, turnTo } from "../drive/car";
 import { colourOf, isBoat, ON_ROUND, vehicleOf } from "../drive/vehicles";
-import { CRAFT, RAMP, rampsOf } from "../traffic/ferries";
+import { CRAFT, RAMP, rampsOf, type Sailing } from "../traffic/ferries";
 import type { Course, Rounder } from "../traffic/rounds";
 import { gateAt, planOf } from "./decks";
 import type { Ramp } from "./height";
@@ -100,10 +100,12 @@ export class Ships {
   get decks(): Vessel[] {
     return [...this.vessels.values(), ...this.crossings.map((c) => c.vessel)];
   }
-  /** Whether that is on the deck of a ferry. */
-  onFerry({ x, y, h }: { x: number; y: number; h: number }): boolean {
+  /** The ferry whose deck that is on, and what it does now. */
+  ferryUnder({ x, y, h }: { x: number; y: number; h: number }): Sailing | null {
     const on = this.under(x, y, h);
-    return on !== null && this.crossings.some((c) => c.vessel === on);
+    const n = on ? this.crossings.findIndex((c) => c.vessel === on) : -1;
+    const { ferries, time } = this.town.flow;
+    return n < 0 ? null : ferries.at(n, this.clock ?? time);
   }
   /** What you can stand and drive on: those decks, and the ramps of ferries that are down. */
   get floors(): Ramp[] {

@@ -418,7 +418,7 @@ export class Mirror extends Town {
     const own = { p: pose, w: wheels, k: this.rig(me), g, want: false };
     // On a ferry it has to say when they were there: a tenth of a second later that is three metres further.
     const { ships } = this;
-    const moment = ships.onFerry(car ?? hero) ? { at: ships.clock ?? this.flow.time } : {};
+    const moment = ships.ferryUnder(car ?? hero) ? { at: ships.clock ?? this.flow.time } : {};
     return packControls({ ...own, ...moment, see, n: this.first, r });
   }
   /** The crane they work, and what they lifted. */

@@ -727,6 +727,8 @@ export interface Landing {
   dy: number;
   /** Where you come in from the road. */
   gate: Point;
+  /** Before the hall, beside the lanes: where who comes on foot waits. */
+  stop: Point;
   covers: readonly Poly[];
 }
 export interface Ferry {
@@ -840,7 +842,8 @@ function ferryFor(
     const h = new Builder(extrasOf(s.island), own, coastOf(s.island), rng, strip);
     ferryLanding(h);
     const [x, y] = h.at(0, APRON);
-    return { island: s.island, x, y, dx: own.ox, dy: own.oy, gate: h.gate, covers: h.covers };
+    const [dx, dy, stop] = [own.ox, own.oy, h.at(11, APRON - 12)];
+    return { island: s.island, x, y, dx, dy, gate: h.gate, stop, covers: h.covers };
   };
   const { from, to, ends, way, road, gain } = best;
   return { landings: [build(from, ends[0]), build(to, ends[1])], path: way, road, gain };

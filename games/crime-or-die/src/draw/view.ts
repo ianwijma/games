@@ -652,6 +652,7 @@ export class CityView {
         this.flow = this.trafficOf(city, this.rides);
         this.flow.enough = () => performance.now() > this.until;
         this.rides.live = this.flow;
+        this.rides.sails = this.flow.ferries.sails;
         this.alive = new LifeSolids(city.terrain);
       }
     }
