@@ -13,3 +13,9 @@ GAME = about this game. CORE = about code that other games may share.
 | 4   | CORE | One engine for each group of games, and No Brakes is a group of its own. Its rules, movement, drawing and sound are in `packages/road`, for both games.             | 2026-12-29 |
 | 5   | GAME | In Crime or Die it has big pixels. How it looks as its own game is not decided.                                                                                     | 2026-12-29 |
 | 6   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                                                            | 2026-12-29 |
+| 7   | GAME | You steer with taps: left or right is one lane. Chosen after playing the grey test, over a thumb that you slide and over holding a side.                            | 2026-12-30 |
+| 8   | GAME | The camera is low, close behind the car.                                                                                                                            | 2026-12-30 |
+| 9   | GAME | A scrape along a car costs speed and brings the police. Another bump while it is there ends it. Into the back of a car is always the end.                            | 2026-12-30 |
+| 10  | GAME | As its own game it looks like a street at dusk in big pixels. Settles the open half of 5.                                                                            | 2026-12-30 |
+| 11  | GAME | What brings you back, all four: a line on the road where your best run ended, a road of today that is the same for everybody, three goals at a time, and new cars and streets by driving far. | 2026-12-30 |
+| 12  | GAME | It is for one player, for good. No friends, no room.                                                                                                                | 2026-12-30 |
