@@ -160,6 +160,8 @@ export function newRound(seed: number, { lesson = false } = {}): Round {
 /** Seconds to climb out and seconds between two of them, at the start and after `HARDEST` seconds. */
 const CLIMBS = [4.2, 1.15] as const;
 const EVERY = [1.1, 0.4] as const;
+/** The soonest that the next one comes, as a part of that. */
+const SOONEST = 0.7;
 const HARDEST = 60;
 export const WAVE = 20;
 /** After that it still gets faster, only slower than before. */
@@ -183,7 +185,7 @@ function appear(round: Round, hole: number, who: Who, speed: number, stops: numb
 function brings(round: Round, k: number) {
   const { dice, heads, time } = round;
   const [roll, speed, spot, wait] = [dice.next(), dice.next(), dice.next(), dice.next()];
-  round.next = time + between(EVERY, k) * (0.7 + wait * 0.6);
+  round.next = time + between(EVERY, k) * (SOONEST + wait * 0.6);
   const free = Array.from({ length: HOLES }, (_, hole) => hole).filter(
     (hole) => !heads[hole] && (round.rest[hole] as number) <= time,
   );
@@ -204,6 +206,20 @@ function brings(round: Round, k: number) {
     who === "nurse" ? 1.15 : who === "riot" ? 0.8 : who === "chief" ? 0.7 : 0.8 + speed * 0.5;
   appear(round, hole, who, own / between(CLIMBS, k));
   round.came++;
+}
+
+/**
+ * More points than anybody can have after so many seconds: everybody comes as soon as he can, and is worth the most. For who has to
+ * believe a score that comes from somewhere else.
+ */
+export function mostPoints(seconds: number): number {
+  let [points, came] = [0, 0];
+  for (let t = 0.5; t < seconds; t += between(EVERY, hard(t)) * SOONEST) {
+    // First only ordinary ones come. A gold cap is worth twice, and a helmet is worth something too.
+    points += came < 9 ? 100 : 200;
+    came++;
+  }
+  return points;
 }
 
 // ---------------------------------------------------------------- a step

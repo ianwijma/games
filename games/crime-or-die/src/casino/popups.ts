@@ -1,7 +1,6 @@
 /**
- * Things that pop up out of nine holes, for half a minute: police heads under a soft hammer ("Bonk a Cop"), or tin cans before a
- * light gun ("Uncanny"). Some of them you should leave alone. The whole list follows from the seed that the owner's device threw,
- * so that one knows how much there was to get. Pure.
+ * Tin cans that pop up out of nine holes before a light gun ("Uncanny"), for half a minute. The cat you should leave alone. The whole
+ * list follows from the seed that the owner's device threw, so that one knows how much there was to get. Pure.
  */
 import type { Rng } from "../map/index";
 

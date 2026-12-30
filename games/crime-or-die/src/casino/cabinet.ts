@@ -1,14 +1,12 @@
 /**
- * A machine with a game of skill in it: what it costs, the record that stands on it, and what somebody wins. The game itself runs
- * on the page of who plays (`popups.ts`), because nobody can hit a head over the wire. This looks whether the score that comes back
- * can be true. Pure.
+ * "Uncanny", the light gun: what it costs, the record that stands on it, and what somebody wins. The game itself runs on the page of
+ * who plays (`popups.ts`), because nobody can hit a can over the wire. This looks whether the score that comes back can be true. Pure.
  */
 import { Rng } from "../map/index";
 import { allOf, PLAYS, popsOf } from "./popups";
 import { type BagName, drawPrize } from "./prizes";
 import type { Game, Own, Paid, View } from "./table";
 
-export type Kind = "hammer" | "cans";
 /** What they ask for: to begin. And from `SCORE` on what they had, in steps of so many points. */
 export const [PLAY, SCORE] = [0, 1] as const;
 export const POINTS = 10;
@@ -22,7 +20,6 @@ const LOST = 400;
 
 export interface CabinetView extends View {
   game: "cabinet";
-  what: Kind;
   price: number;
   /** Goes up with every play, and what this one begins with. */
   round: number;
@@ -54,7 +51,6 @@ export class Cabinet implements Game {
   /** What still has to be handed over. */
   private readonly due: Paid[] = [];
   constructor(
-    private readonly what: Kind,
     private readonly bag: BagName,
     private readonly rng: Rng,
   ) {
@@ -125,9 +121,9 @@ export class Cabinet implements Game {
   }
   view(seat: number): Own<CabinetView> {
     const { round, seed, phase, score, paid, got } = this.at(seat);
-    const { what, best, beaten } = this;
+    const { best, beaten } = this;
     const now = { round, seed, phase, score, paid, got };
-    return { game: "cabinet", what, price: PRICE, best, beaten, ...now };
+    return { game: "cabinet", price: PRICE, best, beaten, ...now };
   }
 }
 /** The dice of one play: the same on the page and here. */

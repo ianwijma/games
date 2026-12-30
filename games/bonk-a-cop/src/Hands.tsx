@@ -1,15 +1,7 @@
 "use client";
+import { KEYS } from "@games/bonk";
 import { useEffect, useRef } from "react";
 import type { Hud, Play } from "./play";
-
-/** As the holes lie: three rows of letters on the left, or a block of numbers. By where a key is, not by what is on it. */
-export const KEYS: Readonly<Record<string, number>> = {
-  ...{ KeyZ: 0, KeyX: 1, KeyC: 2, KeyA: 3, KeyS: 4, KeyD: 5, KeyQ: 6, KeyW: 7, KeyE: 8 },
-  ...{ Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3, Numpad5: 4, Numpad6: 5 },
-  ...{ Numpad7: 6, Numpad8: 7, Numpad9: 8 },
-  ...{ Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 },
-  ...{ Digit7: 6, Digit8: 7, Digit9: 8 },
-};
 
 /** Everything you do while you play: a tap, a click or a key. */
 export function Hands({
