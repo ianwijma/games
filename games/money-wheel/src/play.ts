@@ -417,16 +417,23 @@ export function createPlay(
   let screen = { width: 0, height: 0 };
   let last = performance.now();
   let frame = 0;
-  const loop = (now: number) => {
-    frame = requestAnimationFrame(loop);
-    const dt = min(0.1, (now - last) / 1000);
-    last = now;
-    if (screen.width === 0) return;
-    if (!still) {
+  /** Everything goes on until this moment. How long that was, in seconds. */
+  const goesOn = (now: number): number => {
+    const dt = max(0, min(0.25, (now - last) / 1000));
+    last = max(last, now);
+    if (!still && dt > 0) {
       clock += dt;
       step(dt);
     }
-    look(dt);
+    return dt;
+  };
+  const loop = (now: number) => {
+    frame = requestAnimationFrame(loop);
+    if (screen.width === 0) {
+      last = now;
+      return;
+    }
+    look(goesOn(now));
     draw();
   };
   frame = requestAnimationFrame(loop);
@@ -459,6 +466,8 @@ export function createPlay(
     }
     if (!may || finger || (turning && !turning.told && !turning.soft)) return;
     if (far > 1.25 || far < 0.12) return;
+    // What happened before this belongs to the wheel, and not to the finger.
+    goesOn(performance.now());
     turning = null;
     try {
       holder.setPointerCapture(e.pointerId);
@@ -488,6 +497,8 @@ export function createPlay(
   };
   const lets = (e: PointerEvent) => {
     if (finger?.id !== e.pointerId) return;
+    // On a slow phone much of a swipe comes after the last picture. That counts too.
+    goesOn(performance.now());
     const { moved } = finger;
     const speed = max(-MOST, min(MOST, stand.speed));
     finger = null;
