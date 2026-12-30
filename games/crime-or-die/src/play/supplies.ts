@@ -4,33 +4,10 @@
  * it lies and who has it. No screen.
  */
 import { diceOf, hash, unit } from "../map/index";
+import type { Find } from "../shops/finds";
 import { ARMS, type ArmId } from "./arms";
 import type { Guest, Town } from "./town";
 
-/** A new one goes at the end: they go over the wire by their number. `cash`: a bag with all that somebody had on them. */
-export const FINDS = [
-  "cash",
-  "crate",
-  "health",
-  "armour",
-  "bullets",
-  "pistol",
-  "smg",
-  "shotgun",
-  "molotov",
-  "rocket",
-  "flamer",
-  "grenade",
-  "minigun",
-  "launcher",
-  "fireworks",
-  "revolver",
-  "rifle",
-  "sniper",
-  // Never on the street: it is not in `OFTEN`.
-  "teddy",
-] as const;
-export type Find = (typeof FINDS)[number];
 /** All the others are not something you hold. */
 export type Weapon = Extract<Find, ArmId>;
 export const isWeapon = (what: string): what is Weapon =>

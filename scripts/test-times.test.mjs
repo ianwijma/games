@@ -13,25 +13,35 @@ test("reads the seconds of every file from the line that the tests print", () =>
   assert.equal(timesIn("2026-12-30T04:04:14.123Z  Test Files  2 passed (2)"), null);
 });
 
-const job = (part, conclusion = "success", started_at = "1") => ({
+/** `started`: in which attempt it really ran. */
+const job = (run_attempt, part, conclusion = "success", started = run_attempt) => ({
   name: `crime-or-die / crime-or-die (${part})`,
-  status: conclusion ? "completed" : "in_progress",
+  run_attempt,
   conclusion,
-  started_at,
+  started_at: String(started),
 });
+const three = [job(1, 1), job(1, 2), job(1, 3)];
 
 test("takes a run only when every machine was green, and none is still busy", () => {
-  const three = [job(1), job(2), job(3)];
-  assert.equal(greenJobs([...three, { name: "what to run", conclusion: "success" }]).length, 3);
-  assert.equal(greenJobs([job(1), job(2)]).length, 0);
-  assert.equal(greenJobs([job(1), job(2), job(3, "failure")]).length, 0);
-  assert.equal(greenJobs([...three, job(1, null, "2")]).length, 0);
+  const other = { name: "what to run", run_attempt: 1, conclusion: "success" };
+  assert.deepEqual(greenJobs([...three, other]), three);
+  assert.deepEqual(greenJobs([job(1, 1), job(1, 2)]), []);
+  assert.deepEqual(greenJobs([job(1, 1), job(1, 2), job(1, 3, "failure")]), []);
+  assert.deepEqual(greenJobs([job(1, 1), job(1, 2), job(1, 3, null)]), []);
 });
 
-test("takes a machine of a second attempt only when it really ran again", () => {
-  const first = [job(1), job(2), job(3, "failure")];
-  const second = [job(1), job(2), job(3, "success", "2")];
-  assert.equal(greenJobs([...first, ...second]).length, 3);
+test("takes only the newest attempt in which every machine was green", () => {
+  const second = [job(2, 1), job(2, 2), job(2, 3)];
+  assert.deepEqual(greenJobs([...three, ...second]), second);
+  const red = [job(2, 1), job(2, 2), job(2, 3, "failure")];
+  assert.deepEqual(greenJobs([...three, ...red]), three);
+});
+
+test("takes every machine once when only one of them ran again", () => {
+  const first = [job(1, 1), job(1, 2), job(1, 3, "failure")];
+  const second = [job(2, 1, "success", 1), job(2, 2, "success", 1), job(2, 3)];
+  assert.deepEqual(greenJobs([...first, ...second]), second);
+  assert.deepEqual(greenJobs([...three, ...second]), second);
 });
 
 test("takes the middle, so one slow machine changes little", () => {

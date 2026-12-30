@@ -5,11 +5,11 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { FromLobby } from "../designer/Designer";
-import { mapPart } from "../designer/shelf";
 import { warningFor } from "../designer/weight";
 import type { FromWorker, Job } from "../designer/worker";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
+import { mapPart } from "../level/mapparts";
 import { Assembly, type City, type Settings, withQuays } from "../map/index";
 import { CUSTOM, chosenFor, settingsOf } from "./config";
 import type { LobbyPart } from "./Settings";

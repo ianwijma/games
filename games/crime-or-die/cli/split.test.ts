@@ -1,12 +1,15 @@
 import { expect, test } from "vitest";
 import times from "../test-times.json";
-import { secondsOf, splitByTime, timeOf, warningsOf } from "./split";
+import { secondsOf, splitByTime, TEST_FILE, timeOf, warningsOf } from "./split";
 
-const files = import.meta.glob(["../src/**/*.test.{ts,tsx}", "../cli/**/*.test.ts"], {});
-const all = Object.keys(files).map((f) => (f.startsWith("./") ? `cli/${f.slice(2)}` : f.slice(3)));
+const files = import.meta.glob(["../src/**/*.{test,spec}.*", "../cli/**/*.{test,spec}.*"], {});
+const all = Object.keys(files)
+  .filter((f) => TEST_FILE.test(f))
+  .map((f) => (f.startsWith("./") ? `cli/${f.slice(2)}` : f.slice(3)));
 
 test("every test file runs on one machine, and on only one", () => {
   expect(all.length).toBeGreaterThan(200);
+  expect(all).toContain("src/scenes/pictures/pictures.test.mjs");
   for (const count of [1, 2, 3, 5]) {
     const parts = splitByTime(all, times, count);
     expect(parts).toHaveLength(count);

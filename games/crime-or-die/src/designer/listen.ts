@@ -4,6 +4,7 @@
  */
 import { soundStore } from "@games/react";
 import type { CityView } from "../draw/view";
+import type { DayNow } from "../play/daynow";
 import type { World } from "../play/world";
 import { Dial, type Plays } from "../sound/dial";
 import { Ears } from "../sound/ears";
@@ -14,7 +15,6 @@ import { buzz, Feels } from "./buzz";
 import { comfortNow } from "./comfort";
 import { loudNow, onLoud } from "./loud";
 import { padUsed } from "./pads";
-import type { DayNow } from "./top";
 
 /** Seconds between two times that what goes on is looked at. What happens once does not wait for that. */
 const EVERY = 0.05;

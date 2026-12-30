@@ -11,11 +11,13 @@ took 8 of them for tests and up to 4 for the preview. On busy days about 30 jobs
 as long as the tests. So another machine is not free speed: somebody else waits for it. First make the work
 less.
 
-| Workflow           | Machines | On a pull request                                                                                                              | After a merge, before a release |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| `ci.yml`           | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
-| `crime-or-die.yml` | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
-| `engines.yml`      | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
+| Workflow                    | Machines | On a pull request                                                                                                              | After a merge, before a release |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
+| `crime-or-die.yml`          | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
+| `crime-or-die-pictures.yml` | 2        | One of a few seconds always, to decide. The other one when it can change what that game looks like                             | Never                           |
+| `engines.yml`               | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
+| `long-evening.yml`          | 1        | Never: [it plays Crime or Die for too long](../games/crime-or-die/src/scenes/long.md)                                          | After a merge, on its own       |
 
 - `Images` and releases wait for `CI`, so for all of it.
 - A new push to a pull request cancels its older run.
@@ -70,6 +72,19 @@ to run it yourself.
   and 2:32 to 2:51 when it has to play the base too. When something differs it plays once more, and takes over a minute
   longer. Measure again when the real scenes are in.
 
+### The pictures: what it looks like against its base
+
+The lock does not draw. The job `the same pictures as its base` in `crime-or-die-pictures.yml` builds the site of the pull request
+and of its base, takes 91 pictures of each and compares them pixel by pixel. What is in them, what is forgiven and what to do when it is
+red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/README.md).
+
+- On a branch with `refactor` in its name it runs for any file in `src` or `cli` of the game, and a difference is red. On any other
+  branch it runs only for what draws, the screen and CSS, and a difference is a report.
+- **Skipped is not the same.** When there are no pictures GitHub shows the job as skipped, and a line says that nothing that draws
+  changed.
+- **4 to 7 minutes,** depending on the machine, and about 2 more when something differs, because it looks twice. Nearly all of that is
+  the processor: every picture more costs time.
+
 ### When you write a test there
 
 - **A process is shared.** Put back what you change outside of your test: `vi.unstubAllGlobals()`,
@@ -92,7 +107,8 @@ node scripts/test-times.mjs <run id> ...   # these runs
 ```
 
 It writes `games/crime-or-die/test-times.json`: of every test file the middle of its times in those runs. Commit that. Old
-times only make the parts uneven: every file still runs, a new one too.
+times only make the parts uneven: every file still runs, a new one too. Without run ids it skips runs from before `SINCE` in
+the script: move that when something made many tests slower or faster.
 
 Every run looks at the list. Machine 1 warns for all three, under **Annotations** in the summary of the run and in the
 **Checks** tab of the pull request, not in its conversation, when:

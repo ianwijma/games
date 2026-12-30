@@ -6,6 +6,7 @@
 import { type Box, inBox, STEP, speedOf } from "../drive/car";
 import { BOX_PAINT, isBoat, isCargo, vehicleOf } from "../drive/vehicles";
 import { hash, unit } from "../map/index";
+import type { Find } from "../shops/finds";
 import { isOn, type Plank } from "../traffic/planks";
 import { AFLOAT, boxOfRound, LEAPS } from "./afloat";
 import { Oil, type Patch, REMAINS, reachOf } from "./oil";
@@ -21,7 +22,6 @@ import {
   timeOf,
 } from "./shipwreck";
 import { isSinking } from "./sinking";
-import type { Find } from "./supplies";
 import { type Bang, carOf, type Guest, type Loose, SWIMS, type Town } from "./town";
 import { isShip, SHIP } from "./vessel";
 

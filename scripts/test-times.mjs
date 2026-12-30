@@ -15,6 +15,11 @@ import { promisify } from "node:util";
 const RUNS = 6;
 /** Machines that CI uses: `part` in .github/workflows/crime-or-die.yml. */
 const PARTS = 3;
+/**
+ * Without run ids, only runs from after this moment count. Set it to now when something made many tests slower or faster.
+ * This is when the tests stopped sharing their cities (PR 284).
+ */
+const SINCE = "2026-12-30T19:18:46Z";
 const GAME = fileURLToPath(new URL("../games/crime-or-die/", import.meta.url));
 
 /** Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. */
@@ -55,8 +60,8 @@ async function gh(...args) {
 }
 
 async function newestRuns() {
-  const list = (...args) =>
-    gh("run", "list", ...args, "--status", "success", "--limit", "20", "--json", "databaseId");
+  const green = ["--status", "success", "--created", `>=${SINCE}`, "--limit", "20"];
+  const list = (...args) => gh("run", "list", ...args, ...green, "--json", "databaseId");
   const found = await Promise.all([
     list("--workflow", "ci.yml", "--branch", "develop"),
     list("--workflow", "crime-or-die.yml"),
@@ -68,21 +73,16 @@ async function newestRuns() {
 const partOf = (job) => job.name.match(/crime-or-die \((\d+)\)$/)?.[1];
 
 /**
- * The green jobs with tests of a run, of every time that it ran. None when it is not complete: while a machine is still
- * busy, or when one was never green, the files of that machine would get their times from fewer runs than the others.
+ * The jobs with tests of the newest attempt of a run that has all machines green, or none. So every file gets one time from
+ * each run. When only one machine ran again, GitHub lists the others in that attempt too, as copies of the attempt before:
+ * the same start and the same log. Those count as well.
  */
 export function greenJobs(jobs) {
   // Such as `crime-or-die / crime-or-die (1)`.
-  const own = jobs.filter(partOf);
-  const green = own.filter(
-    // A second attempt lists the machines that did not run again too, with the times of the first.
-    (j, i) =>
-      j.conclusion === "success" &&
-      own.findIndex((k) => k.name === j.name && k.started_at === j.started_at) === i,
-  );
-  const complete =
-    own.every((j) => j.status === "completed") && new Set(green.map(partOf)).size === PARTS;
-  return complete ? green : [];
+  const green = jobs.filter((j) => partOf(j) && j.conclusion === "success");
+  const of = (attempt) => green.filter((j) => j.run_attempt === attempt);
+  const whole = green.map((j) => j.run_attempt).filter((n) => of(n).length === PARTS);
+  return of(Math.max(...whole));
 }
 
 /** One for every machine that was green in this run. None when the run is not complete, or has no seconds in its log. */
@@ -107,7 +107,7 @@ async function machinesOf(run) {
 }
 
 async function main(asked) {
-  const { secondsOf, splitByTime, warningsOf } = await loadSplit();
+  const { TEST_FILE, secondsOf, splitByTime, warningsOf } = await loadSplit();
   const ids = asked.length ? asked : await newestRuns();
   const logs = [];
   let runs = 0;
@@ -124,7 +124,10 @@ async function main(asked) {
       console.log(`Run ${ids[i + k]}, seconds of each (attempt, machine): ${each}`);
     }
   }
-  if (!runs) throw new Error("No green run has the seconds per file in its log");
+  if (!runs)
+    throw new Error(
+      `No green run since ${SINCE} has the seconds per file in its log. Move SINCE in this script, or give run ids.`,
+    );
   if (runs < 3) console.log(`Only ${runs} run(s): the middle of so few says little.`);
 
   // Everywhere in the game, as Vitest looks for them.
@@ -133,7 +136,7 @@ async function main(asked) {
     .flatMap(({ name: folder }) =>
       readdirSync(GAME + folder, { recursive: true })
         .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
-        .filter((file) => /\.test\.tsx?$/.test(file)),
+        .filter((file) => TEST_FILE.test(file)),
     );
   const list = listOf(logs, names);
   writeFileSync(`${GAME}test-times.json`, `${JSON.stringify(list, null, 2)}\n`);

@@ -3,7 +3,7 @@
  * is follows from the first seed and a number, so a reload or an older save never gives another one.
  */
 import { createRandom } from "@games/game";
-import { newSeed } from "../designer/surprise";
+import { seedFrom } from "../level/seeds";
 import { Assembly, type City, generate, hashText, type Settings } from "../map/index";
 
 /** The seed of the first city, and which one this is, counted from 1. */
@@ -16,7 +16,7 @@ export interface Dice {
 export function seedOf({ seed, nr }: Dice): string {
   if (nr <= 1) return seed;
   const random = createRandom(hashText(`${seed} ${nr}`));
-  return newSeed(() => random.next());
+  return seedFrom(() => random.next());
 }
 
 /** Makes a city a part at a time, for a town that has to go on meanwhile. */
