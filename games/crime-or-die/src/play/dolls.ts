@@ -12,6 +12,7 @@ import { type Company, isHall } from "./company";
 import { BOX, CAR, Doll, FLINCHES, MOST_BOXES, PART, PARTS, RISE, WALL } from "./ragdoll";
 import { solidsNear, solidsOf } from "./solid";
 import { carOf, type Guest, type Town } from "./town";
+import type { Rider } from "./vessel";
 
 /** What threw them. It says where the push lands: a car takes the legs away, a fist the head. */
 export type Cause = "car" | "blow" | "swing" | "shot" | "blast";
@@ -182,6 +183,29 @@ export class Dolls {
       const over = doll.mode === "rise" ? RISE : doll.mode === "flinch" ? FLINCHES : Infinity;
       if (doll.age >= over) this.drop(who, b);
     }
+  }
+
+  /**
+   * Takes along whoever lies on a deck or on a loose part of a pier that moved on. `isOn`: whether one lies on it, `carry`: moves what
+   * it gets to where that spot is now, and gives back how far it turned.
+   */
+  rides(
+    isOn: (x: number, y: number, h: number) => boolean,
+    carry: (riders: Rider[]) => number,
+  ): number {
+    const own = [...this.all.values()].filter(({ doll, inside }) => {
+      return inside === null && isOn(doll.x, doll.y, doll.floor.z);
+    });
+    const spots = own.map(({ doll: { x, y } }) => ({ x, y }));
+    const turned = carry(spots);
+    own.forEach((b, k) => {
+      const { doll } = b;
+      const { x, y } = spots[k] as Rider;
+      const [dx, dy] = [x - doll.x, y - doll.y];
+      doll.carried(dx, dy, turned);
+      [b.tx, b.ty] = [b.tx + dx, b.ty + dy];
+    });
+    return turned;
   }
 
   /** Bodies that touch push each other away, so they lie over one another. */
