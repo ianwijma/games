@@ -199,7 +199,10 @@ function* dies(who: Who): Errand {
 /** A few hands of blackjack in a back room. */
 function* cards(who: Who): Errand {
   const { door, on, n } = who;
+  yield* free(who);
   if (!(yield* enters(who, "backroom"))) return;
+  // By now somebody took what they had, and without money nobody plays.
+  on.guest(n).earned(100);
   const { inside } = meOf(who);
   const table = inside && door.placesOf(inside.room).find((p) => p.game === "blackjack");
   const [stool] = table?.stools ?? [];

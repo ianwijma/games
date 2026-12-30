@@ -25,15 +25,18 @@ type Found = readonly [where: string, is: string];
 
 /**
  * Fields that say with one of these that something did not happen yet, or never will. Anywhere else it is a sum that went wrong, and
- * then nearly every sum with it does too. A name that says little has the thing that it is in before it.
+ * then nearly every sum with it does too. A name that says little has the thing that it is in before it. The two lists are every field
+ * that the source gives that value.
  */
 const words = (text: string): ReadonlySet<string> => new Set(text.split(/\s+/));
 const NEVER: Readonly<Record<string, ReadonlySet<string>>> = {
   "#NaN": words("comings.now duty.turn place.over place.trip shift.last wayTo_.x"),
-  "#Infinity": words("calm fuse gap points since swung wait blazes.left near.x walkers.left"),
+  "#Infinity":
+    words(`best calm fuse gap least opened own points since swung taken until wait blaze.left blazes.left far.x far.y near.x near.y
+    walkers.left`),
   "#-Infinity":
-    words(`at banged bare crashed dug floored flung kindled leapt letGo looked over own paid quiet refused since spilled struck
-    swungAt thought until wayAt beats.next callers.next chopper.next`),
+    words(`at banged bare bumped crashed dug floored flung kindled leapt letGo looked newest over own paid quiet refused since shown
+    spilled struck swungAt thought until wayAt beats.next callers.next chopper.next hints.free`),
 };
 /** Every number in a fingerprint that is none, with where it is, such as `town.things.cars.3.x`. */
 function oddIn(print: Plain): Found[] {
@@ -225,8 +228,8 @@ export function wrongInSave({ on, door }: Pick<Sample, "on" | "door">): Break[] 
   const { savedAgain } = door;
   try {
     const { was, empty, back } = savedAgain(on.room, on.city);
-    const cars = new Set(was.cars.map((c) => c.id));
-    // Ships and ferries are not in a save: they are on their round again. Who had the wheel of one swims.
+    const cars = new Set(was.cars.filter((c) => c.damage < 100).map((c) => c.id));
+    // Nobody comes back in a wreck. And ships and ferries are not in a save: they are on their round again, and who had the wheel swims.
     for (const own of [was, empty].flatMap((save) => Object.values(save.kept))) {
       if (!cars.has(own.car)) own.car = 0;
       if (!cars.has(own.along)) own.along = 0;
