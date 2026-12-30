@@ -161,7 +161,7 @@ same 7 drops and the same pool.
 ## What hurts when you fly
 
 Flying costs nothing. What you run into does, at that moment, by how fast you go then (asked for on 2026-12-25).
-Before, all the pain came when you were thrown, by the speed of the car. The numbers are in `play/health.ts`.
+Before, all the pain came when you were thrown, by the speed of the car. The numbers are in `people/health.ts`.
 
 | What you hit        | From    | At 15 m/s (54 km/h)         | Why                                       |
 | ------------------- | ------- | --------------------------- | ----------------------------------------- |
@@ -191,7 +191,7 @@ Before, all the pain came when you were thrown, by the speed of the car. The num
 
 | What                              | Where                                      |
 | --------------------------------- | ------------------------------------------ |
-| How far a blow throws             | `push` in `play/arms.ts`                   |
+| How far a blow throws             | `push` in `people/arms.ts`                 |
 | How far a car throws              | `hit` in `traffic/people.ts`               |
 | How much they turn                | `fling` in `play/dolls.ts`                 |
 | How rough the street is, bouncing | `ROUGH` and `BOUNCE` in `play/ragdoll.ts`  |
