@@ -1,9 +1,20 @@
 /** What the dice table says, and where its chips lie: always the truth, and never before the dice lie still. */
-import { BOXES, boxField, FIELDS, FIRST, isOpen, landsOn, ONCE, SEVEN } from "@games/tumble/craps";
+import {
+  BOXES,
+  boxField,
+  FIELDS,
+  FIRST,
+  isOpen,
+  landsOn,
+  ONCE,
+  paysOf,
+  SEVEN,
+} from "@games/tumble/craps";
 import { describe, expect, test } from "vitest";
 import type { DiceTableView } from "../../casino/dice";
 import { chipsOf, FIELDS_OF, isLost, ON, onSpot, puckAt, unitOf } from "./cloth";
 import { paysShort } from "./look";
+import { fieldOf, newsFrom, newsNow, newsText, putTells } from "./news";
 import { fieldText, lineOf, money, toldText } from "./words";
 
 const view = (more: Partial<DiceTableView> = {}): DiceTableView => ({
@@ -88,6 +99,47 @@ describe("the line below the table", () => {
     expect(lineOf(mine, false, around)).toBe("Waiting for Jo");
     const throws = view({ phase: "throw", thrower: 1 });
     expect(lineOf(throws, false, around)).toBe("Mo throws: 8 or 7?");
+  });
+});
+
+describe("who is new", () => {
+  const now = { way: "number", yours: false, bets: false, takes: false, sum: 0 } as const;
+  test("hears one thing at a time, and only what they can do now", () => {
+    expect(newsNow([], now)).toBeNull();
+    expect(newsNow([], { ...now, yours: true })).toBe("throw");
+    expect(newsNow([], { ...now, bets: true })).toBe("first");
+    // The rest comes after their first chip.
+    const bets = { ...now, bets: true, sum: 25 };
+    expect(newsNow(putTells("number", FIRST), { ...now, bets: true })).toBeNull();
+    expect(newsNow(putTells("number", FIRST), bets)).toBe("seven");
+    expect(newsNow(["first", "seven"], bets)).toBe("box");
+    expect(newsNow(putTells("number", boxField(6)), bets)).toBe("seven");
+    expect(newsNow(["first", "seven", "box"], bets)).toBeNull();
+    const jump = { ...now, way: "jump" } as const;
+    expect(newsNow([], { ...jump, bets: true })).toBe("bet");
+    expect(newsNow(putTells("jump", 0), { ...jump, bets: true })).toBeNull();
+    expect(newsNow(["throw"], { ...jump, yours: true, takes: true })).toBe("take");
+    expect(newsNow(["throw", "take"], { ...jump, yours: true, takes: true })).toBeNull();
+  });
+
+  test("hears only what is true", () => {
+    for (const point of BOXES) {
+      const [, often] = newsText("first", point);
+      const [, rest] = newsText("seven", point);
+      const [comes, seven] = [often, rest].map((text) => Number(/\d+/.exec(text)?.[0]));
+      expect((comes ?? 0) + (seven ?? 0)).toBe(100);
+      // A fair bet wins as often as it pays little: so the money and the words say the same.
+      expect(Math.abs((comes ?? 0) / 100 - 1 / (1 + paysOf(FIRST, point)))).toBeLessThan(0.006);
+      const box = fieldOf("box", point) as number;
+      expect(isOpen(box, point)).toBe(true);
+    }
+    expect(newsText("first", 8)[0]).toContain("an 8");
+  });
+
+  test("is still new when somebody else wrote in their browser", () => {
+    expect(newsFrom(null)).toEqual([]);
+    for (const text of ["{", "7", '{"throw":1}', "null"]) expect(newsFrom(text)).toEqual([]);
+    expect(newsFrom('["throw","what",3]')).toEqual(["throw"]);
   });
 });
 

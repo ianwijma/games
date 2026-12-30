@@ -31,7 +31,9 @@ import { Party } from "../party";
 import { ANSWERS, useTaps } from "../roulette/useTaps";
 import { on, total } from "../roulette/words";
 import { chipsOf, FIELDS_OF, isLost, puckAt } from "./cloth";
+import { Hint, useKnows } from "./Hint";
 import { BLANK, type Cloth, closeTo, diceLook, WHOLE } from "./look";
+import { fieldOf, type News, newsNow, newsText, putTells } from "./news";
 import "../cardtable.css";
 import "../roulette/table.css";
 import "./table.css";
@@ -225,6 +227,9 @@ export function Dice(props: CasinoProps & { table: Table }) {
   }, [reason]);
   /** The field that a finger or a mouse is on. */
   const [over, setOver] = useState<number | null>(null);
+  /** What they never did before. */
+  const { knows, learn } = useKnows();
+  const news = still ? newsNow(knows, { way, yours, bets, takes: takes && !took, sum }) : null;
 
   const put = (field: number) => {
     if (!bets) return;
@@ -238,7 +243,9 @@ export function Dice(props: CasinoProps & { table: Table }) {
       return setReason({ text });
     }
     setReason(null);
-    if (bet(FIELD + field, fits)) mine.put([field, fits]);
+    if (!bet(FIELD + field, fits)) return;
+    mine.put([field, fits]);
+    learn(...putTells(way, field));
   };
   const undoes = lay && sum > 0;
   const undo = () => {
@@ -251,12 +258,15 @@ export function Dice(props: CasinoProps & { table: Table }) {
     if (!takes || took) return;
     bet(TAKE, 0);
     setTook(true);
+    learn("take");
   };
   /** A throw that nobody answers is no throw: somebody else had the dice already, or the line is gone. */
   const waits = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(waits.current), []);
   const sends = (sent: Sent | null) => {
     if (!sent) return;
+    // Whoever throws again knows that they could have stopped.
+    learn("throw", ...(takes ? (["take"] as const) : []));
     throwDice(sent.n, handOf(sent.thrown, sent.takes));
     clearTimeout(waits.current);
     waits.current = setTimeout(() => play?.refused(), LETS);
@@ -279,6 +289,7 @@ export function Dice(props: CasinoProps & { table: Table }) {
       const does = () => {
         bet(GO, 0);
         setStayed(true);
+        learn("take");
       };
       return { ...(chooses && !stayed && { does }), text: "Stay on" };
     }
@@ -334,6 +345,14 @@ export function Dice(props: CasinoProps & { table: Table }) {
           <Fields {...{ hud, view: seen, open: bets, over, nameAt }} onOver={setOver} onPut={put} />
         )}
         {play && yours && <Hand play={play} onSent={sends} />}
+        {hud && news && (
+          <NewsHint
+            {...{ news, hud, point: point ?? 6 }}
+            wide={box.current?.clientWidth ?? 0}
+            high={box.current?.clientHeight ?? 0}
+            onOk={() => learn(news)}
+          />
+        )}
         {eyes && (
           <p className="cod-table-number" data-sign={signOf(eyes.reduce((a, b) => a + b, 0))}>
             {eyes.reduce((a, b) => a + b, 0)}
@@ -388,6 +407,43 @@ export function Dice(props: CasinoProps & { table: Table }) {
       </div>
       <Party table={seen} />
     </div>
+  );
+}
+
+/** The one thing that is new now, beside what it is about. */
+function NewsHint({
+  news,
+  hud,
+  point,
+  wide,
+  high,
+  onOk,
+}: {
+  news: News;
+  hud: Hud<Table>;
+  point: number;
+  wide: number;
+  high: number;
+  onOk(): void;
+}) {
+  const field = fieldOf(news, point);
+  const cell = field === null ? null : hud.cells[field];
+  // The money is on a button below the picture.
+  const at = cell
+    ? { x: cell.left + cell.width / 2, y: cell.top + cell.height / 2 }
+    : news === "take"
+      ? { x: wide / 4, y: high }
+      : hud.dice;
+  // The one field of jump off is so big that the tip stands in it: below it there is no room.
+  const below = cell !== null && news !== "bet";
+  const gap = below ? (cell?.height ?? 0) / 2 + 5 : news === "throw" ? 24 : 8;
+  const [first, rest] = newsText(news, point);
+  // Those two only tell something: there is nothing that they have to do.
+  const tells = news === "seven" || news === "box";
+  return (
+    <Hint {...{ at, gap, wide, news, below }} {...(tells && { onOk })}>
+      <b>{first}</b> {rest}
+    </Hint>
   );
 }
 

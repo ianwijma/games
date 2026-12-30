@@ -190,6 +190,8 @@ in big pixels and with your own money. Two of its three ways to play are here, a
 - **Whoever takes their money at jump off** is off, and the others go on. When the thrower does, somebody who is still on gets the dice.
 - **What a bet has become can have cents.** You get whole dollars. Chance rounds them up or down, so it stays fair.
 - **On the cloth** stands what a field pays, and below the table what a chip there wins: "Every 5: $50 wins $75".
+- **Whoever is new** gets a few words that point at the dice, at a field or at a button, one at a time and only when it is there to do
+  (`designer/dice/news.ts`). Once they did it, it never comes back. The game on the site has whole lessons.
 
 ## Tin Crooks, a race
 
