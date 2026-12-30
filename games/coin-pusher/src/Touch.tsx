@@ -1,8 +1,10 @@
 "use client";
+import { STEPS } from "@games/chip-pusher";
 import { useEffect, useRef, useState } from "react";
-import { TOWER } from "./game";
+import { FLAPS, TOWER } from "./game";
 import type { Notice, Play } from "./play";
 import { ROUND_CHIPS } from "./quota";
+import type { WheelPart } from "./wheel";
 
 /** Stay this long on one spot (ms), and chips keep coming. */
 export const HOLD = 350;
@@ -95,6 +97,17 @@ interface Shown {
 /** Chips that fall next to each other within this time (ms) and distance (px) are one number. */
 const TOGETHER = { ms: 450, px: 72 };
 
+/** What a part of the wheel gives. */
+const prize = (part: WheelPart): string =>
+  part.what === "chips"
+    ? `${part.chips} chips`
+    : {
+        flaps: `No side gaps for ${FLAPS / STEPS} seconds`,
+        stops: "All your stops back",
+        token: "A gold token",
+        tower: "A tower!",
+      }[part.what];
+
 /** What to say about something big. Null when it is only a number, or nothing at all. */
 export function big(news: Notice["news"]): string | null {
   switch (news.what) {
@@ -109,6 +122,12 @@ export function big(news: Notice["news"]): string | null {
       return `A tower of ${news.chips} chips`;
     case "present":
       return `In the present: ${news.name.toLowerCase()}`;
+    case "token":
+      return "The gold token: a tower!";
+    case "token lost":
+      return "Token lost. A new one comes later";
+    case "wheel":
+      return prize(news.part);
     case "push":
       if (news.round !== null) return `Round ${news.round}! ${ROUND_CHIPS} new chips`;
       if (news.times === 1) return null;

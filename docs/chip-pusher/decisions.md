@@ -55,3 +55,7 @@ GAME = about this game. CORE = about code that other games may share.
 | 45  | GAME | No settings in the game itself. First a lobby for one player, where you set everything, then the game: as in the other games that you play for a long while.          | 2026-12-30 |
 | 46  | GAME | Every player gets all settings in the lobby, also on the live site: how you play, how hard it is, how a game begins, and every part of the machine.                   | 2026-12-30 |
 | 47  | GAME | A game keeps the settings it was started with. What you change in the lobby is for the next one.                                                                      | 2026-12-30 |
+| 48  | GAME | The card set is the full house of 42. The board above the pins shows the cards you won, and which one you still need. No new rule.                                    | 2026-12-30 |
+| 49  | GAME | About one card in six is a gift card. Over the front it spins a wheel with eight equal parts, so you see your real chances: chips, flaps, stops, a token, a tower.    | 2026-12-30 |
+| 50  | GAME | The side flaps only close as a prize: the wheel or a present gives it. No big push and no button does.                                                                | 2026-12-30 |
+| 51  | GAME | There is one gold token on the table. Over the front it brings the tower at once, whatever cards you have. Lost at the side, a new one comes later.                   | 2026-12-30 |

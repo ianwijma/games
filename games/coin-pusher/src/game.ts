@@ -24,7 +24,15 @@ export const FREE = 20;
 /** The jackpot never starts empty. */
 const POT: readonly number[] = [2];
 
+/** The tag of the gold token. It is a chip that is worth nothing, and it is never one of yours. */
+export const TOKEN = VALUES.length;
+
 export const CARDS = 52;
+/** The tag of a gift card: over the front it spins the wheel (`wheel.ts`). About one card in so many is one. */
+export const GIFT_CARD = CARDS;
+export const GIFT_CARD_EVERY = 6;
+/** Steps (60 a second) that the side flaps stay closed. */
+export const FLAPS = 20 * 60;
 /** Lamps in the half moon. With all of them on a card comes, always. */
 export const METER = 25;
 /** On the way to a card new chips come, every time that so many lamps are on. Those lamps are blue. */
@@ -59,6 +67,13 @@ export interface Rules {
   gifts: boolean;
   /** Is the jackpot a tower? Without towers every card over the edge gives it to you at once. */
   towers: boolean;
+  /** Is there a gold token? Needs towers. */
+  token: boolean;
+  /** Are some of the cards gift cards, for the wheel? */
+  wheel: boolean;
+  /** Can the wheel and a present close the side flaps, and give your stops back? */
+  flaps: boolean;
+  stops: boolean;
 }
 /** Chips for all lamps together. */
 export const fullAt = ({ each }: Pick<Rules, "each">) => METER * each;
@@ -83,6 +98,14 @@ export interface Game {
   toTower: number;
   /** The cards you won since the last full house. */
   hand: number[];
+  /** Gold tokens on the table, or on their way to it. */
+  tokens: number;
+  /** Towers that you won and that still have to come. */
+  owed: Owed[];
+  /** What the wheel stops at, for every gift card you won: the first one turns now. */
+  spins: number[];
+  /** Steps that the side flaps still stay closed. */
+  flaps: number;
   /** The rounds with a quota (`quota.ts`). Null in the endless game. */
   run: Run | null;
 }
@@ -123,7 +146,11 @@ const TABLE_TAGS = 800;
 export type Begin = "tower" | "near" | "empty";
 
 /** A new game, and what lies on its table. */
-export function newGame(dice: Dice, { start }: Pick<Rules, "start">, begin: Begin = "empty") {
+export function newGame(
+  dice: Dice,
+  { start, token, wheel }: Pick<Rules, "start" | "token" | "wheel">,
+  begin: Begin = "empty",
+) {
   const rack = pick(RACK_BAG, RACK_SIZE, dice);
   const game: Game = {
     rack,
@@ -136,9 +163,16 @@ export function newGame(dice: Dice, { start }: Pick<Rules, "start">, begin: Begi
     best: worth(rack),
     toTower: begin === "near" ? TOWER.cards - 1 : 0,
     hand: [],
+    tokens: token ? 1 : 0,
+    owed: [],
+    spins: [],
+    flaps: 0,
     run: null,
   };
-  const cards = Array.from({ length: start }, () => nextCard(game, dice));
+  // The first one is a gift card, or nobody would see the wheel for a long while. There is room for three.
+  const own = wheel ? Math.min(start, 2) : start;
+  const cards = Array.from({ length: own }, () => nextCard(game, dice));
+  if (wheel) cards.unshift(GIFT_CARD);
   return { game, table: { chips: pick(TABLE_BAG, TABLE_TAGS, dice), cards } };
 }
 
@@ -163,11 +197,18 @@ const oneStopBack = (game: Game) => {
 };
 
 /** The card that all those lamps were for. They go out, and it starts again. */
-export function takeCard(game: Game, dice: Dice): number {
+export function takeCard(game: Game, dice: Dice, { wheel }: Pick<Rules, "wheel">): number {
   game.lit = 0;
   game.gifts = 0;
   oneStopBack(game);
-  return nextCard(game, dice);
+  return wheel && dice(GIFT_CARD_EVERY) === 0 ? GIFT_CARD : nextCard(game, dice);
+}
+
+/** Is there no gold token any more? Then a new one comes, together with a card. */
+export function takeToken(game: Game, { token }: Pick<Rules, "token">): boolean {
+  if (!token || game.tokens > 0) return false;
+  game.tokens++;
+  return true;
 }
 
 /** The next blue lamp is on: what comes for it. Null when it is not. */
@@ -186,8 +227,10 @@ export function takeStop(game: Game): boolean {
   return true;
 }
 
+/** Who gave you a tower that has to come at once: the gold token, or the wheel. */
+export type Owed = "token" | "wheel";
 /** Why a tower comes. */
-export type Why = "cards" | "push" | "house";
+export type Why = "cards" | "push" | "house" | Owed;
 
 /** Three of one rank and two of another: among these cards, however many there are. */
 export function isFullHouse(cards: readonly number[]): boolean {
@@ -202,6 +245,7 @@ export function towerDue(game: Game, pushed: number, rules: Rules): Why | null {
   if (!rules.towers) return null;
   if (isFullHouse(game.hand)) return "house";
   if (game.toTower >= TOWER.cards) return "cards";
+  if (game.owed[0]) return game.owed[0];
   return pushed >= TOWER.push ? "push" : null;
 }
 
@@ -216,6 +260,7 @@ export function takeTower(game: Game, why: Why | "begin", dice: Dice): number[] 
   if (game.pot.length === 0) game.pot.push(...POT);
   if (why === "house") game.hand = [];
   if (why === "cards") game.toTower -= TOWER.cards;
+  if (why === game.owed[0]) game.owed.shift();
   return chips;
 }
 
@@ -226,14 +271,23 @@ export const PRESENTS = [
   { name: "All your stops back", often: 2 },
   { name: "A rubber duck", often: 2 },
   { name: "An old sock", often: 1 },
+  // Only on a machine that has them.
+  { name: "The side flaps", often: 2 },
 ] as const;
 export type PresentName = (typeof PRESENTS)[number]["name"];
 
 /** What is in it. `rain`: chips that fall on the table. The rest you have already. */
-export function openPresent(game: Game, dice: Dice): { name: PresentName; rain: number[] } {
-  const bag = PRESENTS.flatMap(({ name, often }) => Array<PresentName>(often).fill(name));
+export function openPresent(
+  game: Game,
+  dice: Dice,
+  { flaps }: Pick<Rules, "flaps">,
+): { name: PresentName; rain: number[] } {
+  const bag = PRESENTS.flatMap(({ name, often }) =>
+    name === "The side flaps" && !flaps ? [] : Array<PresentName>(often).fill(name),
+  );
   const name = bag[dice(bag.length)] as PresentName;
   if (name === "20 chips") return { name, rain: pick(RACK_BAG, 20, dice) };
+  if (name === "The side flaps") game.flaps = FLAPS;
   if (name === "A chip of 500") game.rack.unshift(VALUES.length - 1);
   if (name === "All your stops back") game.stops = STOPS;
   // Whoever finds nothing but a duck gets a little for it. A sock is worth one.
@@ -251,7 +305,12 @@ export type News =
   | { what: "jackpot"; value: number }
   /** A card over the front, on the way to a tower: so many are still needed. */
   | { what: "card"; left: number }
-  | { what: "card lost" };
+  | { what: "card lost" }
+  /** A gift card over the front: now the wheel has to turn. */
+  | { what: "gift" }
+  /** The gold token: over the front a tower comes for it. */
+  | { what: "token" }
+  | { what: "token lost" };
 
 /** Something left the table: over the front it is yours, at the side it goes to the jackpot. */
 export function fell(
@@ -261,6 +320,10 @@ export function fell(
 ): News {
   if (piece.card) {
     if (!piece.front) return { what: "card lost" };
+    if (piece.tag === GIFT_CARD) {
+      game.cards++;
+      return { what: "gift" };
+    }
     if (rules.towers) {
       game.cards++;
       game.hand.push(piece.tag);
@@ -273,6 +336,12 @@ export function fell(
     game.cards++;
     game.best = Math.max(game.best, worth(game.rack));
     return { what: "jackpot", value };
+  }
+  if (piece.tag === TOKEN) {
+    game.tokens = Math.max(0, game.tokens - 1);
+    if (!piece.front) return { what: "token lost" };
+    game.owed.push("token");
+    return { what: "token" };
   }
   const value = VALUES[piece.tag] ?? 0;
   if (!piece.front) {
@@ -294,7 +363,7 @@ export function refill(game: Game): boolean {
 }
 
 const SUITS = ["spades", "hearts", "diamonds", "clubs"] as const;
-const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"] as const;
+export const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"] as const;
 export type Suit = (typeof SUITS)[number];
 
 /** The card with this tag. */
