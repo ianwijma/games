@@ -535,6 +535,7 @@ Done when: The three network cuts can start side by side.
 #### K3 · The screen contract
 
 - `HudPart`, `Drawer` and a sound part. The lists are empty, and the screen, the drawing and the sound walk them.
+- The weather of a page becomes helpers that the live page and the door of the scenes both call. Today `src/scenes/door.ts` holds a copy of the clear sky at the start and of the grip and wave updates of `draw/view.ts`; they must not drift apart.
 - The fields of `CityView` become small state objects, so its parts can be cut.
 
 Owns: `draw/view.ts` lines 293 to 448, the types in `designer/play.tsx`, the new list files
