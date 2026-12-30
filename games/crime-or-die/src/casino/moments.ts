@@ -79,6 +79,7 @@ export function takingsOf(t: TableView): Takings {
       };
     }
     case "cabinet":
+    case "bonk":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     case "brakes":
       return { round, won: t.paid, bet: t.price };

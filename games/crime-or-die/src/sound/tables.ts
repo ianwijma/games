@@ -42,9 +42,10 @@ export function heardOf(t: TableView): Heard {
   const none = { ...own, chips: 0, rolls: false, over: false };
   switch (t.game) {
     case "cabinet":
-    // What moves in these makes its own sound, where it falls: see the folder with its name in `designer/`.
+    // What moves in these makes its own sound, where it falls: see the folders with their names in `designer/`.
     case "slots":
     case "brakes":
+    case "bonk":
     case "pusher":
     case "claw":
     case "blackjack":
