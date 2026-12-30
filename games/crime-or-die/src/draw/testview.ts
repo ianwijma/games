@@ -4,10 +4,10 @@
  */
 import { vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, hashText, type Settings } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { type Wish, World } from "../play/world";
-import { diceOf } from "./meshes";
-import { parkedIn } from "./props";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { Card, canvasOn, type Drawn, plainCanvas } from "./testcard";
 import { CityView } from "./view";

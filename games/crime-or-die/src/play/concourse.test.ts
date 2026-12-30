@@ -1,10 +1,10 @@
 /** The people in a station: they walk, take the train and get off it, and you can fight there (feedback 199 and 200). */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity, type System } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { isHall } from "./company";
 import type { Commuter, Concourse } from "./concourse";
 import { type Wish, World } from "./world";

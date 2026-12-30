@@ -3,8 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 import { fieldsOf } from "../draw/bays";
 import { bayMesh } from "../draw/beaches";
 import { POINT } from "../draw/ground";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import {
   type Bay,

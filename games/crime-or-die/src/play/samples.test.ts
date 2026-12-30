@@ -1,7 +1,7 @@
 /** Free samples in a warehouse club: where the stands are, and what somebody gets there (feedback 358). */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, Finder, makeCity } from "../map/index";
 import { roomOf } from "../shops/floors";
 import type { ShopKind } from "../shops/kind";

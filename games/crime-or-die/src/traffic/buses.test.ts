@@ -1,10 +1,10 @@
 /** Buses to another island, in real traffic: over the bridge and back, and what happens when somebody takes one. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "./flow";
 import { type Crossing, Junctions } from "./junctions";
 import { Line } from "./line";
+import { Rides } from "./rides";
 import type { Arm, Junction } from "./roads";
 
 vi.setConfig({ testTimeout: 60_000 });

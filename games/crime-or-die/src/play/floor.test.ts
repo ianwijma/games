@@ -1,12 +1,12 @@
 /** What officers see in a shop and how they walk there: see `floor.ts`. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, finderOf, makeCity } from "../map/index";
 import { doorsOf } from "../shops/floors";
 import type { Rect } from "../shops/layout";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { Floor, type Spot } from "./floor";
 import { Town } from "./town";
 

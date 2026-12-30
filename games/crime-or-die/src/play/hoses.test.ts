@@ -1,13 +1,13 @@
 /** Firefighters who go into a building with a hose, and put out every flame in there (feedback 267). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, hashText, makeCity } from "../map/index";
 import { floorAt } from "../shops/floors";
 import { onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import { Rides } from "../traffic/rides";
 import { shopId } from "./company";
 import { squaresOf } from "./squares";
 import { PLAIN } from "./testspot";

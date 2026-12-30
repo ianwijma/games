@@ -1,8 +1,7 @@
 /** The ferry in the transit app (row 495): trips that use it, what it says on the way, and the signs. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import {
   type City,
   defaults,
@@ -15,6 +14,7 @@ import {
 } from "../map/index";
 import { CRAFT, type FerryLine, LIES, onMapFrom } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { Guide } from "./guide";
 import { placesOf, spotOf } from "./places";
 import { Transit } from "./transit";

@@ -17,6 +17,7 @@ import {
   type SpotName,
   unit,
 } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { type Haul, type HaulStop, haulOf, spotAt } from "./hauls";
 import type { Hollows } from "./hollows";
 
@@ -148,8 +149,6 @@ interface Spot {
 /** From the digger in the middle of the widest quarry to its rim, in metres. */
 const QUARRY = 420;
 const turnBy = (seed: number, k: number) => unit(hash(seed, k, 3, 881));
-/** The same as in the drawing of a spot. */
-const diceOf = (spot: number): number => ((spot * 37) % 101) / 101;
 
 /** Tractors that go round between the cranes at a ship and the stacks. */
 interface Convoy {

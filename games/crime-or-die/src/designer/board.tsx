@@ -3,7 +3,6 @@
  * and where you are, every line with its stops in order, and the exits.
  */
 import { type CSSProperties, useMemo, useState } from "react";
-import { lineColour } from "../draw/transit";
 import type { CityView } from "../draw/view";
 import {
   type BoardLine,
@@ -13,6 +12,7 @@ import {
   type System,
   type TransitLine,
 } from "../map/index";
+import { lineColour } from "../traffic/linecolours";
 
 /** A stop on the map of the page: which island, and which of its stops. */
 export interface Picked {

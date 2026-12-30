@@ -4,7 +4,7 @@
  * go round already, so it has to know nothing about islands.
  */
 import { type Bridge, PART_STRIDE, pieceOf, ROAD, type TransitLine } from "../map/index";
-import type { Service as StreetLine } from "../traffic/flow";
+import type { Service as StreetLine } from "./flow";
 import type { Phase, Service } from "./rides";
 
 /** Metres from the end of a line to the bridge it belongs to, at most. */
