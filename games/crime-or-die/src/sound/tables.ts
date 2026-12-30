@@ -44,8 +44,9 @@ export function heardOf(t: TableView): Heard {
   switch (t.game) {
     case "slots":
     case "cabinet":
-    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `claw/`, `blackjack/`, `poker/` and `brakes/`.
+    // What moves in these makes its own sound, where it falls: see the folders with their names in `designer/`.
     case "brakes":
+    case "bonk":
     case "pusher":
     case "claw":
     case "blackjack":

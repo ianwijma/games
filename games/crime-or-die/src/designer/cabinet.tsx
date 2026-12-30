@@ -1,6 +1,6 @@
 /**
- * The machines of an arcade that ask for quick hands: a hammer game with police heads, and a light gun with cans. What they cost
- * and pay is in `casino/cabinet.ts`. Here the game itself runs, and only the score goes back.
+ * "Uncanny": a light gun with cans. What it costs and pays is in `casino/cabinet.ts`. Here the game itself runs, and only the score
+ * goes back.
  */
 import {
   type ReactElement,
@@ -10,34 +10,16 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  type CabinetView,
-  GOAL,
-  gameDice,
-  type Kind,
-  PLAY,
-  POINTS,
-  RECORD,
-  SCORE,
-} from "../casino/cabinet";
+import { type CabinetView, GOAL, gameDice, PLAY, POINTS, RECORD, SCORE } from "../casino/cabinet";
 import { HOLES, PLAYS, type PopName, popAt, popsOf, POINTS as WORTH } from "../casino/popups";
 import type { SoundName } from "../sound/bank";
 import { mixer } from "../sound/mixer";
 import { type CasinoProps, dollars } from "./casinoparts";
 import { prizeText } from "./prizeart";
 
-const NAMES: Readonly<Record<Kind, string>> = {
-  hammer: "Bonk a Cop",
-  cans: "Uncanny",
-};
-const HOW: Readonly<Record<Kind, string>> = {
-  hammer: `${GOAL} points win a prize. Not the nurse!`,
-  cans: `${GOAL} points win a prize. Not the cat!`,
-};
-
 export function Cabinet(props: CasinoProps & { table: CabinetView }) {
   const { table, cash, keys, bet, handle } = props;
-  const { what, price, round, phase, best, beaten, score, paid, got, sold = false } = table;
+  const { price, round, phase, best, beaten, score, paid, got, sold = false } = table;
   /** The round they began, until the owner's device says that it runs. */
   const [asked, setAsked] = useState<number | null>(null);
   useEffect(() => {
@@ -81,19 +63,19 @@ export function Cabinet(props: CasinoProps & { table: CabinetView }) {
         : paid > 0
           ? `${score}: a record! +${dollars(paid)}`
           : `${score} points. ${GOAL} win a prize`
-      : HOW[what];
+      : `${GOAL} points win a prize. Not the cat!`;
   const won = fresh && (got !== null || paid > 0);
   const rest = { round, on, seed: table.seed, plays, keys };
   return (
-    <div className="cod-cabinet" data-game={what}>
+    <div className="cod-cabinet">
       <p className="cod-cabinet-top">
-        <strong>{NAMES[what]}</strong>
+        <strong>Uncanny</strong>
         <span>
           Record <b>{best}</b>
           {!beaten && ` pays ${dollars(RECORD)}`}
         </span>
       </p>
-      <Bonk {...rest} what={what} tells={setNow} ends={ends} />
+      <Cans {...rest} tells={setNow} ends={ends} />
       <p className="cod-casino-says" role="status" data-won={won || undefined}>
         {says}
       </p>
@@ -117,51 +99,22 @@ interface Plays {
 }
 
 /** What pops up, on a square of 48: an ordinary one, one that is worth more, and one to leave alone. */
-const FACES: Readonly<Record<"hammer" | "cans", Record<PopName, ReactElement>>> = {
-  hammer: {
-    one: <Head hat="#24406e" badge="#ffcf4a" />,
-    big: <Head hat="#17101f" badge="#ff4b43" gold />,
-    not: <Head hat="#f3ecf7" badge="#ff4b43" cross />,
-  },
-  cans: {
-    one: <Can paint="#e0503f" />,
-    big: <Can paint="#ffcf4a" />,
-    not: (
-      <>
-        <path d="M12 14l3-10 7 7h4l7-7 3 10v14a12 12 0 0 1-24 0z" fill="#59607c" />
-        <circle cx="19" cy="21" r="3" fill="#8fe388" />
-        <circle cx="29" cy="21" r="3" fill="#8fe388" />
-        <path
-          d="M22 27h4l-2 3zM10 27l7 1M10 32l7-2M38 27l-7 1M38 32l-7-2"
-          stroke="#f3ecf7"
-          fill="#ff8ec4"
-        />
-      </>
-    ),
-  },
-};
-function Head(p: { hat: string; badge: string; gold?: boolean; cross?: boolean }) {
-  return (
+const FACES: Readonly<Record<PopName, ReactElement>> = {
+  one: <Can paint="#e0503f" />,
+  big: <Can paint="#ffcf4a" />,
+  not: (
     <>
-      <circle cx="24" cy="28" r="14" fill="#e2b48c" />
-      <path d="M7 20c2-12 32-12 34 0l-3 3H10z" fill={p.hat} />
-      <path d="M8 21h32v4H8z" fill={p.gold ? "#ffcf4a" : "#17101f"} opacity={p.cross ? 0.25 : 1} />
-      {p.cross ? (
-        <path d="M24 10v9M19.500 14.500h9" stroke={p.badge} strokeWidth="3.500" />
-      ) : (
-        <path d="M24 9l5 3-1 6-4 2-4-2-1-6z" fill={p.badge} />
-      )}
-      <circle cx="18" cy="29" r="2" fill="#17101f" />
-      <circle cx="30" cy="29" r="2" fill="#17101f" />
+      <path d="M12 14l3-10 7 7h4l7-7 3 10v14a12 12 0 0 1-24 0z" fill="#59607c" />
+      <circle cx="19" cy="21" r="3" fill="#8fe388" />
+      <circle cx="29" cy="21" r="3" fill="#8fe388" />
       <path
-        d={p.cross ? "M18 35c3 3 9 3 12 0" : "M18 37c3-3 9-3 12 0"}
-        stroke="#17101f"
-        strokeWidth="2.500"
-        fill="none"
+        d="M22 27h4l-2 3zM10 27l7 1M10 32l7-2M38 27l-7 1M38 32l-7-2"
+        stroke="#f3ecf7"
+        fill="#ff8ec4"
       />
     </>
-  );
-}
+  ),
+};
 function Can({ paint }: { paint: string }) {
   return (
     <>
@@ -175,17 +128,14 @@ function Can({ paint }: { paint: string }) {
 }
 
 /** What hitting each of them sounds like. */
-const HITS: Readonly<Record<"hammer" | "cans", Record<PopName, SoundName>>> = {
-  hammer: { one: "bonk", big: "bonk", not: "ouch" },
-  cans: { one: "can", big: "can", not: "meow" },
-};
-/** What they just hit: a head goes back into its hole under the hammer, and a can flies away. And what that brought. */
-function Struck({ what, pop }: { what: "hammer" | "cans"; pop: PopName }) {
+const HITS: Readonly<Record<PopName, SoundName>> = { one: "can", big: "can", not: "meow" };
+/** What they just hit: a can flies away. And what that brought. */
+function Struck({ pop }: { pop: PopName }) {
   const points = WORTH[pop];
   return (
     <>
-      <svg className="cod-struck" data-game={what} viewBox="0 0 48 48" aria-hidden="true">
-        {FACES[what][pop]}
+      <svg className="cod-struck" viewBox="0 0 48 48" aria-hidden="true">
+        {FACES[pop]}
       </svg>
       <svg className="cod-burst" viewBox="0 0 48 48" aria-hidden="true">
         <path
@@ -198,8 +148,8 @@ function Struck({ what, pop }: { what: "hammer" | "cans"; pop: PopName }) {
   );
 }
 
-function Bonk(p: Plays & { what: "hammer" | "cans" }) {
-  const { round, on, seed, plays, keys, tells, ends, what } = p;
+function Cans(p: Plays) {
+  const { round, on, seed, plays, keys, tells, ends } = p;
   const pops = useMemo(() => popsOf(gameDice(seed)), [seed]);
   /** Seconds since it began, by the picture. */
   const [time, setTime] = useState(0);
@@ -235,12 +185,12 @@ function Bonk(p: Plays & { what: "hammer" | "cans" }) {
     if (!on) return;
     const n = popAt(pops, s.hit, hole, (performance.now() - s.since) / 1000);
     const pop = pops[n];
-    if (what === "cans") mixer.play("zap");
+    mixer.play("zap");
     if (!pop) return;
     s.hit.add(n);
     s.points = Math.max(0, s.points + WORTH[pop.what]);
     setLast({ hole, points: WORTH[pop.what], n });
-    mixer.play(HITS[what][pop.what], { rate: 0.95 + (n % 4) * 0.04 });
+    mixer.play(HITS[pop.what], { rate: 0.95 + (n % 4) * 0.04 });
     if (pop.what === "big") mixer.play("combo");
     now.current.tells(s.points);
   };
@@ -268,11 +218,11 @@ function Bonk(p: Plays & { what: "hammer" | "cans" }) {
             >
               {pop && (
                 <svg key={n} viewBox="0 0 48 48" aria-hidden="true">
-                  {FACES[what][pop.what]}
+                  {FACES[pop.what]}
                 </svg>
               )}
               {last?.hole === hole && (
-                <Struck key={`hit ${last.n}`} what={what} pop={pops[last.n]?.what ?? "one"} />
+                <Struck key={`hit ${last.n}`} pop={pops[last.n]?.what ?? "one"} />
               )}
               {keys && on && <kbd>{hole + 1}</kbd>}
             </button>
