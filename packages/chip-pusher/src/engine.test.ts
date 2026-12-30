@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
-import { canPlay, type Engine, KIND, type Kit, loadEngine, POSE, type Table } from "./engine";
+import {
+  canPlay,
+  type Engine,
+  KIND,
+  type Kit,
+  loadEngine,
+  POSE,
+  SIZES,
+  type Table,
+} from "./engine";
 
 let engine: Engine;
 beforeAll(async () => {
@@ -250,6 +259,92 @@ describe("the table", () => {
     run(now, 20);
     // And back again, with a chip on its way: it falls on the shelf.
     expect(engine.load(now.save())?.onTable).toBe(now.onTable);
+  });
+
+  /** Every tag has a size of its own: tag 1 is the usual chip, as 5 is among 1, 5, 25, 100 and 500. */
+  const chips = { wide: SIZES.wide, of: (tag: number) => [1, 0, 2, 3, 4][tag] ?? 0 };
+  /** Per tag, which kinds its chips are. */
+  const kindsOf = (table: Table) => {
+    const found = new Map<number, Set<number>>();
+    const poses = table.poses();
+    for (let i = 0; i < poses.length; i += POSE) {
+      const [tag, kind] = [poses[i + 6] as number, poses[i + 7] as number];
+      if (kind === KIND.chip || kind > KIND.sized)
+        found.set(tag, found.get(tag)?.add(kind) ?? new Set([kind]));
+    }
+    return Object.fromEntries(
+      [...found].sort(([a], [b]) => a - b).map(([tag, set]) => [tag, [...set]]),
+    );
+  };
+
+  it("has chips of other sizes, and keeps them", () => {
+    const kit: Kit = { pins: SIZES.rows, dispensers: ["left"], chips };
+    const table = engine.openPlayed({ seed: 3, chips: [0, 1, 2, 3, 4], kit });
+    // Everybody has the size of its tag, also those that a player drops and those out of the side.
+    const each = { 0: [17], 1: [0], 2: [18], 3: [19], 4: [20] };
+    expect(kindsOf(table)).toEqual(each);
+    expect(table.facts.chip.radius).toBeCloseTo(1.2);
+    expect(table.facts.chips.map(({ radius }) => radius)).toEqual([1, 1.4, 1.65, 1.95]);
+    table.drop(0, 4);
+    table.dispense({ from: "left", kind: "chip", tag: 3 });
+    run(table, 30);
+    expect(kindsOf(table)).toEqual(each);
+    const back = engine.load(table.save(), { kit }) as Table;
+    expect(kindsOf(back)).toEqual(each);
+    expect(back.onTable).toBe(table.onTable);
+    // A table from before there were sizes: those chips stay usual ones, and only new ones are not.
+    const old = engine.open({ seed: 1, chips: [0, 2, 4] }).save();
+    const now = engine.load(old, { kit }) as Table;
+    now.drop(3, 4);
+    expect(kindsOf(now)).toEqual({ 0: [0], 2: [0], 4: [0, 20] });
+  });
+
+  it("lets a tower come up under what lies there", () => {
+    const kit: Kit = { lift: true, chips, prizes: [{ width: 4, long: 4, height: 3, weight: 30 }] };
+    const table = engine.open({ seed: 4, chips: Array(120).fill(1), kit });
+    run(table, 40);
+    const tower = {
+      tags: [0, 1, 2, 3, 4].flatMap((tag) => Array(8).fill(tag)),
+      top: { kind: 0, tag: 9 },
+    };
+    expect(table.raise(tower)).toBe(true);
+    expect(table.raise(tower)).toBe(false);
+    const all = 120 + tower.tags.length + 1;
+    expect(table.onTable).toBe(all);
+    run(table, 60);
+    expect(table.rising).toBe(true);
+    // Saved on its way up, it goes on from there.
+    const back = engine.load(table.save(), { kit }) as Table;
+    expect(back.rising).toBe(true);
+    let steps = 0;
+    while (back.rising && steps < 300) {
+      back.step();
+      steps++;
+    }
+    expect(steps).toBeLessThan(100);
+    run(back, 20);
+    expect(back.onTable).toBe(all);
+    const poses = back.poses();
+    const present = Array.from({ length: back.places }, (_, i) =>
+      poses.slice(i * POSE, (i + 1) * POSE),
+    ).find((pose) => pose[7] === KIND.prize);
+    // Nine rings of chips under it.
+    expect(present?.[1]).toBeGreaterThan(2.8);
+    expect(engine.open({ seed: 1, chips: [] }).raise({ tags: [1] })).toBe(false);
+  });
+
+  it("closes the gaps at the sides, and opens them", () => {
+    const table = engine.open({ seed: 1, chips: [], kit: { flaps: true } });
+    expect(table.facts.flaps?.long).toBeCloseTo(table.facts.front - table.facts.wallEnd);
+    table.flaps = true;
+    run(table, 20);
+    expect(table.flapsOut).toBeGreaterThan(0.3);
+    expect(table.flapsOut).toBeLessThan(0.6);
+    run(table, 40);
+    expect(table.flapsOut).toBe(1);
+    table.flaps = false;
+    run(table, 60);
+    expect(table.flapsOut).toBe(0);
   });
 
   it("keeps two tables apart", () => {

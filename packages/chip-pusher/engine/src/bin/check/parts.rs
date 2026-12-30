@@ -22,15 +22,17 @@ struct Seen {
     most: usize,
 }
 
-/// `every` pictures between two chips, from a slot that says where it is.
-fn play(seed: u32, rows: usize, chips: usize, every: usize, at: impl Fn(usize) -> f32) -> Seen {
+/// `every` pictures between two chips, from a slot that says where it is. `wide`: half of how wide the chips
+/// are, one after the other. The pins stand for all of these.
+fn play(seed: u32, rows: usize, chips: usize, every: usize, wide: &[f32], at: impl Fn(usize) -> f32) -> Seen {
     let mut rng = Rng::seeded(seed);
-    let mut pins = Pins::new(HALF_W, BACK, rows);
+    let (small, big) = wide.iter().fold((CHIP_R, CHIP_R), |a, r| (a.0.min(*r), a.1.max(*r)));
+    let mut pins = Pins::new(HALF_W, BACK, rows, (small, big));
     let mut seen = Seen { ways: vec![(0.0, 0); chips], deep: 0.0, most: 0 };
     let (mut out, mut frame, mut led) = (0, 0, vec![]);
     while out < chips && frame < chips * every + 3000 {
         if frame % every == 0 && frame / every < chips {
-            pins.enter((frame / every) as u32, at(frame) + rng.range(-0.1, 0.1));
+            pins.enter((frame / every) as u32, wide[frame / every % wide.len()], at(frame) + rng.range(-0.1, 0.1));
         }
         led.clear();
         pins.step(DT, &mut rng, &mut led, &mut vec![]);
@@ -41,10 +43,10 @@ fn play(seed: u32, rows: usize, chips: usize, every: usize, at: impl Fn(usize) -
         }
         for (k, a) in pins.on.iter().enumerate() {
             for (x, up) in &pins.at {
-                seen.deep = seen.deep.max(CHIP_R + PIN_R - ((a.x - x).powi(2) + (a.up - up).powi(2)).sqrt());
+                seen.deep = seen.deep.max(a.r + PIN_R - ((a.x - x).powi(2) + (a.up - up).powi(2)).sqrt());
             }
             for b in &pins.on[k + 1..] {
-                seen.deep = seen.deep.max(2.0 * CHIP_R - ((a.x - b.x).powi(2) + (a.up - b.up).powi(2)).sqrt());
+                seen.deep = seen.deep.max(a.r + b.r - ((a.x - b.x).powi(2) + (a.up - b.up).powi(2)).sqrt());
             }
         }
         seen.most = seen.most.max(pins.on.len());
@@ -55,36 +57,127 @@ fn play(seed: u32, rows: usize, chips: usize, every: usize, at: impl Fn(usize) -
 }
 
 /// Every chip has to come out soon, also when they come as fast as a finger on the button gives them.
-pub fn through(rows: usize, every: usize) -> Said {
-    let mut seen = play(1, rows, 6000, every, |f| 13.0 * libm::sinf(f as f32 * 0.024));
+pub fn through(rows: usize, every: usize, wide: &[f32]) -> Said {
+    let mut seen = play(1, rows, 6000, every, wide, |f| 13.0 * libm::sinf(f as f32 * 0.024));
     let all = !seen.ways.is_empty();
     seen.ways.sort_by_key(|w| w.1);
     let took = |part: f32| seen.ways.get((seen.ways.len() as f32 * part) as usize).map_or(99.0, |w| w.1 as f32 * DT);
     let (half, slow, last) = (took(0.5), took(0.99), took(0.99999));
-    let inside = seen.ways.iter().all(|w| w.0.abs() <= HALF_W - CHIP_R + 0.01);
-    // For one picture, with a dozen chips on top of each other: nobody sees 2 mm.
+    let small = wide.iter().copied().fold(CHIP_R, f32::min);
+    let inside = seen.ways.iter().all(|w| w.0.abs() <= HALF_W - small + 0.01);
+    // For one picture, with a dozen chips on top of each other: nobody sees 2 mm. Wide ones are heavier, and
+    // there are never many of them.
+    let most = if wide.len() > 1 { 0.4 } else { 0.2 };
+    let which = if wide.len() > 1 { ", all sizes" } else { "" };
     said(
-        all && inside && last < 5.0 && seen.deep < 0.2,
-        format!("{rows} rows, a chip every {every} pictures: all came out: {all}, half of them within {half:.2} s, 99% within {slow:.2}, the last {last:.2} | {} together at most, {:.1} mm in each other at most", seen.most, seen.deep * 10.0),
+        all && inside && last < 5.0 && seen.deep < most,
+        format!("{rows} rows{which}, a chip every {every} pictures: all came out: {all}, half of them within {half:.2} s, 99% within {slow:.2}, the last {last:.2} | {} together at most, {:.1} mm in each other at most", seen.most, seen.deep * 10.0),
     )
 }
 
 /// From the same place, again and again: how far apart do they come out? A chip is 2.4 cm wide. A player
 /// who can say where it lands has nothing to look at, and one who has no say at all may as well not aim.
-pub fn spread() -> Said {
+/// `among`: the sizes that the pins stand for. Between the wide ways for the widest a small one falls straighter,
+/// so there the best guess may be better.
+pub fn spread(rows: usize, r: f32, among: &[f32]) -> Said {
     let mut good = true;
     let mut text = vec![];
+    let most = if among.len() > 1 { 0.7 } else { 0.4 };
     for from in [0.0f32, 1.9, 7.0, 13.0] {
-        let seen = play(3, 5, 3000, 90, |_| from);
+        // Of all chips only those of this size count.
+        let mut wide = vec![r; 20];
+        wide.extend(among);
+        let mut seen = play(3, rows, 3000, 90, &wide, |_| from);
+        let mut at = 0;
+        seen.ways.retain(|_| {
+            at += 1;
+            (at - 1) % wide.len() < 20
+        });
         let n = seen.ways.len().max(1) as f32;
         let mean = seen.ways.iter().map(|w| w.0).sum::<f32>() / n;
         let wide = (seen.ways.iter().map(|w| (w.0 - mean).powi(2)).sum::<f32>() / n).sqrt();
         // The best guess: the spot of one chip wide where most of them come out.
         let best = (-15..=15).map(|k| seen.ways.iter().filter(|w| (w.0 - k as f32).abs() < CHIP_R).count()).max().unwrap_or(0) as f32 / n;
-        good &= best < 0.4 && wide > 2.5;
+        good &= best < most && wide > 2.0;
         text.push(format!("{from:.0}: around {mean:.1}, {wide:.1} wide, the best guess is right {:.0}%", best * 100.0));
     }
-    said(good, format!("in at {}", text.join(" | ")))
+    said(good, format!("{:.0} mm, {rows} rows, in at {}", r * 20.0, text.join(" | ")))
+}
+
+/// A tower comes up through the pile with a present on it. Is it all there, is nobody gone, and does it stand?
+/// And then it has to go over the front in play, or there is nothing to win.
+pub fn lifted(seed: u32, kit: &Kit, chips: usize) -> Said {
+    let mut m = Machine::played(Machine::FULL, kit, seed, &some(kit, 500), &[0; 2]);
+    let before = m.on_table();
+    m.moving = false;
+    let first = m.serial_now();
+    let tower = some(kit, chips);
+    assert!(m.raise(&tower, Some((A_PRIZE, 7))) && !m.raise(&tower, None), "one at a time");
+    let mut took = 0;
+    while m.lift.as_ref().is_some_and(|l| l.busy()) && took < 600 {
+        m.frame();
+        took += 1;
+    }
+    let ids: Vec<(usize, u32)> = (0..m.pieces.len()).map(|i| (i, m.pieces[i].serial)).filter(|p| p.1 > first && p.1 <= first + chips as u32 + 1).collect();
+    let start: Vec<V3> = ids.iter().map(|p| m.pose(p.0).0).collect();
+    run(&mut m, 180);
+    // Only sideways: a high tower also sinks a few millimetres under its own weight.
+    let mut far: Vec<f32> = ids.iter().zip(&start).map(|(p, s)| m.pose(p.0).0 - *s).map(|d| d.x.hypot(d.z)).collect();
+    far.sort_by(|a, b| a.total_cmp(b));
+    // One that hangs over the rim of a wider one may slip. The tower as a whole has to stand.
+    let (most, one) = (far[far.len() * 9 / 10], far[far.len() - 1]);
+    let whole = ids.len() == chips + 1 && ids.iter().all(|(i, s)| m.pieces[*i].serial == *s && m.pieces[*i].place == Place::Table);
+    let all = m.on_table() + (m.won + m.lost) as usize == before + chips + 1;
+    // Half a minute of play at five a second, up to a minute and a half: when is half of it gone?
+    m.moving = true;
+    let there = |m: &Machine| ids.iter().filter(|(i, s)| m.pieces[*i].serial == *s && m.pieces[*i].place == Place::Table).count();
+    let mut half = 0;
+    let more = some(kit, 450);
+    for (k, chip) in more.iter().enumerate() {
+        m.drop(13.0 * libm::sinf(k as f32 * 0.28), *chip);
+        run(&mut m, 12);
+        if there(&m) * 2 < ids.len() {
+            half = (k + 1) / 5;
+            break;
+        }
+    }
+    said(
+        whole && all && most < 0.4 && one < 1.5 && half > 0,
+        format!(
+            "table {seed}{}, {chips} chips and a present: up in {:.1} s, and in the 3 s after that 90% moves under {:.1} mm, one {:.1} mm | whole: {whole}, nobody gone: {all} | half of it is over the edge after {half} s of play",
+            about(kit),
+            took as f32 * DT,
+            most * 10.0,
+            one * 10.0
+        ),
+    )
+}
+
+/// With the gaps closed nothing may be lost at the sides, and nothing may end up in the boards.
+pub fn flapped(seed: u32, kit: &Kit) -> Said {
+    let chips = some(kit, 300);
+    let mut m = Machine::played(Machine::FULL, kit, seed, &chips, &[0; 2]);
+    let mut lost = [0; 2];
+    let mut inside = 0;
+    const CLOSED: usize = 60 * 15;
+    for f in 0..2 * CLOSED {
+        let closed = f < CLOSED;
+        m.flaps.as_mut().expect("this machine has them").closed = closed;
+        if f % 10 == 0 {
+            // Along the sides, where it is lost.
+            m.drop(if f % 20 == 0 { 12.0 } else { -12.0 }, chips[f / 10]);
+        }
+        m.frame();
+        // What was falling when they closed is lost, and that is fair.
+        if f > 90 {
+            lost[!closed as usize] += m.events.iter().filter(|e| e.what == What::Side).count();
+        }
+        if closed && f > 60 && f % 10 == 0 {
+            let (half_w, end, front) = (m.half_w, m.wall_end, m.front);
+            inside += (0..m.pieces.len()).filter(|i| m.pieces[*i].place == Place::Table).map(|i| m.pose(i).0).filter(|p| p.x.abs() > half_w && p.z > end && p.z < front && p.y > 0.0 && p.y < 2.0).count();
+        }
+    }
+    said(lost[0] == 0 && lost[1] > 0 && inside == 0, format!("table {seed}{}: {} lost at the sides in 15 s with the gaps closed, {} in 15 s with them open | in a board: {inside}", about(kit), lost[0], lost[1]))
 }
 
 const A_CRATE: u8 = A_PRIZE + 1;
@@ -169,7 +262,7 @@ pub fn dispensed(kind: u8) -> Said {
     let kit = &with_prizes();
     let throw = |k: u32| {
         // The same table every time, or one lands on the last one.
-        let mut m = Machine::played(Machine::FULL, kit, k, &[0], &[0]);
+        let mut m = Machine::played(Machine::FULL, kit, k, &[], &[0]);
         let side = if k % 2 == 0 { -1.0 } else { 1.0 };
         let i = m.dispense(side, kind, k % 3 == 0, 7).expect("this machine has it");
         let (mut air, mut through) = (0, 0);

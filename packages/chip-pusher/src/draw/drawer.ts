@@ -22,8 +22,9 @@ import { cardShape, chipShape, crateShape, PIECE, type Shape } from "./shapes";
 export interface Scene extends Places {
   /** Where the slot stands. */
   slotX?: number;
-  /** The tag of the chip that waits in the slot. */
+  /** The tag of the chip that waits in the slot, and its size when it is not a usual one. */
   next?: number | null;
+  nextSize?: number;
   /** How much every lamp is on, from 0 to 1. The place in the list is its number. */
   lamps?: readonly number[];
 }
@@ -74,6 +75,7 @@ export function createDrawer(canvas: HTMLCanvasElement, look: Look, facts: Facts
         moves: [
           [0, 0, scene.shelfZ],
           [scene.slotX ?? 0, 0, 0],
+          [0, 0, scene.flaps * (facts.flaps?.long ?? 0)],
         ],
       }),
     repaint: stage.repaint,
@@ -90,7 +92,13 @@ function createPieces(gl: Gl, look: Look, facts: Facts): Things<Scene> & { repai
   const pieceShade = program(gl, PIECE_VERTEX, SHADE_FRAGMENT);
   const some = (shape: Shape) =>
     many(gl, shape, { point: [3, 3, PIECE - 6], place: [4, PLACE - 4] });
-  const chips = some(chipShape(facts.chip));
+  /** By size, the usual one first. */
+  const chips = [facts.chip, ...facts.chips].map((size) => ({
+    shape: some(chipShape(size)),
+    data: new Float32Array(0) as Float32Array,
+  }));
+  const chipPicture = (tag: number) =>
+    Math.min(look.chipOf ? look.chipOf(tag) : tag, look.chips.length - 1);
 
   // ---- the cards, and every kind of prize: the same thing in another size
   const piles = allPiles(facts, (at) => (look.pile ? look.pile(at.side) : PACK));
@@ -131,30 +139,31 @@ function createPieces(gl: Gl, look: Look, facts: Facts): Things<Scene> & { repai
   ];
   let chipFace = chipFaces(gl, look.chips);
 
-  let chipData: Float32Array = new Float32Array(0);
   return {
     /** The pieces with the numbers of their pictures, and the chip in the slot. */
-    load({ chips: c, cards, prizes, slotX = 0, next }) {
-      chipData = grown(chipData, (c.count + 1) * PLACE);
-      chipData.set(c.data.subarray(0, c.count * PLACE));
-      let count = c.count;
-      if (next !== undefined && next !== null) {
-        // It stands on its edge, with its face to the player, and leans back as far as it will fall.
-        const { y, z, lean } = facts.slot;
-        const half = Math.PI / 4 - lean / 2;
-        chipData.set([slotX, y, z, Math.sin(half), 0, 0, Math.cos(half), next], count * PLACE);
-        count++;
+    load({ chips: usual, sized, cards, prizes, slotX = 0, next, nextSize = 0 }) {
+      for (const [size, chip] of chips.entries()) {
+        const on = size === 0 ? usual : sized[size - 1];
+        let count = on?.count ?? 0;
+        chip.data = grown(chip.data, (count + 1) * PLACE);
+        if (on) chip.data.set(on.data.subarray(0, count * PLACE));
+        if (size === nextSize && next !== undefined && next !== null) {
+          // It stands on its edge, with its face to the player, and leans back as far as it will fall.
+          const { y, z, lean } = facts.slot;
+          const half = Math.PI / 4 - lean / 2;
+          chip.data.set([slotX, y, z, Math.sin(half), 0, 0, Math.cos(half), next], count * PLACE);
+          count++;
+        }
+        for (let i = 7; i < count * PLACE; i += PLACE) {
+          chip.data[i] = chipPicture(chip.data[i] as number);
+        }
+        chip.shape.set(chip.data, count);
       }
-      const [last, chipOf] = [look.chips.length - 1, look.chipOf ?? ((tag: number) => tag)];
-      for (let i = 7; i < count * PLACE; i += PLACE) {
-        chipData[i] = Math.min(chipOf(chipData[i] as number), last);
-      }
-      chips.set(chipData, count);
       for (const [i, kind] of flats.entries()) kind.set(i === 0 ? cards : prizes[i - 1]);
     },
     shade(lay) {
       lay(pieceShade);
-      chips.draw();
+      for (const { shape } of chips) shape.draw();
       for (const { shape } of flats) shape.draw();
     },
     draw(lay) {
@@ -163,7 +172,7 @@ function createPieces(gl: Gl, look: Look, facts: Facts): Things<Scene> & { repai
       seat(gl, 1, gl.TEXTURE_2D_ARRAY, chipFace);
       gl.uniform1f(piece.at("uBack"), -1);
       gl.uniform4f(piece.at("uEdge"), 0, 0, 0, 0);
-      chips.draw();
+      for (const { shape } of chips) shape.draw();
       gl.uniform1f(piece.at("uBack"), 0);
       for (const { its, shape, faces } of flats) {
         seat(gl, 1, gl.TEXTURE_2D_ARRAY, faces.texture);
