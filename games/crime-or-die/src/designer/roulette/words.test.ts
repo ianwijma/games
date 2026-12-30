@@ -58,7 +58,8 @@ test("every field has a short name, and a crowd too", () => {
 
 test("the page counts what the owner's device pays", () => {
   const rng = new Rng(5, 9);
-  for (let seed = 0; seed < 60; seed++) {
+  // Not more of them: for every spin a real ball has to be found.
+  for (let seed = 0; seed < 12; seed++) {
     const table = new BoardGame("roulette", new House(3, FREE), new Rng(seed, 1));
     table.sit(0);
     for (let k = 0; k < 6; k++) table.ask(0, FIELD + rng.int(FIELDS.length), 50, 1e6);

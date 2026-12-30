@@ -26,6 +26,7 @@
     "@games/game": "*",
     "@games/react": "*",
     "@games/realtime": "*",
+    "@games/road": "*",
     "@games/stage": "*",
     "@games/wheels": "*",
     "react": "19.3.1",

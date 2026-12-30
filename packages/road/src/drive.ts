@@ -86,6 +86,17 @@ export const [PULL, ASIDE] = [21, 30] as const;
 /** What a metre counts now. */
 export const timesOf = ({ chain }: Pick<Drive, "chain">): number => Math.min(MOST_TIMES, 1 + chain);
 
+/**
+ * More points than anybody can have after so many seconds: every metre as fast as it goes and worth the most.
+ * For who has to believe a score that comes from somewhere else.
+ */
+export function mostPoints(seconds: number): number {
+  const part = 0.1;
+  let sum = 0;
+  for (let t = 0; t < seconds; t += part) sum += speedAt(hardAfter(t + part)) + MOST_RUSH;
+  return sum * part * MOST_TIMES;
+}
+
 export function newDrive(seed: number): Drive {
   const drive: Drive = {
     ...newCourse(seed),
