@@ -67,6 +67,9 @@ Green says nothing about these. Some of them have a short scene, that every pull
 - **Other maps.** There are two: one for the evening and one for the bots.
 - What is not in a fingerprint: see [README.md](README.md).
 
+**Open:** an evening with a `quota` would reach most of the first two. A game-minute with three players would take about 30 seconds more
+for each side. That is an estimate, from what the evening costs.
+
 ## What is always so
 
 `wrongIn` looks at one moment of any scene, and `wrongInSave` at a save. For a long scene that is every second, and a save every 30.
