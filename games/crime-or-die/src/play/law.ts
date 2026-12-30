@@ -64,6 +64,8 @@ export const crowdOf = (many: number, guns: number): number =>
  * into one shop after them.
  */
 export const HIDES: Levels = [20, 30, 45, 60, 75, 90];
+/** So many times as long in a station: the stairs alone take them half of it. */
+export const IN_STATION = 1.8;
 export const GO_IN: Levels = [2, 3, 4, 5, 6, 6];
 /** As high as heat gets. Then the army comes instead of the police and the FBI: see `army.ts` (feedback 228). */
 export const MOST_HEAT = 6;

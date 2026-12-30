@@ -6,7 +6,6 @@ import {
   type City,
   floorOfLine,
   heightAt,
-  inCutting,
   inStation,
   type Kerbside,
   onMap,
@@ -23,7 +22,7 @@ import {
 } from "../map/index";
 import { hallId } from "./company";
 import { Concourse } from "./concourse";
-import { type Footing, type Stand, StationWalk } from "./stationwalk";
+import { type Footing, type Stand, type StationWalk, walkAt } from "./stationwalk";
 
 /** One tram, train or bus: which line, and which one of that line. */
 export interface VehicleId {
@@ -205,20 +204,8 @@ export class Travels {
     });
   }
   private readonly stations = new Map<string, { island: number; stop: number }[]>();
-  private readonly walks = new Map<string, StationWalk>();
-
-  /** Where you can walk at a stop: all its lines together. Made when somebody comes near. */
   walkOf(island: number, stop: number): StationWalk {
-    const key = `${island}:${stop}`;
-    let walk = this.walks.get(key);
-    if (!walk) {
-      const { terrain } = this.city;
-      const own = this.transit(island).stations.filter((s) => s.stop === stop);
-      const cut = own.some(inCutting);
-      walk = new StationWalk(own, (x, y) => heightAt(terrain, x, y) - (cut ? this.below(x, y) : 0));
-      this.walks.set(key, walk);
-    }
-    return walk;
+    return walkAt(this.city, island, stop, this.below);
   }
   private readonly halls = new Map<number, Concourse>();
   /** The people of a station you can walk into. Null: at this stop there is only a pavement. */

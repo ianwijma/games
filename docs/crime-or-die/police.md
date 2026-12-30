@@ -183,6 +183,18 @@ and hardly ever look in the room behind the shop. When they find nobody they go 
 the door. They do not go up an escalator, into a safehouse, or into a train. An ambulance does not come in for an officer who
 falls in there.
 
+### In a metro station (row 569)
+
+Whoever they see go into a station of the metro, the train or the elevated train, they go after.
+
+- **Over the stairs, as you do:** six to fifteen metres down, or eight up. Half of the stations have two sides, each with its own
+  stairs. An officer who took the wrong ones goes back and takes the others.
+- **They look at eight spots,** mostly on the platforms, and see 42 metres along one. A pillar, a kiosk or a train hides you.
+- **It takes them longer to give up:** 1.8 times as long as in the table above, because the stairs alone cost them half of it.
+- **A train gets you away.** They do not get on, and once you are on board they give up as fast as anywhere.
+- **What they do is the same as in a shop:** at heat 1 and 2 they hold on to you, from heat 3 on they shoot, also over the rails.
+  Caught down there you are in a cell at once, also with friends: nobody carries you up all those stairs.
+
 How it works: `play/floor.ts` knows what an officer sees in a shop and how they walk there, `play/patrol.ts` what they do, and
 `play/raid.test.ts` plays it.
 
@@ -261,6 +273,7 @@ A world that was saved before there were police has them at normal.
 | `play/cutters.ts`   | Their boats: when they come, how they steer, who they hold on to and shoot at        |
 | `play/chase.ts`     | The hands at the wheel: where to steer, when to brake, and backing out of a corner   |
 | `traffic/ways.ts`   | A way over the lanes from one spot to another, and where somebody is a bit later     |
+| `play/floor.ts` etc | What an officer sees in a shop and how they walk there. `stationfloor.ts`: a station |
 | `shops/shift.ts`    | The officers in a station who go after somebody                                      |
 | `draw/law.ts`       | Their lights, the spikes, sparks from the rims, and what the maps show               |
 | `designer/law.tsx`  | What the screen says                                                                 |

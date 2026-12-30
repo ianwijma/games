@@ -57,7 +57,7 @@ export function wayOf(
   car: Loose | null,
 ): Stop {
   const { inside, hall, town } = me;
-  if (hall) return hall.trace(from, reach, friends);
+  if (hall) return hall.trace(from, reach, friends, me.raiders);
   if (inside?.holds(inside.toRoom(from.x, from.y))) {
     return outwards(me, inside, from, reach, friends);
   }

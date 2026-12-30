@@ -437,9 +437,13 @@ export class World extends Indoors implements Guest {
       },
     };
   }
-  /** Officers who came into the shop they are in, and are not upstairs or on the street over a safehouse (feedback 257). */
+  /**
+   * Officers who came into the shop or the station they are in, and are not upstairs or on the street over a safehouse (feedback
+   * 257).
+   */
   get raiders(): Walker[] {
-    const { inside } = this;
+    const { inside, hall } = this;
+    if (!inside && hall) return this.flow.people.walkers.filter((w) => hall.hosts(w));
     if (!inside || this.safe || (inside.unit.mall?.level ?? 0) !== 0) return [];
     return this.visitors(inside);
   }
@@ -447,9 +451,9 @@ export class World extends Indoors implements Guest {
   visitors(place: Inside): Walker[] {
     return this.flow.people.walkers.filter((w) => place.holds(place.toRoom(w.x, w.y)));
   }
-  /** The shop somebody of the street is in, when that is theirs. */
+  /** The shop or the station somebody of the street is in, when that is theirs. */
   shares(w: Walker): Company | null {
-    return this.raiders.includes(w) ? this.inside : null;
+    return this.raiders.includes(w) ? this.company : null;
   }
   glimpse(from: Muzzle, arm: number, shop = 0) {
     if (shop === 0) this.booms(from.x, from.y);

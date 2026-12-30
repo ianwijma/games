@@ -101,7 +101,7 @@ import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
 import { FerryCars } from "./ferrycars";
-import type { Floor } from "./floor";
+import type { Floor, Premises } from "./floor";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
@@ -448,7 +448,7 @@ export interface Shove {
 /** A shot of the police: see `Town.shootsAt`. */
 export interface Shot {
   own?: Loose | null;
-  floor?: Floor | null;
+  floor?: Premises | null;
   /** The shop that whom they shoot at is in, while they are on the street themselves. */
   into?: Floor | null;
   gun?: Shooter;
@@ -625,6 +625,7 @@ export class Town {
       const to = { x: w.x + w.vx * dt, y: w.y + w.vy * dt };
       if (indoors.passes(w, to)) Object.assign(w, to);
       else Object.assign(w, { vx: 0, vy: 0 });
+      if (indoors.lands) w.low = indoors.lands(w);
       return 0;
     };
     flow.people.deckAt = (x, y, h) => this.ships.under(x, y, h)?.plan.deck ?? null;

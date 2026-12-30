@@ -4,7 +4,7 @@
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
 import { inBox, speedOf } from "../drive/car";
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, heightAt, unit } from "../map/index";
 import { densOf } from "../shops/den";
 import { lightAt } from "../sky/day";
 import { CREW, lookOf } from "../traffic/folk";
@@ -25,9 +25,9 @@ import {
 import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
-import { isHall, shopId } from "./company";
+import { isHall, shopId, stopOf } from "./company";
 import { type Cutter, Cutters, PULLS } from "./cutters";
-import { Floor } from "./floor";
+import { Floor, type Premises } from "./floor";
 import { placeOf } from "./garage";
 import {
   AIR,
@@ -54,6 +54,7 @@ import {
   HIDES,
   HOLD,
   IN_SHOP,
+  IN_STATION,
   KNOWN,
   LASTS,
   MOST_HEAT,
@@ -75,9 +76,14 @@ import {
 import type { End } from "./lives";
 import { Patrol, type PatrolName, type Place, TICK } from "./patrol";
 import { boxAhead } from "./shots";
+import { StationFloor } from "./stationfloor";
+import { planOf } from "./stationplan";
+import { walkAt } from "./stationwalk";
 import { carOf, type Guest, type Loose, type Shot, type Town } from "./town";
 
 type Spot = { x: number; y: number };
+/** Spots of a station that they find out about in one look. */
+const DIGS = 500;
 /** A piece of the way somebody went, and its number. */
 interface Crumb extends Spot {
   n: number;
@@ -96,9 +102,11 @@ export interface File {
   hidden: number;
   /** Where they were seen last, and how fast they went there. */
   last: Spot & { h: number; vx: number; vy: number };
-  /** The shop they were in a moment ago, as a number, and the one that the police saw them go into. */
+  /** The shop or the station they were in a moment ago, as a number, and the one that the police saw them go into. */
   shop: number;
-  inside: Floor | null;
+  inside: Premises | null;
+  /** They saw them go into the one they are in now, and are not on their way there yet. */
+  went: boolean;
   /** They shot out of the shop they are in: until then who is on the street sees them through the window (feedback 344). */
   bare: number;
   /** They sit in a big bin. `found`: somebody of the police saw them climb in, so that hides nothing (decision 565). */
@@ -230,7 +238,7 @@ export class Police {
       const trail = { crumbs: [], made: 0, last, car: null, looks: false };
       const war = { strip: 0, ram: 0, rammer: null, guns: new Map(), angry: 0, lasts: 0 };
       const nowhere = { inside: null, bare: Number.NEGATIVE_INFINITY, bin: "out" } as const;
-      const went = { shop: who.shop, ...nowhere };
+      const went = { shop: who.shop, went: false, ...nowhere };
       const waits = { next: 0, tanks: 0, tank: 0, quiet: 0 };
       own = { who, ...calm, ...trail, ...war, ...went, ...waits, did: new Map() };
       this.files.set(who, own);
@@ -270,7 +278,10 @@ export class Police {
   /** The shop that they shoot out of now, so an officer on the street can see them and shoot back. */
   private bareIn(who: Guest): Floor | null {
     const until = this.files.get(who)?.bare ?? Number.NEGATIVE_INFINITY;
-    return who.shop !== 0 && until >= this.now ? this.floorOf(who) : null;
+    if (who.shop === 0 || until < this.now) return null;
+    const floor = this.floorOf(who);
+    // A station has no windows.
+    return floor instanceof Floor ? floor : null;
   }
   /** The police want somebody this much, or more than before. They know where they are. */
   accuse(who: Guest, heat: number) {
@@ -328,7 +339,7 @@ export class Police {
    * Whom this officer, or whoever sits in this car, shoots at: the closest one they see whom the police want that much. That
    * does not have to be who they came for (feedback 255). Null: nobody within `reach` metres.
    */
-  targetFor(from: Walker | Loose, floor: Floor | null, reach: number): File | null {
+  targetFor(from: Walker | Loose, floor: Premises | null, reach: number): File | null {
     let [best, least] = [null as File | null, reach];
     for (const file of this.files.values()) {
       const { who } = file;
@@ -491,12 +502,39 @@ export class Police {
     return true;
   }
 
-  // --- In a shop: see `floor.ts` ---
+  // --- In a shop or a station: see `floor.ts` and `stationfloor.ts` ---
 
+  private readonly stops = new Map<number, StationFloor>();
+  private dug = Number.NEGATIVE_INFINITY;
+  /** A station, once it is known where you can walk there. That takes a moment, so it goes a bit at a time. */
+  private stationOf(id: number): StationFloor | null {
+    const { flow } = this.town;
+    const { city, hollows } = flow;
+    let own = this.stops.get(id);
+    if (!own) {
+      const { island, stop } = stopOf(id);
+      const system = city.islands[island]?.transit.stops[stop]?.system;
+      if (!system) return null;
+      const walk = walkAt(city, island, stop, (x, y) => -(hollows.at(x, y)?.z ?? 0));
+      const street = (x: number, y: number) => heightAt(city.terrain, x, y);
+      own = new StationFloor(id, planOf(walk), system === "metro", street);
+      this.stops.set(id, own);
+    }
+    const { plan } = own;
+    if (!plan.ready && this.dug < this.now) {
+      this.dug = this.now;
+      plan.explore(DIGS);
+    }
+    return plan.ready && plan.exits.length > 0 ? own : null;
+  }
   private readonly floors = new Map<number, Floor>();
-  /** The shop somebody is in, when officers can follow them there. Not into a safehouse, up an escalator or at their own place. */
-  private floorOf({ shop, hero }: Guest): Floor | null {
-    if (shop === 0 || isHall(shop)) return null;
+  /**
+   * The shop or the station somebody is in, when officers can follow them there. Not into a safehouse, up an escalator or at their
+   * own place.
+   */
+  private floorOf({ shop, hero }: Guest): Premises | null {
+    if (shop === 0) return null;
+    if (isHall(shop)) return this.stationOf(shop);
     let own = this.floors.get(shop);
     if (!own) {
       const { stands } = this.town;
@@ -516,10 +554,10 @@ export class Police {
     return this.denIds.has(shop);
   }
   /** Whether an officer in there sees somebody. Behind a shelf or in another room nobody does. */
-  watches(floor: Floor, w: Walker, { hero }: Guest): boolean {
+  watches(floor: Premises, w: Walker, { hero }: Guest): boolean {
     const [dx, dy] = [hero.x - w.x, hero.y - w.y];
     const far = Math.hypot(dx, dy);
-    if (far > IN_SHOP.far) return false;
+    if (far > floor.sight) return false;
     if (far > BEHIND && dx * w.dx + dy * w.dy < far * Math.cos(IN_SHOP.wide)) return false;
     return floor.clear(w, hero);
   }
@@ -752,9 +790,11 @@ export class Police {
     const floor = this.floorOf(who);
     if (who.shop !== file.shop) {
       // They saw them go in there. In the doorway itself the wall is in between for a moment.
-      if ((file.seen || file.hidden < UNSEEN) && floor) file.inside = floor;
+      file.went = file.seen || file.hidden < UNSEEN;
       file.shop = who.shop;
     }
+    // Of a station they do not know the way at once.
+    if (file.went && floor) [file.inside, file.went] = [floor, false];
     /** An officer in the same shop. */
     const inThere = () =>
       floor !== null &&
@@ -772,7 +812,7 @@ export class Police {
     file.hidden += TICK;
     if (file.hidden < UNSEEN) return;
     // Nobody found them where they hide, wherever that is (feedback 259).
-    if (file.hidden > forHeat(HIDES, file.heat)) {
+    if (file.hidden > this.patience(file)) {
       this.lost(file);
       return;
     }
@@ -799,6 +839,10 @@ export class Police {
   fly(dt: number) {
     if (this.strength !== "off") this.chopper.tick([...this.files.values()], dt);
   }
+  /** Seconds that somebody has to stay out of sight. Whoever leaves a station with a train is rid of them sooner. */
+  private patience({ who, heat }: File): number {
+    return forHeat(HIDES, heat) * (isHall(who.shop) ? IN_STATION : 1);
+  }
   /** They are out of the circle, and nobody saw it (row 58). */
   private lost(file: File) {
     if (file.car) this.known.set(file.car, this.now + KNOWN);
@@ -807,7 +851,7 @@ export class Police {
   }
   private clears(file: File) {
     Object.assign(file, { heat: 0, more: 0, seen: false, hidden: 0, circle: null, grip: 0 });
-    Object.assign(file, { crumbs: [], car: null, looks: false, inside: null });
+    Object.assign(file, { crumbs: [], car: null, looks: false, inside: null, went: false });
   }
   /** Nobody wants them any more: they were in the hospital, or a new day began. */
   forgives(who: Guest) {
@@ -853,6 +897,11 @@ export class Police {
     this.clears(file);
     // Out of the water they go straight to the cell: nobody can stop a boat on the way.
     if (afloat) {
+      this.jails(who);
+      return;
+    }
+    // Out of a station nobody carries them up all those stairs.
+    if (isHall(who.shop)) {
       this.jails(who);
       return;
     }
@@ -1104,7 +1153,7 @@ export class Police {
     Object.assign(law, {
       heat: most?.heat ?? 0,
       seen: most?.seen ?? false,
-      hides: hides ? Math.min(1, most.hidden / forHeat(HIDES, most.heat)) : 0,
+      hides: hides ? Math.min(1, most.hidden / this.patience(most)) : 0,
       circle: most?.circle ?? null,
       grip: Math.min(1, file?.grip ?? 0),
       caller: call ? { x: call.w.x, y: call.w.y, left: Math.max(0, call.long - call.t) } : null,

@@ -257,61 +257,71 @@ export class Life {
     }
     const plain = height > PLAIN_FOLK;
     for (const w of flow.people.walkers) {
-      if (!on(w.x, w.y, 3)) continue;
-      const doll = this.dolls?.of(w);
-      // Who hits back while they flinch has to show what is in their hands, and a ragdoll has nothing there.
-      if (doll && !(w.state === "fight" && doll.mode === "flinch")) {
-        const dizzy = w.state === "lie" && !w.hurt && doll.asleep ? now : null;
-        const own = this.layer(flow, doll.x, doll.y, doll.floor.z);
-        drawDoll(own, w.look, doll, plain, dizzy);
-        continue;
-      }
-      const pose = {
-        x: w.px + (w.x - w.px) * part,
-        y: w.py + (w.y - w.py) * part,
-        dx: w.dx,
-        dy: w.dy,
-        z: w.pz + (w.z - w.pz) * part + w.low,
-        steps: w.steps + w.v * (part - 1) * 0.1,
-        pace: w.v,
-        clock: now,
-        plain,
-        out: w.hurt,
-        flinch: this.mess?.flinching(w) ?? 0,
-      };
-      if (w.state === "fight") {
-        const tool = toolOf(w.look);
-        // As fast as a player hits, however long they wait for the next one.
-        const at = (now - w.swungAt) / 0.4;
-        const blow = at >= 0 && at < 1 ? { part: at, side: w.swings % 2 ? 1 : -1 } : null;
-        const state = w.v > 0.4 ? "run" : "stand";
-        const layer = this.layer(flow, w.x, w.y, w.low);
-        drawPerson(layer, w.look, { ...pose, out: false, state, tool, blow } as Pose);
-        continue;
-      }
-      const state =
-        w.state === "fly" || w.state === "lie"
-          ? w.state
-          : w.state === "flee"
-            ? fleeOf(w.look)
-            : w.state === "dodge" || w.kind.runs || w.v > RUNS
-              ? "run"
-              : w.v > 0.1
-                ? "walk"
-                : // At a fire they hold up their hands.
-                  w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
-                  ? "hands"
-                  : w.state === "work" && flow.rescue.kneels(w)
-                    ? "kneel"
-                    : w.state === "work" && w.kind.name === "firefighter"
-                      ? "busy"
-                      : w.state === "call"
-                        ? "phone"
-                        : "stand";
-      const layer = this.folkAt(flow, w);
-      drawPerson(layer, w.look, { ...pose, state });
-      if (w.state === "call") drawCall(layer, w.x, w.y, w.low + 2.4, now);
+      if (on(w.x, w.y, 3) && !this.isBuried(w)) this.walker(flow, w, now, part, plain);
     }
+  }
+  /** The metro station whoever plays is in. */
+  hall: { deep: boolean; hosts: (w: Walker) => boolean } | null = null;
+  /** Down in the metro: in the picture of the street there is nothing of them. */
+  private isBuried(w: Walker): boolean {
+    if (w.indoors) return w.indoors.level < 0;
+    return this.hall?.deep === true && this.hall.hosts(w);
+  }
+  /** One of them. `own`: the layer they belong to, when that is not the one of where they stand. */
+  walker(flow: Flow, w: Walker, now: number, part: number, plain: boolean, own?: Solids) {
+    const doll = this.dolls?.of(w);
+    // Who hits back while they flinch has to show what is in their hands, and a ragdoll has nothing there.
+    if (doll && !(w.state === "fight" && doll.mode === "flinch")) {
+      const dizzy = w.state === "lie" && !w.hurt && doll.asleep ? now : null;
+      const layer = own ?? this.layer(flow, doll.x, doll.y, doll.floor.z);
+      drawDoll(layer, w.look, doll, plain, dizzy);
+      return;
+    }
+    const pose = {
+      x: w.px + (w.x - w.px) * part,
+      y: w.py + (w.y - w.py) * part,
+      dx: w.dx,
+      dy: w.dy,
+      z: w.pz + (w.z - w.pz) * part + w.low,
+      steps: w.steps + w.v * (part - 1) * 0.1,
+      pace: w.v,
+      clock: now,
+      plain,
+      out: w.hurt,
+      flinch: this.mess?.flinching(w) ?? 0,
+    };
+    if (w.state === "fight") {
+      const tool = toolOf(w.look);
+      // As fast as a player hits, however long they wait for the next one.
+      const at = (now - w.swungAt) / 0.4;
+      const blow = at >= 0 && at < 1 ? { part: at, side: w.swings % 2 ? 1 : -1 } : null;
+      const state = w.v > 0.4 ? "run" : "stand";
+      const layer = own ?? this.layer(flow, w.x, w.y, w.low);
+      drawPerson(layer, w.look, { ...pose, out: false, state, tool, blow } as Pose);
+      return;
+    }
+    const state =
+      w.state === "fly" || w.state === "lie"
+        ? w.state
+        : w.state === "flee"
+          ? fleeOf(w.look)
+          : w.state === "dodge" || w.kind.runs || w.v > RUNS
+            ? "run"
+            : w.v > 0.1
+              ? "walk"
+              : // At a fire they hold up their hands.
+                w.hangs && w.state === "stand" && (w.kind.name === "warmer" || waves(w, now))
+                ? "hands"
+                : w.state === "work" && flow.rescue.kneels(w)
+                  ? "kneel"
+                  : w.state === "work" && w.kind.name === "firefighter"
+                    ? "busy"
+                    : w.state === "call"
+                      ? "phone"
+                      : "stand";
+    const layer = own ?? this.folkAt(flow, w);
+    drawPerson(layer, w.look, { ...pose, state });
+    if (w.state === "call") drawCall(layer, w.x, w.y, w.low + 2.4, now);
   }
 
   private car(b: Body, part: number, now: number, plain: boolean) {
