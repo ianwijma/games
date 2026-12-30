@@ -400,6 +400,15 @@ About [the army](army.md). Built like this so that it can be played.
 - 322 GAME: How much can [two dice](casino.md#two-dice) bring, and what is yours when you walk away in the middle (row 540)? **Proposed:**
   at jump off it ends at ten times the biggest bet, and you get that. Whoever walks away takes exactly what lies there. Why: every bet
   there is fair at every moment, so nobody gains by leaving. It was half, when the bets were not fair.
+- 325 GAME: What is different at [three dice](casino.md#three-dice) from the game on the site (row 545)? **Proposed:** the dome of a back
+  room is a closed lid, and the others are glass. At Open up you can also add money after a die, or take it. No points, no shouts, and
+  nobody guesses along at Liar. Why: here it is about your money, and the rest belongs to an evening with friends.
+- 326 GAME: With how many is [Liar](casino.md#three-dice) (row 545)? **Proposed:** with three, and two hearts each. Crooks fill it up. Why:
+  with four you wait longer than you play. Now a game takes about a minute and a half, half of it with your thumb on the dome.
+- 327 GAME: How much can [three dice](casino.md#three-dice) bring (row 545)? **Proposed:** at most ten times the biggest bet, or 216 times
+  the smallest chip. Why: more is not in the safe, and the smallest chip has to fit on every field.
+- 328 GAME: What do you put in at [Liar](casino.md#three-dice) (row 545)? **Proposed:** one chip, and whoever is first says which one.
+  Whoever gets up in the middle leaves it there. Why: as at fast poker, or you would leave as soon as it goes wrong.
 - 380 GAME: Which way to play [baccarat](casino.md#baccarat) is in which house (row 590)? **Proposed:** hold the bank in a back room and a
   slot hall, and the squeeze in a casino and a grand casino. Why: double or nothing against somebody of the house fits where nobody asks,
   and bending a card slowly for a price is what people do in a chic casino.

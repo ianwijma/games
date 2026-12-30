@@ -3,25 +3,31 @@
  * back once it was done.
  */
 import { type CSSProperties, type ReactNode, useCallback, useState } from "react";
-import { newsFrom } from "./news";
 
-/** What somebody knows already. This browser keeps it under the name `kept`, and `from` reads that. */
-export function useKnown<News extends string>(
-  kept: string,
-  from: (text: string | null) => readonly News[],
-) {
-  const [knows, setKnows] = useState<readonly News[]>(() => {
+/** Those of `all` that somebody had written down. */
+export function readKnown<News extends string>(text: string | null, all: readonly News[]): News[] {
+  try {
+    const kept: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(kept) ? all.filter((one) => kept.includes(one)) : [];
+  } catch {
+    // Somebody else wrote there.
+    return [];
+  }
+}
+/** What somebody knows already. This browser keeps it under the name `kept`, for all tables of that kind together. */
+export function useKnows<News extends string>(kept: string, all: readonly News[]) {
+  const [knows, setKnows] = useState((): readonly News[] => {
     try {
-      return from(localStorage.getItem(kept));
+      return readKnown(localStorage.getItem(kept), all);
     } catch {
       // A private window: then everybody is new.
       return [];
     }
   });
   const learn = useCallback(
-    (...all: News[]) => {
+    (...some: News[]) => {
       setKnows((was) => {
-        const fresh = all.filter((one) => !was.includes(one));
+        const fresh = some.filter((one) => !was.includes(one));
         if (fresh.length === 0) return was;
         const next = [...was, ...fresh];
         try {
@@ -36,8 +42,6 @@ export function useKnown<News extends string>(
   );
   return { knows, learn };
 }
-/** For all dice tables together. */
-export const useKnows = () => useKnown("crime-or-die:dice", newsFrom);
 
 /** Half of the widest that it is, and how far it stays from the edge of the picture, in pixels. */
 const [HALF, EDGE] = [132, 6] as const;

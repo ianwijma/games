@@ -6,7 +6,6 @@
 import { TUNES } from "@games/cards";
 import { soundStore } from "@games/react";
 import type { Colour } from "@games/stage";
-import { type Engine, loadEngine } from "@games/tumble";
 import { isOpen } from "@games/tumble/craps";
 import { createDicePlay, type Hud, type Play, type Sent } from "@games/tumble/table";
 import {
@@ -24,16 +23,17 @@ import { type DiceTableView, handOf, LOW, mostOn, TAKE } from "../../casino/dice
 import type { View } from "../../casino/table";
 import { detailOf } from "../../draw/detail";
 import { chipText, clayOf } from "../cardlook";
-import { type CasinoProps, Clock, dollars, type Mate } from "../casinoparts";
+import { type CasinoProps, Clock, dollars } from "../casinoparts";
 import { useComfort } from "../comfort";
 import { loudNow } from "../loud";
 import { Party } from "../party";
-import { ANSWERS, useTaps } from "../roulette/useTaps";
+import { useTaps } from "../roulette/useTaps";
 import { on, total } from "../roulette/words";
 import { chipsOf, FIELDS_OF, isLost, puckAt } from "./cloth";
 import { Hint, useKnows } from "./Hint";
+import { hexOf, useEngine, useWent } from "./hooks";
 import { BLANK, type Cloth, closeTo, diceLook, WHOLE } from "./look";
-import { fieldOf, type News, newsNow, newsText, putTells } from "./news";
+import { fieldOf, NEWS, type News, newsNow, newsText, putTells } from "./news";
 import "../cardtable.css";
 import "../roulette/table.css";
 import "./table.css";
@@ -48,31 +48,9 @@ const LETS = 2600;
 /** So many pixels stay free around what there is to see, and so high is the number below the dice that lie there. */
 const [EDGE, NUMBER] = [4, 62] as const;
 
-const hex = ([r, g, b]: Mate["colour"]): Colour =>
-  `#${[r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
 /** Which chip of this house it looks like: the biggest that fits in it. */
 const nth = (chips: readonly number[], much: number) =>
   Math.max(0, chips.filter((c) => c <= much).length - 1);
-
-/** The dice, loaded once for as long as they sit here. */
-function useEngine() {
-  const [engine, setEngine] = useState<Engine | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let gone = false;
-    loadEngine().then(
-      (made) => !gone && setEngine(made),
-      (error: unknown) => {
-        console.error(error);
-        if (!gone) setFailed(true);
-      },
-    );
-    return () => {
-      gone = true;
-    };
-  }, []);
-  return { engine, failed, fails: () => setFailed(true) };
-}
 
 /** The picture: made again for another chair, and for other pixels. */
 function usePlay(view: Table, colours: readonly (readonly [number, Colour])[]) {
@@ -165,18 +143,6 @@ function usePlay(view: Table, colours: readonly (readonly [number, Colour])[]) {
   return { box, sign, play, hud, failed };
 }
 
-/** True for a moment: they tapped it, and the owner's device did not answer yet. `open`: it still asks for it. */
-function useWent(open: boolean) {
-  const [went, setWent] = useState(false);
-  useEffect(() => {
-    if (!went) return;
-    if (!open) return setWent(false);
-    const timer = setTimeout(() => setWent(false), ANSWERS);
-    return () => clearTimeout(timer);
-  }, [went, open]);
-  return [went, setWent] as const;
-}
-
 export function Dice(props: CasinoProps & { table: Table }) {
   const { table, cash, keys, bet, throwDice, mates, handle } = props;
   const { seat, way, chips, most } = table;
@@ -191,7 +157,7 @@ export function Dice(props: CasinoProps & { table: Table }) {
   );
   const colours = mates.flatMap(({ id, colour }) => {
     const at = table.mates.find(([, who]) => who === id)?.[0];
-    return at === undefined ? [] : [[at, hex(colour)] as const];
+    return at === undefined ? [] : [[at, hexOf(colour)] as const];
   });
   const { box, sign, play, hud, failed } = usePlay(view, colours);
   /** What the page may show: while dice fly it is how it was before them. */
@@ -228,7 +194,7 @@ export function Dice(props: CasinoProps & { table: Table }) {
   /** The field that a finger or a mouse is on. */
   const [over, setOver] = useState<number | null>(null);
   /** What they never did before. */
-  const { knows, learn } = useKnows();
+  const { knows, learn } = useKnows("crime-or-die:dice", NEWS);
   const news = still ? newsNow(knows, { way, yours, bets, takes: takes && !took, sum }) : null;
 
   const put = (field: number) => {

@@ -45,13 +45,13 @@ import { detailOf } from "../../draw/detail";
 import { casinoLook, chipText, clayOf, valuesOf } from "../cardlook";
 import { type CasinoProps, Clock, dollars } from "../casinoparts";
 import { useComfort } from "../comfort";
-import { Hint, useKnown } from "../dice/Hint";
+import { Hint, useKnows } from "../dice/Hint";
 import { loudNow } from "../loud";
 import { Party } from "../party";
 import { ANSWERS } from "../roulette/useTaps";
 import { BOX, boxAt, cardAt, HAND, layOf, nameAt as namePlace, pilesOf, totalAt } from "./lay";
 import { NAMES, sceneryOf } from "./look";
-import { type News, newsFrom, newsNow, newsText } from "./news";
+import { NEWS, type News, newsNow, newsText } from "./news";
 import "../cardtable.css";
 import "../roulette/table.css";
 import "../dice/table.css";
@@ -258,7 +258,7 @@ export function Baccarat(props: CasinoProps & { table: Table }) {
   }, [reason]);
 
   // --- What is new for them ---
-  const { knows, learn } = useKnown<News>("crime-or-die:baccarat", newsFrom);
+  const { knows, learn } = useKnows("crime-or-die:baccarat", NEWS);
   const yours = hud?.yours === true;
   const third = choiceFor(seen);
   const chances = winsNow(seen);

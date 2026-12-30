@@ -4,16 +4,7 @@
  */
 import type { BoardView } from "../casino/board";
 import { BOARDS, type PanelName, RIM } from "../casino/boards";
-import {
-  type Big,
-  bigOf,
-  lies,
-  pegsAt,
-  RESTS,
-  TURNS_ROUND,
-  takingsOf,
-  whirlAt,
-} from "../casino/moments";
+import { type Big, bigOf, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
 import type { TableView } from "../casino/table";
 import type { SoundName } from "./bank";
 import type { Hear, Speaker } from "./mixer";
@@ -47,6 +38,7 @@ export function heardOf(t: TableView): Heard {
     case "blackjack":
     case "poker":
     case "craps":
+    case "dice":
     case "baccarat":
     case "roulette":
       return none;
@@ -63,7 +55,7 @@ export function heardOf(t: TableView): Heard {
 
 /** These have a desk of their own for all that is heard. */
 const OWN: ReadonlySet<TableView["game"]> = new Set([
-  ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps"] as const),
+  ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps", "dice"] as const),
   "baccarat",
 ]);
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
@@ -80,19 +72,8 @@ function moneywheel(lasts: number, [stop = 0]: readonly number[]): Due[] {
     return [t, "flap", { loud: 0.55 + slow * 0.45, rate: 1.25 - slow * 0.3 }];
   });
 }
-/** In the cup, and then one by one on the cloth. */
-function dice(lasts: number): Due[] {
-  const out: Due[] = [];
-  for (let t = 0, k = 0; t < lasts * lies(0) - 0.2; t += 0.21, k++) {
-    out.push([t, "shake", { rate: 0.95 + (k % 3) * 0.06, loud: 0.8 + (k % 2) * 0.2 }]);
-  }
-  for (let k = 0; k < 3; k++) out.push([lasts * lies(k), "lands", { rate: 1 + k * 0.08 }]);
-  return out;
-}
-function boardSounds({ game, result }: BoardView<PanelName>): Due[] {
-  const lasts = BOARDS[game].shows - RESTS[game];
-  return game === "moneywheel" ? moneywheel(lasts, result) : dice(lasts);
-}
+const boardSounds = ({ game, result }: BoardView<PanelName>): Due[] =>
+  moneywheel(BOARDS[game].shows - RESTS[game], result);
 
 export class Tables {
   private was: Heard | null = null;

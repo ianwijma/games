@@ -16,6 +16,9 @@ import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Claw } from "./claw/Claw";
 import { Crooks } from "./crooks/Crooks";
 import { Dice } from "./dice/Dice";
+import { Liar } from "./dome/Liar";
+import { Open } from "./dome/Open";
+import { Streak } from "./dome/Streak";
 import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
 import { Poker } from "./poker/Poker";
@@ -27,7 +30,7 @@ import "./arcade.css";
 
 /** These show how it ends in their own time. */
 const REAL: ReadonlySet<TableView["game"]> = new Set([
-  ...(["blackjack", "poker", "roulette", "slots", "craps", "baccarat"] as const),
+  ...(["blackjack", "poker", "roulette", "slots", "craps", "dice", "baccarat"] as const),
 ]);
 
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
@@ -40,6 +43,11 @@ function Game(props: CasinoProps) {
   if (table.game === "roulette") return <Roulette {...props} table={table} />;
   if (table.game === "craps") return <Dice {...props} table={table} />;
   if (table.game === "baccarat") return <Baccarat {...props} table={table} />;
+  if (table.game === "dice") {
+    if (table.way === "liar") return <Liar {...props} table={table} />;
+    if (table.way === "streak") return <Streak {...props} table={table} />;
+    return <Open {...props} table={table} />;
+  }
   if (table.game === "claw") return <Claw {...props} table={table} />;
   if (table.game === "pusher") return <Pusher {...props} table={table} />;
   if (table.game === "cans") return <Cans {...props} table={table} />;

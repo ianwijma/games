@@ -16,7 +16,6 @@ describe("the boards", () => {
     const keeps: Record<BoardName, (field: number) => number> = {
       roulette: () => 0,
       moneywheel: () => 4,
-      dice: (f) => (f < 2 ? 2.78 : f < 8 ? 7.87 : 13.89),
     };
     for (const name of NAMES) {
       const board = boardOf(name);
@@ -68,14 +67,6 @@ describe("the boards", () => {
     expect(many.map((_, f) => RIM.filter((o) => o === f).length)).toEqual(many);
     const crowns = RIM.flatMap((f, k) => (f === 4 ? [k] : []));
     expect(Math.abs((crowns[0] as number) - (crowns[1] as number))).toBeGreaterThan(15);
-  });
-
-  test("three dice of the same lose for small and big, and pay three times on their number", () => {
-    const { worth } = BOARDS.dice;
-    expect([0, 1, 8].map((f) => worth(f, [2, 2, 2]))).toEqual([0, 0, 31]);
-    expect(worth(3, [2, 2, 2])).toBe(4);
-    expect([worth(3, [2, 2, 5]), worth(3, [2, 4, 5]), worth(3, [1, 4, 5])]).toEqual([3, 2, 0]);
-    expect([worth(0, [1, 2, 7 - 1]), worth(1, [4, 4, 3])]).toEqual([2, 2]);
   });
 });
 

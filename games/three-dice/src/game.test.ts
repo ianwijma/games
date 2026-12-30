@@ -190,7 +190,7 @@ describe("liar", () => {
     // Only two are shaken.
     own.shake([5, 4], true);
     expect(own.view(1).mine).toEqual([6, 5, 4]);
-    expect(own.view(2)).toMatchObject({ out: 6, left: true });
+    expect(own.view(2)).toMatchObject({ out: 6, stays: true });
     expect(() => own.say(12)).toThrow("Say more than 12");
     own.say(15);
     own.judge(true);

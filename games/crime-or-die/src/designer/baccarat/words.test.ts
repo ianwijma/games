@@ -19,7 +19,7 @@ import { FIELD, GO } from "../../casino/board";
 import { FREE, House } from "../../casino/house";
 import { Rng } from "../../map/index";
 import { layOf, pilesOf } from "./lay";
-import { type Now, newsFrom, newsNow, newsText } from "./news";
+import { type Now, newsNow, newsText } from "./news";
 import { goodFor, lineOf, overOf, plateOf, totalOf } from "./words";
 
 const NOBODY: ReadonlySet<string> = new Set();
@@ -161,8 +161,6 @@ describe("the tips", () => {
     expect(newsNow(["bend", "price"], { ...now, bends: true, prices: true })).toBeNull();
     expect(newsNow([], { ...now, bends: true, over: 1 })).toBe("count");
     expect(newsNow([], now)).toBeNull();
-    expect(newsFrom('["bend","hack",3]')).toEqual(["bend"]);
-    expect([newsFrom("{"), newsFrom(null), newsFrom("7")]).toEqual([[], [], []]);
   });
   test("say what is true: the last digit, and when one more card is better", () => {
     expect(newsText("count", { sum: 15, left: 5 })[1]).toContain("This is 15, so 5");

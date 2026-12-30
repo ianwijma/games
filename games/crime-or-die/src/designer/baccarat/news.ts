@@ -5,18 +5,8 @@ import type { Side, Way } from "../../casino/baccarat";
  * - side: closest to 9, and where a chip goes. bank: that they are the bank. bend: how a card opens. count: only the last digit.
  * - price: what they can do halfway. card: when to take a third one. on: double or nothing.
  */
-const ALL = ["side", "bank", "bend", "count", "price", "card", "on"] as const;
-export type News = (typeof ALL)[number];
-
-export function newsFrom(text: string | null): News[] {
-  try {
-    const kept: unknown = JSON.parse(text ?? "[]");
-    return Array.isArray(kept) ? ALL.filter((one) => kept.includes(one)) : [];
-  } catch {
-    // Somebody else wrote there.
-    return [];
-  }
-}
+export const NEWS = ["side", "bank", "bend", "count", "price", "card", "on"] as const;
+export type News = (typeof NEWS)[number];
 
 /** What they can do at this moment. */
 export interface Now {

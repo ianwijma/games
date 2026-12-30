@@ -1,6 +1,6 @@
 /**
- * The tables where one result decides for everybody: the money wheel and three dice. The rules are in `casino/board.ts`, and what
- * comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see `roulette/Roulette.tsx`.
+ * The table where one result decides for everybody: the money wheel. The rules are in `casino/board.ts`, and what comes out is shown
+ * by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see `roulette/Roulette.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
@@ -11,12 +11,10 @@ import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "./c
 /** What the main button says. */
 const GOES: Record<PanelName, string> = {
   moneywheel: "Spin",
-  dice: "Roll",
 };
 /** The fields in the order they lie on the cloth. */
 const CLOTHS: Record<PanelName, readonly number[]> = {
   moneywheel: [0, 1, 2, 3, 4],
-  dice: [0, 1, 2, 3, 4, 5, 6, 7, 8],
 };
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);
 /** What it brought them, without their own bets. */
@@ -85,7 +83,7 @@ export function BetBoard({
         ? `${resultText(game, result)}${decided > 0 ? `. ${endText(net, decided)}` : ""}`
         : betText(table);
   const wins = (decided > 0 && net > 0) || undefined;
-  const slip = late && `Slip ${dollars(late)} on ${board.fields[lateField]?.label.split(",")[0]}`;
+  const slip = late && `Slip ${dollars(late)} on ${board.fields[lateField]?.label}`;
   return (
     <div className="cod-bets" data-board={game} data-shows={phase !== "bet" || undefined}>
       <Before table={table} />
@@ -140,7 +138,7 @@ export function BetBoard({
 }
 
 /** "2 to 1", for on the field itself. */
-const paysText = (pays: number) => (pays === 0.95 ? "19 to 20" : `${pays} to 1`);
+const paysText = (pays: number) => `${pays} to 1`;
 const colourOfMate = (mate: Mate | undefined) =>
   ({ "--own": `rgb(${(mate?.colour ?? [196, 184, 212]).join(" ")})` }) as CSSProperties;
 
