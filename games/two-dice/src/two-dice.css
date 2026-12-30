@@ -1,0 +1,722 @@
+/* Two Dice takes the whole screen (`rt-board`): the table is a picture, and all this lies over it. */
+.td {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.td-table,
+.td-table canvas,
+.td-dice {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.td-dice {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.td-dice:active {
+  cursor: grabbing;
+}
+
+/* ---- the fields of the cloth ---- */
+.td-fields {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.td-fields button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.td-fields button:active:not(:disabled) {
+  background: rgb(255 250 240 / 0.2);
+}
+.td-fields button:disabled {
+  cursor: default;
+}
+.td-fields button:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -3px;
+}
+/* What stands on the chips: the paper in the middle of them. `play.ts` moves it along with the camera. */
+.td-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.td-marks i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-style: normal;
+}
+.td-marks b {
+  position: absolute;
+  height: 18px;
+  padding: var(--pad, 0 4px);
+  border-radius: 99px;
+  color: var(--ink);
+  background: var(--back, #fffaf0);
+  box-shadow: var(--shade, 0 1px 2px rgb(0 0 0 / 0.45));
+  font: 800 0.875rem / 18px var(--font-ui);
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+  translate: -50% -50%;
+  /* The chip is on its way first. */
+  animation: td-mark 0.12s 0.26s backwards;
+}
+/* A letter fits on the chip itself. */
+.td-marks i:not([data-own]) {
+  --pad: 0;
+  --back: none;
+  --shade: none;
+}
+@keyframes td-mark {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- the top ---- */
+.td-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: grid;
+  /* A long row of friends does not make it wider. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 5px
+    max(8px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.td-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  justify-items: center;
+  gap: 8px;
+}
+.td-round {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+button.td-round {
+  color: var(--paper);
+  background: rgb(0 0 0 / 0.42);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.td-plate {
+  display: grid;
+  justify-items: center;
+  min-width: min(210px, 100%);
+  max-width: 100%;
+  padding: 3px 10px 5px;
+  border-radius: 10px;
+  color: #3b2a08;
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+  box-shadow:
+    0 2px 0 var(--brass-dark),
+    0 4px 8px rgb(0 0 0 / 0.4);
+  line-height: 1.2;
+}
+.td-plate b {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+/* How long you still have. */
+.td-plate time {
+  margin-left: 9px;
+  padding: 0 7px;
+  border-radius: 99px;
+  color: #f6d588;
+  background: #3b2a08;
+  font: 800 0.875rem / 1.3 var(--font-ui);
+  vertical-align: 2px;
+}
+.td-plate [data-late] {
+  color: #fff;
+  background: #a3261c;
+}
+.td-plate span {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The dice are yours: look here. */
+.td-plate[data-mind] {
+  animation: td-mind 0.5s ease-in-out 2 alternate;
+}
+@keyframes td-mind {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+/* ---- everybody around the table ---- */
+.td-token {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fffaf0;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.td-crew {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  /* The last of many hangs over a bit. */
+  padding: 0 14px 0 4px;
+  list-style: none;
+}
+.td-person {
+  position: relative;
+  flex: 0 1 30px;
+  min-width: 12px;
+}
+.td-crew[data-few] {
+  gap: 4px;
+  padding: 0;
+}
+.td-crew[data-few] .td-person {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 99px;
+  color: var(--paper);
+  background: rgb(20 12 7 / 0.72);
+}
+/* Five or six do not fit beside each other with long amounts, so theirs stand under them. */
+.td-crew[data-few="under"] .td-person {
+  flex: 0 1 56px;
+  flex-direction: column;
+  gap: 0;
+  padding: 3px 2px 1px;
+  border-radius: 12px;
+}
+.td-note {
+  color: var(--mood, inherit);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.td [data-mood="good"] {
+  --mood: #ffd98a;
+}
+.td [data-mood="bad"] {
+  --mood: #ffab9c;
+}
+/* Who has the dice. */
+.td-person[data-throws] .td-token {
+  outline: 3px solid var(--brass);
+  outline-offset: 1px;
+}
+.td-crew[data-few="beside"] [data-throws] .td-token {
+  margin: 0 3px 0 2px;
+}
+.td-person[data-throws] {
+  z-index: 1;
+}
+.td-crew:not([data-few]) .td-person[data-throws] {
+  flex: 0 0 32px;
+}
+/* With many they lie over each other, so the letter stands in the part that you see. */
+.td-crew:not([data-few]) .td-person:not([data-throws], :last-child) .td-token {
+  justify-items: start;
+  padding-left: 2px;
+  letter-spacing: -0.06em;
+}
+.td-person[data-off],
+.td-person[data-away] {
+  opacity: 0.55;
+}
+.td-crew em {
+  position: absolute;
+  z-index: 2;
+  left: 2px;
+  top: calc(100% + 7px);
+  padding: 3px 11px 4px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.4);
+  font: 800 1.0625rem / 1.2 var(--font-display);
+  white-space: nowrap;
+  animation: td-pop 0.24s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.td-crew em[data-end] {
+  left: auto;
+  right: 2px;
+}
+
+/* ---- the big number ---- */
+.td-number {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 72px);
+  display: grid;
+  justify-items: center;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.td-number b {
+  color: var(--mood, #fffaf0);
+  font: 900 5rem / 1 var(--font-display);
+  text-shadow:
+    0 3px 0 rgb(0 0 0 / 0.55),
+    0 0 22px rgb(0 0 0 / 0.7);
+  animation: td-pop 0.3s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.td-number span {
+  min-height: 30px;
+  padding: 3px 16px 5px;
+  border-radius: 99px;
+  color: var(--paper);
+  background: rgb(20 12 7 / 0.88);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@keyframes td-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+/* ---- words that point at something ---- */
+.td-hint {
+  position: absolute;
+  translate: -50% -100%;
+  pointer-events: none;
+  animation: td-hint 0.24s ease-out both;
+}
+.td-hint[data-below] {
+  --tip: -9px;
+  translate: -50% 0;
+}
+.td-hint .paper {
+  display: grid;
+  gap: 8px;
+  padding: 11px 14px;
+  border-radius: 14px;
+}
+.td-hint p {
+  margin: 0;
+  line-height: 1.35;
+}
+.td-hint .btn {
+  justify-self: end;
+  min-height: 44px;
+  pointer-events: auto;
+}
+.td-hint > i {
+  position: absolute;
+  top: var(--tip, calc(100% - 9px));
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  background: var(--paper);
+  rotate: 45deg;
+}
+@keyframes td-hint {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---- your edge of the table ---- */
+.td-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* As high in every phase, or the table would jump. */
+  min-height: calc(66px + max(8px, env(safe-area-inset-bottom)));
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 6px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+}
+.td-bar[hidden] {
+  display: none;
+}
+.td-bar .btn {
+  flex-direction: column;
+  gap: 0;
+  min-height: 60px;
+  padding: 4px 8px;
+  line-height: 1.15;
+}
+.td-bar .btn.primary,
+.td-two .btn,
+.td-shout {
+  font-size: 1.1875rem;
+}
+.td-bar small {
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.td-bar .btn[aria-pressed="true"] {
+  outline: 3px solid var(--brass);
+  outline-offset: -3px;
+}
+.td-bets {
+  display: grid;
+  grid-template-columns: 58px 1fr 1fr 1.5fr;
+  align-items: center;
+  gap: 7px;
+}
+.td-bets .btn {
+  padding-inline: 3px;
+}
+/* The dice lie behind it, and nobody wants to see them through a button. */
+.td-bets .btn:disabled {
+  opacity: 1;
+  color: rgb(43 28 5 / 0.55);
+  background: #9db5a2;
+  box-shadow: 0 3px 0 #7d9684;
+}
+.td-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.td-two .btn {
+  padding-inline: 3px;
+}
+.td-two small {
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* ---- your chip, and the others that you can choose ---- */
+.td-chip {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -15deg, #fff6e2 0 30deg, var(--brass) 30deg 60deg);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(0 0 0 / 0.22),
+    0 2px 0 rgb(0 0 0 / 0.35),
+    0 4px 7px rgb(0 0 0 / 0.4);
+}
+.td-chip b {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 0 0 2px var(--brass);
+  font: 800 0.9375rem / 1 var(--font-ui);
+  letter-spacing: -0.05em;
+}
+.td-hand,
+.td-worths button {
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.td-hand:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.td-worths button:active .td-chip,
+.td-hand:active:not(:disabled) .td-chip {
+  transform: translateY(2px);
+}
+.td-hand:focus-visible,
+.td-worths button:focus-visible,
+.td-worths button[aria-pressed="true"] {
+  outline: 3px solid var(--brass-dark);
+  outline-offset: 2px;
+}
+/* `.paper` has something to say about a fieldset too. */
+.td .td-worths {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left));
+  bottom: calc(100% + 4px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 7px;
+  max-width: calc(100% - 16px);
+  padding: 10px 12px 14px;
+  border-radius: 16px;
+  animation: td-hint 0.16s ease-out;
+}
+.td .td-worths legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 2px;
+  font-size: 1.125rem;
+}
+
+/* ---- who has what ---- */
+.td-standing {
+  display: grid;
+  gap: 2px;
+  max-height: 40dvh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.td-standing li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+.td-standing li[data-you] {
+  background: rgb(224 171 69 / 0.38);
+  font-weight: 800;
+}
+.td-standing li > span:first-child {
+  width: 1.6em;
+  text-align: right;
+}
+.td-standing b {
+  margin-left: auto;
+}
+.td-over {
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  top: 50%;
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+}
+
+.td-welcome {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.td-welcome h2,
+.td-welcome p {
+  margin: 0;
+}
+
+/* ---- the lessons. The arrow and the bubble are in `table.css` ---- */
+.td-lesson {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--paper);
+  background: #1a1411;
+  overflow: hidden;
+}
+/* A tap anywhere goes on. */
+.td-anywhere {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.td-lesson .td-top {
+  /* Who has the dice lies over the others, but not over the dark around what the words are about. */
+  isolation: isolate;
+}
+/* What is meant. */
+.td [data-lit] {
+  animation: td-lit 0.9s ease-in-out infinite alternate;
+}
+@keyframes td-lit {
+  to {
+    outline: 5px solid rgb(255 213 110 / 0.9);
+    outline-offset: 0;
+  }
+}
+/* All the ways to throw a 7, above those to throw the number. */
+.td-ways {
+  display: grid;
+  gap: 5px;
+}
+.td-ways p {
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr) 2.6em;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-weight: 800;
+  text-align: right;
+}
+.td-ways [data-seven] {
+  color: #a3261c;
+}
+.td-rules {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.td-rules > div {
+  display: grid;
+  grid-template-columns: 6.2em minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 10px 6px;
+  border-radius: 9px;
+  background: rgb(43 33 26 / 0.07);
+  line-height: 1.25;
+}
+.td-rules dd {
+  margin: 0;
+}
+.td-rules b {
+  display: block;
+  font-size: 1.0625rem;
+}
+
+/* ---- the menu ---- */
+.td-menu {
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.td-menu::backdrop {
+  background: rgb(10 6 4 / 0.6);
+}
+.td-menu > div {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+.td-menu h2,
+.td-menu p {
+  margin: 0;
+}
+.td-menu .td-standing {
+  max-height: 32dvh;
+}
+.td-how {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+/* How often every sum came. */
+.td-sums {
+  margin: 0;
+}
+.td-sums figcaption {
+  margin-bottom: 4px;
+  font-size: 0.9375rem;
+}
+.td-sums > div {
+  display: grid;
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+}
+.td-sums span {
+  display: grid;
+  justify-items: center;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.td-sums b {
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+.td-sums i {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  margin-top: 3px;
+}
+.td-sums s {
+  position: absolute;
+  inset: auto 0 0;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--bar, #2f7d57);
+}
+.td-sums [data-seven] {
+  --bar: #b8332b;
+}
+.td-sums u {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 2px;
+  background: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-number b,
+  .td-plate[data-mind],
+  .td-crew em,
+  .td-marks b,
+  .td-hint {
+    animation: none;
+  }
+  .td [data-lit] {
+    outline: 4px solid rgb(255 213 110 / 0.9);
+    animation: none;
+  }
+}

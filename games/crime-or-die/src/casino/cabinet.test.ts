@@ -55,7 +55,7 @@ describe("the machine", () => {
     return paid;
   };
   test("pays for the record once, and then only says who has it", () => {
-    const c = new Cabinet("hammer", "bright", new Rng(1, 2, 3));
+    const c = new Cabinet("bright", new Rng(1, 2, 3));
     c.sit(0);
     const { best } = view(c);
     expect(best).toBeGreaterThanOrEqual(280);
@@ -69,18 +69,18 @@ describe("the machine", () => {
     expect(view(c)).toMatchObject({ best: best + 20, paid: 0 });
   });
   test("does not believe what cannot be true", () => {
-    const cop = new Cabinet("hammer", "bright", new Rng(1, 2, 3));
-    cop.sit(0);
+    const c = new Cabinet("bright", new Rng(1, 2, 3));
+    c.sit(0);
     // Half a minute is half a minute.
-    expect(plays(cop, 8, GOAL)).toEqual([]);
-    expect(plays(cop, PLAYS, 2500).length).toBeGreaterThan(0);
-    expect(view(cop).score).toBeLessThan(900);
+    expect(plays(c, 8, GOAL)).toEqual([]);
+    expect(plays(c, PLAYS, 2500).length).toBeGreaterThan(0);
+    expect(view(c).score).toBeLessThan(900);
     // And without paying there is nothing to say.
-    cop.ask(0, SCORE + 60, 0, 0);
-    expect(cop.step(0.1)).toEqual([]);
+    c.ask(0, SCORE + 60, 0, 0);
+    expect(c.step(0.1)).toEqual([]);
   });
   test("lets something fall out for enough points, and nothing for less", () => {
-    const c = new Cabinet("cans", "shady", new Rng(4, 2, 3));
+    const c = new Cabinet("shady", new Rng(4, 2, 3));
     c.sit(0);
     expect(plays(c, PLAYS, GOAL - 10)).toEqual([]);
     expect(view(c).got).toBeNull();

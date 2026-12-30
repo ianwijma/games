@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Moment, Word } from "@games/bonk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,7 @@ import { newTally } from "./goals";
 import { Hands } from "./Hands";
 import { Meters } from "./Meters";
 import { Panel } from "./Panel";
-import type { Hud, Moment, Word } from "./play";
+import type { Hud } from "./play";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
