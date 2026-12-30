@@ -113,6 +113,9 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
+| `draw/testworlds.ts` | Fixed moments to draw. Something new that is drawn goes in one. A new one: at the end           |
+| `draw/testview.ts`   | The view of the game with its own clock: gives what is drawn, without a picture                 |
+| `draw/testcard.ts`   | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
 
 ## Words
 
