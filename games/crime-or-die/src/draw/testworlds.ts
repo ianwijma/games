@@ -787,7 +787,13 @@ function below(s: Studio, city: City, level: string): Picture {
   const at = stations.find((o) => lines[o.line]?.system === "metro");
   if (!at) throw new Error("no metro");
   s.over(at.x, at.y, 120, { "show-level": level });
-  return s.shoot(0);
+  // The first moment at which a train is in the picture.
+  for (let k = 0; k < 100; k++) {
+    const own = s.shoot(0);
+    if (own.boxes.length > 0 || level === "metro") return own;
+    s.now += 2;
+  }
+  throw new Error("no train");
 }
 
 /** The gates of an airport, with a plane or two. */
