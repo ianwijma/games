@@ -78,9 +78,8 @@ These imports go the wrong way today. Do not add to them, and do not copy them:
 | `casino/prizes.ts` takes the type `Find` from `play/supplies.ts`                  | Not in the plan by name |
 | `designer/worker.ts` takes `keepCity` from `room/levels.ts`                       | Not in the plan by name |
 
-There are circles too: files that take **values** from each other, inside one folder. Three files in `traffic`,
-two pairs in `shops`, and 31 in `play` round `town.ts`. Circles of types only and tests are not counted. Stage 2 is about
-those. Add no new ones.
+There is a circle too: files that take **values** from each other, inside one folder. It has 31 files in `play`, round
+`town.ts`. Circles of types only and tests are not counted. Stage 2 is about that one. Add no new ones.
 
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.

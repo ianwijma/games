@@ -4,7 +4,7 @@
  * 37 and 40, where every name was looked up once. Each takes the plan of a shop we have, with things and
  * colours of its own.
  */
-import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kinds";
+import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kind";
 import { bag, cure, drink, pants, snack, type Variant, wear } from "./variant";
 
 type Zones = ShopKind["zones"];
