@@ -11,14 +11,18 @@ export const BIN: Scene = {
   name: "law/bin",
   players: 2,
   world: QUIET,
-  from: (city, { binsOf }) => binsOf(city)[0] as { x: number; y: number },
-  play(on, { accuse, binsOf, fileOn, policed, squad }) {
+  from(city, { binsOf }) {
+    const [first] = binsOf(city);
+    if (!first) throw new Error("No bin in this city");
+    return first;
+  },
+  play(on, { accuse, binsOf, chases, fileOn, isAtBin, policed, squad }) {
     policed(on.room);
     // The first one that somebody can get at.
     const free = binsOf(on.city).find((b) => {
       on.put(1, b.x, b.y);
       on.run(0.1);
-      return on.me(1).hideout.here() !== null;
+      return isAtBin(on.me(1));
     });
     on.sure("a bin with room before it", free !== undefined);
     const { x, y } = on.me(1).hero;
@@ -33,14 +37,13 @@ export const BIN: Scene = {
     // They search for twenty seconds. The first sixteen are all the same.
     file.hidden += 16;
     const unit = squad(on.town, "patrol", ["officer", "officer"], [x + 7, y, 0]);
-    unit.leaveCar();
-    unit.chase(file);
+    chases(on.town, unit, on.guest(1), true);
     on.until("they gave up", 5, () => on.me(1).heat === 0);
     on.does(1, "Climb out of the bin");
     on.put(1, x + 40, y);
 
     accuse(on.town, on.guest(0), 1);
-    unit.chase(fileOn(on.town, on.guest(0)));
+    chases(on.town, unit, on.guest(0));
     on.run(0.2);
     on.does(0, IN);
     on.until("they saw that", 1, () => fileOn(on.town, on.guest(0)).bin === "found");

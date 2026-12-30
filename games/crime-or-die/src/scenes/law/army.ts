@@ -11,14 +11,14 @@ export const ARMY: Scene = {
   players: 2,
   world: QUIET,
   play(on, door) {
-    const { accuse, arm, fileOn, flyingOver, inTheAir, policed, SQUAD, squad } = door;
+    const { accuse, arm, chases, crewOf, flyingOver, inTheAir, neverHurt, SQUAD, squad } = door;
     const { x, y } = on.spot;
-    policed(on.room);
+    door.policed(on.room);
     door.withoutBuses(on.town);
     // The helicopter needs ten seconds to get here.
     accuse(on.town, on.guest(0), 6);
     // They would not last three seconds here.
-    for (const n of [0, 1]) Object.assign(on.me(n).vitals.endless, { health: true });
+    for (const n of [0, 1]) neverHurt(on.me(n), true);
     const own = on.car("army-tank", x + 8, y);
     on.put(1, x + 8, y + own.wide / 2 + 0.6);
     on.put(0, x, y + 3);
@@ -28,13 +28,14 @@ export const ARMY: Scene = {
     const carrier = squad(on.town, "army-carrier", SQUAD, [x - 24, y, 0]);
     const tank = squad(on.town, "army-tank", ["soldier", "soldier"], [x + 30, y, Math.PI]);
     accuse(on.town, on.guest(1), 6);
-    carrier.chase(fileOn(on.town, on.guest(1)));
-    tank.chase(fileOn(on.town, on.guest(0)));
-    on.until("the whole squad on the street", 5, () => carrier.onStreet.length > 4);
-    const rocketeer = () => carrier.officers.some((o) => o.look.kind.name === "rocketeer");
+    chases(on.town, carrier, on.guest(1));
+    chases(on.town, tank, on.guest(0));
+    const street = () => crewOf(carrier).flatMap(({ w }) => w ?? []);
+    on.until("the whole squad on the street", 5, () => street().length > 4);
+    const rocketeer = () => crewOf(carrier).some((o) => o.kind === "rocketeer");
     on.until("one of them with a rocket launcher", 2, rocketeer);
 
-    const all = carrier.onStreet;
+    const all = street();
     const target = all.find((w) => w.kind.name === "soldier");
     if (target) on.wish(0, fires(on.me(0).hero, target));
     on.until("a soldier goes down", 2, () => all.some((w) => w.hurt));
@@ -52,6 +53,9 @@ export const ARMY: Scene = {
     on.sure("a shell out of both tanks", shells.size === 2);
     on.sure("the medic helped them up", down?.hurt === false);
     on.until("the helicopter fires", 2, () => flyingOver(on.town)?.gun === "fires");
-    on.run(0.5);
+    // From here on it counts what hits them.
+    neverHurt(on.me(0), false);
+    on.run(0.7);
+    on.sure("that hurts", on.me(0).vitals.health < 100);
   },
 };

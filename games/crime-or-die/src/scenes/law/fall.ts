@@ -1,6 +1,6 @@
 /**
- * Bodies that fall. The guest punches somebody over, drives into two others and over one who lies there. A bear with something in it
- * throws everybody up, the owner too. Who is not hurt gets up again.
+ * Bodies that fall. The guest punches somebody over, and drives into a few others: one is hit, and the rest jump aside. A bear with
+ * something in it throws the owner over. Who is not hurt gets up again. Somebody saw the punch and calls the police.
  */
 import type { Scene } from "../kit";
 import { fires, QUIET } from "./street";

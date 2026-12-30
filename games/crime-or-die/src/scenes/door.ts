@@ -395,7 +395,7 @@ export { fromShore, testShore } from "../play/testshore";
 
 // --- Crime and police (`law/`) ---
 
-export { isSoldier, SQUAD } from "../play/army";
+export { SQUAD } from "../play/army";
 export { Patrol };
 
 /** There is police in this world. The town and every page have to know it. */
@@ -429,6 +429,14 @@ export function squad(
   town.police.units.push(unit);
   return unit;
 }
+/** They go after somebody. `out`: on foot, so they get out first. */
+export function chases(town: Town, unit: Patrol, who: Visitor, out = false) {
+  if (out) unit.leaveCar();
+  unit.chase(fileOn(town, who));
+}
+/** Everybody who came in that car: what they are, and themselves when they are on the street. */
+export const crewOf = ({ officers }: Patrol) =>
+  officers.map(({ look, w }) => ({ kind: look.kind.name, w }));
 /** The helicopter over the town, or null. */
 export const flyingOver = ({ flying }: Town) => flying;
 /** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
@@ -454,11 +462,31 @@ export function arm({ fight }: World, id: (typeof ARMS)[number]["id"]) {
   fight.wear(ARMS.map((a) => (a.gun ? (a.id === id ? a.gun.box : NONE) : 0)));
   fight.take(numberOfArm(id));
 }
+/** How often somebody hit or shot. */
+export const blowsOf = ({ fight }: World): number => fight.blows;
+/** Nothing hurts them, or it does again. */
+export function neverHurt({ vitals }: World, on: boolean) {
+  vitals.endless.health = on;
+}
+/** Whether they stand at a bin that they can climb into. */
+export const isAtBin = ({ hideout }: World): boolean => hideout.here() !== null;
 /** The spikes on the road, and the bridges that are closed. */
 export const spikesIn = ({ strips, closed }: Town) => ({ strips, closed });
 /** The middle of the road so many metres further on, for who drives straight on. Null: it ends before that. */
 export const roadAhead = ({ flow }: Town, from: { x: number; y: number; dir: number }, far: number) =>
   aheadOf(flow, from, far);
+/**
+ * On a road that leads to a bridge, nearly straight on: so many metres before the spot where the police close it, and which way they
+ * drive there.
+ */
+export function beforeBridge({ flow, police }: Town, far: number) {
+  for (const { x, y, dx, dy } of police.blocks.ends) {
+    const at = aheadOf(flow, { x, y, dir: Math.atan2(-dy, -dx) }, far);
+    if (!at || Math.hypot(at.x - x, at.y - y) < far * 0.97) continue;
+    return { x: at.x, y: at.y, dir: Math.atan2(-at.dy, -at.dx) };
+  }
+  throw new Error("No straight road to a bridge");
+}
 /** Right before every big bin on the ground, on the open side of its lid. */
 export const binsOf = ({ islands }: City): readonly { x: number; y: number }[] =>
   islands.flatMap(({ spots, spotKind }) =>
