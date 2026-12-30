@@ -204,7 +204,9 @@ test("a door in which only paths changed is quiet", async () => {
     ["a new name", "{ STEP }", "{ STEP, speedOf }"],
     ["a type that was a value", "export { STEP }", "export type { STEP }"],
     ["everything of a file", "const WITHOUT", 'export * from "../play/arms";\nconst WITHOUT'],
-    ["a file that only runs", "const WITHOUT", 'import "../play/arms";\nconst WITHOUT'],
+    ...['import "./setup";', 'import {} from "./setup";', 'export {} from "./setup";'].map(
+      (line) => [`a file that only runs: ${line}`, ...["const WITHOUT", `${line}\nconst WITHOUT`]],
+    ),
     ["something with a path that is no import", "= [\n", '= [\n  [Stands, "../play/town"],\n'],
     ["a text that is no code", "const WITHOUT = [", "const WITHOUT = = ["],
   ]) {

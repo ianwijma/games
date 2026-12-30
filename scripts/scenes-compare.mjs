@@ -262,7 +262,8 @@ export async function onlyPathsChanged(was, is) {
     let [rest, end] = ["", 0];
     for (const s of file.statements) {
       const own = namesIn(s);
-      if (!own) continue;
+      // `import {} from "./x"` gives no name, but it does run that file. So it stays in the rest, as `import "./x"` does.
+      if (!own?.length) continue;
       names.push(...own);
       rest += text.slice(end, s.getStart(file));
       end = s.end;
