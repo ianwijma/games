@@ -183,6 +183,6 @@
       "traffic/freight.ts": ["traffic/flow.ts"],
       "traffic/people.ts": ["traffic/flow.ts"]
     },
-    "changesOnLoad": { "play/chops.ts": { "shops/den.ts": ["asksSide"] } }
+    "changesOnLoad": {}
   }
 }
