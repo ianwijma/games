@@ -86,6 +86,7 @@ import {
   roadTiles,
   sideTiles,
 } from "./ground";
+import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
 import {
   bigSolids,
@@ -1235,7 +1236,12 @@ export class CityView {
       const { wind, swell = wind } = sky.weather;
       works.vane = Math.atan2(swell[1], swell[0]);
       drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
-      if (this.city) drawPoles(this.moving, this.city, view, camera.height, this.moment, gone);
+      if (this.city) {
+        drawPoles(this.moving, this.city, view, camera.height, this.moment, gone);
+        const { bodies, people } = this.flow;
+        const who = [bodies, people.walkers, this.others, this.play ? [this.play.hero] : []].flat();
+        drawBars(this.moving, this.city, view, camera.height, performance.now() / 1000, who);
+      }
       if (camera.height < HERDS && this.city) {
         const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
         const hero = this.play && !this.play.inside ? this.play.hero : null;

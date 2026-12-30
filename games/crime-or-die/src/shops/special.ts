@@ -7,7 +7,11 @@ import { BLACK, bag, drink, pants, shoes, snack, type Variant, WHITE, wear } fro
 
 // --- High end: a lot of floor, very little on it ---
 
-const RICH: ShopKind["zones"] = { "rich-side": 5, downtown: 3.4, waterfront: 0.3 };
+/** On the rich island there are no others: only these have a number for "ultra-rich". */
+const RICH: ShopKind["zones"] = {
+  ...{ "rich-side": 5, downtown: 3.4, waterfront: 0.3 },
+  "ultra-rich": 5,
+};
 const GOLD: Rgb = [226, 190, 110];
 /** Bags on plinths, dolls in the light, somewhere to sit while somebody else pays. */
 const salon = (first: Fixture[], tone = 0): Fixture[] => [

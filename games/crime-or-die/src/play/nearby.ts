@@ -4,7 +4,7 @@
  * looked up again when that spot moves on. Everybody who plays has one. No screen.
  */
 import type { Box } from "../drive/car";
-import { mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
+import { DEAR, mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import {
   baysOf,
   berthDice,
@@ -164,6 +164,9 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.heli]: [4.4, 2.2],
   [SPOT.container]: [12, 2.5],
   [SPOT.dumpster]: [2.2, 1.4],
+  // Only the booth between the lanes: the bars go up for everybody.
+  [SPOT.guardpost]: [3.4, 1.5],
+  [SPOT.widepost]: [3.4, 1.5],
   [SPOT.wreck]: [4, 2],
   [SPOT.tank]: [10.5, 10.5],
   [SPOT.silo]: [4.4, 4.4],
@@ -399,7 +402,9 @@ export class Stands {
     const moored: Kerb[] = [];
     const heaps: Ramp[] = [];
     /** The same throw as in `draw/props.ts`. */
-    const truck = (dice: number) => TRUCKS[Math.floor(((dice * 613 * 5) % 1) * TRUCKS.length)];
+    const oneOf = (list: readonly string[]) => (dice: number) =>
+      list[Math.floor(((dice * 613 * 5) % 1) * list.length)];
+    const truck = oneOf(TRUCKS);
     const names: Partial<Record<number, (dice: number) => string | undefined>> = {
       [SPOT.tractor]: () => "clodhopper",
       [SPOT.bus]: () => "citybus",
@@ -409,6 +414,8 @@ export class Stands {
       [SPOT.digger]: () => "moleclaw",
       [SPOT.fueltruck]: () => "wingfeeder",
       [SPOT.petroltruck]: () => "slosher",
+      [SPOT.golfcart]: () => "fairway-robbery",
+      [SPOT.dearcar]: oneOf(DEAR),
       // An ordinary car, as in the car parks of the suburbs.
       [SPOT.car]: () => undefined,
       [SPOT.boat]: (dice) => mooredBy((dice * 613 * 5) % 1),
