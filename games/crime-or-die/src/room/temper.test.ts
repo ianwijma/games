@@ -1,10 +1,9 @@
 /** What people do when you hurt them: run, stare, or fight back with what they have. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { testSpot } from "../play/testspot";
-import { cityOf } from "../testcities";
 import { FOLK, type Kind, type Look, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { BRAWLS, dares, type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
@@ -17,7 +16,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const HERE = testSpot(city);
 /** An explosion that pays, and that nobody is close to. */
 const BANG = { wrecks: 1, pushes: 2, spreads: false, pays: 350 };

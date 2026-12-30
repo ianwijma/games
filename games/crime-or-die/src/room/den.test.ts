@@ -1,10 +1,9 @@
 /** Two friends in a safehouse: they see each other there, who takes their cash, and where they are after a reload (row 397). */
 import { beforeEach, expect, test, vi } from "vitest";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { noOwn, noShared, UPS } from "../play/upgrades";
 import { across, denDoor, densOf } from "../shops/den";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -12,7 +11,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const DEN = densOf(city)[0] as Unit;
 
 let room: TestRoom;

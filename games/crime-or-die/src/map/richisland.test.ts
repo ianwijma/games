@@ -1,8 +1,8 @@
 /** The rich island (rows 498 and 502 to 512): its roads, its plots and the mansions on them. */
 import { describe, expect, test, vi } from "vitest";
-import { cityOf } from "../testcities";
 import { coastRoadAt } from "./coastroad";
 import { DESIGNS } from "./designs";
+import { makeCity } from "./generate";
 import { HOUSES } from "./mansiondesigns";
 import { areaIn, holds, polyAt } from "./poly";
 import { defaults, ULTRA } from "./settings";
@@ -51,7 +51,7 @@ function mansionsOf(isle: Island): Mansion[] {
 }
 
 describe.each(["b", "dusk-4821", "g", "z", "7", "e"])("the rich island of city %s", (seed) => {
-  const isle = richOf(cityOf({ ...defaults(), seed }));
+  const isle = richOf(makeCity({ ...defaults(), seed }));
   const all = mansionsOf(isle);
 
   test("all of it is the ultra rich side, and nobody can drive there", () => {

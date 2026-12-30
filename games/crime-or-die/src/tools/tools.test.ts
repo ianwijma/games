@@ -7,7 +7,6 @@ import { type Config, tidyConfig } from "../room/config";
 import { type Action, game, type Head } from "../room/game";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "../room/wire";
 import { weatherAt } from "../sky/weather";
-import { asShared } from "../testcities";
 import { tools } from "./host";
 import { CARS, HOURS, MOST_CASH, SKIES } from "./lists";
 import { pageTools } from "./page";
@@ -29,7 +28,7 @@ async function begin(more: Partial<Config> = {}) {
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
-        city = asShared(() => world.create(input));
+        city = world.create(input);
         return city;
       },
     },

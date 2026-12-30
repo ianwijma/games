@@ -1,12 +1,11 @@
 /** What a casino has in its safe, the slot machine, and the stools before it. */
 import { isOver, problemsOf, ready } from "@games/wheels/slots";
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, Rng } from "../map/index";
+import { type City, defaults, Finder, makeCity, Rng } from "../map/index";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
-import { cityOf } from "../testcities";
 import { FIRST_DAY, FREE, House, type Level, levelOf } from "./house";
 import { besideStool, placesOf } from "./seats";
 import {
@@ -220,7 +219,7 @@ describe("the slot machine", () => {
 
 test("every city has a grand casino on its main island, also where the dice give none", () => {
   const grandIn = (settings: Record<string, string | boolean>) => {
-    const city = cityOf({ ...defaults(), ...settings });
+    const city = makeCity({ ...defaults(), ...settings });
     return [...new Finder(city).everyHouse()]
       .flatMap((h) => unitsOf(city, h))
       .filter((u) => levelOf(u) === 3 && u.house.island === 0);
@@ -238,7 +237,7 @@ test("every city has a grand casino on its main island, also where the dice give
 
 test("you can sit down before every machine in the city, and get up again", () => {
   // A map with casinos of every size.
-  const city: City = cityOf({ ...defaults(), railway: false });
+  const city: City = makeCity({ ...defaults(), railway: false });
   const casinos = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))
     .filter((u) => levelOf(u) !== null);

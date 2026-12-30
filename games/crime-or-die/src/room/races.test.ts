@@ -2,10 +2,9 @@
 import { expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, withQuays } from "../map/index";
+import { type City, defaults, makeCity, withQuays } from "../map/index";
 import { type Course, courseOf } from "../play/course";
 import type { Loose } from "../play/town";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
@@ -13,7 +12,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = withQuays(cityOf(settings));
+const city: City = withQuays(makeCity(settings));
 const { start, dx, dy } = courseOf(city) as Course;
 
 /** Everybody in a tunnel boat, side by side in the ring. */
