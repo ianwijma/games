@@ -54,6 +54,8 @@ to run it yourself.
 
 - **"New" means: not compared.** The scene needs something that the door of the base does not have yet. It is not red, but
   there is a warning.
+- **`THE LOCK ITSELF CHANGED`** is the first thing it says when a pull request changes the job, its script or the kit. Then green
+  is not enough: those files need a review by hand.
 - **The two sides play in opposite orders.** So a scene that changes because of one before it shows too. The log then says
   that it depends on other scenes, and not that the game changed.
 - The films of a base are kept for the next push. Without them the job plays the base again.

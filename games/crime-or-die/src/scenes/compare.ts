@@ -70,6 +70,22 @@ export function fromLines(file: string): Film {
   const [first = "", ...prints] = file.split("\n");
   return { ...(JSON.parse(first) as Omit<Film, "prints">), prints };
 }
+/**
+ * The name of the file of every scene. Two scenes with the same one would write over each other, and then one of them is never
+ * compared. So that stops before anything is played.
+ */
+export function filesOf(scenes: readonly string[]): Record<string, string> {
+  const by = new Map<string, string>();
+  for (const scene of scenes) {
+    const file = `${scene.replaceAll("/", "-")}.jsonl`;
+    const other = by.get(file);
+    if (other !== undefined) {
+      throw new Error(`Two scenes have the same file, ${file}: ${other} and ${scene}. Rename one.`);
+    }
+    by.set(file, scene);
+  }
+  return Object.fromEntries([...by].map(([file, scene]) => [scene, file]));
+}
 
 /** All scenes of the pull request against the same ones of its base. */
 export function compareAll(base: readonly Film[], head: readonly Film[]): Verdict[] {
