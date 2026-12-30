@@ -909,7 +909,9 @@ export function Play({
             ) : null
           }
           hint={
-            seen?.hint && (
+            seen?.hint &&
+            // Not how to drive a car that goes down.
+            !seen.sinking && (
               // Another one is another box, so it comes in again.
               <HintLine
                 key={seen.hint}
@@ -1093,7 +1095,7 @@ export function Play({
         )}
         {/* These stay together, so whatever comes up beside them never moves them from under a thumb. */}
         <div className="cod-play-thumb">
-          {seen && awake && !seen.law.cuffs && (
+          {seen && awake && !seen.law.cuffs && !(fingers && seen.sinking) && (
             <div className="cod-play-hands">
               {armed && (!fingers || seen.left !== null || seen.loads !== null) && (
                 <Ammo
