@@ -18,7 +18,6 @@ import {
   whirlAt,
 } from "../casino/moments";
 import { tripsAt } from "../casino/race";
-import { STANDS, TURNS } from "../casino/slots";
 import type { TableView } from "../casino/table";
 import type { SoundName } from "./bank";
 import type { Hear, Speaker } from "./mixer";
@@ -42,9 +41,9 @@ export function heardOf(t: TableView): Heard {
   const own = takingsOf(t);
   const none = { ...own, chips: 0, rolls: false, over: false };
   switch (t.game) {
-    case "slots":
     case "cabinet":
-    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `claw/`, `blackjack/` and `poker/`.
+    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `claw/`, `slots/`, `blackjack/` and `poker/`.
+    case "slots":
     case "pusher":
     case "claw":
     case "blackjack":
@@ -59,9 +58,9 @@ export function heardOf(t: TableView): Heard {
 }
 
 /** These have a desk of their own for all that is heard. */
-const OWN: ReadonlySet<TableView["game"]> = new Set(["pusher", "claw", "blackjack", "poker"]);
-/** Seconds between two ticks of a reel. */
-const TICKS = 0.085;
+const OWN: ReadonlySet<TableView["game"]> = new Set([
+  ...(["pusher", "claw", "blackjack", "poker", "slots"] as const),
+]);
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
 
@@ -130,19 +129,6 @@ function boardSounds({ game, result }: BoardView): Due[] {
       );
   }
 }
-/** The reels stop one after the other, so there is less and less to hear. */
-function slots(): Due[] {
-  const out: Due[] = [[0, "chip"]];
-  const ticks = Math.round((TURNS * STANDS[2]) / TICKS) - 2;
-  for (let k = 0; k < ticks; k++) {
-    const left = 1 - k / ticks;
-    out.push([0.08 + k * TICKS, "reel", { loud: 0.4 + left * 0.5, rate: 0.9 + (k % 3) * 0.1 }]);
-  }
-  STANDS.forEach((part, k) => {
-    out.push([part * TURNS, "stops", { rate: 1 + k * 0.1 }]);
-  });
-  return out;
-}
 
 export class Tables {
   private was: Heard | null = null;
@@ -179,12 +165,6 @@ export class Tables {
     const { game } = table;
     const fresh = now.round !== was.round;
     if (OWN.has(game)) return;
-    if (game === "slots") {
-      if (!fresh) return;
-      all(slots());
-      if (now.won > 0) say(TURNS + 0.05, WINS[bigOf(now)]);
-      return;
-    }
     if (now.chips > (fresh ? 0 : was.chips)) say(0, "chip");
     if (now.rolls && !was.rolls && "result" in table) all(boardSounds(table));
     const paid = now.won > 0 && was.won === 0;

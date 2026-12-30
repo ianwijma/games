@@ -14,9 +14,12 @@ import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
 import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
-import { Slots } from "./slots";
+import { Slots } from "./slots/Slots";
 import "./casino.css";
 import "./arcade.css";
+
+/** These say themselves what they won, when they have shown it. A slot machine has coins and lamps of its own. */
+const OWN_PARTY: ReadonlySet<string> = new Set(["blackjack", "poker", "slots"]);
 
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
 function Game(props: CasinoProps) {
@@ -57,22 +60,20 @@ export function Casino(props: CasinoProps) {
   }, [covers]);
   return (
     <section className="cod-casino" ref={panel} aria-label={name}>
-      <header>
-        <h2>{name}</h2>
-        {table?.game === "slots" && (
-          <p>
-            In the safe <b>{dollars(table.safe)}</b>
-          </p>
-        )}
-        {table?.game === "pusher" && table.machine === "chips" && (
-          <p>
-            Jackpot <b>{dollars(table.pot)}</b>
-          </p>
-        )}
-      </header>
+      {/* A slot machine has more to say there: see `slots/Slots.tsx`. */}
+      {table?.game !== "slots" && (
+        <header>
+          <h2>{name}</h2>
+          {table?.game === "pusher" && table.machine === "chips" && (
+            <p>
+              Jackpot <b>{dollars(table.pot)}</b>
+            </p>
+          )}
+        </header>
+      )}
       <Game {...props} />
       {/* At a card table the cards have to say it first: see `blackjack/Blackjack.tsx` and `poker/Poker.tsx`. */}
-      {table?.game !== "blackjack" && table?.game !== "poker" && <Party table={table} />}
+      {!OWN_PARTY.has(table?.game ?? "") && <Party table={table} />}
       <footer>
         <button type="button" onClick={leave}>
           {(keys || pad) && <Key does={pad ? "leave" : "use"} />} Stand up

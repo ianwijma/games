@@ -103,3 +103,4 @@ export {
   type SlotVoice,
   toneOf,
 } from "./sound";
+export { touches } from "./touch";

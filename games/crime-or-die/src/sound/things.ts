@@ -317,12 +317,5 @@ export const THINGS = {
       .ring({ at: 0.055, lasts: 0.05, loud: 0.7, notes: [3010, 4330, 5790], falls: 7 })
       .finish(),
   ),
-  /** One symbol further on the reels. */
-  reel: once(0.12, () =>
-    new Tape(0.05, 281)
-      .hiss({ lasts: 0.012, loud: 1, pass: "band", from: 1900, q: 2 })
-      .tone({ lasts: 0.03, loud: 0.6, from: 640, to: 420 })
-      .finish(),
-  ),
   win: once(0.42, () => chime([76, 79, 84, 88, 84, 88, 91, 96, 91, 96], 0.075, 0.4, 0.5).finish()),
 } as const satisfies Bank;
