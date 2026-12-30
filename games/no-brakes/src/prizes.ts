@@ -1,19 +1,17 @@
 /** Cars and streets, and how far you have to drive in all before one is yours. They change the look and never the rules. */
+import type { Prize as Something } from "@games/react/solo";
 import { type CarLook, DAY, DESERT, DUSK, NIGHT, type RoadLook, SNOW, TABLE } from "@games/road";
 
-export interface Car {
-  id: string;
-  name: string;
+/** `at`: metres that you drove in all. */
+export interface Car extends Something {
+  what: "car";
   look: CarLook;
-  /** Metres that you drove in all. */
-  at: number;
 }
-export interface Street {
-  id: string;
-  name: string;
+export interface Street extends Something {
+  what: "street";
   look: RoadLook;
-  at: number;
 }
+export type Prize = Car | Street;
 
 type Paint = `#${string}`;
 /** The name of its model is the name that is kept, unless `id` says something else. */
@@ -25,8 +23,11 @@ const car = (
   more: { id?: string; shines?: boolean } = {},
 ): Car => {
   const { id = body, shines } = more;
-  return { id, name, at, look: { body, paint, second, ...(shines && { shines }) } };
+  return { what: "car", id, name, at, look: { body, paint, second, ...(shines && { shines }) } };
 };
+const street = (at: number, name: string, id: string, look: RoadLook): Street => ({
+  ...{ what: "street", id, name, at, look },
+});
 
 /**
  * Something new every few drives, and further apart as you go. Once a car is on this list its distance
@@ -65,28 +66,17 @@ export const CARS: readonly Car[] = [
   car(100_000, "Gold wedge", "wedge", ["#ffc83d", "#7a4b10"], { id: "gold", shines: true }),
 ];
 export const STREETS: readonly Street[] = [
-  { id: "dusk", name: "Dusk street", at: 0, look: DUSK },
-  { id: "night", name: "Night motorway", at: 8_000, look: NIGHT },
-  { id: "desert", name: "Desert road", at: 17_500, look: DESERT },
-  { id: "day", name: "Hill road", at: 30_000, look: DAY },
-  { id: "snow", name: "Snow pass", at: 45_500, look: SNOW },
-  { id: "table", name: "The table", at: 75_000, look: TABLE },
+  street(0, "Dusk street", "dusk", DUSK),
+  street(8_000, "Night motorway", "night", NIGHT),
+  street(17_500, "Desert road", "desert", DESERT),
+  street(30_000, "Hill road", "day", DAY),
+  street(45_500, "Snow pass", "snow", SNOW),
+  street(75_000, "The table", "table", TABLE),
 ];
-
-export const carOf = (id: string): Car => CARS.find((x) => x.id === id) ?? (CARS[0] as Car);
-export const streetOf = (id: string): Street =>
-  STREETS.find((x) => x.id === id) ?? (STREETS[0] as Street);
-
-export type Prize = { what: "car"; it: Car } | { what: "street"; it: Street };
 /** Everything there is to get, the nearest first. */
-export const PRIZES: readonly Prize[] = [
-  ...CARS.map((it) => ({ what: "car", it }) as const),
-  ...STREETS.map((it) => ({ what: "street", it }) as const),
-].sort((a, b) => a.it.at - b.it.at);
+export const PRIZES: readonly Prize[] = [...CARS, ...STREETS].sort((a, b) => a.at - b.at);
 
-/** What became yours when you went from so many metres in all to so many. */
-export const between = (from: number, to: number): Prize[] =>
-  PRIZES.filter(({ it }) => it.at > from && it.at <= to);
-/** The next one, or null when you have everything. */
-export const nextAfter = (metres: number): Prize | null =>
-  PRIZES.find(({ it }) => it.at > metres) ?? null;
+/** An id that nobody knows, or none, is the first one. */
+export const carOf = (id?: string): Car => CARS.find((x) => x.id === id) ?? (CARS[0] as Car);
+export const streetOf = (id?: string): Street =>
+  STREETS.find((x) => x.id === id) ?? (STREETS[0] as Street);
