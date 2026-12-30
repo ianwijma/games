@@ -32,19 +32,19 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 
 ## Where a new thing goes
 
-| You add                 | It starts in                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------- |
-| A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                    |
-| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`         |
-| A weapon                | `play/arms.ts`. Then search for `minigun`: those files name each weapon                     |
-| A kind of shop          | A list in `shops/` that `shops/kinds.ts` puts together. Its things: `draw/shopthings.ts`    |
-| A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`         |
-| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`    |
-| Something a player does | `play/actions.ts` for the button, and a report                                              |
-| A report                | `Report` and its check in `SHAPES`, both in `room/wire.ts`. Then `hear` in `room/city.ts`   |
-| Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                           |
-| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                         |
-| A sound                 | `sound/ears.ts` when it happens once, `sound/hums.ts` when it goes on                       |
+| You add                 | It starts in                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                  |
+| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`       |
+| A weapon                | `play/arms.ts`. Then search for `minigun`: those files name each weapon                   |
+| A kind of shop          | A list in `shops/` that `shops/kinds.ts` puts together. Its things: `draw/shopthings.ts`  |
+| A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
+| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
+| Something a player does | `play/actions.ts` for the button, and a report                                            |
+| A report                | `Report` and its check in `SHAPES`, both in `room/wire.ts`. Then `hear` in `room/city.ts` |
+| Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                         |
+| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
+| A sound                 | `sound/ears.ts` when it happens once, `sound/hums.ts` when it goes on                     |
 
 ## Which folder may import which
 
