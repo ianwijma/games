@@ -257,7 +257,7 @@ export class Stage {
   }
   /**
    * From now on the weather is like this, whatever the map says, as after a cheat. The town has it at once, and the pages when they
-   * hear of it. Null: that of the map again.
+   * hear of it. Null: that of the map again. Not in a scene with a `Round`: there the game itself says every tick what it is.
    */
   weather(sky: string | null) {
     const { live } = this.room;
