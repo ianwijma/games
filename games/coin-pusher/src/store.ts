@@ -1,6 +1,7 @@
-import { CARDS, type Game, id, STOPS, VALUES } from "./game";
+import { CARDS, FLAPS, type Game, id, STOPS, VALUES } from "./game";
 import { type Best, isBetter, type Run, WAYS, type Way } from "./quota";
-import { readSetup, type Setup, setupFrom } from "./setup";
+import { BARE, readSetup, type Setup, setupFrom } from "./setup";
+import { PARTS } from "./wheel";
 
 /** One game per browser for each way to play. It stays where you left it: the table, your chips, the jackpot. */
 export const SAVE_KEY = `games:${id}`;
@@ -59,18 +60,24 @@ export function readSave(way: Way, from: Area | null = area()): Save | null {
     // nothing that counts for one: those begin as in a new game.
     const { rack, pot, deck, lit, gifts = 0, stops = STOPS, cards, best } = data.game as Game;
     const { toTower = 0, hand = [], run = null } = data.game as Game;
+    const { tokens = 0, owed = [], spins = [], flaps = 0 } = data.game as Game;
     const good =
       isList(rack, VALUES.length) &&
       isList(pot, VALUES.length) &&
       isList(deck, CARDS) &&
       isList(hand, CARDS) &&
-      [lit, gifts, stops, cards, best, toTower].every(isCount) &&
+      [lit, gifts, stops, cards, best, toTower, tokens, flaps].every(isCount) &&
+      isList(spins, PARTS) &&
+      Array.isArray(owed) &&
+      owed.every((who) => who === "token" || who === "wheel") &&
       (way === "quota" ? isRun(run) : run === null);
     if (!good) return null;
     const game = { rack, pot, deck, lit, gifts, stops: Math.min(stops, STOPS), cards, best };
-    // Games from before the lobby were on the machine that this device had chosen.
-    const setup = data.setup ? setupFrom(data.setup) : readSetup(from);
-    return { game: { ...game, toTower, hand, run }, table: unpack(data.table), setup };
+    const more = { toTower, hand, tokens, owed, spins, flaps: Math.min(flaps, FLAPS), run };
+    // A part that came later is not on the machine of this game. Games from before the lobby were on the
+    // machine that this device had chosen.
+    const setup = data.setup ? setupFrom(data.setup, BARE) : readSetup(from);
+    return { game: { ...game, ...more }, table: unpack(data.table), setup };
   } catch {
     return null;
   }

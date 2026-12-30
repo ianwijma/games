@@ -40,7 +40,10 @@ const dice = (seed: number): Dice => {
   };
 };
 /** Without towers. Their own rules are below. */
-const rules: Rules = { counts: "wins", each: 2, start: 3, gifts: true, towers: false };
+const rules: Rules = {
+  ...{ counts: "wins", each: 2, start: 3, gifts: true, towers: false },
+  ...{ token: false, wheel: false, flaps: false, stops: true },
+};
 const game = (over: Partial<Game> = {}): Game => ({
   rack: [0, 1, 2],
   pot: [2],
@@ -52,6 +55,7 @@ const game = (over: Partial<Game> = {}): Game => ({
   best: 31,
   toTower: 0,
   hand: [],
+  ...{ tokens: 0, owed: [], spins: [], flaps: 0 },
   run: null,
   ...over,
 });
@@ -112,7 +116,7 @@ describe("the lamps", () => {
     light(g, LANE, rules);
     expect(g.lit).toBe(fullAt(rules));
     expect(isFull(g, rules)).toBe(true);
-    expect(takeCard(g, dice(1))).toBe(5);
+    expect(takeCard(g, dice(1), rules)).toBe(5);
     expect(g).toMatchObject({ lit: 0, gifts: 0, deck: [6, 7] });
     expect(isFull(g, rules)).toBe(false);
   });
@@ -130,7 +134,7 @@ describe("the lamps", () => {
       expect(takeGift(g, dice(1), rules)).toBeNull();
     }
     expect(at).toEqual(GIFTS);
-    takeCard(g, dice(1));
+    takeCard(g, dice(1), rules);
     light(g, 5 * rules.each, rules);
     expect(takeGift(g, dice(1), rules)).toHaveLength(BONUS);
   });
@@ -162,10 +166,10 @@ it("lets you stop the shelf a few times, and gives those back one by one", () =>
     false,
   ]);
   expect(g.stops).toBe(0);
-  takeCard(g, dice(1));
+  takeCard(g, dice(1), rules);
   expect(g.stops).toBe(1);
   // Never more than on a new machine.
-  for (let i = 0; i < STOPS + 2; i++) takeCard(g, dice(1));
+  for (let i = 0; i < STOPS + 2; i++) takeCard(g, dice(1), rules);
   expect(g.stops).toBe(STOPS);
 });
 
@@ -190,7 +194,7 @@ describe("cards", () => {
 
   it("start a new deck when it is empty", () => {
     const g = game({ deck: [] });
-    takeCard(g, dice(3));
+    takeCard(g, dice(3), rules);
     expect(g.deck).toHaveLength(CARDS - 1);
     expect(new Set(g.deck).size).toBe(CARDS - 1);
   });
@@ -263,28 +267,34 @@ describe("towers", () => {
   });
 
   it("have a present with something in it", () => {
-    const found = new Set<string>();
-    for (let seed = 1; seed < 60; seed++) {
-      const g = game({ stops: 0 });
-      const { name, rain } = openPresent(g, dice(seed * 7919));
-      found.add(name);
-      // Whatever it is, you are never worse off.
-      expect(rain.length + g.rack.length - 3 + g.stops).toBeGreaterThan(0);
-    }
-    expect(found.size).toBe(PRESENTS.length);
+    const found = (flaps: boolean) => {
+      const names = new Set<string>();
+      for (let seed = 1; seed < 60; seed++) {
+        const g = game({ stops: 0 });
+        const { name, rain } = openPresent(g, dice(seed * 7919), { flaps });
+        names.add(name);
+        // Whatever it is, you are never worse off.
+        expect(rain.length + g.rack.length - 3 + g.stops + g.flaps).toBeGreaterThan(0);
+      }
+      return names;
+    };
+    expect(found(true).size).toBe(PRESENTS.length);
+    // No flaps on a machine that has none.
+    expect(found(false).size).toBe(PRESENTS.length - 1);
+    expect(found(false)).not.toContain("The side flaps");
   });
 
   it("make a new game begin close to one, or not", () => {
-    expect(newGame(dice(1), { start: 1 }, "near").game.toTower).toBe(TOWER.cards - 1);
+    expect(newGame(dice(1), towers, "near").game.toTower).toBe(TOWER.cards - 1);
     for (const begin of ["tower", "empty"] as const) {
-      expect(newGame(dice(1), { start: 1 }, begin).game.toTower).toBe(0);
+      expect(newGame(dice(1), towers, begin).game.toTower).toBe(0);
     }
   });
 });
 
 it("starts with chips, a table and a jackpot that is not empty", () => {
   for (const start of [1, 3]) {
-    const { game: g, table } = newGame(dice(7), { start });
+    const { game: g, table } = newGame(dice(7), { ...rules, start });
     expect(g.rack).toHaveLength(40);
     expect(worth(g.pot)).toBe(25);
     expect(table.cards).toHaveLength(start);
