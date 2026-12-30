@@ -1,22 +1,22 @@
-/* What only the roulette table has. The picture itself is as that of the card tables: see `cardtable.css`. */
-.cod-roulette .cod-table {
+/* A table with a cloth to put chips on: roulette and two dice. The picture itself is as that of the card tables: see `cardtable.css`. */
+.cod-bettable .cod-table {
   /* As wide as the panel is, the whole cloth fits in this, with the last numbers above it. */
   height: auto;
   aspect-ratio: 366 / 282;
   /* The field under a finger stands above it, also at the top. */
   overflow: visible;
 }
-.cod-roulette .cod-table-view {
+.cod-bettable .cod-table-view {
   overflow: hidden;
   border-radius: inherit;
 }
-.cod-roulette [data-sign="red"] {
+.cod-bettable [data-sign="red"] {
   --pocket: #c5322b;
 }
-.cod-roulette [data-sign="black"] {
+.cod-bettable [data-sign="black"] {
   --pocket: #1b1724;
 }
-.cod-roulette [data-sign="green"] {
+.cod-bettable [data-sign="green"] {
   --pocket: #1f8a55;
 }
 /* What came out before, on the edge of the table. While the ball rolls the wheel is there. */
@@ -31,7 +31,7 @@
   pointer-events: none;
   transition: opacity 0.3s;
 }
-.cod-roulette:not([data-stage="table"], [data-stage="pays"]) .cod-table-sign {
+.cod-bettable:not([data-stage="table"], [data-stage="pays"]) .cod-table-sign {
   opacity: 0;
 }
 .cod-table-sign li {
@@ -174,22 +174,22 @@
 }
 
 /* --- Your chips and what you do with them, in one row: so the table can be big --- */
-.cod-roulette-bar {
+.cod-bettable-bar {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr);
   gap: 8px;
   align-items: center;
 }
-.cod-roulette-bar fieldset {
+.cod-bettable-bar fieldset {
   display: flex;
   gap: 5px;
 }
-.cod-designer .cod-play .cod-casino .cod-roulette-bar button {
+.cod-designer .cod-play .cod-casino .cod-bettable-bar button {
   min-height: 56px;
   padding: 0 7px;
   font-size: 14px;
 }
-.cod-designer .cod-play .cod-casino .cod-roulette-bar fieldset button {
+.cod-designer .cod-play .cod-casino .cod-bettable-bar fieldset button {
   position: relative;
   width: 46px;
   min-height: 46px;
@@ -208,15 +208,15 @@
     1px -1px 0 #17101f,
     -1px -1px 0 #17101f;
 }
-.cod-designer .cod-play .cod-casino .cod-roulette-bar fieldset button[aria-pressed="true"] {
+.cod-designer .cod-play .cod-casino .cod-bettable-bar fieldset button[aria-pressed="true"] {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
-.cod-designer .cod-play .cod-casino .cod-roulette-bar fieldset button[data-poor] {
+.cod-designer .cod-play .cod-casino .cod-bettable-bar fieldset button[data-poor] {
   opacity: 0.45;
 }
 /* Which key it is, at the edge of the chip. */
-.cod-roulette-bar fieldset kbd {
+.cod-bettable-bar fieldset kbd {
   position: absolute;
   right: -5px;
   bottom: -7px;
@@ -230,7 +230,7 @@
   line-height: 15px;
   text-shadow: none;
 }
-.cod-designer .cod-play .cod-casino .cod-roulette-bar .cod-casino-go {
+.cod-designer .cod-play .cod-casino .cod-bettable-bar .cod-casino-go {
   display: grid;
   place-content: center;
   min-height: 56px;
@@ -238,22 +238,22 @@
   font-size: 20px;
   line-height: 1.1;
 }
-.cod-roulette-bar .cod-casino-go small {
+.cod-bettable-bar .cod-casino-go small {
   font-size: 14px;
   font-weight: 800;
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
-.cod-roulette-bar .cod-casino-go:has(kbd) {
+.cod-bettable-bar .cod-casino-go:has(kbd) {
   grid-auto-flow: column;
   align-items: center;
 }
 /* Here it hears more than whole seconds. */
-.cod-roulette > .cod-casino-clock {
+.cod-bettable > .cod-casino-clock {
   transition: none;
 }
-.cod-roulette > .cod-casino-says,
-.cod-roulette > .cod-casino-says[data-won] {
+.cod-bettable > .cod-casino-says,
+.cod-bettable > .cod-casino-says[data-won] {
   overflow: hidden;
   font-size: 17px;
   text-overflow: ellipsis;
@@ -261,16 +261,16 @@
 }
 /* Beside the city there is room for a bigger table. */
 @media (min-width: 1100px) and (min-height: 640px) {
-  .cod-play:has(.cod-roulette) {
+  .cod-play:has(.cod-bettable) {
     --beside: 500px;
   }
-  .cod-designer .cod-play .cod-casino .cod-roulette-bar {
+  .cod-designer .cod-play .cod-casino .cod-bettable-bar {
     gap: 10px;
   }
-  .cod-roulette-bar fieldset {
+  .cod-bettable-bar fieldset {
     gap: 9px;
   }
-  .cod-designer .cod-play .cod-casino .cod-roulette-bar fieldset button {
+  .cod-designer .cod-play .cod-casino .cod-bettable-bar fieldset button {
     width: 52px;
     min-height: 52px;
   }
@@ -285,53 +285,53 @@
 }
 /* A phone on its side: what you do stands beside the table, or that would be too small. */
 @media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
-  .cod-play:has(.cod-roulette) {
+  .cod-play:has(.cod-bettable) {
     --beside: calc(min(478px, 57vw) + env(safe-area-inset-right));
   }
-  .cod-play .cod-casino:has(.cod-roulette) > header,
-  .cod-roulette .cod-table-sign {
+  .cod-play .cod-casino:has(.cod-bettable) > header,
+  .cod-bettable .cod-table-sign {
     display: none;
   }
-  .cod-designer .cod-casino:has(.cod-roulette) {
+  .cod-designer .cod-casino:has(.cod-bettable) {
     gap: 6px;
     padding-block: 6px;
   }
-  .cod-roulette {
+  .cod-bettable {
     grid-template-rows: auto auto;
     grid-template-columns: minmax(0, 1fr) 102px;
     gap: 5px 10px;
   }
-  .cod-roulette .cod-table {
+  .cod-bettable .cod-table {
     grid-row: 1;
     grid-column: 1;
     height: auto;
     max-height: calc(100vh - 88px);
     aspect-ratio: 366 / 252;
   }
-  .cod-roulette > .cod-casino-says,
-  .cod-roulette > .cod-casino-says[data-won] {
+  .cod-bettable > .cod-casino-says,
+  .cod-bettable > .cod-casino-says[data-won] {
     grid-row: 2;
     grid-column: 1 / -1;
   }
-  .cod-roulette > .cod-casino-clock {
+  .cod-bettable > .cod-casino-clock {
     grid-row: 2;
     grid-column: 1 / -1;
     align-self: end;
     height: 3px;
   }
-  .cod-roulette-bar {
+  .cod-bettable-bar {
     grid-row: 1;
     grid-column: 2;
     grid-template-columns: 1fr;
     align-content: center;
   }
-  .cod-roulette-bar fieldset {
+  .cod-bettable-bar fieldset {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     justify-items: center;
   }
-  .cod-designer .cod-play .cod-casino .cod-cardgame .cod-roulette-bar fieldset button {
+  .cod-designer .cod-play .cod-casino .cod-cardgame .cod-bettable-bar fieldset button {
     width: 46px;
     min-height: 46px;
     padding: 0;

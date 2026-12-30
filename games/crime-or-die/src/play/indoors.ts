@@ -979,6 +979,10 @@ export abstract class Indoors {
     this.town.bets(this.self, what, much);
     return true;
   }
+  /** The two dice, out of their hand: throw `n` of this table. */
+  throwDice(n: number, hand: readonly number[]) {
+    if (this.seat) this.town.throwsDice(this.self, n, hand);
+  }
   /** On their feet again, beside the stool. */
   getUpFromTable(): boolean {
     const { seat, hero } = this;

@@ -2,14 +2,12 @@
  * What is printed on the cloth, for each way to play: where every field is, in centimetres, and where chips lie on it.
  * The middle of the table is at 0, 0, and z comes to you. Pure.
  */
+import type { Box, Spot } from "@games/tumble/table";
 import { BOXES, FIELDS, FIRST, ONCE, SEVEN } from "./odds";
 
-export interface Box {
-  x0: number;
-  x1: number;
-  z0: number;
-  z1: number;
-}
+export { CHIP } from "@games/tumble/table";
+export type { Box, Spot };
+
 const box = (x0: number, z0: number, wide: number, deep: number): Box => ({
   ...{ x0, x1: x0 + wide, z0, z1: z0 + deep },
 });
@@ -51,17 +49,9 @@ export const ringAt = (turn: number, turns: number): { x: number; z: number } =>
   z: 5.6,
 });
 
-/** A chip on the cloth is flat, so the dice roll over it. Yours is big, with what it is worth on it. */
-export const CHIP = { radius: 1, thick: 0.16 } as const;
+/** How big a chip is. Yours is big, with what it is worth on it. */
 export const [MINE, THEIRS] = [1.32, 0.6] as const;
 
-export interface Spot {
-  x: number;
-  /** Chips that lie over each other are a bit higher every time. */
-  y: number;
-  z: number;
-  size: number;
-}
 /** Where your chip lies on a bet, and the chip of the nth other one of so many. What is printed stays free. */
 export function betSpot(field: number, own: boolean, nth = 0, many = 1): Spot {
   const { x0, x1, z0, z1 } = BETS[field] as Box;

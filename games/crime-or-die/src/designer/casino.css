@@ -483,20 +483,6 @@
   fill: #fdf8ec;
   stroke: #17101f;
 }
-/* With and against the thrower, and below them what counts for one throw. */
-[data-board="craps"] .cod-betspots {
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
-}
-[data-board="craps"] .cod-betspot {
-  min-height: 64px;
-}
-[data-board="craps"] .cod-betspot:last-child {
-  grid-column: 1 / -1;
-}
-[data-board="craps"] .cod-betspot small {
-  white-space: normal;
-}
 /* While the result comes, it lies over all there is to bet with. That stays where it is below it, so nothing jumps. */
 .cod-bets {
   position: relative;
@@ -970,7 +956,7 @@
   .cod-designer .cod-play .cod-casino .cod-chips fieldset button {
     font-size: 14px;
   }
-  .cod-bets:is([data-board="baccarat"], [data-board="craps"]) .cod-betspots {
+  .cod-bets[data-board="baccarat"] .cod-betspots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .cod-stage {

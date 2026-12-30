@@ -1,7 +1,8 @@
 /** The cloth, the chips on it, and the words: nothing overlaps, jumps, or stays behind, and nothing reads wrong. */
 import { createRandom } from "@games/game";
+import { createChips } from "@games/tumble/table";
 import { describe, expect, it } from "vitest";
-import { betChips, createChips, onChips } from "./chips";
+import { betChips, onChips } from "./chips";
 import {
   BETS,
   type Box,

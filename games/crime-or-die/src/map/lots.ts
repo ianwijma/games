@@ -30,7 +30,16 @@ import {
   spanAt,
   tightBox,
 } from "./poly";
-import { AIRPORT, numberOf, PARKS, type Settings, SUBURBS, ZONES, type ZoneName } from "./settings";
+import {
+  AIRPORT,
+  numberOf,
+  PARKS,
+  type Settings,
+  SUBURBS,
+  ULTRA,
+  ZONES,
+  type ZoneName,
+} from "./settings";
 import { dressRoof, dressShops, type House } from "./shops";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
@@ -203,7 +212,8 @@ export function buildLots(
   pavement: number,
 ): Built {
   const rng = new Rng(seed, 40, plan.index);
-  const rules = ZONES.map((_, z) => (z === PARKS || z === AIRPORT ? null : rulesFor(settings, z)));
+  const apart = [PARKS, AIRPORT, ULTRA];
+  const rules = ZONES.map((_, z) => (apart.includes(z) ? null : rulesFor(settings, z)));
   const alley = numberOf(settings, "alley-width");
   const skyline = numberOf(settings, "skyline") / 100;
   const tall = plan.index === 0 ? 1 : numberOf(settings, "small-island-height") / 100;
