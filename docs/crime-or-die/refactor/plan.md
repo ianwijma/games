@@ -867,6 +867,7 @@ A list for things of one kind, so two agents can add two of them.
 
 #### F1a · Casino games as a list: the rules
 
+- First a scene for the casino games that have none: roulette, baccarat and the money wheel, each up to a bet and its view. The scenes of L3d play three kinds of game, and nine games are not covered.
 - A game is named by hand in seven places today.
 - `GameDef` and `GAMES`: seats, maker, winnings, cheating. The view type follows from the list.
 
