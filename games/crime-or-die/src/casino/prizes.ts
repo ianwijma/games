@@ -3,7 +3,7 @@
  * a child should not win. What is in a machine follows from the arcade it stands in. See docs/crime-or-die/arcade.md. Pure.
  */
 import type { Rng } from "../map/index";
-import type { Find } from "../play/supplies";
+import type { Find } from "../shops/finds";
 
 export interface Prize {
   id: string;

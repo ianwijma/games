@@ -68,7 +68,7 @@ import {
   type Sight,
   Town,
 } from "../play/town";
-import { noOwn, type OwnSteps, showsFrom, UPS, type UpId } from "../play/upgrades";
+import { noOwn, type OwnSteps, showsFrom, UPS } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
@@ -76,6 +76,7 @@ import { type Caller, HASTES } from "../shops/comings";
 import { type Company, isHall, shopId } from "../shops/company";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
+import type { UpId } from "../shops/upids";
 import { gripOf, weatherAt } from "../sky/weather";
 import { withWind } from "../sky/wind";
 import { CRAFT } from "../traffic/ferries";

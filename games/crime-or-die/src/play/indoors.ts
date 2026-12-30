@@ -26,6 +26,7 @@ import {
   isAtPig,
   UPGRADES_TILL,
 } from "../shops/den";
+import type { Find } from "../shops/finds";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { type Lock, lootKey } from "../shops/hotel";
 import { Inside, type Opened } from "../shops/inside";
@@ -38,6 +39,7 @@ import { withUse } from "../shops/odds";
 import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
 import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
@@ -58,10 +60,10 @@ import type { Nearby } from "./nearby";
 import { Samples } from "./samples";
 import { boxAhead, entryOf, type Muzzle } from "./shots";
 import type { Whereabouts } from "./signpost";
-import { type Find, isWeapon } from "./supplies";
+import { isWeapon } from "./supplies";
 import { carOf, type Guest, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
-import { holdsOf, isShared, noOwn, type OwnSteps, type UpId, upgradesFor } from "./upgrades";
+import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
 
 /** From how far a shop is furnished, and how many stay so. */

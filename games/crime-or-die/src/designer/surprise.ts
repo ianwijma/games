@@ -1,14 +1,8 @@
 /** Random settings, for "Surprise me" and "New seed". */
+import { seedFrom } from "../level/seeds";
 import { MAP_SETTINGS, type Settings } from "../map/index";
 
-const WORDS =
-  "dusk neon brick harbour copper velvet static thunder paper cobalt cherry gravel lantern magnet pepper rocket saddle tunnel".split(
-    " ",
-  );
-
-export function newSeed(random = Math.random): string {
-  return `${WORDS[Math.floor(random() * WORDS.length)]}-${Math.floor(random() * 9000) + 1000}`;
-}
+export const newSeed = (random = Math.random): string => seedFrom(random);
 
 /** Everything that is not locked, somewhere on its slider. Most stay near their normal value. */
 export function surprise(now: Settings, locks: Set<string>, random = Math.random): Settings {

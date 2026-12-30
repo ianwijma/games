@@ -2,7 +2,7 @@
 import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown } from "../designer/clock";
-import type { DayNow } from "../designer/top";
+import type { DayNow } from "../play/daynow";
 import { newsOf } from "../play/hitlist";
 import { labelOf } from "../play/wanted";
 import { blowText, windText } from "../sky/wind";

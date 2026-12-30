@@ -71,11 +71,8 @@ These imports go the wrong way today. Do not add to them, and do not copy them:
 | Wrong way                                                                         | Goes away in            |
 | --------------------------------------------------------------------------------- | ----------------------- |
 | `room/city.ts` (the host) takes `Rides` from `draw`                               | Stage 2                 |
-| `shops` takes from `play`: `uses`, and `kind` a type                              | Stage 2                 |
-| `shops` takes people, tempers and fences from `traffic`: eight files              | Stage 2                 |
-| `room/config.ts` and `room/cities.ts` take `shelf` and `surprise` from `designer` | Stage 2                 |
-| `sound/ears.ts` takes the type `DayNow` from `designer/top.tsx`                   | Stage 2                 |
-| `casino/prizes.ts` takes the type `Find` from `play/supplies.ts`                  | Not in the plan by name |
+| `shops` takes from `play`: `uses`                                                 | Stage 2                 |
+| `shops` takes people, tempers and fences from `traffic`: nine files               | Stage 2                 |
 | `designer/worker.ts` takes `keepCity` from `room/levels.ts`                       | Not in the plan by name |
 
 There is a circle too: files that take **values** from each other, inside one folder. It has 31 files in `play`, round

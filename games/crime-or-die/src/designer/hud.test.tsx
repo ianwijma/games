@@ -18,6 +18,7 @@ import { vehicleOf } from "../drive/vehicles";
 import { defaults, makeCity } from "../map/index";
 import { pinsIn } from "../map/testpins";
 import { ARMS, numberOfArm } from "../play/arms";
+import type { DayNow } from "../play/daynow";
 import { Coach } from "../play/hints";
 import { USUAL } from "../play/keys";
 import { ALL_OUT, ARMY, noLaw } from "../play/law";
@@ -28,7 +29,6 @@ import type { World } from "../play/world";
 import { shopKind } from "../shops/kinds";
 import { Play } from "./play";
 import { outline, partsOf } from "./testscreen";
-import type { DayNow } from "./top";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 // Not `new URL` as elsewhere: for a test with a page Vite makes that an address on a server.
