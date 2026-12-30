@@ -125,6 +125,11 @@ const RAIL: Tones = {
   ],
   tick: [0.22, 0.004, 0.7],
 };
+/** What it sounds like when it did not go your way. */
+export const LOST: Tune = [
+  [311, 0],
+  [233, 0.16],
+];
 /** The first, second and third die that comes to light. Always the same tones, whatever it shows. */
 const SEEN = [523, 659, 784] as const;
 const SHARP = 2;
@@ -416,7 +421,8 @@ export function createDomePlay<V extends DomeView>(
       // What comes now goes past the queue: your thumb waits for it, and holds up everything else.
       const same = now?.n === view.n && now.opened.length === view.opened.length;
       if (same && view.next) show.light(view.next);
-      if (now === null || calmly()) goes();
+      // Right away when nothing moves, or the screen thinks for one picture that something does.
+      goes();
       tell();
     },
     resize(width, height, next) {

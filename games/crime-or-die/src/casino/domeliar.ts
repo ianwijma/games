@@ -7,7 +7,6 @@
  * from the poker table. Pure.
  */
 import { FLOOR, liarBelieves, liarSays, sumOf, TOP } from "@games/tumble/sicbo";
-import type { Rng } from "../map/index";
 import {
   BELIEVE,
   BETS,
@@ -25,7 +24,6 @@ import {
   type Sitter,
   sitter,
 } from "./dome";
-import type { House } from "./house";
 import { liarOf, nextGuest } from "./pokerguests";
 import type { Own } from "./table";
 
@@ -35,8 +33,8 @@ export const HEARTS = 2;
 const TABLE = 3;
 const STOOLS = 4;
 /** Seconds that a crook takes to shake or to open it, at least and at most so much more. To look, and to think. */
-const TAKES = [0.6, 0.5] as const;
-const [LOOKS, THINKS] = [0.8, 2.1] as const;
+const TAKES = [0.35, 0.4] as const;
+const [LOOKS, THINKS] = [0.3, 1.6] as const;
 /** Seconds to say something, with friends. */
 const SAYS = 20;
 /** After so many times that the clock ran out for somebody, nobody waits for them any more. */
@@ -72,8 +70,7 @@ export interface LiarView extends DomeBase {
 }
 
 /** "At least so many", and which of the three dice they show: 0, 1 or 2. */
-export const sayOf = (many: number, shows: number): number =>
-  SAY + (many - FLOOR - 1) * 3 + shows;
+export const sayOf = (many: number, shows: number): number => SAY + (many - FLOOR - 1) * 3 + shows;
 
 export class Liar extends DomeTable<Gambler> {
   protected phase: DomePhase = "bet";
@@ -85,11 +82,6 @@ export class Liar extends DomeTable<Gambler> {
   private said: LiarView["said"] = null;
   private verdict: LiarView["verdict"] = null;
   private winner: number | null = null;
-  constructor(house: House, rng: Rng) {
-    super(house, rng);
-    // How often something came says nothing here.
-    this.before.length = 0;
-  }
   protected joins(): Gambler {
     return { ...sitter(), put: 0, missed: 0 };
   }

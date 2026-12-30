@@ -45,8 +45,6 @@ const [LONG, BRIEF] = [2.6, 1.2] as const;
 const ALONE = 1.5;
 /** So many times the biggest bet is the most that a bet can bring: more is not in the safe. */
 const PAYS_MOST = 10;
-/** So many results stay on the sign. */
-const SIGN = 10;
 export const capOf = ({ most, chips }: Pick<House, "most" | "chips">): number =>
   // The smallest chip fits everywhere, also on the total that comes once in 216 times.
   Math.max(most * PAYS_MOST, (chips[0] ?? 1) * 216);
@@ -79,8 +77,6 @@ export interface DomeBase extends View {
   /** The most that somebody can put in, and the most that it can bring. */
   most: number;
   cap: number;
-  /** The totals, the newest first. */
-  before: number[];
   /** How often they got money here, the last time how much, and what they had put in for it. 0 as soon as they bet again. */
   round: number;
   won: number;
@@ -116,7 +112,6 @@ export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
   protected holds = false;
   /** Who lifted it last with their own hand, or -1. */
   private lifter = -1;
-  protected readonly before: number[] = [];
   private left = 0;
   private of = 0;
   blind = false;
@@ -125,10 +120,7 @@ export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
   constructor(
     protected readonly house: House,
     protected readonly rng: Rng,
-  ) {
-    // A sign that is empty says that nobody ever played here.
-    for (let k = 0; k < SIGN; k++) this.before.push(this.die() + this.die() + this.die());
-  }
+  ) {}
 
   // --- For every way to play ---
 
@@ -235,10 +227,6 @@ export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
     this.phase = "told";
     this.opened.push(...came);
     const all = this.hidden.length === 0;
-    if (all) {
-      this.before.unshift(sum(this.eyes));
-      this.before.length = SIGN;
-    }
     this.clock(all ? (this.slow ? LONG : ALONE) : this.slow ? BRIEF : 0);
     this.hasLifted(came);
   }
@@ -347,7 +335,7 @@ export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
       ...{ stays: this.stays, mine: null, seat },
       next: shown === "open" && holds && opener === seat ? this.hidden.slice(0, opens) : null,
       ...{ left: this.hurries ? Math.max(0, this.left) : null, of: this.of },
-      ...{ chips: house.chips, most: house.most, cap: capOf(house), before: [...this.before] },
+      ...{ chips: house.chips, most: house.most, cap: capOf(house) },
       ...{ round: own.paid, won: own.won, bet: own.bet, gain: own.gain },
     };
   }

@@ -8,6 +8,7 @@ export {
   type DomePlayOptions,
   type DomeView,
   domeRing,
+  LOST,
 } from "./play";
 export { OPEN, planOf, RIM, sees, turnedAt } from "./reveal";
 export { type Body, createShaker, INSIDE, type Rattle, tangled } from "./shaker";

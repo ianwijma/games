@@ -88,8 +88,10 @@ export class Streak extends DomeTable<Runner> {
       ...{ ...sitter(), laid: [], pot: 0, put: 0, guess: null, waits: false, run: 0, last: 0 },
     };
   }
+  /** What came the last time. Whoever sits down first finds one as well. */
+  private last = this.die() + this.die() + this.die();
   /** What it has to be higher or lower than. While a new one comes to light that is the one before it. */
-  private than = this.before[0] ?? 10;
+  private than = this.last;
   private get all(): Runner[] {
     return [...this.players.values()];
   }
@@ -105,7 +107,7 @@ export class Streak extends DomeTable<Runner> {
   }
   private asksToBet() {
     for (const p of this.players.values()) Object.assign(p, { ready: false, guess: null });
-    this.than = this.before[0] ?? 10;
+    this.than = this.last;
     this.phase = "bet";
     this.clock(BETS);
   }
@@ -143,6 +145,7 @@ export class Streak extends DomeTable<Runner> {
   protected hasLifted() {
     if (this.opened.length < 3) return;
     const total = sum(this.opened);
+    this.last = total;
     for (const [seat, p] of this.players) {
       const { guess, put } = p;
       if (p.pot === 0 || !guess) continue;

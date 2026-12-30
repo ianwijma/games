@@ -375,8 +375,8 @@ describe("streak", () => {
   /** On, with these under the dome. The last one was `than`. */
   function goes(many: number, than: number, dice: number[], chip = 50) {
     const t = sits("streak", many);
-    const inside = t.game as unknown as { than: number; before: number[] };
-    inside.than = inside.before[0] = than;
+    const inside = t.game as unknown as { than: number; last: number };
+    inside.than = inside.last = than;
     for (let s = 0; s < many; s++) t.ask(s, FIELD, chip);
     for (let s = 0; s < many; s++) t.ask(s, GO);
     t.step(0.1);
@@ -554,7 +554,8 @@ describe("liar", () => {
   /** Somebody says the truth, as far as that goes, and believes what can be. */
   function plays(t: Table, seat: number, rng: Rng) {
     const v = t.view(seat) as unknown as LiarView;
-    if (v.phase === "shake" && v.turn === seat) t.now(seat, v.out !== null && rng.int(2) ? KEEP : SHAKE);
+    if (v.phase === "shake" && v.turn === seat)
+      t.now(seat, v.out !== null && rng.int(2) ? KEEP : SHAKE);
     else if (v.phase === "look" && v.turn === seat && v.mine) {
       const many = Math.min(18, Math.max(v.bar + 1, sum(v.mine)));
       t.now(seat, sayOf(many, rng.int(3)));

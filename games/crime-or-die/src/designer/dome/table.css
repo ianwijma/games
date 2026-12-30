@@ -1,0 +1,429 @@
+/* What only the tables with a dome have. The picture and the buttons are as at roulette and two dice: see their `table.css`. */
+.cod-dome .cod-table {
+  /* The dome goes up in it, and nothing stands above a finger here. */
+  overflow: hidden;
+}
+.cod-dome .cod-dice-hand {
+  z-index: 1;
+}
+
+/* --- A number in a corner --- */
+.cod-play .cod-casino .cod-dome-plate {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  min-width: 58px;
+  padding: 4px 8px 5px;
+  border: 3px solid #fff6e2;
+  border-radius: 10px;
+  color: #fff;
+  background: #2b2140;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  pointer-events: none;
+}
+.cod-play .cod-casino .cod-dome-plate[data-side="right"] {
+  right: 8px;
+  left: auto;
+}
+.cod-play .cod-casino .cod-dome-plate b {
+  font-size: 26px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  animation: cod-party 0.3s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.cod-play .cod-casino .cod-dome-plate[data-mood="good"] {
+  background: #1f7a45;
+}
+.cod-play .cod-casino .cod-dome-plate[data-mood="bad"] {
+  background: #a92b2b;
+}
+/* What is on it, below the dome. */
+.cod-play .cod-casino .cod-dome-pot {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  display: grid;
+  justify-items: end;
+  color: #ffe08a;
+  font-size: 22px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  text-shadow:
+    2px 0 0 #17101f,
+    -2px 0 0 #17101f,
+    0 2px 0 #17101f,
+    0 -2px 0 #17101f;
+  pointer-events: none;
+}
+.cod-dome-pot span {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+/* Friends, in the other corner. */
+.cod-play .cod-casino .cod-dome-others {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  z-index: 1;
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  max-width: 62%;
+  pointer-events: none;
+}
+.cod-dome-others li {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 1px 7px;
+  border-left: 4px solid var(--own, #c4b8d4);
+  border-radius: 4px;
+  color: #fff;
+  background: rgb(23 16 31 / 0.78);
+  font-size: 13px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- The cloth of open up: the two halves beside the dome, and the rest below it --- */
+.cod-dome-low {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+.cod-dome-halves button:first-child {
+  left: 5px;
+}
+.cod-dome-halves button:last-child {
+  right: 5px;
+}
+.cod-designer .cod-play .cod-casino .cod-dome-cloth button {
+  position: relative;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  height: var(--row, 40px);
+  min-height: 0;
+  padding: 0;
+  border: 2px solid #fff6e2;
+  border-radius: 4px;
+  color: #fff6e2;
+  background: rgb(17 66 48 / 0.72);
+  font-size: 15px;
+  line-height: 1.05;
+  opacity: 1;
+}
+.cod-designer .cod-play .cod-casino .cod-dome-halves button {
+  position: absolute;
+  top: 5px;
+  z-index: 2;
+  width: 25%;
+  height: calc(100% - var(--row, 40px) * 3 - 17px);
+}
+.cod-play .cod-casino .cod-dome-cloth button b {
+  color: #ffd34d;
+  font-size: 18px;
+  font-weight: 900;
+}
+.cod-play .cod-casino .cod-dome-halves button b {
+  font-size: 24px;
+}
+.cod-play .cod-casino .cod-dome-cloth button span {
+  font-size: 13px;
+  font-weight: 700;
+}
+.cod-play .cod-casino .cod-dome-cloth button small {
+  color: #fff6e2;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cod-play .cod-casino .cod-dome-halves button small {
+  margin-top: 3px;
+  font-size: 17px;
+}
+.cod-dome-cloth button[data-same] {
+  grid-column: span 2;
+}
+/* It cannot come any more. */
+.cod-designer .cod-play .cod-casino .cod-dome-cloth button[data-gone] {
+  border-color: rgb(255 246 226 / 0.25);
+  background: rgb(17 66 48 / 0.35);
+}
+.cod-dome-cloth button[data-gone] > * {
+  opacity: 0.35;
+}
+.cod-designer .cod-play .cod-casino .cod-dome-cloth button[data-own] {
+  border-color: #ffd34d;
+  background: #2f8a5a;
+}
+/* Your money, as a chip. */
+.cod-play .cod-casino .cod-dome-cloth button em {
+  display: grid;
+  place-items: center;
+  min-width: 30px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  color: #17101f;
+  background: #ffd34d;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.cod-play .cod-casino .cod-dome-halves button em {
+  height: 24px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 18px;
+}
+/* Whose chip that is, with the first letter of their name on it. */
+.cod-dome-cloth button i {
+  position: absolute;
+  top: -3px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #17101f;
+  border-radius: 50%;
+  color: #17101f;
+  background: var(--own, #c4b8d4);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+.cod-dome-cloth button i + i {
+  right: 12px;
+}
+.cod-dome-cloth button i + i + i {
+  right: 26px;
+}
+.cod-dome-face {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+/* --- Who plays at liar --- */
+.cod-play .cod-casino .cod-dome-top {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  pointer-events: none;
+}
+.cod-dome-top li {
+  position: relative;
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  justify-items: center;
+  min-width: 0;
+  padding: 3px 4px 4px;
+  border: 2px solid #5d5a78;
+  border-bottom-color: var(--own);
+  border-radius: 7px;
+  color: #fff;
+  background: #221a31;
+}
+.cod-dome-top li[data-acts] {
+  border-color: #ffe08a;
+  background: #4a3668;
+}
+.cod-dome-top li[data-out] {
+  opacity: 0.5;
+}
+.cod-dome-top li[data-won] {
+  border-color: #ffd34d;
+  background: #7a5a12;
+}
+.cod-play .cod-casino .cod-dome-top b {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cod-dome-top span {
+  display: flex;
+  gap: 3px;
+}
+.cod-dome-top svg {
+  width: 14px;
+  height: 12px;
+  fill: #4b4360;
+}
+.cod-dome-top svg[data-on] {
+  fill: #ff5a5f;
+}
+.cod-dome-top ~ .cod-dome-plate {
+  margin-top: 46px;
+}
+/* What you can say: true ones are green, and the rest is a lie. */
+.cod-casino .cod-dome-says {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cod-designer .cod-play .cod-casino .cod-dome-says button {
+  min-height: 44px;
+  padding: 0;
+  border-color: #ff9c8b;
+  color: #ffe3dc;
+  background: #6b2330;
+  font-size: 18px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.cod-designer .cod-play .cod-casino .cod-dome-says button[data-true] {
+  border-color: #8fe388;
+  color: #fff;
+  background: #245a37;
+}
+
+/* --- The buttons below it --- */
+.cod-dome .cod-bettable-bar:not(:has(> fieldset)) {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-template-columns: none;
+}
+.cod-designer
+  .cod-play
+  .cod-casino
+  .cod-dome
+  .cod-bettable-bar
+  :is(.cod-dome-guess, .cod-dome-move) {
+  position: relative;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  padding: 0 4px;
+  border-color: #8f87a8;
+  color: #fff;
+  background: #4a3668;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.cod-designer .cod-play .cod-casino .cod-dome .cod-dome-guess[aria-pressed="true"] {
+  border-color: #8fe388;
+  color: #fff;
+  background: #245a37;
+  opacity: 1;
+}
+.cod-dome-guess small {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.cod-dome-guess span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.cod-dome-guess kbd {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  margin: 0;
+}
+.cod-dome .cod-bettable-bar:has(> .cod-dome-shows) {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The chips and only one button. */
+.cod-dome .cod-bettable-bar:has(> fieldset + .cod-casino-go) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.cod-play .cod-casino .cod-bettable-bar .cod-dome-shows {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  color: #c4b8d4;
+  font-size: 15px;
+  font-weight: 700;
+}
+.cod-designer .cod-play .cod-casino .cod-bettable-bar .cod-dome-shows button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 3px solid #5d5a78;
+  border-radius: 10px;
+  background: #352a4a;
+}
+.cod-dome-shows .cod-dome-face {
+  width: 40px;
+  height: 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-play .cod-casino .cod-dome-plate b {
+    animation: none;
+  }
+}
+/* A phone on its side: the buttons stand below each other beside the table, and the big one is always in the same place. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  .cod-dome .cod-bettable-bar.cod-bettable-bar.cod-bettable-bar {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+  }
+  .cod-designer
+    .cod-play
+    .cod-casino
+    .cod-dome
+    .cod-bettable-bar
+    :is(.cod-dome-guess, .cod-casino-go) {
+    font-size: 15px;
+    letter-spacing: -0.02em;
+  }
+  .cod-dome .cod-dome-guess .cod-dome-face {
+    width: 18px;
+    height: 18px;
+  }
+  .cod-dome > .cod-casino-says {
+    line-height: 1.5;
+  }
+  .cod-designer .cod-play .cod-casino .cod-dome .cod-bettable-bar small {
+    font-size: 13px;
+    white-space: normal;
+  }
+  .cod-play .cod-casino .cod-bettable-bar .cod-dome-shows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    justify-items: center;
+  }
+  .cod-designer .cod-play .cod-casino .cod-bettable-bar .cod-dome-shows button {
+    width: 48px;
+    min-height: 48px;
+  }
+  .cod-dome-shows .cod-dome-face {
+    width: 34px;
+    height: 34px;
+  }
+}

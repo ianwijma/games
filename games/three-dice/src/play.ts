@@ -8,6 +8,7 @@ import {
   type DomeHud,
   type DomePlay,
   domeRing,
+  LOST,
 } from "@games/tumble/dome";
 import type { View } from "./game";
 import { CLOSE, DOME_LOOK, FRONT, LOOK, SCENERY, WHOLE } from "./look";
@@ -23,10 +24,6 @@ export interface Play extends Omit<DomePlay<View>, "redraw"> {
 
 /** So high are the big number and its words, in CSS pixels. */
 const NUMBER = 66;
-const LOST: Tune = [
-  [311, 0],
-  [233, 0.16],
-];
 
 /** What it did for you, once all three are open. */
 function tuneOf(view: View, was: View, own: number): Tune | null {
