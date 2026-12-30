@@ -39,7 +39,11 @@ export const DAY: Scene = {
     on.me(0).town.smash(lamp, 4, 0);
     on.me(0).hurt(30, "fall");
     const { supplies } = on.town;
-    const find = first("box to pick up", supplies.all, (d) => d.from !== "" && d.what !== "bullets");
+    const find = first(
+      "box to pick up",
+      supplies.all,
+      (d) => d.from !== "" && d.what !== "bullets",
+    );
     on.run(0.2);
     on.put(0, find.x, find.y);
     on.until("something that they picked up", 1, () => supplies.away().length === 1);
@@ -65,8 +69,11 @@ export const DAY: Scene = {
     on.sure("with their cash", money >= 90 && on.guest(0).money === money);
     on.sure("with what is in the bank", round.run.wallet === run.quota);
     on.sure("in the same car", on.guest(0).hero.car?.id === own.id);
-    on.sure("the lorry has its trailer", on.town.loose.some((c) => c.trailer?.kind === "box"));
-    on.sure("the bag lies there",on.town.supplies.bags.length === 1);
+    on.sure(
+      "the lorry has its trailer",
+      on.town.loose.some((c) => c.trailer?.kind === "box"),
+    );
+    on.sure("the bag lies there", on.town.supplies.bags.length === 1);
     on.sure("the lamp is broken", on.town.stands.taken.has(lamp.key));
     // They have enough, and do not want to wait for the evening.
     for (const n of [0, 1]) round.asks(n, { type: "ready", on: true });
@@ -92,7 +99,11 @@ export const NIGHT: Scene = {
     round.goes(0, 5, 4);
     round.goes(1, 32.8, 11.6);
     on.run(1.2);
-    const car = on.me(0).offer()?.goods.findIndex((g) => g.name.includes("Mulligan")) ?? -1;
+    const car =
+      on
+        .me(0)
+        .offer()
+        ?.goods.findIndex((g) => g.name.includes("Mulligan")) ?? -1;
     on.sure("the owner buys a car", on.me(0).buy(car));
     const goods = on.me(1).offer()?.goods ?? [];
     for (const id of ["vest", "cars"]) {

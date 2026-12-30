@@ -38,7 +38,10 @@ export const HOSPITAL: Scene = {
     on.sure("they give up", on.me(1).giveUp());
     on.run(0.4);
     on.sure("a bill for that life", on.me(1).bill !== null && on.guest(1).stats.lives === 1);
-    on.sure("a bag with their cash", on.town.supplies.bags.some((b) => b.much === money));
+    on.sure(
+      "a bag with their cash",
+      on.town.supplies.bags.some((b) => b.much === money),
+    );
     on.until("awake in the hospital", away, () => on.me(1).vitals.condition === "up");
     on.sure("in a bed", on.me(1).inside?.unit.mall?.civic?.site.what === "hospital");
     on.run(0.2);

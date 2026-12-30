@@ -10,7 +10,9 @@ const arcadeIn = (city: City, door: Door) =>
   first("arcade", shopsOf(city, door), (u) => {
     const games = new Set(door.placesOf(door.roomOf(u)).map((p) => p.game));
     // Not a back room: there somebody watches you, and that is in the scene of the casino.
-    return door.levelOf(u) === null && games.has("claw") && games.has("slots") && games.has("pusher");
+    return (
+      door.levelOf(u) === null && games.has("claw") && games.has("slots") && games.has("pusher")
+    );
   });
 function sitsAt(on: Stage, door: Door, n: number, game: GameName) {
   const hall = arcadeIn(on.city, door);
@@ -52,7 +54,10 @@ export const ARCADE: Scene = {
     // Their own page sees what falls in the hole, and says so.
     for (const [nr] of box().lies.slice(0, 2)) on.me(1).bet(OUT + nr, 0);
     on.until("two things out of the box", 1, () => box().got.length === 2);
-    on.sure("each of them is theirs or sold", box().got.every(([, sold]) => sold !== null));
+    on.sure(
+      "each of them is theirs or sold",
+      box().got.every(([, sold]) => sold !== null),
+    );
     on.me(0).bet(PULL, 0);
     on.me(1).getUpFromTable();
     on.run(0.2);

@@ -38,7 +38,11 @@ export const BURGLARY: Scene = {
     const inside = stands(on, door, 1, motel, kicked.before);
     stands(on, door, 0, motel, desk.pay);
     on.run(0.3);
-    const rents = on.me(0).offer()?.goods.findIndex((g) => g.does === "room") ?? -1;
+    const rents =
+      on
+        .me(0)
+        .offer()
+        ?.goods.findIndex((g) => g.does === "room") ?? -1;
     on.sure("the owner rents a room", on.me(0).buy(rents));
     // Whoever keeps walking against a door kicks it in.
     const [dx, dy] = inside.wayOnMap(kicked.before.da, kicked.before.db);

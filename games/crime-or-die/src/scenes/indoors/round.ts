@@ -78,7 +78,12 @@ export class Round {
       const fresh = controls !== null;
       return { player, seat, controls: controls as Controls, fresh, connected: fresh, shots: [] };
     });
-    this.door.game.tick(this.head, this.scratch, all, this.context((e) => events.push(e)));
+    this.door.game.tick(
+      this.head,
+      this.scratch,
+      all,
+      this.context((e) => events.push(e)),
+    );
   }
 
   /** What every page does with the head. */

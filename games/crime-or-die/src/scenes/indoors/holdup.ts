@@ -29,7 +29,11 @@ export const HOLDUP: Scene = {
     const [till] = door.roomOf(shop).tills;
     if (!till) return;
     const inside = stands(on, door, 1, shop, till.pay);
-    const buys = on.me(1).offer()?.goods.findIndex((g) => g.does === "snack") ?? -1;
+    const buys =
+      on
+        .me(1)
+        .offer()
+        ?.goods.findIndex((g) => g.does === "snack") ?? -1;
     on.sure("the guest buys something to eat", on.me(1).buy(buys));
     stands(on, door, 0, shop, { a: till.pay.a, b: till.pay.b + 1.2 });
     on.me(1).fight.give("pistol");
@@ -51,7 +55,10 @@ export const HOLDUP: Scene = {
     on.run(0.3);
     on.wish(1);
     on.run(1.2);
-    on.sure("somebody runs", inside.people.some((p) => p.rush > 0 || p.gone || p.down > 0));
+    on.sure(
+      "somebody runs",
+      inside.people.some((p) => p.rush > 0 || p.gone || p.down > 0),
+    );
     on.sure("somebody called the police", door.isSought(on.town, on.guest(1)));
   },
 };

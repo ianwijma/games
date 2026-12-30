@@ -50,6 +50,9 @@ export const WAREHOUSE: Scene = {
     on.until("somebody on the floor", 1.5, () => who.down > 0);
     on.wish(1);
     on.run(1);
-    on.sure("who saw it does something", inside.people.some((p) => p.rush > 0 || p.nerve));
+    on.sure(
+      "who saw it does something",
+      inside.people.some((p) => p.rush > 0 || p.nerve),
+    );
   },
 };
