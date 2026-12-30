@@ -77,8 +77,9 @@ export function judge(first, again) {
   const open = first.pictures.filter((v) => !isRight(v));
   sort(open, again?.pictures, isRight, (v) => v.name);
   sort(...[first.stopped, again?.stopped, () => false], (v) => `${v.side} ${v.name}`);
-  const count = first.pictures.length;
-  return { same: first.pictures.filter(isRight).length, count, wrong, loose };
+  const right = first.pictures.filter(isRight);
+  const strays = right.filter((v) => v.strays > 0);
+  return { same: right.length, count: first.pictures.length, wrong, loose, strays };
 }
 
 export function tell(v) {
@@ -89,7 +90,8 @@ export function tell(v) {
   }
   const [left, top, right, bottom] = v.box;
   const part = ((v.count / v.of) * 100).toFixed(v.count / v.of < 0.01 ? 3 : 1);
-  return `${v.name}: ${v.count.toLocaleString("en")} pixels differ, ${part}%, from ${left},${top} to ${right},${bottom}`;
+  const much = `${v.count.toLocaleString("en")} pixels differ, ${part}%, by up to ${v.steps} of 255 steps`;
+  return `${v.name}: ${much}, from ${left},${top} to ${right},${bottom}`;
 }
 
 export async function check({ head = ROOT, base, out, trips = TRIPS, atOnce = 2, log = () => {} }) {
@@ -117,15 +119,19 @@ const note = (kind, title, text) => {
 };
 
 /** `lines`: what the reader sees, in this order. `aside`: what did not stop anything, but somebody has to look at it. */
-export function report({ same, count, wrong, loose, rules }, strict) {
+export function report({ same, count, wrong, loose, strays, rules }, strict) {
   const bad = wrong.length > 0;
   const title =
     count === 0
       ? "No picture was taken"
       : bad
         ? `Not the same as the base. ${same} of ${count} pictures are`
-        : `The same as the base, to the pixel: ${same} of ${count} pictures`;
+        : `The same as the base: ${same} of ${count} pictures`;
   const lines = [title, ...wrong.map(tell)];
+  if (strays.length > 0) {
+    const all = strays.map((v) => `${v.name} (${v.strays})`).join(", ");
+    lines.push(`Forgiven, pixels that are one step of a colour off: ${all}`);
+  }
   const aside = [];
   if (rules.length > 0) {
     const [{ name, found }] = rules;
