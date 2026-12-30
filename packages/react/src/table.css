@@ -730,6 +730,7 @@ input.code {
   padding: 0;
 }
 .box {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -747,12 +748,20 @@ input.code {
   flex-direction: column;
   gap: clamp(12px, 2.5vw, 22px);
   width: 100%;
-  max-width: 880px;
   margin: 0 auto;
+}
+/* Games of one kind, under the name of that kind. */
+.shelf-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shelf-group > h2 {
+  font-size: 1.25rem;
 }
 @media (min-width: 560px) {
   .shelf {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   }
 }
 .box:nth-child(odd) {
@@ -791,6 +800,67 @@ input.code {
   margin: 2px 0 0;
   font-size: 0.875rem;
   color: var(--ink-soft);
+}
+/* How many can play: a corner of the paper that folds over the picture. */
+.box .players {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 0 0 10px 0;
+  background: var(--paper);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.box .players svg {
+  width: 13px;
+  height: 15px;
+}
+/* The big games. On a phone a wide box with the picture on the left, and one in a row. */
+.shelf.big {
+  grid-template-columns: 1fr;
+}
+.big .box {
+  flex-direction: row;
+}
+.big .cover {
+  flex: 0 0 44%;
+  aspect-ratio: auto;
+  min-height: 124px;
+}
+.big .info {
+  align-self: center;
+  padding: 12px 14px;
+}
+.big h3 {
+  font-size: 1.25rem;
+}
+@media (min-width: 760px) {
+  .shelf.big {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+  .big .box {
+    flex-direction: column;
+  }
+  .big .cover {
+    flex: none;
+    aspect-ratio: 16 / 10;
+  }
+  .big .info {
+    align-self: stretch;
+    padding: 12px 16px 16px;
+  }
+  .big h3 {
+    font-size: 1.4rem;
+  }
+  .big p {
+    font-size: 1rem;
+  }
 }
 .grid3 {
   display: grid;

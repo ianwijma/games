@@ -19,20 +19,9 @@
   width: 78%;
   height: auto;
 }
-
-/* On the box of a game that is still being made (`beta` in catalog.ts and solo.ts). */
-.box {
-  position: relative;
-}
-.box .beta {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 3px 10px;
-  border-radius: 99px;
-  background: #ffd34d;
-  color: #2b211a;
-  font-size: 0.8125rem;
-  font-weight: 800;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+/* The picture of a big game is lower there (`.big .cover` in table.css). */
+@media (min-width: 760px) {
+  .big .cover-art {
+    width: 70%;
+  }
 }

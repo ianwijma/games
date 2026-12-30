@@ -159,6 +159,11 @@ The vocabulary every game shares. Names match the classes in `table.css`.
 Before inventing a new component, check whether one of these is the right
 physical object.
 
+**The overview** has four groups, in this order: Full games, Cards and boards, Casino, Arcade
+(`apps/web/src/shelf.ts`). Crime or Die and Mine or Die are always first. Full games get a bigger box:
+three abreast on a wide screen, one wide box per row on a phone. The top left corner of a box says how
+many can play, with a pawn. Nothing else lies on the picture, and the text does not repeat the number.
+
 **The lobby**, top to bottom: the invite code with its copy buttons in one row;
 the players panel across the full width, a card per seated player and one dashed
 card for all open seats; then the settings and other slips, two abreast on a wide
