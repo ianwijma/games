@@ -1,13 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults, type Settings } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, makeCity, type Settings } from "../map/index";
 import { type Check, scoreMap, within } from "./score";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const scoreOf = (more: Settings) => {
   const settings = { ...defaults(), ...more };
-  return scoreMap(cityOf(settings), settings);
+  return scoreMap(makeCity(settings), settings);
 };
 const find = (checks: Check[], name: string) => checks.find((c) => c.name === name) as Check;
 

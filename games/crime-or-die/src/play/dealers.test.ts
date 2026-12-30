@@ -2,14 +2,13 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
 import type { Dealer } from "./dealers";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 
 /** Sits in a vehicle on the mat of a buyer. */
 function start(what: Dealer, name: string, damage = 0) {

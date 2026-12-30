@@ -3,9 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, hashText } from "../map/index";
+import { type City, defaults, hashText, makeCity } from "../map/index";
 import { onMapOf } from "../shops/units";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { shopId } from "./company";
 import { squaresOf } from "./squares";
@@ -14,7 +13,7 @@ import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 
 function start(cars: number, walkers: number) {

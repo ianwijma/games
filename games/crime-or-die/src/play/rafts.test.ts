@@ -4,8 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, HANDS_OFF, STEP } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
-import { type City, defaults, type Poly } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, type Poly } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { type Plank, Planks } from "../traffic/planks";
 import { boxOfKerb } from "./nearby";
@@ -100,7 +99,7 @@ describe("a pier of the city", () => {
   let city: City;
   let rides: Rides;
   beforeAll(() => {
-    city = cityOf(defaults());
+    city = makeCity(defaults());
     rides = Rides.of(city);
   });
   /** The piece of a pier that takes boats along when it breaks: at least so many. */

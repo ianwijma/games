@@ -1,4 +1,16 @@
 /** Scenes on the road, in the order they are played. */
 import type { Scene } from "../kit";
+import { BAGS } from "./bags";
+import { BUYERS } from "./buyers";
+import { CRASH } from "./crash";
+import { DRIVEIN } from "./drivein";
+import { GARAGE } from "./garage";
+import { RAILWAY } from "./railway";
+import { SNOW } from "./snow";
+import { STATIONS } from "./stations";
+import { STEAL } from "./steal";
 
-export const ROAD: readonly Scene[] = [];
+export const ROAD: readonly Scene[] = [
+  ...[STEAL, CRASH, GARAGE, BUYERS, DRIVEIN],
+  ...[STATIONS, RAILWAY, SNOW, BAGS],
+];
