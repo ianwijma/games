@@ -1,6 +1,6 @@
 # Wheels
 
-Things that turn: a roulette wheel with its ball, the drums of a slot machine, later the money wheel. How
+Things that turn: a roulette wheel with its ball, the drums of a slot machine, a big wheel with pegs. How
 they look on `@games/stage`, how they move and how they sound. No image files, no sound files.
 
 It knows **no bets, no clock and no wallet**, and it decides nothing about looks: a game passes those in.
