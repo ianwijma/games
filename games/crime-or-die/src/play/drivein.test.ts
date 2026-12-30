@@ -5,6 +5,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { forget } from "../shops/comings";
 import { levelsOf, roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { frontKey, piecesOf, shutIn, stuffKey } from "../shops/pieces";
@@ -196,7 +197,7 @@ describe("a car against the front of a shop", () => {
   test("everybody else runs", () => {
     drives(17);
     all.run(1);
-    const up = shopOf().people.filter((p) => p.down <= 0);
+    const up = shopOf().people.filter((p) => p.down <= 0 && !p.gone);
     expect(up.length).toBeGreaterThan(0);
     expect(up.every((p) => p.rush > 0)).toBe(true);
   });
@@ -278,10 +279,13 @@ describe("in a shop that is open to the street", () => {
     Object.assign(all.me.hero, { x, y, v: 0, h: 0 });
     all.run(0.3);
     expect(all.me.inside).toBeNull();
-    const n = shopOf().people.findIndex((p) => p.down <= 0);
+    const n = shopOf().people.findIndex((p) => p.down <= 0 && !p.gone);
     const p = shopOf().people[n];
     if (!p) throw new Error("Nobody left");
-    const stay = () => Object.assign(p, { a: mid, b: 1.3, path: [], wait: 9, v: 0 });
+    const stay = () => {
+      forget(p);
+      Object.assign(p, { a: mid, b: 1.3, path: [], wait: 9, v: 0 });
+    };
     all.me.fight.give("pistol");
     all.me.fight.take(numberOfArm("pistol"));
     const aim = Math.atan2(SHOP.ux, -SHOP.uy);
