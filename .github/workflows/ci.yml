@@ -66,8 +66,8 @@ jobs:
       - run: npm ci
       - run: npm test -w @games/crime-or-die -- ${{ matrix.tests }}
 
-  # The physics of the chip pusher and of the claw machine are Rust, and the compiled files are in git, so
-  # nobody needs Rust for the site. This builds them again from the source: another file, and somebody
+  # The physics of the chip pusher, the claw machine and the dice are Rust, and the compiled files are in
+  # git, so nobody needs Rust for the site. This builds them again from the source: another file, and somebody
   # forgot build.sh (or put in something else). Then the checks hold the physics against the real world.
   # A pull request that does not touch an engine skips it.
   engine:
@@ -81,6 +81,8 @@ jobs:
           - package: chip-pusher
             check: cargo run --release --locked --bin check quick
           - package: claw
+            check: cargo run --release --locked --bin check
+          - package: tumble
             check: cargo run --release --locked --bin check
     defaults:
       run:

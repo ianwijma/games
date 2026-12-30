@@ -34,6 +34,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
 | `packages/wheels`      | Things that turn: a real ball, drawing, sound  | stage                |
 | `packages/road`        | A road with traffic: rules, drawing, sound     | stage                |
+| `packages/tumble`      | Loose things that fall: physics (Rust), dice   | stage                |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |
@@ -44,7 +45,8 @@ Imports go down this table only. A game imports `@games/game` and
 real-time game may also import `@games/realtime`, a game that draws a machine or a table
 in 3D `@games/stage`, a game with a coin pusher in it `@games/chip-pusher`, one with a
 claw machine `@games/claw`, one with playing cards `@games/cards`, one with a wheel
-`@games/wheels`, and one with a road full of traffic `@games/road`.
+`@games/wheels`, one with a road full of traffic `@games/road`, and one with dice or
+other things that tumble `@games/tumble`.
 
 ## Commands
 
@@ -78,7 +80,7 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
   package's docs instead of relying on memory.
 - Binary assets: SVG, WebP, Opus, WOFF2 only, 500 KB per file, 20 MB per game.
   `node scripts/check-assets.mjs` enforces it in CI. One exception: the compiled engines of
-  `packages/chip-pusher` and `packages/claw`. CI builds them again from their source and compares;
-  after a change in `engine/`, run `engine/build.sh` and commit the file.
+  `packages/chip-pusher`, `packages/claw` and `packages/tumble`. CI builds them again from their
+  source and compares; after a change in `engine/`, run `engine/build.sh` and commit the file.
 - Do not recreate an existing commercial game's name, artwork or exact content.
   Games in the same genre with their own identity are fine.
