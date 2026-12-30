@@ -406,6 +406,11 @@ About [the army](army.md). Built like this so that it can be played.
   the smallest chip. Why: more is not in the safe, and the smallest chip has to fit on every field.
 - 328 GAME: What do you put in at [Liar](casino.md#three-dice) (row 545)? **Proposed:** one chip, and whoever is first says which one.
   Whoever gets up in the middle leaves it there. Why: as at fast poker, or you would leave as soon as it goes wrong.
+- 370 GAME: How do the 15 seconds in [a car in the water](cars-in-water.md) go (rows 566 and 580)? **Proposed:** 7 until it is under, and
+  then 8 from full health to none. A vest does not help. Why: first you see what happens, and then you feel it.
+- 371 GAME: What happens to everybody else in [a car in the water](cars-in-water.md) (row 580)? **Proposed:** people of the game climb out
+  and none of them drowns, the police lose their car, and whoever they caught is free. On a bike you swim at once. Why: it is about your
+  own car, and a chase at the water stays fun.
 - 380 GAME: Which way to play [baccarat](casino.md#baccarat) is in which house (row 590)? **Proposed:** hold the bank in a back room and a
   slot hall, and the squeeze in a casino and a grand casino. Why: double or nothing against somebody of the house fits where nobody asks,
   and bending a card slowly for a price is what people do in a chic casino.

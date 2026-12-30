@@ -7,6 +7,7 @@ import { type ArmId, armOf } from "../play/arms";
 import type { Company } from "../play/company";
 import type { Noise } from "../play/mess";
 import type { Pool, Shell } from "../play/shells";
+import { fellIn } from "../play/sinking";
 import { carOf, type Loose, STARS } from "../play/town";
 import type { World } from "../play/world";
 import type { Person } from "../shops/inside";
@@ -264,6 +265,11 @@ export class Ears {
       if (before === c.damage) continue;
       this.damage.set(c, c.damage);
       const much = c.damage - (before ?? c.damage);
+      if (much >= DENTS && fellIn(c)) {
+        // Their own too: that is no crash.
+        this.from(here, "splash", c, REACH.crash, 1.4);
+        continue;
+      }
       if (much < DENTS || c === own) continue;
       const name = much < CRUNCHES ? "bump" : much < WRECKS ? "crash" : "wreck";
       this.from(here, name, c, REACH.crash, 0.9);

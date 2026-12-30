@@ -339,7 +339,7 @@ the storm channel are decided (decision 89); the layout is proposed.
 | Boat routes   | Round the coast, up the river, through the canals, across the straits. Every island has a safehouse with a water door (decision 135).                                                                                                                        |
 | Boat jobs     | For the boat delivery job (decision 133): at least 4 public jetties per island, on the bay, the river, the leisure coast and one more shore. A moored boat at 2 or more of them. Pick-up and drop-off at least 1 km apart by water.                          |
 | Police        | Patrol boats from heat 2, fewer than cars.                                                                                                                                                                                                                   |
-| In the water  | You swim slowly to shore; a car sinks (decisions 90, 130). No shooting while swimming; climb out at steps or beaches. (details proposed)                                                                                                                     |
+| In the water  | You swim slowly to shore; a car sinks, and [you have to get out of it](cars-in-water.md) (decisions 90, 130, 580). No shooting while swimming; climb out at steps or beaches. (details proposed)                                                             |
 
 | River route | Rule                                                                                                       |
 | ----------- | ---------------------------------------------------------------------------------------------------------- |
