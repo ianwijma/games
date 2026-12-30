@@ -9,15 +9,27 @@ import { circle, Extras, type Point } from "./extras";
 import { layCourse } from "./golf";
 import { planCourse } from "./golfplan";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
+import { SMALL } from "./mansiondesigns";
 import { layMansion, type Neighbour } from "./mansions";
 import { Rng, TAU } from "./num";
 import { centroid, holds, type Poly, PolyList } from "./poly";
 import { layClub, layQuarter, layRichPark } from "./richplaces";
 import { PARKS, type Settings, ULTRA } from "./settings";
 import { dressShore } from "./shore";
-import { Land } from "./taken";
+import { Land, outline } from "./taken";
+import { tidied } from "./tidy";
 import { noTransit } from "./transit";
-import { type Built, type Coast, type Ground, PARK, PATH, ROAD, SPOT, type Widths } from "./types";
+import {
+  BUILDING_STRIDE,
+  type Built,
+  type Coast,
+  type Ground,
+  PARK,
+  PATH,
+  ROAD,
+  SPOT,
+  type Widths,
+} from "./types";
 
 const RICH = ULTRA;
 /** Metres from the end of the avenue to the back of the club house. */
@@ -64,6 +76,38 @@ export function richGround(
   };
 }
 
+/** Whether a building there would stand in one that is there already. */
+function hits(
+  buildings: readonly number[],
+  x: number,
+  y: number,
+  ux: number,
+  uy: number,
+  width: number,
+  depth: number,
+): boolean {
+  type Box = readonly [x: number, y: number, ux: number, uy: number, w: number, d: number];
+  const spots = [-1, 0, 1].flatMap((s) => [-1, 0, 1].map((t) => [s / 2, t / 2] as const));
+  /** Whether a corner, a side or the middle of the one lies in the other. */
+  const inside = ([ax, ay, aux, auy, aw, ad]: Box, [bx, by, bux, buy, bw, bd]: Box) =>
+    spots.some(([s, t]) => {
+      const [px, py] = [
+        ax + s * aw * aux - t * ad * auy - bx,
+        ay + s * aw * auy + t * ad * aux - by,
+      ];
+      return (
+        Math.abs(px * bux + py * buy) < bw / 2 + 0.5 && Math.abs(py * bux - px * buy) < bd / 2 + 0.5
+      );
+    });
+  const own: Box = [x, y, ux, uy, width, depth];
+  for (let k = 0; k < buildings.length; k += BUILDING_STRIDE) {
+    const old = buildings.slice(k, k + 6) as unknown as Box;
+    if (Math.abs(old[0] - x) > 90 || Math.abs(old[1] - y) > 90) continue;
+    if (inside(own, old) || inside(old, own)) return true;
+  }
+  return false;
+}
+
 export function layRich(
   settings: Settings,
   plan: Plan,
@@ -101,10 +145,15 @@ export function layRich(
   quarter();
   for (const p of shape.seaside) green(p, PARK.green);
   const built: Neighbour[] = [];
+  /** In a bend two plots share a strip, and what stands behind the one house may not stand in what stands behind the other. */
+  const beside: Raise = (x, y, ux, uy, width, depth, height, design) => {
+    const isTaken = design in SMALL && hits(buildings, x, y, ux, uy, width, depth);
+    if (!isTaken) raise(x, y, ux, uy, width, depth, height, design);
+  };
   shape.plots.forEach((plot, k) => {
     const from = out.pathCount;
     const building = kinds.length;
-    const own = layMansion(out, plot, raise, new Rng(seed, 105, plan.index * 1000 + k), built);
+    const own = layMansion(out, plot, beside, new Rng(seed, 105, plan.index * 1000 + k), built);
     if (own) built.push(own);
     add(plot.lot, RICH, own ? PARK.none : PARK.green, from, own ? building : -1);
   });
@@ -120,20 +169,24 @@ export function layRich(
     out.spot(isWide ? SPOT.widepost : SPOT.guardpost, ...at, ...way);
   }
 
+  const laid = {
+    paths: out.paths.pack(),
+    buildings: Float32Array.from(buildings),
+    buildingKind: Uint8Array.from(kinds),
+    spots: out.spots.take(),
+    spotKind: out.spotKind.take(),
+  };
   return {
     index: plan.index,
     lots: lots.pack(),
     lotBuilding: Int32Array.from(lotBuilding),
-    buildings: Float32Array.from(buildings),
-    buildingKind: Uint8Array.from(kinds),
     buildingZone: Uint8Array.from(kinds, () => RICH),
     lotPark: Uint8Array.from(lotPark),
-    paths: out.paths.pack(),
     lotPaths: Uint32Array.from(lotPaths),
     shorePaths,
     fields: out.fields.take(),
-    spots: out.spots.take(),
-    spotKind: out.spotKind.take(),
+    ...laid,
+    ...tidied(laid, shape.blocks, outline(coast.city)),
     airfields: [],
     places: [],
   };

@@ -56,19 +56,19 @@ One line between two islands with bridges, as before, and one to every island th
 From research [56](research/56-where-the-ultra-rich-live.md), [57](research/57-mansions-and-their-plots.md) and
 [58](research/58-golf-courses.md). All of it is one zone, `ultra-rich`: "Ultra rich side". No other island ever gets that zone.
 
-| What                   | How                                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| **Roads**              | One that flows round the island a plot behind the sea, one round the golf course, and bent links between  |
-| **Mansions**           | Eleven designs, 30 to 100 on an island. What you look at from the plot decides which ones may stand there |
-| **Gardens**            | Six ways to lay one out, and on a big plot a guest house, stables, tennis, a maze or a helipad            |
-| **Golf**               | 18 holes from 28 hectares on, or else 9. A plan drawn by hand, laid 24 ways, and pushed until it fits     |
-| **Club house**         | At the end of the avenue, with a row of golf carts that you can take: "Fairway Robbery", without a sound  |
-| **Park**               | A canal with fountains, clipped hedges, a palm house of glass, and a lake with a temple on an island      |
-| **At the ferry**       | A casino and a grand hotel at squares with a fountain, and rows of shops along the avenue                 |
-| **Shops**              | Only kinds with a number for `ultra-rich` in their zones: now the fifteen most expensive ones             |
-| **Guard posts**        | On every road out of the ferry quarter. The bars go up for everybody (row 506), and are only a picture    |
-| **At the sea**         | Jetties with a boat, and beaches with loungers. No promenade, no lamps, no car parks                      |
-| **Cars and people**    | More than half of the cars are dear, the rest works there. Gardeners and butlers, hardly anybody at night |
+| What                | How                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Roads**           | One that flows round the island a plot behind the sea, one round the golf course, and bent links between  |
+| **Mansions**        | Eleven designs, 30 to 100 on an island. What you look at from the plot decides which ones may stand there |
+| **Gardens**         | Six ways to lay one out, and on a big plot a guest house, stables, tennis, a maze or a helipad            |
+| **Golf**            | 18 holes from 28 hectares on, or else 9. A plan drawn by hand, laid 24 ways, and pushed until it fits     |
+| **Club house**      | At the end of the avenue, with a row of golf carts that you can take: "Fairway Robbery", without a sound  |
+| **Park**            | A canal with fountains, clipped hedges, a palm house of glass, and a lake with a temple on an island      |
+| **At the ferry**    | A casino and a grand hotel at squares with a fountain, and rows of shops along the avenue                 |
+| **Shops**           | Only kinds with a number for `ultra-rich` in their zones: now the fifteen most expensive ones             |
+| **Guard posts**     | On every road out of the ferry quarter. The bars go up for everybody (row 506), and are only a picture    |
+| **At the sea**      | Jetties with a boat, and beaches with loungers. No promenade, no lamps, no car parks                      |
+| **Cars and people** | More than half of the cars are dear, the rest works there. Gardeners and butlers, hardly anybody at night |
 
 - **The same house hardly ever stands twice within 330 metres,** and three of the grandest have a most per island (`most` in
   `map/mansiondesigns.ts`).
@@ -93,6 +93,7 @@ From research [56](research/56-where-the-ultra-rich-live.md), [57](research/57-m
 | `map/mansiongardens.ts` | The six gardens, and what a big plot has besides                              |
 | `map/golfplan.ts`       | Where the holes lie. `map/golf.ts`: what they look like                       |
 | `map/richplaces.ts`     | The club house, the park and the ferry quarter                                |
+| `map/tidy.ts`           | Takes a tree or a lamp away that ended up in a wall, in a pool or on a road   |
 | `draw/guardpost.ts`     | The bars that go up                                                           |
 | `map/quays.ts`          | `ferriesFor`: the lines, and that they do not cross or come too close to land |
 | `traffic/ferries.ts`    | `FerryLine`: one line. `Ferries`: all of them, with a number per ship         |

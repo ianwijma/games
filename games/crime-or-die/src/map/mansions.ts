@@ -85,7 +85,11 @@ export function layMansion(
   ];
   const build = (name: SmallName, a: number, b: number) => {
     const [w, d] = SMALL[name];
-    raise(...at(a, b), ux, uy, w, d, heightOf(name), name);
+    // A corner over the hedge can stand in the garage of the neighbours.
+    const isOwn = [-1, 1].every((s) =>
+      [-1, 1].every((t) => holds(lot, ...at(a + s * (w / 2 + 0.6), b + t * (d / 2 + 0.6)))),
+    );
+    if (isOwn) raise(...at(a, b), ux, uy, w, d, heightOf(name), name);
   };
 
   way();

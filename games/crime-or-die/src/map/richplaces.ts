@@ -45,9 +45,8 @@ export const CLUB_HOUSE = { wide: 60, deep: 34 } as const;
 export function layClub(out: Extras, lot: Poly, way: Point, middle: Point, raise: Raise, rng: Rng) {
   const { y, at, build } = placeOf(out, lot, way, raise, rng);
   const { e } = y;
-  const u = middle[0] * y.ux + middle[1] * y.uy;
   const { wide, deep } = CLUB_HOUSE;
-  const v = e.v1 - deep / 2 - 3;
+  const [u, v] = standsAt(middle[0] * y.ux + middle[1] * y.uy);
   const front = v - deep / 2;
   const back = v + deep / 2;
   build("country-club", u, v, wide, deep);
@@ -121,6 +120,23 @@ export function layClub(out: Extras, lot: Poly, way: Point, middle: Point, raise
   y.keep(u, (e.v0 + e.v1) / 2, Math.max(wide / 2 + 6, (e.v1 - e.v0) / 2));
   y.keep(gu, gv, 11);
   for (let k = 0; k < 14; k++) y.drop("palm", 2.4, y.whole);
+
+  /** As close to the course as it stands on its own plot: the edge there is bent. Rather right before the avenue than beside it. */
+  function standsAt(before: number): readonly [number, number] {
+    const last = e.v1 - deep / 2 - 3;
+    for (let aside = 0; aside <= 40; aside += 4) {
+      for (const s of aside === 0 ? [1] : [1, -1]) {
+        for (let b = last; b > e.v0 + deep / 2 + 20; b -= 1.5) {
+          const a = before + s * aside;
+          const isOn = [-0.5, 0, 0.5].every((k) =>
+            [-0.5, 0.5].every((n) => holds(lot, ...at(a + k * wide, b + n * deep))),
+          );
+          if (isOn) return [a, b];
+        }
+      }
+    }
+    return [before, last];
+  }
 }
 
 /** Clipped hedges, water in every view, one house of glass, and no field for any sport. */
