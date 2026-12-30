@@ -134,12 +134,13 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507, 541 to 547): a nature island, a rich one and one with a prison. A smugglers' camp is next.       |
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
 | Built                      | [A car in the water](cars-in-water.md) (feedback 357, rows 566 and 580): it sinks slowly, and you have to get out before you drown.                           |
+| Built                      | [Free samples](people-in-shops.md#free-samples-row-581) (feedback 358, row 581) in the two warehouse clubs, from somebody behind a table.                     |
 | Built                      | Playtest points, part 44 (feedback 344 and 345): [shooting out of a shop](weapons.md#shop-windows-as-built), and at an officer or a friend in one.            |
 | Built                      | Playtest points, part 45 (rows 560 to 563): in a shop [some hit back](people-in-shops.md#when-something-happens), fewer run, and casinos have guards.         |
 | Built                      | Playtest points, part 46 (feedback 350 and 356): [hiding in a big bin](police.md#losing-them), and [officers on foot](police.md#on-foot-two-by-two-row-567).  |
 | Built                      | Playtest points, part 47 (feedback 354): [soft borders](map-generator.md#how-it-works) between two kinds of ground, and dirt paths with a frayed edge.        |
 | Built                      | [Three dice](casino.md#three-dice) as on the site (row 545), under a dome: Liar in back rooms, Streak in slot halls, Open up in casinos.                      |
-| Built                      | [Free samples](people-in-shops.md#free-samples-row-581) (feedback 358, row 581) in the two warehouse clubs, from somebody behind a table.                     |
+| Built                      | [The money wheel](casino.md#the-money-wheel) as on the site (row 595): five colours in back rooms and slot halls, Stay on in casinos.                         |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey

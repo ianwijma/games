@@ -9,17 +9,17 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | --- | ------------------------------------------------------- | ----- |
 | 1   | Sitting down, four kinds of house, and the slot machine | Built |
 | 2   | Blackjack, up to five friends at one table              | Built |
-| 3   | One board for roulette and all tables like it           | Built |
+| 3   | Roulette, the money wheel, three dice and baccarat      | Built |
 | 4   | A tin race, dice, and fast poker against each other     | Built |
 | 5   | Cheating together, and being thrown out for it          | Built |
 | 6   | A [coin pusher](#the-coin-pusher) with chips and cards  | Built |
 
 ## Four kinds of house
 
-**There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack), [fast poker](#fast-poker), [roulette](#roulette), [two dice](#two-dice), [three dice](#three-dice),
-[baccarat](#baccarat), the [slot machines](#the-slot-machine) and [Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490,
-508, 513, 520, 540, 545 and 590). The others become fair too, each when it gets its own turn (row 488).
+**There is no limit on what you can win** (row 407), and the house keeps nothing (row 488): [blackjack](#blackjack),
+[fast poker](#fast-poker), [roulette](#roulette), the [money wheel](#the-money-wheel), [two dice](#two-dice),
+[three dice](#three-dice), [baccarat](#baccarat), the [slot machines](#the-slot-machine) and [Tin Crooks](#tin-crooks-a-race) are fair
+games (rows 487, 490, 508, 513, 520, 540, 545, 590 and 595). Only the [coin pusher](#the-coin-pusher) keeps a bit.
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -56,13 +56,12 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 
 A quick round over all games of a casino and an arcade (feedback 288, row 464), until each of them gets its own turn (row 463).
 
-- **While the result comes** the wheel, the dice or the cards fill the whole panel. You can read the numbers on a wheel.
 - **A win:** coins fly over the panel, and how much it is jumps out. There are three sizes: more than your bet, from three times your
   bet, and from ten times (question 254). From the second size on the lamps round the panel run too. A coin pusher and a slot machine
   have real coins, so they have none of this.
 - **Every game has sounds of its own:** leather on the pegs, dice in a dome, feet of tin. When you lose, the dealer
   takes your chips away.
-- **The picture and the sound agree,** because both ask `casino/moments.ts` when a card lies there or somebody falls. The coins are in
+- **The picture and the sound agree,** because both ask `casino/moments.ts` what somebody won, and how big that is. The coins are in
   `designer/party.tsx`.
 
 ## The slot machine
@@ -147,18 +146,41 @@ ball, but in big pixels and with your own money. Both kinds of table have it, th
 
 ## The money wheel
 
-Everybody bets at the same moment, one result comes, and it counts for all of them. You bet on one of five signs on a wheel with 50
-stops. They pay 1, 3, 5, 11 or 23 to 1, and the house keeps 4% of all of them. The rules of a round are in `casino/board.ts`, and what
-there is to bet on in `casino/boards.ts`. Roulette goes by the same rules.
+The [game on the site](../money-wheel/README.md), at a wheel of this casino (row 595): the same heavy wheel with pegs and a strip of
+leather, that you swing with your own thumb. In big pixels and with your own money. Every kind of house has its own way to play:
 
-- **Choose a chip, tap a field.** Another tap puts one more down, and "Undo" takes the last one back. "Again" is the same as
-  the last time.
-- **You see the chips of friends** on the fields: a token in their colour, with their first letter.
-- **With friends there are 12 seconds to bet.** It begins sooner when everybody is ready. Alone there is no clock.
-- **At most a tenth of what is in the safe** on something simple, less on what pays more, and ten fields at once.
-- **"No more bets" comes first,** and only then the result is drawn. So nobody can bet on something that is known already.
-- **The wheel** really stops on what came out. For who does not want movement it only stands there.
-- **At a money wheel** you stand, because there are no stools. So it is at the dice.
+|                | Five colours                                                    | Stay on                                                           |
+| -------------- | --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Where          | A back room, a slot hall, and wherever else a wheel stands      | A casino, a grand casino                                          |
+| It looks like  | Worn wood with iron pegs, before a green wall                   | Dark wood with brass pegs, before purple velvet                   |
+| The question   | Which colour comes?                                             | Once more, or take it?                                            |
+| You bet        | On a colour, or on more of them                                 | Once, on the whole wheel                                          |
+| What it brings | 2, 4, 8, 12 or 24 times your money: on 12, 6, 3, 2 and 1 wedges | Where it stops is what your money becomes. Then that one goes red |
+| You lose it    | When another colour comes                                       | On red: all of it                                                 |
+
+- **The house keeps nothing.** At five colours what is on a wedge is exactly as much as it is rare. At Stay on all 24 wedges together are
+  worth 24 times your money, before every swing and with red as nothing. So staying on is never better or worse than taking it.
+- **It gets redder and richer.** When a wedge turns red, all the others are worth more. A grand casino begins with 8 red ones and a
+  casino with 6, so it goes up faster there. How often you are still on, and what a dollar has become by then for the one in the middle:
+
+  | After so many swings | 1         | 2         | 3         | 4         | 5         | 6        |
+  | -------------------- | --------- | --------- | --------- | --------- | --------- | -------- |
+  | Casino               | 75%: 1.10 | 53%: 1.73 | 35%: 2.17 | 22%: 3.72 | 13%: 5.52 | 7%: 11.0 |
+  | Grand casino         | 67%: 1.20 | 42%: 2.02 | 24%: 2.79 | 13%: 5.48 | 7%: 11.2  | 3%: 22.6 |
+
+- **You swing it yourself,** with a swipe or with the button, and with friends you take turns. How hard you swing says how long it turns,
+  and never where it ends: that is drawn when you let go.
+- **A swing takes 6 to 9 seconds.** That is 3 less than on the site, because the city goes on. A quick flick counts too: in a picture as
+  low as this one the wheel leaves with the speed of your finger.
+- **Nothing tells the end before everybody can see it:** no light, no sound, no money and no words. The owner's device looks for the same
+  swing as every page does, so it knows when to pay (`turns` in `casino/wheel.ts`).
+- **With friends** there are 12 seconds to bet, 10 to swing and 9 to choose. Who does not swing it, the wheel goes by itself. Who does not
+  choose has their money, so nobody loses it while they are away. Alone there is no clock.
+- **At most a tenth of what is in the safe,** and on a colour that pays more less of that. Stay on ends at ten times that, or at 216 times
+  the smallest chip, and then you get it.
+- **Whoever walks away** takes what lies there. While it turns that is what this swing brings, also when they do not wait for it.
+- **Whoever is new** gets a few words that point at what they are about, as at two dice (`designer/wheel/news.ts`).
+- **You stand at it,** because there are no stools. So it is at the dice. The wheel in the room looks like the one in the panel.
 
 ## Three dice
 
@@ -334,7 +356,7 @@ The same street as in an [arcade](arcade.md#the-coin-pusher), with chips and pla
 
 ## Cheating
 
-Playing honestly loses slowly. Cheating is how you win, and it takes two of you.
+Playing honestly wins as much as it loses. Cheating is how you win, and it takes two of you.
 
 | Trick                | How                                                                                                                                        |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -342,6 +364,7 @@ Playing honestly loses slowly. Cheating is how you win, and it takes two of you.
 | Cough                | One tap tells everybody at that table which card it is. Or say it yourself: that nobody hears                                              |
 | Make a scene         | Knock somebody over. For 6 seconds everybody who works there looks at that, and not at the tables                                          |
 | Slip a chip          | While they look away, one more chip fits on what came out already, at every table with one result. The biggest one that fits on that field |
+| Grab it back         | At a money wheel with Stay on: it stands on red, nobody looks, and you take your own bet off it again                                      |
 | Break a slot machine | It spits out $40, $80, $200 or $400, by the kind of house. The alarm gives heat 1                                                          |
 | Count cards          | The two decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                               |
 
@@ -354,7 +377,7 @@ A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 51
 3. **They throw you out** through the front door. What you had on a table stays there, and that door stays shut for you. Come
    back in other clothes, the next day, or in free roam after 15 minutes.
 
-- **A scene does not hide everything.** A chip too many they always find, when they count.
+- **A scene does not hide everything.** A chip too many or too few they always find, when they count.
 - **It is about you, and not about the group.** So take turns, or go to another casino.
 - **Nothing of this is in a save.** After a reload nobody knows your face any more.
 
@@ -366,13 +389,17 @@ A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 51
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, baccarat, roulette, two dice, the slot
-  machine, the coin pusher and the claw machine make their own sounds, where they move.
+- **What it sounds like** is in the folder of each game in `designer/`, because every game makes its own sounds, where they move. Only
+  what somebody wins at the race and in an arcade is in `sound/tables.ts`: see [sound.md](sound.md).
 - **The slot machine** is `@games/wheels/slots`: the four machines, the rules of a card, the advice, and all that moves, shines and
   sounds. Here is what a casino adds: `casino/slots.ts` (money, the clock, and a jackpot for the whole house) and `designer/slots/`
   (the panel). Which task pays what is the same for all of them, see `PAYS`.
 - **Roulette** is `@games/wheels`: the wheel, the ball, the cloth, the chips on it, the camera and the sounds. `casino/board.ts` has the
   round, and `designer/roulette/` how it looks and what you can do.
+- **The money wheel** is `@games/wheels/upright`: the wheel, the leather, the swing that ends where it has to, your thumb on it, the camera
+  and the sounds (`createWheelPlay`). `casino/wheel.ts` has the swing and the clock, `wheelcolours.ts` and `wheelstay.ts` the two ways to
+  play, and `designer/wheel/` what is on it, how it looks and what you can do. A page sends how hard it swung (`dice` in `room/wire.ts`),
+  and never where it ends.
 - **Two dice** is `@games/tumble`: the throw, the bets (`/craps`), and the table with its chips, camera and sounds (`/table`).
   `casino/dice.ts` has the round, the money and the clock, and `designer/dice/` the cloth, how it looks and what you can do. A page sends
   how it threw (`dice` in `room/wire.ts`), and never a number.

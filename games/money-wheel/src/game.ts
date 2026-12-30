@@ -4,6 +4,7 @@
  * and keeps it to itself until everybody can see it (`play.ts`).
  */
 import { defineGame, GameError, type PlayerId, type Random } from "@games/game";
+import { type Hangs, hangsIn, LEAST, MOST } from "@games/wheels/upright";
 import {
   type Brought,
   type Build,
@@ -20,17 +21,7 @@ import {
 import { type Config, DEFAULTS, guestsFor, readConfig, SEATS } from "./config";
 import { CREW, type Guest } from "./crew";
 import { bringsAt, goldFrom, guestLands, LAST } from "./hand";
-import {
-  type Hangs,
-  hangsIn,
-  LEAST,
-  MOST,
-  passedBy,
-  type Roll,
-  readSwing,
-  rollOf,
-  toldAt,
-} from "./roll";
+import { passedBy, type Roll, readSwing, rollOf, toldAt } from "./roll";
 import { eachOf, freshWheel, shareOf, stays, timesIn, WEDGES } from "./stay";
 
 export { type Config, DEFAULTS } from "./config";

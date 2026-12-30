@@ -3,7 +3,7 @@ import { HIDDEN, priceOf } from "@games/cards/poker";
 import { isOver, ready } from "@games/wheels/slots";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type BoardView, FIELD, GO } from "../casino/board";
-import { BOARDS, NUMBERS } from "../casino/boards";
+import { NUMBERS, ROULETTE } from "../casino/boards";
 import { levelOf } from "../casino/house";
 import { entryOf, IN, type PokerView, SEEN, STAY } from "../casino/poker";
 import { type Place, placesOf } from "../casino/seats";
@@ -240,8 +240,7 @@ describe("one table for two", () => {
       thrown: board(b).roll?.thrown,
       seed: board(b).roll?.seed,
     });
-    for (let t = 0; t < BOARDS.roulette.shows && board(a).phase === "shows"; t += 0.2)
-      room.run(0.2);
+    for (let t = 0; t < ROULETTE.shows && board(a).phase === "shows"; t += 0.2) room.run(0.2);
     room.run(0.4);
     expect([board(a).phase, board(b).phase]).toEqual(["paid", "paid"]);
     expect(visitor(a).money + visitor(b).money + house().won).toBe(all);
