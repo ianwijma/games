@@ -1,15 +1,22 @@
 "use client";
 import { useFeedback } from "@games/react";
 import { useEffect, useRef, useState } from "react";
+import type { Way } from "./game";
+import type { Play } from "./play";
 
-/** What you do not need while you play: another box of toys, starting over, and feedback. */
+/**
+ * What you do not need while you play: the way back to the lobby, a new game on the same machine, feedback,
+ * and emptying your shelf. Everything that can be set is in the lobby.
+ */
 export function Menu({
-  onRefill,
-  onStartOver,
+  way,
+  play,
+  onLobby,
 }: {
+  way: Way;
   /** Null as long as there is no box. */
-  onRefill: (() => void) | null;
-  onStartOver(): void;
+  play: Pick<Play, "again" | "emptyShelf"> | null;
+  onLobby(): void;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
   // Your shelf took hours, so nobody may throw it away by accident.
@@ -50,8 +57,8 @@ export function Menu({
         onClose={() => setSure(false)}
       >
         <div>
-          <h2 id="claw-menu-title">{sure ? "Start over?" : "Menu"}</h2>
-          {sure && <p>Your shelf is emptied, and every toy on it is gone for good.</p>}
+          <h2 id="claw-menu-title">{sure ? "Empty your shelf?" : "Menu"}</h2>
+          {sure && <p>Every toy on it is gone for good, and you get a new box.</p>}
           <button ref={keep} type="button" className="btn primary block" onClick={close}>
             Keep playing
           </button>
@@ -62,23 +69,26 @@ export function Menu({
               className="btn danger block"
               onClick={() => {
                 close();
-                onStartOver();
+                play?.emptyShelf();
               }}
             >
               Yes, empty my shelf
             </button>
           ) : (
             <>
-              {onRefill && (
+              <button type="button" className="btn block" onClick={onLobby}>
+                To the lobby
+              </button>
+              {play && (
                 <button
                   type="button"
                   className="btn block"
                   onClick={() => {
                     close();
-                    onRefill();
+                    play.again();
                   }}
                 >
-                  Another box of toys
+                  {way === "plays" ? "Start again" : "Another box of toys"}
                 </button>
               )}
               {feedback && (
@@ -93,12 +103,14 @@ export function Menu({
                   Feedback
                 </button>
               )}
-              <button type="button" className="btn block" onClick={() => setSure(true)}>
-                Start over
-              </button>
+              {play && (
+                <button type="button" className="btn block" onClick={() => setSure(true)}>
+                  Empty my shelf
+                </button>
+              )}
               <p className="claw-tip">
-                Slide over the machine to look from the side. The claw always grabs as hard as it
-                can. Is a toy stuck? First take the ones around it.
+                Slide over the machine to look from the side. The claw is as strong at every play.
+                Is a toy stuck? First take the ones around it.
               </p>
             </>
           )}

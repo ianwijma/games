@@ -31,13 +31,21 @@ const SLACK: f32 = 0.6;
 /// Without it the claw slides off the pile and falls on its side.
 const TUBE: f32 = 9.0e4;
 const TUBE_GIVES: f32 = 6.0;
-/// How hard a finger turns, in gram cm2/s2. At the tip that is 0.75 newton, the weight of 75 gram. Always all of it: this claw
-/// never lets go on purpose.
+/// How hard a finger turns, in gram cm2/s2, times `grab`. At the tip that is 0.75 newton, the weight of 75 gram. The same at every
+/// play: this claw never lets go on purpose.
 pub const TORQUE: f32 = 1.0e6;
 /// How hard the cable holds the claw up, and how fast it stops swinging.
 const UPRIGHT: f32 = 2.5e6;
 const CALMS: f32 = 1.0e5;
 const SWING: f32 = 1200.0;
+
+/// The open claw still gets a toy this far out of its way, and this near to the hole. The others are blown to the middle of where it
+/// can go (`nudge`), so fast.
+const NEAR: f32 = 2.5;
+const RIM_NEAR: f32 = 8.0;
+const MIDDLE: V3 = v3(7.0, 0.0, -2.0);
+const BLOWS: f32 = 30.0;
+const HOPS: f32 = 125.0;
 
 /// Pictures between two toys that are poured in.
 const POUR: u32 = 5;
@@ -78,8 +86,10 @@ pub struct Machine {
     pub pay: f32,
     /// The stick, from -1 to 1.
     pub stick: (f32, f32),
-    /// How hard it grabs. 1 is what the game plays. Only the checks change it.
+    /// How hard it grabs, and how fast it goes with the stick and to the hole. 1 is what the owner played and called good. The game
+    /// sets them before the first play, and never in between: then it would cheat.
     pub grab: f32,
+    pub pace: f32,
     /// The places of what fell in the hole in the last picture.
     pub fell: Vec<usize>,
     pour: Vec<(u8, u16)>,
@@ -109,6 +119,7 @@ impl Machine {
             pay: 0.0,
             stick: (0.0, 0.0),
             grab: 1.0,
+            pace: 1.0,
             fell: vec![],
             pour: vec![],
             poured: 0,
@@ -158,6 +169,26 @@ impl Machine {
         }
         ok
     }
+    /// Are there fewer than `least` toys within reach? Then it blows the others to the middle: balls roll into the corners, and there
+    /// no claw ever gets them. Not while the claw is at work. A hop lower than the glass around the hole, so nothing is won by it.
+    pub fn nudge(&mut self, least: usize) {
+        if self.phase != Phase::Steer || self.pouring() {
+            return;
+        }
+        let all: Vec<(usize, V3)> = (0..self.items.len()).filter(|&i| self.items[i].at == Where::Box).map(|i| (i, self.world.pose(i).0)).collect();
+        let out = |p: V3| {
+            let far = p.x.abs() > REACH_X + NEAR || p.z < REACH_BACK - NEAR || p.z > REACH_FRONT + NEAR;
+            // Beside the hole a finger comes down on the glass around it.
+            far || (p.x < HOLE_X + RIM_NEAR && p.z > HOLE_Z - RIM_NEAR)
+        };
+        if all.iter().filter(|(_, p)| !out(*p)).count() >= least {
+            return;
+        }
+        for (i, p) in all.into_iter().filter(|(_, p)| out(*p)) {
+            let to = MIDDLE - p;
+            self.world.kick(i, v3(to.x, 0.0, to.z).unit() * BLOWS + V3::UP * HOPS, V3::ZERO);
+        }
+    }
     fn go(&mut self, p: Phase) {
         self.phase = p;
         self.since = 0;
@@ -195,29 +226,30 @@ impl Machine {
     /// Where the top of the rope goes: with the stick, or to the hole.
     fn move_rail(&mut self) {
         let dt = 1.0 / 60.0;
+        let (go, pull) = (GO * self.pace, GO_PULL * self.pace);
         let mut want = V3::ZERO;
         match self.phase {
             Phase::Steer => {
                 let l = (self.stick.0 * self.stick.0 + self.stick.1 * self.stick.1).sqrt().max(1.0);
-                want = v3(self.stick.0 / l * GO, 0.0, self.stick.1 / l * GO);
+                want = v3(self.stick.0 / l * go, 0.0, self.stick.1 / l * go);
             }
             Phase::Home => {
                 let d = HOME - self.top;
                 let far = d.len();
                 // Slower at the end, so it stops above the hole.
-                want = d.unit() * GO.min((2.0 * GO_PULL * 0.6 * far).sqrt()).min(far / dt);
+                want = d.unit() * go.min((2.0 * pull * 0.6 * far).sqrt()).min(far / dt);
             }
             _ => {}
         }
         let mut speed = v3(
-            Self::toward(self.speed.x, want.x, GO_PULL * dt),
+            Self::toward(self.speed.x, want.x, pull * dt),
             0.0,
-            Self::toward(self.speed.z, want.z, GO_PULL * dt),
+            Self::toward(self.speed.z, want.z, pull * dt),
         );
         // It stops before the glass.
         for (at, v, lo, hi) in [(self.top.x, &mut speed.x, -REACH_X, REACH_X), (self.top.z, &mut speed.z, REACH_BACK, REACH_FRONT)] {
             let room = if *v > 0.0 { hi - at } else { at - lo }.max(0.0);
-            let most = (2.0 * GO_PULL * room).sqrt().min(room / dt);
+            let most = (2.0 * pull * room).sqrt().min(room / dt);
             *v = v.clamp(-most, most);
         }
         self.speed = speed;
