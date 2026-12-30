@@ -5,11 +5,13 @@
  * Every list of scenes has its own part at the end, so that two who add to it do not meet. The rules: README.md.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: only by `o["name"]` TypeScript lets us look at a private field, and checks its name.
+import { createRandom, GameError } from "@games/game";
 import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { Rides } from "../draw/rides";
-import { Finder } from "../map/index";
+import { Sky } from "../draw/weather";
+import { type City, Finder, onMap, type Station } from "../map/index";
 import { Blocks } from "../play/blocks";
 import { Burglaries } from "../play/burglary";
 import { Callers } from "../play/callers";
@@ -24,7 +26,7 @@ import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
 import { Hoses } from "../play/hoses";
-import { Jobs } from "../play/jobs";
+import { type JobId, Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Police } from "../play/police";
@@ -45,11 +47,18 @@ import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Aims } from "../room/aims";
-import { LiveCity, Visitor } from "../room/city";
+import { LiveCity, Visitor, weatherIn } from "../room/city";
+import { type Action as Asks, game } from "../room/game";
 import { Mirror, MirrorFlow } from "../room/mirror";
 import { Page } from "../room/testroom";
+import type { Mood } from "../room/wire";
 import { Carts } from "../shops/carts";
+import { across, BAYS, BOARD } from "../shops/den";
+import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
+import { onMapOf, type Unit } from "../shops/units";
+import { type Depot, warehousesOf } from "../shops/warehouse";
+import { gripOf, type Weather } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -85,6 +94,24 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
+/**
+ * The weather over a page before its first picture. No copy: it is what line 40 of `draw/weather.ts` gives every new sky of the live
+ * page. What a page does with it in its first picture has to change together with `draw/view.ts`: see `feels`.
+ */
+export const clearSky = (): Weather => new Sky().weather;
+/** That of a moment. `mood`: what a page knows of who changed the weather or the clock. */
+export const skyAt = ({ settings }: LiveCity, moment: number, { sky, later }: Mood): Weather =>
+  weatherIn(settings, moment, sky, later);
+/**
+ * What a player on their own page feels of it: how the road holds, and the waves.
+ *
+ * A copy of lines 1755 and 1756 of `draw/view.ts`, the first two of `runPlay`. THE TWO HAVE TO CHANGE TOGETHER: nothing else notices
+ * when they differ. Part K3 of the refactor makes them one function.
+ */
+export function feels(world: World, weather: Weather) {
+  world.grip = gripOf(weather);
+  world.town.sea.blows(weather);
+}
 /** Everybody who plays, as the town knows them. */
 export const playersIn = ({ guests }: LiveCity) =>
   [...guests].map(([id, v]): readonly [object, string] => [v, id]);
@@ -381,6 +408,78 @@ export { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
 export { CREW, FOLK, lookOf } from "../traffic/folk";
 
 // --- On the road (`road/`) ---
+
+export { badgeOf, costOf, dealt, type Garage as TeamGarage, noGarage } from "../play/garage";
+/** Where somebody stands who wants something with this place in the garage of a safehouse. */
+export const beforeBay = (den: Unit, place: number): [x: number, y: number] => {
+  const bay = BAYS[place];
+  return onMapOf(den, across(den, 10), bay ? (bay.b0 + bay.b1) / 2 : 0);
+};
+export type { Dealer, Pad } from "../play/dealers";
+export type { Wanted } from "../play/wanted";
+/** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
+export const buyersIn = (town: Town) => town.dealers;
+export { onMap, pointAt, RAIL_STRIDE, type Station } from "../map/index";
+/** Somebody stands on a platform at once, or in the hall: `a` metres along that station and `b` metres from its middle. */
+export function onPlatform(
+  world: World,
+  island: number,
+  station: Station,
+  a: number,
+  b: number,
+  kind: "platform" | "hall" = "platform",
+) {
+  const { travels, hero } = world;
+  const { stop, floors } = station;
+  const floor = floors.findIndex((f) => f.kind === kind && b >= f.b[0] && b <= f.b[1]);
+  if (!travels || floor < 0) throw new Error(`No ${kind} there at stop ${stop}`);
+  const walk = travels.walkOf(island, stop);
+  const { x, y, at } = walk.onPlatform(station, floor, ...onMap(station, a, b));
+  Object.assign(hero, { x, y, v: 0, down: 0, z: 0 });
+  travels.now = { kind: "station", island, stop, walk, at };
+}
+/** Where somebody is on their way: nowhere, in a station (and on what they stand there), or on board. */
+export const wayOf = ({ travels }: World): "street" | "ride" | "floor" | "way" | "rails" => {
+  const now = travels?.now;
+  return now?.kind === "station" ? now.at.on.kind : (now?.kind ?? "street");
+};
+/** Where somebody stands who reads what lies on the table with the jobs in a safehouse. */
+export const beforeBoard = (den: Unit): [x: number, y: number] =>
+  onMapOf(den, across(den, (BOARD.a0 + BOARD.a1) / 2), BOARD.b1 + 0.9);
+/**
+ * Somebody asks for a job on their screen, or says yes to one, and the game decides, as in a session without days. Null: they are in.
+ * Otherwise what it says instead.
+ */
+export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
+  const random = createRandom(1);
+  const config = { ...game.defaultConfig, mode: "roam" as const };
+  const head = game.setup({ players: [], config, random, round: 1 });
+  const seats = [...live.guests.keys()];
+  const own = { world: live, tick: 0, random, seats, owner: "p0", timing: null };
+  const ask: Asks = { type: "job", id, what: "join" };
+  try {
+    const scratch = game.createScratch(head, { tick: 0, seats });
+    game.action?.(head, scratch, who, ask, { ...own, emit() {}, keep() {} });
+    return null;
+  } catch (e) {
+    if (e instanceof GameError) return e.message;
+    throw e;
+  }
+}
+/** The job that the group does now, with its step and how much they brought. Null: none. */
+export const jobIn = (town: Town) => town.jobs.now;
+/** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
+export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
+  const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
+  const [hall] = [...warehousesOf(city)].sort((p, q) => far(p) - far(q));
+  const depot = hall && roomOf(hall).halls?.depot;
+  if (!hall || !depot) throw new Error("No warehouse");
+  return { hall, depot };
+}
+/** The bags with cash that lie somewhere, and what is in each. */
+export const bagsIn = (town: Town) => town.supplies.bags;
+/** The car park buildings that you can drive into. */
+export const carParks = (world: World) => world.garages.all;
 
 // --- On the water (`water/`) ---
 

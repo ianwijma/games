@@ -1,6 +1,6 @@
 /** Shooting out of a shop, and at whoever is in one with you (feedback 344 and 345). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { exitOf } from "../play/shots";
 import { freeShops, outside } from "../play/testshops";
@@ -9,7 +9,6 @@ import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { type Piece, piecesOf } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
-import { cityOf } from "../testcities";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
@@ -21,7 +20,7 @@ const settings = {
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
   railway: false,
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const HERE = testSpot(city);
 /** A window with nothing behind it for some metres. */
 const windowOf = (u: Unit): Piece | undefined => {

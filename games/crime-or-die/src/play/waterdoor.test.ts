@@ -4,9 +4,8 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { denDoor, densOf, isAtHatch } from "../shops/den";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { actionsOf } from "./actions";
 import { AFLOAT } from "./afloat";
@@ -16,7 +15,7 @@ import { STEPS_ON, type WaterDoor, waterDoorsOf } from "./waterdoor";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 
 function start() {

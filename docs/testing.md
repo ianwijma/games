@@ -18,6 +18,13 @@ less.
 | `engines.yml`      | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
+- A new push to a pull request cancels its older run.
+- **On `develop` a started run always finishes.** Other runs wait for it, and of those only the last one GitHub queued
+  runs. It tests the code as it is at its own commit, with all merges up to there together. That is nearly always the
+  newest merge, but GitHub does not promise the order.
+- **A merge whose run was replaced has no result of its own**, and no automatic images. GitHub shows its run as cancelled.
+  So a check that compares `develop` with an earlier commit must take the last commit that was really checked, not the
+  push before.
 - The job `what to run` in `crime-or-die.yml` asks git what a pull request changes. It has no path filter, because
   GitHub only looks at the first 300 files for that.
 - Its rule lists what does **not** count. A new package counts by itself, and so does `package-lock.json`.
@@ -70,11 +77,7 @@ to run it yourself.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.
-- **Take a city from `cityOf` in `src/testcities.ts`**, never from `makeCity`: test files share it. Never write in it. A
-  test that writes in a city, builds one twice to compare, or looks at work that is done bit by bit makes its own.
-- **A shared city is warm: it is not what a fresh session starts with.** Its yards are worked out already, dump trucks and
-  all, and other files may have begun with its boats, tractors and stations. A test about the first time that somebody
-  comes near something makes its own city.
+- **One city for a file**, made at the top. Making one takes about a second and a half.
 
 ### When something in a town follows from the city alone
 

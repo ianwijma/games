@@ -39,7 +39,6 @@
   "src/play/stationwalk.test.ts": 29,
   "src/room/health.test.ts": 28,
   "src/scenes/round.test.ts": 28,
-  "src/testcities.test.ts": 28,
   "src/sound/ears.test.ts": 27,
   "src/room/boats.test.ts": 26,
   "src/room/fight.test.ts": 26,

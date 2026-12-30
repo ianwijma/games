@@ -1,14 +1,13 @@
 /** Hiding in a big bin (feedback 356, decision 565). */
 import { describe, expect, test, vi } from "vitest";
 import { inBox } from "../drive/car";
-import { type City, defaults, SPOT, SPOT_STRIDE } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { actionsOf } from "./actions";
 import { HIDES } from "./law";
 import { policeTown } from "./testpolice";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = cityOf({
+const city: City = makeCity({
   ...defaults(),
   ...{ traffic: 0, walkers: 0, weather: "clear", railway: false },
 });
