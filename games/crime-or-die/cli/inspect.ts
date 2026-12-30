@@ -291,6 +291,8 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
       note(`${name} inside a building`, x, y);
     if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);
+    // On the nature island they close off its only street on purpose: `farislands.test.ts` looks at those.
+    if (name === "boulder" && island.far?.parts.includes("nature")) continue;
     if (paved(x, y)) {
       note(`${name} on a road`, x, y);
     }
