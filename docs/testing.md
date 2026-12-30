@@ -16,6 +16,7 @@ less.
 | `ci.yml`           | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
 | `crime-or-die.yml` | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
 | `engines.yml`      | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
+| `long-evening.yml` | 1        | Never: [it plays Crime or Die for too long](../games/crime-or-die/src/scenes/long.md)                                          | After a merge, on its own       |
 
 - `Images` and releases wait for `CI`, so for all of it.
 - A new push to a pull request cancels its older run.
