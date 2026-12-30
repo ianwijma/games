@@ -33,7 +33,8 @@ jobs:
           # The merge commit and its parents, and hardly any files: only their names count.
           fetch-depth: 2
           sparse-checkout: .github
-      - id: what
+      - name: What this pull request changes
+        id: what
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           # What these tests do not use. Everything else counts, so a new package does until it is in here, and

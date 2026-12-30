@@ -181,16 +181,14 @@ async function main() {
     open.push(["The door", text]);
   }
 
-  const same = all.filter((v) => v.fine && v.says === "same").length;
+  const count = (says) => all.filter((v) => v.fine && v.says === says).length;
+  const [same, fresh] = [count("same"), count("new")];
   const seconds = Math.round((performance.now() - begun) / 1000);
   const title =
     wrong.length > 0
       ? `Not the same as the base: ${wrong.map(([name]) => name).join(", ")}`
-      : `The same as the base: ${same} of ${all.length} scenes`;
+      : `The same as the base: ${same} scenes${fresh > 0 ? `. New, so NOT compared: ${fresh}` : ""}`;
   const notes = [
-    ...(open.some(([name]) => name !== "The door")
-      ? ["New means: not compared with anything."]
-      : []),
     ...(wrong.length > 0 && !values.strict
       ? ["This branch has no `refactor` in its name, so this only reports."]
       : []),
