@@ -1,8 +1,8 @@
 "use client";
 import { SoundToggle, useFeedback } from "@games/react";
 import { useEffect, useRef, useState } from "react";
-import { Everybody } from "./Board";
 import type { View } from "./game";
+import { Everybody } from "./Parts";
 import { howItGoes, MODE_NAMES } from "./words";
 
 /** What you do not need while they run: who has what, how it goes, the sound, feedback, and the way out. */
@@ -11,12 +11,15 @@ export function Menu({
   money,
   names,
   seat,
+  onLearn,
   onLeave,
 }: {
   view: View;
   money: readonly number[];
   names: readonly string[];
   seat: number;
+  /** Shows the short races that explain it. */
+  onLearn(): void;
   onLeave(): void;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
@@ -78,6 +81,16 @@ export function Menu({
             </button>
           ) : (
             <>
+              <button
+                type="button"
+                className="btn block"
+                onClick={() => {
+                  close();
+                  onLearn();
+                }}
+              >
+                Show me how it works
+              </button>
               <SoundToggle />
               {feedback && (
                 <button

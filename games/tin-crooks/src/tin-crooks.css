@@ -221,7 +221,7 @@ button.tc-round {
 .tc .tc-tiles {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -234,7 +234,7 @@ button.tc-round {
   justify-items: center;
   gap: 1px;
   min-height: 84px;
-  padding: 10px 1px 5px;
+  padding: 10px 0 5px;
   border: 0;
   border-radius: 9px;
   overflow: hidden;
@@ -278,7 +278,7 @@ button.tc-round {
   display: grid;
   place-items: center;
   min-height: 30px;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.06em;
   text-align: center;
 }
 .tc-tile b {
@@ -468,9 +468,88 @@ button.tc-round {
   list-style: disc;
 }
 
+/* ---- the short races that explain it. The arrow and the bubble are in `table.css` ---- */
+.tc-lesson {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--paper);
+  background: var(--room);
+  overflow: hidden;
+}
+/* A tap anywhere goes on. */
+.tc-anywhere {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.tc-reads {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.point-bubble .tc-reads .btn {
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+.tc-rules {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.tc-rules > div {
+  display: grid;
+  grid-template-columns: 6.4em minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 10px 6px;
+  border-radius: 9px;
+  background: rgb(43 33 26 / 0.07);
+  line-height: 1.25;
+}
+.tc-rules dd {
+  margin: 0;
+}
+.tc-rules dd b {
+  display: block;
+  font-size: 1.0625rem;
+}
+/* What is meant. */
+.tc .tc-lit {
+  position: relative;
+  z-index: 1;
+  animation: tc-lit 0.9s ease-in-out infinite alternate;
+}
+@keyframes tc-lit {
+  to {
+    outline: 5px solid rgb(255 213 110 / 0.9);
+    outline-offset: 0;
+  }
+}
+
 @media (min-width: 700px) {
   .tc-bar {
     border-radius: 16px 16px 0 0;
+  }
+}
+/* A small phone: the bubble with the rules may not lie over what you won. */
+@media (max-height: 690px) {
+  .tc-rules {
+    gap: 3px;
+  }
+  .tc-rules > div {
+    grid-template-columns: 5.6em minmax(0, 1fr);
+    padding: 3px 8px 4px;
+    font-size: 0.9375rem;
+  }
+  .tc-rules span {
+    display: none;
   }
 }
 @media (max-height: 620px) {
@@ -488,6 +567,10 @@ button.tc-round {
 @media (prefers-reduced-motion: reduce) {
   .tc-said,
   .tc-bar[data-tight] .tc-spring {
+    animation: none;
+  }
+  .tc .tc-lit {
+    outline: 4px solid rgb(255 213 110 / 0.9);
     animation: none;
   }
 }

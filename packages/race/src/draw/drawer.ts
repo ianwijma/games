@@ -285,6 +285,29 @@ export function createRaceDrawer(canvas: HTMLCanvasElement, looks: RaceLook, sid
         put(laneAt(who), (toys[who]?.high ?? 12) + 2, ((toy?.cell ?? 0) - scene.focus) * CELL),
       );
     },
+    /** The corners of a toy on the canvas, in CSS pixels, in the picture that was drawn last: so words can point at it. */
+    around(who: number, scene: RaceScene): readonly (readonly [x: number, y: number])[] {
+      const toy = scene.toys[who];
+      const along = ((toy?.cell ?? 0) - scene.focus) * CELL;
+      const high = (toys[who]?.high ?? 12) * TOY;
+      const [half, lies] = [4.6, (toy?.down ?? 0) > 0.5];
+      // Who lies there is as long as they were high.
+      const [from, to, up] = lies ? [along - 5, along + high - 5, 7] : [along - 3, along + 3, high];
+      const points = [-1, 1].flatMap((s) =>
+        [from, to].flatMap((z) =>
+          [0, up].map((y) => camera.onScreen(put(laneAt(who) + s * half, y, z))),
+        ),
+      );
+      const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+      const [l, r, t, b] = [min(...xs), max(...xs), min(...ys), max(...ys)];
+      const cut = min(r - l, b - t) * 0.22;
+      return [
+        ...([[l + cut, t] as const, [r - cut, t] as const] as const),
+        ...([[r, t + cut] as const, [r, b - cut] as const] as const),
+        ...([[r - cut, b] as const, [l + cut, b] as const] as const),
+        ...([[l, b - cut] as const, [l, t + cut] as const] as const),
+      ];
+    },
     /** Whose lane is under this point of the canvas? */
     laneUnder(x: number, y: number, scene: RaceScene) {
       let [best, who] = [Infinity, 0];

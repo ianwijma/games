@@ -39,6 +39,18 @@ lobby (`config.ts`) what you do then, and how it is won.
 - **With many of you there are fewer tricks:** three each up to six, two up to ten, and one above that.
 - **On a wide screen** you see the race from the side.
 
+## The tutorial
+
+In the lobby ("New here? Learn it in one race") and in the menu of the game. One short race for every way to
+play, beginning with the one that is chosen (`school.ts`, `Lesson.tsx`).
+
+- **The race stands still at the moments that matter,** an arrow points at what the words are about, and you do
+  it yourself. Whatever else you tap says why it is not that one.
+- **They are real races with the real rules.** Only the track and the luck were chosen, so that the story
+  happens: yours is in front, it falls, and the one you jump to wins.
+- **Every number is worked out,** and the tests check what the words claim.
+- **The arrow and the bubble are shared** with Fast Poker: `Pointer` in `@games/react`.
+
 ## The race
 
 - **It is really run.** Every tick of 0.4 seconds each crook makes a step that is drawn from known chances.

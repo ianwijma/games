@@ -20,3 +20,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 11  | GAME | For 1 to 20 players, and computer players fill up.                                                                                                       | 2026-12-30 |
 | 12  | GAME | As its own game: wood, brass and felt. Chosen from pictures beside a tin street at night and a fair.                                                     | 2026-12-30 |
 | 13  | GAME | How you win can be set in the lobby.                                                                                                                     | 2026-12-30 |
+| 14  | GAME | There is a tutorial like the one of Fast Poker. Asked for after the first playtest: without it the owner did not understand the game.                    | 2026-12-30 |

@@ -1,15 +1,7 @@
 "use client";
-import { COLOURS, everybody } from "@games/race";
-import { GameOver, type GameProps, soundStore, useFeedbackSource, useSound } from "@games/react";
-import {
-  type CSSProperties,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { everybody } from "@games/race";
+import { GameOver, type GameProps, useFeedbackSource } from "@games/react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LAST, moneyIn } from "./config";
 import {
   type Action,
@@ -22,16 +14,14 @@ import {
   wonBy,
   worthOf,
 } from "./game";
-import { colourOf, inkOn } from "./look";
+import { Lesson } from "./Lesson";
 import { Menu } from "./Menu";
-import { createPlay, type Hud, type Play } from "./play";
+import { Brought, Everybody, SpringBar, Tile, Way } from "./Parts";
+import type { Hud } from "./play";
 import "./tin-crooks.css";
 import { useMine } from "./useMine";
-import { aboutCrook, crook, dollars, endText, namesAt, percent, short, whoText } from "./words";
-
-const NOTHING = () => () => {};
-/** So many turns fit in the bar of a spring: a few more than any spring can take. */
-const FULL = 23;
+import { useTrack } from "./useTrack";
+import { aboutCrook, crook, dollars, endText, namesAt, whoText } from "./words";
 
 /** Seconds until this moment, or null. */
 function useCountdown(deadline: number | null, serverNow: () => number): number | null {
@@ -50,11 +40,9 @@ export function Board(props: GameProps<Action, View, Config>) {
   const { view, me, players, isOwner, act, backToLobby, serverNow, leave } = props;
   const seat = view.chairs.findIndex((c) => c.player !== null && c.player === me);
   const names = namesAt(view, (id) => players.find((p) => p.id === id)?.name);
+  /** The tutorial lies over the race. Then the race itself is not drawn. */
+  const [learns, setLearns] = useState(false);
 
-  const root = useRef<HTMLDivElement>(null);
-  const track = useRef<HTMLDivElement>(null);
-  const [play, setPlay] = useState<Play | null>(null);
-  const [failed, setFailed] = useState(false);
   const does = useCallback(
     (action: Action) =>
       act(action).then(
@@ -64,49 +52,16 @@ export function Board(props: GameProps<Action, View, Config>) {
     [act],
   );
   const mine = useMine(view, seat, does);
-  const latest = useRef({ view, names, serverNow, does });
-  latest.current = { view, names, serverNow, does };
-
-  useEffect(() => {
-    const box = track.current;
-    if (!box) return;
-    let made: Play | null = null;
-    try {
-      made = createPlay(box, {
-        seat,
-        calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
-        serverNow: () => latest.current.serverNow(),
-        names: () => latest.current.names,
-        send: (action) => latest.current.does(action),
-      });
-      made.sound.on = soundStore.get();
-      made.see(latest.current.view);
-      setPlay(made);
-    } catch (error) {
-      console.error(error);
-      setFailed(true);
-    }
-    return () => {
-      made?.dispose();
-      setPlay(null);
-    };
-  }, [seat]);
-
-  useEffect(() => play?.see(view), [play, view]);
+  const latest = useRef(view);
+  latest.current = view;
+  const { root, track, play, hud, failed } = useTrack(view, {
+    ...{ seat, names, serverNow, does, away: learns },
+  });
   // Who you chose is on the track before the room has heard of it.
   const choosing = view.phase === "bet";
   useEffect(() => {
     if (choosing) play?.mine(mine.who, mine.all, mine.broke);
   }, [play, choosing, mine.who, mine.all, mine.broke]);
-  const hud: Hud | null = useSyncExternalStore(
-    play?.watch ?? NOTHING,
-    () => play?.hud ?? null,
-    () => null,
-  );
-  const [sound] = useSound();
-  useEffect(() => {
-    if (play) play.sound.on = sound;
-  }, [play, sound]);
   useFeedbackSource({
     picture: () => play?.picture() ?? null,
     // Not who will win, and not who the others bet on: somebody could read it here.
@@ -116,24 +71,6 @@ export function Board(props: GameProps<Action, View, Config>) {
       ...{ players: view.chairs.length, money: hud?.view.money[seat] ?? 0 },
     }),
   });
-
-  // The track fits between the bars, whatever the screen and however high they are.
-  useEffect(() => {
-    const el = root.current;
-    if (!el || !play) return;
-    const place = () => {
-      const { clientWidth: width, clientHeight: height } = el;
-      if (width === 0 || height === 0) return;
-      const high = (name: string) => el.querySelector<HTMLElement>(name)?.offsetHeight ?? 0;
-      play.resize(width, height, { top: high(".tc-top") + 20, bottom: high(".tc-bar") });
-    };
-    place();
-    const watch = new ResizeObserver(place);
-    for (const one of [el, el.querySelector(".tc-top"), el.querySelector(".tc-bar")]) {
-      if (one) watch.observe(one);
-    }
-    return () => watch.disconnect();
-  }, [play]);
 
   const seen = hud?.view ?? view;
   const stage = hud?.stage ?? "bet";
@@ -165,7 +102,7 @@ export function Board(props: GameProps<Action, View, Config>) {
     void does({ type: "jump", round, at: play.now(), who: to }).then(() => {
       setJumping(null);
       // The room has the last word: in the meantime that one may have lost every chance.
-      const now = latest.current.view.tickets[seat];
+      const now = latest.current.tickets[seat];
       if (to !== null && now?.who !== to) play.say(`Too late for ${crook(to)}`, 3);
     });
   };
@@ -229,7 +166,14 @@ export function Board(props: GameProps<Action, View, Config>) {
         }}
       />
       <header className="tc-top">
-        <Menu view={seen} money={money} names={names} seat={seat} onLeave={leave} />
+        <Menu
+          view={seen}
+          money={money}
+          names={names}
+          seat={seat}
+          onLearn={() => setLearns(true)}
+          onLeave={leave}
+        />
         <div className="tc-plate">
           <b>{open ? dollars(own) : "Tin Crooks"}</b>
           <span role="status">{line}</span>
@@ -255,7 +199,6 @@ export function Board(props: GameProps<Action, View, Config>) {
                 who={who}
                 bets={bets}
                 broke={mine.broke}
-                onlyRace={runs}
                 tricks={tricks}
                 ticket={ticket}
               />
@@ -377,29 +320,7 @@ export function Board(props: GameProps<Action, View, Config>) {
           </button>
         </div>
       )}
-    </div>
-  );
-}
-
-/** Where everybody is on the way to the car: the picture never shows all of it. */
-function Way({ hud, who }: { hud: Hud; who: number | null }) {
-  const { poses, cop, stage } = hud;
-  const length = Math.max(1, hud.length);
-  const at = (cell: number) =>
-    ({ "--at": Math.max(0, Math.min(1, cell / length)) }) as CSSProperties;
-  return (
-    <div className="tc-way" aria-hidden="true" data-still={stage === "bet" || undefined}>
-      {hud.traps.map((cell) => (
-        <u key={cell} style={at(cell)} />
-      ))}
-      <span style={at(cop)} data-cop>
-        <i />
-      </span>
-      {everybody.map((lane) => (
-        <span key={lane} style={at(poses[lane]?.cell ?? 0)} data-mine={lane === who || undefined}>
-          <i style={{ background: COLOURS[lane] }} />
-        </span>
-      ))}
+      {learns && <Lesson first={config.mode} onClose={() => setLearns(false)} />}
     </div>
   );
 }
@@ -411,7 +332,6 @@ function Info({
   who,
   bets,
   broke,
-  onlyRace,
   tricks,
   ticket,
 }: {
@@ -420,29 +340,13 @@ function Info({
   who: number | null;
   bets: boolean;
   broke: boolean;
-  onlyRace: boolean;
   tricks: number;
   ticket: View["tickets"][number];
 }): ReactNode {
   const { mode } = view.config;
   const spring = hud?.spring ?? null;
   const bar = mode === "key" && who !== null && spring && (
-    <div className="tc-spring">
-      <i style={{ transform: `scaleX(${Math.min(1, spring.turns / FULL)})` }} />
-      <b>
-        {broke && bets
-          ? "It broke: you leave late"
-          : spring.strain > 0.8
-            ? "It is about to break"
-            : spring.strain > 0
-              ? "It creaks"
-              : spring.turns < 3
-                ? onlyRace
-                  ? "Almost empty: wind it"
-                  : "Empty"
-                : ""}
-      </b>
-    </div>
+    <SpringBar spring={spring} broke={broke && bets} runs={!bets} />
   );
   if (bets) {
     if (who === null) {
@@ -500,134 +404,5 @@ function Info({
         {ticket && ticket.who !== null ? "Tap another one to jump over" : "It is safe with you"}
       </span>
     </p>
-  );
-}
-
-function Tile({
-  lane,
-  chosen,
-  waits,
-  caught,
-  chance,
-  pays,
-  others,
-  crowd,
-  names,
-  onTap,
-}: {
-  lane: number;
-  chosen: boolean;
-  waits: boolean;
-  caught: boolean;
-  chance: number | null;
-  pays: number | null;
-  others: readonly number[];
-  /** Whether you can see who else has this one. */
-  crowd: boolean;
-  names: readonly string[];
-  onTap(): void;
-}) {
-  const dead = caught || (chance !== null && chance < HOPELESS);
-  const says = [
-    crook(lane),
-    ...(caught ? ["caught"] : chance === null ? [] : [percent(chance)]),
-    ...(pays !== null && !dead ? [`brings ${dollars(pays)}`] : []),
-    ...(others.length > 0 ? [`also of ${whoText(others.map((s) => names[s] ?? ""))}`] : []),
-  ].join(", ");
-  return (
-    <button
-      type="button"
-      className="tc-tile"
-      style={{ "--c": COLOURS[lane] } as CSSProperties}
-      aria-label={says}
-      aria-pressed={chosen}
-      data-waits={waits || undefined}
-      data-caught={caught || undefined}
-      // As soon as a finger is there: in a race every moment counts.
-      onPointerDown={onTap}
-      onClick={(e) => e.detail === 0 && onTap()}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <span className="tc-name">{crook(lane)}</span>
-      {caught ? <b>✕</b> : chance !== null && <b>{percent(chance)}</b>}
-      {pays !== null && !dead && <small>{short(pays)}</small>}
-      {/* It is there without anybody too, or the numbers would jump up and down. */}
-      {crowd && (
-        <span className="tc-who">
-          {others.slice(0, others.length > 3 ? 2 : 3).map((s) => (
-            <Token key={s} seat={s} name={names[s] ?? "?"} />
-          ))}
-          {others.length > 3 && <em>+{others.length - 2}</em>}
-        </span>
-      )}
-    </button>
-  );
-}
-
-function Token({ seat, name }: { seat: number; name: string }) {
-  const colour = colourOf(seat);
-  return (
-    <span className="tc-token" style={{ background: colour, color: inkOn(colour) }}>
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
-/** What the race brought: who got away, the best of the room, and you. */
-function Brought({ view, names, seat }: { view: View; names: readonly string[]; seat: number }) {
-  const { places, caught, gains, tickets, config } = view;
-  const first = places[0] ?? 0;
-  const none = caught.length === everybody.length;
-  const list = standing(gains).filter((s) => (gains[s] ?? 0) > 0);
-  const best = list.slice(0, 4);
-  if (!best.includes(seat)) best.push(seat);
-  const had = (s: number) => {
-    const ticket = tickets[s];
-    if (!ticket) return "";
-    if (ticket.who === null) return "took the money";
-    const jumps = config.mode === "jump" && ticket.jumps > 0 ? "jumped to " : "";
-    const cop = caught.includes(ticket.who) ? ", caught" : "";
-    return `${jumps}${crook(ticket.who)}${cop}`;
-  };
-  return (
-    <>
-      <h2 className="tc-first">{none ? "The cop has them all" : `${crook(first)} gets away!`}</h2>
-      <ol className="tc-gains" aria-label="What this race brought">
-        {best.map((s) => (
-          <li key={s} data-you={s === seat || undefined}>
-            <Token seat={s} name={names[s] ?? "?"} />
-            <span>
-              {s === seat ? "You" : names[s]}
-              <small>{had(s)}</small>
-            </span>
-            <b>{(gains[s] ?? 0) > 0 ? `+${dollars(gains[s] ?? 0)}` : "$0"}</b>
-          </li>
-        ))}
-      </ol>
-    </>
-  );
-}
-
-/** Everybody, the best first. */
-export function Everybody({
-  money,
-  names,
-  seat,
-}: {
-  money: readonly number[];
-  names: readonly string[];
-  seat: number;
-}) {
-  return (
-    <ol className="tc-standing">
-      {standing(money).map((s, k) => (
-        <li key={s} data-you={s === seat || undefined}>
-          <span>{k + 1}</span>
-          <Token seat={s} name={names[s] ?? "?"} />
-          {s === seat ? "You" : names[s]}
-          <b>{dollars(money[s] ?? 0)}</b>
-        </li>
-      ))}
-    </ol>
   );
 }

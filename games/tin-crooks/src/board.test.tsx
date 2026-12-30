@@ -43,6 +43,7 @@ vi.mock("./play", () => ({
           ...{ view, tick: track.tick, poses, order: order(poses), cop: 0, said: null },
           ...{ stage: view.phase === "over" ? "home" : view.phase, first: null, spring: null },
           ...{ length: race.course.length, traps: race.course.traps.map((t) => t.cell) },
+          ended: false,
           chances: view.config.mode === "key" ? [] : chancesNow(race),
           ...track.hud,
         };
@@ -57,6 +58,7 @@ vi.mock("./play", () => ({
       },
       say: (text: string) => track.said.push(text),
       ...{ hit() {}, laneUnder: () => 0, resize() {}, dispose() {}, picture: () => null },
+      ...{ hold() {}, around: () => [] },
       sound: { on: true, tap() {} },
     };
   },
@@ -288,6 +290,23 @@ describe("the key before a race", () => {
     expect(state.phase).toBe("race");
     expect(replay(scriptOf(state)).ticks[0]?.[0]?.down).toBeGreaterThan(0);
   });
+});
+
+test("the menu shows how it works, for the way that is played now, and back again", async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  const { state } = await evening(1, { mode: "tricks" });
+  await press("Menu");
+  await press("Show me how it works");
+  expect(text(".tc-lesson .tc-plate")).toBe("1 of 3: Dirty tricks");
+  await press("Stop the lesson");
+  expect(host.querySelector(".tc-lesson")).toBeNull();
+  // What you do in there is no part of the evening.
+  expect(state).toMatchObject({ phase: "bet", tickets: [null] });
 });
 
 describe("after a race", () => {

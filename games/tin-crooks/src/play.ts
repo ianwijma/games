@@ -32,6 +32,7 @@ import {
   VOICES,
   type Voice,
 } from "@games/race";
+import { copyOf, type Dot } from "@games/react";
 import { createDesk } from "@games/stage";
 import { type Action, scriptOf, TICK_MS, type View } from "./game";
 import { LOOK } from "./look";
@@ -59,6 +60,8 @@ export interface Hud {
   spring: { turns: number; strain: number } | null;
   /** One line about what happened. The number is another one for every line. */
   said: { text: string; id: number } | null;
+  /** The whole race was on the screen, with somebody who hops beside the car. */
+  ended: boolean;
 }
 export interface Play {
   readonly hud: Hud | null;
@@ -73,6 +76,10 @@ export interface Play {
   say(text: string, weight?: number): void;
   hit(what: Voice, who: number, loud: number, pitch?: number): void;
   laneUnder(x: number, y: number): number;
+  /** The corners of a crook on the page, as it was drawn last. */
+  around(who: number): readonly Dot[];
+  /** The race stands still, or goes on. Only for a page that is alone. */
+  hold(still: boolean): void;
   /** The size of the page, and how much of it lies under the bars. */
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
   sound: { on: boolean; tap(): void };
@@ -90,27 +97,21 @@ const { abs, exp, floor, max, min, PI, random } = Math;
 const mix = (a: number, b: number, part: number) => a + (b - a) * part;
 const laneX = (who: number) => (who - (MANY - 1) / 2) * 9;
 
-function copyOf(canvas: HTMLCanvasElement): HTMLCanvasElement | null {
-  const copy = document.createElement("canvas");
-  [copy.width, copy.height] = [canvas.width, canvas.height];
-  const ctx = copy.getContext("2d");
-  if (!ctx) return null;
-  ctx.drawImage(canvas, 0, 0);
-  return copy;
-}
-
 export function createPlay(
   holder: HTMLElement,
   options: {
     seat: number;
     /** Less movement: the camera stays where it is. */
     calm: boolean;
+    /** There is no room to keep up with, as in the tutorial: it goes at its own pace, and may stand still. */
+    alone?: boolean;
     serverNow(): number;
     names(): readonly string[];
     send(action: Action): Promise<unknown>;
   },
 ): Play {
-  const { seat, calm, serverNow, names, send } = options;
+  const { seat, calm, alone = false, serverNow, names, send } = options;
+  let still = false;
   const desk = createDesk<Voice>({ voices: VOICES, volume: 0.75, wide: 34 });
   let canvas: HTMLCanvasElement | null = null;
   let drawer: RaceDrawer | null = null;
@@ -179,6 +180,7 @@ export function createPlay(
       ...{ order: order(poses), cop: copPose(race, clock, later()), spring },
       ...{ length: length(), traps: race.course.traps.map((trap) => trap.cell) },
       first: over ? (race.first?.who ?? null) : null,
+      ended: stage === "race" && seenAll(),
     };
     for (const each of listeners) each();
   }
@@ -238,9 +240,8 @@ export function createPlay(
         clock = max(clock, race.ticks.length - 1);
         // Only for who saw the race: not after a reload.
         if (!first) desk.notes(TUNES[(view.gains[seat] ?? 0) > 0 ? "won" : "lost"]);
-      } else if (before?.round !== view.round || first) {
-        clock = min(shouldBe(view), race.ticks.length - 1.01);
-      } else clock = shouldBe(view);
+      } else if (alone) clock = -2;
+      else clock = min(shouldBe(view), race.ticks.length - 1.01);
       leader = -1;
       near = false;
       chancesAt(max(0, floor(clock)));
@@ -252,7 +253,7 @@ export function createPlay(
     }
   }
   /** Where the race is on the clock of the server, in ticks. Under 0 the gate is still shut. */
-  const shouldBe = (view: View) => (serverNow() - (view.at ?? 0)) / TICK_MS;
+  const shouldBe = (view: View) => (alone ? clock + 0.1 : (serverNow() - (view.at ?? 0)) / TICK_MS);
   /** Whether this page has shown the end of the race that is on the screen. */
   const seenAll = () => stage !== "race" || (race?.first ? clock >= race.first.at + HOPS : false);
 
@@ -482,13 +483,14 @@ export function createPlay(
     const dt = min(0.05, (now - last) / 1000);
     last = now;
     time += dt;
-    if (stage === "race") runs(dt);
+    if (stage === "race" && !still) runs(dt);
     if (said && time > saidUntil + 0.4 && stage !== "home") {
       said = null;
       tell();
     }
-    moves(dt);
-    paint(dt);
+    if (!still) moves(dt);
+    // The camera stands still too: something points at what is there now.
+    paint(still ? 0 : dt);
   };
   frame = requestAnimationFrame(loop);
 
@@ -538,6 +540,10 @@ export function createPlay(
     },
     hit,
     laneUnder: (x, y) => (picture && drawer ? drawer.laneUnder(x, y, picture) : 0),
+    around: (who) => (picture && drawer ? drawer.around(who, picture) : []),
+    hold(next) {
+      still = next && alone;
+    },
     resize(width, height, bars) {
       const side: Side = width > height * 1.15 ? "side" : "front";
       if (drawer?.side !== side) open(side);
