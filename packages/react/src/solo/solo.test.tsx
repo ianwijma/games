@@ -227,6 +227,39 @@ describe("on the page", () => {
     expect(onChoose).toHaveBeenLastCalledWith("toys", "far");
   });
 
+  it("shows pictures that come one after the other, and stops them when you go to another tab", () => {
+    let stopped = 0;
+    function* pictures(part: string) {
+      try {
+        for (const { id } of PRIZES) yield [id, `data:${part}`] as const;
+      } finally {
+        stopped++;
+      }
+    }
+    const parts = ["toys", "tools"].map((id) => ({ id, name: id, list: PRIZES, own: "one" }));
+    act(() =>
+      root.render(
+        <SoloShelf
+          {...{ title: "Shelf", label: "One", parts, much: 25, counts: "25", pictures }}
+          {...{ togo: () => "", size: [100, 80] as const, onChoose: () => {} }}
+        />,
+      ),
+    );
+    const shown = () => place.querySelectorAll("img").length;
+    press("Change");
+    act(() => vi.advanceTimersByTime(30));
+    expect(shown()).toBe(1);
+    act(() => vi.advanceTimersToNextTimer());
+    expect(shown()).toBe(2);
+    press("tools");
+    expect([shown(), stopped]).toEqual([0, 1]);
+    act(() => vi.advanceTimersByTime(200));
+    expect([shown(), stopped]).toEqual([PRIZES.length, 2]);
+    press("toys");
+    // What was there is there at once.
+    expect(shown()).toBe(2);
+  });
+
   it("asks twice before it throws everything away", () => {
     const onStartOver = vi.fn();
     act(() =>

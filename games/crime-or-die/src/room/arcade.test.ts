@@ -1,5 +1,6 @@
 /** Playing in an arcade in a real room: what falls out is really yours, for you and not for a friend. */
 import { beforeEach, expect, test, vi } from "vitest";
+import { type BonkView, GOAL } from "../casino/bonk";
 import { type BrakesView, PLAY as DRIVE, endsWith, PRICE, RECORD } from "../casino/brakes";
 import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/claw";
 import { PRIZES, prizeOf } from "../casino/prizes";
@@ -39,11 +40,13 @@ function roomiest(inside: Room, game: GameName): { place: Place | undefined; far
   }
   return { place, far };
 }
-/** One with a claw machine and a coin pusher, and one with a road that stands on its own. */
+/** The arcade where the machine for this game stands most on its own. */
+const aloneIn = (game: GameName) =>
+  arcades.map((u) => ({ u, far: roomiest(roomOf(u), game).far })).sort((p, q) => q.far - p.far)[0]
+    ?.u as Unit;
+/** One with a claw machine and a coin pusher, and those with a road and a hammer. */
 const TOYS = arcades.find((u) => has(u, "claw") && has(u, "pusher")) as Unit;
-const ROADS = arcades
-  .map((u) => ({ u, far: roomiest(roomOf(u), "brakes").far }))
-  .sort((p, q) => q.far - p.far)[0]?.u as Unit;
+const [ROADS, HAMMERS] = [aloneIn("brakes"), aloneIn("bonk")];
 
 /** Where they are now. */
 let HALL: Unit;
@@ -251,6 +254,32 @@ test("a record at No Brakes pays once, and a friend who comes after you has to b
   expect(b.me.play()).toBe(true);
   room.run(0.5);
   expect(road(b)).toMatchObject({ best: best + 12, beaten: true, score: null, look });
+});
+
+test("enough points at Bonk a Cop, and what falls out is yours or money", () => {
+  arrive(HAMMERS);
+  const { place } = roomiest(shop.room, "bonk");
+  const bonk = () => a.me.table as BonkView;
+  sits(a, "bonk", place);
+  expect(wanted(actionsOf(a.me))?.label).toBe("Play: bonk a cop");
+  expect(a.me.play()).toBe(true);
+  room.run(0.5);
+  const had = visitor(a).money;
+  const { look } = bonk();
+  let sum = 0;
+  for (const points of [GOAL - 10, GOAL]) {
+    expect(a.me.bet(DRIVE, PRICE)).toBe(true);
+    room.run(45);
+    for (const what of endsWith(points)) expect(a.me.bet(what, 0)).toBe(true);
+    room.run(0.6);
+    expect(bonk()).toMatchObject({ phase: "idle", score: points, paid: 0, look });
+    const { got, sold } = bonk();
+    if (points < GOAL) expect(got).toBeNull();
+    else expect(got).not.toBeNull();
+    const { find, pays } = prizeOf(got ?? 0);
+    sum += got === null || (find && !sold) ? 0 : pays;
+  }
+  expect(visitor(a).money).toBe(had - 2 * PRICE + sum);
 });
 
 test("whoever breaks a machine has all that is in it, once", () => {

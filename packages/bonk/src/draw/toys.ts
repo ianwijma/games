@@ -3,9 +3,9 @@
  * below is his uniform. Head and uniform are two things: he looks up at you, and his uniform hangs straight down in the hole.
  */
 import type { Colour, Point } from "@games/stage";
-import type { Hammer } from "./hammers";
-import { cap, HATS, type HatId, inside } from "./hats";
-import { balls, bent, INK, type Piece, WHITE } from "./pieces";
+import type { Hammer, HammerId } from "./hammers";
+import { cap, HATS, type HatId } from "./hats";
+import { balls, bent, INK, inside, type Piece, WHITE } from "./pieces";
 import { ball, joined, lathe, moved, ring, rod, type Shape, star } from "./shapes";
 
 /** How far from its middle to its edge the big button is. */
@@ -38,8 +38,11 @@ type Caps = "cap" | "helmet" | "goldcap" | "nursecap";
 export type Name =
   | ("cop" | "riot" | "chief" | "nurse")
   | (Bodies | Faces | Caps)
-  | ("hand" | "hammer" | "star" | "heart" | "gauge" | "button" | "buttonlit")
+  | ("hand" | "hammer" | "star" | "bit" | "heart" | "gauge" | "button" | "buttonlit")
   | `n${Worth}`;
+
+/** Something that a drawer has besides, so one drawer can show all hammers or hats. */
+export type Extra = `hammer ${HammerId}` | `hat ${HatId}`;
 
 const torso = (colour: Colour, gold: Colour): Piece[] => [
   {
@@ -121,6 +124,8 @@ const heart = (size: number, at: Point, thick = 0.68): Shape =>
       at,
     ),
   ]);
+
+const STAR: Piece[] = [{ colour: "#ffd23f", cloth: "rubber", shape: star(1.7, 0.6) }];
 
 /** The top of a button, that lies flat. */
 const dome = lathe(
@@ -402,7 +407,9 @@ export function toys(paint: Paint, { hammer, hat }: Dress): Record<Name, Piece[]
       },
     ],
     hammer: hammer.pieces,
-    star: [{ colour: "#ffd23f", cloth: "rubber", shape: star(1.7, 0.6) }],
+    star: STAR,
+    /** What comes off this hammer. */
+    bit: hammer.bit ?? STAR,
     heart: [{ colour: "#ef4458", cloth: "rubber", shape: heart(1.75, [0, 0, 0]) }],
     /** The big one: dull as long as it is not loaded, and then it gives light. */
     button: [{ colour: "#a3271c", cloth: "rubber", shape: dome }],

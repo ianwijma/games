@@ -116,30 +116,11 @@ export const GAMES = {
       .finish(),
   ),
 
-  // --- Bonk a Cop and Uncanny ---
-  /** A head comes up out of its hole. */
+  // --- Uncanny ---
+  /** A can comes up out of its hole. */
   peeks: once(0.13, () =>
     new Tape(0.09, 773)
       .tone({ lasts: 0.08, loud: 1, from: 260, to: 620, bends: 0.7, falls: 2, attack: 0.008 })
-      .finish(),
-  ),
-  /** A soft hammer on a hard hat. */
-  bonk: once(0.5, () =>
-    new Tape(0.42, 787)
-      .hiss({ lasts: 0.02, loud: 0.6, pass: "band", from: 1100 })
-      .tone({ lasts: 0.17, loud: 1, from: 430, to: 165, bends: 3, falls: 3 })
-      .ring({ lasts: 0.14, loud: 0.7, notes: [392, 655, 1010], spread: 0.02 })
-      // And it springs back.
-      .tone({ at: 0.09, lasts: 0.3, loud: 0.3, from: 300, to: 520, falls: 3, wobble: [19, 0.16] })
-      .finish(),
-  ),
-  /** That was the nurse. */
-  ouch: once(0.4, () =>
-    new Tape(0.5, 797)
-      .voice({
-        ...{ lasts: 0.42, loud: 1, attack: 0.02, hold: 0.16, falls: 2, head: 1.15 },
-        ...{ pitch: [420, 560, 390, 300], says: ["a", "a", "u"] },
-      })
       .finish(),
   ),
   /** The light gun. */

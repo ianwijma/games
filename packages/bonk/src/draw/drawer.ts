@@ -18,13 +18,13 @@ import {
 } from "@games/stage";
 import { type BonkLook, DEEP, formsOf, partsOf, STAIR, showOf, signsOf } from "./machine";
 import type { Cloth, Piece } from "./pieces";
-import { type Dress, type Name, toys } from "./toys";
+import { type Dress, type Extra, type Name, toys } from "./toys";
 import type { Turned } from "./turns";
 
 /** A colour as light: 1 is all of it, and what glows may have more. */
 export type Tint = readonly [number, number, number];
 export type Put = (
-  what: Name,
+  what: Name | Extra,
   at: Point,
   turn: Turned,
   size: Point,
@@ -138,9 +138,18 @@ function trianglesOf(pieces: readonly Piece[]): Triangles {
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }
 
-/** Fails when there is no WebGL 2. Another machine, hammer or hat is another drawer on another canvas. */
-export function createDrawer(canvas: HTMLCanvasElement, look: BonkLook, dress: Dress): Drawer {
-  const made = Object.entries(toys(look.paint, dress)) as [Name, Piece[]][];
+/**
+ * Fails when there is no WebGL 2. Another machine, hammer or hat is another drawer on another canvas, unless you give them along
+ * as something `extra`.
+ */
+export function createDrawer(
+  canvas: HTMLCanvasElement,
+  look: BonkLook,
+  dress: Dress,
+  extra: Readonly<Partial<Record<Extra, readonly Piece[]>>> = {},
+): Drawer {
+  const all = { ...toys(look.paint, dress), ...extra };
+  const made = Object.entries(all) as [Name | Extra, Piece[]][];
   const shapes = new Map(made.map(([name, pieces]) => [name, trianglesOf(pieces)]));
   const stage = createStage<BonkScene & { camera: Camera }>(
     canvas,
@@ -149,8 +158,11 @@ export function createDrawer(canvas: HTMLCanvasElement, look: BonkLook, dress: D
       parts: partsOf(look),
       forms: formsOf(look),
       signs: signsOf(look),
-      show: look.show ?? showOf(),
-      reach: { from: [-34, -10, -DEEP * 1.5 - 10], to: [34, STAIR * 2 + 42, DEEP * 1.5 + 12] },
+      show: look.show ?? showOf(look.top),
+      reach: {
+        from: [-34, -10, -DEEP * 1.5 - (look.top ? 14 : 10)],
+        to: [34, STAIR * 2 + 42, DEEP * 1.5 + 12],
+      },
     },
     (gl) => things(gl, shapes),
   );
@@ -170,7 +182,7 @@ export function createDrawer(canvas: HTMLCanvasElement, look: BonkLook, dress: D
   };
 }
 
-function things(gl: Gl, shapes: ReadonlyMap<Name, Triangles>): Things<BonkScene> {
+function things(gl: Gl, shapes: ReadonlyMap<Name | Extra, Triangles>): Things<BonkScene> {
   const own = program(gl, VERTEX, FRAGMENT);
   const shade = program(gl, VERTEX, SHADE_FRAGMENT);
   const all = new Map(
