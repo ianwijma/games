@@ -149,8 +149,8 @@ describe("the dome", () => {
             there[s] = !there[s];
           } else if (there[s]) {
             const v = t.view(s) as unknown as DomeTableView;
-            const all = [SHAKE, SHAKE, HOLD, LIFT, LIFT, TAKE, KEEP, HIGHER, LOWER, WAIT];
-            all.push(BELIEVE, DOUBT, sayOf(6 + rng.int(13), rng.int(3)));
+            const all: number[] = [SHAKE, SHAKE, HOLD, LIFT, LIFT, TAKE, KEEP, HIGHER, LOWER];
+            all.push(WAIT, BELIEVE, DOUBT, sayOf(6 + rng.int(13), rng.int(3)));
             if (rng.int(3)) t.now(s, all[rng.int(all.length)] as number);
             else if (rng.int(2)) t.ask(s, FIELD + rng.int(FIELDS), v.chips[rng.int(4)] as number);
             else t.ask(s, [GO, GO, UNDO, IN, OUT][rng.int(5)] as number, 25);
