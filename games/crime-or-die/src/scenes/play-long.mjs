@@ -142,10 +142,12 @@ function readKept(file) {
 /** A checkout of that commit, with the scenes of this one behind its own door. Only made when something asks for it. */
 function otherSide(commit) {
   let ready;
-  const folder = values.base
-    ? resolve(values.base)
-    : join(fs.mkdtempSync(join(tmpdir(), "long-base-")), "base");
   const make = () => {
+    const folder = values.base
+      ? resolve(values.base)
+      : join(fs.mkdtempSync(join(tmpdir(), "long-base-")), "base");
+    // Its folder with scenes is replaced.
+    if (folder === ROOT) throw new Error("The other commit has to be another checkout");
     try {
       git("cat-file", "-e", `${commit}^{commit}`);
     } catch {
@@ -178,8 +180,8 @@ function otherSide(commit) {
     /** Only what this made itself. */
     ends() {
       if (!ready || values.base) return;
-      git("worktree", "remove", "--force", folder);
-      fs.rmSync(dirname(folder), { recursive: true, force: true });
+      git("worktree", "remove", "--force", ready);
+      fs.rmSync(dirname(ready), { recursive: true, force: true });
     },
   };
 }
@@ -328,11 +330,19 @@ async function main() {
     other?.ends();
   }
   const told = (all) => all.map((v) => tellOf(kit, v));
-  const wrong = [...told(verdicts.filter((v) => !isFine(v))), ...fresh];
+  // Otherwise nobody hears that it is not compared any more.
+  const gone = (kept?.reels ?? [])
+    .filter((r) => !names.includes(r.scene))
+    .map(
+      (r) => `${r.scene}: REMOVED. ${kept.commit.slice(0, 8)} has it, and this commit does not.`,
+    );
+  const wrong = [...told(verdicts.filter((v) => !isFine(v))), ...gone, ...fresh];
   const others = [...told(verdicts.filter(isFine)), ...known];
   const than = values.twice ? "twice" : against && other ? `as in ${against.slice(0, 8)}` : "";
+  const count = verdicts.filter((v) => v.says === "new").length;
+  const open = count > 0 ? `. New, so NOT compared: ${count}` : "";
   const good = than
-    ? `The same ${than}: ${names.length} long scenes`
+    ? `The same ${than}: ${names.length - count} long scenes${open}`
     : `Played: ${names.length} long scenes`;
   ends(wrong.length > 0 ? `Not right: ${wrong.length} things` : good, wrong, others);
   // Only what is fine is something to compare with. After the lead undid a merge it has to be the same as before that.
