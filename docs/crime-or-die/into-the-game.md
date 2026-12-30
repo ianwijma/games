@@ -134,7 +134,8 @@ So the work is split.
   health. What they fight with follows from their look, so it costs nothing on the wire. One bit that changes with
   every blow lets each page show it.
 - **In a shop.** The people in a shop live on every page by themselves, because the owner's device knows no rooms.
-  But they never come or go, so number so much is the same person everywhere. Who hits one reports the shop and
+  Who comes and goes follows from the clock, so number so much is the same person everywhere: see
+  [people in shops](people-in-shops.md). Who hits one reports the shop and
   the number, the owner's device counts and pays, and an event lets the same person fall on every page. A shop
   is a number too. Blows, fire, bangs, sights and dropped cash go only to who is in the same one.
 - **Weapons and bullets.** Your own device counts them and says it with every pose. The town only remembers it,
