@@ -1,15 +1,14 @@
 /** What the game says, in words. Pure. */
-import { CROOKS, type Happening, LENGTHS, THINGS, type Thing } from "@games/race";
+import { LENGTHS } from "@games/race";
 import { type Ends, hasLast, LAST, type Mode, prizesIn, targetOf } from "./config";
 import { type Config, CREW, tricksFor, type View, type Won } from "./game";
+
+export { aboutCrook, crook, percent } from "@games/race";
 
 export const dollars = (n: number): string => `$${Math.round(n).toLocaleString("en-US")}`;
 /** For on a small button: a big amount in thousands. */
 export const short = (n: number): string =>
   n < 9999.5 ? dollars(n) : n < 999_500 ? `$${Math.round(n / 1000)}k` : "a lot";
-export const percent = (chance: number): string =>
-  chance > 0 && chance < 0.01 ? "<1%" : `${Math.round(chance * 100)}%`;
-export const crook = (who: number): string => CROOKS[who]?.name ?? "";
 
 /** Everybody in the room, by their seat. */
 export function namesAt(
@@ -23,35 +22,6 @@ export function namesAt(
 /** "Mo", or how many there are: more names do not fit on a phone. */
 export const whoText = (names: readonly string[]): string =>
   names.length > 1 ? `${names.length} friends` : names.join();
-
-const BAD: Record<Thing, string> = {
-  rope: "Trips over ropes",
-  puddle: "Slips on water",
-  marbles: "Slides on marbles",
-};
-/** What somebody has to know about a crook before they choose it. */
-export function aboutCrook(who: number, past: readonly number[]): { habit: string; more: string } {
-  const own = CROOKS[who];
-  if (!own) return { habit: "", more: "" };
-  const worst = THINGS.slice().sort((a, b) => own.falls[b] - own.falls[a])[0] as Thing;
-  const last = past.map((place) => (place === 0 ? "✕" : place)).join(" ");
-  return { habit: own.habit, more: `${BAD[worst]}${last ? `. Last: ${last}` : ""}` };
-}
-
-const OVER: Record<string, string> = {
-  rope: "trips over the rope",
-  puddle: "slips on the water",
-  marbles: "slips on the marbles",
-  banana: "slips on the banana",
-};
-/** What there is to say about something that happened, or null: a lot of it you only see. */
-export function happened({ what, who, on }: Happening): string | null {
-  const name = crook(who);
-  if (what === "falls") return `${name} ${OVER[on ?? "rope"]}`;
-  if (what === "breaks") return `The spring of ${name} breaks!`;
-  if (what === "caught") return `The cop has ${name}!`;
-  return null;
-}
 
 export const MODE_NAMES: Record<Mode, string> = {
   jump: "Jump over",
