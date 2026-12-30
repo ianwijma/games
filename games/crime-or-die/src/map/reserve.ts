@@ -57,7 +57,8 @@ class Dock {
     let k = 1;
     const wide = ([px, py]: Point, [qx, qy]: Point) =>
       (px - qx) * (px - qx) + (py - qy) * (py - qy);
-    while (k < n / 8 && wide(at(i - k), at(i + k)) < (STREET.half * 2) ** 2) k++;
+    const most = STREET.half * 2;
+    while (k < n / 8 && wide(at(i - k), at(i + k)) < most * most) k++;
     const [[px, py], [qx, qy]] = [at(i - k), at(i + k)];
     const long = Math.sqrt(wide([px, py], [qx, qy])) || 1;
     [this.ax, this.ay] = [(qx - px) / long, (qy - py) / long];
