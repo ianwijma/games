@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" shape-rendering="crispEdges">
+  <title>No Brakes</title>
+  <rect width="100" height="100" fill="#2c1d4e"/>
+  <path d="M0 16h100v28H0z" fill="#5b2d68"/>
+  <path d="M0 28h100v16H0z" fill="#a34a78"/>
+  <path d="M38 20h24v24H38z" fill="#ffe9a0"/>
+  <path d="M0 0h14v44H0zM86 0h14v44H86z" fill="#1f1438"/>
+  <path d="M14 10h12v34H14zM74 8h12v36H74z" fill="#3a2360"/>
+  <path d="M26 24h8v20h-8zM66 22h8v22h-8z" fill="#4a2a78"/>
+  <path d="M4 8h4v6H4zM4 24h4v6H4zM18 18h4v6h-4zM92 12h4v6h-4zM92 28h4v6h-4zM78 16h4v6h-4zM78 30h4v6h-4z" fill="#ffd98a"/>
+  <path d="M0 44h100v56H0z" fill="#574a78"/>
+  <path d="M42 44h16l58 56H-16z" fill="#43385f"/>
+  <path d="M42 44h2L-10 100h-10zM56 44h2l62 56h-10z" fill="#ffb45e"/>
+  <path d="M49 48h2v5h-2zM48.500 58h3v8h-3zM47.500 90h5v10h-5z" fill="#f3e6ff"/>
+  <path d="M26 87h48v7H26z" fill="#1d1430"/>
+  <path d="M30 88h8v8h-8zM62 88h8v8h-8z" fill="#120b20"/>
+  <path d="M36 56h28l6 14H30z" fill="#ff8a2b"/>
+  <path d="M38 59h24l4 10H34z" fill="#231a35"/>
+  <path d="M46 56h8v3h-8z" fill="#f4f1ea"/>
+  <path d="M27 70h46v19H27z" fill="#ff8a2b"/>
+  <path d="M22 66h56v5H22z" fill="#d96a16"/>
+  <path d="M29 76h11v7H29zM60 76h11v7H60z" fill="#ff3b30"/>
+  <path d="M42 78h16v5H42z" fill="#b8560f"/>
+</svg>
