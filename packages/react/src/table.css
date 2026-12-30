@@ -849,7 +849,7 @@ input.code {
   }
   .big .cover {
     flex: none;
-    aspect-ratio: 16 / 10;
+    aspect-ratio: 4 / 3;
   }
   .big .info {
     align-self: stretch;

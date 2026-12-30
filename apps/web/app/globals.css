@@ -19,9 +19,3 @@
   width: 78%;
   height: auto;
 }
-/* The picture of a big game is lower there (`.big .cover` in table.css). */
-@media (min-width: 760px) {
-  .big .cover-art {
-    width: 70%;
-  }
-}
