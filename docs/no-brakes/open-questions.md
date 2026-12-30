@@ -5,7 +5,7 @@ Nobody builds on a proposal here before the owner confirms it. Confirmed answers
 
 ## Open
 
-Nothing that waits for the owner, but playing the standalone game.
+Nothing that waits for the owner.
 
 ## Built like this for now
 
