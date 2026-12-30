@@ -17,6 +17,7 @@ const loaders: Record<Slug, () => Promise<AnyModule>> = {
   "two-dice": () => import("@games/two-dice").then((m) => m.twoDice),
   "three-dice": () => import("@games/three-dice").then((m) => m.threeDice),
   "money-wheel": () => import("@games/money-wheel").then((m) => m.moneyWheel),
+  baccarat: () => import("@games/baccarat").then((m) => m.baccarat),
   "boxed-in": () => import("@games/boxed-in").then((m) => m.boxedIn),
   ohno: () => import("@games/ohno").then((m) => m.ohno),
   "tic-tac-toe": () => import("@games/tic-tac-toe").then((m) => m.ticTacToe),
