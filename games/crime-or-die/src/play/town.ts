@@ -444,6 +444,8 @@ export interface Shove {
 export interface Shot {
   own?: Loose | null;
   floor?: Floor | null;
+  /** The shop that whom they shoot at is in, while they are on the street themselves. */
+  into?: Floor | null;
   gun?: Shooter;
 }
 export const BODY = 0.35;
@@ -2119,7 +2121,7 @@ export class Town {
     at: Guest,
     aims: number,
     how: End,
-    { own = null, floor = null, gun = OFFICER }: Shot = {},
+    { own = null, floor = null, into = null, gun = OFFICER }: Shot = {},
   ) {
     const { x, y, h } = from;
     const { hero, near } = at;
@@ -2138,8 +2140,9 @@ export class Town {
     this.crack({ x, y, h, dir }, numberOfArm(gun.arm), floor?.id);
     if (!floor) this.bang(x, y);
     if (off !== 0) return;
-    if (floor) {
-      if (floor.clear(from, hero)) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
+    const room = floor ?? into;
+    if (room) {
+      if (room.clear(from, hero)) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
       return;
     }
     const around = { near, flow: this.flow, loose: this.loose, town: this };
@@ -2222,8 +2225,9 @@ export class Town {
   private banged = Number.NEGATIVE_INFINITY;
   /** Where the last shot was, and when. */
   lastBang: { x: number; y: number; at: number } | null = null;
-  /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that. */
+  /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that, also out of the window of a shop. */
   bang(x: number, y: number, by: Guest | null = null) {
+    if (by && by.shop !== 0) this.police.bares(by);
     this.police.crime(by, "shots", x, y);
     if (by) this.callers.loud(by, 0, x, y);
     this.lastBang = { x, y, at: this.now };
@@ -2232,9 +2236,9 @@ export class Town {
     this.banged = this.now;
     this.flow.people.alarm(x, y, LOUD, PANIC);
   }
-  /** Sends off a rocket or a burning bottle, `far` metres. */
-  launch(by: Guest, arm: number, from: Muzzle, far: number) {
-    this.shells.launch(by, arm, from, far, by.near, by.shop, carOf(by.hero));
+  /** Sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
+  launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
+    this.shells.launch(by, arm, from, far, by.near, out ? 0 : by.shop, carOf(by.hero));
   }
   /** The army does that, at somebody who plays. `own`: the tank it comes out of. Every page has to see it. */
   bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {

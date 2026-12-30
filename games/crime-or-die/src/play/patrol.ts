@@ -67,6 +67,8 @@ const [INDOORS, THINKS] = [0.8, 0.5];
 const [LOOKS, STEPS, ROUND] = [22, 11, 70];
 /** Metres per second of an officer who looks around. */
 const STROLL = 1.9;
+/** Metres between two officers who shoot into a shop beside each other. */
+const ELBOWS = 1.1;
 /** Seconds after which a car that cannot get there turns back, and metres from everybody where one that is done goes. */
 const [NEVER, AWAY] = [60, 85];
 /** Metres to the station that count as there, and seconds in which the officers have to be back in the car. */
@@ -687,8 +689,9 @@ export class Patrol {
     }
     const { who } = target;
     const at = carOf(who.hero) ?? who.hero;
+    if (!floor && who.shop !== 0 && this.makesRoom(o, w, at)) return true;
     // Nobody fires a rocket at who stands right before them, or in a shop.
-    const rocket = gun.arm === "rocket" && !floor && between(w, at) >= gun.near;
+    const rocket = gun.arm === "rocket" && who.shop === 0 && between(w, at) >= gun.near;
     if (gun.arm === "rocket" && !rocket) gun = OFFICER;
     [w.state, w.v] = ["fight", 0];
     [w.dx, w.dy] = towards(w, at);
@@ -709,6 +712,23 @@ export class Patrol {
       police.fires(from, who, o.warned ? 1 : 0, shooterOf(w.kind.name), { floor, gun });
     }
     o.warned = true;
+    return true;
+  }
+  /**
+   * They all ran to the same door. Who shoots into a shop from the street stands beside the others, and not on top of them. True
+   * while they step aside. Whoever sees nothing there any more goes in.
+   */
+  private makesRoom(o: Officer, w: Walker, at: Spot): boolean {
+    const [close] = this.police.units
+      .flatMap((u) => u.inShop(0))
+      .filter((p) => p !== w && between(p, w) < ELBOWS)
+      .sort((p, q) => between(p, w) - between(q, w));
+    if (!close) return false;
+    const [ux, uy] = towards(w, at);
+    // Away from that one, across the line to who they shoot at.
+    const side = (w.y - close.y) * ux - (w.x - close.x) * uy;
+    const way = Math.abs(side) > 0.05 ? Math.sign(side) : w.id > close.id ? 1 : -1;
+    this.goes(o, w, { x: w.x - uy * way, y: w.y + ux * way }, JOG);
     return true;
   }
   /** Whoever sits beside the driver shoots out of the window, when there are two of them. */

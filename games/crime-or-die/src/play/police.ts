@@ -34,6 +34,7 @@ import {
   ALL_ROUND,
   ARM,
   ARMY,
+  BARE,
   BEHIND,
   type Beat,
   beatOf,
@@ -97,6 +98,8 @@ export interface File {
   /** The shop they were in a moment ago, as a number, and the one that the police saw them go into. */
   shop: number;
   inside: Floor | null;
+  /** They shot out of the shop they are in: until then who is on the street sees them through the window (feedback 344). */
+  bare: number;
   circle: (Spot & { r: number }) | null;
   grip: number;
   crumbs: Crumb[];
@@ -219,7 +222,7 @@ export class Police {
       const last = { x, y, h, vx: 0, vy: 0 };
       const trail = { crumbs: [], made: 0, last, car: null, looks: false };
       const war = { strip: 0, ram: 0, rammer: null, guns: new Map(), angry: 0, lasts: 0 };
-      const went = { shop: who.shop, inside: null };
+      const went = { shop: who.shop, inside: null, bare: Number.NEGATIVE_INFINITY };
       const waits = { next: 0, tanks: 0, tank: 0, quiet: 0 };
       own = { who, ...calm, ...trail, ...war, ...went, ...waits, did: new Map() };
       this.files.set(who, own);
@@ -231,10 +234,12 @@ export class Police {
 
   /** Somebody did this, at this spot. `victim`: who it happened to, so somebody else has to call. */
   crime(by: Guest | null, what: Crime, x: number, y: number, victim: Walker | null = null) {
-    // What happens in a shop stays there.
-    if (!this.force || !by || by.police || by.shop !== 0 || by.law?.cuffs) return;
+    if (!this.force || !by || by.police || by.law?.cuffs) return;
     const { heat, loud } = CRIMES[what];
     const file = this.fileOf(by);
+    // What happens in a shop stays there. Not what they do out of its window, or to somebody on the street.
+    const onStreet = victim !== null && victim.indoors === null;
+    if (by.shop !== 0 && !onStreet && file.bare < this.now) return;
     const { hero } = by;
     const saw = this.eyes().some(
       (e) => this.spies(e, by, loud) || this.sees(e, { x, y }, hero.h, loud),
@@ -248,6 +253,15 @@ export class Police {
     // A whole burst, or one person who is hit three times, is one thing.
     if (this.now - before < ONCE && file.heat >= heat) return;
     this.accuse(by, heat);
+  }
+  /** They shoot out of the shop they are in. For a moment everybody on the street sees them there. */
+  bares(who: Guest) {
+    if (this.force && !who.police) this.fileOf(who).bare = this.now + BARE;
+  }
+  /** The shop that they shoot out of now, so an officer on the street can see them and shoot back. */
+  private bareIn(who: Guest): Floor | null {
+    const until = this.files.get(who)?.bare ?? Number.NEGATIVE_INFINITY;
+    return who.shop !== 0 && until >= this.now ? this.floorOf(who) : null;
   }
   /** The police want somebody this much, or more than before. They know where they are. */
   accuse(who: Guest, heat: number) {
@@ -298,7 +312,8 @@ export class Police {
   fires(from: Spot & { h: number }, who: Guest, shaky: number, how: End, at: Shot = {}) {
     const { aims, guns } = this.force ?? { aims: 0, guns: 1 };
     const crowd = crowdOf(this.fileOf(who).guns.size, guns);
-    this.town.shootsAt(from, who, aims * shaky * crowd, how, at);
+    const into = at.floor ? null : this.bareIn(who);
+    this.town.shootsAt(from, who, aims * shaky * crowd, how, { ...at, into });
   }
   /**
    * Whom this officer, or whoever sits in this car, shoots at: the closest one they see whom the police want that much. That
@@ -310,11 +325,12 @@ export class Police {
       const { who } = file;
       const free = !who.gone && !who.helpless && !who.law?.cuffs;
       if (file.heat < WAR || !file.seen || !free) continue;
-      // On a train nobody gets at them, and in a shop only who is in there too.
-      if ((floor?.id ?? 0) !== who.shop || (who.away && !floor)) continue;
+      // On a train nobody gets at them, and in a shop only who is in there too. Unless they shoot out of the window.
+      const into = floor ? null : this.bareIn(who);
+      if (!into && ((floor?.id ?? 0) !== who.shop || (who.away && !floor))) continue;
       const at = carOf(who.hero) ?? who.hero;
       const far = between(from, at);
-      if (far > least || !(floor ? floor.clear(from, at) : this.clear(from, at))) continue;
+      if (far > least || !(floor ? floor.clear(from, at) : this.clear(from, at, into))) continue;
       [best, least] = [file, far];
     }
     // The more of them aim at somebody, the less each of them hits.
@@ -415,11 +431,20 @@ export class Police {
    * Whether one of them sees somebody. A bag that is too full they see from further away (row 84), and in the dark a car without
    * lamps only from close by (feedback 311).
    */
-  private spies(e: Eye, { hero, flashy }: Guest, loud = false): boolean {
+  private spies(e: Eye, who: Guest, loud = false): boolean {
+    const { hero, flashy } = who;
     const dim = carOf(hero)?.dim ? 1 - UNLIT * lightAt(this.town.flow.hour).lamps : 1;
-    return this.sees(e, hero, hero.h, loud, (flashy ? FULL_BAG.sight : 1) * dim);
+    const more = (flashy ? FULL_BAG.sight : 1) * dim;
+    return this.sees(e, hero, hero.h, loud, more, this.bareIn(who));
   }
-  private sees(e: Eye, at: Spot, h: number, loud = false, more = 1): boolean {
+  private sees(
+    e: Eye,
+    at: Spot,
+    h: number,
+    loud = false,
+    more = 1,
+    into: Floor | null = null,
+  ): boolean {
     const [dx, dy] = [at.x - e.x, at.y - e.y];
     const far = Math.hypot(dx, dy);
     if (far > e.sight.far * more || Math.abs(e.h - h) > 6) return false;
@@ -429,17 +454,20 @@ export class Police {
       const ahead = (dx * Math.cos(e.dir) + dy * Math.sin(e.dir)) / far;
       if (ahead < Math.cos(e.sight.wide)) return false;
     }
-    return this.clear(e, at);
+    return this.clear(e, at, into);
   }
-  /** Whether no building stands between two spots. */
-  clear(a: Spot, b: Spot): boolean {
+  /** Whether no building stands between two spots. `into`: the second one lies in there, so they look through its window. */
+  clear(a: Spot, b: Spot, into: Floor | null = null): boolean {
     const { flow, stands } = this.town;
     const far = between(a, b);
+    if (into && !into.clear(a, b)) return false;
     if (far < 1) return true;
     const [c, s] = [(b.x - a.x) / far, (b.y - a.y) / far];
     const [x0, x1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)];
     const [y0, y1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)];
+    const own = into?.unit.house;
     for (const house of flow.finder.housesIn(x0, y0, x1, y1)) {
+      if (own && house.index === own.index && house.island === own.island) continue;
       for (const w of stands.wallsOf(house)) {
         if (w.low || w.bar) continue;
         const at = boxAhead(w, a.x, a.y, c, s);
@@ -694,7 +722,8 @@ export class Police {
     }
     /** Whether one of them sees them from less than so many metres. */
     const within = (far: number) =>
-      !who.away && eyes.some((e) => between(e, hero) < far && this.spies(e, who));
+      (!who.away || this.bareIn(who) !== null) &&
+      eyes.some((e) => between(e, hero) < far && this.spies(e, who));
     if (file.heat === 0) {
       const { car, rides } = hero;
       // They still know this car, or this face when it is not too far away.

@@ -132,6 +132,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [The ferry](ferry.md) (rows 493 to 496): a fast line between two islands for cars and people, with other cars on it. You can steal it.                        |
 | Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507): a nature island with its own ferry is built. A rich one and a rough one come after it.          |
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
+| Built                      | Playtest points, part 44 (feedback 344 and 345): [shooting out of a shop](weapons.md#shop-windows-as-built), and at an officer or a friend in one.            |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey

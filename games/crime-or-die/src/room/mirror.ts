@@ -1425,8 +1425,8 @@ export class Mirror extends Town {
   /** The town counts the shots of everybody, and lets people run. */
   override bang() {}
   /** Here it only flies. What it does comes from the owner's device. */
-  override launch(by: Guest, arm: number, from: Muzzle, far: number) {
-    super.launch(by, arm, from, far);
+  override launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
+    super.launch(by, arm, from, far, out);
     const { x, y, h, dir } = from;
     this.send(["launch", arm, x, y, h, dir, far]);
   }

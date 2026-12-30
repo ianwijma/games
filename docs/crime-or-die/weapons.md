@@ -253,7 +253,12 @@ Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, 
 - **From the street** you aim a gun through a window or an open door, and the shop opens up as long as you do (feedback 284 and
   285): you see who is in there, and the line of your aim goes on inside. The bullet breaks the glass, flies on and hits them. It
   works the same with a mouse, a thumb and a controller, on foot and out of a car, up to 34 metres away. Never into a safehouse,
-  and not through a wall. A friend in there is not hit (proposed, question 246).
+  and not through a wall. An officer or a friend in there is hit too (row 568).
+- **Out of a shop** it works the same way (row 568): through a window, a door or a hole in the wall, at people, officers, friends
+  and cars. The window breaks. Rockets, grenades, bottles and fire go out too, and a rocket explodes on the street.
+- **Who shoots out is seen:** the whole street hears it, and it counts as a crime. For 6 seconds after every shot officers on the
+  street see you in there and shoot back in, next to each other. Below heat 3 they come in to arrest you.
+- **How it works:** the whole way of a bullet between the street and a shop is in `play/ways.ts`.
 - **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
 - The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
 

@@ -23,7 +23,8 @@ All numbers are first guesses, to be tuned by playing.
    for one that only passes by.
 
 What you do in a shop nobody on the street sees. But when people run out of it because of you, the first one of them always
-calls: see [people in shops](people-in-shops.md#when-something-happens).
+calls: see [people in shops](people-in-shops.md#when-something-happens). And who shoots
+[out of a shop](weapons.md#shop-windows-as-built) is seen as if they stood on the street.
 
 Not everybody calls. How many do depends on the setting, and where nobody walks nobody calls. With
 [a bag that is too full](day.md#cash-that-shows) somebody always does, in 2 seconds, and the police see you from further away.

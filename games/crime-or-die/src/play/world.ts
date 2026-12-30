@@ -29,10 +29,10 @@ import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
 import { ashore, boxOfRound, LEAPS } from "./afloat";
-import { ARMS, type Gear, numberOfArm, threatOf } from "./arms";
+import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "./arms";
 import { isTank } from "./army";
 import { CHAINS, type Gain } from "./combo";
-import type { Company } from "./company";
+import { type Company, isHall } from "./company";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
@@ -103,6 +103,7 @@ import {
   type Vessel,
 } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
+import { further, isAtStreet, leaves } from "./ways";
 
 export { keyOf, type ParkedLook } from "./nearby";
 export { boxesOf, type Dropped, type Effect, type Hero, type Loose } from "./town";
@@ -401,7 +402,11 @@ export class World extends Indoors implements Guest {
   get raiders(): Walker[] {
     const { inside } = this;
     if (!inside || this.safe || (inside.unit.mall?.level ?? 0) !== 0) return [];
-    return this.flow.people.walkers.filter((w) => inside.holds(inside.toRoom(w.x, w.y)));
+    return this.visitors(inside);
+  }
+  /** Everybody of the street who is in this shop now. */
+  visitors(place: Inside): Walker[] {
+    return this.flow.people.walkers.filter((w) => place.holds(place.toRoom(w.x, w.y)));
   }
   /** The shop somebody of the street is in, when that is theirs. */
   shares(w: Walker): Company | null {
@@ -409,11 +414,29 @@ export class World extends Indoors implements Guest {
   }
   glimpse(from: Muzzle, arm: number, shop = 0) {
     if (shop === 0) this.booms(from.x, from.y);
-    if (this.shop !== shop) return;
+    // Out of the window of a shop they see it too when somebody shoots on the street.
+    const window = shop === 0 && this.inside && isAtStreet(this.inside.unit);
+    if (this.shop !== shop && !window) return;
     if (shop !== 0) this.company?.panic(this.company.toRoom(from.x, from.y));
     // From the end of the gun, or it would stop in whoever holds it.
     const [x, y] = [from.x + Math.cos(from.dir) * 0.6, from.y + Math.sin(from.dir) * 0.6];
     this.fight.seen({ ...from, x, y }, arm);
+  }
+  /** Another player shoots, in that shop or on the street. What comes out of a shop they see from its window on. */
+  watches(from: Muzzle, arm: number, shop: number, car: Loose | null) {
+    const { inside, fight } = this;
+    const { stands } = this.town;
+    if (shop === this.shop || (shop === 0 && inside && isAtStreet(inside.unit))) {
+      fight.seen(from, arm, car);
+      return;
+    }
+    if (shop === 0 || isHall(shop)) return;
+    const unit = stands.unitOf(shop, from.x, from.y);
+    const out = unit && leaves(stands, unit, from, armOf(arm).reach);
+    if (out === null) return;
+    const window = further(from, out);
+    fight.seen(window, arm);
+    if (!isThrown(armOf(arm).gun)) this.booms(window.x, window.y);
   }
   quake(x: number, y: number, reach: number) {
     if (this.safe) return;
