@@ -294,7 +294,8 @@ export class Stands {
     this.taken.add(key);
     if (key.startsWith("pier:")) this.onPier?.(key, true);
     // What burns inside of a building, or closes for the day, changes nothing on the street. And a pier is drawn as it is now.
-    else if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
+    // A sailor who is dead was never on the map.
+    else if (!/^(?:char|ash|blown|shut|lock|loot|crew):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);

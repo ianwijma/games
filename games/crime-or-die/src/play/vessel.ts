@@ -28,6 +28,19 @@ export const HOUSE = { a0: -45, a1: -35, b0: -8, b1: 8, high: 2.9 } as const;
 export const HELM = { a: -33.2, b: 0 } as const;
 /** A ladder on both sides close to the stern: where it is, and how wide the railing is open there. */
 export const LADDER = { a: -49.5, open: 2.2 } as const;
+/** Where somebody can stand guard, in metres of the ship, and which way they look: 0 is to the bow. */
+export const POSTS = [
+  [-47.5, 5.5, Math.PI / 2],
+  [-31.5, -5.5, 0],
+  [-15.8, 4.8, 0],
+  [-1.4, -4.8, Math.PI],
+  [12.9, 0.8, Math.PI],
+  [30.5, 6.6, Math.PI / 2],
+  [-47.5, -5.5, -Math.PI / 2],
+  [-31.5, 6, 0],
+  [12.9, -7, 0],
+  [40, 0, 0],
+] as const;
 /** Metres from the foot of a ladder that somebody can grab it, and from the wheel. */
 export const [GRABS, STEERS] = [5.5, 1.9] as const;
 

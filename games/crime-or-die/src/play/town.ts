@@ -91,6 +91,7 @@ import type { Flying } from "./chopper";
 import { chopsOf } from "./chops";
 import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
 import { type Company, isHall, shopId } from "./company";
+import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
@@ -536,6 +537,8 @@ export class Town {
   readonly police = new Police(this);
   /** Whoever drives a car that was hit, and does not get out at once. */
   readonly drivers = new Drivers(this);
+  /** The sailors of the container ships. */
+  readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
   readonly holdups = new Holdups(this);
@@ -615,7 +618,10 @@ export class Town {
     flow.people.keepOut = (w) => this.keepOut(w);
     flow.people.detour = (w, to, but) => this.detour(w, to, but);
     flow.people.onHurt = (w, vx, vy) => this.unleash(w, vx, vy);
-    flow.duty = () => this.police.tick();
+    flow.duty = () => {
+      this.police.tick();
+      this.crews.tick();
+    };
     flow.brigade.hosing = this.hoses;
   }
 
@@ -2078,7 +2084,9 @@ export class Town {
   ) {
     const { x, y, h } = from;
     const { hero, near } = at;
-    const car = carOf(hero);
+    // Whoever steers a container ship stands on its deck, for everybody to see.
+    const sits = carOf(hero);
+    const car = sits && isShip(sits) ? null : sits;
     const goal = car ?? hero;
     const far = Math.hypot(goal.x - x, goal.y - y);
     const chance = chanceOf(aims * gun.aims, far, car ? speedOf(car) : hero.v, car !== null, gun);
