@@ -2,6 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { Track } from "../draw/track";
 import { undergroundSolids } from "../draw/underground";
+import { cityOf } from "../testcities";
 import { along } from "./along";
 import { boardOf, titleOf } from "./board";
 import { polyAt } from "./lots";
@@ -11,7 +12,6 @@ import { type Settings, ZONES } from "./settings";
 import { bigOnes, small, withSettings } from "./testing/testmap";
 import { STOP_LONG } from "./transit";
 import { type City, type Island, PART_STRIDE, ROAD, type TransitStop } from "./types";
-import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

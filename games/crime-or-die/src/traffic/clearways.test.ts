@@ -1,11 +1,11 @@
 /** No fence stands on a bridge or across a road, and those beside a road or along the water stay (feedback 281). */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, finderOf } from "../map/index";
+import { cityOf } from "../testcities";
 import { Decks } from "./decks";
 import { type Fence, fencesOf } from "./fences";
 import { Hollows } from "./hollows";
 import { Roads } from "./roads";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000 });
 

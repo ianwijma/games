@@ -1,8 +1,18 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, holds, mooringsOf, PATH, type Poly, PRESETS, polyAt, withQuays } from "../map/index";
+import {
+  defaults,
+  Finder,
+  holds,
+  mooringsOf,
+  PATH,
+  type Poly,
+  PRESETS,
+  polyAt,
+  withQuays,
+} from "../map/index";
+import { cityOf } from "../testcities";
 import { Decks } from "./decks";
 import { BOATS, Rounds as Real, type Rounder } from "./rounds";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = cityOf(defaults());

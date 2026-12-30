@@ -1,10 +1,21 @@
 import { describe, expect, test, vi } from "vitest";
-import { DESIGNS, defaults, Finder, hasAwning, PATH, PRESETS, polyAt, SPOT, SPOT_STRIDE, ZONES } from "../map/index";
+import {
+  DESIGNS,
+  defaults,
+  Finder,
+  hasAwning,
+  PATH,
+  PRESETS,
+  polyAt,
+  SPOT,
+  SPOT_STRIDE,
+  ZONES,
+} from "../map/index";
+import { cityOf } from "../testcities";
 import { civicDoor, civicsOf } from "./civic";
 import { isOutOfPlace } from "./fronts";
 import { doorOf } from "./layout";
 import { onMapOf, unitsOf } from "./units";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = cityOf(defaults());

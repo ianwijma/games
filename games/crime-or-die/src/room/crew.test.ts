@@ -4,8 +4,8 @@ import { type City, defaults, withQuays } from "../map/index";
 import { shipsOf, teleport } from "../play/places";
 import type { Loose } from "../play/town";
 import { isShip, SHIP } from "../play/vessel";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const settings = {

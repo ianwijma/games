@@ -4,8 +4,8 @@ import { Life } from "../draw/life";
 import { drawBelow, drawOthers, type Other, rowOf, sees } from "../draw/play";
 import { SOLID_BYTES, type Solids } from "../draw/solids";
 import { type City, defaults, heightAt, type System } from "../map/index";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });
 

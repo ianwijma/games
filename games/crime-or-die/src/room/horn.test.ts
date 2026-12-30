@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
 import { testSpot } from "../play/testspot";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 import { packSeats, readSeats, type Seen, soundOfCar, soundsOf } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

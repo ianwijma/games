@@ -5,6 +5,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Body, Flow } from "../traffic/flow";
 import { CREW } from "../traffic/folk";
 import { outside } from "../traffic/people";
@@ -12,7 +13,6 @@ import { planesAt } from "../traffic/planes";
 import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

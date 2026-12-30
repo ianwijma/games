@@ -2,12 +2,12 @@
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, Finder } from "../map/index";
+import { cityOf } from "../testcities";
 import { Guide } from "./guide";
 import type { Friend } from "./health";
 import { Streets } from "./streets";
 import { PLAIN, testSpot } from "./testspot";
 import type { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -6,6 +6,7 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { type City, defaults, hashText } from "../map/index";
 import { floorAt } from "../shops/floors";
 import { onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { shopId } from "./company";
@@ -13,7 +14,6 @@ import { squaresOf } from "./squares";
 import { PLAIN } from "./testspot";
 import type { Guest } from "./town";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

@@ -6,6 +6,7 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
+import { cityOf } from "../testcities";
 import { FIRST_DAY, FREE, House, type Level, levelOf } from "./house";
 import { besideStool, placesOf } from "./seats";
 import {
@@ -21,7 +22,6 @@ import {
   SPINS,
   TICK,
 } from "./slots";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const LEVELS: readonly Level[] = [0, 1, 2, 3];

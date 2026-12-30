@@ -7,11 +7,11 @@ import { type Wish, World } from "../play/world";
 import { doorOf } from "../shops/layout";
 import { GROUPS, sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Dial, type Plays } from "./dial";
 import { musicIn, TASTES } from "./jukebox";
 import { STATIONS } from "./songs";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = cityOf(defaults());

@@ -2,10 +2,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { inBox } from "../drive/car";
 import { type City, defaults, SPOT, SPOT_STRIDE } from "../map/index";
+import { cityOf } from "../testcities";
 import { actionsOf } from "./actions";
 import { HIDES } from "./law";
 import { policeTown } from "./testpolice";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = cityOf({

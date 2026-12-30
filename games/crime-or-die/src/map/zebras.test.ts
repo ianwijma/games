@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { cityOf } from "../testcities";
 import { defaults } from "./index";
 import { kerbsOf, pairsOf, shiftsOf } from "./zebras";
-import { cityOf } from "../testcities";
 
 const city = cityOf(defaults());
 

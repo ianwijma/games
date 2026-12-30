@@ -8,9 +8,9 @@ import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/town";
 import { denDoor, densOf } from "../shops/den";
 import type { Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import type { Plank } from "../traffic/planks";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

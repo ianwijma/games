@@ -5,11 +5,11 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { TRAMCAR, trafficIn, trailerOf, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, SPOT } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Body, Flow } from "../traffic/flow";
 import { PLAIN, testSpot } from "./testspot";
 import { bangOf } from "./town";
 import { type Loose, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

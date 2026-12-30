@@ -2,8 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, ferryOf, holds, withQuays } from "../map/index";
 import { SAILS } from "../map/landings";
-import { CRAFT, Ferries, LIES, onDeckFrom, onMapFrom, type Sailing, WAITS } from "./ferries";
 import { cityOf } from "../testcities";
+import { CRAFT, Ferries, LIES, onDeckFrom, onMapFrom, type Sailing, WAITS } from "./ferries";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const STEP = 0.1;

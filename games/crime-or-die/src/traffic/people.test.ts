@@ -3,9 +3,9 @@ import { describe, expect, test, vi } from "vitest";
 import { type City, defaults } from "../map/index";
 import { LOUD, PANIC } from "../play/arms";
 import { PLAIN, testSpot } from "../play/testspot";
+import { cityOf } from "../testcities";
 import { Body, Flow } from "./flow";
 import { FOLK, type Kind, lookOf } from "./folk";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

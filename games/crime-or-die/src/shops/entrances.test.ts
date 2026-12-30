@@ -1,10 +1,10 @@
 /** You can get in everywhere: no fence before an entrance, and no door against a wall. */
 import { describe, expect, test, vi } from "vitest";
 import { defaults, finderOf } from "../map/index";
+import { cityOf } from "../testcities";
 import { Fences, fencesOf } from "../traffic/fences";
 import { type Entrance, entrancesOf } from "./entrances";
 import { around } from "./sides";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -11,6 +11,7 @@ import type { Rect } from "../shops/layout";
 import { ashKey, frontKey, type Piece } from "../shops/pieces";
 import { around } from "../shops/sides";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { shopId } from "./company";
 import { HOSPITAL } from "./health";
@@ -19,7 +20,6 @@ import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";
 import type { Town } from "./town";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

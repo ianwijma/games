@@ -3,13 +3,13 @@ import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { DRIVES, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, withQuays } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Course, courseOf, type Mark, passes, RING } from "./course";
 import { lapsFor, mayRace, timesFor } from "./races";
 import { policeTown } from "./testpolice";
 import { PLAIN } from "./testspot";
 import type { Loose } from "./town";
 import type { Wish } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = withQuays(cityOf({ ...defaults(), ...PLAIN }));

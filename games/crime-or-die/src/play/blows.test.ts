@@ -13,6 +13,7 @@ import { Inside } from "../shops/inside";
 import { nextDoor } from "../shops/nextdoor";
 import { frontKey, type Piece } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { reachOf } from "./blows";
 import { shopId } from "./company";
@@ -20,7 +21,6 @@ import { freeShops } from "./testshops";
 import { PLAIN } from "./testspot";
 import { bangOf } from "./town";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

@@ -3,12 +3,12 @@ import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
 import { type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import type { Loose } from "./town";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

@@ -3,12 +3,12 @@ import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, withQuays } from "../map/index";
 import type { Loose } from "../play/town";
+import { cityOf } from "../testcities";
 import { CRAFT, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { TICK } from "./city";
 import { Track } from "./tempo";
 import { type Page, TestRoom } from "./testroom";
 import { parseControls, type Seen } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const settings = {

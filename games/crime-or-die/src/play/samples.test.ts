@@ -10,11 +10,11 @@ import { stuffKey } from "../shops/pieces";
 import { type Tasting, tastingsOf } from "../shops/samples";
 import { onMapOf, unitsOf } from "../shops/units";
 import { doesFor } from "../shops/uses";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { mealOf } from "./health";
 import { AGAIN } from "./samples";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const CLUBS = SHOP_KINDS.filter((k) => k.samples);

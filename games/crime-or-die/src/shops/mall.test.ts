@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder } from "../map/index";
+import { cityOf } from "../testcities";
 import { floorsOf, type Mall, mallOf, mallPlan, mallRoom } from "./mall";
 import { HIGH_END } from "./special";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

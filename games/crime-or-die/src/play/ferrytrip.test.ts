@@ -3,14 +3,22 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, ferryOf, type Landing, type Ride, Trips, withQuays } from "../map/index";
+import {
+  type City,
+  defaults,
+  ferryOf,
+  type Landing,
+  type Ride,
+  Trips,
+  withQuays,
+} from "../map/index";
+import { cityOf } from "../testcities";
 import { CRAFT, type FerryLine, LIES, onMapFrom } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
 import { Guide } from "./guide";
 import { placesOf, spotOf } from "./places";
 import { Transit } from "./transit";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = withQuays(cityOf({ ...defaults(), seed: "b" }));

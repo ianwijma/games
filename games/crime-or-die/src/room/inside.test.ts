@@ -8,8 +8,8 @@ import { traceInside } from "../play/shots";
 import type { World } from "../play/world";
 import { forget } from "../shops/comings";
 import type { Inside } from "../shops/inside";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

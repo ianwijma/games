@@ -4,6 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF } from "../drive/car";
 import { type City, defaults, onMap, titleOf } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Guide } from "./guide";
 import type { Friend } from "./health";
@@ -11,7 +12,6 @@ import { testSpot } from "./testspot";
 import { type Step, Transit } from "./transit";
 import { getOn } from "./travel";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

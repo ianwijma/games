@@ -16,9 +16,9 @@ import {
 } from "../play/health";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
+import { cityOf } from "../testcities";
 import { POCKET } from "./city";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

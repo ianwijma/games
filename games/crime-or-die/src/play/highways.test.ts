@@ -2,9 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, parked, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { DECK_HIGH, defaults, Highline, RAISED, type Viaduct } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { type Loose, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -9,11 +9,11 @@ import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
 import { floorsOf, mallOf, mallRoom } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
+import { cityOf } from "../testcities";
 import { BOOTH_AT } from "./cans";
 import { levelAt, levelOf } from "./house";
 import { BAGS, type BagName, drawPrize, prizeOf } from "./prizes";
 import { placesOf } from "./seats";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { type City, DESIGNS, defaults, finderOf, type House } from "../map/index";
 import { BUILDING, BUILDING_STRIDE } from "../map/types";
+import { cityOf } from "../testcities";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { civicSiteOf, DOORS } from "./civicsite";
 import { isDue, LIES } from "./duty";
@@ -11,7 +12,6 @@ import type { Point } from "./layout";
 import { FREE, spotOf } from "./plan";
 import { PRISON_KIT } from "./prisonkit";
 import { PRISON } from "./prisonplans";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

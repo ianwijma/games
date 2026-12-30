@@ -4,9 +4,9 @@ import { speedOf } from "../drive/car";
 import { type City, defaults, withQuays } from "../map/index";
 import { planOf } from "../play/decks";
 import type { Loose } from "../play/town";
+import { cityOf } from "../testcities";
 import type { Rounder } from "../traffic/rounds";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const settings = {

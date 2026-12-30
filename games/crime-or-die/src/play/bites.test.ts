@@ -5,11 +5,11 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, type House } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { biteOf, blocksOf, holeOf } from "./bites";
 import { PLAIN } from "./testspot";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

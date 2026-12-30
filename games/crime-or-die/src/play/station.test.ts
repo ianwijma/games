@@ -5,10 +5,10 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { type City, defaults } from "../map/index";
 import type { Inside } from "../shops/inside";
 import type { Point } from "../shops/layout";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { PLAIN } from "./testspot";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };

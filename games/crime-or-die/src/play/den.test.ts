@@ -23,13 +23,13 @@ import { entrancesOf } from "../shops/entrances";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
 import { ARMS, mostFor } from "./arms";
 import { chopsOf } from "./chops";
 import { FULL } from "./health";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = cityOf(defaults());

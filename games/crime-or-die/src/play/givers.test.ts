@@ -2,11 +2,11 @@
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults } from "../map/index";
 import { homesOf } from "../room/homes";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { GIVERS, type Giver, giversOf } from "./givers";
 import { Ground } from "./ground";
 import { JOB_IDS, jobsOf } from "./jobs";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000 });
 const NONE = { done: [], rests: null };

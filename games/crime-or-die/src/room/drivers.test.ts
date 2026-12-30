@@ -7,10 +7,10 @@ import { numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, type Look, lookOf } from "../traffic/folk";
 import { type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = {

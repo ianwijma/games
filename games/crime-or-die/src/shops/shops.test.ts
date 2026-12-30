@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { canWrite, onSheet } from "../draw/signs";
 import { defaults, Finder, makeCity, ZONES } from "../map/index";
+import { cityOf } from "../testcities";
 import { BACK } from "./back";
 import { BANK_SIGNS } from "./bank";
 import { onBelt } from "./belt";
@@ -12,7 +13,6 @@ import { titleFor } from "./names";
 import { around } from "./sides";
 import { HIGH_END } from "./special";
 import { floorOf, onMapOf, type Unit, unitsOf } from "./units";
-import { cityOf } from "../testcities";
 
 const backOnly = (id: string) => BACK.some((k) => k.id === id);
 

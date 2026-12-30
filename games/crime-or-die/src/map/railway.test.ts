@@ -1,5 +1,6 @@
 /** The railway between two islands (row 183): where it lies, how high, and that nothing is in its way. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf as sharedCity } from "../testcities";
 import { along } from "./along";
 import { toPath } from "./lineends";
 import { polyAt } from "./poly";
@@ -16,7 +17,6 @@ import {
   type TransitLine,
   type Water,
 } from "./types";
-import { cityOf as sharedCity } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

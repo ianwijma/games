@@ -7,11 +7,11 @@ import { type Law, noLaw } from "../play/law";
 import { Patrol } from "../play/patrol";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
+import { cityOf } from "../testcities";
 import { CREW, lookOf } from "../traffic/folk";
 import { game } from "./game";
 import { type Page, TestRoom } from "./testroom";
 import { type Near, packNear, readNear } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

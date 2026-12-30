@@ -7,6 +7,7 @@ import { testSpot } from "../play/testspot";
 import { type Page, TestRoom } from "../room/testroom";
 import { soundsOf } from "../room/wire";
 import { weatherAt } from "../sky/weather";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { SkyNow } from "./around";
 import { Dial } from "./dial";
@@ -14,7 +15,6 @@ import { Ears } from "./ears";
 import { abandons, Hums } from "./hums";
 import type { Hear, Keeps, Speaker } from "./mixer";
 import { STATIONS } from "./songs";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

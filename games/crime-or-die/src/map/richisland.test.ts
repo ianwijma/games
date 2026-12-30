@@ -1,5 +1,6 @@
 /** The rich island (rows 498 and 502 to 512): its roads, its plots and the mansions on them. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { coastRoadAt } from "./coastroad";
 import { DESIGNS } from "./designs";
 import { HOUSES } from "./mansiondesigns";
@@ -16,7 +17,6 @@ import {
   SPOT,
   SPOT_STRIDE,
 } from "./types";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 

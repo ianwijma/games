@@ -4,12 +4,12 @@ import { clockOf } from "../designer/clock";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { farText, friendsOf, placesOf, search, spotOf, teleport } from "./places";
 import { Streets } from "./streets";
 import { testSpot } from "./testspot";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

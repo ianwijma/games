@@ -5,11 +5,11 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, onMap, type System, titleOf } from "../map/index";
 import { inStation } from "../map/stations";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
 import { getOn } from "./travel";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 

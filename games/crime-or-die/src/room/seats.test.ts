@@ -6,9 +6,9 @@ import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { lineThrough, seatHit, seatOf } from "../play/seats";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/town";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { defaults } from "../map/index";
-import { Flow } from "./flow";
 import { cityOf } from "../testcities";
+import { Flow } from "./flow";
 
 vi.setConfig({ testTimeout: 110_000 });
 const city = cityOf({ ...defaults(), "more-centres": "none", railway: false });

@@ -6,8 +6,8 @@ import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { type Lock, lootKey } from "../shops/hotel";
 import type { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

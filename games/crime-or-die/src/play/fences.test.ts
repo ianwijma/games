@@ -5,10 +5,10 @@ import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
 import { around } from "../shops/sides";
+import { cityOf } from "../testcities";
 import { FENCES, type Fence, fencesOf } from "../traffic/fences";
 import { Flow } from "../traffic/flow";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

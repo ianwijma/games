@@ -4,9 +4,9 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type City, defaults, onMap, type Station } from "../map/index";
 import { STALL, STALLS } from "../shops/kiosks";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = cityOf(defaults());

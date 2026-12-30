@@ -1,12 +1,12 @@
 /** The coast, the bridges, and where downtown lies. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { polyAt } from "./lots";
 import { area, centroid, holds } from "./poly";
 import { defaults, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
 import { joined, withSettings } from "./testing/testmap";
 import { type Island, PATH, SHORE } from "./types";
-import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

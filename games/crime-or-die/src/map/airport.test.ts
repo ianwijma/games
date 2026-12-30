@@ -1,5 +1,6 @@
 /** The kinds of airport, and the hills. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { polyAt } from "./lots";
 import { holds } from "./poly";
 import { type Settings, ZONES } from "./settings";
@@ -16,7 +17,6 @@ import {
   SPOT,
   SPOT_STRIDE,
 } from "./types";
-import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

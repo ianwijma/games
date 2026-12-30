@@ -17,8 +17,8 @@ import type { Room, Stand } from "../shops/layout";
 import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

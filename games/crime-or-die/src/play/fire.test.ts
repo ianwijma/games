@@ -5,12 +5,12 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText } from "../map/index";
 import { onMapOf } from "../shops/units";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { shopId } from "./company";
 import { squaresOf } from "./squares";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

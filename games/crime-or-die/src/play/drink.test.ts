@@ -7,12 +7,12 @@ import { type City, defaults } from "../map/index";
 import type { Goods } from "../shops/kinds";
 import { withUse } from "../shops/odds";
 import { doesFor } from "../shops/uses";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { feels, isTooMuch, LASTS, MOST, oneMore, swayAt } from "./drink";
 import { FULL } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 describe("drinks", () => {
   test("add up to three, and wear off one after the other", () => {

@@ -1,11 +1,11 @@
 /** What is off the screen is not drawn, and nothing that can be seen is ever left out. */
 import { describe, expect, test } from "vitest";
 import { defaults, stepsOf } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Bounds, Packer, runsOf } from "./gl";
 import { coastMesh, hillMesh } from "./ground";
 import { bigSolids } from "./meshes";
 import { SOLID_BYTES, Solids, solidTiles } from "./solids";
-import { cityOf } from "../testcities";
 
 const city = cityOf(defaults());
 const inside = (b: Bounds, x: number, y: number) =>

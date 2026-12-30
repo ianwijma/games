@@ -5,6 +5,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Rounder } from "../traffic/rounds";
 import { REMAINS } from "./oil";
@@ -16,7 +17,6 @@ import { testSpot } from "./testspot";
 import { carOf, type Loose } from "./town";
 import { HELM, isShip, LADDER, SHIP } from "./vessel";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = cityOf(defaults());

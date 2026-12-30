@@ -4,8 +4,8 @@ import { speedOf } from "../drive/car";
 import { type City, defaults } from "../map/index";
 import { testSpot } from "../play/testspot";
 import { HELM, isShip, LADDER, SHIP, type Vessel } from "../play/vessel";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

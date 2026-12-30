@@ -1,10 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { floorOf, floorOfLine, isSeen, landOn, storeysAt } from "./floors";
 import { fromQuery, toQuery } from "./link";
 import { PRESETS } from "./presets";
 import { defaults, type Settings } from "./settings";
 import type { Transit, TransitLine } from "./types";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

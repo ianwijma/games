@@ -3,13 +3,23 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { along, type City, defaults, inCutting, onMap, pointAt, RAIL_STRIDE, type Station, type TransitLine } from "../map/index";
+import {
+  along,
+  type City,
+  defaults,
+  inCutting,
+  onMap,
+  pointAt,
+  RAIL_STRIDE,
+  type Station,
+  type TransitLine,
+} from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Overpasses } from "../traffic/overpasses";
 import type { Loose } from "./town";
 import { isStanding, takesAlong, trainAt } from "./tracks";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

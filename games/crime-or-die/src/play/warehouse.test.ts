@@ -11,11 +11,11 @@ import type { Breaks } from "../shops/pieces";
 import { piecesOf } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
 import { PLAIN } from "./testspot";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

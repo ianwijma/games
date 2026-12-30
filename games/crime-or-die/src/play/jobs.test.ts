@@ -5,12 +5,12 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { A_DAY, ASKS, JOB_IDS, JOBS, type Jobs } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), railway: false });

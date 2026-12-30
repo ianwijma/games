@@ -7,9 +7,9 @@ import { freeShops, outside } from "../play/testshops";
 import { PLAIN } from "../play/testspot";
 import type { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 import type { TownEvent } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

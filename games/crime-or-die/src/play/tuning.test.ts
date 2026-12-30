@@ -2,6 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { driveOf, speedOf, turnTo } from "../drive/car";
 import { defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import type { Strip } from "./blocks";
 import { badgeOf } from "./garage";
 import { policeTown } from "./testpolice";
@@ -21,7 +22,6 @@ import {
   Tank,
   type Tune,
 } from "./tuning";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

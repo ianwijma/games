@@ -1,5 +1,6 @@
 /** What has to be right on the map of every seed. These tests share the maps of a few seeds. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { DESIGNS } from "./designs";
 import { LANDMARK_SPOT } from "./landmarks";
 import { polyAt } from "./lots";
@@ -21,7 +22,6 @@ import {
   SPOT,
   SPOT_STRIDE,
 } from "./types";
-import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

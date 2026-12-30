@@ -4,6 +4,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { type City, DESIGNS, defaults, finderOf, type House, PRESETS } from "../map/index";
+import { cityOf } from "../testcities";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { type CivicPlan, civicPlanOf, civicSiteOf, DOORS, levelsIn } from "./civicsite";
 import { LIES } from "./duty";
@@ -16,7 +17,6 @@ import { STARES } from "./shift";
 import { around } from "./sides";
 import { STATION_PLANS } from "./stationplans";
 import { onMapOf } from "./units";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

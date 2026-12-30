@@ -7,6 +7,7 @@ import { type City, defaults } from "../map/index";
 import { ARMS, numberOfArm, START } from "../play/arms";
 import { PLAIN, testSpot } from "../play/testspot";
 import { World } from "../play/world";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { CREW, lookOf } from "../traffic/folk";
 import { VENDORS } from "./carts";
@@ -14,7 +15,6 @@ import { type Goods, SHOP_KINDS } from "./kinds";
 import { ODD_NAMES, withUse } from "./odds";
 import { type Buyer, doesFor } from "./uses";
 import { SHADES, shadeOf } from "./wear";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const all: Goods[] = [...SHOP_KINDS, ...VENDORS].flatMap((k) => [...k.goods]).map(withUse);

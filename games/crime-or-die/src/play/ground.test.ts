@@ -1,9 +1,9 @@
 /** Where the rules say that there is water: from bank to bank, also halfway between two points of the line of a river. */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, Stream } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Ground } from "./ground";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { DECK_HIGH, defaults, Highline, RAISED, type Viaduct } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Body, Flow } from "./flow";
 import { feetOf } from "./highways";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

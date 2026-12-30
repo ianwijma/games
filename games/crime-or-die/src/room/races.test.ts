@@ -5,8 +5,8 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, withQuays } from "../map/index";
 import { type Course, courseOf } from "../play/course";
 import type { Loose } from "../play/town";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const settings = {

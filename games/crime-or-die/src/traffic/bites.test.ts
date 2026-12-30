@@ -5,9 +5,22 @@
 import { describe, expect, test, vi } from "vitest";
 import { indexPatches, layPatch, thingPatch } from "../draw/meshes";
 import { Rides } from "../draw/rides";
-import { type City, defaults, finish, holder, holds, measure, PARK, type Poly, polyAt, Rng, THINGS, thingsOnLot } from "../map/index";
-import { Flow } from "./flow";
+import {
+  type City,
+  defaults,
+  finish,
+  holder,
+  holds,
+  measure,
+  PARK,
+  type Poly,
+  polyAt,
+  Rng,
+  THINGS,
+  thingsOnLot,
+} from "../map/index";
 import { cityOf } from "../testcities";
+import { Flow } from "./flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 

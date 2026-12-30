@@ -9,10 +9,10 @@ import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { type Piece, piecesOf } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });
 

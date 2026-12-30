@@ -3,10 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, finderOf } from "../map/index";
 import { doorsOf, roomOf } from "../shops/floors";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import type { Walker } from "../traffic/people";
 import { HIDES, WAR } from "./law";
 import { policeTown } from "./testpolice";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = cityOf({

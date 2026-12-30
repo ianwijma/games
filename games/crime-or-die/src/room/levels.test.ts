@@ -9,6 +9,7 @@ import { defaults, fromQuery, GENERATOR_VERSION, toQuery } from "../map/index";
 import { noGarage } from "../play/garage";
 import { NO_JOBS } from "../play/jobs";
 import { NOTHING_WANTED } from "../play/wanted";
+import { cityOf } from "../testcities";
 import { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
@@ -28,7 +29,6 @@ import { oldCityOf } from "./oldcity";
 import type { SavedWorld } from "./saved";
 import { type Scope, waits } from "./waits";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

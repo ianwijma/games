@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
+import { cityOf as sharedCity } from "../testcities";
 import { type Journey, type Leg, leavingAt, type Ride, Trips, type Walk } from "./journey";
 import { defaults, type Settings } from "./settings";
 import type { City, Island } from "./types";
-import { cityOf as sharedCity } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

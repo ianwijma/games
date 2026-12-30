@@ -1,11 +1,11 @@
 /** The map of every preset, with all of it where it belongs. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { pavementOf, polyAt } from "./lots";
 import { area, holds, inset } from "./poly";
 import { PRESETS } from "./presets";
 import { small, withSettings } from "./testing/testmap";
 import { BUILDING, BUILDING_STRIDE, type City, type Island } from "./types";
-import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

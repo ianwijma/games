@@ -1,8 +1,8 @@
 /** Car parks stay on their own plot, and everything else is painted as the map has it. */
 import { expect, test, vi } from "vitest";
 import { defaults, FIELD_STRIDE, Finder, PARKING, PRESETS, SPORT } from "../map/index";
-import { fieldsOf } from "./bays";
 import { cityOf } from "../testcities";
+import { fieldsOf } from "./bays";
 
 vi.setConfig({ testTimeout: 60_000 });
 

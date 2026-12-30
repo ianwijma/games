@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder } from "../map/index";
+import { cityOf } from "../testcities";
 import { Carts, VENDORS } from "./carts";
 import { doorOf } from "./layout";
 import { unitsOf } from "./units";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

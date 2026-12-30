@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults, type Settings } from "../map/index";
-import { type Check, scoreMap, within } from "./score";
 import { cityOf } from "../testcities";
+import { type Check, scoreMap, within } from "./score";
 
 vi.setConfig({ testTimeout: 60_000 });
 

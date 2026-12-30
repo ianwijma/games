@@ -2,6 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { CREW, lookOf } from "../traffic/folk";
 import { numberOfArm } from "./arms";
 import { TANK } from "./army";
@@ -10,7 +11,6 @@ import { AFTER_FOOT, AIMS, BURST, HURTS } from "./gunship";
 import { AIR, ALL_OUT, ARMY } from "./law";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

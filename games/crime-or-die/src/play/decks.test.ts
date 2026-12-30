@@ -5,13 +5,13 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, withQuays } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { actionsOf } from "./actions";
 import { boards, type Plan, planOf } from "./decks";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const BIG = ["tax-haven", "ferrywell", "dead-weight"] as const;

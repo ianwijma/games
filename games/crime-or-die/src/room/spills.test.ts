@@ -9,10 +9,10 @@ import { sinksFor } from "../play/sinking";
 import { bobs } from "../play/spills";
 import type { Loose } from "../play/town";
 import { isShip, SHIP } from "../play/vessel";
+import { cityOf } from "../testcities";
 import type { Rounder } from "../traffic/rounds";
 import { type Page, TestRoom } from "./testroom";
 import { NEAR_MOST } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const settings = {

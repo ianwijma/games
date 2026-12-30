@@ -5,11 +5,11 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, ferryOf, type Landing, withQuays } from "../map/index";
+import { cityOf } from "../testcities";
 import { CRAFT, type Ferries, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
 import { LANES, planOf } from "./decks";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 // One with a crossing of half a minute.

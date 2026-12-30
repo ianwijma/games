@@ -6,10 +6,10 @@ import { type City, defaults, finderOf } from "../map/index";
 import { doorsOf } from "../shops/floors";
 import type { Rect } from "../shops/layout";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Floor, type Spot } from "./floor";
 import { Town } from "./town";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = cityOf(defaults());

@@ -3,13 +3,13 @@ import { describe, expect, test, vi } from "vitest";
 import { type City, defaults } from "../map/index";
 import { measure } from "../map/things";
 import { garagesOf } from "../play/garages";
+import { cityOf } from "../testcities";
 import { DETAILS, detailOf, USUAL_DETAIL } from "./detail";
 import { garageSolids } from "./garage";
 import { indexPatches, thingPatch } from "./meshes";
 import { parkedIn } from "./props";
 import { SOLID_BYTES, Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = cityOf(defaults());

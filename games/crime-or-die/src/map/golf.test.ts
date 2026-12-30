@@ -1,12 +1,12 @@
 /** The golf course of the rich island (rows 502 and 505): the holes fit on their land, whatever shape that has. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import type { Point } from "./extras";
 import { type Course, depthOf, far, lengthOf, planCourse } from "./golfplan";
 import { cos, Rng, sin, TAU } from "./num";
 import { area, holds, type Poly, polyAt } from "./poly";
 import { defaults } from "./settings";
 import { type Island, PARK, SPOT, SPOT_STRIDE } from "./types";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 

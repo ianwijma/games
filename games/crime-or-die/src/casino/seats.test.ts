@@ -6,9 +6,9 @@ import { Inside } from "../shops/inside";
 import { SHOP_KINDS } from "../shops/kinds";
 import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
 import { type Unit, unitsOf } from "../shops/units";
+import { cityOf } from "../testcities";
 import { levelOf } from "./house";
 import { besideStool, dealersOf, type GameName, placesOf } from "./seats";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const CASINO: readonly GameName[] = [

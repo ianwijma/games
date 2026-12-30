@@ -1,5 +1,6 @@
 /** The islands without a bridge (rows 498 and 499): where they lie, that nothing else moves for them, and what is on the nature island. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf as sharedCity } from "../testcities";
 import { baysOf } from "./beaches";
 import { coastRoadAt } from "./coastroad";
 import { diceOf } from "./code";
@@ -11,7 +12,6 @@ import { outline } from "./taken";
 import { heightAt } from "./terrain";
 import { measure, thingsOnBlock } from "./things";
 import { type City, type Island, PARK, PATH, SPOT, SPOT_STRIDE } from "./types";
-import { cityOf as sharedCity } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 

@@ -2,11 +2,11 @@
 import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "./flow";
 import { type Crossing, Junctions } from "./junctions";
 import { Line } from "./line";
 import type { Arm, Junction } from "./roads";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

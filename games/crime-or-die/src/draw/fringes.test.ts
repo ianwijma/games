@@ -2,11 +2,11 @@
 import { describe, expect, test } from "vitest";
 import { defaults, holder, type Island, PARK, PATH, polyAt } from "../map/index";
 import type { PolySet } from "../map/poly";
+import { cityOf } from "../testcities";
 import { LOT_SURFACE, PARK_SURFACE, SURFACE } from "./art";
 import { FRINGE, fringeTiles, mouthTiles, PATCHES } from "./fringes";
 import type { Tile } from "./gl";
 import { NO_ZONE, POINT } from "./ground";
-import { cityOf } from "../testcities";
 
 const city = cityOf(defaults());
 const wild = city.islands.find((i) => i.far?.parts.includes("nature")) as Island;

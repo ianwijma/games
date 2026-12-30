@@ -6,8 +6,8 @@ import { actionsOf } from "../play/actions";
 import type { Kerb } from "../play/nearby";
 import { bedOf, EACH, stockOf } from "../play/stock";
 import type { Loose } from "../play/town";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

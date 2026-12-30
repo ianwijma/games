@@ -2,9 +2,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { trafficIn } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { pairsIn } from "./beats";
 import { policeTown } from "./testpolice";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = cityOf({

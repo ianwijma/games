@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
 import { colourOf, vehicleOf } from "../drive/vehicles";
 import { Ground } from "../play/ground";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import {
   type City,
@@ -22,7 +23,6 @@ import {
   SPOT_STRIDE,
   withQuays,
 } from "./index";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 

@@ -5,6 +5,7 @@ import { Rides } from "../draw/rides";
 import { type Box, HANDS_OFF, STEP } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { type City, defaults, type Poly } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { type Plank, Planks } from "../traffic/planks";
 import { boxOfKerb } from "./nearby";
@@ -12,7 +13,6 @@ import { hangsOn, Rafts } from "./rafts";
 import { testSpot } from "./testspot";
 import { carOf, type Loose } from "./town";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const EMPTY = { islands: [] } as unknown as City;

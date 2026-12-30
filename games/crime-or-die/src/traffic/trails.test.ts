@@ -1,9 +1,23 @@
 /** Dirt roads through wild land: where they are, what drives there, how that feels, and that nothing of a street is left. */
 import { describe, expect, test, vi } from "vitest";
-import { cutAt, DIRT_ROAD, defaults, type Island, measure, PARK, PRESETS, THINGS, TRAIL, type Trail, thingsOnBlock, trailFinderOf, trailsIn } from "../map/index";
+import {
+  cutAt,
+  DIRT_ROAD,
+  defaults,
+  type Island,
+  measure,
+  PARK,
+  PRESETS,
+  THINGS,
+  TRAIL,
+  type Trail,
+  thingsOnBlock,
+  trailFinderOf,
+  trailsIn,
+} from "../map/index";
 import { Ground } from "../play/ground";
-import { Flow, SPEED } from "./flow";
 import { cityOf } from "../testcities";
+import { Flow, SPEED } from "./flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 const preset = PRESETS.find((p) => p.name === "Safari coast");

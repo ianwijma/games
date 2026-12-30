@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, Finder } from "../map/index";
+import { cityOf } from "../testcities";
 import { ALLEY_ROUND, Alleys, alleysOf } from "./alleys";
 import { Flow } from "./flow";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

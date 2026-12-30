@@ -8,8 +8,8 @@ import { movingOf, spotOf } from "../play/places";
 import { MOST_DROPPED } from "../play/supplies";
 import { testSpot } from "../play/testspot";
 import { noOwn, noShared } from "../play/upgrades";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

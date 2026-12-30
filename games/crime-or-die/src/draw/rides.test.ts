@@ -1,8 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { type City, DRIVE, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Rides } from "./rides";
 import { baysOf, busSide } from "./routes";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

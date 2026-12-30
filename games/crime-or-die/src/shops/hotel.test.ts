@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { defaults, Finder } from "../map/index";
+import { cityOf } from "../testcities";
 import { hotelFloors, hotelOf, hotelRoom } from "./hotel";
 import { Inside } from "./inside";
 import { floorOf, unitsOf } from "./units";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 30_000 });
 const city = cityOf(defaults());

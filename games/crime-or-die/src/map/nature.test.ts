@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { chooseNature, type Land, type Nature, settle, touch } from "./nature";
 import { Rng } from "./num";
 import { defaults } from "./settings";
 import { type City, PARK } from "./types";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

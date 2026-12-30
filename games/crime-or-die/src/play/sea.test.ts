@@ -5,10 +5,10 @@ import { type Car, HANDS_OFF, parked, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
 import { WEATHERS } from "../sky/weather";
+import { cityOf } from "../testcities";
 import { sail } from "./afloat";
 import { type Crest, fades, heightsOf, LASTS, Sea, Shelter, sizeOf } from "./sea";
 import type { Loose } from "./town";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = cityOf(defaults());

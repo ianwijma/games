@@ -6,8 +6,8 @@ import { bankOf } from "../shops/bank";
 import { levelsOf, roomOf } from "../shops/floors";
 import type { Inside, Person } from "../shops/inside";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });
 

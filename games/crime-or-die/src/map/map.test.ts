@@ -1,6 +1,7 @@
 /** The map: its numbers, its link, what is in a city, and how much of it differs. */
 import { describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
+import { cityOf } from "../testcities";
 import { finish } from "./bites";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
@@ -33,7 +34,6 @@ import {
   SPOT,
   SPOT_STRIDE,
 } from "./types";
-import { cityOf } from "../testcities";
 
 declare global {
   interface ImportMeta {

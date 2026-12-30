@@ -8,9 +8,9 @@ import { type City, defaults, type Poly } from "../map/index";
 import { testSpot } from "../play/testspot";
 import { carOf, type Loose } from "../play/town";
 import { World } from "../play/world";
+import { cityOf } from "../testcities";
 import { Flow } from "./flow";
 import { isOn, type Plank, Planks } from "./planks";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const EMPTY = { islands: [] } as unknown as City;

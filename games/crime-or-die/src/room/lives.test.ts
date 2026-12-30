@@ -5,10 +5,10 @@ import { ARMS, numberOfArm } from "../play/arms";
 import { HOSPITAL } from "../play/health";
 import { noStats } from "../play/lives";
 import { testSpot } from "../play/testspot";
+import { cityOf } from "../testcities";
 import { CREW, FOLK, type Kind, lookOf } from "../traffic/folk";
 import { readWorld } from "./saved";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

@@ -8,8 +8,8 @@ import { PLAIN } from "../play/testspot";
 import type { Inside } from "../shops/inside";
 import { frontKey } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

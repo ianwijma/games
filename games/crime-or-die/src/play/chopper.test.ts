@@ -1,13 +1,13 @@
 /** The police at heat 4 and 5: the helicopter and its light, hiding from it, shooting it down, vans, riot trucks and the pay. */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { ARMS, numberOfArm } from "./arms";
 import { type Flying, HIGH, LIGHT } from "./chopper";
 import { AIR, ALL_OUT, ARMOUR, FORCES, LASTS, MOST_HEAT, PAYS, WAR, WORSE } from "./law";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import type { Loose } from "./town";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = cityOf({ ...defaults(), ...PLAIN });

@@ -4,10 +4,10 @@ import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Pad } from "./dealers";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 const cities: City[] = ["dusk-4821", "a", "b"].map((seed) => cityOf({ ...defaults(), seed }));

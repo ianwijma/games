@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults } from "../map/index";
-import { animalsAt, herdsOf } from "./herds";
 import { cityOf } from "../testcities";
+import { animalsAt, herdsOf } from "./herds";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = cityOf({

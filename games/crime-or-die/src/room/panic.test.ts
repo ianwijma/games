@@ -7,10 +7,10 @@ import { PLAIN } from "../play/testspot";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 import type { TownEvent } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 const settings = {

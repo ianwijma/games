@@ -8,12 +8,12 @@ import { civicDoor } from "../shops/civic";
 import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import type { Inside } from "../shops/inside";
 import type { Point, Stand } from "../shops/layout";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { numberOfArm } from "./arms";
 import { FULL, HOSPITAL, PATCH_PRICE, PATCH_TIME } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { type Wish, World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };

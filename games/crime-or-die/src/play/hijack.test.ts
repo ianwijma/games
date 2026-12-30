@@ -4,6 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, type Steering, speedOf } from "../drive/car";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { JobSight } from "./jobs";
 import { JUMPS } from "./shipwreck";
@@ -11,7 +12,6 @@ import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { HELM, leftOf, SHIP, stacksOf, type Vessel } from "./vessel";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = cityOf(defaults());

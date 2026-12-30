@@ -5,10 +5,10 @@ import { Rides } from "../draw/rides";
 import { type City, defaults, pointAt, type TransitLine } from "../map/index";
 import { World } from "../play/world";
 import { weatherAt } from "../sky/weather";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Hums } from "./hums";
 import type { Keeps, Speaker } from "./mixer";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = cityOf(defaults());

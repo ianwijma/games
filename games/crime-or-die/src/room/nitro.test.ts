@@ -5,8 +5,8 @@ import { vehicleOf } from "../drive/vehicles";
 import { defaults } from "../map/index";
 import { badgeOf, type Garage } from "../play/garage";
 import { testSpot } from "../play/testspot";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

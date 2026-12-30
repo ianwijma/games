@@ -1,9 +1,9 @@
 import { expect, test, vi } from "vitest";
 import { type City, defaults, PRESETS } from "../map/index";
 import { holds, type Poly, polyAt } from "../map/poly";
+import { cityOf } from "../testcities";
 import type { Dot, Line } from "./line";
 import { type Lane, Roads, type Turn } from "./roads";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

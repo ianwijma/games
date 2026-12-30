@@ -7,11 +7,11 @@ import { type City, defaults, hashText } from "../map/index";
 import { FULL } from "../play/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
+import { cityOf } from "../testcities";
 import { Body } from "../traffic/flow";
 import type { SavedCar } from "./saved";
 import { type Page, TestRoom } from "./testroom";
 import { packSeats, parseControls, readNear } from "./wire";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

@@ -7,9 +7,9 @@ import { TANK } from "../play/army";
 import { Patrol } from "../play/patrol";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/town";
+import { cityOf } from "../testcities";
 import { CREW, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

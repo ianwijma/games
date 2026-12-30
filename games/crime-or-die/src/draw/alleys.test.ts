@@ -1,6 +1,7 @@
 /** Draws everything that stands in the alleys, in the gardens and round the lots, without a screen. */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { alleysOf } from "../traffic/alleys";
 import { fencesOf } from "../traffic/fences";
 import { drawAlleyItem, drawAlleyLife } from "./alleys";
@@ -9,7 +10,6 @@ import { drawFence } from "./fences";
 import { Packer } from "./gl";
 import { Life } from "./life";
 import { Solids } from "./solids";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 

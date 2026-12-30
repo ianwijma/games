@@ -5,8 +5,8 @@ import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults } from "../map/index";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });
 

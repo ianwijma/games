@@ -4,6 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { ARMED, isClear, PLAIN, toSide, wayTo } from "./crew";
@@ -12,7 +13,6 @@ import { testSpot } from "./testspot";
 import type { Effect, Loose } from "./town";
 import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "./vessel";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = cityOf(defaults());

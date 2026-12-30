@@ -5,8 +5,8 @@ import { type City, defaults } from "../map/index";
 import { fellIn, floatsFor } from "../play/sinking";
 import { fromShore, testShore } from "../play/testshore";
 import type { Loose } from "../play/town";
-import { type Page, TestRoom } from "./testroom";
 import { cityOf } from "../testcities";
+import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {

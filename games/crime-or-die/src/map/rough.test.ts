@@ -2,6 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { civicFloors, civicOf, civicRoom } from "../shops/civic";
 import { civicSiteOf } from "../shops/civicsite";
+import { cityOf as sharedCity } from "../testcities";
 import { diceOf } from "./code";
 import { DESIGNS } from "./designs";
 import { finderOf } from "./finder";
@@ -11,7 +12,6 @@ import { PRISON_SIZE } from "./rough";
 import { defaults, type Settings } from "./settings";
 import { outline } from "./taken";
 import { type City, type Island, SPOT, SPOT_STRIDE } from "./types";
-import { cityOf as sharedCity } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 

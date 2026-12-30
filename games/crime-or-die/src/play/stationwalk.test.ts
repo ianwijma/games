@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, heightAt, onMap, type Station } from "../map/index";
-import { type Stand, StationWalk } from "./stationwalk";
 import { cityOf } from "../testcities";
+import { type Stand, StationWalk } from "./stationwalk";
 
 vi.setConfig({ testTimeout: 90_000 });
 

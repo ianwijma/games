@@ -6,9 +6,9 @@ import { GROUPS } from "../play/groups";
 import { CLOSE } from "../play/nearby";
 import { trace } from "../play/shots";
 import { testSpot } from "../play/testspot";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

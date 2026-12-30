@@ -6,11 +6,11 @@ import { vehicleOf } from "../drive/vehicles";
 import { defaults, finderOf } from "../map/index";
 import { homesOf } from "../room/homes";
 import { entrancesOf } from "../shops/entrances";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Pad } from "./dealers";
 import { badgeOf } from "./garage";
 import { World } from "./world";
-import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
