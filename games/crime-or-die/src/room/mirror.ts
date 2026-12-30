@@ -42,7 +42,7 @@ import {
   standing,
   Town,
 } from "../play/town";
-import { UPS, type UpId } from "../play/upgrades";
+import { UPS } from "../play/upgrades";
 import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
@@ -51,6 +51,7 @@ import { type Company, shopId } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/units";
+import type { UpId } from "../shops/upids";
 import { type Area, wider } from "../traffic/areas";
 import type { Jet } from "../traffic/brigade";
 import { CRAFT, type Told } from "../traffic/ferries";

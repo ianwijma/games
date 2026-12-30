@@ -5,7 +5,10 @@
 import type { Place, Settings, Wish, World } from "./door";
 import type { Door, Stage } from "./kit";
 import type { Long } from "./long";
+import { Round } from "./round";
 
+/** Somewhere that the game can put them, or whoever has a job. */
+type Goal = Place | "giver";
 /** Dice of their own: the same seed gives the same numbers (mulberry32). None of the dice of the game move on because of them. */
 export function diceOf(seed: number): () => number {
   let a = seed >>> 0;
@@ -50,14 +53,40 @@ export class Bot {
   }
 
   /** The game puts them somewhere else, and there they walk straight on: through the door, when it is a building. */
-  goesTo(place: Place) {
+  goesTo(place: Goal) {
     const me = this.on.me(this.n);
     // Whoever lies there, or is in the hands of an officer, stays.
     if (me.helpless || me.held) return;
+    if (place === "giver") return this.goesToGiver(me);
     this.on.sure(`there is a place to go for "${place}"`, this.door.SENDS[place](me));
     this.note(`Go to ${place}`);
     this.on.wish(this.n, { toward: Math.atan2(me.hero.dy, me.hero.dx), push: 0.9 });
     this.turns = this.waits = 1.4 * SECOND;
+  }
+
+  /** Beside the first one who has a job for them, and there they stand still for a moment. */
+  private goesToGiver(me: World) {
+    const [giver] = this.on.town.givers;
+    if (!giver) return this.on.sure("somebody has a job", false);
+    me.visitSpot(giver.x + 1, giver.y);
+    this.note("Go to giver");
+    this.on.wish(this.n);
+    this.turns = 3 * SECOND;
+    this.waits = 0.5 * SECOND;
+  }
+  /** What their page does when they talk to somebody with a job: they say yes, and the whole game hears of it. */
+  saysYes(round: Round) {
+    const { door, n, on } = this;
+    on.me(n).talk = (at) => {
+      if (at === "board") return;
+      try {
+        round.asks(n, { type: "job", id: at, what: "join" });
+        this.note(`Join ${at}`);
+      } catch (e) {
+        // The game says no, for instance because they are in it already.
+        if (!(e instanceof door.GameError)) throw e;
+      }
+    };
   }
 
   /** After every step of the room: `on.run(1, () => bot.step())`. */
@@ -133,12 +162,13 @@ export class Bot {
 
 /** Seconds that they stay somewhere, and where each seed goes: together that is nearly every kind of place there is. */
 const STAYS = 20;
-type Trip = readonly [Place, Place, Place];
+type Trip = readonly [Goal, Goal, Goal];
 const SEEDS: readonly { name: string; world: Settings; trip: Trip; gun: "pistol" | "bat" }[] = [
   {
     name: "street",
     world: { "time-of-day": 14 },
-    trip: ["street", "coffee", "police"],
+    // First, before one of them is in a cell.
+    trip: ["giver", "street", "police"],
     gun: "pistol",
   },
   {
@@ -185,15 +215,24 @@ const SEEDS: readonly { name: string; world: Settings; trip: Trip; gun: "pistol"
   },
 ];
 
-/** Two of them each time: one on the device that runs the city, and one who hears of everything over the wire. */
+/**
+ * Two of them each time: one on the device that runs the city, and one who hears of everything over the wire. The whole game is round
+ * them, as in a session: every step goes through `game.tick`, and a job through `game.action`.
+ */
 export const BOTS: readonly Long[] = SEEDS.map(({ name, world, trip, gun }, k) => ({
   name: `bots/${k + 1}-${name}`,
   players: 2,
   world,
   *play(on, door) {
-    on.room.live.police = "normal";
+    const round = new Round(on, door, "roam");
     const bots = [0, 1].map((n) => new Bot(on, door, n, (k + 1) * 100 + n));
-    for (const { n } of bots) on.me(n).fight.give(gun);
+    for (const bot of bots) {
+      on.me(bot.n).fight.give(gun);
+      bot.saysYes(round);
+    }
+    // The game says in its first tick who has a job today.
+    on.run(1);
+    yield;
     for (const place of trip) {
       for (const bot of bots) bot.goesTo(place);
       for (let s = 0; s < STAYS; s++) {
@@ -202,6 +241,12 @@ export const BOTS: readonly Long[] = SEEDS.map(({ name, world, trip, gun }, k) =
         });
         yield;
       }
+    }
+    if (trip.includes("giver")) {
+      const joined = bots.every(({ did }) =>
+        [...did.keys()].some((what) => what.startsWith("Join")),
+      );
+      on.sure("both of them took a job", joined);
     }
     // Bots that stand in a corner are always the same.
     for (const { did, n } of bots) on.sure(`bot ${n} did something`, did.size > trip.length + 1);

@@ -1,4 +1,5 @@
 /** Your own presets: kept in this browser, and in and out as files. Built-in ones never change. */
+import { mapPart } from "../level/mapparts";
 import {
   defaults,
   GENERATOR_VERSION,
@@ -12,13 +13,6 @@ import {
 const KEY = "crime-or-die-presets";
 const KIND = "crime-or-die-preset";
 const LONGEST_NAME = 40;
-
-/** Only what decides the map. How you look at it is not part of a preset. */
-export const mapPart = (s: Settings): Settings =>
-  Object.fromEntries(MAP_SETTINGS.map((m) => [m.name, s[m.name] ?? m.value]));
-
-export const sameMap = (a: Settings, b: Settings): boolean =>
-  MAP_SETTINGS.every((m) => a[m.name] === b[m.name]);
 
 /** Every setting of a preset, with the defaults filled in. */
 export const presetSettings = (p: Preset): Settings => ({ ...defaults(), ...p.settings });

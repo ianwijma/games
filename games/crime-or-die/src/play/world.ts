@@ -21,6 +21,7 @@ import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
 import { type Company, isHall } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
+import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import type { Inside, Person } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
@@ -75,7 +76,7 @@ import type { Way } from "./ships";
 import type { Muzzle } from "./shots";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
 import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
-import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
+import { type Drop, FIRST_AID, isWeapon } from "./supplies";
 import {
   BODY,
   boxesOf,

@@ -1,6 +1,6 @@
 /** What a world is made with: it gives the same map again, also from a save, whatever somebody put in it. */
 import { describe, expect, test } from "vitest";
-import { mapPart, sameMap } from "../designer/shelf";
+import { mapPart, sameMap } from "../level/mapparts";
 import { defaults, fromQuery, toQuery } from "../map/index";
 import { type Config, CUSTOM, chosenFor, MAPS, settingsOf, tidyConfig } from "./config";
 

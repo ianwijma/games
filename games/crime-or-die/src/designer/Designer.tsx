@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { type Camera, CityView, type Stats } from "../draw/index";
 import { type Level, LevelError, levelFile, packLevel } from "../level/index";
+import { mapPart, sameMap } from "../level/mapparts";
 import {
   BUILDING_STRIDE,
   type City,
@@ -45,10 +46,8 @@ import {
   fromFile,
   isBuiltIn,
   isTaken,
-  mapPart,
   presetSettings,
   readMine,
-  sameMap,
   toFile,
   writeMine,
 } from "./shelf";

@@ -2,8 +2,8 @@
  * What there is to hear once: shots, blasts, crashes, somebody who shouts, and what happens to whoever plays. It only looks at
  * what the page shows already, so nothing of it goes over the wire and no rule knows of it. What goes on and on is in `hums.ts`.
  */
-import type { DayNow } from "../designer/top";
 import { type ArmId, armOf } from "../play/arms";
+import type { DayNow } from "../play/daynow";
 import type { Noise } from "../play/mess";
 import type { Pool, Shell } from "../play/shells";
 import { fellIn } from "../play/sinking";

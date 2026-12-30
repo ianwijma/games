@@ -2,7 +2,7 @@
  * What a world is made with (row 299): the mode, the map with its seed, and the rules of the quota. The owner picks it in
  * the lobby for a new world. Every save of that world has it, so the lobby can show it again.
  */
-import { mapPart, sameMap } from "../designer/shelf";
+import { mapPart, sameMap } from "../level/mapparts";
 import { defaults, fromQuery, PRESETS, type Preset, type Settings, toQuery } from "../map/index";
 import { CARRIES, type Carry } from "../play/arms";
 import { STRENGTHS, type Strength } from "../play/law";
