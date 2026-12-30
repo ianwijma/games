@@ -359,6 +359,9 @@ const STATES: Record<string, readonly [state: () => void, also?: Also]> = {
       }),
   ],
   "at the end of a line": [() => is({ board: () => ({ name: "Vesper", list: [], ends: true }) })],
+  "at a stop where nothing comes": [
+    () => is({ board: () => ({ name: "Mint Row", list: [], ends: false }) }),
+  ],
   "before a fence": [() => is({ canClimb: () => true }), { fingers: true }],
   "a special thing": [
     () => {

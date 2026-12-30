@@ -2194,5 +2194,18 @@
     "Digit0: swap 9",
     "Escape: phone: Phone",
     "KeyÜ: nothing"
+  ],
+  "at a stop where nothing comes": [
+    "section.cod-play[aria-label=Walk and drive around]",
+    "  div.cod-play-pad",
+    "    div.cod-play-stick[hidden]",
+    "      i",
+    "  header.cod-hud (as usual)",
+    "  p.cod-play-enter[role=status] (as usual)",
+    "  section.cod-play-board[aria-label=Departures]",
+    "    strong \"Mint Row\"",
+    "    ul",
+    "    span \"Nothing comes here now\"",
+    "  footer (as usual)"
   ]
 }
