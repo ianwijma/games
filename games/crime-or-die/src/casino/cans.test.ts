@@ -74,6 +74,20 @@ describe("a play", () => {
       }
     }
   });
+  test("is over at some time, also for somebody who clears every shelf as well as it can be done", () => {
+    for (const machine of NAMES) {
+      for (let seed = 1; seed < 40; seed++) {
+        const run = newRun(machine, seed);
+        // `best` is proven for every shelf. In the first version of the booth nobody who did this was ever done.
+        while (run.turns >= run.shelf.best && run.done < 100) {
+          run.turns -= run.shelf.best;
+          goesOn(run);
+        }
+        expect(run.done, `${machine} ${seed}`).toBeLessThan(40);
+        expect(run.done, `${machine} ${seed}`).toBeGreaterThan(5);
+      }
+    }
+  });
 });
 
 const machine = (name: CansName = "lightgun", seed = 1) => {
@@ -132,17 +146,14 @@ describe("somebody who really plays", () => {
     engine = await loadEngine(new Uint8Array(readFileSync(file)));
   });
   /** Throws the first thing of the machine at a can that stands, one after the other and as quickly as the game lets them. */
-  test.each(NAMES)("has points that are believed, and is done at some time: %s", (name) => {
+  test.each(NAMES)("has points that are believed at every moment: %s", (name) => {
     const run = newRun(name, 7);
     const tool = MACHINES[name].tools[0];
-    let [time, over] = [0, false];
-    while (!over && time < 300) {
+    let time = 0;
+    // Real physics take a while to work out, so only the first moments. That there is an end to it follows from the rules: see above.
+    while (time < 20 && canFire(run)) {
       const stall = createStall(engine, layoutOf(run.shelf));
-      while (stall.left > 0 && !over) {
-        if (!fire(run, KINDS[tool])) {
-          over = true;
-          break;
-        }
+      while (stall.left > 0 && time < 20 && fire(run, KINDS[tool])) {
         const before = stall.left;
         const n = stall.items.findIndex((item) => item.can && !item.down);
         const [x = 0, y = 0, z = 0] = stall.poses().subarray(n * 13, n * 13 + 3);
@@ -155,9 +166,8 @@ describe("somebody who really plays", () => {
         fell(run, before - stall.left);
         expect(run.points).toBeLessThanOrEqual(mostPoints(time));
       }
-      if (!over) goesOn(run);
+      if (stall.left === 0) goesOn(run);
     }
-    expect(over).toBe(true);
-    expect(run.points).toBeGreaterThan(0);
+    expect(run.points).toBeGreaterThan(SHELF);
   });
 });
