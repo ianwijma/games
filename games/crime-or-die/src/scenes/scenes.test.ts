@@ -432,8 +432,8 @@ test("the hour, the weather, the traffic and the people change nothing about the
 
 describe("what the game works out for a city, where somebody comes", () => {
   interface Seen {
-    rounds: { pending: number[][]; actors: string[] };
-    works: { pending: string[]; machines: number };
+    rounds: { pending: number[][]; actors: { id: string }[] };
+    works: { pending: string[] };
   }
   const flowOf = (on: Stage) => {
     const { town } = printOf(on.room, 0, new Map()) as unknown as { town: { flow: Seen } };
@@ -462,8 +462,44 @@ describe("what the game works out for a city, where somebody comes", () => {
     // In a warm city all of them are there, in another order.
     const warm = flowOf(begins(true)).rounds;
     expect(warm.pending).toEqual([]);
-    expect([...warm.actors].sort()).toEqual([...actors].sort());
-    expect(warm.actors).not.toEqual(actors);
+    const ids = (all: { id: string }[]) => all.map((a) => a.id);
+    expect(ids(warm.actors).sort()).toEqual(ids(actors).sort());
+    expect(ids(warm.actors)).not.toEqual(ids(actors));
+  });
+
+  test("says which boat and which field differ, and not that its fields were written in another order", () => {
+    const on = begins(true);
+    const { flow } = on.town;
+    const before = printOf(on.room, 0, new Map());
+    // The host and the page have the same ones, so a difference is there twice.
+    const changed = () => {
+      const now = printOf(on.room, 0, new Map());
+      return [...fieldsOf(before, now)].map((f) => f.field).filter((f) => f.startsWith("town."));
+    };
+    type Made = Record<string, unknown>;
+    const turned = (o: Made): Made => Object.fromEntries(Object.entries(o).reverse());
+    const { actors } = flow.rounds as unknown as { actors: Made[] };
+    const machines = flow.works.machines as unknown as Made[];
+    for (const list of [actors, machines]) {
+      const was = [...list];
+      list.splice(0, list.length, ...was.map(turned));
+      expect(Object.keys(list[3] as Made)).toEqual(Object.keys(was[3] as Made).reverse());
+      expect(changed()).toEqual([]);
+      list.splice(0, list.length, ...was);
+    }
+    const [boat, machine] = [actors[3] as Made, machines[3] as Made];
+    const [start, phase] = [boat.start as number, machine.phase as number];
+    boat.start = start + 1e-9;
+    expect(changed()).toEqual(["town.flow.rounds.actors.3.start"]);
+    boat.start = start;
+    machine.phase = phase + 1e-9;
+    expect(changed()).toEqual(["town.flow.works.machines"]);
+    machine.phase = phase;
+    // The order in which they were made still counts.
+    machines.reverse();
+    expect(changed()).toEqual(["town.flow.works.machines"]);
+    machines.reverse();
+    expect(changed()).toEqual([]);
   });
 
   test("is in the fingerprint, so a game that does it at another moment is another one", () => {

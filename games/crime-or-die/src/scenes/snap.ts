@@ -248,3 +248,21 @@ export class Snap {
     return o instanceof Map ? brief(out) : out;
   }
 }
+
+const nothing = () => undefined;
+const BARE: Shape = {
+  named: nothing,
+  titled: nothing,
+  without: nothing,
+  unordered: nothing,
+  also: nothing,
+};
+/** Values of which nothing has a name. */
+export function plain(v: unknown): Plain {
+  const snap = new Snap(BARE);
+  const own = snap.plain(v, null, "it") ?? null;
+  snap.ends();
+  return own;
+}
+/** One number for all that is in something. In which order its fields were written says nothing, and that of a list does. */
+export const digest = (v: unknown): string => short(JSON.stringify(plain(v)));

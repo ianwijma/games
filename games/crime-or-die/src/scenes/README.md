@@ -166,6 +166,9 @@ Then it is no memo, whatever it looks like. These are in the fingerprint:
   tractors, machines and people at work of the others, in the order they were made. The game goes through the boats in that order,
   for instance when oil burns.
 
+What is one number (the settings, the spots of a station, and each kind of the harbour: `machines`, `crew`, `hauls`, `ways`) says that
+it differs, but not where. The order in which the fields of a thing were written never counts, and the order of a list always does.
+
 One thing is not as in a session: there every device has a city of its own, and in a scene the host and all pages have one
 together (`TestRoom`). So when one of them works something out, it is there for all.
 
@@ -198,4 +201,6 @@ it may go in. `fromLines` reads the file of a film.
   On the base that says nothing, so there only the films count.
 - Both sides need the same version of Node.
 - Count two to three seconds for every scene before it begins. Making the map comes on top, once for each world.
+- When only such a number of the harbour or a station differs, the log does not say which machine or spot it is. If that turns out
+  to be a problem, write those out in full for the one scene that differs, on both sides.
 - Decide what "new" means on a branch that only moves code: that scene was not compared.

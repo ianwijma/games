@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { type Shape, Snap, short } from "./snap";
+import { digest, type Shape, Snap, short } from "./snap";
 
 const nothing = () => undefined;
 const BARE: Shape = {
@@ -234,6 +234,19 @@ describe("what moved in the code", () => {
       expect(seen(new Thin(), { "all.races": "older" }).out).toEqual({ older: 1 });
     });
   });
+});
+
+test("one number for a whole thing does not mind the order of its fields, at any depth, but that of a list", () => {
+  const boat = { id: "a", start: 1, way: { x: 1, y: [{ p: 1, q: 2 }] }, loop: () => 1 };
+  const moved = { way: { y: [{ q: 2, p: 1 }], x: 1 }, loop: () => 2, start: 1, id: "a" };
+  expect(JSON.stringify(moved)).not.toBe(JSON.stringify(boat));
+  expect(digest([moved, 2])).toBe(digest([boat, 2]));
+  expect(digest([2, boat])).not.toBe(digest([boat, 2]));
+  expect(digest({ ...boat, start: 1 + 1e-9 })).not.toBe(digest(boat));
+  expect(digest({ ...boat, way: { x: 1, y: [{ p: 1, q: 3 }] } })).not.toBe(digest(boat));
+  // JSON alone would write the same for these.
+  expect(digest([Number.NaN])).not.toBe(digest([null]));
+  expect(digest([-0])).not.toBe(digest([0]));
 });
 
 test("a long row of numbers is one number, that changes with every one of them", () => {

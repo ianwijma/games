@@ -66,7 +66,7 @@ import { Piers } from "../traffic/piers";
 import { Roads } from "../traffic/roads";
 import { Rounds } from "../traffic/rounds";
 import { Works } from "../traffic/works";
-import { type Shape, short } from "./snap";
+import { digest, type Shape } from "./snap";
 
 // --- For the kit ---
 
@@ -284,7 +284,7 @@ export const SHAPE: Shape = {
     if (o instanceof Aims) return { water: arePiersWhole(o["live"].town) ? undefined : o["known"] };
     if (o instanceof Freight) return { busy: busyYards(o) };
     if (o instanceof Crowd) return { at: circlesIn(o) };
-    if (o instanceof LiveCity) return { settings: short(JSON.stringify(o.settings)) };
+    if (o instanceof LiveCity) return { settings: digest(o.settings) };
     if (o instanceof Rounds) return madeBy(o);
     if (o instanceof Works) return workedOut(o);
     // Which pieces of the piers are gone, the first one first.
@@ -293,7 +293,7 @@ export const SHAPE: Shape = {
     // come and which way they take.
     if (o instanceof StationPlan) {
       const all = o.spots.map(({ x, y, at, next, out }) => [x, y, at.z, next, out]);
-      return { spots: all.length, ways: short(JSON.stringify(all)) };
+      return { spots: all.length, ways: digest(all) };
     }
     return undefined;
   },
@@ -340,23 +340,19 @@ function busyYards(freight: Freight): Readonly<Record<string, number>> {
  * them in that order, for instance when oil burns.
  */
 function madeBy(rounds: Rounds): Readonly<Record<string, unknown>> {
-  const actors = rounds["actors"];
-  return {
-    ...{ pending: rounds["later"].map(({ box }) => box), actors: actors.map(({ id }) => id) },
-    made: short(JSON.stringify(actors)),
-  };
+  return { pending: rounds["later"].map(({ box }) => box), actors: rounds["actors"] };
 }
-/** The same for the squares of the city with cranes, diggers, tractors in a yard and people at work. */
+/**
+ * The same for the squares of the city with cranes, diggers, tractors in a yard and people at work. There are hundreds of those, so
+ * each kind is one number.
+ */
 function workedOut(works: Works): Readonly<Record<string, unknown>> {
   const { machines, crew } = works;
   const [hauls, pending] = [works["hauls"], [...works["later"].keys()]];
   // Where they put a road already: only the next one that is worked out looks at that.
   const ways = pending.length > 0 ? works["ways"] : [];
-  return {
-    ...{ pending, machines: machines.length, crew: crew.length },
-    hauls: hauls.map(({ haul }) => haul.id),
-    made: short(JSON.stringify([machines, crew, hauls, ways])),
-  };
+  const all = (list: readonly unknown[]) => `${list.length} ${digest(list)}`;
+  return { pending, machines: all(machines), crew: all(crew), hauls: all(hauls), ways: all(ways) };
 }
 /** Where everything was when the traffic last looked. Who of two is hit first depends on their order. */
 function circlesIn(crowd: Crowd<unknown>): readonly number[] {

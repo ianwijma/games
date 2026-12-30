@@ -15,23 +15,7 @@ import {
   type TownEvent,
   thingsIn,
 } from "./door";
-import { type Bag, type Plain, Snap, short } from "./snap";
-
-const nothing = () => undefined;
-const BARE = {
-  named: nothing,
-  titled: nothing,
-  without: nothing,
-  unordered: nothing,
-  also: nothing,
-};
-/** Values of which nothing has a name. */
-export function plain(v: unknown): Plain {
-  const snap = new Snap(BARE);
-  const own = snap.plain(v, null, "it") ?? null;
-  snap.ends();
-  return own;
-}
+import { type Bag, type Plain, plain, Snap, short } from "./snap";
 
 /** Two parts of the fingerprint that come together at one place. What moved may not hide what is there already. */
 export function together(a: Bag, b: Bag): Bag {
