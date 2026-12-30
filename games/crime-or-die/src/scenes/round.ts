@@ -81,12 +81,18 @@ export class Round {
     live.step = play;
   }
   private ticksWith(inputs: Inputs, events: TownEvent[]) {
-    const all = inputs.map(({ id: player, controls }, seat) => {
-      const fresh = controls !== null;
-      return { player, seat, controls: controls as Controls, fresh, connected: fresh, shots: [] };
+    const { game } = this.door;
+    const { away } = this.on.room;
+    // Whoever has a connection can still have nothing to say yet, such as right after a load. Then they are there all the same.
+    const all = inputs.map(({ id: player, controls: said }, seat) => {
+      const connected = !away.has(player);
+      // What was still on its way when the connection broke does not count.
+      const fresh = connected && said !== null;
+      const controls = fresh ? said : game.neutralControls;
+      return { player, seat, controls, fresh, connected, shots: [] };
     });
     const ctx = this.context((e) => events.push(e));
-    this.door.game.tick(this.head, this.scratch, all, ctx);
+    game.tick(this.head, this.scratch, all, ctx);
   }
 
   /** What every page does with the head. */
@@ -111,23 +117,26 @@ export class Round {
       if (run?.phase === "night" && world && !world.shut) this.comesHome(this.seats.indexOf(id));
     }
   }
-  /** The safehouse where this day begins. */
-  get den(): Unit {
+  /** The safehouse where this day begins. Null: not every city has one. */
+  get den(): Unit | null {
     const { densOf, homesOf } = this.door;
     const { city } = this.on;
     const home = homesOf(city)[this.run.place];
-    const far = ({ house: h }: Unit) => Math.hypot(h.x - (home?.x ?? 0), h.y - (home?.y ?? 0));
-    const [den] = [...densOf(city)].sort((a, b) => far(a) - far(b));
-    if (!home || !den) throw new Error("There is no safehouse");
-    return den;
+    if (!home) return null;
+    const far = ({ house: h }: Unit) => Math.hypot(h.x - home.x, h.y - home.y);
+    return [...densOf(city)].sort((a, b) => far(a) - far(b))[0] ?? null;
   }
+  /** In a city without a safehouse they stay where they are. */
   comesHome(n: number, night = true) {
-    this.on.me(n).comeHome(this.den, n, night);
+    const { den } = this;
+    if (den) this.on.me(n).comeHome(den, n, night);
   }
   /** Somebody stands in there, at a spot of its plan. */
   goes(n: number, a: number, b: number) {
     const { across, onMapOf } = this.door;
-    this.on.put(n, ...onMapOf(this.den, across(this.den, a), b));
+    const { den } = this;
+    if (!den) throw new Error("There is no safehouse in this city");
+    this.on.put(n, ...onMapOf(den, across(den, a), b));
   }
   /** Out of the safehouse, on the pavement before it. The first one who does that starts the clock of the day. */
   goesOut(n: number) {
@@ -154,11 +163,16 @@ export class Round {
     }
     this.on.sure(`the game refuses ${why}`, refused);
   }
-  /** Everybody says where the day begins, and then it does. They wake up in that safehouse. */
+  /**
+   * Everybody says where the day begins, and then it does. They wake up in that safehouse. In a city without one they stand where
+   * everybody begins, as after every dawn, and the clock of the day runs at once.
+   */
   begins(place: number) {
     const { on, run } = this;
     const { day } = run;
-    for (const n of this.seats.keys()) this.asks(n, { type: "pick", place });
+    // With one place to begin at there is nothing to say, and maybe the day began already.
+    const votes = this.door.homesOf(on.city).length > 1 ? this.seats : [];
+    for (const n of votes.keys()) this.asks(n, { type: "pick", place });
     on.until("the morning", 3, () => run.phase === "day");
     on.sure("the day they wait for", run.day === day && run.place === place);
     // Their pages hear of it a moment later.
