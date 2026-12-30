@@ -291,13 +291,26 @@ function arrow(s: Solids, u: Unit, p: Stand, c: Colour) {
   for (const b of [-0.75, 0.75]) o.beam([-0.4, b, 0.1], [0.45, 0, 0.1], 0.26, c, PATTERN.light);
 }
 
-/** Letters of dots flat on the floor, their middle at (a, b), always the right way up on the screen. */
-function onFloor(s: Solids, u: Unit, text: string, a: number, b: number, dot: number, c: Colour) {
+/**
+ * Letters of dots flat on the floor, their middle at (a, b), always the right way up on the screen. `level`: also when the shop
+ * itself is not, so nobody has to tilt their head.
+ */
+function onFloor(
+  s: Solids,
+  u: Unit,
+  text: string,
+  a: number,
+  b: number,
+  dot: number,
+  c: Colour,
+  level = false,
+) {
   const rows = dotsOf(text);
   const across = Math.max(...rows.map((r) => r.length));
   const back = Math.abs(u.ux) > 0.3 ? u.ux < 0 : u.uy < 0;
   const [x, y] = onMapOf(u, a, b);
-  const o = back ? s.at(x, y, -u.ux, -u.uy) : s.at(x, y, u.ux, u.uy);
+  const [dx, dy] = level ? [1, 0] : back ? [-u.ux, -u.uy] : [u.ux, u.uy];
+  const o = s.at(x, y, dx, dy);
   rows.forEach((row, j) => {
     for (const run of row.matchAll(/#+/g)) {
       const p = (run.index - across / 2) * dot;
@@ -451,9 +464,9 @@ function paint(s: Solids, unit: Unit, room: Room, lost: Lost) {
     );
   }
   if (room.belt) beltSolids(s, unit, room.belt, lost);
-  // You read it from the other end of the shop: a stand alone could be any table.
+  // You read it from the other end of the shop: a stand alone could be any table. Not where somebody stands on it.
   for (const { take } of tastingsOf(room)) {
-    onFloor(s, unit, "FREE", take.a - take.da * 0.35, take.b - take.db * 0.35, 0.075, GIFT);
+    onFloor(s, unit, "FREE", take.a - take.da * 1.05, take.b - take.db * 1.05, 0.09, GIFT, true);
   }
   for (const t of room.things) if (!MOVES.has(t.thing) && !lost.gone(t)) thing(s, unit, t, 0);
 }
