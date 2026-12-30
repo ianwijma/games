@@ -2,7 +2,7 @@
  * Odd things that shops sell and that do something after all: food feeds you and clothes change how you look (feedback 214).
  * The lists of the shops themselves stay as they are, because which shops a mall has follows from them. Pure.
  */
-import type { Effect, Goods } from "./kinds";
+import type { Effect, Goods } from "./kind";
 
 const FOOD = [
   ...["48 muffins", "Frozen lasagne", "Hot sauce", "Juice", "One lemon", "Prawns", "Steak"],

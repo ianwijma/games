@@ -1,7 +1,7 @@
 /** What a shop sells, for who stands at its till: the name, the price, and what it does for you (feedback 214). */
 import type { ReactElement } from "react";
 import { STEPS } from "../play/upgrades";
-import type { Goods } from "../shops/kinds";
+import type { Goods } from "../shops/kind";
 import { type Buyer, doesFor, type Use, type UseIcon } from "../shops/uses";
 import { keyOf } from "./flick";
 

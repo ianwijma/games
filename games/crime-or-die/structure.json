@@ -150,14 +150,7 @@
         "play/spills.ts",
         "play/spread.ts"
       ],
-      "play/turret.ts": ["play/shots.ts"],
-      "shops/dining.ts": ["shops/kinds.ts"],
-      "shops/kinds.ts": ["shops/dining.ts"],
-      "shops/layout.ts": ["shops/samples.ts"],
-      "shops/samples.ts": ["shops/layout.ts"],
-      "traffic/flow.ts": ["traffic/freight.ts", "traffic/people.ts"],
-      "traffic/freight.ts": ["traffic/flow.ts"],
-      "traffic/people.ts": ["traffic/flow.ts"]
+      "play/turret.ts": ["play/shots.ts"]
     },
     "changesOnLoad": { "play/chops.ts": { "shops/den.ts": ["asksSide"] } }
   }
