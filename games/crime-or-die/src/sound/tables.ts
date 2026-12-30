@@ -1,10 +1,8 @@
 /**
- * What a machine or a table in a casino sounds like for who sits at it: every game its own wheel, dice, cards or tin feet, and
- * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cans/play.ts`.
+ * What they win at a machine or a table in a casino, and the chips at the race of tin crooks. Everything that moves in a game makes its
+ * own sound, where it moves: see the folders with their names in `designer/`.
  */
-import type { BoardView } from "../casino/board";
-import { BOARDS, type PanelName, RIM } from "../casino/boards";
-import { type Big, bigOf, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
+import { type Big, bigOf, takingsOf } from "../casino/moments";
 import type { TableView } from "../casino/table";
 import type { SoundName } from "./bank";
 import type { Hear, Speaker } from "./mixer";
@@ -14,66 +12,28 @@ interface Heard {
   round: number;
   /** Dollars on the table. */
   chips: number;
-  /** It is decided: the ball or the dice roll now. */
-  rolls: boolean;
   /** Dollars that came back for them, and what those cost. */
   won: number;
   bet: number;
   /** They had something on it, and it is over. */
   over: boolean;
 }
-const sum = (all: readonly number[]) => all.reduce((a, b) => a + b, 0);
 
 export function heardOf(t: TableView): Heard {
   const own = takingsOf(t);
-  const none = { ...own, chips: 0, rolls: false, over: false };
-  switch (t.game) {
-    // What moves in these makes its own sound, where it falls: see the folders with their names in `designer/`.
-    case "slots":
-    case "brakes":
-    case "bonk":
-    case "cans":
-    case "pusher":
-    case "claw":
-    case "blackjack":
-    case "poker":
-    case "craps":
-    case "dice":
-    case "baccarat":
-    case "roulette":
-      return none;
-    // The race itself is heard in `designer/crooks/`. Here are only the chips, and what it brought.
-    case "race":
-      return { ...none, chips: t.put, over: t.over && own.bet > 0 };
-    default: {
-      const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
-      const over = t.phase === "paid" && own.bet > 0;
-      return { ...none, chips, rolls: t.phase !== "bet", over };
-    }
-  }
+  // The race itself is heard in `designer/crooks/`. Here are only the chips, and what it brought.
+  return t.game === "race"
+    ? { ...own, chips: t.put, over: t.over && own.bet > 0 }
+    : { ...own, chips: 0, over: false };
 }
 
-/** These have a desk of their own for all that is heard. */
+/** These have a desk of their own for all that is heard, also for what they win. */
 const OWN: ReadonlySet<TableView["game"]> = new Set([
   ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps", "dice"] as const),
-  "baccarat",
+  ...(["baccarat", "moneywheel"] as const),
 ]);
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
-
-/** One sound, so many seconds from now. */
-type Due = readonly [after: number, name: SoundName, how?: Hear];
-
-/** The leather on the pegs, slower and slower, until it leans on one and does not get over it. */
-function moneywheel(lasts: number, [stop = 0]: readonly number[]): Due[] {
-  const pegs = RIM.length * TURNS_ROUND - stop;
-  return pegsAt(pegs, lasts, 0.055).map((t): Due => {
-    const slow = whirlAt(t / lasts);
-    return [t, "flap", { loud: 0.55 + slow * 0.45, rate: 1.25 - slow * 0.3 }];
-  });
-}
-const boardSounds = ({ game, result }: BoardView<PanelName>): Due[] =>
-  moneywheel(BOARDS[game].shows - RESTS[game], result);
 
 export class Tables {
   private was: Heard | null = null;
@@ -93,7 +53,7 @@ export class Tables {
     const { was } = this;
     const sits = was !== null && this.game === table.game;
     [this.was, this.game] = [heard, table.game];
-    if (sits) this.changes(was, heard, table, now);
+    if (sits && !OWN.has(table.game)) this.changes(was, heard, now);
     for (let k = this.due.length - 1; k >= 0; k--) {
       const next = this.due[k];
       if (!next || next.at > now) continue;
@@ -101,18 +61,11 @@ export class Tables {
       this.out.play(next.name, next.how);
     }
   }
-  private changes(was: Heard, now: Heard, table: TableView, at: number) {
+  private changes(was: Heard, now: Heard, at: number) {
     const say = (after: number, name: SoundName, how: Hear = {}) =>
       this.due.push({ at: at + after, name, how });
-    const all = (list: readonly Due[]) => {
-      for (const [after, name, how] of list) say(after, name, how);
-    };
-    const { game } = table;
     const fresh = now.round !== was.round;
-    if (OWN.has(game)) return;
     if (now.chips > (fresh ? 0 : was.chips)) say(0, "chip");
-    const rolls = now.rolls && !was.rolls;
-    if (rolls && "result" in table && table.game !== "roulette") all(boardSounds(table));
     const paid = now.won > 0 && was.won === 0;
     if (paid) say(0, WINS[bigOf(now)]);
     else if (now.over && !was.over && now.won === 0) say(0.1, "rake");

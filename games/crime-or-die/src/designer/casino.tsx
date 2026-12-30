@@ -7,7 +7,6 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { TableView } from "../casino/table";
 import { mixer } from "../sound/mixer";
 import { Baccarat } from "./baccarat/Baccarat";
-import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack/Blackjack";
 import { Bonk } from "./bonk/Bonk";
 import { Brakes } from "./brakes/Brakes";
@@ -25,12 +24,15 @@ import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
 import { Roulette } from "./roulette/Roulette";
 import { Slots } from "./slots/Slots";
+import { Colours } from "./wheel/Colours";
+import { Stay } from "./wheel/Stay";
 import "./casino.css";
 import "./arcade.css";
 
 /** These show how it ends in their own time. */
 const REAL: ReadonlySet<TableView["game"]> = new Set([
   ...(["blackjack", "poker", "roulette", "slots", "craps", "dice", "baccarat"] as const),
+  "moneywheel",
 ]);
 
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
@@ -54,7 +56,8 @@ function Game(props: CasinoProps) {
   if (table.game === "brakes") return <Brakes {...props} table={table} />;
   if (table.game === "race") return <Crooks {...props} table={table} />;
   if (table.game === "bonk") return <Bonk {...props} table={table} />;
-  return <BetBoard {...props} table={table} />;
+  if (table.way === "stay") return <Stay {...props} table={table} />;
+  return <Colours {...props} table={table} />;
 }
 
 export function Casino(props: CasinoProps) {

@@ -1,6 +1,7 @@
 /** Whole evenings at the wheel: the four ways to play, the clock, secrets, and a host that goes away. */
 import { createRandom, GameError } from "@games/game";
 import { createTable, type Table, useFastPackCodec } from "@games/game/testing";
+import { type Hangs, hangsIn, swingOf } from "@games/wheels/upright";
 import { describe, expect, test } from "vitest";
 import {
   asksOf,
@@ -30,7 +31,7 @@ import {
   wordsOn,
 } from "./game";
 import { bringsAt, offBy } from "./hand";
-import { type Hangs, hangsIn, passedBy, swingOf } from "./roll";
+import { passedBy } from "./roll";
 import { freshWheel, GOLD, redsOf, stays, timesIn, WEDGES } from "./stay";
 
 // biome-ignore lint/correctness/useHookAtTopLevel: not a React hook, only named like one
@@ -236,7 +237,7 @@ describe("what it is drawn for", () => {
     e.swing(0, -1.3);
     const roll = e.view(0).roll;
     if (!roll) throw new Error("no swing");
-    const swing = swingOf(roll);
+    const swing = swingOf(roll, roll.stops);
     expect(swing.wedge).toBe(roll.wedge);
     expect(roll.wedge).toBe(roll.drawn?.wedge);
     expect(e.state.deadline).toBeGreaterThanOrEqual(roll.at + swing.sure * 1000);

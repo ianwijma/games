@@ -3,7 +3,7 @@
  */
 import type { BaccaratView } from "./baccarat";
 import type { BlackjackView } from "./blackjack";
-import type { AnyBoardView } from "./board";
+import type { BoardView } from "./board";
 import type { BonkView } from "./bonk";
 import type { BrakesView } from "./brakes";
 import type { CansView } from "./cans";
@@ -16,6 +16,8 @@ import type { StreakView } from "./domestreak";
 import type { PokerView } from "./poker";
 import type { PusherView } from "./pusher";
 import type { SlotsView } from "./slots";
+import type { ColoursView } from "./wheelcolours";
+import type { StayView } from "./wheelstay";
 
 /** Money for who sits there: what they won, and what they had bet for it. */
 export interface Paid {
@@ -38,9 +40,11 @@ export interface View {
 }
 /** Three dice under a dome: every kind of house has its own way to play. */
 export type DomeTableView = LiarView | StreakView | OpenView;
+/** And so has the money wheel. */
+export type WheelTableView = ColoursView | StayView;
 export type TableView =
-  | (SlotsView | BlackjackView | AnyBoardView | PokerView | CrooksView | DiceTableView)
-  | (DomeTableView | BaccaratView)
+  | (SlotsView | BlackjackView | BoardView | PokerView | CrooksView | DiceTableView)
+  | (DomeTableView | BaccaratView | WheelTableView)
   | (ClawView | PusherView | CansView | BrakesView | BonkView);
 /** Without what is the same for all of them. */
 export type Own<T> = T extends View ? Omit<T, keyof View> : never;
@@ -53,7 +57,7 @@ export interface Game {
    * is not possible now or free, and less than that when they get something back.
    */
   ask(seat: number, what: number, much: number, cash: number): number;
-  /** They let go of the dice: throw number `n` of this table, as `handOf` in `dice.ts` writes it down. */
+  /** They let go of the dice, or of the wheel: number `n` of this table, as `handOf` in `dice.ts` or `wheel.ts` writes it down. */
   throws?(seat: number, n: number, hand: readonly number[]): void;
   /** `dt` seconds later. Who gets money now. */
   step(dt: number): Paid[];

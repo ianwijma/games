@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { BET, type BlackjackView, DEAL, STAND } from "../casino/blackjack";
 import { type BoardView, FIELD, GO } from "../casino/board";
-import { BOARDS, NUMBERS } from "../casino/boards";
+import { NUMBERS, ROULETTE } from "../casino/boards";
 import { Eyes } from "../casino/eyes";
 import { FREE, levelOf } from "../casino/house";
 import { dealersOf, type GameName, placesOf } from "../casino/seats";
@@ -184,7 +184,7 @@ describe("a scene", () => {
     a.me.bet(GO, 0);
     room.run(0.6);
     expect(table().phase).toBe("shows");
-    for (let t = 0; t < BOARDS.roulette.shows && table().phase === "shows"; t += 0.2) room.run(0.2);
+    for (let t = 0; t < ROULETTE.shows && table().phase === "shows"; t += 0.2) room.run(0.2);
     expect(table().phase).toBe("paid");
     expect(table().late).toBeUndefined();
     // Bob knocks somebody over.

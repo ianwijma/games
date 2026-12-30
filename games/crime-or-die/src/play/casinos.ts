@@ -24,6 +24,9 @@ import { Pusher, WORTH } from "../casino/pusher";
 import { dealersOf, type GameName, type Place, placesOf } from "../casino/seats";
 import { Slots } from "../casino/slots";
 import type { Game, TableView } from "../casino/table";
+import { WheelTable, type WheelWay } from "../casino/wheel";
+import { FiveColours } from "../casino/wheelcolours";
+import { StayOn } from "../casino/wheelstay";
 import { STEP } from "../drive/car";
 import { hashText, Rng } from "../map/index";
 import type { Placed } from "../shops/layout";
@@ -52,6 +55,9 @@ const DOMES = { liar: Liar, streak: Streak, open: OpenUp } as const;
 /** And with cards that you bend open: in a real casino slowly and for a price, and where nobody asks you are the bank yourself. */
 export const baccaratIn = (shop: Pick<Unit, "kind" | "mall">): BaccaratWay =>
   (levelOf(shop) ?? 0) >= 2 ? "squeeze" : "bank";
+/** And at the money wheel: in a real casino you stay on for more, and elsewhere you bet on a colour. */
+export const wheelIn = (shop: Pick<Unit, "kind" | "mall">): WheelWay =>
+  (levelOf(shop) ?? 0) >= 2 ? "stay" : "colours";
 /** Every kind of house has its own way to race. In a real casino you jump over, and where nobody asks you throw bananas. */
 export function wayIn(shop: Pick<Unit, "kind" | "mall">): Way {
   const level = levelOf(shop);
@@ -73,8 +79,11 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
   brakes: (_, rng, __, { thing }) => new Brakes(machineOf(thing), rng),
   slots: (house, rng, shop) => new Slots(house, rng, levelAt(shop) ?? 0),
   blackjack: (house, rng) => new Blackjack(house, rng),
-  roulette: (house, rng) => new BoardGame("roulette", house, rng),
-  moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
+  roulette: (house, rng) => new BoardGame(house, rng),
+  moneywheel: (house, rng, shop) =>
+    wheelIn(shop) === "colours"
+      ? new FiveColours(house, rng)
+      : new StayOn(house, rng, levelOf(shop) === 3 ? "grand" : "casino"),
   dice: (house, rng, shop) => new DOMES[domeIn(shop)](house, rng),
   baccarat: (house, rng, shop) => new BaccaratGame(baccaratIn(shop), house, rng),
   craps: (house, rng, shop) => new DiceGame(diceIn(shop), house, rng),
@@ -200,12 +209,13 @@ export class Casinos {
     s.sum -= costs;
     // Less than nothing when they take their chips back.
     if (costs !== 0) by.spends?.(costs);
-    const kinds = [BoardGame, DiceGame, OpenUp, BaccaratGame];
+    const kinds = [BoardGame, DiceGame, OpenUp, BaccaratGame, WheelTable];
     const bets = kinds.some((kind) => s.game instanceof kind);
-    const cheats = what === LATE && bets && costs > 0;
+    // One chip too many, or their own bet back off a wheel that stands on red.
+    const cheats = what === LATE && bets && costs !== 0;
     if (cheats && this.eyesOf(s.shop).does(nameOf(by), "late")) this.throwOut(by, s.unit, s.shop);
   }
-  /** They let go of the dice. */
+  /** They let go of the dice, or of the wheel. */
   throws(by: Guest, n: number, hand: readonly number[]) {
     const s = this.seated.get(by);
     s?.game.throws?.(s.stool, n, hand);
