@@ -17,9 +17,9 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack), [fast poker](#fast-poker), [roulette](#roulette), [two dice](#two-dice), the
-[slot machines](#the-slot-machine) and [Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490, 508, 513, 520 and 540). The
-others become fair too, each when it gets its own turn (row 488).
+[blackjack](#blackjack), [fast poker](#fast-poker), [roulette](#roulette), [two dice](#two-dice), [baccarat](#baccarat), the
+[slot machines](#the-slot-machine) and [Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490, 508, 513, 520, 540 and
+545). The others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -144,17 +144,16 @@ ball, but in big pixels and with your own money. Both kinds of table have it, th
 - **"Next spin"** makes the rest go faster, when everybody at the table has seen enough.
 - **The slider "Graphics"** makes the pixels finer here too: see [screen.md](screen.md#graphics).
 
-## The money wheel, three dice and baccarat
+## The money wheel and three dice
 
-One screen for three games, because they go the same way: everybody bets at the same moment, one result comes, and it counts
+One screen for two games, because they go the same way: everybody bets at the same moment, one result comes, and it counts
 for all of them. The rules of a round are in `casino/board.ts`, and what there is to bet on in `casino/boards.ts`. Roulette goes by the
 same rules.
 
-| Game        | What you bet on                                                     | Pays          | The house keeps     |
-| ----------- | ------------------------------------------------------------------- | ------------- | ------------------- |
-| Money wheel | One of five signs on a wheel with 50 stops                          | 1 to 23       | 4%                  |
-| Three dice  | Small, big, one number, or a triple                                 | 1 to 30       | 2.8%, 7.9% or 13.9% |
-| Baccarat    | Player, Banker or a tie. The cards are drawn by their own old rules | 0.95, 1, or 8 | 1.1%, 1.2% or 14.4% |
+| Game        | What you bet on                            | Pays    | The house keeps     |
+| ----------- | ------------------------------------------ | ------- | ------------------- |
+| Money wheel | One of five signs on a wheel with 50 stops | 1 to 23 | 4%                  |
+| Three dice  | Small, big, one number, or a triple        | 1 to 30 | 2.8%, 7.9% or 13.9% |
 
 - **Choose a chip, tap a field.** Another tap puts one more down, and "Undo" takes the last one back. "Again" is the same as
   the last time.
@@ -192,6 +191,36 @@ in big pixels and with your own money. Two of its three ways to play are here, a
 - **On the cloth** stands what a field pays, and below the table what a chip there wins: "Every 5: $50 wins $75".
 - **Whoever is new** gets a few words that point at the dice, at a field or at a button, one at a time and only when it is there to do
   (`designer/dice/news.ts`). Once they did it, it never comes back. The game on the site has whole lessons.
+
+## Baccarat
+
+The [game on the site](../baccarat/README.md), at a table of this casino (row 545): closest to 9 wins, only the last digit counts, and you
+bend the cards open with your thumb, pip by pip. In big pixels and with your own money. Two of its three ways to play are here:
+
+|               | Hold the bank                                              | The squeeze                                                      |
+| ------------- | ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| Where         | A back room, a slot hall                                   | A casino, a grand casino                                         |
+| It looks like | Old red cloth                                              | Blue cloth with golden lines                                     |
+| The question  | You won, and it is double now. Go on, or take it?          | Halfway: take what your bet is worth, or put as much again on it |
+| You bet       | Into your own bank. Somebody of the house plays against it | On Player or on Bank. Both win as often, and pay 1 to 1          |
+| You choose    | One more card, or stay. The buttons say how often it wins  | When to stop                                                     |
+| The most      | A tenth of what is in the safe. It grows to ten times it   | A tenth of what is in the safe, and once as much again           |
+
+- **Every edge tells something,** and what the card can still be stands below the table: green when you win with it. Pull an edge, or tap:
+  the short edge, the long edge, open.
+- **A page never gets a card that nobody has seen.** It hears what an edge tells, such as "three pips", and which card it is when it opens.
+- **The squeeze is exactly fair,** at every moment: measured over 400,000 rounds each, looking on, taking and doubling give back 100.1 to
+  100.3 of every 100 dollars, give or take 0.3.
+- **Holding the bank gives a good player 101.4,** give or take 0.4, because you see their third card before you choose. Who always follows
+  the simple rule gets back 100.
+- **The money comes when the last card lies there,** never before. What you take halfway you have at once.
+- **Friends at the squeeze:** who has the most on a side bends its cards, and all of you see it. **Friends at the bank:** it goes round,
+  and the others bet against it. What they leave the house takes.
+- **With friends** there are 12 seconds to bet and to bend, 15 to look at your own cards, and 10 to choose. A card that somebody lets lie
+  opens by itself, and they do not get the next one. Alone there is no clock.
+- **Whoever gets up in the middle** gets exactly what theirs is worth. At the bank that goes by the real cards, also those that nobody saw:
+  so getting up never helps, and neither does it for a friend.
+- **Whoever is new** gets a few words that point at what they are about, as at two dice (`designer/baccarat/news.ts`).
 
 ## Tin Crooks, a race
 
@@ -301,8 +330,8 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, roulette, two dice, the slot machine,
-  the coin pusher and the claw machine make their own sounds, where they move.
+- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, baccarat, roulette, two dice, the slot
+  machine, the coin pusher and the claw machine make their own sounds, where they move.
 - **The slot machine** is `@games/wheels/slots`: the four machines, the rules of a card, the advice, and all that moves, shines and
   sounds. Here is what a casino adds: `casino/slots.ts` (money, the clock, and a jackpot for the whole house) and `designer/slots/`
   (the panel). Which task pays what is the same for all of them, see `PAYS`.
@@ -314,3 +343,6 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **Blackjack and fast poker** are `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
   `casino/blackjack.ts` and `casino/poker.ts` (money and the clock), `designer/blackjack/` and `designer/poker/` (the table and the
   buttons), and for both of them `designer/cardlook.ts` and `designer/cardtable.css` (cards, chips, wood and brass in big pixels).
+- **Baccarat** is `@games/cards/baccarat`: the chances and prices, the card that bends, and the whole table with its sounds
+  (`createBendPlay`). `casino/baccarat.ts` has the round, the money and the clock, and `designer/baccarat/` what lies where, how it looks
+  and what you can do. What somebody does with a card goes as a number of one byte with a bet of $0: see `bendAt`.

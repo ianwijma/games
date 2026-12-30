@@ -1,7 +1,8 @@
 # Baccarat
 
 Closest to 9 wins, and only the last digit counts. What people love about it is one moment: bending a
-card open, pip by pip. A game of its own, and later the baccarat tables in Crime or Die.
+card open, pip by pip. A game of its own, and the [baccarat tables](../crime-or-die/casino.md#baccarat) in the
+casinos of Crime or Die.
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
@@ -11,7 +12,7 @@ card open, pip by pip. A game of its own, and later the baccarat tables in Crime
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/dh2il1j2)   |
 | 2. Grey table      | [Played](https://artifact.wijma.cloud/page/yjt6jjej) |
 | 3. Standalone game | Built, a beta                                        |
-| 4. Crime or Die    | Next                                                 |
+| 4. Crime or Die    | Built: hold the bank, and the squeeze                |
 
 ## Three ways to play
 
@@ -28,14 +29,14 @@ when the evening is over, the money, the computer players and how long friends w
 
 ## Where everything is
 
-| Place                                        | What                                                                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/cards/src/baccarat/`               | Shared, `@games/cards/baccarat`: counting, chances and prices, the bend, the big card in your hand, how cards and chips move over the table |
-| `games/baccarat/src/{nines,bank,squeeze}.ts` | The rules of each way to play. `state.ts` has what they share, `game.ts` puts them together                                                 |
-| `games/baccarat/src/lay.ts`                  | What lies where, out of a view and nothing else                                                                                             |
-| `games/baccarat/src/play.ts`                 | One evening on one page. **The page only believes its `hud`:** a view is there before the cards have moved                                  |
-| `games/baccarat/src/school.ts`               | The lessons: a real round with chosen cards, and words                                                                                      |
-| `games/baccarat/src/counting.ts`             | Three questions before the first lesson: what is a card worth, and why only the last digit?                                                 |
+| Place                                        | What                                                                                                                        |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `packages/cards/src/baccarat/`               | Shared, `@games/cards/baccarat`: counting, chances and prices, the bend, and the whole table on one page (`createBendPlay`) |
+| `games/baccarat/src/{nines,bank,squeeze}.ts` | The rules of each way to play. `state.ts` has what they share, `game.ts` puts them together                                 |
+| `games/baccarat/src/lay.ts`                  | What lies where, out of a view and nothing else                                                                             |
+| `games/baccarat/src/play.ts`                 | That table with this game on it. **The page only believes its `hud`:** a view is there before the cards have moved          |
+| `games/baccarat/src/school.ts`               | The lessons: a real round with chosen cards, and words                                                                      |
+| `games/baccarat/src/counting.ts`             | Three questions before the first lesson: what is a card worth, and why only the last digit?                                 |
 
 ## Bending a card
 

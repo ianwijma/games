@@ -371,7 +371,9 @@ export function createBendPlay<V>(
   function now_(): BendHud<V> {
     const { grip, stage } = held;
     return {
-      ...{ view: shown, held: stage, moving: clock < until || opens, sized },
+      // The big card goes to its place on the table as well: until it is there it lies over the middle.
+      ...{ view: shown, held: stage, sized },
+      moving: clock < until || opens || stage === "leaves",
       may: grip && stage !== "leaves" ? grip.may : null,
       yours: grip?.yours === true && stage === "held",
     };
