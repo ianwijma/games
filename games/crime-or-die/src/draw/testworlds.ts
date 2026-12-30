@@ -33,6 +33,7 @@ const RED = [200, 60, 60] as const;
 const NOBODY = { "show-cars": false };
 /** Every weapon, with bullets. */
 const GEAR = ARMS.map(() => 50);
+const SMG = numberOfArm("smg");
 /** Metres round whoever plays, for a world that is only about them. */
 const CLOSE = 3;
 
@@ -87,7 +88,7 @@ function crash(s: Studio, city: City): Picture {
   const bike = car("zizzer", 3, 3, 1);
   s.view.others = [
     friend(1, bike.x, bike.y, { state: "drive", car: bike.id, top: [40, 200, 90] }),
-    friend(2, bike.x, bike.y, { state: "along", car: bike.id, leans: true, arm: 1 }),
+    friend(2, bike.x, bike.y, { state: "along", car: bike.id, leans: true, arm: SMG }),
   ];
   // One trailer behind its lorry, and one that nobody pulls.
   const lorry = car("goliard", 11, 0, Math.PI / 2);
@@ -266,6 +267,8 @@ function along(s: Studio): Picture {
   const car = parking(set, course.start);
   const h = -1.1;
   const boat = car("sea-ya", 0, 0, 0.4, { h });
+  // One with a flag.
+  car("liquid-asset", 0, 14, 0, { h });
   set.hero.rides = boat;
   s.run(0.1);
   const blow = { part: 0.4, side: 1 as const };
@@ -370,19 +373,19 @@ function through(s: Studio): Picture {
 
 /** On a platform of the metro, with people there, and a friend. */
 function metro(s: Studio, city: City): Picture {
-  return station(s, city, "metro");
+  return station(s, city, "metro", 17);
 }
-/** The same high over the street. */
+/** The same high over the street, when the lamps are on. */
 function express(s: Studio, city: City): Picture {
-  return station(s, city, "express");
+  return station(s, city, "express", 22);
 }
-function station(s: Studio, city: City, system: string): Picture {
+function station(s: Studio, city: City, system: string, hour: number): Picture {
   const [found] = city.islands.flatMap(({ transit: t }, island) =>
     t.stations.filter((o) => t.lines[o.line]?.system === system).map((o) => ({ island, o })),
   );
   if (!found) throw new Error(`no station of the ${system}`);
   const { island, o } = found;
-  const { me, hero, town } = s.play(o.x, o.y, { "time-of-day": 17 });
+  const { me, hero, town } = s.play(o.x, o.y, { "time-of-day": hour });
   const { travels } = me;
   if (!travels) throw new Error("no trains");
   const walk = travels.walkOf(island, o.stop);
@@ -490,10 +493,14 @@ function garage(s: Studio): Picture {
   const [g] = s.known.garages.all;
   if (!g) throw new Error("no car park");
   const [x, y] = g.toMap(g.door[0] + 5, 6);
-  const { hero } = s.play(x, y, { ...NOBODY, weather: "rain" });
+  const set = s.play(x, y, { ...NOBODY, weather: "rain" });
   s.run(0.3);
-  Object.assign(hero, { x, y, h: g.storey });
+  const h = g.storey;
+  Object.assign(set.hero, { x, y, h });
   s.run(0.1);
+  // One stands beside them, on its side.
+  const car = parking(set, { x, y })("tamsin", 2, 0, 0, { h });
+  giveHeft(car, [Math.cos(0.8), Math.sin(0.8), 0, 0]);
   return s.shoot(CLOSE);
 }
 /** At the wheel, and out of the window with a gun. */
@@ -595,7 +602,8 @@ function square(s: Studio, city: City): Picture {
   s.pretend(flow.works, "haulers", () => [{ ...lorry, x: x + 6, y: y - 6, trailer: pulls }]);
   s.pretend(flow.works, "near", () => ({
     machines: [],
-    crew: [{ ...welder, x: x + 7, y: y + 2 }],
+    // With this number they are at work now, and do not look at it.
+    crew: [{ ...welder, id: 0, x: x + 8, y: y + 2 }],
   }));
   s.pretend(flow.people, "at", (() => ({})) as never);
   s.pretend(flow.rounds, "at", () => [{ ...tractor, x: x - 6, y }]);
@@ -822,6 +830,16 @@ function windsock(s: Studio, city: City): Picture {
   }
   throw new Error("no windsock");
 }
+/** The barriers beside a guard's booth. */
+function barriers(s: Studio, city: City): Picture {
+  for (const { spots, spotKind } of city.islands) {
+    const k = spotKind.indexOf(SPOT.guardpost) * SPOT_STRIDE;
+    if (k < 0) continue;
+    s.over(spots[k] ?? 0, spots[k + 1] ?? 0, 60);
+    return s.shoot(8);
+  }
+  throw new Error("no guard post");
+}
 /** Where animals stand in a field. */
 function herd(s: Studio, city: City): Picture {
   const [own] = herdsOf(city);
@@ -842,7 +860,7 @@ function peek(s: Studio): Picture {
 /** Without a player: what the map maker's page shows. */
 export const VIEWS = {
   ...{ map, quarter, painted, streets, bare, railway, line, halls },
-  ...{ airport, windsock, herd, peek, waiting },
+  ...{ airport, windsock, herd, peek, waiting, barriers },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;
 
 /** With somebody who plays in it. */

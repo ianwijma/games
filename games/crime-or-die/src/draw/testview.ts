@@ -138,17 +138,8 @@ export class Studio {
   }
   /** One step further, and what it looks like then. `reach`: metres round whoever plays in which every box is written down. */
   shoot(reach = 8): Picture {
+    const { view, card } = this;
     this.now += STEP;
-    this.reach = reach;
-    this.from = { ...this.view.camera };
-    return this.again();
-  }
-  private reach = 0;
-  private from = { x: 0, y: 0, height: 0 };
-  /** The same moment once more, from where the camera was before it. */
-  again(): Picture {
-    const { view, card, reach } = this;
-    Object.assign(view.camera, this.from);
     card.clear();
     view.draw(this.now * 1000);
     const { calls, triangles, things, waiting, alive } = view.stats;
