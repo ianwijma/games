@@ -5,14 +5,18 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./craps": "./src/craps.ts",
+    "./table": "./src/table/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
-    "@games/stage": "*"
+    "@games/cards": "*",
+    "@games/stage": "*",
+    "@games/wheels": "*"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

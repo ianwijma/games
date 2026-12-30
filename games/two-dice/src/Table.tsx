@@ -119,7 +119,7 @@ export function Table({
   };
 
   const eyes = still && (phase === "told" || phase === "roll") ? hud.eyes : null;
-  const sum = eyes ? eyes[0] + eyes[1] : null;
+  const sum = eyes ? eyes.reduce((a, b) => a + b, 0) : null;
   const after = (thrower + 1) % seen.chairs.length;
   const told =
     sum === null ? null : toldOf(seen, sum, own, after === own ? "you" : (names[after] ?? "?"));
