@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, hang, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
 import { isOutOfPlace } from "../shops/fronts";

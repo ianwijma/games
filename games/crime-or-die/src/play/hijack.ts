@@ -10,15 +10,8 @@ import { hullsBy } from "./afloat";
 import { between, Hold, isFree, type Spot } from "./cargo";
 import { isAboard, isClear } from "./crew";
 import { type Guard, guardAt, type Minds } from "./guards";
-import {
-  type Does,
-  type JobSight,
-  type JobStep,
-  type Jobs,
-  NO_SIGHT,
-  type Running,
-  TICK,
-} from "./jobs";
+import { NO_SIGHT, TICK } from "./jobconsts";
+import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
 import { isDoomed } from "./shipwreck";
 import { leastOf } from "./stage";
 import { carOf, type Guest, type Loose, type Town } from "./town";

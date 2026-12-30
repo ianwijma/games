@@ -17,7 +17,8 @@ import {
   zebraShift,
 } from "../map/index";
 import { alleysOf } from "./alleys";
-import { type Area, type Flow, together, wider, within } from "./flow";
+import { type Area, together, wider, within } from "./areas";
+import type { Flow } from "./flow";
 import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";

@@ -5,12 +5,12 @@
 import { copyOf } from "@games/react";
 import type { RealtimeFrame } from "@games/realtime";
 import { CityView } from "../draw/index";
-import { diceOf } from "../draw/meshes";
 import type { Other } from "../draw/play";
-import { parkedIn } from "../draw/props";
 import type { Colour } from "../draw/solids";
 import { speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { armOf, isThrown } from "../play/arms";
 import { goalOf, type Hit, type What } from "../play/hitlist";
 import type { Stats } from "../play/lives";

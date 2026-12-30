@@ -1,14 +1,14 @@
 /** Safehouses you walk into: see docs/crime-or-die/safehouses.md. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { homesOf } from "../room/homes";
 import {
   across,
   arrivesAt,
+  asksSide,
   CONTROL,
   DENS,
   denDoor,
@@ -24,15 +24,18 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { actionsOf, wanted } from "./actions";
 import { ARMS, mostFor } from "./arms";
-import { chopsOf } from "./chops";
+import { chopsOf, garageOnRight } from "./chops";
 import { FULL } from "./health";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());
 const rides = Rides.of(city);
+// Here they are asked for before there is a town.
+asksSide(garageOnRight);
 const ALL = densOf(city);
 
 /** Somebody on the street before the door of this one. */
@@ -161,6 +164,20 @@ describe("the safehouses", () => {
     // Both ways round are there, and most of them have it in their own wall.
     expect(Math.min(left, right)).toBeGreaterThan(0);
     expect(own).toBeGreaterThan((left + right) * 0.7);
+  });
+
+  test("a new town says on which side that is, whatever was loaded before it", () => {
+    asksSide(() => false);
+    // The city of the other tests has all of them on the left.
+    const made = makeCity({ ...defaults(), seed: "one" });
+    const sidesOf = (other: City, towns: number) => {
+      for (let n = 0; n < towns; n++) new World(new Flow(other, []), 0, 0, parkedIn);
+      return densOf(other).map((u) => u.mall?.den?.flip);
+    };
+    const sides = sidesOf(made, 1);
+    expect(sides).toEqual([false, false, true, false]);
+    // Every page and the host have a town, so it is said more than once. A copy: nobody asked anything about it yet.
+    expect(sidesOf({ ...made }, 2)).toEqual(sides);
   });
 });
 

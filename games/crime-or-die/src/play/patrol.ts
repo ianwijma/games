@@ -29,13 +29,12 @@ import { APART } from "./height";
 import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
 import { shooterOf } from "./lives";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
+import { TICK } from "./patroltick";
 import type { File, Police } from "./police";
 import { windowOf } from "./shots";
 import { BODY, carOf, type Guest, type Hero, type Loose } from "./town";
 import { Turret } from "./turret";
 
-/** Seconds between two looks of the police. The same as a step of the people on the street. */
-export const TICK = 0.1;
 /** Metres per second: after somebody at heat 1, 2 and 3, on the way to a call, looking around, and to the station. */
 const FAST = { chase: [23, 27, 31], call: 17, look: 8, haul: 17, leave: 10 } as const;
 /** How much faster than somebody they drive into them at heat 3, and metres from where they do. */

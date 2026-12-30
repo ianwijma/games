@@ -63,24 +63,22 @@ A folder imports from the rows above it, never from a row below.
 - `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.
-- **Tests and test helpers are not in this table.** They build a whole town, so tests in low folders take `parkedIn` and
-  `Rides` from `draw`, as `play/testpolice.ts` and `play/testshops.ts` do. Code of the game never copies that.
+- **Tests and test helpers are not in this table.** Some tests in low folders look at what is drawn, and take that from
+  `draw`. Code of the game never copies that.
 
 These imports go the wrong way today. Do not add to them, and do not copy them:
 
 | Wrong way                                                                         | Goes away in            |
 | --------------------------------------------------------------------------------- | ----------------------- |
-| `room/city.ts` (the host) takes `diceOf`, `parkedIn` and `Rides` from `draw`      | Stage 2                 |
-| `shops` takes from `play`: `chains`, `entrances`, `inside`, `kinds`, `uses`       | Stage 2                 |
+| `shops` takes from `play`: `uses`, and `kind` a type                              | Stage 2                 |
 | `shops` takes people, tempers and fences from `traffic`: eight files              | Stage 2                 |
 | `room/config.ts` and `room/cities.ts` take `shelf` and `surprise` from `designer` | Stage 2                 |
 | `sound/ears.ts` takes the type `DayNow` from `designer/top.tsx`                   | Stage 2                 |
 | `casino/prizes.ts` takes the type `Find` from `play/supplies.ts`                  | Not in the plan by name |
 | `designer/worker.ts` takes `keepCity` from `room/levels.ts`                       | Not in the plan by name |
 
-There are circles too: files that take **values** from each other, inside one folder. Three files in `traffic`,
-two pairs in `shops`, and 31 in `play` round `town.ts`. Circles of types only and tests are not counted. Stage 2 is about
-those. Add no new ones.
+There is a circle too: files that take **values** from each other, inside one folder. It has 31 files in `play`, round
+`town.ts`. Circles of types only and tests are not counted. Stage 2 is about that one. Add no new ones.
 
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.
@@ -162,8 +160,7 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
-- **Nothing adds itself to a list when its file loads.** One old case is left: `play/chops.ts` sets a function in
-  `shops/den.ts`. Stage 2 takes it out.
+- **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
   on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page.

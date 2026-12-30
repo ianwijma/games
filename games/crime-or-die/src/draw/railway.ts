@@ -21,12 +21,13 @@ import {
   type Water,
   type Widths,
 } from "../map/index";
+import { overSwitch } from "../traffic/routes";
+import { type Spot, Track } from "../traffic/track";
 import { CONCRETE, PAPER, STEEL, WARM } from "./palette";
-import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { shade } from "./stationlooks";
 import { plank, rims, slab, stairs, thing } from "./stationparts";
-import { bar, type Spot, Track } from "./track";
+import { bar } from "./track";
 
 const [SLEEPERS, RAIL]: [Colour, Colour] = [
   [104, 84, 74],

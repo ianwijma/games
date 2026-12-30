@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, Finder, makeCity } from "../map/index";
+import { KNOWN } from "../shops/lawconsts";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
@@ -16,11 +17,10 @@ import {
   FORCES,
   FULL_BAG,
   HIDES,
-  KNOWN,
   noLaw,
   QUIET_BEAT,
 } from "./law";
-import { TICK } from "./patrol";
+import { TICK } from "./patroltick";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import type { Guest, Loose } from "./town";

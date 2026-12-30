@@ -1,12 +1,12 @@
 /** A street without anybody on it, for the tests of the police: one player, and patrol cars where the test wants them. */
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import type { City } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
+import { Rides } from "../traffic/rides";
 import { QUIET_BEAT } from "./law";
 import { Patrol } from "./patrol";
 import { testSpot } from "./testspot";

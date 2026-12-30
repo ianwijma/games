@@ -7,12 +7,10 @@
  * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
  * place (see `Stands.gone`).
  */
-import { diceOf } from "../draw/meshes";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { type Moor, ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
+import { parkedIn } from "../drive/parked";
 import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
 import {
   type City,
@@ -24,6 +22,7 @@ import {
   withQuays,
   ZONES,
 } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { AFLOAT } from "../play/afloat";
 import {
   ARMS,
@@ -41,7 +40,6 @@ import { isTank } from "../play/army";
 import type { Haul } from "../play/burglary";
 import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
-import { type Company, isHall, shopId } from "../play/company";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
@@ -74,6 +72,7 @@ import { isShip, lookoutOf } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
 import { type Caller, HASTES } from "../shops/comings";
+import { type Company, isHall, shopId } from "../shops/company";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
@@ -81,6 +80,7 @@ import { withWind } from "../sky/wind";
 import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { noTally, type Tally } from "./run";

@@ -4,9 +4,9 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { expect, vi } from "vitest";
 import * as map from "../map/index";
 import { type City, hashText } from "../map/index";
-import { shopId } from "../play/company";
 import { aimed } from "../play/hitlist";
 import { whichOf } from "../play/wanted";
+import { shopId } from "../shops/company";
 import { across, densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";
 import type { LiveCity } from "./city";

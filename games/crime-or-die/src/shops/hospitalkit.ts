@@ -1,6 +1,6 @@
 /** What the signs on the drawing of a hospital stand for, and what it looks like. */
 import type { Kit, Sign } from "./civic";
-import type { ShopKind } from "./kinds";
+import type { ShopKind } from "./kind";
 
 const KIND: ShopKind = {
   id: "hospital",

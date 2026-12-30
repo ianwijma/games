@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { THING_SIZE, type ThingName } from "../shops/kinds";
+import { THING_SIZE, type ThingName } from "../shops/kind";
 import { drawThing } from "./shopthings";
 import { Solids } from "./solids";
 

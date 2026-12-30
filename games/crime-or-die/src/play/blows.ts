@@ -5,10 +5,10 @@
  * in `shards.ts`. No screen.
  */
 import { hashText } from "../map/index";
+import { shopId } from "../shops/company";
 import type { Rect } from "../shops/layout";
 import { frontKey, type Piece, paysFor } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { shopId } from "./company";
 import type { Guest, Town } from "./town";
 
 /** Metres per second that it runs outwards: slow enough to see it go. */

@@ -49,7 +49,7 @@ A real railway from the main island to one of its neighbours (row 183). The plan
 | `map/banks.ts`          | "cutting": the floor, the walls, the fence and the ramps                                             |
 | `map/trainstation.ts`   | The three stations, where the stops are, and how high the rails lie                                  |
 | `draw/railway.ts`       | Tracks, wires, the sea bridge and the stations                                                       |
-| `draw/rides.ts`         | The trains, on a timetable as every other line                                                       |
+| `traffic/rides.ts`      | The trains, on a timetable as every other line. `draw/rides.ts` draws them                           |
 | `play/stationwalk.ts`   | Walking in a station. One in a cutting is open: the ground round it is the floor of the cutting      |
 | `play/tracks.ts`        | A train and whoever is on its tracks, outside of a station                                           |
 | `traffic/overpasses.ts` | The sea bridge and the decks as something to walk and drive on, and the platforms as walls for a car |

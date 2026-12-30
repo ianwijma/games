@@ -19,7 +19,7 @@ import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
 import type { Hit, HitList, What } from "../play/hitlist";
 import type { HoseLine } from "../play/hoses";
 import type { JobBoard, JobSight } from "../play/jobs";
-import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
+import { type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
 import type { Patch } from "../play/oil";
 import type { RaceSight } from "../play/races";
@@ -30,6 +30,7 @@ import type { Shove, Sight } from "../play/town";
 import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import type { Wanted } from "../play/wanted";
 import { HASTES } from "../shops/comings";
+import { KNOWN } from "../shops/lawconsts";
 import {
   ALLEY_FOLK,
   CREW,

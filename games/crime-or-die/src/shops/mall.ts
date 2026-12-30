@@ -21,7 +21,7 @@ import type { CivicSite } from "./civicsite";
 import type { Den, DenSite } from "./den";
 import type { FindWay } from "./duty";
 import type { Hotel, Lock } from "./hotel";
-import { type Rgb, type ShopKind, THING_SIZE } from "./kinds";
+import { type Rgb, type ShopKind, THING_SIZE } from "./kind";
 import {
   Grid,
   layoutOf,

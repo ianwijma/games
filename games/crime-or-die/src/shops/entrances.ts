@@ -4,8 +4,8 @@
  * worked out afterwards.
  */
 import { type City, finderOf, type House } from "../map/index";
-import { garagesOf } from "../play/garages";
 import { levelsOf, towerOf, waysInto } from "./floors";
+import { garagesOf } from "./garages";
 import { doorOf } from "./layout";
 import { around } from "./sides";
 import { onMapOf, unitsOf } from "./units";

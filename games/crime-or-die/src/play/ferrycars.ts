@@ -9,6 +9,7 @@
  */
 import { colourOf, trafficIn } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/index";
+import { within } from "../traffic/areas";
 import {
   CRAFT,
   type Ferries,
@@ -20,7 +21,7 @@ import {
   type Sailing,
 } from "../traffic/ferries";
 import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "../traffic/ferrylanes";
-import { type Body, type Flow, within } from "../traffic/flow";
+import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { LANES } from "./decks";
 import { ridersOf } from "./riders";

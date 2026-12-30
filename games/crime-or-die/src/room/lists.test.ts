@@ -27,7 +27,6 @@ import { hashText } from "../map/index";
 import { inLines, pinsIn } from "../map/testpins";
 import { ARMS } from "../play/arms";
 import { LOOT } from "../play/burglary";
-import { hallId, isHall, shopId, stopOf } from "../play/company";
 import { DEALS, PLACES, STOCK } from "../play/garage";
 import { KINDS as HITS, type Hit, saysOf, TEXTS } from "../play/hitlist";
 import { DOES, JOB_IDS } from "../play/jobs";
@@ -37,6 +36,7 @@ import { OUTSIDE } from "../play/shells";
 import { FINDS } from "../play/supplies";
 import { OWN, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import { HASTES } from "../shops/comings";
+import { hallId, isHall, shopId, stopOf } from "../shops/company";
 import { SHOP_KINDS } from "../shops/kinds";
 import { STATIONS } from "../sound/songs";
 import {

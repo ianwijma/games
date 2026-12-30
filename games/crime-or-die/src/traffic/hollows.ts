@@ -2,14 +2,9 @@
  * Ground that lies below the street: storm drains with their sloping sides and ramps, river banks and
  * quarries. The map keeps for every corner how deep it lies, so between them it is a plane you stand on.
  */
+import type { Surface } from "../drive/surface";
 import { type City, FADES, PATH, polyAt, SUNK } from "../map/index";
 
-/** How high the ground is, counted from the street, and how much it rises per metre each way. */
-export interface Surface {
-  z: number;
-  gx: number;
-  gy: number;
-}
 interface Piece {
   x: number[];
   y: number[];
