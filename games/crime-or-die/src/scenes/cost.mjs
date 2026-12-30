@@ -1,4 +1,4 @@
-// Measures what a scene costs: before it begins, for each second of the game, and in bytes. What came out: COST.md.
+// Measures what a scene costs: before it begins, for each second of the game, and in bytes. What came out: cost.md.
 //
 //   node --max-semi-space-size=64 src/scenes/cost.mjs [--rounds 2] [--seconds 10] [--json]
 import { dirname, resolve } from "node:path";
