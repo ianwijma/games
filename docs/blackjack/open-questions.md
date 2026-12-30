@@ -29,3 +29,5 @@ Easy to change. The owner judges it while playing.
 | 12  | What does "harder" change?               | Only how many chips the dealers have                 | The rules stay the same, so you do not have to learn them again.                                                     |
 | 13  | What does "where you begin" mean?        | Which dealer you begin against                       | The chips go along, to about what you would have by then, unless somebody chose another number.                      |
 | 14  | How far do the settings go?              | See the table in [README.md](README.md)              | From an evening that is nearly lost to one that you win about half of the time.                                      |
+| 15  | What is on the band of the table?        | How many cards win, and what a draw does             | On a real one it is insurance, which we do not have (6). What is printed has to be true.                             |
+| 16  | What of the table does a phone show?     | The middle of it, from close by                      | All of it is 136 cm wide: a card would be under 30 pixels. Turn the phone and you see all of it.                     |
