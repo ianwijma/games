@@ -17,28 +17,33 @@ It knows **no records, no goals and no wallet.** A game adds those, and it says 
 | `draw/machine.ts`, `draw/toys.ts` | The machine out of boxes and rings, and who stands in it                 | Yes  |
 | `draw/drawer.ts`                  | Puts it on the stage                                                     | No   |
 | `sound.ts`                        | Every hit, the nurse, the siren                                          | No   |
+| `words.ts`                        | What it says about what happened, and how that feels in your hand        | Yes  |
+| `run.ts`                          | A machine that runs: the steps, the pictures, the sound and the taps     | No   |
+| `page.ts`                         | Points, hearts, an arrow and words over it, straight into the page       | No   |
 
 ## Use it
 
 ```ts
-const dress = { hammer: hammerOf("rubber"), hat: "cap" };
-const drawer = createDrawer(canvas, look, dress); // another look or dress is another canvas
-const motion = createMotion({ dress });
-const round = newRound(seed);
-// In every picture:
-step(round); // as often as `STEP` fits in the time
-motion.hear(round.told);
-sound.play(round.told, dress.hammer.feel, round.row);
-round.told = [];
-motion.next(seconds);
-drawer.draw(motion.scene(round, points / best));
-// At a tap:
-hit(round, aimedAt(round, x, y, drawer.onScreen));
-slam(round); // the big one: false as long as it is not loaded
+const bonk = createBonk(box, {
+  look, // paint and light: see `BonkLook`
+  dress: { hammer: hammerOf("rubber"), hat: "cap" },
+  bulbs: (round) => round.points / best,
+  happened: (round, told) => {}, // after every step and every tap: count goals, look for a record
+  over: (round) => {},
+  pictured: meters.moment, // `createMeters`, or something of your own
+  said: meters.word,
+});
+bonk.resize({ width, height, top: 40 });
+bonk.begins(seed); // until then the computer plays, to have something to look at
+bonk.tap(x, y); // a finger. Or `bonk(hole)` and `slam()` for keys
+bonk.dispose();
 ```
 
-**Go on to now before `hit`,** and tell the picture and the sound right after it. Do not wait for the next
-picture: a sound may come at most 70 ms after a tap.
+Both games do it like this: `games/bonk-a-cop/src/play.ts`, and `designer/bonk/Bonk.tsx` in Crime or Die. It
+throws without WebGL 2.
+
+**A tap counts from when it came.** `run.ts` first goes on to that very moment, then hits, and tells the picture
+and the sound at once: a sound may come at most 70 ms after a tap.
 
 ## Good to know
 

@@ -23,3 +23,6 @@ GAME = about this game. CORE = about code that other games may share.
 | 14  | GAME | You win the jackpot with five stars on the line, next to the card. Not with a full card or a square of its own. Answers question 17.                                                   | 2026-12-30 |
 | 15  | GAME | The jackpot is special and big: about once in 12 cards, some 1,670 coins. Not often and small, and not once in a lifetime. Answers question 18.                                        | 2026-12-30 |
 | 16  | GAME | It gets a lobby only once it has settings. Today it has none.                                                                                                                          | 2026-12-30 |
+| 17  | GAME | The joker is clear like this, and the jackpot sounds good. Both stay. Answers question 21.                                                                                             | 2026-12-30 |
+| 18  | GAME | In Crime or Die you buy a whole card, for nine turns. Not one turn for one bet, and not one pull as it was there.                                                                      | 2026-12-30 |
+| 19  | GAME | In Crime or Die every kind of house has a machine of its own: Fruit, Street, Heist and High society. Answers questions 19 and 20.                                                      | 2026-12-30 |

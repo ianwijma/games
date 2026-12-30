@@ -18,6 +18,7 @@ export {
 export {
   BALL,
   FRETS,
+  OUT,
   PINS,
   POCKETS,
   pocketOf,
@@ -30,7 +31,6 @@ export {
 export {
   createWheelDrawer,
   type MakeRound,
-  OUT,
   type Plate,
   type WheelDrawer,
   type WheelLook,

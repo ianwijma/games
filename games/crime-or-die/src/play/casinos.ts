@@ -5,6 +5,7 @@
  */
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
+import { Bonk } from "../casino/bonk";
 import { Brakes, machineOf } from "../casino/brakes";
 import { Cabinet } from "../casino/cabinet";
 import { Claw, type ClawName } from "../casino/claw";
@@ -27,11 +28,12 @@ import type { Guest, Town } from "./town";
 
 /** In these arcades nobody asks who filled the machines. */
 const DARK = "joystickup confess tokeneffort evidencecrane".split(" ");
+/** What falls out of the machines of an arcade. */
+const bagOf = ({ kind }: Unit) => (DARK.includes(kind.id) ? "shady" : "bright");
 /** What is in a claw machine: that depends on the machine, and on the arcade. */
-function clawOf({ kind }: Unit, { thing }: Placed): ClawName {
+function clawOf(shop: Unit, { thing }: Placed): ClawName {
   if (thing === "giantclaw") return "giant";
-  if (thing === "evidence") return "evidence";
-  return DARK.includes(kind.id) ? "shady" : "bright";
+  return thing === "evidence" ? "evidence" : bagOf(shop);
 }
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
@@ -42,12 +44,10 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
     }
     return new Pusher({ machine: "chips", price: house.push, big, house }, rng);
   },
-  cabinet: (_, rng, { kind }, { thing }) => {
-    const what = thing === "hammer" ? "hammer" : "cans";
-    return new Cabinet(what, DARK.includes(kind.id) ? "shady" : "bright", rng);
-  },
+  cabinet: (_, rng, shop) => new Cabinet(bagOf(shop), rng),
+  bonk: (_, rng, shop) => new Bonk(bagOf(shop), rng),
   brakes: (_, rng, __, { thing }) => new Brakes(machineOf(thing), rng),
-  slots: (house, rng) => new Slots(house, rng),
+  slots: (house, rng, shop) => new Slots(house, rng, levelAt(shop) ?? 0),
   blackjack: (house, rng) => new Blackjack(house, rng),
   roulette: (house, rng) => new BoardGame("roulette", house, rng),
   moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
@@ -61,8 +61,6 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
 const REACH = 6;
 /** Seconds that a door stays shut for who was thrown out, when no new day comes to forget it. */
 const BANNED = 900;
-/** So many of its biggest bets fall out of a slot machine that breaks. */
-const SPILLS = 4;
 /** Metres from where a dealer stands, within which somebody sees what they see. */
 const BEHIND = 1.15;
 /** Where they sit: in which shop or on which floor, at which thing in it, and on which stool. */
@@ -359,7 +357,7 @@ export class Casinos {
     const level = levelAt(shop);
     if (level === null) return 0;
     const house = this.houseOf(shop, level);
-    if (place.game === "slots") return house.gives((house.pulls.at(-1) ?? 0) * SPILLS);
+    if (place.game === "slots") return house.gives(house.spill);
     // Whoever plays at it does not have to: then nobody made it yet.
     const { worth = 0 } = this.gameOf({ unit, place }, shop, house);
     return worth;

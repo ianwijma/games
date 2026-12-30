@@ -2,18 +2,15 @@
 import type { Colour, Material, Paint, Part, Point, Scenery } from "@games/stage";
 import {
   BLACK,
-  createShape,
   FIELDS,
   OUT,
   type Plate,
   RED,
   type Shot,
-  type Skin,
   signOf,
   type WheelLook,
 } from "@games/wheels";
-import { CHIP } from "./chips";
-import { ASIDE, BOXES, type Box, CLOTH, isTall } from "./cloth";
+import { ASIDE, type Box, HIGH_CLOTH as CLOTH, isTall } from "@games/wheels/table";
 
 const DISPLAY = '"Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
 const CREAM = "#fffaf0";
@@ -75,10 +72,8 @@ export const inkOn = (colour: Colour): Colour => {
   return bright > 150 ? "#2b1c05" : CREAM;
 };
 
-/** Where the middle of the wheel is: behind the cloth. */
-export const WHEEL_AT: Point = [0, 0, -(CLOTH.z + 9 + OUT)];
 /** Behind the wheel there is a lot of cloth: on a phone that stands up you see far. */
-const [HALF, BACK, FRONT] = [60, WHEEL_AT[2] - OUT - 52, CLOTH.z + 6] as const;
+const [HALF, BACK, FRONT] = [60, CLOTH.wheel[2] - OUT - 52, CLOTH.z + 6] as const;
 
 const FELT: Material = { kind: "felt", colour: "#25785a", dark: "#154a34" };
 const WOOD: Material = { kind: "wood", colour: "#94623a", dark: "#5a371e" };
@@ -117,7 +112,7 @@ export const TABLE_SHOT: Shot = {
 };
 /** The whole wheel. As many points as the other one, so the camera can go from one to the other. */
 export const wheelShot = (tilt: number): Shot => ({
-  ...{ tilt, at: WHEEL_AT },
+  ...{ tilt, at: CLOTH.wheel },
   show: Array.from({ length: 8 }, (_, k): Point => {
     const a = ((k + 0.5) / 8) * Math.PI * 2;
     return [OUT * 1.02 * Math.cos(a), 8, OUT * 1.02 * Math.sin(a)];
@@ -136,8 +131,9 @@ const clothPaint =
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    for (const [field, own] of BOXES.entries()) {
+    for (const [field, own] of CLOTH.boxes.entries()) {
       const [x, z] = [(own.x0 + own.x1) / 2, (own.z0 + own.z1) / 2];
+      const tall = isTall(own);
       ctx.strokeStyle = "rgb(255 250 240 / 0.78)";
       ctx.lineWidth = 0.22;
       ctx.strokeRect(own.x0, own.z0, own.x1 - own.x0, own.z1 - own.z0);
@@ -175,10 +171,10 @@ const clothPaint =
         ctx.lineWidth = 0.18;
         ctx.stroke();
       } else {
-        ctx.translate(isTall(field) ? x : x + 1.7 * ASIDE, z);
-        if (isTall(field)) ctx.rotate(-Math.PI / 2);
+        ctx.translate(tall ? x : x + 1.7 * ASIDE, z);
+        if (tall) ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = "rgb(255 250 240 / 0.92)";
-        ctx.font = `700 ${isTall(field) ? 3.3 : 3}px ${DISPLAY}`;
+        ctx.font = `700 ${tall ? 3.3 : 3}px ${DISPLAY}`;
         ctx.fillText(label, 0, 0.2);
       }
       ctx.restore();
@@ -218,62 +214,3 @@ export function scenery(names: () => readonly (Plate | null)[]): Scenery {
     reach: { from: [-HALF - 8, -3, BACK - 8], to: [HALF + 8, 14, FRONT + 10] },
   };
 }
-
-/** A chip of clay in the colour of who it belongs to, with six light blocks in its edge. */
-export function chipShape() {
-  const { radius, thick } = CHIP;
-  const [top, inner, edge] = [thick / 2, radius * 0.6, 0.07];
-  const clay: Skin = { kind: "dyed", colour: "#ffffff" };
-  const light: Skin = { kind: "plain", colour: "#fff6e2" };
-  const shape = createShape()
-    .ring(
-      [
-        [0.001, top],
-        [inner, top],
-      ],
-      light,
-      { parts: 30 },
-    )
-    .ring(
-      [
-        [inner, top],
-        [inner + 0.18, top + 0.02],
-      ],
-      { kind: "dyed", colour: "#8a8a8a" },
-      { parts: 30 },
-    );
-  const outside = [
-    [inner + 0.18, top + 0.02],
-    [radius - edge, top + 0.02],
-    [radius, top - edge],
-    [radius, -top],
-  ] as const;
-  for (let k = 0; k < 12; k++) {
-    const [from, to] = [(k / 12) * Math.PI * 2, ((k + 1) / 12) * Math.PI * 2];
-    const wide = k % 2 === 0 ? -0.06 : 0.06;
-    shape.ring(outside, k % 2 === 0 ? light : clay, {
-      ...{ parts: 4, span: [from - wide, to + wide] },
-    });
-  }
-  return shape.done();
-}
-
-/** The marker that goes on the number that came out: turned brass. */
-export const markerShape = () =>
-  createShape()
-    .ring(
-      [
-        [0.001, 5.2],
-        [0.7, 5],
-        [1, 4.4],
-        [0.7, 3.7],
-        [0.5, 3],
-        [0.7, 2],
-        [1.5, 1.1],
-        [1.9, 0.6],
-        [1.9, 0],
-      ],
-      LOOK.metal,
-      { smooth: true, parts: 28 },
-    )
-    .done();
