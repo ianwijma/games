@@ -100,7 +100,9 @@ export function dressShore(
   const taken = roadsTaken(bridges, coast, waters);
   if (airport) clearSea(airport, taken);
   const town = outline(coast.city);
-  const life = at("beach-life") / 100;
+  /** Nobody lives here: no lamps, no kiosks, no road for a car park. Of the beaches only the sand is left, with driftwood on it. */
+  const wild = coast.far?.parts.includes("nature") === true;
+  const life = wild ? 0 : at("beach-life") / 100;
   const put = (name: SpotName, p: Point, dx: number, dy: number, r: number): boolean => {
     if (!taken.free(p[0], p[1], r) || (name === "boat" && life === 0)) return false;
     // Two steps along a sharp bend can end up on the other side of the road.
@@ -121,7 +123,7 @@ export function dressShore(
   };
 
   for (const kind of Object.values(SHORE)) {
-    if (kind === SHORE.marsh || kind === SHORE.cliff) continue;
+    if (kind === SHORE.marsh || kind === SHORE.cliff || (wild && kind !== SHORE.wall)) continue;
     // The arm of a lamp hangs over the road, so it faces the other way along the coast.
     for (const run of runsOf(coast, kind)) {
       every(run, 32, (p) => put("lamp", p.at(p.deep - 2.4), p.ax, p.ay, 0.5));
@@ -137,7 +139,7 @@ export function dressShore(
   };
   // An islet is smaller than such a pier.
   const around = coast.shoreKind.length * (pieceOf(coast, 0).long || 1);
-  const fairs = around > 5000 ? Math.round(at("funfair-piers")) : 0;
+  const fairs = around > 5000 && !coast.far ? Math.round(at("funfair-piers")) : 0;
   for (let k = 0; k < fairs; k++) {
     // A few tries: a bridge or another pier can be in the way.
     for (let t = 0; t < 6; t++) {
@@ -146,14 +148,14 @@ export function dressShore(
       if (site && layFunfairPier(out, site, at("funfair-pier-length"), rng)) break;
     }
   }
-  const piers = Math.round(at("piers"));
+  const piers = coast.far ? 0 : Math.round(at("piers"));
   for (let k = 0; k < piers; k++) {
     for (let t = 0; t < 6; t++) {
       const p = pickAt((k + rng.next()) / piers);
       if (p && layPier(out, { p, taken, land, town }, rng)) break;
     }
   }
-  const marinas = Math.round(at("marinas"));
+  const marinas = coast.far ? 0 : Math.round(at("marinas"));
   const calm = [...runsOf(coast, SHORE.wall), ...runsOf(coast, SHORE.rocks), ...beaches].flat();
   for (let k = 0; k < marinas && calm.length > 0; k++) {
     for (let t = 0; t < 8; t++) {
@@ -183,7 +185,24 @@ export function dressShore(
     for (let d = 20; d > -36; d -= 6) taken.add(...p.at(d), 3);
   }
 
+  /** Sand without people: what the sea left there, grass at the back, and a bench where a path comes out. */
+  function wildBeach(run: number[]) {
+    every(run, 46, (p) => {
+      const name = rng.next() < 0.5 ? "logs" : rng.next() < 0.5 ? "deadtree" : "rock";
+      if (p.sand > 9) put(name, p.at(rng.range(4, p.sand)), p.ax, p.ay, 2);
+    });
+    every(run, 7, (p) => {
+      const back = p.deep - p.sand - p.rock;
+      if (back < 4) return;
+      const name = rng.next() < 0.75 ? "tuft" : rng.next() < 0.6 ? "bush" : "pine";
+      put(name, p.at(p.deep - rng.range(1, back)), 1, 0, 1.4);
+    });
+    every(run, 240, (p) => put("bench", p.at(p.sand + p.rock + 3), p.ax, p.ay, 1.6));
+    boulders(run, 0.6);
+  }
+
   function beach(run: number[]) {
+    if (wild) return wildBeach(run);
     every(run, 300, (p) => {
       if (p.sand < 14) return;
       const spot = p.at(p.sand - 3);
@@ -249,6 +268,7 @@ export function dressShore(
 
   /** A row of places beside the coast road, with the sea in view. */
   function carPark(p: Piece, places: number) {
+    if (wild) return;
     const long = places * PARKING.wide;
     const middle = p.at(p.deep - 7 - PARKING.row / 2);
     const [ux, uy] = [p.ax, p.ay];
@@ -463,6 +483,8 @@ export function dressShore(
     every(run, 210, (p) => {
       if (p.deep > 12) put("kiosk", p.at(p.deep - 6), p.ox, p.oy, 4);
     });
+    // The ferry needs its room there.
+    if (coast.far) return;
     // Private little jetties, a boat or two at each.
     let jetties = rng.next() < 0.55;
     every(run, 34, (p, k) => {

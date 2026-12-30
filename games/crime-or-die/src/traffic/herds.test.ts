@@ -15,7 +15,11 @@ const ALL = [-1e6, -1e6, 1e6, 1e6] as const;
 describe("herds", () => {
   test("many kinds live in the wild, and none in a city without it", () => {
     expect(new Set(herdsOf(city).map((h) => h.what)).size).toBeGreaterThan(5);
-    const plain = makeCity({ ...defaults(), "island-count": 1, "wild-share": 0 });
+    const plain = makeCity({
+      ...{ ...defaults(), "island-count": 1, "wild-share": 0 },
+      // That one is wild all over, so they live there too.
+      "nature-island": false,
+    });
     expect(animalsAt(plain, 10, ALL, null)).toHaveLength(0);
   });
 

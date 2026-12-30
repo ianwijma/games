@@ -3,7 +3,7 @@
  * like a mall: every floor is one big room above the same spot. The doors of the rooms are locked, but for
  * a few the cleaner has open. You rent one, or kick it in.
  */
-import { type City, type House, hash, hashText, Rng, ZONES, type ZoneName } from "../map/index";
+import { type City, diceOf, type House, hash, Rng, ZONES, type ZoneName } from "../map/index";
 import { type HotelStyle, type Site, siteOf } from "./hotelsite";
 import type { Goods, Rgb, ShopKind, ThingName } from "./kinds";
 import { THING_SIZE } from "./kinds";
@@ -191,7 +191,7 @@ export function hotelOf(city: City, house: House): Mall | null {
   const zone = ZONES[island.buildingZone[house.index] as number] as ZoneName;
   const style = STYLES[site.style];
   const levels = Math.max(2, Math.min(style.most, Math.round(house.height / STOREY)));
-  const seed = hash(hashText(city.code), house.island, house.index, 317);
+  const seed = hash(diceOf(city), house.island, house.index, 317);
   const title = { name: style.name, slogan: style.slogan, sign: style.sign };
   return { house, zone, levels, seed, title, hotel: { site } };
 }
