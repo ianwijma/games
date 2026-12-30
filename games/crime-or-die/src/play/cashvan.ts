@@ -13,15 +13,8 @@ import { along, noHands, steer, type Way } from "./chase";
 import { MAT, type Pad } from "./dealers";
 import { takenBy } from "./drivers";
 import { type Guard, goHome, guardAt } from "./guards";
-import {
-  type Does,
-  type JobSight,
-  type JobStep,
-  type Jobs,
-  NO_SIGHT,
-  type Running,
-  TICK,
-} from "./jobs";
+import { NO_SIGHT, TICK } from "./jobconsts";
+import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
 import { carOf, type Guest, type Loose, type Town } from "./town";
 
 /** Metres per second it drives, and when somebody shot at it or drove into it. */

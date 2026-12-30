@@ -6,7 +6,7 @@
 import { turnTo } from "../drive/car";
 import { CANNON } from "./arms";
 import { trains } from "./army";
-import { TICK } from "./patrol";
+import { TICK } from "./patroltick";
 import type { Police } from "./police";
 import { BARREL_ENDS } from "./shots";
 import type { Guest, Loose } from "./town";
