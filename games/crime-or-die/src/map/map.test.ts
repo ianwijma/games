@@ -389,6 +389,84 @@ describe("the city", () => {
   });
 });
 
+describe("farmland", () => {
+  const COUNTRY = ZONES.indexOf("countryside");
+  const land = {
+    "countryside-share": 30,
+    hilliness: "none",
+    "island-count": 1,
+    "district-themes": 0,
+    "downtown-place": "centre",
+    "more-centres": "none",
+  };
+  const farmsOf = (settings: Settings) => {
+    const [island] = cityOf(withSettings({ ...land, ...settings })).islands as [Island];
+    const lots = [...island.lots.kind.keys()].filter((l) => island.lotPark[l] === PARK.farmland);
+    const houses = island.buildingZone.filter((z) => z === COUNTRY).length;
+    return { island, lots, houses };
+  };
+
+  test("big open fields have next to no houses, many small farms do", () => {
+    const small = farmsOf({ farmland: "small" });
+    expect(small.lots.length).toBe(0);
+    for (const farmland of ["open", "hedges", "strips"]) {
+      const { lots, houses } = farmsOf({ farmland });
+      expect(lots.length, farmland).toBeGreaterThan(6);
+      expect(houses, farmland).toBeLessThan(small.houses / 2);
+      expect(farmsOf({ farmland, farms: 0 }).houses, farmland).toBe(0);
+    }
+  });
+
+  test("fields stay on their block, and rows of every style differ", () => {
+    const seen = new Set<string>();
+    for (const farmland of ["open", "hedges", "strips", "fruit"]) {
+      const { island, lots } = farmsOf({ farmland });
+      const kinds = new Set<number>();
+      for (const l of lots) {
+        const p = polyAt(island.lots, l);
+        const from = island.lotPaths[l * 2] as number;
+        for (let i = from; i < (island.lotPaths[l * 2 + 1] as number); i++) {
+          kinds.add(island.paths.kind[i] as number);
+          const q = polyAt(island.paths, i);
+          expect(q.tag.every((t) => t === 0)).toBe(true);
+          // The verge along the road stays free, so no corner comes near the edge of the block.
+          q.x.forEach((x, k) => {
+            expect(holds(p, x, q.y[k] as number), farmland).toBe(true);
+          });
+        }
+      }
+      seen.add([...kinds].sort((a, b) => a - b).join());
+      if (farmland === "fruit") {
+        expect(kinds).toContain(PATH.vines);
+        expect(kinds).toContain(PATH.orchard);
+      }
+    }
+    expect(seen.size).toBe(4);
+  });
+});
+
+describe("loose trees", () => {
+  test("none stands outside its lot, also where a block bends round the airport", () => {
+    const city = cityOf(
+      withSettings({ "countryside-share": 30, hilliness: "none", "island-count": 1 }),
+    );
+    const totals = measure(city.islands);
+    let seen = 0;
+    city.islands.forEach((island, n) => {
+      for (let l = 0; l < island.lots.kind.length; l++) {
+        if (island.lotPark[l] === PARK.none) continue;
+        const p = polyAt(island.lots, l);
+        const plant = thingsOnLot(city, totals, n, l, (_, x, y) => {
+          seen++;
+          expect(holds(p, x, y), `a tree at ${x}, ${y}`).toBe(true);
+        });
+        finish(plant);
+      }
+    });
+    expect(seen).toBeGreaterThan(1000);
+  });
+});
+
 describe("cutting shapes along a line", () => {
   const box: Poly = { x: [0, 100, 100, 0], y: [0, 0, 100, 100], tag: [1, 2, 3, 4] };
   const along = (x: number[], y: number[]) => ({

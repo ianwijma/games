@@ -6,7 +6,8 @@
 // It reads the old file from git and as a tree, with TypeScript itself. Every statement is copied word for word, with
 // the comment above it, and only to where it is used. What more than one new file uses goes to a file they share.
 // The one thing it changes in a test: `makeCity` becomes `cityOf`, which makes a city with the same settings once for
-// each file. It stops when a test would get lost or would run twice.
+// each file. One test was too slow for one file, and is cut in two. It stops when a test would get lost or would run
+// twice.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, posix } from "node:path";
@@ -20,6 +21,7 @@ const BEFORE = "038914f0";
 /**
  * For each old file the new ones, with the first words of every test in it. `whole` takes all tests of a `describe`.
  * `builds` are the tests that keep `makeCity`: they have to make it again, or make many cities that nobody else needs.
+ * A `part` is a test that is too slow for one file: each file has all of it, but for the words in `puts`.
  * With `inner`, what a `describe` declares for its tests is shared too. Without it every file has its own.
  */
 const CUTS = [
@@ -41,6 +43,8 @@ const CUTS = [
           "numbers",
           "settings and link",
           "cutting shapes along a line",
+          "farmland",
+          "loose trees",
           "cars and people",
           "variety",
           "street things",
@@ -61,10 +65,30 @@ const CUTS = [
         ],
       },
       {
-        file: "sliders.test.ts",
-        doc: "The map with every slider at its lowest and at its highest.",
+        file: "lowsliders.test.ts",
+        doc: "The map with every slider at its lowest. At its highest: `highsliders.test.ts`.",
         whole: [],
-        tests: ["the lowest and the highest slider values"],
+        tests: [],
+        part: {
+          of: "the lowest and the highest slider values",
+          puts: [
+            ["the lowest and the highest slider values", "the lowest slider values"],
+            ['["low", "high"]', '["low"]'],
+          ],
+        },
+      },
+      {
+        file: "highsliders.test.ts",
+        doc: "The map with every slider at its highest. At its lowest: `lowsliders.test.ts`.",
+        whole: [],
+        tests: [],
+        part: {
+          of: "the lowest and the highest slider values",
+          puts: [
+            ["the lowest and the highest slider values", "the highest slider values"],
+            ['["low", "high"]', '["high"]'],
+          ],
+        },
       },
       {
         file: "presets.test.ts",
@@ -90,8 +114,8 @@ const CUTS = [
       },
       {
         file: "airport.test.ts",
-        doc: "The kinds of airport, the hills and the farmland.",
-        whole: ["hills", "farmland", "loose trees"],
+        doc: "The kinds of airport, and the hills.",
+        whole: ["hills"],
         tests: [
           "you can choose the kind",
           "the bigger the city, the bigger its airport",
@@ -212,9 +236,15 @@ function one(list, what) {
   return list[0];
 }
 
-/** Which new file every test goes to. */
+/** Which new files every test goes to: one, or two when it is cut in parts. */
 function placed(tests, into) {
   const files = new Map(tests.map((t) => [t, []]));
+  const parts = new Map();
+  for (const { file, part } of into) {
+    if (!part) continue;
+    const { node } = named(tests, part.of);
+    parts.set(node, [...(parts.get(node) ?? []), file]);
+  }
   for (const { file, whole, tests: some } of into) {
     for (const group of whole) {
       const own = tests.filter((t) => t.group === group);
@@ -223,7 +253,13 @@ function placed(tests, into) {
     }
     for (const words of some) files.get(named(tests, words)).push(file);
   }
-  return new Map([...files].map(([t, list]) => [t.node, one(list, t.title)]));
+  return new Map(
+    [...files].map(([{ node, title }, list]) => {
+      const cut = parts.get(node);
+      if (cut && (cut.length !== 2 || list.length > 0)) throw new Error(`${title}: not two parts`);
+      return [node, cut ?? [one(list, title)]];
+    }),
+  );
 }
 const named = (tests, words) =>
   one(
@@ -279,9 +315,9 @@ function cut({ from, memo, builds, shared, into }) {
     }
     return kept;
   };
-  const plans = into.map(({ file, doc }) => {
-    const mine = tests.map((t) => t.node).filter((node) => home.get(node) === file);
-    return { file, doc, mine, kept: withAll([...mine, ...always]) };
+  const plans = into.map(({ file, doc, part }) => {
+    const mine = tests.map((t) => t.node).filter((node) => home.get(node).includes(file));
+    return { file, doc, part, mine, kept: withAll([...mine, ...always]) };
   });
   const common = new Set(
     [...new Set(declares.values())]
@@ -345,7 +381,7 @@ function cut({ from, memo, builds, shared, into }) {
   const list = [...common].sort((a, b) => a.pos - b.pos);
   const used = importsFor(shared.file, list, new Set());
   console.log(write(shared.file, shared.doc, used, list.map(copy).join("")));
-  for (const { file, doc, mine, kept } of plans) {
+  for (const { file, doc, part, mine, kept } of plans) {
     const own = [...kept].filter((s) => !common.has(s));
     const once =
       memo && own.some((s) => !fresh.has(s) && names(s).some((n) => isMakeCity(n.symbol)));
@@ -358,10 +394,14 @@ function cut({ from, memo, builds, shared, into }) {
     });
     const extra = new Set(["describe"]);
     if (once) for (const name of ["City", "Settings", "makeCity", "cityOf"]) extra.add(name);
-    const body = [...top, once ? CITY_OF : "", ...groups].join("");
+    let body = [...top, once ? CITY_OF : "", ...groups].join("");
+    for (const [words, other] of part?.puts ?? []) {
+      if (body.split(words).length !== 2) throw new Error(`${words}: not once in ${file}`);
+      body = body.replace(words, () => other);
+    }
     console.log(`${write(file, doc, importsFor(file, own, extra), body)}: ${mine.length} tests`);
   }
-  console.log(`${from} had ${tests.length} tests. Each is in one file now.\n`);
+  console.log(`${from} had ${tests.length} tests. None is lost, and none runs twice.\n`);
 }
 
 for (const each of CUTS) cut(each);
