@@ -119,6 +119,29 @@
     opacity: 0;
   }
 }
+/* Where the other machine is, as long as nobody plays. Above the cans, and it moves nothing. */
+.cod-play .cod-casino .cod-canrumour {
+  /* A text is a grid in this panel, and then the name of the arcade gets a line of its own. */
+  display: block;
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 5px 12px;
+  border-radius: 8px;
+  color: #f3ecf7;
+  background: rgb(23 16 31 / 0.88);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: none;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-canrumour b {
+  color: #ffd45a;
+}
 /* What to do, for who never did it, with an arrow down. */
 .cod-play .cod-casino .cod-cantip {
   --long: 34px;
@@ -279,6 +302,12 @@
   }
   .cod-canmeters span {
     font-size: 14px;
+  }
+  .cod-play .cod-casino .cod-canrumour {
+    top: 26px;
+    padding: 2px 8px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {

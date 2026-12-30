@@ -1,10 +1,11 @@
 # Tumble
 
 Loose things with flat sides that fall, bounce, tumble and stack: physics for every game that
-wants them. Two dice use it, and Uncanny for its tin cans, on the site and in Crime or Die.
+wants them. Two dice and three dice use it, and Uncanny for its tin cans, on the site and in Crime or Die.
 
-It knows **no rules, no money and no table**. A game says what stands still, what is loose, and
-what they are made of. It hears what hit what, and how hard.
+The engine knows **no rules, no money and no table**. A game says what stands still, what is loose, and
+what they are made of. It hears what hit what, and how hard. A [whole dice table](#a-dice-table) has
+entries of its own.
 
 ## Use it
 
@@ -52,6 +53,56 @@ dice.set(show.dice); // from createDice(gl, DIE.size, look), in the `things` of 
   is the next one that is just as good, and every page finds the same.
 - **Never send the numbers before nobody can bet any more,** and show nothing before `show.state` is `lies`.
 - `readThrown` checks what comes from another page.
+
+## A dice table
+
+The one on the site and those in the casinos of Crime or Die are the same table with another cloth.
+
+| Entry                 | What is in it                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `@games/tumble/craps` | The bets and what a throw does with them, and how much a bet grows. All of it is fair. Pure |
+| `@games/tumble/table` | `createDicePlay`: the dice in your hand and in the air, the chips, the camera, the sounds   |
+
+```ts
+import { createDicePlay } from "@games/tumble/table";
+
+const play = createDicePlay(canvas, engine, {
+  ...{ own: seat, table, fields, shots, below, calm },
+  look: (cloth) => ({ stage, dice, scenery: scenery(cloth) }), // with two signs: "cloth" and "puck"
+  ...{ blank, clothOf, chipsOf, lost, puckAt, dye }, // what a view of your game puts on the table
+});
+play.see(view); // every time that the host says something new
+play.hud; // what the page may show by now: while dice fly it is how it was before them
+```
+
+A view needs `phase`, `thrower`, `thrown` and `roll`: see `DiceView`. What is printed on the cloth, and where
+the chips lie, is for the game to say: `cloth.ts` and `print.ts` in `games/two-dice`, and `designer/dice/` in
+`games/crime-or-die`.
+
+## Dice under a dome
+
+`@games/tumble/dome`: a dish with a dome of dull glass or metal. Somebody shakes it, the dice lie there and
+nobody knows what they show, and then it goes up die by die.
+
+```ts
+import { bumpOf, createDome, createDomeShow, DOME_VOICES, rattleOf } from "@games/tumble/dome";
+
+const show = createDomeShow(engine, { eye: () => camera.eye }); // the eye decides which die is seen first
+show.shake(true); // a thumb has it: show.move(right, up) in every picture, and show.letGo()
+show.opens(1, true); // the next die may come to light. A thumb drags it open with show.lift(part)
+show.light([5]); // and this is what it shows. Until now the page does not have to know it
+
+const { rattles, bumps } = show.step(dt); // in every picture, for rattleOf and bumpOf
+dome.set({ dice: show.dice, dish: show.dish, dome: show.dome, kind: "glass" }); // from createDome(gl, look)
+```
+
+- **A die without eyes is only a dark shape.** It gets them with `light`, so ask for a number when somebody
+  takes hold of the dome, and not before. Nothing that a page draws or plays can give it away then.
+- **The dish turns a bit after every shake,** so that the dice come to light one by one, from the front.
+- **`slidesOut` puts one of them beside the dish,** for all to see. `shake(hand, true)` leaves it there.
+- **Every page shakes its own dice.** They lie in another place for everybody, and show the same.
+- **The walls of the engine stand still,** so all of it is worked out as seen from inside the dome.
+- A die goes at most 3.3 m/s in there. Faster ones end up in each other, and stay stuck.
 
 ## Cans
 

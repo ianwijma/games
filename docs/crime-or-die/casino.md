@@ -17,9 +17,9 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack), [fast poker](#fast-poker), [roulette](#roulette), the [slot machines](#the-slot-machine) and
-[Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490, 508, 513 and 520). The others become fair too, each when it gets its
-own turn (row 488).
+[blackjack](#blackjack), [fast poker](#fast-poker), [roulette](#roulette), [two dice](#two-dice), the
+[slot machines](#the-slot-machine) and [Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490, 508, 513, 520 and 540). The
+others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -167,20 +167,31 @@ same rules.
 
 ## Two dice
 
-What casinos call craps, with three of its bets and in plain words. It goes over the same board as roulette, but one of you
-throws, and a bet can stay on the table for more than one throw.
+The [game on the site](../two-dice/README.md), at a table of this casino (row 540): the same dice that you throw with your own hand,
+in big pixels and with your own money. Two of its three ways to play are here, and every house has one of them:
 
-| Field      | First throw                                  | When there is a number         | The house keeps |
-| ---------- | -------------------------------------------- | ------------------------------ | --------------- |
-| With       | 7 or 11 wins, and 2, 3 or 12 loses           | Wins on that number before a 7 | 1.4%            |
-| Against    | 2 or 3 wins, 7 or 11 loses, and 12 is a draw | Wins on a 7 before that number | 1.4%            |
-| This throw | 2 to 4 and 9 to 12 win: 2 pays 2, 12 pays 3  | The same                       | 2.8%            |
+|                | Jump off                                                 | Number                                                      |
+| -------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
+| Where          | A back room                                              | A slot hall, a casino, a grand casino                       |
+| It looks like  | Purple cloth and dice of bone                            | Green cloth and dice of red glass                           |
+| The question   | How long do you dare to stay on?                         | What comes first: the number, or a 7?                       |
+| You bet        | Once. Every throw makes it 5% to 75% more                | On the number, on the 7, on the next throw, or on six boxes |
+| A 7            | Takes it all                                             | Takes all but the bets on the 7                             |
+| It is over     | When you take your money, or after a 7                   | When the number or the 7 has come                           |
+| The most, once | A tenth of what is in the safe. It grows to ten times it | A tenth of what is in the safe, and half of that on a box   |
 
-- **Any other first throw is the number.** Every field always says what it hopes for now, such as "6 before a 7".
-- **With and Against go down before the number.** After that nobody can add to them or take them back.
-- **One friend has the dice.** Their button says "Throw", and that of the others "Ready". After a 7 that loses the dice go to
-  the next one.
-- **Whoever gets up in between** gets half of what lies there. Otherwise everybody would leave when the number is a bad one.
+- **Hold the dice, shake them, and swipe up.** Or press "Throw". One of you has the dice, and after a 7 the next one gets them.
+- **The house keeps nothing,** at every single moment. What a bet can still win is exactly as much as what it can lose, so whoever gets
+  up takes what lies there, and nobody has to stay for the money.
+- **Nothing tells the number before the dice lie still:** no light, no sound, no money and no words. The owner's device draws it when
+  the dice are out of the hand, and every page sees the same throw.
+- **Friends:** 12 seconds to bet and to throw, and 8 to say whether they stay on. The table throws for who does not. Alone there is no
+  clock. Their chips have their colour and their first letter.
+- **Whoever takes their money at jump off** is off, and the others go on. When the thrower does, somebody who is still on gets the dice.
+- **What a bet has become can have cents.** You get whole dollars. Chance rounds them up or down, so it stays fair.
+- **On the cloth** stands what a field pays, and below the table what a chip there wins: "Every 5: $50 wins $75".
+- **Whoever is new** gets a few words that point at the dice, at a field or at a button, one at a time and only when it is there to do
+  (`designer/dice/news.ts`). Once they did it, it never comes back. The game on the site has whole lessons.
 
 ## Tin Crooks, a race
 
@@ -290,13 +301,16 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, roulette, the slot machine, the coin
-  pusher and the claw machine make their own sounds, where they move.
+- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, roulette, two dice, the slot machine,
+  the coin pusher and the claw machine make their own sounds, where they move.
 - **The slot machine** is `@games/wheels/slots`: the four machines, the rules of a card, the advice, and all that moves, shines and
   sounds. Here is what a casino adds: `casino/slots.ts` (money, the clock, and a jackpot for the whole house) and `designer/slots/`
   (the panel). Which task pays what is the same for all of them, see `PAYS`.
 - **Roulette** is `@games/wheels`: the wheel, the ball, the cloth, the chips on it, the camera and the sounds. `casino/board.ts` has the
   round, and `designer/roulette/` how it looks and what you can do.
+- **Two dice** is `@games/tumble`: the throw, the bets (`/craps`), and the table with its chips, camera and sounds (`/table`).
+  `casino/dice.ts` has the round, the money and the clock, and `designer/dice/` the cloth, how it looks and what you can do. A page sends
+  how it threw (`dice` in `room/wire.ts`), and never a number.
 - **Blackjack and fast poker** are `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
   `casino/blackjack.ts` and `casino/poker.ts` (money and the clock), `designer/blackjack/` and `designer/poker/` (the table and the
   buttons), and for both of them `designer/cardlook.ts` and `designer/cardtable.css` (cards, chips, wood and brass in big pixels).

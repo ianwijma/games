@@ -1,7 +1,7 @@
 /** What comes out at a table where everybody bets on one result: a wheel, dice, or cards. */
 import { type CSSProperties, type ReactElement, useEffect, useState } from "react";
 import type { BoardView, Stake } from "../casino/board";
-import { BOARDS, digit, type PanelName, RIM, sides, thrown } from "../casino/boards";
+import { BOARDS, digit, type PanelName, RIM, sides } from "../casino/boards";
 import { dealtAt, lies, RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
 import { Card, dollars } from "./casinoparts";
 
@@ -10,16 +10,6 @@ export function resultText(game: PanelName, r: readonly number[]): string {
   const [a = 0, b = 0, c = 0] = r;
   if (game === "moneywheel") return BOARDS.moneywheel.fields[RIM[a] ?? 0]?.label ?? "";
   if (game === "dice") return a === b && b === c ? `Three times ${a}` : `${a + b + c}`;
-  if (game === "craps") {
-    const { sum, point } = thrown(r);
-    if (point > 0) {
-      if (sum === point) return `${sum} again, so "With" wins`;
-      return sum === 7 ? `7, so "Against" wins` : `${sum}. Still ${point} or 7`;
-    }
-    if (sum === 7 || sum === 11) return `${sum}, so "With" wins`;
-    if (sum === 12) return `12, so "With" loses`;
-    return sum < 4 ? `${sum}, so "Against" wins` : `The number is ${sum}`;
-  }
   const [player = 0, banker = 0] = sides(r).map(digit);
   return player === banker ? `A tie at ${player}` : `Player ${player}, Banker ${banker}`;
 }
@@ -136,7 +126,7 @@ function Small({ game, r }: { game: PanelName; r: readonly number[] }) {
   }
   const [player = 0, banker = 0] = game === "baccarat" ? sides(r).map(digit) : [];
   const side = player === banker ? "T" : player > banker ? "P" : "B";
-  const words = { dice: `${a + b + c}`, craps: `${a + b}`, baccarat: side };
+  const words = { dice: `${a + b + c}`, baccarat: side };
   return <b aria-hidden="true">{words[game]}</b>;
 }
 
@@ -274,15 +264,14 @@ export function Show({ table, bets }: { table: BoardView<PanelName>; bets: reado
   const lasts = shows - RESTS[game];
   return (
     <div className="cod-show">
-      {game === "dice" || game === "craps" ? (
-        // The third number of two dice is the one they have to throw again.
-        <Dice dice={game === "craps" ? result.slice(0, 2) : result} lasts={lasts} />
+      {game === "dice" ? (
+        <Dice dice={result} lasts={lasts} />
       ) : (
         <Wheel stop={first} lasts={lasts} />
       )}
       <ul>
         {bets.slice(0, 6).map(([f, much]) => {
-          const wins = phase === "paid" && (BOARDS[game].worth(f, result) ?? 0) > 0;
+          const wins = phase === "paid" && BOARDS[game].worth(f, result) > 0;
           return (
             <li key={f} data-won={wins || undefined}>
               {fields[f]?.label.split(",")[0]} <b>{dollars(much)}</b>
