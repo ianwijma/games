@@ -27,15 +27,9 @@ const has = (u: Unit, game: GameName) => placesOf(roomOf(u)).some((p) => p.game 
 const arcades = [...new Finder(city).everyHouse()]
   .flatMap((h) => unitsOf(city, h))
   .filter((u) => sortOf(u) === "Arcade");
-/** One with a claw machine and a coin pusher, and one with a road in it that has nothing else beside it. */
+/** One with a claw machine and a coin pusher, and one with a road in it. */
 const TOYS = arcades.find((u) => has(u, "claw") && has(u, "pusher")) as Unit;
-const ROADS = arcades.find((u) => {
-  const all = placesOf(roomOf(u));
-  const own = all.find((p) => p.game === "brakes");
-  const at = own?.stools[0];
-  const far = (s: Stand) => (at ? Math.hypot(s.a - at.a, s.b - at.b) : 0);
-  return own && all.every((p) => p === own || p.stools.every((s) => far(s) > 2.2));
-}) as Unit;
+const ROADS = arcades.find((u) => has(u, "brakes")) as Unit;
 
 /** Where they are now. */
 let HALL: Unit;
@@ -59,9 +53,10 @@ const placeOf = (game: GameName) => {
   if (!place) throw new Error(`No ${game}`);
   return place;
 };
-function sits(p: Page, game: GameName) {
+/** `behind`: metres behind the stool. Close to it, no other machine is closer. */
+function sits(p: Page, game: GameName, behind = 0.6) {
   const at = placeOf(game).stools[0] as Stand;
-  goes(p, { a: at.a - at.da * 0.6, b: at.b - at.db * 0.6 });
+  goes(p, { a: at.a - at.da * behind, b: at.b - at.db * behind });
   room.run(0.3);
 }
 const claw = (p: Page) => p.me.table as ClawView | null;
@@ -217,7 +212,7 @@ test("a coin pusher takes a coin, and what falls in the truck is in your pocket"
 test("a record at No Brakes pays once, and a friend who comes after you has to beat yours", () => {
   arrive(ROADS);
   const road = (p: Page) => p.me.table as BrakesView;
-  sits(a, "brakes");
+  sits(a, "brakes", 0.1);
   expect(wanted(actionsOf(a.me))?.label).toBe("Play: no brakes");
   expect(a.me.play()).toBe(true);
   room.run(0.5);
@@ -238,7 +233,7 @@ test("a record at No Brakes pays once, and a friend who comes after you has to b
   expect(visitor(a).money).toBe(had - PRICE + RECORD);
   a.me.getUpFromTable();
   room.run(0.5);
-  sits(b, "brakes");
+  sits(b, "brakes", 0.1);
   expect(b.me.play()).toBe(true);
   room.run(0.5);
   expect(road(b)).toMatchObject({ best: best + 12, beaten: true, score: null, look });
