@@ -181,14 +181,15 @@ const stops = (v) => v?.says === "broken" && v.side === "head";
 
 /**
  * What there is to say about every scene, and whether it is fine. `again`: the films of the pull request in the order of the base, when
- * it played once more. Then that counts for every scene, also for one that was the same the first time.
+ * it played once more. Then that counts for every scene, also for one that was the same the first time. `first`: what came out of
+ * the base against the pull request.
  */
-export function judge(kit, { base, head, again }) {
+export function judge(kit, { base, head, again }, first = compareFolders(kit, base, head)) {
   const { isFine, tell } = kit;
   const by = (was, is) =>
     new Map(again ? compareFolders(kit, was, is).map((v) => [v.file, v]) : []);
   const [orders, sameOrder] = [by(again, head), by(base, again)];
-  return compareFolders(kit, base, head).map((v) => {
+  return first.map((v) => {
     const [other, there] = [orders.get(v.file), sameOrder.get(v.file)];
     const depends = other?.says === "differs" || (there && stops(v) !== stops(there));
     if (!depends || other?.says === "missing") return { ...v, fine: isFine(v), text: tell(v) };
@@ -232,7 +233,8 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
   if (!old) wrong.push(["The base", `BROKEN: a process of the base ${ending}`]);
   if (!head) wrong.push(["The pull request", `BROKEN: a process of the pull request ${ending}`]);
 
-  const again = compareFolders(kit, was, is).some(isOpen);
+  const first = compareFolders(kit, was, is);
+  const again = first.some(isOpen);
   if (again) {
     log("\nNot everything is the same. Once more, in the order of the base:");
     if (!(await play("again", root, extra, { log }))) {
@@ -240,7 +242,7 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
       wrong.push(["The extra play", `BROKEN: a process of the extra play ${ending} ${why}`]);
     }
   }
-  const all = judge(kit, { base: was, head: is, again: again ? extra : undefined });
+  const all = judge(kit, { base: was, head: is, again: again ? extra : undefined }, first);
   wrong.push(...all.filter((v) => !v.fine).map((v) => [v.scene, v.text]));
   const played = { base: filmsIn(was).length, head: filmsIn(is).length };
   if (played.base === 0) wrong.push(["The base", "No scene was played on the base."]);
