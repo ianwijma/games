@@ -456,7 +456,7 @@ export function collideTrailer(car: Car, other: Box): number {
 
 /** How much a hit hurts. A wall counts as endlessly heavy. One hit never kills a car that was whole. */
 export const harm = (hard: number, own: number, other: number): number =>
-  hard < 4 ? 0 : min(90, (hard - 4) ** 2 * 0.35 * (other > 0 ? other / (own + other) : 1));
+  hard < 4 ? 0 : min(90, (hard - 4) ** 2 * 0.36 *(other > 0 ? other / (own + other) : 1));
 /** The same for a boat that is hit by another one: a hull is thin, so it counts sooner. */
 export const harmAfloat = (hard: number, own: number, other: number): number =>
   hard < 2 ? 0 : min(90, (hard - 2) ** 1.7 * 1.5 * (other / (own + other)));
