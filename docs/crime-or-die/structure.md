@@ -17,13 +17,13 @@ The game itself stays the same: no rule, no byte on the network and no pixel is 
 
 ## What stays
 
-| Folder or idea                                         | Today | Later                                               |
-| ------------------------------------------------------ | ----- | --------------------------------------------------- |
-| `play`, `room`, `draw`, `map` and most other folders   | Yes   | Stay. They keep what all features share             |
-| `map` as a layer of its own                            | Yes   | Stays. No feature takes anything out of it          |
-| The host runs the town, a page follows it              | Yes   | Stays. A page as a real view is a later plan        |
-| Methods of `Town` that a page replaces                 | Yes   | Stay as thin methods. The code behind them moves    |
-| `designer` with the game's screen and the map maker    | Yes   | The map maker moves to a folder `maker/` (stage 7)  |
+| Folder or idea                                       | Today | Later                                              |
+| ---------------------------------------------------- | ----- | -------------------------------------------------- |
+| `play`, `room`, `draw`, `map` and most other folders | Yes   | Stay. They keep what all features share            |
+| `map` as a layer of its own                          | Yes   | Stays. No feature takes anything out of it         |
+| The host runs the town, a page follows it            | Yes   | Stays. A page as a real view is a later plan       |
+| Methods of `Town` that a page replaces               | Yes   | Stay as thin methods. The code behind them moves   |
+| `designer` with the game's screen and the map maker  | Yes   | The map maker moves to a folder `maker/` (stage 7) |
 
 ## A feature folder (does not exist yet)
 
@@ -51,13 +51,13 @@ features/races/
 
 A feature adds one line to each list it needs, and changes nothing else outside of its folder.
 
-| List              | What is in it                                                                   | Made in  |
-| ----------------- | ------------------------------------------------------------------------------- | -------- |
-| `play/systems.ts` | Two lists: what does a step of the town, and who steers a car. Also page steps  | Stage 3  |
-| `room/parts.ts`   | What each feature writes to the network and reads from it                       | Stage 3  |
-| `draw/drawers.ts` | What is drawn, in today's order                                                 | Stage 3  |
-| The HUD list      | The parts of the screen while you play. Its file has no name yet                | Stage 3  |
-| The sound list    | What makes a sound. Its file has no name yet                                    | Stage 3  |
+| List              | What is in it                                                                  | Made in |
+| ----------------- | ------------------------------------------------------------------------------ | ------- |
+| `play/systems.ts` | Two lists: what does a step of the town, and who steers a car. Also page steps | Stage 3 |
+| `room/parts.ts`   | What each feature writes to the network and reads from it                      | Stage 3 |
+| `draw/drawers.ts` | What is drawn, in today's order                                                | Stage 3 |
+| The HUD list      | The parts of the screen while you play. Its file has no name yet               | Stage 3 |
+| The sound list    | What makes a sound. Its file has no name yet                                   | Stage 3 |
 
 - They are **written by hand, in the order of today**. The order is part of how the game works.
 - Nothing adds itself when its file loads.
@@ -69,31 +69,31 @@ A feature adds one line to each list it needs, and changes nothing else outside 
 Some things are not a feature but one more of a kind. They get a list of their own (stage 5), so two people can add two of
 them side by side.
 
-| Family                       | Today                                      | Later                                                  |
-| ---------------------------- | ------------------------------------------ | ------------------------------------------------------ |
-| Casino games                 | Named by hand in many files                | Its own folder, and one line in three lists            |
-| Kinds of shop                | Most in one file, `shops/kinds.ts`         | A file per group, and one list in today's order        |
-| Jobs for the group           | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx` | One file and one line                                  |
-| Police units and their cars  | `play/police.ts`, `patrol.ts`, `law.ts`    | One file and one line                                  |
-| Actions and places           | `play/actions.ts`, `play/places.ts`        | One ordered list of each                               |
-| Phone apps and map marks     | `room/apps.tsx`, `designer/play.tsx`       | One file and one line                                  |
-| Weapons                      | `play/arms.ts` and the files that name one | One definition that rules, shops, drawing and HUD read |
-| Vehicles                     | One entry, and a drawing by the same name  | The same                                               |
-| Pins of the map              | A code for a whole city                    | One pin per island next to it                          |
+| Family                      | Today                                      | Later                                                  |
+| --------------------------- | ------------------------------------------ | ------------------------------------------------------ |
+| Casino games                | Named by hand in many files                | Its own folder, and one line in three lists            |
+| Kinds of shop               | Most in one file, `shops/kinds.ts`         | A file per group, and one list in today's order        |
+| Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx` | One file and one line                                  |
+| Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`    | One file and one line                                  |
+| Actions and places          | `play/actions.ts`, `play/places.ts`        | One ordered list of each                               |
+| Phone apps and map marks    | `room/apps.tsx`, `designer/play.tsx`       | One file and one line                                  |
+| Weapons                     | `play/arms.ts` and the files that name one | One definition that rules, shops, drawing and HUD read |
+| Vehicles                    | One entry, and a drawing by the same name  | The same                                               |
+| Pins of the map             | A code for a whole city                    | One pin per island next to it                          |
 
 ## What becomes of the hub files
 
-| Today                                         | Later                                                                        | Stage |
-| --------------------------------------------- | ---------------------------------------------------------------------------- | ----- |
-| `play/town.ts`                                | Sections in `play/town/`. A thin method with the same name stays behind      | 4     |
-| `play/world.ts`, `play/indoors.ts`            | Parts in `play/world/` and `play/indoors/`                                   | 4     |
-| `room/wire.ts`                                | Parts in `room/wire/`. The old file still exports them. The same bytes       | 4     |
-| `room/city.ts`                                | One big switch becomes a table, in `room/hear/`                              | 4     |
-| `room/mirror.ts`                              | Pieces in `room/mirror/`                                                     | 4     |
-| `room/page.ts`, `room/game.ts`                | Each feature wires itself in through a list. Clock and controls stay         | 4     |
-| `designer/play.tsx`, `designer/top.tsx`       | Files per part of the screen, in the HUD list                                | 4     |
-| `draw/play.ts`, `draw/view.ts`                | A list of drawers, and one ordered list for the passes of a frame            | 4     |
-| `designer/designer.css`                       | Ten slices that one index file loads in today's order                        | 4     |
+| Today                                   | Later                                                                   | Stage |
+| --------------------------------------- | ----------------------------------------------------------------------- | ----- |
+| `play/town.ts`                          | Sections in `play/town/`. A thin method with the same name stays behind | 4     |
+| `play/world.ts`, `play/indoors.ts`      | Parts in `play/world/` and `play/indoors/`                              | 4     |
+| `room/wire.ts`                          | Parts in `room/wire/`. The old file still exports them. The same bytes  | 4     |
+| `room/city.ts`                          | One big switch becomes a table, in `room/hear/`                         | 4     |
+| `room/mirror.ts`                        | Pieces in `room/mirror/`                                                | 4     |
+| `room/page.ts`, `room/game.ts`          | Each feature wires itself in through a list. Clock and controls stay    | 4     |
+| `designer/play.tsx`, `designer/top.tsx` | Files per part of the screen, in the HUD list                           | 4     |
+| `draw/play.ts`, `draw/view.ts`          | A list of drawers, and one ordered list for the passes of a frame       | 4     |
+| `designer/designer.css`                 | Ten slices that one index file loads in today's order                   | 4     |
 
 ## The stages
 

@@ -12,23 +12,23 @@ no rule, no byte on the network and no pixel: [its decisions](../../docs/crime-o
 
 Paths on this page start at `src/`. Nearly every file begins with a comment that says what it is for: read that first.
 
-| Folder      | What lives there                                                                        |
-| ----------- | --------------------------------------------------------------------------------------- |
-| `map/`      | The map maker: settings in, city out. Also what follows from a finished city            |
-| `drive/`    | How a car and a boat drive, and the list of all vehicles                                |
-| `sky/`      | Daylight, weather and wind                                                              |
-| `level/`    | A finished city as a file, and back                                                     |
-| `score/`    | How good a map is to play on. Only for the map maker's page and the command line        |
-| `traffic/`  | What moves by itself: cars, people, ferries, planes, cranes, animals, the ambulance     |
-| `shops/`    | Every kind of shop, how a room is furnished, who is in it. Also banks, hospitals, dens  |
-| `casino/`   | The rules of every casino and arcade game                                               |
-| `play/`     | The rules of the game: the town, the player, weapons, police, jobs, boats               |
-| `draw/`     | Draws the city and everything in it on a canvas (WebGL 2)                               |
-| `sound/`    | What you hear, and the radio                                                            |
-| `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page  |
-| `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby   |
-| `tools/`    | Cheats. Only loaded in a test build                                                     |
-| `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`         |
+| Folder      | What lives there                                                                       |
+| ----------- | -------------------------------------------------------------------------------------- |
+| `map/`      | The map maker: settings in, city out. Also what follows from a finished city           |
+| `drive/`    | How a car and a boat drive, and the list of all vehicles                               |
+| `sky/`      | Daylight, weather and wind                                                             |
+| `level/`    | A finished city as a file, and back                                                    |
+| `score/`    | How good a map is to play on. Only for the map maker's page and the command line       |
+| `traffic/`  | What moves by itself: cars, people, ferries, planes, cranes, animals, the ambulance    |
+| `shops/`    | Every kind of shop, how a room is furnished, who is in it. Also banks, hospitals, dens |
+| `casino/`   | The rules of every casino and arcade game                                              |
+| `play/`     | The rules of the game: the town, the player, weapons, police, jobs, boats              |
+| `draw/`     | Draws the city and everything in it on a canvas (WebGL 2)                              |
+| `sound/`    | What you hear, and the radio                                                           |
+| `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page |
+| `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby  |
+| `tools/`    | Cheats. Only loaded in a test build                                                    |
+| `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`        |
 
 ## Where a new thing goes
 
@@ -49,29 +49,29 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 
 A folder imports from the rows above it, never from a row below.
 
-| Row | Folders               | Notes                                                                |
-| --- | --------------------- | -------------------------------------------------------------------- |
-| 1   | `map`, `drive`        | `map` imports nothing. `drive` takes one type from it                |
-| 2   | `sky` `level` `score` | Only from `map`                                                      |
-| 3   | `traffic`, `shops`    | Today they import each other. `traffic` may keep using `shops`       |
-| 4   | `casino`, then `play` | The rules. Nothing from the rows below                               |
-| 5   | `draw`, `sound`       | They look at the rules. The rules do not know them                   |
-| 6   | `designer`            |                                                                      |
-| 7   | `room`                | On top. Its screens use those of `designer`                          |
+| Row | Folders               | Notes                                                          |
+| --- | --------------------- | -------------------------------------------------------------- |
+| 1   | `map`, `drive`        | `map` imports nothing. `drive` takes one type from it          |
+| 2   | `sky` `level` `score` | Only from `map`                                                |
+| 3   | `traffic`, `shops`    | Today they import each other. `traffic` may keep using `shops` |
+| 4   | `casino`, then `play` | The rules. Nothing from the rows below                         |
+| 5   | `draw`, `sound`       | They look at the rules. The rules do not know them             |
+| 6   | `designer`            |                                                                |
+| 7   | `room`                | On top. Its screens use those of `designer`                    |
 
 `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
 
 These imports go the wrong way today. Do not add to them, and do not copy them:
 
-| Wrong way                                                                        | Goes away in            |
-| -------------------------------------------------------------------------------- | ----------------------- |
-| `room/city.ts` (the host) takes `diceOf`, `parkedIn` and `Rides` from `draw`     | Stage 2                 |
-| `shops` takes from `play`: `chains`, `entrances`, `inside`, `kinds`, `uses`      | Stage 2                 |
-| `shops` takes people, tempers and fences from `traffic`: eight files             | Stage 2                 |
+| Wrong way                                                                         | Goes away in            |
+| --------------------------------------------------------------------------------- | ----------------------- |
+| `room/city.ts` (the host) takes `diceOf`, `parkedIn` and `Rides` from `draw`      | Stage 2                 |
+| `shops` takes from `play`: `chains`, `entrances`, `inside`, `kinds`, `uses`       | Stage 2                 |
+| `shops` takes people, tempers and fences from `traffic`: eight files              | Stage 2                 |
 | `room/config.ts` and `room/cities.ts` take `shelf` and `surprise` from `designer` | Stage 2                 |
-| `sound/ears.ts` takes the type `DayNow` from `designer/top.tsx`                  | Stage 2                 |
-| `casino/prizes.ts` takes the type `Find` from `play/supplies.ts`                 | Not in the plan by name |
-| `designer/worker.ts` takes `keepCity` from `room/levels.ts`                      | Not in the plan by name |
+| `sound/ears.ts` takes the type `DayNow` from `designer/top.tsx`                   | Stage 2                 |
+| `casino/prizes.ts` takes the type `Find` from `play/supplies.ts`                  | Not in the plan by name |
+| `designer/worker.ts` takes `keepCity` from `room/levels.ts`                       | Not in the plan by name |
 
 Files that import each other in a circle: ten in `map`, three in `traffic`, two pairs in `shops`, and 31 in `play` round
 `town.ts`. Stage 2 is about those too. Add no new ones.
@@ -99,8 +99,8 @@ npx vitest run src/play/races.test.ts --maxWorkers=2
 Never run the whole suite on your own machine: push, and CI does it. Read [testing.md](../../docs/testing.md) first when
 you write one: files share a process, and a city takes over a second to make.
 
-| Helper               | Use it for                                                                                     |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
+| Helper               | Use it for                                                                                      |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
 | `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN` is a simple city              |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
@@ -109,29 +109,29 @@ you write one: files share a process, and a city takes over a second to make.
 
 ## Words
 
-| Word              | What it means here                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| city              | The finished map: islands, streets, buildings. Nothing that you do changes it                   |
-| town              | What is alive in a city: loose cars, fire, police, jobs. The class `Town`                        |
-| world             | **One player** in a town: how they walk and drive. The class `World`, on top of `Indoors`        |
-| host              | The owner's device. It runs the town for everybody, in a worker: `LiveCity` in `room/city.ts`    |
-| page              | One player's screen, also on the host's own device: `RoomPage` in `room/page.ts`                 |
-| mirror            | The town as a page shows it. `Mirror` extends `Town`, follows the host and sends reports         |
-| guest             | Somebody who plays, as the town sees them. `Visitor` is one on the host                          |
-| hero              | The body of a player: where they are, how fast, in which car                                     |
-| wire              | What goes between page and host, and the check of all that comes in: `room/wire.ts`              |
-| report, near      | Up: what a player did. Down: what is close to one player                                         |
-| ref               | The name of one thing on every device: `c:12` is a loose car, `b:7` something in the traffic     |
-| head              | The small state that every device and the relay know: `Head` in `room/game.ts`                   |
-| body, loose       | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
-| walker, person    | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/inside.ts`)         |
-| unit              | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
-| kind              | One entry of a list of data: a kind of shop, of person, of thing                                 |
-| spot              | A place, `x` and `y`. In capitals, `SPOT`: a single thing on the map, such as a crane or a bench |
-| stands, nearby    | All that stands in the city and what of it is gone, and what stands round one player             |
-| den, chop         | A safehouse. A chop shop, that buys stolen cars                                                  |
-| heat              | How much the police want somebody, from 1 to 6                                                   |
-| dice              | A number from a seed, the same on every device. Not chance                                       |
+| Word           | What it means here                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| city           | The finished map: islands, streets, buildings. Nothing that you do changes it                    |
+| town           | What is alive in a city: loose cars, fire, police, jobs. The class `Town`                        |
+| world          | **One player** in a town: how they walk and drive. The class `World`, on top of `Indoors`        |
+| host           | The owner's device. It runs the town for everybody, in a worker: `LiveCity` in `room/city.ts`    |
+| page           | One player's screen, also on the host's own device: `RoomPage` in `room/page.ts`                 |
+| mirror         | The town as a page shows it. `Mirror` extends `Town`, follows the host and sends reports         |
+| guest          | Somebody who plays, as the town sees them. `Visitor` is one on the host                          |
+| hero           | The body of a player: where they are, how fast, in which car                                     |
+| wire           | What goes between page and host, and the check of all that comes in: `room/wire.ts`              |
+| report, near   | Up: what a player did. Down: what is close to one player                                         |
+| ref            | The name of one thing on every device: `c:12` is a loose car, `b:7` something in the traffic     |
+| head           | The small state that every device and the relay know: `Head` in `room/game.ts`                   |
+| body, loose    | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
+| walker, person | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/inside.ts`)         |
+| unit           | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
+| kind           | One entry of a list of data: a kind of shop, of person, of thing                                 |
+| spot           | A place, `x` and `y`. In capitals, `SPOT`: a single thing on the map, such as a crane or a bench |
+| stands, nearby | All that stands in the city and what of it is gone, and what stands round one player             |
+| den, chop      | A safehouse. A chop shop, that buys stolen cars                                                  |
+| heat           | How much the police want somebody, from 1 to 6                                                   |
+| dice           | A number from a seed, the same on every device. Not chance                                       |
 
 In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisions.md) or
 [decisions-2.md](../../docs/crime-or-die/decisions-2.md), and "feedback 215" or "P102" a point in
