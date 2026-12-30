@@ -5,11 +5,11 @@
 //   node scripts/test-times.mjs <run id> ...    from these runs
 //
 // The same file can take almost twice as long in another run, so it takes the middle of several. Files that are not here
-// any more are left out. Needs the GitHub CLI (`gh`), logged in, and Node 22.18 or newer.
+// any more are left out. Needs the GitHub CLI (`gh`), logged in.
 import { execFile } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { promisify } from "node:util";
+import { promisify, stripVTControlCharacters } from "node:util";
 
 /** Runs to take the middle of. */
 const RUNS = 6;
@@ -17,10 +17,17 @@ const RUNS = 6;
 const PARTS = 3;
 const GAME = fileURLToPath(new URL("../games/crime-or-die/", import.meta.url));
 
-/** Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. */
+/**
+ * Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. A log from
+ * before that only has the times of Vitest, without loading the file: a bit too low, but far better than none.
+ */
 export function timesIn(log) {
   const found = log.match(/Seconds per file: (\{.*\})/);
-  return found && JSON.parse(found[1]);
+  if (found) return JSON.parse(found[1]);
+  const times = {};
+  const line = /✓\s+(?:\S+\s+)?(\S+\.test\.tsx?) \(\d+ tests?[^)]*\)\s*(\d+)\s?ms/g;
+  for (const [, name, ms] of stripVTControlCharacters(log).matchAll(line)) times[name] = ms / 1000;
+  return Object.keys(times).length ? times : null;
 }
 
 export function middle(numbers) {
@@ -38,6 +45,15 @@ export function listOf(logs, names) {
   }
   list.sort(([a, s], [b, t]) => t - s || (a < b ? -1 : 1));
   return Object.fromEntries(list);
+}
+
+/** `split.ts` of the game. By way of TypeScript, because the Node of Ubuntu does not read that by itself. */
+async function loadSplit() {
+  const { default: ts } = await import("typescript");
+  const compilerOptions = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext };
+  const source = readFileSync(`${GAME}cli/split.ts`, "utf8");
+  const { outputText } = ts.transpileModule(source, { compilerOptions });
+  return import(`data:text/javascript,${encodeURIComponent(outputText)}`);
 }
 
 async function gh(...args) {
@@ -61,7 +77,11 @@ async function machinesOf(run) {
   const path = `repos/{owner}/{repo}/actions/runs/${run}/jobs?filter=all&per_page=100`;
   // Such as `crime-or-die / crime-or-die (1)`.
   const jobs = JSON.parse(await gh("api", path)).jobs.filter(
-    (j) => /crime-or-die \(\d+\)$/.test(j.name) && j.conclusion === "success",
+    // A second attempt lists the machines that did not run again too, with the times of the first.
+    (j, i, all) =>
+      /crime-or-die \(\d+\)$/.test(j.name) &&
+      j.conclusion === "success" &&
+      all.findIndex((k) => k.name === j.name && k.started_at === j.started_at) === i,
   );
   const machines = await Promise.all(
     jobs.map(async (job) => ({
@@ -80,9 +100,7 @@ async function machinesOf(run) {
 }
 
 async function main(asked) {
-  const { secondsOf, splitByTime, warningsOf } = await import(
-    pathToFileURL(`${GAME}cli/split.ts`).href
-  );
+  const { secondsOf, splitByTime, warningsOf } = await loadSplit();
   const ids = asked.length ? asked : await newestRuns();
   const logs = [];
   let runs = 0;
