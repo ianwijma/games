@@ -288,6 +288,8 @@ export interface Controls {
   city?: number;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
   see: [number, number];
+  /** Only on the deck of a ferry: the moment that `p` and `w` are about, because in the time that a message takes it goes on. */
+  at?: number;
   /** The number of the first of `r`, counted from 1. All that the town has not confirmed yet. */
   n: number;
   r: Report[];
@@ -316,6 +318,7 @@ export function packControls(c: Controls): Controls {
     g: c.g,
     want: c.want,
     see: [Math.round(see[0]), Math.round(see[1])],
+    ...(c.at === undefined ? {} : { at: fine(c.at) }),
     n,
     r: r.map((one) => one.map((v) => (typeof v === "number" ? fine(v) : v)) as Report),
   };
@@ -514,8 +517,10 @@ export function parseControls(raw: unknown): Controls | null {
   if (g !== null && !isGear(g)) return null;
   const { city } = raw;
   if (city !== undefined && (!num(city, 1e6) || !Number.isInteger(city))) return null;
+  const { at } = raw;
+  if (at !== undefined && !num(at, 1e9)) return null;
   const own = { p: pose, w: wheels, k: rig, g, want: raw.want === true };
-  const where = city === undefined ? {} : { city };
+  const where = { ...(city === undefined ? {} : { city }), ...(at === undefined ? {} : { at }) };
   return { ...own, ...where, see: [see[0] as number, see[1] as number], n, r };
 }
 

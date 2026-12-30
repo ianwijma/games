@@ -8,6 +8,7 @@ import { type Car, STEP } from "../drive/car";
 import { ON_ROUND, vehicleOf } from "../drive/vehicles";
 import type { City } from "../map/index";
 import type { Weather } from "../sky/weather";
+import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Rounder } from "../traffic/rounds";
 
 const { abs, atan2, cos, exp, floor, hypot, max, min, sin, sqrt } = Math;
@@ -327,6 +328,7 @@ export class Sea {
     near: (x: number, y: number, far: number) => boolean,
     rounds: () => readonly Rounder[],
     steered: (car: Car) => boolean,
+    ferries: readonly Sailing[] = [],
   ) {
     // Another day, or the owner's device went on from a save.
     if (time < this.now - 1 || time > this.now + 5) {
@@ -360,6 +362,13 @@ export class Sea {
       const vehicle = vehicleOf(ON_ROUND[r.boat] ?? "debtor");
       const moves = { x: r.x, y: r.y, dir, vx: r.dx * r.v, vy: r.dy * r.v };
       this.trail(r.id, { ...moves, wide: vehicle.wide }, hullOf(vehicle));
+    }
+    const ferry = vehicleOf(CRAFT.name);
+    for (const { n, x, y, dir, v } of ferries) {
+      if (abs(v) < 1 || !near(x, y, NEAR)) continue;
+      // It never turns round: on the way back its other end is the bow.
+      const moves = { x, y, dir: v < 0 ? dir + Math.PI : dir, vx: cos(dir) * v, vy: sin(dir) * v };
+      this.trail(`ferry:${n}`, { ...moves, wide: ferry.wide }, hullOf(ferry));
     }
   }
 }

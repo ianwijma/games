@@ -15,6 +15,7 @@ const DRIFTS: Readonly<Record<string, readonly [part: number, off: number]>> = {
   ...{ "patrol-boat": [0.065, 20], aquaholic: [0.055, 20], "tunnel-vision": [0.05, 20] },
   ...{ "sea-ya": [0.05, 20], "shallow-grave": [0.05, 20], "knot-guilty": [0.045, 40] },
   ...{ ferrywell: [0.04, 20], "reel-deal": [0.025, 45], pushover: [0.02, 20] },
+  godmother: [0.03, 20],
   ...{ "dead-weight": [0.02, 10], "liquid-asset": [0.045, 20], "tax-haven": [0.03, 15] },
 };
 const PLAIN = [0.04, 20] as const;

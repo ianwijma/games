@@ -75,6 +75,7 @@ import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
 import { withWind } from "../sky/wind";
+import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Aims } from "./aims";
@@ -188,6 +189,9 @@ export class Visitor implements Guest {
   away = false;
   money: number;
   pose: Pose | null = null;
+  /** The car they drive, as they last said, and on a ferry the moment that this and `pose` are about. */
+  wheels: Wheels | null = null;
+  at: number | null = null;
   see: [number, number] = [60, 40];
   /** The last of their reports that was handled. */
   done = 0;
@@ -771,14 +775,18 @@ export class LiveCity {
   save(): SavedWorld {
     const { time, log, gone, guests, town } = this;
     const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
-    // A ship is on its round again after a load. Who stood on it swims beside it.
-    const ships = new Set(town.loose.filter(isShip).map((c) => c.from));
+    // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
+    const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
+    const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
     return {
       time,
       log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
       kept: Object.fromEntries([...gone, ...here]),
       // What a buyer is busy with is paid already.
-      cars: town.loose.filter((c) => !town.dealers.has(c) && !isShip(c)).map(savedCar),
+      // And those of the game on a ferry are there again by themselves.
+      cars: town.loose
+        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c))
+        .map(savedCar),
       trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
         return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
       }),
@@ -875,7 +883,10 @@ export class LiveCity {
         flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);
       }
     }
-    for (let k = 0; k < Math.round(TICK / STEP); k++) {
+    const steps = Math.round(TICK / STEP);
+    for (let k = 0; k < steps; k++) {
+      town.ships.clock = this.time - (steps - 1 - k) * STEP;
+      for (const v of all) this.sailsAlong(v, town.ships.clock);
       town.begin();
       for (const { hero, pose } of all) {
         if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
@@ -892,6 +903,20 @@ export class LiveCity {
 
   // --- What a player says ---
 
+  /**
+   * Whoever is on a ferry goes along with it until their page says something again. That was about a moment that is gone already, and
+   * at 90 km/h they would stand metres behind their own spot on the deck.
+   */
+  private sailsAlong(v: Visitor, now: number) {
+    const { hero, pose, wheels: own, at: t } = v;
+    if (t === null || !pose) return;
+    const { ferries } = this.flow;
+    const { x, y, dir } = ferries.sailed({ ...pose, t }, now);
+    Object.assign(hero, { x, y, dx: Math.cos(dir), dy: Math.sin(dir) });
+    if (!own || !hero.car) return;
+    const w = ferries.sailed({ ...own, t }, now);
+    Object.assign(hero.car, { x: w.x, y: w.y, dir: w.dir, vx: w.vx, vy: w.vy });
+  }
   private take(v: Visitor, c: Controls) {
     v.see = [Math.min(260, Math.max(20, c.see[0])), Math.min(260, Math.max(20, c.see[1]))];
     c.r.forEach((r, i) => {
@@ -918,6 +943,7 @@ export class LiveCity {
       v.stats.now.bullets += (p.blows - v.pose.blows) & 255;
     }
     v.pose = p;
+    [v.wheels, v.at] = [w, c.at ?? null];
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
     // They woke up in the hospital. Who was helped up by a friend is not that well (row 84).
@@ -1002,6 +1028,10 @@ export class LiveCity {
       if (r) return town.offField(r);
       const boat = town.floaters(x, y).find((o) => o.id === name);
       return boat ? town.offRound(boat) : null;
+    }
+    if (kind === "ferry") {
+      const n = Number(name);
+      return town.ships.ferryUnder(v.hero)?.n === n ? town.offLine(n) : null;
     }
     if (kind === "yard") {
       const h = town.haulers(x, y).find((o) => o.id === name);
@@ -1502,7 +1532,10 @@ export class LiveCity {
     // Which way they look stays: they can shoot out of the window.
     const at = rides && { x: rides.x, y: rides.y, h: rides.h };
     const has = { cash: v.money > 0, flashy: v.flashy };
-    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
+    // On a ferry: where that is by now.
+    const pose =
+      v.at === null ? v.pose : this.flow.ferries.sailed({ ...v.pose, t: v.at }, this.time);
+    return { ...pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
   }
 
   /** The message for one player, packed. Null: they do not play. */

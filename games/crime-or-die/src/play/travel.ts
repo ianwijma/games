@@ -17,6 +17,7 @@ import {
   type Transit,
   type TransitLine,
   type TransitStop,
+  type TripKind,
   Trips,
   titleOf,
 } from "../map/index";
@@ -33,7 +34,7 @@ export interface Departure {
   /** "Bus B3", "M1", and where it goes. */
   title: string;
   towards: string;
-  system: System;
+  system: TripKind;
   colour: readonly [number, number, number];
   /** Seconds until it comes in. 0: it stands here now. And until the one after it. */
   in: number;

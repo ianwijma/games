@@ -17,6 +17,7 @@ import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { denDoor } from "../shops/den";
+import { FOAM } from "../traffic/ferries";
 import { clockOf, countdown } from "./clock";
 import { Knows } from "./knows";
 import type { Going } from "./navigate";
@@ -64,6 +65,9 @@ const Minimap = memo(function Minimap({
     const marinas = world.town.marinas.map(({ x, y }): Mark => {
       return { x, y, colour: SAIL, kind: "sail" };
     });
+    const landings = world.landings.map(({ x, y }): Mark => {
+      return { x, y, colour: FOAM, kind: "ship" };
+    });
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -93,7 +97,7 @@ const Minimap = memo(function Minimap({
         point(vaults, { colour: VAULT, kind: "bank" });
         point(world.ownCars, { colour: DEN, kind: "chop" });
         // Only when it is close: along the edge it would be in the way all day.
-        marks.push(...marinas.filter(on));
+        marks.push(...marinas.filter(on), ...landings.filter(on));
         // Whoever has a job you run into: only the big map says where all of them are.
         marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
         marks.push(...startMark(world).filter(on));

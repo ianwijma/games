@@ -135,7 +135,7 @@ const HOUSED: Slab = {
   wide: HOUSE.b1 - HOUSE.b0,
   turn: 0,
 };
-const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
+export const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
 /** The same for the container ship as for the others in `decks.ts`. */
 const OF_SHIP: Plan = {
   ...{ long: SHIP.long, wide: SHIP.wide, deck: SHIP.deck, from: -SHIP.long / 2, to: SHIP.long / 2 },

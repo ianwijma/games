@@ -62,6 +62,7 @@ aside.
 | **Dead Weight**, a barge    | On a river       | 4     | 22 km/h   | 37 s        | 93 m      | Blocks a whole river             |
 | **Liquid Asset**, a yacht   | In a harbour     | 6     | 50 km/h   | 10 s        | 24 m      | The whole group, in style        |
 | **Tax Haven**, 58 metres    | In two harbours  | 6     | 40 km/h   | 37 s        | 160 m     | A pool, a helipad and four decks |
+| [Ferry Godmother](ferry.md) | On its line      | 1     | 90 km/h   | 38 s        | 240 m     | 27 cars, and a ramp at both ends |
 
 - **Those that sail a round** go on by themselves until somebody takes the wheel. Come alongside and jump over, or climb in out of the
   water. Whoever steered it steps on to the pier, or dives over the side. The police call it a carjacking.

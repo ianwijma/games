@@ -21,6 +21,7 @@ import type { Effect, Loose, World } from "../play/world";
 import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import { OWN } from "../shops/wear";
 import type { Jet } from "../traffic/brigade";
+import { CRAFT } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
 import {
@@ -40,6 +41,7 @@ import { drawHoses } from "./burning";
 import { drawCrew, STOOL } from "./crews";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
+import { drawFerry } from "./ferry";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted, sackOn } from "./jobs";
 import { drawChopper, drawLasers, drawRims, drawSiren, drawStrip } from "./law";
@@ -112,7 +114,13 @@ function boat(
   flow: Flow,
   c: Loose,
   clock: number,
-  { colour, mine, gone, spills }: { colour: Rgb; mine: boolean; gone: number; spills: Spills },
+  {
+    colour,
+    mine,
+    gone,
+    spills,
+    down = [0, 0],
+  }: { colour: Rgb; mine: boolean } & Pick<Crew, "gone" | "spills" | "down">,
 ) {
   const s = waterOf(life, flow, c);
   const { long, wide } = c.vehicle;
@@ -130,6 +138,14 @@ function boat(
     return;
   }
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
+  if (c.vehicle.name === CRAFT.name) {
+    // As those on their timetable: it is too big to roll.
+    const o = s.at(c.x, c.y, dx, dy);
+    o.soot = c.damage >= 100 ? 0.7 : 0;
+    drawFerry(o, down, clock);
+    o.soot = 0;
+    return;
+  }
   const under = c.h < -APART && s === life.solids;
   const floats = lying(c);
   // Its bow is under the bridge already.
@@ -233,6 +249,8 @@ interface Crew {
   /** See `boat`. */
   gone: number;
   spills: Spills;
+  /** Of a ferry that somebody took: how far its ramps are down. */
+  down?: readonly [number, number];
 }
 /** Which players sit on this bike: they look the same there as on foot. */
 function sittersOf(
@@ -258,7 +276,7 @@ function vehicle(
   flow: Flow,
   c: Loose,
   clock: number,
-  { mine, rider, pillion, law, gone, spills }: Crew,
+  { mine, rider, pillion, law, gone, spills, down }: Crew,
 ) {
   if (bobs(c)) {
     // A container of a ship that is lost.
@@ -292,7 +310,7 @@ function vehicle(
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir), h), t.kind, dress);
   }
   const { heft } = c;
-  if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone, spills });
+  if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone, spills, down });
   else if (heft) {
     const own = s.tilt(c.x, c.y, heft.z, buildOf(c).weight, (x, y, z) => turned(heft.q, [x, y, z]));
     drawVehicle(own, c.vehicle, dress);
@@ -633,7 +651,8 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
     const gone = UNLOADED.get(c) ?? 0;
     const plain = { rider: mine, pillion: town.hasPassenger(c) };
     const sits = c.vehicle.family === "bike" ? sittersOf(world, others, c) : plain;
-    vehicle(life, flow, c, clock, { mine, law, gone, spills: town.spills, ...sits });
+    const own = { mine, law, gone, spills: town.spills, down: town.ships.rampsOf(c) };
+    vehicle(life, flow, c, clock, { ...own, ...sits });
   }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);

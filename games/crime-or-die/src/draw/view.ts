@@ -652,6 +652,7 @@ export class CityView {
         this.flow = this.trafficOf(city, this.rides);
         this.flow.enough = () => performance.now() > this.until;
         this.rides.live = this.flow;
+        this.rides.sails = this.flow.ferries.sails;
         this.alive = new LifeSolids(city.terrain);
       }
     }
@@ -1721,6 +1722,11 @@ export class CityView {
     return near * (goal / near) ** (part * part * (3 - 2 * part));
   }
 
+  /** The moment of the last step in a picture of this moment. Whoever stands on a ferry is drawn there: see `clock` in `play/ships.ts`. */
+  stepAt(moment: number): number {
+    const from = Math.max(Math.min(this.played, moment), moment - 0.1);
+    return from + Math.floor((moment - from) / STEP) * STEP;
+  }
   /** Lets them move up to this moment, and keeps the camera on them. */
   private runPlay(play: World, wide: number) {
     play.grip = gripOf(this.sky.weather);
@@ -1732,6 +1738,7 @@ export class CityView {
     this.played = Math.max(this.played, this.moment - 0.1);
     while (this.played + STEP <= this.moment) {
       this.played += STEP;
+      play.town.ships.clock = this.played;
       play.step(this.wish());
     }
     this.enter(play, passed);
@@ -1941,6 +1948,8 @@ export class CityView {
     alive.sea = this.play?.town.sea ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);
+    // At the moment of the last step, as whoever stands on it.
+    alive.sails = this.play?.town.ships.clock ?? null;
     alive.fill(flow, this.moment, view, camera.height, people);
     if (this.play || this.peeked) {
       const { shop } = this;

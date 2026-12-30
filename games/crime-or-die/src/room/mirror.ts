@@ -50,6 +50,7 @@ import type { Cart } from "../shops/carts";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
+import { CRAFT, type Told } from "../traffic/ferries";
 import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
 import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
@@ -415,7 +416,10 @@ export class Mirror extends Town {
     // Before the town said what they had, this page would only take it away from them.
     const g = this.arrives ? null : me.fight.gear;
     const own = { p: pose, w: wheels, k: this.rig(me), g, want: false };
-    return packControls({ ...own, see, n: this.first, r });
+    // On a ferry it has to say when they were there: a tenth of a second later that is three metres further.
+    const { ships } = this;
+    const moment = ships.ferryUnder(car ?? hero) ? { at: ships.clock ?? this.flow.time } : {};
+    return packControls({ ...own, ...moment, see, n: this.first, r });
   }
   /** The crane they work, and what they lifted. */
   private rig({ machines }: World): Rig | null {
@@ -521,7 +525,7 @@ export class Mirror extends Town {
     // It only comes with what is on the street, or in the shop they are in.
     const shop = me?.shop ?? 0;
     for (const [id, when] of this.grabbed) if (near.ack >= when) this.grabbed.delete(id);
-    const onDeck = this.deckOf(near);
+    const onDeck = this.deckOf(t, near);
     const drops = near.drops.filter((d) => !this.grabbed.has(d.id)).map(onDeck);
     all.splice(0, all.length, ...drops.map((d) => ({ ...d, much: 0, from: "", shop })));
     this.sacks = near.bags.map(onDeck);
@@ -539,7 +543,10 @@ export class Mirror extends Town {
    * A message says where a fire or a bag was on the map when it left. A ship that sails is somewhere else here: a bit behind the
    * messages, or ahead of them for who steers it. So on a deck it comes on the same spot of that deck.
    */
-  private deckOf(near: Near): <T extends { x: number; y: number; h?: number }>(o: T) => T {
+  private deckOf(
+    t: number,
+    near: Near,
+  ): <T extends { x: number; y: number; h?: number }>(o: T) => T {
     const decks = this.ships.all.flatMap((v) => {
       const id = this.cars.get(v.car as Loose)?.id;
       const then = near.cars.find((c) => c.id === id && c.id !== 0);
@@ -550,7 +557,10 @@ export class Mirror extends Town {
         const at = v.carries(o.h ?? v.plan.deck) ? v.since(then, o.x, o.y) : null;
         if (at) return { ...o, x: at[0], y: at[1] };
       }
-      return o;
+      // Of a ferry the clock says where it was, and where it is.
+      const { ferries } = this.flow;
+      const at = ferries.shift(o.x, o.y, o.h ?? CRAFT.deck, t, this.ships.clock ?? this.now);
+      return at ? { ...o, x: at.x, y: at.y } : o;
     };
   }
 
@@ -1025,10 +1035,18 @@ export class Mirror extends Town {
     this.flow.bodies.push(p);
   }
 
+  /** What a message said about something, on the deck of a ferry as it lies now: see `Ferries.sailed`. */
+  private afloat<S extends Told>(s: S, now: number): S {
+    return this.flow.ferries.sailed(s, this.ships.clock ?? now);
+  }
   private walks(w: Shown, now: number, passed: number) {
     const at = w.track.at(now);
     if (!at) return;
-    const { a, b, part } = at;
+    const { part } = at;
+    const [a, b] = [at.a, at.b].map((s) => {
+      const { x, y, dir } = this.afloat({ t: s.t, x: s.x, y: s.y, h: s.low, dir: s.dir }, now);
+      return { ...s, x, y, dir };
+    }) as [typeof at.a, typeof at.b];
     if (w.own > now && b.state !== "fly" && b.state !== "lie") {
       // Hit a moment ago, and the owner's device does not know it yet.
       this.flow.people.glide(w, passed);
@@ -1069,7 +1087,8 @@ export class Mirror extends Town {
     }
     const at = f.track.at(now);
     if (!at) return;
-    const { a, b, part } = at;
+    const { part } = at;
+    const [a, b] = [this.afloat(at.a, now), this.afloat(at.b, now)];
     const t = Math.min(part, 2.5);
     const inside = Math.min(1, t);
     const long = Math.max(0.01, b.t - a.t);
@@ -1150,6 +1169,10 @@ export class Mirror extends Town {
     const f = this.cars.get(car);
     return f && f.driver !== null ? STRANGER : null;
   }
+  /** Only their own. That of a friend is put on its spot once in a picture, and goes along with the deck in every step of it. */
+  override tellsWhere(car: Loose): boolean {
+    return this.me?.hero.car === car;
+  }
   override hasPassenger(car: Loose): boolean {
     return super.hasPassenger(car) || (this.cars.get(car)?.along ?? 0) > 0;
   }
@@ -1225,6 +1248,15 @@ export class Mirror extends Town {
     car.aboard = [];
     this.ships.letGo(car);
     return car;
+  }
+  override offLine(n: number): Loose {
+    this.send(["pull", `ferry:${n}`]);
+    const car = super.offLine(n);
+    car.aboard = [];
+    return car;
+  }
+  override cameFrom(car: Loose, name: string): boolean {
+    return super.cameFrom(car, name) || this.wasOf(car) === hashText(name);
   }
   override outOfYard(h: Hauler): Loose {
     this.send(["pull", `yard:${h.id}`]);
