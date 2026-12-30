@@ -467,6 +467,28 @@ test("people come and go in the middle of everything: no dollar is lost, and it 
   }
 });
 
+test("somebody who comes in between gets all the time to bet, and holds up nobody who looks at a result", () => {
+  for (const make of [colours, stay] as const) {
+    for (let seed = 1; seed <= 6; seed++) {
+      const t = make(1, { seed, skips: true });
+      t.ask(0, FIELD, 25);
+      t.run(60);
+      expect(t.view().phase).toBe("bet");
+      // Until now nobody was in a hurry.
+      t.table.sit(1);
+      expect(t.view().left).toBe(BETS);
+      t.leave(1);
+      t.swing(0);
+      t.run(0.05);
+      if (t.view().phase !== "told") continue;
+      t.run(2);
+      t.table.sit(1);
+      t.run(1);
+      expect(t.view().phase).toBe("bet");
+    }
+  }
+});
+
 test("who gets up while it turns takes what it brings them, and before that what lies there", () => {
   for (let seed = 1; seed <= 12; seed++) {
     const t = colours(2, { seed });

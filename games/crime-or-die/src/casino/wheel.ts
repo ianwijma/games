@@ -146,8 +146,8 @@ export abstract class WheelTable<P extends Sitter = Sitter> implements Game {
     if (this.players.has(seat)) return;
     if (this.players.size === 0) this.turn = seat;
     this.players.set(seat, this.joins());
-    // Until now nobody was in a hurry, so they have all the time from here on.
-    if (this.players.size === 2) this.clock(BETS);
+    // Until now nobody was in a hurry, so they have all the time from here on. A result goes on as it did.
+    if (this.players.size === 2 && this.hurries) this.clock(BETS);
   }
   protected after(seat: number, all: readonly number[]): number {
     return all.find((s) => s > seat) ?? all[0] ?? seat;
