@@ -20,7 +20,8 @@ const city: City = withQuays(makeCity(settings));
 function open(late: number) {
   const { ferries } = new TestRoom(city, settings, 1).live.town.flow;
   // The first one of the line comes in at 0, and they are there 15 seconds after that.
-  const room = new TestRoom(city, settings, 2, late, ferries.cycle * 2 + 13);
+  const { cycle = 0 } = ferries.lines[0] ?? {};
+  const room = new TestRoom(city, settings, 2, late, cycle * 2 + 13);
   const pages = room.pages as Page[];
   room.run(2);
   const me = (n: number) => (pages[n] as Page).me;

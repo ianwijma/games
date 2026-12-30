@@ -5,7 +5,7 @@
  * See docs/crime-or-die/ferry.md. No screen.
  */
 import type { Point } from "../map/extras";
-import { type City, type Ferry, ferryOf, type Sails } from "../map/index";
+import { type City, type Ferry, ferriesOf, type Sails } from "../map/index";
 import type { End } from "../map/journey";
 import { SAILS, STRAIGHT } from "../map/landings";
 
@@ -138,35 +138,53 @@ class Track {
 }
 const far = (p: Point, q: Point) => Math.hypot(q[0] - p[0], q[1] - p[1]);
 
-export class Ferries {
-  readonly ferry: Ferry | null;
+/** One line: the ferries between two landings, with a timetable of their own. Every ship has a number that no ship of another line has. */
+export class FerryLine {
   /** How many there are, seconds between two of them, and seconds of a whole round. */
-  readonly many: number = 0;
-  readonly every: number = 0;
-  readonly cycle: number = 0;
+  readonly many: number;
+  readonly every: number;
+  readonly cycle: number;
   /** Seconds of one crossing, and metres. */
-  readonly takes: number = 0;
-  readonly long: number = 0;
-  private readonly track: Track | null = null;
+  readonly takes: number;
+  readonly long: number;
+  /** What each landing is called, and where who comes on foot waits. */
+  readonly ends: readonly [End, End];
+  private readonly track: Track;
 
-  constructor(city: City) {
-    this.ferry = ferryOf(city);
-    if (!this.ferry) return;
-    this.track = new Track(this.ferry.path).round();
+  constructor(
+    readonly ferry: Ferry,
+    /** The number of its first ship. */
+    readonly first: number,
+    { islands }: Pick<City, "islands">,
+    private readonly gone: ReadonlySet<number>,
+  ) {
+    this.track = new Track(ferry.path).round();
     this.long = this.track.long - (CRAFT.long + GAP * 2);
     this.takes = sailTime(this.long);
     this.cycle = (this.takes + LIES) * 2;
     this.many = Math.max(1, Math.ceil(this.cycle / WAITS));
     this.every = this.cycle / this.many;
-    this.ends = this.ferry.landings.map(({ island, stop: [x, y] }) => {
-      return { island, name: `${city.islands[island]?.name ?? "Ferry"} landing`, x, y };
+    const isFar = ferry.landings.some((l) => islands[l.island]?.far);
+    const ends = ferry.landings.map(({ island, stop: [x, y] }, e) => {
+      // Of two landings on one island each has a name that says where it goes.
+      const [own, other] = [islands[island], islands[ferry.landings[1 - e]?.island ?? -1]];
+      const name = isFar && !own?.far ? `Ferry to ${other?.name}` : `${own?.name} landing`;
+      return { island, name, x, y };
     });
+    this.ends = ends as [End, End];
+  }
+  /** Whether a ship sails on this line. */
+  has(n: number): boolean {
+    return n >= this.first && n < this.first + this.many;
+  }
+  /** How many of its ships somebody took. */
+  get missing(): number {
+    return [...this.gone].filter((n) => this.has(n)).length;
   }
 
   /** So many metres from the first landing. `side`: 1 on the way there, -1 on the way back. */
   private pose(s: number, side: 1 | -1): Pose {
     const { track, long } = this;
-    if (!track) return { x: 0, y: 0, dir: 0 };
     const first = CRAFT.long / 2 + GAP;
     const spot = (o: number): Point => {
       const at = first + o;
@@ -186,7 +204,7 @@ export class Ferries {
   /** Where one of them is at a moment. The time is in seconds. */
   at(n: number, now: number): Sailing {
     const { cycle, takes, long } = this;
-    const phase = (((now + n * this.every) % cycle) + cycle) % cycle;
+    const phase = (((now + (n - this.first) * this.every) % cycle) + cycle) % cycle;
     const isBack = phase >= takes + LIES;
     const t = isBack ? phase - takes - LIES : phase;
     const [here, there] = isBack ? ([1, 0] as const) : ([0, 1] as const);
@@ -200,14 +218,90 @@ export class Ferries {
     const v = (along(t + 0.05) - along(t - 0.05)) / 0.1;
     return { n, ...this.pose(s, side), v, at: null, to: there, left: takes + LIES - t };
   }
-  /** Those that somebody took the wheel of: they do not sail by the timetable now. */
-  readonly taken = new Set<number>();
-  /** The numbers of those that do. */
+  /** The numbers of those that sail by the timetable now. */
   private get sailing(): number[] {
-    return Array.from({ length: this.many }, (_, n) => n).filter((n) => !this.taken.has(n));
+    const { first, many, gone } = this;
+    return Array.from({ length: many }, (_, k) => first + k).filter((n) => !gone.has(n));
   }
   all(now: number): Sailing[] {
     return this.sailing.map((n) => this.at(n, now));
+  }
+  /** Its way from the front of the first landing to that of the second, for a map. */
+  get way(): readonly Point[] {
+    return this.track.points;
+  }
+  /** For who plans a trip. Whoever comes when its ramp goes up is too late. */
+  get sails(): Sails {
+    const { ends, every, cycle: round, takes } = this;
+    const comes = [0, LIES + takes] as const;
+    const leaves = [LIES - RAMP.takes, LIES * 2 + takes - RAMP.takes] as const;
+    const path = Float32Array.from(this.way.flat());
+    return { ends, path, every, round, comes, leaves };
+  }
+  /** For who waits at a landing: whether one lies there, how long until it leaves or until it comes in, and until the one after it. */
+  next(landing: 0 | 1, now: number): { here: boolean; seconds: number; after: number } {
+    const [left, next] = this.leaves(landing, now);
+    // Not when its ramp goes up already.
+    if (left > RAMP.takes && left <= LIES) return { here: true, seconds: left, after: next - left };
+    // Then it is about the one after it.
+    const passed = left <= RAMP.takes ? left + 0.01 : 0;
+    const [first, second] = this.leaves(landing, now + passed);
+    const comes = Math.max(0, first + passed - LIES);
+    return { here: false, seconds: comes, after: comes + second - first };
+  }
+  /** Seconds until one leaves from this landing, and until the one after it. It can lie there already. */
+  leaves(landing: 0 | 1, now: number): [first: number, next: number] {
+    const { every, takes, cycle } = this;
+    const first = LIES + (landing === 1 ? takes + LIES : 0);
+    // One by one: with one of them gone there is a hole.
+    const all = this.sailing.map((n) => {
+      return (((first - now - (n - this.first) * every) % cycle) + cycle) % cycle;
+    });
+    const [left = Infinity, next = left + cycle] = all.sort((a, b) => a - b);
+    return [left, next];
+  }
+}
+
+/** All the ferries of a city, line by line. */
+export class Ferries {
+  /** The one between two islands with bridges comes first, when there is one. */
+  readonly lines: readonly FerryLine[];
+  /** How many ships there are on all lines together. Their numbers run from 0 to that. */
+  readonly many: number;
+  /** Those that somebody took the wheel of: they do not sail by the timetable now. */
+  readonly taken = new Set<number>();
+
+  constructor(city: City) {
+    let many = 0;
+    this.lines = ferriesOf(city).map((ferry) => {
+      const line = new FerryLine(ferry, many, city, this.taken);
+      many += line.many;
+      return line;
+    });
+    this.many = many;
+  }
+  /** The line that a ship belongs to. */
+  lineOf(n: number): FerryLine {
+    return (this.lines.find((l) => l.has(n)) ?? this.lines[0]) as FerryLine;
+  }
+  /** Where one of them is at a moment. The time is in seconds. */
+  at(n: number, now: number): Sailing {
+    return this.lineOf(n).at(n, now);
+  }
+  all(now: number): Sailing[] {
+    return this.lines.flatMap((l) => l.all(now));
+  }
+  /** The landing with this name, as a trip knows it. */
+  called(name: string): { line: FerryLine; end: 0 | 1 } | null {
+    for (const line of this.lines) {
+      const end = line.ends.findIndex((e) => e.name === name);
+      if (end >= 0) return { line, end: end === 0 ? 0 : 1 };
+    }
+    return null;
+  }
+  /** For who plans a trip. */
+  get sails(): readonly Sails[] {
+    return this.lines.map((l) => l.sails);
   }
   /**
    * Something was there at one moment, `h` metres up. When that was on a deck: where the same spot of that deck is at another moment, and
@@ -237,42 +331,6 @@ export class Ferries {
     const { vx = 0, vy = 0 } = s;
     const goes = s.vx === undefined ? {} : { vx: vx * c - vy * n, vy: vx * n + vy * c };
     return { ...s, x, y, dir: s.dir + turned, ...goes };
-  }
-  /** Its way from the front of the first landing to that of the second, for a map. */
-  get way(): readonly Point[] {
-    return this.track?.points ?? [];
-  }
-  /** What each landing is called, and where who comes on foot waits. Empty: no ferry sails here. */
-  readonly ends: readonly End[] = [];
-  /** For who plans a trip. Whoever comes when its ramp goes up is too late. */
-  get sails(): Sails | null {
-    const { ends, every, cycle: round, takes } = this;
-    const [a, b] = ends;
-    if (!a || !b) return null;
-    const comes = [0, LIES + takes] as const;
-    const leaves = [LIES - RAMP.takes, LIES * 2 + takes - RAMP.takes] as const;
-    const path = Float32Array.from(this.way.flat());
-    return { ends: [a, b], path, every, round, comes, leaves };
-  }
-  /** For who waits at a landing: whether one lies there, how long until it leaves or until it comes in, and until the one after it. */
-  next(landing: 0 | 1, now: number): { here: boolean; seconds: number; after: number } {
-    const [left, next] = this.leaves(landing, now);
-    // Not when its ramp goes up already.
-    if (left > RAMP.takes && left <= LIES) return { here: true, seconds: left, after: next - left };
-    // Then it is about the one after it.
-    const passed = left <= RAMP.takes ? left + 0.01 : 0;
-    const [first, second] = this.leaves(landing, now + passed);
-    const comes = Math.max(0, first + passed - LIES);
-    return { here: false, seconds: comes, after: comes + second - first };
-  }
-  /** Seconds until one leaves from this landing, and until the one after it. It can lie there already. */
-  leaves(landing: 0 | 1, now: number): [first: number, next: number] {
-    const { every, takes, cycle } = this;
-    const first = LIES + (landing === 1 ? takes + LIES : 0);
-    // One by one: with one of them gone there is a hole.
-    const all = this.sailing.map((n) => (((first - now - n * every) % cycle) + cycle) % cycle);
-    const [left = Infinity, next = left + cycle] = all.sort((a, b) => a - b);
-    return [left, next];
   }
 }
 

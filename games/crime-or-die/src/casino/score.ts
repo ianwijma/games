@@ -22,7 +22,7 @@ export function endsWith(points: number): number[] {
 export const PRICE = 2;
 /** What a record pays, once for every machine. */
 export const RECORD = 75;
-/** Seconds after which nobody comes back any more, and that their clock may be ahead of ours. */
+/** `lasts`, when a game does not say so itself, and the seconds that their clock may be ahead of ours. */
 const [LOST, AHEAD] = [400, 1.5] as const;
 
 /** What a page hears of every machine like this. */
@@ -55,6 +55,8 @@ export interface Rules {
   record: readonly [least: number, more: number];
   /** More points than anybody can have after so many seconds. */
   most: (seconds: number) => number;
+  /** Seconds after which nobody comes back any more. */
+  lasts?: number;
   /** From so many points on something falls out, and what that can be. */
   prize?: { goal: number; bag: BagName };
 }
@@ -122,7 +124,7 @@ export abstract class ScoreGame implements Game {
     for (const s of this.seats.values()) {
       if (s.phase !== "on") continue;
       s.time += dt;
-      if (s.time > LOST) s.phase = "idle";
+      if (s.time > (this.rules.lasts ?? LOST)) s.phase = "idle";
     }
     return this.due.splice(0);
   }

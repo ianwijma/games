@@ -5,14 +5,7 @@
 import { seekSpin } from "@games/wheels";
 import { PACE } from "@games/wheels/table";
 import type { Rng } from "../map/index";
-import {
-  type Board,
-  type BoardName,
-  boardOf,
-  type PanelName,
-  type State,
-  type Thrown,
-} from "./boards";
+import { type Board, type BoardName, boardOf, type PanelName, type Thrown } from "./boards";
 import type { House } from "./house";
 import type { Game, Own, Paid, View } from "./table";
 
@@ -61,7 +54,6 @@ export interface BoardView<Name extends BoardName = BoardName> extends View {
   chips: readonly number[];
   /** The most on something simple. Of a field: see `Board.part`. */
   most: number;
-  state: number[];
   mine: Stake[];
   others: { seat: number; bets: Stake[]; won: number; ready: boolean }[];
   /** What came out. Empty as long as they can still bet. */
@@ -92,15 +84,12 @@ function heaps(all: readonly Stake[]): Stake[] {
   return [...sums];
 }
 /** The most on one field: never less than the smallest chip. */
-export function mostOn(
+export const mostOn = (
   board: Board,
   field: number,
   most: number,
   chips: readonly number[],
-  state: State = [],
-): number {
-  return Math.max(chips[0] ?? 1, Math.floor(most * board.part(field, state)));
-}
+): number => Math.max(chips[0] ?? 1, Math.floor(most * board.part(field)));
 
 export class BoardGame implements Game {
   private readonly bettors = new Map<number, Bettor>();
@@ -108,7 +97,6 @@ export class BoardGame implements Game {
   private left: number = BOARD_BETS;
   private round = 0;
   private result: number[] = [];
-  private state: number[] = [];
   private readonly before: number[][] = [];
   private readonly board: Board;
   constructor(
@@ -116,14 +104,9 @@ export class BoardGame implements Game {
     private readonly house: House,
     private readonly rng: Rng,
   ) {
-    const { before } = this;
-    const board = boardOf(name);
-    this.board = board;
+    this.board = boardOf(name);
     // A sign that is empty says that nobody ever played here.
-    for (let k = 0; k < SIGN; k++) {
-      before.unshift(board.draw(rng, board.begin?.(rng, before[0] ?? null) ?? []));
-    }
-    this.state = board.begin?.(rng, null) ?? [];
+    for (let k = 0; k < SIGN; k++) this.before.unshift(this.board.draw(rng));
   }
   private at(seat: number): Bettor {
     const old = this.bettors.get(seat);
@@ -150,13 +133,13 @@ export class BoardGame implements Game {
   private readonly slipped: Paid[] = [];
   /** The best field of what came out, and the biggest chip that fits on it. Null: nothing wins, or somebody looks. */
   private get slip(): Stake | null {
-    const { board, house, phase, result, state } = this;
+    const { board, house, phase, result } = this;
     if (phase !== "paid" || !this.blind) return null;
     const worth = board.fields.map((_, f) => board.worth(f, result));
     const best = Math.max(...worth);
     if (best <= 1) return null;
     const field = worth.indexOf(best);
-    const most = mostOn(board, field, house.most, house.chips, state);
+    const most = mostOn(board, field, house.most, house.chips);
     return [field, house.chips.filter((c) => c <= most).at(-1) ?? 1];
   }
   /** One more chip, on what won already. */
@@ -205,11 +188,11 @@ export class BoardGame implements Game {
     return b.last.filter(([f, much]) => this.fits(b, f, much)).map(([f, much]) => [f, much]);
   }
   private fits(b: Bettor, field: number, much: number): boolean {
-    const { house, board, state } = this;
+    const { house, board } = this;
     const now = heaps(b.chips);
     const there = now.find(([f]) => f === field)?.[1] ?? 0;
     if (there === 0 && now.length >= SPREAD) return false;
-    return there + much <= mostOn(board, field, house.most, house.chips, state);
+    return there + much <= mostOn(board, field, house.most, house.chips);
   }
   /** One more chip on this field. */
   private puts(b: Bettor, field: number, much: number, cash: number): boolean {
@@ -268,7 +251,7 @@ export class BoardGame implements Game {
   private close() {
     const { board, house, rng } = this;
     this.round++;
-    this.result = board.draw(rng, this.state);
+    this.result = board.draw(rng);
     this.since = 0;
     this.roll = board.throws?.(rng) ?? null;
     if (this.roll) {
@@ -290,10 +273,8 @@ export class BoardGame implements Game {
     [this.phase, this.left] = ["shows", board.shows];
   }
   private clear() {
-    const { board, before, result, rng } = this;
-    before.unshift(result);
-    before.length = SIGN;
-    this.state = board.begin?.(rng, result) ?? [];
+    this.before.unshift(this.result);
+    this.before.length = SIGN;
     [this.result, this.roll] = [[], null];
     for (const b of this.bettors.values()) {
       Object.assign(b, { on: [], decided: 0, ready: false, won: 0, late: false });
@@ -316,7 +297,7 @@ export class BoardGame implements Game {
     return much;
   }
   view(seat: number): Own<AnyBoardView> {
-    const { phase, house, round, result, roll, before, state, slip } = this;
+    const { phase, house, round, result, roll, before, slip } = this;
     const own = this.at(seat);
     const waits = phase === "bet" && !this.alone && this.busy;
     const has = (b: Bettor) => (phase === "bet" ? heaps(b.chips) : b.on);
@@ -329,7 +310,7 @@ export class BoardGame implements Game {
       }));
     const view: Own<BoardView> = {
       ...{ game: this.name, round, phase, left: waits ? Math.max(0, this.left) : null },
-      ...{ of: BOARD_BETS, chips: house.chips, most: house.most, state: [...state] },
+      ...{ of: BOARD_BETS, chips: house.chips, most: house.most },
       ...{ mine: has(own), others, result: [...result], before: before.slice(0, SIGN) },
       ...{ ready: own.ready, again: phase === "bet" ? total(this.same(own)) : 0 },
       won: phase === "paid" ? own.won : 0,

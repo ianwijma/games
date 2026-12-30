@@ -178,6 +178,7 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.oilpump]: [5.6, 1.4],
   [SPOT.logs]: [6.8, 3.1],
   [SPOT.redrock]: [3, 3],
+  [SPOT.boulder]: [1.8, 1.8],
   [SPOT.column]: [1.5, 1.5],
   // In a harbour of `map/quays.ts`, as `draw/props-quays.ts` draws them.
   ...{ [SPOT.icehouse]: [26, 14], [SPOT.netshed]: [18, 12], [SPOT.drystack]: [20, 40] },

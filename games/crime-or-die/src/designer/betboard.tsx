@@ -1,7 +1,6 @@
 /**
- * The tables where one result decides for everybody: the money wheel, three dice, baccarat and the race of the tin crooks. The
- * rules are in `casino/board.ts`, and what comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but has a real
- * table: see `roulette/Roulette.tsx`.
+ * The tables where one result decides for everybody: the money wheel, three dice and baccarat. The rules are in `casino/board.ts`,
+ * and what comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see `roulette/Roulette.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
@@ -14,14 +13,12 @@ const GOES: Record<PanelName, string> = {
   moneywheel: "Spin",
   dice: "Roll",
   baccarat: "Deal",
-  race: "Run",
 };
 /** The fields in the order they lie on the cloth. */
 const CLOTHS: Record<PanelName, readonly number[]> = {
   moneywheel: [0, 1, 2, 3, 4],
   dice: [0, 1, 2, 3, 4, 5, 6, 7, 8],
   baccarat: [0, 2, 1],
-  race: [0, 1, 2, 3, 4, 5],
 };
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);
 /** What it brought them, without their own bets. */
@@ -49,7 +46,6 @@ export function BetBoard({
   handle,
 }: CasinoProps & { table: BoardView<PanelName> }) {
   const { game, phase, left, of, chips, most, mine, ready, again, won, decided, result } = table;
-  const { round, state } = table;
   const board = boardOf(game);
   const [choice, setChoice] = useState(0);
   const chip = chips[choice] ?? 1;
@@ -61,7 +57,7 @@ export function BetBoard({
     if (!open || chip > cash) return;
     const there = mine.find(([f]) => f === field)?.[1] ?? 0;
     // On what pays a lot only small chips fit: then the biggest that does.
-    const fits = mostOn(board, field, most, chips, state) - there;
+    const fits = mostOn(board, field, most, chips) - there;
     const real = [...chips].reverse().find((c) => c <= chip && c <= fits);
     if (real !== undefined) bet(FIELD + field, real);
   };
@@ -98,7 +94,7 @@ export function BetBoard({
       {phase !== "bet" && (
         // Over everything there is to bet with: nobody needs that now, and so the picture can be big.
         <div className="cod-stage">
-          <Show key={round} table={table} bets={mine} />
+          <Show key={table.round} table={table} bets={mine} />
           <p className="cod-casino-says" data-won={wins} aria-hidden="true">
             {says}
           </p>
@@ -164,16 +160,15 @@ function FieldButton({
   open: boolean;
   put: (field: number) => void;
 }) {
-  const { game, state } = table;
-  const board = boardOf(game);
-  const field = board.fields[n];
+  const { game } = table;
+  const field = boardOf(game).fields[n];
   if (!field) return null;
   const own = table.mine.find(([f]) => f === n)?.[1] ?? 0;
   const others = table.others.flatMap(({ seat, bets }) => {
     const much = bets.find(([f]) => f === n)?.[1];
     return much === undefined ? [] : [{ seat, much, mate: mateAt(table, mates, seat) }];
   });
-  const pays = paysText(board.pays?.(n, state) ?? field.pays);
+  const pays = paysText(field.pays);
   const said = [
     `${field.label}, pays ${pays}`,
     ...(own > 0 ? [`you have ${dollars(own)} on it`] : []),

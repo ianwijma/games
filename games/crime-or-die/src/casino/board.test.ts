@@ -4,9 +4,8 @@ import { PACE } from "@games/wheels/table";
 import { describe, expect, test, vi } from "vitest";
 import { Rng } from "../map/index";
 import { AGAIN, BOARD_BETS, BoardGame, type BoardView, FIELD, GO, mostOn, UNDO } from "./board";
-import { BOARDS, type BoardName, boardOf, digit, luckOf, NUMBERS, RIM, sides } from "./boards";
+import { BOARDS, type BoardName, boardOf, digit, NUMBERS, RIM, sides } from "./boards";
 import { FREE, House } from "./house";
-import { NAMES as CROOKS, copAt, ODDS, placeAt } from "./race";
 
 vi.setConfig({ testTimeout: 60_000 });
 const NAMES = Object.keys(BOARDS) as BoardName[];
@@ -19,7 +18,6 @@ describe("the boards", () => {
       moneywheel: () => 4,
       dice: (f) => (f < 2 ? 2.78 : f < 8 ? 7.87 : 13.89),
       baccarat: (f) => [1.24, 1.06, 14.36][f] ?? 0,
-      race: () => 8.4,
     };
     for (const name of NAMES) {
       const board = boardOf(name);
@@ -27,7 +25,7 @@ describe("the boards", () => {
       const many = 400_000;
       const back = board.fields.map(() => 0);
       for (let k = 0; k < many; k++) {
-        const result = board.draw(rng, board.begin?.(rng, null) ?? []);
+        const result = board.draw(rng);
         for (let f = 0; f < back.length; f++) {
           back[f] = (back[f] as number) + board.worth(f, result);
         }
@@ -85,7 +83,7 @@ describe("the boards", () => {
     const rng = new Rng(8, 8);
     let third = 0;
     for (let k = 0; k < 20_000; k++) {
-      const [player, banker] = sides(BOARDS.baccarat.draw(rng, [])) as [number[], number[]];
+      const [player, banker] = sides(BOARDS.baccarat.draw(rng)) as [number[], number[]];
       const [p, b] = [digit(player.slice(0, 2)), digit(banker.slice(0, 2))];
       if (p >= 8 || b >= 8) expect([player.length, banker.length]).toEqual([2, 2]);
       else {
@@ -96,43 +94,6 @@ describe("the boards", () => {
       if (player.length === 3) third++;
     }
     expect(third).toBeGreaterThan(5000);
-  });
-
-  test("the race: every list of odds is as good for the house, and the picture ends as it was drawn", () => {
-    for (const list of ODDS) {
-      expect(list).toHaveLength(CROOKS.length);
-      expect(list.reduce((sum, p) => sum + 1 / p, 0)).toBeCloseTo(1.0917, 3);
-    }
-    const { begin, draw } = BOARDS.race;
-    const rng = new Rng(3, 9);
-    let leads = 0;
-    for (let k = 0; k < 400; k++) {
-      const odds = begin?.(rng, null) ?? [];
-      const result = draw(rng, odds);
-      const order = result.slice(0, 6);
-      expect([...order].sort()).toEqual([0, 1, 2, 3, 4, 5]);
-      expect(result[6]).toBe(odds[order[0] as number]);
-      const at = (t: number) => order.map((who) => placeAt(order, luckOf(result), who, t));
-      let last = at(0);
-      expect(last).toEqual([0, 0, 0, 0, 0, 0]);
-      for (let t = 0.02; t < 1.01; t += 0.02) {
-        const now = at(t);
-        // Nobody runs back, and nobody jumps.
-        now.forEach((a, n) => {
-          expect(a).toBeGreaterThanOrEqual(last[n] as number);
-          expect(a - (last[n] as number)).toBeLessThan(0.09);
-        });
-        expect(copAt(order, luckOf(result), t)).toBeLessThan(1);
-        last = now;
-      }
-      const end = at(1);
-      expect(end[0]).toBe(1);
-      expect([...end].sort((p, q) => q - p)).toEqual(end);
-      const half = at(0.6);
-      if (Math.max(...half) === half[0]) leads++;
-    }
-    // Halfway it is hardly ever the one who wins.
-    expect(leads).toBeLessThan(130);
   });
 });
 

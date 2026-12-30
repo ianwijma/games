@@ -7,8 +7,9 @@ import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
 import { Bonk } from "../casino/bonk";
 import { Brakes, machineOf } from "../casino/brakes";
-import { Cabinet } from "../casino/cabinet";
+import { Cans } from "../casino/cans";
 import { Claw, type ClawName } from "../casino/claw";
+import { Crooks, type Way } from "../casino/crooks";
 import { DiceGame, type Way as DiceWay } from "../casino/dice";
 import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
@@ -39,6 +40,12 @@ function clawOf(shop: Unit, { thing }: Placed): ClawName {
 /** The way to play with two dice there: a real cloth where people come for it, and in a back room only your nerves. */
 export const diceIn = (shop: Pick<Unit, "kind" | "mall">): DiceWay =>
   (levelOf(shop) ?? 0) >= 1 ? "number" : "jump";
+/** Every kind of house has its own way to race. In a real casino you jump over, and where nobody asks you throw bananas. */
+export function wayIn(shop: Pick<Unit, "kind" | "mall">): Way {
+  const level = levelOf(shop);
+  if (level === null) return DARK.includes(shop.kind.id) ? "tricks" : "jump";
+  return level >= 2 ? "jump" : "tricks";
+}
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
   pusher: (house, rng, shop) => {
@@ -48,7 +55,8 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
     }
     return new Pusher({ machine: "chips", price: house.push, big, house }, rng);
   },
-  cabinet: (_, rng, shop) => new Cabinet(bagOf(shop), rng),
+  cans: (_, rng, shop, { thing }) =>
+    new Cans(thing === "gunbooth" ? "gunbooth" : "lightgun", bagOf(shop), rng),
   bonk: (_, rng, shop) => new Bonk(bagOf(shop), rng),
   brakes: (_, rng, __, { thing }) => new Brakes(machineOf(thing), rng),
   slots: (house, rng, shop) => new Slots(house, rng, levelAt(shop) ?? 0),
@@ -58,7 +66,7 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
   dice: (house, rng) => new BoardGame("dice", house, rng),
   baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
   craps: (house, rng, shop) => new DiceGame(diceIn(shop), house, rng),
-  race: (house, rng) => new BoardGame("race", house, rng),
+  race: (house, rng, shop) => new Crooks(wayIn(shop), house, rng),
   poker: (house, rng, shop) => new Poker(house, rng, levelOf(shop) ?? 0),
 };
 /** Metres to a stool from which somebody can sit down on it. A bit more than on their page: that can be ahead. */

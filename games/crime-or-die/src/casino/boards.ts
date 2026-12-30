@@ -1,11 +1,10 @@
 /**
- * The tables where everybody bets on one result: roulette, the money wheel, three dice, baccarat and the race of the tin crooks.
- * Which fields there are, what each pays, and how the result is drawn. How a round goes is the same for all of them: see
- * `board.ts`. Two dice are thrown by one of you, so they have rules of their own: see `dice.ts`. Pure.
+ * The tables where everybody bets on one result: roulette, the money wheel, three dice and baccarat. Which fields there are, what
+ * each pays, and how the result is drawn. How a round goes is the same for all of them: see `board.ts`. Two dice and the race of
+ * the tin crooks have rules of their own: see `dice.ts` and `crooks.ts`. Pure.
  */
 import { FIELDS, POCKETS, type Throw, worth as worthOf } from "@games/wheels";
 import type { Rng } from "../map/index";
-import { NAMES, ODDS } from "./race";
 
 /** Something to bet on. */
 export interface Field {
@@ -13,20 +12,14 @@ export interface Field {
   /** Dollars for every dollar on it, besides that dollar itself. */
   pays: number;
 }
-/** What everybody knows before they bet, when it is not always the same: the odds of a race. */
-export type State = readonly number[];
 /** How big a bet can be: on something simple, on one number, or in between. Parts of the most on something simple. */
 export interface Board {
   name: string;
   fields: readonly Field[];
   /** The most on this field, as a part of the most at the table. */
-  part: (field: number, state: State) => number;
-  /** What is new for the next round. `last`: the result before it, or null for the first one. */
-  begin?: (rng: Rng, last: readonly number[] | null) => number[];
-  /** What this field pays now, besides the dollar itself. Without it: what stands in `fields`. */
-  pays?: (field: number, state: State) => number;
+  part: (field: number) => number;
   /** Draws one result: a list of numbers, that says everything a page needs to show it. */
-  draw: (rng: Rng, state: State) => number[];
+  draw: (rng: Rng) => number[];
   /** What a dollar on this field is worth with that result, with the dollar itself: 0 when it is lost, 1 when they get it back. */
   worth: (field: number, result: readonly number[]) => number;
   /** How the ball is thrown, for a real one: then it says itself when it lies still, and every page sees the same. */
@@ -179,50 +172,11 @@ const BACCARAT: Board = {
   shows: 6,
 };
 
-// --- The race of the tin crooks ---
-
-/** The places in a result of a race: first who came in, from the first to the last, and then these two. */
-const [PAID, LUCK] = [6, 7];
-/** Where the runners are at every moment follows from this one number. */
-export const luckOf = (result: readonly number[]): number => result[LUCK] ?? 0;
-const RACE: Board = {
-  name: "Tin Crooks",
-  fields: NAMES.map((label) => ({ label, pays: 1 })),
-  part: (f, odds) => Math.min(1, 3 / ((odds[f] ?? 40) - 1)),
-  // Another list of odds every time, and other runners who get them. `odds`: what comes back for a dollar, with that dollar.
-  begin: (rng) => {
-    const odds = [...(ODDS[rng.int(ODDS.length)] ?? [])];
-    for (let k = odds.length - 1; k > 0; k--) {
-      const o = rng.int(k + 1);
-      [odds[k], odds[o]] = [odds[o] as number, odds[k] as number];
-    }
-    return odds;
-  },
-  pays: (f, odds) => (odds[f] ?? 2) - 1,
-  // Who pays half as much wins twice as often. Who comes second is drawn from the others in the same way, and so on.
-  draw: (rng, odds) => {
-    const left = NAMES.map((_, k) => k);
-    const order: number[] = [];
-    while (left.length > 0) {
-      let at = rng.next() * left.reduce((sum, k) => sum + 1 / (odds[k] ?? 1), 0);
-      const n = left.findIndex((k) => {
-        at -= 1 / (odds[k] ?? 1);
-        return at < 0;
-      });
-      order.push(...left.splice(n < 0 ? left.length - 1 : n, 1));
-    }
-    return [...order, odds[order[0] ?? 0] ?? 0, rng.int(1_000_000)];
-  },
-  worth: (f, result) => (result[0] === f ? (result[PAID] ?? 0) : 0),
-  shows: 10.5,
-};
-
 export const BOARDS = {
   roulette: ROULETTE,
   moneywheel: MONEY,
   dice: DICE,
   baccarat: BACCARAT,
-  race: RACE,
 } as const satisfies Record<string, Board>;
 export type BoardName = keyof typeof BOARDS;
 /** Those that share one panel. Roulette has a real table. */

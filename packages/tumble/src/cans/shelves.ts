@@ -2,7 +2,8 @@
  * The shelves: what stands where, and how many balls a good player needs. Every `best` is proven: `proofs.ts` has
  * throws with the first ball that do it, and a test plays them. Centimetres; the lowest shelf of a place is y = 0.
  */
-import { type Layout, type Shelf, type Stand, THINGS, type ThingName } from "@games/tumble/cans";
+import type { Layout, Shelf, Stand } from "./stall";
+import { THINGS, type ThingName } from "./things";
 
 const high = (what: ThingName) => {
   const t = THINGS[what];

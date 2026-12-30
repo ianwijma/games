@@ -1,6 +1,7 @@
 /** Step 1 and 2: which islands there are, where they lie, their coast and the bridges. */
 import { flatten, type Site, siteFor } from "./airport";
 import { layShoreline, RAYS, type Shoreline, type Sides } from "./coast";
+import { endOf, type FarPart, farPlans } from "./farislands";
 import { planRoads, type RoadPlan } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, ringNoise, sin, TAU, turn } from "./num";
 import { emptyPoly } from "./poly";
@@ -44,6 +45,8 @@ export interface Plan extends Sides {
   hill: Hill | null;
   /** A second city and towns, far from downtown. */
   towns: Town[];
+  /** An island without a bridge: what is on it, and on which side the ferry lies, as an angle. See `farislands.ts`. */
+  far?: { parts: FarPart[]; dock: number };
 }
 
 const TRAITS =
@@ -96,7 +99,15 @@ function themeOf(seed: number, index: number): number {
   return 2;
 }
 
-function shape(settings: Settings, seed: number, index: number, size: number, theme: number): Plan {
+/** `dock`: the side where a ferry comes in, for an island without a bridge. The coast is a straight wall there, in a shallow bay. */
+export function shape(
+  settings: Settings,
+  seed: number,
+  index: number,
+  size: number,
+  theme: number,
+  dock?: number,
+): Plan {
   const rng = new Rng(seed, 11, index);
   const same = settings["same-direction"] === true && theme < 0;
   // Islands that point the same way are all stretched as much as they may be.
@@ -113,7 +124,7 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
   const bay = tame("harbour-depth", 18);
   const bayWidth = (numberOf(settings, "harbour-width") / 360) * TAU;
   const anywhere = rng.range(0, TAU);
-  const bayAt = sideOf(settings, "harbour-side") ?? anywhere;
+  const bayAt = dock ?? sideOf(settings, "harbour-side") ?? anywhere;
   const waves: { k: number; w: number; phase: number }[] = [];
   let total = 0;
   for (let k = 2; k <= lobes; k++) {
@@ -176,6 +187,7 @@ function shape(settings: Settings, seed: number, index: number, size: number, th
     rich: leisure + side * rng.range(0.2, 0.9),
     poor: working - side * rng.range(0.5, 1),
     hills: working + side * rng.range(1.3, 1.9),
+    ...(dock !== undefined && { dock: true }),
   };
   const coast = layShoreline(settings, seed, index, radius, mean, sides, theme);
   const roads: RoadPlan = { kind: "none", shapes: [], whole: emptyPoly(), loop: 0 };
@@ -452,7 +464,9 @@ export interface Layout {
   bridges: Bridge[];
   /** How the map is bent, with the airports left straight and more bends in the hills. */
   warp: Warp;
+  /** The hills of the islands with a bridge. `whole`: with those of the others too. */
   terrain: Terrain;
+  whole: Terrain;
   /** The railway: which islands it joins, and its way over the sea from the one to the other. */
   rails: { from: number; to: number; sea: (readonly [number, number])[] } | null;
 }
@@ -546,13 +560,17 @@ export function layIslands(
     seeds.roads,
     widths,
   );
+  // Those without a bridge come last. So nothing above knows of them, and all of it is the same without them.
+  const lanes = crossings.map((c) => [endOf(c.a, c.from.angle), endOf(c.b, c.to.angle)]);
+  const rail = railway ? [overSea(railway, (x, y) => [x, y])] : [];
+  plans.push(...farPlans(settings, plans, [...lanes, ...rail], seed, taken));
   for (const plan of plans) plan.hill = planHill(settings, plan, seeds.hills);
   const warp = flatten(
     wind(settings, bent, plans, seeds.hills),
     plans.flatMap((p) => (p.airport ? [p.airport] : [])),
     numberOf(settings, "road-bend"),
   );
-  const terrain = makeTerrain(settings, plans, warp, seeds.hills);
+  const { own: terrain, whole } = makeTerrain(settings, plans, warp, seeds.hills);
 
   const coasts = plans.map((plan): Coast => {
     const { coast } = plan;
@@ -613,7 +631,7 @@ export function layIslands(
       sand[i] = ((sand[i] as number) * room) / both;
       rock[i] = ((rock[i] as number) * room) / both;
     }
-    const { index, name, theme, x, y } = plan;
+    const { index, name, theme, x, y, far } = plan;
     const groynes = coast.groynes.map((ray) => Math.round(ray / step) % points);
     // A river that comes out in the harbour leaves a quay on both sides of its mouth.
     const parts = plan.routes.flatMap((r) =>
@@ -641,7 +659,9 @@ export function layIslands(
       return left;
     });
     const edge = { shore, shoreKind, city, sand, rock, drop, quays: open, groynes };
-    return { index, name, theme, x, y, ...edge };
+    if (!far) return { index, name, theme, x, y, ...edge };
+    const dock = Math.round((far.dock / TAU) * points) % points;
+    return { index, name, theme, x, y, ...edge, far: { parts: far.parts, dock } };
   });
 
   const half = numberOf(settings, "bridge-width") / 2;
@@ -665,7 +685,7 @@ export function layIslands(
     to: railway.ends[1].index,
     sea: overSea(railway, warp),
   };
-  return { plans, coasts, bridges, warp, terrain, rails };
+  return { plans, coasts, bridges, warp, terrain, whole, rails };
 }
 
 /** Per kind of bridge: the roads that use it, and the shortest gap in metres it makes sense for. */

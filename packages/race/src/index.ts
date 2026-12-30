@@ -42,7 +42,17 @@ export {
   tickOn,
   windUp,
 } from "./race";
-export { type Deed, doTrick, type Played, replay, type Script } from "./replay";
+export { asSeen, type Deed, doTrick, type Played, replay, type Script, tried } from "./replay";
 export { copPose, feetAt, focusAt, order, type Pose, poseAt } from "./show";
 export { PITCH, TUNES, VOICES, type Voice } from "./sound";
 export type { Gear, Plan, Runner } from "./steps";
+export {
+  type Begin,
+  createTrack,
+  HOPS,
+  type Said,
+  type Track,
+  type TrackOptions,
+  type TrackStage,
+} from "./track";
+export { aboutCrook, crook, happened, percent } from "./words";

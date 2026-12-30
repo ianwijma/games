@@ -1,7 +1,7 @@
 "use client";
+import { PLACES, SHELVES } from "@games/tumble/cans";
 import { type ReactNode, useRef } from "react";
 import { isOpen, MOST_STARS, type Progress, total } from "./game";
-import { PLACES, SHELVES } from "./shelves";
 
 export const Stars = ({ many }: { many: number }) => (
   <span className="unc-stars" role="img" aria-label={`${many} of 3 stars`}>

@@ -1,6 +1,6 @@
 # Uncanny: the shelves
 
-Thirty of them, in `games/uncanny/src/shelves.ts`. Each says what stands where, and with how many turns you
+Thirty of them, in `packages/tumble/src/cans/shelves.ts`. Each says what stands where, and with how many turns you
 get three stars (`best`).
 
 **Every `best` is proven.** `proofs.ts` has throws that clear the shelf with that many or fewer, with the ball

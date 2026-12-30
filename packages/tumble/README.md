@@ -1,7 +1,7 @@
 # Tumble
 
 Loose things with flat sides that fall, bounce, tumble and stack: physics for every game that
-wants them. Two dice use it, and Uncanny for its tin cans. The casinos and arcades of Crime or Die too.
+wants them. Two dice use it, and Uncanny for its tin cans, on the site and in Crime or Die.
 
 The engine knows **no rules, no money and no table**. A game says what stands still, what is loose, and
 what they are made of. It hears what hit what, and how hard. A [whole dice table](#a-dice-table) has
@@ -103,6 +103,41 @@ world.push(can, [0, 9, 3.3], [0, 0, -15000]); // a shot at that place
 - **Give it a little `rolls`,** or it rolls on for ever.
 - **A tower stands until something hits it,** also a plank of 500 g on cans of 15 g.
 - **A ball may go 90 km/h.** It never goes through a can, and what just misses really misses.
+
+## A whole stall
+
+`@games/tumble/cans` is Uncanny without its rules: shelves, balls and guns, how it looks, sounds and moves.
+
+```ts
+import {
+  createAim,
+  createGallery,
+  fire,
+  KINDS,
+  layoutOf,
+  lookOf,
+  SHELVES,
+} from "@games/tumble/cans";
+
+const shelf = SHELVES[0]; // thirty of them, and each can be cleared with `best` balls
+const gallery = createGallery(canvas, engine, {
+  look: lookOf(shelf.place.id),
+  layout: layoutOf(shelf),
+  ready: () => ({ tool: "leather", many: turns.turns }), // what lies on the counter
+  stepped: (before) => {}, // after every step: gallery.stall.left says how many still stand
+});
+const aim = createAim(area, ring, {
+  middle: gallery.middle,
+  fire: (x, y) => fire(turns, KINDS.leather) && gallery.fire("leather", x, y),
+  live: () => true,
+});
+```
+
+- **It knows no turns, no stars and no money.** Whoever uses it says when somebody may throw, and what it means
+  that a shelf is empty: see `games/uncanny/src/play.ts` for stars, and `designer/cans/play.ts` in Crime or Die
+  for points.
+- **Another place is another `createGallery`,** on a canvas of its own. Another shelf in the same place is `open`.
+- **`pixels` in the look** makes big pixels of it, as in every game on `@games/stage`.
 
 ## Good to know
 

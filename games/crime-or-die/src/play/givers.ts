@@ -3,7 +3,7 @@
  * day, and always where it fits: the one with the cash van waits before a bank. Every device works out the same ones. No screen.
  */
 import type { Rgb } from "../drive/vehicles";
-import { type City, hash, hashText } from "../map/index";
+import { type City, diceOf, hash, hashText } from "../map/index";
 import { bankDoor, banksOf } from "../shops/bank";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { Unit } from "../shops/units";
@@ -124,7 +124,7 @@ export function giversOf(
   { day, home, jobs }: Today,
 ): Giver[] {
   const all = haunts(city, works);
-  const seed = hashText(city.code);
+  const seed = diceOf(city);
   const out: Giver[] = [];
   const plain = FOLK.find((k) => k.name === "walker") as Kind;
   for (const id of jobs) {

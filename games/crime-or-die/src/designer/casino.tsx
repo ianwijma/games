@@ -10,9 +10,10 @@ import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack/Blackjack";
 import { Bonk } from "./bonk/Bonk";
 import { Brakes } from "./brakes/Brakes";
-import { Cabinet } from "./cabinet";
+import { Cans } from "./cans/Cans";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Claw } from "./claw/Claw";
+import { Crooks } from "./crooks/Crooks";
 import { Dice } from "./dice/Dice";
 import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
@@ -39,8 +40,9 @@ function Game(props: CasinoProps) {
   if (table.game === "craps") return <Dice {...props} table={table} />;
   if (table.game === "claw") return <Claw {...props} table={table} />;
   if (table.game === "pusher") return <Pusher {...props} table={table} />;
-  if (table.game === "cabinet") return <Cabinet {...props} table={table} />;
+  if (table.game === "cans") return <Cans {...props} table={table} />;
   if (table.game === "brakes") return <Brakes {...props} table={table} />;
+  if (table.game === "race") return <Crooks {...props} table={table} />;
   if (table.game === "bonk") return <Bonk {...props} table={table} />;
   return <BetBoard {...props} table={table} />;
 }
