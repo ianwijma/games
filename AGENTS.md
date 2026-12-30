@@ -15,6 +15,8 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
   report. Never copy anything of a player into this repository: it is public.
 - `docs/testing.md`: how the tests run on CI and how they stay under 10 minutes.
   Read it before you add a machine there, or a test to Crime or Die.
+- `games/crime-or-die/AGENTS.md`: the folders, directions, words and traps of
+  Crime or Die. Read it before you change that game.
 - `docs/limitations.md`: asset budget, known limits, what is not built yet.
 - `docs/game-catalog.md`: the games the core is designed for. Add a row there
   before adding a core feature.
