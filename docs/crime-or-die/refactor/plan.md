@@ -303,13 +303,15 @@ Done when: No test file takes over 90 seconds. The same tests pass.
 
 #### C3 · Cities shared between test files
 
-- One `cityOf(settings)` for the about three maps most tests use. 184 test files build a city today.
-- A test that needs a city of its own still gets one.
-- Five named wins in the slowest files: `runtime`, `room`, `beaches`, `den` and `police`. What is tested stays the same.
+- Tried on 31 December, and it does not pay: sharing cities between test files went in as PR 265 and came out again as PR 284. On CI the tests took 16 to 17% longer, and the map tests twice as long.
+- Why: freezing a shared city makes the helpers that tests and the map maker share slower for the rest of a process, and about 1 GB of cities stays in memory. Without freezing nothing stops one test from writing in the city of the next.
+- A version without freezing gave 11% in total, but hardly anything on the slowest process, so a PR waits no shorter.
+- What is left: six files reuse a city within the file itself (`runtime`, `quota`, `workday`, `tools`, `beaches`, `presets`). Nothing is shared between files.
+- A gain for CI is measured the way CI runs: nine processes of about 30 files, old and new at the same moment.
 
-Owns: A new `src/testcities.ts`, and the first lines of test files
+Owns: The first lines of those six test files
 
-Done when: About a tenth less test work (estimate), and every test still passes.
+Done when: Those six files build fewer cities, measured on CI-like processes, and every test still passes.
 
 #### C1 · Even parts
 
