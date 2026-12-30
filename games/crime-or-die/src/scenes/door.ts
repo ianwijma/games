@@ -9,12 +9,15 @@ import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { Rides } from "../draw/rides";
-import { Finder } from "../map/index";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, Finder, hashText, SPOT, SPOT_STRIDE } from "../map/index";
+import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { Blocks } from "../play/blocks";
 import { Burglaries } from "../play/burglary";
 import { Callers } from "../play/callers";
 import { Casinos } from "../play/casinos";
 import { Combos } from "../play/combo";
+import { shopId } from "../play/company";
 import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
 import { Dealers } from "../play/dealers";
@@ -27,6 +30,7 @@ import { Hoses } from "../play/hoses";
 import { Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
+import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
 import { Races } from "../play/races";
 import { Sailing } from "../play/sailing";
@@ -47,24 +51,27 @@ import { World } from "../play/world";
 import { Aims } from "../room/aims";
 import { LiveCity, Visitor } from "../room/city";
 import { Mirror, MirrorFlow } from "../room/mirror";
-import { Page } from "../room/testroom";
+import { Page, type TestRoom } from "../room/testroom";
 import { Carts } from "../shops/carts";
 import { Inside } from "../shops/inside";
+import type { Unit } from "../shops/units";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
 import { Fences } from "../traffic/fences";
 import { Ferries, FerryLine } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
+import { CREW, FOLK, lookOf } from "../traffic/folk";
 import { Freight } from "../traffic/freight";
 import { Hollows } from "../traffic/hollows";
 import { Junctions } from "../traffic/junctions";
 import { Line } from "../traffic/line";
 import { Overpasses } from "../traffic/overpasses";
-import { People } from "../traffic/people";
+import { People, type Walker } from "../traffic/people";
 import { Piers } from "../traffic/piers";
 import { Roads } from "../traffic/roads";
 import { Rounds } from "../traffic/rounds";
+import { aheadOf } from "../traffic/ways";
 import { Works } from "../traffic/works";
 import { digest, type Shape } from "./snap";
 
@@ -388,7 +395,85 @@ export { fromShore, testShore } from "../play/testshore";
 
 // --- Crime and police (`law/`) ---
 
-export { Patrol } from "../play/patrol";
+export { isSoldier, SQUAD } from "../play/army";
+export { Patrol };
+
+/** There is police in this world. The town and every page have to know it. */
+export function policed({ live, pages }: TestRoom) {
+  live.police = "normal";
+  // The town asks for it in its next step, and a scene wants somebody right now.
+  live.town.police.strength = "normal";
+  for (const { mirror } of pages) mirror.strength = "normal";
+}
+/** No buses either. One that drives into the middle of it decides everything. */
+export function withoutBuses({ flow }: Town) {
+  Object.assign(flow, { services: [], bodies: flow.bodies.filter((b) => !b.service) });
+}
+/** The police want somebody this much, and know where they are. */
+export const accuse = ({ police }: Town, who: Visitor, heat: number) => police.accuse(who, heat);
+/** What the police know about somebody. */
+export const fileOn = ({ police }: Town, who: Visitor) => police.fileOf(who);
+/** Every car of the police and the army, with who came in it. */
+export const squadsIn = ({ police }: Town): readonly Patrol[] => police.units;
+/** A car of theirs with its crew in it, that stands there and has nothing to do yet. */
+export function squad(
+  town: Town,
+  name: string,
+  crew: readonly (keyof typeof CREW)[],
+  [x, y, dir]: readonly [x: number, y: number, dir: number],
+): Patrol {
+  const car = town.free(vehicleOf(name), [240, 240, 240], 0.4, x, y, dir);
+  car.aboard = crew.map((kind, k) => lookOf(CREW[kind], k + 1));
+  const unit = new Patrol(town.police);
+  unit.adopt(car);
+  town.police.units.push(unit);
+  return unit;
+}
+/** The helicopter over the town, or null. */
+export const flyingOver = ({ flying }: Town) => flying;
+/** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
+export const burning = ({ shells, spread }: Town) => ({
+  ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
+});
+/** The floor of a shop burns there, and somebody called the fire brigade already. That takes a minute otherwise. */
+export function setsAlight({ spread }: Town,unit: Unit, x: number, y: number) {
+  spread.catches(x, y, 0, shopId(hashText(unit.key)), 9, null);
+  for (const b of spread.blazes) b.calls = 0;
+}
+/** The firefighters, also those who are in the building with their hose. */
+export const firefightersIn = ({ flow }: Town) =>
+  flow.people.walkers.filter((w) => w.kind.name === "firefighter");
+/** What flies now and did not come down yet. */
+export const inTheAir = ({ shells }: Town) => shells.all;
+/** The bodies that a page works out. */
+export const dollsOn = ({ town }: World) => town.dolls;
+/** Everything that is broken or gone, by its name. */
+export const goneIn = ({ stands }: Town): ReadonlySet<string> => stands.taken;
+/** Somebody gets this weapon with a box of bullets, has nothing else, and holds it. */
+export function arm({ fight }: World, id: (typeof ARMS)[number]["id"]) {
+  fight.wear(ARMS.map((a) => (a.gun ? (a.id === id ? a.gun.box : NONE) : 0)));
+  fight.take(numberOfArm(id));
+}
+/** The spikes on the road, and the bridges that are closed. */
+export const spikesIn = ({ strips, closed }: Town) => ({ strips, closed });
+/** The middle of the road so many metres further on, for who drives straight on. Null: it ends before that. */
+export const roadAhead = ({ flow }: Town, from: { x: number; y: number; dir: number }, far: number) =>
+  aheadOf(flow, from, far);
+/** Right before every big bin on the ground, on the open side of its lid. */
+export const binsOf = ({ islands }: City): readonly { x: number; y: number }[] =>
+  islands.flatMap(({ spots, spotKind }) =>
+    Array.from(spotKind).flatMap((kind, s) => {
+      const [x = 0, y = 0, dx = 0, dy = 0, h = 0] = spots.subarray(s * SPOT_STRIDE);
+      return kind === SPOT.dumpster && h < 0.5 ? [{ x: x + dy * 1.3, y: y - dx * 1.3 }] : [];
+    }),
+  );
+/** Somebody who only stands there. */
+export function bystander({ flow }: Town, x: number, y: number, kind = "walker"): Walker {
+  const look = FOLK.find((k) => k.name === kind);
+  const w = look && flow.people.join(x, y, lookOf(look, 7919));
+  if (!w) throw new Error("No room for anybody there");
+  return Object.assign(w, { state: "stand" as const, left: 60, x, y });
+}
 
 // --- Indoors and money (`indoors/`) ---
 

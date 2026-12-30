@@ -1,0 +1,50 @@
+/**
+ * Two in a bin. Nobody saw the guest climb in, so the police walk past and give up. Then they see the owner do the same, and pull
+ * them out.
+ */
+import type { Scene } from "../kit";
+import { QUIET } from "./street";
+
+const IN = "Hide in the bin";
+
+export const BIN: Scene = {
+  name: "law/bin",
+  players: 2,
+  world: QUIET,
+  from: (city, { binsOf }) => binsOf(city)[0] as { x: number; y: number },
+  play(on, { accuse, binsOf, fileOn, policed, squad }) {
+    policed(on.room);
+    // The first one that somebody can get at.
+    const free = binsOf(on.city).find((b) => {
+      on.put(1, b.x, b.y);
+      on.run(0.1);
+      return on.me(1).hideout.here() !== null;
+    });
+    on.sure("a bin with room before it", free !== undefined);
+    const { x, y } = on.me(1).hero;
+    on.put(0, x, y);
+    on.run(0.4);
+    accuse(on.town, on.guest(1), 1);
+    on.run(0.3);
+    on.does(1, IN);
+    on.run(1.7);
+    const file = fileOn(on.town, on.guest(1));
+    on.sure("nobody knows where they are", file.bin === "hides" && file.circle !== null);
+    // They search for twenty seconds. The first sixteen are all the same.
+    file.hidden += 16;
+    const unit = squad(on.town, "patrol", ["officer", "officer"], [x + 7, y, 0]);
+    unit.leaveCar();
+    unit.chase(file);
+    on.until("they gave up", 5, () => on.me(1).heat === 0);
+    on.does(1, "Climb out of the bin");
+    on.put(1, x + 40, y);
+
+    accuse(on.town, on.guest(0), 1);
+    unit.chase(fileOn(on.town, on.guest(0)));
+    on.run(0.2);
+    on.does(0, IN);
+    on.until("they saw that", 1, () => fileOn(on.town, on.guest(0)).bin === "found");
+    on.until("pulled out of it", 9, () => !on.me(0).binned);
+    on.run(0.5);
+  },
+};
