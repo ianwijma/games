@@ -101,6 +101,22 @@ describe("a car in the water", () => {
     expect(town.effects.some((e) => e.kind === "blast")).toBe(false);
   });
 
+  test("on the hook of a crane is out of the water, and goes in again when that lets go", () => {
+    const { town, rolls, until, run } = start();
+    const car = rolls("merrow", 14);
+    until(4, () => fellIn(car));
+    run(2);
+    const held = vi.spyOn(town, "isHeld").mockImplementation((c) => c === car);
+    run(0.1);
+    expect(car.sunk).toBeUndefined();
+    // It stays lost, but nobody would think that it burned.
+    expect(car).toMatchObject({ damage: 100, whole: true });
+    held.mockRestore();
+    run(0.2);
+    expect(car.sunk).toBeLessThan(0.05);
+    expect(car.whole).toBe(true);
+  });
+
   test("falls first when it comes from high up", () => {
     const { town, shore, run, until } = start();
     const { x, y } = fromShore(shore, -20);

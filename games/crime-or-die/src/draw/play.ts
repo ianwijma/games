@@ -274,7 +274,7 @@ function vehicle(
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
   const dress = {
     // A ship is too big to be black all at once.
-    colour: c.damage >= 100 && !isShip(c) ? ([44, 38, 40] as const) : c.colour,
+    colour: c.damage >= 100 && !isShip(c) && !c.whole ? ([44, 38, 40] as const) : c.colour,
     dice: c.dice,
     braking: mine && c.braking,
     dim: c.dim === true,
@@ -305,7 +305,8 @@ function vehicle(
   if (law) drawSiren(life, c, clock);
   if (c.flat && !floats) drawRims(s, c, clock);
   if (c.burst) drawNitro(life, s.at(c.x, c.y, dx, dy, h), c, clock);
-  if (c.damage < 60 || isShip(c)) return;
+  // Nothing smokes that somebody lifted out of the water.
+  if (c.damage < 60 || isShip(c) || c.whole) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;
   const front = c.long * 0.32;

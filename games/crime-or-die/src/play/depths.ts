@@ -19,8 +19,8 @@ const { cos, exp, hypot, max, sin } = Math;
 
 /** How fast the water takes the speed out of it, and metres per second that it slides off the edge it hangs on. */
 const [DRAG, SLIPS] = [1.5, 2.2];
-/** Higher than this it is still in the air, in metres. */
-const DRY = 0.3;
+/** Higher than this it is still in the air, in metres, and faster down than this in metres per second. */
+const [DRY, FALLS] = [0.3, -2];
 /** Seconds before the first one of those in it climbs out. */
 const CLIMBS = 1.2;
 /** From this speed on a lorry lets go of its trailer: it stays on the shore, or goes down by itself. */
@@ -60,10 +60,12 @@ export class Depths {
   constructor(private readonly town: Town) {}
 
   /** There is water right below it, and it is not in the air above that. */
-  private isOver({ x, y, h }: { x: number; y: number; h: number }): boolean {
+  private isOver({ x, y, h, vh = 0 }: { x: number; y: number; h: number; vh?: number }): boolean {
     const { ground } = this.town;
-    // First by the metre: that is known already, and this is asked for every car in every step.
-    if (h > DRY || !ground.wet(x, y)) return false;
+    // What comes down lands first: at the edge of a quay it can still fall on somebody.
+    if (h > DRY || vh < FALLS) return false;
+    // By the metre: that is known already, and this is asked for every car in every step.
+    if (!ground.wet(x, y)) return false;
     return ground.at(x, y, h < -APART, h).water;
   }
 
@@ -75,9 +77,13 @@ export class Depths {
     const unit = police.unitOf(car);
     if (unit instanceof Patrol) unit.car = null;
     for (const f of fires) if (f.car === car) f.left = 0;
-    this.begins(car, car.damage < 100);
+    this.begins(car, car.damage < 100 || car.whole === true);
     car.next = CLIMBS;
     return true;
+  }
+  /** It hangs on a hook. A container is as good as new then, and a car stays a wreck, but in its own colour. */
+  lifts(car: Loose) {
+    if (fellIn(car)) delete car.sunk;
   }
   /** `whole`: it did not explode before, so it keeps its colour. */
   private begins(car: Loose, whole: boolean, sunk = 0) {
@@ -131,8 +137,12 @@ export class Depths {
 
   /** One step for everything that goes down there. */
   follows() {
-    const { loose, trailers } = this.town;
-    for (const c of loose) if (isSinking(c) || fellIn(c)) sinks(c);
+    const { town } = this;
+    const { loose, trailers } = town;
+    for (const c of loose) {
+      if (fellIn(c) && town.isHeld(c)) this.lifts(c);
+      else if (isSinking(c) || fellIn(c)) sinks(c);
+    }
     for (const t of trailers) this.lowers(t);
   }
   /**
@@ -140,7 +150,9 @@ export class Depths {
    * Null: it was not here yet, so nobody knows how long it floats there. Then `late` is how far down it is.
    */
   hears(car: Loose, at: { x: number; y: number; h: number }, was: number | null, late: number) {
-    if (!car.doused || fellIn(car) || isBoat(car) || bobs(car) || !this.isOver(at)) return;
-    this.begins(car, was === null || was < 100, was === null ? late : 0);
+    if (!car.doused || fellIn(car) || isBoat(car) || bobs(car)) return;
+    if (this.town.isHeld(car) || !this.isOver(at)) return;
+    const whole = was === null || was < 100 || car.whole === true;
+    this.begins(car, whole, was === null ? late : 0);
   }
 }

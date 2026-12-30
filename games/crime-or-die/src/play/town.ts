@@ -1701,9 +1701,11 @@ export class Town {
     this.jobs.step();
     this.races.step();
     for (const c of [...this.loose]) {
-      // On a hook it hangs straight.
-      if (this.isHeld(c)) c.heft = null;
-      else if (this.depths.step(c)) continue;
+      // On a hook it hangs straight, and out of the water.
+      if (this.isHeld(c)) {
+        c.heft = null;
+        this.depths.lifts(c);
+      } else if (this.depths.step(c)) continue;
       else if (this.police.has(c)) this.manned(c, this.police.unitOf(c)?.wish ?? HANDS_OFF);
       else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
       else if (this.jobs.has(c)) this.manned(c, this.jobs.wishOf(c));
