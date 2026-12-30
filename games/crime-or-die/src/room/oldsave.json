@@ -1,5 +1,5 @@
 {
-  "about": "Written by hand by an agent on 31 December 2026, for savepins.test.ts. Nobody ever played these games. `whole` has everything that a save could have on that day, and `first` is what the first saves of the previews had. People have saves like these, so both have to open for ever: do not change them.",
+  "about": "Written by hand by an agent on 31 December 2026, for oldsave.test.ts. Nobody ever played these games. `whole` has everything that a save could have on that day, and `first` is what the first saves of the previews had. People have saves like these, so both have to open for ever: do not change them.",
   "whole": {
     "head": {
       "map": "?generator=12&seed=pin-2026&island-count=2",
