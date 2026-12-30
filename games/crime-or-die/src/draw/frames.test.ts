@@ -24,8 +24,7 @@ const ALL = { ...VIEWS, ...WORLDS };
 const made = new Map<string, Picture>();
 let studio: Studio | null = null;
 beforeAll(() => {
-  // Trams, elevated trains and metro on every island. A city of its own: in a shared one it would depend on the tests before
-  // this one which boats, trains and workers are there already.
+  // Trams, elevated trains and metro on every island.
   const city = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
   studio = new Studio(city);
   for (const [name, make] of Object.entries(ALL)) made.set(name, make(studio, city));

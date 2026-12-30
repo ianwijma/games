@@ -65,7 +65,6 @@ beforeAll(() => {
     },
   );
   localStorage.clear();
-  // A city of its own: in a shared one it would depend on the tests before this one what is there already.
   studio = new Studio(makeCity({ ...defaults(), ...PLAIN }));
   // The minimap stays empty: drawing it takes longer than all the rest.
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
