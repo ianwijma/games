@@ -15,7 +15,7 @@ less.
 | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
 | `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
 | `crime-or-die.yml`          | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
-| `crime-or-die-pictures.yml` | 1        | Pictures of the pull request and of its base. When it cannot change what that game looks like, it stops after a few seconds    | Never                           |
+| `crime-or-die-pictures.yml` | 2        | One of a few seconds always, to decide. The other one when it can change what that game looks like                             | Never                           |
 | `engines.yml`               | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
@@ -77,9 +77,12 @@ The lock does not draw. The job `the same pictures as its base` in `crime-or-die
 and of its base, takes 91 pictures of each and compares them pixel by pixel. What is in them, what is forgiven and what to do when it is
 red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/README.md).
 
-- Red on a branch with `refactor` in its name, and a report on any other, as the lock.
-- **About 5 and a half minutes,** and 7 when something differs, because it looks twice. Nearly all of that is the processor: every
-  picture more costs time.
+- On a branch with `refactor` in its name it runs for any file in `src` or `cli` of the game, and a difference is red. On any other
+  branch it runs only for what draws, the screen and CSS, and a difference is a report.
+- **Skipped is not the same.** When there are no pictures GitHub shows the job as skipped, and a line says that nothing that draws
+  changed.
+- **4 to 7 minutes,** depending on the machine, and about 2 more when something differs, because it looks twice. Nearly all of that is
+  the processor: every picture more costs time.
 
 ### When you write a test there
 

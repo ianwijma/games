@@ -38,7 +38,39 @@ export function compareRules(was, is) {
 const FORGIVEN = { pixels: 40, steps: 1 };
 export const isRounding = ({ count, steps }) => count <= FORGIVEN.pixels && steps <= FORGIVEN.steps;
 
-/** Runs in a page: two pictures in, how they differ out. */
+/**
+ * How two pictures differ: how many pixels, by how many steps at most, and the box round them. Each picture has its `width`, its `height`
+ * and in `data` four numbers for every pixel, row by row. Where only one of them has a pixel, that is as far apart as can be. `map` has
+ * a new picture: in red what differs, and the rest in a very light grey, so you see where you are.
+ *
+ * It goes over to a page as text, so it uses nothing from outside.
+ */
+export function pixelsApart(was, is) {
+  const [wide, high] = [Math.max(was.width, is.width), Math.max(was.height, is.height)];
+  const map = new Uint8ClampedArray(wide * high * 4);
+  let [count, steps] = [0, 0];
+  const box = [wide, high, 0, 0];
+  for (let y = 0; y < high; y++) {
+    for (let x = 0; x < wide; x++) {
+      const [inWas, inIs] = [was, is].map((p) => x < p.width && y < p.height);
+      const [i, j] = [(y * was.width + x) * 4, (y * is.width + x) * 4];
+      let far = inWas === inIs ? 0 : 255;
+      for (let k = 0; inWas && inIs && k < 4; k++) {
+        far = Math.max(far, Math.abs(was.data[i + k] - is.data[j + k]));
+      }
+      const grey = inWas ? 225 + (was.data[i] + was.data[i + 1] + was.data[i + 2]) / 26 : 255;
+      map.set(far > 0 ? [230, 0, 60, 255] : [grey, grey, grey, 255], (y * wide + x) * 4);
+      if (far === 0) continue;
+      count++;
+      steps = Math.max(steps, far);
+      [box[0], box[1]] = [Math.min(box[0], x), Math.min(box[1], y)];
+      [box[2], box[3]] = [Math.max(box[2], x), Math.max(box[3], y)];
+    }
+  }
+  return { count, steps, of: wide * high, box, wide, high, map };
+}
+
+/** Runs in a page: two pictures in, how they differ out, with an image of it. */
 async function look([base, head]) {
   const open = async (data) => {
     const image = new Image();
@@ -47,35 +79,17 @@ async function look([base, head]) {
     return image;
   };
   const both = await Promise.all([open(base), open(head)]);
-  const [wide, high] = ["width", "height"].map((side) => Math.max(...both.map((i) => i[side])));
   const canvasOf = (w, h) => {
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = [w, h];
     return canvas.getContext("2d", { willReadFrequently: true });
   };
-  const [was, is] = both.map((image) => {
-    const c = canvasOf(wide, high);
+  const pixels = both.map((image) => {
+    const c = canvasOf(image.width, image.height);
     c.drawImage(image, 0, 0);
-    return c.getImageData(0, 0, wide, high).data;
+    return c.getImageData(0, 0, image.width, image.height);
   });
-  const out = new ImageData(wide, high);
-  let [count, steps] = [0, 0];
-  const box = [wide, high, 0, 0];
-  for (let i = 0; i < was.length; i += 4) {
-    const far = Math.max(...[0, 1, 2, 3].map((k) => Math.abs(was[i + k] - is[i + k])));
-    const differs = far > 0;
-    steps = Math.max(steps, far);
-    // What is the same is there in grey, very light, so you see where you are.
-    const grey = 225 + (was[i] + was[i + 1] + was[i + 2]) / 26;
-    out.data.set(differs ? [230, 0, 60, 255] : [grey, grey, grey, 255], i);
-    if (!differs) continue;
-    count++;
-    const [x, y] = [(i / 4) % wide, Math.floor(i / 4 / wide)];
-    box[0] = Math.min(box[0], x);
-    box[1] = Math.min(box[1], y);
-    box[2] = Math.max(box[2], x);
-    box[3] = Math.max(box[3], y);
-  }
+  const { map, wide, high, ...found } = globalThis.pixelsApart(...pixels);
   const [gap, top] = [16, 44];
   const c = canvasOf(wide * 3 + gap * 4, high + top + gap);
   c.fillStyle = "#fff";
@@ -88,9 +102,8 @@ async function look([base, head]) {
   both.forEach((image, k) => {
     c.drawImage(image, gap + k * (wide + gap), top);
   });
-  c.putImageData(out, gap + 2 * (wide + gap), top);
-  const image = c.canvas.toDataURL("image/png").split(",")[1];
-  return { count, steps, of: wide * high, box, image };
+  c.putImageData(new ImageData(map, wide, high), gap + 2 * (wide + gap), top);
+  return { ...found, image: c.canvas.toDataURL("image/png").split(",")[1] };
 }
 
 /**
@@ -115,7 +128,10 @@ export async function compareAll({ base, head, out }) {
       continue;
     }
     browser ??= await chromium.launch({ args: BROWSER });
-    page ??= await browser.newPage();
+    if (!page) {
+      page = await browser.newPage();
+      await page.evaluate(`globalThis.pixelsApart = ${pixelsApart}`);
+    }
     const { image, ...found } = await page.evaluate(
       look,
       [was, is].map((b) => b.toString("base64")),

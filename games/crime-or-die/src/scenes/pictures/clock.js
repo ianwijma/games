@@ -342,10 +342,13 @@
       const was = news;
       await Promise.all([...workers].map((w) => w.catchUp()));
       await turns(3);
-      if (open.size === 0 && news === was) return;
-      if (open.size > 0) await new Promise((done) => real.setTimeout(done, 2));
+      const all = [...open.values()];
+      // The browser asks for a font by itself, once a letter needs it.
+      if (document.fonts.status === "loading") all.push("a font");
+      if (all.length === 0 && news === was) return;
+      if (all.length > 0) await new Promise((done) => real.setTimeout(done, 2));
       if (real.Date.now() - begun > LONGEST) {
-        throw new Error(`This did not end: ${[...open.values()].join(", ") || "messages"}`);
+        throw new Error(`This did not end: ${all.join(", ") || "messages"}`);
       }
     }
   }

@@ -118,6 +118,10 @@ const note = (kind, title, text) => {
   if (GITHUB_ACTIONS) console.log(`::${kind} title=${title}::${clean(text)}`);
 };
 
+/** Which pictures are the same but for a few pixels, and how many. */
+const tellStrays = (strays) =>
+  `Forgiven, pixels that are one step of a colour off: ${strays.map((v) => `${v.name} (${v.strays})`).join(", ")}`;
+
 /** `lines`: what the reader sees, in this order. `aside`: what did not stop anything, but somebody has to look at it. */
 export function report({ same, count, wrong, loose, strays, rules }, strict) {
   const bad = wrong.length > 0;
@@ -128,10 +132,7 @@ export function report({ same, count, wrong, loose, strays, rules }, strict) {
         ? `Not the same as the base. ${same} of ${count} pictures are`
         : `The same as the base: ${same} of ${count} pictures`;
   const lines = [title, ...wrong.map(tell)];
-  if (strays.length > 0) {
-    const all = strays.map((v) => `${v.name} (${v.strays})`).join(", ");
-    lines.push(`Forgiven, pixels that are one step of a colour off: ${all}`);
-  }
+  if (strays.length > 0) lines.push(tellStrays(strays));
   const aside = [];
   if (rules.length > 0) {
     const [{ name, found }] = rules;
@@ -178,6 +179,8 @@ async function main() {
     note(values.strict ? "error" : "warning", "Not the same as the base", tell(v));
   }
   for (const text of aside) note("warning", "Look at this", text);
+  // On the pull request itself, and not only in the log: somebody has to notice when there are more and more of them.
+  if (result.strays.length > 0) note("notice", "Forgiven pixels", tellStrays(result.strays));
   if (GITHUB_STEP_SUMMARY) {
     const [title, ...rest] = [...lines, ...aside];
     appendFileSync(

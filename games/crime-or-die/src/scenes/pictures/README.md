@@ -39,21 +39,23 @@ picture is made twice, so each one more costs time.
   the base. For CSS that only moved to other files this should not be there.
 - **A trip that went wrong** did not find a button or a place, and is red. `stopped-here.png` shows where it stood.
 
-| Branch                      | When something differs     |
-| --------------------------- | -------------------------- |
-| With `refactor` in its name | Red                        |
-| Any other                   | A report. It stops nothing |
+| Branch                      | When the pictures are taken                                                                       | When something differs     |
+| --------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
+| With `refactor` in its name | For any file in `src` or `cli` of this game: what is drawn follows from the rules and the map too | Red                        |
+| Any other                   | For what draws, the screen and CSS, not for the rules and the map: those are meant to change      | A report. It stops nothing |
 
-It only runs for a pull request that can change a picture. The rules for that are at the top of the workflow, and
-`pictures.test.mjs` checks them. A folder that nobody knows yet counts, so a new one is safe.
+- What is shared, such as `packages/` and `apps/web`, counts on both. So does a folder that nobody knows yet.
+- **"Skipped" is not "the same".** When nothing that draws changed, no pictures are taken. Then the job is grey, and a line on the pull
+  request says so.
+- The rules for this are at the top of the workflow, and `pictures.test.mjs` plays them.
 
 ## What is forgiven
 
-|                                                  | Pixels in one picture | Steps of a colour, of 255 |
-| ------------------------------------------------ | --------------------- | ------------------------- |
-| **Forgiven,** and named in the report every time | At most 40            | At most 1                 |
-| The most between two builds of the same commit   | 14                    | 1                         |
-| The smallest real change so far                  | 2,058                 | 48                        |
+|                                                | Pixels in one picture | Steps of a colour, of 255 |
+| ---------------------------------------------- | --------------------- | ------------------------- |
+| **Forgiven,** and named on the pull request    | At most 40            | At most 1                 |
+| The most between two builds of the same commit | 14                    | 1                         |
+| The smallest real change so far                | 2,058                 | 48                        |
 
 A picture has over a million pixels. Now and then the browser rounds a few of them the other way where a see-through card lies over the
 city, also with the very same build. **The cause was not found.** It is somewhere in how Chromium puts the page together, and these were
@@ -78,7 +80,7 @@ tried:
 | What moves                            | How it stops                                                                                                |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Time, timers and frames               | `clock.js` has its own. A trip says how many seconds pass                                                   |
-| Workers, files, saves, packing        | After every frame it waits until all of them are done, and no time passes meanwhile                         |
+| Workers, files, fonts, saves, packing | After every frame it waits until all of them are done, and no time passes meanwhile                         |
 | Dice, such as a new seed              | Always the same numbers                                                                                     |
 | The network                           | The real relay (`packages/relay-core`), but in the page: on the same clock, and it answers at once          |
 | What moves by CSS                     | Paused in the task that starts it, and put where it belongs at every frame                                  |
@@ -112,10 +114,33 @@ node games/crime-or-die/src/scenes/pictures/pictures.mjs --out /tmp/pictures --b
 4. **Look at it.** A picture of the wrong thing is just as steady: once the city was white above every table, on both sides, and all was
    "the same". The same goes for every change of the flags in `shoot.mjs`.
 
-- `{ over: true }` is for a picture about the phone or a panel: the city below it is not painted again, which saves half a second.
-- `INSIDE` in `trips.mjs` is the only part that looks into the game: `window.cityView.play` with its `hero`, `inside` and `gameHere`.
-  When one of these moves, let `INSIDE` find it in both places first, in a pull request of its own. The trips of a pull request also
-  play on its base.
+`{ over: true }` is for a picture about the phone or a panel: the city below it is not painted again, which saves half a second.
+
+## When you rename something that a trip uses
+
+**The trips of a pull request also play on its base.** So a trip that only knows the new name stops on the base, and one that only
+knows the old name stops on the pull request. On a branch with `refactor` in its name such a rename can never be green in one pull
+request.
+
+What the trips hold on to:
+
+| What                                                                         | Where                   |
+| ---------------------------------------------------------------------------- | ----------------------- |
+| Names of classes, such as `.cod-play-act` and `.cod-phone-bar`               | `trips.mjs`             |
+| What it says on a button or a label: "Create a room", "Made from", "Play: "  | `trips.mjs`             |
+| The cheats on the phone, and names of places, such as "The Embezzagio"       | `trips.mjs`             |
+| `window.cityView.play` with its `hero`, `inside` and `gameHere`              | `INSIDE` in `trips.mjs` |
+| The city is `.cod-map > canvas`                                              | `clock.js`              |
+| `Hub` of `packages/relay-core`, with `connect`, `receive` and `disconnected` | `socket.js`             |
+
+What to do:
+
+1. **First a pull request that only lets the trip find both,** the old and the new. For a class that is one line:
+   `eye.tap(".cod-play-act, .cod-do")`. Nothing is renamed yet, so it is green.
+2. After the merge, the pull request with the rename. Both sides find their own.
+3. Take the old name out of the trip some day.
+
+When it cannot wait, a trip that stops on the base is red for that reason only. Then somebody has to look at the pictures by hand.
 
 ## What it does not see
 
