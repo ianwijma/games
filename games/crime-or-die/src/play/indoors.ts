@@ -242,6 +242,8 @@ export abstract class Indoors {
    * Null: there is none here, or they are in a shop themselves.
    */
   hole: Inside | null = null;
+  /** Shops that somebody drove into, and where everybody heard that already. */
+  private readonly broken = new WeakSet<Inside>();
   /** Looks for it, and lets everybody in there live on. */
   protected peep() {
     const { hero, inside, town, hole } = this;
@@ -262,10 +264,15 @@ export abstract class Indoors {
     }
     const shop = inside ?? this.hole;
     // Whatever breaks in there, who stands beside it notices. Nobody calls the police for that.
-    const [first] = shop?.news() ?? [];
-    if (first) {
+    const news = shop?.news() ?? [];
+    // Unless it is the wall or the front: then somebody drives in, and the whole shop hears that.
+    const [first] = news;
+    if (shop && first) {
+      const fresh = shop.open && !this.broken.has(shop);
+      const crash = fresh || news.some((p) => p.outer && p.wall && !p.pane);
+      if (fresh) this.broken.add(shop);
       const at = { a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 };
-      shop?.panic(at, "blow", null, "runs");
+      shop.panic(at, crash ? "shot" : "blow", null, crash ? "calls" : "runs");
     }
     this.makesRoom();
   }
