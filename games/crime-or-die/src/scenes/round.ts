@@ -17,6 +17,8 @@ export class Round {
   head: Head;
   private scratch: Scratch;
   private ticks = 0;
+  /** The last thing that the room still has of whoever lost their connection. */
+  private readonly held = new Map<string, Controls | null>();
   private readonly random;
   readonly seats: readonly string[];
 
@@ -86,8 +88,11 @@ export class Round {
     // Whoever has a connection can still have nothing to say yet, such as right after a load. Then they are there all the same.
     const all = inputs.map(({ id: player, controls: said }, seat) => {
       const connected = !away.has(player);
-      // What was still on its way when the connection broke does not count.
-      const fresh = connected && said !== null;
+      // What was still on its way when the connection broke does not count. Not after it is back either: then they begin again, as
+      // in the real session, so it takes until something newer comes in.
+      if (!connected) this.held.set(player, said);
+      else if (this.held.get(player) !== said) this.held.delete(player);
+      const fresh = connected && said !== null && !this.held.has(player);
       const controls = fresh ? said : game.neutralControls;
       return { player, seat, controls, fresh, connected, shots: [] };
     });

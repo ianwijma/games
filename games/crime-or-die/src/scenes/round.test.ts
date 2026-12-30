@@ -58,6 +58,16 @@ test("after a load a guest who did not say anything yet is there, and their yes 
     });
     expect(round.run.yes).toEqual([]);
   });
+  // Back again: they are there, but what they said before the break is old. That one came in after they were gone.
+  heard.length = 0;
+  on.run(ONE_TICK);
+  const back = heard[0]?.find((i) => i.player === "p1");
+  expect(back).toMatchObject({ connected: true, fresh: false });
+  expect(back?.controls).toBe(door.game.neutralControls);
+  on.run(0.3);
+  expect(heard.at(-1)?.find((i) => i.player === "p1")).toMatchObject({
+    ...{ connected: true, fresh: true },
+  });
 });
 
 test("in a city without a safehouse a day begins on the street, and so does the next one", () => {
