@@ -317,6 +317,37 @@ const SMALL_PIECES: Record<SmallName, Piece[]> = {
   ],
 };
 
+/** What belongs to everybody, or to nobody: see `richplaces.ts`. */
+const PUBLIC: readonly Pick<House, "name" | "wide" | "deep" | "pieces">[] = [
+  {
+    // One wing for golf and one to eat in, with the hall and a clock between them, and a glass wall that looks over the course.
+    name: "country-club",
+    wide: 60,
+    deep: 34,
+    pieces: [
+      [20, 40, 3, 25, 9, along(4)],
+      [0, 22, 6, 22, 5.4, along(3.4)],
+      [38, 60, 6, 22, 5.4, along(3.4)],
+      [26, 34, 0, 4, 5, away(1.8, { low: 4.4 })],
+      [27, 33, 11, 17, 17, along(3)],
+      [21, 39, 25, 28, 7, glass],
+      [0, 60, 25, 27.4, 3.6, { low: 3.2, skin: 1 }],
+      pillar(26.3, 0.3, 4.4),
+      pillar(33.1, 0.3, 4.4),
+    ],
+  },
+  {
+    name: "palm-house",
+    wide: 50,
+    deep: 20,
+    pieces: [
+      [0, 50, 3, 17, 5.4, along(4.6, glass)],
+      [17, 33, 0, 20, 9, away(5, glass)],
+      [22, 28, 7, 13, 16, along(2, glass)],
+    ],
+  },
+];
+
 /** Metres that a building stands up without its roof: what its highest part needs. */
 const tallest = (pieces: readonly Piece[]): number => Math.max(...pieces.map((p) => p[4]));
 const partOf =
@@ -334,6 +365,7 @@ const all: readonly Drawn[] = [
     const [wide, deep] = SMALL[name];
     return { name, wide, deep, pieces: SMALL_PIECES[name] };
   }),
+  ...PUBLIC,
 ];
 const heights = new Map(all.map(({ name, pieces }) => [name, tallest(pieces)]));
 /** How high a building of this name has to be put up, or its parts lose their top. */

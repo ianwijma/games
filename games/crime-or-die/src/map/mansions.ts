@@ -131,7 +131,7 @@ export function layMansion(
       const names = ["statue", "planter", "tree", "fountain"] as const;
       y.put(house.formal ? "fountain" : pick(rng, names), door, yard);
       for (const s of [-1, 1]) {
-        if (rng.next() < 0.45) y.put("car", door + s * (r - 1.6), yard + 1, 1);
+        if (rng.next() < 0.45) y.put("dearcar", door + s * (r - 1.6), yard + 1, 1);
       }
       y.keep(door, yard, r + 1.5);
     }
@@ -140,13 +140,13 @@ export function layMansion(
       const [a, b] = spot(house.garage);
       drive([door, yard], [a, yard], [a, b + 0.5]);
       y.ground([a - 6 * k, a + 6 * k, b - 7, b + 0.4], PATH.paved);
-      if (rng.next() < 0.7) y.put("car", a + 2, b - 3, 1);
+      if (rng.next() < 0.7) y.put("dearcar", a + 2, b - 3, 1);
       y.keep(a, b - 4, 6);
     }
     if (court) {
       const [a, b] = spot([(court[0] + court[1]) / 2, (court[2] + court[3]) / 2]);
       if (house.name === "little-palace") y.put("fountain", a, b);
-      else if (rng.next() < 0.7) y.put("car", a + 5, b + 2, 1);
+      else if (rng.next() < 0.7) y.put("dearcar", a + 5, b + 2, 1);
     }
     // Two rows of trees along the drive of an old family, and a lodge for who opens the gate.
     if (house.formal) {

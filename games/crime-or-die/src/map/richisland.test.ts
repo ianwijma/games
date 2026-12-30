@@ -6,7 +6,7 @@ import { makeCity } from "./generate";
 import { HOUSES } from "./mansiondesigns";
 import { areaIn, holds, polyAt } from "./poly";
 import { defaults, ULTRA } from "./settings";
-import { BUILDING, BUILDING_STRIDE, type City, type Island } from "./types";
+import { BUILDING, BUILDING_STRIDE, type City, type Island, PARK, PATH, SPOT } from "./types";
 
 vi.setConfig({ testTimeout: 90_000 });
 
@@ -78,6 +78,24 @@ describe.each(["b", "dusk-4821", "g", "z", "7", "e"])("the rich island of city %
       all.some((o) => o !== m && o.name === m.name && Math.hypot(o.x - m.x, o.y - m.y) < 200),
     );
     expect(twins.length / all.length).toBeLessThan(0.12);
+  });
+
+  test("there is one club house with carts, and one park with a palm house and a lake", () => {
+    const count = (name: string) =>
+      [...isle.buildingKind].filter((k) => DESIGNS[k]?.name === name).length;
+    expect(count("country-club")).toBe(1);
+    expect(count("palm-house")).toBe(1);
+    const spots = (kind: number) => [...isle.spotKind].filter((k) => k === kind).length;
+    expect(spots(SPOT.golfcart)).toBeGreaterThan(5);
+    expect(spots(SPOT.dearcar)).toBeGreaterThan(all.length / 2);
+    // Every other car would be an ordinary one.
+    expect(spots(SPOT.car)).toBe(0);
+    const park = isle.lotPark.indexOf(PARK.walking);
+    const [from, to] = [isle.lotPaths[park * 2] as number, isle.lotPaths[park * 2 + 1] as number];
+    const lakes = Array.from({ length: to - from }, (_, k) => from + k).filter(
+      (k) => isle.paths.kind[k] === PATH.water && areaIn(isle.paths, k) > 1100,
+    );
+    expect(lakes.length).toBeGreaterThan(0);
   });
 
   test("the coast belongs to the gardens, except at the ferry", () => {

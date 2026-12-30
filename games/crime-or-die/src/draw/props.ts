@@ -4,6 +4,7 @@
  */
 import {
   colourOf,
+  DEAR,
   mooredBy,
   type Rgb,
   TRUCKS,
@@ -316,6 +317,8 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   ambulance: oneOf(["ambulance"]),
   fueltruck: oneOf(["wingfeeder"]),
   petroltruck: oneOf(["slosher"]),
+  golfcart: oneOf(["fairway-robbery"]),
+  dearcar: oneOf(DEAR),
   wreck: { sprites: [flat("wreck", 4.4, 4.4, { height: 0.6, vary: 0.1 })] },
   tyres: { sprites: [flat("tyres", 2.2, 2.2, { height: 0.7, vary: 0.2 })] },
   spool: { sprites: [flat("spool", 2.4, 2.4, { height: 1.2, vary: 0.15 })] },

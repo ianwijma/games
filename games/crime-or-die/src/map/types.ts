@@ -284,7 +284,7 @@ const SPOT_LIST = {
   styles: "lanterngate glassdome",
   quays:
     "icehouse netshed clubdeck drystack boatlift boatstand racetrailer nets houseboat davit pittent racestand startlights buoy",
-  golf: "golfflag teemarker",
+  golf: "golfflag teemarker golfcart dearcar",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

@@ -1192,6 +1192,15 @@ const PAINT: Record<string, Look> = {
   "garden-temple": { ...mansion, wall: [0.7, 0.66, 0.6] },
   "plant-house": { ...mansion, wall: [0.5, 0.58, 0.54], roof: 3 },
   stables: { ...mansion, wall: [0.46, 0.26, 0.2] },
+  "country-club": {
+    ...mansion,
+    wall: [0.7, 0.66, 0.6],
+    roofs: one([0.24, 0.36, 0.3]),
+    trim: [0.92, 0.86, 0.74],
+    bay: 3.6,
+    glass: 0.66,
+  },
+  "palm-house": { ...mansion, wall: [0.5, 0.6, 0.56], roofs: one([0.4, 0.56, 0.5]), roof: 3 },
 };
 
 /** Six colours per design, for the texture the building shader reads. */

@@ -11,7 +11,8 @@ import { planCourse } from "./golfplan";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { layMansion, type Neighbour } from "./mansions";
 import { Rng, TAU } from "./num";
-import { holds, type Poly, PolyList } from "./poly";
+import { centroid, holds, type Poly, PolyList } from "./poly";
+import { layClub, layRichPark } from "./richplaces";
 import { PARKS, type Settings, ULTRA } from "./settings";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
@@ -95,8 +96,8 @@ export function layRich(
   const green = (p: Poly, park: number) => add(p, PARKS, park, out.pathCount);
 
   golf();
-  green(shape.club, PARK.green);
-  green(shape.park, PARK.walking);
+  club();
+  park();
   for (const p of [...shape.quarter, ...shape.seaside]) green(p, PARK.green);
   const built: Neighbour[] = [];
   shape.plots.forEach((plot, k) => {
@@ -133,12 +134,33 @@ export function layRich(
     places: [],
   };
 
+  /** From a spot to the middle of the island. */
+  function inwards([x, y]: Point): Point {
+    const [mx, my] = warp(plan.x, plan.y);
+    const long = Math.sqrt((mx - x) * (mx - x) + (my - y) * (my - y)) || 1;
+    return [(mx - x) / long, (my - y) / long];
+  }
+  function club() {
+    const end = shape.avenue[shape.avenue.length - 1] as Point;
+    const [from, building] = [out.pathCount, kinds.length];
+    layClub(out, shape.club, inwards(end), end, raise, new Rng(seed, 108, plan.index));
+    add(shape.club, RICH, PARK.none, from, building);
+  }
+  function park() {
+    const from = out.pathCount;
+    layRichPark(
+      out,
+      shape.park,
+      inwards(centroid(shape.park)),
+      raise,
+      new Rng(seed, 109, plan.index),
+    );
+    add(shape.park, PARKS, PARK.walking, from);
+  }
   /** The course begins behind the club house, at the end of the avenue, and looks at the middle of the island. */
   function golf() {
     const [ex, ey] = shape.avenue[shape.avenue.length - 1] as Point;
-    const [mx, my] = warp(plan.x, plan.y);
-    const long = Math.sqrt((mx - ex) * (mx - ex) + (my - ey) * (my - ey)) || 1;
-    const way: Point = [(mx - ex) / long, (my - ey) / long];
+    const way = inwards([ex, ey]);
     const from: Point = [ex + way[0] * CLUB, ey + way[1] * CLUB];
     const start = out.pathCount;
     const course = planCourse(shape.golf, from, way, new Rng(seed, 106, plan.index));

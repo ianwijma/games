@@ -92,6 +92,8 @@ export const DRIVES = {
   fire: drive(13000, 4.6, 0.52, 18.5, 24, 11, 12.5, 0.45, 4.3, 10, 0.19, 2.8, 0),
   bike: drive(230, 1.45, 0.5, 6.5, 38, 24, 25, 0.55, 17, 18, 0.03, 9, 0.15),
   scooter: drive(150, 1.35, 0.5, 5.5, 20, 18, 19, 0.6, 7, 13, 0.04, 8, 0),
+  /** A golf cart: faster than a real one, or nobody would take it, and it turns nearly on the spot. */
+  cart: drive(420, 1.65, 0.48, 5.4, 11, 13, 13.5, 0.5, 5.5, 11, 0.05, 7, 0),
   /** On water: how heavy, and how fast. The rest of how a boat goes is in `boat.ts`. */
   dinghy: floats(420, 13),
   motorboat: floats(1800, 23),
@@ -918,6 +920,24 @@ export const YACHTS: Vehicle[] = [
 export const FERRIES: Vehicle[] = [
   make("godmother", "Ferry Godmother", "boat", [62, 17, 9], "fastferry", { white: 1 }, 0, "high"),
 ];
+/** They stand at a club house of a golf course, and nowhere else (row 502). */
+export const CARTS: Vehicle[] = [
+  make(
+    "fairway-robbery",
+    "Fairway Robbery",
+    "odd",
+    [2.6, 1.3, 1.9],
+    "cart",
+    { white: 60, cream: 25, teal: 15 },
+    0,
+    "low",
+  ),
+];
+/** What stands on the drive of a mansion or before a casino: only the best there is. The same one every time for the same dice. */
+export const DEAR = [
+  ...["aldermere", "rossante", "fulmine", "vantaggio", "halcyne", "furioso", "marquessa"],
+  ...["aldermere", "zephrel", "stretch"],
+] as const;
 /** On this one you sit as on a motorbike, so you fall off it as easily. */
 export const isSki = ({ drive: how }: Pick<Vehicle, "drive">): boolean => how === "jetski";
 /** What somebody has in their hands who takes one that sails its round. The big one with containers is there already. */
@@ -948,7 +968,7 @@ export function seatsIn(v: Vehicle): number {
 /** Everything there is. Both sides of a room count in it, so new ones go at the end. */
 export const FLEET: readonly Vehicle[] = [
   ...VEHICLES,
-  ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS, ...FERRIES],
+  ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS, ...FERRIES, ...CARTS],
 ];
 const BY_NAME = new Map(FLEET.map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {
