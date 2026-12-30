@@ -49,8 +49,11 @@ export const painOfBlast = (far: number, reach: number): number =>
 export const OWN_BLAST = 120;
 /** Barbed wire. */
 export const BARBED = 4;
-/** Health a second without air, in a car below the water. So whoever is whole has ten seconds. */
-export const DROWNS = 10;
+/**
+ * Health a second without air, in a car below the water. So whoever is whole has eight seconds, and with the seven that a car floats
+ * that makes the fifteen that the owner picked (row 566).
+ */
+export const DROWNS = 12.5;
 
 /** How much a snack does, and something from the chemist. The expensive ones are bigger. */
 export const mealOf = (price: number): number => Math.min(60, 8 + price * 4);

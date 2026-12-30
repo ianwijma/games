@@ -222,6 +222,9 @@ describe("whoever plays", () => {
     expect(until(8, () => world.vitals.condition !== "up")).toBeLessThan(8);
     expect(ended).toHaveBeenCalledWith("drown");
     ended.mockRestore();
+    // About fifteen seconds from the splash (row 566).
+    expect(dry + 100 / DROWNS).toBeGreaterThan(14);
+    expect(dry + 100 / DROWNS).toBeLessThan(16.5);
     expect(world.vitals.condition).toBe("gone");
     expect(world.vitals.armour).toBe(100);
     expect(hero.car).toBeNull();

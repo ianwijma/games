@@ -86,8 +86,9 @@ test("who gets out swims, who stays drowns, and only then it is gone", () => {
   expect(inTown(1)).toMatchObject({ rides: null, swims: true });
   // Nobody can get in it any more, nor take it over.
   expect(me(1).getIn()).toBe(false);
-  // Somebody who stays has more time than the car has.
-  room.run(floatsFor(car));
+  // Nothing is left to see of it by now, but somebody still sits in it.
+  room.run(floatsFor(car) - 2);
+  expect(car.sunk).toBe(1);
   expect(town.loose).toContain(car);
   expect(me(0).vitals.health).toBeLessThan(80);
   for (let t = 0; t < 12 && me(0).vitals.condition === "up"; t += 0.5) room.run(0.5);

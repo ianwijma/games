@@ -400,9 +400,9 @@ About [the army](army.md). Built like this so that it can be played.
 - 322 GAME: How much can [two dice](casino.md#two-dice) bring, and what is yours when you walk away in the middle (row 540)? **Proposed:**
   at jump off it ends at ten times the biggest bet, and you get that. Whoever walks away takes exactly what lies there. Why: every bet
   there is fair at every moment, so nobody gains by leaving. It was half, when the bets were not fair.
-- 360 GAME: How long do you have in [a car in the water](cars-in-water.md) (row 560)? **Proposed:** 7 seconds until it is under, and then
-  10 seconds from full health to none. A vest does not help. Why: time enough to see what happens, and too short to do nothing.
-- 361 GAME: What happens to everybody else in [a car in the water](cars-in-water.md) (row 560)? **Proposed:** people of the game climb out
+- 370 GAME: How do the 15 seconds in [a car in the water](cars-in-water.md) go (rows 566 and 580)? **Proposed:** 7 until it is under, and
+  then 8 from full health to none. A vest does not help. Why: first you see what happens, and then you feel it.
+- 371 GAME: What happens to everybody else in [a car in the water](cars-in-water.md) (row 580)? **Proposed:** people of the game climb out
   and none of them drowns, the police lose their car, and whoever they caught is free. On a bike you swim at once. Why: it is about your
   own car, and a chase at the water stays fun.
 

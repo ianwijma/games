@@ -1,6 +1,6 @@
 # Crime or Die: a car in the water
 
-Rows 560 and 561, feedback 357. Until then a car that touched the water was gone at once.
+Rows 566 and 580, feedback 357. Until then a car that touched the water was gone at once. Now you have about 15 seconds to get out.
 
 ## What happens
 
@@ -9,11 +9,11 @@ Rows 560 and 561, feedback 357. Until then a car that touched the water was gone
 | **It falls in**      | A splash. The water stops it, and what still hangs over the edge slides off       | Nothing drives any more. You are still in it |
 | **7 seconds**        | It floats, tips forward and goes down with its nose first. A blue bar counts down | **Get out:** you swim, or step on the shore  |
 | **Then it is under** | The water closes over the screen, and the bar is red                              | **Get out:** you swim up                     |
-| **10 seconds more**  | You drown. Your bag with cash stays there, as always                              |                                              |
+| **8 seconds more**   | You drown. Your bag with cash stays there, as always                              |                                              |
 
 - **A longer one takes longer:** a bus floats for nearly 10 seconds.
-- **Drowning goes by your health,** 10 of it a second. Who is hurt already has less time, and a vest does not help.
-- **Only in a car.** Who swims never drowns (row 561).
+- **Drowning goes by your health,** 12.5 of it a second. Who is hurt already has less time, and a vest does not help.
+- **Only in a car.** Who swims never drowns (row 566).
 - **On a bike** nothing holds you, so you swim at once.
 - **Friends** in the same car each have to get out themselves. It stays there until nobody is in it.
 - **It is lost** from the first moment, as before (rows 90 and 130): nobody gets in any more, and a car of the team costs its repair.
