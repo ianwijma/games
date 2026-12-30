@@ -3,6 +3,7 @@
  */
 import type { BlackjackView } from "./blackjack";
 import type { BoardView } from "./board";
+import type { BonkView } from "./bonk";
 import type { BrakesView } from "./brakes";
 import type { CabinetView } from "./cabinet";
 import type { ClawView } from "./claw";
@@ -32,7 +33,7 @@ export interface View {
 }
 export type TableView =
   | (SlotsView | BlackjackView | BoardView | PokerView | DiceTableView)
-  | (ClawView | PusherView | CabinetView | BrakesView);
+  | (ClawView | PusherView | CabinetView | BrakesView | BonkView);
 /** Without what is the same for all of them. */
 export type Own<T> = T extends View ? Omit<T, keyof View> : never;
 

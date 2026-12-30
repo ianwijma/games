@@ -19,3 +19,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 10  | GAME | Alone first: your record, a round of today and goals. Two hammers can come later.                                                                   | 2026-12-30 |
 | 11  | GAME | The standalone game is good ("I love it") and is merged.                                                                                            | 2026-12-30 |
 | 12  | GAME | After that it gets more hats, more hammers and a couple more machines.                                                                              | 2026-12-30 |
+| 13  | GAME | The hammer game in the arcades of Crime or Die is great, and is merged together with those hammers, hats and machines.                              | 2026-12-30 |
