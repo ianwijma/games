@@ -44,7 +44,7 @@ export const CARS: readonly Car[] = [
   car(13_000, "Grandpa", "oldtimer", ["#a5302f", "#33202a"]),
   car(15_000, "Rally", "rally", ["#2a5fd8", "#ff5a3c"]),
   car(20_000, "Dune buggy", "buggy", ["#39b7c9", "#ff5d8f"]),
-  car(22_500, "Borrowed", "borrowed", ["#f0f2f7", "#262a36"]),
+  car(22_500, "Stolen police car", "borrowed", ["#f0f2f7", "#262a36"]),
   car(25_000, "Bathtub", "bathtub", ["#f4f7fb", "#d6a545"]),
   car(27_500, "Fire engine", "fire", ["#dc2f22", "#ffe14d"]),
   car(33_000, "Hot rod", "hotrod", ["#5b2a90", "#ff4a2e"]),

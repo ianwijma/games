@@ -13,6 +13,7 @@ import type {
 import { turned } from "@games/stage";
 import { FULL, HOLES } from "../round";
 import { holed, moved, ring, type Shape, sized, well } from "./shapes";
+import { TOPPINGS, type ToppingId } from "./toppings";
 import { BUTTON_WIDE, type Paint } from "./toys";
 
 /**
@@ -45,6 +46,8 @@ export interface BonkLook extends StageLook {
   plate: Material;
   name: PaintSign;
   paint: Paint;
+  /** What stands on top of the board. Default: nothing. */
+  top?: ToppingId;
   /** What has to be in the picture. Default: the whole machine. */
   show?: readonly Point[];
 }
@@ -59,7 +62,7 @@ const BACK = -FRONT;
 
 /** The board behind the holes leans back, so you can read it from above. */
 const BOARD = { low: STAIR * 2 + 1, high: STAIR * 2 + 16.5 };
-const LEANS: Turn = { at: [0, BOARD.low, BACK], back: 0.45 };
+const LEANS = { at: [0, BOARD.low, BACK], back: 0.45 } satisfies Turn;
 /** Bulbs under the name, from left to right. Each is a lamp with that number, and those of the big one come after them. */
 export const BULBS = 13;
 export const NAME = { width: 44, height: 8.6 } as const;
@@ -189,10 +192,9 @@ const form = ({ points, triangles }: Shape, material: Material): Form => ({
   triangles,
   material,
 });
-/** Something that lies flat, on the slanting panel. */
-const leaning = ({ points, triangles }: Shape, at: Point): Shape => {
-  // Flat is a quarter turn further than upright.
-  const turn: Turn = { at: [0, 0, 0], back: BUTTON_LEANS - Math.PI / 2 };
+/** Something that leans back so far, at that place. */
+const leaning = ({ points, triangles }: Shape, at: Point, back: number): Shape => {
+  const turn: Turn = { at: [0, 0, 0], back };
   const out: number[] = [];
   for (let i = 0; i < points.length; i += 6) {
     const place = turned(points.slice(i, i + 3) as unknown as Point, turn);
@@ -201,17 +203,24 @@ const leaning = ({ points, triangles }: Shape, at: Point): Shape => {
   }
   return { points: out, triangles };
 };
-export const formsOf = ({ deck, trim }: BonkLook): Form[] =>
-  Array.from({ length: HOLES }, (_, hole) => {
+/** The ring around the button lies flat on the slanting panel: a quarter turn further than upright. */
+const around = leaning(ring(BUTTON_WIDE + 0.5, 0.75), BUTTON, BUTTON_LEANS - Math.PI / 2);
+const TOP: Point = turned([0, BOARD.high, BACK - 1.4], LEANS);
+
+export const formsOf = ({ deck, trim, top }: BonkLook): Form[] => [
+  ...Array.from({ length: HOLES }, (_, hole) => {
     const at = spotOf(hole);
     return [
       form(moved(holed(GAP / 2, HALF, HOLE), at), deck),
       form(moved(well(HOLE, 14), at), { kind: "plain", colour: "#0d0a08" }),
       form(moved(sized(ring(HOLE + 0.35, 1), [1, 0.75, 1]), at), trim),
     ];
-  })
-    .flat()
-    .concat(form(leaning(ring(BUTTON_WIDE + 0.5, 0.75), BUTTON), trim));
+  }).flat(),
+  form(around, trim),
+  ...(top ? TOPPINGS[top].made(BULBS - 1) : []).map(({ shape, material }) =>
+    form(leaning(shape, TOP, LEANS.back), material),
+  ),
+];
 
 export const signsOf = ({ name }: BonkLook): Record<"name", Sign> => ({
   name: {
@@ -221,10 +230,15 @@ export const signsOf = ({ name }: BonkLook): Record<"name", Sign> => ({
   },
 });
 
-/** What has to be in the picture: the plates at the front, the name, and somebody who is all the way up at the back. */
-export const showOf = (): Point[] => {
+/**
+ * What has to be in the picture: the plates at the front, the name with what stands on it, and somebody who is all the way up at
+ * the back.
+ */
+export const showOf = (top?: ToppingId): Point[] => {
   const wide = WIDE - 0.6;
+  const over = turned([0, BOARD.high + (top ? TOPPINGS[top].high : 0), BACK - 1.4], LEANS);
   return [
+    ...(top ? [over] : []),
     [-wide, PANEL.low, PANEL.z],
     [wide, PANEL.low, PANEL.z],
     [-wide, BOARD.high - 1, BACK - 6],

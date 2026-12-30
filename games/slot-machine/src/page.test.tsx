@@ -1,5 +1,14 @@
 // @vitest-environment jsdom
-import { type Game, newRecords, ready, type Sign } from "@games/wheels/slots";
+import {
+  fruit,
+  fruitKind,
+  type Game,
+  newRecords,
+  ready,
+  type Sign,
+  street,
+  streetKind,
+} from "@games/wheels/slots";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,10 +17,6 @@ import { Book } from "./Book";
 import { Card } from "./Card";
 import { Hint } from "./Hint";
 import { type Kind, KindContext } from "./kind";
-import { fruit } from "./machines/fruit";
-import { fruitKind } from "./machines/fruit-kind";
-import { street } from "./machines/street";
-import { streetKind } from "./machines/street-kind";
 import { Pot } from "./Pot";
 import { buttonOf } from "./places";
 import type { Hud, Play } from "./play";

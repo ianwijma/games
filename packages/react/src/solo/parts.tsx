@@ -311,8 +311,13 @@ export interface ShelfPart<P extends Prize = Prize> {
   /** Wider pictures, for what is more than a thing. */
   wide?: boolean;
 }
-/** Pictures by the id of what is on them. They are made when somebody looks: all of them at once take a second or more. */
-export type ShelfPictures = Readonly<Record<string, string>>;
+/**
+ * Pictures by the id of what is on them, made when somebody looks. All of them at once can take a second or more. Give them one
+ * after the other then, from a generator: the sheet moves in between.
+ */
+export type ShelfPictures =
+  | Readonly<Record<string, string>>
+  | Iterable<readonly [id: string, picture: string]>;
 
 /** Everything there is to get, with pictures, on a sheet with a tab for every kind. */
 export function SoloShelf<P extends Prize>({
@@ -345,7 +350,7 @@ export function SoloShelf<P extends Prize>({
   const sheet = useRef<HTMLDialogElement>(null);
   const shelf = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [made, setMade] = useState<Readonly<Record<string, ShelfPictures>>>({});
+  const [made, setMade] = useState<Readonly<Record<string, Readonly<Record<string, string>>>>>({});
   const drawn = useRef(pictures);
   drawn.current = pictures;
   useEffect(() => {
@@ -353,9 +358,26 @@ export function SoloShelf<P extends Prize>({
     // What you have now may be far down.
     const own = shelf.current?.querySelector("[aria-pressed=true]");
     own?.scrollIntoView?.({ block: "center" });
+    const add = (more: Readonly<Record<string, string>>) =>
+      setMade((was) => ({ ...was, [open]: { ...was[open], ...more } }));
+    let each: Iterator<readonly [string, string]> | undefined;
+    const next = () => {
+      const one = each?.next();
+      if (!one || one.done) return;
+      add({ [one.value[0]]: one.value[1] });
+      soon = setTimeout(next, 0);
+    };
     // The sheet is there first, and then its pictures.
-    const soon = setTimeout(() => setMade((was) => ({ ...was, [open]: drawn.current(open) })), 30);
-    return () => clearTimeout(soon);
+    let soon = setTimeout(() => {
+      const all = drawn.current(open);
+      if (!(Symbol.iterator in all)) return add(all);
+      each = all[Symbol.iterator]();
+      next();
+    }, 30);
+    return () => {
+      clearTimeout(soon);
+      each?.return?.();
+    };
   }, [open]);
   const yours = ({ at }: P) => all?.on || at <= much;
   const part = parts.find((p) => p.id === open);

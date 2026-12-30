@@ -1,10 +1,9 @@
 /**
  * A win that you can see: coins fly out of the game and fall over the panel, and the amount jumps out. The bigger the win, the
- * more of both. For every game in a casino and an arcade, but not for the coin pusher: that one has real coins.
+ * more of both. For every game in a casino and an arcade, but not for the coin pusher and the slot machine: those have real coins.
  */
 import { useEffect, useRef, useState } from "react";
 import { type Big, bigOf, type Takings, takingsOf } from "../casino/moments";
-import { TURNS } from "../casino/slots";
 import type { TableView } from "../casino/table";
 import { dollars } from "./casinoparts";
 
@@ -85,15 +84,14 @@ interface Win {
   says: string;
   big: Big;
 }
-/** The same words as below the game: a slot machine says what fell out of it, and a table what they won on top of their bet. */
+/** The same words as below the game: what they won on top of their bet. */
 function saysOf(table: TableView, { won, bet }: Takings): string {
-  if (table.game === "slots") return `+${dollars(won)}`;
   // A thing in their pocket is no money yet.
   if (table.game === "claw") {
     return table.got.some(([, sold]) => sold === false) ? "Yours!" : `+${dollars(won)}`;
   }
   if ("got" in table && table.got !== null && !table.sold) return "Yours!";
-  const plays = table.game === "cabinet" || table.game === "brakes";
+  const plays = ["cabinet", "brakes", "bonk"].includes(table.game);
   return `+${dollars(plays ? won : won - bet)}`;
 }
 /** Looks at the table, and says so when there is something to celebrate. */
@@ -111,10 +109,7 @@ function useWin(table: TableView | null): Win | null {
     const big = bigOf(own);
     if (big === 0) return;
     const says = saysOf(table, own);
-    const say = () => setWin((w) => ({ n: (w?.n ?? 0) + 1, says, big }));
-    // The owner's device knows it when they pull, but the reels still turn.
-    if (table.game !== "slots") say();
-    else window.setTimeout(() => was.current?.own.round === own.round && say(), TURNS * 1000);
+    setWin((w) => ({ n: (w?.n ?? 0) + 1, says, big }));
   }, [table]);
   return win;
 }

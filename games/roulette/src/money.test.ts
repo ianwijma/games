@@ -10,6 +10,7 @@ import {
   type Money,
   newIn,
   PURSES,
+  pileOf,
   prizeOf,
   smallest,
 } from "./money";
@@ -52,6 +53,19 @@ describe("chips", () => {
     expect(chipsOf(30, 10)).toEqual([10, 10, 10]);
     expect(chipsOf(115, 10)).toEqual([50, 25, 10, 10, 10, 10]);
     expect(chipsOf(3480, 10, 4)).toEqual([2500, 500, 250, 100]);
+  });
+
+  it("are the ones that you chose, until the stack gets too high", () => {
+    expect(pileOf(75, 10, [25, 50])).toEqual([25, 50]);
+    expect(pileOf(30, 10, [10, 10, 10])).toEqual([10, 10, 10]);
+    // What was left was no chip.
+    expect(pileOf(65, 10, [65]).reduce((a, b) => a + b, 0)).toBe(65);
+    const ten = Array.from({ length: 10 }, () => 10);
+    expect(pileOf(100, 10, ten)).toEqual([100]);
+    // After a reload nobody knows what you tapped.
+    expect(pileOf(60, 10, [])).toEqual([50, 10]);
+    // And of somebody else it is only a small stack.
+    expect(pileOf(115, 10, null)).toHaveLength(4);
   });
 });
 

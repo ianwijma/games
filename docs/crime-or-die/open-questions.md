@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 283. Design draft: [README.md](README.md).
+The next new question is number 307. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -356,12 +356,26 @@ About [the army](army.md). Built like this so that it can be played.
 - 278 GAME: What does it bring to sink a [container ship](ships.md#how-one-is-lost-rows-483-to-486), and how angry are the police (feedback
   318)? **Proposed:** $2,500 for whoever lit it, 200 to 500 dollars or a weapon in each container, and four police lights at once. Why:
   all together that is about as much as a mission. With more nobody would do those any more.
+- 280 GAME: What is different at [roulette](casino.md#roulette) from the game on the site (row 508)? **Proposed:** you look from the long
+  side of the table, and a field that is as narrow as a key stands big above your finger. The ball lies still 3 seconds sooner. No names
+  on numbers, no three ways to play and no computer players: those belong to an evening. The most on a number stays small, as it was. Why:
+  it has to fit below the city, and the city goes on while you play.
 - 281 GAME: What is different at [No Brakes](arcade.md#no-brakes) from the game on the site (row 511)? **Proposed:** no goals and no garage.
   Every machine has a street and a car of its own, and a motorbike has a sidecar with a dog in it. Two big buttons below the road, next to
   taps and swipes. Why: here you walk from machine to machine, and each of them is something new.
 - 282 GAME: How high is the record of a machine with [No Brakes](arcade.md#no-brakes) (row 511)? **Proposed:** 3,000 to 6,000 points. It
   still pays $75 once a morning, and a play is still $2. Why: measured with a clumsy computer, a beginner has about 1,200 points and a
   good player 5,000. So it takes a good player a few plays, and a beginner has something to come back for.
+- 283 GAME: What does a card for a [slot machine](casino.md#the-slot-machine) cost, and is it fair enough for who plays without a plan (row
+  513)? **Proposed:** $50 to $200 in a back room, up to $1,000 in a grand casino. Who plays well gets all of it back, and who only holds
+  what is alike 55% to 60%. Anybody can turn on what a good player would do. Why: it is a game where you decide something, so it matters
+  how you play. A machine that gives a bad player everything would be a gold mine for a good one.
+- 305 GAME: What is different at [Bonk a Cop](arcade.md#bonk-a-cop) from the game on the site (row 525)? **Proposed:** no goals, no shelf
+  and no round of today. Every machine has paint, a hammer and hats of its own. The first time on a phone one policeman waits for you.
+  Why: here you walk from machine to machine, and each of them is something new. The owner played it like this, and it is great.
+- 306 GAME: What does a machine with [Bonk a Cop](arcade.md#bonk-a-cop) pay (row 525)? **Proposed:** something falls out from 2,500 points,
+  and the record is 7,000 to 12,000. It still pays $75 once a morning, and a play is still $2. Why: measured with players by the computer,
+  somebody new wins a prize in 41 of 100 plays. Whoever knows it always does, but a round takes them more than a minute.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

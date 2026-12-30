@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Moment, Word } from "@games/bonk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +8,7 @@ import { newTally } from "./goals";
 import { Hands } from "./Hands";
 import { Meters } from "./Meters";
 import { Panel } from "./Panel";
-import type { Hud, Moment, Word } from "./play";
+import type { Hud } from "./play";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -68,11 +69,13 @@ describe("the panel", () => {
     expect(text).toContain("60 heads in 71 seconds, 1 of them for 100");
     expect(goals()[0]).toBe("Hit somebody for 100Done! +10 heads");
     expect([...place.querySelectorAll(".solo-won b")].map((b) => b.textContent)).toEqual([
-      "Party hat",
       "Squeaky toy",
+      "Woolly hat",
     ]);
+    // The party hat came with it, and waits on the shelf.
+    expect(text).toContain("And 1 more on your shelf");
     act(() => button("Take it")?.click());
-    expect(play.choose).toHaveBeenCalledWith("hat", "party");
+    expect(play.choose).toHaveBeenCalledWith("hammer", "squeaky");
     act(() => button("Again")?.click());
     expect(play.play).toHaveBeenCalledWith("own");
   });
