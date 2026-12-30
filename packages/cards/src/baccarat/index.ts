@@ -43,6 +43,7 @@ export {
   worth,
 } from "./count";
 export { bentFace, type Known } from "./face";
+export { backFor, type Halfway, isUndecided, moreWins, worthNow } from "./halfway";
 export {
   createHeld,
   type Grip,

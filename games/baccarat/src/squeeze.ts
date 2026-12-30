@@ -3,15 +3,17 @@
  * cards open. All see the same, so all the time a bet has a fair price: take that, or put as much again on it. Pure.
  */
 import {
+  backFor,
   type Chances,
   chancesOf,
   digit,
   isNatural,
+  isUndecided,
   known,
   type May,
-  paysNow,
-  priceOf,
+  moreWins,
   takesThird,
+  worthNow,
 } from "@games/cards/baccarat";
 import { GameError } from "@games/game";
 import { guestBet, guestHalfway, guestSide } from "./crew";
@@ -59,19 +61,7 @@ export function chancesFor(view: Pick<View, "squeeze" | "peek">, side: Side): Ch
   const hands = knownOf(view);
   return chancesOf(hands[side], hands[1 - side] ?? []);
 }
-/** What this bet is worth now, in whole dollars. */
-export const worthNow = ({ much, more }: Bet, now: Chances): number =>
-  Math.round(
-    much * priceOf(now) + (more ? (more.much + more.wins) * now.win + more.much * now.tie : 0),
-  );
-/** What as much again would win now. Null: it is decided. */
-export function moreWins({ much }: Bet, now: Chances): number | null {
-  const each = paysNow(now);
-  return each === null ? null : Math.round(much * each);
-}
-/** It can still go both ways, or end in a draw. */
-const isOpen = ({ win, tie }: Chances) =>
-  [win, tie, 1 - win - tie].filter((part) => part > 0.005).length > 1;
+export { moreWins, worthNow };
 
 const sees = (state: State) => rules.hides(state, -1) as Pick<View, "squeeze" | "peek">;
 
@@ -135,7 +125,9 @@ function next(turn: Turn, first = false): void {
   // When nothing can change any more, nobody has to bend anything.
   bends(turn, card, null, first);
   const turner = turnerOf(state, side);
-  if (turner !== null && isOpen(chancesFor(sees(state), side))) bends(turn, card, turner, first);
+  if (turner !== null && isUndecided(chancesFor(sees(state), side))) {
+    bends(turn, card, turner, first);
+  }
 }
 /** The computer players see what you see, and do something now and then. */
 function halfway({ state, random }: Turn): void {
@@ -143,7 +135,7 @@ function halfway({ state, random }: Turn): void {
     const guest = guestAt(state, seat);
     if (!guest || !bet || bet.took !== null || bet.more) continue;
     const now = chancesFor(sees(state), bet.side);
-    if (!isOpen(now)) continue;
+    if (!isUndecided(now)) continue;
     const does = guestHalfway(guest, now.win, random);
     if (does === "take") takes(state, seat, bet, now);
     if (does === "more" && (state.money[seat] ?? 0) >= bet.much) puts(state, seat, bet, now);
@@ -170,12 +162,7 @@ function ends(turn: Turn): void {
   state.gains = squeeze.bets.map((bet, seat) => {
     if (!bet) return 0;
     const { much, more, took, side } = bet;
-    const back =
-      won === 2
-        ? much + (more?.much ?? 0)
-        : won === side
-          ? much * 2 + (more ? more.much + more.wins : 0)
-          : 0;
+    const back = backFor(bet, won === 2 ? null : won === side);
     if (took === null) pays(state, seat, back);
     return (took ?? back) - much - (more?.much ?? 0);
   });
@@ -196,7 +183,7 @@ function openBet(state: State, seat: number, step: number): { bet: Bet; now: Cha
   const bet = state.squeeze.bets[seat];
   if (!bet || bet.took !== null) throw new GameError("You have nothing on the table");
   const now = chancesFor(sees(state), bet.side);
-  if (!isOpen(now)) throw new GameError("It is decided already");
+  if (!isUndecided(now)) throw new GameError("It is decided already");
   return { bet, now };
 }
 
