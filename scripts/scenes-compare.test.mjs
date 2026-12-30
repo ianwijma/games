@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { compareFolders, judge, loadKit } from "./scenes-compare.mjs";
+import { compareFolders, judge, loadKit, unusedIn } from "./scenes-compare.mjs";
 
 const kit = await loadKit();
 const tmp = mkdtempSync(join(tmpdir(), "scenes-"));
@@ -82,6 +82,14 @@ test("a scene that stops, or that one side did not play, is not fine", () => {
       ["a/stops", "broken", "head", false],
     ],
   );
+});
+
+test("a rule of MOVED is unused when no part found it", () => {
+  const at = folder({ "road/a": film(1) });
+  assert.deepEqual(unusedIn(at), []);
+  writeFileSync(join(at, "unused-1.json"), JSON.stringify(["town: a", "town: b"]));
+  writeFileSync(join(at, "unused-2.json"), JSON.stringify(["town: b", "host: c"]));
+  assert.deepEqual(unusedIn(at), ["town: b"]);
 });
 
 test("a side that was never played has no films", () => {
