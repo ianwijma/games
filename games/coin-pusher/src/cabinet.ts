@@ -1,6 +1,6 @@
 /** The machine as boxes, part by part. What is not in the setup is not in the list. */
 import type { Colour, Facts, Material, Part, Point, Turn } from "@games/chip-pusher";
-import { GIFTS, METER } from "./game";
+import { GIFTS, METER, TOWER } from "./game";
 import { lanesOf, type Setup } from "./setup";
 
 /** The table of the site, standing up: its felt, wood and brass (`packages/react/src/table.css`). */
@@ -19,14 +19,15 @@ const GAP = 2.6;
 const [BLUE_ON, BLUE_OFF]: [Colour, Colour] = ["#5ab4ff", "#1c4a75"];
 
 /**
- * The numbers of the lamps: those of the half moon, one for every lane, one for every dispenser, and the
- * one behind the picture of a card.
+ * The numbers of the lamps: those of the half moon, one for every lane, one for every dispenser, the one
+ * behind the picture of a card, and one for every card that a tower needs.
  */
 export const LAMP = {
   meter: 0,
   lane: METER,
   dispenser: { left: METER + 16, right: METER + 17 },
   card: METER + 18,
+  tower: METER + 19,
 };
 
 /** The half moon: how far its lamps are from its middle, how wide its brass is, and the wood around it. */
@@ -70,7 +71,36 @@ export function cabinet(f: Facts, setup: Setup): Part[] {
     ...tray(f),
     ...f.dispensers.flatMap((at) => dispenser(f, at)),
     ...(setup.lamps ? halfMoon(f, setup) : []),
+    ...(setup.towers ? towerCards(f) : []),
   ];
+}
+
+/** The word on the board in front, and the cards beside it: how wide, how deep, and the air between them. */
+const WORD = 6.4;
+const [CARD_W, CARD_D, AIR] = [1.55, 2.1, 0.5];
+/** Where they lie, together in the middle of the board. */
+export function towerPlaces(f: Facts) {
+  const { floor, deep } = f.tray ?? { floor: -9, deep: 12 };
+  const all = WORD + TOWER.cards * (CARD_W + AIR);
+  const cards = Array.from(
+    { length: TOWER.cards },
+    (_, i) => WORD - all / 2 + AIR + i * (CARD_W + AIR) + CARD_W / 2,
+  );
+  // The top of that board: see `tray`.
+  return { y: Math.max(floor, -3.4), z: f.front + deep + 1.45, word: (WORD - all) / 2, cards };
+}
+
+/** Three cards let into the board in front of you: one goes on with every card over the edge. */
+function towerCards(f: Facts): Part[] {
+  const { y, z, cards } = towerPlaces(f);
+  return cards.map(
+    (x, i): Part => ({
+      from: [x - CARD_W / 2, y - 0.5, z - CARD_D / 2],
+      to: [x + CARD_W / 2, y + 0.1, z + CARD_D / 2],
+      round: 0.18,
+      material: { kind: "lamp", colour: "#fff3cf", dark: OFF, lamp: LAMP.tower + i },
+    }),
+  );
 }
 
 function table(f: Facts): Part[] {

@@ -6,7 +6,7 @@
 //! lies on the chip.
 
 use super::Led;
-use crate::machine::{CHIP_H, CHIP_R};
+use crate::machine::{chip_h, CHIP_R};
 use crate::math::*;
 use crate::world::{Knock, With, GRAVITY};
 
@@ -49,6 +49,8 @@ pub struct Slider {
     pub i: u32,
     pub x: f32,
     pub up: f32,
+    /// Half as wide as it is.
+    pub r: f32,
     vx: f32,
     vup: f32,
     /// Its spin on the board, against the clock.
@@ -70,16 +72,23 @@ pub struct Pins {
 }
 
 impl Pins {
-    pub fn new(half_w: f32, back: f32, rows: usize) -> Pins {
+    /// `chips`: half as wide as the smallest one and the widest one that come here.
+    pub fn new(half_w: f32, back: f32, rows: usize, chips: (f32, f32)) -> Pins {
+        // For wider chips the ways between the pins are as much wider as those are. Then there is less
+        // room for rows: a game with wide chips takes fewer of them.
+        let more = chips.1 - CHIP_R;
+        let way = (APART * APART * 0.25 + ROW * ROW).sqrt();
         // Whole steps from wall to wall, and every other row stands half a step further. Its outer pins
         // would be half a step from the wall, and a chip stays there: too narrow to go through. So they
         // stand closer to the wall than the middle of any chip can come, and push it back in.
-        let steps = (half_w * 2.0 / APART).round() as usize;
+        let steps = (half_w * 2.0 / (APART * (1.0 + 2.0 * more / way))).round() as usize;
         let apart = half_w * 2.0 / steps as f32;
-        let last = half_w - CHIP_R + 0.2;
+        let next = if more > 0.0 { ((way + 2.0 * more).powi(2) - apart * apart * 0.25).sqrt() } else { ROW };
+        // Among wider chips a small one that comes along the wall has to touch them as well.
+        let last = half_w - chips.0 + if more > 0.0 { 0.05 } else { 0.2 };
         let mut at = vec![];
         for row in 0..rows {
-            let up = FIRST + row as f32 * ROW;
+            let up = FIRST + row as f32 * next;
             if row % 2 == 0 {
                 at.extend((0..=steps).map(|k| (-half_w + k as f32 * apart, up)));
             } else {
@@ -89,13 +98,17 @@ impl Pins {
             }
         }
         let (s, c) = (libm::sinf(LEAN), libm::cosf(LEAN));
-        let start = FIRST + (rows.max(1) - 1) as f32 * ROW + ENTRY;
+        let start = FIRST + (rows.max(1) - 1) as f32 * next + ENTRY + more;
         Pins { at, on: vec![], start, half_w, edge: v3(0.0, LOW, back + AHEAD), up: v3(0.0, c, -s), out: v3(0.0, s, c) }
     }
 
-    /// The middle of a chip that lies on the board here.
+    /// The middle of a usual chip that lies on the board here.
     pub fn place(&self, x: f32, up: f32) -> V3 {
-        self.edge + self.up * up + self.out * CHIP_H + v3(x, 0.0, 0.0)
+        self.lies(x, up, CHIP_R)
+    }
+    /// And of one that is `r` wide, half of it: a wider one is thicker.
+    fn lies(&self, x: f32, up: f32, r: f32) -> V3 {
+        self.edge + self.up * up + self.out * chip_h(r) + v3(x, 0.0, 0.0)
     }
     /// Its turn: flat on the board.
     pub fn flat(&self) -> Quat {
@@ -104,23 +117,23 @@ impl Pins {
 
     /// A chip out of the slot, and where it is then. When there is still one in the way, it comes in
     /// above that one.
-    pub fn enter(&mut self, i: u32, x: f32) -> V3 {
-        let x = x.clamp(CHIP_R - self.half_w, self.half_w - CHIP_R);
+    pub fn enter(&mut self, i: u32, r: f32, x: f32) -> V3 {
+        let x = x.clamp(r - self.half_w, self.half_w - r);
         let mut up = self.start;
         for o in &self.on {
-            let (dx, wide) = (o.x - x, 2.0 * CHIP_R);
+            let (dx, wide) = (o.x - x, o.r + r);
             if dx.abs() < wide {
                 up = up.max(o.up + (wide * wide - dx * dx).sqrt());
             }
         }
-        let at = self.place(x, up);
-        self.put(i, at, V3::ZERO, V3::ZERO);
+        let at = self.lies(x, up, r);
+        self.put(i, r, at, V3::ZERO, V3::ZERO);
         at
     }
     /// A chip that is on the board already: out of a save.
-    pub fn put(&mut self, i: u32, at: V3, v: V3, w: V3) {
+    pub fn put(&mut self, i: u32, r: f32, at: V3, v: V3, w: V3) {
         let up = (at - self.edge).dot(self.up);
-        self.on.push(Slider { i, x: at.x, up, vx: v.x, vup: v.dot(self.up), w: w.dot(self.out), low: up, stuck: 0 });
+        self.on.push(Slider { i, x: at.x, up, r, vx: v.x, vup: v.dot(self.up), w: w.dot(self.out), low: up, stuck: 0 });
     }
 
     /// One picture. Who passes the edge with its middle is free.
@@ -148,7 +161,7 @@ impl Pins {
             if free {
                 w += v3(rng.range(-TUMBLE, TUMBLE), 0.0, 0.0) + self.up * rng.range(-TUMBLE, TUMBLE);
             }
-            led.push(Led { i: s.i, pos: self.place(s.x, s.up), v: v3(s.vx, 0.0, 0.0) + self.up * s.vup, w, free });
+            led.push(Led { i: s.i, pos: self.lies(s.x, s.up, s.r), v: v3(s.vx, 0.0, 0.0) + self.up * s.vup, w, free });
         }
         self.on.retain(|s| s.up > 0.0);
     }
@@ -164,7 +177,7 @@ impl Pins {
         s.x += s.vx * h;
         s.up += s.vup * h;
         for &(px, pup) in &self.at {
-            let (dx, dup, reach) = (s.x - px, s.up - pup, CHIP_R + PIN_R);
+            let (dx, dup, reach) = (s.x - px, s.up - pup, s.r + PIN_R);
             let far2 = dx * dx + dup * dup;
             if far2 < reach * reach {
                 let far = far2.sqrt().max(1e-4);
@@ -178,7 +191,7 @@ impl Pins {
             }
         }
         for side in [-1.0f32, 1.0] {
-            let deep = side * s.x + CHIP_R - self.half_w;
+            let deep = side * s.x + s.r - self.half_w;
             if deep > 0.0 {
                 s.hit(-side, 0.0, deep);
             }
@@ -186,31 +199,34 @@ impl Pins {
         self.on[k] = s;
     }
 
-    /// Chips against each other: equally heavy, so they share it.
+    /// Chips against each other. They share it, and the heavier one gives way less.
     fn meet(&mut self) {
-        let wide = 2.0 * CHIP_R;
         for b in 1..self.on.len() {
             let (first, rest) = self.on.split_at_mut(b);
             let b = &mut rest[0];
             for a in first {
+                let wide = a.r + b.r;
+                let (heavy_a, heavy_b) = (a.r * a.r, b.r * b.r);
+                let (part_a, part_b) = (heavy_b / (heavy_a + heavy_b), heavy_a / (heavy_a + heavy_b));
                 let (dx, dup) = (a.x - b.x, a.up - b.up);
                 let far2 = dx * dx + dup * dup;
                 if far2 >= wide * wide {
                     continue;
                 }
                 let far = far2.sqrt().max(1e-4);
-                let (nx, nup, part) = (dx / far, dup / far, (wide - far) * 0.5);
-                a.x += nx * part;
-                a.up += nup * part;
-                b.x -= nx * part;
-                b.up -= nup * part;
+                let (nx, nup, deep) = (dx / far, dup / far, wide - far);
+                a.x += nx * (deep * part_a);
+                a.up += nup * (deep * part_a);
+                b.x -= nx * (deep * part_b);
+                b.up -= nup * (deep * part_b);
                 let towards = (b.vx - a.vx) * nx + (b.vup - a.vup) * nup;
                 if towards > 0.0 {
-                    let j = towards * 0.5 * (1.0 + if towards > DEAD { BOUNCE * 0.5 } else { 0.0 });
-                    a.vx += nx * j;
-                    a.vup += nup * j;
-                    b.vx -= nx * j;
-                    b.vup -= nup * j;
+                    let back = 1.0 + if towards > DEAD { BOUNCE * 0.5 } else { 0.0 };
+                    let (ja, jb) = (towards * part_a * back, towards * part_b * back);
+                    a.vx += nx * ja;
+                    a.vup += nup * ja;
+                    b.vx -= nx * jb;
+                    b.vup -= nup * jb;
                 }
             }
         }
@@ -230,10 +246,10 @@ impl Slider {
         let push = towards * (1.0 + if towards > DEAD { BOUNCE } else { 0.0 });
         // Its rim rubs, and that makes it spin. A flat round chip spins half as heavy as it is.
         let (tx, tup) = (-nup, nx);
-        let rub = (-(self.vx * tx + self.vup * tup - self.w * CHIP_R) / 3.0).clamp(-GRIP * push, GRIP * push);
+        let rub = (-(self.vx * tx + self.vup * tup - self.w * self.r) / 3.0).clamp(-GRIP * push, GRIP * push);
         self.vx += nx * push + tx * rub;
         self.vup += nup * push + tup * rub;
-        self.w -= 2.0 * rub / CHIP_R;
+        self.w -= 2.0 * rub / self.r;
         towards
     }
 }

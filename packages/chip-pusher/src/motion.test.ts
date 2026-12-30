@@ -4,12 +4,13 @@ import { createMotion, PLACE } from "./motion";
 
 type Piece = { serial: number; pose: number[] };
 /** A table that is only a list of pieces: x y z, the turn as x y z, tag, kind. */
-const table = (pieces: Piece[], shelfZ = 0) =>
+const table = (pieces: Piece[], shelfZ = 0, flapsOut = 0) =>
   ({
     places: pieces.length,
     poses: () => new Float32Array(pieces.flatMap((p) => p.pose)),
     serials: () => new Uint32Array(pieces.map((p) => p.serial)),
     shelfZ,
+    flapsOut,
   }) as unknown as Table;
 const chip = (serial: number, x: number, turn = [0, 0, 0], tag = 7): Piece => ({
   serial,
@@ -20,12 +21,25 @@ const at = (data: Float32Array, i: number) => [...data.subarray(i * PLACE, (i + 
 describe("motion", () => {
   it("shows a place between the last two steps", () => {
     const motion = createMotion();
-    motion.keep(table([chip(1, 0)], 4));
-    motion.keep(table([chip(1, 10)], 6));
-    const { chips, shelfZ } = motion.between(0.25);
+    motion.keep(table([chip(1, 0)], 4, 0));
+    motion.keep(table([chip(1, 10)], 6, 1));
+    const { chips, shelfZ, flaps } = motion.between(0.25);
     expect(chips.count).toBe(1);
     expect(at(chips.data, 0)).toEqual([2.5, 0, 0, 0, 0, 0, 1, 7]);
     expect(shelfZ).toBeCloseTo(4.5);
+    expect(flaps).toBeCloseTo(0.25);
+  });
+
+  it("keeps chips of other sizes apart, and does not take them for prizes", () => {
+    const motion = createMotion();
+    const big = { serial: 2, pose: [3, 0, 0, 0, 0, 0, 4, 18] };
+    motion.keep(table([chip(1, 0), big]));
+    const { chips, sized, prizes } = motion.between(1);
+    expect(chips.count).toBe(1);
+    // Of size 1 there is none, and one of size 2.
+    expect(sized.map(({ count }) => count)).toEqual([0, 1]);
+    expect(at((sized[1] as { data: Float32Array }).data, 0)).toEqual([3, 0, 0, 0, 0, 0, 1, 4]);
+    expect(prizes.every(({ count }) => count === 0)).toBe(true);
   });
 
   it("does not let a new piece come from where the old one was", () => {

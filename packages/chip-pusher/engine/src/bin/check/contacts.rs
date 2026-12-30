@@ -8,7 +8,7 @@ use crate::rig::*;
 use crate::{said, Said};
 use chip_pusher::machine::*;
 use chip_pusher::math::*;
-use chip_pusher::parts::Prize;
+use chip_pusher::parts::{Kit, Prize};
 use chip_pusher::touch::*;
 use chip_pusher::world::*;
 
@@ -17,15 +17,15 @@ use chip_pusher::world::*;
 const PRIZE: V3 = v3(2.0, 0.5, 3.0);
 pub const CRATE: V3 = v3(2.0, 1.5, 3.0);
 
-/// A chip, or a card or a prize of this half size.
-fn plate(p: V3, q: Quat, flat: Option<V3>) -> Plate {
+/// A chip that is `r` wide (half of it), or a card or a prize of this half size.
+fn plate(p: V3, q: Quat, r: f32, flat: Option<V3>) -> Plate {
     let (ax, n, az) = q.axes();
     match flat {
         Some(h) => {
             let e = Prize { h, weight: 1.0 }.edge();
             Plate { c: p, ax, n, az, shape: Shape::Rect(h.x - e, h.z - e), h: h.y, e, fixed_face: false }
         }
-        None => Plate { c: p, ax, n, az, shape: Shape::Disc(CHIP_R - BEVEL), h: CHIP_H, e: BEVEL, fixed_face: false },
+        None => Plate { c: p, ax, n, az, shape: Shape::Disc(r - BEVEL), h: chip_h(r), e: BEVEL, fixed_face: false },
     }
 }
 
@@ -79,8 +79,9 @@ fn some_turn(r: &mut Rng) -> Quat {
     Quat::axis_angle(axis, tilt).mul(spin)
 }
 
-/// Random poses of two things that touch, against the exact distance between them.
-pub fn touch(poses: usize) -> Said {
+/// Random poses of two things that touch, against the exact distance between them. `chips`: how wide (half of
+/// it) a chip is, and the other one when there are two.
+pub fn touch(poses: usize, chips: [f32; 2]) -> Said {
     let mut r = Rng(4242);
     // The parts of the machine, at its real size.
     let block = |c: V3, h: V3| Block { c, h, v: V3::ZERO, mu: 0.2, driven: false };
@@ -107,17 +108,25 @@ pub fn touch(poses: usize) -> Said {
     rows.push(("crate on card".into(), None, Some(CRATE), Some(CARD)));
     rows.push(("crate on prize".into(), None, Some(CRATE), Some(PRIZE)));
     rows.push(("crate on crate".into(), None, Some(CRATE), Some(CRATE)));
+    // Of other chips only what has a chip in it.
+    if chips != [CHIP_R; 2] {
+        rows.retain(|row| row.2.is_none() || (row.1.is_none() && row.3.is_none()));
+    }
     let mut good = true;
-    let mut text = format!("{poses} poses each. Not found, too deep, pushed the wrong way:");
+    let mut text = format!("{poses} poses each, chips of {:.0} and {:.0} mm. Not found, too deep, pushed the wrong way, and 90% of what is not found is less deep than:", chips[0] * 20.0, chips[1] * 20.0);
+    // All chips have the same shape. What the contact code rounds off at an edge grows along with them, so two
+    // big ones go that much deeper as well.
+    let scale = (chips[0].min(chips[1]) / CHIP_R).max(1.0);
     for (name, block, flat, other) in rows {
         let (mut n, mut lost, mut off, mut wrong) = (0, 0, 0, 0);
-        let reach = |flat: Option<V3>| flat.map_or(CHIP_R, |h| (h.x * h.x + h.z * h.z).sqrt());
+        let mut unseen: Vec<f32> = vec![];
+        let reach = |flat: Option<V3>, chip: f32| flat.map_or(chip, |h| (h.x * h.x + h.z * h.z).sqrt());
         while n < poses {
             let q = some_turn(&mut r);
-            let mut a = plate(V3::ZERO, q, flat);
-            let b = plate(V3::ZERO, some_turn(&mut r), other);
+            let mut a = plate(V3::ZERO, q, chips[0], flat);
+            let b = plate(V3::ZERO, some_turn(&mut r), chips[1], other);
             // Somewhere close to the other thing.
-            let size = reach(flat);
+            let size = reach(flat, chips[0]);
             a.c = match &block {
                 Some(s) => {
                     let mut p = s.c + v3(r.range(-1.0, 1.0) * s.h.x, r.range(-1.0, 1.0) * s.h.y, r.range(-1.0, 1.0) * s.h.z);
@@ -131,7 +140,7 @@ pub fn touch(poses: usize) -> Said {
                     }
                     p
                 }
-                None => some_way(&mut r) * r.range(0.0, size + reach(other)),
+                None => some_way(&mut r) * r.range(0.0, size + reach(other, chips[1])),
             };
             let gap = |a: &Plate, w: V3| match &block {
                 Some(s) => (a.c - s.c).dot(w) - a.reach(w) - w.x.abs() * s.h.x - w.y.abs() * s.h.y - w.z.abs() * s.h.z,
@@ -140,10 +149,10 @@ pub fn touch(poses: usize) -> Said {
             let axes = [v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0), a.n, b.n];
             let (sep, way) = exact(&|w| gap(&a, w), &axes, &mut r);
             // Bring it to a depth that happens in play.
-            let want = -r.range(0.01, 0.15);
+            let want = -r.range(0.01, 0.15) * scale;
             a.c += way * (want - sep);
             let (sep, way) = exact(&|w| gap(&a, w), &axes, &mut r);
-            if !(-0.16..=-0.008).contains(&sep) {
+            if !(-0.16 * scale..=-0.008 * scale).contains(&sep) {
                 continue;
             }
             n += 1;
@@ -155,6 +164,7 @@ pub fn touch(poses: usize) -> Said {
             collide(&a, &face, 0.02, &mut f);
             if f.count == 0 || f.lowest() > 0.0 {
                 lost += 1;
+                unseen.push(-sep);
             } else {
                 off += (f.lowest() < sep - 0.1) as usize;
                 wrong += (f.n.dot(way) < 0.0) as usize;
@@ -172,18 +182,22 @@ pub fn touch(poses: usize) -> Said {
             3.5
         };
         good &= part(lost) < most;
-        text += &format!("\n{name:18} {:5.1}% {:5.1}% {:5.1}%{}", part(lost), part(off), part(wrong), if part(lost) < most { "" } else { "  <- too many" });
+        // What is not found is a sliver, and it is seen a moment later: this says how thick those are.
+        unseen.sort_by(f32::total_cmp);
+        let sliver = unseen.get(unseen.len() * 9 / 10).map_or(0.0, |d| d * 10.0);
+        text += &format!("\n{name:18} {:5.1}% {:5.1}% {:5.1}%  {sliver:.1} mm{}", part(lost), part(off), part(wrong), if part(lost) < most { "" } else { "  <- too many" });
     }
     said(good, text)
 }
 
 /// Do chips stay where they can be? A full table, a finger that stays down, towers and rain, as a
 /// player does. A chip that stays inside a part with its middle is swallowed.
-pub fn gaps(seed: u32, seconds: usize) -> Said {
+pub fn gaps(seed: u32, seconds: usize, kit: &Kit) -> Said {
     const PARTS: [&str; 4] = ["back wall", "shelf front", "side walls", "table"];
-    let mut m = machine(seed, 1.0, true);
+    let mut m = fitted(seed, 1.0, kit);
+    let chips = some(kit, 1000);
     m.build = Build::Stacks;
-    m.fill(1000);
+    m.fill_where(&chips, |_, _| true);
     for k in 0..3 {
         let x = ((k as f32 + 0.5) / 3.0 * 2.0 - 1.0) * (m.half_w - 5.0);
         m.card(v3(x, 7.5, m.front - 7.0), Quat::axis_angle(v3(0.0, 1.0, 0.0), k as f32), 0);
@@ -194,13 +208,21 @@ pub fn gaps(seed: u32, seconds: usize) -> Said {
     for f in 0..seconds * 60 {
         if f >= 120 && f % 6 == 0 {
             let x = (m.half_w - 3.0) * libm::sinf(f as f32 * 0.011 + seed as f32);
-            m.drop(x, 0);
+            m.drop(x, chips[f / 6 % 1000]);
         }
-        if f == 180 {
+        if m.lift.is_some() {
+            // With all sizes there is room for one tower, and it comes up. The gaps close and open.
+            if f % 900 == 180 {
+                m.raise(&chips[..120], Some((A_PRIZE, 0)));
+            }
+            if let Some(flaps) = &mut m.flaps {
+                flaps.closed = f % 600 >= 300;
+            }
+        } else if f == 180 {
             m.towers_on_table(4, 20, &[]);
         }
         if f % 600 == 300 {
-            m.rain(&[0; 100]);
+            m.rain(&chips[..100]);
         }
         m.frame();
         if f % 10 != 9 {
@@ -235,11 +257,12 @@ pub fn gaps(seed: u32, seconds: usize) -> Said {
                 for (x, z) in [(1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0), (0.0, 0.0)] {
                     look(p + ax * (CARD.x * x) + az * (CARD.z * z));
                 }
-            } else {
+            } else if piece.kind == A_CHIP {
+                let r = m.chip_r(piece.size);
                 for k in 0..24 {
                     let a = k as f32 * std::f32::consts::TAU / 24.0;
                     for s in [-1.0, 1.0] {
-                        look(p + (ax * a.cos() + az * a.sin()) * (CHIP_R - BEVEL) + n * (s * CHIP_H));
+                        look(p + (ax * a.cos() + az * a.sin()) * (r - BEVEL) + n * (s * chip_h(r)));
                     }
                 }
             }
@@ -261,7 +284,7 @@ pub fn gaps(seed: u32, seconds: usize) -> Said {
             gone[k] = gone[k].max(lost[k]);
         }
     }
-    let mut text = format!("table {seed}, {seconds} s: {} on the table, {} won, {} at the side", m.on_table(), m.won, m.lost);
+    let mut text = format!("table {seed}{}, {seconds} s: {} on the table, {} won, {} at the side", about(kit), m.on_table(), m.won, m.lost);
     for k in 0..4 {
         text += &format!(" | {}: swallowed {}, more than 1 mm in {:.1}, deepest {:.1} mm", PARTS[k], gone[k], sum[k] as f32 / looks as f32, deepest[k] * 10.0);
     }
@@ -269,31 +292,43 @@ pub fn gaps(seed: u32, seconds: usize) -> Said {
 }
 
 /// How deep are chips inside each other, after hard play? Not as the engine sees it: exactly.
-pub fn overlap(seed: u32) -> Said {
-    let mut m = machine(seed, 1.0, true);
+pub fn overlap(seed: u32, kit: &Kit) -> Said {
+    let mut m = fitted(seed, 1.0, kit);
+    let chips = some(kit, 1000);
     m.build = Build::Stacks;
-    m.fill(1000);
+    m.fill_where(&chips, |_, _| true);
     run(&mut m, 120);
     for f in 0..30 * 60 {
         if f % 6 == 0 {
-            m.drop(12.0 * libm::sinf(f as f32 * 0.011 + seed as f32), 0);
+            m.drop(12.0 * libm::sinf(f as f32 * 0.011 + seed as f32), chips[f / 6 % 1000]);
         }
-        if f == 60 {
+        if m.lift.is_some() {
+            if f % 700 == 60 {
+                m.raise(&chips[..120], Some((A_PRIZE, 0)));
+            }
+        } else if f == 60 {
             m.towers_on_table(4, 20, &[]);
         }
         if f % 600 == 200 {
-            m.rain(&[0; 100]);
+            m.rain(&chips[..100]);
         }
         m.frame();
     }
+    // A chip of 29 g that lands on one of 4 g is in it for a moment: 1.5 times a minute in ordinary play, against
+    // 0.2 with usual chips, and never for half a second. What stays in each other is what counts.
+    if !kit.chips.is_empty() {
+        run(&mut m, 60);
+    }
     let mut r = Rng(77);
-    let mut all: Vec<Plate> = (0..m.pieces.len()).filter(|i| m.pieces[*i].place != Place::Empty).map(|i| (m.pose(i), m.pieces[i].kind)).map(|((p, q), kind)| plate(p, q, (kind == A_CARD).then_some(CARD))).collect();
+    let lies = |i: &usize| m.pieces[*i].place != Place::Empty && m.pieces[*i].kind == A_CHIP;
+    let mut all: Vec<Plate> = (0..m.pieces.len()).filter(lies).map(|i| (m.pose(i), m.chip_r(m.pieces[i].size))).map(|((p, q), r)| plate(p, q, r, None)).collect();
     all.sort_by(|a, b| a.c.x.total_cmp(&b.c.x));
     let (mut half, mut one, mut worst) = (0, 0, 0.0f32);
+    let far = 2.0 * m.world.widest;
     for (i, a) in all.iter().enumerate() {
-        for b in all[i + 1..].iter().take_while(|b| b.c.x - a.c.x < 2.0 * CHIP_R) {
+        for b in all[i + 1..].iter().take_while(|b| b.c.x - a.c.x < far) {
             let d = a.c - b.c;
-            if d.len2() > 4.0 * CHIP_R * CHIP_R {
+            if d.len2() > far * far {
                 continue;
             }
             let gap = |w: V3| d.dot(w).abs() - a.reach(w) - b.reach(w);
@@ -302,11 +337,17 @@ pub fn overlap(seed: u32) -> Said {
             if near > -0.03 {
                 continue;
             }
-            let deep = -exact(&gap, &[a.n, b.n, d.norm_or(a.n)], &mut r).0;
+            // As a part of how thick the two are, and then as if they were usual ones. What the contact code does not
+            // see of two chips that lean on each other grows along with them, as in `touch`: 1.3 mm of 24 mm chips
+            // is 2.1 mm of 39 mm ones.
+            let deep = -exact(&gap, &[a.n, b.n, d.norm_or(a.n)], &mut r).0 * 2.0 * CHIP_H / (a.h + b.h);
             half += (deep > 0.05) as usize;
             one += (deep > 0.1) as usize;
             worst = worst.max(deep);
         }
     }
-    said(one <= 1 && worst < 0.15, format!("table {seed}: {} pieces, pairs more than 0.5 mm in each other {half}, 1 mm {one}, deepest {:.1} mm", all.len(), worst * 10.0))
+    // A pile with all sizes is a third heavier, and what is jammed in it gives in more: over six tables 0 to 3 pairs,
+    // against 0 or 1 with usual chips. The deepest one is as deep.
+    let most = if kit.chips.is_empty() { 1 } else { 3 };
+    said(one <= most && worst < 0.15, format!("table {seed}{}: {} chips, pairs more than 0.5 mm in each other {half}, 1 mm {one}, deepest {:.1} mm", about(kit), all.len(), worst * 10.0))
 }

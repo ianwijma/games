@@ -2,7 +2,8 @@
 
 use chip_pusher::machine::*;
 use chip_pusher::math::*;
-use chip_pusher::parts::Kit;
+use chip_pusher::parts::{Kit, Prize};
+use chip_pusher::sizes;
 use chip_pusher::world::*;
 
 pub struct Rig(pub World);
@@ -49,13 +50,36 @@ impl Rig {
     }
 }
 
+/// For what a check says, when it plays with all sizes.
+pub fn about(kit: &Kit) -> &'static str {
+    if kit.chips.is_empty() {
+        ""
+    } else {
+        " with all sizes"
+    }
+}
+/// Nothing but a tray.
+pub fn bare() -> Kit {
+    Kit { tray: true, ..Kit::default() }
+}
+
 /// The machine of most checks has no parts, except for a tray: another number is another table.
 pub fn machine(seed: u32, size: f32, tray: bool) -> Machine {
     fitted(seed, size, &Kit { tray, ..Kit::default() })
 }
-/// Every part at once, as the coin pusher game has it.
+/// Every part at once, as the coin pusher game had it before there were chip sizes and towers.
 pub fn full() -> Kit {
-    Kit { tray: true, pins: 5, dispensers: [true; 2], prizes: vec![] }
+    Kit { tray: true, pins: 5, dispensers: [true; 2], ..Kit::default() }
+}
+/// With chips of five sizes, and everything else that a machine can have.
+pub fn sized() -> Kit {
+    Kit { pins: sizes::ROWS, chips: sizes::SIZES.to_vec(), lift: true, flaps: true, prizes: vec![PRESENT], ..full() }
+}
+/// What stands on a tower.
+pub const PRESENT: Prize = Prize { h: v3(2.1, 1.5, 2.1), weight: 30.0 };
+/// Chips for a machine with this kit: usual ones, or a mix of all its sizes.
+pub fn some(kit: &Kit, n: usize) -> Vec<Chip> {
+    sizes::mixed(if kit.chips.is_empty() { &[1] } else { &sizes::OFTEN }, n)
 }
 pub fn fitted(seed: u32, size: f32, kit: &Kit) -> Machine {
     let mut m = Machine::new(Machine::FULL, size, kit);

@@ -134,6 +134,49 @@ function BlackjackCover() {
   );
 }
 
+/** A piece of a ring, from one angle to another, for the pockets of the wheel. */
+function piece(from: number, to: number, inner: number, outer: number): string {
+  const at = (a: number, r: number) =>
+    `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+  return `M${at(from, inner)}L${at(from, outer)}A${outer} ${outer} 0 0 1 ${at(to, outer)}L${at(to, inner)}A${inner} ${inner} 0 0 0 ${at(from, inner)}z`;
+}
+
+/** The wheel from above, with the ball in a pocket. */
+function RouletteCover() {
+  const many = 19;
+  const pocket = (k: number) => ((k - 0.5) / many) * Math.PI * 2 - Math.PI / 2;
+  const colour = (k: number) => (k === 0 ? "#1d7a4b" : k % 2 === 1 ? "#b8332b" : "#1f1712");
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <g transform="translate(80 60)">
+        <ellipse cy="5" rx="53" ry="52" fill={INK} opacity="0.35" />
+        <circle r="52" fill="#a06a3e" />
+        <circle r="46" fill="#7d4f2c" stroke="#f0c56a" strokeWidth="1.500" />
+        {Array.from({ length: many }, (_, k) => (
+          <path
+            // biome-ignore lint/suspicious/noArrayIndexKey: a pocket in a drawing
+            key={k}
+            d={piece(pocket(k), pocket(k + 1), 19, 37)}
+            fill={colour(k)}
+            stroke="#f0c56a"
+            strokeWidth="0.8"
+          />
+        ))}
+        <circle r="19" fill="#94623a" stroke="#f0c56a" strokeWidth="1.500" />
+        <path
+          d="M-11 -11 11 11M11 -11 -11 11"
+          stroke="#f0c56a"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle r="6" fill="#f0c56a" />
+        <circle cx="19.500" cy="-15.500" r="4.600" fill={INK} opacity="0.4" />
+        <circle cx="18.500" cy="-17" r="4.600" fill="#fffaf0" />
+      </g>
+    </svg>
+  );
+}
+
 /** A brass cup, seen from the side, with its foot at 0, 0. */
 const CUP = {
   side: "M-23 0C-23-3-21-4-20.500-6C-19.500-20-18-31-9-34.500C-6-35.500-4-36-3.500-38.500H3.500C4-36 6-35.500 9-34.500C18-31 19.500-20 20.500-6C21-4 23-3 23 0Z",
@@ -754,6 +797,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "fast-poker": { color: "#23567a", art: FastPokerCover },
+  roulette: { color: "#1f5f4a", art: RouletteCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },

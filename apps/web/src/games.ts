@@ -12,6 +12,7 @@ const loaders: Record<Slug, () => Promise<AnyModule>> = {
   "mine-or-die": () => import("@games/mine-or-die").then((m) => m.mineOrDie),
   blackjack: () => import("@games/blackjack").then((m) => m.blackjack),
   "fast-poker": () => import("@games/fast-poker").then((m) => m.fastPoker),
+  roulette: () => import("@games/roulette").then((m) => m.roulette),
   "boxed-in": () => import("@games/boxed-in").then((m) => m.boxedIn),
   ohno: () => import("@games/ohno").then((m) => m.ohno),
   "tic-tac-toe": () => import("@games/tic-tac-toe").then((m) => m.ticTacToe),
