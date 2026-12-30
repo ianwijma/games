@@ -226,20 +226,64 @@ function* cards(who: Who): Errand {
 type Plan = readonly (readonly [at: number, errand: (who: Who) => Errand])[];
 const PLANS: readonly Plan[] = [
   [
-    ...([[0, goes("street")], [12, sells], [30, shoots], [54, flees], [90, goes("coffee")]] as const),
-    ...([[116, works], [150, falls], [178, cards]] as const),
-    ...([[214, dies], [232, goes("tram")], [262, goes("mall")], [282, goes("police")]] as const),
+    ...([
+      [0, goes("street")],
+      [12, sells],
+      [30, shoots],
+      [54, flees],
+      [90, goes("coffee")],
+    ] as const),
+    ...([
+      [116, works],
+      [150, falls],
+      [178, cards],
+    ] as const),
+    ...([
+      [214, dies],
+      [232, goes("tram")],
+      [262, goes("mall")],
+      [282, goes("police")],
+    ] as const),
   ],
   [
-    ...([[0, buys("coffee")], [14, buys("guns")], [32, robs("supermarket")]] as const),
-    ...([[62, goes("metro")], [98, begins("compact-cars")], [114, works]] as const),
-    ...([[151, helps(0)], [172, cards], [212, goes("bank")], [240, sells]] as const),
-    ...([[256, goes("boats")], [280, goes("chop")]] as const),
+    ...([
+      [0, buys("coffee")],
+      [14, buys("guns")],
+      [32, robs("supermarket")],
+    ] as const),
+    ...([
+      [62, goes("metro")],
+      [98, begins("compact-cars")],
+      [114, works],
+    ] as const),
+    ...([
+      [151, helps(0)],
+      [172, cards],
+      [212, goes("bank")],
+      [240, sells],
+    ] as const),
+    ...([
+      [256, goes("boats")],
+      [280, goes("chop")],
+    ] as const),
   ],
   [
-    ...([[0, goes("metro")], [24, goes("bus")], [44, races], [84, goes("cart")]] as const),
-    ...([[118, works], [150, goes("ship")], [178, goes("airport")]] as const),
-    ...([[212, goes("warehouse")], [236, goes("casino")], [268, goes("arcade")]] as const),
+    ...([
+      [0, goes("metro")],
+      [24, goes("bus")],
+      [44, races],
+      [84, goes("cart")],
+    ] as const),
+    ...([
+      [118, works],
+      [150, goes("ship")],
+      [178, goes("airport")],
+    ] as const),
+    ...([
+      [212, goes("warehouse")],
+      [236, goes("casino")],
+      [268, goes("arcade")],
+    ] as const),
   ],
 ];
 /** How long it is, and when the owner's page loads again: the whole game goes through a save, in the middle of all this. */
@@ -256,7 +300,7 @@ export const EVENING: Long = {
   players: 3,
   // From before sunset into the night. The weather follows from the seed: clear, then a storm, and fog in the last minute.
   world: {
-    ...{ seed: "evening 102","time-of-day": 18.5, "day-length": 24 },
+    ...{ seed: "evening 102", "time-of-day": 18.5, "day-length": 24 },
     ...{ weather: "changing", traffic: 30, walkers: 60 },
   },
   *play(on, door) {

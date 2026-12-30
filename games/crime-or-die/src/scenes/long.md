@@ -4,13 +4,13 @@ A short scene makes one rule run, on purpose. It does not find what happens when
 somebody does what nobody thought of. That is what these are for. They are too long for a pull request, so they are not in `ALL`:
 they play after a merge, and before a preview. What a scene and a fingerprint are: [README.md](README.md).
 
-| File            | What                                                                                                       |
-| --------------- | ---------------------------------------------------------------------------------------------------------- |
-| `evening.ts`    | Three players for five minutes, each with a list of errands at the same time. Dusk to night, storm to fog  |
+| File            | What                                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `evening.ts`    | Three players for five minutes, each with a list of errands at the same time. Dusk to night, storm to fog   |
 | `bots.ts`       | Eight seeds of two bots for a minute. They press whatever `actionsOf` offers, buy, bet, walk, drive and hit |
-| `always.ts`     | What is always so, for every scene. And the list of breaks that are known, each with its issue             |
-| `long.ts`       | Plays a long scene, with one short number for every second                                                 |
-| `play-long.mjs` | The command. It compares two commits too                                                                   |
+| `always.ts`     | What is always so, for every scene. And the list of breaks that are known, each with its issue              |
+| `long.ts`       | Plays a long scene, with one short number for every second                                                  |
+| `play-long.mjs` | The command. It compares two commits too                                                                    |
 
 ## Play them
 
@@ -44,17 +44,17 @@ It takes two processes, about 3 GB each.
 
 `wrongIn` looks at one moment of any scene, and `wrongInSave` at a save. For a long scene that is every second, and a save every 30.
 
-| Rule                                     | Of whom                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| No broken numbers                        | Everything in a fingerprint. `NEVER` lists the fields that mean "not yet"       |
+| Rule                                     | Of whom                                                                           |
+| ---------------------------------------- | --------------------------------------------------------------------------------- |
+| No broken numbers                        | Everything in a fingerprint. `NEVER` lists the fields that mean "not yet"         |
 | Nobody in a wall                         | Players on foot, on the street and in a shop, on their own page. Not in a station |
-| Money is never below zero                | Players in the town and on their own page, and bags                             |
-| Health and armour are from 0 to 100      | Players in the town and on their own page                                       |
-| Heat is a whole number from 0 to 6       | The same                                                                        |
-| Damage is from 0 to 100                  | Loose cars                                                                      |
-| Nothing is there twice                   | Numbers of cars and trailers, in the town and on every page                     |
-| Everybody sits in one car, that is there | And there is one driver in it                                                   |
-| A save comes back the same               | After a load, before anybody is there and with everybody back                   |
+| Money is never below zero                | Players in the town and on their own page, and bags                               |
+| Health and armour are from 0 to 100      | Players in the town and on their own page                                         |
+| Heat is a whole number from 0 to 6       | The same                                                                          |
+| Damage is from 0 to 100                  | Loose cars                                                                        |
+| Nothing is there twice                   | Numbers of cars and trailers, in the town and on every page                       |
+| Everybody sits in one car, that is there | And there is one driver in it                                                     |
+| A save comes back the same               | After a load, before anybody is there and with everybody back                     |
 
 - More than 64 numbers in a row are one in a fingerprint, so a broken one in there does not show.
 - **A new break is red.** An old bug stays when it does not block the refactor. Then it gets an issue and a line in `KNOWN`, that fits

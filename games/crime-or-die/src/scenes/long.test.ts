@@ -134,7 +134,9 @@ test("every rule sees what it is about", () => {
   // Up there nothing stops them.
   expect(when(me.hero, { x: wall.x, y: wall.y, z: 9 })).toEqual([]);
 
-  const print = { town: { fires: [{ x: "#NaN", since: "#Infinity" }], cars: [{ v: "#Infinity" }] } };
+  const print = {
+    town: { fires: [{ x: "#NaN", since: "#Infinity" }], cars: [{ v: "#Infinity" }] },
+  };
   expect(wrong(print)).toEqual([
     "no broken numbers: town.fires.0.x",
     "no broken numbers: town.cars.0.v",

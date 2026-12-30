@@ -135,14 +135,54 @@ export class Bot {
 const STAYS = 20;
 type Trip = readonly [Place, Place, Place];
 const SEEDS: readonly { name: string; world: Settings; trip: Trip; gun: "pistol" | "bat" }[] = [
-  { name: "street", world: { "time-of-day": 14 }, trip: ["street", "coffee", "police"], gun: "pistol" },
-  { name: "boats", world: { "time-of-day": 10, weather: "storm" }, trip: ["boats", "ship", "cart"], gun: "pistol" },
-  { name: "metro", world: { "time-of-day": 8, weather: "rain" }, trip: ["metro", "mall", "bus"], gun: "bat" },
-  { name: "games", world: { "time-of-day": 22 }, trip: ["backroom", "slots", "arcade"], gun: "pistol" },
-  { name: "chop", world: { "time-of-day": 23, weather: "fog" }, trip: ["chop", "guns", "hospital"], gun: "pistol" },
-  { name: "bank", world: { "time-of-day": 12 }, trip: ["bank", "warehouse", "street"], gun: "pistol" },
-  { name: "tram", world: { "time-of-day": 17, weather: "snow" }, trip: ["tram", "supermarket", "hotel"], gun: "bat" },
-  { name: "airport", world: { "time-of-day": 5 }, trip: ["casino", "airport", "tram"], gun: "pistol" },
+  {
+    name: "street",
+    world: { "time-of-day": 14 },
+    trip: ["street", "coffee", "police"],
+    gun: "pistol",
+  },
+  {
+    name: "boats",
+    world: { "time-of-day": 10, weather: "storm" },
+    trip: ["boats", "ship", "cart"],
+    gun: "pistol",
+  },
+  {
+    name: "metro",
+    world: { "time-of-day": 8, weather: "rain" },
+    trip: ["metro", "mall", "bus"],
+    gun: "bat",
+  },
+  {
+    name: "games",
+    world: { "time-of-day": 22 },
+    trip: ["backroom", "slots", "arcade"],
+    gun: "pistol",
+  },
+  {
+    name: "chop",
+    world: { "time-of-day": 23, weather: "fog" },
+    trip: ["chop", "guns", "hospital"],
+    gun: "pistol",
+  },
+  {
+    name: "bank",
+    world: { "time-of-day": 12 },
+    trip: ["bank", "warehouse", "street"],
+    gun: "pistol",
+  },
+  {
+    name: "tram",
+    world: { "time-of-day": 17, weather: "snow" },
+    trip: ["tram", "supermarket", "hotel"],
+    gun: "bat",
+  },
+  {
+    name: "airport",
+    world: { "time-of-day": 5 },
+    trip: ["casino", "airport", "tram"],
+    gun: "pistol",
+  },
 ];
 
 /** Two of them each time: one on the device that runs the city, and one who hears of everything over the wire. */

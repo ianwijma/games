@@ -31,7 +31,8 @@ const words = (text: string): ReadonlySet<string> => new Set(text.split(/\s+/));
 const NEVER: Readonly<Record<string, ReadonlySet<string>>> = {
   "#NaN": words("comings.now duty.turn place.over place.trip shift.last wayTo_.x"),
   "#Infinity": words("calm fuse gap points since swung wait blazes.left near.x walkers.left"),
-  "#-Infinity": words(`at banged bare crashed dug floored flung kindled leapt letGo looked over own paid quiet refused since spilled struck
+  "#-Infinity":
+    words(`at banged bare crashed dug floored flung kindled leapt letGo looked over own paid quiet refused since spilled struck
     swungAt thought until wayAt beats.next callers.next chopper.next`),
 };
 /** Every number in a fingerprint that is none, with where it is, such as `town.things.cars.3.x`. */
@@ -146,7 +147,8 @@ const RULES: Readonly<Record<string, (sample: Sample) => Iterable<Found>>> = {
         ["on their own page", me, me.town],
       ] as const) {
         const { car, rides } = hero;
-        if (car && rides) yield [id, `at the wheel of one and beside the driver of another ${side}`];
+        if (car && rides)
+          yield [id, `at the wheel of one and beside the driver of another ${side}`];
         const own = car ?? rides;
         if (own && !town.loose.includes(own)) yield [id, `in car ${own.id}, that is gone ${side}`];
       }

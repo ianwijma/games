@@ -71,7 +71,10 @@ async function playsThese(names, out, asks) {
 
 /** Plays these scenes in fresh processes. Throws when one of them did not come to a good end. */
 async function plays(label, root, names, { reverse = false, asks } = {}) {
-  const parts = Array.from({ length: asks === undefined ? PARTS : 1 }, () => ({ names: [], cost: 0 }));
+  const parts = Array.from({ length: asks === undefined ? PARTS : 1 }, () => ({
+    names: [],
+    cost: 0,
+  }));
   for (const name of names) {
     const [least] = [...parts].sort((a, b) => a.cost - b.cost);
     least.names.push(name);
@@ -84,7 +87,12 @@ async function plays(label, root, names, { reverse = false, asks } = {}) {
         if (part.names.length === 0) return [];
         const out = join(folder, `${k}.json`);
         const own = reverse ? part.names.toReversed() : part.names;
-        const args = ["--max-semi-space-size=64", "src/scenes/play-long.mjs", "--play", own.join(",")];
+        const args = [
+          "--max-semi-space-size=64",
+          "src/scenes/play-long.mjs",
+          "--play",
+          own.join(","),
+        ];
         if (asks !== undefined) args.push("--asks", String(asks));
         const child = spawn(process.execPath, [...args, "--out", out], {
           cwd: join(root, GAME),
@@ -92,7 +100,8 @@ async function plays(label, root, names, { reverse = false, asks } = {}) {
         });
         child.stdout.on("data", (text) => process.stdout.write(`${label} | ${text}`));
         const code = await new Promise((done, fail) => child.on("error", fail).on("close", done));
-        if (code !== 0) throw new Error(`BROKEN: a process of ${label} stopped. Its last lines say why.`);
+        if (code !== 0)
+          throw new Error(`BROKEN: a process of ${label} stopped. Its last lines say why.`);
         return JSON.parse(fs.readFileSync(out, "utf8"));
       }),
     );
@@ -254,7 +263,9 @@ async function playsShort(words) {
   const { ALL, play } = await server.ssrLoadModule("/src/scenes/all.ts");
   const { guarded } = await server.ssrLoadModule("/src/scenes/always.ts");
   const reels = [];
-  for (const scene of ALL.filter((s) => words.length === 0 || words.some((w) => s.name.startsWith(w)))) {
+  for (const scene of ALL.filter(
+    (s) => words.length === 0 || words.some((w) => s.name.startsWith(w)),
+  )) {
     await new Promise((done) => setImmediate(done));
     const count = module.counter();
     const { failed } = play(guarded(scene, count.add));
@@ -265,7 +276,11 @@ async function playsShort(words) {
   const { fresh, known } = tellBreaks(reels);
   const stopped = reels.filter((r) => r.failed !== undefined).map((r) => `${r.scene}: BROKEN`);
   const wrong = [...stopped, ...fresh];
-  ends(wrong.length > 0 ? "Not as it always is" : `As it always is: ${reels.length} scenes`, wrong, known);
+  ends(
+    wrong.length > 0 ? "Not as it always is" : `As it always is: ${reels.length} scenes`,
+    wrong,
+    known,
+  );
 }
 
 async function main() {
@@ -281,7 +296,9 @@ async function main() {
   const [commit, made] = [git("rev-parse", "HEAD"), madeOf()];
   const file = values.kept && join(resolve(values.kept), "long.json");
   const kept = file && readKept(file);
-  const against = kept ? kept.commit : values.against && git("rev-parse", `${values.against}^{commit}`);
+  const against = kept
+    ? kept.commit
+    : values.against && git("rev-parse", `${values.against}^{commit}`);
   const other = against && !values.accept ? otherSide(against) : undefined;
 
   const reels = await plays("head", ROOT, names);
@@ -291,7 +308,8 @@ async function main() {
     if (values.twice) {
       const again = await plays("again", ROOT, names, { reverse: true });
       const roots = { head: ROOT, base: () => ROOT };
-      for (const [k, is] of again.entries()) verdicts.push(await verdictOf(kit, reels[k], is, roots));
+      for (const [k, is] of again.entries())
+        verdicts.push(await verdictOf(kit, reels[k], is, roots));
     } else if (other) {
       const isKept = kept && isDeepStrictEqual(kept.made, made);
       if (kept) console.log(`The last commit that was fine: ${against.slice(0, 8)}`);
@@ -313,7 +331,9 @@ async function main() {
   const wrong = [...told(verdicts.filter((v) => !isFine(v))), ...fresh];
   const others = [...told(verdicts.filter(isFine)), ...known];
   const than = values.twice ? "twice" : against && other ? `as in ${against.slice(0, 8)}` : "";
-  const good = than ? `The same ${than}: ${names.length} long scenes` : `Played: ${names.length} long scenes`;
+  const good = than
+    ? `The same ${than}: ${names.length} long scenes`
+    : `Played: ${names.length} long scenes`;
   ends(wrong.length > 0 ? `Not right: ${wrong.length} things` : good, wrong, others);
   // Only what is fine is something to compare with. After the lead undid a merge it has to be the same as before that.
   const stops = reels.some((r) => r.failed !== undefined);
