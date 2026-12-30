@@ -7,16 +7,19 @@
  */
 import { defineGame, GameError, type PlayerId, type Random } from "@games/game";
 import { type Config, DEFAULTS, guestsFor, lengthOf, readConfig, SEATS } from "./config";
+import { CREW, type Guest, guestCalls, guestMoves, guestPicks } from "./crew";
 import {
-  CREW,
-  type Guest,
-  guestBelieves,
-  guestCalls,
-  guestMoves,
-  guestPicks,
-  guestSays,
-} from "./crew";
-import { AWAY, chanceOn, FIELDS, FLOOR, isRight, POINTS, sumOf, TOP } from "./odds";
+  AWAY,
+  chanceOn,
+  FIELDS,
+  FLOOR,
+  isRight,
+  liarBelieves,
+  liarSays,
+  POINTS,
+  sumOf,
+  TOP,
+} from "./odds";
 
 export { type Config, DEFAULTS } from "./config";
 export { CREW } from "./crew";
@@ -676,7 +679,7 @@ export const game = defineGame<State, Action, View, Config>({
       const guest = guestAt(state, turn);
       late(turn);
       if (!guest) return saysPlainly(state, now);
-      const { many, shows } = guestSays(guest, { dice: eyes, bar }, random);
+      const { many, shows } = liarSays(guest, { dice: eyes, bar }, random);
       says(state, many, shows, now);
     } else if (phase === "judge" && said && judge !== null) {
       const guest = guestAt(state, judge);
@@ -684,7 +687,7 @@ export const game = defineGame<State, Action, View, Config>({
       const open = eyes[out ?? 0] as number;
       // For who does not say it: they believe it, as far as that goes.
       const believes = guest
-        ? guestBelieves(guest, { many: said.many, bar, open }, random)
+        ? liarBelieves(guest, { many: said.many, bar, open }, random)
         : said.many < TOP;
       decides(state, believes, random, now);
     } else if (phase === "guess") {

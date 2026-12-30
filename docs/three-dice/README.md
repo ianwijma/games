@@ -13,8 +13,8 @@ three-dice tables in the casinos of Crime or Die. Both use the same dome, engine
 | ------------------ | ------------------------------------------------------------------------------------ |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/em2nqpx8)                                   |
 | 2. Grey table      | [Played](https://artifact.wijma.cloud/page/ko59y52y). The owner chose all three ways |
-| 3. Standalone game | Built. The owner has not played it yet                                               |
-| 4. Crime or Die    | Next                                                                                 |
+| 3. Standalone game | In develop since 2026-12-30. The owner has not played it yet                         |
+| 4. Crime or Die    | Being built: each kind of house its own way (decision 13)                            |
 
 ## What makes it different from Two Dice
 

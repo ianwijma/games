@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./cans": "./src/cans/index.ts",
-    "./dome": "./src/dome/index.ts"
+    "./dome": "./src/dome/index.ts",
+    "./sicbo": "./src/sicbo.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

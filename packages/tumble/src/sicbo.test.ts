@@ -15,7 +15,7 @@ import {
   totalField,
   totalOn,
   waysOf,
-} from "./odds";
+} from "./sicbo";
 
 const EYES = [1, 2, 3, 4, 5, 6];
 const all = Array.from({ length: FIELDS }, (_, k) => k);
