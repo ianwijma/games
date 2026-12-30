@@ -102,7 +102,7 @@ still have it.
 | `draw/law.ts`       | The red lines, and the marks on the minimap                                                              |
 | `play/army.test.ts` | Plays the squads. `play/tanks.test.ts` and `room/tank.test.ts`: the tanks, in one town and over the wire |
 
-- **What somebody has in their hands follows from who they are** (`toolOf` in `traffic/temper.ts`), so a page needs no word more
+- **What somebody has in their hands follows from who they are** (`toolOf` in `people/temper.ts`), so a page needs no word more
   about it. The red line too: a page draws it for every sharpshooter who aims.
 - **Soldiers walk round cars** and officers do not: they get out behind their own carrier (`Town.wayRound`).
 - **How far a turret is turned** goes over the wire with its car (`arm` in `NearCar`), and whether it holds still (`locks`). A page
