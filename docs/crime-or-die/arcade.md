@@ -87,22 +87,41 @@ and what falls in the getaway truck is yours. One button: press it for one coin 
 - **In a casino** there are chips and playing cards in it: see [casino.md](casino.md#the-coin-pusher).
 - **An old browser** says that it is out of order. On an iPhone it needs iOS 16.4.
 
+## No Brakes
+
+The [game on the site](../no-brakes/README.md), with the same rules, on every cabinet, racing seat and motorbike. A play is $2.
+
+| Part          | What it does                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| Steering      | Two big buttons, or tap and swipe on the road. The keys you walk with, or the stick or arrows of a controller |
+| Points        | A metre is a point. Get out of the way late, and every metre counts up to five times                          |
+| The police    | A scrape brings it for 8 seconds. Another bump in that time ends it, and so does the back of a car            |
+| The record    | 3,000 to 6,000 points in the morning. Who beats it gets $75, once for every machine                           |
+| Every machine | Has a street and a car of its own, out of six streets. They only change how it looks                          |
+| Four seats    | One street, four colours of car, a road for everybody and one record                                          |
+| The motorbike | Has a sidecar with a dog in it, so it is as wide as the rules say                                             |
+
+- **How hard is the record?** A beginner has about 1,200 points and a good player about 5,000, measured with a computer that looks two or
+  three times a second and forgets it now and then. So a good player has it in a few plays, and a beginner has something to come back for.
+- **A record** counts for everybody until the next morning, but it pays only once.
+- **No goals and no garage** here: those belong to the game on the site.
+- **It is always fair:** there is a way through every road, and nobody is hidden. See [how that is proven](../no-brakes/README.md#fair).
+- **An old browser** says that it is out of order: it needs WebGL 2.
+
 ## Quick hands
 
 A play is $2. Every machine has a record on it, set by somebody nobody believes.
 
-| Game       | On                                  | What you do                                               | What it pays                        |
-| ---------- | ----------------------------------- | --------------------------------------------------------- | ----------------------------------- |
-| No Brakes  | Cabinets, racing seats and the bike | Four lanes, slow traffic, and a car that only goes faster | $75 for the record, once a machine  |
-| Bonk a Cop | The hammer game                     | Police heads pop up out of nine holes, for half a minute  | From 250 points something falls out |
-| Uncanny    | The light gun and the black booth   | The same with tin cans                                    | The same                            |
+| Game       | On                                | What you do                                              | What it pays                                                            |
+| ---------- | --------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Bonk a Cop | The hammer game                   | Police heads pop up out of nine holes, for half a minute | From 250 points something falls out. $75 for the record, once a machine |
+| Uncanny    | The light gun and the black booth | The same with tin cans                                   | The same                                                                |
 
 - **You see and hear what you hit** (row 464): a head goes flat under the hammer, a can flies away, the nurse shouts and the cat meows.
-  No Brakes has an engine that only goes higher. A win looks as [in a casino](casino.md#what-you-see-and-hear).
+  A win looks as [in a casino](casino.md#what-you-see-and-hear).
 - **Leave some alone:** a nurse or a cat costs 25 points. What is worth 30 is gone sooner.
-- **There is a way through every row** of traffic, never more than two lanes away.
 - **A record** counts for everybody until the next morning, but it pays only once.
-- **Keys:** A and D, or 1 to 9. On a block of numbers the 7 is the hole at the top left. With a controller a slider steers the car.
+- **Keys:** 1 to 9. On a block of numbers the 7 is the hole at the top left.
 
 ## Who decides
 
@@ -114,12 +133,14 @@ A play is $2. Every machine has a record on it, set by somebody nobody believes.
   can have been on the table.
 - **The claw and the things too.** The page says "it goes down" and "number 4 fell". The owner's device takes the money, knows what
   number 4 is, and gives it once: only after somebody paid, and four at most in one play.
-- **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/lanes.ts` and `casino/popups.ts`, what the last two
-  pay in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The
+- **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/brakes.ts` and `casino/popups.ts`, what the last one
+  pays in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The
   rest goes as in a casino: see `play/casinos.ts`.
 - **The coin pusher** has its physics, its drawer and its sound from `@games/chip-pusher`, which the game of its own uses too. In
   `designer/pusher/`: `push.ts` is the table and what it tells, `street.ts` the boxes, `look.ts` the paint, `play.ts` the loop.
 - **The claw machine** has all of that from `@games/claw`. In `designer/claw/`: `things.ts` is what every prize is made of and how it
   looks, `box.ts` the box and what it tells, `look.ts` the four machines, `play.ts` the loop. A new prize needs a thing in there.
+- **No Brakes** has its road, its traffic, its drawer, its sound and the loop that runs them from `@games/road`. In `designer/brakes/`:
+  `look.ts` is which street and car a machine has, and `Brakes.tsx` the panel around it.
 - **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel. For an
   arcade also a line in `PLAYED` in `shops/games.ts`, with a machine of at most 2 by 1 metres first: then every arcade gets one.

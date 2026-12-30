@@ -25,6 +25,14 @@ export const MARKERS = [
     what: "Crime or Die's cheat app (designer/cheats.tsx)",
   },
   { text: "out of thin air", what: "Crime or Die's host tools (the worker chunk)" },
+  {
+    text: "A jackpot at the next pull",
+    what: "the slot machine's test buttons (games/slot-machine/src/Menu.tsx)",
+  },
+  {
+    text: "Another kind of slot machine",
+    what: "the page of the second machine (apps/web/app/slot-machine/street)",
+  },
 ];
 
 const EXTENSIONS = new Set([".js", ".css", ".html"]);

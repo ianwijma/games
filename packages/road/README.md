@@ -1,7 +1,8 @@
 # Road
 
 A road with four lanes, a car that only goes faster and traffic that is always too slow: the rules, the
-drawing and the sound, for every game that wants one. No Brakes uses it, and Crime or Die will.
+drawing and the sound, for every game that wants one. No Brakes uses it, and so do the machines in the
+arcades of Crime or Die.
 
 It knows **no goals, no records and no money**. A game says which street and which car, taps for the
 player, and hears what happened. There is no physics engine in it: a car is a spring to its lane.
@@ -9,38 +10,26 @@ player, and hears what happened. There is no physics engine in it: a car is a sp
 ## Use it
 
 ```ts
-import {
-  createDrawer,
-  createRoadSound,
-  createScene,
-  createShow,
-  DUSK,
-  newDrive,
-  STEP,
-  step,
-  tap,
-} from "@games/road";
+import { createRoad, DUSK } from "@games/road";
 
-const drive = newDrive(seed); // the same seed is the same road, for everybody
-const drawer = createDrawer(canvas, DUSK); // fails without WebGL 2
-const scene = createScene(DUSK, { body: "wedge", paint: "#ff8a2b", second: "#f4f1ea" });
-const show = createShow(); // the camera, sparks, the police and the crash
-const sound = createRoadSound();
-scene.best = 1200; // a line of gold there, or null
+const road = createRoad(box, {
+  street: DUSK,
+  car: { body: "wedge", paint: "#ff8a2b", second: "#f4f1ea" },
+  stepped: (drive) => {}, // after every step: `drive.told` is what happened, `drive.over` whether it ended
+  pictured: (moment) => {}, // after every picture: points, speed, and how long the police stays
+}); // fails without WebGL 2
+road.resize(width, height);
 
-tap(drive, -1); // one lane to the left
-
-// Every picture: as many steps as fit in the time, and never longer ones.
-const told = [];
-while (owed >= STEP) {
-  step(drive);
-  told.push(...drive.told);
-  owed -= STEP;
-}
-show.next(drive, told, seconds);
-drawer.draw(scene.fill(drive, show, owed));
-sound.play(drive, told, true);
+// The computer drives until somebody begins.
+road.line = 1200; // a line of gold there, or null
+road.begins(seed); // the same seed is the same road, for everybody
+road.tap(-1); // one lane to the left
 ```
+
+It puts a canvas in the box, runs the steps, the pictures and the sound, and waits when somebody was away.
+Below it lie the parts, for who needs only one of them: `newDrive`, `step` and `tap` are the rules, `createDrawer`,
+`createScene` and `createShow` the picture, and `createRoadSound` the sound. `mostPoints(seconds)` says which score
+can be true, for who has to believe one that comes from another device.
 
 | `told`   | When                                                                              |
 | -------- | --------------------------------------------------------------------------------- |

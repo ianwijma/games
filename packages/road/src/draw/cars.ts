@@ -323,4 +323,49 @@ export const MODELS = {
     t.wheels(0.57, [-1.3, 1.3], second);
     t.lights([0.78, 0.84, back - 0.08], [0.32, 0.15]);
   },
+  /** A motorbike, and a dog that comes along: so it is as wide as the rules say. */
+  sidecar(t: Tools) {
+    const { put, paint, second, glass, tyre, time } = t;
+    const x = -0.46;
+    for (const z of [-1.62, 1.5]) {
+      put(x, 0, z, [0.24, 0.76, 0.76], tyre, { round: 0.3, soft: true });
+      put(x, 0.22, z, [0.27, 0.32, 0.32], STEEL, { round: 0.14, soft: true });
+    }
+    put(x, 0.36, 0, [0.42, 0.36, 1.7], STEEL, { round: 0.05 });
+    put(x - 0.24, 0.3, 1.0, [0.1, 0.1, 1.9], STEEL);
+    put(x, 0.7, -0.35, [0.42, 0.32, 0.9], paint, { round: 0.12, narrow: [0.7, 0.9] });
+    put(x, 0.7, 1.5, [0.34, 0.14, 1], paint, { round: 0.06 });
+    put(x, 0.74, -1.62, [0.3, 0.1, 0.8], paint, { round: 0.05 });
+    put(x, 0.4, -1.42, [0.3, 0.7, 0.1], STEEL, { turn: [0, 0.35, 0] });
+    put(x, 1.0, -1.05, [0.94, 0.08, 0.08], STEEL);
+    put(x, 0.72, 0.5, [0.44, 0.14, 0.9], DARK, { round: 0.05 });
+    // Who drives it: a jacket, a helmet, and a scarf in the wind.
+    put(x, 0.8, 0.4, [0.52, 0.44, 0.38], JEANS, { round: 0.1, turn: [0, -0.2, 0] });
+    for (const side of [-1, 1]) {
+      put(x + side * 0.3, 0.98, -0.3, [0.13, 0.13, 0.95], JEANS, { turn: [side * 0.12, 0, 0] });
+      put(x + side * 0.24, 0.42, 0.1, [0.16, 0.36, 0.7], DARK, { round: 0.05 });
+    }
+    put(x, 1.14, 0.22, [0.38, 0.35, 0.42], second, { round: 0.14, soft: true });
+    const wave = Math.sin(time * 17) * 0.18;
+    put(x, 1.08, 0.72, [0.16, 0.07, 0.6], RED, { turn: [wave, -0.15, wave] });
+    // The sidecar, and who sits in it. Its ears fly.
+    put(0.44, 0.3, 0.1, [0.8, 0.44, 2.5], paint, { round: 0.2, soft: true, narrow: [0.94, 0.9] });
+    put(0.44, 0.72, 0.3, [0.68, 0.07, 1.3], second, { round: 0.03 });
+    put(0.44, 0.75, 0.3, [0.52, 0.05, 1.12], DARK, { round: 0 });
+    put(0.44, 0.76, -0.42, [0.58, 0.3, 0.06], glass, { turn: [0, 0.4, 0] });
+    put(0.44, 0.38, 1.36, [0.56, 0.56, 0.14], tyre, { round: 0.26, soft: true });
+    put(0.44, 0.54, 1.42, [0.24, 0.24, 0.1], STEEL, { round: 0.1, soft: true });
+    put(0.92, 0, 0.35, [0.18, 0.62, 0.62], tyre, { round: 0.28, soft: true });
+    put(0.92, 0.5, 0.35, [0.24, 0.1, 0.8], second, { round: 0.04 });
+    put(0.44, 0.72, 0.45, [0.4, 0.36, 0.4], HAY, { round: 0.1 });
+    put(0.44, 1.02, 0.38, [0.38, 0.34, 0.42], HAY, { round: 0.1, soft: true });
+    put(0.44, 1.17, 0.37, [0.41, 0.08, 0.45], DARK, { round: 0.02 });
+    const flap = Math.sin(time * 13) * 0.2;
+    for (const side of [-1, 1]) {
+      put(0.44 + side * 0.22, 1.12, 0.62, [0.08, 0.16, 0.36], MUD, {
+        turn: [side * (0.3 + flap), -0.2, 0],
+      });
+    }
+    t.lights([0.84, 0.44, 1.98], [0.26, 0.16]);
+  },
 };

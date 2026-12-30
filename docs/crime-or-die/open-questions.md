@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 280. Design draft: [README.md](README.md).
+The next new question is number 283. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -356,6 +356,12 @@ About [the army](army.md). Built like this so that it can be played.
 - 278 GAME: What does it bring to sink a [container ship](ships.md#how-one-is-lost-rows-483-to-486), and how angry are the police (feedback
   318)? **Proposed:** $2,500 for whoever lit it, 200 to 500 dollars or a weapon in each container, and four police lights at once. Why:
   all together that is about as much as a mission. With more nobody would do those any more.
+- 281 GAME: What is different at [No Brakes](arcade.md#no-brakes) from the game on the site (row 511)? **Proposed:** no goals and no garage.
+  Every machine has a street and a car of its own, and a motorbike has a sidecar with a dog in it. Two big buttons below the road, next to
+  taps and swipes. Why: here you walk from machine to machine, and each of them is something new.
+- 282 GAME: How high is the record of a machine with [No Brakes](arcade.md#no-brakes) (row 511)? **Proposed:** 3,000 to 6,000 points. It
+  still pays $75 once a morning, and a play is still $2. Why: measured with a clumsy computer, a beginner has about 1,200 points and a
+  good player 5,000. So it takes a good player a few plays, and a beginner has something to come back for.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 
