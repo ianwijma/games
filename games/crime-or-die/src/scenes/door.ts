@@ -391,7 +391,63 @@ export { CREW, FOLK, lookOf } from "../traffic/folk";
 
 // --- On the water (`water/`) ---
 
+export { baysOf, type Flotsam, flotsamOf, quaysOf, withQuays } from "../map/index";
+export { type Course, courseOf } from "../play/course";
+export type { RaceSight } from "../play/races";
+export { ROCKET } from "../play/shells";
 export { fromShore, testShore } from "../play/testshore";
+export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
+export { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
+export { onLanding } from "../traffic/ferrylanes";
+export type { Plank } from "../traffic/planks";
+export type { Machine } from "../traffic/works";
+
+/**
+ * The parts of a town that are about the water. When one of them moves, only its line changes, and no scene. The game works some of them
+ * out at the first question, such as who buys boats. So each is only looked at when a scene takes it: take that one where it matters.
+ */
+export const waterOf = (town: Town) => ({
+  get buyers() {
+    return town.dealers.all;
+  },
+  get ferries() {
+    return town.flow.ferries;
+  },
+  get moored() {
+    return town.stands.moored;
+  },
+  get oil() {
+    return town.spills.oil;
+  },
+  get planks() {
+    return town.ground.planks;
+  },
+  get rafts() {
+    return town.rafts;
+  },
+  get rounds() {
+    return town.flow.rounds;
+  },
+  get ships() {
+    return town.ships;
+  },
+  get taken() {
+    return town.stands.taken;
+  },
+  get wet() {
+    return town.ground.wet;
+  },
+  get works() {
+    return town.flow.works;
+  },
+});
+/** What the page of somebody shows of a boat race. */
+export const raceOf = (me: World) => me.race;
+/** As if they had walked to where they are: who is suddenly somewhere else does not go along with a deck. */
+export function walkedThere(me: World) {
+  me["was"] = { x: me.hero.x, y: me.hero.y };
+  me["stood"] = null;
+}
 
 // --- Crime and police (`law/`) ---
 
