@@ -2,8 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, Finder } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, Finder, makeCity } from "../map/index";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
@@ -29,7 +28,7 @@ import { noOwn, noShared } from "./upgrades";
 import type { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 
 const start = () => policeTown(city, HERE);

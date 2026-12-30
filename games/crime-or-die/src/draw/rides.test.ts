@@ -1,6 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { type City, DRIVE, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, DRIVE, defaults, makeCity } from "../map/index";
 import { Rides } from "./rides";
 import { baysOf, busSide } from "./routes";
 
@@ -10,7 +9,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const HALF = 1.275;
 
 test("nothing ever jumps: it speeds up, brakes, and drives round at the end of the line", () => {
-  const map = cityOf({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
+  const map = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
   const kinds = new Set<string>();
   for (const { transit } of map.islands) {
     for (const line of transit.lines) {
@@ -66,7 +65,7 @@ test("nothing ever jumps: it speeds up, brakes, and drives round at the end of t
 });
 
 test("a train through the sea drives on to the next island, and comes back", () => {
-  const map = cityOf({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
+  const map = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
   const rides = Rides.of(map);
   const lines = map.islands.flatMap((i) => i.transit.lines.map((line) => ({ line, name: i.name })));
   let seen = 0;
@@ -113,7 +112,7 @@ function placeOf(map: City, n: number): { island: number; index: number } {
 }
 
 test("a bus to another island drives over the bridge, without a jump, and comes back", () => {
-  const city = cityOf(defaults());
+  const city = makeCity(defaults());
   const rides = Rides.of(city);
   const lines = city.islands.flatMap(({ transit: t }, i) => t.lines.map((line) => ({ line, i })));
   let seen = 0;
@@ -146,7 +145,7 @@ test("a bus to another island drives over the bridge, without a jump, and comes 
 });
 
 test("the front says where it goes next, from the moment it stands still", () => {
-  const city = cityOf(defaults());
+  const city = makeCity(defaults());
   const rides = Rides.of(city);
   let [seen, ends, seas] = [0, 0, 0];
   const services = city.islands.flatMap((i) => i.transit.lines).length;
@@ -183,7 +182,7 @@ test("the front says where it goes next, from the moment it stands still", () =>
 });
 
 test("the board at the last stop before the water has what goes to the other island", () => {
-  const city = cityOf(defaults());
+  const city = makeCity(defaults());
   const rides = Rides.of(city);
   const kinds = new Set<string>();
   city.islands.forEach(({ transit }, i) => {
@@ -209,7 +208,7 @@ test("the board at the last stop before the water has what goes to the other isl
 
 test("a bus stands along the kerb at its stop, and drives in its lane everywhere else", () => {
   let seen = 0;
-  for (const { transit } of cityOf(defaults()).islands) {
+  for (const { transit } of makeCity(defaults()).islands) {
     for (const line of transit.lines) {
       if (line.system !== "bus") continue;
       const bays = baysOf(transit, line);

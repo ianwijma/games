@@ -1,13 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { DECK_HIGH, defaults, Highline, RAISED, type Viaduct } from "../map/index";
-import { cityOf } from "../testcities";
+import { DECK_HIGH, defaults, Highline, makeCity, RAISED, type Viaduct } from "../map/index";
 import { type Body, Flow } from "./flow";
 import { feetOf } from "./highways";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 // Without the islands that have no bridge. They have no highways, but with their roads other cars drive on the decks here.
-const city = cityOf({
+const city = makeCity({
   ...{ ...defaults(), ...RAISED },
   ...{ seed: "a", "more-centres": "none", railway: false },
   ...{ "nature-island": false, "boat-islands": "none" },
@@ -22,7 +21,7 @@ const middle = line.spot(
 
 describe("highways on legs", () => {
   test("they are off: a normal map has none", () => {
-    expect(cityOf(defaults()).islands.flatMap((i) => i.viaducts)).toEqual([]);
+    expect(makeCity(defaults()).islands.flatMap((i) => i.viaducts)).toEqual([]);
   });
 
   test("they climb no steeper than a real ramp, and lie high enough for a lorry", () => {
@@ -69,7 +68,7 @@ describe("highways on legs", () => {
 
   test("one goes all round an island, and you never have to get off it", () => {
     const plan = { seed: "a", "main-road-plan": "shore-ring" };
-    const round = cityOf({ ...defaults(), ...RAISED, ...plan });
+    const round = makeCity({ ...defaults(), ...RAISED, ...plan });
     const rings = round.islands.flatMap((i) => i.viaducts.filter((v) => v.ring));
     expect(rings.length).toBeGreaterThan(0);
     const longest = Math.max(...rings.map((v) => new Highline(v.line).long));

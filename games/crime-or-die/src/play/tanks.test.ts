@@ -2,8 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity } from "../map/index";
 import { CREW, lookOf } from "../traffic/folk";
 import { actionsOf } from "./actions";
 import { CANNON, NONE, numberOfArm } from "./arms";
@@ -18,7 +17,7 @@ import type { Loose } from "./town";
 import { HOLDS } from "./turret";
 
 vi.setConfig({ testTimeout: 90_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 /** Without the buses of the timetable: one that explodes decides everything here. */
 function start() {

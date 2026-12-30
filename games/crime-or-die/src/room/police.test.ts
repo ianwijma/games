@@ -2,12 +2,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { type Law, noLaw } from "../play/law";
 import { Patrol } from "../play/patrol";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
-import { cityOf } from "../testcities";
 import { CREW, lookOf } from "../traffic/folk";
 import { game } from "./game";
 import { type Page, TestRoom } from "./testroom";
@@ -19,7 +18,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const HERE = testSpot(city);
 let room: TestRoom;
 let pages: Page[];

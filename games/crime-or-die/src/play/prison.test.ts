@@ -1,13 +1,12 @@
 /** The prison for who plays (rows 541 and 542): you wake up there after a lot of heat, you walk out, and no car gets on its ferry. */
 import { describe, expect, test, vi } from "vitest";
-import { defaults, ferriesOf, SPOT, SPOT_STRIDE, withQuays } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, ferriesOf, makeCity, SPOT, SPOT_STRIDE, withQuays } from "../map/index";
 import { HOSPITAL } from "./health";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city = withQuays(cityOf({ ...defaults(), ...PLAIN, "prison-island": true }));
+const city = withQuays(makeCity({ ...defaults(), ...PLAIN, "prison-island": true }));
 const HERE = testSpot(city);
 /** Shot down with this much heat, until they wake up. */
 function down(heat: number) {
