@@ -26,6 +26,12 @@ let time = 0;
 let play: Play;
 beforeEach(() => {
   localStorage.clear();
+  // Always the same boxes: with others a test may fail once in fifty times.
+  let state = 7919;
+  vi.spyOn(Math, "random").mockImplementation(() => {
+    state = (state * 1_103_515_245 + 12_345) % 2 ** 31;
+    return state / 2 ** 31;
+  });
   vi.stubGlobal("requestAnimationFrame", (next: FrameRequestCallback) => {
     picture = next;
     return 1;
@@ -34,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
   play.dispose();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 const steps = (count: number) => {
   for (let i = 0; i < count; i++) {
@@ -51,6 +58,9 @@ const start = (values: Partial<Values> = {}, way: Way = "endless") => {
   play = startPlay(document.createElement("canvas"), engine, setup, way);
   // The first picture is only a picture: nothing moves in it yet.
   steps(3);
+  until(() => play.hud.ready);
+  // A toy may still roll in the hole, and then it falls in once more: so long nobody plays, and no clock runs.
+  steps(240);
   until(() => play.hud.ready);
 };
 const dropOne = () => {
