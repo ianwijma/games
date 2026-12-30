@@ -24,7 +24,7 @@ node --max-semi-space-size=64 src/scenes/play.mjs --twice road    # only names t
 node --max-semi-space-size=64 src/scenes/play.mjs --out now.json  # keeps the films
 ```
 
-The flag gives short-lived memory more room, and that is about a fifth faster. `scenes.test.ts` plays only the example, so
+The flag gives short-lived memory more room, so less time goes to cleaning up. `scenes.test.ts` plays only the example, so
 the usual tests do not get slower with every scene.
 
 ## Write a scene
@@ -39,6 +39,8 @@ What makes a good one:
 - **Start at the spot.** `from` says where everybody begins, `on.put` moves somebody. Do not walk there.
 - **Let player 1 do it.** What a guest does goes over the wire. Player 0 is on the device that runs the city.
 - **Say what has to happen,** with `on.sure`, `on.until` and `on.does`. A scene in which nothing happens is always the same.
+- **Reach what it is about.** A rule that the scene does not use can change, and nobody sees it: driving straight on says
+  nothing about steering. Change a number of that rule for a moment, and look whether the fingerprint changes.
 - **Use a city that is there.** Making one takes longer than playing the scene. Worlds that only differ in traffic, people,
   the hour or the weather share one. `{ ...PLAIN, ...EMPTY }` is the quickest.
 - **Let time pass with `on.run`.** `on.room.run`, `on.room.lose` and `on.room.dawn` count too.
@@ -50,7 +52,8 @@ What makes a good one:
   the old path and the same name.
 - **A field moves** that the fingerprint reads: change `playerOn` or `thingsIn`, so they give the same shape as before.
 - **A scene needs something new of the game:** add it to the part of your own list in `door.ts`. Then the base cannot play
-  that scene, and the comparison calls it "new" once.
+  that scene, and the comparison calls it "new" once. Add a function and not a number: without a function the base stops,
+  and without a number it plays on and looks different.
 - **A scene reaches into something that moves,** such as `on.town.police.units`: do it in two pull requests. First a
   function in the door, and the scene uses it. After the merge, the move. In one pull request the base has no such function,
   and nothing would be compared.

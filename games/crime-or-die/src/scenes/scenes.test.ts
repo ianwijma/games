@@ -4,10 +4,10 @@ import { dirname, join, relative } from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { ALL } from "./all";
 import { compare, compareAll, type Field, fieldsOf, tell } from "./compare";
-import { PLAIN } from "./door";
+import { defaults, makeCity, PLAIN } from "./door";
 import { EXAMPLE } from "./example";
 import { INDOORS } from "./indoors";
-import { EMPTY, type Film, play, type Scene, twice } from "./kit";
+import { cityOf, EMPTY, type Film, play, type Scene, twice } from "./kit";
 import { LAW } from "./law";
 import { type Plain, plain, short } from "./print";
 import { ROAD } from "./road";
@@ -131,6 +131,13 @@ describe("a difference", () => {
     expect(JSON.stringify(plain({ a: undefined, b: new Map([[1, 2]]) }))).toBe('{"b":[[1,2]]}');
     expect(short("ab")).not.toBe(short("ba"));
   });
+});
+
+test("the hour, the weather, the traffic and the people change nothing about the map", () => {
+  const moment = { traffic: 3, walkers: 5, "time-of-day": 2, "day-length": 9 };
+  const sky = { weather: "rain", "weather-strength": 40 };
+  const own = makeCity({ ...defaults(), ...PLAIN, ...moment, ...sky });
+  expect(own.code).toBe(cityOf(PLAIN).code);
 });
 
 describe("the lists", () => {
