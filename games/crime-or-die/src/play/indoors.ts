@@ -32,6 +32,7 @@ import type { Effect, Goods } from "../shops/kinds";
 import { type Stall, stallAt } from "../shops/kiosks";
 import { doorOf, type Stand } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
+import type { Foe } from "../shops/nerves";
 import { withUse } from "../shops/odds";
 import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
@@ -124,6 +125,8 @@ export abstract class Indoors {
   abstract has(what: Find): boolean;
   /** Something the police in a station do not like. */
   abstract offends(inside: Inside, person: number | null): void;
+  /** Who they are for the people of a shop. */
+  abstract foeIn(place: Inside): Foe;
   /** The other players, as they are on this page. Who shows the world sets it. */
   friends: readonly Friend[] = [];
   readonly near: Nearby;
@@ -258,9 +261,12 @@ export abstract class Indoors {
       this.letsOut(s);
     }
     const shop = inside ?? this.hole;
-    // Whatever breaks in there, everybody runs from it.
+    // Whatever breaks in there, who stands beside it notices. Nobody calls the police for that.
     const [first] = shop?.news() ?? [];
-    if (first) shop?.panic({ a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 });
+    if (first) {
+      const at = { a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 };
+      shop?.panic(at, "blow", null, "runs");
+    }
     this.makesRoom();
   }
 
@@ -271,7 +277,7 @@ export abstract class Indoors {
     for (const l of s.leavers()) this.town.leaves(this.self, s, l);
   }
   /** Something bangs on the street there. Whoever is in a shop close by hears it, and in the one they aim into. */
-  booms(x: number, y: number, reach = HEARD) {
+  booms(x: number, y: number, reach = HEARD, what: "shot" | "blast" = "shot") {
     for (const s of this.shops.values()) {
       const { mall } = s.unit;
       if (mall?.den || (mall?.level ?? 0) !== 0) continue;
@@ -282,7 +288,7 @@ export abstract class Indoors {
         at.b - Math.max(0, Math.min(deep, at.b)),
       );
       // Where they are themselves it has to be right before the window.
-      if (s === this.inside ? off < reach / 2 : off < reach || s === this.hole) s.panic(at);
+      if (s === this.inside ? off < reach / 2 : off < reach || s === this.hole) s.panic(at, what);
     }
   }
   /** Everybody runs out of this shop because of somebody there, as another page saw it. */
@@ -303,7 +309,7 @@ export abstract class Indoors {
         const { mall } = s.unit;
         if (s === this.inside || mall?.den || !s.covers(f.x, f.y)) continue;
         if (f.shop === s.id || (f.shop === 0 && (mall?.level ?? 0) === 0)) {
-          s.panic(s.toRoom(f.x, f.y), true);
+          s.panic(s.toRoom(f.x, f.y), "fire");
         }
       }
     }
@@ -359,7 +365,7 @@ export abstract class Indoors {
         const [px, py] = shop.toMap(at.a, at.b);
         this.town.tearDown(shop.paneKey(pane), px, py, vx, vy, "glass");
         count++;
-        shop.panic(at);
+        shop.panic(at, "blow", shop === inside ? this.foeIn(shop) : null, "runs");
       }
     }
     return count;

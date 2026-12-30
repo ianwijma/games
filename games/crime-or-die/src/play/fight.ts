@@ -544,6 +544,8 @@ export class Fight {
     if (much <= 0 || piece.pane || !shop.wears(piece, much)) return;
     const [x, y] = shop.toMap((piece.a0 + piece.a1) / 2, (piece.b0 + piece.b1) / 2);
     me.town.tearDown(piece.key, x, y, vx, vy, piece.kind.name, me);
+    // Who guards the place comes for them (decision 562).
+    if (shop === me.inside) shop.panic(shop.toRoom(x, y), "blow", me.foeIn(shop), "runs");
   }
   /** Everybody who stands on this floor, and how far away and which way that is. */
   private targets(reach: number): { far: number; to: number }[] {
@@ -729,7 +731,7 @@ export class Fight {
       this.me.booms(outside.x, outside.y);
     }
     if (company) {
-      company.panic(company.toRoom(hero.x, hero.y));
+      company.panic(company.toRoom(hero.x, hero.y), "shot", this.me.foeIn(company));
       town.callers.loud(this.me, company.id, hero.x, hero.y);
     } else {
       town.bang(hero.x, hero.y, this.me);

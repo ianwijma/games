@@ -236,7 +236,8 @@ your bag fills for as long as you hold it.
 
 - **The clerk calls the police** after 3 seconds. They come to the door and look for you for a minute, within 90 metres. Whoever
   they see there has heat 2. Whoever is gone by then has nothing (row 324).
-- **Everybody else in the shop runs.** Without anybody behind the till there is nothing to hold up.
+- **Of the others in the shop some run,** and [some do not dare to move](people-in-shops.md#when-something-happens). Without
+  anybody behind the till there is nothing to hold up.
 - **You stand still** while you do it, and cannot shoot. Going down or being arrested ends it, and then you get nothing.
 - **It is cash on you,** as everything else you earn, and it counts for you in the report of the day.
 - **How it works:** `play/holdups.ts`. The page counts the seconds and shows what is in the bag. The owner's device checks that

@@ -22,6 +22,7 @@ import { hash, hashText, type System, unit } from "../map/index";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Inside, Person } from "../shops/inside";
 import { type Point, WALL } from "../shops/layout";
+import type { Foe } from "../shops/nerves";
 import { onMapOf, type Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
 import type { FenceKind } from "../traffic/fences";
@@ -64,6 +65,7 @@ import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Kerb, type Panel, type ParkedLook, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
 import { HELMET, type Safety, safetyOf } from "./safety";
+import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
@@ -201,6 +203,7 @@ export class World extends Indoors implements Guest {
   readonly fight = new Fight(this);
   /** The guards of a hospital, when they make trouble in there. */
   readonly security = new Security(this);
+  private readonly scuffles = new Scuffles(this);
 
   constructor(
     flow: Flow,
@@ -398,6 +401,36 @@ export class World extends Indoors implements Guest {
   mugged(much: number, vx: number, vy: number, how: End) {
     this.fight.beaten(much, vx, vy, how);
   }
+  /** Who they are for the people of a shop (decision 561). On the ground, or gone from there, nobody goes for them. */
+  foeIn(place: Company): Foe {
+    const me = this;
+    return {
+      mine: true,
+      spot: () => {
+        const { hero, vitals } = me;
+        const here = me.company === place && vitals.condition === "up" && !me.held && !me.safe;
+        return here ? place.toRoom(hero.x, hero.y) : null;
+      },
+      get threat() {
+        return me.threat;
+      },
+    };
+  }
+  /** The same for a friend, who plays on another page. Nobody with that name: then nobody knows who it was. */
+  rivalIn(place: Company, id: string): Foe | null {
+    const who = () => this.friends.find((f) => f.id === id);
+    if (!who()) return null;
+    return {
+      mine: false,
+      spot: () => {
+        const f = who();
+        return f && f.shop === place.id && f.state !== "down" ? place.toRoom(f.x, f.y) : null;
+      },
+      get threat() {
+        return threatOf(who()?.arm ?? 0);
+      },
+    };
+  }
   /** Officers who came into the shop they are in, and are not upstairs or on the street over a safehouse (feedback 257). */
   get raiders(): Walker[] {
     const { inside } = this;
@@ -417,7 +450,9 @@ export class World extends Indoors implements Guest {
     // Out of the window of a shop they see it too when somebody shoots on the street.
     const window = shop === 0 && this.inside && isAtStreet(this.inside.unit);
     if (this.shop !== shop && !window) return;
-    if (shop !== 0) this.company?.panic(this.company.toRoom(from.x, from.y));
+    if (shop !== 0) this.company?.panic(this.company.toRoom(from.x, from.y), "shot");
+    // The police shoot at them in a bank, so its guards do too (decision 563).
+    if (this.inside && this.heat >= WAR) this.inside.nerves.joins(this.foeIn(this.inside));
     // From the end of the gun, or it would stop in whoever holds it.
     const [x, y] = [from.x + Math.cos(from.dir) * 0.6, from.y + Math.sin(from.dir) * 0.6];
     this.fight.seen({ ...from, x, y }, arm);
@@ -460,7 +495,7 @@ export class World extends Indoors implements Guest {
     for (const p of town.flames) {
       if (p.behind || !company.covers(p.x, p.y)) continue;
       if (!town.together(p.shop, this.shop, p.x, p.y)) continue;
-      company.panic(company.toRoom(p.x, p.y), true);
+      company.panic(company.toRoom(p.x, p.y), "fire");
       if (p.by !== this) continue;
       company.people.forEach((q, n) => {
         const [x, y] = company.toMap(q.a, q.b);
@@ -474,7 +509,8 @@ export class World extends Indoors implements Guest {
   }
   blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0) {
     const { hero } = this;
-    if (shop === 0) this.booms(x, y, reach + BLAST_HEARD);
+    if (shop === 0) this.booms(x, y, reach + BLAST_HEARD, "blast");
+    else if (this.shop === shop) this.company?.panic(this.company.toRoom(x, y), "blast");
     const own = car !== null && carOf(hero) === car;
     if (own) {
       const [ax, ay] = isShip(car) ? helmOf(car) : [car.x + 1.5, car.y + 1.5];
@@ -948,7 +984,7 @@ export class World extends Indoors implements Guest {
     const [x, y] = shop.toMap(clerk.a, clerk.b);
     const far = Math.hypot(x - hero.x, y - hero.y) || 1;
     [hero.v, hero.dx, hero.dy] = [0, (x - hero.x) / far, (y - hero.y) / far];
-    shop.handsUp(clerk, shop.toRoom(hero.x, hero.y), 0.4);
+    shop.handsUp(clerk, shop.toRoom(hero.x, hero.y), 0.4, this.foeIn(shop));
     const helped = this.friends.some((f) => f.shop === shop.id && f.state !== "down");
     this.holdup.part += STEP / (helped ? HELPED : ALONE);
     if (this.holdup.part >= 1) this.letsTillGo();
@@ -1789,6 +1825,7 @@ export class World extends Indoors implements Guest {
     this.crowds(sent);
     this.dodges();
     this.security.step(STEP);
+    if (this.inside) this.scuffles.step(this.inside);
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
       this.steer(hero.car, wish);

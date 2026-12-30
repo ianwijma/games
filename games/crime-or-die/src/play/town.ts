@@ -62,6 +62,7 @@ import type { Caller, Leaver } from "../shops/comings";
 import { denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
+import type { Foe } from "../shops/nerves";
 import {
   type Breaks,
   frontKey,
@@ -261,6 +262,8 @@ export interface Guest {
   readonly shop: number;
   /** Who is around them there. Only the page of who plays there knows that. */
   readonly company?: Company | null;
+  /** Who they are for the people of a shop, so those can hit back. */
+  foeIn?(place: Company): Foe;
   /** The shop they are in, when this one came in there from the street. Also only on their page. */
   shares?(w: Walker): Company | null;
   /** Everybody in the shop with this number, when it is ready on their page. */
@@ -1448,8 +1451,8 @@ export class Town {
     this.allJump(car);
     this.ships.letGo(car);
     [car.idle, car.wild, car.by] = [0, false, who];
-    // Who sees that runs off.
-    this.flow.people.alarm(car.x, car.y, 7);
+    // Who sees that runs off, or stands and looks.
+    this.flow.people.alarm(car.x, car.y, 7, 0, "blow");
   }
   /** A garage makes it as good as new, unless it is a wreck. */
   mend(car: Loose) {
@@ -1613,7 +1616,7 @@ export class Town {
       g.shake = Math.max(g.shake, Math.min(0.6, (hard * car.mass * close) / 90000));
     }
     this.flash("glass", car.x, car.y);
-    this.flow.people.alarm(car.x, car.y, 14);
+    this.flow.people.alarm(car.x, car.y, 14, 0, "blow");
   }
 
   // --- Trailers ---
@@ -2234,7 +2237,7 @@ export class Town {
     // A whole burst is one fright.
     if (this.now - this.banged < 0.25) return;
     this.banged = this.now;
-    this.flow.people.alarm(x, y, LOUD, PANIC);
+    this.flow.people.alarm(x, y, LOUD, PANIC, "shot", by);
   }
   /** Sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
   launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
@@ -2339,17 +2342,23 @@ export class Town {
     by.offends?.(place, n);
     const who = place.people[n]?.look.kind.name ?? "";
     const { down, again } = this.tally(place.id, n, much, by, { who, hurts: blow.hurts });
-    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again });
+    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again }, by.foeIn?.(place));
   }
-  /** Shows what it did to them. */
-  brawled(place: Company, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
+  /** Shows what it did to them. `foe`: who did it, for who hits back. */
+  brawled(
+    place: Company,
+    n: number,
+    down: boolean,
+    { vx, vy, hurts, burns }: Shove,
+    foe: Foe | null = null,
+  ) {
     const p = place.people[n];
     if (!p || p.down > 0) return;
     const { mess } = this;
     const [x, y] = place.toMap(p.a, p.b);
     const h = place.heightOf(p);
     if (down) {
-      place.floor(n, vx, vy, hurts, burns);
+      place.floor(n, vx, vy, hurts, burns, foe);
       this.splash(x, y, vx, vy, h);
       // A pool under them, also when it is not the first time.
       mess.gotUp(p);
@@ -2360,7 +2369,7 @@ export class Town {
       mess.floor = before;
       return;
     }
-    place.stagger(n, vx, vy);
+    place.stagger(n, vx, vy, foe);
     this.nick(x, y, vx, vy, h);
     mess.flinch(p);
     const [dx, dy] = place.wayOnMap(p.da, p.db);

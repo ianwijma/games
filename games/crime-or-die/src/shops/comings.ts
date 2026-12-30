@@ -2,11 +2,13 @@
  * How customers come into a shop, look round and leave again, and where everybody goes when something bangs or burns
  * (feedback 342). A customer runs out to the street, unless who scares them is between them and the door: then it is the
  * back room. Who works there goes to the back room, or ducks behind the counter when there is none. From fire everybody runs
- * outside. Afterwards it is quiet in there for a while. No screen.
+ * outside. Afterwards it is quiet in there for a while. Who runs at all is in `nerves.ts`. No screen.
  */
 import type { Look } from "../traffic/folk";
+import type { Trouble } from "../traffic/temper";
 import type { Inside, Person } from "./inside";
 import type { Point, Room, Stand } from "./layout";
+import type { Foe } from "./nerves";
 import { busyAt, lookAt, type Visit, visitAt } from "./visits";
 
 /** A way out of the room: the middle of a door, or of the escalator of a floor without one, and the way through it. */
@@ -51,12 +53,23 @@ export interface Place {
   trip: number;
   over: number;
 }
-/** What scares somebody. Null: they do not know where it is, but they want to get out of there. */
+/** Something bad in here. Null: nobody knows where it is, but they want to get out of there. */
 export interface Scare {
+  at: Point | null;
+  what: Trouble | "fire";
+  /** Who did it, when anybody knows. */
+  foe: Foe | null;
+  haste: Haste;
+}
+/** What somebody runs from, and seconds until they do. */
+export interface Fright {
   at: Point | null;
   fire: boolean;
   haste: Haste;
+  left: number;
 }
+/** Everybody in the building hears it, and nobody comes in for a while. */
+export const LOUD: ReadonlySet<Scare["what"]> = new Set(["shot", "blast", "fire"] as const);
 
 /** Where they are when they are not in there. */
 const NOWHERE = -999;
@@ -77,6 +90,8 @@ const [WAITS, SHORTEST] = [7, 20];
  * door of the back room to where they hide in there.
  */
 const [HOT, FOUND, ASIDE] = [1.8, 4, 3.5];
+/** Metres from somebody with a gun that is far enough to run past them. */
+const WELL_ROUND = 9;
 /** Seconds before somebody makes up their mind again. */
 const AGAIN = 1.5;
 
@@ -113,9 +128,10 @@ export class Comings {
    * they get to hear it once more.
    */
   scares(scare: Scare) {
-    this.alarm = { ...scare, fire: scare.fire || this.alarm?.fire === true };
     this.worst = scare.at;
     this.stirred = STIRRED;
+    if (!LOUD.has(scare.what)) return;
+    if (this.alarm?.what !== "fire") this.alarm = scare;
     this.quiet = (Number.isNaN(this.now) ? 0 : this.now) + QUIET;
   }
   /** Somewhere else everybody ran out of here already. */
@@ -330,8 +346,13 @@ export class Comings {
   // --- Away from it ---
 
   /** One of them hears or sees it. It takes everybody a moment. */
-  startles(p: Person, { at, fire, haste }: Scare, left = this.shop.rng.next() * 0.45) {
+  startles(
+    p: Person,
+    { at, what, haste }: Pick<Scare, "at" | "what" | "haste">,
+    left = this.shop.rng.next() * 0.45,
+  ) {
     if (p.gone || p.down > 0 || p.up) return;
+    const fire = what === "fire";
     if (p.scare) {
       p.scare.at = at;
       p.scare.fire ||= fire;
@@ -353,16 +374,18 @@ export class Comings {
   hurries(p: Person, at: Point | null = this.worst, left = 0) {
     p.rush = 0;
     this.stirred = STIRRED;
-    this.startles(p, { at, fire: false, haste: "runs" }, left);
+    this.startles(p, { at, what: "blow", haste: "runs" }, left);
   }
   /** Whether they get to that door before who scares them does. */
   private isFree(p: Person, door: Door, at: Point | null, fire: boolean): boolean {
     if (!at) return true;
     const foe = far(at, door);
     if (fire) return foe > HOT;
-    return foe > far(p, door) + 0.5 && offWay(p, door, at) > 1.6;
+    const past = offWay(p, door, at);
+    // In a big hall there is room enough to run round somebody.
+    return past > WELL_ROUND || (foe > far(p, door) + 0.5 && past > 1.6);
   }
-  private flees(p: Person, { at, fire, haste }: Scare) {
+  private flees(p: Person, { at, fire, haste }: Fright) {
     if (p.place || fire) {
       const all = this.doors.map((d, n) => ({ n, d, own: far(p, d) }));
       for (const { n, d } of all.sort((c, o) => c.own - o.own)) {
@@ -380,10 +403,10 @@ export class Comings {
     p.path = [];
     const door = { a: room.inner, b: room.split };
     const behind = at !== null && at.b > room.split;
-    const back =
-      !behind && (!at || (far(at, door) > 1.4 && (p.b > room.split || offWay(p, door, at) > 1.2)))
-        ? this.behind()
-        : [];
+    // Never towards who scares them, when they are far enough away where they are.
+    const closer = at !== null && far(at, door) < Math.min(WELL_ROUND, far(p, at) - 1);
+    const round = !at || (far(at, door) > 1.4 && (p.b > room.split || offWay(p, door, at) > 1.2));
+    const back = !behind && !closer && round ? this.behind() : [];
     // Without a room behind it, who works here ducks behind the counter.
     if (back.length === 0 && p.post && far(p, p.post) < 1 && !(at && far(p, at) < 1.5)) return;
     const from = back.length > 0 ? back : room.spots;
@@ -433,7 +456,7 @@ export class Comings {
 
 /** Whatever they were up to, they are not any more. */
 export function forget(p: Person) {
-  p.exit = p.hides = p.scare = p.back = undefined;
+  p.exit = p.hides = p.scare = p.back = p.nerve = undefined;
   if (!p.duty) p.pose = undefined;
 }
 /** Out of here. */

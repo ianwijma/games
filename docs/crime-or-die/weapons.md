@@ -318,7 +318,20 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
 - **With a gun** they stay where they are, and miss almost half the time.
 - **Whoever stares** looks at you for 3 to 6 seconds, and goes on with their day.
 - **When they get you down** your cash stays with you: they are no friend (rows 93, 108).
-- **Not yet:** people in shops only run. That needs more, because they live on every page by themselves.
+- **In a shop it is the same** (row 561): see [people in shops](people-in-shops.md#when-something-happens).
+
+What somebody does who only sees or hears it (row 560), on the street and in a shop. So not everybody runs any more:
+
+| What happens                       | Close by             | Runs | Keeps still or looks | Fights        |
+| ---------------------------------- | -------------------- | ---- | -------------------- | ------------- |
+| Somebody is hit, or a thing breaks | Within 5 metres      | 37%  | 63%                  | Nobody        |
+| The same, further away             | Up to 7 to 14 m      | 21%  | 79%                  | Nobody        |
+| A shot                             | Within 9 to 11 m     | 54%  | 42%                  | About 1 in 25 |
+| The same, further away             | Up to 26 to 36 m     | 32%  | 68%                  | Nobody        |
+| An explosion                       | As far as it reaches | 100% |                      |               |
+
+- **Who fights** has something good enough on them, such as a gun, and goes for who shoots. See `reactionTo` in
+  `traffic/temper.ts`: the same person always does the same.
 
 ## Drivers, as built
 

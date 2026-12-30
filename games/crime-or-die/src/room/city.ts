@@ -1349,7 +1349,7 @@ export class LiveCity {
         const made = MADE_OF[key.slice(0, 5)] ?? "wall";
         town.tearDown(key, x, y, vx, vy, made, v);
         if (/^(?:front|bite):/.test(key)) town.police.crime(v, "wreck", x, y);
-        if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16);
+        if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16, 0, "blow");
         return;
       }
       case "gone": {

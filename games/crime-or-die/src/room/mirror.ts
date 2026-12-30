@@ -972,8 +972,11 @@ export class Mirror extends Town {
     if (e.down && e.hurts) this.remembers(e.shop, e.n);
     for (const place of me ? [...me.shops.values(), ...me.halls] : []) {
       if (place.id !== e.shop) continue;
-      if (place === me?.company || place === me?.hole) this.brawled(place, e.n, e.down, e);
-      else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
+      if (place === me?.company || place === me?.hole) {
+        // The people there know who it was, also when that is somebody on another page.
+        const foe = e.by === myself ? me.foeIn(place) : me.rivalIn(place, e.by);
+        this.brawled(place, e.n, e.down, e, foe);
+      } else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
     }
   }
 
@@ -1437,7 +1440,7 @@ export class Mirror extends Town {
     by.offends?.(place, n);
     const { vx, vy, hurts, burns } = blow;
     this.send(["inside", place.id, n, much, vx, vy, hurts, burns, p.look.kind.name]);
-    this.brawled(place, n, much >= 100, blow);
+    this.brawled(place, n, much >= 100, blow, by.foeIn?.(place));
   }
   /** Only this page knows that, and only the town can let them walk on over the street. */
   override leaves(_by: Guest, place: Inside, { door, who, trip, haste }: Leaver) {

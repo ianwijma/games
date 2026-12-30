@@ -21,7 +21,7 @@ import { type Area, type Flow, together, wider, within } from "./flow";
 import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";
-import { BRAWLS, dares, temperOf, toolOf } from "./temper";
+import { BRAWLS, dares, reactionTo, type Trouble, temperOf, toolOf } from "./temper";
 
 /** Metres of kerb from one place for a person to the next. */
 const PLACE = 11;
@@ -121,6 +121,8 @@ const OFF_KERB = new Set<State>(["fly", "lie", "flee", "back", "work", "fight"])
 const BUSY = new Set<State>(["work", "call"]);
 /** Metres per second somebody comes after you, and metres from where they give up. */
 const [CHASES, LOSES] = [3.7, 17];
+/** Metres that count as right beside it, when somebody is hit and when somebody shoots: see `reactionTo`. */
+const [BESIDE, IN_IT] = [5, 11];
 /** Metres per second from which nobody runs after a car any more. */
 const OUTRUN = 4;
 /** Metres somebody who runs for their life looks ahead along the pavement. */
@@ -1172,7 +1174,7 @@ export class People {
     w.z = 0.01;
     const counts = w.paid <= 0;
     w.paid = 20;
-    this.alarm(w.x, w.y, 14);
+    this.alarm(w.x, w.y, 12, 0, "blow");
     return counts;
   }
 
@@ -1190,8 +1192,35 @@ export class People {
       if (o === w || o.dazed || o.foe || (o.state !== "walk" && o.state !== "stand")) continue;
       const [ex, ey] = [o.x - w.x, o.y - w.y];
       const far = Math.hypot(ex, ey);
-      if (far < 5) this.scare(o, ex, ey, far);
+      if (far < 5) this.minds(o, ex, ey, far, "blow");
     }
+  }
+  /** Something bad happens to somebody else, close enough to notice. What this one does then depends on who they are. */
+  private minds(
+    w: Walker,
+    dx: number,
+    dy: number,
+    d: number,
+    what: Trouble,
+    long = 0,
+    foe: Foe | null = null,
+  ) {
+    const near = d < (what === "blow" ? BESIDE : IN_IT);
+    const does = reactionTo(w.look, what, near, foe?.fair ? foe.threat : null);
+    if (does === "runs") {
+      this.scare(w, dx, dy, d, long);
+      return;
+    }
+    // Who runs already or is on the phone goes on with that.
+    if (w.state !== "walk" && w.state !== "stand" && w.state !== "wait") return;
+    if (does === "fights" && foe) {
+      this.provoke(w, foe);
+      return;
+    }
+    w.state = "stand";
+    w.v = 0;
+    w.left = does === "freezes" ? 4 + w.look.dice * 4 : 2 + w.look.dice * 2;
+    [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
   }
 
   /** They are on fire and run, away from where it came from. */
@@ -1202,8 +1231,18 @@ export class People {
     this.scare(w, dx, dy, Math.hypot(dx, dy));
   }
 
-  /** Something bad happens here: whoever is close runs away, further off they look. `long`: that many seconds more than usual. */
-  alarm(x: number, y: number, far: number, long = 0) {
+  /**
+   * Something bad happens here: whoever is close runs away or keeps still, and further off they look. `long`: that many seconds
+   * more than usual. `foe`: who did it, for who is brave enough.
+   */
+  alarm(
+    x: number,
+    y: number,
+    far: number,
+    long = 0,
+    what: Trouble = "blast",
+    foe: Foe | null = null,
+  ) {
     for (const w of this.walkers) {
       if (w.duty || w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
       const [dx, dy] = [w.x - x, w.y - y];
@@ -1214,13 +1253,15 @@ export class People {
       if (w.state === "fight" || w.foe) continue;
       if (d > far * 1.6 || w.kind.name === "statue") continue;
       if (d > far) {
-        if (w.state !== "walk") continue;
+        if (w.state !== "walk" || what === "blow") continue;
         w.state = "stand";
         w.left = 2 + w.look.dice * 2;
         [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
         continue;
       }
-      this.scare(w, dx, dy, d, long);
+      if (w.state === "work") {
+        if (what !== "blow" || d < BESIDE) this.scare(w, dx, dy, d, long);
+      } else this.minds(w, dx, dy, d, what, long, foe);
     }
   }
   /** Runs away. `dx, dy`: from what scared them to where they are, `d` metres. */
