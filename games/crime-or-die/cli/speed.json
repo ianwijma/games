@@ -1,0 +1,43 @@
+{
+  "commit": "ea1c6301a9df2362debbfb2c847f509e86e6fd96",
+  "changed": false,
+  "at": "2026-12-30T21:01:07.132Z",
+  "node": "v26.11.1",
+  "processor": "AMD Ryzen 9 5950X 16-Core Processor",
+  "kernel": "7.2.15-76070215-generic",
+  "power": "powersave, balance_performance",
+  "screen": "1280x800",
+  "runs": 5,
+  "plays": {
+    "step": 3,
+    "frame": 4
+  },
+  "thrown": {
+    "step": 3,
+    "frame": 1
+  },
+  "work": {
+    "step": "13a80tx0gs7",
+    "frame": "{\"calls\":117,\"triangles\":222813,\"things\":816,\"waiting\":0,\"alive\":148,\"x\":-9.316016032832719,\"y\":1.5802666548105553}"
+  },
+  "numbers": {
+    "step": {
+      "middle": [0.647, 0.647, 0.648, 0.653, 0.648],
+      "p95": [1.737, 1.74, 1.776, 1.746, 1.738],
+      "mean": [0.927, 0.922, 0.93, 0.93, 0.92]
+    },
+    "script": {
+      "middle": [0.77, 0.77, 0.78, 0.77, 0.775],
+      "p95": [1.59, 1.645, 1.61, 1.615, 1.62],
+      "mean": [0.926, 0.932, 0.93, 0.927, 0.93]
+    },
+    "whole": {
+      "middle": [1.055, 1.06, 1.075, 1.065, 1.07],
+      "p95": [1.88, 1.89, 1.885, 1.895, 1.94],
+      "mean": [1.196, 1.199, 1.203, 1.195, 1.202]
+    }
+  },
+  "cores": "10,11,12,13",
+  "card": "ANGLE (AMD, Radeon RX 7900 XTX (radeonsi navi31 LLVM 15.0.7), OpenGL ES 3.2)",
+  "browser": "159.0.8154.6"
+}

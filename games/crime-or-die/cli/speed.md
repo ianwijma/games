@@ -41,9 +41,12 @@ The page always shows the same: the default city, on a rainy evening, 1280x800, 
 
 ## What it can see
 
-- Plays are chosen by how long they took, so the spread in the table is a bit better than chance would give. What counts is whether a
-  whole new measurement says the same: see the pull request that added this.
-- **"Not steady"** is a spread over 2% between the runs. The slow end nearly always has that. So a change of less than 5% there means nothing.
+- **A whole new measurement gave the same within 0.6% for the host and 1.5% for the page,** a quarter of an hour later, while other
+  threads were at work. A step that was made 7% slower on purpose came out as +7.6%, and the end code was 1.
+- **So 5% shows. Less than 2% does not:** that can be chance.
+- **"Not steady"** is a spread over 2% between the runs. The slow end nearly always has that, up to 4%, and the page now and then, up to
+  3.2%. The middle of the five runs counts, and that is steadier.
+- Plays are chosen by how long they took, so the spread in the table looks a bit better than it is. That is why it was measured twice.
 - It does not see the page of a guest in a room, the network, a phone, or places other than that street.
 
 ## When it is slower

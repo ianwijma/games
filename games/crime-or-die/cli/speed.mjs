@@ -235,6 +235,7 @@ const playsOf = (what) => Number(values.plays ?? PLAYS[what]);
  */
 async function playEnough(what, built, half, wanted) {
   const all = [];
+  let stopped = 0;
   const pace = ({ lists }) => at(Object.values(lists)[0], 0.5);
   for (;;) {
     const quickest = Math.min(...all.map(pace));
@@ -245,7 +246,15 @@ async function playEnough(what, built, half, wanted) {
         `Too much else goes on here: only ${good.length} of ${all.length} plays of the ${what} are good`,
       );
     }
-    const one = await playOnce(what, built, half);
+    let one;
+    try {
+      one = await playOnce(what, built, half);
+    } catch (error) {
+      // It happened once in about 150 plays that the browser did not open the page. That says nothing about the game, but three times does.
+      if (++stopped >= 3) throw error;
+      console.error(`${error.message}. Once more`);
+      continue;
+    }
     if (all[0] && all[0].work !== one.work) {
       throw new Error(`The ${what} is not the same work every time: ${all[0].work}, ${one.work}`);
     }
