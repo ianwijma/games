@@ -43,7 +43,7 @@ export type Body =
   | ("wedge" | "taxi" | "bubble" | "pizza" | "pickup" | "beach" | "muscle" | "oldtimer" | "rally")
   | ("buggy" | "borrowed" | "fire" | "hotrod" | "kart" | "tractor" | "racer" | "monster")
   | ("ladybird" | "bathtub" | "cheese" | "sleigh" | "shark" | "toy" | "sofa" | "train" | "dice")
-  | ("ufo" | "cat" | "rocket");
+  | ("ufo" | "cat" | "rocket" | "sidecar");
 /** A car that you can drive. */
 export interface CarLook {
   body: Body;
