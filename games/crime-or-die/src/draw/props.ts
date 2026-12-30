@@ -532,6 +532,19 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
     ],
   },
   hoop: { sprites: [flat("hoop", 1.8, 1.8, { height: 3 })] },
+  // On the green of a golf course: a stick with a cloth, and the hole it stands in. Twice as big as a real one, or nobody sees it.
+  golfflag: {
+    solids: (s) => {
+      s.round(0, 0, 0.32, [0, 0.05], [24, 26, 24]);
+      s.box([-0.07, 0.07], [-0.07, 0.07], [0, 3.2], PAPER);
+      s.box([0.07, 1.6], [-0.05, 0.05], [2.2, 3.2], RED);
+    },
+  },
+  teemarker: {
+    solids: (s) => {
+      for (const a of [-2.2, 2.2]) s.round(a, 0, 0.26, [0, 0.42], RED);
+    },
+  },
   pump: {
     solids: (s) => {
       s.box([-0.4, 0.4], [-0.35, 0.35], [0, 1.5], RED);

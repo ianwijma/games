@@ -6,6 +6,8 @@ import type { Raise } from "./airport";
 import { DESIGNS } from "./designs";
 import { CIRCLE, layShape, type Shape } from "./estate";
 import { circle, Extras, type Point } from "./extras";
+import { layCourse } from "./golf";
+import { planCourse } from "./golfplan";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { layMansion, type Neighbour } from "./mansions";
 import { Rng, TAU } from "./num";
@@ -17,6 +19,8 @@ import { noTransit } from "./transit";
 import { type Built, type Coast, type Ground, PARK, PATH, ROAD, SPOT, type Widths } from "./types";
 
 const RICH = ULTRA;
+/** Metres from the end of the avenue to the back of the club house. */
+const CLUB = 106;
 
 const shapes = new WeakMap<Coast, Shape>();
 function shapeOf(plan: Plan, coast: Coast, warp: Warp, widths: Widths, seed: number): Shape {
@@ -90,7 +94,7 @@ export function layRich(
   };
   const green = (p: Poly, park: number) => add(p, PARKS, park, out.pathCount);
 
-  green(shape.golf, PARK.green);
+  golf();
   green(shape.club, PARK.green);
   green(shape.park, PARK.walking);
   for (const p of [...shape.quarter, ...shape.seaside]) green(p, PARK.green);
@@ -128,6 +132,19 @@ export function layRich(
     airfields: [],
     places: [],
   };
+
+  /** The course begins behind the club house, at the end of the avenue, and looks at the middle of the island. */
+  function golf() {
+    const [ex, ey] = shape.avenue[shape.avenue.length - 1] as Point;
+    const [mx, my] = warp(plan.x, plan.y);
+    const long = Math.sqrt((mx - ex) * (mx - ex) + (my - ey) * (my - ey)) || 1;
+    const way: Point = [(mx - ex) / long, (my - ey) / long];
+    const from: Point = [ex + way[0] * CLUB, ey + way[1] * CLUB];
+    const start = out.pathCount;
+    const course = planCourse(shape.golf, from, way, new Rng(seed, 106, plan.index));
+    layCourse(out, shape.golf, course, from, new Rng(seed, 107, plan.index), seed);
+    add(shape.golf, PARKS, PARK.golf, start);
+  }
 
   /** One kind of tree along every road, by which you know it. Nowhere in a gate or on another road. */
   function trees() {

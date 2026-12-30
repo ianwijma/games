@@ -156,6 +156,12 @@ export const PATH = {
   /** The floor of the cutting of the railway, and its upright walls. The tags say how deep: `SUNK`. */
   trackbed: 47,
   retaining: 48,
+  /** A golf course, from the shortest grass to the longest: the green, the light and the dark stripe of a fairway, and what lies beside it. */
+  green: 49,
+  fairway: 50,
+  stripe: 51,
+  semirough: 52,
+  bunker: 53,
 } as const;
 /** Fields with rows, which run along the longest side of the field. */
 export const ROWS: number[] = [
@@ -207,6 +213,7 @@ export const PARK = {
   bushland: 11,
   sandy: 12,
   red: 13,
+  golf: 14,
 } as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
@@ -277,6 +284,7 @@ const SPOT_LIST = {
   styles: "lanterngate glassdome",
   quays:
     "icehouse netshed clubdeck drystack boatlift boatstand racetrailer nets houseboat davit pittent racestand startlights buoy",
+  golf: "golfflag teemarker",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;

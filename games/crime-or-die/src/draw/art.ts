@@ -1291,6 +1291,13 @@ const SURFACES = {
   trough: [0.025, 0.045, 0.13],
   // The posts and the beam of a wooden pier.
   post: [0.21, 0.15, 0.12],
+  // A golf course. The shorter the grass, the lighter: five steps that you can tell apart from high up.
+  green: [0.4, 0.57, 0.28],
+  fairway: [0.29, 0.46, 0.21],
+  stripe: [0.245, 0.4, 0.185],
+  semirough: [0.2, 0.345, 0.17],
+  golfrough: [0.165, 0.285, 0.155],
+  bunker: [0.76, 0.68, 0.53],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;
@@ -1333,6 +1340,7 @@ export const PARK_SURFACE = surfaces(
   "scrub",
   "dunes",
   "redsand",
+  "golfrough",
 );
 
 /** In the order of `PATH`. */
@@ -1386,6 +1394,11 @@ export const PATH_SURFACE = surfaces(
   "fence",
   "ballast",
   "wall",
+  "green",
+  "fairway",
+  "stripe",
+  "semirough",
+  "bunker",
 );
 
 /** For the "zone colours" layer, in the order of `ZONES`. */
