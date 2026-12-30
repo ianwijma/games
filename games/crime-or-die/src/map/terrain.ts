@@ -107,9 +107,10 @@ function shapeAt(hill: Hill, x: number, y: number): number {
 /** Finds a place for the hills of an island. Null: it stays flat. */
 export function planHill(settings: Settings, plan: Plan, seed: number): Hill | null {
   const top = numberOf(settings, "hill-height");
-  if (plan.theme >= 0 || top <= 0) return null;
+  if ((plan.theme >= 0 && !plan.far) || top <= 0) return null;
   const rng = new Rng(seed, 80, plan.index);
-  const level = levelOf(settings, plan, rng);
+  const level =
+    plan.far && settings.hilliness !== "none" ? "one-hill" : levelOf(settings, plan, rng);
   const size = LEVELS[level];
   if (!size) return null;
   const room = roomOn(settings, plan);
@@ -127,7 +128,8 @@ export function planHill(settings: Settings, plan: Plan, seed: number): Hill | n
           y: plan.y + sin(angle) * r,
           along: plan.mean * size.along * part,
           deep: plan.mean * size.deep * part,
-          high: top * size.high * clamp(plan.mean / 1700, 0.35, 1.3),
+          // Out at sea a hill may be high for the size of its island: it is what you see of it first.
+          high: top * size.high * clamp(plan.mean / 1700, plan.far ? 0.6 : 0.35, 1.3),
           angle,
           peak: [0, 0, 0],
         };

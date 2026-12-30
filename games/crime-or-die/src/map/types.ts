@@ -1,4 +1,5 @@
 /** What the map maker makes. Metres; x runs east and y runs south; (0, 0) is the main island. */
+import type { FarPart } from "./farislands";
 import type { PolySet } from "./poly";
 
 /** Road classes, also the tags on the edges of blocks. */
@@ -85,6 +86,8 @@ export interface Coast {
   quays: [number, number][];
   /** Points where a wall runs into the sea to hold the sand of a beach. */
   groynes: number[];
+  /** An island without a bridge: what is on it, and the point of the shore where a ferry can lie. Not given: a normal island. */
+  far?: { parts: FarPart[]; dock: number };
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */
@@ -591,6 +594,11 @@ export interface Ground {
   /** The block with the bus station, or -1. */
   station: number;
   labels: Label[];
+  /**
+   * On an island without streets: its paths, as x, y pairs. People walk on the first one, which goes all the way round, instead of
+   * round their block. Not given: an island with streets.
+   */
+  walks?: Float32Array[];
 }
 
 /** What the game uses a spot for. The generator shows them, and the score counts them. */

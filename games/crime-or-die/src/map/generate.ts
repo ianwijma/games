@@ -3,6 +3,7 @@ import { Code } from "./code";
 import { layIslands, makeWarp } from "./islands";
 import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
+import { layReserve, reserveGround } from "./reserve";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
 import { CAR_WIDTH, THINGS } from "./things";
@@ -53,6 +54,17 @@ export function* generate(settings: Settings): Generator<Step, void> {
   yield { type: "coast", coasts, bridges, terrain, widths, pavement };
   const buildingSeed = seedOf(settings, "buildings");
   for (const plan of plans) {
+    // Some islands without a bridge have a map maker of their own.
+    if (plan.far?.parts.includes("nature")) {
+      const coast = coasts[plan.index] as Coast;
+      const ground = reserveGround(settings, plan, coast, layout.warp, buildingSeed);
+      code.ground(ground);
+      yield { type: "ground", ground };
+      const built = layReserve(settings, plan, coasts, terrain, buildingSeed);
+      code.built(built);
+      yield { type: "built", built };
+      continue;
+    }
     const ground = layStreets(settings, plan, seeds, layout, widths);
     code.ground(ground);
     yield { type: "ground", ground };

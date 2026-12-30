@@ -8,6 +8,7 @@ import {
   type BlockAt,
   hash,
   inset,
+  outline,
   type Poly,
   Rng,
   ROAD,
@@ -422,10 +423,12 @@ export class People {
     const old = this.rings.get(key);
     if (old) return old;
     const off = Math.min(LANES[lane] as number, this.flow.city.pavement * 0.8);
-    let shape: Poly = inset(b.shape, () => off);
+    // Where no streets are they walk on the path that goes round the island. It is narrow: they all keep to the middle.
+    const [walk] = this.flow.city.islands[b.island]?.walks ?? [];
+    let shape: Poly = walk ? outline(walk) : inset(b.shape, () => off);
     if (shape.x.length < 3) shape = b.shape;
     const line = new Line([...shape.x, shape.x[0] as number], [...shape.y, shape.y[0] as number]);
-    const ring = { line, zebras: this.zebrasOf(b, line) };
+    const ring = { line, zebras: walk ? [] : this.zebrasOf(b, line) };
     this.rings.set(key, ring);
     return ring;
   }
