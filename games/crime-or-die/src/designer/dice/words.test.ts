@@ -97,9 +97,8 @@ describe("the cloth", () => {
       for (const [k, a] of boxes.entries()) {
         expect(a.z1).toBeLessThan(6.6);
         for (const b of boxes.slice(k + 1)) {
-          const apart =
-            a.x1 <= b.x0 + 1e-6 || b.x1 <= a.x0 + 1e-6 || a.z1 <= b.z0 || b.z1 <= a.z0;
-          expect(apart).toBe(true);
+          const beside = a.x1 <= b.x0 + 1e-6 || b.x1 <= a.x0 + 1e-6;
+          expect(beside || a.z1 <= b.z0 || b.z1 <= a.z0).toBe(true);
         }
       }
     }

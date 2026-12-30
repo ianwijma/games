@@ -1,10 +1,11 @@
 # Tumble
 
 Loose things with flat sides that fall, bounce, tumble and stack: physics for every game that
-wants them. Two dice use it, and Uncanny for its tin cans. Later Crime or Die too.
+wants them. Two dice use it, and Uncanny for its tin cans. The casinos and arcades of Crime or Die too.
 
-It knows **no rules, no money and no table**. A game says what stands still, what is loose, and
-what they are made of. It hears what hit what, and how hard.
+The engine knows **no rules, no money and no table**. A game says what stands still, what is loose, and
+what they are made of. It hears what hit what, and how hard. A [whole dice table](#a-dice-table) has
+entries of its own.
 
 ## Use it
 
@@ -52,6 +53,31 @@ dice.set(show.dice); // from createDice(gl, DIE.size, look), in the `things` of 
   is the next one that is just as good, and every page finds the same.
 - **Never send the numbers before nobody can bet any more,** and show nothing before `show.state` is `lies`.
 - `readThrown` checks what comes from another page.
+
+## A dice table
+
+The one on the site and those in the casinos of Crime or Die are the same table with another cloth.
+
+| Entry                 | What is in it                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `@games/tumble/craps` | The bets and what a throw does with them, and how much a bet grows. All of it is fair. Pure |
+| `@games/tumble/table` | `createDicePlay`: the dice in your hand and in the air, the chips, the camera, the sounds   |
+
+```ts
+import { createDicePlay } from "@games/tumble/table";
+
+const play = createDicePlay(canvas, engine, {
+  ...{ own: seat, table, fields, shots, below, calm },
+  look: (cloth) => ({ stage, dice, scenery: scenery(cloth) }), // with two signs: "cloth" and "puck"
+  ...{ blank, clothOf, chipsOf, lost, puckAt, dye }, // what a view of your game puts on the table
+});
+play.see(view); // every time that the host says something new
+play.hud; // what the page may show by now: while dice fly it is how it was before them
+```
+
+A view needs `phase`, `thrower`, `thrown` and `roll`: see `DiceView`. What is printed on the cloth, and where
+the chips lie, is for the game to say: `cloth.ts` and `print.ts` in `games/two-dice`, and `designer/dice/` in
+`games/crime-or-die`.
 
 ## Cans
 
