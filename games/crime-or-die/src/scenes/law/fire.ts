@@ -45,7 +45,11 @@ export const FIRE: Scene = {
     const { pools } = burning(on.town);
     const street = pools.at(-1);
     on.wish(0, { special: true });
-    on.until("the bottle on the street is out", 3, () => street !== undefined && !pools.includes(street));
+    on.until(
+      "the bottle on the street is out",
+      3,
+      () => street !== undefined && !pools.includes(street),
+    );
     // Or it throws the firefighters over.
     on.wish(0);
     const inside = () => firefightersIn(on.town).filter((w) => w.indoors);

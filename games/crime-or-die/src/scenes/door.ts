@@ -444,7 +444,7 @@ export const burning = ({ shells, spread }: Town) => ({
   ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
 });
 /** The floor of a shop burns there, and somebody called the fire brigade already. That takes a minute otherwise. */
-export function setsAlight({ spread }: Town,unit: Unit, x: number, y: number) {
+export function setsAlight({ spread }: Town, unit: Unit, x: number, y: number) {
   spread.catches(x, y, 0, shopId(hashText(unit.key)), 9, null);
   for (const b of spread.blazes) b.calls = 0;
 }
@@ -473,8 +473,11 @@ export const isAtBin = ({ hideout }: World): boolean => hideout.here() !== null;
 /** The spikes on the road, and the bridges that are closed. */
 export const spikesIn = ({ strips, closed }: Town) => ({ strips, closed });
 /** The middle of the road so many metres further on, for who drives straight on. Null: it ends before that. */
-export const roadAhead = ({ flow }: Town, from: { x: number; y: number; dir: number }, far: number) =>
-  aheadOf(flow, from, far);
+export const roadAhead = (
+  { flow }: Town,
+  from: { x: number; y: number; dir: number },
+  far: number,
+) => aheadOf(flow, from, far);
 /**
  * On a road that leads to a bridge, nearly straight on: so many metres before the spot where the police close it, and which way they
  * drive there.

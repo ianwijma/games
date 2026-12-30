@@ -22,7 +22,10 @@ export const FALL: Scene = {
     on.until("somebody goes over", 4, () => lies(punched));
     on.wish(1);
     on.until("somebody calls the police", 2, () => saw.state === "call");
-    on.sure("a body on both pages", [0, 1].every((n) => dollsOn(on.me(n)).all.size > 0));
+    on.sure(
+      "a body on both pages",
+      [0, 1].every((n) => dollsOn(on.me(n)).all.size > 0),
+    );
 
     const hit = [12, 14, 17].map((d) => bystander(on.town, x + d, y));
     const car = on.car("merrow", x, y);
@@ -43,6 +46,9 @@ export const FALL: Scene = {
     on.until("the owner is thrown over", 5, () => on.me(0).hero.down > 0);
     on.run(1);
     on.until("who was punched is up again", 4, () => !lies(punched));
-    on.sure("a car on its way because of the call", squadsIn(on.town).some((u) => u.place));
+    on.sure(
+      "a car on its way because of the call",
+      squadsIn(on.town).some((u) => u.place),
+    );
   },
 };

@@ -51,7 +51,8 @@ export const CHASE: Scene = {
       if (t > 6 && first?.car) on.wish(0, fires(car, first.car));
       if (file.ram > on.town.now) rams++;
       aim = Math.max(aim, file.guns.size);
-      closed = Math.max(closed, spikesIn(on.town).closed.length);    });
+      closed = Math.max(closed, spikesIn(on.town).closed.length);
+    });
     on.sure("they rammed them", rams > 0);
     on.sure("they aimed at them", aim > 0);
     on.sure("a bridge is closed", closed > 0);
