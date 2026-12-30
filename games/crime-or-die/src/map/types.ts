@@ -736,6 +736,11 @@ export interface City {
   thingCounts: number[];
   /** Same code on two devices = exactly the same map. */
   code: string;
+  /**
+   * The code that this city would have without its islands without a bridge. All dice for what is inside a building or lies about roll by
+   * this one (`diceOf`), so an island more changes nothing on the others. Not given: there are none, and it is `code`.
+   */
+  root?: string;
 }
 
 /** What the generator hands out while it works, in this order. */

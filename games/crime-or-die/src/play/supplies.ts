@@ -3,7 +3,7 @@
  * walk over them. And the bags with cash of who plays (row 342), which you only take when you choose to. The town says where
  * it lies and who has it. No screen.
  */
-import { hash, hashText, unit } from "../map/index";
+import { diceOf, hash, unit } from "../map/index";
 import { ARMS, type ArmId } from "./arms";
 import type { Guest, Town } from "./town";
 
@@ -110,7 +110,7 @@ export class Supplies {
   private looked = Number.NEGATIVE_INFINITY;
 
   constructor(private readonly town: Town) {
-    this.seed = hashText(town.flow.city.code);
+    this.seed = diceOf(town.flow.city);
   }
 
   private number(): number {

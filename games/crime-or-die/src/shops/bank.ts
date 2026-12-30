@@ -5,10 +5,10 @@
  */
 import {
   type City,
+  diceOf,
   finderOf,
   type House,
   hash,
-  hashText,
   heightAt,
   Rng,
   ZONES,
@@ -295,7 +295,7 @@ export function bankOf(city: City, house: House): Mall | null {
   if (!site || !island) return null;
   const zone = ZONES[island.buildingZone[house.index] as number] as ZoneName;
   const { name, slogan, sign } = LOOKS[site.style];
-  const seed = hash(hashText(city.code), house.island, house.index, 331);
+  const seed = hash(diceOf(city), house.island, house.index, 331);
   return { house, zone, levels: 1, seed, title: { name, slogan, sign }, bank: { site } };
 }
 

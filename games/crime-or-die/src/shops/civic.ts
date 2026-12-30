@@ -4,7 +4,7 @@
  * its own, stairs and sometimes a lift. The drawings are in `stationplans.ts` and `hospitalplans.ts`, and where they fit in
  * `civicsite.ts`. No screen.
  */
-import { type City, type House, hash, hashText, Rng, ZONES, type ZoneName } from "../map/index";
+import { type City, diceOf, type House, hash, Rng, ZONES, type ZoneName } from "../map/index";
 import type { Item, Look } from "../traffic/folk";
 import { headingOf, nameRooms, Places, plain, thin } from "./civicplace";
 import { civicExits, civicHouses, civicPlanOf, civicSiteOf, levelsIn } from "./civicsite";
@@ -194,7 +194,7 @@ export function civicOf(city: City, house: House): Mall | null {
   if (!site || !island) return null;
   const { name, slogan, sign, floors } = civicPlanOf(site);
   const zone = ZONES[island.buildingZone[house.index] as number] as ZoneName;
-  const seed = hash(hashText(city.code), house.island, house.index, 341);
+  const seed = hash(diceOf(city), house.island, house.index, 341);
   const title = { name, slogan, sign };
   return { house, zone, levels: floors.length, seed, title, civic: { site } };
 }

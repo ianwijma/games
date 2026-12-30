@@ -13,7 +13,7 @@ export {
 } from "./beaches";
 export { finish } from "./bites";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
-export { codeOf } from "./code";
+export { codeOf, diceOf } from "./code";
 export { DESIGNS, type Design, type Part } from "./designs";
 export { drivable, type FarPart } from "./farislands";
 export { type BlockAt, Finder, finderOf, type House } from "./finder";

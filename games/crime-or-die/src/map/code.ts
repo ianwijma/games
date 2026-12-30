@@ -78,6 +78,10 @@ export class Code {
   }
 }
 
+/** The seed of everything about a city that the map maker leaves to others: see `City.root`. */
+export const diceOf = ({ root, code }: Pick<City, "root" | "code">): number =>
+  hashText(root ?? code);
+
 /** The code of a finished city, worked out from its numbers: the same one as the map maker gives. */
 export function codeOf(city: Omit<City, "code">): string {
   const code = new Code();

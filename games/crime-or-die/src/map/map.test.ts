@@ -191,7 +191,7 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"3NBV2B"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"QEAD8D"`);
     // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
     expect(makeCity(withSettings({ "nature-island": false })).code).toBe("BWJPJN");
   });

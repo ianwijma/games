@@ -7,10 +7,10 @@
 import {
   type City,
   DESIGNS,
+  diceOf,
   finderOf,
   type House,
   hash,
-  hashText,
   Rng,
   ZONES,
   type ZoneName,
@@ -266,7 +266,7 @@ export function denOf(city: City, house: House): Mall | null {
   const flip = onRight(city, house);
   const [x, y] = onHouse(house, (flip ? DOOR.a - WIDE : -DOOR.a) - house.width * 0.02, front);
   const { name, slogan, sign } = THEMES[style];
-  const seed = hash(hashText(city.code), house.island, house.index, 381);
+  const seed = hash(diceOf(city), house.island, house.index, 381);
   const den = { style, x, y, flip };
   return { house, zone, levels: 1, seed, title: { name, slogan, sign }, den };
 }

@@ -464,7 +464,9 @@ export interface Layout {
   bridges: Bridge[];
   /** How the map is bent, with the airports left straight and more bends in the hills. */
   warp: Warp;
+  /** The hills of the islands with a bridge. `whole`: with those of the others too. */
   terrain: Terrain;
+  whole: Terrain;
   /** The railway: which islands it joins, and its way over the sea from the one to the other. */
   rails: { from: number; to: number; sea: (readonly [number, number])[] } | null;
 }
@@ -568,7 +570,7 @@ export function layIslands(
     plans.flatMap((p) => (p.airport ? [p.airport] : [])),
     numberOf(settings, "road-bend"),
   );
-  const terrain = makeTerrain(settings, plans, warp, seeds.hills);
+  const { own: terrain, whole } = makeTerrain(settings, plans, warp, seeds.hills);
 
   const coasts = plans.map((plan): Coast => {
     const { coast } = plan;
@@ -683,7 +685,7 @@ export function layIslands(
     to: railway.ends[1].index,
     sea: overSea(railway, warp),
   };
-  return { plans, coasts, bridges, warp, terrain, rails };
+  return { plans, coasts, bridges, warp, terrain, whole, rails };
 }
 
 /** Per kind of bridge: the roads that use it, and the shortest gap in metres it makes sense for. */
