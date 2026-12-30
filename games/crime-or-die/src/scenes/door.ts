@@ -395,12 +395,44 @@ export { onLanding } from "../traffic/ferrylanes";
 export type { Plank } from "../traffic/planks";
 export type { Machine } from "../traffic/works";
 
-/** The parts of a town that are about the water. When one of them moves, only this line changes, and no scene. */
+/**
+ * The parts of a town that are about the water. When one of them moves, only its line changes, and no scene. The game works some of them
+ * out at the first question, such as who buys boats. So each is only looked at when a scene takes it: take that one where it matters.
+ */
 export const waterOf = (town: Town) => ({
-  ...{ buyers: town.dealers.all, ferries: town.flow.ferries, ferryCars: town.passengers },
-  ...{ moored: town.stands.moored, taken: town.stands.taken, wet: town.ground.wet },
-  ...{ oil: town.spills.oil, planks: town.ground.planks, rafts: town.rafts, ships: town.ships },
-  ...{ rounds: town.flow.rounds, works: town.flow.works },
+  get buyers() {
+    return town.dealers.all;
+  },
+  get ferries() {
+    return town.flow.ferries;
+  },
+  get moored() {
+    return town.stands.moored;
+  },
+  get oil() {
+    return town.spills.oil;
+  },
+  get planks() {
+    return town.ground.planks;
+  },
+  get rafts() {
+    return town.rafts;
+  },
+  get rounds() {
+    return town.flow.rounds;
+  },
+  get ships() {
+    return town.ships;
+  },
+  get taken() {
+    return town.stands.taken;
+  },
+  get wet() {
+    return town.ground.wet;
+  },
+  get works() {
+    return town.flow.works;
+  },
 });
 /** What the page of somebody shows of a boat race. */
 export const raceOf = (me: World) => me.race;

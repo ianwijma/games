@@ -28,7 +28,8 @@ export const OIL: Scene = {
       on.town.burst({ ...out(25, HULL.wide / 2 + 3), h: 0 }, ROCKET, guest, null);
     }
     on.until("a trail of oil", 4, () => oil.all.length >= 3);
-    on.sure("both pages show it", on.me(0).town.spills.oil.all.length > 0);
+    const shows = (n: number) => waterOf(on.me(n).town).oil.all.length > 0;
+    on.until("oil on both pages", 1, () => shows(0) && shows(1));
     const [first] = oil.all;
     if (!first) throw new Error("There is no oil");
     // An empty boat and the owner of the room are in it when it catches fire at its far end.

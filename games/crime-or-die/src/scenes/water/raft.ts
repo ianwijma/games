@@ -54,7 +54,7 @@ export const RAFT: Scene = {
         [p, ...part].some((q) => far(o, q) < 14) || others.some((q) => far(o, q) < 14);
       if (!isClose && others.length < 4) others.push(o);
     }
-    for (const o of others) oil.spill(o.x, o.y, 7, { lit: 1, burns: 60, old: 20 });
+    for (const o of others) oil.spill(o.x, o.y, 7, { lit: 1, old: 20 });
 
     const from = before(p, side, 9);
     takes(on, 1, boatAt(on, "splashback", from, wayTo(from, p)));
@@ -102,13 +102,28 @@ export const RAFT: Scene = {
     on.until("against the boat", 2, () => car.damage > 0);
     on.wish(1, { gas: -1, turn: 1 });
 
-    // Back in the harbour the owner jumps off, and climbs on again.
-    const [raft] = rafts.all;
+    // Back in the harbour the owner is in the water beside it, and swims after it until they can climb on again.
+    const raft = rafts.of(end.key);
     if (!raft) throw new Error("It is gone");
-    const [x, y] = raft.toMap(end.x, end.y);
-    swims(on, 0, { x: x + 4, y });
-    on.run(0.4);
-    on.wish(0, { toward: Math.PI, push: 1 });
+    const middle = () => {
+      const [x, y] = raft.toMap(end.x, end.y);
+      return { x, y };
+    };
+    const { hero } = on.me(0);
+    const open = [0, 1, 2, 3].map((k) => {
+      const { x, y } = middle();
+      const way = raft.dir + Math.atan2(end.dy, end.dx) + (k * Math.PI) / 2;
+      return { x: x + Math.cos(way) * 4, y: y + Math.sin(way) * 4 };
+    });
+    swims(on, 0, open.find((o) => wet(o.x, o.y) && !rafts.under(o.x, o.y)) ?? middle());
+    on.run(0.2);
+    on.sure("the owner swims", on.guest(0).hero.swims === true);
+    on.until("the owner is on it again", 4, () => {
+      on.wish(0, { toward: wayTo(hero, middle()), push: 1 });
+      const { x, y, swims: isWet } = on.guest(0).hero;
+      return !isWet && rafts.under(x, y) === raft;
+    });
+    on.wish(0);
     const burned = others.flatMap((o) => planks.near(o.x, o.y, 6));
     // No piece holds for less than nine seconds.
     on.until("the fire broke the other pier", 7, () => burned.some((o) => taken.has(o.key)));

@@ -1,11 +1,11 @@
 /**
  * Boat races, that go through every list of the refactor first (part X0). In the first scene a guest asks for a race, the owner of
- * the room joins and gives up again, and the guest sails against the boats of the game to the end. In the second one the guest is
- * alone against the clock, and then the next day begins.
+ * the room joins, and the guest sails against the boats of the game to the end. Then the owner gives up. In the second one the guest
+ * is alone against the clock, and then the next day begins.
  */
 import type { City, Course, RaceSight } from "../door";
 import type { Door, Scene, Stage } from "../kit";
-import { boatAt, CALM, far, jumps, own, picks, takes, wayTo } from "./hands";
+import { boatAt, CALM, far, jumps, own, picks, takes } from "./hands";
 
 /** How far outside of a buoy they pass it. */
 const BESIDE = 9;
@@ -21,13 +21,13 @@ const inRing = ({ start, dx, dy }: Course, a: number, b: number) => ({
   x: start.x + dx * a - dy * b,
   y: start.y + dy * a + dx * b,
 });
-/** Metres past one of the marks, on the outside of it, and which way the lap goes there. */
-function past({ marks, turn }: Course, n: number, metres: number) {
+/** Metres past one of the marks, so far on the outside of it, and which way the lap goes there. */
+function past({ marks, turn }: Course, n: number, metres: number, beside = BESIDE) {
   const m = marks[n];
   if (!m) throw new Error(`There is no mark ${n}`);
   const [ax, ay] = [-m.uy * turn, m.ux * turn];
   // The line has no buoy: they go through the middle of it.
-  const off = m.outside < 100 ? 0 : BESIDE;
+  const off = m.outside < 100 ? 0 : beside;
   return {
     ...{ x: m.x + m.ux * off + ax * metres, y: m.y + m.uy * off + ay * metres },
     dir: Math.atan2(ay, ax),
@@ -43,7 +43,7 @@ function rounds(on: Stage, door: Door, course: Course, from: number) {
     jumps(on, 1, spot, spot.dir, 12);
     on.until(`past mark ${n}`, 0.6, () => seen().next !== n || !!seen().end);
   }
-  on.until("the end", 1, () => seen().phase === "over");
+  on.sure("the guest is there", !!seen().end);
 }
 
 export const RACE: Scene = {
@@ -77,18 +77,30 @@ export const RACE: Scene = {
       on.run(1 / 60);
       on.sure("the clock of the race runs on", (seen(1).time ?? 0) > before);
     }
-    on.does(0, "Give up the race");
-    on.run(1.5);
-    on.sure("the owner is out of it", door.raceOf(on.me(0)) === null);
-    // What lies between is only water. From here they sail past the first buoy by themselves.
-    const first = past(course, 0, -14);
-    jumps(on, 1, first, wayTo(own(on, 1), first), 14);
-    on.wish(1, { push: 1, toward: first.dir });
+    on.run(1.2);
+    // What lies between is only water. Who cuts a buoy by more than fourteen metres is not past it.
+    const cuts = past(course, 0, -3, -18);
+    jumps(on, 1, cuts, cuts.dir, 14);
+    on.wish(1, { push: 1, toward: cuts.dir });
+    on.run(0.6);
+    on.sure("a buoy that they cut does not count", seen(1).next === 0);
+    // On the outside of it they sail past by themselves.
+    const first = past(course, 0, -12);
+    jumps(on, 1, first, first.dir, 14);
     on.until("past the first buoy", 3, () => seen(1).next === 1);
     rounds(on, door, course, 1);
-    on.sure("the guest won, and was paid", seen(1).end?.place === 1 && on.guest(1).money > 0);
     on.wish(1);
-    on.run(0.5);
+    on.sure("the guest won, and was paid", seen(1).end?.place === 1 && on.guest(1).money > 0);
+    // The owner still sails, so the race goes on, but not the clock of who is there.
+    const { time } = seen(1);
+    for (let k = 0; k < 6; k++) {
+      on.run(1 / 60);
+      on.sure("their clock stands still", seen(1).phase === "on" && seen(1).time === time);
+    }
+    on.does(0, "Give up the race");
+    on.until("the end", 1, () => seen(1).phase === "over");
+    on.sure("the owner is out of it", door.raceOf(on.me(0)) === null);
+    on.run(0.2);
   },
 };
 
@@ -108,6 +120,7 @@ export const CLOCK: Scene = {
     on.sure("nobody else is in it", seen().kind === "clock" && seen().of === 1);
     on.run(1);
     rounds(on, door, course, 0);
+    on.until("the end", 1, () => seen().phase === "over");
     on.sure("a record worth gold", seen().end?.medal === "gold" && seen().end?.record === true);
     on.wish(1);
     // The next day has a town of its own. Only the best time goes along.

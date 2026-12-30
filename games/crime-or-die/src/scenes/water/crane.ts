@@ -27,7 +27,7 @@ export const CRANE: Scene = {
   players: 2,
   world: CALM,
   play(on, { speedOf, waterOf }) {
-    const { buyers, taken, works } = waterOf(on.town);
+    const { taken, works } = waterOf(on.town);
     const { stands } = on.town;
     // A tower crane beside a pile, with its hook close to that already.
     const all = works.machines
@@ -78,8 +78,9 @@ export const CRANE: Scene = {
     on.does(1, "Climb down");
     on.run(0.3);
 
+    // Not before this: the first question works out where all buyers are.
     const dock = least(
-      buyers.filter((b) => b.what === "dock"),
+      waterOf(on.town).buyers.filter((b) => b.what === "dock"),
       (b) => far(b, crane),
     );
     const boat = boatAt(on, "splashback", dock, Math.atan2(dock.dy, dock.dx));
