@@ -3,8 +3,8 @@
  * A building that is already there gets the job, so nothing has to be squeezed in. The rules come
  * from docs/crime-or-die/map.md section 8.
  */
-import type { Plan } from "./islands";
 import { clamp, type Rng } from "./num";
+import type { Plan } from "./plan";
 import { holds, type Poly, polyAt } from "./poly";
 import { numberOf, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";

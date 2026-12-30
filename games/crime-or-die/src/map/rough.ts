@@ -5,8 +5,8 @@
  */
 import { DESIGNS } from "./designs";
 import { Extras, type Point } from "./extras";
-import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { cos, Rng, sin, TAU } from "./num";
+import { cityRadiusAt, type Plan, type Warp } from "./plan";
 import { centroid, holds, PolyList } from "./poly";
 import { Dock, landOf, STREET } from "./reserve";
 import { type Settings, ZONES } from "./settings";

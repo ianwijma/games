@@ -89,30 +89,6 @@
       "shops/visits.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] }
     },
     "circles": {
-      "map/airport.ts": ["map/islands.ts", "map/mainroads.ts"],
-      "map/farislands.ts": ["map/islands.ts"],
-      "map/islands.ts": [
-        "map/airport.ts",
-        "map/farislands.ts",
-        "map/mainroads.ts",
-        "map/railway.ts",
-        "map/rivers.ts",
-        "map/terrain.ts",
-        "map/towns.ts"
-      ],
-      "map/mainroads.ts": ["map/islands.ts"],
-      "map/railway.ts": [
-        "map/airport.ts",
-        "map/islands.ts",
-        "map/mainroads.ts",
-        "map/rivers.ts",
-        "map/trainstation.ts"
-      ],
-      "map/rivers.ts": ["map/islands.ts", "map/mainroads.ts"],
-      "map/stations.ts": ["map/terrain.ts"],
-      "map/terrain.ts": ["map/mainroads.ts"],
-      "map/towns.ts": ["map/mainroads.ts"],
-      "map/trainstation.ts": ["map/stations.ts"],
       "play/beats.ts": ["play/patrol.ts"],
       "play/blocks.ts": ["play/patrol.ts", "play/town.ts"],
       "play/cargo.ts": ["play/jobs.ts", "play/town.ts"],
