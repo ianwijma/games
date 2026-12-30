@@ -63,7 +63,7 @@ The host picks how it is won (`config.ts`):
 In the lobby, for who has never played (`school.ts`). All cards lie open in the first two hands: what wins,
 and when to go. In the third one they are closed, and you lie. It takes about two minutes.
 
-- **The words stand at what they are about** (`Points.tsx`, `bubble.ts`): an arrow goes there, those cards come
+- **The words stand at what they are about** (`Points.tsx`, `Pointer` in `@games/react`): an arrow goes there, those cards come
   up, and the rest gets darker. They never lie over it, and they wait until everything lies still.
 - **Why, and not only what.** With open cards everybody's name says how often they win. So you see that you are
   far ahead, or have no chance.
