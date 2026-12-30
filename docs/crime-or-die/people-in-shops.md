@@ -20,7 +20,7 @@ It works everywhere with a door on the street: shops, malls, casinos, arcades, b
 
 - Who works there stays. Who sits at a table stays about twice as long as who only looks round.
 
-## Free samples (row 562)
+## Free samples (row 581)
 
 In the two warehouse clubs, **Costcon** and **Pallet Cleanser**, stand two to five tables with somebody in a white hat behind them
 (feedback 358). You see FREE in yellow light on the floor before each.

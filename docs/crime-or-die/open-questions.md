@@ -400,7 +400,7 @@ About [the army](army.md). Built like this so that it can be played.
 - 322 GAME: How much can [two dice](casino.md#two-dice) bring, and what is yours when you walk away in the middle (row 540)? **Proposed:**
   at jump off it ends at ten times the biggest bet, and you get that. Whoever walks away takes exactly what lies there. Why: every bet
   there is fair at every moment, so nobody gains by leaving. It was half, when the bets were not fair.
-- 362 GAME: What do you get at a table with [free samples](people-in-shops.md#free-samples-row-562) (row 562)? **Proposed:** one bite, 8
+- 372 GAME: What do you get at a table with [free samples](people-in-shops.md#free-samples-row-581) (row 581)? **Proposed:** one bite, 8
   health, and at the same table another one after a minute. In both warehouse clubs, two to five tables in each. Why: it is a joke that
   helps a bit, and a hospital or a real snack stays worth its money.
 
