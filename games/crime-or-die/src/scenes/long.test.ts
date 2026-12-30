@@ -31,7 +31,8 @@ test("a bot does the same twice, and another seed does something else", async ()
   expect(one).toMatchObject({ breaks: [], scene: "bots/short" });
   expect(one.failed).toBeUndefined();
   expect(one.marks.map(([step]) => step)).toEqual([60, 120, 180, 180]);
-  expect(await playLong(shortly(1))).toEqual(one);
+  // Also when nobody looks at the rules.
+  expect(await playLong(shortly(1), { looks: false })).toEqual(one);
   const other = await playLong(shortly(2));
   expect(other.marks[0]).toEqual(one.marks[0]);
   expect(other.marks.at(-1)).not.toEqual(one.marks.at(-1));

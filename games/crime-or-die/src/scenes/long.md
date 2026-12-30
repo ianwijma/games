@@ -4,13 +4,13 @@ A short scene makes one rule run, on purpose. It does not find what happens when
 somebody does what nobody thought of. That is what these are for. They are too long for a pull request, so they are not in `ALL`:
 they play after a merge, and before a preview. What a scene and a fingerprint are: [README.md](README.md).
 
-| File            | What                                                                                                        |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| `evening.ts`    | Three players for five minutes, each with a list of errands at the same time. Dusk to night, storm to fog   |
-| `bots.ts`       | Eight seeds of two bots for a minute. They press whatever `actionsOf` offers, buy, bet, walk, drive and hit |
-| `always.ts`     | What is always so, for every scene. And the list of breaks that are known, each with its issue              |
-| `long.ts`       | Plays a long scene, with one short number for every second                                                  |
-| `play-long.mjs` | The command. It compares two commits too                                                                    |
+| File            | What                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `evening.ts`    | Three players for five minutes, each with a list of errands at the same time. Dusk to night, storm to fog                                 |
+| `bots.ts`       | Eight seeds of two bots for a minute. They press whatever `actionsOf` offers, buy, bet, walk, drive and hit. The whole game is round them |
+| `always.ts`     | What is always so, for every scene. And the list of breaks that are known, each with its issue                                            |
+| `long.ts`       | Plays a long scene, with one short number for every second                                                                                |
+| `play-long.mjs` | The command. It compares two commits too                                                                                                  |
 
 ## Play them
 
@@ -27,6 +27,21 @@ node src/scenes/play-long.mjs --short road       # short scenes with the rules, 
 
 It takes two processes, about 3 GB each.
 
+## After a merge
+
+`.github/workflows/long-evening.yml` plays them on `develop`, and compares with the last commit that was fine. A merge whose run was
+skipped is a part of the next comparison.
+
+**When it is red,** the log has the scene, the second, the field, and every merge since that commit. Any of those can be to blame.
+
+| Why it differs                                                            | What to do                                                           |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Code moved, and something changed with it                                 | Undo that merge. The next run is green again                         |
+| It is meant: a rule changed, a known bug was fixed, a long scene has gone | Run the workflow by hand on `develop`, with `accept` on              |
+| A scene stops, or something is not as it always is and has no issue       | That is no difference but a fault. `accept` does not help: repair it |
+
+"New, so NOT compared" is a warning: the other commit could not play that scene, so nobody knows whether it changed.
+
 ## How two commits are compared
 
 - All fingerprints of the evening are about 500 MB. So every second gives **one number of 53 bits**, over the whole fingerprint. The
@@ -39,6 +54,18 @@ It takes two processes, about 3 GB each.
 - **`--kept`** holds the numbers of the last commit that was fine, so usually only the new commit has to play. The other one plays too
   when the scenes, the version of Node or the machine are not the same as then. A commit that differs is not kept: so it stays red
   until somebody undoes it, and then it is the same again. `--accept` keeps a commit although it differs.
+- **It never ends green without a comparison.** With nothing kept and no other commit, or with this commit itself, it stops and says so.
+
+## What they never reach
+
+Green says nothing about these. Some of them have a short scene, that every pull request plays.
+
+- **The days.** All of them roam free: no `quota`, no night in the safehouse, no garage and no teller.
+- **Of what somebody can ask the whole room only `job`.** Not `friendly`, `ready`, `go`, `wait` and `pick`.
+- **The end of something long:** nobody finishes a race, and no job ends or pays.
+- **The connection.** Nobody loses it, and only the page of the owner loads again.
+- **Other maps.** There are two: one for the evening and one for the bots.
+- What is not in a fingerprint: see [README.md](README.md).
 
 ## What is always so
 
@@ -56,7 +83,12 @@ It takes two processes, about 3 GB each.
 | Everybody sits in one car, that is there | And there is one driver in it                                                     |
 | A save comes back the same               | After a load, before anybody is there and with everybody back                     |
 
+- **"Nobody in a wall" is only about who plays.** People on the street, police and cars are not looked at.
+- **Broken numbers are let through by the name of the field, not by its place.** So a sum that goes wrong in any field that is called
+  `at`, `own`, `over` or `since` passes, when it gives the value that this name may have. The numbers still have to be the same as in
+  the other commit.
 - More than 64 numbers in a row are one in a fingerprint, so a broken one in there does not show.
+- **Looking changes nothing:** the second play of `--twice` does not look at the rules and tries no save, and it has to be the same.
 - **A new break is red.** An old bug stays when it does not block the refactor. Then it gets an issue and a line in `KNOWN`, that fits
   only that field and that value. Whoever fixes it takes the line out.
 

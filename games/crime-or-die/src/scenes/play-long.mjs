@@ -2,13 +2,14 @@
 //
 //   node src/scenes/play-long.mjs                    plays them, and looks whether everything is as it always is
 //   node src/scenes/play-long.mjs bots/3             only names that begin with this
-//   node src/scenes/play-long.mjs --twice            and again, from the last to the first: it has to be the same
+//   node src/scenes/play-long.mjs --twice            and again, from the last to the first and without the rules: it has to be the same
 //   node src/scenes/play-long.mjs --against HEAD^1   compares with that commit. It gets an install of its own
 //   node src/scenes/play-long.mjs --kept <folder>    compares with the last commit that was fine, and keeps this one there when it is
 //   node src/scenes/play-long.mjs --short road       the short scenes with the rules of always.ts. Without a word: all of them
 //
 //   --base <folder>   where the other commit is checked out. Not given: a new folder that is thrown away
-//   --accept          with --kept: this commit is fine as it is, whatever differs
+//   --accept          with --kept: what differs from the last one is meant, so keep this commit. A scene that stops or a new break of a
+//                     rule stays red
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -31,8 +32,10 @@ const { values, positionals } = parseArgs({
     ...{ against: { type: "string" }, base: { type: "string" }, kept: { type: "string" } },
     ...{ accept: { type: "boolean", default: false }, twice: { type: "boolean", default: false } },
     short: { type: "boolean", default: false },
-    // For the processes that this one starts: which scenes, where to write what came out, and until which fingerprint.
+    // For the processes that this one starts: which scenes, where to write what came out, until which fingerprint, and whether nobody
+    // looks at the rules.
     ...{ play: { type: "string" }, out: { type: "string" }, asks: { type: "string" } },
+    plain: { type: "boolean", default: false },
   },
 });
 
@@ -50,13 +53,13 @@ async function loads(file) {
   });
   return { server, module: await server.ssrLoadModule(`/src/scenes/${file}`) };
 }
-async function playsThese(names, out, asks) {
+async function playsThese(names, out, options) {
   const { server, module } = await loads("long.ts");
   const reels = [];
   for (const name of names) {
     const scene = module.LONGS.find((s) => s.name === name);
     const begun = performance.now();
-    const reel = await module.playLong(scene, asks === undefined ? {} : { asks });
+    const reel = await module.playLong(scene, options);
     const took = ((performance.now() - begun) / 1000).toFixed(1);
     const seconds = Math.round((reel.marks.at(-1)?.[0] ?? 0) / 60);
     console.log(`${name.padEnd(16)} ${seconds} seconds of the game in ${took}`);
@@ -70,7 +73,7 @@ async function playsThese(names, out, asks) {
 // --- The processes of one side ---
 
 /** Plays these scenes in fresh processes. Throws when one of them did not come to a good end. */
-async function plays(label, root, names, { reverse = false, asks } = {}) {
+async function plays(label, root, names, { reverse = false, plain = false, asks } = {}) {
   const parts = Array.from({ length: asks === undefined ? PARTS : 1 }, () => ({
     names: [],
     cost: 0,
@@ -94,6 +97,7 @@ async function plays(label, root, names, { reverse = false, asks } = {}) {
           own.join(","),
         ];
         if (asks !== undefined) args.push("--asks", String(asks));
+        if (plain) args.push("--plain");
         const child = spawn(process.execPath, [...args, "--out", out], {
           cwd: join(root, GAME),
           stdio: ["ignore", "pipe", "inherit"],
@@ -116,6 +120,16 @@ async function plays(label, root, names, { reverse = false, asks } = {}) {
 const git = (...args) =>
   execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8", maxBuffer: 1e8 }).trim();
 
+/** Undefined: there is none. For a new branch GitHub says that the push before was `000…`. */
+function commitOf(name) {
+  try {
+    return execFileSync("git", ["-C", ROOT, "rev-parse", "-q", "--verify", `${name}^{commit}`], {
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return undefined;
+  }
+}
 /** What the numbers follow from, besides the game itself. The door is not in it: every side has its own. */
 function madeOf() {
   const files = fs
@@ -221,7 +235,7 @@ async function verdictOf(kit, was, is, roots) {
     ["head", roots.head, is],
   ]) {
     const [again] = await plays(`${label} until there`, root, [scene], { asks: k });
-    // Alone in its process it plays something else.
+    // Alone in its process, and without the rules, it plays something else.
     if (!isDeepStrictEqual(again.marks, reel.marks.slice(0, k + 1))) {
       return { scene, says: "depends", second, side: label };
     }
@@ -232,8 +246,10 @@ async function verdictOf(kit, was, is, roots) {
 }
 function tellOf(kit, v) {
   if (v.says !== "depends") return kit.tell(v);
-  const why = `Played alone, the ${v.side} is not the same as before.`;
-  return `${v.scene}: DEPENDS ON THE SCENES BEFORE IT, or on chance, before second ${v.second}. ${why}`;
+  const why = `Played alone and without the rules, the ${v.side} is not the same as before.`;
+  const what =
+    "DEPENDS ON THE SCENES BEFORE IT, on chance, or on a rule of always.ts that changes something";
+  return `${v.scene}: ${what}, before second ${v.second}. ${why}`;
 }
 const isFine = ({ says }) => says === "same" || says === "new";
 
@@ -259,11 +275,14 @@ function tellBreaks(reels) {
 // --- Tell ---
 
 const { GITHUB_ACTIONS, GITHUB_STEP_SUMMARY } = process.env;
-function ends(title, wrong, others) {
+/** `warns`: what is no reason to stop, but should not only be in the log. */
+function ends(title, wrong, others, warns = []) {
   console.log(`\n${[title, ...wrong, ...others].join("\n")}`);
   if (GITHUB_ACTIONS) {
     const clean = (t) => t.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
-    for (const text of wrong) console.log(`::error title=The long evening::${clean(text)}`);
+    const note = (kind, text) => console.log(`::${kind} title=The long evening::${clean(text)}`);
+    for (const text of wrong) note("error", text);
+    for (const text of warns) note("warning", text);
   }
   if (GITHUB_STEP_SUMMARY) {
     const block = [...wrong, ...others];
@@ -312,9 +331,16 @@ async function main() {
   const [commit, made] = [git("rev-parse", "HEAD"), madeOf()];
   const file = values.kept && join(resolve(values.kept), "long.json");
   const kept = file && readKept(file);
-  const against = kept
-    ? kept.commit
-    : values.against && git("rev-parse", `${values.against}^{commit}`);
+  const against = kept ? kept.commit : values.against && commitOf(values.against);
+  // Otherwise this ends green, and is kept as something to compare with, while nobody compared it with anything.
+  const isItself = against === commit && !kept && git("diff", "--name-only", "HEAD") === "";
+  const why =
+    (isItself && "that is this commit itself") ||
+    (values.against && !against && `there is no commit ${values.against}`) ||
+    (file && !against && "nothing was kept, and no --against");
+  if (why && !values.accept) {
+    return ends("NOT COMPARED", [`There is nothing to compare with: ${why}.`], []);
+  }
   const other = against && !values.accept ? otherSide(against) : undefined;
 
   const reels = await plays("head", ROOT, names);
@@ -322,7 +348,8 @@ async function main() {
   const verdicts = [];
   try {
     if (values.twice) {
-      const again = await plays("again", ROOT, names, { reverse: true });
+      // Without the rules: when looking at those changes the play, this one is not the same.
+      const again = await plays("again", ROOT, names, { reverse: true, plain: true });
       const roots = { head: ROOT, base: () => ROOT };
       for (const [k, is] of again.entries())
         verdicts.push(await verdictOf(kit, reels[k], is, roots));
@@ -350,30 +377,33 @@ async function main() {
     .map(
       (r) => `${r.scene}: REMOVED. ${kept.commit.slice(0, 8)} has it, and this commit does not.`,
     );
-  const wrong = [...told(verdicts.filter((v) => !isFine(v))), ...gone, ...fresh];
+  const wrong = [
+    ...told(verdicts.filter((v) => !isFine(v))),
+    ...(values.accept ? [] : gone),
+    ...fresh,
+  ];
   const others = [
+    ...(values.accept ? gone : []),
     ...(wrong.length > 0 && other ? mergesSince(against) : []),
     ...told(verdicts.filter(isFine)),
     ...known,
   ];
   const than = values.twice ? "twice" : against && other ? `as in ${against.slice(0, 8)}` : "";
-  const count = verdicts.filter((v) => v.says === "new").length;
-  const open = count > 0 ? `. New, so NOT compared: ${count}` : "";
-  const good = than
-    ? `The same ${than}: ${names.length - count} long scenes${open}`
-    : `Played: ${names.length} long scenes`;
-  ends(wrong.length > 0 ? `Not right: ${wrong.length} things` : good, wrong, others);
+  const news = told(verdicts.filter((v) => v.says === "new"));
+  const open = news.length > 0 ? `. New, so NOT compared: ${news.length}` : "";
+  const played = `${values.accept ? "Accepted as it is" : "Played"}: ${names.length} long scenes`;
+  const good = than ? `The same ${than}: ${names.length - news.length} long scenes${open}` : played;
+  ends(wrong.length > 0 ? `Not right: ${wrong.length} things` : good, wrong, others, news);
   // Only what is fine is something to compare with. After the lead undid a merge it has to be the same as before that.
-  const stops = reels.some((r) => r.failed !== undefined);
-  if (file && !stops && (wrong.length === 0 || values.accept)) {
+  if (file && wrong.length === 0) {
     fs.mkdirSync(dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ commit, made, reels }));
   }
 }
 
 if (values.play) {
-  const asks = values.asks === undefined ? undefined : Number(values.asks);
-  await playsThese(values.play.split(","), values.out, asks);
+  const asks = values.asks === undefined ? {} : { asks: Number(values.asks) };
+  await playsThese(values.play.split(","), values.out, { ...asks, looks: !values.plain });
   process.exit(0);
 } else if (values.short) {
   await playsShort(positionals);

@@ -1,0 +1,70 @@
+name: The long evening
+
+# Plays what is too long for a pull request after every merge: five minutes with three players in Crime or Die, and bots that press
+# whatever the game offers. It has to be the same as in the last commit that was fine, second by second. What that is, and what to do
+# when it is red: games/crime-or-die/src/scenes/long.md.
+#
+# It is no part of ci.yml. There it would hold back the run of the next merge for minutes, and more merges would be skipped.
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      accept:
+        description: What differs is meant. Keep this commit as the one to compare with from now on
+        type: boolean
+        default: false
+
+concurrency:
+  # A name that no other workflow has, so they never wait for each other. One at a time: each compares with what the one before kept.
+  # GitHub keeps one run that waits. A merge that is skipped like that is a part of the next comparison.
+  group: long-evening-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  # To ask which commits had green checks.
+  actions: read
+
+jobs:
+  long:
+    name: the same as the last one
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # With the history, to say what came in since the commit that it compares with. Without the files of all those commits.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          # As the other tests of this game: see crime-or-die.yml.
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The numbers of the last commit that was fine: the newest that is there. Nothing has this very name yet.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/long
+          key: long-evening-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: long-evening-
+      - name: Play and compare
+        working-directory: games/crime-or-die
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          ACCEPT: ${{ inputs.accept && '--accept' || '' }}
+        # $ACCEPT is empty after a merge.
+        run: |
+          # Only for when nothing was kept: the last commit before this one whose checks were green, or else the push before.
+          # Never this commit itself: ci.yml can be done with it already.
+          green="$(gh run list --workflow ci.yml --branch develop --event push --status success --limit 10 \
+            --json headSha --jq 'map(.headSha | select(. != env.GITHUB_SHA)) | first // ""')"
+          node src/scenes/play-long.mjs --kept "$RUNNER_TEMP/long" --against "${green:-$BEFORE}" $ACCEPT
+      # Only after a green one. So what differs stays red until somebody undoes it, or says that it is meant.
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/long
+          key: long-evening-${{ github.run_id }}-${{ github.run_attempt }}
