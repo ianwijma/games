@@ -392,7 +392,10 @@ export { Patrol } from "../play/patrol";
 
 // --- Indoors and money (`indoors/`) ---
 
-export { createRandom } from "@games/game";
+// What `round.ts` needs. Those of the safehouses are below.
+export { createRandom, GameError } from "@games/game";
+export { type Action, game, type Head, type Scratch } from "../room/game";
+export { todayOf } from "../room/homes";
 export { ready as readySquares } from "@games/wheels/slots";
 export * as blackjack from "../casino/blackjack";
 export * as board from "../casino/board";
@@ -406,7 +409,6 @@ export { searchSpot } from "../play/burglary";
 export { HELP_TIME, HOSPITAL } from "../play/health";
 export { hasTill, isShut } from "../play/holdups";
 export { JOB_IDS, type JobId } from "../play/jobs";
-export { type Action, game, type Head, type Scratch } from "../room/game";
 export { bankDoor, banksOf } from "../shops/bank";
 export { across, denDoor, densOf } from "../shops/den";
 export { levelsOf, towerOf } from "../shops/floors";

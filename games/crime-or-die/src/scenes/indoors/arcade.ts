@@ -4,7 +4,7 @@
  */
 import type { City, claw, GameName, slots } from "../door";
 import type { Door, Scene, Stage } from "../kit";
-import { first, QUIET, shopsOf, stands } from "./ways";
+import { first, QUIET, shopsOf, stands, throwsSecret } from "./ways";
 
 const arcadeIn = (city: City, door: Door) =>
   first("arcade", shopsOf(city, door), (u) => {
@@ -34,8 +34,9 @@ export const ARCADE: Scene = {
   world: QUIET,
   from: (city, door) => door.outside(arcadeIn(city, door), 2.5),
   play(on, door) {
-    const { TAKES, PLAY, OUT } = door.claw;
+    const { AT_ONCE, TAKES, PLAY, OUT } = door.claw;
     const { BUY, PULL, SKIP, SPINS, TICK } = door.slots;
+    throwsSecret(on);
     on.run(0.4);
     sitsAt(on, door, 0, "slots");
     sitsAt(on, door, 1, "claw");
@@ -52,8 +53,11 @@ export const ARCADE: Scene = {
     on.me(0).bet(square === undefined ? SKIP : TICK + square, 0);
     on.run(TAKES - SPINS);
     // Their own page sees what falls in the hole, and says so.
-    for (const [nr] of box().lies.slice(0, 2)) on.me(1).bet(OUT + nr, 0);
-    on.until("two things out of the box", 1, () => box().got.length === 2);
+    // One more than can fall at once: that one stays in the box.
+    for (const [nr] of box().lies.slice(0, AT_ONCE + 1)) on.me(1).bet(OUT + nr, 0);
+    on.until("things out of the box", 1, () => box().got.length > 0);
+    on.run(0.2);
+    on.sure("no more than can fall at once", box().got.length === AT_ONCE);
     on.sure(
       "each of them is theirs or sold",
       box().got.every(([, sold]) => sold !== null),

@@ -25,8 +25,12 @@ export const WAREHOUSE: Scene = {
     on.put(0, x + Math.sin(dir) * (van.wide / 2 + 0.6), y - Math.cos(dir) * (van.wide / 2 + 0.6));
     on.run(0.4);
     on.does(0, `Steal ${van.vehicle.label}`);
-    const inside = stands(on, door, 1, hall, chain);
-    on.run(0.4);
+    // Further into the hall the chain is out of reach.
+    const inside = stands(on, door, 1, hall, { a: chain.a, b: chain.b + 4 });
+    on.run(0.3);
+    on.sure("nobody opens it from there", !on.me(1).openGate());
+    stands(on, door, 1, hall, chain);
+    on.run(0.3);
     on.does(1, "Open the big door");
     const { taken } = on.town.stands;
     const shut = on.town.stands.roomIn(hall).pieces.filter((p) => p.gate);

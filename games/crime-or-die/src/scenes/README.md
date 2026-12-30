@@ -8,6 +8,7 @@ same fingerprints.
 | ---------------------------------- | --------------------------------------------------------------------- |
 | `door.ts`                          | The only file that imports the game                                   |
 | `kit.ts`                           | `Scene`, `Stage` (what a scene can do), `play`, `twice`               |
+| `round.ts`                         | `Round`: the whole game round the room of a scene, with its days      |
 | `print.ts`, `snap.ts`              | What is in a fingerprint, and the walk through all that is alive      |
 | `compare.ts`                       | The first moment and the first field that differ. Runs in plain Node. |
 | `all.ts`                           | Every scene, by hand                                                  |
@@ -52,6 +53,26 @@ What makes a good one:
   scene that has nothing to do with it, and never for one with boats, the harbour or a station.
 - **Let time pass with `on.run`.** `on.room.run`, `on.room.lose` and `on.room.dawn` count too.
 - No dice of your own, no clock, and nothing outside of `play` that changes: every scene has to be the same in any order.
+
+### When a scene needs the whole game
+
+The room of a scene has the city and the pages, but not `room/game.ts`. So there is no day, no quota, no garage, nobody who wants a
+car, no jobs of today, and nothing that somebody can ask the whole room for. `Round` in `round.ts` puts the real game round it: from
+then on every step of the city goes through `game.tick`.
+
+```ts
+const round = new Round(on, door, "roam"); // or "quota": with days
+round.asks(1, { type: "job", id, what: "join" }); // as a tap on their screen, through `game.action`
+round.refuses("a job far from who has it", 1, { type: "job", id, what: "join" });
+round.begins(0); // "quota": everybody votes, and it is morning
+round.loads(); // into a save and out of it again, with the head
+```
+
+- **Use it** for a rule of `room/game.ts` or `room/run.ts`, and for state that only the game sets, such as the quota of a job or what
+  a race pays. **Otherwise not:** it also hides cars that somebody wants and gives everybody a list of their own.
+- **State that you set by hand has to be one that a session can reach.** With `Round` the game gets there by itself.
+- What it knows is in the fingerprint under `host.round`. What a page makes of the head is a short copy of `room/page.ts`, and that
+  file nobody guards.
 
 ## Keep the door
 

@@ -4,7 +4,7 @@
  */
 import type { blackjack, City, dice } from "../door";
 import type { Door, Scene, Stage } from "../kit";
-import { first, QUIET, shopsOf, stands } from "./ways";
+import { first, QUIET, shopsOf, stands, throwsSecret } from "./ways";
 
 const backRoomIn = (city: City, door: Door) =>
   first("back room", shopsOf(city, door), (u) => door.levelOf(u) === 0);
@@ -26,6 +26,7 @@ export const CASINO: Scene = {
   play(on, door) {
     const hall = backRoomIn(on.city, door);
     const { BET, DEAL, HIT, STAND } = door.blackjack;
+    throwsSecret(on);
     on.run(0.4);
     goesTo(on, door, 1, "blackjack", 2);
     // Behind whoever deals.

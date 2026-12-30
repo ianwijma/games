@@ -1,38 +1,45 @@
 /**
- * A round with days and a quota. The room of a scene only has the city and the pages. Here the game itself runs that city, tick by
- * tick, as the runtime does in a session: the days, the garage, the wanted cars, everybody's own list and the jobs.
+ * The whole game round the room of a scene. That room only has the city and the pages. Here the game itself runs that city, tick by
+ * tick, as the runtime does in a session: the days and the quota, the garage, the wanted cars, everybody's own list, the jobs and the
+ * races. When to use it: README.md.
  *
  * What a page makes of the head is in `room/page.ts`, and that needs a canvas. So here is a short copy of it, and nobody guards the
  * real one: see `tells`.
  */
-import type { Action, Controls, Head, Scratch, TownEvent, Unit } from "../door";
-import type { Door, Stage } from "../kit";
-import { first } from "./ways";
+import type { Action, Controls, Head, Scratch, TownEvent, Unit } from "./door";
+import type { Door, Stage } from "./kit";
 
 type Inputs = readonly { id: string; controls: Controls | null }[];
 type Tick = Parameters<Door["game"]["tick"]>[3];
 
 export class Round {
+  /** What every device knows. After `loads` it is another one. */
   head: Head;
   private scratch: Scratch;
   private ticks = 0;
   private readonly random;
   readonly seats: readonly string[];
 
+  /** `quota`: with days, and it begins with the vote about where. `roam`: they roam free, and are in the city already. */
   constructor(
     private readonly on: Stage,
     private readonly door: Door,
+    mode: "quota" | "roam",
   ) {
     const { game, createRandom } = door;
-    this.seats = on.room.pages.map((p) => p.id);
+    const { live, pages } = on.room;
+    this.seats = pages.map((p) => p.id);
     this.random = createRandom(7);
     const players = this.seats.map((id) => ({ id, name: `Player ${id}` }));
-    const config = { ...game.defaultConfig, mode: "quota" as const };
+    const config = { ...game.defaultConfig, mode };
     this.head = game.setup({ players, config, random: this.random, round: 1 });
     this.scratch = game.createScratch(this.head, this);
-    const { time } = on.room.live;
-    this.head.start = time;
-    if (this.head.run) this.head.run.since = time;
+    this.head.start = live.time;
+    if (this.head.run) {
+      this.head.run.since = live.time;
+      // With days nobody begins with something in their pocket. They came in before the game could say so.
+      for (const guest of live.guests.values()) guest.money = 0;
+    }
     this.runs();
   }
   get run() {
@@ -78,25 +85,26 @@ export class Round {
       const fresh = controls !== null;
       return { player, seat, controls: controls as Controls, fresh, connected: fresh, shots: [] };
     });
-    this.door.game.tick(
-      this.head,
-      this.scratch,
-      all,
-      this.context((e) => events.push(e)),
-    );
+    const ctx = this.context((e) => events.push(e));
+    this.door.game.tick(this.head, this.scratch, all, ctx);
   }
 
   /** What every page does with the head. */
   private tells() {
     const { head, on } = this;
     const { run } = head;
-    const day = run?.phase === "day";
+    const day = !run || run.phase === "day";
     for (const page of on.room.pages) {
       const { mirror, world, id } = page;
-      mirror.tellers = day;
+      mirror.friendlyFire = head.friendly;
+      mirror.carry = head.ammo;
+      mirror.breaks = head.breaks;
+      mirror.strength = head.police;
+      mirror.tellers = run?.phase === "day";
       mirror.wallet = run?.wallet ?? null;
       mirror.shared = run?.ups ?? null;
       mirror.garage = { places: head.garage, day };
+      mirror.today = this.door.todayOf(on.city, head);
       mirror.dealers.wanted = head.wanted;
       mirror.hits = head.hits[id]?.hits ?? [];
       // At night everybody is in the safehouse, also after a load.
@@ -107,12 +115,11 @@ export class Round {
   get den(): Unit {
     const { densOf, homesOf } = this.door;
     const { city } = this.on;
-    const { x, y } = first("home", homesOf(city).slice(this.run.place));
-    const far = ({ house: h }: Unit) => Math.hypot(h.x - x, h.y - y);
-    return first(
-      "safehouse",
-      [...densOf(city)].sort((a, b) => far(a) - far(b)),
-    );
+    const home = homesOf(city)[this.run.place];
+    const far = ({ house: h }: Unit) => Math.hypot(h.x - (home?.x ?? 0), h.y - (home?.y ?? 0));
+    const [den] = [...densOf(city)].sort((a, b) => far(a) - far(b));
+    if (!home || !den) throw new Error("There is no safehouse");
+    return den;
   }
   comesHome(n: number, night = true) {
     this.on.me(n).comeHome(this.den, n, night);
@@ -120,15 +127,32 @@ export class Round {
   /** Somebody stands in there, at a spot of its plan. */
   goes(n: number, a: number, b: number) {
     const { across, onMapOf } = this.door;
-    const [x, y] = onMapOf(this.den, across(this.den, a), b);
-    Object.assign(this.on.me(n).hero, { x, y, v: 0 });
+    this.on.put(n, ...onMapOf(this.den, across(this.den, a), b));
   }
-  /** Somebody taps something on their screen that everybody has to agree on. The game refuses it when it is not the time. */
+  /** Out of the safehouse, on the pavement before it. The first one who does that starts the clock of the day. */
+  goesOut(n: number) {
+    const { home } = this.on.room.live;
+    this.on.me(n).inside = null;
+    this.on.put(n, home.x, home.y);
+  }
+
+  /** Somebody taps something that everybody has to agree on. When the game refuses it, the scene stops. */
   asks(n: number, action: Action) {
     const events: TownEvent[] = [];
     const ctx = { ...this.context((e) => events.push(e)), timing: null };
     this.door.game.action?.(this.head, this.scratch, `p${n}`, action, ctx);
     this.on.room.live.town.events.push(...events);
+  }
+  /** The same, but the game has to refuse it. `why`: what it is, for who reads that it did not. */
+  refuses(why: string, n: number, action: Action) {
+    let refused = false;
+    try {
+      this.asks(n, action);
+    } catch (e) {
+      if (!(e instanceof this.door.GameError)) throw e;
+      refused = true;
+    }
+    this.on.sure(`the game refuses ${why}`, refused);
   }
   /** Everybody says where the day begins, and then it does. They wake up in that safehouse. */
   begins(place: number) {
@@ -155,7 +179,8 @@ export class Round {
     this.scratch = createScratch(state.head, this);
     on.reload(saved);
     // As when the runtime makes the city again.
-    if (this.run.phase === "day") on.room.live.begins(this.run.place);
+    const { run } = this.head;
+    if (run?.phase === "day") on.room.live.begins(run.place);
     this.runs();
   }
 }

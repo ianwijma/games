@@ -1,17 +1,19 @@
 /**
- * Jobs for the whole group. In the first scene two of them begin every one of them after each other, so it is there how each begins and
- * what the crew sees of it, and bring a car of the last one to the press. In the second they do the one with the cash van, from the
- * van to the pay.
+ * Jobs for the whole group, for who roams free. In the first scene two of them begin every one of them after each other, each with
+ * whoever has it, so it is there how each begins and what the crew sees of it, and bring a car of the last one to the press. In the
+ * second they do the one with the cash van, from the van to the pay. With days there are other rules: see the day in `days.ts`.
  */
 import type { JobId } from "../door";
 import type { Scene, Stage } from "../kit";
-import { QUIET } from "./ways";
+import { Round } from "../round";
+import { first, QUIET } from "./ways";
 
-/** Everybody says yes, and then it begins. */
-function begins(on: Stage, id: JobId) {
-  const { jobs } = on.town;
-  for (const n of [1, 0]) on.sure(`player ${n} is in ${id}`, jobs.join(on.guest(n), id));
-  on.sure(`${id} goes on`, jobs.now?.phase === "on");
+/** The guest goes to whoever has this job and says yes. The owner can do that from anywhere, and then it begins. */
+function begins(on: Stage, round: Round, id: JobId) {
+  const { x, y } = first(`giver of ${id}`, on.town.givers, (g) => g.id === id);
+  on.put(1, x + 1, y);
+  for (const n of [1, 0]) round.asks(n, { type: "job", id, what: "join" });
+  on.sure(`${id} goes on`, on.town.jobs.now?.phase === "on");
 }
 const markOf = (on: Stage, what: string) => {
   const mark = on.me(1).job?.marks.find(([own]) => own === what);
@@ -23,29 +25,30 @@ export const JOBS: Scene = {
   name: "indoors/jobs",
   players: 2,
   world: QUIET,
-  play(on, { JOB_IDS }) {
+  play(on, door) {
     const { town } = on;
     const { jobs } = town;
-    // Without the police there is nothing to film.
-    on.room.live.police = "normal";
+    const round = new Round(on, door, "roam");
     on.run(0.1);
     const last: JobId = "compact-cars";
-    for (const id of [...JOB_IDS.filter((o) => o !== last), last]) {
-      begins(on, id);
-      on.run(0.6);
+    round.refuses("a job far from who has it", 1, { type: "job", id: last, what: "join" });
+    for (const id of [...door.JOB_IDS.filter((o) => o !== last), last]) {
+      begins(on, round, id);
+      on.run(0.5);
       on.sure(`the guest sees where to go for ${id}`, (on.me(1).job?.marks.length ?? 0) > 0);
-      if (id !== last) jobs.stop();
+      if (id === last) continue;
+      // Nobody wants to any more, so that was it.
+      for (const n of [0, 1]) round.asks(n, { type: "job", id, what: "leave" });
+      on.sure(`${id} is over`, jobs.now?.phase === "over");
     }
     const cars = town.loose.filter((c) => jobs.keeps(c));
-    const [one] = cars;
-    if (!one) return on.sure("a car of the gang", false);
+    const one = first("car of the gang", cars);
     on.put(1, one.x - Math.sin(one.dir) * 1.6, one.y + Math.cos(one.dir) * 1.6);
-    on.until("the car is on their page", 2, () => on.me(1).loose.length === cars.length);
+    on.until("the cars are on their page", 2, () => on.me(1).loose.length >= cars.length);
     on.does(1, `Steal ${one.vehicle.label}`);
     on.until("the guest at the wheel", 1, () => on.guest(1).hero.car !== null);
     // They stand in a row, so it can be the one beside it.
-    const { car } = on.guest(1).hero;
-    if (!car) return;
+    const car = first("car of the gang", cars, (c) => c === on.guest(1).hero.car);
     const at = (x: number, y: number) => {
       const own = on.me(1).hero.car;
       for (const c of [own, car]) if (c) Object.assign(c, { x, y, vx: 0, vy: 0, spin: 0 });
@@ -71,14 +74,13 @@ export const CASHVAN: Scene = {
   name: "indoors/cashvan",
   players: 2,
   world: QUIET,
-  play(on) {
+  play(on, door) {
     const { town } = on;
     const { jobs } = town;
-    // On a day with a quota, and they did another one already: then it pays less.
-    Object.assign(jobs, { quota: 6250, done: ["snow-day"] });
-    begins(on, "slow-money");
-    const van = town.loose.find((c) => jobs.has(c));
-    if (!van) return on.sure("a cash van", false);
+    const round = new Round(on, door, "roam");
+    on.run(0.1);
+    begins(on, round, "slow-money");
+    const van = first("cash van", town.loose, (c) => jobs.has(c));
     /** Both of them right behind it, side by side. */
     const behind = () => {
       const [cos, sin] = [Math.cos(van.dir), Math.sin(van.dir)];
@@ -93,7 +95,8 @@ export const CASHVAN: Scene = {
     on.run(0.4, behind);
     const guards = town.flow.people.walkers.filter((w) => w.hired);
     on.sure("a van that stands, with guards", jobs.now?.step === "open" && guards.length > 0);
-    for (const w of guards) w.hurt = true;
+    // The guest shoots them.
+    for (const w of guards) town.punch(w, 200, 3, 0, on.guest(1), true);
     for (const n of [0, 1]) on.wish(n, { help: true });
     for (let k = 0; k < 60 && jobs.now?.step === "open"; k++) on.run(0.1, behind);
     for (const n of [0, 1]) on.wish(n);

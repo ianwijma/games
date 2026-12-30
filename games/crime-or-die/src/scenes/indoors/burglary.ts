@@ -30,7 +30,10 @@ export const BURGLARY: Scene = {
   play(on, door) {
     const motel = motelIn(on.city, door);
     const room = door.roomOf(motel);
-    const [kicked, picked] = (room.halls?.locks ?? []).filter((l) => !l.open);
+    const shut = (room.halls?.locks ?? []).filter((l) => !l.open);
+    const [kicked] = shut;
+    // In this one somebody hears it, when it is the second room they go through. That is luck, and always the same.
+    const picked = shut.find((l) => l.number === 104);
     const [desk] = room.tills;
     if (!kicked || !picked || !desk) return on.sure("two locked doors and a desk", false);
     on.room.live.police = "normal";
@@ -56,11 +59,12 @@ export const BURGLARY: Scene = {
     on.until("a room that they went through", 4, () => on.me(1).haul !== null);
     on.wish(1);
     on.until("a lock that is picked", 3, () => inside.isOpen(picked));
-    // The second room, and maybe somebody hears it.
+    on.sure("nobody heard the first room", !on.me(1).haul?.text.includes("police"));
     stands(on, door, 1, motel, door.searchSpot(picked));
     on.wish(0);
     on.wish(1, { help: true });
     on.until("the second room", 4, () => on.me(1).haul?.times === 2);
+    on.sure("somebody heard that one", on.me(1).haul?.text.includes("police") === true);
     on.wish(1);
     on.run(0.3);
   },
