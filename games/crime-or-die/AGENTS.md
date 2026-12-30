@@ -40,7 +40,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A kind of shop          | A list in `shops/` that `shops/kinds.ts` puts together. Its things: `draw/shopthings.ts`  |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
-| Something a player does | `play/actions.ts` for the button, and a report                                            |
+| Something a player does | `play/actions.ts` for the button. Add a report only when the host needs to know           |
 | A report                | `Report` and its check in `SHAPES`, both in `room/wire.ts`. Then `hear` in `room/city.ts` |
 | Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                         |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
@@ -149,8 +149,9 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **Lists that travel as numbers only grow at the end.** `ARMS`, `FINDS`, `ENDS`, `JOB_IDS`, `PRIZES`, `FLEET`, `CREW`,
   `DESIGNS`, `THEMES`, `SYSTEMS` and more. The number is on the network, in a save or in a city. Never sort one.
 - **`FLEET` is made of groups, and `VEHICLES` is the first.** One more in `VEHICLES` gives every group after it another
-  number. So a new vehicle goes behind the last group of `FLEET`. But the traffic picks only from `VEHICLES`: a new car
-  that must drive around by itself needs an answer to that first.
+  number. So a new vehicle goes behind the last group of `FLEET`. But `trafficIn` picks the ordinary cars on the road from
+  `VEHICLES` only: a new one of those needs an answer to that first. What sails by a timetable is apart: the ferry is in
+  `traffic/ferries.ts`.
 - **The order of `SHOP_KINDS` and `SPOT` counts too.** Another order gives other shops, or another code for every city.
 - **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4. Chance comes from `hash`, `unit` and
   `Rng` in `map/num.ts`.
