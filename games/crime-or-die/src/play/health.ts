@@ -49,6 +49,8 @@ export const painOfBlast = (far: number, reach: number): number =>
 export const OWN_BLAST = 120;
 /** Barbed wire. */
 export const BARBED = 4;
+/** Health a second without air, in a car below the water. So whoever is whole has ten seconds. */
+export const DROWNS = 10;
 
 /** How much a snack does, and something from the chemist. The expensive ones are bigger. */
 export const mealOf = (price: number): number => Math.min(60, 8 + price * 4);
@@ -76,13 +78,13 @@ export class Health {
   /** What never runs out. Only a cheat sets it: see `designer/cheats.tsx`. */
   readonly endless = { health: false, armour: false };
 
-  /** Something hurts them. True when that was the last bit. */
-  hurt(much: number): boolean {
+  /** Something hurts them. True when that was the last bit. `bare`: no vest helps against it. */
+  hurt(much: number, bare = false): boolean {
     if (this.condition !== "up" || this.health <= 0 || much <= 0) return false;
     this.calm = 0;
     if (much >= 1) this.blows++;
     // Armour goes first.
-    const caught = Math.min(this.armour, much / this.thick);
+    const caught = bare ? 0 : Math.min(this.armour, much / this.thick);
     this.armour -= caught;
     this.health = Math.max(0, this.health - (much - caught * this.thick) / this.tough);
     if (this.endless.armour) this.armour = FULL;

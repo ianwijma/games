@@ -56,6 +56,7 @@ import type { Raft } from "../play/rafts";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
+import { fellIn } from "../play/sinking";
 import { isParked } from "../play/stage";
 import { type Drop, isWeapon } from "../play/supplies";
 import {
@@ -791,9 +792,9 @@ export class LiveCity {
       log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
       kept: Object.fromEntries([...gone, ...here]),
       // What a buyer is busy with is paid already.
-      // And those of the game on a ferry are there again by themselves.
+      // And those of the game on a ferry are there again by themselves. What sinks is lost already.
       cars: town.loose
-        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c))
+        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c) && !fellIn(c))
         .map(savedCar),
       trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
         return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
@@ -1321,12 +1322,6 @@ export class LiveCity {
         town.tearDown(key, x, y, vx, vy, made, v);
         if (/^(?:front|bite):/.test(key)) town.police.crime(v, "wreck", x, y);
         if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16);
-        return;
-      }
-      case "gone": {
-        const { car } = hero;
-        hero.car = null;
-        if (car) town.remove(car);
         return;
       }
       case "drop":

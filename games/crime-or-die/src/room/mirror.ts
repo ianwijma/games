@@ -29,7 +29,7 @@ import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
-import { isSinking, sinks } from "../play/sinking";
+import { fellIn } from "../play/sinking";
 import type { Drop } from "../play/supplies";
 import {
   BOOM,
@@ -784,6 +784,8 @@ export class Mirror extends Town {
 
   private car(t: number, c: NearCar) {
     let car = this.byId.get(c.id);
+    /** How much damage it had here until now. */
+    const was = car?.damage ?? null;
     if (car && c.look && car.vehicle !== FLEET[c.look.vehicle]) {
       // An owner's device that began again gave this number to another car.
       if (this.me?.hero.car === car) {
@@ -848,8 +850,13 @@ export class Mirror extends Town {
     // The town says when it drove over spikes. Here it can be mended already.
     if (!mine || !isNewer(car.mends & 255, c.mends)) car.flat = c.flat;
     if (!mine || better) car.mends = c.mends;
-    car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
-    [car.doused, car.load] = [c.doused, c.load];
+    car.load = c.load;
+    // Their own can be in the water here already, before the town has heard of it.
+    if (!fellIn(car)) {
+      car.fuse = c.fuse ? Math.min(car.fuse, 9) : c.damage > 99 ? -2 : Number.POSITIVE_INFINITY;
+      car.doused = c.doused;
+      this.depths.hears(car, c, was, LATE);
+    }
     if (mine) return;
     [car.braking, car.burst, car.locks, car.dim] = [c.braking, c.burst, c.locks, c.dim];
     if (!c.trailer) car.trailer = null;
@@ -1172,11 +1179,6 @@ export class Mirror extends Town {
     const f = this.cars.get(car);
     if (f) this.byId.delete(f.id);
     this.cars.delete(car);
-  }
-  override sink(car: Loose) {
-    this.outed = this.send(["gone"]);
-    this.wheel = null;
-    this.remove(car);
   }
   override driverOf(car: Loose): Guest | null {
     if (this.me?.hero.car === car) return this.me;
@@ -1857,7 +1859,7 @@ export class Mirror extends Town {
     this.shells.step(false);
     this.floatOn();
     this.spills.oil.step(STEP, false);
-    for (const c of this.loose) if (isSinking(c)) sinks(c);
+    this.depths.follows();
     this.ships.drags([], this.sacks);
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
