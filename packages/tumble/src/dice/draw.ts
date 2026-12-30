@@ -21,6 +21,8 @@ export interface DiceLook {
   clear?: number;
   /** How round the edges look, in centimetres. Dice of a casino are nearly sharp. */
   round?: number;
+  /** How much of the lamp you see in them. Right below it that makes them pale. Default 0.4. */
+  shine?: number;
 }
 
 const VERTEX = `${HEAD}
@@ -44,7 +46,7 @@ const FRAGMENT = `${HEAD}
 in vec3 vAt, vLocal, vNormal;
 flat in float vGlow;
 uniform vec3 uBody, uSpots;
-uniform float uClear;
+uniform float uClear, uShine;
 out vec4 colour;
 ${LIGHT}
 float soft;
@@ -63,7 +65,7 @@ void main() {
   if (side >= 4) eye = max(eye, max(spot(p, vec2(o, -o)), spot(p, vec2(-o, o))));
   if (side == 6) eye = max(eye, max(spot(p, vec2(o, 0.0)), spot(p, vec2(-o, 0.0))));
   vec3 n = normalize(vNormal), see = normalize(uEye - vAt);
-  vec3 c = lit(mix(uBody, uSpots, eye), vAt, n, mix(0.4, 0.08, eye));
+  vec3 c = lit(mix(uBody, uSpots, eye), vAt, n, mix(uShine, 0.08, eye));
   // Glass: light that went in on the other side comes out near the edges.
   float edge = max(a.x * a.y, max(a.y * a.z, a.x * a.z));
   float through = 0.22 + 0.9 * edge * edge + 0.5 * pow(1.0 - max(dot(n, see), 0.0), 2.0);
@@ -117,6 +119,7 @@ export function createDice(gl: Gl, size: number, look: DiceLook) {
       gl.uniform3fv(own.at("uBody"), body);
       gl.uniform3fv(own.at("uSpots"), spots);
       gl.uniform1f(own.at("uClear"), look.clear ?? 0);
+      gl.uniform1f(own.at("uShine"), look.shine ?? 0.4);
       all.draw();
     },
   };

@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./slots": "./src/slots/index.ts",
-    "./table": "./src/table/index.ts"
+    "./table": "./src/table/index.ts",
+    "./upright": "./src/upright/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
