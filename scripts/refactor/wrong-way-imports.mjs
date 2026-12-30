@@ -57,7 +57,8 @@ const PARTS = {
       {
         from: "src/designer/shelf",
         to: "src/level/mapparts",
-        about: "Which settings decide the map, for the host and for the presets in `designer/shelf.ts`.",
+        about:
+          "Which settings decide the map, for the host and for the presets in `designer/shelf.ts`.",
         names: ["mapPart", "sameMap"],
       },
       {
