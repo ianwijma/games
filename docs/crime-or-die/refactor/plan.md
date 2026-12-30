@@ -519,6 +519,7 @@ Done when: It compiles, and every scene is the same.
 - The two orders differ today, and ships are left out of one check. All of that stays exactly as it is.
 - `Town.step` walks the lists. They are empty at first: every feature still goes the old way.
 - Events and the questions that differ per place stay named calls.
+- The first line of the constructor of `Town` is `asksSide(garageOnRight)` (part U6). It stays before the first question about a safehouse. When it is missing nothing fails: the answer is just "left", and the lock does not see it, because no scene has a garage on the right. Only `play/den.test.ts` does.
 
 Owns: `play/town.ts` (its one owner from here), `play/systems.ts`
 
@@ -539,6 +540,7 @@ Done when: The three network cuts can start side by side.
 - `HudPart`, `Drawer` and a sound part. The lists are empty, and the screen, the drawing and the sound walk them.
 - The weather of a page becomes helpers that the live page and the door of the scenes both call. Today `src/scenes/door.ts` holds a copy of the clear sky at the start and of the grip and wave updates of `draw/view.ts`; they must not drift apart.
 - The fields of `CityView` become small state objects, so its parts can be cut.
+- `CityView.add` calls `asksSide(garageOnRight)` when the city is whole, before its traffic (part U6). It stays there, and never moves to the constructor: `cli/page.ts` makes its view while it loads. Only `draw/den.test.ts` sees it when it is missing; the player's page and the map maker have no test of their own for it.
 
 Owns: `draw/view.ts` lines 293 to 448, the types in `designer/play.tsx`, the new list files
 
