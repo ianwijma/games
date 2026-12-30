@@ -7,7 +7,7 @@ hammer game in the arcades of Crime or Die. Both use the same rules, movement, d
   [open-questions.md](open-questions.md).
 - The shared part: [`packages/bonk`](../../packages/bonk/README.md). The game: `games/bonk-a-cop`.
 - Records, goals and the shelf: `packages/react/src/solo`, for every game of short rounds that you play
-  alone. It came out of No Brakes, which moves over to it later.
+  alone. It came out of No Brakes, which uses it too.
 
 ## Where it stands
 

@@ -3,6 +3,7 @@
  * always in the same order, from one that shows you something to one that takes weeks, so luck gives nobody
  * a goal that is too hard.
  */
+import { big, type Goal as SoloGoal } from "@games/react/solo";
 import type { Drive, Told } from "@games/road";
 
 /** What a drive did so far, as far as goals look at it. */
@@ -55,13 +56,8 @@ export function count(
   return last;
 }
 
-export interface Goal {
-  kind: Kind;
-  /** So much of it, in one drive. */
-  n: number;
-  /** Metres that it adds to what you drove. */
-  gives: number;
-}
+/** So much of it in one drive, and it gives metres. */
+export type Goal = SoloGoal<Kind>;
 const some = (gives: number, list: readonly (readonly [Kind, number])[]): Goal[] =>
   list.map(([kind, n]) => ({ kind, n, gives }));
 export const GOALS: readonly Goal[] = [
@@ -111,7 +107,6 @@ export const GOALS: readonly Goal[] = [
   ]),
 ];
 
-const big = (n: number) => n.toLocaleString("en");
 export function textOf({ kind, n }: Goal): string {
   switch (kind) {
     case "misses":
@@ -138,17 +133,3 @@ export function textOf({ kind, n }: Goal): string {
       return `Pass ${n} trucks in one drive`;
   }
 }
-
-/** The three that are open now, as places in the list. `done`: the places of those that you did. */
-export function open(done: readonly number[]): number[] {
-  const all = new Set(done);
-  return GOALS.map((_, i) => i)
-    .filter((i) => !all.has(i))
-    .slice(0, 3);
-}
-/** Which of the open ones this drive did. The next ones only begin to count in the next drive. */
-export const doneBy = (tally: Tally, done: readonly number[]): number[] =>
-  open(done).filter((i) => {
-    const goal = GOALS[i];
-    return goal !== undefined && tally[goal.kind] >= goal.n;
-  });
