@@ -7,6 +7,9 @@ const WORKERS = 3;
 /** Seconds: a file that takes longer is worth cutting, and parts further apart than this are worth new times. */
 export const LONG = 60;
 
+/** The test files that Vitest runs, by name. */
+export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
+
 export type Times = Readonly<Record<string, number>>;
 export const timeOf = (name: string, times: Times): number => times[name] ?? NEW;
 
