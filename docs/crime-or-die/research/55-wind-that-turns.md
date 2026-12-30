@@ -1,6 +1,7 @@
 # Research 55: wind that turns, and boats that drift
 
-For feedback 305 to 308. Nothing here is built or decided. An (x) means that only a search result was seen, and not the page itself.
+For feedback 305 to 308. The owner chose from it (rows 478 to 482), and what is built is in
+[boats](../boats.md#wind-drifting-and-the-anchor-rows-478-to-482). An (x) means that only a search result was seen, and not the page itself.
 **Own** means our own sum or choice. Web pages were read through a tool that sums them up, the PDFs were searched directly.
 
 ## How the wind turns in the real world

@@ -1134,6 +1134,8 @@ const SURFACES = {
   wash: [0.6, 0.7, 0.82],
   crest: [0.42, 0.56, 0.74],
   trough: [0.025, 0.045, 0.13],
+  // The posts and the beam of a wooden pier.
+  post: [0.21, 0.15, 0.12],
 } as const satisfies Record<string, Rgb>;
 
 export type SurfaceName = keyof typeof SURFACES;

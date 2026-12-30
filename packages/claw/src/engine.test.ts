@@ -125,6 +125,83 @@ describe("the box", () => {
     }
   });
 
+  it("goes faster and grabs harder when the game says so, also in a saved box", () => {
+    const far = (claw?: { grab?: number; pace?: number }, box?: Box) => {
+      const one = box ?? engine.open({ seed: 1, shapes, toys: [], claw });
+      one.stick(1, 0);
+      steps(one, 40);
+      return (one.poses()[0] as number) - one.facts.home.x;
+    };
+    expect(far({ pace: 1 })).toBe(far());
+    expect(far({ pace: 1.5 })).toBeCloseTo(far() * 1.5, 0);
+    const saved = engine.open({ seed: 1, shapes, toys: [] }).save();
+    const again = engine.load(saved, { seed: 1, shapes, claw: { pace: 1.5 } }) as Box;
+    expect(far({}, again)).toBe(far({ pace: 1.5 }));
+    // A claw without any strength lifts nothing.
+    const wins = (grab: number) => {
+      let won = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const box = engine.open({ seed, shapes, toys, full: true, claw: { grab } });
+        box.stick(1, -0.6);
+        steps(box, 70);
+        box.stick(0, 0);
+        play(box, () => {
+          won += box.fallen.length;
+        });
+      }
+      return won;
+    };
+    expect(wins(0)).toBe(0);
+    expect(wins(2)).toBeGreaterThan(0);
+  });
+
+  it("gets a ball out of a corner, and wins nothing by it", () => {
+    let corners = 0;
+    // A bear stays where it is put, a ball rolls. The corner in front on the left is the hole.
+    for (const animal of [animals.BALL, animals.BEAR]) {
+      for (const [x, z] of [
+        [23, -16],
+        [-23, -16],
+        [23, 16],
+      ] as const) {
+        // One toy in a save, as `engine/src/save.rs` writes it.
+        const saved = new Uint8Array(33);
+        saved.set([1, ANIMALS.indexOf(animal), 1, 0, 1]);
+        const at = new DataView(saved.buffer);
+        for (const [i, v] of [x, 6, z, 0, 0, 0, 1].entries()) at.setFloat32(5 + i * 4, v, true);
+        const box = engine.load(saved, { seed: 1, shapes }) as Box;
+        const { reach } = box.facts;
+        const place = () => Array.from(box.poses().subarray(8 + 4 * 9, 8 + 4 * 9 + 3));
+        const out = () => {
+          const [x = 0, , z = 0] = place();
+          return Math.max(Math.abs(x) - reach.x, reach.back - z, z - reach.front);
+        };
+        steps(box, 120);
+        // Some come out by themselves.
+        if (out() > 2.5) corners++;
+        // Nobody asked for one within reach: nothing hops.
+        const [, low = 0] = place();
+        box.nudge(0);
+        steps(box, 10);
+        expect(place()[1]).toBeCloseTo(low, 1);
+        let times = 0;
+        // It may take a few, or roll into the next corner: a game does it after every play.
+        while (out() > 2.5 && times++ < 4) {
+          box.nudge(1);
+          steps(box, 240, () => expect(box.fallen).toHaveLength(0));
+        }
+        expect(out()).toBeLessThan(2.5);
+        // What lies within reach stays there.
+        steps(box, 300);
+        const [, high = 0] = place();
+        box.nudge(5);
+        steps(box, 10);
+        expect(place()[1]).toBeCloseTo(high, 1);
+      }
+    }
+    expect(corners).toBeGreaterThan(3);
+  });
+
   it("takes more toys from above, and none in the hole", () => {
     const box = engine.open({ seed: 3, shapes, toys: toys.slice(0, 20), full: true });
     box.pour(toys.slice(20));

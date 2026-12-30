@@ -5,10 +5,13 @@ use super::*;
 /// A chip that needs more room than this is too fast for the grid and is checked against all.
 const WIDE: f32 = 1.2;
 /// The grid: columns a bit wider than a chip, cut in thin layers. The cell is wide enough for two
-/// chips that both use their room. All three belong to a chip of 2.4 cm: another size needs other
-/// numbers here, and every check again.
-const CELL: f32 = 2.4 + 2.0 * (WIDE * 0.25 + MARGIN);
+/// chips that both use their room. It belongs to a chip of 2.4 cm (`USUAL`): with wider ones on the
+/// table all columns are wider (`World::widest`). `LAYER` belongs to how thick a chip is, and only for how fast
+/// this goes: a chip is in every layer that it touches.
+const CELL: f32 = 2.0 * USUAL + 2.0 * (WIDE * 0.25 + MARGIN);
 const LAYER: f32 = 0.45;
+/// How far from the front of the shelf a chip that rests on it can touch one on the table.
+const NEAR: f32 = 3.0;
 
 #[derive(Clone, Copy)]
 pub(super) struct Bounds {
@@ -88,6 +91,9 @@ impl World {
             }
         }
 
+        // Two chips of the usual size give exactly `CELL` and `NEAR`: `more` is 0 then.
+        let more = 2.0 * (self.widest - USUAL);
+        let (cell, near) = (CELL + more, NEAR + more);
         let World { bodies, blocks, bounds, table, contacts, free, big, cell_start, cell_items, state, .. } = self;
         let mut pair = |a: u32, b: u32, mu: f32| {
             let id = key(a, b);
@@ -143,8 +149,8 @@ impl World {
 
         if hi.x >= lo.x {
             let at = |v: f32, lo: f32, size: f32, n: usize| (((v - lo) / size) as isize).clamp(0, n as isize - 1) as usize;
-            let nx = (((hi.x - lo.x) / CELL) as usize + 1).min(96);
-            let nz = (((hi.z - lo.z) / CELL) as usize + 1).min(96);
+            let nx = (((hi.x - lo.x) / cell) as usize + 1).min(96);
+            let nz = (((hi.z - lo.z) / cell) as usize + 1).min(96);
             let ny = (((hi.y - lo.y) / LAYER) as usize + 1).min(80);
             let cells = nx * nz * ny;
             cell_start.clear();
@@ -152,7 +158,7 @@ impl World {
             let is_big = |i: usize| -> bool { matches!(bodies[i].shape, Shape::Rect(..)) || bodies[i].room > WIDE };
             let span = |i: usize| {
                 let b = &bodies[i];
-                let (x, z) = (at(b.pos.x, lo.x, CELL, nx), at(b.pos.z, lo.z, CELL, nz));
+                let (x, z) = (at(b.pos.x, lo.x, cell, nx), at(b.pos.z, lo.z, cell, nz));
                 (x, z, at(bounds[i].lo.y, lo.y, LAYER, ny), at(bounds[i].hi.y, lo.y, LAYER, ny))
             };
             for i in 0..n {
@@ -179,15 +185,15 @@ impl World {
                     }
                 }
             }
-            // Chips on the shelf against chips on the table: only near the front of the shelf.
-            let edge = blocks.iter().filter(|s| s.driven).map(|s| s.c.z + s.h.z).fold(f32::MIN, f32::max);
+            // Chips on the shelf against chips on the table: only near the front of what they lie on.
+            let front = |ride: u8| blocks[ride as usize - 1].c.z + blocks[ride as usize - 1].h.z;
             for i in 0..n {
                 let mine = state[i];
                 if mine == GONE || is_big(i) {
                     continue;
                 }
                 let awake = mine == AWAKE;
-                if !awake && (mine == 0 || (bodies[i].pos.z - edge).abs() > 3.0) {
+                if !awake && (mine == 0 || (bodies[i].pos.z - front(mine)).abs() > near) {
                     continue;
                 }
                 let (x, z, y0, y1) = span(i);

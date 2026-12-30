@@ -2,13 +2,14 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Bar } from "./Bars";
+import { Bar, Over, TopBar } from "./Bars";
 import { RACK_SIZE } from "./game";
 import { Menu } from "./Menu";
 import type { Hud, Play } from "./play";
-import { Switches } from "./Switches";
-import { SETUP, SWITCHES } from "./setup";
-import { Touch } from "./Touch";
+import { rulesOf, SETUP } from "./setup";
+import { addNotice, big, Touch } from "./Touch";
+import { Wheel } from "./Wheel";
+import { PARTS, wheelOf } from "./wheel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,8 +19,11 @@ const hud = (chips: number, stops: Hud["stops"] = null): Hud => ({
   cards: 0,
   jackpot: 25,
   lamps: { lit: 3, all: 25 },
+  tower: null,
+  ...{ hand: null, flaps: false, wheel: null },
   stops,
   empty: chips === 0,
+  run: null,
 });
 const play = {
   aims: true,
@@ -196,8 +200,39 @@ describe("the table", () => {
   });
 });
 
+describe("a quota game", () => {
+  const run = { round: 3, points: 400, over: false, quota: 60_000, best: null, record: false };
+  const best = { round: 4, points: 10 };
+
+  it("shows how far the round is, and gives no free chips", () => {
+    act(() => root.render(<TopBar hud={{ ...hud(5), run }} />));
+    const bar = box.querySelector("progress");
+    expect([bar?.value, bar?.max]).toEqual([400, 60_000]);
+    expect(box.textContent).toContain("Round 3");
+    act(() => root.render(<Bar play={play} hud={{ ...hud(0), run }} />));
+    wait(3000);
+    expect(button().textContent).toBe("Drop");
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("ends with how far you came, and lets you play again", () => {
+    const [again, lobby] = [vi.fn(), vi.fn()];
+    const over = (more: object) =>
+      act(() => root.render(<Over run={{ ...run, ...more }} onAgain={again} onLobby={lobby} />));
+    over({ best });
+    expect(box.textContent).toContain("Over in round 3");
+    expect(box.textContent).toContain("Your best: round 4");
+    act(() => button().click());
+    expect(again).toHaveBeenCalledTimes(1);
+    over({ best: { round: 3, points: 400 }, record: true });
+    expect(box.textContent).toContain("A new record!");
+    expect(box.textContent).not.toContain("Your best");
+  });
+});
+
 describe("the menu", () => {
   const start = vi.fn();
+  const lobby = vi.fn();
   const sheet = () => box.querySelector("dialog") as HTMLDialogElement;
   const named = (text: string) =>
     [...sheet().querySelectorAll("button")].find((b) => b.textContent === text);
@@ -211,8 +246,14 @@ describe("the menu", () => {
       this.open = false;
       this.dispatchEvent(new Event("close"));
     };
-    act(() => root.render(<Menu onNewGame={start} />));
+    act(() => root.render(<Menu way="endless" onLobby={lobby} onNewGame={start} />));
     act(() => button().click());
+  });
+
+  it("goes back to the lobby, and has no settings of its own", () => {
+    expect(sheet().querySelector("input")).toBeNull();
+    tap("To the lobby");
+    expect(lobby).toHaveBeenCalledTimes(1);
   });
 
   it("starts a new game only after it asked", () => {
@@ -221,7 +262,7 @@ describe("the menu", () => {
     expect(start).not.toHaveBeenCalled();
     expect(sheet().textContent).toContain(`${RACK_SIZE} chips`);
     // Whoever presses Enter without looking keeps the table.
-    expect(document.activeElement).toBe(named("Keep playing"));
+    expect(document.activeElement).toBe(named("Keep my table"));
     tap("Yes, start a new game");
     expect(start).toHaveBeenCalledTimes(1);
     expect(sheet().open).toBe(false);
@@ -229,7 +270,7 @@ describe("the menu", () => {
 
   it("forgets the question when it closes", () => {
     tap("New game");
-    tap("Keep playing");
+    tap("Keep my table");
     expect(sheet().open).toBe(false);
     expect(start).not.toHaveBeenCalled();
     act(() => button().click());
@@ -240,29 +281,43 @@ describe("the menu", () => {
   });
 });
 
-describe("the switches", () => {
-  it("put a part on and off, and those that need another one too", () => {
-    const change = vi.fn();
-    const all = { ...SETUP, pins: false };
-    act(() => root.render(<Switches setup={all} onChange={change} />));
-    const switches = [...box.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
-    expect(switches).toHaveLength(SWITCHES.length);
-    const of = (key: string) => switches[SWITCHES.findIndex((s) => s.key === key)];
-    expect(of("pins")?.checked).toBe(false);
-    // Without pins there is no lane to light.
-    expect(of("lane")?.checked).toBe(false);
-    expect(of("lane")?.disabled).toBe(true);
-    act(() => of("pins")?.click());
-    expect(change).toHaveBeenCalledWith({ ...SETUP, pins: true });
+describe("what you read when something big happens", () => {
+  const at = { x: 0, y: 0 };
+  it("stands alone, and goes before the numbers of the chips", () => {
+    const won = { news: { what: "won", value: 5 }, ...at } as const;
+    const card = { news: { what: "card", left: 1 }, ...at } as const;
+    const first = addNotice([], won, 1, 0);
+    const second = addNotice(first?.all ?? [], card, 2, 10);
+    const third = addNotice(second?.all ?? [], { news: { what: "card", left: 0 }, ...at }, 3, 20);
+    expect(third?.all.map(({ text }) => text)).toEqual([null, "A tower is coming!"]);
+    // A chip beside it is still a number of its own, and two are one number.
+    expect(addNotice(third?.all ?? [], won, 4, 30)?.all[0]?.value).toBe(10);
   });
 
-  it("choose how hard it is", () => {
-    const change = vi.fn();
-    act(() => root.render(<Switches setup={SETUP} onChange={change} />));
-    const levels = [...box.querySelectorAll<HTMLInputElement>("input[type=radio]")];
-    expect(levels.map(({ checked }) => checked)).toEqual([false, true, false]);
-    act(() => levels[2]?.click());
-    expect(change).toHaveBeenCalledWith({ ...SETUP, level: "hard" });
+  it("says what it is", () => {
+    expect(big({ what: "card", left: 1 })).toBe("1 more card for a tower");
+    expect(big({ what: "tower", why: "cards", chips: 84 })).toBe("A tower of 84 chips");
+    expect(big({ what: "present", name: "An old sock" })).toBe("In the present: an old sock");
+    expect(big({ what: "lost", value: 5 })).toBeNull();
+    expect(big({ what: "wheel", part: { what: "chips", chips: 40 } })).toBe("40 chips");
+    expect(big({ what: "wheel", part: { what: "flaps" } })).toBe("No side gaps for 20 seconds");
+    // The wheel itself says it.
+    expect(big({ what: "gift" })).toBeNull();
+  });
+
+  it("tells who cannot see the board which cards you have, and what you still need", () => {
+    act(() => root.render(<Bar play={play} hud={{ ...hud(5), hand: [12, 25, 38, 8] }} />));
+    expect(box.textContent).toContain("K of spades, K of hearts, K of diamonds, 9 of spades");
+    expect(box.textContent).toContain("9 to come");
+  });
+
+  it("turns the wheel until the part that you get is at the top", () => {
+    const parts = wheelOf(rulesOf(SETUP));
+    act(() => root.render(<Wheel wheel={{ parts, to: 7, turn: 1 }} />));
+    const wheel = box.querySelector(".pusher-wheel") as HTMLElement;
+    // Part 7 stands an eighth to the left, so it stops an eighth before the last full turn.
+    expect(wheel.style.getPropertyValue("--to")).toBe(`${4 * 360 - 7 * 45}deg`);
+    expect(wheel.querySelectorAll(".pusher-turns > g")).toHaveLength(PARTS);
   });
 });
 

@@ -11,16 +11,22 @@ import {
   type Game,
   GIFTS,
   isFull,
+  isFullHouse,
   LANE,
   light,
   METER,
   newGame,
+  openPresent,
+  PRESENTS,
   type Rules,
   refill,
   STOPS,
+  TOWER,
   takeCard,
   takeGift,
   takeStop,
+  takeTower,
+  towerDue,
   VALUES,
   worth,
 } from "./game";
@@ -33,7 +39,11 @@ const dice = (seed: number): Dice => {
     return Math.floor((state / 0x80000000) * n);
   };
 };
-const rules: Rules = { counts: "wins", each: 2, start: 3, gifts: true };
+/** Without towers. Their own rules are below. */
+const rules: Rules = {
+  ...{ counts: "wins", each: 2, start: 3, gifts: true, towers: false },
+  ...{ token: false, wheel: false, flaps: false, stops: true },
+};
 const game = (over: Partial<Game> = {}): Game => ({
   rack: [0, 1, 2],
   pot: [2],
@@ -43,6 +53,10 @@ const game = (over: Partial<Game> = {}): Game => ({
   stops: 1,
   cards: 0,
   best: 31,
+  toTower: 0,
+  hand: [],
+  ...{ tokens: 0, owed: [], spins: [], flaps: 0 },
+  run: null,
   ...over,
 });
 const front = { front: true, card: false };
@@ -102,7 +116,7 @@ describe("the lamps", () => {
     light(g, LANE, rules);
     expect(g.lit).toBe(fullAt(rules));
     expect(isFull(g, rules)).toBe(true);
-    expect(takeCard(g, dice(1))).toBe(5);
+    expect(takeCard(g, dice(1), rules)).toBe(5);
     expect(g).toMatchObject({ lit: 0, gifts: 0, deck: [6, 7] });
     expect(isFull(g, rules)).toBe(false);
   });
@@ -120,7 +134,7 @@ describe("the lamps", () => {
       expect(takeGift(g, dice(1), rules)).toBeNull();
     }
     expect(at).toEqual(GIFTS);
-    takeCard(g, dice(1));
+    takeCard(g, dice(1), rules);
     light(g, 5 * rules.each, rules);
     expect(takeGift(g, dice(1), rules)).toHaveLength(BONUS);
   });
@@ -152,10 +166,10 @@ it("lets you stop the shelf a few times, and gives those back one by one", () =>
     false,
   ]);
   expect(g.stops).toBe(0);
-  takeCard(g, dice(1));
+  takeCard(g, dice(1), rules);
   expect(g.stops).toBe(1);
   // Never more than on a new machine.
-  for (let i = 0; i < STOPS + 2; i++) takeCard(g, dice(1));
+  for (let i = 0; i < STOPS + 2; i++) takeCard(g, dice(1), rules);
   expect(g.stops).toBe(STOPS);
 });
 
@@ -180,7 +194,7 @@ describe("cards", () => {
 
   it("start a new deck when it is empty", () => {
     const g = game({ deck: [] });
-    takeCard(g, dice(3));
+    takeCard(g, dice(3), rules);
     expect(g.deck).toHaveLength(CARDS - 1);
     expect(new Set(g.deck).size).toBe(CARDS - 1);
   });
@@ -196,9 +210,91 @@ describe("cards", () => {
   });
 });
 
+describe("towers", () => {
+  const towers: Rules = { ...rules, towers: true };
+  const card = (g: Game, tag: number) => fell(g, { front: true, card: true, tag }, towers);
+
+  it("come after three cards, and until then the jackpot waits", () => {
+    const g = game({ pot: [2, 4, 0] });
+    expect([1, 2, 3].map((tag) => card(g, tag))).toEqual([
+      { what: "card", left: 2 },
+      { what: "card", left: 1 },
+      { what: "card", left: 0 },
+    ]);
+    expect(g).toMatchObject({ pot: [2, 4, 0], rack: [0, 1, 2], cards: 3 });
+    expect(towerDue(g, 0, towers)).toBe("cards");
+    // One at the side does not count.
+    expect(fell(g, { front: false, card: true, tag: 9 }, towers)).toEqual({ what: "card lost" });
+    expect(g.toTower).toBe(3);
+  });
+
+  it("are made of the jackpot, with new chips when that is too little", () => {
+    const g = game({ pot: Array(100).fill(4), toTower: 3 });
+    expect(takeTower(g, "cards", dice(1))).toEqual(Array(100).fill(4));
+    // A new jackpot begins, and so do the cards.
+    expect(g).toMatchObject({ pot: [2], toTower: 0 });
+    const small = takeTower(g, "push", dice(1));
+    expect(small).toHaveLength(TOWER.least);
+    expect(small.every((tag) => tag in VALUES)).toBe(true);
+    // What does not fit waits for the next one.
+    const full = game({ pot: Array(TOWER.most + 7).fill(1) });
+    expect(takeTower(full, "cards", dice(1))).toHaveLength(TOWER.most);
+    expect(full.pot).toHaveLength(7);
+  });
+
+  it("come for a big push, and for a full house of all the cards you won", () => {
+    const g = game();
+    expect(towerDue(g, TOWER.push - 1, towers)).toBeNull();
+    expect(towerDue(g, TOWER.push, towers)).toBe("push");
+    // Two aces and three kings, with others in between.
+    g.hand = [0, 13, 12, 25, 5, 7];
+    expect(towerDue(g, 0, towers)).toBeNull();
+    g.hand.push(38);
+    expect(towerDue(g, 0, towers)).toBe("house");
+    expect(takeTower(g, "house", dice(1))).toHaveLength(TOWER.most);
+    expect(g.hand).toEqual([]);
+  });
+
+  it("know a full house", () => {
+    expect(isFullHouse([])).toBe(false);
+    expect(isFullHouse([1, 14, 27, 40])).toBe(false);
+    expect(isFullHouse([1, 14, 27, 40, 3, 16])).toBe(true);
+    expect(isFullHouse([1, 14, 3, 16, 5, 18])).toBe(false);
+  });
+
+  it("are never there on a machine without them", () => {
+    expect(towerDue(game({ toTower: 9, hand: [1, 14, 27, 3, 16] }), 99, rules)).toBeNull();
+  });
+
+  it("have a present with something in it", () => {
+    const found = (flaps: boolean) => {
+      const names = new Set<string>();
+      for (let seed = 1; seed < 60; seed++) {
+        const g = game({ stops: 0 });
+        const { name, rain } = openPresent(g, dice(seed * 7919), { flaps });
+        names.add(name);
+        // Whatever it is, you are never worse off.
+        expect(rain.length + g.rack.length - 3 + g.stops + g.flaps).toBeGreaterThan(0);
+      }
+      return names;
+    };
+    expect(found(true).size).toBe(PRESENTS.length);
+    // No flaps on a machine that has none.
+    expect(found(false).size).toBe(PRESENTS.length - 1);
+    expect(found(false)).not.toContain("The side flaps");
+  });
+
+  it("make a new game begin close to one, or not", () => {
+    expect(newGame(dice(1), towers, "near").game.toTower).toBe(TOWER.cards - 1);
+    for (const begin of ["tower", "empty"] as const) {
+      expect(newGame(dice(1), towers, begin).game.toTower).toBe(0);
+    }
+  });
+});
+
 it("starts with chips, a table and a jackpot that is not empty", () => {
   for (const start of [1, 3]) {
-    const { game: g, table } = newGame(dice(7), { start });
+    const { game: g, table } = newGame(dice(7), { ...rules, start });
     expect(g.rack).toHaveLength(40);
     expect(worth(g.pot)).toBe(25);
     expect(table.cards).toHaveLength(start);

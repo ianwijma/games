@@ -350,6 +350,12 @@ About [the army](army.md). Built like this so that it can be played.
   hand after the other. Ten guests of the casino, who play badly in a back room and well in a grand casino. With less money than a hand
   costs you are all in. A % on the table turns on how often you win. Why: here you play for the quota, and with your own money. The owner
   played it like this, and nothing has to change (row 491).
+- 277 GAME: What does the main button do beside a [big boat](ships.md#the-other-decks-feedback-330) (feedback 330)? **Proposed:** it takes
+  the wheel at once, as with every other boat, and a second button lets you walk on deck. Why: most who come there want to sail it, and
+  nothing changes for them.
+- 278 GAME: What does it bring to sink a [container ship](ships.md#how-one-is-lost-rows-483-to-486), and how angry are the police (feedback
+  318)? **Proposed:** $2,500 for whoever lit it, 200 to 500 dollars or a weapon in each container, and four police lights at once. Why:
+  all together that is about as much as a mission. With more nobody would do those any more.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

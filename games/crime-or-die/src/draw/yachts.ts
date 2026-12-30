@@ -3,6 +3,7 @@
  * Used by `boats.ts`.
  */
 import type { Shape } from "./boats";
+import { drawRailing } from "./rails";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [WHITE, GLASS, TEAK, CHROME, DARK]: [Colour, Colour, Colour, Colour, Colour] = [
@@ -130,5 +131,6 @@ export const YACHT_SHAPES: Record<string, Shape> = {
         o.box([a - 0.1, a + 0.1], [b - 0.1, b + 0.1], [3.66, 3.9], WARM, PATTERN.light);
       }
     }
+    drawRailing(o, "tax-haven", CHROME);
   },
 };

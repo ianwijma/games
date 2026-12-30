@@ -6,6 +6,8 @@ import {
   FADES,
   type Ground,
   heightAt,
+  holds,
+  isShorePath,
   type Kerb,
   kerbsOf,
   PARK,
@@ -430,8 +432,96 @@ export const lotTiles = (b: Built, land: Terrain, side: number) =>
     const park = b.lotPark[i] as number;
     return (park === PARK.none ? LOT_SURFACE[zone] : PARK_SURFACE[park]) as number;
   });
-/** How far a pier stands above the water, in quarter metres. */
-const PIER_HIGH = 14;
+/** How far a pier stands above the water, in quarter metres, and how thick the beam along its edge is. */
+const [PIER_HIGH, BEAM] = [14, 2] as const;
+/** Metres between two posts of a wooden pier, how thick they are, and how far the first one stands from a corner. */
+const [POSTS, POST, INSET] = [4, 0.42, 0.35] as const;
+/** How dark the water below a pier is, of 255. */
+const SHADE = 120;
+
+/** Water that is painted on the land: a river, or a basin in a quay. */
+const POOLS: number[] = [PATH.water, PATH.basin, PATH.river, PATH.puddle];
+const pools = new WeakMap<Built, ReadonlySet<number>>();
+/**
+ * The piers and quays that stand in such water. Everything else that has sides stands in the sea, and those sides are drawn before
+ * all land and all decks: see `sideTiles`. In a pool the water itself would lie over them then.
+ */
+function inPools(b: Built): ReadonlySet<number> {
+  const known = pools.get(b);
+  if (known) return known;
+  const out = new Set<number>();
+  const { paths } = b;
+  const water: { p: Poly; box: [number, number, number, number] }[] = [];
+  for (let i = 0; i < paths.kind.length; i++) {
+    if (!isShorePath(b, i)) continue;
+    const p = polyAt(paths, i);
+    if (POOLS.includes(paths.kind[i] as number)) {
+      water.push({
+        p,
+        box: [Math.min(...p.x), Math.min(...p.y), Math.max(...p.x), Math.max(...p.y)],
+      });
+      continue;
+    }
+    if (!p.tag.includes(1)) continue;
+    const isIn = (x: number, y: number) =>
+      water.some(
+        ({ p: w, box }) => x > box[0] && x < box[2] && y > box[1] && y < box[3] && holds(w, x, y),
+      );
+    if (p.x.some((x, k) => isIn(x, p.y[k] as number))) out.add(i);
+  }
+  pools.set(b, out);
+  return out;
+}
+/** The sides of the piers and quays in the sea. They lie under all land and under every deck (feedback 325). */
+export function* sideTiles(b: Built): Generator<Tile> {
+  const out = new Packer();
+  const pooled = inPools(b);
+  for (let i = 0; i < b.paths.kind.length; i++) {
+    if (!isShorePath(b, i) || pooled.has(i)) continue;
+    sides(out, polyAt(b.paths, i), b.paths.kind[i] as number);
+  }
+  if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
+}
+/**
+ * What you see of a pier below its deck. A quay and a wall of rocks are closed. A wooden one is open: a beam along its edge, posts
+ * down to the water, and shade in between (feedback 326).
+ */
+function sides(out: Packer, p: Poly, kind: number) {
+  const n = p.x.length;
+  for (let k = 0; k < n; k++) {
+    if (p.tag[k] !== 1) continue;
+    const j = (k + 1) % n;
+    const [ax, ay] = [p.x[k] as number, p.y[k] as number];
+    const [ex, ey] = [(p.x[j] as number) - ax, (p.y[j] as number) - ay];
+    const long = Math.hypot(ex, ey);
+    if (long < 0.01) continue;
+    /** Upright, from so many metres along the edge to so many, and from one height to another. */
+    const quad = (from: number, to: number, top: number, foot: number, s: number, alpha = 255) => {
+      const corner = (at: number, down: number) => {
+        out.f(ax + (ex / long) * at, ay + (ey / long) * at);
+        out.b(s, NO_ZONE, alpha, down);
+      };
+      corner(from, top);
+      corner(to, top);
+      corner(to, foot);
+      corner(from, top);
+      corner(to, foot);
+      corner(from, foot);
+    };
+    if (kind !== PATH.planks) {
+      quad(0, long, 0, PIER_HIGH, kind === PATH.rock ? SURFACE.rock : SURFACE.wall);
+      continue;
+    }
+    quad(0, long, BEAM, PIER_HIGH, SURFACE.shade, SHADE);
+    const free = long - 2 * INSET;
+    const gaps = Math.max(1, Math.round(free / POSTS));
+    for (let i = 0; i <= gaps && free > POST; i++) {
+      const at = INSET + (free * i) / gaps;
+      quad(at - POST / 2, at + POST / 2, BEAM, PIER_HIGH, SURFACE.post);
+    }
+    quad(0, long, 0, BEAM, SURFACE.post);
+  }
+}
 
 /**
  * Alleys, piers, and the paths, ponds and fields in parks. The shore, the harbour and the rivers come
@@ -440,7 +530,8 @@ const PIER_HIGH = 14;
 export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Tile> {
   const { paths, shorePaths } = b;
   const out = new Packer();
-  for (let i = 0; i < shorePaths; i++) path(out, paths, i, land);
+  const pooled = inPools(b);
+  for (let i = 0; i < shorePaths; i++) path(out, paths, i, land, pooled.has(i));
   if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
   yield* lotPathTiles(b, land, side, (kind) => !THIN.includes(kind));
 }
@@ -448,8 +539,9 @@ export function* pathTiles(b: Built, land: Terrain, side: number): Generator<Til
 /** What `map/quays.ts` added to the finished island, on top of all the rest. */
 export function* laterTiles(b: Built, land: Terrain): Generator<Tile> {
   const out = new Packer();
+  const pooled = inPools(b);
   for (let i = b.later?.paths ?? Infinity; i < b.paths.kind.length; i++) {
-    path(out, b.paths, i, land);
+    path(out, b.paths, i, land, pooled.has(i));
   }
   if (out.size > 0) yield { data: out.done(), bounds: boundsIn(out.done(), POINT) };
 }
@@ -497,7 +589,7 @@ function lotPathTiles(
   );
 }
 
-function path(out: Packer, paths: PolySet, i: number, land: Terrain) {
+function path(out: Packer, paths: PolySet, i: number, land: Terrain, withSides = true) {
   const kind = paths.kind[i] as number;
   const p = polyAt(paths, i);
   if (SUNK.includes(kind)) {
@@ -515,21 +607,7 @@ function path(out: Packer, paths: PolySet, i: number, land: Terrain) {
     return;
   }
   // The sides of a pier go down to the water. They lie under its deck.
-  const n = p.x.length;
-  for (let k = 0; k < n; k++) {
-    if (p.tag[k] !== 1) continue;
-    const j = (k + 1) % n;
-    const corner = (c: number, down: number) => {
-      out.f(p.x[c] as number, p.y[c] as number);
-      out.b(kind === PATH.rock ? SURFACE.rock : SURFACE.wall, NO_ZONE, 255, down);
-    };
-    corner(k, 0);
-    corner(j, 0);
-    corner(j, PIER_HIGH);
-    corner(k, 0);
-    corner(j, PIER_HIGH);
-    corner(k, PIER_HIGH);
-  }
+  if (withSides) sides(out, p, kind);
   fill(out, p, PATH_SURFACE[kind] as number, ROWS.includes(kind) ? rowsOf(p) : NO_ZONE, land);
 }
 

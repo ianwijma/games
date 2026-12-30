@@ -35,3 +35,27 @@ GAME = about this game. CORE = about code that other games may share.
 | 25  | GAME | Played, and good: the half moon makes clear when a card comes (22). The stop holds for three seconds, three times, and a blue lamp or a card gives one back (24).     | 2026-12-29 |
 | 26  | CORE | Crime or Die may start on its own pusher with this package (10). Things here can still change.                                                                        | 2026-12-29 |
 | 27  | GAME | A reload keeps your game, and that is fine. But there has to be a way to start over, in a menu.                                                                       | 2026-12-29 |
+| 28  | GAME | The next step is about different chip sizes, towers and how a tower appears, a quota with combos, and perhaps extra parts. How each of them works is still open.      | 2026-12-29 |
+| 29  | CORE | Everything new can be set. A change here never shows up in Crime or Die by itself: with all of it off, both games play as they did. Refines 10 and 15.                | 2026-12-29 |
+| 30  | CORE | Two of these may also be good for Crime or Die: towers, perhaps with a prize on top "just to be funny", and different chip sizes.                                     | 2026-12-29 |
+| 31  | CORE | Every value has a chip of its own size, from 20 to 39 mm: 1 is the smallest, 500 the biggest. The pins stand as far apart as the biggest one needs.                   | 2026-12-29 |
+| 32  | CORE | The size of a chip is saved in room that the format still has, so no saved table is lost, in either game. A quota game gets a save of its own.                        | 2026-12-29 |
+| 33  | CORE | Chip sizes are for both games, each with its own switch. Crime or Die builds its own side and measures the money first.                                               | 2026-12-29 |
+| 34  | CORE | A tower comes up out of the table, with all that lies there on its head. Nothing has to make room, and nothing disappears.                                            | 2026-12-29 |
+| 35  | CORE | A tower is stacked crooked, as if by hand.                                                                                                                            | 2026-12-29 |
+| 36  | GAME | A tower is as high as the jackpot, from 60 to 210 chips.                                                                                                              | 2026-12-29 |
+| 37  | CORE | A present stands on the tower, with a surprise in it. In Crime or Die it can be a thing of that game.                                                                 | 2026-12-29 |
+| 38  | CORE | Towers are for both games, each with its own switch, as in 33.                                                                                                        | 2026-12-29 |
+| 39  | GAME | The quota is a second way to play, beside the endless game, which stays as it is. Every round gives 40 new chips and a higher quota. No chips and no quota: over.     | 2026-12-30 |
+| 40  | GAME | A combo is the big push: what falls in one push of the shelf counts together. 5 chips count twice, 10 three times, 20 five times and 40 ten times.                    | 2026-12-30 |
+| 41  | GAME | In a quota round a chip that you win counts, and you keep it to drop again.                                                                                           | 2026-12-30 |
+| 42  | GAME | Three ways to a tower: every third card over the edge, 40 chips in one push, or a full house of the cards you won. The full house gives the highest one.              | 2026-12-30 |
+| 43  | CORE | How a new table begins can be set. In Crime or Die it is random, and often there is a tower already. In the standalone game it may follow how hard the game is.       | 2026-12-30 |
+| 44  | GAME | All four extra parts come next: side flaps, a jackpot token, a card set and a wheel (rows 20 to 23 of the open questions). Each has its own switch (15).              | 2026-12-30 |
+| 45  | GAME | No settings in the game itself. First a lobby for one player, where you set everything, then the game: as in the other games that you play for a long while.          | 2026-12-30 |
+| 46  | GAME | Every player gets all settings in the lobby, also on the live site: how you play, how hard it is, how a game begins, and every part of the machine.                   | 2026-12-30 |
+| 47  | GAME | A game keeps the settings it was started with. What you change in the lobby is for the next one.                                                                      | 2026-12-30 |
+| 48  | GAME | The card set is the full house of 42. The board above the pins shows the cards you won, and which one you still need. No new rule.                                    | 2026-12-30 |
+| 49  | GAME | About one card in six is a gift card. Over the front it spins a wheel with eight equal parts, so you see your real chances: chips, flaps, stops, a token, a tower.    | 2026-12-30 |
+| 50  | GAME | The side flaps only close as a prize: the wheel or a present gives it. No big push and no button does.                                                                | 2026-12-30 |
+| 51  | GAME | There is one gold token on the table. Over the front it brings the tower at once, whatever cards you have. Lost at the side, a new one comes later.                   | 2026-12-30 |

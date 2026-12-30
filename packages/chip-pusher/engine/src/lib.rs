@@ -6,6 +6,7 @@ pub mod math;
 pub mod parts;
 pub mod save;
 pub mod simd;
+pub mod sizes;
 pub mod touch;
 #[cfg(target_arch = "wasm32")]
 mod web;

@@ -9,8 +9,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { FREE } from "./game";
+import { cardOf, FREE } from "./game";
+import { slotsOf } from "./hand";
 import { type Hud, type Play, STILL } from "./play";
+import { isBetter } from "./quota";
 import { HOLD } from "./Touch";
 
 /** So long without chips (ms), and there are free ones. */
@@ -24,11 +26,7 @@ export function TopBar({ hud, children }: { hud: Hud | null; children?: ReactNod
       <a className="pusher-round" href="/" aria-label="All games">
         <Logo width={36} height={36} aria-hidden="true" />
       </a>
-      {hud && (
-        <p className="pill pusher-worth">
-          Worth <b>{hud.worth.toLocaleString("en")}</b>
-        </p>
-      )}
+      {hud && (hud.run ? <Points run={hud.run} /> : <Worth worth={hud.worth} />)}
       {children}
       <button
         type="button"
@@ -51,6 +49,61 @@ export function TopBar({ hud, children }: { hud: Hud | null; children?: ReactNod
             strokeLinecap="round"
           />
         </svg>
+      </button>
+    </div>
+  );
+}
+
+const Worth = ({ worth }: { worth: number }) => (
+  <p className="pill pusher-worth">
+    Worth <b>{worth.toLocaleString("en")}</b>
+  </p>
+);
+
+/** How far this round is: the points you have, those you need, and a bar that fills up. */
+function Points({ run: { round, points, quota } }: { run: NonNullable<Hud["run"]> }) {
+  return (
+    <div className="pill pusher-points">
+      <span>
+        Round <b>{round}</b>
+      </span>
+      <span>
+        <b>{points.toLocaleString("en")}</b> of {quota.toLocaleString("en")}
+      </span>
+      <progress max={quota} value={points} aria-label="Points in this round" />
+    </div>
+  );
+}
+
+/** The end of a quota game: how far you came, and once more. */
+export function Over({
+  run: { round, points, quota, best, record },
+  onAgain,
+  onLobby,
+}: {
+  run: NonNullable<Hud["run"]>;
+  onAgain(): void;
+  onLobby(): void;
+}) {
+  const again = useRef<HTMLButtonElement>(null);
+  useEffect(() => again.current?.focus({ preventScroll: true }), []);
+  return (
+    <div className="paper slip pusher-wait pusher-over" role="alertdialog" aria-label="It is over">
+      <h2>{record ? "A new record!" : `Over in round ${round}`}</h2>
+      <p>
+        {record && `You came to round ${round}. `}
+        {points.toLocaleString("en")} of {quota.toLocaleString("en")} points, and no chips left.
+      </p>
+      {best && isBetter(best, { round, points }) && (
+        <p>
+          Your best: round {best.round}, with {best.points.toLocaleString("en")} points.
+        </p>
+      )}
+      <button ref={again} type="button" className="btn primary block" onClick={onAgain}>
+        Play again
+      </button>
+      <button type="button" className="btn block" onClick={onLobby}>
+        To the lobby
       </button>
     </div>
   );
@@ -112,11 +165,13 @@ export function Bar({
   // The free chips empty the jackpot, so nobody may take them by accident: they are offered after a
   // moment without chips, or the next tap of a fast finger is on them.
   const [offer, setOffer] = useState(false);
+  // Not in a quota game: there no chips is the end.
+  const free = hud.empty && hud.run === null;
   useEffect(() => {
-    if (!hud.empty) return setOffer(false);
+    if (!free) return setOffer(false);
     const timer = setTimeout(() => setOffer(true), OFFER_AFTER);
     return () => clearTimeout(timer);
-  }, [hud.empty]);
+  }, [free]);
   /** The finger went down on the free chips themselves, not on the button that stood there before. */
   const meant = useRef(false);
   // Whoever plays with the keyboard goes on with the button that takes the place.
@@ -187,6 +242,8 @@ export function Bar({
       </p>
       {hud.stops && <Stop stops={hud.stops} onStop={play.stop} />}
       <p className="sr-only">Jackpot {hud.jackpot.toLocaleString("en")}</p>
+      {hud.hand && <p className="sr-only">For a full house: {handText(hud.hand)}</p>}
+      {hud.flaps && <p className="sr-only">The gaps at the sides are closed.</p>}
       {hud.lamps && (
         <p className="sr-only">
           {hud.lamps.lit} of {hud.lamps.all} lamps are on. A card comes when all are.
@@ -194,6 +251,17 @@ export function Bar({
       )}
     </div>
   );
+}
+
+/** What the board above the pins shows, for whoever cannot see it. */
+function handText(hand: readonly number[]): string {
+  return slotsOf(hand)
+    .map((slot) => {
+      if ("needs" in slot) return `${slot.needs.join(" or ") || "any card"} to come`;
+      const { rank, suit } = cardOf(slot.tag);
+      return `${rank} of ${suit}`;
+    })
+    .join(", ");
 }
 
 /** The button that stops the shelf, with a dot for every time you still can. */

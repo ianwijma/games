@@ -11,6 +11,7 @@ import { Flow } from "../traffic/flow";
 import { AFLOAT } from "./afloat";
 import { mateOf, matesOn } from "./riders";
 import { outOf, windowOf } from "./shots";
+import { goesDown } from "./sinking";
 import { testSpot } from "./testspot";
 import { carOf, type Loose, SWIMS } from "./town";
 import { World } from "./world";
@@ -158,6 +159,78 @@ describe("one boat runs into another", () => {
   });
 });
 
+describe("a boat that you leave (row 479)", () => {
+  test("drifts away with the wind, further and further", () => {
+    const { world, town, own, run } = atSea();
+    town.sea.wind = [2.4, 1.2];
+    world.leave();
+    run(1);
+    const { x, y } = own;
+    run(60);
+    const far = Math.hypot(own.x - x, own.y - y);
+    expect(far).toBeGreaterThan(6);
+    expect(own.x).toBeGreaterThan(x);
+    run(60);
+    expect(Math.hypot(own.x - x, own.y - y)).toBeGreaterThan(far * 1.7);
+  });
+
+  test("stays within 25 metres of its anchor, and comes loose when you want to sail", () => {
+    const { world, town, own, run } = atSea();
+    town.sea.wind = [9, 4.5];
+    expect(world.canMoor()?.does).toBe("anchor");
+    // Not while it still goes fast.
+    own.vx = 6;
+    expect(world.canMoor()).toBeNull();
+    own.vx = 0;
+    expect(world.moors()).toBe(true);
+    const { x, y } = own;
+    world.leave();
+    run(150);
+    expect(Math.hypot(own.x - x, own.y - y)).toBeGreaterThan(15);
+    expect(Math.hypot(own.x - x, own.y - y)).toBeLessThan(26);
+    expect(world.ownBoat).toMatchObject({ x, y });
+    Object.assign(world.hero, { x: own.x, y: own.y + own.wide / 2 + 0.6 });
+    run(0.1);
+    expect(world.canMoor()?.does).toBe("free");
+    expect(world.getIn()).toBe(true);
+    run(1);
+    expect(own.moor).toBeTruthy();
+    run(1, { gas: 1 });
+    expect(own.moor).toBeNull();
+    expect(world.ownBoat).toBeNull();
+  });
+
+  test("lies still when you tie it up at a pier, also when a storm blows", () => {
+    const { world, town, hero, run } = start();
+    const [berth] = world.boats(1);
+    world.visitBoat(berth?.key ?? "");
+    run(0.1);
+    world.getIn();
+    const own = carOf(hero) as Loose;
+    town.sea.wind = [9, 4.5];
+    expect(world.canMoor()?.does).toBe("tie");
+    expect(world.moors()).toBe(true);
+    const { x, y } = own;
+    world.leave();
+    run(40);
+    expect([own.x, own.y]).toEqual([x, y]);
+  });
+
+  test("is still there when you come back, but only when it is held (row 480)", () => {
+    const stays = (held: boolean) => {
+      const { world, town, own, run, hero } = atSea();
+      if (held) world.moors();
+      world.leave();
+      run(0.2);
+      Object.assign(hero, { x: SPOT.x, y: SPOT.y, swims: false });
+      run(24);
+      return town.loose.includes(own);
+    };
+    expect(stays(true)).toBe(true);
+    expect(stays(false)).toBe(false);
+  });
+});
+
 describe("in the water and at the wheel", () => {
   test("you swim faster when you would run on land (feedback 297)", () => {
     const { world, hero, run } = atSea();
@@ -197,6 +270,55 @@ describe("in the water and at the wheel", () => {
       }
       town.remove(car);
     }
+  });
+});
+
+describe("a boat that is wrecked (feedback 329)", () => {
+  /** What happens to one until it is gone, and after how many seconds. */
+  const wreck = (name: string, idle: number) => {
+    const { town, own, run } = atSea();
+    const other = another(town, own, name, 60);
+    Object.assign(other, { idle, damage: 100 });
+    const seen: { at: number; sunk: number }[] = [];
+    let bang = -1;
+    let at = 0;
+    for (; at < 60 && town.loose.includes(other); at += 0.25) {
+      run(0.25);
+      if (bang < 0 && other.fuse < -1) bang = at;
+      seen.push({ at, sunk: other.sunk ?? 0 });
+    }
+    return { bang, gone: at, seen, town, other };
+  };
+
+  test("explodes first, also when nobody was on it for a long time, and then goes down slowly", () => {
+    for (const idle of [0, 500]) {
+      const { bang, gone, seen } = wreck("splashback", idle);
+      expect(bang).toBeGreaterThan(1.5);
+      expect(bang).toBeLessThan(4);
+      for (const { at, sunk } of seen) if (at < bang) expect(sunk).toBe(0);
+      // It takes about ten seconds, and never jumps.
+      expect(gone - bang).toBeGreaterThan(8);
+      expect(gone - bang).toBeLessThan(13);
+      seen.slice(1).forEach(({ sunk }, k) => {
+        expect(sunk - (seen[k]?.sunk ?? 0)).toBeLessThan(0.06);
+      });
+    }
+    // A big one takes longer.
+    const big = wreck("tax-haven", 500);
+    expect(big.gone - big.bang).toBeGreaterThan(28);
+  });
+
+  test("sinks with its stern first, and in the end all of it is under water", () => {
+    const { vehicle } = another(atSea().town, atSea().own, "aquaholic", 40);
+    const at = (sunk: number) => {
+      const own = { vehicle, long: vehicle.long, damage: 100, fuse: -2, dice: 0.3, sunk };
+      const { z, pitch } = goesDown(own);
+      const end = (vehicle.long / 2) * Math.sin(pitch);
+      return { stern: z - end, bow: z + end };
+    };
+    expect(at(0).stern).toBeCloseTo(0);
+    expect(at(0.4).stern).toBeLessThan(at(0.4).bow - 1);
+    expect(at(1).bow + vehicle.high).toBeLessThan(0);
   });
 });
 

@@ -1,6 +1,5 @@
 /**
- * Games for one player, on their own device: no room, no lobby and no relay. They stand on the shelf
- * with the others, and each has a page of its own in `app/<slug>/page.tsx`, with the three files for the
+ * Games for one player, on their own device: no room and no relay. They stand on the shelf with the others, and each has a page of its own in `app/<slug>/page.tsx`, with the three files for the
  * Home Screen of a phone beside it (home-screen.ts).
  *
  * Not in catalog.ts: that list is also what a release lets the relay accept (scripts/game-ids.mjs).
@@ -17,6 +16,12 @@ export const solo = [
     slug: "claw-machine",
     title: "Claw machine",
     description: "Steer the claw, drop it, and collect all 24 toys on your shelf. 1 player.",
+    beta: true,
+  },
+  {
+    slug: "no-brakes",
+    title: "No Brakes",
+    description: "It only goes faster. Dodge the traffic, and wait as long as you dare. 1 player.",
     beta: true,
   },
 ] as const;

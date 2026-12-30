@@ -54,6 +54,7 @@ const MOTORS: Readonly<Record<keyof typeof DRIVES, Motor | null>> = {
   ...{ jetski: motor("outboard", "bikeHigh", 36, 215, ONE) },
   ...{ motoryacht: motor("diesel", "diesel", 18, 60, ONE) },
   ...{ superyacht: motor("ship", "ship", 10, 24, ONE) },
+  ...{ fastferry: motor("ship", "diesel", 11, 38, ONE) },
   yacht: motor("outboard", "outboard", 24, 70, ONE),
   ...{ tug: motor("ship", "diesel", 13, 40, ONE), trawler: motor("ship", "diesel", 11, 32, ONE) },
   ...{ ferry: motor("ship", "ship", 9, 20, ONE), barge: motor("ship", "ship", 8, 17, ONE) },

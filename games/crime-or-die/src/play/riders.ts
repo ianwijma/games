@@ -33,7 +33,7 @@ function crewOf({ name, family }: Vehicle, seat: number): Kind {
 
 /** `part`: which car of a tram. Its driver sits in the first one. */
 export function ridersOf(
-  b: Body,
+  b: Pick<Body, "id" | "dice" | "vehicle">,
   zone: ZoneName,
   hour: number,
   vehicle = b.vehicle,

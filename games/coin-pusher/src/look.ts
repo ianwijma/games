@@ -1,7 +1,8 @@
 import type { Facts, Look, Paint, Sign } from "@games/chip-pusher";
-import { cabinet, heights, outline } from "./cabinet";
-import { cardOf, LANE, type Suit, VALUES } from "./game";
-import { lanesOf, type Setup } from "./setup";
+import { cabinet, heights, outline, towerPlaces } from "./cabinet";
+import { cardOf, GIFT_CARD, LANE, type Suit, TOWER, VALUES } from "./game";
+import { slotsOf } from "./hand";
+import { isOn, lanesOf, type Setup } from "./setup";
 
 const INK = "#2b211a";
 const PAPER = "#f7f0e1";
@@ -46,13 +47,118 @@ const laneSign = (f: Facts, { y, z, lean }: NonNullable<Facts["pins"]>): Sign =>
   },
 });
 
-/** What is printed on the machine. `jackpot` says how much is in it. */
-export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<string, Sign> {
+/** The place where a tower comes up: a ring of brass, let into the cloth. */
+const RING = 4.7;
+const towerRing = ({ x, z }: NonNullable<Facts["lift"]>): Sign => ({
+  at: [x, 0.02, z],
+  width: RING * 2 + 0.2,
+  height: RING * 2 + 0.2,
+  faces: "up",
+  sharp: 32,
+  paint: (ctx) => {
+    const wide = 0.32;
+    ctx.beginPath();
+    ctx.arc(0, 0, RING, 0, Math.PI * 2);
+    ctx.arc(0, 0, RING - wide, 0, Math.PI * 2, true);
+    ctx.fillStyle = "#d9a441";
+    ctx.fill();
+    ctx.lineWidth = 0.06;
+    ctx.strokeStyle = "#7c5514";
+    for (const r of [RING, RING - wide]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  },
+});
+
+/** Beside the three cards on the board in front. */
+const towerWord = (f: Facts): Sign => {
+  const { y, z, word } = towerPlaces(f);
+  return {
+    at: [word, y + 0.02, z],
+    width: 6.4,
+    height: 1.8,
+    faces: "up",
+    sharp: 40,
+    paint: (ctx) => {
+      ctx.fillStyle = "#f3dcae";
+      label(ctx, "TOWER", 0.05, 1.25, 0.16);
+    },
+  };
+};
+
+/** The five places for the cards of a full house, with the words beside them. In centimetres. */
+const PLACE = { wide: 2.15, high: 3, air: 0.35 };
+const paintHand =
+  (hand: () => readonly number[], lamps: boolean): Paint =>
+  (ctx) => {
+    const step = PLACE.wide + PLACE.air;
+    ctx.fillStyle = "#a9d3bf";
+    const words = (x: number, first: string, second: string) => {
+      ctx.save();
+      ctx.translate(x, 0);
+      label(ctx, first, -0.7, 0.92, 0.1);
+      label(ctx, second, 0.7, 0.92, 0.1);
+      ctx.restore();
+    };
+    if (lamps) words(-11.4, "ALL LAMPS ON:", "A CARD DROPS");
+    words(11.4, `${TOWER.cards} CARDS OFF:`, "A TOWER");
+    for (const [i, slot] of slotsOf(hand()).entries()) {
+      ctx.save();
+      // A little more air between the three and the two.
+      ctx.translate((i - 2) * step + (i < 3 ? -0.2 : 0.2), 0);
+      ctx.beginPath();
+      ctx.roundRect(-PLACE.wide / 2, -PLACE.high / 2, PLACE.wide, PLACE.high, 0.24);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      if ("tag" in slot) {
+        const { rank, suit } = cardOf(slot.tag);
+        ctx.fillStyle = CREAM;
+        ctx.fill();
+        ctx.fillStyle = suit === "hearts" || suit === "diamonds" ? "#c8322b" : "#1c1715";
+        ctx.font = `900 ${rank === "10" ? 1.4 : 1.65}px ${DISPLAY}`;
+        ctx.fillText(rank, 0, -0.5);
+        drawSuit(ctx, suit, 0, 0.8, 0.95);
+      } else {
+        ctx.fillStyle = "rgb(0 0 0 / 0.28)";
+        ctx.fill();
+        ctx.lineWidth = 0.1;
+        ctx.strokeStyle = "#e0ab45";
+        ctx.setLineDash([0.36, 0.24]);
+        ctx.stroke();
+        paintNeeds(ctx, slot.needs);
+      }
+      ctx.restore();
+    }
+  };
+
+/** The ranks that would do here: one is large, up to four are small, and for more any pair is good. */
+function paintNeeds(ctx: CanvasRenderingContext2D, needs: readonly string[]) {
+  ctx.fillStyle = "#f3c768";
+  if (needs.length === 0 || needs.length > 4) return;
+  const wide = needs.length > 1 ? 0.48 : 0;
+  const size = needs.length > 1 ? 1 : 1.55;
+  ctx.font = `900 ${size}px ${DISPLAY}`;
+  for (const [i, rank] of needs.entries()) {
+    const row = needs.length > 2 ? Math.floor(i / 2) - 0.5 : 0;
+    ctx.fillText(rank, (i % 2) * wide * 2 - wide, row * 1.25 + 0.06);
+  }
+}
+
+/** What is printed on the machine: how much is in the jackpot, and the cards you won. */
+export function signs(
+  f: Facts,
+  setup: Setup,
+  jackpot: () => number,
+  hand: () => readonly number[],
+): Record<string, Sign> {
   const { plate, line, card, back } = heights(f, setup);
   // Everything on the plate goes with its size.
   const s = plate.height / 5.4;
   return {
     ...(f.pins && setup.lane && setup.lamps && { lanes: laneSign(f, f.pins) }),
+    ...(f.lift && { ring: towerRing(f.lift), word: towerWord(f) }),
     ...(setup.lamps && {
       card: {
         at: [0, card.y, back - 0.42],
@@ -77,20 +183,82 @@ export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<str
         ctx.fillText(jackpot().toLocaleString("en"), 0, 0.9 * s);
       },
     },
-    how: {
+    // The same place: with the board for your cards, the words stand beside those.
+    [isOn(setup, "hand") ? "hand" : "how"]: {
       at: [0, line, back - 0.67],
-      width: 28,
+      width: isOn(setup, "hand") ? 33.4 : 28,
       height: 3.2,
       faces: "front",
-      paint: (ctx) => {
-        ctx.fillStyle = "#a9d3bf";
-        if (!setup.lamps) return label(ctx, "PUSH A CARD OVER THE EDGE TO WIN IT", 0, 0.92, 0.12);
-        label(ctx, "ALL LAMPS ON: A CARD DROPS", -0.75, 0.98, 0.12);
-        label(ctx, "PUSH IT OFF FOR THE JACKPOT", 0.75, 0.98, 0.12);
-      },
+      paint: isOn(setup, "hand") ? paintHand(hand, setup.lamps) : paintHow(setup),
     },
   };
 }
+
+const paintHow =
+  (setup: Setup): Paint =>
+  (ctx) => {
+    ctx.fillStyle = "#a9d3bf";
+    const win = setup.towers
+      ? `${TOWER.cards} CARDS OVER THE EDGE: A TOWER`
+      : "PUSH A CARD OVER THE EDGE TO WIN IT";
+    if (!setup.lamps) return label(ctx, win, 0, 0.92, 0.12);
+    label(ctx, "ALL LAMPS ON: A CARD DROPS", -0.75, 0.98, 0.12);
+    label(ctx, setup.towers ? win : "PUSH IT OFF FOR THE JACKPOT", 0.75, 0.98, 0.12);
+  };
+
+/** The gold token: a star, and an edge like that of a coin. In a circle with radius 1. */
+const paintToken: Paint = (ctx) => {
+  const round = (r: number, colour: string) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  round(1.4, "#f0b429");
+  round(0.84, "#a8730f");
+  round(0.76, "#ffd75e");
+  ctx.fillStyle = "#a8730f";
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const [r, a] = [i % 2 ? 0.25 : 0.6, (i * Math.PI) / 5];
+    ctx.lineTo(r * Math.sin(a), -r * Math.cos(a));
+  }
+  ctx.fill();
+};
+
+/** The eight parts of the wheel, in turns. As on the wheel itself (`coin-pusher.css`). */
+export const WEDGES = ["#24507a", "#7b2d26"] as const;
+/** A gift card: red paper, and the wheel it is for. In millimetres. */
+const paintGiftCard: Paint = (ctx) => {
+  ctx.fillStyle = "#c8322b";
+  ctx.fillRect(-40, -50, 80, 100);
+  ctx.strokeStyle = "#ffe2a6";
+  ctx.lineWidth = 1.6;
+  ctx.strokeRect(-27, -39.5, 54, 79);
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = WEDGES[i % 2] as string;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 22, (i * Math.PI) / 4, ((i + 1) * Math.PI) / 4);
+    ctx.fill();
+  }
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#ffd75e";
+  ctx.beginPath();
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = "#ffd75e";
+  ctx.beginPath();
+  ctx.arc(0, 0, 5, 0, Math.PI * 2);
+  ctx.fill();
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-4.5, s * 31);
+    ctx.lineTo(4.5, s * 31);
+    ctx.lineTo(0, s * 23);
+    ctx.fill();
+  }
+};
 
 /** What a chip of this value looks like: its clay, and the blocks in it. */
 const CLAY: Record<(typeof VALUES)[number], [clay: string, blocks: string]> = {
@@ -246,12 +414,60 @@ const paintSmallCard =
     drawSuit(ctx, "hearts", 0, 0, 1.6);
   };
 
-export function siteLook(options: { setup: Setup; jackpot: () => number; cardBack: Paint }): Look {
+/** The present on a tower: red paper, and a ribbon that goes all around it. In millimetres. */
+const [PAPER_RED, RIBBON] = ["#c8322b", "#ffe2a6"] as const;
+const presentSide: Paint = (ctx) => {
+  ctx.fillStyle = PAPER_RED;
+  ctx.fillRect(-60, -60, 120, 120);
+  ctx.fillStyle = RIBBON;
+  ctx.fillRect(-4, -60, 8, 120);
+};
+const presentTop: Paint = (ctx) => {
+  presentSide(ctx);
+  ctx.fillRect(-60, -4, 120, 8);
+  // The bow.
+  ctx.fillStyle = "#fff4d6";
+  for (const [x, y] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
+    ctx.beginPath();
+    ctx.ellipse(x * 7, y * 7, 8, 4.2, x * y * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#e0ab45";
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.4, 0, Math.PI * 2);
+  ctx.fill();
+};
+
+export function siteLook(options: {
+  setup: Setup;
+  jackpot: () => number;
+  /** The cards you won since the last full house. */
+  hand: () => readonly number[];
+  cardBack: Paint;
+}): Look {
   return {
     parts: (f) => cabinet(f, options.setup),
-    signs: (f) => signs(f, options.setup, options.jackpot),
-    chips: VALUES.map(paintChip),
-    card: { face: paintCard, back: options.cardBack, edge: CREAM },
+    signs: (f) => signs(f, options.setup, options.jackpot, options.hand),
+    // By their tags, and the token comes after the values.
+    chips: [...VALUES.map(paintChip), paintToken],
+    card: {
+      face: (tag) => (tag === GIFT_CARD ? paintGiftCard : paintCard(tag)),
+      back: options.cardBack,
+      edge: CREAM,
+    },
+    prizes: [
+      {
+        face: () => presentTop,
+        back: presentSide,
+        edge: PAPER_RED,
+        sides: { long: presentSide, short: presentSide },
+      },
+    ],
     room: "#1a1411",
     light: {
       from: [-0.28, 1, 0.42],

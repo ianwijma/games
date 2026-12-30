@@ -5,6 +5,7 @@ import {
   type Engine,
   type Note,
   type Paint,
+  POSE,
   type Side,
   STEPS,
 } from "@games/chip-pusher";
@@ -12,31 +13,56 @@ import { copyOf, soundStore } from "@games/react";
 import {
   type Dice,
   drop,
+  FLAPS,
   fell,
   type Game,
+  GIFT_CARD,
   isFull,
   LANE,
   light,
   METER,
   type News,
   newGame,
+  openPresent,
+  type PresentName,
   refill,
   STOPS,
+  TOKEN,
+  TOWER,
   takeCard,
   takeGift,
   takeStop,
+  takeToken,
+  takeTower,
+  towerDue,
+  type Why,
   worth,
 } from "./game";
 import { createLights, FULL, RUN } from "./lights";
 import { siteLook } from "./look";
-import { kitOf, lanesOf, rulesOf, type Setup, sweepAt } from "./setup";
+import {
+  type Best,
+  endRun,
+  newRun,
+  type Push,
+  pushDone,
+  quotaOf,
+  type Run,
+  type Way,
+} from "./quota";
+import { beginOf, isOn, kitOf, laid, lanesOf, rulesOf, type Setup, sweepAt } from "./setup";
 import { createSharpness } from "./sharpness";
-import { readSave, writeSave } from "./store";
+import { readBest, readSave, writeBest, writeSave } from "./store";
+import { PARTS, spin, takePrize, type WheelPart, wheelOf } from "./wheel";
 
 /** Steps between two chips while the finger stays down. */
 const STREAM = 10;
 /** Steps that the shelf stands still after a press on Stop. */
 export const STILL = 3 * STEPS;
+/** Steps that the wheel turns, and that it then still stands there. And how often it goes around. */
+export const TURNS = 4 * STEPS;
+const STANDS = 1.5 * STEPS;
+export const ROUNDS = 4;
 /** The slot stays this far (cm) from the side walls. */
 const MARGIN = 2;
 /** Steps that a lane stays lit when no chip comes through. */
@@ -57,13 +83,33 @@ export interface Hud {
   lamps: { lit: number; all: number } | null;
   /** How often you can still stop the shelf, and whether it stands still now. Null without that button. */
   stops: { left: number; all: number; still: boolean } | null;
-  /** No chips left: the button gives new ones. */
+  /** How many cards count for the next tower already. Null without towers. */
+  tower: { cards: number; all: number } | null;
+  /** The cards you won since the last full house. Null on a machine that does not show them. */
+  hand: readonly number[] | null;
+  /** Are the gaps at the sides closed? */
+  flaps: boolean;
+  /** The wheel, while it is there: where it stops, and which turn this is. */
+  wheel: { parts: readonly WheelPart[]; to: number; turn: number } | null;
+  /** No chips left: the button gives new ones. Not in a quota game. */
   empty: boolean;
+  /** The round of a quota game, and the furthest you ever came. Null in the endless one. */
+  run: (Run & { quota: number; best: Best | null; record: boolean }) | null;
 }
+
+/**
+ * What is not about one thing that fell: a tower of so many chips, a present that is open, a wheel that stands
+ * still, a whole push.
+ */
+export type More =
+  | { what: "tower"; why: Why | "begin"; chips: number }
+  | { what: "present"; name: PresentName }
+  | { what: "wheel"; part: WheelPart }
+  | ({ what: "push" } & Push);
 
 /** Something to show where it happened. */
 export interface Notice {
-  news: News;
+  news: News | More;
   /** On the canvas, in CSS pixels. */
   x: number;
   y: number;
@@ -107,9 +153,32 @@ const JACKPOT = tune([784, 988, 1175, 1568, 1976, 2349], 0.09, 0.4, 0.35);
 const METER_FULL = tune([1047, 1319, 1568, 2093], 0.11, 0.3, 0.24);
 const BLUE_LAMP = tune([1175, 1568], 0.09, 0.22, 0.2);
 const LIT_LANE = tune([1319, 1760], 0.07, 0.2, 0.22);
+const CARD_WON = tune([988, 1319, 1568], 0.08, 0.28, 0.26);
+/** The machine rumbles while a tower comes up, and then it is there. */
+const TOWER_COMES = tune([98, 104, 110, 117, 123, 131, 139, 147], 0.22, 0.3, 0.4);
+const TOWER_STANDS = tune([784, 1047, 1319, 1568], 0.1, 0.4, 0.3);
+const PRESENT_OPENS = tune([1047, 1175, 1319, 1568, 2093], 0.06, 0.3, 0.26);
+/** A big push, a new round, and the end. */
+const COMBO = tune([659, 880, 1319], 0.07, 0.25, 0.26);
+const ROUND = tune([784, 988, 1175, 1568, 1175, 1568], 0.1, 0.35, 0.32);
+const OVER = tune([523, 440, 349, 262], 0.2, 0.45, 0.3);
+/** A duck, more or less. */
+const QUACK = tune([622, 466, 622, 440], 0.13, 0.1, 0.35);
 /** The brake of the shelf, and when it lets go. */
 const BRAKE = tune([196, 147], 0.05, 0.12, 0.4);
 const LET_GO = tune([147, 196], 0.05, 0.1, 0.25);
+const TOKEN_WON = tune([1319, 1568, 1976, 2637], 0.07, 0.35, 0.3);
+/** The boards at the sides slide out, and back. */
+const FLAPS_CLOSE = tune([165, 220, 294], 0.08, 0.15, 0.35);
+const FLAPS_OPEN = tune([294, 220, 165], 0.08, 0.15, 0.25);
+/** A click for every part of the wheel that goes by, slower and slower as it turns (`Wheel.tsx`). */
+const CLICKS: Note[] = Array.from({ length: ROUNDS * PARTS }, (_, i) => ({
+  hz: 1400,
+  after: (1 - (1 - (i + 0.5) / (ROUNDS * PARTS)) ** (1 / 3)) * (TURNS / STEPS),
+  seconds: 0.04,
+  loud: 0.12,
+}));
+const WHEEL_STANDS = tune([1047, 1319, 1568], 0.08, 0.35, 0.28);
 /** Every lamp sounds a little higher than the one before, so you hear how far it is. */
 const lampNote = (lit: number): Note => ({ hz: 440 * 2 ** (lit / 16), seconds: 0.1, loud: 0.1 });
 
@@ -119,19 +188,24 @@ export function startPlay(
   engine: Engine,
   cardBack: Paint,
   setup: Setup,
+  way: Way = "endless",
 ): Play {
   const kit = kitOf(setup);
   const rules = rulesOf(setup);
-  const saved = readSave();
-  // What is saved lies on the machine as it is now, also when it got other parts since.
+  const saved = readSave(way);
+  // `setup` is the one of the save. What lies there also loads on a machine that got other parts since.
   const kept = saved && engine.load(saved.table, { kit });
-  const fresh = newGame(dice, rules);
+  const begin = beginOf(setup);
+  const fresh = newGame(dice, rules, begin);
+  if (way === "quota") fresh.game.run = newRun();
   const game: Game = saved && kept ? saved.game : fresh.game;
-  const table = kept ?? engine.openPlayed({ seed: dice(2 ** 32), ...fresh.table, kit });
+  const { chips, cards } = fresh.table;
+  const table =
+    kept ?? engine.openPlayed({ seed: dice(2 ** 32), chips, cards: laid(setup, cards), kit });
   const { facts } = table;
   const drawer = createDrawer(
     canvas,
-    siteLook({ setup, jackpot: () => worth(game.pot), cardBack }),
+    siteLook({ setup, jackpot: () => worth(game.pot), hand: () => game.hand, cardBack }),
     facts,
   );
   const motion = createMotion();
@@ -153,12 +227,21 @@ export function startPlay(
 
   /** Steps that the shelf still stands still. */
   let still = 0;
-  // Also when this game was saved while it stood still.
-  table.moving = true;
+  // Also when this game was saved while it stood still. Only a tower that comes up makes it wait.
+  table.moving = !table.rising;
+  // A save of the table does not know this.
+  table.flaps = game.flaps > 0;
+
+  const parts = wheelOf(rules);
+  /** The wheel that is there now, and for how many steps already. */
+  let wheel: Hud["wheel"] = null;
+  let turning = 0;
 
   // ---- what the page knows
   const watchers = new Set<() => void>();
   const noticers = new Set<(notice: Notice) => void>();
+  let best = readBest();
+  let record = false;
   const read = (): Hud => ({
     chips: game.rack.length,
     worth: worth(game.rack),
@@ -166,14 +249,24 @@ export function startPlay(
     jackpot: worth(game.pot),
     lamps: setup.lamps ? { lit: Math.floor(game.lit / rules.each), all: METER } : null,
     stops: setup.stop ? { left: game.stops, all: STOPS, still: still > 0 } : null,
+    tower: rules.towers ? { cards: Math.min(TOWER.cards, game.toTower), all: TOWER.cards } : null,
+    hand: isOn(setup, "hand") ? [...game.hand] : null,
+    flaps: game.flaps > 0,
+    wheel,
     empty: game.rack.length === 0,
+    run: game.run && { ...game.run, quota: quotaOf(game.run.round), best, record },
   });
   let hud = read();
   const changed = () => {
-    const before = hud.jackpot;
+    const before = hud;
     hud = read();
-    if (hud.jackpot !== before) drawer.repaint("jackpot");
+    if (hud.jackpot !== before.jackpot) drawer.repaint("jackpot");
+    if (hud.hand && hud.hand.length !== before.hand?.length) drawer.repaint("hand");
     for (const listener of watchers) listener();
+  };
+  const tell = (news: Notice["news"], at: Parameters<typeof drawer.onScreen>[0]) => {
+    const place = drawer.onScreen(at);
+    for (const listener of noticers) listener({ news, ...place });
   };
 
   // ---- the slot
@@ -197,7 +290,8 @@ export function startPlay(
 
   // ---- the shelf
   const stop = () => {
-    if (!setup.stop || still > 0 || !takeStop(game)) return;
+    // Not while a tower comes: the shelf stands still already, and a stop would be wasted.
+    if (!setup.stop || still > 0 || table.rising || !takeStop(game)) return;
     still = STILL;
     table.moving = false;
     sound.notes(BRAKE);
@@ -205,9 +299,131 @@ export function startPlay(
   };
   const stillStep = () => {
     if (still === 0 || --still > 0) return;
-    table.moving = true;
+    table.moving = !table.rising;
     sound.notes(LET_GO);
     changed();
+  };
+
+  // ---- the tower
+  /** Chips that went over the front since the shelf was all the way back. */
+  let pushed = 0;
+  /** A tower that waits until there is room for it. */
+  let due: Why | "begin" | null = !kept && begin === "tower" ? "begin" : null;
+  let rose = table.rising;
+  /** Does one still stand there? Chips that lie on each other by themselves never get this high. */
+  const stands = () => {
+    const { lift, chip } = facts;
+    if (!lift) return false;
+    const poses = table.poses();
+    let high = 0;
+    for (let i = 0; i < poses.length; i += POSE) {
+      const [x, y, z, , , , , kind] = poses.subarray(i, i + POSE) as unknown as number[];
+      const far = Math.hypot((x as number) - lift.x, (z as number) - lift.z);
+      if ((kind as number) >= 0 && far < 4 && (y as number) > chip.height * 11) high++;
+    }
+    return high > 6;
+  };
+  const tower = () => {
+    if (due === null || table.rising || stands()) return;
+    const tags = takeTower(game, due, dice);
+    if (!table.raise({ tags, top: { kind: 0, tag: 0 } })) return;
+    table.moving = false;
+    sound.notes(TOWER_COMES);
+    const { lift } = facts;
+    if (lift) tell({ what: "tower", why: due, chips: tags.length }, [lift.x, 4, lift.z]);
+    due = null;
+    changed();
+  };
+  // ---- the rounds of a quota game
+  /** The chips of this push: all of them, also what a tower pushed off. And pushes in a row with none. */
+  let combo: number[] = [];
+  let calm = 0;
+  const countPush = () => {
+    const push = pushDone(game, combo, dice);
+    // Not over yet while there is still something to come.
+    const more = combo.length > 0 || game.spins.length > 0 || game.owed.length > 0;
+    calm = more ? 0 : calm + 1;
+    combo = [];
+    if (push) {
+      if (push.round !== null) sound.notes(ROUND);
+      else if (push.times > 1) sound.notes(COMBO);
+      tell({ what: "push", ...push }, [0, 0, facts.front]);
+      changed();
+    }
+    // The furthest is kept in every push: whoever leaves in the middle came as far as that.
+    if (game.run && writeBest(game.run)) {
+      record = best !== null;
+      best = { round: game.run.round, points: game.run.points };
+    }
+    if (endRun(game, calm)) {
+      sound.notes(OVER);
+      changed();
+    }
+  };
+
+  /** The shelf is all the way back: what fell since the last time fell in one push. */
+  const pushEnds = () => {
+    countPush();
+    due ??= towerDue(game, pushed, rules);
+    pushed = 0;
+    tower();
+  };
+  const towerStep = () => {
+    // What a tower pushes over the edge is yours, but it is no push of the shelf: a tower would call the next.
+    if (table.rising || rose) pushed = 0;
+    if (rose && !table.rising) {
+      table.moving = still === 0;
+      sound.notes(TOWER_STANDS);
+    }
+    rose = table.rising;
+  };
+  const present = (front: boolean, at: Parameters<typeof drawer.onScreen>[0]) => {
+    if (!front) return;
+    const { name, rain } = openPresent(game, dice, rules);
+    sound.notes(name === "A rubber duck" ? QUACK : PRESENT_OPENS);
+    closeFlaps();
+    if (rain.length > 0) table.rain(rain);
+    tell({ what: "present", name }, at);
+  };
+
+  // ---- the side flaps
+  /** When a prize said so. */
+  const closeFlaps = () => {
+    if (game.flaps === 0 || table.flaps) return;
+    table.flaps = true;
+    sound.notes(FLAPS_CLOSE);
+  };
+  const flapsStep = () => {
+    if (game.flaps === 0 || --game.flaps > 0) return;
+    table.flaps = false;
+    sound.notes(FLAPS_OPEN);
+    changed();
+  };
+
+  // ---- the wheel
+  const wheelStep = () => {
+    const to = game.spins[0];
+    if (!wheel) {
+      if (to === undefined) return;
+      wheel = { parts, to, turn: steps };
+      turning = 0;
+      sound.notes(CLICKS);
+      changed();
+    }
+    turning++;
+    if (turning === TURNS) {
+      const prize = takePrize(game, dice, rules);
+      if (!prize) return;
+      sound.notes(WHEEL_STANDS);
+      if (prize.rain.length > 0) table.rain(prize.rain);
+      if (prize.part.what === "token") tokenComes();
+      closeFlaps();
+      tell({ what: "wheel", part: prize.part }, [0, 0, facts.front]);
+      changed();
+    } else if (turning >= TURNS + STANDS) {
+      wheel = null;
+      changed();
+    }
   };
 
   // ---- the lamps, and the prizes they are for
@@ -226,8 +442,9 @@ export function startPlay(
   let from: Side = dice(2) === 0 ? "left" : "right";
   // Without dispensers everything falls on the shelf from above.
   const cardComes = () => {
-    const tag = takeCard(game, dice);
-    const faceDown = Math.random() < 0.3;
+    const tag = takeCard(game, dice, rules);
+    // You always see that it is a gift card.
+    const faceDown = tag !== GIFT_CARD && Math.random() < 0.3;
     if (setup.dispensers) table.dispense({ from, kind: "card", tag, faceDown });
     else {
       table.deal({
@@ -239,13 +456,19 @@ export function startPlay(
       });
     }
     came();
+    // The last one is gone: a new one comes along.
+    if (takeToken(game, rules)) tokenComes();
   };
-  const chipsCome = (tags: readonly number[]) => {
-    if (setup.lamps) sound.notes(BLUE_LAMP);
-    if (tags.length === 0) return changed();
+  const throwIn = (tags: readonly number[]) => {
     if (!setup.dispensers) table.rain(tags);
     else for (const tag of tags) table.dispense({ from, kind: "chip", tag });
     came();
+  };
+  const tokenComes = () => throwIn([TOKEN]);
+  const chipsCome = (tags: readonly number[]) => {
+    if (setup.lamps) sound.notes(BLUE_LAMP);
+    if (tags.length === 0) return changed();
+    throwIn(tags);
   };
   /** Something came from this side: the next time it is the other one. */
   const came = () => {
@@ -271,10 +494,15 @@ export function startPlay(
       lit: setup.lamps ? game.lit / rules.each : 0,
       full: setup.lamps && full !== null ? { steps: full, from } : null,
       lane,
+      cards: rules.towers ? game.toTower : 0,
+      flaps: game.flaps / FLAPS,
     });
   };
+  // On a new table there is one from the start.
+  if (!kept && game.tokens > 0) tokenComes();
 
   const step = () => {
+    const shelfWas = table.shelfZ;
     table.step();
     steps++;
     motion.keep(table);
@@ -290,22 +518,38 @@ export function startPlay(
       sound.notes(LIT_LANE);
       nextLane();
     }
-    let best = 0;
+    let loudest = 0;
     for (const { what, kind, tag, x, y, z } of table.fallen) {
-      const news = fell(game, { front: what === "front", card: kind === "card", tag }, rules);
+      const front = what === "front";
+      if (typeof kind === "number") {
+        present(front, [x, y, z]);
+        continue;
+      }
+      const news = fell(game, { front, card: kind === "card", tag }, rules);
       if (news.what === "jackpot") sound.notes(JACKPOT);
-      if (news.what === "won") best = Math.max(best, news.value);
-      const at = drawer.onScreen([x, y, z]);
-      for (const listener of noticers) listener({ news, ...at });
+      if (news.what === "card" || news.what === "gift") sound.notes(CARD_WON);
+      if (news.what === "gift") spin(game, dice);
+      if (news.what === "token") sound.notes(TOKEN_WON);
+      if (news.what === "won") {
+        loudest = Math.max(loudest, news.value);
+        pushed++;
+        combo.push(tag);
+      }
+      tell(news, [x, y, z]);
     }
+    const back = facts.rest + 0.02;
+    if (shelfWas > back && table.shelfZ <= back) pushEnds();
+    towerStep();
     if (table.fallen.length > 0 || game.lit !== before) changed();
-    const hz = VALUE_NOTE.get(best);
+    const hz = VALUE_NOTE.get(loudest);
     if (hz && rest <= 0) {
       const lamp = setup.lamps && game.lit > before ? [lampNote(game.lit / rules.each)] : [];
       sound.notes([{ hz, seconds: 0.16, loud: 0.16 }, ...lamp]);
       rest = 5;
     }
     meterStep();
+    wheelStep();
+    flapsStep();
     stillStep();
   };
 
@@ -314,7 +558,7 @@ export function startPlay(
   let [last, owed, frame, savedAt] = [0, 0, 0, 0];
   let discarded = false;
   const save = () => {
-    if (!discarded) writeSave(game, table.save());
+    if (!discarded) writeSave(way, { game, table: table.save(), setup });
   };
   let size: Parameters<Play["resize"]> | null = null;
   const sharpness = createSharpness(Math.min(devicePixelRatio || 1, SHARP));
@@ -324,14 +568,17 @@ export function startPlay(
     drawer.resize({ width, height, ...bars }, sharpness.dots);
   };
   /** `part`: how far it is from the step before to the last one. */
-  const draw = (part: number) =>
+  const draw = (part: number) => {
+    // The next chip slides in when the last one is gone.
+    const next = sinceDrop > 5 ? (game.rack[0] ?? null) : null;
     drawer.draw({
       ...motion.between(part),
       slotX: slotAt(1 - part),
-      // The next chip slides in when the last one is gone.
-      next: sinceDrop > 5 ? (game.rack[0] ?? null) : null,
+      next,
+      nextSize: next === null ? 0 : kit.chips?.of(next),
       lamps: lights.all,
     });
+  };
   const picture = (now: number) => {
     frame = requestAnimationFrame(picture);
     const took = now - last;
@@ -382,7 +629,8 @@ export function startPlay(
     },
     stop,
     refill() {
-      if (refill(game)) changed();
+      // In a quota game no chips is the end.
+      if (game.run === null && refill(game)) changed();
     },
     resize(...next) {
       size = next;
@@ -395,9 +643,14 @@ export function startPlay(
     },
     state: () => ({
       ...setup,
+      ...{ way, round: game.run?.round ?? 0, points: game.run?.points ?? 0 },
       ...{ chips: hud.chips, worth: hud.worth, jackpot: hud.jackpot, cards: game.cards },
       // `gifts` is a part of the setup, so the blue lamps that are on have another name.
       ...{ lit: game.lit, blue: game.gifts, stops: game.stops, still: still > 0 },
+      ...{ toTower: game.toTower, won: game.hand.join(" "), rising: table.rising },
+      // `hand`, `token` and `flaps` are parts of the setup as well.
+      ...{ tokens: game.tokens, owed: game.owed.join(" "), spins: game.spins.join(" ") },
+      ...{ closed: game.flaps },
       ...{ onTable: table.onTable, steps },
     }),
     discard() {

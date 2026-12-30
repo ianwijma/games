@@ -124,7 +124,13 @@ These are requirements, not suggestions.
   set `overscroll-behavior: none` so a drag does not reload the page.
 - **The screen stays on** while somebody is in a room, in the lobby and in the
   round. The shell does that for every game (`stay-awake.ts` in
-  `packages/react`), so a game does nothing for it.
+  `packages/react`), so a game does nothing for it. A game without a room puts
+  `<StayAwake />` (`apps/web`) on its page. An iPhone only says yes
+  right after a touch, and a finger counts when it comes up, not when it goes
+  down.
+- **The page of a game never zooms**, not with two fingers and not when somebody
+  taps a text box (`NoZoom.tsx` and `viewport.ts` in `apps/web`). The home page
+  does. Give a text box letters of 16 px or more all the same.
 - **The main action is a full-width button** at the bottom on phones.
 - **No hover-only information.** Anything shown on hover is also reachable by
   tap.
@@ -147,6 +153,8 @@ The vocabulary every game shares. Names match the classes in `table.css`.
 | `box` (overview only)                  | A game box seen from above                  | One game in the catalogue                                                      |
 | `chat` and `chat-fab`                  | A notepad, and a round cream piece          | The room's chat. Brass only on its unread count. The shell places it.          |
 | `toast` and `update-notice`            | A dark slip, brass edge, at the top         | "A new version is out": time left in a room, or **Reload** on a page in use.   |
+| `one-of` (`OneOf`)                     | Up to four words in a row, one on felt      | A choice of a few in a form. `switch` is for on and off.                       |
+| `fold`                                 | A line with an arrow, on paper              | What not everybody needs, on a `details`                                       |
 
 Before inventing a new component, check whether one of these is the right
 physical object.

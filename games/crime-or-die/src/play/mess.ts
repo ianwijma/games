@@ -39,7 +39,11 @@ export interface Bit {
   /** How high the ground is there. `z` counts from it. */
   h: number;
   place: number;
+  /** When it fell in the water. From then on it goes down. */
+  wet?: number;
 }
+/** Seconds until what fell in the water is gone. Wood stays afloat. */
+export const SCRAP_SINKS = 2.6;
 /** A lamp that falls: from where, which way, and since when. */
 export interface Pole {
   x: number;
@@ -108,6 +112,8 @@ export class Mess {
     for (const all of [this.fires, this.wet, this.bled]) all.clear();
   }
 
+  /** Whether there is water at a spot. Nobody said: then it is all land. */
+  isSea: (x: number, y: number) => boolean = () => false;
   /** How high the ground is where it happens now. */
   floor = 0;
   /**
@@ -394,7 +400,9 @@ export class Mess {
       const b = this.bits[k] as Bit;
       const flies = b.z > 0 || b.vz > 0;
       if (!flies) {
-        if (this.now - b.since > WRECK_LIFE) this.bits.splice(k, 1);
+        const old = this.now - b.since > WRECK_LIFE;
+        const gone = b.wet !== undefined && this.now - b.wet > SCRAP_SINKS;
+        if (old || gone) this.bits.splice(k, 1);
         continue;
       }
       b.vz -= 9.8 * dt;
@@ -412,6 +420,9 @@ export class Mess {
         this.bits.splice(k, 1);
       } else if (b.kind === "spark") {
         this.bits.splice(k, 1);
+      } else if (b.kind !== "plank" && Math.abs(b.h) < 1.5 && this.isSea(b.x, b.y)) {
+        // No bounce, and no fire any more.
+        [b.vx, b.vy, b.vz, b.wet] = [0, 0, 0, this.now];
       } else if (b.vz < -3) {
         // One bounce.
         [b.vx, b.vy, b.vz] = [b.vx * 0.45, b.vy * 0.45, -b.vz * 0.3];
