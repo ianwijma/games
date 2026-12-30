@@ -12,6 +12,12 @@ const TYPES = {
   ...{ ".wasm": "application/wasm", ".woff2": "font/woff2", ".opus": "audio/ogg" },
 };
 
+/**
+ * After the tap of a finger this browser lights up a button as if a mouse were on it, and puts it out again, both when it likes. So on
+ * the phone nothing ever lights up like that. The big screen has a real mouse, and all of these rules.
+ */
+export const neverHovers = (css) => css.replaceAll(/:hover\b/g, ":not(*)");
+
 /** `site`: the folder of the build. Gives the address, and how to stop. */
 export async function serve(site) {
   const root = normalize(site);
@@ -28,7 +34,9 @@ export async function serve(site) {
     answer.writeHead(200, { "content-type": type, "cache-control": "no-cache" });
     const isWorker = ask.headers["sec-fetch-dest"] === "worker";
     if (isWorker) answer.write(`${CLOCK}\n`);
-    answer.end(readFileSync(file));
+    const isPhone = /Mobile/.test(ask.headers["user-agent"] ?? "");
+    if (isPhone && type.startsWith("text/css")) answer.end(neverHovers(readFileSync(file, "utf8")));
+    else answer.end(readFileSync(file));
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address();

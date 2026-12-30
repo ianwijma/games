@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compareRules } from "./compare.mjs";
 import { judge, report, tell } from "./pictures.mjs";
+import { neverHovers } from "./serve.mjs";
 
 const same = (name) => ({ name, says: "same" });
 const differs = (name, count = 12) => {
@@ -59,6 +60,12 @@ describe("the CSS rules", () => {
   it("say nothing when a trip did not get to its end", () => {
     expect(compareRules(undefined, [first])).toBeUndefined();
   });
+});
+
+it("on a phone nothing hovers, and all other rules stay as they are", () => {
+  const css = ".a:hover,.b:focus{color:red}.hover{top:0}.c:not(:hover){left:0}";
+  const without = ".a:not(*),.b:focus{color:red}.hover{top:0}.c:not(:not(*)){left:0}";
+  expect(neverHovers(css)).toBe(without);
 });
 
 describe("the report", () => {
