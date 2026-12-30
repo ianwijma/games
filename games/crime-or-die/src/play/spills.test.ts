@@ -1,11 +1,11 @@
 /** A container ship that is lost: holes, oil, fire, the time to jump off, the explosion, and what floats after that. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import type { Rounder } from "../traffic/rounds";
 import { REMAINS } from "./oil";
 import { ROCKET } from "./shells";

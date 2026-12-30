@@ -1,6 +1,5 @@
 /** Officers who come down into a station after somebody (row 564): the stairs, the arrest, and back up when they find nobody. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
@@ -8,6 +7,7 @@ import { type City, defaults, heightAt, makeCity, type System } from "../map/ind
 import { Flow } from "../traffic/flow";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
+import { Rides } from "../traffic/rides";
 import { isHall } from "./company";
 import { HIDES, QUIET_BEAT, WAR } from "./law";
 import { Patrol } from "./patrol";

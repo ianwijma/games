@@ -4,7 +4,6 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { indexPatches, layPatch, thingPatch } from "../draw/meshes";
-import { Rides } from "../draw/rides";
 import {
   type City,
   defaults,
@@ -21,6 +20,7 @@ import {
   thingsOnLot,
 } from "../map/index";
 import { Flow } from "./flow";
+import { Rides } from "./rides";
 
 vi.setConfig({ testTimeout: 60_000 });
 

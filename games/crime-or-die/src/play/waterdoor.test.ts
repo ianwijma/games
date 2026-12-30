@@ -1,12 +1,12 @@
 /** The door of a safehouse at the water (row 135): where it is, going in out of a boat, and out again. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { asksSide, denDoor, densOf, isAtHatch } from "../shops/den";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { actionsOf } from "./actions";
 import { AFLOAT } from "./afloat";
 import { garageOnRight } from "./chops";

@@ -1,12 +1,12 @@
 /** Boats you can take: getting in, sailing, the shore, bridges, and getting out. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { FLOATS, isBoat, mooredBy, ON_ROUND, vehicleOf } from "../drive/vehicles";
 import { isWild } from "../map/farislands";
 import { type City, defaults, makeCity, mooringsOf, SPOT as SPOTS } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { BOATS, type BoatName } from "../traffic/rounds";
 import { AFLOAT, BELOW, hullsBy, levelOf, seaward } from "./afloat";
 import { boxOfKerb } from "./nearby";
