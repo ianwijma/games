@@ -1,0 +1,284 @@
+// The proof that a run only moved code. It reads both sides as trees and shares no code with the move but the plan itself.
+//
+// The plan is applied to what the old files mean, not to their text. Then for every file in `src/` and `cli/`, tests too:
+//   - every statement that is no import is there with the same text, with its comment, in the same order;
+//   - every name in it stands for the same thing: made in the same file (after the move) and called the same there;
+//   - every import and `export … from` takes the same things under the same names, straight from the file that the plan says,
+//     what was only a type is only a type, and what was a value is a value;
+//   - a file exports nothing that it did not export before: so nothing is handed on from its old place;
+//   - the comments above imports, what is below the last statement, and where the imports stand between the code are the same;
+//   - a new file has the comment of the plan at its top, its imports, its code and one line break, and nothing else;
+//   - no file hides a path to something that moved: `hidden.mjs` says how that could be.
+// Not compared: empty lines between imports and above the first statement below them, how imports are laid out and in which
+// order: the order of loading is in `order.mjs`.
+import ts from "typescript";
+import { isOurs } from "./files.mjs";
+import { hiddenIn } from "./hidden.mjs";
+import { edited, splitBy } from "./plan.mjs";
+import {
+  bringsOf,
+  codeOf,
+  eachName,
+  isInType,
+  isWay,
+  namesOf,
+  partsOf,
+  pathsIn,
+  wayTo,
+} from "./tree.mjs";
+
+/** The text of a statement, with every path in it as the file that it means. */
+function textOf(node, files, file, rename = (one) => one) {
+  let text = node.getFullText();
+  const paths = pathsIn(node).map((literal) => [literal, literal.text.match(/\.tsx?$/)?.[0] ?? ""]);
+  for (const [literal, ending] of paths.reverse()) {
+    const to = wayTo(files, file, literal.text.slice(0, literal.text.length - ending.length));
+    const at = literal.getStart() - node.getFullStart();
+    text = `${text.slice(0, at)}«${rename(to)}${ending}»${text.slice(literal.end - node.getFullStart())}`;
+  }
+  return text;
+}
+
+/** What one side holds. With a plan it is the old side, as it should be after the run. */
+function read(code, plan) {
+  const place = plan ? plan.placeOf : (file) => file;
+  const out = new Map();
+  const fileOf = (name) => {
+    if (!out.has(name))
+      out.set(name, { pieces: [], brings: new Map(), exports: new Set(), loads: [], isNew: true });
+    return out.get(name);
+  };
+  for (const [file, source] of code.sources) {
+    if (!isOurs(file)) continue;
+    const { ways, code: statements } = partsOf(source);
+    const home = plan?.files.get(file) ?? file;
+    const gives = plan?.moves.filter(({ from }) => from === file) ?? [];
+    const own = fileOf(home);
+    const last = source.statements.at(-1);
+    own.isNew = false;
+    own.whole = source.text;
+    // The comments above each import, and one inside of it: that is never written new, so it would be gone.
+    own.above = ways
+      .flatMap((way) => [
+        way.getFullText().slice(0, way.getStart() - way.getFullStart()),
+        /\/[/*]/.test(way.getText().replace(way.moduleSpecifier.getText(), ""))
+          ? way.getText()
+          : "",
+      ])
+      .map((text) => text.trim())
+      .filter(Boolean);
+    own.tail = last ? source.text.slice(last.end) : source.text;
+    // Where the imports stand between the statements that stay. `"use client"` only works above them.
+    own.rows = [];
+    let before = 0;
+    for (const node of source.statements) {
+      if (!isWay(node)) {
+        if (!gives.some((one) => splitBy(namesOf(node), one.names))) before++;
+        continue;
+      }
+      const row = `${ts.isImportDeclaration(node) ? "imports" : "exports"} below ${before} statements`;
+      if (own.rows.at(-1) !== row) own.rows.push(row);
+    }
+
+    for (const node of statements) {
+      const names = [];
+      eachName(node, (name) => {
+        const what = code.meaningOf(name);
+        if (!what) return;
+        const known = what.kind === "own" || what.kind === "brought";
+        const isWhole = what.real === "*";
+        names.push({
+          text: name.text,
+          means: known
+            ? `${isWhole ? place(what.file, "*") : place(what.file, what.real)} ${what.real}`
+            : what.kind === "global"
+              ? `global ${what.real}`
+              : "local",
+          known,
+          inType: isInType(name),
+          isType: what.made?.isType ?? false,
+          // How it comes in, when it does: an old import may already say that it is only a type.
+          wasType: what.kind === "brought" && what.type,
+          as: what.as ?? what.real,
+          way:
+            known &&
+            (what.kind === "own"
+              ? `${place(file, what.real)} ${what.real}`
+              : wayOf(plan, file, what)),
+        });
+      });
+      const declares = namesOf(node);
+      const goes = gives.find((one) => splitBy(declares, one.names));
+      const text = textOf(node, code.files, file, (to) => place(to, "*"));
+      const rank = goes ? source.statements.indexOf(node) : 0;
+      (goes ? fileOf(goes.to) : own).pieces.push({ declares, names, text, rank });
+    }
+
+    for (const node of ways) {
+      const brings = bringsOf(node);
+      const isImport = ts.isImportDeclaration(node);
+      if (brings.length === 0) {
+        const to = place(wayTo(code.files, file, node.moduleSpecifier.text), "*");
+        own.loads.push(
+          `${isImport ? "import" : `export${node.isTypeOnly ? " type" : ""} *`} ${to}`,
+        );
+      }
+      // `import { type A } from` still loads the other file, for nothing.
+      const isWhole = isImport ? node.importClause?.isTypeOnly : node.isTypeOnly;
+      if (
+        brings.length > 0 &&
+        !isWhole &&
+        brings.every((element) => code.broughtBy(element).type)
+      ) {
+        const [way] = wayOf(plan, file, code.broughtBy(brings[0])).split(" ");
+        own.loads.push(`${way} for types only`);
+      }
+      for (const element of brings) {
+        const what = code.broughtBy(element);
+        const way = wayOf(plan, file, what);
+        const line = { way, means: `${place(what.file, what.real)} ${what.real}`, type: what.type };
+        if (what.isGone) line.means = `nothing: ${what.via} has no ${what.name}`;
+        if (isImport) own.brings.set(what.as, line);
+        else own.exports.add(`${what.as} = ${line.means} by ${way}${what.type ? " (type)" : ""}`);
+      }
+    }
+  }
+
+  if (plan) {
+    for (const edit of plan.edits) {
+      const own = out.get(edit.file);
+      if (edit.in === "top") own.above[0] = edited(own.above[0], edit);
+      else {
+        const piece = own.pieces.find(({ declares }) => declares.includes(edit.in));
+        piece.text = edited(piece.text, edit);
+      }
+    }
+  }
+  return out;
+}
+
+/** The file that an import names and the name it asks there, after the run. */
+function wayOf(plan, file, what) {
+  if (!plan) return `${what.via} ${what.name}`;
+  if (plan.skips(file, what.via)) return `${plan.placeOf(what.file, what.real)} ${what.real}`;
+  return `${plan.placeOf(what.via, what.name)} ${what.name}`;
+}
+
+/** What a file that gave or got code should import: exactly what its code uses of other files. */
+function needsOf(file, pieces) {
+  const brings = new Map();
+  for (const { names } of pieces) {
+    for (const { known, as, way, means, inType, isType, wasType, text } of names) {
+      if (!known || means.startsWith(`${file} `)) continue;
+      const line = brings.get(as ?? text) ?? { way, means, type: true, always: isType || wasType };
+      if (!inType) line.type = false;
+      brings.set(as ?? text, line);
+    }
+  }
+  for (const line of brings.values()) line.type ||= line.always;
+  return brings;
+}
+
+const show = (text) => text?.trim().slice(0, 200) ?? "(nothing)";
+const say = ({ way, means, type }) =>
+  `${way}${way === means ? "" : `, which is ${means},`}${type ? " as a type" : " as a value"}`;
+
+/** Everything that is not as the plan says, and how many statements were compared. */
+export function compareCode(before, after, plan) {
+  const due = read(codeOf(before), plan);
+  const found = read(codeOf(after));
+  const wrong = [];
+  let count = 0;
+  for (const name of new Set([...before.keys(), ...after.keys()])) {
+    if (!isOurs(name) && before.get(name)?.text !== after.get(name)?.text)
+      wrong.push(`${name}: a package changed`);
+  }
+  for (const { from, to, about } of plan.moves) {
+    for (const file of [from, to]) {
+      const own = due.get(plan.files.get(file) ?? file);
+      if (own.isNew) own.pieces.sort((a, b) => a.rank - b.rank);
+      own.brings = needsOf(plan.files.get(file) ?? file, own.pieces);
+    }
+    // All that a new file has beside its code: this one comment, its imports right below it, and the end of its last line.
+    const own = due.get(to);
+    const hasImports = own.brings.size > 0;
+    own.top = `/** ${about} */\n`;
+    Object.assign(own, { above: hasImports ? [own.top.trim()] : [], tail: "\n" });
+    own.rows = hasImports ? ["imports below 0 statements"] : [];
+  }
+  for (const file of before.keys()) {
+    if (isOurs(file)) wrong.push(...hiddenIn(codeOf(before), file, plan));
+  }
+  for (const file of new Set([...due.keys(), ...found.keys()])) {
+    const [a, b] = [due.get(file), found.get(file)];
+    if (!a || !b) {
+      wrong.push(`${file}: ${a ? "is gone" : "is new"}`);
+      continue;
+    }
+    if (a.above.join("\n") !== b.above.join("\n") || !b.whole.startsWith(a.top ?? ""))
+      wrong.push(`${file}: another comment above the imports, or in one`);
+    if (a.tail !== b.tail) wrong.push(`${file}: another text at the end`);
+    if (a.rows.join() !== b.rows.join())
+      wrong.push(`${file}: should have ${a.rows.join() || "no imports"} but has ${b.rows.join()}`);
+    for (const [as, line] of a.brings) {
+      const now = b.brings.get(as);
+      if (!now) wrong.push(`${file}: no import of ${as} from ${say(line)}`);
+      else if (say(now) !== say(line))
+        wrong.push(`${file}: should take ${as} from ${say(line)} but takes ${say(now)}`);
+    }
+    for (const [as, line] of b.brings)
+      if (!a.brings.has(as)) wrong.push(`${file}: imports ${as} from ${say(line)}, and did not`);
+    for (const one of a.exports)
+      if (!b.exports.has(one)) wrong.push(`${file}: no longer exports ${one}`);
+    for (const one of b.exports)
+      if (!a.exports.has(one)) wrong.push(`${file}: exports ${one}, and did not`);
+    if (a.loads.join() !== b.loads.join())
+      wrong.push(
+        `${file}: should load ${a.loads.join() || "nothing blindly"} but loads ${b.loads.join() || "nothing"}`,
+      );
+
+    // The first statement below the imports has an empty line above it, also when another one was the first before. In a new
+    // file without imports the comment at the top stands on its first statement.
+    const plain = (own, text, i) =>
+      i === 0 && (own.brings.size > 0 || a.isNew) ? text.replace(/^\n*/, "\n\n") : text;
+    for (let i = 0; i < Math.max(a.pieces.length, b.pieces.length); i++) {
+      const [p, q] = [a.pieces[i], b.pieces[i]];
+      count++;
+      let is = p && plain(a, p.text, i);
+      let has = q && plain(b, q.text, i);
+      if (p && q && a.isNew && i === 0 && a.brings.size === 0)
+        [is, has] = [a.top.trim() + is, q.text];
+      if (!p || !q || is !== has) {
+        wrong.push(`${file}, statement ${i + 1}, should be:\n${show(is)}\nbut is:\n${show(has)}`);
+        break;
+      }
+      const name = p.declares.join(", ") || `statement ${i + 1}`;
+      const k = p.names.findIndex((one, at) => one.means !== q.names[at]?.means);
+      if (k >= 0 || p.names.length !== q.names.length) {
+        wrong.push(
+          `${file}, ${name}: ${p.names[k]?.text} should be ${p.names[k]?.means}, but is ${q.names[k]?.means}`,
+        );
+      }
+    }
+  }
+  return {
+    wrong,
+    count,
+    files: [before, after].map((all) => [...all.keys()].filter(isOurs).length),
+  };
+}
+
+/** Files that still name something that moved, such as `play/arms.ts` in a comment or a document: a list to go through by hand. */
+export function mentionsOf(texts, plan) {
+  const found = [];
+  for (const [from, to] of plan.files) {
+    const old = `${from.replace(/^src\//, "")}.ts`;
+    for (const { file, text } of texts) {
+      text.split("\n").forEach((line, i) => {
+        if (new RegExp(`(?<![\\w/])${old.replace(".", "\\.")}`).test(line))
+          found.push({ file, line: i + 1, old, now: `${to.replace(/^src\//, "")}.ts` });
+      });
+    }
+  }
+  return found;
+}
