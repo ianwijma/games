@@ -57,6 +57,8 @@ to run it yourself.
 - **The two sides play in opposite orders.** So a scene that changes because of one before it shows too. The log then says
   that it depends on other scenes, and not that the game changed.
 - The films of a base are kept for the next push. Without them the job plays the base again.
+- **Three minutes is the most it may take.** Measured with 34 scenes of 11 seconds, for the whole job: 2 minutes, and 2:40
+  when it has to play the base too. When something differs it plays once more, and takes over a minute longer.
 
 ### When you write a test there
 
