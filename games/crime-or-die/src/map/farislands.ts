@@ -60,16 +60,18 @@ const zoneOf = (parts: readonly FarPart[]): number =>
 
 /** What the coast looks like: a rich island has beaches, a rough one has rocks. */
 function coastFor(settings: Settings, parts: readonly FarPart[]): Settings {
+  const own = (more: Record<string, number>): Settings => {
+    // What somebody switched off for the whole map stays off here too.
+    const on = Object.entries(more).filter(([name]) => numberOf(settings, name) > 0);
+    return { ...settings, ...Object.fromEntries(on) };
+  };
   if (parts.includes("nature")) {
-    return { ...settings, "beach-coast": 34, "sea-wall-coast": 0, "marsh-coast": 20 };
+    return own({ "beach-coast": 34, "sea-wall-coast": 0, "marsh-coast": 20 });
   }
   if (parts.includes("mansions") || parts.includes("casino")) {
-    return { ...settings, "beach-coast": 30, "marsh-coast": 0, "coast-park-width": 60 };
+    return own({ "beach-coast": 30, "marsh-coast": 0, "coast-park-width": 60 });
   }
-  return {
-    ...settings,
-    ...{ "beach-coast": 6, "sea-wall-coast": 0, "rocky-coast": 40, "cliff-coast": 45 },
-  };
+  return own({ "beach-coast": 6, "sea-wall-coast": 0, "rocky-coast": 40, "cliff-coast": 45 });
 }
 
 type Spot = readonly [x: number, y: number];

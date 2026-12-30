@@ -191,14 +191,20 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"BWJPJN"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"3NBV2B"`);
+    // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
+    expect(makeCity(withSettings({ "nature-island": false })).code).toBe("BWJPJN");
   });
 
   test("a link of before the railway still gives the map of then", () => {
     const of = (query: string) => fromQuery(query).settings;
     expect(of("?generator=12")).toMatchObject({ railway: false, "grand-casino": false });
     expect(makeCity(of("?generator=12")).code).toBe("XFTNHD");
-    expect(fromQuery("?generator=12&railway=yes").unknown).toEqual(["grand-casino"]);
+    expect(of("?generator=12")).toMatchObject({ "nature-island": false });
+    expect(fromQuery("?generator=12&railway=yes").unknown).toEqual([
+      "grand-casino",
+      "nature-island",
+    ]);
     expect(of("?generator=13")).toMatchObject({ railway: true, "grand-casino": false });
     expect(of("")).toMatchObject({ railway: true, "grand-casino": true });
     expect(fromQuery("").unknown).toEqual([]);
@@ -479,6 +485,8 @@ describe("the city", () => {
   const overEdge = (city: City): number => {
     let over = 0;
     for (const island of city.islands) {
+      // One without a bridge has no coast road: its land runs right up to the edge.
+      if (island.far) continue;
       const slab = { x: [] as number[], y: [] as number[], tag: [] as number[] };
       for (let i = 0; i < island.city.length; i += 2) {
         slab.x.push(island.city[i] as number);
@@ -633,7 +641,8 @@ describe("the coast", () => {
     const city = makeCity(
       withSettings({ "harbour-side": "south", "beach-side": "east", "islet-count": 0 }),
     );
-    for (const i of city.islands) {
+    // Those without a bridge have no harbour: a ferry comes in on the side of the city.
+    for (const i of city.islands.filter((o) => !o.far)) {
       const middle = (kind: number, axis: number) => {
         const own = [...i.shoreKind.keys()].filter((k) => i.shoreKind[k] === kind);
         const sum = own.reduce((s, k) => s + (i.shore[k * 2 + axis] as number), 0);
@@ -1323,6 +1332,8 @@ describe("roads and transit", () => {
   test("the main roads of an island all hang together, also over the water", () => {
     for (const seed of seeds) {
       for (const island of makeCity(withSettings({ seed })).islands) {
+        // The nature island has none.
+        if (island.walks) continue;
         const ways = new Ways(island.roads);
         const { far } = ways.from(0, () => 1);
         expect(far.length).toBeGreaterThan(20);
