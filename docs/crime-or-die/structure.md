@@ -1,0 +1,112 @@
+# Crime or Die: the shape of the code
+
+Where the code goes to, and which part of that is there already. How it is today, with the words and the traps, is in
+[AGENTS.md](../../games/crime-or-die/AGENTS.md) of the game. Why we do this, and what was decided, is in
+[refactor/decisions.md](refactor/decisions.md).
+
+**State: stage 1 of 8, 2026-12-31. None of the new shape exists yet.** Names of files that are not there are a plan, and
+the stage that makes them can still change one. This page is updated at the end of every stage.
+
+## Why
+
+- Two people who build two features meet in the same few files, such as `play/town.ts` and `room/wire.ts`.
+- A new casino game touches 10 to 17 shared files.
+- So: what belongs to one feature goes into one folder, and the big files only keep lists.
+
+The game itself stays the same: no rule, no byte on the network and no pixel is meant to change.
+
+## What stays
+
+| Folder or idea                                         | Today | Later                                               |
+| ------------------------------------------------------ | ----- | --------------------------------------------------- |
+| `play`, `room`, `draw`, `map` and most other folders   | Yes   | Stay. They keep what all features share             |
+| `map` as a layer of its own                            | Yes   | Stays. No feature takes anything out of it          |
+| The host runs the town, a page follows it              | Yes   | Stays. A page as a real view is a later plan        |
+| Methods of `Town` that a page replaces                 | Yes   | Stay as thin methods. The code behind them moves    |
+| `designer` with the game's screen and the map maker    | Yes   | The map maker moves to a folder `maker/` (stage 7)  |
+
+## A feature folder (does not exist yet)
+
+One folder for one feature, under `games/crime-or-die/src/features/`. Boat races go first, as the pilot.
+
+```text
+features/races/
+  types.ts     the contract: what the others may know of it. Written first
+  rules.ts     what happens. Pure: no screen, no chance, no clock
+  wire.ts      its bytes on the network
+  host.ts      what the host does with a report, and what it tells a page
+  page.ts      what a page does with that, and what it sends instead of doing
+  draw.ts      what it adds to the picture
+  sound.ts     what you hear of it
+  hud.tsx      its part of the screen
+  hud.css
+  scene.ts     5 to 15 seconds of play that must stay the same
+```
+
+- The name of the file says the layer. A feature only has the files it needs.
+- A feature **never imports another feature**. What two of them share goes to `play`, `room` or `draw`.
+- Tests stand beside the files.
+
+## The lists (do not exist yet)
+
+A feature adds one line to each list it needs, and changes nothing else outside of its folder.
+
+| List              | What is in it                                                                   | Made in  |
+| ----------------- | ------------------------------------------------------------------------------- | -------- |
+| `play/systems.ts` | Two lists: what does a step of the town, and who steers a car. Also page steps  | Stage 3  |
+| `room/parts.ts`   | What each feature writes to the network and reads from it                       | Stage 3  |
+| `draw/drawers.ts` | What is drawn, in today's order                                                 | Stage 3  |
+| The HUD list      | The parts of the screen while you play. Its file has no name yet                | Stage 3  |
+| The sound list    | What makes a sound. Its file has no name yet                                    | Stage 3  |
+
+- They are **written by hand, in the order of today**. The order is part of how the game works.
+- Nothing adds itself when its file loads.
+- A list that travels as a number only grows at the end.
+- They begin empty. Until a feature has moved, it goes the old way.
+
+## Families: many things of one kind
+
+Some things are not a feature but one more of a kind. They get a list of their own (stage 5), so two people can add two of
+them side by side.
+
+| Family                       | Today                                      | Later                                                  |
+| ---------------------------- | ------------------------------------------ | ------------------------------------------------------ |
+| Casino games                 | Named by hand in many files                | Its own folder, and one line in three lists            |
+| Kinds of shop                | Most in one file, `shops/kinds.ts`         | A file per group, and one list in today's order        |
+| Jobs for the group           | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx` | One file and one line                                  |
+| Police units and their cars  | `play/police.ts`, `patrol.ts`, `law.ts`    | One file and one line                                  |
+| Actions and places           | `play/actions.ts`, `play/places.ts`        | One ordered list of each                               |
+| Phone apps and map marks     | `room/apps.tsx`, `designer/play.tsx`       | One file and one line                                  |
+| Weapons                      | `play/arms.ts` and the files that name one | One definition that rules, shops, drawing and HUD read |
+| Vehicles                     | One entry, and a drawing by the same name  | The same                                               |
+| Pins of the map              | A code for a whole city                    | One pin per island next to it                          |
+
+## What becomes of the hub files
+
+| Today                                         | Later                                                                        | Stage |
+| --------------------------------------------- | ---------------------------------------------------------------------------- | ----- |
+| `play/town.ts`                                | Sections in `play/town/`. A thin method with the same name stays behind      | 4     |
+| `play/world.ts`, `play/indoors.ts`            | Parts in `play/world/` and `play/indoors/`                                   | 4     |
+| `room/wire.ts`                                | Parts in `room/wire/`. The old file still exports them. The same bytes       | 4     |
+| `room/city.ts`                                | One big switch becomes a table, in `room/hear/`                              | 4     |
+| `room/mirror.ts`                              | Pieces in `room/mirror/`                                                     | 4     |
+| `room/page.ts`, `room/game.ts`                | Each feature wires itself in through a list. Clock and controls stay         | 4     |
+| `designer/play.tsx`, `designer/top.tsx`       | Files per part of the screen, in the HUD list                                | 4     |
+| `draw/play.ts`, `draw/view.ts`                | A list of drawers, and one ordered list for the passes of a frame            | 4     |
+| `designer/designer.css`                       | Ten slices that one index file loads in today's order                        | 4     |
+
+## The stages
+
+| Stage | What                                                                                             | State |
+| ----- | ------------------------------------------------------------------------------------------------ | ----- |
+| 1     | The safety net: scenes that compare the game before and after, pins, a guard on imports, fast CI | Busy  |
+| 2     | Untangle: imports the wrong way and import circles go                                            |       |
+| 3     | The contracts: the lists above, still empty. Then boat races through all of them                 |       |
+| 4     | Cut the hub files. One owner for each, and no fixes merge meanwhile                              |       |
+| 5     | The families                                                                                     |       |
+| 6     | The other 33 features into their folders, one pull request each                                  |       |
+| 7     | Big files that few changes touch, and the map maker into its own folder                          |       |
+| 8     | The last measure, and the owner plays it                                                         |       |
+
+Not every stage waits for the one before it: 5 and 7 can start when the codemods of stage 2 are in. What comes later, each
+with its own go: standards for the code, a map version that follows the release, and a page that is only a view.

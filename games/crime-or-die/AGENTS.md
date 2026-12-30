@@ -1,0 +1,155 @@
+# Working in Crime or Die
+
+Read this before you change or move code here. The rules of the whole repo are in [the root file](../../AGENTS.md).
+What the game is, with a page for every part: [docs/crime-or-die](../../docs/crime-or-die/README.md). How the network
+part works: [into-the-game.md](../../docs/crime-or-die/into-the-game.md).
+
+This page says how the code **is today**. The shape we go to is in
+[structure.md](../../docs/crime-or-die/structure.md). While the refactor runs, no features are built, and a move changes
+no rule, no byte on the network and no pixel: [its decisions](../../docs/crime-or-die/refactor/decisions.md).
+
+## The folders
+
+Paths on this page start at `src/`. Nearly every file begins with a comment that says what it is for: read that first.
+
+| Folder      | What lives there                                                                        |
+| ----------- | --------------------------------------------------------------------------------------- |
+| `map/`      | The map maker: settings in, city out. Also what follows from a finished city            |
+| `drive/`    | How a car and a boat drive, and the list of all vehicles                                |
+| `sky/`      | Daylight, weather and wind                                                              |
+| `level/`    | A finished city as a file, and back                                                     |
+| `score/`    | How good a map is to play on. Only for the map maker's page and the command line        |
+| `traffic/`  | What moves by itself: cars, people, ferries, planes, cranes, animals, the ambulance     |
+| `shops/`    | Every kind of shop, how a room is furnished, who is in it. Also banks, hospitals, dens  |
+| `casino/`   | The rules of every casino and arcade game                                               |
+| `play/`     | The rules of the game: the town, the player, weapons, police, jobs, boats               |
+| `draw/`     | Draws the city and everything in it on a canvas (WebGL 2)                               |
+| `sound/`    | What you hear, and the radio                                                            |
+| `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page  |
+| `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby   |
+| `tools/`    | Cheats. Only loaded in a test build                                                     |
+| `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`         |
+
+## Where a new thing goes
+
+| You add                 | It starts in                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                    |
+| A vehicle               | `drive/vehicles.ts`, and its looks in `draw/vehicles.ts` under the same name                |
+| A weapon                | `play/arms.ts`. Then search for `minigun`: those files name each weapon                     |
+| A kind of shop          | A list in `shops/` that `shops/kinds.ts` puts together. Its things: `draw/shopthings.ts`    |
+| A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`         |
+| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`    |
+| Something a player does | `play/actions.ts` for the button. A `Report` in `room/wire.ts`, read by `hear` in `city.ts` |
+| Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                           |
+| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                         |
+| A sound                 | `sound/ears.ts` when it happens once, `sound/hums.ts` when it goes on                       |
+
+## Which folder may import which
+
+A folder imports from the rows above it, never from a row below.
+
+| Row | Folders               | Notes                                                                |
+| --- | --------------------- | -------------------------------------------------------------------- |
+| 1   | `map`, `drive`        | `map` imports nothing. `drive` takes one type from it                |
+| 2   | `sky` `level` `score` | Only from `map`                                                      |
+| 3   | `traffic`, `shops`    | Today they import each other. `traffic` may keep using `shops`       |
+| 4   | `casino`, then `play` | The rules. Nothing from the rows below                               |
+| 5   | `draw`, `sound`       | They look at the rules. The rules do not know them                   |
+| 6   | `designer`            |                                                                      |
+| 7   | `room`                | On top. Its screens use those of `designer`                          |
+
+`tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
+
+These imports go the wrong way today. Do not add to them, and do not copy them:
+
+| Wrong way                                                                        | Goes away in            |
+| -------------------------------------------------------------------------------- | ----------------------- |
+| `room/city.ts` (the host) takes `diceOf`, `parkedIn` and `Rides` from `draw`     | Stage 2                 |
+| `shops` takes from `play`: `chains`, `entrances`, `inside`, `kinds`, `uses`      | Stage 2                 |
+| `shops` takes people, tempers and fences from `traffic`: eight files             | Stage 2                 |
+| `room/config.ts` and `room/cities.ts` take `shelf` and `surprise` from `designer` | Stage 2                 |
+| `sound/ears.ts` takes the type `DayNow` from `designer/top.tsx`                  | Stage 2                 |
+| `casino/prizes.ts` takes the type `Find` from `play/supplies.ts`                 | Not in the plan by name |
+| `designer/worker.ts` takes `keepCity` from `room/levels.ts`                      | Not in the plan by name |
+
+Files that import each other in a circle: ten in `map`, three in `traffic`, two pairs in `shops`, and 31 in `play` round
+`town.ts`. Stage 2 is about those too. Add no new ones.
+
+A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
+this section is only the short version.
+
+## The hub files
+
+Nearly every change meets these. While they are cut, each has **one owner**: you write new files, and the owner makes the
+edit in the hub.
+
+- Rules: `play/town.ts`, `play/world.ts`, `play/indoors.ts`
+- Network: `room/city.ts`, `room/mirror.ts`, `room/wire.ts`, `room/page.ts`, `room/game.ts`
+- Screen: `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`, `draw/play.ts`, `draw/view.ts`
+
+## Tests
+
+A test stands beside its file. From `games/crime-or-die`, one file, with two workers:
+
+```sh
+npx vitest run src/play/races.test.ts --maxWorkers=2
+```
+
+Never run the whole suite on your own machine: push, and CI does it. Read [testing.md](../../docs/testing.md) first when
+you write one: files share a process, and a city takes over a second to make.
+
+| Helper               | Use it for                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
+| `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN` is a simple city              |
+| `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
+| `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
+| `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
+
+## Words
+
+| Word              | What it means here                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| city              | The finished map: islands, streets, buildings. Nothing that you do changes it                   |
+| town              | What is alive in a city: loose cars, fire, police, jobs. The class `Town`                        |
+| world             | **One player** in a town: how they walk and drive. The class `World`, on top of `Indoors`        |
+| host              | The owner's device. It runs the town for everybody, in a worker: `LiveCity` in `room/city.ts`    |
+| page              | One player's screen, also on the host's own device: `RoomPage` in `room/page.ts`                 |
+| mirror            | The town as a page shows it. `Mirror` extends `Town`, follows the host and sends reports         |
+| guest             | Somebody who plays, as the town sees them. `Visitor` is one on the host                          |
+| hero              | The body of a player: where they are, how fast, in which car                                     |
+| wire              | What goes between page and host, and the check of all that comes in: `room/wire.ts`              |
+| report, near      | Up: what a player did. Down: what is close to one player                                         |
+| ref               | The name of one thing on every device: `c:12` is a loose car, `b:7` something in the traffic     |
+| head              | The small state that every device and the relay know: `Head` in `room/game.ts`                   |
+| body, loose       | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
+| walker, person    | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/inside.ts`)         |
+| unit              | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
+| kind              | One entry of a list of data: a kind of shop, of person, of thing                                 |
+| spot              | A place, `x` and `y`. In capitals, `SPOT`: a single thing on the map, such as a crane or a bench |
+| stands, nearby    | All that stands in the city and what of it is gone, and what stands round one player             |
+| den, chop         | A safehouse. A chop shop, that buys stolen cars                                                  |
+| heat              | How much the police want somebody, from 1 to 6                                                   |
+| dice              | A number from a seed, the same on every device. Not chance                                       |
+
+In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisions.md) or
+[decisions-2.md](../../docs/crime-or-die/decisions-2.md), and "feedback 215" or "P102" a point in
+[feedback.md](../../docs/crime-or-die/feedback.md).
+
+## Traps
+
+- **Lists that travel as numbers only grow at the end.** `ARMS`, `FINDS`, `ENDS`, `JOB_IDS`, `PRIZES`, `FLEET`, `CREW`,
+  `DESIGNS`, `THEMES`, `SYSTEMS` and more. The number is on the network, in a save or in a city. Never sort one.
+- **The order of `SHOP_KINDS` and `SPOT` counts too.** Another order gives other shops, or another code for every city.
+- **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4. Chance comes from `hash`, `unit` and
+  `Rng` in `map/num.ts`.
+- **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
+- **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
+  report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do.
+- **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
+- **Nothing adds itself to a list when its file loads.** One old case is left: `play/chops.ts` sets a function in
+  `shops/den.ts`. Stage 2 takes it out.
+- **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
+  on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
+- **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page.
