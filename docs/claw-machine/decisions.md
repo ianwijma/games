@@ -22,3 +22,8 @@ GAME = about this game. CORE = about code that other games may share.
 | 12  | GAME | You come back to collect all toys: a shelf with every toy that you ever won, also rare ones. New machines with other toys can come later.                                   | 2026-12-29 |
 | 13  | GAME | First the standalone game, for the owner to play. Small open points get a sensible choice, written down as "built like this for now". After that Crime or Die.              | 2026-12-29 |
 | 14  | GAME | When more toys fall in the hole at once, each of them gets a card. From playing the standalone game, which the owner loves.                                                 | 2026-12-29 |
+| 15  | GAME | How many toys are in the box is a setting. With settings the standalone game begins in a lobby, as the coin pusher does.                                                    | 2026-12-30 |
+| 16  | GAME | More to set: new toys fall in or you play it empty, how strong the claw is, how fast it goes, and a time limit to aim. Not which animals, and not the size of the toys.     | 2026-12-30 |
+| 17  | GAME | Difficulty at the top: Easy, Medium, Hard and Custom. All settings are folded in below it, and a level sets them. Change one and it is Custom, which folds out by itself.   | 2026-12-30 |
+| 18  | GAME | How strong the claw is can be set, and then it is as strong at every play: it still never cheats. Replaces "as hard as it can" in 11.                                       | 2026-12-30 |
+| 19  | GAME | A second way to play next to endless: a fixed number of plays, how many toys you win, and your best score.                                                                  | 2026-12-30 |

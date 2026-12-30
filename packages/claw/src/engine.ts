@@ -61,6 +61,15 @@ export interface BoxOptions {
   toys: readonly Toy[];
   /** The pile lies there already. Default: the toys fall in while you watch. */
   full?: boolean;
+  claw?: ClawSetup;
+}
+
+/** The claw of a box, from the first play to the last. Not in a save: say it again when you load one. */
+export interface ClawSetup {
+  /** How hard it grabs. Default 1: half of the plays win. With 0.4 it is a third, with 1.8 six in ten. */
+  grab?: number;
+  /** How fast it goes with the stick and to the hole. Default 1, that is 24 cm/s. */
+  pace?: number;
 }
 
 /** What the claw does now. `steer`: it waits for the player. */
@@ -120,6 +129,11 @@ export interface Box {
   drop(): boolean;
   /** More toys from above. */
   pour(toys: readonly Toy[]): void;
+  /**
+   * Between two plays: when fewer than `least` toys lie within reach, those that do not are blown to the
+   * middle. For a box that has to get empty: a ball rolls into a corner, and no claw gets it there.
+   */
+  nudge(least: number): void;
   readonly phase: Phase;
   /** Steps since this phase began. */
   readonly since: number;
@@ -154,7 +168,7 @@ export interface Engine {
    */
   load(
     bytes: Uint8Array,
-    options: Pick<BoxOptions, "seed" | "shapes"> & { only?: (toy: Toy) => boolean },
+    options: Pick<BoxOptions, "seed" | "shapes" | "claw"> & { only?: (toy: Toy) => boolean },
   ): Box | null;
 }
 
@@ -180,6 +194,8 @@ interface Exports {
   save(): number;
   saved(): number;
   pour(toys: number): void;
+  claw(grab: number, pace: number): void;
+  nudge(least: number): void;
   step(): void;
   stick(x: number, z: number): void;
   drop_claw(): number;
@@ -254,19 +270,23 @@ function engine(module: WebAssembly.Module): Engine {
     }
     return w;
   };
+  const ready = (w: Exports, { grab = 1, pace = 1 }: ClawSetup = {}) => {
+    w.claw(grab, pace);
+    return box(w);
+  };
   return {
-    open({ seed, shapes, toys, full = false }) {
+    open({ seed, shapes, toys, full = false, claw }) {
       const w = start(shapes);
       write(w, toys);
       w.open(seed >>> 0, toys.length, full ? 1 : 0);
-      return box(w);
+      return ready(w, claw);
     },
-    load(saved, { seed, shapes, only }) {
+    load(saved, { seed, shapes, only, claw }) {
       const bytes = only ? without(saved, only) : saved;
       const w = start(shapes);
       const at = w.input(bytes.length);
       new Uint8Array(w.memory.buffer, at, bytes.length).set(bytes);
-      return w.load(seed >>> 0, bytes.length) === 1 ? box(w) : null;
+      return w.load(seed >>> 0, bytes.length) === 1 ? ready(w, claw) : null;
     },
   };
 }
@@ -343,6 +363,7 @@ function box(w: Exports): Box {
       write(w, toys);
       w.pour(toys.length);
     },
+    nudge: (least) => w.nudge(least),
     get phase() {
       return PHASES[w.phase()] ?? "steer";
     },
