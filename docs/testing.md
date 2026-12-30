@@ -48,7 +48,8 @@ five machines until December 2026, and about 15 since what is below.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.
-- **One city for a file**, made at the top. Making one takes about a second and a half.
+- **Take a city from `cityOf` in `src/testcities.ts`**, never from `makeCity`: test files share it. Never write in it. A
+  test that writes in a city, builds one twice to compare, or looks at work that is done bit by bit makes its own.
 
 ### When something in a town follows from the city alone
 
