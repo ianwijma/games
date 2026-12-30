@@ -236,8 +236,9 @@ describe("the city", () => {
         total += a;
       }
       ZONES.forEach((zone, z) => {
-        // Only the main island has an airport.
-        if (zone === "airport" && island.index > 0) expect(land[z]).toBe(0);
+        // Only the main island has an airport, and only an island without a bridge is ultra rich.
+        const isElsewhere = zone === "ultra-rich" || (zone === "airport" && island.index > 0);
+        if (isElsewhere) expect(land[z]).toBe(0);
         else expect(land[z], `${zone} on ${island.name}`).toBeGreaterThan(0);
       });
       const industry = (land[ZONES.indexOf("industry")] / total) * 100;
