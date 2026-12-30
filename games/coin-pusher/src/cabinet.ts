@@ -18,9 +18,13 @@ const GAP = 2.6;
 /** The lamps that give chips are as blue as a chip of one. */
 const [BLUE_ON, BLUE_OFF]: [Colour, Colour] = ["#5ab4ff", "#1c4a75"];
 
+/** The lamps at each side that count down how long the flaps stay closed. */
+export const FLAP_LAMPS = 5;
+
 /**
  * The numbers of the lamps: those of the half moon, one for every lane, one for every dispenser, the one
- * behind the picture of a card, and one for every card that a tower needs.
+ * behind the picture of a card, one for every card that a tower needs, and those of the flaps: both sides
+ * have the same.
  */
 export const LAMP = {
   meter: 0,
@@ -28,6 +32,7 @@ export const LAMP = {
   dispenser: { left: METER + 16, right: METER + 17 },
   card: METER + 18,
   tower: METER + 19,
+  flaps: METER + 19 + TOWER.cards,
 };
 
 /** The half moon: how far its lamps are from its middle, how wide its brass is, and the wood around it. */
@@ -72,7 +77,37 @@ export function cabinet(f: Facts, setup: Setup): Part[] {
     ...f.dispensers.flatMap((at) => dispenser(f, at)),
     ...(setup.lamps ? halfMoon(f, setup) : []),
     ...(setup.towers ? towerCards(f) : []),
+    ...(f.flaps ? flaps(f, f.flaps) : []),
   ];
+}
+
+/** The boards that close the gaps: they wait in the side walls. Beside each gap lamps say for how long. */
+function flaps(f: Facts, { low, high, long }: NonNullable<Facts["flaps"]>): Part[] {
+  return [-1, 1].flatMap((s) => {
+    const over = (from: number, to: number): [number, number] =>
+      s < 0 ? [-f.halfWidth - to, -f.halfWidth - from] : [f.halfWidth + from, f.halfWidth + to];
+    const [a, b] = over(0.03, 1.1);
+    const [c, d] = over(GAP + 0.1, RIM - 0.1);
+    const apart = (long - 1.6) / FLAP_LAMPS;
+    return [
+      {
+        from: [a, low, f.wallEnd - long],
+        to: [b, high, f.wallEnd - 0.05],
+        round: 0.2,
+        material: BRASS,
+        moves: "flaps",
+      },
+      ...Array.from({ length: FLAP_LAMPS }, (_, i): Part => {
+        const z = f.front - 0.8 - (i + 0.5) * apart;
+        return {
+          from: [c, 1.1, z - 0.4],
+          to: [d, 1.75, z + 0.4],
+          round: 0.3,
+          material: { kind: "lamp", colour: ON, dark: OFF, lamp: LAMP.flaps + i },
+        };
+      }),
+    ] satisfies Part[];
+  });
 }
 
 /** The word on the board in front, and the cards beside it: how wide, how deep, and the air between them. */

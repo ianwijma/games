@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { type Facts, LAMPS, loadEngine } from "@games/chip-pusher";
 import { beforeAll, describe, expect, it } from "vitest";
-import { cabinet, LAMP, outline } from "./cabinet";
+import { cabinet, FLAP_LAMPS, LAMP, outline } from "./cabinet";
 import { GIFTS, METER, type Rules, TOWER, VALUES } from "./game";
 import { createLights, FULL, RUN } from "./lights";
 import {
@@ -42,7 +42,7 @@ describe("the parts of the machine", () => {
     expect(lampsOf(off)).toEqual([]);
     // A present is always known: a table that has one has to load.
     const { prizes, ...kit } = kitOf(off);
-    expect(kit).toEqual({ tray: true, pins: 0, dispensers: [], lift: false });
+    expect(kit).toEqual({ tray: true, pins: 0, dispensers: [], lift: false, flaps: false });
     expect(prizes).toHaveLength(1);
   });
 
@@ -58,10 +58,11 @@ describe("the parts of the machine", () => {
 
   it("have a lamp for everything, each with a number of its own", () => {
     const lamps = lampsOf(SETUP);
-    // The half moon, the lanes, the dispensers, the card, and the cards for a tower.
+    // The half moon, the lanes, the dispensers, the card, the cards for a tower, and both sides of the flaps.
     const lanes = lanesOf(factsOf(SETUP)).length;
-    expect(lamps).toHaveLength(METER + lanes + 2 + 1 + TOWER.cards);
-    expect(new Set(lamps).size).toBe(lamps.length);
+    expect(lamps).toHaveLength(METER + lanes + 2 + 1 + TOWER.cards + 2 * FLAP_LAMPS);
+    // Those at both sides are the same.
+    expect(new Set(lamps).size).toBe(lamps.length - FLAP_LAMPS);
     expect(Math.max(...lamps)).toBeLessThan(LAMPS);
   });
 
@@ -101,6 +102,7 @@ describe("the parts of the machine", () => {
       expect(lamps.includes(LAMP.lane)).toBe(isOn(setup, "lane"));
       expect(lamps.includes(LAMP.dispenser.left)).toBe(setup.dispensers);
       expect(lamps.includes(LAMP.tower)).toBe(setup.towers);
+      expect(lamps.includes(LAMP.flaps)).toBe(setup.flaps);
       // One question for all boxes: a hundred for each of the mixes is slow.
       const good = parts.every(({ from, to }) => to.every((v, k) => v > (from[k] as number)));
       expect(good).toBe(true);
@@ -187,6 +189,18 @@ describe("the lights", () => {
   it("show how many cards count for a tower", () => {
     const { all } = shown(60, { lit: 0, full: null, lane: null, cards: 2 });
     expect(all.slice(LAMP.tower, LAMP.tower + TOWER.cards).map(Math.round)).toEqual([1, 1, 0]);
+  });
+
+  it("count down how long the side flaps stay closed", () => {
+    const flaps = (left: number) =>
+      shown(60, { lit: 0, full: null, lane: null, flaps: left })
+        .all.slice(LAMP.flaps, LAMP.flaps + FLAP_LAMPS)
+        .map(Math.round);
+    expect([flaps(1), flaps(0.6), flaps(0)]).toEqual([
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 0, 0],
+      [0, 0, 0, 0, 0],
+    ]);
   });
 
   it("show how far the next card is", () => {

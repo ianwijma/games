@@ -10,7 +10,7 @@ const dice = (seed: number): Dice => {
   };
 };
 const start = () => {
-  const { game } = newGame(dice(1), { start: 1 });
+  const { game } = newGame(dice(1), { start: 1, token: false, wheel: false });
   game.run = newRun();
   return game;
 };
