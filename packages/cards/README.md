@@ -2,6 +2,7 @@
 
 A table with playing cards and chips: the rules of blackjack and fast poker, how everything moves, how
 it looks in 3D and how it sounds. Both games use it, and so do their tables in the casinos of Crime or Die.
+Baccarat is the third game on it, with a card that you bend open.
 
 It knows **no wallet and no clock**, and it decides nothing about looks: a game passes those in. The
 table of the site is in `draw/site.ts`, for who wants that one.
@@ -13,11 +14,14 @@ table of the site is in `draw/site.ts`, for who wants that one.
 | `blackjack/play.ts` | All of it together on one page                                                | No   |
 | `poker/`            | The same for fast poker, with what a hand is worth and computer players       | Yes  |
 | `poker/play.ts`     | All of it together on one page, and `often.ts`: how often you win, meanwhile  | No   |
+| `baccarat/`         | Counting, chances, prices, the bend, and what lies on the table when          | Yes  |
+| `baccarat/held.ts`  | One big card in a hand: a finger bends it, and at the end it falls open       | No   |
 | `motion/`           | How a card and a chip move: every move is a function of time                  | Yes  |
 | `draw/`             | Cards that bend, chips and brass cups, on `@games/stage`. Plain faces, a site | No   |
 | `sound.ts`          | Nine sounds as samples, and little tunes. No sound files                      | Yes  |
 
-Fast poker has names of its own for the same things, so it is a door of its own: `@games/cards/poker`.
+Fast poker and baccarat have names of their own for the same things, so they are doors of their own:
+`@games/cards/poker` and `@games/cards/baccarat`.
 
 ## The rules of poker
 
@@ -124,6 +128,29 @@ const stop = countOdds(question, mySeat, random, (often) => show(often[mySeat]))
 - **`values`** are what the chips of this table are worth, and `lift: false` turns your cards over by themselves.
 - The table of the site is `games/fast-poker/src/look.ts`, and that of a casino in Crime or Die
   `games/crime-or-die/src/designer/poker/look.ts`.
+
+## Baccarat: a card that bends open
+
+```ts
+const held = createHeld(canvas, { back, calm, onEdge, onWants }); // over the table, on nothing
+held.take({ id, may: ANY, suit: 0, card: null, yours: true, opens: true }, from);
+held.press(x, y); // a finger. `tap()` does the same without one
+// onEdge(LONGSIDE): somebody looks at that edge. Ask the host, and say what it told:
+held.know({ may: afterEdges(kindOf(card), LONGSIDE), suit });
+// onWants(): it is bent so far that it wants to fall open
+held.know({ may: [kindOf(card)], card }); // and it does
+
+const show = createTableShow();
+show.next(scene, now); // what lies where now, and every card and chip goes there
+```
+
+- **A page is told what a card can be, never which one it is,** until it opens. `farthest` stops the bend before
+  anything shows that is not known yet.
+- **The game says what there is to see** (`Scene`), and `createTableShow` moves it. It knows no rules, so all three ways
+  to play use it.
+- **Cards on each other need `HIGHER`,** or the picture flickers between the two.
+
+What an edge tells, and all the numbers: [docs/baccarat/README.md](../../docs/baccarat/README.md).
 
 ## Good to know
 
