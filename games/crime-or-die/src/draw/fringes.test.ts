@@ -9,6 +9,7 @@ import { NO_ZONE, POINT } from "./ground";
 
 const city = makeCity(defaults());
 const wild = city.islands.find((i) => i.far?.parts.includes("nature")) as Island;
+const rich = city.islands.find((i) => i.far?.parts.includes("mansions")) as Island;
 const home = city.islands[0] as Island;
 
 interface Spot {
@@ -90,6 +91,14 @@ describe("two kinds of ground that meet", () => {
     expect(more.length).toBeGreaterThan(all.length + 500);
     // Right at its own edge you see all of it.
     expect(more.some((s) => s.seen === 255 && s.zone < FRINGE + 4)).toBe(true);
+  });
+
+  test("a garden stops at its hedge, and where it is open it runs out", () => {
+    const own = spotsOf(fringeTiles(rich, rich, 400)).filter((s) => s.seen === 128);
+    const isHedge = within(rich.paths, (i) => rich.paths.kind[i] === PATH.hedge, 0.8);
+    expect(own.length).toBeGreaterThan(200);
+    // At the end of a hedge the next piece of the border begins.
+    expect(own.filter((s) => isHedge(s.x, s.y)).length / own.length).toBeLessThan(0.04);
   });
 
   test("in the city there is a street between them, so only paths and clearings fray", () => {

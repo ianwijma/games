@@ -319,7 +319,10 @@ void main() {
     int kind = vInfo.y - ${FRINGE};
     float big = float[](${PATCHES.map((m) => m.toFixed(1)).join(", ")})[kind / 2];
     vec2 q = (floor(vPos * 4.0) + 0.5) / 4.0;
-    float lies = drift(q / big, 71) * 0.56 + mix(0.5, drift(q * 3.4 / big, 72), seen(big * 0.3)) * 0.28
+    // Turned and bent, or the squares that the patches are made of would show as straight edges from north to south.
+    vec2 t = vec2(q.x * 0.83 + q.y * 0.56, q.y * 0.83 - q.x * 0.56) / big;
+    t += (vec2(drift(t * 1.7, 74), drift(t * 1.7, 75)) - 0.5) * 0.9;
+    float lies = drift(t, 71) * 0.56 + mix(0.5, drift(t * 3.4, 72), seen(big * 0.3)) * 0.28
                + mix(0.5, hash(ivec2(floor(vPos * 4.0)), 73), seen(0.25)) * 0.16;
     lies = (lies - 0.5) * 1.7 + 0.5;
     if (kind % 2 == 1) lies = 1.0 - lies;

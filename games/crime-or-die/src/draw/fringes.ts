@@ -147,6 +147,17 @@ class Shapes {
     }
     return out;
   }
+  /** Whether one of them lies less than so many metres from a spot. */
+  close(x: number, y: number, far: number): boolean {
+    for (const i of this.near([x - far, y - far, x + far, y + far])) {
+      const { p, isIn } = this.shape(i);
+      if (isIn(x, y)) return true;
+      for (let k = 0; k < p.x.length; k++) {
+        if (distance([...at(p, k), ...at(p, k + 1)], x, y) < far) return true;
+      }
+    }
+    return false;
+  }
   /** The one that lies on top at a spot. */
   at(x: number, y: number): number | undefined {
     const [key] = Shapes.keys([x, y, x, y]);
@@ -264,6 +275,12 @@ function groundsOf(b: Built): { parks: number[]; all: Shapes } {
   return { parks, all: new Shapes(b.lots, beside()) };
 }
 
+/** What makes a real border: behind it the ground may change at once. A railing does not, because you look through it. */
+const SHUTS: ReadonlySet<number> = new Set([PATH.hedge, PATH.boards, PATH.picket]);
+const hedgesOf = function* (b: Built): Generator<number> {
+  for (let i = 0; i < b.paths.kind.length; i++) if (SHUTS.has(b.paths.kind[i] as number)) yield i;
+};
+
 /** Both sides of every border between two kinds of ground. */
 function bordersOf(b: Built, { parks, all }: ReturnType<typeof groundsOf>): Fringe[] {
   const out = new Map<string, Fringe>();
@@ -280,11 +297,14 @@ function bordersOf(b: Built, { parks, all }: ReturnType<typeof groundsOf>): Frin
     // Right on the border you see half of each.
     out.set(key, { on: all.shape(on), surface, zone, edges: [edge], reach, from: 128 });
   };
+  const hedges = new Shapes(b.paths, hedgesOf(b));
   for (const i of parks) {
     for (const { edge, nx, ny } of piecesOf(all.shape(i).p, 6)) {
       const [ax, ay, bx, by] = edge;
-      const other = all.at((ax + bx) / 2 + nx * 0.8, (ay + by) / 2 + ny * 0.8);
+      const [x, y] = [(ax + bx) / 2, (ay + by) / 2];
+      const other = all.at(x + nx * 0.8, y + ny * 0.8);
       if (other === undefined || other === i || surfaceOf(b, other) === surfaceOf(b, i)) continue;
+      if (hedges.close(x, y, 1.6)) continue;
       add(i, other, edge);
       // Another park finds its own side.
       if (b.lotPark[other] === PARK.none) add(other, i, edge);
