@@ -54,8 +54,6 @@
   "allowed": {
     "wrongWay": {
       "designer/worker.ts": { "room/levels.ts": ["keepCity"] },
-      "room/cities.ts": { "designer/surprise.ts": ["newSeed"] },
-      "room/config.ts": { "designer/shelf.ts": ["mapPart", "sameMap"] },
       "shops/inside.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] },
       "shops/jobs.ts": { "traffic/folk.ts": ["CREW", "FOLK", "lookOf"] },
       "shops/nerves.ts": {

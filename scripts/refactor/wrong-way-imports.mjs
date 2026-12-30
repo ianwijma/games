@@ -1,9 +1,11 @@
 // Part U5 of the refactor of Crime or Die: the moves that end the small imports the wrong way, such as `shops/` that takes a
-// price from `play/`. Ran once, kept to read. It began as a copy of `traffic-shops-circles.mjs`, and can move whole files too.
+// price from `play/`. Each of its two parts ran once, kept to read. It began as a copy of `traffic-shops-circles.mjs`, and can
+// move whole files too.
 //
-//   node scripts/refactor/wrong-way-imports.mjs                 moves the code, on the tree from before the move
-//   node scripts/refactor/wrong-way-imports.mjs --verify <ref>  checks that the code of that commit only moved, see
-//                                                               "The proof"
+//   node scripts/refactor/wrong-way-imports.mjs shops                 moves the code, on the tree from before the move
+//   node scripts/refactor/wrong-way-imports.mjs shops --verify <ref>  checks that the code of that commit only moved, see
+//                                                                     "The proof"
+//   node scripts/refactor/wrong-way-imports.mjs host …                the same for the second part: the host, and types
 //
 // It reads the code as a tree. A declaration moves as its own piece of text, with the comment above it. A whole file keeps all
 // of its text but for the paths in its imports. Of the files that used what moved, only the imports that name it are written
@@ -18,31 +20,83 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const GAME = "games/crime-or-die";
 const WIDTH = 100;
 
-/** Files that move as they are: from, to. */
-const FILES = new Map([
-  ["src/play/company", "src/shops/company"],
-  ["src/play/squares", "src/shops/squares"],
-  ["src/play/garages", "src/shops/garages"],
-]);
-/** Declarations that go to a new file. */
-const MOVES = [
-  {
-    from: "src/play/law",
-    to: "src/shops/lawconsts",
-    about: "The numbers of the police that shops need too. The others are in `play/law.ts`.",
-    names: ["GUN", "KNOWN", "RESPRAY"],
-  },
-  {
-    from: "src/traffic/hollows",
-    to: "src/drive/surface",
-    about: "The ground under a car or under somebody on foot.",
-    names: ["Surface"],
-  },
-];
-
 const fail = (why) => {
   throw new Error(why);
 };
+
+/**
+ * `files`: files that move as they are, from and to. `moves`: declarations that go to a new file. `byHand`: statements with an
+ * edit that is no move, each with its file, and a test by its title. They are not compared, the rest of their files is.
+ */
+const PARTS = {
+  shops: {
+    files: [
+      ["src/play/company", "src/shops/company"],
+      ["src/play/squares", "src/shops/squares"],
+      ["src/play/garages", "src/shops/garages"],
+    ],
+    moves: [
+      {
+        from: "src/play/law",
+        to: "src/shops/lawconsts",
+        about: "The numbers of the police that shops need too. The others are in `play/law.ts`.",
+        names: ["GUN", "KNOWN", "RESPRAY"],
+      },
+      {
+        from: "src/traffic/hollows",
+        to: "src/drive/surface",
+        about: "The ground under a car or under somebody on foot.",
+        names: ["Surface"],
+      },
+    ],
+    byHand: [],
+  },
+  host: {
+    files: [],
+    moves: [
+      {
+        from: "src/designer/shelf",
+        to: "src/level/mapparts",
+        about:
+          "Which settings decide the map, for the host and for the presets in `designer/shelf.ts`.",
+        names: ["mapPart", "sameMap"],
+      },
+      {
+        from: "src/play/upgrades",
+        to: "src/shops/upids",
+        about:
+          "The names of what gets better for good in a safehouse. What each does is in `play/upgrades.ts`.",
+        names: ["OWN", "SHARED", "OwnUp", "SharedUp", "UpId"],
+      },
+      {
+        from: "src/play/supplies",
+        to: "src/shops/finds",
+        about:
+          "The names of what somebody can find, on the street or in a machine. The rules are in `play/supplies.ts`.",
+        names: ["FINDS", "Find"],
+      },
+      {
+        from: "src/designer/top",
+        to: "src/play/daynow",
+        about: "What the screen and the sound have to know about the day.",
+        names: ["DayNow"],
+      },
+    ],
+    // `newSeed` had `Math.random` as a default. The host has its own dice, so it takes `seedFrom`, which has no default.
+    byHand: [
+      "src/designer/surprise WORDS",
+      "src/designer/surprise newSeed",
+      "src/level/seeds WORDS",
+      "src/level/seeds seedFrom",
+      "src/room/cities seedOf",
+      // New: it pins what the old code gave.
+      "src/room/workday.test the seeds of a world with Random never change",
+    ],
+  },
+};
+const [PART, HOW, REF] = process.argv.slice(2);
+const { files: whole, moves: MOVES, byHand: BY_HAND } = PARTS[PART] ?? fail("shops or host?");
+const FILES = new Map(whole);
 const isCode = (file) => /(?<!\.d)\.tsx?$/.test(file);
 const bare = (file) => file.replace(/\.tsx?$/, "");
 const isType = (node) => ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node);
@@ -251,7 +305,9 @@ function move() {
       );
     if (!own && home === file && !imports.some(changes)) continue;
 
-    const rest = source.statements.filter((node) => !isImport(node));
+    // A line such as "use client" stands above the imports, and stays there with the comment at the top.
+    const isTop = (node) => ts.isExpressionStatement(node) && ts.isStringLiteral(node.expression);
+    const rest = source.statements.filter((node) => !isImport(node) && !isTop(node));
     const stay = own ? rest.filter((node) => !goes(namesOf(node), own.names)) : rest;
     const text = source.getFullText();
     if (imports.at(-1).end !== rest[0].getFullStart()) fail(`Imports in the middle of ${file}`);
@@ -322,7 +378,8 @@ function move() {
 //   - a file runs after every file it takes values from, unless the two were in one circle of the old commit and still are;
 //   - the files of such a circle run in the same order as before.
 // Not compared: the order in which all other files run, a name behind `import()` or `export … from` (the types see to those),
-// and the comment above the imports of a new file.
+// the comment above the imports of a new file, and the statements under `byHand`. In a file with one of those, an import of one
+// of them is not compared either.
 
 const say = ({ from, name, type }) => `${from} ${name}${type ? " (type)" : ""}`;
 /** Where what moved came from: so both sides call a thing by its old name. */
@@ -356,7 +413,8 @@ function read(files) {
         const what = meaningOf(checker, inner, source, file);
         names.push(`${inner.text} = ${what ? say(old(what)) : "local"}`);
       });
-      pieces.push({ declares: namesOf(node), text: node.getFullText(), names });
+      const title = node.expression?.arguments?.[0]?.text;
+      pieces.push({ declares: namesOf(node), title, text: node.getFullText(), names });
     }
     const first = source.statements[0];
     const head = first ? source.getFullText().slice(0, first.getStart()) : "";
@@ -396,11 +454,24 @@ function moved(before) {
   return due;
 }
 
+/** A file without its statements under `byHand` and its imports of those. One that is new has nothing else. */
+function withoutHand(file, all) {
+  if (!BY_HAND.some((one) => one.startsWith(`${file} `))) return all;
+  const { pieces, imports, head } = all ?? { pieces: [], imports: [] };
+  const isHand = ({ declares, title }) =>
+    [...declares, title].some((name) => BY_HAND.includes(`${file} ${name}`));
+  return {
+    pieces: pieces.filter((piece) => !isHand(piece)),
+    imports: new Set([...imports].filter((one) => !BY_HAND.includes(one.split(" = ")[1]))),
+    head,
+  };
+}
+
 function compareCode(due, found) {
   const wrong = [];
   let count = 0;
   for (const file of new Set([...due.keys(), ...found.keys()])) {
-    const [a, b] = [due.get(file), found.get(file)];
+    const [a, b] = [due, found].map((all) => withoutHand(file, all.get(file)));
     if (!a || !b) {
       wrong.push(`${file}: ${a ? "is gone" : "is new"}`);
       continue;
@@ -529,10 +600,12 @@ function verify(ref) {
     process.exit(1);
   }
   console.log(`The same: ${code.count} statements in ${before.size} files, now in ${now.size}.`);
+  if (BY_HAND.length > 0) console.log(`Not compared, edited by hand: ${BY_HAND.join(", ")}.`);
   console.log(
     `The order of loading is good from each of ${order.count} files. Files in a circle of values: ${order.oldCircle.size}, now ${order.circle.size}.`,
   );
 }
 
-if (process.argv[2] === "--verify") verify(process.argv[3] ?? fail("Which commit?"));
+if (HOW === "--verify") verify(REF ?? fail("Which commit?"));
+else if (HOW) fail(`What is ${HOW}?`);
 else move();

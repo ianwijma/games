@@ -75,6 +75,7 @@ import {
   shutIn,
 } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
+import type { UpId } from "../shops/upids";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
@@ -151,7 +152,7 @@ import { dogsOf, Strays } from "./strays";
 import { type BagMark, type Drop, Supplies } from "./supplies";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
-import { raised, type SharedSteps, type UpId } from "./upgrades";
+import { raised, type SharedSteps } from "./upgrades";
 import { type Floating, isShip, type Rider, SHIP } from "./vessel";
 import { whichOf } from "./wanted";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";

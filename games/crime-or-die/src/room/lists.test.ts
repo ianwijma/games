@@ -33,11 +33,12 @@ import { DOES, JOB_IDS } from "../play/jobs";
 import { ENDS } from "../play/lives";
 import { RACE_ASKS } from "../play/races";
 import { OUTSIDE } from "../play/shells";
-import { FINDS } from "../play/supplies";
-import { OWN, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
+import { packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import { HASTES } from "../shops/comings";
 import { hallId, isHall, shopId, stopOf } from "../shops/company";
+import { FINDS } from "../shops/finds";
 import { SHOP_KINDS } from "../shops/kinds";
+import { OWN } from "../shops/upids";
 import { STATIONS } from "../sound/songs";
 import {
   ALLEY_FOLK,
