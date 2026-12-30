@@ -1,7 +1,7 @@
 /** The minigun, the grenade launcher and the fireworks (feedback 208): what they do, for two friends. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS, armOf, FISTS, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { FUSE, fuseOf, ROCKET } from "../play/shells";
@@ -11,6 +11,7 @@ import { doesFor } from "../shops/uses";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -19,7 +20,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const [MINIGUN, LAUNCHER, FIREWORKS] = [
   numberOfArm("minigun"),

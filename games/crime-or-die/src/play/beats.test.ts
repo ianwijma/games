@@ -1,12 +1,13 @@
 /** More police when nobody is wanted: patrol cars, and officers on foot two by two (feedback 350, decision 567). */
 import { describe, expect, test, vi } from "vitest";
 import { trafficIn } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { pairsIn } from "./beats";
 import { policeTown } from "./testpolice";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = makeCity({
+const city: City = cityOf({
   ...defaults(),
   ...{ traffic: 0, walkers: 1, weather: "clear", railway: false },
 });

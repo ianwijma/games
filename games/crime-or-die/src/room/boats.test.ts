@@ -1,7 +1,7 @@
 /** Several players in one boat: over the wire, with the town on the device of the owner. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ashore } from "../play/afloat";
 import { placeOf } from "../play/garage";
 import { testSpot } from "../play/testspot";
@@ -10,13 +10,14 @@ import { denDoor, densOf } from "../shops/den";
 import type { Unit } from "../shops/units";
 import type { Plank } from "../traffic/planks";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 let room: TestRoom;
 let pages: Page[];

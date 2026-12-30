@@ -1,30 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
-import {
-  along,
-  defaults,
-  inStation,
-  makeCity,
-  onMap,
-  PLATFORM,
-  RAIL_STRIDE,
-  type Settings,
-  STATION_PLANS,
-  type Station,
-  type StationFloor,
-  type StationSpot,
-  type StationWay,
-  stationAt,
-  TRAIN,
-  type Transit,
-  type TransitStop,
-} from "./index";
+import { along, defaults, inStation, onMap, PLATFORM, RAIL_STRIDE, type Settings, STATION_PLANS, type Station, type StationFloor, type StationSpot, type StationWay, stationAt, TRAIN, type Transit, type TransitStop } from "./index";
 import { holds, polyAt } from "./poly";
 import { OFF_CROSSING, STOP_LONG } from "./transit";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const city = (settings: Settings) =>
-  makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro", ...settings });
+  cityOf({ ...defaults(), "transit-mix": "tram-and-express-and-metro", ...settings });
 const cities = ["dusk-4821", "a", "b", "c", "d"].map((seed) => ({ seed, map: city({ seed }) }));
 
 interface Case {

@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS, numberOfArm, START } from "../play/arms";
 import { PLAIN, testSpot } from "../play/testspot";
 import { World } from "../play/world";
@@ -14,6 +14,7 @@ import { type Goods, SHOP_KINDS } from "./kinds";
 import { ODD_NAMES, withUse } from "./odds";
 import { type Buyer, doesFor } from "./uses";
 import { SHADES, shadeOf } from "./wear";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const all: Goods[] = [...SHOP_KINDS, ...VENDORS].flatMap((k) => [...k.goods]).map(withUse);
@@ -62,7 +63,7 @@ describe("the words", () => {
 });
 
 describe("what happens", () => {
-  const city: City = makeCity({ ...defaults(), ...PLAIN });
+  const city: City = cityOf({ ...defaults(), ...PLAIN });
   const spot = testSpot(city);
   /** At a till that sells just this. */
   const buys = (g: Goods) => {

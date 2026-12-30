@@ -2,13 +2,14 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { MOST_AWAKE } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { testSpot } from "../play/testspot";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -16,7 +17,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 let room: TestRoom;
 let pages: Page[];

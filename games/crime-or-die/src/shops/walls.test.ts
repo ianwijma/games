@@ -1,6 +1,6 @@
 /** Nobody walks through a wall or a window, in every kind of building with shops or guests (feedback 202). */
 import { expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
 import { bankOf } from "./bank";
 import { levelsOf, roomOf } from "./floors";
 import { hotelOf } from "./hotel";
@@ -8,9 +8,10 @@ import { Inside } from "./inside";
 import type { Point, Side } from "./layout";
 import { type Mall, mallOf } from "./mall";
 import { unitsOf } from "./units";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const houses = [...new Finder(city).everyHouse()];
 
 /** Whether a step from `p` to `q` goes through the middle of this wall. */

@@ -1,14 +1,15 @@
 /** People on foot and a car that comes at them: most get away, and who is slow gets away less often. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { LOUD, PANIC } from "../play/arms";
 import { PLAIN, testSpot } from "../play/testspot";
 import { Body, Flow } from "./flow";
 import { FOLK, type Kind, lookOf } from "./folk";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), ...PLAIN });
+const city: City = cityOf({ ...defaults(), ...PLAIN });
 const { x, y } = testSpot(city);
 const kindOf = (name: string) => FOLK.find((k) => k.name === name) as Kind;
 const [LONG, WIDE] = [4.5, 1.9];

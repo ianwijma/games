@@ -4,7 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { homesOf } from "../room/homes";
 import {
   across,
@@ -29,9 +29,10 @@ import { ARMS, mostFor } from "./arms";
 import { chopsOf } from "./chops";
 import { FULL } from "./health";
 import { type Wish, World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const rides = Rides.of(city);
 const ALL = densOf(city);
 
@@ -85,7 +86,7 @@ describe("the safehouses", () => {
 
   test("have the same floor and the same shops, in every theme and in other cities", () => {
     const every = ["other-37", "other-74"].flatMap((seed) =>
-      densOf(makeCity({ ...defaults(), seed })),
+      densOf(cityOf({ ...defaults(), seed })),
     );
     expect(new Set([...ALL, ...every].map((u) => u.mall?.den?.style)).size).toBe(DENS.length);
     const [first] = ALL;
@@ -128,7 +129,7 @@ describe("the safehouses", () => {
 
   test("are as big outside as inside, more or less (feedback 254)", () => {
     for (const seed of ["one", "six", "seven"]) {
-      for (const u of densOf(makeCity({ ...defaults(), seed }))) {
+      for (const u of densOf(cityOf({ ...defaults(), seed }))) {
         expect(u.house.width * u.house.depth, u.title.name).toBeGreaterThan(u.wide * u.deep * 0.8);
       }
     }
@@ -137,7 +138,7 @@ describe("the safehouses", () => {
   test("have their cars on the side where the garage door is on the street (feedback 237)", () => {
     let [left, right, own] = [0, 0, 0];
     for (const seed of ["one", "two", "six"]) {
-      const other = makeCity({ ...defaults(), seed });
+      const other = cityOf({ ...defaults(), seed });
       const { works } = new Flow(other, []);
       const dens = densOf(other);
       const doors = chopsOf(other, works).filter((c) => c.front === "den");

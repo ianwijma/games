@@ -1,15 +1,16 @@
 /** The people who have a job for the whole group: everybody finds the same ones, on foot and not at the end of the world (row 402). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { homesOf } from "../room/homes";
 import { Flow } from "../traffic/flow";
 import { GIVERS, type Giver, giversOf } from "./givers";
 import { Ground } from "./ground";
 import { JOB_IDS, jobsOf } from "./jobs";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000 });
 const NONE = { done: [], rests: null };
-const cities = ["jobs-1", "jobs-2", "jobs-3"].map((seed) => makeCity({ ...defaults(), seed }));
+const cities = ["jobs-1", "jobs-2", "jobs-3"].map((seed) => cityOf({ ...defaults(), seed }));
 
 function peopleOf(city: City) {
   const flow = new Flow(city);

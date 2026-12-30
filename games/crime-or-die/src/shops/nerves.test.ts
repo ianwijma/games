@@ -1,6 +1,6 @@
 /** Who runs, who keeps still and who hits back in a shop, and what its guards do (decisions 560 to 563). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
 import { FOLK, lookOf } from "../traffic/folk";
 import { reactionTo, temperOf, toolOf } from "../traffic/temper";
 import { bankOf } from "./bank";
@@ -9,9 +9,10 @@ import { Inside, type Person } from "./inside";
 import type { Point } from "./layout";
 import type { Foe } from "./nerves";
 import { type Unit, unitsOf } from "./units";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const houses = [...new Finder(city).everyHouse()];
 const units = houses.flatMap((h) => unitsOf(city, h));
 const casinos = units.filter((u) => u.kind.casino && !u.mall);

@@ -3,25 +3,17 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import {
-  type City,
-  defaults,
-  ferryOf,
-  type Landing,
-  makeCity,
-  type Ride,
-  Trips,
-  withQuays,
-} from "../map/index";
+import { type City, defaults, ferryOf, type Landing, type Ride, Trips, withQuays } from "../map/index";
 import { CRAFT, type FerryLine, LIES, onMapFrom } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
 import { Guide } from "./guide";
 import { placesOf, spotOf } from "./places";
 import { Transit } from "./transit";
 import { World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
-const city: City = withQuays(makeCity({ ...defaults(), seed: "b" }));
+const city: City = withQuays(cityOf({ ...defaults(), seed: "b" }));
 const rides = Rides.of(city);
 const landings = ferryOf(city)?.landings as readonly [Landing, Landing];
 const gate = (n: 0 | 1) => ({ x: landings[n].gate[0], y: landings[n].gate[1] });
@@ -107,7 +99,7 @@ describe("a trip with the ferry", () => {
 
   test("it changes between the ferry and what stops a walk away, and only when that is quicker", () => {
     // Here more than half of the trips between the two islands go by ferry.
-    const other = withQuays(makeCity({ ...defaults(), seed: "g" }));
+    const other = withQuays(cityOf({ ...defaults(), seed: "g" }));
     const own = Rides.of(other);
     const trips = new Trips(other, own);
     const without = new Trips(other, Object.assign(Rides.of(other), { sails: [] }));

@@ -1,13 +1,14 @@
 /** You can get in everywhere: no fence before an entrance, and no door against a wall. */
 import { describe, expect, test, vi } from "vitest";
-import { defaults, finderOf, makeCity } from "../map/index";
+import { defaults, finderOf } from "../map/index";
 import { Fences, fencesOf } from "../traffic/fences";
 import { type Entrance, entrancesOf } from "./entrances";
 import { around } from "./sides";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city = makeCity(defaults());
+const city = cityOf(defaults());
 const fences = fencesOf(city);
 const all = [...finderOf(city).everyHouse()].flatMap((h) => entrancesOf(city, h));
 

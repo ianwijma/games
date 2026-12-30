@@ -1,14 +1,15 @@
 /** Officers who come into a shop after somebody (feedback 257 and 259). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { type City, defaults, finderOf } from "../map/index";
 import { doorsOf, roomOf } from "../shops/floors";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import type { Walker } from "../traffic/people";
 import { HIDES, WAR } from "./law";
 import { policeTown } from "./testpolice";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = makeCity({
+const city: City = cityOf({
   ...defaults(),
   ...{ traffic: 0, walkers: 1, weather: "clear", railway: false },
 });

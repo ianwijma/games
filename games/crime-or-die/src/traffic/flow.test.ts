@@ -1,11 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { type Body, Flow } from "./flow";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), "transit-mix": "tram-and-express" });
+const city: City = cityOf({ ...defaults(), "transit-mix": "tram-and-express" });
 const around = (x: number, y: number, r = 170) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
 /** The middle of a main tram line: everything meets there. */
 const busy = (() => {

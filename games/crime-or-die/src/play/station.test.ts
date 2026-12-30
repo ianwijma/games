@@ -2,16 +2,17 @@
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import type { Inside } from "../shops/inside";
 import type { Point } from "../shops/layout";
 import { Flow } from "../traffic/flow";
 import { PLAIN } from "./testspot";
 import { type Wish, World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 
 const put = (hero: World["hero"], s: Inside, p: Point) => {
   [hero.x, hero.y] = s.toMap(p.a, p.b);

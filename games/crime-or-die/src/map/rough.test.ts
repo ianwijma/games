@@ -5,18 +5,18 @@ import { civicSiteOf } from "../shops/civicsite";
 import { diceOf } from "./code";
 import { DESIGNS } from "./designs";
 import { finderOf } from "./finder";
-import { makeCity } from "./generate";
 import { holds } from "./poly";
 import { ferriesOf, withQuays } from "./quays";
 import { PRISON_SIZE } from "./rough";
 import { defaults, type Settings } from "./settings";
 import { outline } from "./taken";
 import { type City, type Island, SPOT, SPOT_STRIDE } from "./types";
+import { cityOf as sharedCity } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 
 const cityOf = (seed: string, more: Settings = {}): City =>
-  makeCity({ ...defaults(), seed, ...more });
+  sharedCity({ ...defaults(), seed, ...more });
 const prisonOf = ({ islands }: City): Island | undefined =>
   islands.find((i) => i.far?.parts.includes("prison"));
 const nameOf = (isle: Island, k: number) => DESIGNS[isle.buildingKind[k] as number]?.name;

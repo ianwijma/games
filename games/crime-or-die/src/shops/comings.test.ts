@@ -1,6 +1,6 @@
 /** Customers come and go, and everybody gets away from a gun or a fire (feedback 342). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
 import { bankOf } from "./bank";
 import { doorsOf } from "./comings";
 import { levelsOf, roomOf } from "./floors";
@@ -8,9 +8,10 @@ import { Inside, type Person } from "./inside";
 import { mallOf } from "./mall";
 import { type Unit, unitsOf } from "./units";
 import { busyAt, lookAt, nextAt, visitAt } from "./visits";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 // Those of the city itself. The casino of the rich island is so big and full that it would count for a third of everybody.
 const houses = [...new Finder(city).everyHouse()].filter((h) => !city.islands[h.island]?.far);
 const units = houses.flatMap((h) => unitsOf(city, h));

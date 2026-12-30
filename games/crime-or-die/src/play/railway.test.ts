@@ -3,27 +3,17 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import {
-  along,
-  type City,
-  defaults,
-  inCutting,
-  makeCity,
-  onMap,
-  pointAt,
-  RAIL_STRIDE,
-  type Station,
-  type TransitLine,
-} from "../map/index";
+import { along, type City, defaults, inCutting, onMap, pointAt, RAIL_STRIDE, type Station, type TransitLine } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { Overpasses } from "../traffic/overpasses";
 import type { Loose } from "./town";
 import { isStanding, takesAlong, trainAt } from "./tracks";
 import { type Wish, World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const rides = Rides.of(city);
 const main = city.islands[0] as City["islands"][0];
 const line = main.transit.lines.find((l) => l.system === "train") as TransitLine;
@@ -226,7 +216,7 @@ describe("the bridge over the sea", () => {
  * another way. In each of these something was wrong once: no way in, a hole beside the deck, a platform in a bend.
  */
 describe.each(["side-1", "side-9", "side-13", "side-26", "side-27"])("in the city %s", (seed) => {
-  const other = makeCity({ ...defaults(), seed });
+  const other = cityOf({ ...defaults(), seed });
   const trains = Rides.of(other);
   const flow = new Flow(other);
   Object.assign(flow, EMPTY);

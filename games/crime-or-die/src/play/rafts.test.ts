@@ -4,7 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, HANDS_OFF, STEP } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
-import { type City, defaults, makeCity, type Poly } from "../map/index";
+import { type City, defaults, type Poly } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { type Plank, Planks } from "../traffic/planks";
 import { boxOfKerb } from "./nearby";
@@ -12,6 +12,7 @@ import { hangsOn, Rafts } from "./rafts";
 import { testSpot } from "./testspot";
 import { carOf, type Loose } from "./town";
 import { World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const EMPTY = { islands: [] } as unknown as City;
@@ -99,7 +100,7 @@ describe("a pier of the city", () => {
   let city: City;
   let rides: Rides;
   beforeAll(() => {
-    city = makeCity(defaults());
+    city = cityOf(defaults());
     rides = Rides.of(city);
   });
   /** The piece of a pier that takes boats along when it breaks: at least so many. */

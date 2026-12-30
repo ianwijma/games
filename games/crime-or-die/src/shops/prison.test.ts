@@ -1,6 +1,6 @@
 /** The prison: you get into every room and out again, everybody can do their work, and there is a free cell for who plays. */
 import { describe, expect, it, vi } from "vitest";
-import { type City, DESIGNS, defaults, finderOf, type House, makeCity } from "../map/index";
+import { type City, DESIGNS, defaults, finderOf, type House } from "../map/index";
 import { BUILDING, BUILDING_STRIDE } from "../map/types";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { civicSiteOf, DOORS } from "./civicsite";
@@ -11,13 +11,14 @@ import type { Point } from "./layout";
 import { FREE, spotOf } from "./plan";
 import { PRISON_KIT } from "./prisonkit";
 import { PRISON } from "./prisonplans";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 /** A city with a prison out at sea, where nothing stands beside it. */
 function withPrison(): { city: City; house: House } {
   const off = { "nature-island": false, "boat-islands": "none", railway: false };
-  const city = makeCity({ ...defaults(), "island-count": 1, ...off });
+  const city = cityOf({ ...defaults(), "island-count": 1, ...off });
   const [main] = city.islands;
   if (!main) throw new Error("No island");
   const last = main.buildingKind.length - 1;

@@ -1,18 +1,19 @@
 /** Two players on a ferry that sails its round, and on a yacht at its pier (feedback 330): over the wire. */
 import { expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
-import { type City, defaults, makeCity, withQuays } from "../map/index";
+import { type City, defaults, withQuays } from "../map/index";
 import { planOf } from "../play/decks";
 import type { Loose } from "../play/town";
 import type { Rounder } from "../traffic/rounds";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = withQuays(makeCity(settings));
+const city: City = withQuays(cityOf(settings));
 
 function open() {
   const room = new TestRoom(city, settings, 2);

@@ -2,16 +2,17 @@
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { type City, defaults, finderOf } from "../map/index";
 import { doorsOf } from "../shops/floors";
 import type { Rect } from "../shops/layout";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Floor, type Spot } from "./floor";
 import { Town } from "./town";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const { stands } = new Town(new Flow(city, Rides.of(city).street()), parkedIn);
 /** Shops of all kinds, with a back room. */
 const SHOPS: Unit[] = [...finderOf(city).everyHouse()]

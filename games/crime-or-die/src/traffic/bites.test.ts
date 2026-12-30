@@ -5,26 +5,13 @@
 import { describe, expect, test, vi } from "vitest";
 import { indexPatches, layPatch, thingPatch } from "../draw/meshes";
 import { Rides } from "../draw/rides";
-import {
-  type City,
-  defaults,
-  finish,
-  holder,
-  holds,
-  makeCity,
-  measure,
-  PARK,
-  type Poly,
-  polyAt,
-  Rng,
-  THINGS,
-  thingsOnLot,
-} from "../map/index";
+import { type City, defaults, finish, holder, holds, measure, PARK, type Poly, polyAt, Rng, THINGS, thingsOnLot } from "../map/index";
 import { Flow } from "./flow";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), railway: false });
+const city: City = cityOf({ ...defaults(), railway: false });
 const hub = city.islands[0] as City["islands"][0];
 const around = (r: number) => ({ x0: hub.x - r, y0: hub.y - r, x1: hub.x + r, y1: hub.y + r });
 const EVERYWHERE = [-1e6, -1e6, 1e6, 1e6] as const;

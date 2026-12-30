@@ -4,7 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { forget } from "../shops/comings";
 import { levelsOf, roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
@@ -16,9 +16,10 @@ import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";
 import type { Loose } from "./town";
 import { type Wish, World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = makeCity({ ...defaults(), ...PLAIN });
+const city: City = cityOf({ ...defaults(), ...PLAIN });
 const rides = Rides.of(city);
 
 /** A town with nobody in the street, and somebody who plays at this spot. */

@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
 import { roomOf } from "../shops/floors";
 import { SHOP_KINDS, type ShopKind } from "../shops/kinds";
 import { layoutOf, type Point, passes, type Room } from "../shops/layout";
@@ -14,6 +14,7 @@ import { Flow } from "../traffic/flow";
 import { mealOf } from "./health";
 import { AGAIN } from "./samples";
 import { World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const CLUBS = SHOP_KINDS.filter((k) => k.samples);
@@ -72,7 +73,7 @@ describe("the stands", () => {
 });
 
 describe("whoever plays", () => {
-  const city: City = makeCity(defaults());
+  const city: City = cityOf(defaults());
   const finder = new Finder(city);
   const unit = [...finder.housesIn(-9000, -9000, 9000, 9000)]
     .flatMap((house) => unitsOf(city, house).filter((u) => u.kind.samples))

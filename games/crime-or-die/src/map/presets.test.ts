@@ -1,12 +1,11 @@
 /** The map of every preset, with all of it where it belongs. */
-import { afterAll, describe, expect, test, vi } from "vitest";
-import { makeCity } from "./generate";
+import { describe, expect, test, vi } from "vitest";
 import { pavementOf, polyAt } from "./lots";
 import { area, holds, inset } from "./poly";
 import { PRESETS } from "./presets";
-import type { Settings } from "./settings";
 import { small, withSettings } from "./testing/testmap";
 import { BUILDING, BUILDING_STRIDE, type City, type Island } from "./types";
+import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -51,17 +50,6 @@ function strays(city: City): number {
   return bad;
 }
 
-const cities = new Map<string, City>();
-/** A city with the same settings is made once for this file. A test that has to make its own uses `makeCity`. */
-function cityOf(settings: Settings): City {
-  const key = JSON.stringify(settings);
-  const city = cities.get(key) ?? makeCity(settings);
-  cities.set(key, city);
-  return city;
-}
-// The next test file runs in the same process.
-afterAll(() => cities.clear());
-
 describe("the city", () => {
   test("no building leaves its lot, and lots stay off the pavement", () => {
     const city = cityOf(small);
@@ -102,7 +90,7 @@ describe("the city", () => {
     "every preset makes a city, with all of it where it belongs: part %i",
     (part) => {
       for (const p of PRESETS.filter((_, i) => i % 3 === part)) {
-        const city = makeCity(withSettings(p.settings));
+        const city = cityOf(withSettings(p.settings));
         const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
         expect(buildings, p.name).toBeGreaterThan(500);
         // One corner of one building in ten thousand can stick out by a hand.

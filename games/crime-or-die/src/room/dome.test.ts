@@ -8,20 +8,21 @@ import type { StreakView } from "../casino/domestreak";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
 import type { DomeTableView } from "../casino/table";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
 import { domeIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/layout";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1, railway: false },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const houses = [...new Finder(city).everyHouse()].flatMap((h) => unitsOf(city, h));
 const dome = (u: Unit) => placesOf(roomOf(u)).findIndex((p) => p.game === "dice");
 

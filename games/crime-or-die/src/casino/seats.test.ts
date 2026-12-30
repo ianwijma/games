@@ -1,6 +1,6 @@
 /** In every casino of the city: that people can really get to the machines and the tables, and that all games are there. */
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, makeCity } from "../map/index";
+import { defaults, Finder } from "../map/index";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { SHOP_KINDS } from "../shops/kinds";
@@ -8,6 +8,7 @@ import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
 import { type Unit, unitsOf } from "../shops/units";
 import { levelOf } from "./house";
 import { besideStool, dealersOf, type GameName, placesOf } from "./seats";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 const CASINO: readonly GameName[] = [
@@ -15,7 +16,7 @@ const CASINO: readonly GameName[] = [
   ...(["craps", "dice", "moneywheel", "race", "pusher"] as const),
 ];
 // A map with casinos of every size.
-const city = makeCity({ ...defaults(), railway: false });
+const city = cityOf({ ...defaults(), railway: false });
 const casinos: Unit[] = [...new Finder(city).everyHouse()]
   .flatMap((h) => unitsOf(city, h))
   .filter((u) => !u.mall && levelOf(u) !== null);

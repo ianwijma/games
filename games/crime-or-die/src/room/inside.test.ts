@@ -1,7 +1,7 @@
 /** Weapons in malls and shops: the same people go down for everybody, and it stays between those walls. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { stateIn } from "../draw/room";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { traceInside } from "../play/shots";
@@ -9,6 +9,7 @@ import type { World } from "../play/world";
 import { forget } from "../shops/comings";
 import type { Inside } from "../shops/inside";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -16,7 +17,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 let room: TestRoom;
 let pages: Page[];
 const at = (n: number) => (pages[n] as Page).me;

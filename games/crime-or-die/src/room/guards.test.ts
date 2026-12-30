@@ -1,12 +1,13 @@
 /** The security of a casino and of a bank, in a room with two players (decisions 562 and 563). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { type City, defaults, finderOf } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { bankOf } from "../shops/bank";
 import { levelsOf, roomOf } from "../shops/floors";
 import type { Inside, Person } from "../shops/inside";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });
 
@@ -15,7 +16,7 @@ const settings = {
   ...{ traffic: 0, walkers: 0, "time-of-day": 21, "day-length": 0, weather: "clear" },
   railway: false,
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const houses = [...finderOf(city).everyHouse()];
 const CASINO = houses.flatMap((h) => unitsOf(city, h)).find((u) => u.kind.casino && !u.mall);
 const BANK = houses

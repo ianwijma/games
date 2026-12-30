@@ -4,15 +4,16 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { A_DAY, ASKS, JOB_IDS, JOBS, type Jobs } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = makeCity({ ...defaults(), railway: false });
+const city: City = cityOf({ ...defaults(), railway: false });
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 

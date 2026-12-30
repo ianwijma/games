@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { type City, defaults, finderOf } from "../map/index";
 import { type Wish, World } from "../play/world";
 import { doorOf } from "../shops/layout";
 import { GROUPS, sortOf } from "../shops/sorts";
@@ -11,9 +11,10 @@ import { Flow } from "../traffic/flow";
 import { Dial, type Plays } from "./dial";
 import { musicIn, TASTES } from "./jukebox";
 import { STATIONS } from "./songs";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const units: Unit[] = [...finderOf(city).everyHouse()].flatMap((h) => unitsOf(city, h));
 const one = (sort: string) => units.find((u) => sortOf(u) === sort && u.face === "front") as Unit;
 

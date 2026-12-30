@@ -6,7 +6,7 @@ import { afloat } from "../drive/boat";
 import { deckOf, seatOf, seatsOf } from "../drive/boatseats";
 import { HANDS_OFF, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { FLEET, seatsIn, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { AFLOAT } from "./afloat";
 import { mateOf, matesOn } from "./riders";
@@ -15,13 +15,14 @@ import { goesDown } from "./sinking";
 import { testSpot } from "./testspot";
 import { carOf, type Loose, SWIMS } from "./town";
 import { World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 let city: City;
 let rides: Rides;
 let SPOT: ReturnType<typeof testSpot>;
 beforeAll(() => {
-  city = makeCity(defaults());
+  city = cityOf(defaults());
   rides = Rides.of(city);
   SPOT = testSpot(city);
 });

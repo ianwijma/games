@@ -12,6 +12,7 @@ import { titleFor } from "./names";
 import { around } from "./sides";
 import { HIGH_END } from "./special";
 import { floorOf, onMapOf, type Unit, unitsOf } from "./units";
+import { cityOf } from "../testcities";
 
 const backOnly = (id: string) => BACK.some((k) => k.id === id);
 
@@ -245,7 +246,7 @@ describe("the shops", () => {
   });
 
   it("open in a good part of the buildings of a city, inside the walls of that building", () => {
-    const city = makeCity(defaults());
+    const city = cityOf(defaults());
     const finder = new Finder(city);
     const kinds = new Map<string, number>();
     let open = 0;

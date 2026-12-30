@@ -1,6 +1,6 @@
 /** A shop that burns, for two friends: one inside with a bottle, and one on the street (feedback 203). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { freeShops, outside } from "../play/testshops";
@@ -9,13 +9,14 @@ import type { Inside } from "../shops/inside";
 import { frontKey } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const settings = {
   ...{ ...defaults(), ...PLAIN, traffic: 0, walkers: 1 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const [SHOP] = freeShops(city, 1) as [Unit];
 
 let room: TestRoom;

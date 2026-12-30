@@ -1,7 +1,6 @@
 /** What has to be right on the map of every seed. These tests share the maps of a few seeds. */
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { DESIGNS } from "./designs";
-import { makeCity } from "./generate";
 import { LANDMARK_SPOT } from "./landmarks";
 import { polyAt } from "./lots";
 import { Ways } from "./network";
@@ -22,20 +21,10 @@ import {
   SPOT,
   SPOT_STRIDE,
 } from "./types";
+import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
-
-const cities = new Map<string, City>();
-/** A city with the same settings is made once for this file. A test that has to make its own uses `makeCity`. */
-function cityOf(settings: Settings): City {
-  const key = JSON.stringify(settings);
-  const city = cities.get(key) ?? makeCity(settings);
-  cities.set(key, city);
-  return city;
-}
-// The next test file runs in the same process.
-afterAll(() => cities.clear());
 
 describe("rivers and storm channels", () => {
   /** The outline of the city of an island as one shape. */

@@ -1,6 +1,6 @@
 /** The machines of an arcade: what falls out of them, and whether somebody can get to them. */
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, makeCity, Rng } from "../map/index";
+import { defaults, Finder, Rng } from "../map/index";
 import { roomOf } from "../shops/floors";
 import { PLAYED } from "../shops/games";
 import { Inside } from "../shops/inside";
@@ -13,6 +13,7 @@ import { BOOTH_AT } from "./cans";
 import { levelAt, levelOf } from "./house";
 import { BAGS, type BagName, drawPrize, prizeOf } from "./prizes";
 import { placesOf } from "./seats";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -41,7 +42,7 @@ describe("what falls out", () => {
 });
 
 describe("the arcades of a city", () => {
-  const city = makeCity({ ...defaults(), railway: false });
+  const city = cityOf({ ...defaults(), railway: false });
   const arcades = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))
     .filter((u) => sortOf(u) === "Arcade");

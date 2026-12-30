@@ -1,6 +1,5 @@
 /** The kinds of airport, and the hills. */
-import { afterAll, describe, expect, test, vi } from "vitest";
-import { makeCity } from "./generate";
+import { describe, expect, test, vi } from "vitest";
 import { polyAt } from "./lots";
 import { holds } from "./poly";
 import { type Settings, ZONES } from "./settings";
@@ -17,20 +16,10 @@ import {
   SPOT,
   SPOT_STRIDE,
 } from "./types";
+import { cityOf } from "../testcities";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
-
-const cities = new Map<string, City>();
-/** A city with the same settings is made once for this file. A test that has to make its own uses `makeCity`. */
-function cityOf(settings: Settings): City {
-  const key = JSON.stringify(settings);
-  const city = cities.get(key) ?? makeCity(settings);
-  cities.set(key, city);
-  return city;
-}
-// The next test file runs in the same process.
-afterAll(() => cities.clear());
 
 describe("the airport", () => {
   const fieldsOf = (city: City, sport: number) =>

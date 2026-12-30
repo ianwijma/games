@@ -2,13 +2,14 @@
 import { expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { type City, defaults, makeCity, onMap, type Station } from "../map/index";
+import { type City, defaults, onMap, type Station } from "../map/index";
 import { STALL, STALLS } from "../shops/kiosks";
 import { Flow } from "../traffic/flow";
 import { World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const rides = Rides.of(city);
 
 /** Somebody in a station, at a spot of it that is `off` metres before the front of a kiosk. */

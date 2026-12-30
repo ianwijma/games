@@ -1,21 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
-import {
-  defaults,
-  Finder,
-  holds,
-  makeCity,
-  mooringsOf,
-  PATH,
-  type Poly,
-  PRESETS,
-  polyAt,
-  withQuays,
-} from "../map/index";
+import { defaults, Finder, holds, mooringsOf, PATH, type Poly, PRESETS, polyAt, withQuays } from "../map/index";
 import { Decks } from "./decks";
 import { BOATS, Rounds as Real, type Rounder } from "./rounds";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = makeCity(defaults());
+const city = cityOf(defaults());
 const finder = new Finder(city);
 class Rounds extends Real {
   constructor(of: typeof city) {
@@ -99,7 +89,7 @@ describe("tractors and boats", () => {
     "in %s nobody sails through a pier, a wall, a quay, a moored boat or each other (feedback 327 and 328)",
     (name) => {
       const { settings } = PRESETS.find((p) => p.name === name) ?? { settings: {} };
-      const own = withQuays(makeCity({ ...defaults(), ...settings }));
+      const own = withQuays(cityOf({ ...defaults(), ...settings }));
       const rounds = new Real(own, new Finder(own), new Decks(own));
       // What stands in the water, by squares of 60 metres.
       const cells = new Map<string, Poly[]>();

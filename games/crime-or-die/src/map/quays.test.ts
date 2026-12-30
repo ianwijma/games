@@ -22,6 +22,7 @@ import {
   SPOT_STRIDE,
   withQuays,
 } from "./index";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
@@ -29,7 +30,7 @@ let raw: City;
 let city: City;
 let ground: Ground;
 beforeAll(() => {
-  raw = makeCity(defaults());
+  raw = cityOf(defaults());
   city = withQuays(raw);
   ground = new Ground(new Flow(city, Rides.of(city).street()));
 });
@@ -49,7 +50,7 @@ describe("a city with its harbours", () => {
   test("cities of every shape have room for them, with a map code that stays the same", () => {
     const names = ["Old town", "Tower jungle", "Three river banks"];
     for (const { name, settings } of PRESETS.filter((p) => names.includes(p.name))) {
-      const one = makeCity({ ...defaults(), ...settings });
+      const one = cityOf({ ...defaults(), ...settings });
       const own = withQuays(one);
       expect(quaysOf(own).length, name).toBe(3);
       expect(own.code, name).toBe(one.code);

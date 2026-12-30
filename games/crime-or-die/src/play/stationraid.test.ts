@@ -4,7 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, heightAt, makeCity, type System } from "../map/index";
+import { type City, defaults, heightAt, type System } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
@@ -15,9 +15,10 @@ import { StationFloor } from "./stationfloor";
 import { planOf, type Spot } from "./stationplan";
 import { walkAt } from "./stationwalk";
 import { type Wish, World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
-const city: City = makeCity({
+const city: City = cityOf({
   ...defaults(),
   "transit-mix": "tram-and-express-and-metro",
   "downtown-place": "centre",

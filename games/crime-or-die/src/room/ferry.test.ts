@@ -1,20 +1,21 @@
 /** Two friends on the ferry, over the wire (rows 493 to 496): each sees the other on the spot where they really are, at 90 km/h too. */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, withQuays } from "../map/index";
+import { type City, defaults, withQuays } from "../map/index";
 import type { Loose } from "../play/town";
 import { CRAFT, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { TICK } from "./city";
 import { Track } from "./tempo";
 import { type Page, TestRoom } from "./testroom";
 import { parseControls, type Seen } from "./wire";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 const settings = {
   ...{ ...defaults(), seed: "b", traffic: 0, walkers: 0 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = withQuays(makeCity(settings));
+const city: City = withQuays(cityOf(settings));
 
 /** Both on the deck of a ferry that lies at the first landing and leaves in a few seconds. */
 function open(late: number) {

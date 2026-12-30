@@ -4,7 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, hashText, makeCity } from "../map/index";
+import { type City, defaults, hashText } from "../map/index";
 import { levelsOf, towerOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
@@ -19,9 +19,10 @@ import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";
 import type { Town } from "./town";
 import { World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = makeCity({ ...defaults(), ...PLAIN });
+const city: City = cityOf({ ...defaults(), ...PLAIN });
 const rides = Rides.of(city);
 const [SHOP] = freeShops(city, 1) as [Unit];
 

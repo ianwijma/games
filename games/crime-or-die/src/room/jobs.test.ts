@@ -1,7 +1,7 @@
 /** A job of the whole group in a room: what the page of each of them sees and does, and whose money it is (feedback 210). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import type { JobId } from "../play/jobs";
 import type { Loose } from "../play/town";
@@ -9,13 +9,14 @@ import { roomOf } from "../shops/floors";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 0, railway: false },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 
 let room: TestRoom;
 let a: Page;

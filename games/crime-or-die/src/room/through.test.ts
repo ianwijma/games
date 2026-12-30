@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Life } from "../draw/life";
 import { SOLID_BYTES } from "../draw/solids";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { entryOf } from "../play/shots";
 import { freeShops, outside } from "../play/testshops";
@@ -13,6 +13,7 @@ import type { Inside } from "../shops/inside";
 import { type Piece, piecesOf } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });
 
@@ -21,7 +22,7 @@ const settings = {
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
   railway: false,
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const front = (u: Unit) => piecesOf(u, roomOf(u)).filter((p) => p.outer && p.b0 < 0.05);
 /** A window with nothing behind it for some metres. */

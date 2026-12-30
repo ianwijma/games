@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaults, Finder, makeCity } from "../map/index";
+import { defaults, Finder } from "../map/index";
 import { hotelFloors, hotelOf, hotelRoom } from "./hotel";
 import { Inside } from "./inside";
 import { floorOf, unitsOf } from "./units";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 30_000 });
-const city = makeCity(defaults());
+const city = cityOf(defaults());
 const hotels = [...new Finder(city).everyHouse()].flatMap((h) => hotelOf(city, h) ?? []);
 /** Two of every style, or the test takes too long. */
 const some = [...new Set(hotels.map((h) => h.hotel?.site.style))].flatMap((style) =>

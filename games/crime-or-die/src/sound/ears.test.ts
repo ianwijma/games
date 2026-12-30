@@ -1,7 +1,7 @@
 /** What somebody hears of what happens round them, with two players on the real wire. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { numberOfArm } from "../play/arms";
 import { testSpot } from "../play/testspot";
 import { type Page, TestRoom } from "../room/testroom";
@@ -14,6 +14,7 @@ import { Ears } from "./ears";
 import { abandons, Hums } from "./hums";
 import type { Hear, Keeps, Speaker } from "./mixer";
 import { STATIONS } from "./songs";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -21,7 +22,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const NOON: SkyNow = { hour: 14, weather: weatherAt("clear", 0, 0), flash: 0 };
 

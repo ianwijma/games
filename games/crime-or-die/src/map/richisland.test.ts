@@ -2,7 +2,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { coastRoadAt } from "./coastroad";
 import { DESIGNS } from "./designs";
-import { makeCity } from "./generate";
 import { HOUSES } from "./mansiondesigns";
 import { areaIn, holds, polyAt } from "./poly";
 import { defaults, ULTRA } from "./settings";
@@ -17,6 +16,7 @@ import {
   SPOT,
   SPOT_STRIDE,
 } from "./types";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 90_000 });
 
@@ -51,7 +51,7 @@ function mansionsOf(isle: Island): Mansion[] {
 }
 
 describe.each(["b", "dusk-4821", "g", "z", "7", "e"])("the rich island of city %s", (seed) => {
-  const isle = richOf(makeCity({ ...defaults(), seed }));
+  const isle = richOf(cityOf({ ...defaults(), seed }));
   const all = mansionsOf(isle);
 
   test("all of it is the ultra rich side, and nobody can drive there", () => {

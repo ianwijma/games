@@ -1,7 +1,7 @@
 /** Rockets, burning bottles and the flamethrower: what they do to the town, and to who plays. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { armOf, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { POOL, POOL_BURNS } from "../play/shells";
@@ -9,6 +9,7 @@ import { testSpot } from "../play/testspot";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -18,7 +19,7 @@ const settings = {
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
   railway: false,
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const [MOLOTOV, ROCKET, FLAMER] = [
   numberOfArm("molotov"),

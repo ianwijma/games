@@ -1,12 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, makeCity } from "../map/index";
+import { defaults, Finder } from "../map/index";
 import { Carts, VENDORS } from "./carts";
 import { doorOf } from "./layout";
 import { unitsOf } from "./units";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city = makeCity(defaults());
+const city = cityOf(defaults());
 const finder = new Finder(city);
 const all = new Carts(city, finder).near(-9000, -9000, 9000, 9000);
 const units = [...finder.everyHouse()].flatMap((h) => unitsOf(city, h));

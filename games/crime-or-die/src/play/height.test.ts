@@ -3,14 +3,15 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, PATH, polyAt } from "../map/index";
+import { type City, defaults, PATH, polyAt } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { TRUCK_RAMP } from "./height";
 import { type Loose, type Wish, World } from "./world";
+import { cityOf } from "../testcities";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), "more-centres": "none", railway: false });
+const city: City = cityOf({ ...defaults(), "more-centres": "none", railway: false });
 
 function start(x: number, y: number) {
   const flow = new Flow(city);
