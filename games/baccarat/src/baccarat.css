@@ -1,0 +1,844 @@
+/* Baccarat takes the whole screen (`rt-board`): the table is a picture, and all this lies over it. */
+.bc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.bc-table,
+.bc-table canvas,
+.bc-hand,
+.bc-hand canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bc-hand {
+  pointer-events: none;
+}
+/* The card in your hand. The picture is drawn: this is where a finger goes. */
+.bc-card {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 26px;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bc-card:active {
+  cursor: grabbing;
+}
+.bc-card:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -12px;
+}
+
+/* ---- on the cloth ---- */
+.bc-cells,
+.bc-boxes {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+.bc-cells button,
+.bc-boxes button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The better a place is for this card, the more it shines. */
+.bc-cells button {
+  background: rgb(240 192 92 / calc(var(--good, 0) * 0.62));
+  transition: background 0.2s;
+}
+.bc-cells button[aria-pressed="true"] {
+  outline: 4px solid #f6d588;
+  outline-offset: -4px;
+  background: rgb(255 250 240 / 0.34);
+}
+.bc-boxes button {
+  border-radius: 14px;
+  touch-action: none;
+}
+.bc-cells button:active,
+.bc-boxes button:active {
+  background: rgb(255 250 240 / 0.22);
+}
+.bc-cells button:focus-visible,
+.bc-boxes button:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: -3px;
+}
+.bc-marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.bc-marks > * {
+  position: absolute;
+  translate: -50% -50%;
+  font-style: normal;
+  white-space: nowrap;
+}
+.bc-name,
+.bc-much {
+  padding: 1px 9px 2px;
+  border-radius: 99px;
+  color: var(--paper);
+  background: rgb(20 12 7 / 0.72);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.bc-much[data-yours] {
+  color: var(--ink);
+  background: #f6d588;
+}
+.bc-total,
+.bc-line {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.4);
+  font: 800 1.375rem / 1 var(--font-display);
+}
+.bc-total[data-yours] {
+  background: #f6d588;
+}
+.bc-line {
+  width: 30px;
+  height: 30px;
+  color: var(--paper);
+  background: rgb(20 12 7 / 0.6);
+  font-size: 1.125rem;
+}
+.bc-line[data-full] {
+  color: var(--ink);
+  background: #fffaf0;
+}
+.bc-line[data-won="true"] {
+  width: 36px;
+  height: 36px;
+  background: #f0c05c;
+  outline: 3px solid #fffaf0;
+  font-size: 1.375rem;
+  animation: bc-pop 0.3s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+/* Lost: also for who sees no colours. */
+.bc-line[data-won="false"] {
+  color: rgb(255 250 240 / 0.75);
+  background: rgb(20 12 7 / 0.6);
+  text-decoration: line-through;
+}
+
+/* ---- the top ---- */
+.bc-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: grid;
+  /* A long row of friends does not make it wider. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 5px
+    max(8px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+/* The road comes after the first round, and the table does not have to jump for it. */
+.bc[data-mode="squeeze"] .bc-top {
+  min-height: calc(max(6px, env(safe-area-inset-top)) + 137px);
+  align-content: start;
+}
+.bc-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  justify-items: center;
+  gap: 8px;
+}
+.bc-round {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+}
+button.bc-round {
+  color: var(--paper);
+  background: rgb(0 0 0 / 0.42);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.bc-plate {
+  display: grid;
+  justify-items: center;
+  min-width: min(236px, 100%);
+  max-width: 100%;
+  padding: 3px 10px 5px;
+  border-radius: 10px;
+  color: #3b2a08;
+  background: linear-gradient(180deg, #f6d588, var(--brass));
+  box-shadow:
+    0 2px 0 var(--brass-dark),
+    0 4px 8px rgb(0 0 0 / 0.4);
+  line-height: 1.2;
+}
+.bc-plate b {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+}
+/* How long you still have. */
+.bc-plate time {
+  margin-left: 9px;
+  padding: 0 7px;
+  border-radius: 99px;
+  color: #f6d588;
+  background: #3b2a08;
+  font: 800 0.875rem / 1.3 var(--font-ui);
+  vertical-align: 2px;
+}
+.bc-plate [data-late] {
+  color: #fff;
+  background: #a3261c;
+}
+.bc-plate span {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- everybody around the table ---- */
+.bc-token {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #fffaf0;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.bc-crew {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  /* The last of many hangs over a bit. */
+  padding: 0 14px 0 4px;
+  list-style: none;
+}
+.bc-person {
+  position: relative;
+  flex: 0 1 30px;
+  min-width: 12px;
+}
+.bc-crew[data-few] {
+  gap: 4px;
+  padding: 0;
+}
+.bc-crew[data-few] .bc-person {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 99px;
+  color: var(--paper);
+  background: rgb(20 12 7 / 0.72);
+}
+/* Five or six do not fit beside each other with long amounts, so theirs stand under them. */
+.bc-crew[data-few="under"] .bc-person {
+  flex: 0 1 56px;
+  flex-direction: column;
+  gap: 0;
+  padding: 3px 2px 1px;
+  border-radius: 12px;
+}
+/* On a narrow phone four do not fit either. */
+@media (max-width: 379px) {
+  .bc-crew[data-few]:has(> :nth-child(4)) .bc-person {
+    flex: 0 1 72px;
+    flex-direction: column;
+    gap: 0;
+    padding: 3px 2px 1px;
+    border-radius: 12px;
+  }
+}
+.bc-note {
+  color: var(--mood, inherit);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.bc [data-mood="good"] {
+  --mood: #ffd98a;
+}
+.bc [data-mood="bad"] {
+  --mood: #ffab9c;
+}
+/* The bank, or who has the card. */
+.bc-person[data-holds] .bc-token {
+  outline: 3px solid var(--brass);
+  outline-offset: 1px;
+}
+.bc-crew[data-few="beside"] [data-holds] .bc-token {
+  margin: 0 3px 0 2px;
+}
+.bc-person[data-holds] {
+  z-index: 1;
+}
+.bc-crew:not([data-few]) .bc-person[data-holds] {
+  flex: 0 0 32px;
+}
+/* With many they lie over each other, so the letter stands in the part that you see. */
+.bc-crew:not([data-few]) .bc-person:not([data-holds], :last-child) .bc-token {
+  justify-items: start;
+  padding-left: 2px;
+  letter-spacing: -0.06em;
+}
+.bc-person[data-away] {
+  opacity: 0.55;
+}
+.bc-crew em {
+  position: absolute;
+  z-index: 2;
+  left: 2px;
+  top: calc(100% + 7px);
+  padding: 3px 11px 4px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.4);
+  font: 800 1.0625rem / 1.2 var(--font-display);
+  white-space: nowrap;
+  animation: bc-pop 0.24s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.bc-crew em[data-end] {
+  left: auto;
+  right: 2px;
+}
+/* ---- the road ---- */
+.bc-road {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  height: 44px;
+}
+.bc-road span {
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  /* A long column is a dragon: it hangs over the table. */
+  height: 0;
+}
+.bc-road i {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  color: #fffaf0;
+  background: #2f6fb5;
+  font: 800 0.5625rem / 1 var(--font-ui);
+}
+.bc-road i[data-side="1"] {
+  background: #b8332b;
+}
+
+/* ---- how it ended ---- */
+.bc-told {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 0 auto;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.bc-told b {
+  color: var(--mood, #fffaf0);
+  font: 900 3rem / 1 var(--font-display);
+  text-align: center;
+  text-shadow:
+    0 3px 0 rgb(0 0 0 / 0.5),
+    0 0 22px rgb(0 0 0 / 0.65);
+  animation: bc-pop 0.3s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.bc-told span {
+  padding: 3px 16px 5px;
+  border-radius: 99px;
+  color: var(--paper);
+  background: rgb(20 12 7 / 0.88);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  text-align: center;
+}
+@keyframes bc-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+/* ---- your edge of the table ---- */
+.bc-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  gap: 5px;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 4px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  /* On a low screen the card in your hand comes down to here, and a finger has to reach its edge. */
+  pointer-events: none;
+}
+.bc-bar[hidden] {
+  display: none;
+}
+.bc-bar button {
+  pointer-events: auto;
+}
+/* As high in every phase, or the table would jump. */
+.bc-info {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  margin: 0;
+  color: var(--paper);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  white-space: nowrap;
+}
+.bc-info b {
+  font-size: 1.1875rem;
+}
+.bc-tiles {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr)) minmax(0, 1.4fr);
+  gap: 3px;
+  height: 42px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bc-tiles[data-off] {
+  visibility: hidden;
+}
+.bc-tiles li {
+  --bar: #7c8791;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: #fffaf0;
+  background:
+    linear-gradient(
+      to top,
+      var(--bar) var(--win, 0%),
+      #b8862c var(--win, 0%) var(--tie, 0%),
+      transparent var(--tie, 0%)
+    ),
+    rgb(20 12 7 / 0.86);
+  font: 800 1.125rem / 1 var(--font-ui);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+  transition: opacity 0.2s;
+}
+.bc-tiles li:last-child {
+  font-size: 0.875rem;
+  line-height: 1.1;
+  text-align: center;
+}
+.bc-tiles [data-good] {
+  --bar: #2f9b62;
+}
+.bc-tiles [data-no] {
+  opacity: 0.2;
+}
+.bc-keys {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  min-height: 60px;
+}
+.bc-keys .btn {
+  flex-direction: column;
+  gap: 0;
+  min-height: 60px;
+  padding: 4px 4px;
+  font-size: 1.125rem;
+  line-height: 1.15;
+}
+.bc-keys[data-many] .btn {
+  font-size: 1rem;
+}
+.bc-keys small {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.bc-keys .btn[aria-pressed="true"] {
+  outline: 3px solid var(--brass);
+  outline-offset: -3px;
+}
+/* The cloth lies behind it, and nobody wants to see that through a button. */
+.bc-keys .btn:disabled {
+  opacity: 1;
+  color: rgb(43 28 5 / 0.55);
+  background: #9db5a2;
+  box-shadow: 0 3px 0 #7d9684;
+}
+/* How much a tap is. */
+.bc-keys:has(.bc-chip) {
+  grid-template-columns: 60px minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 1.5fr);
+}
+.bc-chip {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -15deg, #fff6e2 0 30deg, var(--brass) 30deg 60deg);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(0 0 0 / 0.22),
+    0 2px 0 rgb(0 0 0 / 0.35),
+    0 4px 7px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+.bc-chip:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.bc-chip:disabled {
+  opacity: 0.5;
+}
+.bc-chip b {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 0 0 2px var(--brass);
+  font: 800 0.9375rem / 1 var(--font-ui);
+  letter-spacing: -0.05em;
+}
+.bc-chip:focus-visible {
+  outline: 3px solid var(--brass-dark);
+  outline-offset: 2px;
+}
+
+/* ---- who has what ---- */
+.bc-standing {
+  display: grid;
+  gap: 2px;
+  max-height: 40dvh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.bc-standing li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+.bc-standing li[data-you] {
+  background: rgb(224 171 69 / 0.38);
+  font-weight: 800;
+}
+.bc-standing li > span:first-child {
+  width: 1.6em;
+  text-align: right;
+}
+.bc-standing small {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+.bc-standing b {
+  margin-left: auto;
+}
+.bc-over {
+  position: absolute;
+  z-index: 25;
+  left: 50%;
+  top: 50%;
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  transform: translate(-50%, -50%);
+}
+.bc-welcome {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.bc-welcome h2,
+.bc-welcome p {
+  margin: 0;
+}
+
+/* ---- the lessons. The arrow and the bubble are in `table.css` ---- */
+.bc-lesson {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--paper);
+  background: #1a1411;
+  overflow: hidden;
+}
+/* A tap anywhere goes on. */
+.bc-anywhere {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.bc-lesson .bc-top {
+  isolation: isolate;
+}
+/* What is meant. */
+.bc [data-lit] {
+  animation: bc-lit 0.9s ease-in-out infinite alternate;
+}
+@keyframes bc-lit {
+  to {
+    outline: 5px solid rgb(255 213 110 / 0.9);
+    outline-offset: 0;
+  }
+}
+/* Counting, before the first lesson. */
+.bc-cards {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.bc-mini {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 58px;
+  height: 80px;
+  border: 1px solid #d8cba9;
+  border-radius: 7px;
+  color: #241d19;
+  background: #fffdf6;
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.28);
+}
+.bc-mini[data-red] {
+  color: #c8322b;
+}
+.bc-mini b {
+  font: 900 1.875rem / 1 var(--font-display);
+}
+.bc-answers {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.bc-answers .btn {
+  width: 100%;
+  min-height: 52px;
+  font-size: 1.375rem;
+}
+.bc-answers .btn:disabled {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+.bc-rules {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.bc-rules > div {
+  display: grid;
+  grid-template-columns: 6.2em minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 10px 6px;
+  border-radius: 9px;
+  background: rgb(43 33 26 / 0.07);
+  line-height: 1.25;
+}
+.bc-rules dd {
+  margin: 0;
+}
+.bc-rules b {
+  display: block;
+  font-size: 1.0625rem;
+}
+
+/* ---- the menu ---- */
+.bc-menu {
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+.bc-menu::backdrop {
+  background: rgb(10 6 4 / 0.6);
+}
+.bc-menu > div {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+.bc-menu h2,
+.bc-menu p {
+  margin: 0;
+}
+.bc-menu .bc-standing {
+  max-height: 32dvh;
+}
+.bc-how {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+@media (max-height: 640px) {
+  .bc-tiles {
+    height: 36px;
+  }
+  .bc-keys,
+  .bc-keys .btn {
+    min-height: 52px;
+  }
+  .bc-told b {
+    font-size: 2.5rem;
+  }
+}
+/* A phone on its side: everybody stands beside the plate, and what a card can be beside the buttons. */
+@media (max-height: 460px) and (min-width: 560px) {
+  .bc-top,
+  .bc[data-mode="squeeze"] .bc-top {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    max-width: 860px;
+    min-height: 0;
+  }
+  .bc-head {
+    grid-template-columns: 48px 236px;
+  }
+  .bc-head > :last-child {
+    display: none;
+  }
+  .bc-crew {
+    justify-content: start;
+    /* The button of the chat is at the right. */
+    margin-right: 56px;
+  }
+  .bc-road {
+    display: none;
+  }
+  .bc-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    max-width: 780px;
+  }
+  .bc-info {
+    grid-column: 1;
+    height: 20px;
+  }
+  .bc-tiles {
+    grid-column: 1;
+    grid-row: 2;
+    height: 32px;
+  }
+  .bc-keys {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  /* The cards are small here, and a number may not lie on them. */
+  .bc-line,
+  .bc-line[data-won="true"] {
+    width: 22px;
+    height: 22px;
+    font-size: 0.9375rem;
+  }
+  .bc-line[data-won="true"] {
+    outline-width: 2px;
+  }
+  .bc-total {
+    width: 26px;
+    height: 26px;
+    font-size: 1.0625rem;
+  }
+  .bc-told b {
+    font-size: 2rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bc-told b,
+  .bc-crew em,
+  .bc-line[data-won="true"] {
+    animation: none;
+  }
+  .bc [data-lit] {
+    outline: 4px solid rgb(255 213 110 / 0.9);
+    animation: none;
+  }
+}

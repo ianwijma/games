@@ -187,6 +187,8 @@ export interface Held {
   readonly stage: Stage;
   /** How fast the paper goes, in centimetres a second. For its sound. */
   readonly speed: number;
+  /** The edge that can be read at this moment. 0: none. */
+  readonly reads: 0 | typeof SHORT | typeof LONGSIDE;
   /** Where it lies in your hand. */
   readonly home: Place;
   resize(size: { width: number; height: number }, dots: number, home: Place): void;
@@ -198,6 +200,8 @@ export interface Held {
   lift(edge: typeof SHORT | typeof LONGSIDE | null): void;
   /** Falls open now. It has to be known. */
   open(): void;
+  /** It may not open now after all: it lies down again, and a finger can try once more. */
+  relax(): void;
   /** Goes there, and is gone. */
   leave(to: Place, seconds?: number): void;
   drop(): void;
@@ -379,6 +383,11 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
     get speed() {
       return speed;
     },
+    get reads() {
+      if (!grip || stage !== "held") return 0;
+      const end = farthest(way, grip.may);
+      return end > READS && fold > end - HEAVY * 1.6 ? edgeOf(way) : 0;
+    },
     get home() {
       return home;
     },
@@ -430,6 +439,10 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
       [stage, t] = ["falls", 0];
       isOpen = true;
       finger = null;
+    },
+    relax() {
+      if (stage !== "held") return;
+      [wants, target, taps] = [false, 0, 0];
     },
     leave(place, seconds = LEAVES) {
       if (!grip || stage === "leaves") return;

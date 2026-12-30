@@ -76,8 +76,9 @@ export function helpFor(square: Square, may: May): Map<number, number> {
   ]);
   const [low, high] = [Math.min(...gains.map(([, g]) => g)), Math.max(...gains.map(([, g]) => g))];
   // When they are all about as good, none of them has to shine.
-  const wide = Math.max(0.06, high - low);
-  return new Map(gains.map(([cell, gain]) => [cell, 1 - (high - gain) / wide]));
+  const wide = Math.max(0.001, high - low);
+  const bright = Math.min(1, wide / 0.06);
+  return new Map(gains.map(([cell, gain]) => [cell, bright * (1 - (high - gain) / wide)]));
 }
 /** What somebody lays who thinks. `luck`: from 0 to 1, for each place. `slips`: how much that counts, 0 for nobody better. */
 export function bestCell(square: Square, may: May, slips: number, luck: () => number): number {

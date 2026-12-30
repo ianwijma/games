@@ -19,6 +19,8 @@ export interface CardLies {
   at: Spot;
   /** How long it takes to turn it over, from 0 to 1. Only ever from what everybody can see, or waiting tells it. */
   tense?: number;
+  /** Seconds before it is turned over: when more than one of them opens, each has its own moment. */
+  waits?: number;
 }
 export interface PileLies {
   id: string;
@@ -178,8 +180,9 @@ export function createTableShow(): TableShow {
       if (before.card === HIDDEN && lies.card !== HIDDEN) {
         thing.face = lies.card;
         const seconds = PACE.turn + (lies.tense ?? 0) * PACE.tense;
-        go(thing, Math.max(now, old.there), turnCard(closed(lies.at), seconds, lies.tense ?? 0));
-        old.there = Math.max(now, old.there) + seconds;
+        const at = Math.max(now, old.there) + (lies.waits ?? 0);
+        go(thing, at, turnCard(closed(lies.at), seconds, lies.tense ?? 0));
+        old.there = at + seconds;
       }
       until = Math.max(until, old.there);
     }

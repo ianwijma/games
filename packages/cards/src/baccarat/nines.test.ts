@@ -37,7 +37,10 @@ describe("a square of nine", () => {
   });
   test("when nothing is known, no place shines more than another", () => {
     const help = [...helpFor(empty, afterEdges(5, 0)).values()];
-    expect(Math.max(...help) - Math.min(...help)).toBeLessThan(0.2);
+    expect(Math.max(...help)).toBeLessThan(0.1);
+    // With one place left there is nothing to choose either.
+    const last = Array.from({ length: CELLS }, (_, k) => (k === 4 ? null : of(3)));
+    expect(helpFor(last, [7]).get(4)).toBeLessThan(0.1);
   });
   test("thinking wins: with the edges in sight clearly more than anywhere", () => {
     const luck = lucky(7);

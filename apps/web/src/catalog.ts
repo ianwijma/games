@@ -46,6 +46,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "baccarat",
+    title: "Baccarat",
+    description: "Bend a card open with your thumb. Closest to 9 wins. 1 to 20 players.",
+    beta: true,
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",

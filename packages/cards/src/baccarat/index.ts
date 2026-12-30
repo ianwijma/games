@@ -15,6 +15,7 @@ export {
   LONG,
   LONGSIDE,
   SHORT,
+  surePips,
   type Way,
   WIDE,
 } from "./bend";

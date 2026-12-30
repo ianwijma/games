@@ -93,6 +93,41 @@ const SPADE =
   "M0-13C-2-7-10-3-10 3.500-10 9-3 10.500-1 6.500-1.300 10-2.500 12-4.500 13.500H4.500C2.500 12 1.300 10 1 6.500 3 10.500 10 9 10 3.500 10-3 2-7 0-13Z";
 const HEART = "M0 12C-8 4-12 0-12-5.500-12-10.500-4-12 0-6 4-12 12-10.500 12-5.500 12 0 8 4 0 12Z";
 
+/** A card that is bent open at its corner: only a bit of it shows. */
+function BaccaratCover() {
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <g transform="translate(78 58) rotate(-9)">
+        <path
+          d="M-26-41H26Q32-41 32-35V7L1 47H-26Q-32 47-32 41V-35Q-32-41-26-41Z"
+          fill="#000"
+          opacity="0.28"
+        />
+        <path
+          d="M-26-44H26Q32-44 32-38V4L-2 44H-26Q-32 44-32 38V-38Q-32-44-26-44Z"
+          fill="#f7f0e1"
+        />
+        <path d="M-24-39H23Q27-39 27-35V3L-4 39H-24Q-27 39-27 36V-36Q-27-39-24-39Z" fill={INK} />
+        <g fill="none" stroke="#c9963a" strokeWidth="1.500">
+          <path d="M-20-34H22V1L-7 34H-22V-32Z" />
+          <circle cx="-3" cy="-12" r="11" />
+          <path d="M-3-19V-5M-10-12H4" />
+        </g>
+        {/* What came over, and its shadow on the rest. */}
+        <path d="M-2 44 32 4-13 9Z" fill="#000" opacity="0.35" />
+        <path d="M-2 44 32 4-4 9.500Q-8 10-7.500 14Z" fill="#fffaf0" />
+        <path d={HEART} transform="translate(8 20) rotate(-80) scale(0.82)" fill="#c8322b" />
+      </g>
+      <g transform="translate(128 94)">
+        <ellipse cy="4" rx="16" ry="8" fill={INK} opacity="0.35" />
+        <ellipse cy="3" rx="16" ry="8" fill="#b07a24" />
+        <ellipse rx="16" ry="8" fill="#e0ab45" stroke="#fffaf0" strokeWidth="1" />
+        <ellipse rx="9.500" ry="4.600" fill="#f7f0e1" />
+      </g>
+    </svg>
+  );
+}
+
 /** Twenty-one, and the chips that come with it. */
 function BlackjackCover() {
   const card = (letter: string, suit: string, colour: string) => (
@@ -1204,6 +1239,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   roulette: { color: "#1f5f4a", art: RouletteCover },
   "tin-crooks": { color: "#2b7a72", art: TinCrooksCover },
   "two-dice": { color: "#5c2320", art: TwoDiceCover },
+  baccarat: { color: "#5d4a8c", art: BaccaratCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
