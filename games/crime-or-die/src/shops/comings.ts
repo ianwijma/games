@@ -72,8 +72,11 @@ const BACK = 55;
 const STIRRED = 50;
 /** Seconds that a page waits for somebody from the street before it lets them in by itself, and the shortest visit. */
 const [WAITS, SHORTEST] = [7, 20];
-/** Metres from a fire at a door where nobody gets past it, and from somebody with a gun where nobody goes on hiding. */
-const [HOT, FOUND] = [1.8, 4];
+/**
+ * Metres from a fire at a door where nobody gets past it, from somebody with a gun where nobody goes on hiding, and where they
+ * feel safe behind a wall.
+ */
+const [HOT, FOUND, ENOUGH] = [1.8, 4, 9];
 /** Seconds before somebody makes up their mind again. */
 const AGAIN = 1.5;
 
@@ -388,7 +391,9 @@ export class Comings {
       .map((s) => {
         const crowd = others.some((q) => far(q.goal, s) < 0.7) ? 8 : 0;
         const seen = at && back.length === 0 && shop.sees(at, s) ? 6 : 0;
-        return { s, good: (at ? far(at, s) : 0) - far(p, s) * 0.3 - crowd - seen };
+        // Behind a wall it is fine close by. In the shop itself they want to be as far away as they can.
+        const off = at ? Math.min(back.length > 0 ? ENOUGH : 99, far(at, s)) : 0;
+        return { s, good: off - far(p, s) * (back.length > 0 ? 0.6 : 0.3) - crowd - seen };
       })
       .sort((s, t) => t.good - s.good);
     for (const { s } of tries.slice(0, 3)) {
