@@ -32,7 +32,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/chip-pusher` | A coin pusher: physics (Rust), drawing, sound  | stage                |
 | `packages/claw`        | A claw machine: physics (Rust), toys, sound    | stage                |
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
-| `packages/wheels`      | Things that turn: a real ball, drawing, sound  | stage                |
+| `packages/wheels`      | Things that turn: ball, drums, drawing, sound  | stage                |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |
@@ -43,7 +43,7 @@ Imports go down this table only. A game imports `@games/game` and
 real-time game may also import `@games/realtime`, a game that draws a machine or a table
 in 3D `@games/stage`, a game with a coin pusher in it `@games/chip-pusher`, one with a
 claw machine `@games/claw`, one with playing cards `@games/cards`, and one with a wheel
-`@games/wheels`.
+or drums `@games/wheels`.
 
 ## Commands
 
