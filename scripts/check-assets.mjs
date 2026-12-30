@@ -9,7 +9,9 @@ const MAX_GAME_BYTES = 20 * 1024 * 1024;
 const ALLOWED = new Set([".svg", ".webp", ".opus", ".woff2", ".ico"]);
 // Compiled code nobody can read. Only files that CI builds again from the source in the repo, and
 // compares: the `engine` job in .github/workflows/engines.yml. A new one needs a place in that list first.
-const BUILT = new Set(["packages/chip-pusher/src/engine.wasm", "packages/claw/src/engine.wasm"]);
+const BUILT = new Set(
+  ["chip-pusher", "claw", "tumble"].map((name) => `packages/${name}/src/engine.wasm`),
+);
 const BINARY = new Set([
   ...ALLOWED,
   ...[".png", ".jpg", ".jpeg", ".gif", ".bmp", ".avif", ".psd", ".aseprite"],

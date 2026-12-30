@@ -46,6 +46,8 @@ const config: NextConfig = {
     "@games/roulette",
     "@games/tic-tac-toe",
     "@games/tin-crooks",
+    "@games/tumble",
+    "@games/two-dice",
     "@games/ohno",
     "@games/feedback",
     "@games/game",

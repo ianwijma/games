@@ -15,7 +15,7 @@ less.
 | ------------------ | -------- | ---------------------------------------------------------------- | ------------------------------- |
 | `ci.yml`           | 1        | Always: lint, checks, types, all tests but one game's, and build | Always                          |
 | `crime-or-die.yml` | 3        | When it changes something that game is built from                | Always, called by `ci.yml`      |
-| `engines.yml`      | 2        | When it changes a Rust engine                                    | Always, called by `ci.yml`      |
+| `engines.yml`      | 3        | When it changes a Rust engine                                    | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
 - The path filter in `crime-or-die.yml` lists what does **not** count. A new package counts by itself.
