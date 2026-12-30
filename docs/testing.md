@@ -29,13 +29,13 @@ less.
 Its tests build whole cities and play in them. That is most of the test time of this repository: 36 minutes of work on
 five machines until December 2026, and 14 since what is below.
 
-| What                                     | Where                                    | Why                                                                             |
-| ---------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------- |
-| What follows from the city is made once  | `works.ts`, `rounds.ts`, `nearby.ts`     | Every test made it again for each player and for the town. That was most of it. |
-| Files share a process (`isolate: false`) | `games/crime-or-die/vitest.config.ts`    | The game is loaded and warm after the first file                                |
-| More room for short-lived memory         | `execArgv` there                         | About a third of the time went to cleaning up                                   |
-| Node 24                                  | `crime-or-die.yml`                       | Faster. This game only runs in a browser, never on Node.                        |
-| Two parts that take as long              | `cli/split.ts` and `test-times.json`     | By number of files, some took 10 minutes and others 6                           |
+| What                                     | Where                                 | Why                                                                             |
+| ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
+| What follows from the city is made once  | `works.ts`, `rounds.ts`, `nearby.ts`  | Every test made it again for each player and for the town. That was most of it. |
+| Files share a process (`isolate: false`) | `games/crime-or-die/vitest.config.ts` | The game is loaded and warm after the first file                                |
+| More room for short-lived memory         | `execArgv` there                      | About a third of the time went to cleaning up                                   |
+| Node 24                                  | `crime-or-die.yml`                    | Faster. This game only runs in a browser, never on Node.                        |
+| Two parts that take as long              | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
 
 A fourth process on the same machine does not help: it has 2 real cores.
 

@@ -474,7 +474,7 @@ same commit. Cleanup deletes only versions whose tags are all `pr-<n>-*`;
 | `.github/workflows/preview.yml`        | `pull_request`: opened, synchronize, reopened, labeled, unlabeled, closed | Builds and pushes both images, keeps the sticky comment, deletes `pr-<n>-*` versions on close      |
 | `.github/workflows/preview-expiry.yml` | After every Preview run, daily at 04:17 UTC, and by hand                  | Runs `scripts/preview-cleanup.mjs`, see "Which previews stay on" (`MAX_PREVIEWS`, `MAX_AGE_DAYS`). |
 | `.github/workflows/ci.yml`             | Every PR, pushes to `main` and `develop`, and `workflow_call`             | The checks and tests. Previews do not wait for them; `release.yml` does                            |
-| `.github/workflows/crime-or-die.yml`   | A PR that can change that game, and `ci.yml` after a merge                | The tests of Crime or Die, on two machines. See [testing.md](testing.md)                         |
+| `.github/workflows/crime-or-die.yml`   | A PR that can change that game, and `ci.yml` after a merge                | The tests of Crime or Die, on two machines. See [testing.md](testing.md)                           |
 | `.github/workflows/engines.yml`        | A PR that changes a Rust engine, and `ci.yml` after a merge               | Builds the engines again and compares them with the files in git                                   |
 | `.github/actions/build-image`          | Used by `images.yml`, `preview.yml` and `release.yml`                     | Builds and pushes one image                                                                        |
 
