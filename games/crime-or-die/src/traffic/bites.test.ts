@@ -115,12 +115,13 @@ describe("work ahead", () => {
 
 describe("small things in bites", () => {
   const totals = measure(city.islands);
-  /** The park or forest with the most paths. */
+  /** The park or forest with the most paths. A golf course has more, but its trees are part of the map. */
   const [island, lot] = city.islands
     .flatMap(({ lotPaths, lotPark }, n) =>
       Array.from({ length: lotPaths.length / 2 }, (_, l) => {
         const count = (lotPaths[l * 2 + 1] as number) - (lotPaths[l * 2] as number);
-        return [n, l, lotPark[l] === PARK.none ? 0 : count] as const;
+        const isPark = lotPark[l] !== PARK.none && lotPark[l] !== PARK.golf;
+        return [n, l, isPark ? count : 0] as const;
       }),
     )
     .reduce((a, b) => (b[2] > a[2] ? b : a));
