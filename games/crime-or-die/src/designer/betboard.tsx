@@ -1,6 +1,6 @@
 /**
- * The tables where one result decides for everybody: the money wheel, three dice and baccarat. The rules are in `casino/board.ts`,
- * and what comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see `roulette/Roulette.tsx`.
+ * The tables where one result decides for everybody: the money wheel and baccarat. The rules are in `casino/board.ts`, and what
+ * comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see `roulette/Roulette.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
@@ -11,13 +11,11 @@ import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "./c
 /** What the main button says. */
 const GOES: Record<PanelName, string> = {
   moneywheel: "Spin",
-  dice: "Roll",
   baccarat: "Deal",
 };
 /** The fields in the order they lie on the cloth. */
 const CLOTHS: Record<PanelName, readonly number[]> = {
   moneywheel: [0, 1, 2, 3, 4],
-  dice: [0, 1, 2, 3, 4, 5, 6, 7, 8],
   baccarat: [0, 2, 1],
 };
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);

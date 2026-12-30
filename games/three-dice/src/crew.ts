@@ -3,18 +3,7 @@
  * courage, or a bad liar. They only know what a friend in their chair would know. Pure.
  */
 import type { Random } from "@games/game";
-import {
-  AWAY,
-  atLeast,
-  BIG,
-  chanceOn,
-  dieField,
-  guessPart,
-  SMALL,
-  sumOf,
-  TOP,
-  totalField,
-} from "./odds";
+import { AWAY, BIG, chanceOn, dieField, guessPart, SMALL, sumOf, totalField } from "./odds";
 
 export interface Guest {
   name: string;
@@ -73,40 +62,6 @@ export function guestMoves(
     return sumOf(open) * (open.length === 1 ? 3 : 1.5) > 10.5 ? BIG : SMALL;
   }
   return on;
-}
-
-/** liar: what it costs to take the dome with this to beat, with the best play: how often you lose the heart then. */
-const COSTS: Readonly<Record<number, number>> = {
-  ...{ 10: 0.42, 11: 0.62, 12: 0.74, 13: 0.84, 14: 0.91, 15: 0.95, 16: 0.98 },
-};
-/** liar: they looked, and have to say more than `bar`. */
-export function guestSays(
-  { brave }: Guest,
-  { dice, bar }: { dice: readonly number[]; bar: number },
-  random: Random,
-): { many: number; shows: number } {
-  const total = sumOf(dice);
-  const shows = dice.indexOf(Math.max(...dice));
-  const luck = part(random);
-  const say = (many: number) => ({ many: Math.min(TOP, many), shows });
-  if (total <= bar) return say(bar + (luck < 0.3 * (1 + brave) ? 2 : 1));
-  if (luck < 0.14 * (1 + brave)) return say(total + 1 + random.int(2));
-  if (luck < 0.34 && total - bar > 1) return say(bar + 1 + random.int(total - bar));
-  return say(total);
-}
-/** liar: somebody says at least so many, and one die lies open. Do they believe it? They have not seen the others. */
-export function guestBelieves(
-  { brave }: Guest,
-  { many, bar, open }: { many: number; bar: number; open: number },
-  random: Random,
-): boolean {
-  if (many >= TOP) return false;
-  const luck = atLeast(many, [open]);
-  // Just above what was said before is what somebody says who has nothing.
-  const lies = many - bar === 1 ? 0.55 : many - bar === 2 ? 0.35 : 0.15;
-  const honest = luck / (luck + (1 - luck) * lies || 1);
-  const doubts = (COSTS[many] ?? 0) - 0.1 + (part(random) - 0.5) * 0.24 + (brave - 0.5) * 0.16;
-  return honest >= doubts;
 }
 
 /** streak: higher (true), lower (false), or first another die (null). */

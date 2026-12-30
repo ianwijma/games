@@ -1,6 +1,6 @@
 # Crime or Die: islands without a bridge
 
-Rows 498 to 507, 512 and 541 to 546. Islands that you only reach over the water. They come after all others, so the rest of a city is
+Rows 498 to 507, 512, 541 to 544, 546 and 547. Islands that you only reach over the water. They come after all others, so the rest of a city is
 exactly the same with and without them.
 
 ## Parts
@@ -11,7 +11,7 @@ exactly the same with and without them.
 | 2   | **The nature island** (row 499): a car park at the ferry, and from there everything is on foot   | Built |
 | 3   | **The rich island** (rows 502 to 512): its shape, mansions, golf, a park, the casino and a hotel | Built |
 | 4   | **The prison** (rows 500 and 541) on the rough island, with a ferry for people only (row 542)    | Built |
-| 5   | **The smugglers' camp** (rows 501, 544 and 545) on the same island                               | Later |
+| 5   | **The smugglers' camp** (rows 501, 544 and 547) on the same island                               | Later |
 | 6   | **More on the rich island:** doors in the mansions, guards that act, shops of its own (row 546)  | Later |
 
 Every part is a pull request of its own.

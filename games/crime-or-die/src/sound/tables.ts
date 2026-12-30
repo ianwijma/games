@@ -8,7 +8,6 @@ import {
   type Big,
   bigOf,
   dealtAt,
-  lies,
   pegsAt,
   RESTS,
   TURNS_ROUND,
@@ -48,6 +47,7 @@ export function heardOf(t: TableView): Heard {
     case "blackjack":
     case "poker":
     case "craps":
+    case "dice":
     case "roulette":
       return none;
     // The race itself is heard in `designer/crooks/`. Here are only the chips, and what it brought.
@@ -63,7 +63,7 @@ export function heardOf(t: TableView): Heard {
 
 /** These have a desk of their own for all that is heard. */
 const OWN: ReadonlySet<TableView["game"]> = new Set([
-  ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps"] as const),
+  ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps", "dice"] as const),
 ]);
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
@@ -79,22 +79,11 @@ function moneywheel(lasts: number, [stop = 0]: readonly number[]): Due[] {
     return [t, "flap", { loud: 0.55 + slow * 0.45, rate: 1.25 - slow * 0.3 }];
   });
 }
-/** In the cup, and then one by one on the cloth. */
-function dice(lasts: number): Due[] {
-  const out: Due[] = [];
-  for (let t = 0, k = 0; t < lasts * lies(0) - 0.2; t += 0.21, k++) {
-    out.push([t, "shake", { rate: 0.95 + (k % 3) * 0.06, loud: 0.8 + (k % 2) * 0.2 }]);
-  }
-  for (let k = 0; k < 3; k++) out.push([lasts * lies(k), "lands", { rate: 1 + k * 0.08 }]);
-  return out;
-}
 function boardSounds({ game, result }: BoardView<PanelName>): Due[] {
   const { shows } = BOARDS[game];
   switch (game) {
     case "moneywheel":
       return moneywheel(shows - RESTS.moneywheel, result);
-    case "dice":
-      return dice(shows - RESTS.dice);
     default:
       return sides(result).flatMap((cards, side) =>
         cards.map((_, k): Due => [dealtAt(side, k), "card", { rate: 0.94 + k * 0.06 }]),
