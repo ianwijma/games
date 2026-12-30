@@ -328,8 +328,11 @@ function Marks({
       {([0, 1] as const).map((side) => {
         const faces = facesOf(hands[side]);
         const known = faces.filter((card) => card !== HIDDEN);
-        // Of a hand in the dark one open card says nothing about all of it.
-        if (known.length === 0 || (isBank && faces.slice(0, 2).includes(HIDDEN))) return null;
+        // Of a hand in the dark one open card says nothing about all of it. And this page knows your own two before you
+        // have bent them: then the number would tell what comes.
+        const bends = phase === "look" && !bank.looked[side];
+        const dark = isBank && (bends || faces.slice(0, 2).includes(HIDDEN));
+        if (known.length === 0 || dark) return null;
         return (
           <b
             key={side}
