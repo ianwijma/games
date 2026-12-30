@@ -1,5 +1,8 @@
-/** The machine of this game: fruit, bells and stars. What it looks like is in `fruit-kind.ts`. */
-import type { Machine } from "@games/wheels/slots";
+/**
+ * Fruit, bells and stars: the machine of the game on the site, and of a back room in Crime or Die. What it looks like is
+ * in `fruit-kind.ts`.
+ */
+import type { Machine } from "../card/machine";
 
 export const [CHERRY, LEMON, PLUM, BELL, STAR, JOKER] = [0, 1, 2, 3, 4, 5] as const;
 const [C, L, P, B, S, J] = [CHERRY, LEMON, PLUM, BELL, STAR, JOKER];
