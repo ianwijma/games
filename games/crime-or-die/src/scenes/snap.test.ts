@@ -172,47 +172,67 @@ describe("what moved in the code", () => {
     expect(seen({ a: 1 }, { "gone.long": "b" })).toEqual({ found: [], out: { a: 1 } });
   });
 
-  test("only goes into a thing with fields that is written out there", () => {
-    const into = (
-      old: unknown,
-      shape: Partial<Shape> = {},
-      names?: ReadonlyMap<object, string>,
-    ) => {
-      const snap = new Snap({ ...BARE, ...shape }, names);
-      snap.before({ all: { races: 1 }, old }, { "all.races": "old.races" });
-      return snap.whole({}, "it");
-    };
-    // Not over a value, and not into something that is made of entries: that would lose what goes there.
-    const map = new Map([["races", 3]]);
-    for (const old of [
-      2,
-      0,
-      "",
-      false,
-      null,
-      () => 1,
-      [5],
-      [],
-      map,
-      new Set(),
-      new Float32Array(2),
-    ]) {
-      expect(() => into(old), String(old)).toThrow(
-        "MOVED puts all.races at old.races, but old is taken by something else",
-      );
+  describe("only goes to a place that is free in every sense", () => {
+    /** What can be at `old` already: in the thing itself, or because the door or another rule puts it there. */
+    interface Kind {
+      own?: object;
+      shape?: (root: object) => Partial<Shape>;
+      rule?: Record<string, string>;
     }
-    // Nor into something that is left out, or that has only its name there.
-    const old = { n: 1 };
-    const taken = /but old is taken/;
-    expect(() => into(old, { without: () => new Set(["old"]) })).toThrow(taken);
-    expect(() => into(old, { named: (o) => (o === old ? "road 4" : undefined) })).toThrow(taken);
-    expect(() => into(old, {}, new Map([[old, "car 1"]]))).toThrow(taken);
-    // And not over what the door works out.
-    const also = (o: object) => (o === old ? { races: 9 } : undefined);
-    expect(() => into(old, { also })).toThrow(/but races is taken/);
-    expect(() => into(old)).not.toThrow();
-    const { out } = seen({ all: { races: 1 }, old: { n: 1 } }, { "all.races": "old.races" });
-    expect(out).toEqual({ old: { n: 1, races: 1 } });
+    const field = (old: unknown): Kind => ({ own: { old } });
+    const computed = (old: unknown): Kind => ({
+      shape: (root) => ({ also: (o) => (o === root ? { old } : undefined) }),
+    });
+    const without = { without: () => new Set(["old"]) };
+    const taken: Record<string, Kind> = {
+      ...{ "a number": field(2), zero: field(0), "a text": field("a"), "no text": field("") },
+      ...{ false: field(false), null: field(null), undefined: field(undefined) },
+      ...{ "a function": field(() => 1), "a list": field([5]), "an empty list": field([]) },
+      ...{ "a map": field(new Map([["races", 3]])), "a set": field(new Set()) },
+      ...{ bytes: field(new Float32Array(2)), "a weak map": field(new WeakMap()) },
+      ...{ "a thing": field({ n: 1 }), "an empty thing": field({}), "a class": field(new Date(0)) },
+      ...{ "a computed number": computed(9), "a computed thing": computed({ n: 1 }) },
+      "a computed thing that is not there now": computed(undefined),
+      "something that moved there": { own: { x: 1 }, rule: { x: "old" } },
+      "something that moved into it": { own: { x: 1 }, rule: { x: "old.x" } },
+      "something that is left out": { own: { old: { n: 1 } }, shape: () => without },
+      "a name that is left out": { shape: () => without },
+    };
+    const places = ["old", "old.races", "old.deep.races"];
+    const moves = ({ own = {}, shape, rule = {} }: Kind, to: string) => {
+      const root = { ...own, all: { races: 1 } };
+      const snap = new Snap({ ...BARE, ...shape?.(root) });
+      snap.before(root, { ...rule, "all.races": to });
+      return snap.whole(root, "it");
+    };
+
+    test.each(Object.entries(taken))("not when there is %s", (_, kind) => {
+      for (const to of places) {
+        const says = `MOVED puts all.races at ${to}, but old is taken by something else`;
+        // The rule that is second to come is the one that finds it taken.
+        const other = kind.rule ? /but old is taken by something else/ : says;
+        if (to !== "old" || !kind.rule || !Object.values(kind.rule).includes(to)) {
+          expect(() => moves(kind, to), to).toThrow(other);
+        } else expect(() => moves(kind, to), to).toThrow("MOVED names old twice");
+      }
+    });
+
+    test("but when there is nothing, or a method or a getter with that name", () => {
+      const shown = [{ old: 1 }, { old: { races: 1 } }, { old: { deep: { races: 1 } } }];
+      places.forEach((to, k) => {
+        expect(moves({}, to)).toEqual(shown[k]);
+      });
+      // What moves out leaves a thin method behind.
+      class Thin {
+        all = { races: 1 };
+        old() {}
+        get older() {
+          return this.all;
+        }
+      }
+      expect(seen(new Thin(), { "all.races": "old" }).out).toEqual({ old: 1 });
+      expect(seen(new Thin(), { "all.races": "older" }).out).toEqual({ older: 1 });
+    });
   });
 });
 

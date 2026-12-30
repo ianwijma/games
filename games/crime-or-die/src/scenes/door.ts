@@ -123,6 +123,8 @@ const WITHOUT: Fields = [
   [Page, "city world mirror flow"],
   [Crowd, "h head next r who x y"],
   [Freight, "yards"],
+  [Rounds, "actors later"],
+  [Works, "cells crew hauls later machines ways"],
   [FerryCars, "known"],
   [Town, "berths byWater sturdy"],
   [Dealers, "pads"],
@@ -146,9 +148,8 @@ const WITHOUT: Fields = [
   [StationPlan, "walk"],
   [Vessel, "plan slabs"],
   [Inside, "room"],
-  // The same, but worked out bit by bit and kept for the city. `settle` does all of it before a scene begins.
-  [Works, "cells coasts crew grounds hauls hollows lands later machines spots ways"],
-  [Rounds, "actors decks known lane later"],
+  [Works, "coasts hollows"],
+  [Rounds, "decks lane"],
   // 3. A memo: worked out once from the map, or from what is in the fingerprint too, and thrown away when that changes. Whoever
   // asks sooner gets the same.
   [Town, "asking havens"],
@@ -157,6 +158,8 @@ const WITHOUT: Fields = [
   [Ground, "known pieces"],
   [Flow, "chores lines soon ways zones"],
   [People, "rings"],
+  [Works, "grounds lands spots"],
+  [Rounds, "known"],
   [Carts, "blocks open totals"],
   [Travels, "cells planner"],
   [StationPlan, "known outs spots"],
@@ -282,6 +285,8 @@ export const SHAPE: Shape = {
     if (o instanceof Freight) return { busy: busyYards(o) };
     if (o instanceof Crowd) return { at: circlesIn(o) };
     if (o instanceof LiveCity) return { settings: short(JSON.stringify(o.settings)) };
+    if (o instanceof Rounds) return madeBy(o);
+    if (o instanceof Works) return workedOut(o);
     // Which pieces of the piers are gone, the first one first.
     if (o instanceof Ground) return { holes: [...(o["pieces"]?.holes.keys() ?? [])] };
     // How far they are with a station, and where you can go from every spot. With `exits` and `ready` that says when its people
@@ -330,6 +335,29 @@ function busyYards(freight: Freight): Readonly<Record<string, number>> {
   );
   return Object.fromEntries(all);
 }
+/**
+ * The islands where nobody came near yet, and all boats and tractors of the others, in the order they were made. The game goes through
+ * them in that order, for instance when oil burns.
+ */
+function madeBy(rounds: Rounds): Readonly<Record<string, unknown>> {
+  const actors = rounds["actors"];
+  return {
+    ...{ pending: rounds["later"].map(({ box }) => box), actors: actors.map(({ id }) => id) },
+    made: short(JSON.stringify(actors)),
+  };
+}
+/** The same for the squares of the city with cranes, diggers, tractors in a yard and people at work. */
+function workedOut(works: Works): Readonly<Record<string, unknown>> {
+  const { machines, crew } = works;
+  const [hauls, pending] = [works["hauls"], [...works["later"].keys()]];
+  // Where they put a road already: only the next one that is worked out looks at that.
+  const ways = pending.length > 0 ? works["ways"] : [];
+  return {
+    ...{ pending, machines: machines.length, crew: crew.length },
+    hauls: hauls.map(({ haul }) => haul.id),
+    made: short(JSON.stringify([machines, crew, hauls, ways])),
+  };
+}
 /** Where everything was when the traffic last looked. Who of two is hit first depends on their order. */
 function circlesIn(crowd: Crowd<unknown>): readonly number[] {
   const { count } = { count: crowd["count"] };
@@ -337,10 +365,10 @@ function circlesIn(crowd: Crowd<unknown>): readonly number[] {
 }
 
 /**
- * Works out what the game keeps for a whole city, and otherwise does when somebody comes near: the boats and the tractors of every
- * island, and who works where. In which order that happens would depend on the scenes before this one.
+ * Only for a scene that asks for a warm city: works out at once what the game does when somebody comes near. That are the boats and
+ * the tractors of every island, and who works where. Always in the same order, whatever was played there before.
  */
-export function settle({ rounds, works }: Flow) {
+export function warmUp({ rounds, works }: Flow) {
   for (const work of [rounds.work(), works.work()]) while (!work.next().done);
 }
 

@@ -12,13 +12,13 @@ import {
   type SavedWorld,
   type Settings,
   STEP,
-  settle,
   TestRoom,
   type Town,
   testSpot,
   vehicleOf,
   type Wish,
   type World,
+  warmUp,
 } from "./door";
 import { Line, printOf } from "./print";
 
@@ -34,10 +34,12 @@ export interface Scene {
   /** The world. Not given: a plain city at two in the afternoon, with traffic and people. */
   world?: Settings;
   /**
-   * It gets a copy of its city, in which nobody worked out anything yet. Only for what the game works out bit by bit, such as the
-   * ways through a station: after another scene that would be ready sooner. It takes a second or two more.
+   * A scene begins as a session does: in a city where nobody worked out anything yet. The game does that bit by bit and only where
+   * somebody comes, such as the boats round an island or the ways through a station. With this it gets a city where scenes were
+   * played before, with all boats and everybody at work there already. That is about two seconds quicker, but nobody guards then
+   * how and when the game does it. So only for a scene that has nothing to do with that.
    */
-  fresh?: boolean;
+  warm?: boolean;
   /** Where everybody begins, three metres apart. Not given: on an open road that goes east, between houses. */
   from?: (city: City, door: Door) => { x: number; y: number };
   /** Whatever it needs of the game it takes from this door, and never from an import. */
@@ -56,13 +58,16 @@ export interface Film {
 
 /** An empty street: no traffic but the buses, and nobody who walks. */
 export const EMPTY: Settings = { traffic: 0, walkers: 0 };
-/** What is about the moment and not about the map. Scenes that only differ in these share their city. */
+/** What is about the moment and not about the map. Scenes that only differ in these are in the same city. */
 const MOMENT: Settings = {
   ...{ traffic: 25, walkers: 55, "time-of-day": 14, "day-length": 0 },
   ...{ weather: "clear", "weather-strength": 100 },
 };
 const cities = new Map<string, City>();
-/** The city of a world. Making one takes longer than playing most scenes, so every city is made once. */
+/**
+ * The city of a world. Making one takes longer than playing most scenes, so every city is made once. What the game works out for a
+ * city it keeps for this very object, so a copy of it is as good as new.
+ */
 export function cityOf(world: Settings): City {
   const own = { ...defaults(), ...world, ...MOMENT };
   const key = JSON.stringify(Object.entries(own).sort(([a], [b]) => (a < b ? -1 : 1)));
@@ -99,11 +104,11 @@ export class Stage {
   private readonly listens = new WeakSet<Page>();
   private steps = 0;
 
-  constructor({ players, world = PLAIN, from = testSpot, fresh = false }: Scene, own: Door) {
-    this.city = fresh ? { ...cityOf(world) } : cityOf(world);
+  constructor({ players, world = PLAIN, from = testSpot, warm = false }: Scene, own: Door) {
+    this.city = warm ? cityOf(world) : { ...cityOf(world) };
     const settings = { ...defaults(), ...MOMENT, ...world };
     this.room = new TestRoom(this.city, settings, players);
-    settle(this.town.flow);
+    if (warm) warmUp(this.town.flow);
     this.spot = from(this.city, own);
     this.watch();
     for (let n = 0; n < players; n++) Object.assign(this.guest(n).hero, this.beside(n));

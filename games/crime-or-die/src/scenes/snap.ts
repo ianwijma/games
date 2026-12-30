@@ -105,38 +105,31 @@ export class Snap {
     }
     for (const { from, to, value } of found) {
       const way = to.split(".");
-      const last = way.pop() as string;
-      const taken = (name: string) =>
-        new Error(`MOVED puts ${from} at ${to}, but ${name} is taken by something else`);
       let at = root;
-      for (const step of way) {
-        const next = this.held(at, step);
-        if (next && !this.isOpen(at, step, next.value)) throw taken(step);
-        const into = (next?.value ?? {}) as object;
-        if (!next) this.shows(at, step, into);
-        at = into;
-      }
-      if (this.held(at, last) || last in (this.shape.also(at) ?? {})) throw taken(last);
-      this.shows(at, last, value);
+      way.forEach((name, k) => {
+        if (!this.isFree(at, name)) {
+          throw new Error(`MOVED puts ${from} at ${to}, but ${name} is taken by something else`);
+        }
+        const own = k === way.length - 1 ? value : {};
+        this.shown.set(at, { ...this.shown.get(at), [name]: own });
+        at = own as object;
+      });
     }
     return found.map((f) => f.from);
   }
-  /** Whether something more can be shown in this: a thing with fields, that is written out at this place. */
-  private isOpen(within: object, as: string, v: unknown): boolean {
-    if (typeof v !== "object" || v === null || !hasFields(v)) return false;
-    if (this.names.has(v) || this.shape.named(v) !== undefined) return false;
-    const shown = this.shown.get(within);
-    return (shown !== undefined && as in shown) || !this.shape.without(within)?.has(as);
+  /**
+   * Whether there is nothing at all at this place: no field, also not an empty one, nothing that the door works out, nothing that
+   * moved there, and nothing that is left out. A field that moved away itself leaves its place free.
+   */
+  private isFree(at: object, name: string): boolean {
+    const isField = Object.hasOwn(at, name) && !this.hidden.get(at)?.has(name);
+    const [also, shown] = [this.shape.also(at), this.shown.get(at)];
+    const isThere = [also, shown].some((more) => more !== undefined && name in more);
+    return !isField && !isThere && !this.shape.without(at)?.has(name);
   }
-  private shows(at: object, name: string, value: unknown) {
-    this.shown.set(at, { ...this.shown.get(at), [name]: value });
-  }
-  /** What a thing has under a name, when that is still there. Without running a getter. */
+  /** What a thing has under a name, without running a getter. */
   private held(at: unknown, name: string): { value: unknown } | null {
     if (typeof at !== "object" || at === null) return null;
-    const shown = this.shown.get(at);
-    if (shown && name in shown) return { value: shown[name] };
-    if (this.hidden.get(at)?.has(name)) return null;
     if (at instanceof Map) return at.has(name) ? { value: at.get(name) } : null;
     const value = Object.getOwnPropertyDescriptor(at, name)?.value;
     return value === undefined ? null : { value };

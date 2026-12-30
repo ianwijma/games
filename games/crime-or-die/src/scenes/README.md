@@ -42,11 +42,14 @@ What makes a good one:
 - **Say what has to happen,** with `on.sure`, `on.until` and `on.does`. A scene in which nothing happens is always the same.
 - **Reach what it is about.** A rule that the scene does not use can change, and nobody sees it: driving straight on says
   nothing about steering. Change a number of that rule for a moment, and look whether the fingerprint changes.
-- **Use a city that is there.** Making one takes longer than playing the scene. Worlds that only differ in traffic, people,
-  the hour or the weather share one. `{ ...PLAIN, ...EMPTY }` is the quickest, and its films are the smallest.
-- **A station needs `fresh: true`.** The game works out the ways through a station bit by bit, and keeps them for the city. In
-  the next scene there its people would come sooner. With `fresh` a scene has a city of its own. That takes about two and a
-  half seconds more, so only use it when `--twice` says "DIFFERENT" without it.
+- **Use a map that is there.** Making one takes about two seconds. Worlds that only differ in traffic, people, the hour or the
+  weather have the same one. `{ ...PLAIN, ...EMPTY }` is the quickest to play, and its films are the smallest.
+- **A scene begins cold, as a session does.** The game works out many things only where somebody comes, and keeps them for the
+  city: the boats round an island, who works where, the ways through a station. So every scene has a copy of its city in which
+  nobody did that yet. That takes two to three seconds.
+- **`warm: true` is the exception.** Then the scene is in a city where others were played before, with all boats and everybody at
+  work there from the beginning. It is about two seconds quicker, but nobody guards then how and when the game does it. Only for a
+  scene that has nothing to do with it, and never for one with boats, the harbour or a station.
 - **Let time pass with `on.run`.** `on.room.run`, `on.room.lose` and `on.room.dawn` count too.
 - No dice of your own, no clock, and nothing outside of `play` that changes: every scene has to be the same in any order.
 
@@ -58,8 +61,10 @@ What makes a good one:
   `{ "systems.races": "races" }`. Then the fingerprint, and everything in it that knows this state, has it under its old name.
   It can come out of a map by its key and out of a list by its number. After the merge that line stays: the next pull request
   compares with this one.
-  - It never hides anything. A scene stops when something else is at that place already, or on the way to it, and when two rules
-    go to one place. It also stops when the old place is in a map or a list, or in something that is left out.
+  - It never hides anything: **every step of the way to the old place has to be free.** No field, also not an empty one, nothing
+    that the door works out, nothing that is left out, and nothing that another rule put there. Otherwise the scene stops.
+  - So `"races"` and `"old.races"` are fine when there is no `races` and no `old` any more. State that moved out of a thing that
+    is still there, such as `police`, cannot go back into it. Tell the lead: that needs a change here first.
   - A rule that found nothing in all scenes makes `play.mjs` fail, also with `--out`. Then the path is wrong, or it can go.
 - **There is a new field that is only a memo:** add it to group 3 of `WITHOUT`. That needs a reviewer who agrees, because from
   then on nobody guards it. A field that does say something about the game is a difference, and that is right.
@@ -157,11 +162,12 @@ Then it is no memo, whatever it looks like. These are in the fingerprint:
   Until then everybody gets the same answer, and after that it counts who asked already.
 - **The cars of a ferry line,** from the moment that there are some.
 
-**What is kept for a whole city** would depend on the scenes before this one:
+- **What is worked out for the city where somebody comes:** the islands and the squares that still wait (`pending`), and all boats,
+  tractors, machines and people at work of the others, in the order they were made. The game goes through the boats in that order,
+  for instance when oil burns.
 
-- The boats, the tractors and who works where are worked out when somebody comes near. `settle` in `door.ts` does all of it
-  before a scene begins, always in the same order.
-- The ways through a station stay as the game does it, a bit in every step. So such a scene needs `fresh: true`.
+One thing is not as in a session: there every device has a city of its own, and in a scene the host and all pages have one
+together (`TestRoom`). So when one of them works something out, it is there for all.
 
 Lanes have a number that depends on which one was asked for first. In the fingerprint they are called by their road.
 
@@ -191,4 +197,5 @@ it may go in. `fromLines` reads the file of a film.
 - With `--out` a scene that stops is no error of `play.mjs`: the verdict says it. A rule of `MOVED` that found nothing is one.
   On the base that says nothing, so there only the films count.
 - Both sides need the same version of Node.
+- Count two to three seconds for every scene before it begins. Making the map comes on top, once for each world.
 - Decide what "new" means on a branch that only moves code: that scene was not compared.

@@ -17,10 +17,11 @@ import { WATER } from "./water";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-/** In the same city as the example, so whatever the one leaves behind the other would find. */
+/** In the city of the example, and warm: most of what is tested here has nothing to do with that. */
 const WALK: Scene = {
   name: "example/walk",
   players: 1,
+  warm: true,
   world: { ...PLAIN, ...EMPTY },
   play(on) {
     on.wish(0, { toward: 0, push: 0.6 });
@@ -97,7 +98,7 @@ describe("a scene", () => {
 describe("a fingerprint", () => {
   /** A street with traffic, a wreck that burns, and somebody the police look for. */
   function busy() {
-    const on = new Stage({ ...EXAMPLE, players: 1 }, door);
+    const on = new Stage({ ...EXAMPLE, players: 1, warm: true }, door);
     on.room.live.police = "normal";
     const wreck = on.car("mulligan", on.spot.x + 20, on.spot.y);
     Object.assign(wreck, { damage: 100, fuse: 0.05 });
@@ -213,7 +214,7 @@ describe("a fingerprint", () => {
   });
 
   test("has how far they are with a station, and every way out of it in their order", () => {
-    const on = new Stage({ ...WALK, fresh: true }, door);
+    const on = new Stage({ ...WALK, warm: false }, door);
     const me = on.me(0);
     const [found] = on.city.islands.flatMap(({ transit }, n) =>
       transit.stations.map((s) => ({ island: n, s })),
@@ -347,6 +348,13 @@ describe("a fingerprint", () => {
       expect(town?.casinos).not.toHaveProperty("secret");
     }
     expect(unused(own)).toEqual(["town: gone.long"]);
+    // Also not over something that the door works out, that is left out, or that only the fingerprint has.
+    for (const to of ["piers", "piers.extra", "trains.extra", "police.extra", "things.extra"]) {
+      rules["casinos.secret"] = to;
+      expect(() => look(on), to).toThrow(/is taken by something else|two things that are called/);
+      delete rules["casinos.secret"];
+    }
+    expect(() => look(on)).not.toThrow();
   });
 });
 
@@ -422,12 +430,48 @@ test("the hour, the weather, the traffic and the people change nothing about the
   expect(own.code).toBe(cityOf(PLAIN).code);
 });
 
-test("scenes share a city, but for one that wants it fresh: nothing that is kept for the city is there yet", () => {
-  const city = (fresh: boolean) => new Stage({ ...WALK, fresh }, door).city;
-  expect(city(false)).toBe(cityOf(PLAIN));
-  const own = city(true);
-  expect(own).not.toBe(cityOf(PLAIN));
-  expect(own.code).toBe(cityOf(PLAIN).code);
+describe("what the game works out for a city, where somebody comes", () => {
+  interface Seen {
+    rounds: { pending: number[][]; actors: string[] };
+    works: { pending: string[]; machines: number };
+  }
+  const flowOf = (on: Stage) => {
+    const { town } = printOf(on.room, 0, new Map()) as unknown as { town: { flow: Seen } };
+    return town.flow;
+  };
+  const begins = (warm: boolean) => new Stage({ ...WALK, warm }, door);
+
+  test("is not there yet when a scene begins, as in a session, and comes in its own order", () => {
+    const on = begins(false);
+    expect(on.city).not.toBe(cityOf(PLAIN));
+    expect(on.city.code).toBe(cityOf(PLAIN).code);
+    const first = flowOf(on);
+    // Only the islands round them are done.
+    expect(first.rounds.pending.length).toBeGreaterThan(0);
+    expect(first.rounds.pending.length).toBeLessThan(on.city.islands.length);
+    expect(first.works.pending.length).toBeGreaterThan(0);
+    // Whoever looks further gets more of them, behind those that were there.
+    on.town.flow.rounds.at(0, -1e5, -1e5, 1e5, 1e5);
+    const { pending, actors } = flowOf(on).rounds;
+    expect(pending).toEqual([]);
+    expect(actors.length).toBeGreaterThan(first.rounds.actors.length);
+    expect(actors.slice(0, first.rounds.actors.length)).toEqual(first.rounds.actors);
+    // The next scene knows nothing of that.
+    expect(flowOf(begins(false))).toEqual(first);
+
+    // In a warm city all of them are there, in another order.
+    const warm = flowOf(begins(true)).rounds;
+    expect(warm.pending).toEqual([]);
+    expect([...warm.actors].sort()).toEqual([...actors].sort());
+    expect(warm.actors).not.toEqual(actors);
+  });
+
+  test("is in the fingerprint, so a game that does it at another moment is another one", () => {
+    const [cold, warm] = [false, true].map((w) => play({ ...WALK, warm: w }));
+    const verdict = compare(cold as Film, warm as Film);
+    expect(verdict).toMatchObject({ says: "differs", second: 1 });
+    expect(tell(verdict)).toMatch(/at town\.flow\.rounds\./);
+  });
 });
 
 describe("the files", () => {
