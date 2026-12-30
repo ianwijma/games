@@ -278,6 +278,40 @@
   box-shadow: 0 0 6px #ffc93c;
 }
 
+/* The wheel of a gift card: over the pins, so the table stays in sight. */
+.pusher-wheel {
+  position: absolute;
+  left: 50%;
+  top: 9%;
+  width: min(64vw, 34vh, 340px);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: pusher-wheel 0.25s ease-out both;
+}
+.pusher-wheel svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.55));
+}
+.pusher-turns {
+  /* As fast as the clicks in `play.ts`: ease-out, to the third power. */
+  animation: pusher-turns var(--turns) cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+@keyframes pusher-wheel {
+  from {
+    transform: translateX(-50%) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes pusher-turns {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(var(--to));
+  }
+}
+
 /* What you won, where it fell. */
 .pusher-plus {
   position: absolute;
@@ -297,7 +331,13 @@
   top: 45%;
   z-index: 1;
   padding: 6px 18px;
+  /* Two lines when one is too long for the screen. */
+  width: max-content;
   max-width: calc(100% - 24px);
+  border-radius: 24px;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
   color: #3b2a08;
   background: linear-gradient(180deg, #f6d588, var(--brass));
   font-size: clamp(1.0625rem, 5vw, 1.5rem);
@@ -332,5 +372,12 @@
 @media (prefers-reduced-motion: reduce) {
   .pusher-plus {
     animation-name: pusher-plus-still;
+  }
+  /* It stands where it will stop. */
+  .pusher-wheel {
+    animation: none;
+  }
+  .pusher-turns {
+    animation-duration: 1ms;
   }
 }

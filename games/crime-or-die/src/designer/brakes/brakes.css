@@ -209,6 +209,13 @@
   .cod-brakes .cod-casino-says {
     align-self: center;
   }
+  /* A narrow button: its words may take two lines, or they run out of it. */
+  .cod-designer .cod-play .cod-casino .cod-brakes > .cod-casino-go {
+    padding: 4px 8px;
+    font-size: 19px;
+    line-height: 1.2;
+    white-space: normal;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .cod-brakesview em {
