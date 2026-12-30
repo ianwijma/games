@@ -20,6 +20,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@games/bonk": "*",
     "@games/cards": "*",
     "@games/chip-pusher": "*",
     "@games/claw": "*",
