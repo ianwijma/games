@@ -71,6 +71,12 @@ export const RACE: Scene = {
     on.wish(1, { gas: 1 });
     on.until("the start", 4, () => seen(1).phase === "on");
     on.sure("they waited for the start", far(own(on, 1), inRing(course, 0, 4)) < 4);
+    // The host tells the time 15 times a second. In between the page counts on by itself, in every picture.
+    for (let k = 0; k < 6; k++) {
+      const before = seen(1).time ?? 0;
+      on.run(1 / 60);
+      on.sure("the clock of the race runs on", (seen(1).time ?? 0) > before);
+    }
     on.does(0, "Give up the race");
     on.run(1.5);
     on.sure("the owner is out of it", door.raceOf(on.me(0)) === null);

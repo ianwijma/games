@@ -64,6 +64,9 @@ export const RAFT: Scene = {
     on.wish(1, { gas: 1 });
     on.until("a part of the pier floats", 2, () => rafts.all.length > 0);
     on.sure("the owner stands on it", rafts.under(on.guest(0).hero.x, on.guest(0).hero.y) !== null);
+    // Something lies on it as well.
+    const near = part.at(-2) as Plank;
+    on.town.supplies.drop("bullets", { x: near.x, y: near.y, h: 0 });
     on.run(1.5);
     // The wind takes a minute for what a push does now.
     for (const raft of rafts.all) Object.assign(raft, { vx: 0.9, vy: 0.6 });

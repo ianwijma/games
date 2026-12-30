@@ -389,11 +389,10 @@ export { type Course, courseOf } from "../play/course";
 export type { RaceSight } from "../play/races";
 export { ROCKET } from "../play/shells";
 export { fromShore, testShore } from "../play/testshore";
-export { HELM, isShip, LADDER, SHIP, type Vessel } from "../play/vessel";
-export { CRAFT, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
+export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
+export { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
 export { onLanding } from "../traffic/ferrylanes";
 export type { Plank } from "../traffic/planks";
-export type { Rounder } from "../traffic/rounds";
 export type { Machine } from "../traffic/works";
 
 /** The parts of a town that are about the water. When one of them moves, only this line changes, and no scene. */

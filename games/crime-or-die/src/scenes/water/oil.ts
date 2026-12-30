@@ -13,6 +13,8 @@ export const OIL: Scene = {
   play(on, door) {
     const { ROCKET, SHIP: HULL, waterOf } = door;
     const { oil } = waterOf(on.town);
+    // As in a real game. A test room has none, and then nobody is wanted for anything.
+    on.room.live.police = "normal";
     const ship = shipBeside(on, door, 70);
     const car = ship.car as Loose;
     const guest = on.guest(1);
@@ -41,7 +43,8 @@ export const OIL: Scene = {
     // Nobody has to wait for the half minute that they have to jump off.
     car.fuse = 0.8;
     on.until("it breaks in two", 6, () => ship.car.damage >= 100 && floats().length > 0);
-    on.sure("the guest is wanted for it", guest.money > 0);
+    on.sure("the guest is wanted for it", on.town.police.fileOf(guest).heat >= 4);
+    on.sure("and paid for what broke", guest.money > 0);
 
     // The guest sails to the closest container.
     const box = least(floats(), (c) => far(c, guest.hero));
