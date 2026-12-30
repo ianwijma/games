@@ -1038,6 +1038,34 @@ const SHAPES: Record<string, Draw> = {
       );
     s.beam([-0.5, 1.5, 3.5], [-4.6, 1.7, 3.6], 0.35, c);
   },
+  "fairway-robbery": (s, v, d, c) => {
+    const [l, w] = [v.long / 2, v.wide / 2];
+    for (const a of [-0.8, 0.8]) {
+      for (const b of [-w + 0.12, w - 0.12]) {
+        s.box([a - 0.24, a + 0.24], [b - 0.11, b + 0.11], [0, 0.46], TYRE);
+      }
+    }
+    s.box([-l, l], [-w + 0.08, w - 0.08], [0.26, 0.52], c);
+    s.box([0.62, l], [-w + 0.12, w - 0.12], [0.52, 0.86], c);
+    // A bench for two, and behind it the bags with the clubs.
+    s.box([-0.42, 0.1], [-w + 0.14, w - 0.14], [0.52, 0.8], [206, 188, 152]);
+    s.box([-0.54, -0.4], [-w + 0.14, w - 0.14], [0.8, 1.2], [206, 188, 152]);
+    if (!d.plain) {
+      for (const [b, bag] of [
+        [-0.28, [176, 64, 58]],
+        [0.28, [58, 92, 132]],
+      ] as const) {
+        s.round(-0.92, b, 0.17, [0.52, 1.25], [...bag]);
+        s.box([-0.98, -0.86], [b - 0.05, b + 0.05], [1.25, 1.5], CHROME);
+      }
+    }
+    for (const a of [-0.62, 0.66]) {
+      for (const b of [-w + 0.12, w - 0.12]) {
+        s.box([a - 0.03, a + 0.03], [b - 0.03, b + 0.03], [0.6, v.high - 0.1], CHROME);
+      }
+    }
+    s.box([-0.86, 0.84], [-w + 0.02, w - 0.02], [v.high - 0.1, v.high], pale(c, 0.4));
+  },
   zizzer: (s, _v, d, c) => {
     s.box([-0.95, -0.35], [-0.11, 0.11], [0, 0.5], TYRE);
     s.box([0.45, 0.95], [-0.1, 0.1], [0, 0.5], TYRE);

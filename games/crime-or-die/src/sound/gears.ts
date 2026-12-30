@@ -44,6 +44,8 @@ const MOTORS: Readonly<Record<keyof typeof DRIVES, Motor | null>> = {
   police: motor("sportLow", "sportHigh", 28, 225),
   bike: motor("bikeLow", "bikeHigh", 26, 270, SIX),
   scooter: motor("scooter", "scooter", 40, 155, ONE),
+  // It runs on a battery: you only hear the wheels.
+  cart: null,
   ...{ dinghy: motor("outboard", "outboard", 34, 130, ONE) },
   ...{ motorboat: motor("outboard", "sportHigh", 30, 165, ONE) },
   ...{ patrolboat: motor("outboard", "sportHigh", 28, 150, ONE) },

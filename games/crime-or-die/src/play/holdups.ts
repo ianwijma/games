@@ -13,6 +13,7 @@ import type { Guest, Town } from "./town";
 export const [ALONE, HELPED] = [8, 4.5];
 /** What is in a till in every part of town, in dollars, on a day that is not busy and not quiet. */
 const PAYS: Record<ZoneName, number> = {
+  "ultra-rich": 750,
   "rich-side": 680,
   downtown: 600,
   "leisure-coast": 540,
