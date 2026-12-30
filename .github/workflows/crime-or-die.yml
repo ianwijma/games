@@ -20,7 +20,6 @@ on:
       - "!games/**"
       - "games/crime-or-die/**"
       - "!packages/race/**"
-      - "!packages/tumble/**"
       # Changes with every new game. Who uses another version of something says so in its package.json too.
       - "!package-lock.json"
   workflow_call:
