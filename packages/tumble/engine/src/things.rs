@@ -8,6 +8,8 @@ pub const G: f32 = 981.0;
 pub enum Shape {
     Ball { r: f32 },
     Block { size: V3, r: f32 },
+    /// Its own y goes from the bottom to the top. `hollow`: all of its weight is in its skin, with a bottom and a top.
+    Can { high: f32, wide: f32, r: f32, hollow: bool },
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Thing {
@@ -64,6 +66,39 @@ impl Block {
     }
 }
 
+/// A can in the world: a core with sharp edges, and `r` around it everywhere, so its rim is round.
+#[derive(Clone, Copy, Debug)]
+pub struct Can {
+    pub at: V3,
+    /// From its bottom to its top, and a direction square to that which turns along with it.
+    pub axis: V3,
+    pub side: V3,
+    /// Half the height and half the width of the core.
+    pub half: f32,
+    pub wide: f32,
+    pub r: f32,
+}
+impl Can {
+    /// `wide` and `high` are the whole of it, with the round rim.
+    pub fn new(at: V3, wide: f32, high: f32, r: f32, turn: Quat) -> Can {
+        let m = turn.mat().0;
+        Can { at, axis: m[1], side: m[0], half: high * 0.5 - r, wide: wide * 0.5 - r, r }
+    }
+    /// The middle of its bottom (-1) or its top (1).
+    pub fn middle(&self, end: f32) -> V3 {
+        self.at + self.axis * (self.half * end)
+    }
+    /// How far the core sticks out from its middle.
+    pub fn core(&self) -> f32 {
+        (self.half * self.half + self.wide * self.wide).sqrt()
+    }
+    /// Half the straight box around it, whichever way it is turned.
+    pub fn around(&self) -> V3 {
+        let one = |a: f32| a.abs() * self.half + (1.0 - a * a).max(0.0).sqrt() * self.wide + self.r;
+        v3(one(self.axis.x), one(self.axis.y), one(self.axis.z))
+    }
+}
+
 impl Thing {
     /// What it takes to turn it about its own x, y and z.
     pub fn inertia(&self) -> V3 {
@@ -74,6 +109,19 @@ impl Thing {
                 let (x, y, z) = (size.x * size.x, size.y * size.y, size.z * size.z);
                 v3(y + z, x + z, x + y) * (self.mass / 12.0)
             }
+            Shape::Can { high: h, wide, hollow, .. } => {
+                let (m, r) = (self.mass, wide * 0.5);
+                if !hollow {
+                    let across = m * (r * r / 4.0 + h * h / 12.0);
+                    return v3(across, m * r * r / 2.0, across);
+                }
+                // The side, and two round plates.
+                let (side, lid) = (2.0 * r * h, r * r);
+                let k = m / (side + 2.0 * lid);
+                let (side, lids) = (side * k, 2.0 * lid * k);
+                let across = side * (r * r / 2.0 + h * h / 12.0) + lids * (r * r / 4.0 + h * h / 4.0);
+                v3(across, side * r * r + lids * r * r / 2.0, across)
+            }
         }
     }
     /// How far it sticks out from its middle.
@@ -81,6 +129,7 @@ impl Thing {
         match self.shape {
             Shape::Ball { r } => r,
             Shape::Block { size, r } => (size * 0.5 - V3::all(r)).len() + r,
+            Shape::Can { high, wide, r, .. } => v3(high * 0.5 - r, wide * 0.5 - r, 0.0).len() + r,
         }
     }
 }
