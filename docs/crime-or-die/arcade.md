@@ -97,7 +97,7 @@ The [game on the site](../no-brakes/README.md), with the same rules, on every ca
 | Points        | A metre is a point. Get out of the way late, and every metre counts up to five times                          |
 | The police    | A scrape brings it for 8 seconds. Another bump in that time ends it, and so does the back of a car            |
 | The record    | 3,000 to 6,000 points in the morning. Who beats it gets $75, once for every machine                           |
-| Every machine | Has a street and a car of its own, out of six streets. They only change how it looks                          |
+| Every machine | Has a street and a car of its own, out of six streets. Their names stand on the screen before a drive         |
 | Four seats    | One street, four colours of car, a road for everybody and one record                                          |
 | The motorbike | Has a sidecar with a dog in it, so it is as wide as the rules say                                             |
 
