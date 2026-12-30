@@ -1,8 +1,8 @@
 /** A car that ends up in the water: it goes down where you see it, and whoever stays in it drowns (feedback 357). */
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, hang, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";

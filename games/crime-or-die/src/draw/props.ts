@@ -2,13 +2,13 @@
  * What every small thing on the map is made of: flat pictures, solid boxes, or both, and the light it
  * gives. A solid is described from its own place, looking along its own direction.
  */
+import { again, parkedIn } from "../drive/parked";
 import {
   colourOf,
   DEAR,
   mooredBy,
   type Rgb,
   TRUCKS,
-  trafficIn,
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
@@ -99,16 +99,6 @@ const TRASH: Prop = { sprites: [flat("trash", 1.9, 1.9, { height: 0.5, vary: 0.2
 const PLANTER: Prop = {
   sprites: [flat("planter", 1.8, 1.8, { height: 0.7, colours: CLOTH })],
 };
-
-const again = (dice: number, k: number) => (dice * 613 * k) % 1;
-/** The longest car that fits in a parking place along the kerb. */
-const PARKS = 5.7;
-
-/** Which car stands in a zone. The same one every time for the same dice. */
-export function parkedIn(zone: ZoneName, dice: number): { vehicle: Vehicle; colour: Rgb } {
-  const vehicle = trafficIn(zone, PARKS, 12, [again(dice, 1), again(dice, 3)]);
-  return { vehicle, colour: colourOf(vehicle, again(dice, 7)) };
-}
 /** A parked vehicle: only its main boxes, because there are very many, unless somebody wants all of it. */
 const standing = (which: (dice: number) => { vehicle: Vehicle; colour: Rgb }): Prop => ({
   solids: (s, dice, rich) => {

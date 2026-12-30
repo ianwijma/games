@@ -1,7 +1,7 @@
 /** The stalls in stations: every kiosk sells something, whoever stands at it can buy it, and nowhere else. */
 import { expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity, onMap, type Station } from "../map/index";
 import { STALL, STALLS } from "../shops/kiosks";
 import { Flow } from "../traffic/flow";

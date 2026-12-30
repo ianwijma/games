@@ -1,7 +1,7 @@
 /** Burning trees and wrecks, the fire brigade, and the water cannon in your own hands. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
 import { onMapOf } from "../shops/units";

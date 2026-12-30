@@ -1,8 +1,8 @@
 /** Cars of the game that take the ferry (row 496): they wait, drive on, sail along and drive off, and leave room for who plays. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, ferryOf, type Landing, makeCity, withQuays } from "../map/index";
 import { CRAFT, type FerryLine, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
