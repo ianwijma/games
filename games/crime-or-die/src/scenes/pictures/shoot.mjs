@@ -89,8 +89,8 @@ export class Eye {
   }
   /** `over`: it is about what lies over the city, such as the phone. The city stays as it was in the picture before, which saves time. */
   async shoot(name, { over = false } = {}) {
-    // Off the page. What lies under a pointer that does not move the browser works out when it likes, also after the tap of a finger.
-    await this.page.mouse.move(-1, -1);
+    // Off the page, so nothing lights up below it. After a finger the last button stays lit, as on a real phone.
+    if (!this.isPhone) await this.page.mouse.move(-1, -1);
     await this.page.evaluate((what) => theClock.paint(50, what), over ? "rest" : "all");
     const image = await this.page.screenshot({ animations: "allow", caret: "hide" });
     await this.rest();

@@ -58,7 +58,7 @@ It only runs for a pull request that can change a picture. The rules for that ar
 | What moves by CSS                     | Paused in the task that starts it, and put where it belongs at every frame                                  |
 | Hour and weather                      | In the link of the page: a fixed hour, a day that does not go on, and one kind of weather                   |
 | What the browser painted a moment ago | Between two pictures the page is invisible, so it paints nothing. Tiles have one size and are painted whole |
-| The pointer                           | Off the page before every picture. Then it waits until no button lights up any more                         |
+| The pointer                           | A mouse goes off the page. After a finger the last button stays lit. Either way the browser is done with it |
 
 Everything is drawn by the processor. **Never let this use a graphics card:** see `BROWSER` in `shoot.mjs`.
 

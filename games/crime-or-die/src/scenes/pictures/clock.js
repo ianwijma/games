@@ -11,6 +11,7 @@
     Date: globalThis.Date,
     Worker: globalThis.Worker,
     setTimeout: globalThis.setTimeout.bind(globalThis),
+    requestAnimationFrame: globalThis.requestAnimationFrame?.bind(globalThis),
     postMessage: isPage ? undefined : globalThis.postMessage.bind(globalThis),
   };
 
@@ -354,6 +355,9 @@
     if (style.opacity !== (on ? "" : "0")) style.opacity = on ? "" : "0";
   };
 
+  /** So many frames in a row nothing may change about the pointer. */
+  const CALM = 6;
+
   globalThis.theClock = {
     get now() {
       return now;
@@ -366,11 +370,6 @@
     },
     /** One more frame, and this one is painted. It shows until time passes again. */
     async paint(ms, what = "all") {
-      // After a tap a button lights up, and the browser takes that away when it likes. Nothing may light up twice in a row.
-      for (let calm = 0, k = 0; calm < 2 && k < 200; k++) {
-        calm = document.querySelector("body :hover, body :active") ? 0 : calm + 1;
-        await new Promise((done) => real.setTimeout(done, 15));
-      }
       await quiet();
       paints = what;
       pass(now + ms);
@@ -378,6 +377,15 @@
       await quiet();
       pose();
       shows(true);
+      // Which button lies under the pointer, or where a finger was last, the browser works out in the frames after this. It has to be
+      // done with that before the picture: the same a few frames in a row.
+      let was;
+      for (let calm = 0, k = 0; calm < CALM && k < 200; k++) {
+        await new Promise((done) => real.requestAnimationFrame(done));
+        const lit = [...document.querySelectorAll(":hover, :active")].at(-1);
+        calm = lit === was ? calm + 1 : 0;
+        was = lit;
+      }
     },
     /** Lets so many frames pass, of so many milliseconds each. `until`: stops as soon as this is so. */
     async run(count, ms, until) {
