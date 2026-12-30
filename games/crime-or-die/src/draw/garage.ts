@@ -1,6 +1,6 @@
 /** One floor of a car park building as you see it when you are on it: whatever lies above is left out. */
 import { parkedIn } from "../drive/parked";
-import { EDGE, type Garage } from "../play/garages";
+import { EDGE, type Garage } from "../shops/garages";
 import { CONCRETE, DARK, YELLOW } from "./palette";
 import { canWrite, dotsOf } from "./signs";
 import { type Colour, PATTERN, Solids } from "./solids";

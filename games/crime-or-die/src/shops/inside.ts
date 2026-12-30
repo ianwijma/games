@@ -3,9 +3,6 @@
  * something happens is in `comings.ts`. No screen.
  */
 import { hashText, Rng } from "../map/index";
-import { type Company, shopId } from "../play/company";
-import { GUN } from "../play/law";
-import { type Square, squaresOf } from "../play/squares";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
 import type { Trouble } from "../traffic/temper";
 import type { Crew } from "./civic";
@@ -19,14 +16,17 @@ import {
   type Place,
   type Scare,
 } from "./comings";
+import { type Company, shopId } from "./company";
 import { LIES, type Pose } from "./duty";
 import { type Lock, lockKey } from "./hotel";
+import { GUN } from "./lawconsts";
 import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
 import { type Lift, stallAt } from "./mall";
 import { type Foe, type Nerve, Nerves } from "./nerves";
 import { ashKey, BLOWN, blownKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
 import { tastingsOf } from "./samples";
 import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
+import { type Square, squaresOf } from "./squares";
 import { onMapOf, type Unit } from "./units";
 import { lookAt, PLACES } from "./visits";
 

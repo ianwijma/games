@@ -30,13 +30,13 @@ import {
   type ZoneName,
 } from "../map/index";
 import { diceOf } from "../map/spotdice";
-import { type Garage, garagesOf } from "../play/garages";
 import { keyOf } from "../play/world";
 import { bankExits, bankFloor, bankOf } from "../shops/bank";
 import { civicFloors, civicOf } from "../shops/civic";
 import { civicExits, civicPlanOf } from "../shops/civicsite";
 import { denExits, denFloor, denOf } from "../shops/den";
 import { isOutOfPlace } from "../shops/fronts";
+import { type Garage, garagesOf } from "../shops/garages";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
 import { type Exit, exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";

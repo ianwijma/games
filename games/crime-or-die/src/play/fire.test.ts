@@ -4,10 +4,10 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
+import { shopId } from "../shops/company";
+import { squaresOf } from "../shops/squares";
 import { onMapOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
-import { shopId } from "./company";
-import { squaresOf } from "./squares";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 

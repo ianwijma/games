@@ -56,16 +56,8 @@
       "designer/worker.ts": { "room/levels.ts": ["keepCity"] },
       "room/cities.ts": { "designer/surprise.ts": ["newSeed"] },
       "room/config.ts": { "designer/shelf.ts": ["mapPart", "sameMap"] },
-      "shops/chains.ts": { "play/law.ts": ["RESPRAY"] },
-      "shops/entrances.ts": { "play/garages.ts": ["garagesOf"] },
-      "shops/inside.ts": {
-        "play/company.ts": ["shopId"],
-        "play/law.ts": ["GUN"],
-        "play/squares.ts": ["squaresOf"],
-        "traffic/folk.ts": ["FOLK", "lookOf"]
-      },
+      "shops/inside.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] },
       "shops/jobs.ts": { "traffic/folk.ts": ["CREW", "FOLK", "lookOf"] },
-      "shops/kinds.ts": { "play/law.ts": ["RESPRAY"] },
       "shops/nerves.ts": {
         "traffic/temper.ts": ["BRAWLS", "dares", "reactionTo", "temperOf", "toolOf"]
       },

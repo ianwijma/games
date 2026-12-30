@@ -3,6 +3,7 @@
  * docs/crime-or-die/police.md. Every number is a first guess, to be tuned by playing. No screen.
  */
 import type { ZoneName } from "../map/index";
+import { GUN } from "../shops/lawconsts";
 
 /** How strong the police are is a setting of the world (rows 92 and 323). */
 export const STRENGTHS = ["off", "low", "normal", "high"] as const;
@@ -136,17 +137,6 @@ export const [QUIET_BEAT, DOWNTOWN]: readonly [Beat, Beat] = [
 ];
 export const beatOf = (zone: ZoneName | null): Beat =>
   zone === "downtown" ? DOWNTOWN : QUIET_BEAT;
-
-/**
- * How an officer shoots at heat 3: metres to who they shoot at, at most and at least, seconds to draw and from one shot to
- * the next, and what a hit costs somebody of their 100, or their car. From further away they would shoot from outside the
- * picture: on foot it is ten metres to its closest edge, on a phone and on a computer. `keeps`: so far away they stay, because
- * they arrest nobody then. `window`: from less than this a hit on a car that stands still also costs who sits in it.
- */
-export const GUN = {
-  ...{ far: 10, near: 3, draws: 0.6, every: 1, hurts: 7, car: 3, push: 1 },
-  ...{ keeps: 5, window: 6 },
-} as const;
 /** Out of a car that drives they hit less often, and rather not from further away than this. */
 export const [SHAKY, FROM_WINDOW] = [0.6, 12];
 /** What is left of their chance from the furthest they shoot, and at who runs or drives as fast as this. */
@@ -179,8 +169,6 @@ export const FULL_BAG = { sight: 1.5, call: 2 } as const;
 export const UNSEEN = 1.5;
 /** Seconds after a shot out of the window of a shop that who is on the street sees them in there, and can shoot back. */
 export const BARE = 6;
-/** Seconds the police know a car or a face after they lost it (rows 122 and 344), and what another colour costs (row 84). */
-export const [KNOWN, RESPRAY] = [180, 500];
 /**
  * Seconds an officer has to hold on to somebody: on their feet, on the ground, and in a car that stands still. Of who runs
  * they only get this part of a grip, from this many metres per second on.

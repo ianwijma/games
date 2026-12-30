@@ -13,6 +13,7 @@ import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { type Bed, civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicsite";
+import type { Company } from "../shops/company";
 import {
   arrivesAt,
   bayAt,
@@ -42,7 +43,6 @@ import { warehousesOf } from "../shops/warehouse";
 import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
 import { armOf, type Gear, numberOfArm } from "./arms";
 import { AT_LOCK, AT_ROOM, type Haul, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
-import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
 import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";

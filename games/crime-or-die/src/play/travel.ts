@@ -20,7 +20,7 @@ import {
   Trips,
   titleOf,
 } from "../map/index";
-import { hallId } from "./company";
+import { hallId } from "../shops/company";
 import { Concourse } from "./concourse";
 import { type Footing, type Stand, type StationWalk, walkAt } from "./stationwalk";
 

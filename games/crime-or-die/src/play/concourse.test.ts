@@ -3,9 +3,9 @@ import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity, type System } from "../map/index";
+import { isHall } from "../shops/company";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import { isHall } from "./company";
 import type { Commuter, Concourse } from "./concourse";
 import { type Wish, World } from "./world";
 

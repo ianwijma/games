@@ -3,7 +3,8 @@
  * Point at one, or tap it, and it says what it means and how you get rid of it. The first time it says so by itself.
  */
 import { type ReactElement, useEffect, useRef, useState } from "react";
-import { KNOWN, type Law } from "../play/law";
+import type { Law } from "../play/law";
+import { KNOWN } from "../shops/lawconsts";
 import { countdown } from "./clock";
 
 type What = "looks" | "known";

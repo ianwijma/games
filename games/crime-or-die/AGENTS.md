@@ -70,7 +70,7 @@ These imports go the wrong way today. Do not add to them, and do not copy them:
 
 | Wrong way                                                                         | Goes away in            |
 | --------------------------------------------------------------------------------- | ----------------------- |
-| `shops` takes from `play`: `chains`, `entrances`, `inside`, `kinds`, `uses`       | Stage 2                 |
+| `shops` takes from `play`: `uses`, and `kind` a type                              | Stage 2                 |
 | `shops` takes people, tempers and fences from `traffic`: eight files              | Stage 2                 |
 | `room/config.ts` and `room/cities.ts` take `shelf` and `surprise` from `designer` | Stage 2                 |
 | `sound/ears.ts` takes the type `DayNow` from `designer/top.tsx`                   | Stage 2                 |

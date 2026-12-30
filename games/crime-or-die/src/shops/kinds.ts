@@ -3,7 +3,6 @@
  * where it opens and what you buy there. `layout.ts` turns one into a room, `draw/shopthings.ts` draws the
  * things. The names and the ideas are in docs/crime-or-die/research/31-shops-and-interiors.md.
  */
-import { RESPRAY } from "../play/law";
 import { BACK } from "./back";
 import { CHAINS } from "./chains";
 import { withDining } from "./dining";
@@ -11,6 +10,7 @@ import { FAMILY } from "./family";
 import { GADGETS } from "./gadgets";
 import { NIGHT } from "./games";
 import type { Effect, Goods, Rgb, ShopKind } from "./kind";
+import { RESPRAY } from "./lawconsts";
 import { BOTTLES, GREEN, HIGH_END, TRAINS } from "./special";
 import { STREETS } from "./streets";
 import { made } from "./variant";
