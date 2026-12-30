@@ -34,7 +34,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/chip-pusher` | A coin pusher: physics (Rust), drawing, sound  | stage                |
 | `packages/claw`        | A claw machine: physics (Rust), toys, sound    | stage                |
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
-| `packages/wheels`      | Things that turn: ball, drums, drawing, sound  | stage                |
+| `packages/wheels`      | Things that turn: ball, drums, drawing, sound  | stage, cards         |
 | `packages/road`        | A road with traffic: rules, drawing, sound     | stage                |
 | `packages/bonk`        | A hammer game: rules, movement, drawing, sound | stage                |
 | `packages/race`        | A race of tin toys: chances, drawing, sound    | stage                |

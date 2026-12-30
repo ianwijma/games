@@ -1,12 +1,10 @@
 /**
- * What a machine or a table in a casino sounds like for who sits at it: every game its own ball, dice, cards or tin feet, and
+ * What a machine or a table in a casino sounds like for who sits at it: every game its own wheel, dice, cards or tin feet, and
  * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cabinet.tsx`.
  */
 import type { BoardView } from "../casino/board";
-import { BOARDS, luckOf, RIM, sides } from "../casino/boards";
+import { BOARDS, luckOf, type PanelName, RIM, sides } from "../casino/boards";
 import {
-  BALL_HITS,
-  BALL_LEAVES,
   type Big,
   bigOf,
   dealtAt,
@@ -50,6 +48,7 @@ export function heardOf(t: TableView): Heard {
     case "claw":
     case "blackjack":
     case "poker":
+    case "roulette":
       return none;
     default: {
       const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
@@ -61,7 +60,7 @@ export function heardOf(t: TableView): Heard {
 
 /** These have a desk of their own for all that is heard. */
 const OWN: ReadonlySet<TableView["game"]> = new Set([
-  ...(["pusher", "claw", "blackjack", "poker", "slots"] as const),
+  ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots"] as const),
 ]);
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
@@ -69,19 +68,6 @@ const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win",
 /** One sound, so many seconds from now. */
 type Due = readonly [after: number, name: SoundName, how?: Hear];
 
-/** The ball goes round and slower, falls, and hits a few of the walls between the numbers. */
-function roulette(lasts: number): Due[] {
-  const out: Due[] = [];
-  const leaves = lasts * BALL_LEAVES;
-  for (let t = 0; t < leaves; t += 0.2) {
-    const part = t / leaves;
-    out.push([t, "ball", { loud: 1 - part * 0.45, rate: 1.35 - part * 0.6 }]);
-  }
-  for (const [k, part] of BALL_HITS.entries()) {
-    out.push([part * lasts, "pocket", { loud: 1 - k * 0.22, rate: 1 + k * 0.07 }]);
-  }
-  return out;
-}
 /** The leather on the pegs, slower and slower, until it leans on one and does not get over it. */
 function moneywheel(lasts: number, [stop = 0]: readonly number[]): Due[] {
   const pegs = RIM.length * TURNS_ROUND - stop;
@@ -112,11 +98,9 @@ function race(lasts: number, result: readonly number[]): Due[] {
   out.push([lasts, "bell"]);
   return out;
 }
-function boardSounds({ game, result }: BoardView): Due[] {
+function boardSounds({ game, result }: BoardView<PanelName>): Due[] {
   const { shows } = BOARDS[game];
   switch (game) {
-    case "roulette":
-      return roulette(shows - RESTS.roulette);
     case "moneywheel":
       return moneywheel(shows - RESTS.moneywheel, result);
     case "dice":
@@ -168,7 +152,8 @@ export class Tables {
     const fresh = now.round !== was.round;
     if (OWN.has(game)) return;
     if (now.chips > (fresh ? 0 : was.chips)) say(0, "chip");
-    if (now.rolls && !was.rolls && "result" in table) all(boardSounds(table));
+    const rolls = now.rolls && !was.rolls;
+    if (rolls && "result" in table && table.game !== "roulette") all(boardSounds(table));
     const paid = now.won > 0 && was.won === 0;
     if (paid) say(0, WINS[bigOf(now)]);
     else if (now.over && !was.over && now.won === 0) say(0.1, "rake");

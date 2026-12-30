@@ -18,6 +18,8 @@ export const pocketOf = (n: number): number => (WHEEL as readonly number[]).inde
 
 /** The radius of the ball. */
 export const BALL = 1;
+/** How far the wood of the bowl goes out. */
+export const OUT = 47;
 
 /** What the ball hits, and so what you hear. */
 export type Stuff = "wood" | "ring" | "pocket" | "fret" | "pin";

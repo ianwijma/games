@@ -42,24 +42,6 @@ function coins(seconds: number, many: number, seed: number): Tape {
 }
 
 export const GAMES = {
-  /** The ball of a roulette wheel goes round on the wood: a short bit, that is played again and again, and slower. */
-  ball: once(0.2, () =>
-    new Tape(0.34, 701)
-      .hiss({ lasts: 0.33, loud: 0.7, pass: "band", from: 620, q: 2.2, attack: 0.09, falls: 1.5 })
-      .tone({
-        ...{ lasts: 0.33, loud: 0.8, from: 212, attack: 0.09, falls: 1.5 },
-        ...{ shape: "triangle", wobble: [23, 0.08] },
-      })
-      .finish(),
-  ),
-  /** And it hits the metal between two numbers. */
-  pocket: once(0.32, () =>
-    new Tape(0.2, 709)
-      .ring({ lasts: 0.09, loud: 1, notes: [1720, 2710, 4130], spread: 0.02, falls: 6 })
-      .tone({ lasts: 0.05, loud: 0.8, from: 420, to: 260, falls: 4 })
-      .ring({ at: 0.07, lasts: 0.06, loud: 0.4, notes: [1910, 2950], spread: 0.02, falls: 6 })
-      .finish(),
-  ),
   /** A strip of leather on the pegs of the money wheel. */
   flap: once(0.3, () =>
     new Tape(0.08, 719)
