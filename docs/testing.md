@@ -107,7 +107,8 @@ node scripts/test-times.mjs <run id> ...   # these runs
 ```
 
 It writes `games/crime-or-die/test-times.json`: of every test file the middle of its times in those runs. Commit that. Old
-times only make the parts uneven: every file still runs, a new one too.
+times only make the parts uneven: every file still runs, a new one too. Without run ids it skips runs from before `SINCE` in
+the script: move that when something made many tests slower or faster.
 
 Every run looks at the list. Machine 1 warns for all three, under **Annotations** in the summary of the run and in the
 **Checks** tab of the pull request, not in its conversation, when:
