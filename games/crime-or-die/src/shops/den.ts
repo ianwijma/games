@@ -48,9 +48,10 @@ export interface DenSite {
 type Built = Pick<Unit, "mall">;
 
 /**
- * On which side of a safehouse its garage door lies: true for the right, seen from the street. `play/chops.ts` finds that out and
- * tells it here, because this file cannot ask: whoever looks for a garage door looks at the doors of all houses first. The
- * front door is on the same spot either way, so who only wants that does not have to know.
+ * On which side of a safehouse its garage door lies: true for the right, seen from the street. `garageOnRight` in `play/chops.ts`
+ * finds that out. This file cannot ask it: whoever looks for a garage door looks at the doors of all houses first. So `Town` and
+ * `CityView` say it here, before anybody asks for a safehouse. The front door is on the same spot either way, so who only wants
+ * that does not have to know.
  */
 let onRight: (city: City, house: House) => boolean = () => false;
 export const asksSide = (of: typeof onRight) => {

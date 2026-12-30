@@ -4,11 +4,12 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { denDoor, densOf, isAtHatch } from "../shops/den";
+import { asksSide, denDoor, densOf, isAtHatch } from "../shops/den";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { actionsOf } from "./actions";
 import { AFLOAT } from "./afloat";
+import { garageOnRight } from "./chops";
 import { HIDES } from "./law";
 import { carOf, type Loose } from "./town";
 import { STEPS_ON, type WaterDoor, waterDoorsOf } from "./waterdoor";
@@ -17,6 +18,8 @@ import { World } from "./world";
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());
 const rides = Rides.of(city);
+// Here they are asked for before there is a town.
+asksSide(garageOnRight);
 
 function start() {
   const flow = new Flow(city, rides.street());

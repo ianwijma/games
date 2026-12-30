@@ -152,6 +152,6 @@
       ],
       "play/turret.ts": ["play/shots.ts"]
     },
-    "changesOnLoad": { "play/chops.ts": { "shops/den.ts": ["asksSide"] } }
+    "changesOnLoad": {}
   }
 }
