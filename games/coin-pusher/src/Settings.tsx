@@ -1,6 +1,6 @@
 "use client";
+import { OneOf } from "@games/react";
 import type { Begin } from "./game";
-import { OneOf } from "./OneOf";
 import {
   BEGINS,
   type BeginBy,
@@ -42,7 +42,7 @@ export function Settings({ setup, onChange }: { setup: Setup; onChange(setup: Se
           <p className="muted">{ABOUT[beginOf(setup)]}</p>
         </>
       )}
-      <details className="pusher-parts">
+      <details className="fold">
         <summary>
           Parts of the machine
           <span className="muted pusher-off">{off === 0 ? "All on" : `${off} off`}</span>

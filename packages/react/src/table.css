@@ -281,6 +281,119 @@ input.code {
   }
 }
 
+/* ---- one of a few, next to each other (`OneOf`) ---- */
+.one-of {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.one-of legend {
+  margin: 0;
+  padding: 0 0 6px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.one-of div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgb(43 33 26 / 0.12);
+}
+.one-of label {
+  position: relative;
+  cursor: pointer;
+}
+.one-of input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.one-of span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  border-radius: 9px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.15;
+}
+.one-of input:checked + span {
+  color: #fffaf0;
+  background: var(--felt);
+}
+.one-of input:focus-visible + span {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+/* ---- the lobby of a game for one player: slips on the felt, no code and no seats ---- */
+.solo-lobby {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+}
+.solo-lobby h1 {
+  align-self: center;
+}
+.solo-lobby .actions {
+  margin-top: auto;
+}
+.solo-slips {
+  display: grid;
+  gap: clamp(12px, 3vw, 24px);
+  align-items: start;
+}
+.solo-slips > section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.solo-slips :is(h2, p) {
+  margin: 0;
+}
+.solo-slips .btn {
+  justify-self: start;
+}
+/* The settings are the longest: they get a side of their own. */
+@media (min-width: 820px) {
+  .solo-slips {
+    grid-template: auto 1fr / repeat(2, minmax(0, 1fr));
+  }
+  .solo-slips > :nth-child(2) {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+/* What not everybody needs, folded in (a `details`). */
+.fold summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fold summary::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin: 0 3px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(-45deg);
+}
+.fold[open] summary::before {
+  transform: rotate(45deg);
+}
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
 /* ---- buttons: pieces you press ---- */
 .btn {
   display: inline-flex;
