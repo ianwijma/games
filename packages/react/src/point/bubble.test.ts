@@ -1,11 +1,11 @@
-/** Where the bubble of the tutorial goes. */
+/** Where the bubble of a tutorial goes. */
 import { expect, test } from "vitest";
 import { arrowTo, type Box, boxOf, cornersOf, outline, placeBubble, shared } from "./bubble";
 
 const at = (left: number, top: number, width: number, height: number): Box => ({
   ...{ left, top, right: left + width, bottom: top + height },
 });
-/** A phone, with the names at the top, the five cards in the middle and your own at the bottom. */
+/** A phone with a card game on it: names at the top, five cards in the middle and your own at the bottom. */
 const ROOM = at(10, 50, 370, 530);
 const THEIRS = at(50, 105, 80, 60);
 const BOARD = [0, 1, 2, 3, 4].map((k) => at(20 + k * 70, 265, 66, 85));

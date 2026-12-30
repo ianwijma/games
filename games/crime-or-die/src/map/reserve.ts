@@ -10,7 +10,17 @@ import { circle, Extras, type Point, smooth } from "./extras";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { layNature, NATURE_PARK, type Nature } from "./nature";
 import { cos, Rng, sin, TAU } from "./num";
-import { area, type CutLine, centroid, holds, oriented, type Poly, PolyList, split } from "./poly";
+import {
+  area,
+  type CutLine,
+  centroid,
+  holds,
+  oriented,
+  type Poly,
+  PolyList,
+  polyAt,
+  split,
+} from "./poly";
 import { PARKS, type Settings, ZONES } from "./settings";
 import { dressShore } from "./shore";
 import { Land, outline } from "./taken";
@@ -391,14 +401,31 @@ export function layReserve(
   }
   add(yard, PARKS, PARK.green, from);
 
+  if (top) out.path(circle(...top, 11, 20), PATH.paved);
+  // All of the ground is there now, so nothing that comes on it has to stand in a pond.
+  const ground = out.paths.pack();
+  const ponds: Poly[] = [];
+  ground.kind.forEach((kind, i) => {
+    if (kind === PATH.water) ponds.push(polyAt(ground, i));
+  });
+  const isDry = (x: number, y: number) => !ponds.some((p) => holds(p, x, y));
   if (top) lookout(top);
   // Where the paths meet the water: a bench, and a telescope for the birds.
   for (const line of paths.slice(top ? 4 : 2)) {
-    const [x, y] = line[line.length - 1] as Point;
-    const [ex, ey] = [x - cx, y - cy];
+    const last = line[line.length - 1] as Point;
+    const before = (line[line.length - 2] ?? last) as Point;
+    const [ex, ey] = [last[0] - cx, last[1] - cy];
     const r = Math.sqrt(ex * ex + ey * ey) || 1;
-    out.spot(SPOT.telescope, x, y, ex / r, ey / r);
-    out.spot(SPOT.bench, x - (ex / r) * 3.4, y - (ey / r) * 3.4, -ey / r, ex / r);
+    // With a pond right there they stand a bit further back along the path.
+    for (let k = 0; k <= 10; k++) {
+      const at = (n: 0 | 1) => last[n] + ((before[n] - last[n]) * k) / 10;
+      const [x, y] = [at(0), at(1)];
+      const [bx, by] = [x - (ex / r) * 3.4, y - (ey / r) * 3.4];
+      if (!isDry(x, y) || !isDry(bx, by)) continue;
+      out.spot(SPOT.telescope, x, y, ex / r, ey / r);
+      out.spot(SPOT.bench, bx, by, -ey / r, ex / r);
+      break;
+    }
   }
 
   const many = lotPark.length;
@@ -412,7 +439,7 @@ export function layReserve(
     buildingKind: Uint8Array.from(kinds),
     buildingZone: Uint8Array.from(kinds, () => COUNTRY),
     lotPark: Uint8Array.from(lotPark),
-    paths: out.paths.pack(),
+    paths: ground,
     lotPaths: Uint32Array.from(lotPaths),
     shorePaths,
     fields: out.fields.take(),
@@ -424,10 +451,10 @@ export function layReserve(
 
   /** The top of the hill: a round floor with a tower of the foresters, and benches that look all ways. */
   function lookout([x, y]: Point) {
-    out.path(circle(x, y, 11, 20), PATH.paved);
     out.spot(SPOT.radiomast, x, y);
     for (let k = 0; k < 6; k++) {
       const [c, s] = [cos((k / 6) * TAU), sin((k / 6) * TAU)];
+      if (!isDry(x + c * 9.8, y + s * 9.8)) continue;
       if (k % 2 === 0) out.spot(SPOT.telescope, x + c * 9.8, y + s * 9.8, c, s);
       else out.spot(SPOT.bench, x + c * 8, y + s * 8, -s, c);
     }

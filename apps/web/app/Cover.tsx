@@ -177,6 +177,74 @@ function RouletteCover() {
   );
 }
 
+/** A wind-up crook who runs to the right with the bag, and a tin cop behind. */
+function TinCrooksCover() {
+  const key = (x: number, y: number) => (
+    <g fill="none" stroke="#f0c56a" strokeWidth="2.6">
+      <path d={`M${x} ${y}h-7`} />
+      <circle cx={x - 10} cy={y - 4} r="3.600" />
+      <circle cx={x - 10} cy={y + 4} r="3.600" />
+    </g>
+  );
+  const legs = (colour: string) => (
+    <g fill="none" stroke={colour} strokeWidth="5" strokeLinecap="round">
+      <path d="M-4 12-13 24M5 12 13 22" />
+      <path d="M-13 24.500h5M13 22.500h5.500" stroke={INK} />
+    </g>
+  );
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <path
+        d="M0 96h160M0 108h160"
+        stroke="#e9dfc4"
+        strokeWidth="2.500"
+        strokeDasharray="14 10"
+        opacity="0.5"
+      />
+      <ellipse cx="44" cy="98" rx="24" ry="5" fill={INK} opacity="0.35" />
+      <ellipse cx="108" cy="98" rx="27" ry="5" fill={INK} opacity="0.35" />
+      <g transform="translate(43 71) rotate(8)">
+        {key(-11, -2)}
+        {legs("#26407e")}
+        <path d="M-12 12C-15-6-9-18 0-18S15-6 12 12Z" fill="#2f4f9a" />
+        <path d="M-13 5h26v4h-26z" fill={INK} />
+        <path d="M8-6 24-12" stroke="#2f4f9a" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="27" cy="-13" r="3.600" fill="#e9b48c" />
+        <circle cy="-26" r="9" fill="#e9b48c" />
+        <path d="M-11-30C-12-41 12-41 11-30L17-28H-10Z" fill="#26407e" />
+        <circle cx="2" cy="-34" r="2.200" fill="#f0c56a" />
+        <circle cx="5" cy="-26" r="1.500" fill={INK} />
+        <path d="M3-21.500h9" stroke="#3b2417" strokeWidth="3" strokeLinecap="round" />
+      </g>
+      <g transform="translate(106 69) rotate(10) scale(1.12)">
+        {key(-11, -2)}
+        {legs("#2b2f3a")}
+        <path d="M-11 12C-14-6-8-18 0-18S14-6 11 12Z" fill="#fffaf0" />
+        <path
+          d="M-10-7h20.500M-11.800 0h23.600M-11.800 7h23.300"
+          stroke="#cf4436"
+          strokeWidth="4"
+          fill="none"
+        />
+        <path d="M-6-8-19-16" stroke="#cf4436" strokeWidth="5.500" strokeLinecap="round" />
+        <path d="M-34-20C-34-31-16-33-14-22-13-14-33-10-34-20Z" fill="#a9824f" />
+        <path d="M-16-20-12-17" stroke="#a9824f" strokeWidth="5" />
+        <path
+          d="M-24-26v11M-20.500-23.500c-7-2.500-8 2.500-3.500 3s4 5-3.500 2.800"
+          stroke={INK}
+          strokeWidth="1.600"
+          fill="none"
+        />
+        <circle cy="-26" r="9" fill="#e9b48c" />
+        <path d="M-9-28.500H9.200v5H-8Z" fill={INK} />
+        <circle cx="5" cy="-26" r="1.900" fill="#fffaf0" />
+        <circle cx="9.500" cy="-23.500" r="2" fill="#dc9470" />
+        <path d="M-10-31C-10-39 9-39 9-31L15-29.500H-10Z" fill="#cf4436" />
+      </g>
+    </svg>
+  );
+}
+
 /** A brass cup, seen from the side, with its foot at 0, 0. */
 const CUP = {
   side: "M-23 0C-23-3-21-4-20.500-6C-19.500-20-18-31-9-34.500C-6-35.500-4-36-3.500-38.500H3.500C4-36 6-35.500 9-34.500C18-31 19.500-20 20.500-6C21-4 23-3 23 0Z",
@@ -700,6 +768,97 @@ function NoBrakesCover() {
   );
 }
 
+/** A policeman halfway out of his hole, who sees the hammer coming, and two others who are not that far yet. */
+function BonkACopCover() {
+  const hole = (x: number, y: number) => (
+    <>
+      <ellipse cx={x} cy={y} rx="25" ry="10.5" fill="#8f6418" />
+      <ellipse cx={x} cy={y - 1} rx="25" ry="10.5" fill="#e9b550" />
+      <ellipse cx={x} cy={y - 0.5} rx="21" ry="8" fill="#0d0a08" />
+    </>
+  );
+  /** Only what sticks out of the hole: his cap and his eyes. */
+  const peeks = (x: number, y: number, skin: string) => (
+    <g transform={`translate(${x} ${y})`}>
+      <path d="M-15 1C-15-9-9-13 0-13S15-9 15 1C10 5-10 5-15 1z" fill={skin} />
+      <circle cx="-5.5" cy="-3" r="4.200" fill="#f6f2ea" />
+      <circle cx="5.5" cy="-3" r="4.200" fill="#f6f2ea" />
+      <circle cx="-5" cy="-2.500" r="1.900" fill="#17130f" />
+      <circle cx="5" cy="-2.500" r="1.900" fill="#17130f" />
+      <path d="M-13-10h26l3-10c-8-6-24-6-32 0z" fill="#33508c" />
+      <path d="M-13-10h26v3.500c-8 2.500-18 2.500-26 0z" fill="#17130f" />
+      <circle cy="-14" r="2.500" fill="#e9b03c" />
+    </g>
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <defs>
+        <clipPath id="bk-frame">
+          <rect x="6" y="6" width="148" height="108" rx="8" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#bk-frame)">
+        <rect x="6" y="6" width="148" height="108" fill="#5c391f" />
+        <rect x="6" y="34" width="148" height="80" fill="#1d6644" />
+        <rect x="6" y="31" width="148" height="3.500" fill="#e9b550" />
+        <path d="M6 14h148M6 23h148" stroke="#6e4527" strokeWidth="2" />
+        {hole(34, 62)}
+        {peeks(34, 58, "#a8714a")}
+        <path d="M9 61.500a25 10.500 0 0 0 50 0h-4a21 8 0 0 1-42 0z" fill="#e9b550" />
+        {hole(126, 62)}
+        {hole(80, 100)}
+        {/* His uniform and his hands on the edge. */}
+        <path d="M61 101c0-20 6-27 19-27s19 7 19 27c-10 6-28 6-38 0z" fill="#33508c" />
+        <circle cx="80" cy="88" r="1.800" fill="#e9b03c" />
+        <circle cx="80" cy="95" r="1.800" fill="#e9b03c" />
+        <path d="M55 99.500a25 10.500 0 0 0 50 0h-4a21 8 0 0 1-42 0z" fill="#e9b550" />
+        <ellipse cx="60" cy="101" rx="7.500" ry="5.500" fill="#f6f2ea" />
+        <ellipse cx="100" cy="101" rx="7.500" ry="5.500" fill="#f6f2ea" />
+        <ellipse cx="58.500" cy="62" rx="4" ry="6" fill="#d9a07c" />
+        <ellipse cx="101.500" cy="62" rx="4" ry="6" fill="#d9a07c" />
+        <ellipse cx="80" cy="61" rx="21.500" ry="20" fill="#e8b48f" />
+        <ellipse cx="72" cy="58" rx="7.200" ry="8.500" fill="#fffaf0" />
+        <ellipse cx="88" cy="58" rx="7.200" ry="8.500" fill="#fffaf0" />
+        <circle cx="73.500" cy="52.500" r="2.300" fill="#17130f" />
+        <circle cx="89.500" cy="52.500" r="2.300" fill="#17130f" />
+        <circle cx="80" cy="67" r="5.200" fill="#e07f6a" />
+        <ellipse cx="80" cy="76" rx="4.500" ry="3.500" fill="#5d1f1d" />
+        <path d="M59 46h42l5-13c-12-9-40-9-52 0z" fill="#3b5ba0" />
+        <path d="M59 46h42v4.500c-12 3.500-30 3.500-42 0z" fill="#17130f" />
+        <path
+          d="M80 35l1.800 3.600 4 .6-2.900 2.800.7 4L80 44.100l-3.600 1.900.7-4-2.900-2.800 4-.6z"
+          fill="#ffc94d"
+        />
+        {/* The hammer, on its way. */}
+        <g transform="translate(112 22) rotate(-24)">
+          <rect x="17" y="-4.500" width="46" height="9" rx="4.500" fill="#e2c08a" />
+          <rect x="44" y="-5.500" width="24" height="11" rx="5.500" fill="#c43d30" />
+          <rect x="-17" y="-21" width="36" height="42" rx="6" fill="#d8483a" />
+          <rect x="-17" y="-15" width="36" height="6" fill="#f3ead8" />
+          <rect x="-17" y="9" width="36" height="6" fill="#f3ead8" />
+          <rect x="-13" y="-21" width="6" height="42" fill="#fff" opacity="0.18" />
+        </g>
+      </g>
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#2b1a0e"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /** The machine from the front: a half moon of lamps, a full table, and a card that tips over the edge. */
 function CoinPusherCover() {
   const chip = (x: number, y: number, clay: string, blocks = "#fffaf0", flat = 1) => (
@@ -896,11 +1055,13 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
   "no-brakes": { color: "#6a3568", art: NoBrakesCover },
   "slot-machine": { color: "#a5642a", art: SlotMachineCover },
+  "bonk-a-cop": { color: "#2f4a80", art: BonkACopCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "fast-poker": { color: "#23567a", art: FastPokerCover },
   roulette: { color: "#1f5f4a", art: RouletteCover },
+  "tin-crooks": { color: "#2b7a72", art: TinCrooksCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },

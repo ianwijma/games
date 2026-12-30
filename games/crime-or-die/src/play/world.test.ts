@@ -78,6 +78,22 @@ describe("playing", () => {
     expect(walked).toBeGreaterThan(120);
   });
 
+  test("what is gone in one town is still there in another town of the same city", () => {
+    const [one, two] = [start(0, 0).world.town.stands, start(0, 0).world.town.stands];
+    const all = [...one.spots.values()].flat();
+    expect(all.length).toBeGreaterThan(1000);
+    const boat = one.moored.find((k) => one.kerbsNear(k.x, k.y).includes(k));
+    if (!boat) throw new Error("No boat at a pier");
+    const { key, x, y } = boat;
+    one.take(key, x, y);
+    expect(one.kerbsNear(x, y).some((k) => k.key === key)).toBe(false);
+    expect(two.kerbsNear(x, y).some((k) => k.key === key)).toBe(true);
+    // And a copy of the city, as on another device, gives the same as what those two share.
+    const { stands } = new World(new Flow({ ...city }), HERE.x, HERE.y, parkedIn).town;
+    expect([...stands.spots.values()].flat()).toEqual(all);
+    expect(stands.moored).toEqual(one.moored);
+  });
+
   test("you steal a parked car, its place is empty, and you drive off", () => {
     const { world, run } = start(0);
     const car = steal(world, run);
