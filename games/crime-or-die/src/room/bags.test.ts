@@ -1,14 +1,13 @@
 /** Bags with cash (rows 342 and 343): who drops them, who picks them up, and what everybody sees of them. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { Guide } from "../play/guide";
 import { movingOf, spotOf } from "../play/places";
 import { MOST_DROPPED } from "../play/supplies";
 import { testSpot } from "../play/testspot";
 import { noOwn, noShared } from "../play/upgrades";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -17,7 +16,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const HERE = testSpot(city);
 let room: TestRoom;
 let pages: Page[];

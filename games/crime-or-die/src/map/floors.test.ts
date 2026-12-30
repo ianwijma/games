@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { cityOf } from "../testcities";
 import { floorOf, floorOfLine, isSeen, landOn, storeysAt } from "./floors";
+import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { PRESETS } from "./presets";
 import { defaults, type Settings } from "./settings";
@@ -16,9 +16,9 @@ const preset = (name: string): Settings => ({
 });
 /** Many islands next to each other, so many lines through the sea. And one island with many lines. */
 const cities = [
-  cityOf({ ...defaults(), ...ALL }),
-  cityOf({ ...preset("Twelve islands"), seed: "check-8" }),
-  cityOf({ ...preset("City and county"), "metro-lines": 9 }),
+  makeCity({ ...defaults(), ...ALL }),
+  makeCity({ ...preset("Twelve islands"), seed: "check-8" }),
+  makeCity({ ...preset("City and county"), "metro-lines": 9 }),
 ];
 const islands = cities.flatMap((c) => c.islands);
 const metroOf = (t: Transit) => t.lines.filter((l) => l.system === "metro");

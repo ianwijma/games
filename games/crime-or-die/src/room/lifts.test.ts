@@ -1,9 +1,8 @@
 /** Cranes and forklifts in a room: one player works them, and everybody sees what hangs on them and falls. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import type { Loose } from "../play/world";
-import { cityOf } from "../testcities";
 import type { Machine } from "../traffic/works";
 import { type Page, TestRoom } from "./testroom";
 
@@ -13,7 +12,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 let room: TestRoom;
 
 const near = (m: Machine, a: number, b: number) => ({

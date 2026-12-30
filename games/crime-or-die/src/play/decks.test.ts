@@ -4,8 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, withQuays } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, withQuays } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { actionsOf } from "./actions";
 import { boards, type Plan, planOf } from "./decks";
@@ -15,7 +14,7 @@ import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const BIG = ["tax-haven", "ferrywell", "dead-weight"] as const;
-const city: City = withQuays(cityOf(defaults()));
+const city: City = withQuays(makeCity(defaults()));
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 const BODY = 0.35;

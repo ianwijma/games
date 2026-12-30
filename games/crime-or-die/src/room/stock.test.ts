@@ -1,12 +1,11 @@
 /** Supplies out of a yard, onto a truck and sold (L7), in a real room. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { VEHICLES, vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { actionsOf } from "../play/actions";
 import type { Kerb } from "../play/nearby";
 import { bedOf, EACH, stockOf } from "../play/stock";
 import type { Loose } from "../play/town";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -14,7 +13,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 
 let room: TestRoom;
 let a: Page;
