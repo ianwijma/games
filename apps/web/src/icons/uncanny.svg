@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Uncanny</title>
+  <rect width="100" height="100" fill="#1f6b4a"/>
+  <path d="M0 80h100v20H0z" fill="#7a4e2c"/>
+  <path d="M0 78h100v6H0z" fill="#e9b550"/>
+  <g>
+    <rect x="13" y="45" width="27" height="33" rx="2.500" fill="#cfd4da"/>
+    <rect x="12" y="51" width="29" height="21" fill="#b3352a"/>
+    <path d="M12 53.500h29M12 69.500h29" stroke="#e8b04a" stroke-width="2.200"/>
+  </g>
+  <g>
+    <rect x="60" y="45" width="27" height="33" rx="2.500" fill="#cfd4da"/>
+    <rect x="59" y="51" width="29" height="21" fill="#235f86"/>
+    <path d="M59 53.500h29M59 69.500h29" stroke="#e8b04a" stroke-width="2.200"/>
+  </g>
+  <g transform="rotate(24 52 25)">
+    <rect x="38.500" y="8.500" width="27" height="33" rx="2.500" fill="#dfe3e8"/>
+    <rect x="37.500" y="14.500" width="29" height="21" fill="#efe3c6"/>
+    <path d="M37.500 17h29M37.500 33h29" stroke="#1f6b4a" stroke-width="2.200"/>
+    <path d="M52 19.500l1.800 3.700 4 .6-2.900 2.800.7 4-3.600-1.900-3.600 1.900.7-4-2.900-2.800 4-.6z" fill="#9c2f27"/>
+  </g>
+  <circle cx="50.500" cy="60" r="13.500" fill="#e04a36"/>
+  <path d="M37.300 57.500c6 5.500 15 8 26 5.500a13.500 13.500 0 0 1-26-5.500z" fill="#f3e2b6"/>
+  <ellipse cx="46" cy="53" rx="4.500" ry="3" fill="#fff" opacity=".45" transform="rotate(-30 46 53)"/>
+</svg>

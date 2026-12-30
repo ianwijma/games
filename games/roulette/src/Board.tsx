@@ -16,7 +16,7 @@ import {
 } from "./game";
 import { colourOf, inkOn } from "./look";
 import { Menu } from "./Menu";
-import { chipsAt, costs, LAST } from "./money";
+import { chipsAt, costs, LAST, smallest } from "./money";
 import { createPlay, type Hud, type Play } from "./play";
 import "./roulette.css";
 import { useBets } from "./useBets";
@@ -82,6 +82,7 @@ export function Board(props: GameProps<Action, View, Config>) {
       made = createPlay(canvas, {
         ...{ own: seat, names: lettersFor(latest.current.names) },
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        least: () => smallest(latest.current.view.config),
         serverNow: () => latest.current.serverNow(),
       });
       made.sound.on = soundStore.get();
@@ -127,7 +128,12 @@ export function Board(props: GameProps<Action, View, Config>) {
       if (width === 0 || height === 0) return;
       // Not where they are now: the buttons may be on their way out or in.
       const high = (name: string) => el.querySelector<HTMLElement>(name)?.offsetHeight ?? 0;
-      play.resize(width, height, { top: high(".ro-top"), bottom: high(".ro-bar") });
+      const top = high(".ro-top");
+      play.resize(width, height, {
+        cloth: { top, bottom: high(".ro-bar") },
+        // The buttons are away then.
+        wheel: { top, bottom: 12 },
+      });
     };
     place();
     const watch = new ResizeObserver(place);

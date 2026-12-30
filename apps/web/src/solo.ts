@@ -31,6 +31,11 @@ export const solo = [
     title: "Bonk a Cop",
     description: "They climb out of nine holes. Wait as long as you dare, then bonk.",
   },
+  {
+    slug: "uncanny",
+    title: "Uncanny",
+    description: "Knock every can off the shelf with as few balls as you can.",
+  },
 ] as const;
 
 export type SoloSlug = (typeof solo)[number]["slug"];

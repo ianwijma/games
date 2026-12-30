@@ -3,5 +3,6 @@
 pub mod math;
 pub mod things;
 pub mod touch;
+pub mod touch_can;
 pub mod web;
 pub mod world;

@@ -34,10 +34,10 @@ pub fn balls(x: &Ball, y: &Ball, margin: f32, mut out: impl FnMut(Spot)) {
 }
 
 /// The two corners of every edge of a block.
-const EDGES: [(usize, usize); 12] = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)];
+pub(crate) const EDGES: [(usize, usize); 12] = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)];
 
 /// Which way to the core of a block, and how far. Inside it the nearest side counts.
-fn to_block(p: V3, b: &Block) -> (V3, f32) {
+pub(crate) fn to_block(p: V3, b: &Block) -> (V3, f32) {
     let d = p - b.at;
     let l = b.axes.map(|a| d.dot(a));
     let mut n = V3::ZERO;
@@ -58,6 +58,31 @@ pub fn ball_block(x: &Ball, b: &Block, margin: f32, mut out: impl FnMut(Spot)) {
     if gap <= margin {
         out(Spot { n, at: x.at + n * (x.r + gap * 0.5), gap, which: 0 });
     }
+}
+/// How far along `way` (a unit vector) a straight line first hits a ball.
+pub fn line_ball(from: V3, way: V3, x: &Ball) -> Option<f32> {
+    let d = from - x.at;
+    let (b, l) = (d.dot(way), d.len2() - x.r * x.r);
+    let under = b * b - l;
+    (under >= 0.0).then(|| -b - under.max(0.0).sqrt()).filter(|&t| t >= 0.0)
+}
+/// The same for a block. Its edges count as sharp.
+pub fn line_block(from: V3, way: V3, x: &Block) -> Option<f32> {
+    let d = from - x.at;
+    let (mut near, mut far) = (0.0f32, f32::MAX);
+    for k in 0..3 {
+        let (p, v, h) = (d.dot(x.axes[k]), way.dot(x.axes[k]), x.half[k] + x.r);
+        if v.abs() < 1e-9 {
+            if p.abs() > h {
+                return None;
+            }
+            continue;
+        }
+        let (a, b) = ((-h - p) / v, (h - p) / v);
+        near = near.max(a.min(b));
+        far = far.min(a.max(b));
+    }
+    (near <= far).then_some(near)
 }
 /// Two edges that cross: the nearest places are not at an end of either.
 fn cross(p: (V3, V3, f32), q: (V3, V3, f32), margin: f32, which: u8) -> Option<Spot> {

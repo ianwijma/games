@@ -14,7 +14,7 @@ less.
 | Workflow           | Machines | On a pull request                                                | After a merge, before a release |
 | ------------------ | -------- | ---------------------------------------------------------------- | ------------------------------- |
 | `ci.yml`           | 1        | Always: lint, checks, types, all tests but one game's, and build | Always                          |
-| `crime-or-die.yml` | 2        | When it changes something that game is built from                | Always, called by `ci.yml`      |
+| `crime-or-die.yml` | 3        | When it changes something that game is built from                | Always, called by `ci.yml`      |
 | `engines.yml`      | 3        | When it changes a Rust engine                                    | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
@@ -27,7 +27,7 @@ less.
 ## Crime or Die
 
 Its tests build whole cities and play in them. That is most of the test time of this repository: 36 minutes of work on
-five machines until December 2026, and 14 since what is below.
+five machines until December 2026, and about 15 since what is below.
 
 | What                                     | Where                                 | Why                                                                             |
 | ---------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
@@ -35,9 +35,11 @@ five machines until December 2026, and 14 since what is below.
 | Files share a process (`isolate: false`) | `games/crime-or-die/vitest.config.ts` | The game is loaded and warm after the first file                                |
 | More room for short-lived memory         | `execArgv` there                      | About a third of the time went to cleaning up                                   |
 | Node 24                                  | `crime-or-die.yml`                    | Faster. This game only runs in a browser, never on Node.                        |
-| Two parts that take as long              | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
+| Three parts that take as long            | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
 
-A fourth process on the same machine does not help: it has 2 real cores.
+- A fourth process on the same machine does not help: it has 2 real cores.
+- **The same tests can take 25% longer from one run to the next**, all files alike. So leave room: on two machines they
+  took 8 minutes in one run and 10 in another, on three a bit over 5.
 
 ### When you write a test there
 
