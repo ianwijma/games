@@ -3,6 +3,7 @@
  * real one of these: pages say what they want, and hear how it stands. So nobody can say themselves what they won. It also
  * knows who cheats, and what the people who work there saw of that. See docs/crime-or-die/casino.md. No screen.
  */
+import { BaccaratGame, type Way as BaccaratWay } from "../casino/baccarat";
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
 import { Bonk } from "../casino/bonk";
@@ -40,6 +41,9 @@ function clawOf(shop: Unit, { thing }: Placed): ClawName {
 /** The way to play with two dice there: a real cloth where people come for it, and in a back room only your nerves. */
 export const diceIn = (shop: Pick<Unit, "kind" | "mall">): DiceWay =>
   (levelOf(shop) ?? 0) >= 1 ? "number" : "jump";
+/** And with cards that you bend open: in a real casino slowly and for a price, and where nobody asks you are the bank yourself. */
+export const baccaratIn = (shop: Pick<Unit, "kind" | "mall">): BaccaratWay =>
+  (levelOf(shop) ?? 0) >= 2 ? "squeeze" : "bank";
 /** Every kind of house has its own way to race. In a real casino you jump over, and where nobody asks you throw bananas. */
 export function wayIn(shop: Pick<Unit, "kind" | "mall">): Way {
   const level = levelOf(shop);
@@ -64,7 +68,7 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
   roulette: (house, rng) => new BoardGame("roulette", house, rng),
   moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
   dice: (house, rng) => new BoardGame("dice", house, rng),
-  baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
+  baccarat: (house, rng, shop) => new BaccaratGame(baccaratIn(shop), house, rng),
   craps: (house, rng, shop) => new DiceGame(diceIn(shop), house, rng),
   race: (house, rng, shop) => new Crooks(wayIn(shop), house, rng),
   poker: (house, rng, shop) => new Poker(house, rng, levelOf(shop) ?? 0),
@@ -188,7 +192,7 @@ export class Casinos {
     s.sum -= costs;
     // Less than nothing when they take their chips back.
     if (costs !== 0) by.spends?.(costs);
-    const bets = s.game instanceof BoardGame || s.game instanceof DiceGame;
+    const bets = [BoardGame, DiceGame, BaccaratGame].some((kind) => s.game instanceof kind);
     const cheats = what === LATE && bets && costs > 0;
     if (cheats && this.eyesOf(s.shop).does(nameOf(by), "late")) this.throwOut(by, s.unit, s.shop);
   }

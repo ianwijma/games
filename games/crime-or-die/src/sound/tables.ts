@@ -3,11 +3,10 @@
  * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cans/play.ts`.
  */
 import type { BoardView } from "../casino/board";
-import { BOARDS, type PanelName, RIM, sides } from "../casino/boards";
+import { BOARDS, type PanelName, RIM } from "../casino/boards";
 import {
   type Big,
   bigOf,
-  dealtAt,
   lies,
   pegsAt,
   RESTS,
@@ -48,6 +47,7 @@ export function heardOf(t: TableView): Heard {
     case "blackjack":
     case "poker":
     case "craps":
+    case "baccarat":
     case "roulette":
       return none;
     // The race itself is heard in `designer/crooks/`. Here are only the chips, and what it brought.
@@ -64,6 +64,7 @@ export function heardOf(t: TableView): Heard {
 /** These have a desk of their own for all that is heard. */
 const OWN: ReadonlySet<TableView["game"]> = new Set([
   ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps"] as const),
+  "baccarat",
 ]);
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
@@ -89,17 +90,8 @@ function dice(lasts: number): Due[] {
   return out;
 }
 function boardSounds({ game, result }: BoardView<PanelName>): Due[] {
-  const { shows } = BOARDS[game];
-  switch (game) {
-    case "moneywheel":
-      return moneywheel(shows - RESTS.moneywheel, result);
-    case "dice":
-      return dice(shows - RESTS.dice);
-    default:
-      return sides(result).flatMap((cards, side) =>
-        cards.map((_, k): Due => [dealtAt(side, k), "card", { rate: 0.94 + k * 0.06 }]),
-      );
-  }
+  const lasts = BOARDS[game].shows - RESTS[game];
+  return game === "moneywheel" ? moneywheel(lasts, result) : dice(lasts);
 }
 
 export class Tables {

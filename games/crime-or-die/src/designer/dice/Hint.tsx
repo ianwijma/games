@@ -1,34 +1,43 @@
-/** A few words for who is new at a dice table: they point at the thing they are about, and never come back once it was done. */
+/**
+ * A few words for who is new at a table with dice or with cards that bend: they point at the thing they are about, and never come
+ * back once it was done.
+ */
 import { type CSSProperties, type ReactNode, useCallback, useState } from "react";
-import { type News, newsFrom } from "./news";
+import { newsFrom } from "./news";
 
-/** What somebody knows already. This browser keeps it, for all dice tables together. */
-const KEPT = "crime-or-die:dice";
-const read = (): readonly News[] => {
-  try {
-    return newsFrom(localStorage.getItem(KEPT));
-  } catch {
-    // A private window: then everybody is new.
-    return [];
-  }
-};
-export function useKnows() {
-  const [knows, setKnows] = useState(read);
-  const learn = useCallback((...all: News[]) => {
-    setKnows((was) => {
-      const fresh = all.filter((one) => !was.includes(one));
-      if (fresh.length === 0) return was;
-      const next = [...was, ...fresh];
-      try {
-        localStorage.setItem(KEPT, JSON.stringify(next));
-      } catch {
-        // Then it counts until the page closes.
-      }
-      return next;
-    });
-  }, []);
+/** What somebody knows already. This browser keeps it under the name `kept`, and `from` reads that. */
+export function useKnown<News extends string>(
+  kept: string,
+  from: (text: string | null) => readonly News[],
+) {
+  const [knows, setKnows] = useState<readonly News[]>(() => {
+    try {
+      return from(localStorage.getItem(kept));
+    } catch {
+      // A private window: then everybody is new.
+      return [];
+    }
+  });
+  const learn = useCallback(
+    (...all: News[]) => {
+      setKnows((was) => {
+        const fresh = all.filter((one) => !was.includes(one));
+        if (fresh.length === 0) return was;
+        const next = [...was, ...fresh];
+        try {
+          localStorage.setItem(kept, JSON.stringify(next));
+        } catch {
+          // Then it counts until the page closes.
+        }
+        return next;
+      });
+    },
+    [kept],
+  );
   return { knows, learn };
 }
+/** For all dice tables together. */
+export const useKnows = () => useKnown("crime-or-die:dice", newsFrom);
 
 /** Half of the widest that it is, and how far it stays from the edge of the picture, in pixels. */
 const [HALF, EDGE] = [132, 6] as const;
@@ -42,7 +51,7 @@ export function Hint({
   onOk,
   children,
 }: {
-  news: News;
+  news: string;
   at: { x: number; y: number };
   gap: number;
   wide: number;

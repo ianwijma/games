@@ -1,6 +1,7 @@
 /** What a machine and a table in a casino sound like, that it happens when they see it, and how big a win is. */
 import { priceOf } from "@games/cards/poker";
 import { describe, expect, test } from "vitest";
+import { BaccaratGame, bendAt } from "../casino/baccarat";
 import { BET, Blackjack, DEAL, STAND } from "../casino/blackjack";
 import { type AnyBoardView, type BoardView, FIELD, GO } from "../casino/board";
 import { BOARDS, type BoardName, RIM } from "../casino/boards";
@@ -40,7 +41,6 @@ const board = (game: BoardName, more: Partial<BoardView> = {}): AnyBoardView => 
 /** One result of every table, as `draw` gives them. */
 const RESULTS: Record<BoardName, number[]> = {
   ...{ roulette: [17], moneywheel: [23], dice: [2, 5, 6] },
-  ...{ baccarat: [3, 9, 20, 8, 30, -1] },
 };
 
 /** What they hear in so many seconds. `steps`: what lies on the table from when on. */
@@ -121,6 +121,22 @@ describe("in a casino", () => {
     expect(view().thrown).toBeGreaterThan(0);
     expect(hears(7, ...steps)).toEqual([]);
   });
+  test("and so at baccarat, where a sound could tell which card it is before it is bent open", () => {
+    const table = new BaccaratGame("squeeze", new House(2, FREE), new Rng(3, 3));
+    table.sit(0);
+    const view = () => ({ ...sits, ...table.view(0) }) as Of<"baccarat">;
+    const steps: [number, TableView][] = [[0, view()]];
+    table.ask(0, FIELD, 25, 5000);
+    table.ask(0, GO, 0, 5000);
+    for (let at = 0.1; at < 30; at += 0.1) {
+      const { bend } = view();
+      if (bend?.turner === 0) table.ask(0, bendAt(bend.id, 0), 0, 5000);
+      table.step(0.1);
+      steps.push([at, view()]);
+    }
+    expect(view().round).toBeGreaterThan(1);
+    expect(hears(31, ...steps)).toEqual([]);
+  });
   test("who gets up hears no more of it", () => {
     const wheel = board("moneywheel", { phase: "shows", result: RESULTS.moneywheel });
     const last = hears(9, [0, board("moneywheel")], [0.5, wheel], [1, null]).at(-1);
@@ -161,9 +177,6 @@ describe("the tables where one result decides", () => {
     const lasts = BOARDS.dice.shows - RESTS.dice;
     expect(dice).toHaveLength(3);
     for (const [k, p] of dice.entries()) expect(p.at).toBeCloseTo(lasts * lies(k), 1);
-  });
-  test("as many cards as Player and Banker get", () => {
-    expect(names(shows("baccarat"))).toEqual(Array.from({ length: 5 }, () => "card"));
   });
   test("at the race machine: the chips, and what it brought. The race itself makes its own sound", () => {
     const race = (more: Partial<Of<"race">>): TableView => ({

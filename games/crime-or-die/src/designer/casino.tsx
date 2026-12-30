@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { TableView } from "../casino/table";
 import { mixer } from "../sound/mixer";
+import { Baccarat } from "./baccarat/Baccarat";
 import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack/Blackjack";
 import { Bonk } from "./bonk/Bonk";
@@ -26,7 +27,7 @@ import "./arcade.css";
 
 /** These show how it ends in their own time. */
 const REAL: ReadonlySet<TableView["game"]> = new Set([
-  ...(["blackjack", "poker", "roulette", "slots", "craps"] as const),
+  ...(["blackjack", "poker", "roulette", "slots", "craps", "baccarat"] as const),
 ]);
 
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
@@ -38,6 +39,7 @@ function Game(props: CasinoProps) {
   if (table.game === "poker") return <Poker {...props} table={table} />;
   if (table.game === "roulette") return <Roulette {...props} table={table} />;
   if (table.game === "craps") return <Dice {...props} table={table} />;
+  if (table.game === "baccarat") return <Baccarat {...props} table={table} />;
   if (table.game === "claw") return <Claw {...props} table={table} />;
   if (table.game === "pusher") return <Pusher {...props} table={table} />;
   if (table.game === "cans") return <Cans {...props} table={table} />;

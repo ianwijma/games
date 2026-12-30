@@ -82,6 +82,8 @@ export interface BendPlayOptions<V> {
   back: Paint;
   /** Its face, when it is not the usual one. In centimetres. */
   face?: (known: Known) => Paint;
+  /** Which chips there are, the biggest first. The look has a painting for each of them. */
+  values?: readonly number[];
   /** Nothing moves: for who does not want that. */
   calm: boolean;
   /** Where the card in your hand lies: its middle on the cloth, how long it is there, and what stays free beside it in pixels. */
@@ -90,7 +92,10 @@ export interface BendPlayOptions<V> {
   lay(view: V, looked: ReadonlySet<string>): Lay;
   /** An open card stays in your hand until it has a place. */
   waits?(view: V): boolean;
-  /** Another text: something is different for the page around it. */
+  /**
+   * Another text: the game is a step further. Of views with the same text only the newest one is shown when the table is busy, so a
+   * game may send as many as it likes.
+   */
   keyOf(view: V): string | number;
   asks: {
     /** You begin to look at this edge of a card that this page does not know. */
@@ -133,7 +138,7 @@ export function createBendPlay<V>(
   const { calm, back, asks, keyOf, volume = 1 } = options;
   const drawer = createTableDrawer(canvas.table, options.look, options.scenery);
   const desk = createDesk<Noise | PaperNoise>({ voices, wide: 26 });
-  const show = createTableShow();
+  const show = createTableShow(options.values);
   const sharpness = createSharpness(
     Math.min(options.sharp ?? SHARP, globalThis.devicePixelRatio || 1),
   );
@@ -439,7 +444,9 @@ export function createBendPlay<V>(
     see(view, rest = false) {
       if (view === latest && !rest) return;
       latest = view;
+      const last = queue.at(-1);
       if (rest) rests(view);
+      else if (last !== undefined && keyOf(last) === keyOf(view)) queue[queue.length - 1] = view;
       else queue.push(view);
     },
     resize(width, height, { top, bottom } = { top: 0, bottom: 0 }) {

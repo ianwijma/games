@@ -20,13 +20,13 @@ import {
   type Halfway,
   isNatural,
   isUndecided,
-  known,
   kindOf,
-  LONGSIDE,
+  known,
+  type LONGSIDE,
   type May,
   moreWins,
   priceOf,
-  SHORT,
+  type SHORT,
   sideChoice,
   suitOf,
   takesThird,
@@ -177,7 +177,8 @@ export function chancesAt({ hands, peek }: Pick<BaccaratView, "hands" | "peek">,
 /** `bank`: what they have, and how often one more card wins and staying does. Null: it is not up to them. */
 export function choiceFor(view: BaccaratView) {
   const { phase, asks, holder, leader, seat, hands } = view;
-  if (phase !== "choose" || asks === null || (asks === BANK ? holder : leader) !== seat) return null;
+  if (phase !== "choose" || asks === null || (asks === BANK ? holder : leader) !== seat)
+    return null;
   const has = digitOf(hands[asks]);
   const third = hands[AGAINST][2];
   const all =
@@ -254,6 +255,8 @@ export class BaccaratGame implements Game {
   }
   sit(seat: number) {
     this.at(seat);
+    // Alone nobody was in a hurry. Who has to bet now gets all the time for it.
+    if (this.phase === "bet") [this.left, this.of] = [BETS, BETS];
   }
   private goes(phase: Phase, seconds: number) {
     this.phase = phase;
@@ -269,7 +272,15 @@ export class BaccaratGame implements Game {
     [this.pot, this.began, this.wins, this.leader, this.asks] = [0, 0, 0, null, null];
     [this.shown, this.looked, this.third] = [false, [false, false], [false, false]];
     for (const p of this.players.values()) {
-      Object.assign(p, { bet: null, chips: [], ready: false, put: 0, got: 0, slow: false, late: false });
+      Object.assign(p, {
+        bet: null,
+        chips: [],
+        ready: false,
+        put: 0,
+        got: 0,
+        slow: false,
+        late: false,
+      });
     }
     this.goes("bet", BETS);
   }
@@ -289,7 +300,10 @@ export class BaccaratGame implements Game {
     this.locks();
     this.deal();
     const weight = (side: Side) =>
-      [...this.players.values()].reduce((sum, { bet }) => sum + (bet?.side === side ? bet.much : 0), 0);
+      [...this.players.values()].reduce(
+        (sum, { bet }) => sum + (bet?.side === side ? bet.much : 0),
+        0,
+      );
     // The side with the most on it comes last: then its last card decides.
     this.first = weight(0) > weight(1) ? 1 : 0;
     this.opens(true);
@@ -550,7 +564,11 @@ export class BaccaratGame implements Game {
       p.side = side;
       return 0;
     }
-    if (!this.house.chips.includes(much) || much > cash || total(p.chips) + much > this.mostFor(seat)) {
+    if (
+      !this.house.chips.includes(much) ||
+      much > cash ||
+      total(p.chips) + much > this.mostFor(seat)
+    ) {
       return 0;
     }
     this.starts();
@@ -562,7 +580,10 @@ export class BaccaratGame implements Game {
     const { most } = this.house;
     if (this.phase !== "dare") return most;
     // Not more than there is in the bank.
-    const others = this.seats.reduce((sum, s) => sum + (s === seat ? 0 : total(this.at(s).chips)), 0);
+    const others = this.seats.reduce(
+      (sum, s) => sum + (s === seat ? 0 : total(this.at(s).chips)),
+      0,
+    );
     return Math.max(0, this.pot - others);
   }
   private again({ last, chips }: Player): { side: Side; much: number } {
@@ -655,7 +676,12 @@ export class BaccaratGame implements Game {
         this.goes("bet", BETS);
       }
     } else if (phase === "dare") {
-      if (last() || all.every((p) => p.ready)) this.begins();
+      // When all of it has a bet against it, the others have nothing to do.
+      const [least = 1] = this.house.chips;
+      const done = [...this.players].every(
+        ([seat, p]) => p.ready || (p.chips.length === 0 && this.mostFor(seat) < least),
+      );
+      if (last() || done) this.begins();
     } else if (phase === "look") {
       if (!this.alone && last()) {
         this.looked = [true, true];
@@ -803,7 +829,9 @@ export class BaccaratGame implements Game {
       !this.alone &&
       ((phase === "bet" &&
         (way === "bank" || [...players.values()].some((p) => p.chips.length > 0 || p.ready))) ||
-        (phase === "dare" || phase === "look" || (phase === "hold" && !this.full)) ||
+        phase === "dare" ||
+        phase === "look" ||
+        (phase === "hold" && !this.full) ||
         (phase === "choose" && this.playerOf(this.asks ?? 0) !== null) ||
         (phase === "bend" && bend?.turner != null));
     return {
