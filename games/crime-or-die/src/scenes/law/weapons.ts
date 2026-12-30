@@ -1,7 +1,7 @@
 /**
- * Every weapon that somebody can carry but the bear, which is in `law/fall`. The guest hits and shoots at people and a car, and at the
- * same time the owner throws and fires what flies or burns the other way. Each weapon has to do something to its own target before
- * the next one comes, and what flies has to do that at the moment it lands. At the end the guest shoots the owner.
+ * Every weapon that somebody can carry but the bear, which is in `law/fall`. The guest shoots the owner once. Then they hit and shoot at
+ * people and a car, and at the same time the owner throws and fires what flies or burns the other way. Each weapon has to do
+ * something to its own target before the next one comes, and what flies has to do that at the moment it lands.
  */
 import type { Loose, Walker } from "../door";
 import type { Scene } from "../kit";
@@ -49,6 +49,16 @@ export const WEAPONS: Scene = {
       { x: x + 4, y },
       { x: x - 5, y },
     ];
+    // First a friend, when nothing burns or explodes that could hurt them too.
+    on.put(0, owner.x, owner.y);
+    on.put(1, guest.x, guest.y);
+    arm(on.me(1), "pistol");
+    on.run(0.25);
+    on.wish(1, fires(on.me(1).hero, on.me(0).hero));
+    on.run(0.05);
+    on.wish(1);
+    on.until("a friend is hit", 1, () => on.me(0).vitals.health < 100);
+
     const lists: Turn[][] = [
       [
         ["fists", { x: west.x + 1.7, y }, dents(west)],
@@ -109,13 +119,5 @@ export const WEAPONS: Scene = {
     }
     const both = lists.map((list, n) => uses(n, list));
     while (both.map((one) => one.next().done).some((done) => !done)) on.run(1 / 60);
-
-    on.put(0, owner.x, owner.y);
-    const { health } = on.me(0).vitals;
-    arm(on.me(1), "shotgun");
-    on.run(0.25);
-    on.wish(1, fires(on.me(1).hero, on.me(0).hero));
-    on.until("a friend is hit", 1, () => on.me(0).vitals.health < health);
-    on.wish(1);
   },
 };
