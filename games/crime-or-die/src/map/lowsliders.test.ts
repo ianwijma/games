@@ -22,6 +22,5 @@ describe("the city", () => {
         expect(sound, JSON.stringify(values)).toBe(true);
       }
     }
-    // Takes about 95 s on CI, and its twin went over 120 s on a full machine. Can come down again when the machines are even.
-  }, 240_000);
+  }, 120_000);
 });
