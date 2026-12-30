@@ -2,8 +2,17 @@
  * A table where everybody bets at the same time, and one result decides for all of them. What there is to bet on, and how the
  * result is drawn, is in `boards.ts`. Pure.
  */
+import { seekSpin } from "@games/wheels";
+import { PACE } from "@games/wheels/table";
 import type { Rng } from "../map/index";
-import { type Board, type BoardName, boardOf, type State } from "./boards";
+import {
+  type Board,
+  type BoardName,
+  boardOf,
+  type PanelName,
+  type State,
+  type Thrown,
+} from "./boards";
 import type { House } from "./house";
 import type { Game, Own, Paid, View } from "./table";
 
@@ -19,7 +28,12 @@ export const [BOARD_BETS, BETWEEN] = [12, 7] as const;
 /** Seconds to look at what everybody got, and at a throw that decided nothing. And so many more when the dealer looks away. */
 const [LOOKS, GLANCE, SLOW] = [3, 1.6, 2.5] as const;
 /** On so many different fields one player can bet, and so many results stay on the sign. */
-const [SPREAD, SIGN] = [10, 8];
+export const SPREAD = 10;
+const SIGN = 8;
+/** A real ball has to be looked for: so many are tried in one step. It is found long before it leaves the rim. */
+const TRIES = 2;
+/** So many seconds after the ball lies still the money comes. Never before it: a page may be a bit later. */
+const AFTER = 0.1;
 
 /** So many dollars on a field. */
 export type Stake = [field: number, much: number];
@@ -39,8 +53,8 @@ interface Bettor {
   /** They put down a chip too late in this round. */
   late: boolean;
 }
-export interface BoardView extends View {
-  game: BoardName;
+export interface BoardView<Name extends BoardName = BoardName> extends View {
+  game: Name;
   round: number;
   phase: BoardPhase;
   /** Seconds left to bet, and how many there were. Null: nobody is in a hurry. */
@@ -56,6 +70,8 @@ export interface BoardView extends View {
   others: { seat: number; bets: Stake[]; won: number; ready: boolean }[];
   /** What came out. Empty as long as they can still bet. */
   result: number[];
+  /** The ball that brings it, and how many seconds ago it was "no more bets". */
+  roll?: Thrown & { since: number };
   /** The results before this one, the newest first. */
   before: number[][];
   ready: boolean;
@@ -70,6 +86,9 @@ export interface BoardView extends View {
   /** Nobody looks: on this field a chip still fits, of so much at most. */
   late?: Stake;
 }
+
+/** Of one of them. Roulette has a real table on the page, and the others share a panel. */
+export type AnyBoardView = BoardView<"roulette"> | BoardView<PanelName>;
 
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);
 /** Together, by field. */
@@ -169,6 +188,8 @@ export class BoardGame implements Game {
   ask(seat: number, what: number, much: number, cash: number): number {
     const b = this.at(seat);
     if (what === LATE) return this.late(seat, b, much, cash);
+    // They have seen it. When all of them have, the next round begins at once.
+    if (what === GO && this.phase === "paid") b.ready = true;
     if (this.phase !== "bet") return 0;
     if (what === UNDO) {
       const [, back] = b.chips.pop() ?? [0, 0];
@@ -226,23 +247,48 @@ export class BoardGame implements Game {
       return [];
     }
     this.left -= dt;
+    this.since += dt;
+    this.seeks();
     const slipped = this.slipped.splice(0);
-    if (this.left > 0 || slipped.length > 0) return slipped;
+    const all = [...this.bettors.values()];
+    const seen = this.phase === "paid" && all.every((b) => b.ready);
+    if ((this.left > 0 && !seen) || slipped.length > 0) return slipped;
     if (this.phase === "paid") {
       this.clear();
       return [];
     }
-    const some = [...this.bettors.values()].some((b) => b.decided > 0);
-    [this.phase, this.left] = ["paid", (some ? LOOKS : GLANCE) + (this.blind ? SLOW : 0)];
+    const some = all.some((b) => b.decided > 0);
+    // A real ball lies in a wheel away from the cloth, and the page has to go back there first.
+    const looks = this.roll ? PACE.done : some ? LOOKS : GLANCE;
+    [this.phase, this.left] = ["paid", looks + (this.blind ? SLOW : 0)];
     return [...this.bettors].flatMap(([seat, b]) =>
       b.won > 0 ? [{ seat, much: b.won, bet: b.decided }] : [],
     );
+  }
+  /** The ball that rolls now, and the search for it. */
+  private roll: Thrown | null = null;
+  private seek: ReturnType<typeof seekSpin> | null = null;
+  /** Seconds since "no more bets". */
+  private since = 0;
+  /** Looks for the ball that falls in the number, as every page does. It is the same one, so here it lies still when it does there. */
+  private seeks() {
+    if (!this.seek) return;
+    const spin = this.seek.look(TRIES);
+    // Not found yet: then it cannot be over either.
+    if (!spin) this.left = Math.max(this.left, 1);
+    else [this.seek, this.left] = [null, PACE.lead + spin.lies + AFTER - this.since];
   }
   /** No more bets. What comes is drawn now, and nobody can change a thing any more. */
   private close() {
     const { board, house, rng } = this;
     this.round++;
     this.result = board.draw(rng, this.state);
+    this.since = 0;
+    this.roll = board.throws?.(rng) ?? null;
+    if (this.roll) {
+      const { thrown, seed } = this.roll;
+      this.seek = seekSpin(thrown, { number: this.result[0] ?? 0, seed, closed: 0 });
+    }
     const all = [...this.bettors.values()];
     for (const b of all) {
       if (b.chips.length > 0) b.last = heaps(b.chips);
@@ -250,6 +296,8 @@ export class BoardGame implements Game {
       b.stays = b.on.filter(([f]) => board.worth(f, this.result) === null);
       b.decided = total(b.on) - total(b.stays);
       b.chips = [];
+      // From here on it says whether they have seen it.
+      b.ready = false;
       // What stays is still theirs, so the house does not have it yet.
       house.gets(b.decided);
       // Nothing was decided about those that are null.
@@ -264,7 +312,7 @@ export class BoardGame implements Game {
     before.length = SIGN;
     this.state = board.begin?.(rng, result) ?? [];
     if (board.passes?.(result)) this.passes();
-    this.result = [];
+    [this.result, this.roll] = [[], null];
     for (const b of this.bettors.values()) {
       Object.assign(b, { on: [], decided: 0, ready: false, won: 0, late: false });
     }
@@ -298,8 +346,8 @@ export class BoardGame implements Game {
     if (this.thrower === seat) this.passes();
     return much;
   }
-  view(seat: number): Own<BoardView> {
-    const { phase, house, round, result, before, state, time, slip } = this;
+  view(seat: number): Own<AnyBoardView> {
+    const { phase, house, round, result, roll, before, state, time, slip } = this;
     const own = this.at(seat);
     const waits = phase === "bet" && !this.alone && this.busy;
     const has = (b: Bettor) => (phase === "bet" ? heaps([...b.stays, ...b.chips]) : b.on);
@@ -310,7 +358,7 @@ export class BoardGame implements Game {
         ...{ seat: n, bets: has(b), ready: b.ready },
         won: phase === "paid" ? b.won : 0,
       }));
-    return {
+    const view: Own<BoardView> = {
       ...{ game: this.name, round, phase, left: waits ? Math.max(0, this.left) : null, of: time },
       ...{ chips: house.chips, most: house.most, state: [...state], mine: has(own), others },
       ...{ stays: total(own.stays), result: [...result], before: before.slice(0, SIGN) },
@@ -319,6 +367,8 @@ export class BoardGame implements Game {
       decided: phase === "paid" ? own.decided : 0,
       ...{ thrower: this.board.passes ? this.thrower : null, seat },
       ...(slip && !own.late && { late: slip }),
+      ...(roll && { roll: { ...roll, since: Math.round(this.since * 1000) / 1000 } }),
     };
+    return view as Own<AnyBoardView>;
   }
 }

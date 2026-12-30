@@ -1,4 +1,4 @@
-/** What the machine with things of Crime or Die looks like: dark metal and pink lamps. Only for previews, see `street.ts`. */
+/** What the machine with things of Crime or Die looks like: dark metal and pink lamps. */
 import type { Kind } from "../kind";
 import { type Ctx, glint, INK, jokerPlate, shape, tube } from "./paint";
 import { CAR, CROWBAR, CUFFS, DONUT, MASK, SAFE, SIREN, street } from "./street";

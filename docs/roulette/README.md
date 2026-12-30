@@ -1,7 +1,7 @@
 # Roulette
 
-One wheel, and all your friends around it. A game of its own first, and later the roulette tables in the
-casinos of Crime or Die. Both use the same wheel, ball, drawing and sound.
+One wheel, and all your friends around it. A game of its own, and the roulette tables in the casinos of
+Crime or Die. Both use the same wheel, ball, cloth, chips, drawing and sound.
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
@@ -15,7 +15,7 @@ casinos of Crime or Die. Both use the same wheel, ball, drawing and sound.
 | 2. The ball        | Built: `packages/wheels/src/roulette`                                          |
 | 3. Grey wheel      | [Played](https://artifact.wijma.cloud/page/wgiucboh). The owner loves the ball |
 | 4. Standalone game | Built, and in the next release as a beta                                       |
-| 5. Crime or Die    | Next                                                                           |
+| 5. Crime or Die    | Built: see [casino.md](../crime-or-die/casino.md#roulette)                     |
 
 ## An evening
 
@@ -44,7 +44,7 @@ The owner of the room chooses whose money you bet, and how much it is (`money.ts
 - **It is drawn when nobody can bet any more** (`spins` in `games/roulette/src/game.ts`).
 - **From then on a view has it,** because every page needs it to show the same ball. Somebody who reads
   the messages of the relay knows it some seconds early, and can do nothing with it.
-- **The page keeps it to itself** until the ball lies still (`play.ts`): no number, no light, no money and
+- **The page keeps it to itself** until the ball lies still (`table/play.ts` of the package): no number, no light, no money and
   no sound before that. A bug report does not have it either.
 - **How long a spin takes says nothing:** the round goes on at a time that only depends on the throw.
 
@@ -75,15 +75,15 @@ Box3D was not tried with this wheel.
 In how many of the 37 numbers can the ball still end, for somebody who watches well? Worked out from 160
 spins, each going on 120 times from every moment, with 3% wrong in its speed.
 
-| Seconds before the end | Real ball | Crime or Die today | Chance of a red that wins | Of six beside each other | Of one number |
-| ---------------------- | --------- | ------------------ | ------------------------- | ------------------------ | ------------- |
-| 3                      | 28        | 2.6                | 46%                       | 21%                      | 4%            |
-| 2                      | 22        | 1                  | 46%                       | 29%                      | 5%            |
-| 1.5                    | 14        | 1                  | 48%                       | 48%                      | 13%           |
-| 1                      | 5         | 1                  | 66%                       | 88%                      | 52%           |
-| 0.6                    | 1.6       | 1                  | 89%                       | 99%                      | 87%           |
+| Seconds before the end | Real ball | Crime or Die before | Chance of a red that wins | Of six beside each other | Of one number |
+| ---------------------- | --------- | ------------------- | ------------------------- | ------------------------ | ------------- |
+| 3                      | 28        | 2.6                 | 46%                       | 21%                      | 4%            |
+| 2                      | 22        | 1                   | 46%                       | 29%                      | 5%            |
+| 1.5                    | 14        | 1                   | 48%                       | 48%                      | 13%           |
+| 1                      | 5         | 1                   | 66%                       | 88%                      | 52%           |
+| 0.6                    | 1.6       | 1                   | 89%                       | 99%                      | 87%           |
 
-Today is for somebody who knows that the ball always stops at the top.
+Before it had this ball, that of Crime or Die always stopped at the top, so whoever knew that saw it coming.
 
 ## A fair zero
 
@@ -91,7 +91,7 @@ What the house keeps, worked out exactly and played 3 million times.
 
 | When it is zero            | Every bet | Red and so on |
 | -------------------------- | --------- | ------------- |
-| All bets are lost (today)  | 2.70%     | 2.70%         |
+| All bets are lost (before) | 2.70%     | 2.70%         |
 | Half back on red and so on | 2.70%     | 1.35%         |
 | **All bets come back**     | 0.00%     | 0.00%         |
 | All stays, throw again     | 0.00%     | 0.00%         |

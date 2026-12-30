@@ -70,7 +70,25 @@ export {
 export { type CoinHit, type Coins, createCoins, LANDED } from "./coins";
 export { createSlotDrawer, type SlotDrawer, type SlotLook, type SlotScene } from "./draw";
 export { createDrums, type DrumNews, type Drums } from "./drums";
+export { type Kind, pictureOf, type Style } from "./kind";
 export { createLever, type Lever, type LeverNews, LONG } from "./lever";
+export { type LookOptions, lookOf } from "./look";
+export { fruit } from "./machines/fruit";
+export { fruitKind } from "./machines/fruit-kind";
+export { grand } from "./machines/grand";
+export { grandKind } from "./machines/grand-kind";
+export { heist } from "./machines/heist";
+export { heistKind } from "./machines/heist-kind";
+export { street } from "./machines/street";
+export { streetKind } from "./machines/street-kind";
+export {
+  buzz,
+  createSlotShow,
+  HUSH,
+  type ShowGame,
+  type ShowOptions,
+  type SlotShow,
+} from "./show";
 export { ballAt, type DrumSet, type SlotSize, sizeOf } from "./size";
 export {
   coinHits,
@@ -85,3 +103,4 @@ export {
   type SlotVoice,
   toneOf,
 } from "./sound";
+export { touches } from "./touch";

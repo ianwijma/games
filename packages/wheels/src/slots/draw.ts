@@ -38,6 +38,8 @@ export interface SlotLook extends StageLook {
   coin: Skin;
   /** How high the machine is above its window. */
   top: number;
+  /** The tray falls off the picture, so the drums are bigger. */
+  low?: boolean;
 }
 
 export interface DrumView {
@@ -101,9 +103,13 @@ export function createSlotDrawer(
       show: [
         [-half, size.halfHeight + look.top, 0],
         [half, size.halfHeight + look.top, 0],
-        // The tray comes to the front, and there it is wider in the picture. The lever does not.
-        [aside - out, size.tray.floor - 0.4, size.tray.deep[1] + 0.6],
-        [half, size.lever.foot[1], size.tray.deep[1]],
+        ...(look.low
+          ? [-half, half].map((x): Point => [x, -size.halfHeight - 1.1, 0])
+          : [
+              // The tray comes to the front, and there it is wider in the picture. The lever does not.
+              [aside - out, size.tray.floor - 0.4, size.tray.deep[1] + 0.6] as Point,
+              [half, size.lever.foot[1], size.tray.deep[1]] as Point,
+            ]),
       ],
       reach: {
         from: [-half - 1, size.tray.floor - 1, -size.radius * 2 - 2],

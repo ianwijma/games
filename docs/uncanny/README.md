@@ -18,7 +18,7 @@ the shooting booth in Crime or Die. Alone, on your own phone: no room, no relay,
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/msn85p6r)                      |
 | 2. Grey test       | [Played](https://artifact.wijma.cloud/page/pjbpr6nc): decisions 8 to 15 |
 | 3. Standalone game | Played, and the owner enjoys it. A beta                                 |
-| 4. Crime or Die    | Built. The owner has not played it yet                                  |
+| 4. Crime or Die    | Played, and good to go: decision 17                                     |
 
 ## The game
 
