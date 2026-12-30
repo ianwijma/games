@@ -63,6 +63,14 @@ export {
   winsOf,
 } from "./nines";
 export {
+  type BendHud,
+  type BendPlay,
+  type BendPlayOptions,
+  createBendPlay,
+  type InHand,
+  type Lay,
+} from "./play";
+export {
   type CardLies,
   createTableShow,
   HIGHER,

@@ -173,6 +173,8 @@ export interface Grip extends Known {
 export interface HeldOptions {
   /** Paints in centimetres. */
   back: Paint;
+  /** The same for its face. Only what is known of it, or it tells a secret. */
+  face?: (known: Known) => Paint;
   /** Nothing flies or falls: for who does not want that. */
   calm: boolean;
   /** You begin to look at this edge. It only shows what is there once `know` has said it. */
@@ -234,7 +236,7 @@ const SIDE: Way = [-1, 0];
 
 /** It fails when there is no WebGL 2. */
 export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Held {
-  const { back, calm, onEdge, onWants } = options;
+  const { back, face = bentFace, calm, onEdge, onWants } = options;
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     premultipliedAlpha: true,
@@ -264,7 +266,7 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
   /** `wants`: how far it would bend if nothing held it back. */
   let finger: { hold: Dot; x: number; y: number; moved: boolean; wants: number } | null = null;
 
-  const paint = () => grip && kit.face(bentFace(grip));
+  const paint = () => grip && kit.face(face(grip));
   const clear = () => {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
