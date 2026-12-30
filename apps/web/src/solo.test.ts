@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { catalog } from "./catalog";
-import { solo } from "./solo";
+import { solo, soloOf } from "./solo";
 
 it("has a page for every solo game, that is also in a release", () => {
   for (const { slug } of solo) {
@@ -12,6 +12,15 @@ it("has a page for every solo game, that is also in a release", () => {
       const route = new URL(`../app/${slug}/${file}/route.ts`, import.meta.url);
       expect(existsSync(route), `${slug}/${file}`).toBe(true);
     }
+  }
+});
+
+it("has every page ask for its own game by name", () => {
+  // By its place in the list the slot machine once called itself No Brakes, after both came in on one day.
+  for (const { slug } of solo) {
+    const page = readFileSync(new URL(`../app/${slug}/page.tsx`, import.meta.url), "utf8");
+    expect(page, slug).toContain(`soloOf("${slug}")`);
+    expect(soloOf(slug).slug).toBe(slug);
   }
 });
 

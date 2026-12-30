@@ -160,36 +160,6 @@ export const GAMES = {
       .finish(),
   ),
 
-  // --- No Brakes ---
-  /** Its engine, as an old cabinet makes it: a short bit, that is played again and again, and higher. */
-  putter: once(0.1, () =>
-    new Tape(0.2, 823)
-      .tone({
-        ...{ lasts: 0.19, loud: 1, shape: "square", from: 82, cut: 700 },
-        ...{ attack: 0.04, falls: 1.2, wobble: [36, 0.12] },
-      })
-      .finish(),
-  ),
-  /** To another lane. */
-  swerve: once(0.17, () =>
-    new Tape(0.15, 827)
-      .tone({
-        ...{ lasts: 0.12, loud: 0.8, shape: "triangle", from: 640, to: 980 },
-        ...{ attack: 0.01, falls: 2 },
-      })
-      .hiss({ lasts: 0.13, loud: 0.35, pass: "band", from: 1900, to: 2700, attack: 0.02 })
-      .finish(),
-  ),
-  /** The end of it. */
-  crunch: once(0.55, () =>
-    new Tape(0.85, 829)
-      .hiss({ lasts: 0.7, loud: 1, pass: "low", from: 3000, to: 180, falls: 3 })
-      .tone({ lasts: 0.45, loud: 0.8, shape: "square", from: 210, to: 42, bends: 2, cut: 1400 })
-      .drive(2.2)
-      .ring({ at: 0.12, lasts: 0.3, loud: 0.3, notes: [620, 990, 1530], spread: 0.05 })
-      .finish(),
-  ),
-
   // --- What they won ---
   /** A few coins in the tray. */
   pays: once(0.3, () => coins(0.45, 9, 839).finish()),

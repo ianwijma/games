@@ -28,6 +28,8 @@ const config: NextConfig = {
   transpilePackages: [
     "@games/react",
     "@games/blackjack",
+    "@games/bonk",
+    "@games/bonk-a-cop",
     "@games/boxed-in",
     "@games/cards",
     "@games/chip-pusher",

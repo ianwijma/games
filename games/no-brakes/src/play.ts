@@ -1,39 +1,14 @@
-/** One player on one road: runs the rules, the picture and the sound, and tells the page what it needs. */
+/** One player on one road: what it is worth, what is kept, and what the page has to know. The road itself runs in `@games/road`. */
 import { copyOf, soundStore } from "@games/react";
-import {
-  CHAIN,
-  createDrawer,
-  createRoadSound,
-  createScene,
-  createShow,
-  type Drawer,
-  type Drive,
-  drives,
-  HOT,
-  LOW,
-  newDrive,
-  type Scene,
-  type Show,
-  STEP,
-  step,
-  type Told,
-  tap,
-  timesOf,
-} from "@games/road";
+import { createRoad, type Drive, type Moment as RoadMoment, type Told } from "@games/road";
 import { bestOn, dayOf, finish, type Game, type News, newGame, roadOf, type Trip } from "./game";
 import { count, doneBy, GOALS, newTally, type Tally, textOf } from "./goals";
 import { carOf, streetOf } from "./prizes";
 import { readAll, readCalm, readSave, writeAll, writeCalm, writeSave } from "./store";
 
-/** At most this many device pixels for one of the page. */
-const SHARP = 2;
-/** A picture that took longer than this (s) does not jump over the traffic: the game waits. */
-const MOST = 0.1;
 /** After a crash a tap is still meant for the car for so long (ms), and the panel comes after so long. */
 export const TOO_SOON = 450;
 export const LOOK_AT_IT = 1050;
-/** After a rest it does not go at full speed at once, but in so many seconds. */
-const PULLS_UP = 0.9;
 
 /** `idle`: the computer drives, behind the panel. `rest`: you were away for a moment. */
 export type Mode = "idle" | "drive" | "rest" | "over";
@@ -53,14 +28,7 @@ export interface Hud {
   all: boolean;
 }
 /** What changes in every picture. */
-export interface Moment {
-  points: number;
-  kmh: number;
-  times: number;
-  /** How much of the time for the next near miss is left, from 1 to 0. */
-  fuse: number;
-  /** How long the police stays, from 1 to 0. */
-  hot: number;
+export interface Moment extends RoadMoment {
   /** Metres to the line of your best drive, when it is close. */
   line: number | null;
 }
@@ -102,55 +70,82 @@ const luck = () => Math.floor(Math.random() * 2 ** 32);
 export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
   let all = switches && readAll();
   let game: Game = readSave(undefined, all);
-  let calm = readCalm();
-  let mode: Mode = "idle";
   let panel = true;
   let trip: Trip = { street: game.street, day: null };
   let news: News | null = null;
 
-  // ---- the picture
-  let size: [number, number] = [1, 1];
-  let shown = "";
-  let canvas: HTMLCanvasElement;
-  let drawer: Drawer;
-  let scene: Scene;
-  let show: Show;
-  const redo = () => drawer.resize(...size, Math.min(globalThis.devicePixelRatio || 1, SHARP));
-  /** Another street is another canvas: one whose graphics card was given back stays empty. */
-  const paint = (street: string) => {
-    if (shown === street) return;
-    const fresh = document.createElement("canvas");
-    const { look } = streetOf(street);
-    const next = createDrawer(fresh, look);
-    if (shown) {
-      drawer.dispose();
-      canvas.remove();
-    }
-    [canvas, drawer, shown] = [fresh, next, street];
-    box.append(fresh);
-    scene = createScene(look, carOf(game.car).look);
-    redo();
-  };
+  // ---- one drive
+  let tally: Tally = newTally();
+  let scraped = 0;
+  /** Your furthest on this road, until you are past it. */
+  let best: number | null = null;
+  /** Goals that were told already in this drive. */
+  let goals: number[] = [];
+  let [ended, panelAt, seed] = [0, 0, 0];
 
-  // ---- sound
-  const sound = createRoadSound();
-  sound.on = soundStore.get();
-  const quiet = soundStore.subscribe(() => {
-    sound.on = soundStore.get();
-    // The switch is a tap as well.
-    sound.tap();
+  const over = (why: News["why"]) => {
+    ended = performance.now();
+    news = finish(game, trip, tally, why);
+    writeSave(game);
+    panelAt = ended + LOOK_AT_IT;
+    changed();
+  };
+  const tell = (t: Told) => {
+    if (t.what === "near") say(NEAR[t.grade - 1] as string, t.side, t.grade === 3);
+    else if (t.what === "free") say("You got away!");
+  };
+  const stepped = (drive: Drive) => {
+    scraped = count(tally, drive, drive.told, trip.day !== null, scraped);
+    for (const t of drive.told) tell(t);
+    if (best !== null && drive.far > best) {
+      best = null;
+      say("Further than ever!", 0, true);
+      road.sound.tune("best");
+    }
+    if (drive.over) over(drive.over);
+  };
+  const newGoals = () => {
+    for (const i of doneBy(tally, game.done)) {
+      if (goals.includes(i)) continue;
+      goals.push(i);
+      const goal = GOALS[i];
+      if (goal) say(`✓ ${textOf(goal)}`);
+      road.sound.tune("goal");
+    }
+  };
+  const pictured = (now: RoadMoment) => {
+    if (road.mode === "drive") newGoals();
+    const line = road.line === null ? null : road.line - road.drive.far;
+    const moment: Moment = {
+      ...now,
+      line: line !== null && line > 0 && line < 500 ? Math.ceil(line / 10) * 10 : null,
+    };
+    for (const listener of moments) listener(moment);
+    if (road.mode === "over" && !panel && performance.now() > panelAt) {
+      panel = true;
+      if (news && news.prizes.length > 0) road.sound.tune("new");
+      else if (news?.record) road.sound.tune("best");
+      changed();
+    }
+  };
+  const road = createRoad(box, {
+    ...{ street: streetOf(game.street).look, car: carOf(game.car).look, calm: readCalm() },
+    ...{ stepped, pictured },
   });
-  // An iPhone lets sound begin when the finger goes up, others when it comes down.
-  const touch = () => sound.tap();
-  const TOUCHES = ["pointerdown", "pointerup", "keydown"] as const;
-  for (const name of TOUCHES) document.addEventListener(name, touch);
+  road.sound.on = soundStore.get();
+  const quiet = soundStore.subscribe(() => {
+    road.sound.on = soundStore.get();
+    // The switch is a tap as well.
+    road.sound.tap();
+  });
 
   // ---- what the page knows
   const watchers = new Set<() => void>();
   const moments = new Set<(moment: Moment) => void>();
   const words = new Set<(word: Word) => void>();
   const read = (): Hud => ({
-    ...{ mode, panel, trip, news, calm, all, day: dayOf(new Date()) },
+    ...{ mode: road.mode === "show" ? "idle" : road.mode, panel, trip, news, calm: road.calm, all },
+    day: dayOf(new Date()),
     game: { ...game, best: { ...game.best }, done: [...game.done] },
   });
   let hud = read();
@@ -162,127 +157,17 @@ export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
     for (const listener of words) listener({ text, side, big });
   };
 
-  // ---- one drive
-  let drive: Drive;
-  let tally: Tally = newTally();
-  let scraped = 0;
-  let best: number | null = null;
-  let told: Told[] = [];
-  /** Goals that were told already in this drive. */
-  let goals: number[] = [];
-  let [last, owed, pull, ended, panelAt] = [0, 0, 1, 0, 0];
-  let road = 0;
-  const start = (seed: number) => {
-    paint(trip.street);
-    road = seed;
-    drive = newDrive(seed);
-    show = createShow(LOW, { calm });
-    [tally, scraped, goals, owed, pull] = [newTally(), 0, [], 0, 1];
-    best = null;
-  };
-  const idle = () => {
-    mode = "idle";
-    trip = { street: game.street, day: null };
-    start(luck());
-    scene.best = null;
-  };
+  const wears = () => road.wears(streetOf(trip.street).look, carOf(game.car).look);
   /** Another car or street: the road behind the panel shows it at once. */
   const again = () => {
-    idle();
-    scene.own = carOf(game.car).look;
+    trip = { street: game.street, day: null };
+    wears();
+    road.shows();
     changed();
   };
-  const over = (why: News["why"]) => {
-    mode = "over";
-    ended = performance.now();
-    news = finish(game, trip, tally, why);
-    writeSave(game);
-    panelAt = ended + LOOK_AT_IT;
-    changed();
-  };
-  const tell = (t: Told) => {
-    if (t.what === "near") say(NEAR[t.grade - 1] as string, t.side, t.grade === 3);
-    else if (t.what === "free") say("You got away!");
-  };
-  const steps = () => {
-    while (owed >= STEP) {
-      owed -= STEP;
-      if (mode === "idle") {
-        if (Math.round(drive.time / STEP) % 3 === 0) drives(drive);
-        step(drive);
-        told.push(...drive.told);
-        continue;
-      }
-      step(drive);
-      told.push(...drive.told);
-      if (mode !== "drive") continue;
-      scraped = count(tally, drive, drive.told, trip.day !== null, scraped);
-      for (const t of drive.told) tell(t);
-      if (best !== null && drive.far > best) {
-        best = null;
-        say("Further than ever!", 0, true);
-        sound.tune("best");
-      }
-      if (drive.over) over(drive.over);
-    }
-  };
-  const newGoals = () => {
-    for (const i of doneBy(tally, game.done)) {
-      if (goals.includes(i)) continue;
-      goals.push(i);
-      const goal = GOALS[i];
-      if (goal) say(`✓ ${textOf(goal)}`);
-      sound.tune("goal");
-    }
-  };
-
-  // ---- pictures
-  let frame = 0;
-  const picture = (now: number) => {
-    frame = requestAnimationFrame(picture);
-    const took = Math.min(MOST, Math.max(0, (now - last) / 1000));
-    last = now;
-    if (mode === "rest" || took === 0) return;
-    pull = Math.min(1, pull + took / PULLS_UP);
-    const dt = took * pull * (2 - pull);
-    owed += dt;
-    told = [];
-    steps();
-    if (mode === "drive") newGoals();
-    show.next(drive, told, dt);
-    drawer.draw(scene.fill(drive, show, drive.over ? 0 : owed));
-    if (mode === "idle") {
-      if (drive.over || drive.time > 60) idle();
-      return;
-    }
-    sound.play(drive, told, true);
-    const line = scene.best === null ? null : scene.best - drive.far;
-    const moment: Moment = {
-      ...{ points: Math.floor(drive.points), times: timesOf(drive) },
-      kmh: drive.over ? 0 : Math.round(drive.speed * 3.6),
-      fuse: drive.chain > 0 ? Math.max(0, drive.left / CHAIN) : 0,
-      hot: drive.hot / HOT,
-      line: line !== null && line > 0 && line < 500 ? Math.ceil(line / 10) * 10 : null,
-    };
-    for (const listener of moments) listener(moment);
-    if (mode === "over" && !panel && now > panelAt) {
-      panel = true;
-      if (news && news.prizes.length > 0) sound.tune("new");
-      else if (news?.record) sound.tune("best");
-      changed();
-    }
-  };
-
-  idle();
-  hud = read();
-  frame = requestAnimationFrame((now) => {
-    last = now;
-    picture(now);
-  });
   const rest = () => {
-    if (mode !== "drive") return;
-    mode = "rest";
-    sound.hush();
+    if (road.mode !== "drive") return;
+    road.rest();
     changed();
   };
   const hidden = () => document.visibilityState === "hidden" && rest();
@@ -304,30 +189,30 @@ export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
       words.add(listener);
       return () => words.delete(listener);
     },
-    tap: (side) => mode === "drive" && tap(drive, side),
+    tap: (side) => road.tap(side),
     drive(which) {
-      if (mode === "drive" || mode === "rest") return;
-      if (mode === "over" && performance.now() - ended < TOO_SOON) return;
+      if (road.mode === "drive" || road.mode === "rest") return;
+      if (road.mode === "over" && performance.now() - ended < TOO_SOON) return;
       const day = dayOf(new Date());
       const today = which === "today" || (which === undefined && trip.day !== null);
       const fixed = roadOf(day);
       trip = today ? { street: fixed.street, day } : { street: game.street, day: null };
-      mode = "drive";
       panel = false;
       news = null;
-      start(today ? fixed.seed : luck());
+      [tally, scraped, goals] = [newTally(), 0, []];
+      seed = today ? fixed.seed : luck();
       const was = bestOn(game, trip);
       // A line right after the start is no line to go for.
       best = was && was.metres > 150 ? was.metres : null;
-      scene.best = best;
+      road.line = best;
+      wears();
+      road.begins(seed);
       changed();
     },
     rest,
     goOn() {
-      if (mode !== "rest") return;
-      mode = "drive";
-      pull = 0;
-      last = performance.now();
+      if (road.mode !== "rest") return;
+      road.goOn();
       changed();
     },
     choose(what, id) {
@@ -346,8 +231,8 @@ export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
       game = readSave(undefined, all);
       again();
     },
-    setCalm(next) {
-      calm = next;
+    setCalm(calm) {
+      road.calm = calm;
       writeCalm(calm);
       changed();
     },
@@ -358,29 +243,25 @@ export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
       panel = true;
       again();
     },
-    resize(width, height) {
-      size = [Math.max(1, width), Math.max(1, height)];
-      redo();
-    },
+    resize: (width, height) => road.resize(width, height),
     picture() {
       // Copied right away: this canvas is empty again after its frame.
-      drawer.draw(scene.fill(drive, show, 0));
-      return copyOf(canvas);
+      road.paint();
+      return copyOf(road.canvas);
     },
-    state: () => ({
-      ...{ mode, street: trip.street, today: trip.day !== null, car: game.car, calm },
-      ...{ road, metres: Math.floor(drive.far), points: Math.floor(drive.points) },
-      ...{ kmh: Math.round(drive.speed * 3.6), over: drive.over ?? "no", drives: game.drives },
-      ...{ driven: game.metres, goals: game.done.length, misses: drive.misses },
-    }),
+    state() {
+      const { far, points, speed, over: end, misses } = road.drive;
+      return {
+        ...{ mode: road.mode, street: trip.street, today: trip.day !== null, car: game.car },
+        ...{ calm: road.calm, road: seed, metres: Math.floor(far), points: Math.floor(points) },
+        ...{ kmh: Math.round(speed * 3.6), over: end ?? "no", drives: game.drives },
+        ...{ driven: game.metres, goals: game.done.length, misses },
+      };
+    },
     dispose() {
-      cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", hidden);
-      for (const name of TOUCHES) document.removeEventListener(name, touch);
       quiet();
-      sound.dispose();
-      drawer.dispose();
-      canvas.remove();
+      road.dispose();
     },
   };
 }

@@ -80,6 +80,8 @@ export function takingsOf(t: TableView): Takings {
     }
     case "cabinet":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
+    case "brakes":
+      return { round, won: t.paid, bet: t.price };
     // Its coins fall where they fall: see `designer/pusher`.
     case "pusher":
       return none;

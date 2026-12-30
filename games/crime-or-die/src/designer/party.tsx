@@ -91,7 +91,8 @@ function saysOf(table: TableView, { won, bet }: Takings): string {
     return table.got.some(([, sold]) => sold === false) ? "Yours!" : `+${dollars(won)}`;
   }
   if ("got" in table && table.got !== null && !table.sold) return "Yours!";
-  return `+${dollars(table.game === "cabinet" ? won : won - bet)}`;
+  const plays = table.game === "cabinet" || table.game === "brakes";
+  return `+${dollars(plays ? won : won - bet)}`;
 }
 /** Looks at the table, and says so when there is something to celebrate. */
 function useWin(table: TableView | null): Win | null {
