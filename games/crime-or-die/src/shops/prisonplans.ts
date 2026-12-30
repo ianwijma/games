@@ -8,7 +8,49 @@
  */
 import type { CivicPlan } from "./civicsite";
 import { PRISON_KIT } from "./prisonkit";
-import { PRISON_PEOPLE } from "./prisonpeople";
+import { LODGE_PEOPLE, PRISON_PEOPLE } from "./prisonpeople";
+
+/** The lodge in the wall: everybody comes in here. You walk through the front hall, and a van through the lock on the left. */
+export const PRISON_GATE: CivicPlan = {
+  id: "prison-gate",
+  what: "prison",
+  design: "prison-gate",
+  name: "Second Thoughts, the gate",
+  slogan: "Mind the step. Mind the wall.",
+  sign: "PRISON",
+  kit: PRISON_KIT,
+  stairs: [],
+  floors: [
+    {
+      plan: [
+        "##QQQQQ##########BB########BB################",
+        "#.......#..tt.#tt...tt#.......#.......#.....#",
+        "#.......d.....d.......#uu.....#..oo...d.oo..#",
+        "#.......#.....#tt...tt#.......#.....2.#.....#",
+        "#.......T.ss..#.......#.......#...CC..#...MM#",
+        "#.......G.....###dd########JJ####d#######d###",
+        "#.......#.....#...............#...........kk#",
+        "#.......G.....#..............2#........OO...#",
+        "#.......T.ss..G........tttt...d.nnn....OO..1#",
+        "#.......#.....T...............#.....l.......#",
+        "#.......#.....#...............#.nnn.........#",
+        "#.......#...tt#.uuuu.....uuuu.#.............#",
+        "##QQQQQ##############DD#################BB###",
+      ],
+      rooms: [
+        [5, 3, "Vehicle lock", "dark"],
+        [6, 12, "Gate office", "police"],
+        [7, 20, "Front hall", "public"],
+        [2, 18, "Staff lockers", "police"],
+        [2, 27, "Visitors' search", "tiled"],
+        [10, 40, "Canteen", "warm"],
+        [2, 32, "Governor", "soft"],
+        [1, 41, "Records", "police"],
+      ],
+      jobs: LODGE_PEOPLE,
+    },
+  ],
+};
 
 export const PRISON: CivicPlan = {
   id: "prison",

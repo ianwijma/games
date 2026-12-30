@@ -1145,6 +1145,16 @@ DESIGNS.push({
     box(0.82, 0.92, 0.3, 0.7, { up: 1.4, skin: 4 }),
   ],
 });
+// And what stands round it: the lodge in the wall, the wall itself, and a tower with a room of glass on every corner.
+DESIGNS.push(
+  { name: "prison-gate", zones: {}, parts: [box(0, 1, 0, 1), box(0.34, 0.66, 0, 0.5, { up: 2 })] },
+  { name: "prison-wall", zones: {}, parts: [box(0, 1, 0, 1)] },
+  {
+    name: "prison-tower",
+    zones: {},
+    parts: [box(0.18, 0.82, 0.18, 0.82, { z1: 0.72 }), box(0, 1, 0, 1, { z0: 0.72, skin: 4 })],
+  },
+);
 
 export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 

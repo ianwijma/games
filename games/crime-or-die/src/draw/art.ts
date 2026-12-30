@@ -151,6 +151,13 @@ const mansion: Look = {
   floor: 4,
   lit: 1.3,
 };
+const prison: Look = {
+  ...pale,
+  wall: [0.44, 0.45, 0.48],
+  roofs: one([0.3, 0.31, 0.35]),
+  trim: [0.6, 0.6, 0.64],
+  roof: 0,
+};
 const PAINT: Record<string, Look> = {
   tower: base,
   "slab-tower": {
@@ -939,14 +946,10 @@ const PAINT: Record<string, Look> = {
     roof: 0,
   },
   // Concrete, and a roof that never sees a colour.
-  prison: {
-    ...pale,
-    wall: [0.44, 0.45, 0.48],
-    roofs: one([0.3, 0.31, 0.35]),
-    trim: [0.8, 0.68, 0.36],
-    lit: 1.4,
-    roof: 0,
-  },
+  prison: { ...prison, trim: [0.8, 0.68, 0.36], lit: 1.4 },
+  "prison-gate": { ...prison, roofs: one([0.36, 0.34, 0.33]), trim: [0.8, 0.68, 0.36], lit: 1.6 },
+  "prison-wall": { ...prison, roofs: one([0.5, 0.51, 0.54]), glass: 0 },
+  "prison-tower": { ...prison, roofs: one([0.4, 0.26, 0.22]), glass: 0.8, lit: 2 },
   "school-comb": {
     ...brick,
     wall: [0.56, 0.4, 0.3],

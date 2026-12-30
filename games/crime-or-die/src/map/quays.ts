@@ -880,8 +880,8 @@ function cutsLand(land: Land, way: readonly Point[]): boolean {
 }
 /** Metres round the way that a ship can be: it keeps to the right, and is long. */
 const HULL = 55;
-/** To which islands without a bridge a ferry goes. To the rough one you need a boat of your own (row 498). */
-const SERVED: readonly FarPart[] = ["mansions", "casino", "nature"];
+/** To which islands without a bridge a ferry goes. To the prison only for people on foot (row 542). */
+const SERVED: readonly FarPart[] = ["mansions", "casino", "nature", "prison"];
 /** How much of the drive from the middle of the city to the landing counts, compared with a second at sea. */
 const DRIVE_COUNTS = 0.6;
 

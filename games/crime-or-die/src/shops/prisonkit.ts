@@ -74,6 +74,9 @@ const SIGNS: Record<string, Sign> = {
   M: { thing: "cabinets", along: true },
   t: { thing: "lockers", slim: 0.6, every: 2 },
   A: { thing: "hospitalbed", ends: true, tone: 0 },
+  // Only in the lodge.
+  1: { thing: "coffee" },
+  2: { thing: "plant" },
 };
 /** Its desk stands at a wall in the front, so who works there sits behind it. */
 const OFFICE = { o: { look: "^" } } as const;

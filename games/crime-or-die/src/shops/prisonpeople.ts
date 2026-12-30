@@ -361,3 +361,53 @@ const FRONT: readonly Job[] = [
 ];
 
 export const PRISON_PEOPLE: readonly Job[] = [...WORKING, ...LEARNING, ...YARD, ...WINGS, ...FRONT];
+
+/** And in the lodge in the wall. */
+export const LODGE_PEOPLE: readonly Job[] = [
+  // Looks at two screens, and at whoever comes in.
+  {
+    who: "guard",
+    stops: [
+      [5, 10.5, "^", "desk", 60],
+      [9, 13, ">", "stand", 24],
+      [5, 9, "<", "stand", 12],
+    ],
+  },
+  {
+    who: "guard",
+    when: DAY,
+    stops: [
+      [7, 26, "<", "cross", 50],
+      [10, 21, "v", "stand", 20],
+    ],
+  },
+  // The director waters a plant that is plastic.
+  {
+    who: "director",
+    when: DAY,
+    stops: [
+      [3, 33.5, "^", "desk", 70],
+      [3, 35, ">", "busy", 14],
+      [3, 33.5, "^", "phone", 20],
+    ],
+  },
+  {
+    who: "sergeant",
+    when: DAY,
+    stops: [
+      [7, 35, "v", "stand", 40],
+      [7, 43, "^", "busy", 16],
+    ],
+  },
+  {
+    who: "visitor",
+    when: [[13, 16]],
+    from: "front",
+    stops: [
+      [OUT, 21.5, "^", "gone", 16],
+      [9, 17.5, "v", "stand", 40],
+      [3, 25, ">", "stand", 12],
+      [9, 20, "<", "stand", 20],
+    ],
+  },
+];

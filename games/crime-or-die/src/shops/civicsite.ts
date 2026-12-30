@@ -9,7 +9,7 @@ import { HOSPITAL_PLANS } from "./hospitalplans";
 import type { Rect } from "./layout";
 import type { Exit } from "./mall";
 import { type Fit, FREE, fitFloors, fitted, type Patch, patchesOf, type Scale } from "./plan";
-import { PRISON } from "./prisonplans";
+import { PRISON, PRISON_GATE } from "./prisonplans";
 import { around, onHouse } from "./sides";
 import { STATION_PLANS } from "./stationplans";
 
@@ -80,7 +80,7 @@ export interface CivicSite extends Scale {
   outside: readonly (readonly Rect[])[];
 }
 
-const PLANS: readonly CivicPlan[] = [...STATION_PLANS, ...HOSPITAL_PLANS, PRISON];
+const PLANS: readonly CivicPlan[] = [...STATION_PLANS, ...HOSPITAL_PLANS, PRISON, PRISON_GATE];
 /** That of a police station. */
 const PORCH: Porch = { x0: 0.36, x1: 0.64, deep: 0.1 };
 /**
