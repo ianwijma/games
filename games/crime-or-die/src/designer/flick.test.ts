@@ -116,6 +116,22 @@ describe("the fingers on the map", () => {
     expect(pad.stick).not.toBeNull();
   });
 
+  test("once all of them are let go, one that is still down does nothing until it comes down again (feedback 336)", () => {
+    const pad = new Pad();
+    pad.press(1, 100, 700, 0);
+    pad.move(1, 100, 700 - FULL);
+    // They went down, and nobody says that the thumb went up.
+    pad.clear();
+    expect(pad.move(1, 100, 600)).toBe(1);
+    expect(pad.stick).toBeNull();
+    // Any other finger steers at once.
+    pad.press(2, 120, 650, 9000);
+    pad.move(2, 160, 650);
+    expect(pad.stick).toMatchObject({ id: 2, dx: 40 });
+    pad.lift(1);
+    expect(pad.stick).toMatchObject({ id: 2 });
+  });
+
   test("a thumb that lies still for a while steers too", () => {
     const pad = new Pad();
     pad.press(1, 100, 700, 0);

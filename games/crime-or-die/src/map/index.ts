@@ -29,11 +29,13 @@ export { bulkOf, FENCE, type Flotsam, flotsamOf } from "./flotsam";
 export { Assembly, generate, makeCity, stepsOf } from "./generate";
 export {
   type Journey,
+  type Kind as TripKind,
   type Leg,
   leavingAt,
   type Place as TripPlace,
   type Ride,
   type Run,
+  type Sails,
   type Timetable,
   Trips,
   type Walk,
@@ -54,7 +56,10 @@ export { hash, hashText, Rng, unit } from "./num";
 export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } from "./poly";
 export { PRESETS, type Preset } from "./presets";
 export {
+  type Ferry,
+  ferryOf,
   isBuiltOver,
+  type Landing,
   type Pier,
   piersOf,
   type Quay,

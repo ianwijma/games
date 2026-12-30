@@ -527,15 +527,7 @@ export class People {
 
   /** Somebody who was not on the pavement: out of a car, or a medic. Null when no block is close. */
   join(x: number, y: number, look: Look, id = -1e12 - ++this.guests, far = 60): Walker | null {
-    let [block, least] = [this.flow.finder.blockAt(x, y), Infinity];
-    // Step by step further away: out at sea the closest one can be a kilometre off.
-    for (let reach = Math.min(far, 250); !block; reach = Math.min(far, reach * 2)) {
-      for (const b of this.flow.finder.blocksIn(x - reach, y - reach, x + reach, y + reach)) {
-        const { off } = this.ringOf(b, 0).line.nearest(x, y);
-        if (off < least) [block, least] = [b, off];
-      }
-      if (reach >= far) break;
-    }
+    const block = this.blockBy(x, y, far);
     if (!block) return null;
     const lane = Math.floor(look.dice * LANES.length);
     const w = new Walker(id, look, block, lane, null, 0, this.ringOf(block, lane));
@@ -544,6 +536,24 @@ export class People {
     w.state = "back";
     this.walkers.push(w);
     return w;
+  }
+  /** The block they are on, or the closest one that is no more than so many metres off. */
+  private blockBy(x: number, y: number, far: number): BlockAt | null {
+    let [block, least] = [this.flow.finder.blockAt(x, y) ?? null, Infinity];
+    // Step by step further away: out at sea the closest one can be a kilometre off.
+    for (let reach = Math.min(far, 250); !block; reach = Math.min(far, reach * 2)) {
+      for (const b of this.flow.finder.blocksIn(x - reach, y - reach, x + reach, y + reach)) {
+        const { off } = this.ringOf(b, 0).line.nearest(x, y);
+        if (off < least) [block, least] = [b, off];
+      }
+      if (reach >= far) break;
+    }
+    return block;
+  }
+  /** Off a ship, on another island than where they got on: to the pavement there, and on with their day. */
+  lands(w: Walker) {
+    const block = this.blockBy(w.x, w.y, 500);
+    if (block) this.onto(w, block);
   }
   /** Runs a few metres that way, and then on over the pavement. */
   away(w: Walker, dx: number, dy: number, seconds: number) {

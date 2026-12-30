@@ -11,6 +11,7 @@ import {
   type Run,
   rideAt,
   rideTime,
+  type Sails,
   type System,
   type Terrain,
   type Timetable,
@@ -19,6 +20,7 @@ import {
   titleOf,
 } from "../map/index";
 import type { Departure, Passing, Standing, Vehicles } from "../play/travel";
+import { Ferries } from "../traffic/ferries";
 import type { Flow, Service as StreetLine } from "../traffic/flow";
 import type { Bounds } from "./gl";
 import { overBridge, Round } from "./overbridge";
@@ -178,8 +180,11 @@ export class Rides implements Timetable, Vehicles {
   static of(city: City): Rides {
     const rides = new Rides();
     for (const { transit } of city.islands) rides.add(transit, city.terrain, city.bridges);
+    rides.sails = new Ferries(city).sails;
     return rides;
   }
+  /** The ferry is no line of an island. Whoever adds those one by one says here when it sails. */
+  sails: Sails | null = null;
 
   /** Adds the lines of the next island. Without the bridges no bus goes over them. */
   add(t: Transit, terrain: Terrain, bridges: readonly Bridge[] = []) {
@@ -259,6 +264,7 @@ export class Rides implements Timetable, Vehicles {
   clear() {
     this.services.length = 0;
     this.waits.length = 0;
+    this.sails = null;
     this.names = [];
     this.islands = 0;
   }

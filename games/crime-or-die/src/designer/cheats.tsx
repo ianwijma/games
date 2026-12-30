@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ARMS, mostFor } from "../play/arms";
 import { FULL } from "../play/health";
 import { MOST_HEAT } from "../play/law";
-import { teleport } from "../play/places";
+import { shipsOf, teleport } from "../play/places";
 import type { World } from "../play/world";
 import { GROUPS } from "../sound/bank";
 import { mixer } from "../sound/mixer";
@@ -292,6 +292,7 @@ export function Teleport({ world, close }: { world: World; close: () => void }) 
       )}
       <PlaceList
         world={world}
+        more={shipsOf}
         pick={(p) => {
           if (teleport(world, p.id)) close();
           else setMissing(p.name);

@@ -5,9 +5,9 @@
 import { afloat, sails } from "../drive/boat";
 import { type Boost, type Box, type Car, collide, STEP, type Steering, turnTo } from "../drive/car";
 import { DRIVES } from "../drive/vehicles";
-import { type City, SPOT, SPOT_STRIDE } from "../map/index";
 import type { Decks } from "../traffic/decks";
 import type { Flow } from "../traffic/flow";
+import { hullsOf } from "../traffic/lying";
 import { BOATS, type Rounder } from "../traffic/rounds";
 import type { Ground } from "./ground";
 import type { Sea } from "./sea";
@@ -46,7 +46,7 @@ const AROUND = Array.from({ length: 8 }, (_, k) => {
 });
 
 /** Whether the shore stops it here, and which way the water is from a dry spot. */
-function outward(wet: Ground["wet"], x: number, y: number): [number, number] | null {
+export function outward(wet: Ground["wet"], x: number, y: number): [number, number] | null {
   let [nx, ny] = [0, 0];
   for (const [c, s] of AROUND) {
     if (!wet(x + c * 1.6, y + s * 1.6)) continue;
@@ -227,35 +227,6 @@ export function levelOf(b: Box, decks: Decks): number {
   return under ? BELOW : AFLOAT;
 }
 
-/** The hulls that lie at the quays and never sail, as they are drawn: how long and how wide. */
-const LIES: Partial<Record<number, readonly [number, number]>> = {
-  [SPOT.ship]: [106, 17],
-  [SPOT.tanker]: [124, 20],
-  [SPOT.cruiser]: [184, 26],
-  [SPOT.ferry]: [118, 22.8],
-  [SPOT.trawler]: [25, 6.8],
-  [SPOT.tug]: [23, 8.8],
-  [SPOT.barge]: [43, 9.2],
-  [SPOT.houseboat]: [20, 5.2],
-};
-const lying = new WeakMap<City, Box[]>();
-function hullsOf(city: City): Box[] {
-  const known = lying.get(city);
-  if (known) return known;
-  const out: Box[] = [];
-  for (const { spots, spotKind } of city.islands) {
-    for (let n = 0; n < spotKind.length; n++) {
-      const size = LIES[spotKind[n] as number];
-      if (!size) continue;
-      const at = (k: number) => spots[n * SPOT_STRIDE + k] as number;
-      const still = { vx: 0, vy: 0, spin: 0, mass: 0 };
-      const dir = Math.atan2(at(3), at(2));
-      out.push({ x: at(0), y: at(1), dir, long: size[0], wide: size[1], ...still });
-    }
-  }
-  lying.set(city, out);
-  return out;
-}
 /** A boat on its round, as something to run into. */
 export function boxOfRound(r: Rounder): Box {
   const { long, wide } = BOATS[r.boat ?? "speedboat"];

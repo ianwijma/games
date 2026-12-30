@@ -23,6 +23,7 @@ export const DOES = {
   work: { group: "Doing", name: "Only: talk, play, machines", keys: [] },
   deal: { group: "Doing", name: "Sell, or bank", keys: ["KeyR"] },
   wear: { group: "Doing", name: "Seatbelt, or helmet", keys: ["KeyB"] },
+  moor: { group: "Doing", name: "Tie a boat up, or its anchor", keys: ["KeyZ"] },
   drop: { group: "Doing", name: "Put your bag down", keys: ["KeyG"] },
   rob: { group: "Doing", name: "Take a friend's cash", keys: ["KeyV"] },
   leave: { group: "Doing", name: "Give up, or go outside", keys: ["KeyX"] },

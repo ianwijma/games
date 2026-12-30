@@ -2,8 +2,11 @@
 import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder, makeCity, Rng } from "../map/index";
 import { roomOf } from "../shops/floors";
+import { PLAYED } from "../shops/games";
 import { Inside } from "../shops/inside";
-import { doorOf, type Point } from "../shops/layout";
+import { SHOP_KINDS } from "../shops/kinds";
+import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
+import { floorsOf, mallOf, mallRoom } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
 import { levelAt, levelOf } from "./house";
@@ -41,6 +44,46 @@ describe("the arcades of a city", () => {
   const arcades = [...new Finder(city).everyHouse()]
     .flatMap((h) => unitsOf(city, h))
     .filter((u) => sortOf(u) === "Arcade");
+  /** The games nobody can play in there. */
+  const missing = (room: Room) => {
+    const there = placesOf(room).map((p) => p.thing.thing);
+    return PLAYED.filter((game) => !game.some((t) => there.includes(t))).map(([small]) => small);
+  };
+  test("each has at least one machine of every game (feedback 331)", () => {
+    expect(arcades.length).toBeGreaterThan(20);
+    for (const u of arcades) {
+      expect(missing(roomOf(u)), `${u.kind.id} of ${u.wide} by ${u.deep}`).toEqual([]);
+    }
+  });
+  test("so has each in a mall", () => {
+    const malls = [...new Finder(city).everyHouse()].flatMap((h) => mallOf(city, h) ?? []);
+    const stalls = malls.flatMap(floorsOf).flatMap((floor) => mallRoom(floor).halls?.stalls ?? []);
+    const own = stalls.filter((s) => sortOf(s.unit) === "Arcade");
+    expect(own.length).toBeGreaterThan(3);
+    for (const { unit, room } of own) {
+      expect(missing(room), `${unit.kind.id} of ${unit.wide} by ${unit.deep}`).toEqual([]);
+    }
+  });
+  test("a big one has more than one of most games (row 492)", () => {
+    const big = arcades.filter((u) => u.wide * u.deep > 400);
+    expect(big.length).toBeGreaterThan(5);
+    for (const u of big) {
+      const there = placesOf(roomOf(u)).map((p) => p.thing.thing);
+      const twice = PLAYED.filter((game) => there.filter((t) => game.includes(t)).length > 1);
+      expect(twice.length, `${u.kind.id} of ${u.wide} by ${u.deep}`).toBeGreaterThan(4);
+    }
+  });
+  test("so has the smallest room there is, however the dice fall", () => {
+    const kinds = SHOP_KINDS.filter((kind) => sortOf({ kind }) === "Arcade");
+    expect(kinds.length).toBe(12);
+    for (const kind of kinds) {
+      for (let seed = 0; seed < 100; seed++) {
+        const room = layoutOf(kind, kind.wide[0], kind.deep[0], seed * 7919 + 13);
+        expect(missing(room), `${kind.id}, seed ${seed}`).toEqual([]);
+      }
+    }
+  });
+
   const STEP = 0.25;
   /** Everywhere somebody gets on foot from the door. */
   function floorOf(inside: Inside): Point[] {

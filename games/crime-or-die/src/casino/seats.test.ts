@@ -3,13 +3,17 @@ import { describe, expect, test, vi } from "vitest";
 import { defaults, Finder, makeCity } from "../map/index";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import type { Point } from "../shops/layout";
-import { doorOf } from "../shops/layout";
+import { SHOP_KINDS } from "../shops/kinds";
+import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
 import { type Unit, unitsOf } from "../shops/units";
 import { levelOf } from "./house";
 import { besideStool, dealersOf, type GameName, placesOf } from "./seats";
 
 vi.setConfig({ testTimeout: 60_000 });
+const CASINO: readonly GameName[] = [
+  ...(["slots", "blackjack", "roulette", "baccarat", "poker"] as const),
+  ...(["craps", "dice", "moneywheel", "race", "pusher"] as const),
+];
 // A map with casinos of every size.
 const city = makeCity({ ...defaults(), railway: false });
 const casinos: Unit[] = [...new Finder(city).everyHouse()]
@@ -87,14 +91,37 @@ describe("the stools of every casino", () => {
     expect(closed / all).toBeLessThan(0.05);
   });
 
-  test("have all the games between them, and the bigger ones a race", () => {
-    const has = (u: Unit, game: GameName) => placesOf(roomOf(u)).some((p) => p.game === game);
-    const games = ["slots", "blackjack", "roulette", "dice", "craps", "poker", "race"] as const;
-    for (const game of games) {
-      expect(casinos.filter((u) => has(u, game)).length, game).toBeGreaterThan(2);
+  /** The games of a casino that nobody can play in there. */
+  const missing = (room: Room) => {
+    const there = placesOf(room).map((p) => p.game);
+    return CASINO.filter((game) => !there.includes(game));
+  };
+  test("are there for every game, in every house (row 492)", () => {
+    for (const u of casinos) {
+      expect(missing(roomOf(u)), `${u.kind.id} of ${u.wide} by ${u.deep}`).toEqual([]);
     }
-    const big = casinos.filter((u) => (levelOf(u) ?? 0) >= 2);
-    const race = big.filter((u) => has(u, "race"));
-    expect(race.length / big.length).toBeGreaterThan(0.6);
+    // And more than one of most games where there is room.
+    for (const u of casinos.filter((o) => levelOf(o) === 3)) {
+      const places = placesOf(roomOf(u)).map((p) => p.game);
+      const twice = CASINO.filter((game) => places.filter((g) => g === game).length > 1);
+      expect(twice.length, u.kind.id).toBeGreaterThan(6);
+    }
+  });
+  test("are there however big the house is, and however the dice fall", () => {
+    const kinds = SHOP_KINDS.filter((k) => k.casino);
+    expect(kinds.length).toBe(12);
+    for (const kind of kinds) {
+      const [[w0, w1], [d0, d1]] = [kind.wide, kind.deep];
+      for (let k = 0; k < 96; k++) {
+        // The very smallest forty times, and then all sizes up to the biggest.
+        const [i, j] = k < 40 ? [0, 0] : [k % 8, Math.floor((k - 40) / 8)];
+        const [wide, deep] = [w0 + ((w1 - w0) * i) / 7, d0 + ((d1 - d0) * j) / 6];
+        const room = layoutOf(kind, wide, deep, k * 7919 + 13);
+        const name = `${kind.id} of ${wide} by ${deep}, ${k}`;
+        expect(missing(room), name).toEqual([]);
+        // It stays a place full of slot machines.
+        expect(placesOf(room).filter((p) => p.game === "slots").length, name).toBeGreaterThan(5);
+      }
+    }
   });
 });

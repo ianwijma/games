@@ -9,6 +9,7 @@ import type { Guide } from "../play/guide";
 import { farText, spotOf } from "../play/places";
 import type { Transit } from "../play/transit";
 import type { World } from "../play/world";
+import { LIVERY } from "../traffic/ferries";
 import type { Going, Leads } from "./navigate";
 import { PlaceList } from "./placelist";
 import { clock, Legs } from "./trip";
@@ -17,7 +18,7 @@ import { clock, Legs } from "./trip";
 function lineOf(world: World, ride: Ride): { name: string; colour?: string } {
   const { lines = [] } = world.flow.city.islands[ride.island]?.transit ?? {};
   const line = lines[ride.line];
-  if (!line) return { name: ride.title };
+  if (!line) return { name: ride.title, colour: `rgb(${LIVERY.join(" ")})` };
   return { name: titleOf(line), colour: `rgb(${lineColour(line, lines).join(" ")})` };
 }
 
@@ -52,6 +53,17 @@ export function sayTransit(world: World, transit: Transit, guide: Guide): Going 
       const { stops, ride } = step;
       const when = ["Get off here", "Off at the next stop"][stops] ?? `Off in ${stops} stops`;
       return say(when, ride.to.name, colour);
+    }
+    case "board": {
+      const { name, colour } = lineOf(world, step.ride);
+      const when = clock(step.seconds);
+      if (step.here) return say("Go on board", `Leaves in ${when}`, colour);
+      return say(`${name} in ${when}`, `To ${step.ride.towards}`, colour);
+    }
+    case "sail": {
+      const { colour } = lineOf(world, step.ride);
+      const title = step.seconds === 0 ? "Get off here" : `There in ${clock(step.seconds)}`;
+      return say(title, step.ride.to.name, colour);
     }
     case "off":
       return say("Off at the next stop", step.at);
