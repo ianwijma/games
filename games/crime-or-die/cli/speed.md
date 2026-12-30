@@ -21,13 +21,14 @@ node cli/speed.mjs --against cli/speed.json
 
 ## What is measured
 
-| Number                       | What                                                                                                                             |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| One step of the host         | Every `game.tick` of the long evening ([long.md](../src/scenes/long.md)): 5 minutes, 30 a second. No drawing, no fingerprints    |
-| One step of a guest's page   | The two guests in that same evening, 60 steps a second: take in what the host sent, their own step, and their answer. No drawing |
-| One message that it takes in | Only the first part of that: read what the host sent, and bring the mirror up to date. In one of every four steps                |
-| One frame, its script        | The page of the map maker while somebody plays, with its HUD: the frame, its timers and React. Ten seconds of 60 frames each     |
-| One frame, until the next    | The same frame as the browser sees it: with layout and painting, on the real graphics card, and without waiting for the screen   |
+| Number                       | What                                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One step of the host         | Every `game.tick` of the long evening ([long.md](../src/scenes/long.md)): 5 minutes, 30 a second. No drawing, no fingerprints                                 |
+| One message that it makes    | `LiveCity.message`, for each of the three players 15 times a second: what is close to them, packed. It comes after the step, so it is not in the number above |
+| One step of a guest's page   | The two guests in that same evening, 60 steps a second: take in what the host sent, their own step, and their answer. No drawing                              |
+| One message that it takes in | Only the first part of that: read what the host sent, and bring the mirror up to date. In one of every four steps                                             |
+| One frame, its script        | The page of the map maker while somebody plays, with its HUD: the frame, its timers and React. Ten seconds of 60 frames each                                  |
+| One frame, until the next    | The same frame as the browser sees it: with layout and painting, on the real graphics card, and without waiting for the screen                                |
 
 The page always shows the same: the default city, on a rainy evening, 1280x800, somebody who stands beside the road at the centre.
 
@@ -52,7 +53,7 @@ The page always shows the same: the default city, on a rainy evening, 1280x800, 
   3.2%. The middle of the five runs counts, and that is steadier.
 - Plays are chosen by how long they took, so the spread in the table looks a bit better than it is. That is why it was measured twice.
 - The guest is the page of `room/testroom.ts`, with the real mirror and the real wire. It does not see `room/page.ts` itself, the drawing
-  of a guest's page, the host that packs its messages, the relay, a phone, or places other than that street.
+  of a guest's page, the relay, a phone, or places other than that street.
 
 ## When it is slower
 

@@ -4,6 +4,7 @@
  * and leave a lot to clean up.
  */
 
+import { LiveCity } from "../src/room/city";
 import { Page } from "../src/room/testroom";
 import * as door from "../src/scenes/door";
 import { EVENING } from "../src/scenes/evening";
@@ -58,9 +59,27 @@ function watchGuests(guest: number[], heard: number[]) {
   };
 }
 
+/** Times how the host makes a message: what is close to one player, packed. It does that after its step. Gives how to stop. */
+function watchHost(packed: number[]) {
+  const own = LiveCity.prototype;
+  const { message } = own;
+  own.message = function (id) {
+    const begun = performance.now();
+    const text = message.call(this, id);
+    packed.push(performance.now() - begun);
+    return text;
+  };
+  return () => {
+    own.message = message;
+  };
+}
+
 export interface Steps {
-  /** Milliseconds of every step, in their order: of the host, of both guests, and of every message that those took in. */
-  lists: { step: number[]; guest: number[]; heard: number[] };
+  /**
+   * Milliseconds, in their order: of every step of the host, of every message it made, of every step of both guests, and of every
+   * message that those took in.
+   */
+  lists: { step: number[]; packed: number[]; guest: number[]; heard: number[] };
   /** One short number of how the evening ended. The same number: the same work. */
   work: string;
 }
@@ -68,24 +87,24 @@ export interface Steps {
 const pause = () => new Promise<void>((done) => setImmediate(done));
 
 export async function playEvening(): Promise<Steps> {
-  const [times, guest, heard]: [number[], number[], number[]] = [[], [], []];
+  const lists: Steps["lists"] = { step: [], packed: [], guest: [], heard: [] };
   const tick: typeof door.game.tick = (...given) => {
     const begun = performance.now();
     door.game.tick(...given);
-    times.push(performance.now() - begun);
+    lists.step.push(performance.now() - begun);
   };
   // Everything else of the game stays as it is.
   const own = strict({ ...door, game: Object.assign(Object.create(door.game), { tick }) });
   // Before the kit is there: it takes these from the pages at once.
-  const stop = watchGuests(guest, heard);
+  const stops = [watchGuests(lists.guest, lists.heard), watchHost(lists.packed)];
   const on = new Stage({ ...EVENING, play() {} }, own);
   // Private in the kit. Only the very last fingerprint is made.
   const quiet = on as unknown as { print?: () => void };
   quiet.print = () => {};
   for (const _ of EVENING.play(on, own)) await pause();
-  stop();
+  for (const stop of stops) stop();
   delete quiet.print;
   const last = on.ends().at(-1);
   if (last === undefined) throw new Error("The evening has no end");
-  return { lists: { step: times, guest, heard }, work: markOf(JSON.parse(last)) };
+  return { lists, work: markOf(JSON.parse(last)) };
 }

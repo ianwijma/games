@@ -278,6 +278,7 @@ function numbersOf(plays) {
 
 const TITLES = {
   step: "One step of the host",
+  packed: "One message that it makes",
   guest: "One step of a guest's page",
   heard: "One message that it takes in",
   script: "One frame, its script",
