@@ -76,7 +76,7 @@ export function takingsOf(t: TableView): Takings {
         won: known.reduce((sum, [prize]) => sum + prizeOf(prize).pays, 0),
       };
     }
-    case "cabinet":
+    case "cans":
     case "bonk":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     case "brakes":

@@ -148,7 +148,7 @@ describe("banks", () => {
       expect(inside.people.length).toBeLessThanOrEqual(30);
       for (let k = 0; k < 60 * 20; k++) inside.step(1 / 60, null);
       for (const p of inside.people) {
-        if (p.staff) continue;
+        if (p.staff || p.gone) continue;
         const { grid } = room;
         expect(grid.at(grid.col(p.a), grid.row(p.b)), `${unit.title.name} ${unit.key}`).not.toBe(1);
       }

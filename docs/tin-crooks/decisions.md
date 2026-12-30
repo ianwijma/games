@@ -23,3 +23,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 14  | GAME | There is a tutorial like the one of Fast Poker. Asked for after the first playtest: without it the owner did not understand the game.                        | 2026-12-30 |
 | 15  | GAME | The owner loves the standalone game, and it may be merged. It goes in right after release 0.6.0.                                                             | 2026-12-30 |
 | 16  | GAME | In Crime or Die every kind of house has its own way: jump over in the casinos, dirty tricks in the shady halls. A trick costs money there, so it stays fair. | 2026-12-30 |
+| 17  | GAME | The race machines in Crime or Die look good to the owner, and may be merged.                                                                                 | 2026-12-30 |

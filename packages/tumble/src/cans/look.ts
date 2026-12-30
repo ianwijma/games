@@ -3,9 +3,8 @@
  * pictures: where the shelves are for the physics is in `shelves.ts`.
  */
 import type { Colour, Form, Material, Part, Point, Sign, StageLook } from "@games/stage";
-import { BACK, THICK } from "@games/tumble/cans";
-import type { Place } from "./shelves";
-import { PLACES } from "./shelves";
+import { PLACES, type Place } from "./shelves";
+import { BACK, THICK } from "./stall";
 
 export interface PlaceLook {
   look: StageLook;
@@ -17,6 +16,7 @@ export interface PlaceLook {
   lamps: number;
 }
 
+/** The letters of the site. */
 const DISPLAY = '"Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
 const WOOD: Material = { kind: "wood", colour: "#94623a", dark: "#5c391f" };
 const DARK: Material = { kind: "wood", colour: "#7a4e2c", dark: "#442a17" };
@@ -55,11 +55,16 @@ const shelves = (id: Place["id"], board: Material, edge: Material | null): Part[
         : []),
     ];
   });
-const sign = (at: Point, width: number, height: number, words: string, size: number): Sign => ({
+const sign = (
+  at: Point,
+  [width, height]: readonly [number, number],
+  words: string,
+  [size, letters]: readonly [size: number, letters: string],
+): Sign => ({
   ...{ at, width, height, faces: "front", sharp: 14 },
   paint: (ctx) => {
     ctx.fillStyle = "#3a2a10";
-    ctx.font = `800 ${size}px ${DISPLAY}`;
+    ctx.font = `800 ${size}px ${letters}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.fillText(words, 0, size * 0.33);
@@ -84,7 +89,7 @@ const show = (top: number, wide: number): Point[] => [
 
 // ---------------------------------------------------------------- the table
 
-const table = (): PlaceLook => ({
+const table = (letters: string): PlaceLook => ({
   look: {
     room: "#1a1411",
     light: {
@@ -114,7 +119,7 @@ const table = (): PlaceLook => ({
     { from: [-25, 76.8, 20], to: [25, 86.4, 22], round: 0.6, material: BRASS },
     ...counter(WOOD, DARK, BRASS),
   ],
-  signs: { name: sign([0, 81.6, 22.1], 48, 9, "Uncanny", 7.4) },
+  signs: { name: sign([0, 81.6, 22.1], [48, 9], "Uncanny", [7.4, letters]) },
   show: show(87, 47),
   lamps: 0,
 });
@@ -343,5 +348,9 @@ const fair = (): PlaceLook => {
   };
 };
 
-const LOOKS = { table, fence, fair } as const satisfies Record<Place["id"], () => PlaceLook>;
-export const lookOf = (id: Place["id"]): PlaceLook => LOOKS[id]();
+const LOOKS = { table, fence, fair } as const satisfies Record<
+  Place["id"],
+  (letters: string) => PlaceLook
+>;
+/** `letters`: another font for the sign, for a game that looks different. */
+export const lookOf = (id: Place["id"], letters = DISPLAY): PlaceLook => LOOKS[id](letters);

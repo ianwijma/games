@@ -103,7 +103,8 @@ stairs joins them on every floor.
   looks at the blood every night, a prisoner with two police officers before the bars, somebody rich in a golden bed with a cook
   and a pianist, and two people in the broom cupboard.
 - Who works there gets up after a punch and goes on. Whoever is shot stays down for five minutes, and then somebody else comes
-  in (row 350). Visitors run when something bangs. Patients stay in bed.
+  in (row 350). When something bangs visitors run out of the door, and who works there gets away from it for a while
+  (row 516). Patients stay in bed.
 - In your gown you have only your fists. What you had in your hands comes back when you are outside (row 349).
 
 ## The guards

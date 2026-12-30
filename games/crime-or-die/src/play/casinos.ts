@@ -7,7 +7,7 @@ import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
 import { Bonk } from "../casino/bonk";
 import { Brakes, machineOf } from "../casino/brakes";
-import { Cabinet } from "../casino/cabinet";
+import { Cans } from "../casino/cans";
 import { Claw, type ClawName } from "../casino/claw";
 import { Crooks, type Way } from "../casino/crooks";
 import { Eyes, type Watched } from "../casino/eyes";
@@ -51,7 +51,8 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
     }
     return new Pusher({ machine: "chips", price: house.push, big, house }, rng);
   },
-  cabinet: (_, rng, shop) => new Cabinet(bagOf(shop), rng),
+  cans: (_, rng, shop, { thing }) =>
+    new Cans(thing === "gunbooth" ? "gunbooth" : "lightgun", bagOf(shop), rng),
   bonk: (_, rng, shop) => new Bonk(bagOf(shop), rng),
   brakes: (_, rng, __, { thing }) => new Brakes(machineOf(thing), rng),
   slots: (house, rng, shop) => new Slots(house, rng, levelAt(shop) ?? 0),

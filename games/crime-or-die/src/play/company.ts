@@ -8,7 +8,7 @@ import type { Point } from "../shops/layout";
 export interface Company {
   /** This place as a number, the same on every device. Never 0, because that is the street. */
   readonly id: number;
-  /** They never come or go, so number so much is always the same one. */
+  /** Number so much is always the same one, or the same place for a customer. Whoever is `gone` is not in there now. */
   readonly people: readonly Person[];
   /** From the map to the place, and back, for a spot and for a direction. */
   toRoom(x: number, y: number): Point;
@@ -22,8 +22,8 @@ export interface Company {
   floor(n: number, vx: number, vy: number, hurts: boolean, burns: boolean): void;
   /** A blow that leaves them standing. */
   stagger(n: number, vx: number, vy: number): void;
-  /** Something bangs or burns there. */
-  panic(at: Point): void;
+  /** Something bangs there, or it burns. */
+  panic(at: Point, fire?: boolean): void;
 }
 
 /** Stations have a number below this, and shops one above it. */
