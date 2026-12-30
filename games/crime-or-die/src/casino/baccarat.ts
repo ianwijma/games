@@ -6,6 +6,7 @@
  * Two ways to play, and every house has one. `squeeze`: you bet on Player or Bank, and halfway you take what that is worth, or put
  * as much again on it. `bank`: you are the bank, somebody of the house plays against you, and every win doubles what lies there.
  * The cards are drawn here, and a page only gets to know what it may see of them. Pure.
+ * (Only to measure CI. Never merged.)
  */
 import { HIDDEN } from "@games/cards";
 import {
