@@ -26,6 +26,7 @@
     "@games/roulette": "*",
     "@games/tic-tac-toe": "*",
     "@games/two-dice": "*",
+    "@games/uncanny": "*",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
