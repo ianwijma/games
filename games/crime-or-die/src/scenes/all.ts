@@ -6,7 +6,7 @@ import { LAW } from "./law";
 import { ROAD } from "./road";
 import { WATER } from "./water";
 
-export { compareAll, isFine, tell, toLines } from "./compare";
+export { compareAll, filesOf, isFine, tell, toLines } from "./compare";
 export { play } from "./kit";
 export { unused } from "./print";
 export { short } from "./snap";
