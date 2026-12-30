@@ -55,8 +55,9 @@ export function takingsOf(t: TableView): Takings {
   const { round } = t;
   const none = { round, won: 0, bet: 0 };
   switch (t.game) {
+    // Many small things pay for one card, and it shows each of them itself: see `designer/slots`.
     case "slots":
-      return { round, won: t.won, bet: t.bet };
+      return { round: t.paid, won: t.won, bet: t.bought?.price ?? 0 };
     case "blackjack": {
       const own = seatOf(t.cards, t.seat);
       return own ? { round, won: gotOf(own), bet: putOf(own) } : none;
@@ -75,7 +76,7 @@ export function takingsOf(t: TableView): Takings {
         won: known.reduce((sum, [prize]) => sum + prizeOf(prize).pays, 0),
       };
     }
-    case "cabinet":
+    case "cans":
     case "bonk":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     case "brakes":

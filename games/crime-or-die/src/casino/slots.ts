@@ -1,129 +1,266 @@
 /**
- * The slot machine. The prize is drawn first, and then the reels show signs that fit. It gives back 92 of every 100 dollars,
- * and wins once in four and a half pulls. No win is smaller than the bet, and the reels never say "nearly" on purpose. Pure.
+ * The slot machine: the game on the site (`@games/wheels/slots`), for real money. You buy a card with nine tasks and have
+ * nine turns for it. Every task pays at once, and five of the rarest sign take the jackpot of this house. Every kind of house
+ * has a machine of its own. Whoever plays well gets back what a card costs: see docs/crime-or-die/casino.md. Pure.
  */
+import {
+  type Game as Card,
+  canHold,
+  canNudge,
+  canPull,
+  fruit,
+  grand,
+  hasJackpot,
+  heist,
+  isOver,
+  type Machine,
+  newGame,
+  nudge,
+  PULLS,
+  pull,
+  ready,
+  skip,
+  street,
+  TURNS,
+  tick,
+} from "@games/wheels/slots";
 import type { Rng } from "../map/index";
-import type { House } from "./house";
+import type { House, Level } from "./house";
 import type { Game, Own, Paid, View } from "./table";
 
-export const SIGNS = [
-  { id: "donut", label: "Donuts", pays: 2, chance: 0.12 },
-  { id: "cuffs", label: "Handcuffs", pays: 3, chance: 0.06 },
-  { id: "siren", label: "Sirens", pays: 5, chance: 0.03 },
-  { id: "crowbar", label: "Crowbars", pays: 10, chance: 0.013 },
-  { id: "tooth", label: "Gold teeth", pays: 25, chance: 0.004 },
-  { id: "car", label: "Getaway cars", pays: 50, chance: 0.0014 },
-  // This one pays all that is in the safe. How often that happens: see `SAFE`.
-  { id: "safe", label: "Safes", pays: 0, chance: 0 },
-] as const;
-export type SignId = (typeof SIGNS)[number]["id"];
-const SAFE_SIGN = SIGNS.length - 1;
-/** Of every dollar in the machine so much goes to whoever cracks the safe, one day. */
-const SAFE = 0.05;
-export type Reels = readonly [number, number, number];
+/** Everything is counted in parts of what a card costs: so many of them. All prices are a whole number of dollars for each. */
+export const PARTS = 50;
+const PAYS = {
+  ...{ pays: { easy: 1, middle: 2, hard: 4, gold: 10 }, line: 2, full: 8 },
+} as const;
+/** What a pull puts in the jackpot. What it begins with makes up for the rest: who plays well gets 100% back. */
+const GROWS = 0.3;
+const machine = (own: Machine, starts: number): Machine => ({
+  ...own,
+  ...PAYS,
+  jackpot: own.jackpot && { ...own.jackpot, starts, grows: GROWS },
+});
+/** From a back room to a grand casino. */
+export const MACHINES: readonly [Machine, Machine, Machine, Machine] = [
+  machine(fruit, 64),
+  machine(street, 80),
+  machine(heist, 54),
+  machine(grand, 115),
+];
 
-/** Three signs, and how many dollars they are worth. `safe`: what is in the safe of this house. */
-export function pull(rng: Rng, bet: number, safe: number): { reels: Reels; worth: number } {
-  let left = rng.next();
-  const most = Math.max(bet, safe);
-  const chance = (SAFE * bet) / most;
-  if (left < chance) return { reels: [SAFE_SIGN, SAFE_SIGN, SAFE_SIGN], worth: most };
-  left -= chance;
-  for (const [n, { chance, pays }] of SIGNS.entries()) {
-    if (left < chance) return { reels: [n, n, n], worth: bet * pays };
-    left -= chance;
-  }
-  const any = () => rng.int(SIGNS.length);
-  let reels: Reels;
-  do reels = [any(), any(), any()];
-  while (reels[0] === reels[1] && reels[1] === reels[2]);
-  return { reels, worth: 0 };
+/** Seconds from the pull until the drums stand still. A bit less than on their page, so nothing they do comes too early. */
+export const SPINS = 1.95;
+/** From there until the jackpot is theirs, and until they can go on. */
+const [BANGS, COUNTS] = [0.9, 6.7] as const;
+/** So long a square takes that they ticked. */
+const TICKS = 0.8;
+
+/** What they ask for: a new card, for one of the prices. */
+export const BUY = 0;
+/** The next turn, without a task. */
+export const SKIP = 1;
+/** A square of the card, counted from here. */
+export const TICK = 10;
+/** A drum one place on or back: two for every drum. */
+export const NUDGE = 20;
+export const nudgeOf = (drum: number, way: 1 | -1) => NUDGE + drum * 2 + (way > 0 ? 1 : 0);
+/** A pull. Which drums they hold is in it, a bit for each. */
+export const PULL = 40;
+export const pullOf = (held: readonly boolean[]) =>
+  PULL + held.reduce((sum, on, i) => sum + (on ? 1 << i : 0), 0);
+
+/** A card in a machine, for whoever bought it. */
+export interface Bought {
+  price: number;
+  card: Card;
+  /** Dollars that came out of it. */
+  won: number;
 }
-
-/** Seconds from the pull until the last reel stands still. Then the money comes, and the next pull can begin. */
-export const TURNS = 2.8;
-/** The part of that after which each reel stands still. */
-export const STANDS = [0.5, 0.71, 0.92] as const;
-
 export interface SlotsView extends View {
   game: "slots";
-  /** The bets there are, and what is in the safe. */
-  bets: readonly number[];
-  safe: number;
-  /** Goes up with every pull, so a page knows that its reels have to turn. */
+  level: Level;
+  /** What a card costs, and what is in the jackpot of each price, in dollars. */
+  prices: readonly number[];
+  pots: readonly number[];
+  /** Goes up with every pull, so a page knows that its drums have to turn. */
   round: number;
-  reels: Reels;
-  /** What went in with the last pull, and what comes out when the reels stand still. */
-  bet: number;
+  /** Goes up with everything that pays, and what that was. */
+  paid: number;
   won: number;
-}
-interface Machine {
-  round: number;
-  reels: Reels;
-  bet: number;
-  won: number;
-  /** Seconds until the reels stand still. */
-  left: number;
+  /** The card they play, or the last one when it is over. Null: they never bought one here. */
+  bought: Bought | null;
+  /** How the drums stand for who never did. */
+  at: readonly number[];
 }
 
-/** What they ask for: a pull. */
-export const PULL = 0;
+interface Seat {
+  bought: Bought | null;
+  at: number[];
+  round: number;
+  paid: number;
+  won: number;
+  /** Seconds until they can go on. */
+  waits: number;
+  /** The drums still turn, and the jackpot is not looked at. */
+  turns: boolean;
+  /** The jackpot that is on its way, and in how many seconds it is theirs. */
+  due: { much: number; left: number } | null;
+}
 
 export class Slots implements Game {
-  /** One for every stool: round a carousel everybody has a machine of their own. */
-  private readonly machines = new Map<number, Machine>();
+  /** Who stood up and sits down again has the same card. */
+  private readonly cards = new Map<string, Seat>();
+  private readonly seats = new Map<number, Seat>();
+  private readonly out: Paid[] = [];
+  private readonly rules: Machine;
   constructor(
     private readonly house: House,
     private readonly rng: Rng,
-  ) {}
-  private at(seat: number): Machine {
-    const old = this.machines.get(seat);
-    if (old) return old;
-    // Nobody pulled here yet: three different signs.
-    const from = this.rng.int(SIGNS.length);
-    const signs = [0, 2, 4].map((k) => (from + k) % SIGNS.length) as [number, number, number];
-    const one = { round: 0, reels: signs, bet: 0, won: 0, left: 0 };
-    this.machines.set(seat, one);
-    return one;
+    private readonly level: Level,
+  ) {
+    this.rules = MACHINES[level];
   }
-  sit(seat: number) {
-    this.at(seat);
-  }
-  ask(seat: number, what: number, much: number, cash: number): number {
-    const { house, rng } = this;
-    const m = this.at(seat);
-    if (what !== PULL || !house.pulls.includes(much) || much > cash) return 0;
-    if (m.left > 0) return 0;
-    house.gets(much);
-    const { reels, worth } = pull(rng, much, house.safe);
-    Object.assign(m, { reels, bet: much, won: house.gives(worth), left: TURNS });
-    m.round++;
-    return much;
-  }
-  step(dt: number): Paid[] {
-    const out: Paid[] = [];
-    for (const [seat, m] of this.machines) {
-      if (m.left <= 0) continue;
-      m.left -= dt;
-      if (m.left > 0) continue;
-      m.left = 0;
-      if (m.won > 0) out.push({ seat, much: m.won, bet: m.bet });
+  private readonly dice = () => this.rng.next();
+
+  /** The jackpot belongs to the house: all its machines fill the same one. One for every price, in parts of it. */
+  private get pots(): number[] {
+    const { house, rules } = this;
+    if (house.pots.length === 0) {
+      house.pots.push(...house.cards.map(() => rules.jackpot?.starts ?? 0));
     }
-    return out;
+    return house.pots;
   }
-  /** The reels turn on without them, and the money is theirs. */
+  private potOf(price: number): number {
+    const at = this.house.cards.indexOf(price);
+    return Math.floor(((this.pots[at] ?? 0) * price) / PARTS);
+  }
+
+  sit(seat: number, who = "") {
+    const key = `${seat} ${who}`;
+    const own = this.cards.get(key) ?? this.fresh();
+    this.cards.set(key, own);
+    this.seats.set(seat, own);
+  }
+  private fresh(): Seat {
+    const at = this.rules.strips.map((strip) => this.rng.int(strip.length));
+    return {
+      ...{ bought: null, at, round: 0, paid: 0, won: 0 },
+      ...{ waits: 0, turns: false, due: null },
+    };
+  }
+  private at(seat: number): Seat {
+    if (!this.seats.has(seat)) this.sit(seat);
+    return this.seats.get(seat) as Seat;
+  }
+
+  ask(seat: number, what: number, much: number, cash: number): number {
+    const s = this.at(seat);
+    if (s.waits > 0) return 0;
+    if (what === BUY) return this.buys(s, much, cash);
+    const { bought } = s;
+    if (!bought || isOver(bought.card)) return 0;
+    if (what === SKIP) bought.card = skip(bought.card);
+    else if (what >= PULL) this.pulls(s, bought, what - PULL);
+    else if (what >= NUDGE) this.nudges(s, bought, what - NUDGE);
+    else if (what >= TICK) this.ticks(seat, s, bought, what - TICK);
+    return 0;
+  }
+  private buys(s: Seat, price: number, cash: number): number {
+    const { house, rules } = this;
+    if (!house.cards.includes(price) || price > cash) return 0;
+    if (s.bought && !isOver(s.bought.card)) return 0;
+    house.gets(price);
+    const none = rules.tasks.map(() => 0);
+    s.bought = { price, won: 0, card: newGame(rules, none, this.dice, s.bought?.card.at ?? s.at) };
+    return price;
+  }
+  private pulls(s: Seat, bought: Bought, bits: number) {
+    const held = this.rules.strips.map((_, i) => (bits & (1 << i)) !== 0);
+    // Before the first pull of a turn there is nothing to hold.
+    const card = canHold(bought.card) ? { ...bought.card, held } : bought.card;
+    if (!canPull(card)) return;
+    bought.card = pull(this.rules, card, this.dice);
+    const at = this.house.cards.indexOf(bought.price);
+    this.pots[at] = (this.pots[at] ?? 0) + (this.rules.jackpot?.grows ?? 0);
+    s.round++;
+    [s.waits, s.turns] = [SPINS, true];
+  }
+  private nudges(s: Seat, bought: Bought, what: number) {
+    const [drum, way] = [Math.floor(what / 2), what % 2 === 1 ? 1 : -1] as const;
+    if (!canNudge(bought.card) || drum >= this.rules.strips.length) return;
+    bought.card = nudge(this.rules, bought.card, drum, way);
+    this.looks(s, bought);
+  }
+  private ticks(seat: number, s: Seat, bought: Bought, square: number) {
+    const { rules, house } = this;
+    if (!ready(rules, bought.card).includes(square)) return;
+    const { coins } = bought.card;
+    bought.card = tick(rules, bought.card, square);
+    const much = house.gives(((bought.card.coins - coins) * bought.price) / PARTS);
+    this.pays(seat, s, bought, much);
+    s.waits = TICKS;
+  }
+  private pays(seat: number, s: Seat, bought: Bought, much: number) {
+    bought.won += much;
+    s.paid++;
+    s.won = much;
+    this.out.push({ seat, much, bet: bought.price });
+  }
+  /** Five of the rarest sign lie on the line: all that is in the pot is theirs, and a new one begins. */
+  private looks(s: Seat, bought: Bought) {
+    const { rules, house } = this;
+    if (!hasJackpot(rules, bought.card)) return;
+    const much = house.gives(this.potOf(bought.price));
+    this.pots[house.cards.indexOf(bought.price)] = rules.jackpot?.starts ?? 0;
+    const { jackpot, turn } = bought.card;
+    bought.card = { ...bought.card, jackpot: jackpot + much, hit: turn };
+    s.due = { much, left: BANGS };
+    s.waits = COUNTS;
+  }
+
+  step(dt: number): Paid[] {
+    for (const [seat, s] of this.seats) {
+      s.waits = Math.max(0, s.waits - dt);
+      if (!s.bought) continue;
+      if (s.turns && s.waits === 0) {
+        s.turns = false;
+        this.looks(s, s.bought);
+      }
+      if (!s.due) continue;
+      s.due.left -= dt;
+      if (s.due.left > 0) continue;
+      this.pays(seat, s, s.bought, s.due.much);
+      s.due = null;
+    }
+    return this.out.splice(0);
+  }
+  /** What a save counts as theirs: the jackpot that is on its way, and what they paid for the turns that are left. */
   owed(seat: number): number {
-    const m = this.machines.get(seat);
-    return m && m.left > 0 ? m.won : 0;
+    const { bought, due } = this.at(seat);
+    if (!bought || isOver(bought.card)) return due?.much ?? 0;
+    const left = TURNS + 1 - bought.card.turn;
+    return (due?.much ?? 0) + Math.floor((bought.price * left) / TURNS);
   }
+  /** The drums turn on without them, and the jackpot is theirs. The card stays in the machine. */
   leave(seat: number): number {
-    const much = this.owed(seat);
-    this.machines.delete(seat);
+    const s = this.at(seat);
+    this.seats.delete(seat);
+    const { bought } = s;
+    if (!bought) return 0;
+    if (s.turns) this.looks(s, bought);
+    const much = s.due?.much ?? 0;
+    Object.assign(s, { waits: 0, turns: false, due: null });
+    bought.won += much;
     return much;
   }
+
   view(seat: number): Own<SlotsView> {
-    const { round, reels, bet, won } = this.at(seat);
-    const { pulls: bets, safe } = this.house;
-    return { game: "slots", bets, safe, round, reels, bet, won };
+    const { level, house } = this;
+    const { bought, at, round, paid, won } = this.at(seat);
+    const pots = house.cards.map((price) => this.potOf(price));
+    return { game: "slots", level, prices: house.cards, pots, round, paid, won, bought, at };
   }
 }
+
+/** Before the first pull of a turn. */
+export const isFresh = ({ card }: Bought) => card.pulls === PULLS;

@@ -106,6 +106,10 @@ describe("what is kept", () => {
     expect(calm.read()).toBe(false);
     calm.write(true);
     expect(calm.read()).toBe(true);
+    const hands = createKept("games:x", 1, () => area).word("hands");
+    expect(hands.read()).toBeNull();
+    hands.write("swipe");
+    expect([hands.read(), area.getItem("games:x:hands")]).toEqual(["swipe", "swipe"]);
   });
   it("knows what can have been counted", () => {
     expect([0, 7, 2.5].every(isCount)).toBe(true);
@@ -174,6 +178,20 @@ describe("on the page", () => {
     expect(place.textContent).toContain("And 1 more on your shelf");
     press("Take it");
     expect(onTake).toHaveBeenCalledWith(PRIZES[3]);
+    act(() =>
+      root.render(
+        <SoloWon
+          prizes={wonBetween(PRIZES, 0, 40)}
+          what={() => "toy"}
+          take={(p) => `Take ${p.id}`}
+          onTake={onTake}
+          where="in the box"
+        />,
+      ),
+    );
+    expect(place.textContent).toContain("And 1 more in the box");
+    press("Take four");
+    expect(onTake).toHaveBeenLastCalledWith(PRIZES[4]);
   });
 
   it("says what is next, and nothing when you have everything", () => {

@@ -163,6 +163,8 @@ const LEAP = { first: 0.9, out: 2.6, v: 4, up: 2.2, hurts: 0.45 } as const;
 const SLIP = 12;
 /** Seconds after they emptied a till in which nobody tells them that this shop is closed. */
 const KNOWS = 6;
+/** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
+const BLAST_HEARD = 14;
 /** How many of the last things that paid are kept to show, and seconds in the air from which it was a jump. */
 const [MOST_GAINS, LEAST_JUMP] = [8, 0.5];
 
@@ -406,6 +408,7 @@ export class World extends Indoors implements Guest {
     return this.raiders.includes(w) ? this.inside : null;
   }
   glimpse(from: Muzzle, arm: number, shop = 0) {
+    if (shop === 0) this.booms(from.x, from.y);
     if (this.shop !== shop) return;
     if (shop !== 0) this.company?.panic(this.company.toRoom(from.x, from.y));
     // From the end of the gun, or it would stop in whoever holds it.
@@ -434,7 +437,7 @@ export class World extends Indoors implements Guest {
     for (const p of town.flames) {
       if (p.behind || !company.covers(p.x, p.y)) continue;
       if (!town.together(p.shop, this.shop, p.x, p.y)) continue;
-      company.panic(company.toRoom(p.x, p.y));
+      company.panic(company.toRoom(p.x, p.y), true);
       if (p.by !== this) continue;
       company.people.forEach((q, n) => {
         const [x, y] = company.toMap(q.a, q.b);
@@ -448,6 +451,7 @@ export class World extends Indoors implements Guest {
   }
   blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0) {
     const { hero } = this;
+    if (shop === 0) this.booms(x, y, reach + BLAST_HEARD);
     const own = car !== null && carOf(hero) === car;
     if (own) {
       const [ax, ay] = isShip(car) ? helmOf(car) : [car.x + 1.5, car.y + 1.5];

@@ -1,7 +1,6 @@
 /** What lies in the machines of an arcade, as pictures of 48 by 48. See `casino/prizes.ts`. */
 import type { ReactElement } from "react";
 import { type PrizeId, prizeOf } from "../casino/prizes";
-import { ART as SIGNS } from "./slots";
 
 const [DARK, STEEL] = ["#17101f", "#aeb6cc"] as const;
 const bear = (fur: string, light: string) => (
@@ -61,7 +60,14 @@ const PICTURES: Record<PrizeId, ReactElement> = {
       <circle cx="24" cy="35" r="2.800" fill="#ffe14a" />
     </>
   ),
-  tooth: SIGNS.tooth,
+  tooth: (
+    <path
+      d="M24 10c4-4 15-4 15 6 0 8-4 10-5 17-.600 4-1 9-4 9-4 0-2-12-6-12s-2 12-6 12c-3 0-3.400-5-4-9-1-7-5-9-5-17 0-10 11-10 15-6z"
+      fill="#ffcf4a"
+      stroke="#a87619"
+      strokeWidth="2.500"
+    />
+  ),
   watch: (
     <>
       <path d="M17 1h14l2 12H15zM15 35h18l-2 12H17z" fill="#7a4d2a" />

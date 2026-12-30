@@ -1,5 +1,6 @@
 "use client";
 import { useFeedbackSource } from "@games/react";
+import { fruitKind } from "@games/wheels/slots";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Bar } from "./Bar";
 import { Book } from "./Book";
@@ -8,7 +9,6 @@ import { End } from "./End";
 import { Hint } from "./Hint";
 import { type Kind, KindContext } from "./kind";
 import { Menu } from "./Menu";
-import { fruitKind } from "./machines/fruit-kind";
 import { type Hud, type Play, startPlay } from "./play";
 import "./slot-machine.css";
 import { clearSave } from "./store";

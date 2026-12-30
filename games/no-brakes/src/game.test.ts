@@ -1,27 +1,25 @@
+import { dayOf, doneGoals, nextAfter, wonBetween } from "@games/react/solo";
 import { newDrive, step, tap } from "@games/road";
 import { describe, expect, it } from "vitest";
-import { bestOn, dayOf, finish, newGame, roadOf, type Trip } from "./game";
-import { count, doneBy, GOALS, newTally, open, textOf } from "./goals";
-import { between, CARS, nextAfter, PRIZES, STREETS } from "./prizes";
-import { readSave, SAVE_KEY, writeSave } from "./store";
+import { bestOn, finish, newGame, roadOf, type Trip } from "./game";
+import { count, GOALS, newTally, textOf } from "./goals";
+import { CARS, PRIZES, STREETS } from "./prizes";
+import { keptIn, readSave, writeSave } from "./store";
 
 const HOME: Trip = { street: "dusk", day: null };
 const tally = (more: Partial<ReturnType<typeof newTally>>) => ({ ...newTally(), ...more });
+/** Never another name than this: everybody would start over. */
+const SAVE_KEY = "games:no-brakes";
 function box(text?: string) {
   const all = new Map<string, string>(text === undefined ? [] : [[SAVE_KEY, text]]);
-  return {
+  const area = {
     getItem: (key: string) => all.get(key) ?? null,
     setItem: (key: string, value: string) => void all.set(key, value),
   };
+  return { kept: keptIn(() => area), text: () => all.get(SAVE_KEY) };
 }
 
 describe("goals", () => {
-  it("are three at a time, and a new one comes for each that you did", () => {
-    expect(open([])).toEqual([0, 1, 2]);
-    expect(open([1])).toEqual([0, 2, 3]);
-    expect(open(GOALS.map((_, i) => i))).toEqual([]);
-    expect(open(GOALS.map((_, i) => i).slice(1))).toEqual([0]);
-  });
   it("get harder: the same thing never asks less later on", () => {
     const most = new Map<string, number>();
     for (const { kind, n } of GOALS) {
@@ -33,9 +31,9 @@ describe("goals", () => {
   it("only the three open ones count in a drive", () => {
     // Enough for a lot of them, also for the fourth.
     const all = tally({ misses: 9, metres: 900, chain: 5, trucks: 9 });
-    expect(doneBy(all, [])).toEqual([0, 1, 2]);
+    expect(doneGoals(GOALS, all, [])).toEqual([0, 1, 2]);
     // The seventh asks for 5 near misses. There are 9, but it is not open yet.
-    expect(doneBy(all, [0, 1, 2])).toEqual([3]);
+    expect(doneGoals(GOALS, all, [0, 1, 2])).toEqual([3]);
   });
   it("count what really happens on the road", () => {
     const drive = newDrive(4);
@@ -64,19 +62,20 @@ describe("the garage", () => {
   it("has a first car and a first street, and then something new again and again", () => {
     expect(CARS[0]?.at).toBe(0);
     expect(STREETS[0]?.at).toBe(0);
-    const at = PRIZES.map((p) => p.it.at).filter((n) => n > 0);
+    const at = PRIZES.map((p) => p.at).filter((n) => n > 0);
     expect(new Set(at).size).toBe(at.length);
     expect(new Set([...CARS, ...STREETS].map((x) => x.id)).size).toBe(PRIZES.length);
   });
   it("gives everything that you drove past, once", () => {
-    expect(between(0, 749)).toEqual([]);
-    expect(between(1000, 4000).map((p) => p.it.id)).toEqual(["taxi", "pizza", "pickup"]);
-    expect(between(4000, 4000)).toEqual([]);
-    expect(nextAfter(5500)?.it.id).toBe("night");
-    expect(nextAfter(100_000)).toBe(null);
+    const won = (from: number, to: number) => wonBetween(PRIZES, from, to).map((p) => p.id);
+    expect(won(0, 749)).toEqual([]);
+    expect(won(1000, 4000)).toEqual(["taxi", "pizza", "pickup"]);
+    expect(won(4000, 4000)).toEqual([]);
+    expect(nextAfter(PRIZES, 5500)).toMatchObject({ what: "street", id: "night" });
+    expect(nextAfter(PRIZES, 100_000)).toBe(null);
   });
   it("never lets you wait longer than a few good drives", () => {
-    const at = PRIZES.map((p) => p.it.at).filter((n) => n > 0);
+    const at = PRIZES.map((p) => p.at).filter((n) => n > 0);
     const waits = at.map((n, k) => n - (at[k - 1] ?? 0));
     expect(Math.max(...waits)).toBeLessThanOrEqual(8000);
     // And a car that nobody can tell from another one is no prize.
@@ -86,7 +85,7 @@ describe("the garage", () => {
     const had = { taxi: 1500, pickup: 4000, night: 8000, oldtimer: 13_000, buggy: 20_000 };
     const later = { day: 30_000, racer: 42_000, toy: 56_000, table: 75_000, gold: 100_000 };
     for (const [id, at] of Object.entries({ ...had, ...later })) {
-      expect([id, PRIZES.find((p) => p.it.id === id)?.it.at]).toEqual([id, at]);
+      expect([id, PRIZES.find((p) => p.id === id)?.at]).toEqual([id, at]);
     }
   });
 });
@@ -110,7 +109,7 @@ describe("after a drive", () => {
     expect(news.goals).toEqual([0, 1]);
     // 600 and twice 500: enough for the taxi.
     expect(game.metres).toBe(1600);
-    expect(news.prizes.map((p) => p.it.id)).toEqual(["bubble", "taxi"]);
+    expect(news.prizes.map((p) => p.id)).toEqual(["bubble", "taxi"]);
     expect(finish(game, HOME, tally({ metres: 600, misses: 1 }), "crash").goals).toEqual([]);
   });
 });
@@ -122,9 +121,11 @@ describe("the road of today", () => {
     expect(new Set(days.map((d) => d.seed)).size).toBe(STREETS.length);
     expect(new Set(days.map((d) => d.street))).toEqual(new Set(STREETS.map((s) => s.id)));
   });
-  it("follows the clock on the wall", () => {
-    expect(dayOf(new Date(2026, 11, 30, 23, 59))).toBe("2026-12-30");
-    expect(dayOf(new Date(2027, 0, 1, 0, 1))).toBe("2027-01-01");
+  it("never changes for a day that somebody drove already", () => {
+    // Another road here, and everybody has another road of today and a best on it that means nothing.
+    expect(roadOf("2026-12-30")).toEqual({ seed: 1375108060, street: "day" });
+    expect(roadOf("2026-12-31")).toEqual({ seed: 1391885679, street: "snow" });
+    expect(roadOf("2027-02-14")).toEqual({ seed: 2353503062, street: "night" });
   });
   it("has a best of its own that begins again the next day", () => {
     const game = newGame();
@@ -145,39 +146,44 @@ describe("what is kept", () => {
     const game = newGame();
     finish(game, HOME, tally({ metres: 5000, points: 9000, misses: 3 }), "crash");
     game.car = "taxi";
-    const place = box();
-    writeSave(game, place);
-    expect(readSave(place)).toEqual(game);
+    const { kept } = box();
+    writeSave(game, kept);
+    expect(readSave(false, kept)).toEqual(game);
+  });
+  it("still reads what the first version wrote", () => {
+    // Word for word as release 0.6.0 kept it.
+    const was =
+      '{"version":1,"game":{"metres":23000,"done":[0,1,2],"best":{"dusk":{"points":3400,"metres":620}},"today":{"day":"2026-12-30","best":{"points":50,"metres":60}},"car":"borrowed","street":"desert","drives":9}}';
+    const { kept, text } = box(was);
+    const game = readSave(false, kept);
+    expect(game).toMatchObject({ metres: 23_000, car: "borrowed", street: "desert", drives: 9 });
+    writeSave(newGame(), kept);
+    expect(text()).not.toBe(was);
+    writeSave(game, kept);
+    expect(text()).toBe(was);
   });
   it("has only what is yours, unless everything is", () => {
-    const place = box();
-    writeSave({ ...newGame(), metres: 2000, car: "rocket", street: "snow" }, place);
-    expect(readSave(place)).toMatchObject({ metres: 2000, car: "wedge", street: "dusk" });
-    expect(readSave(place, true)).toMatchObject({ metres: 2000, car: "rocket", street: "snow" });
+    const { kept } = box();
+    writeSave({ ...newGame(), metres: 2000, car: "rocket", street: "snow" }, kept);
+    expect(readSave(false, kept)).toMatchObject({ metres: 2000, car: "wedge", street: "dusk" });
+    expect(readSave(true, kept)).toMatchObject({ metres: 2000, car: "rocket", street: "snow" });
   });
   it("is a new game when there is nothing or only nonsense", () => {
     for (const text of [undefined, "", "{", "[]", '{"version":99,"game":{}}', '{"version":1}']) {
-      expect(readSave(box(text))).toEqual(newGame());
+      expect(readSave(false, box(text).kept)).toEqual(newGame());
     }
-    expect(readSave(null)).toEqual(newGame());
+    const odd = { metres: "9", done: 3, best: null, today: { day: 5 }, car: {}, street: [] };
+    const text = JSON.stringify({ version: 1, game: odd });
+    expect(readSave(false, box(text).kept)).toEqual(newGame());
   });
   it("leaves out what is broken and keeps the rest", () => {
     const game = {
       ...{ metres: 5000, done: [0, 0, 999, "x", 3], drives: -1, car: "gold", street: "moon" },
       ...{ best: { dusk: { points: 5, metres: 6 }, night: { points: "a" }, moon: {} }, today: 7 },
     };
-    expect(readSave(box(JSON.stringify({ version: 1, game })))).toEqual({
+    expect(readSave(false, box(JSON.stringify({ version: 1, game })).kept)).toEqual({
       ...{ metres: 5000, done: [0, 3], drives: 0, car: "wedge", street: "dusk" },
       ...{ best: { dusk: { points: 5, metres: 6 } }, today: null },
     });
-  });
-  it("never breaks the game when the storage is full", () => {
-    const full = {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error("full");
-      },
-    };
-    expect(() => writeSave(newGame(), full)).not.toThrow();
   });
 });

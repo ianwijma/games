@@ -7,8 +7,9 @@ the shooting booth in Crime or Die. Alone, on your own phone: no room, no relay,
   [open-questions.md](open-questions.md).
 - The balls and guns, and what each does: [tools.md](tools.md). The shelves, and how to make one:
   [shelves.md](shelves.md).
-- The shared part: `packages/tumble` (physics, and `src/cans/` with the stall, drawing and sound). The
-  game: `games/uncanny`.
+- The shared part: `packages/tumble` (physics, and `src/cans/` with the stall that runs, the shelves, the
+  places, the ring, drawing and sound). The game: `games/uncanny`. The machine in
+  [Crime or Die](../crime-or-die/arcade.md#uncanny): `casino/cans.ts` and `designer/cans/`.
 
 ## Where it stands
 
@@ -16,8 +17,8 @@ the shooting booth in Crime or Die. Alone, on your own phone: no room, no relay,
 | ------------------ | ----------------------------------------------------------------------- |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/msn85p6r)                      |
 | 2. Grey test       | [Played](https://artifact.wijma.cloud/page/pjbpr6nc): decisions 8 to 15 |
-| 3. Standalone game | Built, a beta. The owner has not played it yet                          |
-| 4. Crime or Die    | After the owner is happy with the standalone game                       |
+| 3. Standalone game | Played, and the owner enjoys it. A beta                                 |
+| 4. Crime or Die    | Played, and good to go: decision 17                                     |
 
 ## The game
 
@@ -45,9 +46,6 @@ Agreed with that thread on 2026-12-30. Until now both were the same game with ot
 | You aim, and take your time      | You are quick              |
 | Things stand on a shelf and fall | Things pop up out of holes |
 | Real physics                     | Movement only              |
-
-`games/crime-or-die/src/casino/popups.ts` belongs to Bonk a Cop. The half of it with cans goes when
-step 4 is built.
 
 ## The engine
 
