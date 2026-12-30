@@ -60,7 +60,7 @@ import { type House, hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
 import { type Company, isHall, shopId } from "../shops/company";
-import { denDoor, densOf } from "../shops/den";
+import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
 import type { Rect } from "../shops/layout";
@@ -94,7 +94,7 @@ import { Burglaries, type Haul } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
-import { chopsOf } from "./chops";
+import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
@@ -608,6 +608,7 @@ export class Town {
     look: ParkedLook,
     diceOf?: (spot: number) => number,
   ) {
+    asksSide(garageOnRight);
     this.stands = new Stands(flow, look, diceOf);
     // Nothing stands on the way into a chop shop.
     for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);

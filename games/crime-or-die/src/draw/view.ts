@@ -33,8 +33,10 @@ import {
   withQuays,
 } from "../map/index";
 import type { Bite } from "../play/bites";
+import { garageOnRight } from "../play/chops";
 import { carOf } from "../play/town";
 import { type Wish, World } from "../play/world";
+import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import type { Garage } from "../shops/garages";
 import { Inside } from "../shops/inside";
@@ -652,6 +654,8 @@ export class CityView {
       case "done": {
         const { city } = this;
         if (!city) return;
+        // The page of the map maker draws safehouses without a town.
+        asksSide(garageOnRight);
         this.totals = measure(city.islands);
         this.index = indexPatches(city);
         this.flow = this.trafficOf(city, this.rides);
