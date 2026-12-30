@@ -1,6 +1,6 @@
 /** Plays a scene: a few players in a real room for some seconds, with a fingerprint of every second. How to write one: README.md. */
-
 import { compare, type Verdict } from "./compare";
+import * as door from "./door";
 import {
   actionsOf,
   type City,
@@ -19,7 +19,11 @@ import {
   type Wish,
   type World,
 } from "./door";
-import { Heard, type Print, printOf } from "./print";
+import { Line, printOf } from "./print";
+
+export { PLAIN };
+/** What a scene can use of the game. */
+export type Door = typeof door;
 
 export interface Scene {
   /** The name of its list and what happens in it, such as `road/crash`. */
@@ -28,16 +32,25 @@ export interface Scene {
   players: number;
   /** The world. Not given: a plain city at two in the afternoon, with traffic and people. */
   world?: Settings;
+  /**
+   * It gets a copy of its city, in which nobody worked out anything yet. Only for what the game works out bit by bit, such as the
+   * ways through a station: after another scene that would be ready sooner. It takes a second or two more.
+   */
+  fresh?: boolean;
   /** Where everybody begins, three metres apart. Not given: on an open road that goes east, between houses. */
-  from?: (city: City) => { x: number; y: number };
-  play(on: Stage): void;
+  from?: (city: City, door: Door) => { x: number; y: number };
+  /** Whatever it needs of the game it takes from this door, and never from an import. */
+  play(on: Stage, door: Door): void;
 }
-/** A scene that was played. `failed`: why it stopped halfway. */
+/** A scene that was played. */
 export interface Film {
   scene: string;
-  /** The fingerprint of every second. The last one can be of a part of a second. */
-  seconds: Print[];
+  /** The fingerprints as JSON: one of every second, and one of the very end. */
+  prints: string[];
+  /** Why it stopped halfway. */
   failed?: string;
+  /** What it asked of the door, and is not there. */
+  lacks?: string;
 }
 
 /** An empty street: no traffic but the buses, and nobody who walks. */
@@ -57,6 +70,20 @@ export function cityOf(world: Settings): City {
   return city;
 }
 
+class Lacks extends Error {
+  constructor(readonly what: string) {
+    super(`The door has no ${what}`);
+  }
+}
+/** The door, but asking for something that is not on it stops the scene. */
+export const strict = (all: object): Door =>
+  new Proxy(all, {
+    get(own, name) {
+      if (typeof name === "string" && !(name in own)) throw new Lacks(name);
+      return Reflect.get(own, name);
+    },
+  }) as Door;
+
 const STILL = { h: 0, z: 0, vz: 0, vx: 0, vy: 0, v: 0, down: 0 };
 const SECOND = Math.round(1 / STEP);
 
@@ -66,16 +93,16 @@ export class Stage {
   readonly room: TestRoom;
   /** Where everybody began. */
   readonly spot: { x: number; y: number };
-  readonly seconds: Print[] = [];
-  private readonly heard = new Map<string, Heard>();
+  readonly prints: string[] = [];
+  private readonly lines = new Map<string, Line>();
   private readonly listens = new WeakSet<Page>();
   private steps = 0;
 
-  constructor({ players, world = PLAIN, from = testSpot }: Scene) {
-    this.city = cityOf(world);
+  constructor({ players, world = PLAIN, from = testSpot, fresh = false }: Scene, own: Door) {
+    this.city = fresh ? { ...cityOf(world) } : cityOf(world);
     const settings = { ...defaults(), ...MOMENT, ...world };
     this.room = new TestRoom(this.city, settings, players);
-    this.spot = from(this.city);
+    this.spot = from(this.city, own);
     this.watch();
     for (let n = 0; n < players; n++) Object.assign(this.guest(n).hero, this.beside(n));
     // By then every page has heard where it is.
@@ -88,30 +115,40 @@ export class Stage {
     room.run = (seconds, each) => {
       this.listen();
       run(seconds, () => {
+        this.steps++;
         each?.();
-        if (++this.steps % SECOND === 0) this.print();
+        if (this.steps % SECOND === 0) this.print();
       });
     };
   }
   private print() {
-    this.seconds.push(printOf(this.room, this.heard));
+    this.prints.push(JSON.stringify(printOf(this.room, this.steps, this.lines)));
   }
-  /** The scene is over. What happened since the last whole second counts too. */
-  ends(): Print[] {
-    if (this.steps % SECOND !== 0) this.print();
-    return this.seconds;
+  /**
+   * The scene is over. There is always one more fingerprint: also after a whole second something can happen without time passing,
+   * such as the last message of `room.lose`.
+   */
+  ends(): string[] {
+    this.print();
+    return this.prints;
   }
-  /** Writes down what every page hears. After a reload the first one is another page. */
+  /** Writes down what goes between every page and the host. After a reload the first one is another page. */
   private listen() {
     for (const page of this.room.pages) {
       if (this.listens.has(page)) continue;
       this.listens.add(page);
-      const own = this.heard.get(page.id) ?? new Heard();
-      this.heard.set(page.id, own);
-      const hears = page.hears.bind(page);
+      const own = this.lines.get(page.id) ?? new Line();
+      this.lines.set(page.id, own);
+      const [hears, controls] = [page.hears.bind(page), page.controls.bind(page)];
+      // Not a call more than there is without this: the host counts what it told, and a page what it sent.
       page.hears = (moment, local, near, seats, events) => {
-        own.hears(near, seats, events);
+        own.hears([this.steps, moment, local], near, seats, events);
         hears(moment, local, near, seats, events);
+      };
+      page.controls = () => {
+        const out = controls();
+        own.says(this.steps, out);
+        return out;
       };
     }
   }
@@ -188,21 +225,27 @@ export class Stage {
   }
 }
 
-export function play(scene: Scene): Film {
+/** `through`: only for the tests of the kit, that want a door with something missing. */
+export function play(scene: Scene, through: object = door): Film {
+  const own = strict(through);
   let on: Stage | undefined;
   try {
-    on = new Stage(scene);
-    scene.play(on);
-    return { scene: scene.name, seconds: on.ends() };
+    on = new Stage(scene, own);
+    scene.play(on, own);
+    return { scene: scene.name, prints: on.ends() };
   } catch (e) {
     const failed = e instanceof Error ? e.message : String(e);
-    return { scene: scene.name, seconds: on?.seconds ?? [], failed };
+    const lacks = e instanceof Lacks ? { lacks: e.what } : {};
+    return { scene: scene.name, prints: on?.prints ?? [], failed, ...lacks };
   }
 }
 
-/** Plays all of them, and then again from the last to the first. Whatever one scene leaves behind for another shows up here. */
+/**
+ * Plays all of them, and then again from the last to the first. A quick check: a scene that changes because of one before it can
+ * still slip through, because here everything runs in one process. See README.md.
+ */
 export function twice(scenes: readonly Scene[]): Verdict[] {
-  const first = scenes.map(play);
-  const again = [...scenes].reverse().map(play).reverse();
-  return first.map((film, k) => compare(film, again[k] as Film));
+  const first = scenes.map((s) => play(s));
+  const again = [...scenes].reverse().map((s) => play(s));
+  return first.map((film, k) => compare(film, again.at(-1 - k) as Film));
 }

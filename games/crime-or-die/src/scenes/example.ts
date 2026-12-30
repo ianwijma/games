@@ -1,11 +1,10 @@
 /** The scene to copy: a guest takes a car and drives into another one, in the traffic, while the owner of the room looks on. */
-import { speedOf } from "./door";
 import type { Scene } from "./kit";
 
 export const EXAMPLE: Scene = {
   name: "example/crash",
   players: 2,
-  play(on) {
+  play(on, { speedOf }) {
     const { x, y } = on.spot;
     const own = on.car("merrow", x + 6, y);
     const other = on.car("mulligan", x + 24, y, 0.4);
