@@ -13,8 +13,8 @@ its own first, and later the race machines in the casinos and slot halls of Crim
 | ------------------ | ---------------------------------------------------- |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/tbg0le0h)   |
 | 2. Grey race       | [Played](https://artifact.wijma.cloud/page/a6js48k3) |
-| 3. Standalone game | Built, and waits for the owner to play it            |
-| 4. Crime or Die    | After the owner is happy with the standalone game    |
+| 3. Standalone game | Built, played, and the owner loves it                |
+| 4. Crime or Die    | Next                                                 |
 
 ## An evening
 

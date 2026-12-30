@@ -21,3 +21,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 12  | GAME | As its own game: wood, brass and felt. Chosen from pictures beside a tin street at night and a fair.                                                     | 2026-12-30 |
 | 13  | GAME | How you win can be set in the lobby.                                                                                                                     | 2026-12-30 |
 | 14  | GAME | There is a tutorial like the one of Fast Poker. Asked for after the first playtest: without it the owner did not understand the game.                    | 2026-12-30 |
+| 15  | GAME | The owner loves the standalone game, and it may be merged. It goes in right after release 0.6.0.                                                         | 2026-12-30 |
