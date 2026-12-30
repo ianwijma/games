@@ -1,5 +1,6 @@
 // Proves that a stylesheet that was cut in slices is still the same one: the slices, in the order in which the index file
-// imports them, have the same rules in the same order as the old file. The order of CSS counts, so nothing may move.
+// imports them, are the old file, byte for byte. The order of CSS counts, so nothing may move. Comments and white space count
+// too: `.a/**/.b` is one element with both classes, and `.a .b` is one inside of the other.
 //
 //   node scripts/css-same.mjs <old file> <index file>
 //   node scripts/css-same.mjs develop:games/crime-or-die/src/designer/designer.css \
@@ -8,15 +9,16 @@
 // The old file can come out of git, as `<branch or commit>:<path>`: after the cut it is not there any more.
 //
 // The index file holds nothing but `@import "./slice.css";` lines and comments. A cut goes between two rules, so never
-// through an `@media` block. Comments and empty lines are not compared, but it says whether those are the same too.
+// through an `@media` block.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * The outer rules of a sheet, each with the line it begins on. An `@media` block is one rule, with all that is in it. Comments
- * are gone, and every stretch of white space is one space, but not in a text between quotes.
+ * The outer rules of a sheet, each with the line it begins on. An `@media` block is one rule, with all that is in it. A comment
+ * and every stretch of white space is one space here, but not in a text between quotes. So this finds where two sheets differ,
+ * and does not prove that they are the same.
  */
 export function rulesOf(css, name = "the sheet") {
   const rules = [];
@@ -74,12 +76,16 @@ export function rulesOf(css, name = "the sheet") {
   return rules;
 }
 
+/** The two ways to write an import: `@import "./one.css";` and `@import url("./one.css");`. */
+const PLAIN = /^@import (?:("[^"']+"|'[^"']+')|url\(("[^"']+"|'[^"']+')\)) ?;$/;
+
 /** What an index file imports, in its order. */
 export function slicesOf(index, name = "the index") {
   const names = rulesOf(index, name).map(({ text, line }) => {
-    const slice = /^@import (?:url\()?(["'])(\.{1,2}\/[^"']+\.css)\1\)? ?;$/.exec(text)?.[2];
+    const [, bare, inUrl] = PLAIN.exec(text) ?? [];
+    const slice = (bare ?? inUrl)?.slice(1, -1);
     // A layer or a screen size behind it would change what the rules in the slice do.
-    if (!slice) {
+    if (!slice || !/^\.{1,2}\/.+\.css$/.test(slice)) {
       throw new Error(
         `${name}:${line} is not a plain import such as @import "./one.css"; but ${text}`,
       );
@@ -95,7 +101,10 @@ export function slicesOf(index, name = "the index") {
 const short = (text) => (text.length > 160 ? `${text.slice(0, 160)}…` : text);
 const says = (rule) => (rule ? `${rule.file}:${rule.line}  ${short(rule.text)}` : "nothing more");
 
-/** `old` and every slice: `{ name, css }`, the slices in the order of the index. Throws at the first rule that differs. */
+/**
+ * `old` and every slice: `{ name, css }`, the slices in the order of the index. Throws at the first rule that differs, or else at
+ * the first line. Gives how many rules there are.
+ */
 export function compare(old, slices) {
   const was = rulesOf(old.css, old.name);
   const is = slices.flatMap(({ css, name }) => {
@@ -120,7 +129,17 @@ export function compare(old, slices) {
         : "This rule is not in the slices as it was";
     throw new Error(`${why}\n  was  ${says(a)}\n  is   ${says(b)}`);
   }
-  return { rules: was.length, bytes: slices.map((s) => s.css).join("") === old.css };
+  const joined = slices.map((s) => s.css).join("");
+  if (joined !== old.css) {
+    const [a, b] = [old.css.split("\n"), joined.split("\n")];
+    const at = a.findIndex((line, k) => line !== b[k]);
+    const k = at < 0 ? a.length : at;
+    const line = (all) => (k < all.length ? JSON.stringify(short(all[k])) : "nothing more");
+    throw new Error(
+      `Not the same bytes: a comment or white space differs, and that can change what a rule means\n  was  ${old.name}:${k + 1}  ${line(a)}\n  is   ${line(b)}`,
+    );
+  }
+  return was.length;
 }
 
 /** A file on this disk, or one out of git. */
@@ -150,9 +169,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const name = path.join(path.dirname(index), n);
       return { name, css: read(name) };
     });
-    const { rules, bytes } = compare({ name: old, css: read(old) }, slices);
-    const more = bytes ? "Byte for byte." : "Only comments or empty lines differ.";
-    console.log(`The same: ${rules} rules in ${slices.length} slices. ${more}`);
+    const rules = compare({ name: old, css: read(old) }, slices);
+    console.log(`The same, byte for byte: ${rules} rules in ${slices.length} slices.`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

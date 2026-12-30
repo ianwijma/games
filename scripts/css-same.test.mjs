@@ -53,6 +53,8 @@ describe("the index", () => {
       '@import "./a.css" layer(x);',
       '@import "./a.css" screen;',
       '@import "https://a.b/c.css";',
+      '@import url("./a.css";',
+      '@import "./a.css");',
       ".a { color: red; }",
     ]) {
       assert.throws(
@@ -66,11 +68,18 @@ describe("the index", () => {
 });
 
 describe("the slices against the old file", () => {
-  test("cut between two rules they are the same, byte for byte", () => {
-    assert.deepEqual(same(ONE, TWO + THREE), { rules: 3, bytes: true });
+  test("cut between two rules they are the same", () => {
+    assert.equal(same(ONE, TWO + THREE), 3);
   });
-  test("another comment or empty line is no other rule, but it says so", () => {
-    assert.deepEqual(same(`/* Slice one. */\n${ONE}\n`, TWO + THREE), { rules: 3, bytes: false });
+  test("another comment or empty line is not the same, and it says on which line", () => {
+    const why = /Not the same bytes.*was {2}old\.css:1 {2}"\/\* The.*is {3}"\/\* Slice one/s;
+    assert.throws(() => same(`/* Slice one. */\n${ONE}`, TWO + THREE), why);
+    assert.throws(() => same(ONE, `${TWO + THREE}\n`), /Not the same bytes.*is {3}""/s);
+    assert.throws(() => same(ONE, (TWO + THREE).trimEnd()), /Not the same bytes/);
+  });
+  test("a comment between two classes is not the same as a space", () => {
+    const old = { name: "old.css", css: ".a/**/.b { color: red; }\n" };
+    assert.throws(() => compare(old, cut(".a .b { color: red; }\n")), /Not the same bytes/);
   });
   test("another order is not the same", () => {
     assert.throws(() => same(TWO + THREE, ONE), /Another order: this rule is at 2\.css:2 now/);
@@ -114,7 +123,7 @@ describe("as a script", () => {
   };
   test("says that they are the same", (t) => {
     const { status, out } = run(t, files, "old.css", "good.css");
-    assert.equal(out, "The same: 3 rules in 2 slices. Byte for byte.\n");
+    assert.equal(out, "The same, byte for byte: 3 rules in 2 slices.\n");
     assert.equal(status, 0);
   });
   test("fails with the place of the first difference", (t) => {
