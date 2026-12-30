@@ -116,6 +116,21 @@ const standing = (which: (dice: number) => { vehicle: Vehicle; colour: Rgb }): P
     drawVehicle(s, vehicle, { colour, dice, plain: !rich });
   },
 });
+/** A booth between the lanes with a roof of its own, and at both kerbs a pillar with a lantern. `kerb`: metres from the booth to those. */
+const guardpost = (kerb: number): Prop => ({
+  solids: (s) => {
+    s.box([-3.4, 3.4], [-0.95, 0.95], [0, 0.2], CONCRETE);
+    s.box([-1.5, 1.5], [-0.7, 0.7], [0.2, 1.2], PAPER);
+    s.box([-1.5, 1.5], [-0.7, 0.7], [1.2, 2.3], [92, 128, 140]);
+    s.gable([-1.9, 1.9], [-1.05, 1.05], [2.3, 3.2], [62, 104, 84]);
+    for (const b of [-kerb, kerb]) {
+      s.box([-0.55, 0.55], [b - 0.55, b + 0.55], [0, 2.6], PAPER);
+      s.box([-0.7, 0.7], [b - 0.7, b + 0.7], [2.6, 2.8], CONCRETE);
+      s.round(0, b, 0.36, [2.8, 3.5], [255, 236, 190], PATTERN.light);
+    }
+  },
+  glow: [255, 226, 170, 130, 15, 0],
+});
 const CARS_IN = ZONES.map((zone) => standing((dice) => parkedIn(zone, dice)));
 const oneOf = (names: readonly string[]) =>
   standing((dice) => {
@@ -540,9 +555,13 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
     solids: (s) => {
       s.round(0, 0, 0.32, [0, 0.05], [24, 26, 24]);
       s.box([-0.07, 0.07], [-0.07, 0.07], [0, 3.2], PAPER);
-      s.box([0.07, 1.6], [-0.05, 0.05], [2.2, 3.2], RED);
+      // It leans in the wind, or you would only see its edge from above.
+      s.beam([0.07, 0, 2.7], [1.9, 0.5, 2.5], 0.3, RED, PATTERN.plain, 0.9);
     },
   },
+  // On a street, and on the avenue, which is twice as wide. The bars move: see `draw/guardpost.ts`.
+  guardpost: guardpost(6.3),
+  widepost: guardpost(12.6),
   teemarker: {
     solids: (s) => {
       for (const a of [-2.2, 2.2]) s.round(a, 0, 0.26, [0, 0.42], RED);

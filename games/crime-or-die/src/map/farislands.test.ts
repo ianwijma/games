@@ -1,5 +1,6 @@
 /** The islands without a bridge (rows 498 and 499): where they lie, that nothing else moves for them, and what is on the nature island. */
 import { describe, expect, test, vi } from "vitest";
+import { baysOf } from "./beaches";
 import { coastRoadAt } from "./coastroad";
 import { diceOf } from "./code";
 import { drivable } from "./farislands";
@@ -71,6 +72,12 @@ describe.each(SEEDS)("the nature island of city %s", (seed) => {
     for (const { x, y } of without.islands.flatMap((i) => i.districts)) {
       expect(heightAt(city.terrain, x, y)).toBeCloseTo(heightAt(without.terrain, x, y), 9);
     }
+    // Nor does another beach become the one with the fishing boats.
+    const beaches = (of: City) =>
+      baysOf(of)
+        .filter((b) => !of.islands[b.island]?.far)
+        .map((b) => [b.island, b.points[0], b.kind]);
+    expect(beaches(city)).toEqual(beaches(without));
     // The small things on the street too. Those of the last block have all the others before them.
     const last = without.islands.length - 1;
     const block = (without.islands[last] as Island).blocks.kind.length - 1;

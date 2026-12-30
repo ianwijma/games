@@ -66,6 +66,14 @@ export interface Shape {
   /** Out to sea at the ferry, and where the avenue meets each of the roads. */
   out: Point;
   avenue: Point[];
+  posts: Post[];
+}
+/** Where a guard post stands in the middle of a road, and which way that road runs there. */
+export interface Post {
+  at: Point;
+  way: Point;
+  /** On the avenue. */
+  isWide?: boolean;
 }
 
 const wrap = (i: number): number => ((i % N) + N) % N;
@@ -385,7 +393,23 @@ export function layShape(
   const avenue = [middle, spot(dock, ring.at(dock)), spot(dock, inner.at(dock))];
   const out: Point = [cos(dock), sin(dock)];
   const all = { blocks, roads: net.pack(), plots, quarter, golf, club, park, seaside };
-  return { ...all, closes: dead, lines, out, avenue };
+  // A guard post on every road out of the ferry quarter: both ways round the island, and on the avenue behind the ring road.
+  const postAt = (from: Point, to: Point): Post => {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const long = Math.sqrt(dx * dx + dy * dy) || 1;
+    return { at: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2], way: [dx / long, dy / long] };
+  };
+  const onward = (angle: number, way: 1 | -1): Post => {
+    const [a, b] = [44, 50].map((m) => angle + (way * m) / ring.at(angle)) as [number, number];
+    return postAt(spot(a, ring.at(a)), spot(b, ring.at(b)));
+  };
+  const posts = [onward(first, 1), onward(last, -1)];
+  const main = links.find((l) => l.road === ROAD.avenue);
+  if (main && !isSmall) {
+    const line = linkLine(main);
+    posts.push({ ...postAt(line[3] as Point, line[4] as Point), isWide: true });
+  }
+  return { ...all, closes: dead, lines, out, avenue, posts };
 
   function near([x, y]: Point, [px, py]: Point): boolean {
     return (x - px) * (x - px) + (y - py) * (y - py) < 60 * 60;

@@ -163,6 +163,9 @@ const BLOCKS: Partial<Record<number, readonly [number, number]>> = {
   [SPOT.heli]: [4.4, 2.2],
   [SPOT.container]: [12, 2.5],
   [SPOT.dumpster]: [2.2, 1.4],
+  // Only the booth between the lanes: the bars go up for everybody.
+  [SPOT.guardpost]: [3.4, 1.5],
+  [SPOT.widepost]: [3.4, 1.5],
   [SPOT.wreck]: [4, 2],
   [SPOT.tank]: [10.5, 10.5],
   [SPOT.silo]: [4.4, 4.4],

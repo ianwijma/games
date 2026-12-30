@@ -177,6 +177,7 @@ export function dressShore(
   for (const run of runsOf(coast, SHORE.wall)) promenade(run);
   for (const run of runsOf(coast, SHORE.rocks)) rocks(run);
   for (const run of runsOf(coast, SHORE.marsh)) marsh(run);
+  if (isPrivate) ownJetties();
   lighthouse();
   lampsOnBridges(out, coast, bridges, riversTaken(waters), rng);
 
@@ -227,6 +228,47 @@ export function dressShore(
       if (p.sand > 9) out.stroke([p.at(p.deep), p.at(p.sand - 2)], false, 1.1, PATH.planks);
     });
     boulders(run, 0.3);
+  }
+
+  /** For about every mansion at the sea a jetty of its own, with a boat at it. Nowhere near the ferry, or on a cliff. */
+  function ownJetties() {
+    const n = coast.shoreKind.length;
+    const [dx, dy] = pieceOf(coast, coast.far?.dock ?? 0).at(0);
+    const run = Array.from({ length: n }, (_, i) => i).filter((i) => {
+      const [x, y] = [coast.shore[i * 2] as number, coast.shore[i * 2 + 1] as number];
+      const isFar = (x - dx) * (x - dx) + (y - dy) * (y - dy) > 340 * 340;
+      return isFar && coast.shoreKind[i] !== SHORE.cliff && coast.shoreKind[i] !== SHORE.marsh;
+    });
+    every(run, 112, (p) => {
+      const long = rng.range(20, 34);
+      if (!taken.free(...p.at(-long / 2), long / 2 + 5)) return;
+      // In a narrow bay it would end on the beach of the neighbours.
+      const isWet = [0.4, 0.7, 1, 1.4].every((t) =>
+        [-5, 5].every((s) => !land.at(...p.at(-long * t, s))),
+      );
+      if (!isWet) return;
+      const begin = -Math.min(p.deep - 1, p.sand + p.rock + 1.5);
+      const box = (a: number, b: number, half: number): Point[] => [
+        p.at(-a, -half),
+        p.at(-b, -half),
+        p.at(-b, half),
+        p.at(-a, half),
+      ];
+      out.deck(box(begin, long, 1.1), PATH.planks);
+      // Wider at its end, for a chair and a drink.
+      out.deck(box(long - 0.2, long + 4, 3.2), PATH.planks);
+      put("lounger", p.at(-long - 2, 1.4), p.ax, p.ay, 0);
+      out.spot(SPOT.lamp, ...p.at(-long - 3.2, -2.4), p.ox, p.oy);
+      const side = rng.next() < 0.5 ? -1 : 1;
+      for (const [s, chance] of [
+        [side, 0.85],
+        [-side, 0.3],
+      ] as const) {
+        const at_ = p.at(-long * rng.range(0.5, 0.7), s * 3.2);
+        if (rng.next() < chance * Math.min(1, life)) out.spot(SPOT.boat, ...at_, p.ox, p.oy);
+      }
+      taken.add(...p.at(-long / 2), long / 2 + 5);
+    });
   }
 
   function beach(run: number[]) {
@@ -447,7 +489,7 @@ export function dressShore(
       }
       sandy = p.sand > 9;
       if (p.sand > 6 && rng.next() < 0.16 * life * (p.sand / 10)) towel(p);
-      if (p.sand > 9 && rng.next() < 0.03) put("boat", p.at(4), p.ox, p.oy, 3);
+      if (p.sand > 9 && rng.next() < 0.03 && !isPrivate) put("boat", p.at(4), p.ox, p.oy, 3);
     }
     every(run, 95, (p) => {
       const edge = p.sand + p.rock + 4;

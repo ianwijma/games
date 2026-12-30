@@ -116,6 +116,9 @@ export function layRich(
     out.spot(SPOT.tree, x, y);
   }
   trees();
+  for (const { at, way, isWide } of shape.posts) {
+    out.spot(isWide ? SPOT.widepost : SPOT.guardpost, ...at, ...way);
+  }
 
   return {
     index: plan.index,

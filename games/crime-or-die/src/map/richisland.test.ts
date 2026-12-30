@@ -6,7 +6,17 @@ import { makeCity } from "./generate";
 import { HOUSES } from "./mansiondesigns";
 import { areaIn, holds, polyAt } from "./poly";
 import { defaults, ULTRA } from "./settings";
-import { BUILDING, BUILDING_STRIDE, type City, type Island, PARK, PATH, SPOT } from "./types";
+import { outline } from "./taken";
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  type Island,
+  PARK,
+  PATH,
+  SPOT,
+  SPOT_STRIDE,
+} from "./types";
 
 vi.setConfig({ testTimeout: 90_000 });
 
@@ -96,6 +106,33 @@ describe.each(["b", "dusk-4821", "g", "z", "7", "e"])("the rich island of city %
       (k) => isle.paths.kind[k] === PATH.water && areaIn(isle.paths, k) > 1100,
     );
     expect(lakes.length).toBeGreaterThan(0);
+  });
+
+  test("a guard post stands in the middle of every road out of the ferry quarter", () => {
+    const posts = [...isle.spotKind.keys()].filter(
+      (k) => isle.spotKind[k] === SPOT.guardpost || isle.spotKind[k] === SPOT.widepost,
+    );
+    expect(posts.length).toBeGreaterThanOrEqual(2);
+    expect(posts.length).toBeLessThanOrEqual(3);
+    for (const k of posts) {
+      const [x, y] = [isle.spots[k * SPOT_STRIDE], isle.spots[k * SPOT_STRIDE + 1]] as number[];
+      for (let b = 0; b < isle.blocks.kind.length; b++) {
+        expect(holds(polyAt(isle.blocks, b), x as number, y as number)).toBe(false);
+      }
+    }
+  });
+
+  test("the mansions at the sea have jetties with boats, in the water and away from the ferry", () => {
+    const sea = outline(isle.shore);
+    const boats = [...isle.spotKind.keys()].filter((k) => isle.spotKind[k] === SPOT.boat);
+    expect(boats.length).toBeGreaterThan(8);
+    const dock = (isle.far?.dock ?? 0) * 2;
+    for (const k of boats) {
+      const [x = 0, y = 0] = [isle.spots[k * SPOT_STRIDE], isle.spots[k * SPOT_STRIDE + 1]];
+      expect(holds(sea, x, y)).toBe(false);
+      const [dx, dy] = [x - (isle.shore[dock] as number), y - (isle.shore[dock + 1] as number)];
+      expect(Math.hypot(dx, dy)).toBeGreaterThan(250);
+    }
   });
 
   test("the coast belongs to the gardens, except at the ferry", () => {
