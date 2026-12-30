@@ -39,6 +39,7 @@ const FITS: Partial<Record<ZoneName, Weights>> = {
   airport: [0, 3, 5, 0],
   suburbs: [4, 4, 1, 1.5],
   "rich-side": [5, 4.5, 0.5, 0],
+  "ultra-rich": [7, 4, 0, 0],
   "poor-side": [3, 0.5, 2.5, 5],
   industry: [0.5, 0.5, 4, 5],
   waterfront: [4, 0, 0, 5],

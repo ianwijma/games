@@ -113,7 +113,7 @@ export const THINGS: ThingKind[] = [
  * How close the trees stand on each kind of green (`PARK`). Gardens and small farms count as 1. Wild land
  * plants its own, or it would take the trees out of the parks.
  */
-const CLOSE = [1, 0.4, 0.5, 5, 1.5, 0.4, 0.3, 0, 0, 0, 0, 0, 0, 0];
+const CLOSE = [1, 0.4, 0.5, 5, 1.5, 0.4, 0.3, 0, 0, 0, 0, 0, 0, 0, 0];
 
 /** Running totals over the whole map, for one spread: per island, per block or lot. */
 interface Line {
