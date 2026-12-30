@@ -47,13 +47,21 @@ export const GARAGE: Scene = {
     const [den] = densOf(on.city);
     if (!den) return;
     const me = on.me(1);
-    for (const { mirror } of on.room.pages) mirror.wallet = 20_000;
+    const { pages, live } = on.room;
+    for (const { mirror } of pages) mirror.wallet = 500;
     let garage = settles(on, door, noGarage());
     me.comeHome(den, 0, false);
     on.run(0.4);
     const [bx, by] = beforeBay(den, 1);
     on.put(1, bx, by);
     on.run(0.2);
+
+    // With $500 the team cannot pay for a car, and then nobody asks for one either.
+    const dear = me.offer()?.goods.findIndex((g) => g.name === "Thrumm") ?? -1;
+    on.sure("they do not get a car they cannot pay for", dear >= 0 && !me.buy(dear));
+    on.run(0.2);
+    on.sure("nobody asked for it", live.deals.length === 0);
+    for (const { mirror } of pages) mirror.wallet = 20_000;
 
     // By day it stands outside at once. What is built in after that is in it where it stands.
     for (const name of ["Thrumm", "Nitro", "Tyres"]) {

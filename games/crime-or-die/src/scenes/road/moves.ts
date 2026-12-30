@@ -68,6 +68,24 @@ export function takes(on: Stage, n: number, car: Loose, verb = "Steal"): Loose {
   on.run(0.2);
   return wheelOf(on, n);
 }
+/** The game does not let somebody do this now: the button is not there, or it is only there to say why not. */
+export function cannot(on: Stage, { actionsOf }: Door, n: number, label: string) {
+  const can = actionsOf(on.me(n)).some((a) => a.label === label && !a.off);
+  on.sure(`player ${n} cannot do "${label}" now`, !can);
+}
+/** Somebody runs from spot to spot, straight on. Each of them has to be there within so many seconds. */
+export function walks(on: Stage, n: number, spots: readonly (readonly [number, number])[], seconds = 5) {
+  const { hero } = on.me(n);
+  for (const [x, y] of spots) {
+    const far = () => Math.hypot(x - hero.x, y - hero.y);
+    for (let t = 0; t < seconds && far() > 0.8; t += 0.1) {
+      on.wish(n, { toward: Math.atan2(y - hero.y, x - hero.x), push: 1, run: true });
+      on.run(0.1);
+    }
+    on.sure(`player ${n} gets to ${x.toFixed(0)}, ${y.toFixed(0)}`, far() <= 0.8);
+  }
+  on.wish(n);
+}
 /** The car of a player is somewhere else at once, and drives so fast the way that it looks. */
 export function goes(car: Loose, x: number, y: number, dir: number, v = 0) {
   const still = { spin: 0, h: 0, vh: 0 };

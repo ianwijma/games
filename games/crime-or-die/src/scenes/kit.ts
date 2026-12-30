@@ -104,7 +104,11 @@ export class Stage {
   private readonly listens = new WeakSet<Page>();
   private steps = 0;
 
+  /** What the kit itself asks of it is "not there" on an older base too, instead of an error. */
+  private readonly door: Door;
+
   constructor({ players, world = PLAIN, from = testSpot, warm = false }: Scene, own: Door) {
+    this.door = own;
     this.city = warm ? cityOf(world) : { ...cityOf(world) };
     const settings = { ...defaults(), ...MOMENT, ...world };
     this.room = new TestRoom(this.city, settings, players);
@@ -156,6 +160,15 @@ export class Stage {
         const out = controls();
         own.says(this.steps, out);
         return out;
+      };
+      const draw = page.draw.bind(page);
+      page.draw = (local) => {
+        // As the live page before every picture. A test page leaves it out, and then its player drives on a dry road in the snow.
+        const moment = page.tempo.now(local);
+        if (page.world && !Number.isNaN(moment)) {
+          this.door.weathers(this.room.live, page.world, moment);
+        }
+        draw(local);
       };
     }
   }

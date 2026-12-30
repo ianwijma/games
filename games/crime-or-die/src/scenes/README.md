@@ -172,6 +172,9 @@ it differs, but not where. The order in which the fields of a thing were written
 One thing is not as in a session: there every device has a city of its own, and in a scene the host and all pages have one
 together (`TestRoom`). So when one of them works something out, it is there for all.
 
+And one thing the kit adds: before every picture the live page (`draw/view.ts`) tells its player how the road holds and how high the
+waves are in this weather. A test page does not, so the kit does it (`weathers` in the door).
+
 Lanes have a number that depends on which one was asked for first. In the fingerprint they are called by their road.
 
 ## Compare two sides

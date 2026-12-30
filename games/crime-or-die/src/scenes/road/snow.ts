@@ -1,6 +1,7 @@
 /**
- * Snow: the job Snow Day, in the snow. A guest drives the van of the bakery over a street with snow on it, opens the big door of the
- * warehouse from inside with a friend while the guards wake up, loads sacks and brings them to the launderette, where both are paid.
+ * Snow: the job Snow Day, in the snow. A guest asks for it at the table in the safehouse, drives the van of the bakery over a street
+ * with snow on it, opens the big door of the warehouse from inside with a friend while the guards wake up, loads sacks and brings them
+ * to the launderette, where both are paid for each of them.
  */
 import { EMPTY, PLAIN, type Scene } from "../kit";
 import { goes, quietRoad, wheelOf } from "./moves";
@@ -10,12 +11,34 @@ export const SNOW: Scene = {
   players: 2,
   world: { ...PLAIN, ...EMPTY, weather: "snow" },
   from: quietRoad,
-  play(on, { depotOf, inUnit, onMapOf, speedOf, stepOf, takesJob }) {
-    const { town } = on;
+  play(on, { asksJob, beforeBoard, densOf, depotOf, inUnit, jobIn, onMapOf, speedOf }) {
+    const { town, room } = on;
     const [me, friend] = [on.me(1), on.me(0)];
-    for (const n of [0, 1])
-      on.sure("they are in the crew", takesJob(town, on.guest(n), "snow-day"));
-    on.run(0.4);
+    const step = () => jobIn(town)?.step;
+
+    // Not from the street. Whoever begins it has to be at the table, and a friend can say yes from anywhere.
+    on.sure("nobody gets it on the street", asksJob(room.live, "p1", "snow-day") !== null);
+    on.sure("so there is no job", jobIn(town) === null);
+    const [den] = densOf(on.city);
+    if (!den) return;
+    me.comeHome(den, 1, false);
+    on.run(0.2);
+    const [tx, ty] = beforeBoard(den);
+    on.put(1, tx, ty);
+    let reads = false;
+    // What the screen does then is in `room/game.tsx`.
+    me.talk = (at) => {
+      reads = at === "board";
+    };
+    on.run(0.3);
+    on.does(1, "Look at the jobs");
+    me.talk = null;
+    on.sure("they read what lies there", reads);
+    for (const who of ["p1", "p0"]) {
+      on.sure(`${who} is in the crew`, asksJob(room.live, who, "snow-day") === null);
+    }
+    me.arrive(on.spot.x, on.spot.y);
+    on.run(0.3);
     const markOf = (what: string) => me.job?.marks.find(([k]) => k === what);
     const [, hx, hy] = markOf("place") ?? ["", 0, 0];
     const { hall, depot } = depotOf(on.city, hx, hy);
@@ -60,9 +83,9 @@ export const SNOW: Scene = {
     for (const w of town.flow.people.walkers) if (w.hired) w.hurt = true;
     on.run(0.3, there);
     for (const n of [0, 1]) on.wish(n, { help: true });
-    for (let k = 0; k < 28 && stepOf(town) !== "load"; k++) on.run(0.2, there);
+    for (let k = 0; k < 28 && step() !== "load"; k++) on.run(0.2, there);
     for (const n of [0, 1]) on.wish(n);
-    on.sure("the big door is open", stepOf(town) === "load");
+    on.sure("the big door is open", step() === "load");
     on.sure(
       "somebody new guards it",
       town.flow.people.walkers.some((w) => w.hired && !w.hurt),
@@ -92,8 +115,18 @@ export const SNOW: Scene = {
     const [, dx, dy] = markOf("drop") ?? ["", 0, 0];
     on.does(1, "Steal Breadbox");
     on.run(0.1);
-    const money = [0, 1].map((n) => on.guest(n).money);
+    const money = () => [0, 1].map((n) => on.guest(n).money);
+    let had = money();
     goes(wheelOf(on, 1), dx, dy, 0);
-    on.until("both are paid", 3, () => [0, 1].every((n) => on.guest(n).money > (money[n] ?? 0)));
+    for (const many of [1, 2]) {
+      on.until(`sack ${many} is there`, 3, () => jobIn(town)?.brought === many);
+      const has = money();
+      on.sure(
+        "both are paid for it",
+        has.every((m, n) => m > (had[n] ?? 0)),
+      );
+      had = has;
+    }
+    on.sure("the van is empty", me.job?.loaded === 0 || jobIn(town)?.got === 0);
   },
 };

@@ -24,6 +24,12 @@ export const DRIVEIN: Scene = {
     const aside = outside(shop, 3, shop.wide + 2);
     on.put(0, aside.x, aside.y);
     const own = takes(on, 1, car);
+    // Slowly it only bumps against the front.
+    const close = outside(shop, 4.5);
+    goes(own, close.x, close.y, dir, 5);
+    on.run(0.7);
+    on.sure("the front stops the car", inUnit(shop, own.x, own.y).b < 0);
+    on.sure("and the shop is still shut", !town.stands.isOpen(shop));
     // Somebody who works there stands right behind the front, on both pages.
     const inThere = (n: number) => on.me(n).shops.get(shop.key)?.people[0];
     for (const n of [0, 1]) {

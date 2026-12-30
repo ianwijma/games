@@ -4,7 +4,7 @@
  */
 import type { Dealer, Pad, Wanted } from "../door";
 import { EMPTY, PLAIN, type Scene } from "../kit";
-import { goes, takes } from "./moves";
+import { cannot, goes, takes } from "./moves";
 
 /** What the scene asks for, and what somebody pays for it without a scratch. */
 const [MODEL, PRICE] = ["skarn", 2000] as const;
@@ -13,7 +13,8 @@ export const BUYERS: Scene = {
   name: "road/buyers",
   players: 2,
   world: { ...PLAIN, ...EMPTY },
-  play(on, { buyersIn, speedOf }) {
+  play(on, door) {
+    const { buyersIn, speedOf } = door;
     const { town, room } = on;
     const me = on.me(1);
     const buyers = buyersIn(town);
@@ -66,10 +67,19 @@ export const BUYERS: Scene = {
     on.sure("nobody wants another one", buyers.wanted.cars[0]?.sold === true);
 
     // The press takes a wreck. The harbour had one of this model already, so it brings less than usual.
+    // Another chop shop does not want it, and says why.
+    const [, picky] = buyers.all.filter((p) => p.what === "chop");
+    if (!picky) return;
     const press = padOf("press");
-    const wreck = on.car("merrow", press.x, press.y, wayOf(press));
+    const wreck = on.car("merrow", picky.x, picky.y, wayOf(picky));
     wreck.damage = 70;
-    takes(on, 1, wreck);
+    const dented = takes(on, 1, wreck);
+    const no = me.sale();
+    on.sure("a chop shop does not pay for a wreck", no !== null && no.price === null);
+    cannot(on, door, 1, no?.label ?? "");
+    on.sure("and does not take it", !me.sell());
+    goes(dented, press.x, press.y, wayOf(press));
+    on.run(0.3);
     before = moneyOf(1);
     on.does(1, me.sale()?.label ?? "Crush it");
     on.run(0.3);

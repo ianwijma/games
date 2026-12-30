@@ -3,12 +3,13 @@
  * speed and the friend takes the wheel. Then the guest takes a car that is parked.
  */
 import type { Scene } from "../kit";
-import { wheelOf } from "./moves";
+import { cannot, wheelOf } from "./moves";
 
 export const STEAL: Scene = {
   name: "road/steal",
   players: 2,
-  play(on, { speedOf }) {
+  play(on, door) {
+    const { speedOf } = door;
     const me = on.me(1);
     const { spot, room } = on;
     // Taking a car is a crime, and who saw it says so.
@@ -37,6 +38,8 @@ export const STEAL: Scene = {
     on.run(0.2);
     on.does(0, `Ride along in ${label}`);
     on.run(0.2);
+    // Only once nobody drives it any more.
+    cannot(on, door, 0, "Take the wheel");
     on.wish(1, { gas: 1, turn: 0.4 });
     on.run(0.8);
     on.wish(1, { gas: 1, turn: -0.4 });
@@ -57,7 +60,9 @@ export const STEAL: Scene = {
     if (!parked) return;
     on.put(1, parked.x + parked.dy * 1.6, parked.y - parked.dx * 1.6);
     on.run(0.2);
-    on.sure("they can get in", me.getIn());
+    on.does(1, `Steal ${me.within()?.label}`);
+    on.run(0.1);
+    on.sure("they sit in it", me.hero.car?.x === parked.x && me.hero.car.y === parked.y);
     on.wish(1, { gas: 1, hand: true, turn: 1 });
     on.run(1);
     on.sure("it is gone from the kerb for everybody", on.town.stands.taken.has(parked.key));

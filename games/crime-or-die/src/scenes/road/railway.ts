@@ -4,7 +4,7 @@
  */
 import type { City } from "../door";
 import { type Door, EMPTY, PLAIN, type Scene } from "../kit";
-import { goes, takes } from "./moves";
+import { goes, takes, walks } from "./moves";
 
 /** The island where a train comes in as soon as a scene begins, its last stop, and on which of the two tracks that is. */
 const [ISLAND, STOP, COMES] = [1, 39, -1] as const;
@@ -85,13 +85,16 @@ export const RAILWAY: Scene = {
 
     // Another one stands at a halt on the first island for a while. The guest gets on there.
     const halt = city.islands[0]?.transit.stations.find((s) => s.stop === HALT);
-    if (!halt) return;
+    const down = halt?.ways.find((w) => w.kind === "stairs");
+    if (!halt || !down) throw new Error(`No halt with stairs at stop ${HALT}`);
     me.arrive(on.spot.x, on.spot.y);
-    for (const { kind, b } of halt.floors) {
-      if (kind !== "platform" || me.choices().length > 0) continue;
-      onPlatform(me, 0, halt, 0, (b[0] + b[1]) / 2);
-    }
-    on.run(0.2);
+    // From its hall above the tracks down the stairs. Up there nobody gets on.
+    onPlatform(me, 0, halt, 0, 0, "hall");
+    on.run(0.1);
+    on.sure("no train up in the hall", me.choices().length === 0);
+    const [fa, fb] = down.to;
+    walks(on, 1, [onMap(halt, fa + 1.5, fb), onMap(halt, fa + 3, fb + 2.4)]);
+    on.sure("they walked down to the platform", wayOf(me) === "floor" && me.hero.h < -3);
     on.does(1, me.choices()[0]?.label ?? "Get on");
     on.run(0.3);
     on.sure("they are on board", wayOf(me) === "ride");

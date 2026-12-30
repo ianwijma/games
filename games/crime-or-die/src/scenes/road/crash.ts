@@ -3,7 +3,7 @@
  * ramp on a bike, and with a pickup into somebody on foot and a car that stands there.
  */
 import { PLAIN, type Scene } from "../kit";
-import { goes, quietRoad, takes, wheelOf } from "./moves";
+import { cannot, goes, quietRoad, takes, wheelOf } from "./moves";
 
 const { PI } = Math;
 
@@ -13,7 +13,8 @@ export const CRASH: Scene = {
   // People, but no traffic: that would drive into it at another moment for every small change. `road/steal` has traffic.
   world: { ...PLAIN, traffic: 0 },
   from: quietRoad,
-  play(on, { FOLK, lookOf, speedOf }) {
+  play(on, door) {
+    const { FOLK, lookOf, speedOf } = door;
     const { x, y } = on.spot;
     const { town } = on;
     const me = on.me(1);
@@ -32,6 +33,10 @@ export const CRASH: Scene = {
     goes(wheelOf(on, 1), small.x, y + 0.3, 0, 11);
     goes(wheelOf(on, 0), big.x, y, PI, 3);
     on.wish(0, { gas: 1 });
+    // Nobody leaves a trailer behind while they drive: there is no button for it, and it does not come off.
+    on.run(0.1);
+    cannot(on, door, 0, "Drop the trailer");
+    on.sure("the trailer stays on", !on.me(0).drop());
     on.until("the two hit each other", 2, () => small.damage > 10);
     on.wish(0, { hand: true });
     on.run(0.3);

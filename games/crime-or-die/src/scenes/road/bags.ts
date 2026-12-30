@@ -3,14 +3,15 @@
  * and leaves all of it behind when nobody helps them.
  */
 import { EMPTY, PLAIN, type Scene } from "../kit";
-import { quietRoad, takes } from "./moves";
+import { cannot, quietRoad, takes } from "./moves";
 
 export const BAGS: Scene = {
   name: "road/bags",
   players: 2,
   world: { ...PLAIN, ...EMPTY },
   from: quietRoad,
-  play(on, { bagsIn }) {
+  play(on, door) {
+    const { bagsIn } = door;
     const { x, y } = on.spot;
     const [me, friend] = [on.me(1), on.me(0)];
     const moneyOf = (n: number) => on.guest(n).money;
@@ -30,6 +31,10 @@ export const BAGS: Scene = {
       [me, friend].every((w) => w.town.bags.length === 1),
     );
     if (!bag) return;
+    // A few steps away nobody can reach it.
+    on.put(0, bag.x - 2.6, bag.y);
+    on.run(0.2);
+    cannot(on, door, 0, "Pick up the bag");
     on.put(0, bag.x - 0.6, bag.y);
     on.run(0.3);
     on.does(0, "Pick up the bag");
@@ -38,8 +43,11 @@ export const BAGS: Scene = {
 
     // Who lies there can lose it again: it falls between the two.
     on.does(1, "Get out");
-    friend.hurt(200, "street");
     on.put(1, bag.x + 0.4, bag.y);
+    on.run(0.2);
+    // Not of somebody who is on their feet.
+    cannot(on, door, 1, "Take p0's cash");
+    friend.hurt(200, "street");
     on.run(0.4);
     on.does(1, "Take p0's cash");
     on.run(0.4);

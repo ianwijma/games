@@ -5,6 +5,7 @@
  * Every list of scenes has its own part at the end, so that two who add to it do not meet. The rules: README.md.
  */
 // biome-ignore-all lint/complexity/useLiteralKeys: only by `o["name"]` TypeScript lets us look at a private field, and checks its name.
+import { createRandom, GameError } from "@games/game";
 import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
@@ -45,15 +46,17 @@ import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Aims } from "../room/aims";
-import { LiveCity, Visitor } from "../room/city";
+import { LiveCity, Visitor, weatherIn } from "../room/city";
+import { type Action as Asks, game } from "../room/game";
 import { Mirror, MirrorFlow } from "../room/mirror";
 import { Page } from "../room/testroom";
 import { Carts } from "../shops/carts";
-import { across, BAYS } from "../shops/den";
+import { across, BAYS, BOARD } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
+import { gripOf } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -89,6 +92,12 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
+/** The weather of this moment on somebody's page: how the road holds, and the waves. The live one does it in `draw/view.ts`. */
+export function weathers({ settings, mood }: LiveCity, world: World, moment: number) {
+  const weather = weatherIn(settings, moment, mood.sky, mood.later);
+  world.grip = gripOf(weather);
+  world.town.sea.blows(weather);
+}
 /** Everybody who plays, as the town knows them. */
 export const playersIn = ({ guests }: LiveCity) =>
   [...guests].map(([id, v]): readonly [object, string] => [v, id]);
@@ -397,12 +406,19 @@ export type { Wanted } from "../play/wanted";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
 export const buyersIn = (town: Town) => town.dealers;
 export { onMap, pointAt, RAIL_STRIDE, type Station } from "../map/index";
-/** Somebody stands on a platform at once: `a` metres along that station and `b` metres from its middle. */
-export function onPlatform(world: World, island: number, station: Station, a: number, b: number) {
+/** Somebody stands on a platform at once, or in the hall: `a` metres along that station and `b` metres from its middle. */
+export function onPlatform(
+  world: World,
+  island: number,
+  station: Station,
+  a: number,
+  b: number,
+  kind: "platform" | "hall" = "platform",
+) {
   const { travels, hero } = world;
   const { stop, floors } = station;
-  const floor = floors.findIndex((f) => f.kind === "platform" && b >= f.b[0] && b <= f.b[1]);
-  if (!travels || floor < 0) throw new Error(`No platform there at stop ${stop}`);
+  const floor = floors.findIndex((f) => f.kind === kind && b >= f.b[0] && b <= f.b[1]);
+  if (!travels || floor < 0) throw new Error(`No ${kind} there at stop ${stop}`);
   const walk = travels.walkOf(island, stop);
   const { x, y, at } = walk.onPlatform(station, floor, ...onMap(station, a, b));
   Object.assign(hero, { x, y, v: 0, down: 0, z: 0 });
@@ -413,10 +429,31 @@ export const wayOf = ({ travels }: World): "street" | "ride" | "floor" | "way" |
   const now = travels?.now;
   return now?.kind === "station" ? now.at.on.kind : (now?.kind ?? "street");
 };
-/** Somebody comes along on a job for the whole group. False: they cannot now. */
-export const takesJob = (town: Town, who: Visitor, id: JobId): boolean => town.jobs.join(who, id);
-/** What the crew has to do now, or undefined when there is no job. */
-export const stepOf = (town: Town): string | undefined => town.jobs.now?.step;
+/** Where somebody stands who reads what lies on the table with the jobs in a safehouse. */
+export const beforeBoard = (den: Unit): [x: number, y: number] =>
+  onMapOf(den, across(den, (BOARD.a0 + BOARD.a1) / 2), BOARD.b1 + 0.9);
+/**
+ * Somebody asks for a job on their screen, or says yes to one, and the game decides, as in a session without days. Null: they are in.
+ * Otherwise what it says instead.
+ */
+export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
+  const random = createRandom(1);
+  const config = { ...game.defaultConfig, mode: "roam" as const };
+  const head = game.setup({ players: [], config, random, round: 1 });
+  const seats = [...live.guests.keys()];
+  const own = { world: live, tick: 0, random, seats, owner: "p0", timing: null };
+  const ask: Asks = { type: "job", id, what: "join" };
+  try {
+    const scratch = game.createScratch(head, { tick: 0, seats });
+    game.action?.(head, scratch, who, ask, { ...own, emit() {}, keep() {} });
+    return null;
+  } catch (e) {
+    if (e instanceof GameError) return e.message;
+    throw e;
+  }
+}
+/** The job that the group does now, with its step and how much they brought. Null: none. */
+export const jobIn = (town: Town) => town.jobs.now;
 /** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
 export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
   const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
