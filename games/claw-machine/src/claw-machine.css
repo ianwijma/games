@@ -123,12 +123,58 @@
   transition: transform 0.12s ease-out;
 }
 .claw-drop {
+  flex-direction: column;
+  gap: 2px;
   min-height: 0;
   padding: 0;
   font-size: 1.5rem;
+  line-height: 1;
+}
+/* The seconds that you still have to aim. */
+.claw-drop small {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+.claw-drop.hurry {
+  color: #fffaf0;
+  background: linear-gradient(180deg, #ec6a5e, #a5332a);
 }
 .claw-drop[aria-disabled="true"] {
   opacity: 0.55;
+}
+/* Between the two: plays that are left, or toys in the box. */
+.claw-tally {
+  display: grid;
+  justify-items: center;
+  min-width: 64px;
+  margin: 0;
+  padding: 8px 6px;
+  border-radius: 14px;
+  color: var(--paper);
+  background: rgb(20 12 7 / 0.8);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.claw-tally b {
+  font-size: 1.75rem;
+  line-height: 1.05;
+}
+.claw-over {
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+}
+.claw-over h2,
+.claw-over p {
+  margin: 0;
+}
+/* Folded out in the lobby. */
+.claw-settings {
+  display: grid;
+  gap: 14px;
+  padding-top: 4px;
 }
 /* On the front board of the machine, above the stick and the button. */
 .claw-hint {
@@ -361,6 +407,13 @@
   }
   .claw-hint {
     bottom: 20px;
+  }
+  /* The machine is in the middle: this goes above the stick. */
+  .claw-tally {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: max(18px, env(safe-area-inset-left));
+    width: 116px;
   }
   .claw-won-place {
     top: 10px;
