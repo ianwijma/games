@@ -4,9 +4,9 @@
  * crosses the main roads most squarely wins. The big shapes of the city are then cut along it. The cutting of the
  * railway is laid in the same way: see `railway.ts`.
  */
-import { type Plan, radiusAt, type Warp } from "./islands";
-import { edgeOf, type RoadPlan } from "./mainroads";
+import type { RoadPlan } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
+import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
 import { type CutLine, cut, holds, type Poly, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Crossing, type Ramp, ROAD, WATER_STRIDE, type Water, type Widths } from "./types";
