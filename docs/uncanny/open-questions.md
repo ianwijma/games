@@ -5,16 +5,13 @@ Nobody builds on a proposal here before the owner confirms it. Confirmed answers
 
 ## Open
 
-They wait for the owner, who plays the grey test first: <https://artifact.wijma.cloud/page/pjbpr6nc>
+| #   | Question                                | Proposal                                                                                  |
+| --- | --------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 4   | Which engine carries the cans and dice? | Our own. Two dice asks it once, for dice and cans together                                |
+| 5   | How does it look?                       | Pictures come with the question                                                           |
+| 14  | Do things in balance come in too?       | Yes, as shelves in "Few balls". They were the shelves of "One ball", which was not chosen |
 
-| #   | Question                                | Proposal                                                                        |
-| --- | --------------------------------------- | ------------------------------------------------------------------------------- |
-| 1   | How do you play?                        | Few balls, with One ball as the shelf of today. The race as a third way         |
-| 2   | How do you aim?                         | A ring above your thumb. With a mouse: point and click                          |
-| 3   | What do you throw or shoot?             | A ball. The gun is for the light gun in Crime or Die                            |
-| 4   | Which engine carries the cans and dice? | Our own. Asked together with two dice                                           |
-| 5   | How does it look?                       | Not proposed yet: pictures come with the question                               |
-| 6   | Alone, or with friends?                 | Alone, and friends compare the shelf of today                                   |
+Questions 1, 2, 3 and 6 are answered: decisions 8 to 11.
 
 ## Built like this in the grey test
 
@@ -28,4 +25,4 @@ Easy to change. The owner judges it while playing.
 | 10  | Do you wait for the cans?   | No, throw the next ball while they roll                    | Waiting is a known complaint                                                                          |
 | 11  | The last can that wobbles   | Slow motion for less than a second, once for each throw    | It is the most exciting moment. Off when the phone asks for less movement                             |
 | 12  | Heavy cans                  | Dark, so you see them                                      | Real stalls hide them. Ours is fair                                                                   |
-| 13  | How do shelves come about?  | By hand, and judged by thousands of throws by the computer | A good shelf for one ball: most throws do little, one does nearly everything                          |
+| 13  | How do shelves come about?  | By hand, and judged by thousands of throws by the computer | A shelf has to be clear for somebody who thinks, and not for somebody who only throws                 |
