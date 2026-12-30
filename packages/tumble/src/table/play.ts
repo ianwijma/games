@@ -373,7 +373,8 @@ export function createDicePlay<V extends DiceView, Cloth>(
     return { shot: shots.whole, fast: 5 };
   }
 
-  function step(dt: number) {
+  /** `real`: also when this page is slow. Dice in the air take as long everywhere, or the money would be there before them. */
+  function step(dt: number, real: number) {
     if (shakes > 0 && clock >= shakes && latest?.phase === "throw") {
       show.take(null);
       shakes = 0;
@@ -384,7 +385,7 @@ export function createDicePlay<V extends DiceView, Cloth>(
       alone = null;
       done();
     }
-    const hits = show.step(dt);
+    const hits = show.step(landed ? dt : Math.min(real, 0.5));
     if (hits.length > 0) {
       desk.hits((room) =>
         heardOf(hits)
@@ -455,11 +456,12 @@ export function createDicePlay<V extends DiceView, Cloth>(
   let heard = clock;
   const draw = (now: number) => {
     frame = requestAnimationFrame(draw);
-    const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
+    const real = Math.max(0, now - last) / 1000;
+    const dt = Math.min(0.05, real);
     last = now;
     if (!latest) return;
     clock += dt;
-    step(dt);
+    step(dt, real);
     desk.hits((room) =>
       chips
         .heard(heard, clock)

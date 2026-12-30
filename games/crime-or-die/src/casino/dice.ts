@@ -33,6 +33,8 @@ export const [DICE_BETS, THROWS, CHOOSES] = [12, 12, 8] as const;
 const [LONG, BRIEF, SLOW] = [2.6, 1, 2.5] as const;
 /** What a page may say that a throw takes, in seconds. */
 const TAKES = [0.3, 5] as const;
+/** So much later the money comes. Never before the dice lie still: a page of a friend begins with them a moment later. */
+const AFTER = 0.25;
 /** At the most so many of the biggest bets: more is not in the safe. */
 export const PAYS_MOST = 10;
 /** So many results stay on the sign. */
@@ -303,7 +305,7 @@ export class DiceGame implements Game {
     const sum = eyes[0] + eyes[1];
     for (const p of this.players.values()) p.brings = this.bringsTo(p, sum);
     this.phase = "roll";
-    this.clock(seconds);
+    this.clock(seconds + AFTER);
   }
   private bringsTo(p: Player, sum: number): Brings {
     const { point, first } = this;

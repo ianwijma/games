@@ -110,6 +110,19 @@ describe("a throw", () => {
     expect(two.view().thrown).toBe(1);
   });
 
+  test("brings its money a moment after the dice lie still, never before", () => {
+    const t = sits("jump", 1, 20);
+    t.ask(0, FIELD, 50);
+    t.ask(0, GO);
+    t.step(0.1);
+    t.throws();
+    // Thrown with 0.8 seconds. A page of a friend hears of it a bit later than this.
+    t.step(1);
+    expect(t.view()).toMatchObject({ phase: "roll", pot: 50, gain: 0 });
+    t.step(0.1);
+    expect(t.view().phase).toBe("told");
+  });
+
   test("draws every pair as often", () => {
     const t = sits("number", 1);
     const many = new Map<string, number>();
