@@ -3,9 +3,10 @@
  * banana at. The rules and the prices are in `casino/crooks.ts`, and the race itself in `@games/race`.
  */
 import { aboutCrook, COLOURS, crook, everybody, percent } from "@games/race";
-import { soundStore } from "@games/react";
+import { cornersOf, type Look, Pointer, soundStore } from "@games/react";
 import {
   type CSSProperties,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -30,6 +31,7 @@ import { detailOf } from "../../draw/detail";
 import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "../casinoparts";
 import { useComfort } from "../comfort";
 import { loudNow } from "../loud";
+import { type Hint, hintFor, knownNow, learned } from "./help";
 import { createShow, type Hud, type Show } from "./show";
 import "./crooks.css";
 
@@ -74,6 +76,22 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
     return () => clearTimeout(timer);
   }, [asked]);
 
+  // --- A few words for who never saw this machine ---
+  const root = useRef<HTMLDivElement>(null);
+  const [known, setKnown] = useState(knownNow);
+  /** They did something in this race: then they know how. */
+  const [did, setDid] = useState(false);
+  const rides = races && ticket?.who !== null;
+  const hint = known[way]
+    ? null
+    : hintFor({ way, stage, bets, put, tick: hud?.tick ?? 0, rides, did });
+  useEffect(() => {
+    if (stage === "bet") setDid(false);
+    if (stage !== "home" || put === 0) return;
+    learned(way);
+    setKnown(knownNow());
+  }, [stage, put, way]);
+
   const puts = (lane: number) => {
     const most = mostOn(chances[lane] ?? 0, view);
     const full = () => setReason({ text: `${dollars(most)} is the most on ${crook(lane)} now` });
@@ -99,6 +117,7 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
         return setReason({ text: `${crook(lane)} would pay more than there is in the safe` });
       }
       setAsked(lane);
+      setDid(true);
       bet(taps(hud.tick, lane), 0);
       return;
     }
@@ -107,6 +126,7 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
     if (price === null) return setReason({ text: "Not now" });
     if (price > cash) return setReason({ text: "Not enough cash" });
     setAsked(lane);
+    setDid(true);
     bet(taps(hud.tick, lane), price);
   };
   const worth = races && ticket ? Math.round(worthOf(ticket, chances)) : 0;
@@ -117,6 +137,7 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
     if (takes && hud) {
       setReason(null);
       setAsked(TAKE);
+      setDid(true);
       bet(taps(hud.tick, TAKE), 0);
     }
     if (next) bet(says(GO), 0);
@@ -137,7 +158,7 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
   const net = view.won - view.put;
   const won = (stage === "home" && view.put > 0 && net > 0) || undefined;
   return (
-    <div className="cod-crooks" data-way={way} data-stage={stage}>
+    <div className="cod-crooks" ref={root} data-way={way} data-stage={stage}>
       <p className="cod-cabinet-top">
         <strong>Tin Crooks</strong>
         <span>{way === "jump" ? "Jump over" : "Dirty tricks"}</span>
@@ -224,7 +245,56 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
           {keys && (goes || takes || next) && <kbd>Space</kbd>}
         </button>
       </div>
+      <Help {...{ hint, hud, who, root }} />
     </div>
+  );
+}
+/** The words of the first race, with an arrow to what they are about. */
+function Help({
+  hint,
+  hud,
+  who,
+  root,
+}: {
+  hint: Hint | null;
+  hud: Hud | null;
+  who: number | null;
+  root: { current: HTMLDivElement | null };
+}) {
+  const id = hint?.id ?? null;
+  const latest = useRef({ hint, hud, who });
+  latest.current = { hint, hud, who };
+  /** Whose tile it is about. It stays that one, also when somebody else is in front a moment later. */
+  const lane = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: chosen once for every hint
+  useEffect(() => {
+    const { hint: now, hud: seen, who: own } = latest.current;
+    if (!now || !seen) return;
+    const best = seen.chances.indexOf(Math.max(...seen.chances));
+    const other = seen.order.find((n) => n !== own && !seen.poses[n]?.caught);
+    lane.current = now.aim === "leader" ? (other ?? 0) : Math.max(0, best);
+  }, [id]);
+  const look = useCallback<Look>((el, box) => {
+    const { hint: now, who: own } = latest.current;
+    const tiles = [...el.querySelectorAll(".cod-crook")].map((it) => cornersOf(box(it), 2, 6));
+    const button = el.querySelector(".cod-casino-go");
+    const aim = now?.aim === "go" ? button && cornersOf(box(button), 2, 8) : tiles[lane.current];
+    if (!now || !aim) return null;
+    const yours = own === null ? undefined : tiles[own];
+    return {
+      room: { left: 0, top: 0, right: el.clientWidth, bottom: el.clientHeight },
+      aims: [aim],
+      lit: now.id === "go" ? [] : now.id === "trick" ? (yours ? [yours] : []) : tiles,
+      rest: [],
+    };
+  }, []);
+  return (
+    <Pointer {...{ id, look, root }}>
+      <div aria-live="polite">
+        <b>{hint?.title}</b>
+        <p>{hint?.text}</p>
+      </div>
+    </Pointer>
   );
 }
 /** What the big button says while there is nothing to press. */

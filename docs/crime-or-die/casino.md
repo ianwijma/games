@@ -206,6 +206,9 @@ cop comes after them, and you bet on who gets there first. Every kind of house h
 - **A ticket pays at most ten times the biggest bet:** that is all there is in the safe. On somebody with a small chance only a small bet
   fits.
 - **Whoever gets up halfway** takes what their ticket is worth at that moment.
+- **The first race of each kind explains itself:** a few words with an arrow say who to tap, what the button does, and what you can do
+  while they run. After that race they never come back (`designer/crooks/help.ts`).
+- **A tap that comes late still counts,** for a price of at most three steps ago. It is never refused without a word.
 - **Where it stands:** a cabinet for two against the wall of every house, and the long table for six in the bigger ones.
 - **In the code:** the rules and the prices are in `casino/crooks.ts`, the screen in `designer/crooks/`, and the race itself in
   `packages/race`. A page only gets the luck of what it shows next, and what somebody did, and makes the same race of it.

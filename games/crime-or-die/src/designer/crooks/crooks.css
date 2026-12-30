@@ -1,7 +1,36 @@
 /* "Tin Crooks" in a casino: the race in a window, and six tiles below it. What is around it is the panel: see `casino.css`. */
 .cod-crooks {
+  position: relative;
   display: grid;
   gap: 8px;
+}
+/* The words of the first race, as a paper of this casino. While they run nothing gets darker: there is too much to see. */
+.cod-crooks > .point-spot {
+  z-index: 2;
+}
+.cod-crooks[data-stage="race"] .point-dark {
+  fill: transparent;
+}
+.cod-crooks > .point-bubble {
+  z-index: 3;
+  max-width: min(300px, calc(100% - 12px));
+}
+.cod-crooks > .point-bubble .paper {
+  padding: 8px 12px 10px;
+  border: 3px solid #17101f;
+  border-radius: 8px;
+  color: #17101f;
+  background: #fbf4e4;
+}
+.cod-play .cod-casino .cod-crooks > .point-bubble :is(b, p) {
+  color: #17101f;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.cod-play .cod-casino .cod-crooks > .point-bubble p {
+  margin: 2px 0 0;
+  font-weight: 500;
 }
 .cod-crooks-view {
   /* While they run there are no chips and no clock below it, and it takes their place: so the panel stays as high as it is. */
@@ -245,6 +274,16 @@
   }
   .cod-crook b {
     font-size: 16px;
+  }
+  /* While they run there is only room for the first line of it. */
+  .cod-play .cod-casino .cod-crooks[data-stage="race"] > .point-bubble p {
+    display: none;
+  }
+  .cod-play .cod-casino .cod-crooks > .point-bubble :is(b, p) {
+    font-size: 15px;
+  }
+  .cod-crooks > .point-bubble .paper {
+    padding: 5px 10px 6px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
