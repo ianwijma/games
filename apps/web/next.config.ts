@@ -38,6 +38,7 @@ const config: NextConfig = {
     "@games/fast-poker",
     "@games/mine-or-die",
     "@games/realtime",
+    "@games/roulette",
     "@games/tic-tac-toe",
     "@games/ohno",
     "@games/feedback",
@@ -46,6 +47,7 @@ const config: NextConfig = {
     "@games/protocol",
     "@games/relay-core",
     "@games/stage",
+    "@games/wheels",
   ],
 };
 
