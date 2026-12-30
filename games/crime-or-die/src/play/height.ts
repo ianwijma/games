@@ -4,10 +4,11 @@
  * screen.
  */
 import { STEP } from "../drive/car";
+import type { Surface } from "../drive/surface";
+import type { Garages } from "../shops/garages";
 import type { Decks } from "../traffic/decks";
-import type { Hollows, Surface } from "../traffic/hollows";
+import type { Hollows } from "../traffic/hollows";
 import type { Overpasses } from "../traffic/overpasses";
-import type { Garages } from "./garages";
 
 /** Metres higher or lower than this, two things do not touch. */
 export const APART = 1.5;

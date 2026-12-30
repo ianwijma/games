@@ -3,7 +3,7 @@
  * known by its top: ice with a puck, a claw over toys, a wheel that turns. They only play for themselves:
  * the games come later. Sizes are in `THING_SIZE`, the ideas in research 39.
  */
-import type { Rgb } from "../shops/kinds";
+import type { Rgb } from "../shops/kind";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 /**

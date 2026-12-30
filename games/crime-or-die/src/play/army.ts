@@ -4,8 +4,8 @@
  * Every number is a first guess, to be tuned by playing. See docs/crime-or-die/army.md. No screen.
  */
 import { turnTo } from "../drive/car";
+import { GUN } from "../shops/lawconsts";
 import type { ArmId } from "./arms";
-import { GUN } from "./law";
 import type { Loose } from "./town";
 
 /** How somebody of the police, the FBI or the army shoots. Metres and seconds as in `GUN`. */

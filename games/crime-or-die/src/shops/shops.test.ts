@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { canWrite, onSheet } from "../draw/signs";
 import { defaults, Finder, makeCity, ZONES } from "../map/index";
-import { cityOf } from "../testcities";
 import { BACK } from "./back";
 import { BANK_SIGNS } from "./bank";
 import { onBelt } from "./belt";
 import { HOTEL_SIGNS } from "./hotel";
 import { Inside } from "./inside";
-import { SHOP_KINDS, type ShopKind, THING_SIZE } from "./kinds";
+import { type ShopKind, THING_SIZE } from "./kind";
+import { SHOP_KINDS } from "./kinds";
 import { doorOf, isFree, layoutOf, passes, type Room } from "./layout";
 import { titleFor } from "./names";
 import { around } from "./sides";
@@ -246,7 +246,7 @@ describe("the shops", () => {
   });
 
   it("open in a good part of the buildings of a city, inside the walls of that building", () => {
-    const city = cityOf(defaults());
+    const city = makeCity(defaults());
     const finder = new Finder(city);
     const kinds = new Map<string, number>();
     let open = 0;

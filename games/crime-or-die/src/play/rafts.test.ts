@@ -1,13 +1,12 @@
 /** What is left of a pier once it is loose from the land: it floats away whole, with who stands on it, and without the boats (feedback 305 and 306). */
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { type Box, HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { isBoat } from "../drive/vehicles";
-import { type City, defaults, type Poly } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, type Poly } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { type Plank, Planks } from "../traffic/planks";
+import { Rides } from "../traffic/rides";
 import { boxOfKerb } from "./nearby";
 import { hangsOn, Rafts } from "./rafts";
 import { testSpot } from "./testspot";
@@ -100,7 +99,7 @@ describe("a pier of the city", () => {
   let city: City;
   let rides: Rides;
   beforeAll(() => {
-    city = cityOf(defaults());
+    city = makeCity(defaults());
     rides = Rides.of(city);
   });
   /** The piece of a pier that takes boats along when it breaks: at least so many. */

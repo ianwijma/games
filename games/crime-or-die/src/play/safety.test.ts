@@ -1,10 +1,9 @@
 /** A seatbelt keeps you in the car, and a helmet makes a fall hurt less (feedback 245 and 246). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
 import { FULL } from "./health";
@@ -14,7 +13,7 @@ import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 let world: World;
 let flow: Flow;

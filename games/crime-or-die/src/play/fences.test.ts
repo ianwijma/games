@@ -1,18 +1,17 @@
 /** Fences: what stops you, what you drive through, and what you climb. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { around } from "../shops/sides";
-import { cityOf } from "../testcities";
 import { FENCES, type Fence, fencesOf } from "../traffic/fences";
 import { Flow } from "../traffic/flow";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const { all } = fencesOf(city);
 const town = around(city);
 const built = (x: number, y: number) => town.built(x, y);

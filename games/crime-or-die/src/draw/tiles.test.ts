@@ -1,13 +1,12 @@
 /** What is off the screen is not drawn, and nothing that can be seen is ever left out. */
 import { describe, expect, test } from "vitest";
-import { defaults, stepsOf } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, makeCity, stepsOf } from "../map/index";
 import { type Bounds, Packer, runsOf } from "./gl";
 import { coastMesh, hillMesh } from "./ground";
 import { bigSolids } from "./meshes";
 import { SOLID_BYTES, Solids, solidTiles } from "./solids";
 
-const city = cityOf(defaults());
+const city = makeCity(defaults());
 const inside = (b: Bounds, x: number, y: number) =>
   x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 

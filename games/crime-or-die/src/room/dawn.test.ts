@@ -1,16 +1,15 @@
 /** Another day: the city is whole again for everybody, and nothing of yesterday comes along. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const settings = { ...defaults(), ...PLAIN, "time-of-day": 14, "day-length": 0, weather: "clear" };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const HERE = testSpot(city);
 const far = (o: { x: number; y: number }, p: { x: number; y: number }) =>
   Math.hypot(o.x - p.x, o.y - p.y);

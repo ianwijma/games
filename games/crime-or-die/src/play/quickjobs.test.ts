@@ -1,18 +1,17 @@
 /** The jobs "Reality Check" and "Compact Cars" on the town alone, and which cards are on the phone every day. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { parkedIn } from "../drive/parked";
+import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { cardsOf, goalOf, JOB_IDS, JOBS, type JobId, type JobSight, listOf } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 

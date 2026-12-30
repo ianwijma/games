@@ -1,12 +1,11 @@
 /** Breaking into the rooms of a hotel (L9), in a real room: the lock, what is in there, and who hears it. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder } from "../map/index";
+import { type City, defaults, Finder, makeCity } from "../map/index";
 import { lootOf, lootText, PICKS, SEARCHES, searchSpot } from "../play/burglary";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { type Lock, lootKey } from "../shops/hotel";
 import type { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -14,7 +13,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 /** A motel: its rooms are on the street floor, so nobody needs a lift. */
 const locksOf = (u: Unit) => roomOf(u).halls?.locks ?? [];
 const MOTEL = [...new Finder(city).everyHouse()]

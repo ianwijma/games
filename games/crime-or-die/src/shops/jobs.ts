@@ -4,7 +4,7 @@
  * 49-inside-a-full-police-station.md.
  */
 import { CREW, FOLK, type Head, type Item, type Kind, type Look, lookOf } from "../traffic/folk";
-import type { Rgb } from "./kinds";
+import type { Rgb } from "./kind";
 
 const [NAVY, DARK, BLACK]: Rgb[] = [
   [34, 42, 78],

@@ -1,19 +1,18 @@
 /** Taking the ferry (row 495): it leaves its timetable with everybody on it, and goes back there when nobody is close. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, ferryOf, type Landing, withQuays } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, ferryOf, type Landing, makeCity, withQuays } from "../map/index";
 import { CRAFT, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { onLanding } from "../traffic/ferrylanes";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
-const city: City = withQuays(cityOf({ ...defaults(), seed: "b" }));
+const city: City = withQuays(makeCity({ ...defaults(), seed: "b" }));
 const rides = Rides.of(city);
 const first = ferryOf(city)?.landings[0] as Landing;
 

@@ -55,22 +55,9 @@
     "wrongWay": {
       "designer/worker.ts": { "room/levels.ts": ["keepCity"] },
       "room/cities.ts": { "designer/surprise.ts": ["newSeed"] },
-      "room/city.ts": {
-        "draw/meshes.ts": ["diceOf"],
-        "draw/props.ts": ["parkedIn"],
-        "draw/rides.ts": ["Rides"]
-      },
       "room/config.ts": { "designer/shelf.ts": ["mapPart", "sameMap"] },
-      "shops/chains.ts": { "play/law.ts": ["RESPRAY"] },
-      "shops/entrances.ts": { "play/garages.ts": ["garagesOf"] },
-      "shops/inside.ts": {
-        "play/company.ts": ["shopId"],
-        "play/law.ts": ["GUN"],
-        "play/squares.ts": ["squaresOf"],
-        "traffic/folk.ts": ["FOLK", "lookOf"]
-      },
+      "shops/inside.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] },
       "shops/jobs.ts": { "traffic/folk.ts": ["CREW", "FOLK", "lookOf"] },
-      "shops/kinds.ts": { "play/law.ts": ["RESPRAY"] },
       "shops/nerves.ts": {
         "traffic/temper.ts": ["BRAWLS", "dares", "reactionTo", "temperOf", "toolOf"]
       },
@@ -91,22 +78,16 @@
     "circles": {
       "play/beats.ts": ["play/patrol.ts"],
       "play/blocks.ts": ["play/patrol.ts", "play/town.ts"],
-      "play/cargo.ts": ["play/jobs.ts", "play/town.ts"],
-      "play/cashvan.ts": ["play/cargo.ts", "play/guards.ts", "play/jobs.ts", "play/town.ts"],
+      "play/cargo.ts": ["play/town.ts"],
+      "play/cashvan.ts": ["play/cargo.ts", "play/guards.ts", "play/town.ts"],
       "play/chopper.ts": ["play/gunship.ts", "play/town.ts"],
-      "play/compact.ts": [
-        "play/cargo.ts",
-        "play/guards.ts",
-        "play/jobs.ts",
-        "play/stage.ts",
-        "play/town.ts"
-      ],
+      "play/compact.ts": ["play/cargo.ts", "play/guards.ts", "play/stage.ts", "play/town.ts"],
       "play/concourse.ts": ["play/shots.ts"],
       "play/crew.ts": ["play/guards.ts", "play/stage.ts", "play/town.ts"],
       "play/cutters.ts": ["play/patrol.ts", "play/shots.ts", "play/town.ts"],
       "play/depths.ts": ["play/patrol.ts", "play/spills.ts"],
       "play/dolls.ts": ["play/solid.ts", "play/town.ts"],
-      "play/filming.ts": ["play/cargo.ts", "play/jobs.ts", "play/stage.ts", "play/town.ts"],
+      "play/filming.ts": ["play/cargo.ts", "play/stage.ts", "play/town.ts"],
       "play/floor.ts": ["play/shots.ts"],
       "play/guards.ts": ["play/town.ts"],
       "play/gunship.ts": ["play/town.ts"],
@@ -114,7 +95,6 @@
         "play/cargo.ts",
         "play/crew.ts",
         "play/guards.ts",
-        "play/jobs.ts",
         "play/stage.ts",
         "play/town.ts"
       ],
@@ -141,24 +121,12 @@
       "play/rivals.ts": ["play/cargo.ts", "play/guards.ts"],
       "play/shells.ts": ["play/chopper.ts", "play/shots.ts"],
       "play/shots.ts": ["play/town.ts"],
-      "play/snowday.ts": [
-        "play/cargo.ts",
-        "play/guards.ts",
-        "play/jobs.ts",
-        "play/rivals.ts",
-        "play/stage.ts"
-      ],
+      "play/snowday.ts": ["play/cargo.ts", "play/guards.ts", "play/rivals.ts", "play/stage.ts"],
       "play/solid.ts": ["play/concourse.ts", "play/shots.ts", "play/town.ts"],
       "play/spills.ts": ["play/town.ts"],
       "play/spread.ts": ["play/shells.ts"],
       "play/stage.ts": ["play/cargo.ts"],
-      "play/swing.ts": [
-        "play/cargo.ts",
-        "play/guards.ts",
-        "play/jobs.ts",
-        "play/stage.ts",
-        "play/town.ts"
-      ],
+      "play/swing.ts": ["play/cargo.ts", "play/guards.ts", "play/stage.ts", "play/town.ts"],
       "play/town.ts": [
         "play/crew.ts",
         "play/depths.ts",
@@ -174,15 +142,8 @@
         "play/spills.ts",
         "play/spread.ts"
       ],
-      "play/turret.ts": ["play/patrol.ts", "play/shots.ts"],
-      "shops/dining.ts": ["shops/kinds.ts"],
-      "shops/kinds.ts": ["shops/dining.ts"],
-      "shops/layout.ts": ["shops/samples.ts"],
-      "shops/samples.ts": ["shops/layout.ts"],
-      "traffic/flow.ts": ["traffic/freight.ts", "traffic/people.ts"],
-      "traffic/freight.ts": ["traffic/flow.ts"],
-      "traffic/people.ts": ["traffic/flow.ts"]
+      "play/turret.ts": ["play/shots.ts"]
     },
-    "changesOnLoad": { "play/chops.ts": { "shops/den.ts": ["asksSide"] } }
+    "changesOnLoad": {}
   }
 }

@@ -2,7 +2,7 @@
  * What a player wears on top and on their legs, in the colour that they pick at the till (feedback 270). Pure: which colours
  * there are, and what each thing in a shop is worn as.
  */
-import type { Effect, Rgb } from "./kinds";
+import type { Effect, Rgb } from "./kind";
 
 /** Where it goes. */
 export type Worn = "top" | "legs";

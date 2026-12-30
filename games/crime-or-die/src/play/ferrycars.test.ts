@@ -1,21 +1,20 @@
 /** Cars of the game that take the ferry (row 496): they wait, drive on, sail along and drive off, and leave room for who plays. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, ferryOf, type Landing, withQuays } from "../map/index";
-import { cityOf as sharedCity } from "../testcities";
+import { type City, defaults, ferryOf, type Landing, makeCity, withQuays } from "../map/index";
 import { CRAFT, type FerryLine, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { atLanding, onLanding } from "../traffic/ferrylanes";
 import { type Body, Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
 const cities = new Map<string, City>();
 const cityOf = (seed: string): City => {
-  const own = cities.get(seed) ?? withQuays(sharedCity({ ...defaults(), seed }));
+  const own = cities.get(seed) ?? withQuays(makeCity({ ...defaults(), seed }));
   cities.set(seed, own);
   return own;
 };

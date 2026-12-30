@@ -1,8 +1,7 @@
 /** Nitro and tyres for a car of the team (rows 71, 104 and 135). */
 import { describe, expect, test, vi } from "vitest";
 import { driveOf, speedOf, turnTo } from "../drive/car";
-import { defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, makeCity } from "../map/index";
 import type { Strip } from "./blocks";
 import { badgeOf } from "./garage";
 import { policeTown } from "./testpolice";
@@ -87,7 +86,7 @@ describe("a tank", () => {
 });
 
 describe("at the wheel", () => {
-  const city = cityOf({ ...defaults(), ...PLAIN_CITY });
+  const city = makeCity({ ...defaults(), ...PLAIN_CITY });
   const HERE = testSpot(city);
   /** They sit in a car of the team with this in it, on a straight road. */
   const start = (tune: Tune, day = true) => {

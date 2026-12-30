@@ -11,7 +11,6 @@ import {
   polyAt,
   withQuays,
 } from "../map/index";
-import { cityOf } from "../testcities";
 import { Decks } from "./decks";
 import { BOATS, Rounds as Real, type Rounder } from "./rounds";
 
@@ -100,7 +99,7 @@ describe("tractors and boats", () => {
     "in %s nobody sails through a pier, a wall, a quay, a moored boat or each other (feedback 327 and 328)",
     (name) => {
       const { settings } = PRESETS.find((p) => p.name === name) ?? { settings: {} };
-      const own = withQuays(cityOf({ ...defaults(), ...settings }));
+      const own = withQuays(makeCity({ ...defaults(), ...settings }));
       const rounds = new Real(own, new Finder(own), new Decks(own));
       // What stands in the water, by squares of 60 metres.
       const cells = new Map<string, Poly[]>();

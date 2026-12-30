@@ -15,13 +15,12 @@ import {
 } from "../casino/crooks";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
-import { type City, defaults, Finder } from "../map/index";
+import { type City, defaults, Finder, makeCity } from "../map/index";
 import { wayIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/layout";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -29,7 +28,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1, railway: false },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const houses = [...new Finder(city).everyHouse()].flatMap((h) => unitsOf(city, h));
 const races = (u: Unit) => placesOf(roomOf(u)).findIndex((p) => p.game === "race");
 /** A casino of this kind with a race machine. */

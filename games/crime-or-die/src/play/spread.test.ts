@@ -1,28 +1,27 @@
 /** Fire that creeps over the floor through a whole building, until nothing is left or the fire brigade comes (feedback 203, 221 to 224). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, hashText } from "../map/index";
+import { type City, defaults, hashText, makeCity } from "../map/index";
+import { shopId } from "../shops/company";
 import { levelsOf, towerOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
 import { ashKey, frontKey, type Piece } from "../shops/pieces";
 import { around } from "../shops/sides";
+import { type Square, squaresOf } from "../shops/squares";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
-import { shopId } from "./company";
+import { Rides } from "../traffic/rides";
 import { HOSPITAL } from "./health";
-import { type Square, squaresOf } from "./squares";
 import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";
 import type { Town } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const rides = Rides.of(city);
 const [SHOP] = freeShops(city, 1) as [Unit];
 

@@ -1,14 +1,14 @@
 /** Several players in one city: what one of them does is true for the others. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
+import { DrawnRides } from "../draw/rides";
 import { collide, hang, speedOf } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, hashText } from "../map/index";
+import { type City, defaults, hashText, makeCity } from "../map/index";
 import { FULL } from "../play/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
-import { cityOf } from "../testcities";
 import { Body } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import type { SavedCar } from "./saved";
 import { type Page, TestRoom } from "./testroom";
 import { packSeats, parseControls, readNear } from "./wire";
@@ -16,7 +16,7 @@ import { packSeats, parseControls, readNear } from "./wire";
 vi.setConfig({ testTimeout: 60_000 });
 
 const settings = { ...defaults(), ...PLAIN, "time-of-day": 14, "day-length": 0, weather: "clear" };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const HERE = testSpot(city);
 
 /** Everybody on the road where the other tests begin, a few metres apart. `quiet`: no cars but the buses. */
@@ -432,7 +432,8 @@ describe("a room", () => {
     expect(told.filter((b) => b.line).length).toBe(1);
 
     room.run(0.5);
-    const rides = Rides.of(city);
+    const rides = new DrawnRides();
+    for (const { transit } of city.islands) rides.add(transit, city.terrain, city.bridges);
     rides.live = a.flow;
     const { x: hx, y: hy } = a.me.hero;
     const view = { x0: hx - 60, y0: hy - 40, x1: hx + 60, y1: hy + 40 };

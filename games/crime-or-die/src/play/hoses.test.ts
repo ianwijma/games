@@ -1,22 +1,21 @@
 /** Firefighters who go into a building with a hose, and put out every flame in there (feedback 267). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, hashText } from "../map/index";
+import { parkedIn } from "../drive/parked";
+import { type City, defaults, hashText, makeCity } from "../map/index";
+import { shopId } from "../shops/company";
 import { floorAt } from "../shops/floors";
+import { squaresOf } from "../shops/squares";
 import { onMapOf, type Unit } from "../shops/units";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
-import { shopId } from "./company";
-import { squaresOf } from "./squares";
+import { Rides } from "../traffic/rides";
 import { PLAIN } from "./testspot";
 import type { Guest } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const rides = Rides.of(city);
 
 let world: World;

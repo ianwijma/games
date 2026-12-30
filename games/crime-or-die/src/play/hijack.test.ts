@@ -1,11 +1,10 @@
 /** The job "Ship Happens" on the town alone: the guards on deck, the door, the wheel, rivals, bumps and the quay. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, type Steering, speedOf } from "../drive/car";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { parkedIn } from "../drive/parked";
+import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import type { JobSight } from "./jobs";
 import { JUMPS } from "./shipwreck";
 import { testSpot } from "./testspot";
@@ -14,7 +13,7 @@ import { HELM, leftOf, SHIP, stacksOf, type Vessel } from "./vessel";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 
@@ -296,7 +295,7 @@ describe("the end", () => {
 
   test("it ends at a real quay with a crane, and there is time enough to get there, in other cities too", () => {
     for (const seed of ["other-37", "other-111"]) {
-      const other = cityOf({ ...defaults(), seed });
+      const other = makeCity({ ...defaults(), seed });
       const t = starts(2, other, testSpot(other), Rides.of(other));
       expect(t.town.ships.all.length, seed).toBe(1);
       const { quay } = (t.jobs as unknown as { run: { quay: { x: number; y: number } } }).run;

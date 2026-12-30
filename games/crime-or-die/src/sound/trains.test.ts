@@ -1,17 +1,16 @@
 /** What somebody hears of the trains round them: beside the cutting, on the tracks, and in a station. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
-import { type City, defaults, pointAt, type TransitLine } from "../map/index";
+import { parkedIn } from "../drive/parked";
+import { type City, defaults, makeCity, pointAt, type TransitLine } from "../map/index";
 import { World } from "../play/world";
 import { weatherAt } from "../sky/weather";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { Hums } from "./hums";
 import type { Keeps, Speaker } from "./mixer";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 const line = city.islands[0]?.transit.lines.find((l) => l.system === "train") as TransitLine;
 /** Far from every station, down in the cutting: how many metres along the line. */

@@ -1,22 +1,21 @@
 /** People in and out of cars, the ambulance, and how busy it is. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { CREW } from "../traffic/folk";
 import { outside } from "../traffic/people";
 import { planesAt } from "../traffic/planes";
+import { Rides } from "../traffic/rides";
 import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const hub = city.islands[0] as City["islands"][0];
 const HERE = testSpot(city);
 

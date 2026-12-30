@@ -1,17 +1,16 @@
 /** Storm drains, bridges over them, quarries and ramps: everything that is not at street level. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, PATH, polyAt } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, PATH, polyAt } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { TRUCK_RAMP } from "./height";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = cityOf({ ...defaults(), "more-centres": "none", railway: false });
+const city: City = makeCity({ ...defaults(), "more-centres": "none", railway: false });
 
 function start(x: number, y: number) {
   const flow = new Flow(city);

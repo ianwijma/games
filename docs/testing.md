@@ -77,11 +77,7 @@ to run it yourself.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.
-- **Take a city from `cityOf` in `src/testcities.ts`**, never from `makeCity`: test files share it. Never write in it. A
-  test that writes in a city, builds one twice to compare, or looks at work that is done bit by bit makes its own.
-- **A shared city is warm: it is not what a fresh session starts with.** Its yards are worked out already, dump trucks and
-  all, and other files may have begun with its boats, tractors and stations. A test about the first time that somebody
-  comes near something makes its own city.
+- **One city for a file**, made at the top. Making one takes about a second and a half.
 
 ### When something in a town follows from the city alone
 
@@ -91,9 +87,18 @@ is taken, hit or broken belongs to one town.
 ### When the parts are no longer even
 
 ```sh
-node scripts/test-times.mjs          # the newest green run of develop
-node scripts/test-times.mjs <run id>
+node scripts/test-times.mjs                # the newest green runs, of develop and of pull requests
+node scripts/test-times.mjs <run id> ...   # these runs
 ```
 
-It prints the times. Put them in `games/crime-or-die/test-times.json`. Old times only make the parts uneven: every file
-still runs, a new one too.
+It writes `games/crime-or-die/test-times.json`: of every test file the middle of its times in those runs. Commit that. Old
+times only make the parts uneven: every file still runs, a new one too.
+
+Every run looks at the list. Machine 1 warns for all three, under **Annotations** in the summary of the run and in the
+**Checks** tab of the pull request, not in its conversation, when:
+
+- a test file is not in the list, so it counts as 3 seconds, or the list has a file that is gone;
+- a file takes over 60 seconds;
+- the parts are over a minute apart by the list.
+
+It never stops a pull request. Do it again after many files moved or were cut, not for every new test.

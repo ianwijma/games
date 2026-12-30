@@ -10,6 +10,7 @@ import { CashVan } from "./cashvan";
 import { CompactCars } from "./compact";
 import { Filming } from "./filming";
 import { Hijack } from "./hijack";
+import { TICK } from "./jobconsts";
 import { SnowDay } from "./snowday";
 import { SwingShift } from "./swing";
 import type { Guest, Loose, Town } from "./town";
@@ -200,8 +201,6 @@ export function cardsOf(world: string, day: number | null, police: boolean): Job
   // Always in the same order, so nobody looks for one.
   return all.filter((id) => list.includes(id));
 }
-/** From so many in the crew a show has two stars. */
-export const TWO_STARS = 4;
 /** This part of everything counts as enough. */
 const ENOUGH = 4 / 7;
 /** Who roams free finds the same job again after so many seconds. */
@@ -317,12 +316,6 @@ export interface JobSight {
   /** What they heard when they knocked on one a moment ago: 0 is the right one, and from 1 on it is something else. */
   said: number | null;
 }
-/** What most jobs have nothing to say about. */
-export const NO_SIGHT = {
-  ...{ lies: [], piles: [], looks: "canvas", part: 0, work: null, can: "none", into: null },
-  ...{ carries: false, loaded: 0, step: null, cone: null, ship: null, raids: [] },
-  ...{ clues: [], said: null },
-} as const satisfies Omit<JobSight, "marks">;
 
 /** One job as it goes on. */
 export interface Running {
@@ -349,8 +342,6 @@ export interface Running {
   /** Everybody goes home. */
   end(): void;
 }
-/** Seconds between two looks at a job, as the police do. */
-export const TICK = 0.1;
 /** How each of them begins. */
 const STARTS: Readonly<
   Record<JobId, (town: Town, jobs: Jobs, total: number, enough: number) => Running>

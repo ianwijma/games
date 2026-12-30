@@ -8,7 +8,7 @@
  */
 import { inBox, STEP, speedOf } from "../drive/car";
 import { hash, unit } from "../map/index";
-import { type Company, isHall } from "./company";
+import { type Company, isHall } from "../shops/company";
 import { BOX, CAR, Doll, FLINCHES, MOST_BOXES, PART, PARTS, RISE, WALL } from "./ragdoll";
 import { solidsNear, solidsOf } from "./solid";
 import { carOf, type Guest, type Town } from "./town";

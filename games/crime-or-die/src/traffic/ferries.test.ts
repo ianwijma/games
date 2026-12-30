@@ -1,8 +1,7 @@
 /** The timetable of the ferry (rows 493 to 495): where it is at any moment, that it sails smoothly, and that two never touch. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, ferryOf, holds, withQuays } from "../map/index";
+import { type City, defaults, ferryOf, holds, makeCity, withQuays } from "../map/index";
 import { SAILS } from "../map/landings";
-import { cityOf } from "../testcities";
 import { CRAFT, Ferries, LIES, onDeckFrom, onMapFrom, type Sailing, WAITS } from "./ferries";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
@@ -27,7 +26,7 @@ const shoresOf = (city: City) =>
   });
 
 // A normal crossing, a very short one, one with many bends, and a long one.
-const cities = ["a", "b", "p", "z"].map((seed) => withQuays(cityOf({ ...defaults(), seed })));
+const cities = ["a", "b", "p", "z"].map((seed) => withQuays(makeCity({ ...defaults(), seed })));
 const all = cities.flatMap((city, k) => {
   const { lines } = new Ferries(city);
   return lines.map((line, n) => ({ name: `${"abpz"[k]}, line ${n}`, line, city }));
@@ -136,7 +135,7 @@ test("a spot on its deck stays the same spot, there and back", () => {
 });
 
 test("a city without a ferry has nothing that sails", () => {
-  const none = new Ferries(cityOf(defaults()));
+  const none = new Ferries(makeCity(defaults()));
   expect(none.all(100)).toEqual([]);
   expect(none.sails).toEqual([]);
 });

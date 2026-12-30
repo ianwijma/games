@@ -1,17 +1,16 @@
 /** Driving into a shop, and breaking what stands in it: see docs/crime-or-die/driving-in.md. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { forget } from "../shops/comings";
 import { levelsOf, roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { frontKey, piecesOf, shutIn, stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { numberOfArm } from "./arms";
 import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";
@@ -19,7 +18,7 @@ import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const rides = Rides.of(city);
 
 /** A town with nobody in the street, and somebody who plays at this spot. */

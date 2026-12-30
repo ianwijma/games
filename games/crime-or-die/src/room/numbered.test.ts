@@ -6,7 +6,6 @@
  * The city is a small one made by hand, with lines that are all as long as nothing else.
  */
 import { describe, expect, test } from "vitest";
-import { Rides } from "../draw/rides";
 import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
 import {
@@ -20,6 +19,7 @@ import {
   type TransitStop,
   withQuays,
 } from "../map/index";
+import { Rides } from "../traffic/rides";
 import { LiveCity } from "./city";
 import { game } from "./game";
 import { homesOf } from "./homes";

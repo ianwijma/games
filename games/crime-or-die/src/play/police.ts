@@ -5,7 +5,9 @@
  */
 import { inBox, speedOf } from "../drive/car";
 import { hash, hashText, heightAt, unit } from "../map/index";
+import { isHall, shopId, stopOf } from "../shops/company";
 import { densOf } from "../shops/den";
+import { KNOWN } from "../shops/lawconsts";
 import { lightAt } from "../sky/day";
 import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
@@ -25,7 +27,6 @@ import {
 import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
-import { isHall, shopId, stopOf } from "./company";
 import { type Cutter, Cutters, PULLS } from "./cutters";
 import { Floor, type Premises } from "./floor";
 import { placeOf } from "./garage";
@@ -55,7 +56,6 @@ import {
   HOLD,
   IN_SHOP,
   IN_STATION,
-  KNOWN,
   LASTS,
   MOST_HEAT,
   ON_FOOT,
@@ -74,7 +74,8 @@ import {
   WORSE,
 } from "./law";
 import type { End } from "./lives";
-import { Patrol, type PatrolName, type Place, TICK } from "./patrol";
+import { Patrol, type PatrolName, type Place } from "./patrol";
+import { TICK } from "./patroltick";
 import { boxAhead } from "./shots";
 import { StationFloor } from "./stationfloor";
 import { planOf } from "./stationplan";

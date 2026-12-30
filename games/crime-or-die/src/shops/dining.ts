@@ -5,8 +5,8 @@
  * in the shop, so the tables take the floor that is left, and never the way to the till.
  */
 import type { Rng } from "../map/index";
-import type { Fixture, ShopKind, ThingName } from "./kinds";
-import { THING_SIZE } from "./kinds";
+import type { Fixture, ShopKind, ThingName } from "./kind";
+import { THING_SIZE } from "./kind";
 import type { Grid, Stand, Turn } from "./layout";
 
 export interface Dining {

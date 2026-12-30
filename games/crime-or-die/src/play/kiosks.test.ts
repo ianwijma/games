@@ -1,15 +1,14 @@
 /** The stalls in stations: every kiosk sells something, whoever stands at it can buy it, and nowhere else. */
 import { expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
-import { type City, defaults, onMap, type Station } from "../map/index";
+import { parkedIn } from "../drive/parked";
+import { type City, defaults, makeCity, onMap, type Station } from "../map/index";
 import { STALL, STALLS } from "../shops/kiosks";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 
 /** Somebody in a station, at a spot of it that is `off` metres before the front of a kiosk. */

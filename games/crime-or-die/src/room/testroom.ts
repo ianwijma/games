@@ -2,12 +2,12 @@
  * A room for tests without a relay and without a screen: the city of the owner's device, and one page for
  * every player. What they send each other goes through the real wire, a few ticks late.
  */
-import { diceOf } from "../draw/meshes";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, type Settings, withQuays } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { type Wish, World } from "../play/world";
+import { Rides } from "../traffic/rides";
 import { besideHome, LiveCity, TICK } from "./city";
 import { Mirror, MirrorFlow } from "./mirror";
 import { readWorld, type SavedWorld } from "./saved";

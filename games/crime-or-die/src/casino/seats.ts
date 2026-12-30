@@ -2,7 +2,7 @@
  * Where somebody can sit down to play: the stools before the machines of a casino or an arcade, exactly where
  * `draw/gamethings.ts` draws them. Pure.
  */
-import type { ThingName } from "../shops/kinds";
+import type { ThingName } from "../shops/kind";
 import type { Placed, Room, Stand } from "../shops/layout";
 import type { TableView } from "./table";
 

@@ -2,17 +2,17 @@
 import { describe, expect, test, vi } from "vitest";
 import { drive, HANDS_OFF, parked, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity } from "../map/index";
+import { GUN } from "../shops/lawconsts";
 import { aheadOf } from "../traffic/ways";
 import type { Strip } from "./blocks";
-import { chanceOf, FORCES, GUN, noLaw, WAR } from "./law";
+import { chanceOf, FORCES, noLaw, WAR } from "./law";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import { crosses, type Guest, type Loose } from "./town";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 const start = (at = HERE) => policeTown(city, at);
 

@@ -1,11 +1,10 @@
 /** The one list of places, the search in it, and where they are. */
 import { describe, expect, test, vi } from "vitest";
 import { clockOf } from "../designer/clock";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
-import { defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { parkedIn } from "../drive/parked";
+import { defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { farText, friendsOf, placesOf, search, spotOf, teleport } from "./places";
 import { Streets } from "./streets";
 import { testSpot } from "./testspot";
@@ -50,7 +49,7 @@ describe("the search in the list of places", () => {
 });
 
 describe("where they are", () => {
-  const city = cityOf(defaults());
+  const city = makeCity(defaults());
   const begin = testSpot(city);
   const flow = new Flow(city);
   const newcomer = () => new World(flow, begin.x, begin.y, parkedIn, undefined, Rides.of(city));

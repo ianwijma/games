@@ -1,13 +1,12 @@
 /** Store hold-ups in a room (rows 63, 126 and 135): who gets what, when a shop closes, and what the others see. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { stateIn } from "../draw/room";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "../play/holdups";
 import { freeShops, outside } from "../play/testshops";
 import { PLAIN } from "../play/testspot";
 import type { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 import type { TownEvent } from "./wire";
 
@@ -16,7 +15,7 @@ const settings = {
   ...{ ...defaults(), ...PLAIN, traffic: 0, walkers: 1 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const SHOPS = freeShops(city, 40);
 const SHOP = SHOPS.find((u) => hasTill(u, u)) as Unit;
 

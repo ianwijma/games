@@ -1,13 +1,12 @@
 /** What a drink does (L2): you sway, you feel less, and with one too many you fall over. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import type { Goods } from "../shops/kinds";
+import { type City, defaults, makeCity } from "../map/index";
+import type { Goods } from "../shops/kind";
 import { withUse } from "../shops/odds";
 import { doesFor } from "../shops/uses";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { feels, isTooMuch, LASTS, MOST, oneMore, swayAt } from "./drink";
 import { FULL } from "./health";
@@ -41,7 +40,7 @@ describe("drinks", () => {
 });
 
 describe("whoever had one", () => {
-  const city: City = cityOf({ ...defaults(), ...PLAIN });
+  const city: City = makeCity({ ...defaults(), ...PLAIN });
   const spot = testSpot(city);
   const beer: Goods = withUse({ name: "Beer, cold", price: 6, does: "bag" });
   let world: World;

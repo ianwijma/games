@@ -3,12 +3,11 @@ import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { expect } from "vitest";
 import { type City, hashText } from "../map/index";
-import { shopId } from "../play/company";
 import { aimed } from "../play/hitlist";
 import { whichOf } from "../play/wanted";
+import { shopId } from "../shops/company";
 import { across, densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";
-import { asShared } from "../testcities";
 import type { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { type Action, game, type Head } from "./game";
@@ -45,7 +44,7 @@ export function tracked() {
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
-        const city = asShared(() => world.create(input));
+        const city = world.create(input);
         made.push(city);
         return city;
       },

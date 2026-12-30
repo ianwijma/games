@@ -3,7 +3,7 @@
  * comes from the number of the shop, so everybody reads the same one.
  */
 import { Rng } from "../map/index";
-import type { ShopKind } from "./kinds";
+import type { ShopKind } from "./kind";
 
 export interface Family {
   /** Whose shop it is. At most eight letters, because it goes on the sign too. */

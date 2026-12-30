@@ -4,8 +4,8 @@
  * screen.
  */
 import { inBox, speedOf } from "../drive/car";
+import { TICK } from "./jobconsts";
 import type { Does, JobSight, Jobs } from "./jobs";
-import { TICK } from "./jobs";
 import { carOf, type Guest, type Loose, type Town } from "./town";
 
 export interface Spot {

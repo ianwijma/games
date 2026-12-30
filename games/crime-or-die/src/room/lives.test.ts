@@ -1,11 +1,10 @@
 /** What the owner's device counts of every life, the bill at the end of it, and what of that is in a save. */
 import { beforeEach, expect, test, vi } from "vitest";
-import { type City, defaults } from "../map/index";
+import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, numberOfArm } from "../play/arms";
 import { HOSPITAL } from "../play/health";
 import { noStats } from "../play/lives";
 import { testSpot } from "../play/testspot";
-import { cityOf } from "../testcities";
 import { CREW, FOLK, type Kind, lookOf } from "../traffic/folk";
 import { readWorld } from "./saved";
 import { type Page, TestRoom } from "./testroom";
@@ -16,7 +15,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const HERE = testSpot(city);
 let room: TestRoom;
 let a: Page;
