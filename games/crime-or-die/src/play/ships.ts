@@ -332,32 +332,32 @@ export class Ships {
       this.wakes();
       this.goBack();
     }
-    const { flow, supplies } = this.town;
-    this.drags(flow.people.walkers, supplies.bags);
+    this.drags(this.town.flow.people.walkers);
   }
   /**
-   * What is on a deck goes along with it: people who do not play, bags, and blood. Whoever plays does that by themselves,
-   * on their own page: see `World.carried`.
+   * What is on a deck goes along with it: people who do not play, bodies, fires, what somebody dropped, and blood. Whoever plays does
+   * that by themselves, on their own page: see `World.carried`. `bags`: how a page knows those with cash, without their height.
    */
   drags(
     walkers: readonly (Rider & { low: number })[] = [],
-    bags: readonly (Rider & { h: number })[] = [],
+    bags: readonly (Rider & { h?: number })[] = [],
   ) {
     const { decks, town } = this;
     if (decks.length === 0) return;
-    const { stains } = town.mess;
+    const { mess, shells, supplies, dolls } = town;
+    const things = [...bags, ...supplies.all, ...shells.pools, ...mess.stains];
     for (const v of decks) {
+      const isOn = (x: number, y: number, h: number) => v.carries(h) && v.held(x, y);
       // Whoever drives or sails says themselves where they are.
       const cars = town.loose.filter(
-        (o) =>
-          o !== v.car && !isBoat(o) && !town.tellsWhere(o) && v.carries(o.h) && v.held(o.x, o.y),
+        (o) => o !== v.car && !isBoat(o) && !town.tellsWhere(o) && isOn(o.x, o.y, o.h),
       );
       const own: Rider[] = [
-        ...walkers.filter((w) => v.carries(w.low) && v.held(w.x, w.y)),
-        ...[...bags, ...stains].filter((o) => v.carries(o.h) && v.held(o.x, o.y)),
+        ...walkers.filter((w) => isOn(w.x, w.y, w.low)),
+        ...things.filter((o: Rider & { h?: number }) => isOn(o.x, o.y, o.h ?? v.plan.deck)),
         ...cars,
       ];
-      const turned = v.carry(own);
+      const turned = dolls.rides(isOn, (bodies) => v.carry([...own, ...bodies]));
       const [c, s] = [Math.cos(turned), Math.sin(turned)];
       for (const r of own) {
         const { dx, dy } = r;

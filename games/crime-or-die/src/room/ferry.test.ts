@@ -93,6 +93,37 @@ test("a page says of which moment it speaks on a ferry, and only there", () => {
   for (const at of ["now", null, 1e12]) expect(parseControls({ ...said, at })).toBeNull();
 });
 
+test("a fire on its deck, and what somebody dropped there, sail along on every page (feedback 341)", () => {
+  const { room, me, put, ferries, town } = open(0.12);
+  put(0, -8, 6.6);
+  put(1, -11, 6.6);
+  const at = (a: number, b: number) => onMapFrom(ferries.at(0, room.live.time), a, b);
+  const [[x, y], [px, py]] = [at(-6, -3.3), at(-10, -3.3)];
+  const h = CRAFT.deck;
+  town.shells.pools.push({ x, y, h, left: 1000, by: null, shop: 0, wide: 1.6 });
+  town.supplies.drop("bullets", { x: px, y: py, h });
+  let [top, worst] = [0, 0];
+  for (let k = 0; k < 120; k++) {
+    room.run(0.25);
+    top = Math.max(top, Math.abs(ferries.at(0, room.live.time).v));
+    for (const [o, now] of [
+      [town, room.live.time],
+      [me(0).town, me(0).town.ships.clock ?? 0],
+      [me(1).town, me(1).town.ships.clock ?? 0],
+    ] as const) {
+      const [fire] = o.shells.pools;
+      const kit = o.supplies.all.find((d) => d.what === "bullets" && d.h > 1);
+      if (k < 2) continue;
+      if (!fire || !kit) throw new Error(`Gone after ${k / 4} s`);
+      const [a, b] = onDeckFrom(ferries.at(0, now), fire.x, fire.y);
+      const [c, d] = onDeckFrom(ferries.at(0, now), kit.x, kit.y);
+      worst = Math.max(worst, Math.hypot(a + 6, b + 3.3), Math.hypot(c + 10, d + 3.3));
+    }
+  }
+  expect(top).toBeGreaterThan(20);
+  expect(worst).toBeLessThan(0.6);
+});
+
 test("one of them takes the wheel, and the other one stays on deck, on both pages", () => {
   const { room, me, put, ferries, town } = open(0.12);
   put(0, 0, 6);

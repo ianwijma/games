@@ -58,6 +58,66 @@ test("the teleport puts both on the same deck, and both see the crew there", () 
   }
 });
 
+test("bodies, fires and what lies on deck go along with the ship (feedback 341)", () => {
+  const { room, me, ship, town } = open();
+  const { armed } = town.crews.on(ship.car as Loose);
+  const { hero, flow } = me(0);
+  const [guard] = armed
+    .filter((w) => w.state !== "fly")
+    .sort(
+      (p, q) => Math.hypot(p.x - hero.x, p.y - hero.y) - Math.hypot(q.x - hero.x, q.y - hero.y),
+    );
+  if (!guard) throw new Error("Nobody is there");
+  // Shot: he falls over, and lies there.
+  Object.assign(guard, { state: "fly", hurt: true, vx: 1.5, vy: 0, vz: 1.5 });
+  room.run(9);
+  expect(guard.state).toBe("lie");
+  const seen = flow.people.walkers.find((w) => w.state === "lie");
+  const rest = flow.people.walkers.map((w) => `${w.kind.name} ${w.state}`);
+  if (!seen) throw new Error(`Nobody sees him: ${rest}`);
+  const doll = () => me(0).town.dolls.of(seen);
+  expect(doll()?.asleep).toBe(true);
+  // A bottle broke beside him, and he dropped something.
+  const [fx, fy] = ship.toMap(...(ship.toShip(hero.x, hero.y) as [number, number]));
+  const fire = { x: fx, y: fy, h: SHIP.deck, left: 1000, by: null, shop: 0, wide: 1.6 };
+  town.shells.pools.push(fire);
+  town.supplies.drop("bullets", { x: fx + 1, y: fy, h: SHIP.deck });
+  const drop = town.supplies.all[town.supplies.all.length - 1] as (typeof town.supplies.all)[0];
+  room.run(1);
+
+  /** Where everything lies on the deck, on the owner's device and on the page of who plays. */
+  const page = me(0).town;
+  const own = page.ships.under(me(0).hero.x, me(0).hero.y, me(0).hero.h);
+  if (!own) throw new Error("They are not on it");
+  const lie = () => {
+    const body = doll();
+    const flame = page.shells.pools.find((p) => !p.behind && Math.abs(p.h - SHIP.deck) < 0.5);
+    const kit = page.supplies.all.find((d) => d.id === drop.id);
+    if (!body || !flame || !kit) throw new Error("Something is gone");
+    return {
+      "the fire": ship.toShip(fire.x, fire.y),
+      "what he dropped": ship.toShip(drop.x, drop.y),
+      "the body on the page": own.toShip(body.x, body.y),
+      "the fire on the page": own.toShip(flame.x, flame.y),
+      "what he dropped, on the page": own.toShip(kit.x, kit.y),
+    };
+  };
+  const before = lie();
+  const from = { x: ship.car.x, y: ship.car.y };
+  let least = 1;
+  for (let k = 0; k < 60; k++) {
+    room.run(0.25);
+    for (const [name, [a, b]] of Object.entries(lie())) {
+      const [a0, b0] = before[name as keyof typeof before];
+      expect(Math.hypot(a - a0, b - b0), `${name} after ${k / 4} s`).toBeLessThan(0.45);
+    }
+    least = Math.min(least, doll()?.asleep ? 1 : 0);
+  }
+  // It really sailed, and he lay still all that time.
+  expect(Math.hypot(ship.car.x - from.x, ship.car.y - from.y)).toBeGreaterThan(20);
+  expect(least).toBe(1);
+});
+
 test("a save knows who is dead, and a ship that burns is empty before it explodes", () => {
   const { room, me, ship, town } = open();
   const car = ship.car as Loose;
