@@ -6,7 +6,7 @@ import { CYCLE, digging, type Machine, Works } from "./works";
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none" });
 const finder = new Finder(city);
-const make = () => new Works(city, finder, new Hollows(city));
+const make = (of = city) => new Works(of, finder, new Hollows(of));
 const works = make();
 const FAR = 1e5;
 const all = (now: number, of = works) => of.haulers(now, -FAR, -FAR, FAR, FAR);
@@ -18,7 +18,8 @@ const under = (m: Machine, now: number) => {
 
 describe("the work in the harbour and on building sites", () => {
   it("is the same for everybody, whoever looks first", () => {
-    const other = make();
+    // As on another device: those of one city share what was worked out, and a copy of it begins from nothing.
+    const other = make({ ...city });
     other.near(-900, 1500, -300, 2100);
     works.near(-1500, 1200, -100, 2400);
     const at = [-800, 1600, -400, 2000] as const;
@@ -29,6 +30,19 @@ describe("the work in the harbour and on building sites", () => {
         .sort();
     expect(names(other)).toEqual(names(works));
     expect(all(77, other).filter((h) => h.trailer)).toEqual(all(77).filter((h) => h.trailer));
+  });
+
+  it("keeps what happens in one town out of another town of the same city", () => {
+    const [one, two] = [make(), make()];
+    const [tractor] = all(77, one);
+    const crane = one.machines.find((m) => m.what === "crane");
+    if (!tractor || !crane) throw new Error("Nobody at work");
+    one.taken.set(tractor.id, 77);
+    one.mine.set(crane.key, { hook: { turn: 1, out: 20, high: 9, load: null }, left: null });
+    expect(all(78, one).some((h) => h.id === tractor.id)).toBe(false);
+    expect(all(78, two).some((h) => h.id === tractor.id)).toBe(true);
+    expect(one.hookOf(crane, 78).out).toBe(20);
+    expect(two.hookOf(crane, 78)).toEqual(works.hookOf(crane, 78));
   });
 
   it("has tractors that never drive through each other or through a container", () => {

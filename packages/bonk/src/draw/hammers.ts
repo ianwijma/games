@@ -1,6 +1,6 @@
 /**
- * What comes down on them. A hammer has its grip at 0, 0, 0 and its head 27 cm away from the player, with the side that hits below.
- * Every one feels and sounds in its own way, and none of them is better: a record stays a record.
+ * What comes down on them. Every one feels and sounds in its own way, and none of them is better: a record stays a record. Those
+ * in this file came first, and `odd-hammers.ts` has the rest.
  */
 import type { Colour, Point } from "@games/stage";
 import {
@@ -17,57 +17,22 @@ import {
   WET,
   WOOD,
 } from "../feel";
-import { away, balls, bent, INK, type Piece, WHITE, WOODEN } from "./pieces";
+import { away, band, drum, LONG, stick, type Tool } from "./handles";
+import { ODD_HAMMERS } from "./odd-hammers";
+import { balls, bent, drop, INK, type Piece, WHITE, WOODEN } from "./pieces";
 import { ball, joined, lathe, moved, rod, type Shape, sized } from "./shapes";
-
-/** How far the middle of its head is from the grip. */
-export const LONG = 27;
 
 export interface Hammer {
   id: string;
   name: string;
   feel: Feel;
-  /** How high its head is. */
   high: number;
   pieces: Piece[];
+  /** What flies around besides stars. Null: only stars. */
+  bit: Piece[] | null;
 }
 
 const R = 5.4;
-/** A round block of wood or rubber that hits with its flat end. */
-const drum = (r: number, high: number, waist = 0.93): Shape => {
-  const half = high / 2;
-  return joined([
-    lathe([
-      [0, -half],
-      [r - 0.7, -half],
-      [r - 0.15, -half + 0.25],
-      [r, -half + 0.9],
-    ]),
-    lathe([
-      [r, -half + 0.9],
-      [r * waist, 0],
-      [r, half - 0.9],
-    ]),
-    lathe([
-      [r, half - 0.9],
-      [r - 0.15, half - 0.25],
-      [r - 0.7, half],
-      [0, half],
-    ]),
-  ]);
-};
-const band = (r: number, y: number, wide = 0.7): Shape =>
-  lathe([
-    [r - 0.2, y - wide - 0.2],
-    [r + 0.2, y - wide],
-    [r + 0.2, y + wide],
-    [r - 0.2, y + wide + 0.2],
-  ]);
-/** A stick with something soft around it where you hold it. */
-const stick = (colour: Colour, grip: Colour, to = 3, r = 1.15): Piece[] => [
-  { colour, cloth: "rubber", shape: rod([0, 0, 2], [0, 0, -LONG + to], r, { around: 16 }) },
-  { colour: grip, cloth: "rubber", shape: rod([0, 0, 2.4], [0, 0, -5], r + 0.3, { around: 16 }) },
-];
 const mallet = (
   head: Colour,
   bands: Colour,
@@ -355,6 +320,21 @@ const sign = (): Piece[] => [
   },
 ];
 
+const crumbs = (): Piece[] => [
+  {
+    colour: "#d9a456",
+    shape: balls(
+      [
+        [
+          [0, 0, 0],
+          [0.9, 0.6, 0.7],
+        ],
+        [[0.8, 0.5, 0.2], 0.45],
+      ],
+      8,
+    ),
+  },
+];
 export const HAMMERS = {
   rubber: {
     name: "Rubber mallet",
@@ -378,9 +358,9 @@ export const HAMMERS = {
     ],
   },
   pan: { name: "Frying pan", feel: METAL, high: 3, pieces: pan },
-  baguette: { name: "Old bread", feel: CRUST, high: 5.2, pieces: baguette },
+  baguette: { name: "Old bread", feel: CRUST, high: 5.2, pieces: baguette, bit: crumbs },
   donut: { name: "Doughnut", feel: DOUGH, high: 5.4, pieces: donut },
-  fish: { name: "Wet fish", feel: WET, high: 8.4, pieces: fish },
+  fish: { name: "Wet fish", feel: WET, high: 8.4, pieces: fish, bit: () => drop("#7cc4ea") },
   gavel: { name: "Judge's gavel", feel: WOOD, high: 11, pieces: gavel },
   duck: { name: "Bath duck", feel: QUACK, high: 10.8, pieces: duck },
   glove: { name: "Boxing glove", feel: PUNCH, high: 10, pieces: glove },
@@ -390,14 +370,13 @@ export const HAMMERS = {
     feel: GOLD,
     high: 12,
     pieces: () => mallet("#f0bd45", "#fff1c4", "#8c5a24", "gold"),
+    bit: () => [{ colour: "#ffd257", cloth: "gold", shape: drum(1.4, 0.5, 1) }],
   },
-} as const satisfies Record<
-  string,
-  { name: string; feel: Feel; high: number; pieces: () => Piece[] }
->;
+  ...ODD_HAMMERS,
+} as const satisfies Record<string, Tool>;
 export type HammerId = keyof typeof HAMMERS;
 
 export const hammerOf = (id: HammerId): Hammer => {
-  const { pieces, ...rest } = HAMMERS[id];
-  return { id, ...rest, pieces: pieces() };
+  const { name, feel, high, pieces, bit }: Tool = HAMMERS[id];
+  return { id, name, feel, high, pieces: pieces(), bit: bit?.() ?? null };
 };

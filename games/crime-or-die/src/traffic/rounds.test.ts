@@ -22,6 +22,8 @@ class Rounds extends Real {
     super(of, finder, new Decks(of));
   }
 }
+/** As on another device: all rounds of one city share what was worked out, and a copy of the city begins from nothing. */
+const elsewhere = () => new Rounds({ ...city });
 const FAR = 1e5;
 const all = (rounds: Rounds, now: number) => rounds.at(now, -FAR, -FAR, FAR, FAR);
 const shores = city.islands.map(({ shore }): Poly => {
@@ -39,7 +41,7 @@ describe("tractors and boats", () => {
     const seen = all(rounds, 500);
     expect(seen.filter((r) => r.tractor).length).toBeGreaterThan(5);
     expect(seen.filter((r) => r.boat).length).toBeGreaterThan(30);
-    expect(all(new Rounds(city), 500)).toEqual(seen);
+    expect(all(elsewhere(), 500)).toEqual(seen);
   });
 
   test("they go on without a jump", () => {
@@ -146,7 +148,7 @@ describe("tractors and boats", () => {
   );
 
   test("a boat gets the same way and the same moment on every device, whatever is worked out first", () => {
-    const [one, two] = [new Rounds(city), new Rounds(city)];
+    const [one, two] = [elsewhere(), elsewhere()];
     for (const _ of one.work());
     // The other one begins where somebody looks: at the last island.
     const { shore } = city.islands[city.islands.length - 1] as (typeof city.islands)[0];
@@ -163,5 +165,28 @@ describe("tractors and boats", () => {
     rounds.take(r);
     expect(all(rounds, 20).some((o) => o.id === r.id)).toBe(false);
     expect(rounds.left).toEqual([r]);
+  });
+
+  test("what was taken in one town is still there in another town of the same city", () => {
+    const [one, two] = [new Rounds(city), new Rounds(city)];
+    const r = all(one, 10).find((o) => o.tractor);
+    if (!r) throw new Error("no tractor");
+    one.take(r);
+    expect(all(two, 10).some((o) => o.id === r.id)).toBe(true);
+    expect(two.left).toEqual([]);
+    // Nor does a town that begins later know of it.
+    expect(all(new Rounds(city), 10).some((o) => o.id === r.id)).toBe(true);
+  });
+
+  test("a town can go on while another one of the same city is halfway working it out", () => {
+    const copy = { ...city };
+    const [one, two] = [new Rounds(copy), new Rounds(copy)];
+    const work = one.work();
+    for (let k = 0; k < 40; k++) work.next();
+    const seen = all(two, 500);
+    for (const _ of work);
+    const by = (list: Rounder[]) => list.sort((a, b) => a.id.localeCompare(b.id));
+    expect(by(all(one, 500))).toEqual(by(seen));
+    expect(by(all(elsewhere(), 500))).toEqual(by(seen));
   });
 });
