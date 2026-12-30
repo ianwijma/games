@@ -26,7 +26,7 @@ function fakeContext() {
   const node = () => {
     const gain = fakeParam();
     louds.push(gain);
-    return { connect: (to: unknown) => to, gain, pan: { value: 0 } };
+    return { connect: (to: unknown) => to, gain, pan: fakeParam() };
   };
   const tone = () => ({ ...node(), frequency: fakeParam(), start: vi.fn() });
   const ctx = {
@@ -35,7 +35,8 @@ function fakeContext() {
     ...{ createOscillator: tone, createBiquadFilter: tone },
     createBuffer: (_: number, length: number) => ({ length, copyToChannel: vi.fn() }),
     createBufferSource: () => {
-      const source = { ...node(), buffer: { length: 0 }, playbackRate: { value: 1 } };
+      const playbackRate = Object.assign(fakeParam(), { value: 1 });
+      const source = { ...node(), buffer: { length: 0 }, playbackRate, loop: false };
       return {
         ...source,
         start(this: typeof source) {
@@ -125,4 +126,32 @@ it("hums as long as it is called, and falls silent by itself when the page draws
   wait(60);
   desk.hum(90, 0.05);
   expect(going(ctx.currentTime)).toEqual([0.05]);
+});
+
+it("lets voices go on beside each other, each made once, and silent when nobody calls", () => {
+  const { ctx, started, going, wait } = fakeContext();
+  const rolls = vi.fn<Made>(() => new Float32Array(50));
+  const rains = vi.fn<Made>(() => new Float32Array(60));
+  const desk = createDesk({ voices: { rolls, rains }, makeContext: () => ctx });
+  // Before the first tap nothing may be heard, and nothing breaks.
+  desk.goes("rolls", { loud: 1 });
+  desk.tap();
+  desk.goes("rolls", { loud: 0 });
+  expect(started).toEqual([]);
+  for (let i = 0; i < 5; i++) {
+    desk.goes("rolls", { loud: 0.3, pitch: 1.2, x: -200 });
+    desk.goes("rains", { loud: 0.1 });
+    wait(0.016);
+  }
+  // Each begins at its own pitch, and does not slide there first.
+  expect(started).toEqual([
+    { pitch: 1.2, samples: 50 },
+    { pitch: 1, samples: 60 },
+  ]);
+  expect(going(ctx.currentTime)).toEqual([0.3, 0.1]);
+  // The page is hidden: no more pictures, so no more calls.
+  expect(going(ctx.currentTime + 1)).toEqual([0, 0]);
+  desk.dispose();
+  desk.goes("rolls", { loud: 0.3 });
+  expect(started.length).toBe(2);
 });

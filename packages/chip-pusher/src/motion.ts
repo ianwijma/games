@@ -12,10 +12,14 @@ export interface Pieces {
 /** Where everything is at one moment. */
 export interface Places {
   chips: Pieces;
+  /** The chips of other sizes: the first list has those of size 1. */
+  sized: readonly Pieces[];
   cards: Pieces;
   /** In the order of the kit, as far as one of them was ever there. */
   prizes: readonly Pieces[];
   shelfZ: number;
+  /** How far the boards at the sides are out, from 0 to 1. */
+  flaps: number;
 }
 
 export interface Motion {
@@ -41,8 +45,9 @@ export function createMotion(): Motion {
   let is: Float32Array = new Float32Array(0);
   let who = new Uint32Array(0);
   let places = 0;
-  let shelfWas: number | null = null;
-  let shelfIs = 0;
+  /** What moves by itself: the shelf, and the boards at the sides. */
+  let machineWas: [shelf: number, flaps: number] | null = null;
+  let machineIs: [shelf: number, flaps: number] = [0, 0];
   /** By kind: the chips, the cards, and then the prizes. */
   const kinds: Pieces[] = [];
   const known = (kind: number) => {
@@ -70,8 +75,9 @@ export function createMotion(): Motion {
         if (fresh) was.set(is.subarray(i * POSE, (i + 1) * POSE), i * POSE);
         who[i] = now[i] as number;
       }
-      shelfWas = shelfWas === null ? table.shelfZ : shelfIs;
-      shelfIs = table.shelfZ;
+      const here: typeof machineIs = [table.shelfZ, table.flapsOut];
+      machineWas = machineWas === null ? here : machineIs;
+      machineIs = here;
     },
     between(part) {
       for (const pieces of kinds) pieces.count = 0;
@@ -102,11 +108,17 @@ export function createMotion(): Motion {
         out[p + 6] = w * l;
         out[p + 7] = at(is, o + 6);
       }
+      const [shelfZ, flaps] = machineIs.map((now, k) => {
+        const old = machineWas?.[k] ?? 0;
+        return old + (now - old) * part;
+      }) as typeof machineIs;
       return {
         chips: known(KIND.chip),
+        sized: kinds.slice(KIND.sized + 1),
         cards: known(KIND.card),
-        prizes: kinds.slice(KIND.prize),
-        shelfZ: (shelfWas ?? 0) + (shelfIs - (shelfWas ?? 0)) * part,
+        prizes: kinds.slice(KIND.prize, KIND.sized),
+        shelfZ,
+        flaps,
       };
     },
   };

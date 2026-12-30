@@ -10,7 +10,7 @@ import { CHIP } from "../motion/chip";
 import type { Noise } from "../motion/move";
 import { soundOf, TUNES, type Tune } from "../sound";
 import { countOf } from "./count";
-import { type Places, placesFor } from "./places";
+import { type Layout, type Places, placesFor } from "./places";
 import { createShow, DEALER, handId, type Said, type Shown, type Shows } from "./show";
 import { gotOf, type Phase, putOf, seatOf, type TableView } from "./table";
 
@@ -64,6 +64,8 @@ export interface Stands {
 
 export interface PlayOptions {
   look: TableLook;
+  /** Which table it is, so where everything lies. Default: the narrow one of a small screen. */
+  layout?: Layout;
   /** What stands on the table for these seats. */
   scenery(places: Places, own: number | null, seats: readonly number[]): TableScenery;
   /** The chips in front of the dealer, for the part that is left of them, from 0 to 1. */
@@ -100,6 +102,8 @@ export interface Play {
   drag(y: number): void;
   release(): void;
   sound: { on: boolean; tap(): void };
+  /** Paints a sign of the scenery again, because what it says has changed. */
+  repaint(sign: string): void;
   /** Draws it once more, for who wants to copy the canvas right after. False: there is nothing yet. */
   again(): boolean;
   dispose(): void;
@@ -129,11 +133,12 @@ const SHARP = 2;
 /** It fails when there is no WebGL 2. */
 export function createPlay(canvas: HTMLCanvasElement, options: PlayOptions): Play {
   const { own, seats, calm, look, scenery, bank: bankPieces = () => [] } = options;
-  const places = placesFor(own, seats);
+  const { layout = placesFor } = options;
+  const places = layout(own, seats);
   const drawer = createTableDrawer(canvas, look, scenery(places, own, seats));
   const { volume, values, turns } = options;
   const desk = createDesk({ voices, wide: 30, ...(volume !== undefined && { volume }) });
-  const show = createShow(own, values, turns);
+  const show = createShow(own, values, turns, layout);
   const sharpness = createSharpness(Math.min(SHARP, globalThis.devicePixelRatio || 1));
   let size = { width: 1, height: 1, top: 0, bottom: 0 };
 
@@ -233,7 +238,10 @@ export function createPlay(canvas: HTMLCanvasElement, options: PlayOptions): Pla
       return [x, z];
     }
     if (id.startsWith("name")) {
-      const { x, z } = places.bet(Number(id.slice(4)), 0, 1);
+      const seat = Number(id.slice(4));
+      const own = places.name?.(seat);
+      if (own) return [own.x, own.z];
+      const { x, z } = places.bet(seat, 0, 1);
       return [x, z + 2.3];
     }
     const chips = id.startsWith("bet");
@@ -245,6 +253,8 @@ export function createPlay(canvas: HTMLCanvasElement, options: PlayOptions): Pla
     }
     const lie = Math.max(2, show.said(id, clock).cards.length);
     const mine = seat === own;
+    const sum = mine ? null : places.sum?.(seat, hand, many);
+    if (sum) return [sum.x, sum.z];
     const { x, z, size: big = 1 } = places.card(seat, hand, many, 0, mine ? lie : 1);
     // Yours stands at the corner of your cards, so it never lies on your chips.
     return mine ? [x - 2.2 * big, z - 5.3 * big] : [x, z - 5.4 * big];
@@ -356,6 +366,7 @@ export function createPlay(canvas: HTMLCanvasElement, options: PlayOptions): Pla
       },
       tap: () => desk.tap(),
     },
+    repaint: drawer.repaint,
     again() {
       if (!now) return false;
       drawer.draw({ pieces: scene() });

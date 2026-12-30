@@ -52,7 +52,9 @@ vi.mock("./play", () => ({
 let host: HTMLElement;
 let root: Root;
 beforeEach(() => {
-  window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+  window.matchMedia = (() => ({
+    ...{ matches: false, addEventListener() {}, removeEventListener() {} },
+  })) as unknown as typeof window.matchMedia;
   globalThis.ResizeObserver = class {
     observe() {}
     unobserve() {}

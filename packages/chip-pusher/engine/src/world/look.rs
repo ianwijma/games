@@ -181,7 +181,10 @@ impl World {
             if k.b >= MAX_BODIES || c.n.y.abs() < 0.9 || state[k.a as usize] == GONE || state[k.b as usize] == GONE {
                 continue;
             }
-            let push = c.l[..c.count as usize].iter().sum::<f32>() * bodies[k.a as usize].im;
+            // Against the weight of the heaviest of the two: one big chip on a small one is no tower.
+            let (a, b) = (&bodies[k.a as usize], &bodies[k.b as usize]);
+            let im = if a.size == b.size { a.im } else { a.im.min(b.im) };
+            let push = c.l[..c.count as usize].iter().sum::<f32>() * im;
             if push > *heavy {
                 c.tied = true;
                 let (a, b) = (root(tied, k.a), root(tied, k.b));

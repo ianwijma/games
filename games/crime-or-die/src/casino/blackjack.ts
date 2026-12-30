@@ -174,7 +174,13 @@ export class Blackjack implements Game {
   }
   /** The last round of which the money is given out. */
   private settled = 0;
-  private readonly out: Paid[] = [];
+  /** What the next step gives out. */
+  private out: Paid[] = [];
+  /** What they won: still on its way over the table, or given out with the next step. */
+  private won(seat: number): number {
+    const all = [...this.due.values(), ...this.out].filter((p) => p.seat === seat);
+    return all.reduce((sum, { much }) => sum + much, 0);
+  }
   private pay(who: Iterable<number> = [...this.due.keys()]) {
     for (const seat of who) {
       const paid = this.due.get(seat);
@@ -211,13 +217,14 @@ export class Blackjack implements Game {
 
   /** Before the cards all of it, and then half: whoever leaves in the middle of a hand gives it up. What they won is theirs. */
   owed(seat: number): number {
-    return owed(this.table, seat) + (this.due.get(seat)?.much ?? 0);
+    return owed(this.table, seat) + this.won(seat);
   }
   leave(seat: number): number {
     const { table, house } = this;
-    const won = this.due.get(seat)?.much ?? 0;
+    const won = this.won(seat);
     this.due.delete(seat);
     this.seen.delete(seat);
+    this.out = this.out.filter((p) => p.seat !== seat);
     const bets = table.phase === "bet";
     const much = leave(table, seat);
     this.goesOn(false);

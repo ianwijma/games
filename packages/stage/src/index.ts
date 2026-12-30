@@ -12,6 +12,7 @@ export {
 export { fields, type Gl, many, type Program, program, seat, type Triangles } from "./gl";
 export {
   type Colour,
+  type Form,
   LAMPS,
   light,
   type Material,

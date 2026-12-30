@@ -28,6 +28,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "roulette",
+    title: "Roulette",
+    description: "Ten spins, one wheel, and numbers that get your name. 1 to 20 players.",
+    beta: true,
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",
