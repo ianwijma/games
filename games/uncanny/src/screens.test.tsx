@@ -88,6 +88,31 @@ describe("the ring", () => {
     expect(play.fire.mock.calls).toEqual([[91, 82]]);
   });
 
+  it("is in the middle when you throw before the first picture, and does not jump back after it", () => {
+    // The stall knows its size only after the ring is there. No picture was drawn yet: on a slow phone that takes long.
+    const pictures = new Map<number, FrameRequestCallback>();
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((next) => {
+      pictures.set(pictures.size + 1, next);
+      return pictures.size;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => void pictures.delete(id));
+    let middle = { x: 0, y: 0 };
+    const late = { fire: play.fire, middle: () => middle };
+    show(<Ring play={late} shelf={2} active hint={false} />);
+    middle = { x: 200, y: 150 };
+    const press = (key: string) => {
+      act(() => void window.dispatchEvent(new KeyboardEvent("keydown", { key })));
+    };
+    press("ArrowLeft");
+    press(" ");
+    expect(play.fire.mock.calls).toEqual([[188, 150]]);
+    act(() => {
+      for (const next of pictures.values()) next(16);
+    });
+    press(" ");
+    expect(play.fire.mock.calls[1]).toEqual([188, 150]);
+  });
+
   it("does nothing when there is nothing to throw", () => {
     show(<Ring play={play} shelf={1} active={false} hint={false} />);
     event("pointerdown", 91, 82, "mouse");

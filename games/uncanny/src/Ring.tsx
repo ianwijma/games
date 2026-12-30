@@ -51,8 +51,16 @@ export function Ring({
       place();
     };
     home();
-    // Its middle is only known when the stall knows its size.
+    // Its middle is only known when the stall knows its size: a moment after this.
     const soon = requestAnimationFrame(home);
+    let used = false;
+    /** Somebody aims. A slow phone may not have drawn a picture yet: then the ring goes to its middle first. */
+    const use = () => {
+      if (used) return;
+      used = true;
+      cancelAnimationFrame(soon);
+      home();
+    };
 
     let thumb: { id: number; x: number; y: number } | null = null;
     const local = (e: PointerEvent) => {
@@ -61,6 +69,7 @@ export function Ring({
     };
     const down = (e: PointerEvent) => {
       if (thumb || !live.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+      use();
       if (e.pointerType === "mouse") {
         Object.assign(at.current, local(e));
         place();
@@ -73,6 +82,7 @@ export function Ring({
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType === "mouse") {
+        use();
         Object.assign(at.current, local(e));
         place();
       } else if (e.pointerId === thumb?.id) {
@@ -96,6 +106,7 @@ export function Ring({
       )[e.key as "ArrowUp"];
       if (by) {
         e.preventDefault();
+        use();
         at.current.x += by[0] * STEP;
         at.current.y += by[1] * STEP;
         place();
@@ -103,6 +114,7 @@ export function Ring({
         // On another button the space bar presses that one.
         if (e.target instanceof HTMLElement && e.target.closest("button, a")) return;
         e.preventDefault();
+        use();
         play.fire(at.current.x, at.current.y);
       }
     };
