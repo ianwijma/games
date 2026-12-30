@@ -1,14 +1,13 @@
 /** Two kinds of ground run into each other, and never over a road, a pavement or a garden that has nothing to do with it. */
 import { describe, expect, test } from "vitest";
-import { defaults, holder, type Island, PARK, PATH, polyAt } from "../map/index";
+import { defaults, holder, type Island, makeCity, PARK, PATH, polyAt } from "../map/index";
 import type { PolySet } from "../map/poly";
-import { cityOf } from "../testcities";
 import { LOT_SURFACE, PARK_SURFACE, SURFACE } from "./art";
 import { FRINGE, fringeTiles, mouthTiles, PATCHES } from "./fringes";
 import type { Tile } from "./gl";
 import { NO_ZONE, POINT } from "./ground";
 
-const city = cityOf(defaults());
+const city = makeCity(defaults());
 const wild = city.islands.find((i) => i.far?.parts.includes("nature")) as Island;
 const rich = city.islands.find((i) => i.far?.parts.includes("mansions")) as Island;
 const home = city.islands[0] as Island;

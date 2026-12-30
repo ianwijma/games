@@ -1,8 +1,7 @@
 /** The way along the streets: that it stays on them, that it is no detour, and what happens on the way. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, Finder } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, Finder, makeCity } from "../map/index";
 import { Guide } from "./guide";
 import type { Friend } from "./health";
 import { Streets } from "./streets";
@@ -11,7 +10,7 @@ import type { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const streets = new Streets(city);
 const begin = testSpot(city);
 const finder = new Finder(city);

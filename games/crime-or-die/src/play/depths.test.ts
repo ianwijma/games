@@ -4,8 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, hang, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { DROWNS } from "./health";
 import { Patrol } from "./patrol";
@@ -20,7 +19,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 let city: City;
 let rides: Rides;
 beforeAll(() => {
-  city = cityOf({ ...defaults(), ...PLAIN });
+  city = makeCity({ ...defaults(), ...PLAIN });
   rides = Rides.of(city);
 });
 

@@ -2,8 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity } from "../map/index";
 import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
 import { type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
 import { policeTown } from "./testpolice";
@@ -11,7 +10,7 @@ import { PLAIN, testSpot } from "./testspot";
 import type { Loose } from "./town";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 const PASSER = FOLK.find((k) => k.name === "walker") as (typeof FOLK)[number];
 /** Somebody who is like that, with this on them. */

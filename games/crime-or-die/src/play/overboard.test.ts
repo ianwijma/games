@@ -6,8 +6,7 @@ import { afloat } from "../drive/boat";
 import { deckOf, seatOf, seatsOf } from "../drive/boatseats";
 import { HANDS_OFF, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { FLEET, seatsIn, vehicleOf } from "../drive/vehicles";
-import { type City, defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { AFLOAT } from "./afloat";
 import { mateOf, matesOn } from "./riders";
@@ -22,7 +21,7 @@ let city: City;
 let rides: Rides;
 let SPOT: ReturnType<typeof testSpot>;
 beforeAll(() => {
-  city = cityOf(defaults());
+  city = makeCity(defaults());
   rides = Rides.of(city);
   SPOT = testSpot(city);
 });

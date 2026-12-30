@@ -1,10 +1,9 @@
 /** The sailors of a container ship over the wire (feedback 338 to 340): the cheat that puts you there, what a friend sees, and a save. */
 import { expect, test, vi } from "vitest";
-import { type City, defaults, withQuays } from "../map/index";
+import { type City, defaults, makeCity, withQuays } from "../map/index";
 import { shipsOf, teleport } from "../play/places";
 import type { Loose } from "../play/town";
 import { isShip, SHIP } from "../play/vessel";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -12,7 +11,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 0 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = withQuays(cityOf(settings));
+const city: City = withQuays(makeCity(settings));
 
 /** Two players on the deck of the same ship, by the cheat. */
 function open() {
