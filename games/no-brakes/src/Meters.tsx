@@ -1,8 +1,8 @@
 "use client";
+import { big } from "@games/react/solo";
 import { useEffect, useRef, useState } from "react";
 import { bestOn } from "./game";
 import type { Hud, Moment, Play, Word } from "./play";
-import { big } from "./words";
 
 /** How long a word stays (ms). As long as its movement in the stylesheet. */
 const SHOWN = 900;

@@ -2,7 +2,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Garage } from "./Garage";
 import { finish, newGame, type Trip } from "./game";
 import { newTally } from "./goals";
 import { Hands } from "./Hands";
@@ -41,13 +40,13 @@ describe("the panel", () => {
   const play = { drive: vi.fn(), choose: vi.fn(), giveAll: vi.fn() };
   beforeEach(() => vi.clearAllMocks());
   const show = (hud: Hud) => act(() => root.render(<Panel play={play} hud={hud} />));
-  const goals = () => [...place.querySelectorAll(".nb-goals li")].map((li) => li.textContent);
+  const goals = () => [...place.querySelectorAll(".solo-goals li")].map((li) => li.textContent);
 
   it("begins with three goals, the next car, and two ways to drive", () => {
     show(hudOf());
     expect(place.querySelector("h1")?.textContent).toBe("No Brakes");
     expect(goals()).toHaveLength(3);
-    expect(place.querySelector(".nb-next")?.textContent).toContain("Bubble750 m to go");
+    expect(place.querySelector(".solo-next")?.textContent).toBe("Next car: Bubble750 m to go");
     act(() => button("Drive")?.click());
     act(() => button("Road of today")?.click());
     expect(play.drive.mock.calls).toEqual([["own"], ["today"]]);
@@ -66,8 +65,11 @@ describe("the panel", () => {
     // Two done on top, and then three that are open.
     expect(goals()).toHaveLength(5);
     expect(goals()[0]).toBe("Just miss a carDone! +500 m");
-    const won = [...place.querySelectorAll(".nb-won")];
-    expect(won.map((w) => w.querySelector("b")?.textContent)).toEqual(["Bubble", "Taxi"]);
+    const won = [...place.querySelectorAll(".solo-won")];
+    expect(won.map((w) => w.textContent)).toEqual([
+      "New car: BubbleTake it",
+      "New car: TaxiTake it",
+    ]);
     act(() => won[1]?.querySelector("button")?.click());
     expect(play.choose).toHaveBeenCalledWith("car", "taxi");
     act(() => button("Again")?.click());
@@ -76,11 +78,11 @@ describe("the panel", () => {
 
   it("shows the two best of a lot of new things, and counts the rest", () => {
     const game = newGame();
-    const news = finish(game, HOME, { ...newTally(), points: 9000, metres: 5000 }, "crash");
+    const news = finish(game, HOME, { ...newTally(), points: 9000, metres: 7500 }, "crash");
     show(hudOf({ mode: "over", game, news }));
-    const won = [...place.querySelectorAll(".nb-won b")].map((b) => b.textContent);
-    expect(won).toEqual(["Farm pickup", "Beach day"]);
-    expect(place.textContent).toContain("And 3 more in your garage");
+    const won = [...place.querySelectorAll(".solo-won")].map((w) => w.textContent);
+    expect(won).toEqual(["New car: Beach dayTake it", "New street: Night motorwayGo there"]);
+    expect(place.textContent).toContain("And 4 more in your garage");
   });
 
   it("goes again on the road of today when you were there", () => {
@@ -95,7 +97,7 @@ describe("the panel", () => {
 });
 
 describe("the garage", () => {
-  const play = { choose: vi.fn(), giveAll: vi.fn() };
+  const play = { drive: vi.fn(), choose: vi.fn(), giveAll: vi.fn() };
   beforeEach(() => {
     vi.clearAllMocks();
     // jsdom has no dialogs yet.
@@ -104,10 +106,10 @@ describe("the garage", () => {
     };
   });
   const show = (hud: Hud, switches = false) => {
-    act(() => root.render(<Garage play={play} hud={hud} switches={switches} />));
+    act(() => root.render(<Panel play={play} hud={hud} switches={switches} />));
     act(() => button("Change")?.click());
   };
-  const things = () => [...place.querySelectorAll<HTMLButtonElement>(".nb-garage li button")];
+  const things = () => [...place.querySelectorAll<HTMLButtonElement>(".solo-shelf li button")];
   const game = { ...newGame(), metres: 9000, car: "taxi" };
 
   it("has a tab for cars and one for streets, and says how many are yours", () => {

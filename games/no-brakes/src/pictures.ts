@@ -11,12 +11,12 @@ import {
 import { CARS, type Prize, STREETS } from "./prizes";
 
 /** The size of a picture, in dots. */
-export const WIDE = 264;
-export const TALL = 186;
+export const SIZE = [264, 186] as const;
+const [WIDE, TALL] = SIZE;
 const DOTS = 2;
 
 /** Pictures by the name of what is on them. */
-export type Pictures = Record<string, string>;
+type Pictures = Record<string, string>;
 
 /** Every car, on an empty road. */
 function cars(): Pictures {

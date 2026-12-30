@@ -1,14 +1,27 @@
 "use client";
 import { useFeedbackSource } from "@games/react";
+import { SoloMenu, SoloTop } from "@games/react/solo";
 import { useEffect, useRef, useState } from "react";
 import { Hands } from "./Hands";
 import { Meters } from "./Meters";
 import "./no-brakes.css";
 import { Panel } from "./Panel";
 import { type Hud, type Play, startPlay } from "./play";
-import { TopBar } from "./TopBar";
 
 type State = { at: "loading" | "failed" } | { at: "play"; play: Play };
+
+const RULES = [
+  {
+    what: "Tap left or right, or swipe:",
+    how: "one lane. Keys work too: the arrows, or A and D",
+  },
+  {
+    what: "Wait with it.",
+    how: "The later you go out of the way, the faster you are and the more a metre counts",
+  },
+  { what: "Scrape a car,", how: "and the police comes. Another bump, and it is over" },
+  { what: "Behind a van or a truck", how: "the lane is always free" },
+] as const;
 
 /**
  * The whole game: one player on their own device, no room and no relay. `switches`: a player can take every
@@ -52,29 +65,46 @@ export function NoBrakes({ switches = false }: { switches?: boolean }) {
   });
 
   return (
-    <div className="rt-board nb">
-      <div className="nb-view" ref={view} />
+    <div className="rt-board solo nb">
+      <div className="solo-view" ref={view} />
       {play && hud && (
         <>
           <Hands play={play} hud={hud} />
-          {/* With the panel there, it has the points, and the way out stands in their place. */}
-          {!hud.panel && <Meters play={play} hud={hud} />}
+          {/* With the panel there, it has the points. Then and while you rest, the way out stands in their place. */}
+          {!hud.panel && hud.mode !== "rest" && <Meters play={play} hud={hud} />}
           {hud.mode === "rest" && (
-            <button type="button" className="nb-rest" onClick={() => play.goOn()}>
+            <button type="button" className="solo-rest" onClick={() => play.goOn()}>
               <span className="btn primary">Go on</span>
             </button>
           )}
           {hud.panel && <Panel play={play} hud={hud} switches={switches} />}
         </>
       )}
-      <TopBar play={play} hud={hud} />
+      {/* The points stand where these are, until the panel comes. */}
+      {!(hud?.mode === "over" && !hud.panel) && (
+        <SoloTop
+          onRest={hud?.mode === "drive" ? () => play?.rest() : undefined}
+          menu={
+            <SoloMenu
+              rules={RULES}
+              loses="Your records, goals, cars and streets are gone for good."
+              shaking={
+                hud
+                  ? { name: "Shaking and wind", on: !hud.calm, set: (on) => play?.setCalm(!on) }
+                  : undefined
+              }
+              onStartOver={play ? () => play.startOver() : undefined}
+            />
+          }
+        />
+      )}
       {state.at === "loading" && (
-        <p className="pill nb-wait" role="status">
+        <p className="pill solo-wait" role="status">
           Starting the motor…
         </p>
       )}
       {state.at === "failed" && (
-        <div className="paper slip nb-wait" role="alert">
+        <div className="paper slip solo-wait" role="alert">
           <h2>This browser cannot draw the road</h2>
           <p>It needs WebGL 2. Another browser or a newer one has it.</p>
         </div>

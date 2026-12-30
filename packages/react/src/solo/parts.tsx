@@ -113,7 +113,8 @@ export function SoloMenu({
   rules: readonly { what: string; how: string }[];
   /** What is gone when somebody starts over. */
   loses: string;
-  shaking?: { on: boolean; set: (on: boolean) => void };
+  /** `name`: for a game in which more goes quiet than the shaking. */
+  shaking?: { name?: string; on: boolean; set: (on: boolean) => void };
   onStartOver?: () => void;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
@@ -174,7 +175,7 @@ export function SoloMenu({
                 aria-pressed={shaking.on}
                 onClick={() => shaking.set(!shaking.on)}
               >
-                Shaking: {shaking.on ? "on" : "off"}
+                {shaking.name ?? "Shaking"}: {shaking.on ? "on" : "off"}
               </button>
             )}
             {feedback && (
@@ -278,12 +279,15 @@ export function SoloWon<P extends Prize>({
   what,
   take,
   onTake,
+  where = "on your shelf",
 }: {
   prizes: readonly P[];
   what: (prize: P) => string;
   /** What it says on the button. */
-  take: string;
+  take: string | ((prize: P) => string);
   onTake: (prize: P) => void;
+  /** Where the rest waits, when the shelf has another name. */
+  where?: string;
 }) {
   return (
     <>
@@ -293,11 +297,15 @@ export function SoloWon<P extends Prize>({
             New {what(prize)}: <b>{prize.name}</b>
           </span>
           <button type="button" className="btn small" onClick={() => onTake(prize)}>
-            {take}
+            {typeof take === "string" ? take : take(prize)}
           </button>
         </div>
       ))}
-      {prizes.length > 2 && <p className="solo-soft">And {prizes.length - 2} more on your shelf</p>}
+      {prizes.length > 2 && (
+        <p className="solo-soft">
+          And {prizes.length - 2} more {where}
+        </p>
+      )}
     </>
   );
 }
