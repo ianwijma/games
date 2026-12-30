@@ -1267,7 +1267,7 @@ Every thread that works on a part follows these 16 steps, from top to bottom. It
 3. Check that every part you wait for is done. If not: tell the lead, and stop. **→ lead**
 4. Start from the newest develop, in your own worktree. The branch name has `refactor` in it.
 5. **Build.** Find what guards your files: which scenes and pins. None? Add one first.
-6. Change only what your part owns. An edit in a hub file goes to the owner of that file. Two lines are always yours: your own lines in the guard's `structure.json`, and, when you move state to another object, your one line in `MOVED` in `src/scenes/door.ts`.
+6. Change only what your part owns. An edit in a hub file goes to the owner of that file. Two lines are always yours: your own lines in the guard's `structure.json`, and, when you move state to another object, your one line in `MOVED` in `src/scenes/door.ts`. A line in `UNORDERED` there is yours too. A line in `WITHOUT`, for a new cache, needs the lead's OK first: nothing guards what is left out.
 7. Move code with a codemod. Do not retype. Do not tidy on the way. Run the formatter only on the files you changed, as a commit of its own.
 8. A question comes up: write it down with your own answer, the one that changes least. Send both to the lead, and go on with your answer. Never ask the owner. Never wait. **→ lead**
 9. On the PC run only: types, lint, and the test files of what you touched.
