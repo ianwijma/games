@@ -4,6 +4,7 @@ import {
   defaults,
   Finder,
   hasAwning,
+  makeCity,
   PATH,
   PRESETS,
   polyAt,
@@ -11,14 +12,13 @@ import {
   SPOT_STRIDE,
   ZONES,
 } from "../map/index";
-import { cityOf } from "../testcities";
 import { civicDoor, civicsOf } from "./civic";
 import { isOutOfPlace } from "./fronts";
 import { doorOf } from "./layout";
 import { onMapOf, unitsOf } from "./units";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = cityOf(defaults());
+const city = makeCity(defaults());
 const finder = new Finder(city);
 
 describe("the pavement before a shop", () => {
@@ -44,7 +44,7 @@ describe("the pavement before a shop", () => {
 
   test("of a hospital has no statue right before the door, and every other one stays", () => {
     const preset = PRESETS.find((p) => p.name === "Twelve islands");
-    const islands = cityOf({ ...defaults(), ...preset?.settings, seed: "ward-Twelve islands-3" });
+    const islands = makeCity({ ...defaults(), ...preset?.settings, seed: "ward-Twelve islands-3" });
     let [stays, goes] = [0, 0];
     for (const island of islands.islands) {
       for (let n = 0; n < island.spotKind.length; n++) {

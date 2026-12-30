@@ -1,9 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { cityOf } from "../testcities";
-import { defaults } from "./index";
+import { defaults, makeCity } from "./index";
 import { kerbsOf, pairsOf, shiftsOf } from "./zebras";
 
-const city = cityOf(defaults());
+const city = makeCity(defaults());
 
 describe("zebras at the corners", () => {
   test("both halves of one lie opposite each other, also where roads meet at a slant", () => {

@@ -4,8 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { TRAMCAR, trafficIn, trailerOf, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, SPOT } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, SPOT } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { PLAIN, testSpot } from "./testspot";
 import { bangOf } from "./town";
@@ -13,7 +12,7 @@ import { type Loose, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = cityOf({ ...defaults(), ...PLAIN });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 
 function start(cars = 0, at = HERE) {

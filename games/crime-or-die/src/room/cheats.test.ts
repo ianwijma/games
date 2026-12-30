@@ -6,14 +6,13 @@ import { NUMBERS, ROULETTE } from "../casino/boards";
 import { Eyes } from "../casino/eyes";
 import { FREE, levelOf } from "../casino/house";
 import { dealersOf, type GameName, placesOf } from "../casino/seats";
-import { type City, defaults, Finder } from "../map/index";
+import { type City, defaults, Finder, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/layout";
 import { stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -21,7 +20,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const has = (u: Unit, game: GameName) => placesOf(roomOf(u)).some((p) => p.game === game);
 /** A slot hall with a table for blackjack and one for roulette. */
 const HALL = [...new Finder(city).everyHouse()]

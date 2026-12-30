@@ -2,10 +2,9 @@
 import { expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { defaults } from "../map/index";
+import { defaults, makeCity } from "../map/index";
 import { badgeOf, type Garage } from "../play/garage";
 import { testSpot } from "../play/testspot";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -16,7 +15,7 @@ const settings = {
 };
 
 test("a friend sees the flames, and nobody else has to know about the tank", () => {
-  const city = cityOf(settings);
+  const city = makeCity(settings);
   const HERE = testSpot(city);
   const room = new TestRoom(city, settings, 2);
   const [a, b] = room.pages as [Page, Page];

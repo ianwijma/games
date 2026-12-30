@@ -1,10 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, makeCity } from "../map/index";
 import { animalsAt, herdsOf } from "./herds";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = cityOf({
+const city = makeCity({
   ...defaults(),
   "island-count": 1,
   "countryside-share": 45,
@@ -16,7 +15,7 @@ const ALL = [-1e6, -1e6, 1e6, 1e6] as const;
 describe("herds", () => {
   test("many kinds live in the wild, and none in a city without it", () => {
     expect(new Set(herdsOf(city).map((h) => h.what)).size).toBeGreaterThan(5);
-    const plain = cityOf({
+    const plain = makeCity({
       ...{ ...defaults(), "island-count": 1, "wild-share": 0 },
       // That one is wild all over, so they live there too.
       "nature-island": false,
