@@ -45,6 +45,22 @@ export function jokerPlate(ctx: Ctx) {
   ctx.restore();
 }
 
+/** A mask for the eyes, with the word of a joker below it. */
+export function domino(ctx: Ctx, cloth: string) {
+  shape(ctx, cloth, () => {
+    ctx.moveTo(-0.44, -0.24);
+    ctx.quadraticCurveTo(0, -0.4, 0.44, -0.24);
+    ctx.quadraticCurveTo(0.42, 0.12, 0.16, 0.08);
+    ctx.quadraticCurveTo(0, -0.02, -0.16, 0.08);
+    ctx.quadraticCurveTo(-0.42, 0.12, -0.44, -0.24);
+    ctx.closePath();
+  });
+  for (const x of [-0.2, 0.2]) {
+    shape(ctx, "#fff", () => ctx.ellipse(x, -0.12, 0.1, 0.06, 0, 0, Math.PI * 2), 0.035);
+  }
+  jokerPlate(ctx);
+}
+
 export function glint(ctx: Ctx, x: number, y: number, r: number) {
   ctx.beginPath();
   ctx.ellipse(x, y, r, r * 0.6, -0.7, 0, Math.PI * 2);

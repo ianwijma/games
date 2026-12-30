@@ -1,15 +1,9 @@
 /** Any machine as boxes: a cabinet around its drums, with lamps, a lever and a tray, in the style of its kind. */
-import type {
-  DrumSet,
-  Machine,
-  Part,
-  Point,
-  Print,
-  Sign,
-  SlotLook,
-  SlotSize,
-} from "@games/wheels/slots";
+import type { Part, Point, Sign as Print, StageLook } from "@games/stage";
+import type { Machine, Sign } from "./card/machine";
+import type { SlotLook } from "./draw";
 import type { Kind, Style } from "./kind";
+import type { DrumSet, SlotSize } from "./size";
 
 const DISPLAY = '"Fraunces", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
 
@@ -102,10 +96,18 @@ const prints = (s: SlotSize, { title, style }: Kind): Record<string, Print> => (
   },
 });
 
-/** `name`: with the board that says what it is. On a low screen the drums need that room. */
-export function lookOf(kind: Kind, { name }: { name: boolean }): SlotLook {
+export interface LookOptions {
+  /** With the board that says what it is. On a low screen the drums need that room. */
+  name: boolean;
+  /** Only the drums and what is above them: the tray falls off the picture. For a machine in a small panel. */
+  low?: boolean;
+  /** Big pixels, for a game that draws like that. */
+  pixels?: StageLook["pixels"];
+}
+export function lookOf(kind: Kind, { name, low = false, pixels }: LookOptions): SlotLook {
   const { style, machine } = kind;
   return {
+    ...{ low, ...(pixels && { pixels }) },
     parts: (s) => cabinet(s, style, name),
     signs: (s) => (name ? prints(s, kind) : ({} as Record<string, Print>)),
     top: name ? ROW + NAME + 0.1 : ROW + 0.1,

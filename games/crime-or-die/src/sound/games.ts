@@ -60,14 +60,6 @@ export const GAMES = {
       .ring({ at: 0.15, lasts: 0.03, loud: 0.25, notes: [1160, 1850], falls: 6 })
       .finish(),
   ),
-  /** A reel of a slot machine falls into place. */
-  stops: once(0.34, () =>
-    new Tape(0.2, 739)
-      .tone({ lasts: 0.09, loud: 1, from: 190, to: 85, bends: 2, falls: 4 })
-      .ring({ lasts: 0.1, loud: 0.7, notes: [640, 1130, 1870], spread: 0.02, falls: 6 })
-      .hiss({ lasts: 0.012, loud: 0.6, pass: "band", from: 2300 })
-      .finish(),
-  ),
   /** The race of the tin crooks begins. */
   starts: once(0.26, () =>
     new Tape(0.62, 743)

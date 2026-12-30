@@ -7,6 +7,8 @@ import {
   type Dice,
   finished,
   found,
+  fruit,
+  fruitKind,
   type Game,
   grown,
   hasJackpot,
@@ -27,15 +29,13 @@ import {
   ready,
   type Sign,
   skip,
+  street,
+  streetKind,
   tick,
   wordsOf,
   worth,
 } from "@games/wheels/slots";
 import { describe, expect, it } from "vitest";
-import { BELL, CHERRY, fruit, JOKER, LEMON, PLUM, STAR } from "./machines/fruit";
-import { fruitKind } from "./machines/fruit-kind";
-import { street } from "./machines/street";
-import { streetKind } from "./machines/street-kind";
 import { JOKERS, keyOf, readSave, writeSave } from "./store";
 import { rig } from "./testing";
 
@@ -47,7 +47,8 @@ function dice(seed = 5): Dice {
     return (a - 1) / 2147483646;
   };
 }
-const [C, L, P, B, S, J] = [CHERRY, LEMON, PLUM, BELL, STAR, JOKER];
+/** Cherry, lemon, plum, bell, star and joker. */
+const [C, L, P, B, S, J] = [0, 1, 2, 3, 4, 5];
 const { strips, tasks } = fruit;
 const PLACES = placesOf(fruit);
 const task = (id: string) => tasks.findIndex((t) => t.id === id);

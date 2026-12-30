@@ -56,6 +56,8 @@ const config: NextConfig = {
     "@games/relay-core",
     "@games/slot-machine",
     "@games/stage",
+    "@games/tumble",
+    "@games/uncanny",
     "@games/wheels",
   ],
 };

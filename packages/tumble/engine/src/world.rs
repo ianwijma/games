@@ -6,10 +6,16 @@
 use crate::math::*;
 use crate::things::*;
 use crate::touch::{self, Spot};
+use crate::touch_can as tin;
 
 /// Looks in 1/60 s, and small steps in each. A corner of a die that turns goes fast: with half as many it gets in the table.
 const LOOKS: u32 = 4;
 const SUBS: u32 = 4;
+/// A ball or a can that goes further than `FAST` in one look (cm), towards something that is near, gives a picture more looks,
+/// until it goes `CREEP` at most. So many in 1/60 s at most.
+const FAST: f32 = 2.0;
+const CREEP: f32 = 1.5;
+const MOST_LOOKS: u32 = 32;
 /// Things this close count already, in centimetre. What goes fast counts from further away, so nothing gets in another thing
 /// between two looks.
 const NEAR: f32 = 0.04;
@@ -32,6 +38,7 @@ const STILL: usize = 0x8000;
 enum Now {
     Ball(Ball),
     Block(Block),
+    Can(Can),
 }
 struct Body {
     pos: V3,
@@ -81,14 +88,7 @@ impl Body {
     fn place(&mut self, dt: f32) {
         self.near = NEAR + (self.v.len() + self.w.len() * self.reach) * dt;
         let m = self.q.mat();
-        // What is not as long as it is wide wobbles when it tumbles: what it keeps is not its speed of turning, but that times
-        // what it takes to turn it.
-        let even = self.own.x == self.own.y && self.own.y == self.own.z;
-        let keeps = if even { V3::ZERO } else { self.ii.inv().at(self.w) };
         self.ii = M3::diag(self.own).turned(m);
-        if !even {
-            self.w = self.ii.at(keeps);
-        }
         let wide;
         (self.now, wide) = match self.thing.shape {
             Shape::Ball { r } => (Now::Ball(Ball { at: self.pos, r }), V3::all(r)),
@@ -97,9 +97,28 @@ impl Body {
                 let b = Block { at: self.pos, axes: m.0, half, r };
                 (Now::Block(b), b.wide())
             }
+            Shape::Can { high, wide, r, .. } => {
+                let c = Can { at: self.pos, axis: m.0[1], side: m.0[0], half: high * 0.5 - r, wide: wide * 0.5 - r, r };
+                (Now::Can(c), c.around())
+            }
         };
         (self.lo, self.hi) = (self.pos - wide, self.pos + wide);
         (self.dp, self.dr) = (V3::ZERO, V3::ZERO);
+    }
+    /// What is not as long as it is wide wobbles when it tumbles: what it keeps is not its speed of turning, but that times what
+    /// it takes to turn it. Worked out for the end of the small step and not for its start (one step of Newton), so a can that
+    /// spins on its rim loses a bit and never gets faster by itself. A cube does not wobble.
+    fn wobble(&mut self, h: f32) {
+        let o = self.own;
+        if o.x == o.y && o.y == o.z {
+            return;
+        }
+        let (m, i) = (self.q.mat(), v3(1.0 / o.x, 1.0 / o.y, 1.0 / o.z));
+        let w = m.flip().at(self.w);
+        let keeps = v3(w.x * i.x, w.y * i.y, w.z * i.z);
+        let col = |e: V3, i: f32| e * i + (w.cross(e) * i - keeps.cross(e)) * h;
+        let j = M3([col(v3(1.0, 0.0, 0.0), i.x), col(V3::UP, i.y), col(v3(0.0, 0.0, 1.0), i.z)]);
+        self.w = m.at(w - j.inv().at(w.cross(keeps) * h));
     }
     fn at(&self, r: V3) -> V3 {
         self.v + self.w.cross(r)
@@ -117,6 +136,11 @@ fn meet(x: &Now, y: &Now, far: f32, mut out: impl FnMut(Spot)) {
         (Now::Ball(a), Now::Block(b)) => touch::ball_block(a, b, far, out),
         (Now::Block(a), Now::Ball(b)) => touch::ball_block(b, a, far, |s| out(Spot { n: -s.n, ..s })),
         (Now::Block(a), Now::Block(b)) => touch::blocks(a, b, far, out),
+        (Now::Can(a), Now::Can(b)) => tin::cans(a, b, far, out),
+        (Now::Can(a), Now::Block(b)) => tin::can_block(a, b, far, out),
+        (Now::Can(a), Now::Ball(b)) => tin::can_ball(a, b, far, out),
+        (Now::Block(a), Now::Can(b)) => tin::can_block(b, a, far, |s| out(Spot { n: -s.n, ..s })),
+        (Now::Ball(a), Now::Can(b)) => tin::can_ball(b, a, far, |s| out(Spot { n: -s.n, ..s })),
     }
 }
 
@@ -183,20 +207,27 @@ pub struct World {
     /// How long a picture is, and how many looks it has.
     dt: f32,
     looks: u32,
+    most_looks: u32,
+    /// How long the last small step was.
+    h: f32,
     /// What hit what in the last picture.
     pub knocks: Vec<Knock>,
 }
 
 impl World {
-    /// `parts`: pictures in 1/60 s: 1, 2 or 4. It is the same work and the same end, but you can look more often.
+    /// `parts`: pictures in 1/60 s: 1, 2 or 4. It is the same work and the same end, but you can look more often. Only with a fast
+    /// ball or can the end is another one: how many looks it gets is decided in every picture.
     pub fn new(parts: u32) -> World {
+        let (dt, looks) = (1.0 / 60.0 / parts as f32, (LOOKS / parts).max(1));
         World {
             bodies: vec![],
             rocks: vec![],
             touches: vec![],
             before: vec![],
-            dt: 1.0 / 60.0 / parts as f32,
-            looks: (LOOKS / parts).max(1),
+            dt,
+            looks,
+            most_looks: (MOST_LOOKS / parts).max(looks),
+            h: dt / (looks * SUBS) as f32,
             knocks: vec![],
         }
     }
@@ -230,6 +261,53 @@ impl World {
     /// How fast it goes and how fast it turns.
     pub fn speed(&self, i: usize) -> (V3, V3) {
         (self.bodies[i].v, self.bodies[i].w)
+    }
+    /// How far along `way` (a unit vector) a straight line first hits this thing.
+    pub fn line(&self, i: usize, from: V3, way: V3) -> Option<f32> {
+        let b = &self.bodies[i];
+        if !b.alive {
+            return None;
+        }
+        match b.thing.shape {
+            Shape::Ball { r } => touch::line_ball(from, way, &Ball { at: b.pos, r }),
+            Shape::Block { size, r } => touch::line_block(from, way, &Block::new(b.pos, size, r, b.q)),
+            Shape::Can { high, wide, r, .. } => tin::line_can(from, way, &Can::new(b.pos, wide, high, r, b.q)),
+        }
+    }
+
+    /// How many looks this picture needs. A place that is seen from afar counts as a flat wall, as wide as the world: so a fast
+    /// ball that only just misses a can would hit it all the same. Two blocks never ask: a throw of dice stays what it is. Of what
+    /// stands still only balls ask: the rest lands on something flat.
+    fn looks_now(&self) -> u32 {
+        let each = self.dt / self.looks as f32;
+        let mut most = 0.0f32;
+        // `lo` and `hi` are from the last look: `dp` is how far it went since then. What only comes past counts too: it is within
+        // reach of a touch, `wide`, and that is what makes the wall.
+        let meets = |x: &Body, d: V3, from: V3, to: V3| {
+            let wide = V3::all(NEAR * 2.0 + d.len() / self.looks as f32);
+            let (lo, hi) = (x.lo + x.dp - wide, x.hi + x.dp + wide);
+            let one = |lo: f32, hi: f32, d: f32, from: f32, to: f32| hi.max(hi + d) > from && lo.min(lo + d) < to;
+            one(lo.x, hi.x, d.x, from.x, to.x) && one(lo.z, hi.z, d.z, from.z, to.z) && one(lo.y, hi.y, d.y, from.y, to.y)
+        };
+        let block = |b: &Body| matches!(b.thing.shape, Shape::Block { .. });
+        for (i, x) in self.bodies.iter().enumerate().filter(|(_, x)| x.alive) {
+            for y in self.bodies[i + 1..].iter().filter(|y| y.alive && !(block(x) && block(y))) {
+                let v = x.v - y.v;
+                let fast = v.len();
+                if fast * each > FAST && fast > most && meets(x, v * self.dt, y.lo + y.dp, y.hi + y.dp) {
+                    most = fast;
+                }
+            }
+            let (fast, ball) = (x.v.len(), matches!(x.thing.shape, Shape::Ball { .. }));
+            if ball && fast * each > FAST && fast > most && self.rocks.iter().any(|r| meets(x, x.v * self.dt, r.lo, r.hi)) {
+                most = fast;
+            }
+        }
+        let mut looks = self.looks;
+        while most * self.dt / looks as f32 > CREEP && looks < self.most_looks {
+            looks *= 2;
+        }
+        looks
     }
 
     /// Everything that touches or almost touches, with what each of them pushed the last time.
@@ -364,7 +442,9 @@ impl World {
             }
         }
     }
-    fn solve(&mut self, h: f32, s: Soft) {
+    /// `ahead`: also what would only touch in the next small step. With something fast, the last pass may not do that: it still has
+    /// the old direction, so a ball that comes past gets a tiny push, and the bounce makes a real hit of it.
+    fn solve(&mut self, h: f32, s: Soft, ahead: bool) {
         let bias = s.rate > 0.0;
         for t in &mut self.touches {
             let (a, mut b) = World::two(&mut self.bodies, t.a, t.b);
@@ -379,6 +459,9 @@ impl World {
             } - a.dp
                 - a.dr.cross(t.ra);
             let gap = t.gap + moved.dot(t.n);
+            if !ahead && gap > 0.0 && t.pn == 0.0 {
+                continue;
+            }
             let (extra, mass, old) = if gap > 0.0 {
                 (gap / h, 1.0, 0.0)
             } else if bias {
@@ -456,20 +539,32 @@ impl World {
 
     /// One picture.
     pub fn frame(&mut self) {
-        let h = self.dt / (self.looks * SUBS) as f32;
+        // More looks, but as many small steps: how stiff things are stays the same. Only with the most looks the steps are shorter,
+        // and then what was pushed in the last one counts for less.
+        let looks = self.looks_now();
+        let subs = (self.looks * SUBS / looks).max(1);
+        let h = self.dt / (looks * subs) as f32;
+        if h != self.h {
+            let k = h / self.h;
+            for t in &mut self.touches {
+                (t.pn, t.pt, t.pr) = (t.pn * k, t.pt.map(|p| p * k), t.pr * k);
+            }
+            self.h = h;
+        }
         let give = soft(STIFF / h, 10.0, h);
         let (air, air_turn) = (1.0 / (1.0 + h * AIR), 1.0 / (1.0 + h * AIR_TURN));
         self.knocks.clear();
-        for _ in 0..self.looks {
-            self.look(h * SUBS as f32);
-            for _ in 0..SUBS {
+        for _ in 0..looks {
+            self.look(h * subs as f32);
+            for _ in 0..subs {
                 for b in self.bodies.iter_mut().filter(|b| b.alive) {
                     b.v.y -= G * h;
                     b.v = b.v * air;
                     b.w = b.w * air_turn;
+                    b.wobble(h);
                 }
                 self.warm();
-                self.solve(h, give);
+                self.solve(h, give, true);
                 for b in self.bodies.iter_mut().filter(|b| b.alive) {
                     let (d, r) = (b.v * h, b.w * h);
                     b.pos += d;
@@ -477,7 +572,7 @@ impl World {
                     b.dr += r;
                     b.q = b.q.spun(r);
                 }
-                self.solve(h, HARD);
+                self.solve(h, HARD, looks == self.looks);
             }
             self.bounce();
             self.listen();
