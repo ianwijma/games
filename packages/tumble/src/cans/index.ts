@@ -47,3 +47,4 @@ export {
   THINGS,
   type ThingName,
 } from "./things";
+export { canFire, canSwitch, fire, KINDS, type Kind, type Turns } from "./turns";

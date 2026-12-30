@@ -7,7 +7,7 @@ import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { CARRIER, DROPS, isSoldier, MENDS, paddingOf, SQUAD, shooterFor } from "./army";
 import { ALL_OUT, ARMY, chanceOf, FORCES, forHeat, GUN, MOST_HEAT, WORSE } from "./law";
-import { Patrol } from "./patrol";
+import type { Patrol } from "./patrol";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import { ownOf } from "./testsquad";

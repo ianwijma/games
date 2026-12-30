@@ -1,46 +1,31 @@
 /** The rules: turns, stars, what is open and what you have. No physics and no pictures. Pure. */
-import { PLACES, SHELVES, type Tool as ToolId } from "@games/tumble/cans";
+import {
+  canFire,
+  canSwitch,
+  fire,
+  KINDS,
+  type Kind,
+  PLACES,
+  SHELVES,
+  type Tool as ToolId,
+  type Turns,
+} from "@games/tumble/cans";
 
 export const id = "uncanny";
 
 export type { ToolId };
-export interface Tool {
-  id: ToolId;
-  kind: "ball" | "gun";
-  name: string;
-  /** What it is good at. */
-  says: string;
+export interface Tool extends Kind {
   /** Yours with so many stars. */
   stars: number;
-  /** So many shots are one turn. */
-  shots: number;
 }
-/** In the order in which you get them. What each of them does was measured: `docs/uncanny/tools.md`. */
+/** In the order in which you get them. */
 export const TOOLS: readonly Tool[] = [
-  {
-    ...{ id: "leather", kind: "ball", name: "Leather ball", stars: 0, shots: 1 },
-    says: "Good at everything",
-  },
-  {
-    ...{ id: "cork", kind: "gun", name: "Cork gun", stars: 5, shots: 4 },
-    says: "One can, exactly. Four shots a turn",
-  },
-  {
-    ...{ id: "golf", kind: "ball", name: "Golf ball", stars: 13, shots: 1 },
-    says: "Small and fast, for light cans",
-  },
-  {
-    ...{ id: "beach", kind: "ball", name: "Beach ball", stars: 24, shots: 1 },
-    says: "Takes a whole wall of light cans",
-  },
-  {
-    ...{ id: "shot", kind: "gun", name: "Shotgun", stars: 36, shots: 2 },
-    says: "Many cans at once. Two shots a turn",
-  },
-  {
-    ...{ id: "iron", kind: "ball", name: "Iron ball", stars: 50, shots: 1 },
-    says: "The one that moves a full can",
-  },
+  { ...KINDS.leather, stars: 0 },
+  { ...KINDS.cork, stars: 5 },
+  { ...KINDS.golf, stars: 13 },
+  { ...KINDS.beach, stars: 24 },
+  { ...KINDS.shot, stars: 36 },
+  { ...KINDS.iron, stars: 50 },
 ];
 export const toolOf = (id: ToolId) => TOOLS.find((t) => t.id === id) ?? (TOOLS[0] as Tool);
 
@@ -49,29 +34,9 @@ export const SPARE = 2;
 export const MOST = 3;
 
 /** One go at one shelf. */
-export interface Round {
-  /** Turns that are left, without the one that is going on. */
-  turns: number;
-  used: number;
-  /** Shots that are left of this turn. */
-  shots: number;
-}
+export type Round = Turns;
 export const newRound = (best: number): Round => ({ turns: best + SPARE, used: 0, shots: 0 });
-/** Can you throw or shoot now? */
-export const canFire = ({ turns, shots }: Round) => turns > 0 || shots > 0;
-/** With half a turn you cannot take something else. */
-export const canSwitch = ({ shots }: Round) => shots === 0;
-/** Throws or shoots, once. False when there is nothing left. */
-export function fire(round: Round, tool: Tool): boolean {
-  if (!canFire(round)) return false;
-  if (round.shots === 0) {
-    round.turns--;
-    round.used++;
-    round.shots = tool.shots;
-  }
-  round.shots--;
-  return true;
-}
+export { canFire, canSwitch, fire };
 /** What a shelf that is empty gives: three with `best` turns, and one less for each turn more. */
 export const starsFor = (best: number, used: number) =>
   Math.max(1, MOST - Math.max(0, used - best));

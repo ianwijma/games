@@ -22,3 +22,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 13  | GAME | You travel: after a number of shelves you reach another place, with shelves of its own. The first place is that of 12.                                                | 2026-12-30 |
 | 14  | GAME | Stars unlock new balls and guns. Every shelf gives up to three, so playing an old shelf better helps too.                                                             | 2026-12-30 |
 | 15  | CORE | Our own engine carries the dice and the cans, over Box3D and Rapier. Asked in the thread of two dice, after the owner played both grey pages. Settles 4.              | 2026-12-30 |
+| 16  | GAME | The owner enjoys the standalone game: it may be merged, and it goes into Crime or Die now. How it is there: rows 535 and questions 315 and 316 of that game.          | 2026-12-30 |
