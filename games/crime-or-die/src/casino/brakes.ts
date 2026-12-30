@@ -8,8 +8,18 @@ import type { Rng } from "../map/index";
 import type { ThingName } from "../shops/kinds";
 import type { Game, Own, Paid, View } from "./table";
 
-/** What they ask for: to begin. And that it is over, with their points. */
-export const [PLAY, DONE] = [0, 1] as const;
+/**
+ * What they ask for: to begin, and that it is over. Before that come their points, two digits at a time, from `DIGITS` on. They do
+ * not go along as `much`: that is always money, and leaves their pocket at once.
+ */
+export const [PLAY, DONE, DIGITS] = [0, 1, 100] as const;
+const [PAIR, MOST] = [100, 999_999] as const;
+/** All that a page has to ask for, one after the other, when a drive is over with so many points. */
+export function endsWith(points: number): number[] {
+  const n = Math.max(0, Math.min(MOST, Math.floor(points)));
+  const pairs = [Math.floor(n / PAIR ** 2), Math.floor(n / PAIR) % PAIR, n % PAIR];
+  return [...pairs.map((pair) => DIGITS + pair), DONE];
+}
 export const PRICE = 2;
 /** What a record pays, once for every machine. */
 export const RECORD = 75;
@@ -46,6 +56,8 @@ interface Seat {
   seed: number;
   phase: BrakesView["phase"];
   time: number;
+  /** The digits that came in so far. */
+  said: number;
   score: number | null;
   paid: number;
 }
@@ -69,7 +81,7 @@ export class Brakes implements Game {
   private at(seat: number): Seat {
     const old = this.seats.get(seat);
     if (old) return old;
-    const one: Seat = { round: 0, seed: 0, phase: "idle", time: 0, score: null, paid: 0 };
+    const one: Seat = { round: 0, seed: 0, phase: "idle", time: 0, said: 0, score: null, paid: 0 };
     this.seats.set(seat, one);
     return one;
   }
@@ -81,15 +93,18 @@ export class Brakes implements Game {
     if (what === PLAY) {
       if (s.phase === "on" || much !== PRICE || cash < PRICE) return 0;
       const seed = 1 + this.rng.int(0x7ffffffe);
-      Object.assign(s, { phase: "on", time: 0, score: null, paid: 0, seed });
+      Object.assign(s, { phase: "on", time: 0, said: 0, score: null, paid: 0, seed });
       s.round++;
       return PRICE;
     }
-    if (what === DONE && s.phase === "on") this.ends(seat, s, much);
+    if (s.phase !== "on") return 0;
+    if (what >= DIGITS && what < DIGITS + PAIR) {
+      s.said = Math.min(MOST, s.said * PAIR + what - DIGITS);
+    } else if (what === DONE) this.ends(seat, s);
     return 0;
   }
-  private ends(seat: number, s: Seat, said: number) {
-    const score = Math.min(Math.max(0, Math.floor(said)), Math.floor(mostPoints(s.time + AHEAD)));
+  private ends(seat: number, s: Seat) {
+    const score = Math.min(s.said, Math.floor(mostPoints(s.time + AHEAD)));
     Object.assign(s, { phase: "idle", score });
     if (score <= this.best) return;
     // They pay for that once. After that it is only about who has it.

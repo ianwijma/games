@@ -1,6 +1,6 @@
 /** Playing in an arcade in a real room: what falls out is really yours, for you and not for a friend. */
 import { beforeEach, expect, test, vi } from "vitest";
-import { type BrakesView, DONE, PLAY as DRIVE, PRICE, RECORD } from "../casino/brakes";
+import { type BrakesView, PLAY as DRIVE, endsWith, PRICE, RECORD } from "../casino/brakes";
 import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/claw";
 import { PRIZES, prizeOf } from "../casino/prizes";
 import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
@@ -221,14 +221,18 @@ test("a record at No Brakes pays once, and a friend who comes after you has to b
   expect(wanted(actionsOf(a.me))?.label).toBe("Play: no brakes");
   expect(a.me.play()).toBe(true);
   room.run(0.5);
-  const had = visitor(a).money;
+  // Points are no money: also somebody with little on them can have a lot of those.
+  const had = 40;
+  visitor(a).money = had;
+  room.run(0.5);
   const { best, look } = road(a);
   expect(a.me.bet(DRIVE, PRICE)).toBe(true);
   room.run(0.5);
   expect(road(a)).toMatchObject({ phase: "on", round: 1, score: null });
   // Half a minute on the road, and more points than there were ever.
   room.run(30);
-  expect(a.me.bet(DONE, best + 12)).toBe(true);
+  for (const what of endsWith(best + 12)) expect(a.me.bet(what, 0)).toBe(true);
+  expect(a.me.score).toBe(had - PRICE);
   room.run(0.5);
   expect(road(a)).toMatchObject({ phase: "idle", score: best + 12, paid: RECORD, beaten: true });
   expect(visitor(a).money).toBe(had - PRICE + RECORD);

@@ -12,7 +12,7 @@ import {
   type Road,
 } from "@games/road";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import { type BrakesView, DONE, PLAY, RECORD } from "../../casino/brakes";
+import { type BrakesView, endsWith, PLAY, RECORD } from "../../casino/brakes";
 import { detailOf } from "../../draw/detail";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useComfort } from "../comfort";
@@ -85,7 +85,7 @@ export function Brakes(props: CasinoProps & { table: BrakesView }) {
     const points = Math.floor(drive.points);
     setDone({ round: own.table.round, points });
     setSoon(true);
-    own.bet(DONE, points);
+    for (const what of endsWith(points)) own.bet(what, 0);
   };
 
   // Another machine is another road. They stand up in between, so that is another component too.

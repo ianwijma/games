@@ -7,6 +7,7 @@ import {
   Brakes,
   type BrakesView,
   DONE,
+  endsWith,
   type Machine,
   machineOf,
   PLAY,
@@ -21,12 +22,16 @@ const machine = (what: Machine = "cabinet", seed = 1) => {
   return b;
 };
 const view = (b: Brakes, seat = 0) => b.view(seat) as BrakesView;
+/** Their page says that they have so many points. */
+const says = (b: Brakes, points: number, seat = 0) => {
+  for (const what of endsWith(points)) expect(b.ask(seat, what, 0, 0)).toBe(0);
+};
 /** Somebody plays for so many seconds, and says that they have so many points. */
 function plays(b: Brakes, seconds: number, points: number) {
   expect(b.ask(0, PLAY, PRICE, RICH)).toBe(PRICE);
   const paid = [];
   for (let t = 0; t < seconds; t += 0.1) paid.push(...b.step(0.1));
-  b.ask(0, DONE, points, 0);
+  says(b, points);
   paid.push(...b.step(0.1));
   return paid;
 }
@@ -54,15 +59,29 @@ describe("a machine with No Brakes", () => {
     expect(view(b)).toMatchObject({ seed, round, phase: "on" });
     // Whoever stands up has nothing to say any more.
     b.leave(0);
-    b.ask(0, DONE, 100, 0);
+    says(b, 100);
     expect(view(b)).toMatchObject({ phase: "idle", score: null });
+  });
+  test("hears every number of points right, and none of them is money", () => {
+    const b = machine();
+    for (const points of [0, 7, 99, 100, 5030, 40_000, 123_456]) {
+      expect(endsWith(points).every((what) => what >= 0 && what < 256)).toBe(true);
+      b.ask(0, PLAY, PRICE, RICH);
+      for (let t = 0; t < 300; t += 0.5) b.step(0.5);
+      says(b, points);
+      expect(view(b).score).toBe(points);
+    }
+    // A page that only says that it is over had nothing.
+    b.ask(0, PLAY, PRICE, RICH);
+    b.ask(0, DONE, 9000, 0);
+    expect(view(b).score).toBe(0);
   });
   test("does not believe what cannot be true", () => {
     const b = machine();
     expect(plays(b, 2, 1e9)).toEqual([]);
     const { score, best } = view(b);
     expect(score).toBeLessThan(best);
-    b.ask(0, DONE, 1e9, 0);
+    says(b, 1e9);
     expect(b.step(0.1)).toEqual([]);
   });
   test("believes everybody who really drove that far", () => {
@@ -76,7 +95,7 @@ describe("a machine with No Brakes", () => {
         step(drive);
       }
       for (let t = 0; t < drive.time; t += 0.05) b.step(0.05);
-      b.ask(0, DONE, drive.points, 0);
+      says(b, drive.points);
       expect(view(b).score).toBe(Math.floor(drive.points));
     }
   });
@@ -87,7 +106,7 @@ describe("a machine with No Brakes", () => {
     b.ask(2, PLAY, PRICE, RICH);
     expect(view(b, 0).seed).not.toBe(view(b, 2).seed);
     for (let t = 0; t < 60; t += 0.1) b.step(0.1);
-    b.ask(2, DONE, 9000, 0);
+    says(b, 9000, 2);
     expect(b.step(0.1)).toEqual([{ seat: 2, much: RECORD, bet: PRICE }]);
     expect(view(b, 0)).toMatchObject({ best: 9000, beaten: true, phase: "on", paid: 0 });
   });
