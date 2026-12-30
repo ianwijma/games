@@ -260,14 +260,25 @@ const FOUR = [
   [1, 1],
 ] as const;
 
+/** How many of these are in the room. */
+const countOf = (room: Room, names: readonly ThingName[]) =>
+  room.things.filter((t) => names.includes(t.thing)).length;
+
 /** Furnishes one shop. The same numbers always give the same room. */
 export function layoutOf(kind: ShopKind, wide: number, deep: number, seed: number): Room {
   const front = doorOf(kind, wide, seed);
   // Now and then the dice make a room where the way is blocked. Then they are thrown again.
-  for (let k = 0; k < 8; k++) {
+  let [spare, most] = [null as Room | null, -1];
+  const tries = kind.things.some((f) => f.same) ? 30 : 8;
+  for (let k = 0; k < tries; k++) {
     const room = attempt(kind, wide, deep, front, new Rng(seed, 2, k), 1);
-    if (passes(room)) return room;
+    if (!passes(room)) continue;
+    // The same when something that has to be there did not fit. If it never does, then the one that has the most of it.
+    const has = kind.things.filter(({ same, least = 1 }) => !same || countOf(room, same) >= least);
+    if (has.length === kind.things.length) return room;
+    if (has.length > most) [spare, most] = [room, has.length];
   }
+  if (spare) return spare;
   return attempt(kind, wide, deep, front, new Rng(seed, 2, 99), 0);
 }
 
@@ -508,6 +519,7 @@ function attempt(
     room.tables = casinoFloor(
       f,
       kind.casino,
+      door,
       kind.till === "back" ? grid.row(staff.b0 - 1) : salesRows,
     );
   }
@@ -609,12 +621,17 @@ function furnish(
   const { grid, rng } = f;
   const [long, deep] = THING_SIZE[thing.thing];
   const [n, m] = [Math.round(long / CELL), Math.round(deep / CELL)];
-  const wanted = thing.count
-    ? thing.count[0] + rng.int(thing.count[1] - thing.count[0] + 1)
-    : Number.POSITIVE_INFINITY;
+  const { cols } = grid;
+  const { count, per, same } = thing;
+  let wanted = Number.POSITIVE_INFINITY;
+  if (count && per) {
+    const floor = cols * (sales.j1 - sales.j0) * CELL * CELL;
+    wanted = Math.min(count[1], Math.max(count[0], Math.floor(floor / per)));
+  } else if (count) wanted = count[0] + rng.int(count[1] - count[0] + 1);
+  if (same) wanted -= countOf(f.room, same);
+  if (wanted <= 0) return;
   const fill = thing.fill ?? 1;
   let done = 0;
-  const { cols } = grid;
   /** Side by side with their backs to a wall. */
   const along = (sides: Turn[], j0: number, j1: number, front: number) => {
     // Few things are spread over the walls, many begin at a corner.
@@ -702,8 +719,11 @@ function furnish(
       drop([0, salesRows + 1, cols, grid.rows], 0, 1, 30);
       return;
     }
-    case "island":
-      return drop([1, 2, cols - 1, sales.j1 - 1], 2, 0, Number.isFinite(wanted) ? wanted * 16 : 60);
+    case "island": {
+      // What has to be there looks longer for a place.
+      const tries = same ? 150 : Number.isFinite(wanted) ? wanted * 16 : 60;
+      return drop([1, 2, cols - 1, sales.j1 - 1], 2, 0, tries);
+    }
     case "rows": {
       const aisle = Math.round((thing.aisle ?? 1.5) / CELL);
       const [i0, i1] = [2, cols - 2];
