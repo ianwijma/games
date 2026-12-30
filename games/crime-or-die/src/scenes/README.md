@@ -15,6 +15,7 @@ same fingerprints.
 | `road/` `water/` `law/` `indoors/` | The four lists                                                        |
 | `example.ts`                       | The scene to copy                                                     |
 | `play.mjs`                         | Plays scenes from the command line                                    |
+| `cost.mjs`, [`cost.md`](cost.md)   | Measures what a scene costs, and what came out                        |
 | [`long.md`](long.md)               | The long evening, the bots, and what is always so in every scene      |
 
 ## Play them
@@ -40,6 +41,8 @@ the usual tests do not get slower with every scene.
 
 What makes a good one:
 
+- **5 to 10 seconds and 2 pages,** 15 seconds at most. It costs 3 seconds before it begins, as much as 28 seconds of the game. So
+  what belongs together goes in one scene: [what a scene costs](cost.md).
 - **Start at the spot.** `from` says where everybody begins, `on.put` moves somebody. Do not walk there.
 - **Let player 1 do it.** What a guest does goes over the wire. Player 0 is on the device that runs the city.
 - **Say what has to happen,** with `on.sure`, `on.until` and `on.does`. A scene in which nothing happens is always the same.
