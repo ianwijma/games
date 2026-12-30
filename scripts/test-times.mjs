@@ -110,7 +110,7 @@ async function machinesOf(run) {
 }
 
 async function main(asked) {
-  const { secondsOf, splitByTime, warningsOf } = await loadSplit();
+  const { TEST_FILE, secondsOf, splitByTime, warningsOf } = await loadSplit();
   const ids = asked.length ? asked : await newestRuns();
   const logs = [];
   let runs = 0;
@@ -136,7 +136,7 @@ async function main(asked) {
     .flatMap(({ name: folder }) =>
       readdirSync(GAME + folder, { recursive: true })
         .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
-        .filter((file) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)),
+        .filter((file) => TEST_FILE.test(file)),
     );
   const list = listOf(logs, names);
   writeFileSync(`${GAME}test-times.json`, `${JSON.stringify(list, null, 2)}\n`);
