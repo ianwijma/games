@@ -1190,6 +1190,48 @@ function TwoDiceCover() {
   );
 }
 
+/** A big wheel with pegs, and the leather that bends over one of them: red on this side, gold on the other. */
+function MoneyWheelCover() {
+  const [many, r] = [14, 46] as const;
+  const at = (k: number, far: number) => {
+    const a = ((k - 0.62) / many) * Math.PI * 2;
+    return [Math.sin(a) * far, -Math.cos(a) * far].map((v) => v.toFixed(1)).join(" ");
+  };
+  const colours = ["#e2b04c", "#f1e4c8", "#1f5f45", "#f1e4c8", "#a8261c", "#24405e", "#f1e4c8"];
+  const again = ["#6b2f4a", "#f1e4c8", "#24405e", "#a8261c", "#f1e4c8", "#1f5f45", "#a8261c"];
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <path d="M72 60H88V120H72Z" fill="#6e4527" />
+      <path d="M50 112H110V120H50Z" fill="#5a371e" />
+      <g transform="translate(80 68)">
+        <circle r="52" fill="#5a371e" />
+        <circle r="50.500" fill="#94623a" />
+        <circle r={r} fill="#8a5f10" />
+        {[...colours, ...again].map((colour, k) => (
+          <path
+            // biome-ignore lint/suspicious/noArrayIndexKey: they never move
+            key={k}
+            d={`M0 0L${at(k, r - 0.8)}A${r - 0.8} ${r - 0.8} 0 0 1 ${at(k + 1, r - 0.8)}Z`}
+            fill={colour}
+            stroke="#8a5f10"
+            strokeWidth="1"
+          />
+        ))}
+        {Array.from({ length: many }, (_, k) => {
+          const [cx, cy] = at(k, 48.4).split(" ");
+          // biome-ignore lint/suspicious/noArrayIndexKey: they never move
+          return <circle key={k} cx={cx} cy={cy} r="2.100" fill="#f0c56a" />;
+        })}
+        <circle r="13" fill="#6e4527" stroke="#f0c56a" strokeWidth="1.600" />
+        <circle r="5" fill="#f0c56a" />
+      </g>
+      <path d="M71 0H89V9H71Z" fill="#6e4527" />
+      <path d="M76 7H84V12H76Z" fill="#f0c56a" />
+      <path d="M80 11C80 17 76 20 71.500 24" stroke="#3a2010" strokeWidth="4.200" fill="none" />
+    </svg>
+  );
+}
+
 /** A dome of glass that somebody lifts: one die is open, and the other two are only shapes. */
 function ThreeDiceCover() {
   /** A die from a corner. Without eyes it is what nobody knows yet. */
@@ -1266,6 +1308,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "tin-crooks": { color: "#2b7a72", art: TinCrooksCover },
   "two-dice": { color: "#5c2320", art: TwoDiceCover },
   "three-dice": { color: "#2a5a3c", art: ThreeDiceCover },
+  "money-wheel": { color: "#6b3a52", art: MoneyWheelCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },
