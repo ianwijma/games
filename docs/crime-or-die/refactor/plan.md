@@ -349,6 +349,8 @@ Done when: A merge on develop gets its full run.
 - Over it: first less work. A fourth machine only if the slowest stays over 7.5. Your word.
 - Also judged here: the lock takes 3 to 5 minutes where 3 was planned, and the pictures 4.5 to 7. A refactor PR holds 7 machines for most of its run, and the account runs 20 jobs at once, so three pushes at the same moment fill it. A fourth test machine makes that 8.
 - After each merge one more machine plays the long evening, for 3 to 7 minutes.
+- What part C3 found, measured as CI runs it: sharing cities between tests does not pay (PR 265 in and out, PR 304 not taken; the numbers are in PR 304). The time is in making cities (896 of 2401 s on one PC, and 350 of 412 maps are made only once), in what the game works out from a city, and in opening a test room (0.6 s each). Left to choose from: move one beach test to `presets` (39 to 7 s, about 1%, measured); smaller maps where a test only needs a street (changes what is tested, so a decision); make the game's own set-up faster (out of the refactor by decision 23).
+- What part L0 found: the lock has two speeds, by the machine GitHub gives, about 2:49 or about 4:09. Films of `develop` kept by a job after each merge would save about 1:50 on a slow machine; worked out, not tried (`src/scenes/cost.md`).
 
 Owns: Nothing.
 
