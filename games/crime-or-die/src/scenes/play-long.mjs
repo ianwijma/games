@@ -241,11 +241,16 @@ const isFine = ({ says }) => says === "same" || says === "new";
 function tellBreaks(reels) {
   const lines = { fresh: [], known: [] };
   for (const { scene, breaks } of reels) {
-    for (const { rule, where, is, second, times, issue } of breaks) {
-      const text = `${scene}: NOT "${rule}" after ${+second.toFixed(2)} seconds. ${where}: ${is}`;
+    const text = ({ rule, where, is, second, times }) => {
       const often = times > 1 ? `, in ${times} fingerprints` : "";
-      if (issue === undefined) lines.fresh.push(`${text}${often}`);
-      else lines.known.push(`${text}${often} (known: #${issue})`);
+      return `${scene}: NOT "${rule}" after ${+second.toFixed(2)} seconds. ${where}: ${is}${often}`;
+    };
+    lines.fresh.push(...breaks.filter((b) => b.issue === undefined).map(text));
+    // One line for every issue: the same bug can be in many places.
+    for (const issue of new Set(breaks.flatMap((b) => b.issue ?? []))) {
+      const [first, ...more] = breaks.filter((b) => b.issue === issue);
+      const places = more.length > 0 ? `, and in ${more.length} more places` : "";
+      lines.known.push(`${text(first)}${places} (known: #${issue})`);
     }
   }
   return lines;
