@@ -1,6 +1,6 @@
 # The speed, measured
 
-The refactor may not make the game slower. `speed.mjs` gives two numbers for that, on `pop-os` only: the machines of GitHub differ too
+The refactor may not make the game slower. `speed.mjs` has the numbers for that, on `pop-os` only: the machines of GitHub differ too
 much from each other. The first result is [speed.json](speed.json). It is measured again when the hubs are cut, and at the end.
 
 ## Measure
