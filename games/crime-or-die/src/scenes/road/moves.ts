@@ -74,7 +74,12 @@ export function cannot(on: Stage, { actionsOf }: Door, n: number, label: string)
   on.sure(`player ${n} cannot do "${label}" now`, !can);
 }
 /** Somebody runs from spot to spot, straight on. Each of them has to be there within so many seconds. */
-export function walks(on: Stage, n: number, spots: readonly (readonly [number, number])[], seconds = 5) {
+export function walks(
+  on: Stage,
+  n: number,
+  spots: readonly (readonly [number, number])[],
+  seconds = 5,
+) {
   const { hero } = on.me(n);
   for (const [x, y] of spots) {
     const far = () => Math.hypot(x - hero.x, y - hero.y);
