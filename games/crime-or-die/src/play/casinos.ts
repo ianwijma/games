@@ -3,12 +3,19 @@
  * real one of these: pages say what they want, and hear how it stands. So nobody can say themselves what they won. It also
  * knows who cheats, and what the people who work there saw of that. See docs/crime-or-die/casino.md. No screen.
  */
+import { BaccaratGame, type Way as BaccaratWay } from "../casino/baccarat";
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
 import { Bonk } from "../casino/bonk";
 import { Brakes, machineOf } from "../casino/brakes";
-import { Cabinet } from "../casino/cabinet";
+import { Cans } from "../casino/cans";
 import { Claw, type ClawName } from "../casino/claw";
+import { Crooks, type Way } from "../casino/crooks";
+import { DiceGame, type Way as DiceWay } from "../casino/dice";
+import type { DomeWay } from "../casino/dome";
+import { Liar } from "../casino/domeliar";
+import { OpenUp } from "../casino/domeopen";
+import { Streak } from "../casino/domestreak";
 import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
@@ -35,6 +42,22 @@ function clawOf(shop: Unit, { thing }: Placed): ClawName {
   if (thing === "giantclaw") return "giant";
   return thing === "evidence" ? "evidence" : bagOf(shop);
 }
+/** The way to play with two dice there: a real cloth where people come for it, and in a back room only your nerves. */
+export const diceIn = (shop: Pick<Unit, "kind" | "mall">): DiceWay =>
+  (levelOf(shop) ?? 0) >= 1 ? "number" : "jump";
+/** The way to play with three dice under a dome there, from a back room to a grand casino. */
+export const domeIn = (shop: Pick<Unit, "kind" | "mall">): DomeWay =>
+  (["liar", "streak", "open", "open"] as const)[levelOf(shop) ?? 0];
+const DOMES = { liar: Liar, streak: Streak, open: OpenUp } as const;
+/** And with cards that you bend open: in a real casino slowly and for a price, and where nobody asks you are the bank yourself. */
+export const baccaratIn = (shop: Pick<Unit, "kind" | "mall">): BaccaratWay =>
+  (levelOf(shop) ?? 0) >= 2 ? "squeeze" : "bank";
+/** Every kind of house has its own way to race. In a real casino you jump over, and where nobody asks you throw bananas. */
+export function wayIn(shop: Pick<Unit, "kind" | "mall">): Way {
+  const level = levelOf(shop);
+  if (level === null) return DARK.includes(shop.kind.id) ? "tricks" : "jump";
+  return level >= 2 ? "jump" : "tricks";
+}
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
   pusher: (house, rng, shop) => {
@@ -44,25 +67,24 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
     }
     return new Pusher({ machine: "chips", price: house.push, big, house }, rng);
   },
-  cabinet: (_, rng, shop) => new Cabinet(bagOf(shop), rng),
+  cans: (_, rng, shop, { thing }) =>
+    new Cans(thing === "gunbooth" ? "gunbooth" : "lightgun", bagOf(shop), rng),
   bonk: (_, rng, shop) => new Bonk(bagOf(shop), rng),
   brakes: (_, rng, __, { thing }) => new Brakes(machineOf(thing), rng),
-  slots: (house, rng) => new Slots(house, rng),
+  slots: (house, rng, shop) => new Slots(house, rng, levelAt(shop) ?? 0),
   blackjack: (house, rng) => new Blackjack(house, rng),
   roulette: (house, rng) => new BoardGame("roulette", house, rng),
   moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
-  dice: (house, rng) => new BoardGame("dice", house, rng),
-  baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
-  craps: (house, rng) => new BoardGame("craps", house, rng),
-  race: (house, rng) => new BoardGame("race", house, rng),
+  dice: (house, rng, shop) => new DOMES[domeIn(shop)](house, rng),
+  baccarat: (house, rng, shop) => new BaccaratGame(baccaratIn(shop), house, rng),
+  craps: (house, rng, shop) => new DiceGame(diceIn(shop), house, rng),
+  race: (house, rng, shop) => new Crooks(wayIn(shop), house, rng),
   poker: (house, rng, shop) => new Poker(house, rng, levelOf(shop) ?? 0),
 };
 /** Metres to a stool from which somebody can sit down on it. A bit more than on their page: that can be ahead. */
 const REACH = 6;
 /** Seconds that a door stays shut for who was thrown out, when no new day comes to forget it. */
 const BANNED = 900;
-/** So many of its biggest bets fall out of a slot machine that breaks. */
-const SPILLS = 4;
 /** Metres from where a dealer stands, within which somebody sees what they see. */
 const BEHIND = 1.15;
 /** Where they sit: in which shop or on which floor, at which thing in it, and on which stool. */
@@ -178,8 +200,15 @@ export class Casinos {
     s.sum -= costs;
     // Less than nothing when they take their chips back.
     if (costs !== 0) by.spends?.(costs);
-    const cheats = what === LATE && s.game instanceof BoardGame && costs > 0;
+    const kinds = [BoardGame, DiceGame, OpenUp, BaccaratGame];
+    const bets = kinds.some((kind) => s.game instanceof kind);
+    const cheats = what === LATE && bets && costs > 0;
     if (cheats && this.eyesOf(s.shop).does(nameOf(by), "late")) this.throwOut(by, s.unit, s.shop);
+  }
+  /** They let go of the dice. */
+  throws(by: Guest, n: number, hand: readonly number[]) {
+    const s = this.seated.get(by);
+    s?.game.throws?.(s.stool, n, hand);
   }
   step() {
     for (const e of this.eyes.values()) e.step(STEP);
@@ -319,10 +348,7 @@ export class Casinos {
   /** Somebody goes down in there, or it bangs, and everybody looks at that. */
   scene(by: Guest) {
     const visit = this.visitOf(by);
-    if (!visit) return;
-    const { unit, shop } = visit;
-    if (this.eyesOf(shop).blind) return;
-    if (this.eyesOf(shop).scene(nameOf(by))) this.throwOut(by, unit, shop);
+    if (visit) this.eyesOf(visit.shop).scene();
   }
   /** Out through the front door. What they had on a table stays there. */
   private throwOut(who: Guest, unit: Unit, shop: Unit) {
@@ -359,7 +385,7 @@ export class Casinos {
     const level = levelAt(shop);
     if (level === null) return 0;
     const house = this.houseOf(shop, level);
-    if (place.game === "slots") return house.gives((house.pulls.at(-1) ?? 0) * SPILLS);
+    if (place.game === "slots") return house.gives(house.spill);
     // Whoever plays at it does not have to: then nobody made it yet.
     const { worth = 0 } = this.gameOf({ unit, place }, shop, house);
     return worth;

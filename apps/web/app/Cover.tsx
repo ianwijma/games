@@ -93,6 +93,41 @@ const SPADE =
   "M0-13C-2-7-10-3-10 3.500-10 9-3 10.500-1 6.500-1.300 10-2.500 12-4.500 13.500H4.500C2.500 12 1.300 10 1 6.500 3 10.500 10 9 10 3.500 10-3 2-7 0-13Z";
 const HEART = "M0 12C-8 4-12 0-12-5.500-12-10.500-4-12 0-6 4-12 12-10.500 12-5.500 12 0 8 4 0 12Z";
 
+/** A card that is bent open at its corner: only a bit of it shows. */
+function BaccaratCover() {
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <g transform="translate(78 58) rotate(-9)">
+        <path
+          d="M-26-41H26Q32-41 32-35V7L1 47H-26Q-32 47-32 41V-35Q-32-41-26-41Z"
+          fill="#000"
+          opacity="0.28"
+        />
+        <path
+          d="M-26-44H26Q32-44 32-38V4L-2 44H-26Q-32 44-32 38V-38Q-32-44-26-44Z"
+          fill="#f7f0e1"
+        />
+        <path d="M-24-39H23Q27-39 27-35V3L-4 39H-24Q-27 39-27 36V-36Q-27-39-24-39Z" fill={INK} />
+        <g fill="none" stroke="#c9963a" strokeWidth="1.500">
+          <path d="M-20-34H22V1L-7 34H-22V-32Z" />
+          <circle cx="-3" cy="-12" r="11" />
+          <path d="M-3-19V-5M-10-12H4" />
+        </g>
+        {/* What came over, and its shadow on the rest. */}
+        <path d="M-2 44 32 4-13 9Z" fill="#000" opacity="0.35" />
+        <path d="M-2 44 32 4-4 9.500Q-8 10-7.500 14Z" fill="#fffaf0" />
+        <path d={HEART} transform="translate(8 20) rotate(-80) scale(0.82)" fill="#c8322b" />
+      </g>
+      <g transform="translate(128 94)">
+        <ellipse cy="4" rx="16" ry="8" fill={INK} opacity="0.35" />
+        <ellipse cy="3" rx="16" ry="8" fill="#b07a24" />
+        <ellipse rx="16" ry="8" fill="#e0ab45" stroke="#fffaf0" strokeWidth="1" />
+        <ellipse rx="9.500" ry="4.600" fill="#f7f0e1" />
+      </g>
+    </svg>
+  );
+}
+
 /** Twenty-one, and the chips that come with it. */
 function BlackjackCover() {
   const card = (letter: string, suit: string, colour: string) => (
@@ -1190,6 +1225,109 @@ function TwoDiceCover() {
   );
 }
 
+/** A big wheel with pegs, and the leather that bends over one of them: red on this side, gold on the other. */
+function MoneyWheelCover() {
+  const [many, r] = [14, 46] as const;
+  const at = (k: number, far: number) => {
+    const a = ((k - 0.62) / many) * Math.PI * 2;
+    return [Math.sin(a) * far, -Math.cos(a) * far].map((v) => v.toFixed(1)).join(" ");
+  };
+  const colours = ["#e2b04c", "#f1e4c8", "#1f5f45", "#f1e4c8", "#a8261c", "#24405e", "#f1e4c8"];
+  const again = ["#6b2f4a", "#f1e4c8", "#24405e", "#a8261c", "#f1e4c8", "#1f5f45", "#a8261c"];
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <path d="M72 60H88V120H72Z" fill="#6e4527" />
+      <path d="M50 112H110V120H50Z" fill="#5a371e" />
+      <g transform="translate(80 68)">
+        <circle r="52" fill="#5a371e" />
+        <circle r="50.500" fill="#94623a" />
+        <circle r={r} fill="#8a5f10" />
+        {[...colours, ...again].map((colour, k) => (
+          <path
+            // biome-ignore lint/suspicious/noArrayIndexKey: they never move
+            key={k}
+            d={`M0 0L${at(k, r - 0.8)}A${r - 0.8} ${r - 0.8} 0 0 1 ${at(k + 1, r - 0.8)}Z`}
+            fill={colour}
+            stroke="#8a5f10"
+            strokeWidth="1"
+          />
+        ))}
+        {Array.from({ length: many }, (_, k) => {
+          const [cx, cy] = at(k, 48.4).split(" ");
+          // biome-ignore lint/suspicious/noArrayIndexKey: they never move
+          return <circle key={k} cx={cx} cy={cy} r="2.100" fill="#f0c56a" />;
+        })}
+        <circle r="13" fill="#6e4527" stroke="#f0c56a" strokeWidth="1.600" />
+        <circle r="5" fill="#f0c56a" />
+      </g>
+      <path d="M71 0H89V9H71Z" fill="#6e4527" />
+      <path d="M76 7H84V12H76Z" fill="#f0c56a" />
+      <path d="M80 11C80 17 76 20 71.500 24" stroke="#3a2010" strokeWidth="4.200" fill="none" />
+    </svg>
+  );
+}
+
+/** A dome of glass that somebody lifts: one die is open, and the other two are only shapes. */
+function ThreeDiceCover() {
+  /** A die from a corner. Without eyes it is what nobody knows yet. */
+  const die = (x: number, y: number, size: number, open: boolean) => {
+    const [top, left, right] = open
+      ? ["#fffaf0", "#e4d7ba", "#c9b88f"]
+      : ["#8d9a8c", "#73806f", "#5d6a5b"];
+    return (
+      <g transform={`translate(${x} ${y}) scale(${size})`} strokeLinejoin="round">
+        <path d="M0-19 17-10 0-1-17-10Z" fill={top} stroke={top} strokeWidth="2" />
+        <path d="M-17-10 0-1V18L-17 9Z" fill={left} stroke={left} strokeWidth="2" />
+        <path d="M17-10 0-1V18L17 9Z" fill={right} stroke={right} strokeWidth="2" />
+        {open && (
+          <g fill={INK}>
+            <ellipse cx="0" cy="-14.500" rx="2.500" ry="1.500" />
+            <ellipse cx="0" cy="-10" rx="2.500" ry="1.500" />
+            <ellipse cx="0" cy="-5.500" rx="2.500" ry="1.500" />
+            <ellipse cx="-8.500" cy="-10" rx="2.500" ry="1.500" />
+            <ellipse cx="8.500" cy="-10" rx="2.500" ry="1.500" />
+            <circle cx="-8.500" cy="4" r="1.900" />
+            <circle cx="5" cy="9" r="1.900" />
+            <circle cx="12" cy="0" r="1.900" />
+          </g>
+        )}
+      </g>
+    );
+  };
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <ellipse cx="80" cy="96" rx="66" ry="17" fill={INK} opacity="0.35" />
+      <ellipse cx="80" cy="91" rx="62" ry="19" fill="#5a371e" />
+      <ellipse cx="80" cy="87" rx="62" ry="19" fill="#94623a" />
+      <ellipse cx="80" cy="86" rx="51" ry="14.500" fill="#7c2430" />
+      {die(58, 72, 0.78, false)}
+      {die(100, 74, 0.82, false)}
+      <g transform="rotate(-5 80 60)">
+        <path
+          d="M32 60C32 26 50 13 80 13S128 26 128 60Z"
+          fill="#dfe8d8"
+          opacity="0.5"
+          stroke="#fff"
+          strokeWidth="1.500"
+        />
+        <path
+          d="M44 48C46 32 54 23 66 20"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="4"
+          opacity="0.6"
+          strokeLinecap="round"
+        />
+        <path d="M29 58H131V66Q80 78 29 66Z" fill="#f0c56a" />
+        <path d="M29 58H131V61H29Z" fill="#fff0c4" />
+        <circle cx="80" cy="10" r="6" fill="#f0c56a" />
+        <circle cx="78" cy="8" r="2" fill="#fff0c4" />
+      </g>
+      {die(80, 90, 1.05, true)}
+    </svg>
+  );
+}
+
 const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> = {
   "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
   "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
@@ -1204,6 +1342,9 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   roulette: { color: "#1f5f4a", art: RouletteCover },
   "tin-crooks": { color: "#2b7a72", art: TinCrooksCover },
   "two-dice": { color: "#5c2320", art: TwoDiceCover },
+  "three-dice": { color: "#2a5a3c", art: ThreeDiceCover },
+  "money-wheel": { color: "#6b3a52", art: MoneyWheelCover },
+  baccarat: { color: "#5d4a8c", art: BaccaratCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },

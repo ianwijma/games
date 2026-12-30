@@ -4,11 +4,13 @@
  */
 import type { Person } from "../shops/inside";
 import type { Point } from "../shops/layout";
+import type { Foe } from "../shops/nerves";
+import type { Trouble } from "../traffic/temper";
 
 export interface Company {
   /** This place as a number, the same on every device. Never 0, because that is the street. */
   readonly id: number;
-  /** They never come or go, so number so much is always the same one. */
+  /** Number so much is always the same one, or the same place for a customer. Whoever is `gone` is not in there now. */
   readonly people: readonly Person[];
   /** From the map to the place, and back, for a spot and for a direction. */
   toRoom(x: number, y: number): Point;
@@ -18,12 +20,12 @@ export interface Company {
   covers(x: number, y: number): boolean;
   /** Metres from the street to the floor somebody stands on. In a shop that is 0. */
   heightOf(p: Person): number;
-  /** Number so much goes down, pushed this way. `hurts`: for longer. */
-  floor(n: number, vx: number, vy: number, hurts: boolean, burns: boolean): void;
+  /** Number so much goes down, pushed this way. `hurts`: for longer. `foe`: who did it. */
+  floor(n: number, vx: number, vy: number, hurts: boolean, burns: boolean, foe?: Foe | null): void;
   /** A blow that leaves them standing. */
-  stagger(n: number, vx: number, vy: number): void;
-  /** Something bangs or burns there. */
-  panic(at: Point): void;
+  stagger(n: number, vx: number, vy: number, foe?: Foe | null): void;
+  /** Something bad happens there, such as a shot, or it burns. */
+  panic(at: Point, what?: Trouble | "fire", foe?: Foe | null): void;
 }
 
 /** Stations have a number below this, and shops one above it. */

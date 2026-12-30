@@ -13,7 +13,7 @@ import {
   Trips,
   withQuays,
 } from "../map/index";
-import { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
+import { CRAFT, type FerryLine, LIES, onMapFrom } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
 import { Guide } from "./guide";
 import { placesOf, spotOf } from "./places";
@@ -30,7 +30,7 @@ const islandOf = (n: 0 | 1) => city.islands[landings[n].island]?.name ?? "";
 function begin(n: 0 | 1 = 0) {
   const flow = new Flow(city, rides.street());
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
-  const { ferries } = flow;
+  const ferries = flow.ferries.lines[0] as FerryLine;
   // Somewhere in a round, and none of them lies here.
   let now = ferries.cycle * 4 + (n === 0 ? 0 : ferries.takes + LIES) - 20;
   const at = gate(n);
@@ -110,7 +110,7 @@ describe("a trip with the ferry", () => {
     const other = withQuays(makeCity({ ...defaults(), seed: "g" }));
     const own = Rides.of(other);
     const trips = new Trips(other, own);
-    const without = new Trips(other, Object.assign(Rides.of(other), { sails: null }));
+    const without = new Trips(other, Object.assign(Rides.of(other), { sails: [] }));
     const [a, b] = (ferryOf(other)?.landings ?? []).map((l) => other.islands[l.island]?.districts);
     let [changes, quicker] = [0, 0];
     for (let k = 0; k < 24; k++) {
@@ -219,13 +219,17 @@ describe("the sign at a landing", () => {
     run(LIES - 2);
     expect(board()?.list[0]?.in ?? 0).toBeGreaterThan(ferries.every - LIES);
   });
-  test("both landings are in the list of places, the closest one first", () => {
+  test("the landings of all lines are in the list of places, the closest one first", () => {
     const { world } = begin(1);
     const own = placesOf(world).find((g) => g.name.startsWith("Ferry"));
-    expect(own?.places.map((p) => p.name)).toEqual([
-      `Ferry to ${islandOf(0)}`,
-      `Ferry to ${islandOf(1)}`,
-    ]);
+    const names = own?.places.map((p) => p.name) ?? [];
+    expect(names[0]).toBe(`Ferry to ${islandOf(0)}`);
+    expect(names).toContain(`Ferry to ${islandOf(1)}`);
+    // And of those to the islands without a bridge: from the city, and back.
+    const far = city.islands.filter((i) => i.far);
+    expect(far).toHaveLength(2);
+    expect(names).toHaveLength(2 + far.length * 2);
+    for (const { name } of far) expect(names).toContain(`Ferry to ${name}`);
     const [id = ""] = own?.places.map((p) => p.id) ?? [];
     const [x, y] = landings[1].stop;
     expect(spotOf(world, id)).toEqual({ x, y });

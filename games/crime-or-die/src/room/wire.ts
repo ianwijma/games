@@ -29,6 +29,7 @@ import { type BagMark, type Drop, FINDS, type Find } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
 import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import type { Wanted } from "../play/wanted";
+import { HASTES } from "../shops/comings";
 import {
   ALLEY_FOLK,
   CREW,
@@ -80,6 +81,8 @@ export const POSES = [
   "bets",
   // On the street with a sack of a job on their back.
   "hauls",
+  // In a big bin, with the lid over their head.
+  "bin",
 ] as const;
 export type PoseState = (typeof POSES)[number];
 
@@ -189,7 +192,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
  *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
  * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
- *   for how many dollars. cough: from behind the dealer they tell the table which card is hidden.
+ *   for how many dollars. dice: they let go of them. cough: from behind the dealer they tell the table which card is hidden.
  * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
  * - gate: they open the big door of the warehouse with this number.
  * - holdup: they point a gun at whoever stands behind the till of this shop. till: and let go of it again.
@@ -264,11 +267,15 @@ export type Report =
   /** Their car landed, after so many tenths of a second in the air. */
   | ["jump", tenths: number]
   | ["bet", what: number, much: number]
+  /** They threw the dice at their table: which throw it is, and how. See `handOf` in `casino/dice.ts`. */
+  | ["dice", n: number, hand: readonly number[]]
   | [
       ...["inside", shop: number, n: number, much: number],
       /** `who`: what kind of person that is, because only the pages know who is in there. See `CREW`. */
       ...[vx: number, vy: number, hurts: boolean, burns: boolean, who: string],
     ]
+  /** Somebody went out of a door of this shop, as this page saw it: see `Leaver`. */
+  | ["leaves", shop: number, door: number, who: number, trip: number, haste: number]
   /** This life is over, by its place in `ENDS`. */
   | ["end", how: number]
   /** They opened the app with what they did in all their lives. */
@@ -488,7 +495,18 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   till: [part],
   jump: [part],
   bet: [byte, money],
+  // Whether anybody can throw like that is for the table to say.
+  dice: [
+    (v) => num(v, 1e9) && Number.isInteger(v) && v >= 1,
+    (v) => Array.isArray(v) && v.length === 7 && v.every((n) => num(n, 2 ** 31)),
+  ],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
+  leaves: [
+    ...[(v: unknown) => num(v, 0xffffffff), (v: unknown) => handle(v) && Number(v) < 64],
+    ...[(v: unknown) => num(v, 500) && Number.isInteger(v)],
+    ...[(v: unknown) => num(v, 1e7) && Number.isInteger(v)],
+    (v) => handle(v) && HASTES[v as number] !== undefined,
+  ],
   end: [(v) => handle(v) && ENDS[v as number] !== undefined],
   stats: [],
 };
@@ -1379,6 +1397,17 @@ export interface PlayerLook {
   hair: Rgb | null;
   legs: Rgb | null;
 }
+/** How somebody looks, with the name of what kind of person that is. */
+export interface Dressed {
+  kind: string;
+  look: Omit<Look, "kind">;
+}
+export const dressedAs = ({ kind, ...look }: Look): Dressed => ({ kind: kind.name, look });
+/** And back again. Null: this page knows nobody like that. */
+export function lookFrom({ kind, look }: Dressed): Look | null {
+  const own = KINDS.find((k) => k.name === kind);
+  return own ? { ...look, kind: own } : null;
+}
 /**
  * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.
  * - took: small things that are gone. `at`: how many went before the first of these.
@@ -1429,6 +1458,10 @@ export type TownEvent =
   | { k: "holdup"; by: string; shop: number; stall: number }
   /** And has so much out of its till. `name`: of that shop. */
   | { k: "till"; by: string; name: string; much: number }
+  /** Somebody walks into a shop, by this door. `kind`: what kind of person, and the rest of how they look. */
+  | ({ k: "caller"; shop: number; door: number; slot: number; trip: number } & Dressed)
+  /** Everybody runs out of a shop, because of who is there. */
+  | { k: "fled"; shop: number; x: number; y: number }
   /** What somebody found in a room of a hotel. */
   | ({ k: "haul"; to: string } & Haul)
   /** What damage just brought somebody, there, and how their combo stands. */

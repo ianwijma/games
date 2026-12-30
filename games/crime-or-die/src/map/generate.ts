@@ -3,6 +3,8 @@ import { Code } from "./code";
 import { layIslands, makeWarp } from "./islands";
 import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
+import { layReserve, reserveGround } from "./reserve";
+import { layRich, richGround } from "./richisland";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
 import { CAR_WIDTH, THINGS } from "./things";
@@ -45,29 +47,61 @@ export function* generate(settings: Settings): Generator<Step, void> {
     makeWarp(settings, coastSeed),
     widths,
   );
-  const { plans, coasts, bridges, terrain } = layout;
+  const { plans, coasts, bridges, whole: terrain } = layout;
   const code = new Code();
   for (const c of coasts) code.coast(c);
   for (const b of bridges) code.bridge(b);
   code.terrain(terrain);
+  /** The same, as if there were no islands without a bridge. Those come last. */
+  const own = coasts.filter((c) => !c.far);
+  const root = own.length < coasts.length ? new Code() : null;
+  if (root) {
+    for (const c of own) root.coast(c);
+    for (const b of bridges) root.bridge(b);
+    root.terrain(layout.terrain);
+  }
   yield { type: "coast", coasts, bridges, terrain, widths, pavement };
   const buildingSeed = seedOf(settings, "buildings");
   for (const plan of plans) {
+    // Some islands without a bridge have a map maker of their own.
+    if (plan.far?.parts.includes("nature")) {
+      const coast = coasts[plan.index] as Coast;
+      const ground = reserveGround(settings, plan, coast, layout.warp, buildingSeed);
+      code.ground(ground);
+      yield { type: "ground", ground };
+      const built = layReserve(settings, plan, coasts, terrain, buildingSeed);
+      code.built(built);
+      yield { type: "built", built };
+      continue;
+    }
+    if (plan.far) {
+      const coast = coasts[plan.index] as Coast;
+      const { warp } = layout;
+      const ground = richGround(settings, plan, coast, warp, widths, buildingSeed);
+      code.ground(ground);
+      yield { type: "ground", ground };
+      const built = layRich(settings, plan, coasts, warp, widths, buildingSeed);
+      code.built(built);
+      yield { type: "built", built };
+      continue;
+    }
     const ground = layStreets(settings, plan, seeds, layout, widths);
     code.ground(ground);
+    root?.ground(ground);
     yield { type: "ground", ground };
     const built = buildLots(
       settings,
       plan,
-      coasts,
+      own,
       bridges,
       ground,
-      terrain,
+      layout.terrain,
       widths,
       buildingSeed,
       pavement,
     );
     code.built(built);
+    root?.built(built);
     yield { type: "built", built };
   }
   const city = {
@@ -83,6 +117,7 @@ export function* generate(settings: Settings): Generator<Step, void> {
     thingSeed: seedOf(settings, "things"),
     thingCounts: THINGS.map((t) => Math.round(numberOf(settings, t.setting))),
     code: code.text,
+    ...(root && { root: root.text }),
   };
   yield { type: "done", city };
 }

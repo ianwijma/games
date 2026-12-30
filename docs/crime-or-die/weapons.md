@@ -156,6 +156,8 @@ Asked for in feedback 229, 233 and 241. A first guess too (proposed, questions 1
 | A car               | 12 of 100            | 4 of 100 a shot | 34 of 100             |
 
 - **One pocket for all pistols** (row 428): the pistol and the revolver use the same bullets, and a box counts once.
+- **A soldier takes twice as many bullets of every gun, but one of a sniper rifle is enough** (feedback 349): nothing that
+  somebody wears stops it (`pierces` in `play/arms.ts`).
 - **With a sniper rifle you see further:** while you aim the picture goes almost twice as far away. Beyond 34 metres only
   buildings stop its bullet, because nothing else is known that far away.
 
@@ -251,7 +253,12 @@ Asked for on 2026-12-25. Every shop front is glass, in panes of about 3 metres, 
 - **From the street** you aim a gun through a window or an open door, and the shop opens up as long as you do (feedback 284 and
   285): you see who is in there, and the line of your aim goes on inside. The bullet breaks the glass, flies on and hits them. It
   works the same with a mouse, a thumb and a controller, on foot and out of a car, up to 34 metres away. Never into a safehouse,
-  and not through a wall. A friend in there is not hit (proposed, question 246).
+  and not through a wall. An officer or a friend in there is hit too (row 568).
+- **Out of a shop** it works the same way (row 568): through a window, a door or a hole in the wall, at people, officers, friends
+  and cars. The window breaks. Rockets, grenades, bottles and fire go out too, and a rocket explodes on the street.
+- **Who shoots out is seen:** the whole street hears it, and it counts as a crime. For 6 seconds after every shot officers on the
+  street see you in there and shoot back in, next to each other. Below heat 3 they come in to arrest you.
+- **How it works:** the whole way of a bullet between the street and a shop is in `play/ways.ts`.
 - **Not glass:** the counters of a food court, the outer walls of a mall, and hotels.
 - The panes come from `panesOf` in `shops/layout.ts`, and breaking them is `cracks` in `play/indoors.ts`.
 
@@ -311,7 +318,20 @@ What somebody does when you hurt them follows from who they are (rows 131, 132 a
 - **With a gun** they stay where they are, and miss almost half the time.
 - **Whoever stares** looks at you for 3 to 6 seconds, and goes on with their day.
 - **When they get you down** your cash stays with you: they are no friend (rows 93, 108).
-- **Not yet:** people in shops only run. That needs more, because they live on every page by themselves.
+- **In a shop it is the same** (row 561): see [people in shops](people-in-shops.md#when-something-happens).
+
+What somebody does who only sees or hears it (row 560), on the street and in a shop. So not everybody runs any more:
+
+| What happens                       | Close by             | Runs | Keeps still or looks | Fights        |
+| ---------------------------------- | -------------------- | ---- | -------------------- | ------------- |
+| Somebody is hit, or a thing breaks | Within 5 metres      | 37%  | 63%                  | Nobody        |
+| The same, further away             | Up to 7 to 14 m      | 21%  | 79%                  | Nobody        |
+| A shot                             | Within 9 to 11 m     | 54%  | 42%                  | About 1 in 25 |
+| The same, further away             | Up to 26 to 36 m     | 32%  | 68%                  | Nobody        |
+| An explosion                       | As far as it reaches | 100% |                      |               |
+
+- **Who fights** has something good enough on them, such as a gun, and goes for who shoots. See `reactionTo` in
+  `traffic/temper.ts`: the same person always does the same.
 
 ## Drivers, as built
 
@@ -344,9 +364,10 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 `play/arms.ts`. A test proves that the switch does it.
 
 - **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, and run. After
-  something worse they stay down. No ambulance comes in, so after five minutes somebody else comes in through the door
-  instead.
-- **Whoever hears a shot runs**, as far away as the shop goes. Staff runs too, and goes back to work when it is quiet.
+  something worse they stay down. No ambulance comes in, so after five minutes they are gone, and somebody else comes in
+  through the door.
+- **Whoever hears a shot runs**: out to the street, or to the back room when you are in between. Staff goes to the back room,
+  and back to work when it is quiet. One of those outside calls the police: see [people in shops](people-in-shops.md).
 - **A bullet** stops at walls and tall shelves, and flies over a counter.
 - **A rocket** reaches 7 metres between the walls. Nobody outside or on another floor feels it.
 - **Money:** somebody inside pays once every 20 seconds at most.

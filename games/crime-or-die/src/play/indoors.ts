@@ -32,6 +32,7 @@ import type { Effect, Goods } from "../shops/kinds";
 import { type Stall, stallAt } from "../shops/kiosks";
 import { doorOf, type Stand } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
+import type { Foe } from "../shops/nerves";
 import { withUse } from "../shops/odds";
 import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
@@ -68,6 +69,8 @@ const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
 const [NEAR_HOLE, FAR_HOLE] = [7, 9];
 /** Steps between two looks at what somebody aims into, and seconds that such a shop stays open after that. */
 const [GLANCES, STAYS_OPEN] = [4, 0.6];
+/** Metres from the walls of a shop where everybody in there hears a shot on the street, and steps between two looks at fire. */
+const [HEARD, SMELLS] = [10, 20];
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
 /** What you have in your pocket when you begin. */
@@ -99,10 +102,10 @@ type Arms = Extract<Effect, Find>;
 const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
 
 /**
- * Why somebody gets nothing here: the police, what they did in there, it is night and they are in a safehouse, or this shop
- * was held up today.
+ * Why somebody gets nothing here: they cheated in there, it is night and they are in a safehouse, or this shop was held up
+ * today. `wary`: they are in a bank, but no teller takes their cash with the police behind them.
  */
-export type Because = "heat" | "cheat" | "night" | "shut";
+export type Because = "cheat" | "night" | "shut" | "wary";
 /** A door of a hotel that they can pick, or a room that they can go through. */
 export interface Break {
   shop: Inside;
@@ -122,6 +125,8 @@ export abstract class Indoors {
   abstract has(what: Find): boolean;
   /** Something the police in a station do not like. */
   abstract offends(inside: Inside, person: number | null): void;
+  /** Who they are for the people of a shop. */
+  abstract foeIn(place: Inside): Foe;
   /** The other players, as they are on this page. Who shows the world sets it. */
   friends: readonly Friend[] = [];
   readonly near: Nearby;
@@ -237,6 +242,8 @@ export abstract class Indoors {
    * Null: there is none here, or they are in a shop themselves.
    */
   hole: Inside | null = null;
+  /** Shops that somebody drove into, and where everybody heard that already. */
+  private readonly broken = new WeakSet<Inside>();
   /** Looks for it, and lets everybody in there live on. */
   protected peep() {
     const { hero, inside, town, hole } = this;
@@ -247,12 +254,72 @@ export abstract class Indoors {
       ? null
       : (near(0) ?? this.looksInto() ?? near(hole?.open ? FAR_HOLE : NEAR_HOLE));
     this.hole = unit ? (this.shops.get(unit.key) ?? this.furnish(unit)) : null;
-    this.hole?.step(STEP, null, this.time, this.flow.hour);
+    this.smells();
+    for (const s of this.shops.values()) {
+      if (s === inside) this.letsOut(s);
+      // In the one they look into life goes on, and wherever people still run.
+      if (s === inside || (s !== this.hole && s.comings.stirred <= 0)) continue;
+      s.step(STEP, null, this.time, this.flow.hour);
+      this.letsOut(s);
+    }
     const shop = inside ?? this.hole;
-    // Whatever breaks in there, everybody runs from it.
-    const [first] = shop?.news() ?? [];
-    if (first) shop?.panic({ a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 });
+    // Whatever breaks in there, who stands beside it notices. Nobody calls the police for that.
+    const news = shop?.news() ?? [];
+    // Unless it is the wall or the front: then somebody drives in, and the whole shop hears that.
+    const [first] = news;
+    if (shop && first) {
+      const fresh = shop.open && !this.broken.has(shop);
+      const crash = fresh || news.some((p) => p.outer && p.wall && !p.pane);
+      if (fresh) this.broken.add(shop);
+      const at = { a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 };
+      shop.panic(at, crash ? "shot" : "blow", null, crash ? "calls" : "runs");
+    }
     this.makesRoom();
+  }
+
+  // --- When something bangs or burns (feedback 342) ---
+
+  /** Whoever went out of a door is on the street now. */
+  private letsOut(s: Inside) {
+    for (const l of s.leavers()) this.town.leaves(this.self, s, l);
+  }
+  /** Something bangs on the street there. Whoever is in a shop close by hears it, and in the one they aim into. */
+  booms(x: number, y: number, reach = HEARD, what: "shot" | "blast" = "shot") {
+    for (const s of this.shops.values()) {
+      const { mall } = s.unit;
+      if (mall?.den || (mall?.level ?? 0) !== 0) continue;
+      const at = s.toRoom(x, y);
+      const { wide, deep } = s.room;
+      const off = Math.hypot(
+        at.a - Math.max(0, Math.min(wide, at.a)),
+        at.b - Math.max(0, Math.min(deep, at.b)),
+      );
+      // Where they are themselves it has to be right before the window.
+      if (s === this.inside ? off < reach / 2 : off < reach || s === this.hole) s.panic(at, what);
+    }
+  }
+  /** Everybody runs out of this shop because of somebody there, as another page saw it. */
+  hearsOf(shop: number, x: number, y: number) {
+    const s = this.knows(shop);
+    if (!s) return;
+    // Here they see it happen. And everywhere else it did already, when they look.
+    if ((s === this.inside || s === this.hole) && s.comings.stirred <= 0) s.panic(s.toRoom(x, y));
+    else s.comings.empties();
+  }
+  private smelled = 0;
+  /** Fire on the floor of a shop that they are not in themselves. Of the one they are in, see `smoulder`. */
+  private smells() {
+    if (++this.smelled % SMELLS !== 0) return;
+    for (const f of this.town.flames) {
+      if (f.behind) continue;
+      for (const s of this.shops.values()) {
+        const { mall } = s.unit;
+        if (s === this.inside || mall?.den || !s.covers(f.x, f.y)) continue;
+        if (f.shop === s.id || (f.shop === 0 && (mall?.level ?? 0) === 0)) {
+          s.panic(s.toRoom(f.x, f.y), "fire");
+        }
+      }
+    }
   }
 
   /** Where they aim a gun from now, which way, and how far it shoots. */
@@ -305,7 +372,7 @@ export abstract class Indoors {
         const [px, py] = shop.toMap(at.a, at.b);
         this.town.tearDown(shop.paneKey(pane), px, py, vx, vy, "glass");
         count++;
-        if (shop === inside) inside.panic(at);
+        shop.panic(at, "blow", shop === inside ? this.foeIn(shop) : null, "runs");
       }
     }
     return count;
@@ -778,7 +845,7 @@ export abstract class Indoors {
 
   /** What they know about the police: see `law.ts`. The town writes it down, and in a room the owner's device. */
   readonly law = noLaw();
-  /** How much the police want them, from 0 to 5. A bank does not let anybody in who has any of it (row 295). */
+  /** How much the police want them, from 0 to 5. A bank takes no cash of anybody who has any of it (row 295). */
   get heat(): number {
     return this.law.heat;
   }
@@ -787,24 +854,28 @@ export abstract class Indoors {
   /** This door stays shut for them. Whoever is in there already can always get out. */
   protected refuses(shop: Inside): boolean {
     if (shop === this.inside) return false;
-    if (this.town.barred(this.self).includes(shop.id)) {
-      this.turnsAway("cheat");
-      return true;
-    }
-    // Only a bank minds the police. A casino takes everybody's money (row 408).
-    const minds = this.heat > 0 && Boolean(shop.unit.mall?.bank);
-    if (minds) this.turnsAway();
+    // Nobody minds the police any more: with heat every door is open (feedback 347).
+    const minds = this.town.barred(this.self).includes(shop.id);
+    if (minds) this.turnsAway("cheat");
     return minds;
   }
-  private because: Because = "heat";
+  private because: Because = "night";
   /** They do not get through here now. */
-  protected turnsAway(why: Because = "heat") {
+  protected turnsAway(why: Because) {
     [this.refused, this.because] = [this.town.now, why];
   }
   /** They were just told that this door stays shut, or they stand at a till that somebody emptied. */
   get unwanted(): Because | null {
     if (this.town.now - this.refused < REFUSED) return this.because;
-    return this.atShutTill() ? "shut" : null;
+    if (this.atShutTill()) return "shut";
+    return this.atWaryTeller() ? "wary" : null;
+  }
+  /** At a teller of a bank with cash on them, while the police want them. */
+  private atWaryTeller(): boolean {
+    const { inside, hero } = this;
+    if (!this.town.tellers || !inside?.unit.mall?.bank || this.heat === 0) return false;
+    if (hero.down > 0 || this.busyAtTill || Math.floor(this.score) === 0) return false;
+    return inside.tillAt(inside.toRoom(hero.x, hero.y)) !== null;
   }
   /** They are the one who empties it. */
   protected abstract readonly busyAtTill: boolean;
@@ -901,7 +972,7 @@ export abstract class Indoors {
     const at = game.place.stools[game.stool] as Stand;
     this.town.sitDown(this.self, { unit: inside.unit, ...game });
     inside.clear(at);
-    this.playing(0);
+    this.playing();
     return true;
   }
   /** How it stands at their machine or their table. */
@@ -913,6 +984,10 @@ export abstract class Indoors {
     if (!this.seat || much > this.score) return false;
     this.town.bets(this.self, what, much);
     return true;
+  }
+  /** The two dice, out of their hand: throw `n` of this table. */
+  throwDice(n: number, hand: readonly number[]) {
+    if (this.seat) this.town.throwsDice(this.self, n, hand);
   }
   /** On their feet again, beside the stool. */
   getUpFromTable(): boolean {
@@ -979,8 +1054,8 @@ export abstract class Indoors {
       if (stool) inside.clear(stool);
     }
   }
-  /** One step on the stool. `push`: how hard they push to walk. */
-  protected playing(push: number) {
+  /** One step on the stool. Walking does not get them up, or a key they steer with would (feedback 343). */
+  protected playing() {
     const { seat, hero } = this;
     if (!seat) return;
     const { shop, place, stool } = seat;
@@ -993,7 +1068,7 @@ export abstract class Indoors {
     // Somebody else was quicker, or the machine is broken now.
     seat.idle = this.table ? 0 : seat.idle + STEP;
     const gone = this.town.stands.taken.has(stuffKey(shop.unit, shop.unit, place.thing));
-    if (gone || seat.idle > NOBODY || (seat.t > DROWSY && push > 0.3)) this.getUpFromTable();
+    if (gone || seat.idle > NOBODY) this.getUpFromTable();
   }
   /** Themselves, as the town knows them. */
   protected abstract readonly self: Guest;

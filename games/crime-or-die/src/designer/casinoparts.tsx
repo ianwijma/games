@@ -24,6 +24,8 @@ export interface CasinoProps {
   keys: boolean;
   /** False: they do not have that much, or they do not sit here any more. */
   bet: (what: number, much: number) => boolean;
+  /** Two dice, out of their hand: see `handOf` in `casino/dice.ts`. */
+  throwDice: (n: number, hand: readonly number[]) => void;
   leave: () => void;
   /** Who the others in the room are. */
   mates: readonly Mate[];

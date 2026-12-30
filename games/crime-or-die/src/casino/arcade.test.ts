@@ -9,6 +9,7 @@ import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
 import { floorsOf, mallOf, mallRoom } from "../shops/mall";
 import { sortOf } from "../shops/sorts";
 import { unitsOf } from "../shops/units";
+import { BOOTH_AT } from "./cans";
 import { levelAt, levelOf } from "./house";
 import { BAGS, type BagName, drawPrize, prizeOf } from "./prizes";
 import { placesOf } from "./seats";
@@ -63,6 +64,15 @@ describe("the arcades of a city", () => {
     for (const { unit, room } of own) {
       expect(missing(room), `${unit.kind.id} of ${unit.wide} by ${unit.deep}`).toEqual([]);
     }
+  });
+  test("the booth of Uncanny is a rare find, and where the light gun says it is", () => {
+    const has = (u: (typeof arcades)[number], what: string) =>
+      placesOf(roomOf(u)).some((p) => p.thing.thing === what);
+    const booths = arcades.filter((u) => has(u, "gunbooth"));
+    expect(booths.length).toBeGreaterThan(0);
+    expect(booths.length / arcades.length).toBeLessThan(0.1);
+    for (const u of booths) expect(u.title.name).toBe(BOOTH_AT);
+    for (const u of arcades) expect(has(u, "lightgun"), u.kind.id).toBe(true);
   });
   test("a big one has more than one of most games (row 492)", () => {
     const big = arcades.filter((u) => u.wide * u.deep > 400);
@@ -136,7 +146,7 @@ describe("the arcades of a city", () => {
       }
     }
     // The race of tin crooks stands at the seaside too.
-    const own = ["claw", "pusher", "slots", "cabinet", "brakes", "bonk"];
+    const own = ["claw", "pusher", "slots", "cans", "brakes", "bonk"];
     for (const game of games) expect([...own, "race"]).toContain(game);
     for (const game of own) expect(games.has(game), game).toBe(true);
     expect(far / all, `${far} of ${all}`).toBeLessThan(0.06);

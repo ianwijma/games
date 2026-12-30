@@ -265,7 +265,7 @@ function whole(lands: Land[]): Finding {
   };
 }
 
-/** You can drive from every island to every other one. */
+/** You can drive from every island to every other one. One that is meant to have no bridge has a ferry instead. */
 function joined(city: City, lands: Land[]): Finding {
   const seen = new Set([lands[0]?.island.index ?? 0]);
   for (let k = 0; k < city.islands.length; k++) {
@@ -274,7 +274,7 @@ function joined(city: City, lands: Land[]): Finding {
       if (seen.has(to)) seen.add(from);
     }
   }
-  const lost = city.islands.filter((i) => !seen.has(i.index));
+  const lost = city.islands.filter((i) => !i.far && !seen.has(i.index));
   return {
     area: "Roads",
     name: "Bridges to every island",
@@ -290,7 +290,10 @@ function zones(lands: Land[], settings: Settings): Finding {
   const missing: Spot[] = [];
   const names = new Set<string>();
   for (const { island, blocks } of lands) {
+    // One without a bridge is of one kind, and that kind is nowhere else.
+    if (island.far) continue;
     for (const zone of ZONES) {
+      if (zone === "ultra-rich") continue;
       const share = settings[`${zone}-share`];
       if (typeof share === "number" && share < 4) continue;
       if (zone === "airport" && (island.index > 0 || settings.airports === 0)) continue;

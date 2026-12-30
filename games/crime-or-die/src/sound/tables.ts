@@ -1,22 +1,10 @@
 /**
  * What a machine or a table in a casino sounds like for who sits at it: every game its own wheel, dice, cards or tin feet, and
- * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cabinet.tsx`.
+ * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cans/play.ts`.
  */
 import type { BoardView } from "../casino/board";
-import { BOARDS, luckOf, type PanelName, RIM, sides } from "../casino/boards";
-import {
-  type Big,
-  bigOf,
-  dealtAt,
-  lies,
-  pegsAt,
-  RESTS,
-  TURNS_ROUND,
-  takingsOf,
-  whirlAt,
-} from "../casino/moments";
-import { tripsAt } from "../casino/race";
-import { STANDS, TURNS } from "../casino/slots";
+import { BOARDS, type PanelName, RIM } from "../casino/boards";
+import { type Big, bigOf, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
 import type { TableView } from "../casino/table";
 import type { SoundName } from "./bank";
 import type { Hear, Speaker } from "./mixer";
@@ -40,17 +28,23 @@ export function heardOf(t: TableView): Heard {
   const own = takingsOf(t);
   const none = { ...own, chips: 0, rolls: false, over: false };
   switch (t.game) {
-    case "slots":
-    case "cabinet":
     // What moves in these makes its own sound, where it falls: see the folders with their names in `designer/`.
+    case "slots":
     case "brakes":
     case "bonk":
+    case "cans":
     case "pusher":
     case "claw":
     case "blackjack":
     case "poker":
+    case "craps":
+    case "dice":
+    case "baccarat":
     case "roulette":
       return none;
+    // The race itself is heard in `designer/crooks/`. Here are only the chips, and what it brought.
+    case "race":
+      return { ...none, chips: t.put, over: t.over && own.bet > 0 };
     default: {
       const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
       const over = t.phase === "paid" && own.bet > 0;
@@ -61,10 +55,9 @@ export function heardOf(t: TableView): Heard {
 
 /** These have a desk of their own for all that is heard. */
 const OWN: ReadonlySet<TableView["game"]> = new Set([
-  ...(["pusher", "claw", "blackjack", "poker", "roulette"] as const),
+  ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps", "dice"] as const),
+  "baccarat",
 ]);
-/** Seconds between two ticks of a reel. */
-const TICKS = 0.085;
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
 
@@ -79,58 +72,8 @@ function moneywheel(lasts: number, [stop = 0]: readonly number[]): Due[] {
     return [t, "flap", { loud: 0.55 + slow * 0.45, rate: 1.25 - slow * 0.3 }];
   });
 }
-/** In the cup, and then one by one on the cloth. */
-function dice(lasts: number, many: number): Due[] {
-  const out: Due[] = [];
-  for (let t = 0, k = 0; t < lasts * lies(0) - 0.2; t += 0.21, k++) {
-    out.push([t, "shake", { rate: 0.95 + (k % 3) * 0.06, loud: 0.8 + (k % 2) * 0.2 }]);
-  }
-  for (let k = 0; k < many; k++) out.push([lasts * lies(k), "lands", { rate: 1 + k * 0.08 }]);
-  return out;
-}
-/** Feet of tin, who falls on their nose, and the first one at the car. */
-function race(lasts: number, result: readonly number[]): Due[] {
-  const out: Due[] = [[0, "starts"]];
-  for (let t = 0.35, k = 0; t < lasts; k++) {
-    const part = t / lasts;
-    out.push([t, "tin", { rate: 0.9 + (k % 4) * 0.07, loud: 0.6 + part * 0.4 }]);
-    // They run faster when they see the car.
-    t += 0.15 - part * 0.055;
-  }
-  for (const part of tripsAt(luckOf(result))) out.push([part * lasts, "tumbles"]);
-  out.push([lasts, "bell"]);
-  return out;
-}
-function boardSounds({ game, result }: BoardView<PanelName>): Due[] {
-  const { shows } = BOARDS[game];
-  switch (game) {
-    case "moneywheel":
-      return moneywheel(shows - RESTS.moneywheel, result);
-    case "dice":
-      return dice(shows - RESTS.dice, 3);
-    case "craps":
-      return dice(shows - RESTS.craps, 2);
-    case "race":
-      return race(shows - RESTS.race, result);
-    default:
-      return sides(result).flatMap((cards, side) =>
-        cards.map((_, k): Due => [dealtAt(side, k), "card", { rate: 0.94 + k * 0.06 }]),
-      );
-  }
-}
-/** The reels stop one after the other, so there is less and less to hear. */
-function slots(): Due[] {
-  const out: Due[] = [[0, "chip"]];
-  const ticks = Math.round((TURNS * STANDS[2]) / TICKS) - 2;
-  for (let k = 0; k < ticks; k++) {
-    const left = 1 - k / ticks;
-    out.push([0.08 + k * TICKS, "reel", { loud: 0.4 + left * 0.5, rate: 0.9 + (k % 3) * 0.1 }]);
-  }
-  STANDS.forEach((part, k) => {
-    out.push([part * TURNS, "stops", { rate: 1 + k * 0.1 }]);
-  });
-  return out;
-}
+const boardSounds = ({ game, result }: BoardView<PanelName>): Due[] =>
+  moneywheel(BOARDS[game].shows - RESTS[game], result);
 
 export class Tables {
   private was: Heard | null = null;
@@ -167,12 +110,6 @@ export class Tables {
     const { game } = table;
     const fresh = now.round !== was.round;
     if (OWN.has(game)) return;
-    if (game === "slots") {
-      if (!fresh) return;
-      all(slots());
-      if (now.won > 0) say(TURNS + 0.05, WINS[bigOf(now)]);
-      return;
-    }
     if (now.chips > (fresh ? 0 : was.chips)) say(0, "chip");
     const rolls = now.rolls && !was.rolls;
     if (rolls && "result" in table && table.game !== "roulette") all(boardSounds(table));

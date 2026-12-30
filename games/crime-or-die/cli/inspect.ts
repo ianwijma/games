@@ -177,6 +177,22 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     const v = Math.abs(dy * at(b, B.ux) - dx * at(b, B.uy));
     return u < at(b, B.width) / 2 - deep && v < at(b, B.depth) / 2 - deep;
   };
+  const ultra = ZONES.indexOf("ultra-rich");
+  /** The same, between the walls themselves. A mansion has wings round a forecourt, and a car or a fountain in that is outside. */
+  const between = (b: number, x: number, y: number, deep: number) => {
+    if (!within(b, x, y, deep)) return false;
+    if (island.buildingZone[b] !== ultra) return true;
+    const [dx, dy] = [x - at(b, B.x), y - at(b, B.y)];
+    const [w, d] = [at(b, B.width), at(b, B.depth)];
+    const u = (dx * at(b, B.ux) + dy * at(b, B.uy)) / w + 0.5;
+    const v = (dy * at(b, B.ux) - dx * at(b, B.uy)) / d + 0.5;
+    const parts = DESIGNS[island.buildingKind[b] as number]?.parts ?? [];
+    // Under a roof on pillars you can walk.
+    return parts.some(({ x0, x1, y0, y1, low = 0 }) => {
+      const on = u > x0 + deep / w && u < x1 - deep / w;
+      return on && low < 2 && v > y0 + deep / d && v < y1 - deep / d;
+    });
+  };
   for (let b = 0; b < island.buildingKind.length; b++) {
     const [x, y] = [at(b, BUILDING.x), at(b, BUILDING.y)];
     const r = Math.hypot(at(b, BUILDING.width), at(b, BUILDING.depth)) / 2;
@@ -212,12 +228,16 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
       }
     }
   }
-  const water = new Near<Poly>(100);
+  const ground = new Near<{ p: Poly; isWater: boolean }>(100);
   for (let i = 0; i < island.paths.kind.length; i++) {
-    if (island.paths.kind[i] !== PATH.water) continue;
     const p = polyAt(island.paths, i);
-    water.add(...boxOf(p), p);
+    ground.add(...boxOf(p), { p, isWater: island.paths.kind[i] === PATH.water });
   }
+  /** In a pond or a pool. What was laid last lies on top: a small island in a pond is dry. */
+  const isDeep = (x: number, y: number): boolean => {
+    const own = ground.at(x, y).filter(({ p }) => holds(p, x, y));
+    return own[own.length - 1]?.isWater === true;
+  };
   /** The water of the river and the floor of the storm channel, and how close a bridge is. */
   const sunk = new Near<Poly>(100);
   for (let i = 0; i < island.paths.kind.length; i++) {
@@ -288,9 +308,13 @@ function check(island: Island, note: (what: string, x: number, y: number) => voi
     }
     // Reeds grow in the water.
     if (name === "reeds") continue;
-    if (buildings.at(x, y).some((b) => within(b, x, y, 0.4)))
+    if (buildings.at(x, y).some((b) => between(b, x, y, 0.4)))
       note(`${name} inside a building`, x, y);
-    if (water.at(x, y).some((p) => holds(p, x, y))) note(`${name} in a pond or a pool`, x, y);
+    if (name !== "fountain" && isDeep(x, y)) note(`${name} in a pond or a pool`, x, y);
+    // On the nature island they close off its only street on purpose: `farislands.test.ts` looks at those.
+    if (name === "boulder" && island.far?.parts.includes("nature")) continue;
+    // Its bars hang over the road.
+    if (name === "guardpost" || name === "widepost") continue;
     if (paved(x, y)) {
       note(`${name} on a road`, x, y);
     }

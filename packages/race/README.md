@@ -15,6 +15,8 @@ It knows **no bets, no clock and no wallet**. A game brings those.
 | `show.ts`    | Where everybody is between two ticks, and what the camera looks at   | Yes  |
 | `draw/`      | The toys, the belt with what lies on it, and the car                 | No   |
 | `sound.ts`   | Tin feet, falls, a ratchet, a whistle. Every tick is a foot          | Yes  |
+| `words.ts`   | What there is to say about a crook, and about what happened          | Yes  |
+| `track.ts`   | All of it in a page: the clock, the camera, the toys and the sounds  | No   |
 
 ## A race
 
@@ -33,6 +35,16 @@ poseAt(race, who, 12.4); // where they are, 0.4 of the way from tick 12 to 13
   needs it. A price from it would tell what is about to happen.
 - **Everything that changes a race has a reason you can see:** a rope, water, marbles, or a spring that gets
   a wild moment. They get bigger near the end, so that is where it is decided.
+
+## In a page
+
+`createTrack` shows a race in a box, for Tin Crooks and for the casinos of Crime or Die. A game gives it the
+race as far as it is drawn (`begins`, `goesOn`), and says where it should be now (`where`). It says when the next
+tick is on the screen (`ticked`), with the chances of that tick.
+
+- **What a trick is worth:** `tried` gives the same race with that trick in it. The difference in the chances is
+  the price. Everybody else is known already then, so it takes a fifth of the time.
+- **`asSeen` is the race as it stands on the screen.** Make every price from that one.
 
 ## Good to know
 

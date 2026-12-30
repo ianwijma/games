@@ -41,10 +41,14 @@ export const INK = {
   deck: "#f3c969",
   pier: "#a8805a",
   quay: "#67637a",
+  fairway: "#4a8a50",
+  sand: "#c9b88a",
 };
 /** What kind of park a lot can be without being green on the map. */
 const BARE = new Set<number>([PARK.none, PARK.landmark]);
 const GREEN = new Set<number>([PATH.grass, PATH.clearing]);
+/** The holes of a golf course, so you see on the map what that big green piece is. */
+const MOWN = new Set<number>([PATH.green, PATH.fairway, PATH.stripe]);
 
 const css = ([r, g, b]: readonly number[]) =>
   `rgb(${Math.round(r as number)} ${Math.round(g as number)} ${Math.round(b as number)})`;
@@ -232,6 +236,8 @@ export class Squares {
     this.fill(c, paths, part, (i) => {
       const kind = paths.kind[i] as number;
       if (WATER.includes(kind)) return kind === PATH.basin ? INK.sea : INK.river;
+      if (MOWN.has(kind)) return INK.fairway;
+      if (kind === PATH.bunker) return INK.sand;
       if (!isShorePath(island, i)) return null;
       // Every pier, because that is where the boats are (feedback 291), and all of a harbour that was added to the map.
       if (kind === PATH.planks) return INK.pier;
@@ -283,6 +289,14 @@ export class Squares {
       c.stroke();
       [c.strokeStyle, c.lineWidth] = [INK.trail, Math.max(TRAIL * 1.5, 1.2 / sharp)];
       c.setLineDash([Math.max(16, 4 / sharp), Math.max(12, 3.4 / sharp)]);
+      c.stroke();
+      c.setLineDash([]);
+    }
+    // On an island without streets the paths are what you find your way by.
+    for (const walk of sharp < 0.03 ? [] : (island.walks ?? [])) {
+      follow(c, walk, 2);
+      [c.strokeStyle, c.lineWidth] = [INK.trail, Math.max(2.6, 1.3 / sharp)];
+      c.setLineDash([Math.max(12, 4 / sharp), Math.max(9, 3 / sharp)]);
       c.stroke();
       c.setLineDash([]);
     }

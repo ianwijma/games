@@ -6,14 +6,20 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./cans": "./src/cans/index.ts"
+    "./cans": "./src/cans/index.ts",
+    "./craps": "./src/craps.ts",
+    "./dome": "./src/dome/index.ts",
+    "./sicbo": "./src/sicbo.ts",
+    "./table": "./src/table/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
-    "@games/stage": "*"
+    "@games/cards": "*",
+    "@games/stage": "*",
+    "@games/wheels": "*"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

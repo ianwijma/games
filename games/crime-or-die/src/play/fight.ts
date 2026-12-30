@@ -28,7 +28,7 @@ import {
   sharesWith,
   takesBullets,
 } from "./arms";
-import { isTank, trains } from "./army";
+import { isTank, paddingOf, trains } from "./army";
 import { BROAD } from "./chopper";
 import type { Company } from "./company";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
@@ -38,18 +38,9 @@ import type { End } from "./lives";
 import { boxOfKerb } from "./nearby";
 import { type Line, lineThrough } from "./seats";
 import { fuseOf, SPEED } from "./shells";
-import {
-  atFront,
-  endOf,
-  entryOf,
-  type Muzzle,
-  outOf,
-  roundAhead,
-  type Stop,
-  trace,
-  traceInside,
-} from "./shots";
+import { endOf, type Muzzle, outOf, roundAhead, type Stop } from "./shots";
 import { boxesOf, carOf, type Loose, type Shove } from "./town";
+import { further, isAtStreet, leaves, wayOf } from "./ways";
 import type { Wish, World } from "./world";
 
 /**
@@ -259,7 +250,9 @@ export class Fight {
     if (hero.down > 0 || hero.z > 0 || hero.swims || aboard) return false;
     // Not in a lift or on an escalator: there they are on no floor at all.
     if (inside && (!ARMS_INSIDE || between)) return false;
-    return vitals.condition === "up" && climbPart === null && !machines.run && !tending;
+    // With the lid over their head they hit nothing.
+    const free = climbPart === null && !machines.run && !tending && !this.me.binned;
+    return vitals.condition === "up" && free;
   }
   /** Takes something else in their hands. */
   take(number: number): boolean {
@@ -474,6 +467,28 @@ export class Fight {
     if (!town.friendlyFire || safe) return [];
     return friends.filter((f) => STANDS.has(f.state) && f.shop === shop);
   }
+  /** Those and the ones on the other side of a window: for what flies (feedback 344 and 345). */
+  private get rivals(): Friend[] {
+    const { friends, inside, hole, hall, town } = this.me;
+    const other = inside ? 0 : hall ? null : (hole?.id ?? null);
+    const { mates } = this;
+    if (other === null || !town.friendlyFire || this.me.safe) return mates;
+    return [...mates, ...friends.filter((f) => STANDS.has(f.state) && f.shop === other)];
+  }
+  /** Everybody on the street whom they see through a window or the door of the shop they are in, for a gun. */
+  private get outdoors(): Somebody[] {
+    const { inside, flow, hero, town } = this.me;
+    const { gun, reach } = this.arm;
+    if (!inside || !gun || !isAtStreet(inside.unit)) return [];
+    return flow.people.walkers.flatMap((walker): Somebody[] => {
+      const { state, x, y, low, indoors } = walker;
+      const far = Math.hypot(x - hero.x, y - hero.y);
+      if (indoors || state === "fly" || state === "lie" || far > reach) return [];
+      const line = { x: hero.x, y: hero.y, h: hero.h, dir: Math.atan2(y - hero.y, x - hero.x) };
+      if (leaves(town.stands, inside.unit, line, far) === null) return [];
+      return [{ x, y, h: low, walker }];
+    });
+  }
   /** Metres from their middle to where their own car ends that way. On their feet: none. */
   private rim(dir: number): number {
     const car = carOf(this.me.hero);
@@ -517,23 +532,13 @@ export class Fight {
     } else if (company && person !== undefined) town.brawl(company, person, much, blow, me);
   }
   /** The first thing on the way of a bullet, wherever they are. `car`: the one it comes out of. */
-  private way(from: Muzzle, reach: number, mates: readonly Friend[], car: Loose | null): Stop {
-    const { me } = this;
-    if (me.inside) return traceInside(me.inside, from, reach, mates, me.raiders);
-    const stop = me.hall?.trace(from, reach, mates) ?? trace(me, from, reach, mates, car);
-    const { hole } = me;
-    if (!hole || me.hall) return stop;
-    if (!hole.open) {
-      // Through a window or the door of one that they aim into (feedback 284). For the street that is a wall.
-      const { unit } = hole;
-      const entry = entryOf(unit, hole.pieces, me.town.stands.taken, from, reach);
-      if (entry === null || !atFront(stop, entry)) return stop;
-      return { ...traceInside(hole, from, reach, [], [], true), place: hole };
-    }
-    // Into a shop that somebody drove into. What is left of its walls stopped it on the street already.
-    const own = traceInside(hole, from, Math.min(reach, stop.far + 0.05), []);
-    if (own.person !== undefined || own.piece) return { ...own, place: hole };
-    return own.grazed ? { ...stop, grazed: own.grazed, place: hole } : stop;
+  private way(from: Muzzle, reach: number, others: readonly Friend[], car: Loose | null): Stop {
+    return wayOf(this.me, from, reach, others, car);
+  }
+  /** It went through these windows, so they break. */
+  private smashes({ x, y }: Muzzle, dir: number, panes: readonly number[] = []) {
+    const [c, s] = [Math.cos(dir), Math.sin(dir)];
+    for (const far of panes) this.me.cracks(x + c * far, y + s * far, 0.2, c * 4, s * 4);
   }
   /** Something in a shop catches a blow or a bullet. Enough of it, and it breaks (feedback 204). */
   private wreck(shop: Inside, piece: Piece, much: number, vx: number, vy: number) {
@@ -541,6 +546,8 @@ export class Fight {
     if (much <= 0 || piece.pane || !shop.wears(piece, much)) return;
     const [x, y] = shop.toMap((piece.a0 + piece.a1) / 2, (piece.b0 + piece.b1) / 2);
     me.town.tearDown(piece.key, x, y, vx, vy, piece.kind.name, me);
+    // Who guards the place comes for them (decision 562).
+    if (shop === me.inside) shop.panic(shop.toRoom(x, y), "blow", me.foeIn(shop), "runs");
   }
   /** Everybody who stands on this floor, and how far away and which way that is. */
   private targets(reach: number): { far: number; to: number }[] {
@@ -550,7 +557,7 @@ export class Fight {
     const { gun, mounted } = this.arm;
     const air = flying && !flying.falls && !this.me.company && gun && !mounted ? [flying] : [];
     const up = air.map(({ x, y }) => ({ x, y, h: hero.h }));
-    const all = [...this.folk, ...this.mates, ...up];
+    const all = [...this.folk, ...this.outdoors, ...this.mates, ...up];
     return all.flatMap(({ x, y, h }) => {
       const [dx, dy] = [x - hero.x, y - hero.y];
       const [far, to] = [Math.hypot(dx, dy), Math.atan2(dy, dx)];
@@ -591,7 +598,7 @@ export class Fight {
     const reach = this.arm.reach + rim;
     // A bottle comes down where they point. Everything else goes on.
     const far = comesDown(gun) ? Math.max(CLOSE_BY + rim, Math.min(reach, points)) : reach;
-    return this.way({ x, y, h, dir }, far, this.mates, carOf(hero));
+    return this.way({ x, y, h, dir }, far, this.rivals, carOf(hero));
   }
   /** Where they aim a gun from, and how far it shoots. Null: they do not, or it throws something that comes down. */
   get barrel(): (Muzzle & { reach: number }) | null {
@@ -645,9 +652,12 @@ export class Fight {
     const hits = new Map<unknown, { n: number; dir: number; stop: Stop }>();
     const lines = new Map<Loose, Line[]>();
     let air = 0;
+    /** Where the first one came out on the street, when they are in a shop. */
+    let outside: Muzzle | null = null;
     this.ways(dir, gun).forEach((way, k) => {
       const from = { x, y, h, dir: way };
-      const stop = this.way(from, arm.reach + this.rim(way), this.mates, own);
+      const stop = this.way(from, arm.reach + this.rim(way), this.rivals, own);
+      if (stop.out !== undefined) outside ??= further(from, stop.out + 0.5);
       const up = this.upTo(from, arm.reach);
       if (up !== null && (up < stop.far || !isSomebody(stop))) {
         // Over all that stands in the street, into the helicopter.
@@ -658,13 +668,11 @@ export class Fight {
       this.trail(this.armed, from, stop, k === 0, own);
       if (stop.glass && !me.safe) {
         const [c, s] = [Math.cos(way), Math.sin(way)];
-        me.cracks(x + c * stop.far, y + s * stop.far, me.inside ? 0.2 : 0.9, c * 4, s * 4);
+        const wide = me.inside && stop.out === undefined ? 0.2 : 0.9;
+        me.cracks(x + c * stop.far, y + s * stop.far, wide, c * 4, s * 4);
       }
       // It goes on behind these.
-      for (const far of stop.panes ?? []) {
-        const [c, s] = [Math.cos(way), Math.sin(way)];
-        me.cracks(x + c * far, y + s * far, 0.2, c * 4, s * 4);
-      }
+      this.smashes(from, way, stop.panes);
       const shop = stop.place ?? me.inside;
       if (shop) {
         const [vx, vy] = [Math.cos(way) * 4, Math.sin(way) * 4];
@@ -692,7 +700,8 @@ export class Fight {
       const much = (each: number) => Math.min(100, each * n);
       const { hurts } = arm;
       if (stop.walker || stop.person !== undefined) {
-        this.harm(stop, much(arm.people), { vx, vy, hurts, burns: false });
+        const worn = stop.walker && arm.gun?.pierces ? paddingOf(stop.walker.kind.name) : 1;
+        this.harm(stop, much(arm.people) / worn, { vx, vy, hurts, burns: false });
       } else if (stop.friend) {
         town.strike(stop.friend.id, much(arm.player), vx, vy);
         town.flash("shout", stop.friend.x, stop.friend.y);
@@ -701,7 +710,7 @@ export class Fight {
       else town.dent(what as Parameters<typeof town.dent>[0], much(arm.car), vx, vy, me);
     }
     if (air > 0) town.hitAir(air * arm.car, me);
-    this.bang();
+    this.bang(outside);
     me.shake = Math.max(me.shake, 0.05 + arm.push * 0.008);
   }
   /** Metres over the ground to the police helicopter, when a bullet goes that way. Null: it goes past, or there is none. */
@@ -711,13 +720,26 @@ export class Fight {
     const far = roundAhead(flying, BROAD, x, y, Math.cos(dir), Math.sin(dir));
     return far !== null && far < reach ? far : null;
   }
-  /** Whoever hears it runs. In a shop or a station only those who are in there. */
-  private bang() {
+  /**
+   * Whoever hears it runs. In a shop or a station only those who are in there. `outside`: where it came out on the street, so
+   * everybody there hears it too.
+   */
+  private bang(outside: Muzzle | null = null) {
     const { town, inside, company, hero, safe } = this.me;
     // Whoever works in a safehouse is used to it.
     if (safe) return;
-    if (company) company.panic(company.toRoom(hero.x, hero.y));
-    else town.bang(hero.x, hero.y, this.me);
+    if (outside) {
+      town.bang(outside.x, outside.y, this.me);
+      this.me.booms(outside.x, outside.y);
+    }
+    if (company) {
+      company.panic(company.toRoom(hero.x, hero.y), "shot", this.me.foeIn(company));
+      town.callers.loud(this.me, company.id, hero.x, hero.y);
+    } else {
+      town.bang(hero.x, hero.y, this.me);
+      // Also who is in a shop close by, or in the one they shoot into.
+      this.me.booms(hero.x, hero.y);
+    }
     if (inside) this.me.offends(inside, null, true);
   }
 
@@ -725,14 +747,21 @@ export class Fight {
   private send({ dir, far: points }: { dir: number; far?: number }) {
     const { me, armed, arm } = this;
     const { x, y, h } = me.hero;
-    const { far } = this.sight(dir, points);
+    const { far, out, panes } = this.sight(dir, points);
     // A rocket finds its own way: what drives there now can be gone when it comes. In a shop only this page
     // knows what is in the way.
     const rocket = arm.gun?.shot === "rocket" || arm.mounted === true;
-    const from = outOf(carOf(me.hero), { x, y, h, dir }, far, me.hero.rides ? 1 : 0);
-    me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
+    const outside = out === undefined ? null : further({ x, y, h, dir }, out);
+    if (outside && out !== undefined) {
+      // From the window on it is something on the street.
+      this.smashes({ x, y, h, dir }, dir, panes);
+      me.town.launch(me, armed, outside, (rocket ? arm.reach : far) - out, true);
+    } else {
+      const from = outOf(carOf(me.hero), { x, y, h, dir }, far, me.hero.rides ? 1 : 0);
+      me.town.launch(me, armed, from, rocket && !me.company ? arm.reach : from.far);
+    }
     const thrown = isThrown(arm.gun);
-    if (!thrown) this.bang();
+    if (!thrown) this.bang(outside);
     // A bottle that burns makes no bang, but nobody in there likes it.
     else if (me.inside && !me.safe) me.offends(me.inside, null, true);
     // Until it came down, and long enough to see what it did.
@@ -749,15 +778,19 @@ export class Fight {
     // Not through a wall, but well around a lamp post.
     const among = this.among(dir, Math.min(arm.reach + this.rim(dir), stop.far + 0.8));
     const [vx, vy] = [Math.cos(dir) * arm.push, Math.sin(dir) * arm.push];
-    for (const who of among(this.folk, (o) => o.h)) {
+    const from = { x: hero.x, y: hero.y, h: hero.h, dir };
+    const out = stop.out === undefined ? null : further(from, stop.out);
+    // No window stays whole in that heat.
+    this.smashes(from, dir, stop.panes);
+    for (const who of among([...this.folk, ...(out ? this.outdoors : [])], (o) => o.h)) {
       const { walker } = who;
       if (walker) town.torch(walker, walker.x - hero.x, walker.y - hero.y, me);
       else this.harm(who, arm.people, { vx, vy, hurts: true, burns: true });
     }
-    for (const f of among(this.mates, (o) => o.h)) town.scald(f.id, arm.player);
-    this.bang();
+    for (const f of among(this.rivals, (o) => o.h)) town.scald(f.id, arm.player);
+    this.bang(out);
     me.shake = Math.max(me.shake, 0.04);
-    const shop = stop.place ?? me.inside;
+    const shop = stop.place ?? (out ? null : me.inside);
     // It does not break what stands there. It burns.
     if (shop) {
       const [ex, ey] = [Math.cos(dir) * stop.far, Math.sin(dir) * stop.far];
@@ -770,7 +803,7 @@ export class Fight {
       const lights = oil && oil.off < 1 && oil.patch.lit < 0 && hero.h < 1.5;
       if (lights) town.kindles(hero.x + ex, hero.y + ey, hero.h, 0, me);
     }
-    if (company) return;
+    if (company && !out) return;
     const trees = near.kerbs.filter((k) => k.what === "tree");
     for (const k of among(trees, (o) => o.h, 0.5)) town.light(k);
     const car = stop.car?.();

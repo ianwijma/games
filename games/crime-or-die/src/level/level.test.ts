@@ -61,10 +61,11 @@ const dusk = makeCity(settingsOf("Dusk City"));
 
 describe("a level file", () => {
   test.each([
-    ["Dusk City", 3_000_000],
-    ["Tower jungle", 700_000],
-    ["Three river banks", 1_300_000],
-    ["Old town", 600_000],
+    // About 160 kB of each is the nature island and 320 kB the rich one, with thousands of trees and hedges.
+    ["Dusk City", 3_100_000],
+    ["Tower jungle", 1_100_000],
+    ["Three river banks", 1_750_000],
+    ["Old town", 1_050_000],
   ])("%s comes back exactly as it was", async (preset, most) => {
     const settings = settingsOf(preset);
     const city = preset === "Dusk City" ? dusk : makeCity(settings);

@@ -54,6 +54,7 @@ import { bridgesMesh, crossingSolids } from "./bridges";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
+import { fringeTiles, mouthTiles } from "./fringes";
 import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
 import {
   type Bounds,
@@ -86,6 +87,7 @@ import {
   roadTiles,
   sideTiles,
 } from "./ground";
+import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
 import {
   bigSolids,
@@ -707,12 +709,17 @@ export class CityView {
         const wide = boundsOf(built.paths.xy, 150);
         const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
         this.pile(this.lots, lotTiles(built, this.terrain, side), GROUND_FIELDS);
+        const coast = this.steps
+          .flatMap((s) => (s.type === "coast" ? s.coasts : []))
+          .find((c) => c.index === built.index);
+        this.pile(this.lots, fringeTiles(built, coast, side), GROUND_FIELDS);
         this.pile(this.paths, pathTiles(built, this.terrain, side), GROUND_FIELDS);
         this.pile(this.fences, fenceTiles(built, this.terrain, side), GROUND_FIELDS);
         this.pile(this.marks, markTiles(built, this.terrain, side), GROUND_FIELDS);
         // Only now it is known what lies beside every road.
         for (const own of this.steps) {
           if (own.type !== "ground" || own.ground.index !== built.index) continue;
+          this.pile(this.paths, mouthTiles(built, own.ground.blocks, side), GROUND_FIELDS);
           const isle = { ...own.ground, ...built };
           const dirt = trailTiles(isle, this.widths, this.pavement, this.terrain, side);
           this.pile(this.trails, dirt, GROUND_FIELDS);
@@ -1235,7 +1242,12 @@ export class CityView {
       const { wind, swell = wind } = sky.weather;
       works.vane = Math.atan2(swell[1], swell[0]);
       drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
-      if (this.city) drawPoles(this.moving, this.city, view, camera.height, this.moment, gone);
+      if (this.city) {
+        drawPoles(this.moving, this.city, view, camera.height, this.moment, gone);
+        const { bodies, people } = this.flow;
+        const who = [bodies, people.walkers, this.others, this.play ? [this.play.hero] : []].flat();
+        drawBars(this.moving, this.city, view, camera.height, performance.now() / 1000, who);
+      }
       if (camera.height < HERDS && this.city) {
         const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
         const hero = this.play && !this.play.inside ? this.play.hero : null;

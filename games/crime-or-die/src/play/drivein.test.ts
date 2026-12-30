@@ -5,6 +5,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { forget } from "../shops/comings";
 import { levelsOf, roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { frontKey, piecesOf, shutIn, stuffKey } from "../shops/pieces";
@@ -193,12 +194,14 @@ describe("a car against the front of a shop", () => {
     expect(p.hurt).toBe(true);
   });
 
-  test("everybody else runs", () => {
+  test("nobody else goes on as if nothing happened (decision 560)", () => {
     drives(17);
     all.run(1);
-    const up = shopOf().people.filter((p) => p.down <= 0);
+    const up = shopOf().people.filter((p) => p.down <= 0 && !p.gone);
     expect(up.length).toBeGreaterThan(0);
-    expect(up.every((p) => p.rush > 0)).toBe(true);
+    // Some run, some do not dare to move, and some look.
+    const minds = (p: (typeof up)[number]) => p.rush > 0 || p.nerve || p.hides !== undefined;
+    expect(up.filter((p) => !minds(p)).map(({ a, b }) => ({ a, b }))).toEqual([]);
   });
 
   test("the police hear of it", () => {
@@ -278,10 +281,13 @@ describe("in a shop that is open to the street", () => {
     Object.assign(all.me.hero, { x, y, v: 0, h: 0 });
     all.run(0.3);
     expect(all.me.inside).toBeNull();
-    const n = shopOf().people.findIndex((p) => p.down <= 0);
+    const n = shopOf().people.findIndex((p) => p.down <= 0 && !p.gone);
     const p = shopOf().people[n];
     if (!p) throw new Error("Nobody left");
-    const stay = () => Object.assign(p, { a: mid, b: 1.3, path: [], wait: 9, v: 0 });
+    const stay = () => {
+      forget(p);
+      Object.assign(p, { a: mid, b: 1.3, path: [], wait: 9, v: 0 });
+    };
     all.me.fight.give("pistol");
     all.me.fight.take(numberOfArm("pistol"));
     const aim = Math.atan2(SHOP.ux, -SHOP.uy);

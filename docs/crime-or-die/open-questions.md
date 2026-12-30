@@ -327,9 +327,6 @@ About [the army](army.md). Built like this so that it can be played.
 - 269 GAME: How much do [lamps that are off](police.md#losing-them) help (feedback 311)? **Proposed:** in the middle of the night the police
   see you from less than half as far, by day it does nothing, and the helicopter and whoever knows you from close by see you as before.
   You see less of the road yourself, and that is the price. Why: it should be a choice, and not something that you always do.
-- 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
-  at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
-  asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.
 - 247 GAME: Is one bullet of any gun enough for [who sits in a car](weapons.md#drivers-as-built) (feedback 283), and does it work on
   everybody? **Proposed:** yes, one bullet, through the door as well as the window, and also officers in their car. Not in a tank, a tram
   or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.
@@ -366,12 +363,57 @@ About [the army](army.md). Built like this so that it can be played.
 - 282 GAME: How high is the record of a machine with [No Brakes](arcade.md#no-brakes) (row 511)? **Proposed:** 3,000 to 6,000 points. It
   still pays $75 once a morning, and a play is still $2. Why: measured with a clumsy computer, a beginner has about 1,200 points and a
   good player 5,000. So it takes a good player a few plays, and a beginner has something to come back for.
+- 283 GAME: What does a card for a [slot machine](casino.md#the-slot-machine) cost, and is it fair enough for who plays without a plan (row
+  513)? **Proposed:** $50 to $200 in a back room, up to $1,000 in a grand casino. Who plays well gets all of it back, and who only holds
+  what is alike 55% to 60%. Anybody can turn on what a good player would do. Why: it is a game where you decide something, so it matters
+  how you play. A machine that gives a bad player everything would be a gold mine for a good one.
+- 295 GAME: What is different at [Tin Crooks](casino.md#tin-crooks-a-race) from the game on the site (row 520)? **Proposed:** no evenings, only
+  one race after the other, always of 20 seconds, and no computer players who bet. "The key" stays on the site. Why: here you play for the
+  quota and the day goes on. In "The key" there are prizes for the best, and against computers that would be free money.
+- 296 GAME: Where do you find which way to race (row 521)? **Proposed:** an arcade that asks nothing has bananas too, and the bright ones let
+  you jump over. Why: then a machine also tells what kind of place this is.
+- 297 GAME: How much can one ticket pay at [Tin Crooks](casino.md#tin-crooks-a-race)? **Proposed:** ten times the biggest bet, as much as there
+  is in the safe. Why: without it you could jump to somebody with a chance of 1 in 2,000, and one race could be a whole week.
+- 298 GAME: What if you throw a banana at the crook of a friend? **Proposed:** it costs them, and it hardly costs you. That money is for the
+  house. Why: nobody knew who they bet on, and that is what dirty tricks are for.
 - 305 GAME: What is different at [Bonk a Cop](arcade.md#bonk-a-cop) from the game on the site (row 525)? **Proposed:** no goals, no shelf
   and no round of today. Every machine has paint, a hammer and hats of its own. The first time on a phone one policeman waits for you.
   Why: here you walk from machine to machine, and each of them is something new. The owner played it like this, and it is great.
 - 306 GAME: What does a machine with [Bonk a Cop](arcade.md#bonk-a-cop) pay (row 525)? **Proposed:** something falls out from 2,500 points,
   and the record is 7,000 to 12,000. It still pays $75 once a morning, and a play is still $2. Why: measured with players by the computer,
   somebody new wins a prize in 41 of 100 plays. Whoever knows it always does, but a round takes them more than a minute.
+- 315 GAME: How do you play [Uncanny](arcade.md#uncanny) in an arcade (row 535)? **Proposed:** shelf after shelf, as far as you get, and
+  what you have left goes along. The light gun has the two guns and the booth has three balls. No stars, and nothing to unlock. Why: a
+  play in an arcade has to end by itself, and both machines are something of their own. The owner played it like this: good to go.
+- 316 GAME: What does a machine with [Uncanny](arcade.md#uncanny) pay (row 535)? **Proposed:** something falls out from 1,000 points, and
+  the record is 1,800 to 2,700. It still pays $75 once a morning, and a play is still $2. Why: measured with players by the computer,
+  somebody new has a prize in 30 to 55 of 100 plays, about as at Bonk a Cop.
+- 320 GAME: Which way to play with [two dice](casino.md#two-dice) is in which house (row 540)? **Proposed:** jump off in a back room, and
+  number everywhere else. Why: jump off is quick and needs no words, as dice in an alley. A city has about twice as many back rooms with
+  a dice table as other houses, so you find both.
+- 321 GAME: What is different at [two dice](casino.md#two-dice) from the game on the site (row 540)? **Proposed:** you look from the long
+  side of the table, on a cloth that fits below the city. No "fill up", no shouts and no computer players. Alone at jump off a throw means
+  that you stay on. Why: in "fill up" there is no money, and the rest belongs to an evening with friends.
+- 322 GAME: How much can [two dice](casino.md#two-dice) bring, and what is yours when you walk away in the middle (row 540)? **Proposed:**
+  at jump off it ends at ten times the biggest bet, and you get that. Whoever walks away takes exactly what lies there. Why: every bet
+  there is fair at every moment, so nobody gains by leaving. It was half, when the bets were not fair.
+- 325 GAME: What is different at [three dice](casino.md#three-dice) from the game on the site (row 545)? **Proposed:** the dome of a back
+  room is a closed lid, and the others are glass. At Open up you can also add money after a die, or take it. No points, no shouts, and
+  nobody guesses along at Liar. Why: here it is about your money, and the rest belongs to an evening with friends.
+- 326 GAME: With how many is [Liar](casino.md#three-dice) (row 545)? **Proposed:** with three, and two hearts each. Crooks fill it up. Why:
+  with four you wait longer than you play. Now a game takes about a minute and a half, half of it with your thumb on the dome.
+- 327 GAME: How much can [three dice](casino.md#three-dice) bring (row 545)? **Proposed:** at most ten times the biggest bet, or 216 times
+  the smallest chip. Why: more is not in the safe, and the smallest chip has to fit on every field.
+- 328 GAME: What do you put in at [Liar](casino.md#three-dice) (row 545)? **Proposed:** one chip, and whoever is first says which one.
+  Whoever gets up in the middle leaves it there. Why: as at fast poker, or you would leave as soon as it goes wrong.
+- 380 GAME: Which way to play [baccarat](casino.md#baccarat) is in which house (row 590)? **Proposed:** hold the bank in a back room and a
+  slot hall, and the squeeze in a casino and a grand casino. Why: double or nothing against somebody of the house fits where nobody asks,
+  and bending a card slowly for a price is what people do in a chic casino.
+- 381 GAME: May holding the bank at [baccarat](casino.md#baccarat) be a bit good for you (row 590)? **Proposed:** yes. A good player gets
+  back 101.4 of every 100 dollars, because the bank sees the third card of the other side before it chooses. Why: that is the only choice
+  in it, the best slot machine gives as much, and bets there are small. Without that choice it is exactly 100.
+- 382 GAME: What of [baccarat](casino.md#baccarat) on the site is not in the casinos (row 590)? **Proposed:** nine cards. Why: a square of
+  nine cards and the big card do not fit in a panel that is wider than it is high, and it takes a minute before anybody wins something.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

@@ -1,10 +1,11 @@
 # Tumble
 
 Loose things with flat sides that fall, bounce, tumble and stack: physics for every game that
-wants them. Two dice use it, and Uncanny for its tin cans. Later Crime or Die too.
+wants them. Two dice and three dice use it, and Uncanny for its tin cans, on the site and in Crime or Die.
 
-It knows **no rules, no money and no table**. A game says what stands still, what is loose, and
-what they are made of. It hears what hit what, and how hard.
+The engine knows **no rules, no money and no table**. A game says what stands still, what is loose, and
+what they are made of. It hears what hit what, and how hard. A [whole dice table](#a-dice-table) has
+entries of its own.
 
 ## Use it
 
@@ -53,6 +54,81 @@ dice.set(show.dice); // from createDice(gl, DIE.size, look), in the `things` of 
 - **Never send the numbers before nobody can bet any more,** and show nothing before `show.state` is `lies`.
 - `readThrown` checks what comes from another page.
 
+## A dice table
+
+The one on the site and those in the casinos of Crime or Die are the same table with another cloth.
+
+| Entry                 | What is in it                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `@games/tumble/craps` | The bets and what a throw does with them, and how much a bet grows. All of it is fair. Pure |
+| `@games/tumble/table` | `createDicePlay`: the dice in your hand and in the air, the chips, the camera, the sounds   |
+
+```ts
+import { createDicePlay } from "@games/tumble/table";
+
+const play = createDicePlay(canvas, engine, {
+  ...{ own: seat, table, fields, shots, below, calm },
+  look: (cloth) => ({ stage, dice, scenery: scenery(cloth) }), // with two signs: "cloth" and "puck"
+  ...{ blank, clothOf, chipsOf, lost, puckAt, dye }, // what a view of your game puts on the table
+});
+play.see(view); // every time that the host says something new
+play.hud; // what the page may show by now: while dice fly it is how it was before them
+```
+
+A view needs `phase`, `thrower`, `thrown` and `roll`: see `DiceView`. What is printed on the cloth, and where
+the chips lie, is for the game to say: `cloth.ts` and `print.ts` in `games/two-dice`, and `designer/dice/` in
+`games/crime-or-die`.
+
+## Dice under a dome
+
+A dish with a dome of dull glass or metal. Somebody shakes it, the dice lie there and nobody knows what they
+show, and then it goes up die by die. The one on the site and those in the casinos of Crime or Die are the same.
+
+| Entry                 | What                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `@games/tumble/sicbo` | What three dice are worth, before and after every die, and how somebody lies about them. Pure                     |
+| `@games/tumble/dome`  | `createDomePlay`: a whole table with a dome on one page, with your thumb, the camera and the sounds. Or its parts |
+
+```ts
+import { createDomePlay } from "@games/tumble/dome";
+
+const play = createDomePlay<View>(canvas, engine, {
+  own: seat,
+  kind,
+  look,
+  shots,
+  below,
+  calm,
+  tune,
+});
+play.see(view); // everything the host says. It is shown one thing after the other
+play.hands({ shake, hold, lift }); // what your thumb did, for the host
+play.grab(x, y, time); // and drag, and release. Or play.itself(), for a button
+play.hud; // what the screen around it may know by now: never more than what you can see
+```
+
+A view needs what is in `DomeView`. For a table of another kind there are the parts:
+
+```ts
+import { bumpOf, createDome, createDomeShow, DOME_VOICES, rattleOf } from "@games/tumble/dome";
+
+const show = createDomeShow(engine, { eye: () => camera.eye }); // the eye decides which die is seen first
+show.shake(true); // a thumb has it: show.move(right, up) in every picture, and show.letGo()
+show.opens(1, true); // the next die may come to light. A thumb drags it open with show.lift(part)
+show.light([5]); // and this is what it shows. Until now the page does not have to know it
+
+const { rattles, bumps } = show.step(dt); // in every picture, for rattleOf and bumpOf
+dome.set({ dice: show.dice, dish: show.dish, dome: show.dome, kind: "glass" }); // from createDome(gl, look)
+```
+
+- **A die without eyes is only a dark shape.** It gets them with `light`, so ask for a number when somebody
+  takes hold of the dome, and not before. Nothing that a page draws or plays can give it away then.
+- **The dish turns a bit after every shake,** so that the dice come to light one by one, from the front.
+- **`slidesOut` puts one of them beside the dish,** for all to see. `shake(hand, true)` leaves it there.
+- **Every page shakes its own dice.** They lie in another place for everybody, and show the same.
+- **The walls of the engine stand still,** so all of it is worked out as seen from inside the dome.
+- A die goes at most 3.3 m/s in there. Faster ones end up in each other, and stay stuck.
+
 ## Cans
 
 ```ts
@@ -77,6 +153,41 @@ world.push(can, [0, 9, 3.3], [0, 0, -15000]); // a shot at that place
 - **Give it a little `rolls`,** or it rolls on for ever.
 - **A tower stands until something hits it,** also a plank of 500 g on cans of 15 g.
 - **A ball may go 90 km/h.** It never goes through a can, and what just misses really misses.
+
+## A whole stall
+
+`@games/tumble/cans` is Uncanny without its rules: shelves, balls and guns, how it looks, sounds and moves.
+
+```ts
+import {
+  createAim,
+  createGallery,
+  fire,
+  KINDS,
+  layoutOf,
+  lookOf,
+  SHELVES,
+} from "@games/tumble/cans";
+
+const shelf = SHELVES[0]; // thirty of them, and each can be cleared with `best` balls
+const gallery = createGallery(canvas, engine, {
+  look: lookOf(shelf.place.id),
+  layout: layoutOf(shelf),
+  ready: () => ({ tool: "leather", many: turns.turns }), // what lies on the counter
+  stepped: (before) => {}, // after every step: gallery.stall.left says how many still stand
+});
+const aim = createAim(area, ring, {
+  middle: gallery.middle,
+  fire: (x, y) => fire(turns, KINDS.leather) && gallery.fire("leather", x, y),
+  live: () => true,
+});
+```
+
+- **It knows no turns, no stars and no money.** Whoever uses it says when somebody may throw, and what it means
+  that a shelf is empty: see `games/uncanny/src/play.ts` for stars, and `designer/cans/play.ts` in Crime or Die
+  for points.
+- **Another place is another `createGallery`,** on a canvas of its own. Another shelf in the same place is `open`.
+- **`pixels` in the look** makes big pixels of it, as in every game on `@games/stage`.
 
 ## Good to know
 

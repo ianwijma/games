@@ -1,0 +1,329 @@
+/* "Uncanny" in an arcade: a stall as big as there is room for, with a ring to aim, and what you throw below it. */
+.cod-cans {
+  display: grid;
+  gap: 8px;
+}
+.cod-canview {
+  position: relative;
+  height: min(50vh, 520px);
+  overflow: hidden;
+  border: 4px solid #17101f;
+  border-radius: 10px;
+  color: #fff;
+  background: #120c1e;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 2px rgb(0 0 0 / 0.85);
+}
+.cod-canbox,
+.cod-canbox canvas,
+.cod-canarea,
+.cod-canwords {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cod-canbox canvas {
+  image-rendering: pixelated;
+}
+.cod-canview [hidden] {
+  display: none;
+}
+/* While they play every touch aims. */
+.cod-canview[data-on] .cod-canarea {
+  touch-action: none;
+  user-select: none;
+  cursor: none;
+  -webkit-touch-callout: none;
+}
+.cod-canring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 38px;
+  height: 38px;
+  margin: -19px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px #17101f,
+    inset 0 0 0 2px #17101f;
+  pointer-events: none;
+}
+.cod-canring::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 3px);
+  background: #ffcf4a;
+  box-shadow: 0 0 0 2px #17101f;
+}
+/* What they have, over the picture. */
+.cod-canmeters {
+  position: absolute;
+  inset: 4px 10px auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.cod-canmeters b {
+  font-size: 25px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+.cod-canmeters span {
+  font-size: 17px;
+  font-weight: 800;
+}
+.cod-canwords {
+  pointer-events: none;
+}
+.cod-canword {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgb(23 16 31 / 0.88);
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: none;
+  animation: cod-canword 1.4s ease-out both;
+}
+.cod-canword.big {
+  color: #ffd45a;
+  font-size: 23px;
+  animation-duration: 1.9s;
+}
+@keyframes cod-canword {
+  from {
+    transform: translate(-50%, -10%) scale(0.6);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(-50%, -60%) scale(1.06);
+    opacity: 1;
+  }
+  70% {
+    transform: translate(-50%, -60%);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -140%);
+    opacity: 0;
+  }
+}
+/* Where the other machine is, as long as nobody plays. Above the cans, and it moves nothing. */
+.cod-play .cod-casino .cod-canrumour {
+  /* A text is a grid in this panel, and then the name of the arcade gets a line of its own. */
+  display: block;
+  position: absolute;
+  top: 38px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 5px 12px;
+  border-radius: 8px;
+  color: #f3ecf7;
+  background: rgb(23 16 31 / 0.88);
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: none;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-canrumour b {
+  color: #ffd45a;
+}
+/* What to do, for who never did it, with an arrow down. */
+.cod-play .cod-casino .cod-cantip {
+  --long: 34px;
+  position: absolute;
+  bottom: calc(100% + var(--long) + 14px);
+  left: 50%;
+  width: max-content;
+  padding: 6px 11px;
+  border: 3px solid #17101f;
+  border-radius: 8px;
+  color: #17101f;
+  background: #f3ecf7;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: none;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.cod-cantip::before,
+.cod-cantip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.cod-cantip::before {
+  /* The site counts a border as part of the width, and then nothing of the light part is left. */
+  box-sizing: content-box;
+  width: 6px;
+  height: var(--long);
+  border: solid #17101f;
+  border-width: 0 3px;
+  background: #f3ecf7;
+}
+.cod-cantip::after {
+  top: calc(100% + var(--long) - 2px);
+  border: 10px solid transparent;
+  border-top: 13px solid #f3ecf7;
+  border-bottom: 0;
+}
+/* Above what lies ready, when what they hit is down. */
+.cod-canballs {
+  position: absolute;
+  top: var(--balls-y);
+  left: var(--balls-x);
+  pointer-events: none;
+  animation: cod-cansoon 0.3s 0.9s ease-out both;
+}
+.cod-play .cod-casino .cod-canballs .cod-cantip {
+  --long: 10px;
+  bottom: 21px;
+}
+@keyframes cod-cansoon {
+  from {
+    opacity: 0;
+  }
+}
+/* Over the counter of the stall, where nothing falls. So nothing jumps when a round begins or ends. */
+.cod-designer .cod-play .cod-casino .cod-canview .cod-casino-go {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  min-width: min(230px, 80%);
+  translate: -50% 0;
+}
+.cod-cantools {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cod-designer .cod-play .cod-casino .cod-cantools button {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  gap: 1px;
+  place-items: center;
+  align-content: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 3px 2px 4px;
+  color: #f3ecf7;
+  background: #2b2140;
+  font-size: 13px;
+  line-height: 1.15;
+  touch-action: manipulation;
+}
+/* In the corner, so the name has all of the button. */
+.cod-designer .cod-play .cod-casino .cod-cantools kbd {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  margin: 0;
+}
+.cod-designer .cod-play .cod-casino .cod-cantools button[aria-pressed="true"] {
+  border-color: #ffe6a8;
+  color: #2a1c04;
+  background: #f0b13c;
+}
+.cod-designer .cod-play .cod-casino .cod-cantools button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.cod-cantools svg {
+  width: 24px;
+  height: 24px;
+}
+.cod-cans .cod-casino-says {
+  font-variant-numeric: tabular-nums;
+}
+/* What fell out and a record fit on one line, so nothing jumps. */
+.cod-cans .cod-casino-says[data-won] {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-aspect-ratio: 1 / 1) {
+  /* Beside the city there is room to the top. */
+  .cod-canview {
+    height: min(60vh, 660px);
+  }
+}
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  /* The stall stands beside its buttons, so it can be as high as the screen. */
+  .cod-cans {
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+  .cod-canview {
+    grid-row: 1 / 4;
+    grid-column: 1;
+    height: calc(100vh - 100px);
+  }
+  .cod-cans .cod-cabinet-top {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+  .cod-cantools {
+    flex-direction: column;
+    grid-column: 2;
+  }
+  .cod-designer .cod-play .cod-casino .cod-cantools button {
+    min-height: 42px;
+  }
+  .cod-cans .cod-casino-says,
+  .cod-cans .cod-casino-says[data-won] {
+    align-self: center;
+    white-space: normal;
+  }
+  .cod-canmeters b {
+    font-size: 19px;
+  }
+  .cod-canmeters span {
+    font-size: 14px;
+  }
+  .cod-play .cod-casino .cod-canrumour {
+    top: 26px;
+    padding: 2px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-canword {
+    animation-name: cod-canword-calm;
+  }
+  @keyframes cod-canword-calm {
+    from,
+    to {
+      transform: translate(-50%, -60%);
+      opacity: 0;
+    }
+    15%,
+    75% {
+      transform: translate(-50%, -60%);
+      opacity: 1;
+    }
+  }
+}

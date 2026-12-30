@@ -17,14 +17,15 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack), [fast poker](#fast-poker) and [roulette](#roulette): those are fair games (rows 487, 490 and 508). The others
-become fair too, each when it gets its own turn (row 488).
+[blackjack](#blackjack), [fast poker](#fast-poker), [roulette](#roulette), [two dice](#two-dice), [three dice](#three-dice),
+[baccarat](#baccarat), the [slot machines](#the-slot-machine) and [Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490,
+508, 513, 520, 540, 545 and 590). The others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
 | In the safe: part of today's quota  | 10%        | 20%          | 50%           | 100%           |
 | On day 1, for one                   | $500       | $1,000       | $2,500        | $5,000         |
-| Bets of a slot machine              | $1 $5 $10  | $1 $5 $20    | $5 $25 $50    | $10 $50 $100   |
+| A card for a slot machine           | 50 100 200 | 50 100 250   | 100 250 500   | 250 500 1,000  |
 | Chips at a table                    | 5 10 25 50 | 10 25 50 100 | 25 50 100 250 | 50 100 250 500 |
 | A chip for the coin pusher          | $5         | $5           | $10           | $25            |
 | The most on something simple, day 1 | $50        | $100         | $250          | $500           |
@@ -43,8 +44,9 @@ become fair too, each when it gets its own turn (row 488).
 
 ## Sitting down
 
-- **Beside a free stool** the action button says "Play". On a desktop that is E. Walking away gets you up again, and so does
-  E, Escape or the button "Stand up".
+- **Beside a free stool** the action button says "Play". On a desktop that is E. You stay there until you press E again, or
+  Escape or the button "Stand up". The keys and the stick you walk with do nothing then, because you steer with them in some
+  games (feedback 343).
 - **The city stays on the screen:** above the machine on a phone that stands up, beside it otherwise. The clock goes on. When
   somebody knocks you off your stool, you see it coming.
 - **Friends see you sit there,** and nobody else gets that stool.
@@ -54,31 +56,46 @@ become fair too, each when it gets its own turn (row 488).
 
 A quick round over all games of a casino and an arcade (feedback 288, row 464), until each of them gets its own turn (row 463).
 
-- **While the result comes** the wheel, the dice, the cards or the race fill the whole panel. You can read the numbers on a wheel.
+- **While the result comes** the wheel, the dice or the cards fill the whole panel. You can read the numbers on a wheel.
 - **A win:** coins fly over the panel, and how much it is jumps out. There are three sizes: more than your bet, from three times your
-  bet, and from ten times (question 254). From the second size on the lamps round the panel run too. A coin pusher has real coins, so it
-  has none of this.
-- **Every game has sounds of its own:** leather on the pegs, dice in a cup, feet of tin. When you lose, the dealer
+  bet, and from ten times (question 254). From the second size on the lamps round the panel run too. A coin pusher and a slot machine
+  have real coins, so they have none of this.
+- **Every game has sounds of its own:** leather on the pegs, dice in a dome, feet of tin. When you lose, the dealer
   takes your chips away.
-- **The picture and the sound agree,** because both ask `casino/moments.ts` when a die lies still or somebody falls. The coins are in
+- **The picture and the sound agree,** because both ask `casino/moments.ts` when a card lies there or somebody falls. The coins are in
   `designer/party.tsx`.
 
 ## The slot machine
 
-| Three of a kind | Pays, times the bet | Chance          |
-| --------------- | ------------------- | --------------- |
-| Donut           | 2                   | 12%             |
-| Handcuffs       | 3                   | 6%              |
-| Siren           | 5                   | 3%              |
-| Crowbar         | 10                  | 1.3%            |
-| Gold tooth      | 25                  | 0.4%            |
-| Getaway car     | 50                  | 0.14%           |
-| Safe            | All that is in it   | 5% x bet / safe |
+The [game on the site](../slot-machine/README.md), in big pixels and for your own money (row 513). You buy a card with nine tasks, and
+have nine turns for it. In every turn you pull three times and hold what you like, and then you tick one task that lies on the line.
 
-- **It gives back 92 of every 100 dollars,** and says so itself under "What pays". One in four and a half pulls wins.
-- **No win is smaller than the bet,** the reels never show "nearly" on purpose, and nothing plays by itself. You see half of what is
-  above and below the line, and that is always the same beside the same sign.
-- **A pull takes 2.8 seconds.** The bet is gone at once, and the money comes when the last reel stands still.
+Every kind of house has a machine of its own, with its own signs, drums and tasks:
+
+|                              | Fruit             | Street         | Heist               | High society        |
+| ---------------------------- | ----------------- | -------------- | ------------------- | ------------------- |
+| Where                        | Back room, arcade | Slot hall      | Casino              | Grand casino        |
+| On it                        | Cherries, bells   | Donuts, sirens | Dynamite, gold bars | Champagne, diamonds |
+| The jackpot                  | 5 stars           | 5 safes        | 5 vaults            | 5 diamonds          |
+| It comes once in             | 13 cards          | 21 cards       | 13 cards            | 30 cards            |
+| And pays, in times the card  | 3.2               | 4.5            | 3.0                 | 6.6                 |
+| **A good player gets back**  | **100.7%**        | **99.8%**      | **101.1%**          | **98.8%**           |
+| Holds what is alike, no plan | 55%               | 57%            | 60%                 | 56%                 |
+
+- **Every task pays at once:** 2%, 4%, 8% or 20% of what the card costs, 4% more for three in a row, and 16% for all nine.
+- **The house keeps nothing** from whoever plays well: each of these is over 12,000 cards or more, give or take 1.5. Three quarters
+  come from the card, and the rest from the jackpot. So most cards cost a bit, and now and then one pays a lot.
+- **The jackpot belongs to the house.** All its machines fill the same one, and every price has its own. It begins with 1.1 to 2.3 times
+  the card, and every pull puts in 0.6%. It pays by itself, and the turn goes on.
+- **What a good player would do** it says in your first three turns, with the chance. After that the % beside the lever turns it on and
+  off: the same switch as at fast poker.
+- **A joker is any sign you need.** A task that is ready shows the line itself, with the joker in it. The first three times it also says
+  which sign the joker is.
+- **Whoever stands up** finds their card again at the same machine, and nobody else gets it. After a reload of the owner the machines are
+  new: then what the turns that are left did cost comes back.
+- **Nothing tells what comes before the drums stand still:** no light, no sound, no money and no words.
+- **The machines are data,** so another casino can get another one: see
+  [how to make one](../../packages/wheels/README.md#another-machine).
 
 ## Blackjack
 
@@ -128,17 +145,11 @@ ball, but in big pixels and with your own money. Both kinds of table have it, th
 - **"Next spin"** makes the rest go faster, when everybody at the table has seen enough.
 - **The slider "Graphics"** makes the pixels finer here too: see [screen.md](screen.md#graphics).
 
-## The money wheel, three dice and baccarat
+## The money wheel
 
-One screen for three games, because they go the same way: everybody bets at the same moment, one result comes, and it counts
-for all of them. The rules of a round are in `casino/board.ts`, and what there is to bet on in `casino/boards.ts`. Roulette goes by the
-same rules.
-
-| Game        | What you bet on                                                     | Pays          | The house keeps     |
-| ----------- | ------------------------------------------------------------------- | ------------- | ------------------- |
-| Money wheel | One of five signs on a wheel with 50 stops                          | 1 to 23       | 4%                  |
-| Three dice  | Small, big, one number, or a triple                                 | 1 to 30       | 2.8%, 7.9% or 13.9% |
-| Baccarat    | Player, Banker or a tie. The cards are drawn by their own old rules | 0.95, 1, or 8 | 1.1%, 1.2% or 14.4% |
+Everybody bets at the same moment, one result comes, and it counts for all of them. You bet on one of five signs on a wheel with 50
+stops. They pay 1, 3, 5, 11 or 23 to 1, and the house keeps 4% of all of them. The rules of a round are in `casino/board.ts`, and what
+there is to bet on in `casino/boards.ts`. Roulette goes by the same rules.
 
 - **Choose a chip, tap a field.** Another tap puts one more down, and "Undo" takes the last one back. "Again" is the same as
   the last time.
@@ -147,32 +158,135 @@ same rules.
 - **At most a tenth of what is in the safe** on something simple, less on what pays more, and ten fields at once.
 - **"No more bets" comes first,** and only then the result is drawn. So nobody can bet on something that is known already.
 - **The wheel** really stops on what came out. For who does not want movement it only stands there.
-- **At a money wheel and at the dice** you stand, because there are no stools.
+- **At a money wheel** you stand, because there are no stools. So it is at the dice.
+
+## Three dice
+
+The [game on the site](../three-dice/README.md), at a table of this casino (row 545): the same dome that you shake and lift with your
+thumb, in big pixels and with your own money. The dice lie there already, and nobody knows what they show. Every kind of house has its
+own way to play:
+
+|                | Liar                                          | Streak                                        | Open up                                                |
+| -------------- | --------------------------------------------- | --------------------------------------------- | ------------------------------------------------------ |
+| Where          | A back room                                   | A slot hall                                   | A casino, a grand casino                               |
+| It looks like  | Purple cloth and a closed lid of metal        | Red cloth and a dome of glass                 | Green cloth and a dome of glass                        |
+| The question   | Is that true?                                 | As much as the last one or more, or less?     | Leave your money, or move it?                          |
+| You play       | Against two crooks, or against friends        | With one bet that grows                       | With one pile on a cloth of 25 fields                  |
+| What you do    | Say at least how much lies there, or doubt it | Say it at once for a lot, or see a die or two | After every die: leave it, move it, add to it, take it |
+| You lose it    | When both your hearts are gone                | At the first wrong guess                      | When your field cannot come any more                   |
+| You win        | What all of you put in, as the last one       | What it has become, when you take it          | From 2 to 216 times your money                         |
+| The most, once | One chip. All put in as much                  | A tenth of what is in the safe                | A tenth of what is in the safe                         |
+
+- **Drag the dome to shake it, and drag it up to open it.** It opens for one die at a time. Or press the big button.
+- **The house keeps nothing,** at every single moment. At Open up money that moves is worth the same on every field. At Streak a guess
+  brings exactly as much more as it was unlikely when you made it. At Liar everybody puts in as much, also the crooks.
+- **Nobody knows a number before the dome is up.** The owner's device draws them when the dome comes down. Who opens it hears the next
+  one when they take hold, and from then on nothing can change, also not by walking away. The others see it when it is open.
+- **Alone** you never say that you are ready: you can still change everything until you take hold of the dome. Nobody waits for you.
+- **With friends** all choose at the same moment, in 10 to 14 seconds, and the dome goes round. The table shakes and opens it for who does
+  not. At Liar it waits 20 seconds, and after two times nobody waits for them any more. Whoever does not say that they go on at Streak
+  gets their money, so nobody loses it while they are away.
+- **The crooks of Liar** are those of the [poker table](#fast-poker), with the same habits: Lefty lies a lot, and Dolores hardly ever.
+  They fill the table up to three. Alone a game takes about a minute and a half, and whoever is honest and doubts what is unlikely wins
+  one in three, as often as they do.
+- **There is an end to it:** no bet can bring more than ten times the biggest one, or what the smallest chip brings on the rarest total.
+  A field that would bring more is closed for that pile. At Streak you get your money when another guess could go over it.
+- **Whoever walks away** takes what lies there: at Open up and Streak just what it is worth, and at Liar nothing, as at poker. After a
+  reload of the owner everybody who was still in a game of Liar has their own money back.
+- **When the dealer looks away** one more chip fits on what came out, as at roulette. Only at Open up.
+- **Whoever is new** gets a few words that point at the dome or at a button, one at a time (`designer/dome/news.ts`). The game on the site
+  has whole lessons.
+- **In the code:** `casino/dome.ts` is what every dome has in common, and `domeliar.ts`, `domestreak.ts` and `domeopen.ts` are the three
+  ways. The screen is in `designer/dome/`.
 
 ## Two dice
 
-What casinos call craps, with three of its bets and in plain words. It goes over the same board as roulette, but one of you
-throws, and a bet can stay on the table for more than one throw.
+The [game on the site](../two-dice/README.md), at a table of this casino (row 540): the same dice that you throw with your own hand,
+in big pixels and with your own money. Two of its three ways to play are here, and every house has one of them:
 
-| Field      | First throw                                  | When there is a number         | The house keeps |
-| ---------- | -------------------------------------------- | ------------------------------ | --------------- |
-| With       | 7 or 11 wins, and 2, 3 or 12 loses           | Wins on that number before a 7 | 1.4%            |
-| Against    | 2 or 3 wins, 7 or 11 loses, and 12 is a draw | Wins on a 7 before that number | 1.4%            |
-| This throw | 2 to 4 and 9 to 12 win: 2 pays 2, 12 pays 3  | The same                       | 2.8%            |
+|                | Jump off                                                 | Number                                                      |
+| -------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
+| Where          | A back room                                              | A slot hall, a casino, a grand casino                       |
+| It looks like  | Purple cloth and dice of bone                            | Green cloth and dice of red glass                           |
+| The question   | How long do you dare to stay on?                         | What comes first: the number, or a 7?                       |
+| You bet        | Once. Every throw makes it 5% to 75% more                | On the number, on the 7, on the next throw, or on six boxes |
+| A 7            | Takes it all                                             | Takes all but the bets on the 7                             |
+| It is over     | When you take your money, or after a 7                   | When the number or the 7 has come                           |
+| The most, once | A tenth of what is in the safe. It grows to ten times it | A tenth of what is in the safe, and half of that on a box   |
 
-- **Any other first throw is the number.** Every field always says what it hopes for now, such as "6 before a 7".
-- **With and Against go down before the number.** After that nobody can add to them or take them back.
-- **One friend has the dice.** Their button says "Throw", and that of the others "Ready". After a 7 that loses the dice go to
-  the next one.
-- **Whoever gets up in between** gets half of what lies there. Otherwise everybody would leave when the number is a bad one.
+- **Hold the dice, shake them, and swipe up.** Or press "Throw". One of you has the dice, and after a 7 the next one gets them.
+- **The house keeps nothing,** at every single moment. What a bet can still win is exactly as much as what it can lose, so whoever gets
+  up takes what lies there, and nobody has to stay for the money.
+- **Nothing tells the number before the dice lie still:** no light, no sound, no money and no words. The owner's device draws it when
+  the dice are out of the hand, and every page sees the same throw.
+- **Friends:** 12 seconds to bet and to throw, and 8 to say whether they stay on. The table throws for who does not. Alone there is no
+  clock. Their chips have their colour and their first letter.
+- **Whoever takes their money at jump off** is off, and the others go on. When the thrower does, somebody who is still on gets the dice.
+- **What a bet has become can have cents.** You get whole dollars. Chance rounds them up or down, so it stays fair.
+- **On the cloth** stands what a field pays, and below the table what a chip there wins: "Every 5: $50 wins $75".
+- **Whoever is new** gets a few words that point at the dice, at a field or at a button, one at a time and only when it is there to do
+  (`designer/dice/news.ts`). Once they did it, it never comes back. The game on the site has whole lessons.
+
+## Baccarat
+
+The [game on the site](../baccarat/README.md), at a table of this casino (row 590): closest to 9 wins, only the last digit counts, and you
+bend the cards open with your thumb, pip by pip. In big pixels and with your own money. Two of its three ways to play are here:
+
+|               | Hold the bank                                              | The squeeze                                                      |
+| ------------- | ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| Where         | A back room, a slot hall                                   | A casino, a grand casino                                         |
+| It looks like | Old red cloth                                              | Blue cloth with golden lines                                     |
+| The question  | You won, and it is double now. Go on, or take it?          | Halfway: take what your bet is worth, or put as much again on it |
+| You bet       | Into your own bank. Somebody of the house plays against it | On Player or on Bank. Both win as often, and pay 1 to 1          |
+| You choose    | One more card, or stay. The buttons say how often it wins  | When to stop                                                     |
+| The most      | A tenth of what is in the safe. It grows to ten times it   | A tenth of what is in the safe, and once as much again           |
+
+- **Every edge tells something,** and what the card can still be stands below the table: green when you win with it. Pull an edge, or tap:
+  the short edge, the long edge, open.
+- **A page never gets a card that nobody has seen.** It hears what an edge tells, such as "three pips", and which card it is when it opens.
+- **The squeeze is exactly fair,** at every moment: measured over 400,000 rounds each, looking on, taking and doubling give back 100.1 to
+  100.3 of every 100 dollars, give or take 0.3.
+- **Holding the bank gives a good player 101.4,** give or take 0.4, because you see their third card before you choose. Who always follows
+  the simple rule gets back 100.
+- **The money comes when the last card lies there,** never before. What you take halfway you have at once.
+- **Friends at the squeeze:** who has the most on a side bends its cards, and all of you see it. **Friends at the bank:** it goes round,
+  and the others bet against it. What they leave the house takes.
+- **With friends** there are 12 seconds to bet and to bend, 15 to look at your own cards, and 10 to choose. A card that somebody lets lie
+  opens by itself, and they do not get the next one. Alone there is no clock.
+- **Whoever gets up in the middle** gets exactly what theirs is worth. At the bank that goes by the real cards, also those that nobody saw:
+  so getting up never helps, and neither does it for a friend.
+- **Whoever is new** gets a few words that point at what they are about, as at two dice (`designer/baccarat/news.ts`).
 
 ## Tin Crooks, a race
 
-- **Six tin figures run to a car, and a tin cop comes after them.** You bet on who gets there first.
-- **Every race has other odds,** from 1 to 1 up to 39 to 1. The house always keeps 8.4%.
-- **Who wins is drawn first,** and then they run for ten seconds in a way that fits. The winner comes from behind, some of them
-  trip, and everybody at the machine sees the same race. How they run is in `casino/race.ts`.
-- **Where:** a cabinet for two against the wall of every house, and the long table for six in the bigger ones.
+The [game on the site](../tin-crooks/README.md) for the money of your run (row 520), in big pixels. Six wind-up crooks run to a car, a tin
+cop comes after them, and you bet on who gets there first. Every kind of house has its own way to play (row 521):
+
+| Where                                    | Way to play      | While they run                                                  | The machine      |
+| ---------------------------------------- | ---------------- | --------------------------------------------------------------- | ---------------- |
+| Casino, grand casino, and bright arcades | **Jump over**    | Tap another crook, and your bet goes along. Or take your money  | Red and gold     |
+| Back room, slot hall, and shady arcades  | **Dirty tricks** | A banana for another one, or an extra turn of the key for yours | Green and purple |
+
+- **Nobody knows who wins, also the game does not.** Every step is drawn while they run, a second and a half before you see it. A race
+  takes about 20 seconds.
+- **The house keeps nothing** (row 488). What a ticket is worth is what it pays times the chance of that, exactly, at every moment. So
+  jumping over costs nothing, and "Take $73" is just what it is worth now.
+- **A trick costs just what it brings.** When your bet gets $12 better by an extra turn, that turn costs $12. When a friend has money on
+  the same crook, you pay for what they gain too: otherwise two of you could milk it. So a price that is higher than you expect says that
+  somebody else is on it.
+- **Measured:** 6,800 tricks with a friend who has a big bet cost 0.999 of what they really added. A trick has to work from the very
+  moment that its price is made for: with one tick in between, two friends made 3% out of every race.
+- **In Dirty tricks nobody sees who you bet on,** until the race is over. You have three tricks in a race, and two each with more than four
+  of you.
+- **A ticket pays at most ten times the biggest bet:** that is all there is in the safe. On somebody with a small chance only a small bet
+  fits.
+- **Whoever gets up halfway** takes what their ticket is worth at that moment.
+- **The first race of each kind explains itself:** a few words with an arrow say who to tap, what the button does, and what you can do
+  while they run. After that race they never come back (`designer/crooks/help.ts`).
+- **A tap that comes late still counts,** for a price of at most three steps ago. It is never refused without a word.
+- **Where it stands:** a cabinet for two against the wall of every house, and the long table for six in the bigger ones.
+- **In the code:** the rules and the prices are in `casino/crooks.ts`, the screen in `designer/crooks/`, and the race itself in
+  `packages/race`. A page only gets the luck of what it shows next, and what somebody did, and makes the same race of it.
 
 ## Fast poker
 
@@ -228,11 +342,12 @@ Playing honestly loses slowly. Cheating is how you win, and it takes two of you.
 | Cough                | One tap tells everybody at that table which card it is. Or say it yourself: that nobody hears                                              |
 | Make a scene         | Knock somebody over. For 6 seconds everybody who works there looks at that, and not at the tables                                          |
 | Slip a chip          | While they look away, one more chip fits on what came out already, at every table with one result. The biggest one that fits on that field |
-| Break a slot machine | It spits out four times its biggest bet. The alarm gives heat 1                                                                            |
+| Break a slot machine | It spits out $40, $80, $200 or $400, by the kind of house. The alarm gives heat 1                                                          |
 | Count cards          | The two decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                               |
 
-**What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card, coughing
-and scenes add to it, a late chip the most. Hearing a cough adds a bit to those who sit there. It goes down when you walk away.
+**What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card and
+coughing add to it, a late chip the most. Hearing a cough adds a bit to those who sit there. It goes down when you walk away.
+A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 518).
 
 1. **The closest one who works there looks at you.**
 2. **Everybody around you stares.** That is the moment to go.
@@ -251,10 +366,19 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, roulette, the coin pusher and the claw
-  machine make their own sounds, where they move.
+- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, baccarat, roulette, two dice, the slot
+  machine, the coin pusher and the claw machine make their own sounds, where they move.
+- **The slot machine** is `@games/wheels/slots`: the four machines, the rules of a card, the advice, and all that moves, shines and
+  sounds. Here is what a casino adds: `casino/slots.ts` (money, the clock, and a jackpot for the whole house) and `designer/slots/`
+  (the panel). Which task pays what is the same for all of them, see `PAYS`.
 - **Roulette** is `@games/wheels`: the wheel, the ball, the cloth, the chips on it, the camera and the sounds. `casino/board.ts` has the
   round, and `designer/roulette/` how it looks and what you can do.
+- **Two dice** is `@games/tumble`: the throw, the bets (`/craps`), and the table with its chips, camera and sounds (`/table`).
+  `casino/dice.ts` has the round, the money and the clock, and `designer/dice/` the cloth, how it looks and what you can do. A page sends
+  how it threw (`dice` in `room/wire.ts`), and never a number.
 - **Blackjack and fast poker** are `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
   `casino/blackjack.ts` and `casino/poker.ts` (money and the clock), `designer/blackjack/` and `designer/poker/` (the table and the
   buttons), and for both of them `designer/cardlook.ts` and `designer/cardtable.css` (cards, chips, wood and brass in big pixels).
+- **Baccarat** is `@games/cards/baccarat`: the chances and prices, the card that bends, and the whole table with its sounds
+  (`createBendPlay`). `casino/baccarat.ts` has the round, the money and the clock, and `designer/baccarat/` what lies where, how it looks
+  and what you can do. What somebody does with a card goes as a number of one byte with a bet of $0: see `bendAt`.

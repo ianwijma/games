@@ -1,29 +1,20 @@
 /**
- * The tables where one result decides for everybody: the money wheel, three dice, baccarat, two dice and the race of the tin
- * crooks. The rules are in `casino/board.ts`, and what comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but
- * has a real table: see `roulette/Roulette.tsx`.
+ * The table where one result decides for everybody: the money wheel. The rules are in `casino/board.ts`, and what comes out is shown
+ * by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see `roulette/Roulette.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
-import { AGAINST, boardOf, ONCE, type PanelName, WITH } from "../casino/boards";
+import { boardOf, type PanelName } from "../casino/boards";
 import { Before, Mark, resultText, Show } from "./betshow";
 import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "./casinoparts";
 
 /** What the main button says. */
 const GOES: Record<PanelName, string> = {
   moneywheel: "Spin",
-  dice: "Roll",
-  baccarat: "Deal",
-  craps: "Throw",
-  race: "Run",
 };
 /** The fields in the order they lie on the cloth. */
 const CLOTHS: Record<PanelName, readonly number[]> = {
   moneywheel: [0, 1, 2, 3, 4],
-  dice: [0, 1, 2, 3, 4, 5, 6, 7, 8],
-  baccarat: [0, 2, 1],
-  craps: [WITH, AGAINST, ONCE],
-  race: [0, 1, 2, 3, 4, 5],
 };
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);
 /** What it brought them, without their own bets. */
@@ -36,17 +27,10 @@ const mateAt = (table: BoardView, mates: readonly Mate[], seat: number | null) =
   return mates.find((m) => m.id === id);
 };
 /** What they can do now, or what they wait for, while the chips go down. */
-function betText(table: BoardView, mates: readonly Mate[]): string {
-  const { game, ready, mine, state, thrower, seat } = table;
+function betText({ ready, mine }: BoardView): string {
   const sum = total(mine);
   if (ready) return "Waiting for the others";
-  const [point = 0] = game === "craps" ? state : [];
-  if (point > 0) return `The number is ${point}`;
-  if (sum > 0) return `${dollars(sum)} on the table`;
-  if (thrower !== null && thrower !== seat && table.mates.length > 0) {
-    return `${mateAt(table, mates, thrower)?.name ?? "Somebody"} has the dice`;
-  }
-  return "Choose a chip and tap a field";
+  return sum > 0 ? `${dollars(sum)} on the table` : "Choose a chip and tap a field";
 }
 
 export function BetBoard({
@@ -58,7 +42,6 @@ export function BetBoard({
   handle,
 }: CasinoProps & { table: BoardView<PanelName> }) {
   const { game, phase, left, of, chips, most, mine, ready, again, won, decided, result } = table;
-  const { round, state, stays, thrower, seat } = table;
   const board = boardOf(game);
   const [choice, setChoice] = useState(0);
   const chip = chips[choice] ?? 1;
@@ -70,7 +53,7 @@ export function BetBoard({
     if (!open || chip > cash) return;
     const there = mine.find(([f]) => f === field)?.[1] ?? 0;
     // On what pays a lot only small chips fit: then the biggest that does.
-    const fits = mostOn(board, field, most, chips, state) - there;
+    const fits = mostOn(board, field, most, chips) - there;
     const real = [...chips].reverse().find((c) => c <= chip && c <= fits);
     if (real !== undefined) bet(FIELD + field, real);
   };
@@ -98,18 +81,16 @@ export function BetBoard({
       ? "No more bets"
       : phase === "paid"
         ? `${resultText(game, result)}${decided > 0 ? `. ${endText(net, decided)}` : ""}`
-        : betText(table, mates);
-  // Where one of them throws, the others only say that they are ready.
-  const goes = thrower === null || thrower === seat ? GOES[game] : "Ready";
+        : betText(table);
   const wins = (decided > 0 && net > 0) || undefined;
-  const slip = late && `Slip ${dollars(late)} on ${board.fields[lateField]?.label.split(",")[0]}`;
+  const slip = late && `Slip ${dollars(late)} on ${board.fields[lateField]?.label}`;
   return (
     <div className="cod-bets" data-board={game} data-shows={phase !== "bet" || undefined}>
       <Before table={table} />
       {phase !== "bet" && (
         // Over everything there is to bet with: nobody needs that now, and so the picture can be big.
         <div className="cod-stage">
-          <Show key={round} table={table} bets={mine} />
+          <Show key={table.round} table={table} bets={mine} />
           <p className="cod-casino-says" data-won={wins} aria-hidden="true">
             {says}
           </p>
@@ -137,7 +118,7 @@ export function BetBoard({
         <button
           type="button"
           className="cod-casino-paper"
-          disabled={phase !== "bet" || sum === stays}
+          disabled={phase !== "bet" || sum === 0}
           onClick={() => bet(UNDO, 0)}
         >
           Undo
@@ -148,7 +129,7 @@ export function BetBoard({
           disabled={!open || (sum === 0 && !repeats)}
           onClick={go}
         >
-          {repeats ? `Again ${dollars(again)}` : goes}
+          {repeats ? `Again ${dollars(again)}` : GOES[game]}
           {keys && open && (sum > 0 || repeats) && <kbd>Space</kbd>}
         </button>
       </div>
@@ -157,13 +138,7 @@ export function BetBoard({
 }
 
 /** "2 to 1", for on the field itself. */
-const paysText = (pays: number) => (pays === 0.95 ? "19 to 20" : `${pays} to 1`);
-/** With two dice every field says what it wants: that is another thing when there is a number. */
-function hopesText(field: number, point: number): string {
-  if (field === ONCE) return "wins on 2 to 4, or 9 to 12";
-  if (field === WITH) return point > 0 ? `${point} before a 7` : "wins on 7 or 11";
-  return point > 0 ? `a 7 before ${point}` : "wins on 2 or 3";
-}
+const paysText = (pays: number) => `${pays} to 1`;
 const colourOfMate = (mate: Mate | undefined) =>
   ({ "--own": `rgb(${(mate?.colour ?? [196, 184, 212]).join(" ")})` }) as CSSProperties;
 
@@ -181,19 +156,17 @@ function FieldButton({
   open: boolean;
   put: (field: number) => void;
 }) {
-  const { game, state } = table;
-  const board = boardOf(game);
-  const field = board.fields[n];
+  const { game } = table;
+  const field = boardOf(game).fields[n];
   if (!field) return null;
   const own = table.mine.find(([f]) => f === n)?.[1] ?? 0;
   const others = table.others.flatMap(({ seat, bets }) => {
     const much = bets.find(([f]) => f === n)?.[1];
     return much === undefined ? [] : [{ seat, much, mate: mateAt(table, mates, seat) }];
   });
-  const pays = paysText(board.pays?.(n, state) ?? field.pays);
-  const hopes = game === "craps" ? hopesText(n, state[0] ?? 0) : null;
+  const pays = paysText(field.pays);
   const said = [
-    `${field.label}, ${hopes ? `${hopes}, ` : ""}pays ${pays}`,
+    `${field.label}, pays ${pays}`,
     ...(own > 0 ? [`you have ${dollars(own)} on it`] : []),
     ...others.map((o) => `${o.mate?.name ?? "somebody"} has ${dollars(o.much)}`),
   ];
@@ -202,12 +175,12 @@ function FieldButton({
       type="button"
       className="cod-betspot"
       data-own={own > 0 || undefined}
-      disabled={!open || board.open?.(n, state) === false}
+      disabled={!open}
       aria-label={said.join(", ")}
       onClick={() => put(n)}
     >
       <Mark game={game} field={n} />
-      <small>{hopes ?? pays}</small>
+      <small>{pays}</small>
       {own > 0 && <b>{dollars(own)}</b>}
       {others.length > 0 && (
         <span className="cod-tokens">

@@ -1,6 +1,6 @@
 /**
- * When what happens while a wheel turns, dice roll and cards are dealt, and how big a win is. The picture and the sound both ask
- * here, so what somebody hears is what they see. Pure.
+ * When what happens while a wheel turns, and how big a win is. The picture and the sound both ask here, so what somebody hears is
+ * what they see. Pure.
  */
 import { gotOf, putOf, seatOf } from "@games/cards";
 import { pokerSeat } from "@games/cards/poker";
@@ -37,12 +37,8 @@ export function pegsAt(pegs: number, lasts: number, apart: number): number[] {
   return out;
 }
 
-/** The part of the time after which the first die lies still, the second, and the third. */
-export const lies = (k: number): number => 0.6 + k * 0.17;
-/** Seconds until this card of Player (side 0) or Banker lies there. */
-export const dealtAt = (side: number, k: number): number => 0.3 + (k * 2 + side) * 0.95;
 /** Seconds of what a board shows in which nothing moves any more. */
-export const RESTS = { dice: 0.6, craps: 0.6, moneywheel: 0.5, race: 0.5 } as const;
+export const RESTS = { moneywheel: 0.5 } as const;
 
 /** What a round at a game brought them. */
 export interface Takings {
@@ -55,8 +51,9 @@ export function takingsOf(t: TableView): Takings {
   const { round } = t;
   const none = { round, won: 0, bet: 0 };
   switch (t.game) {
+    // Many small things pay for one card, and it shows each of them itself: see `designer/slots`.
     case "slots":
-      return { round, won: t.won, bet: t.bet };
+      return { round: t.paid, won: t.won, bet: t.bought?.price ?? 0 };
     case "blackjack": {
       const own = seatOf(t.cards, t.seat);
       return own ? { round, won: gotOf(own), bet: putOf(own) } : none;
@@ -75,14 +72,30 @@ export function takingsOf(t: TableView): Takings {
         won: known.reduce((sum, [prize]) => sum + prizeOf(prize).pays, 0),
       };
     }
-    case "cabinet":
+    case "cans":
     case "bonk":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     case "brakes":
       return { round, won: t.paid, bet: t.price };
+    // Also while the others still run: whoever takes their money has it.
+    case "race":
+      return t.over ? { round, won: t.won, bet: t.put } : none;
     // Its coins fall where they fall: see `designer/pusher`.
     case "pusher":
       return none;
+    case "craps":
+      // Every throw is a result of its own, and so is every time that they took their money: those are counted down.
+      if (t.took > 0) return { round: -t.jumps, won: t.took, bet: t.put };
+      // A bet that only grows is not theirs yet.
+      return t.phase === "told" && t.way === "number"
+        ? { round: t.thrown, won: Math.max(0, t.bet + t.gain), bet: t.bet }
+        : { ...none, round: t.thrown };
+    // Money that only grows under the dome is not theirs yet. It counts every time that they got some.
+    case "dice":
+      return { round, won: t.won, bet: t.bet };
+    case "baccarat":
+      // Whoever takes their money halfway has it at once, and at the end that is no second win.
+      return t.got > 0 ? { round, won: t.got, bet: t.put } : none;
     default:
       return t.phase === "paid" ? { round, won: t.won, bet: t.decided } : none;
   }

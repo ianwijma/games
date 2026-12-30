@@ -182,10 +182,10 @@ const FOUND: Record<Find, string> = {
 
 /** What it says when a door stays shut for them. */
 const SHUT: Readonly<Record<Because, readonly [what: string, so: string]>> = {
-  heat: ["You have heat. You are not coming in.", "Lose the police first"],
   cheat: ["They know your face. You are not coming in.", "Wear something else, or wait"],
   night: ["It is night. This door stays shut.", "Walk to NEXT DAY when you are ready"],
   shut: ["Closed for today.", "Somebody emptied the till"],
+  wary: ["You have heat. No teller takes your cash.", "Lose the police first"],
 };
 
 /** The order of the buttons with words, for who has keys. The one they need most is closest to the corner. */
@@ -982,6 +982,7 @@ export function Play({
           {...{ covers, cash: seen.score, handle: casino, mates: view.others }}
           keys={!fingers && !brand}
           bet={(what, much) => world?.bet(what, much) ?? false}
+          throwDice={(n, hand) => world?.throwDice(n, hand)}
           leave={() => world?.getUpFromTable()}
         />
       )}

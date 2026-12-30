@@ -8,7 +8,7 @@ All numbers are first guesses, to be tuned by playing.
 | Part | Heat    | What                                                                        | State |
 | ---- | ------- | --------------------------------------------------------------------------- | ----- |
 | 1    | 1 and 2 | Witnesses, patrol cars, officers on foot, the arrest, losing them, the cell | Built |
-| 2    | 3       | They shoot and ram, bridges closed, spike strips, transit refuses you       | Built |
+| 2    | 3       | They shoot and ram, bridges closed, spike strips                            | Built |
 | 3    | 4 and 5 | Helicopter with a spotlight, and the FBI with vans and riot trucks          | Built |
 
 ## Somebody calls (row 324)
@@ -21,6 +21,10 @@ All numbers are first guesses, to be tuned by playing.
    gives nobody heat.** When they see nothing they get in again and drive off.
 5. When the police see you do something wrong, you get heat. That counts for every patrol car and officer in the city, also
    for one that only passes by.
+
+What you do in a shop nobody on the street sees. But when people run out of it because of you, the first one of them always
+calls: see [people in shops](people-in-shops.md#when-something-happens). And who shoots
+[out of a shop](weapons.md#shop-windows-as-built) is seen as if they stood on the street.
 
 Not everybody calls. How many do depends on the setting, and where nobody walks nobody calls. With
 [a bag that is too full](day.md#cash-that-shows) somebody always does, in 2 seconds, and the police see you from further away.
@@ -58,10 +62,28 @@ In the crowd there is the most to earn, so there the police are closest by. `bea
 
 |                                   | Downtown | Anywhere else |
 | --------------------------------- | -------- | ------------- |
-| Patrol cars in every 100 cars     | 3        | About 1       |
+| Patrol cars in every 100 cars     | 6        | 1 to 2        |
 | Somebody calls, on Normal         | 75%      | 50%           |
 | Before the first car leaves       | 1.5 s    | 3 s           |
 | Things they see for one heat more | 2        | 3             |
+
+### On foot, two by two (row 567)
+
+When nobody is wanted two officers walk along the pavement beside each other, as everybody does. By day, and with the usual number
+of police:
+
+| Where                                                | Pairs close to you |
+| ---------------------------------------------------- | ------------------ |
+| Downtown                                             | 4                  |
+| The beach                                            | 2                  |
+| Waterfront, airport, the rich side and the poor side | 1                  |
+| Suburbs, factories, parks and the countryside        | None               |
+
+- At night half of them. With few police half as many, and with many half as many again.
+- **They see what you do** from 32 metres, as every officer, and then they go after you. They come on top of the cars.
+- **When it bangs** within 58 metres and nothing stands in between, they go and look.
+- When they lose you they walk on. Out of sight they go, and others come.
+- **How it works:** `play/beats.ts` says how many there are, and `play/patrol.ts` what they do.
 
 ## The chase
 
@@ -75,7 +97,7 @@ In the crowd there is the most to earn, so there the police are closest by. `bea
 | They get out | When you are on foot, or your car stands still                                                                           |
 | Officers run | A sprint a bit faster than you, for a few seconds. Then they are out of breath, and slower than you                      |
 
-## Heat 3 (rows 42, 57, 98, 325 and 326)
+## Heat 3 (rows 42, 57, 325, 326 and 564)
 
 | What             | How                                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -89,7 +111,7 @@ In the crowd there is the most to earn, so there the police are closest by. `bea
 | Breaking through | A truck pushes the cars aside, on flat tyres. A motorbike fits past them on the pavement. Two of them come after you       |
 | Spike strip      | Ahead of your car, only across your own half of the road, and rolled out when you are close. Go round it on the other half |
 | Flat tyres       | Half as fast, with a lot less grip, until a garage mends the car or you take another one                                   |
-| Transit          | No tram, bus, train or station lets you in. Whoever is on a platform or on board already can go on                         |
+| Transit          | Every tram, bus, train and station still lets you in, with any heat (row 564)                                              |
 | No health left   | They leave you alone. A friend can still help you up, but you keep your heat                                               |
 
 ## Heat 4 and 5 (rows 327 to 329)
@@ -138,6 +160,9 @@ You cannot steal one: they never get out of it.
   change together between red and blue, twice in a second (row 334).
 - **Turn off your lamps** (feedback 311) with L, or the button on a phone that is there as soon as it gets dark. In the middle of the
   night a patrol car sees you from 25 metres then, instead of 55. By day it makes no difference, and the helicopter does not care.
+- **Hide in a big bin** (row 565): the long ones with a lid, in alleys and behind buildings. E, and you climb in. Only your head
+  peeks out, and officers walk past. But when one of them saw you climb in, they arrest you there, and from heat 3 on they shoot.
+  In there you cannot walk or shoot. E again, and you climb out. See `play/bins.ts`.
 - **Do they see you?** Below the lights it says "They see you" in red, or "Hidden" in blue with a crossed-out eye (row 425).
 - **Leave the circle** unseen and your heat is 0 at once (row 58).
 - **Or stay hidden** (row 423). "Hidden" fills up from the left, and when it is full they give up. Being seen for a moment

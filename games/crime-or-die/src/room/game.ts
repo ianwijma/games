@@ -10,7 +10,15 @@ import {
   type WorldSave,
 } from "@games/realtime";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { type City, fromQuery, makeCity, renewed, type Settings, toQuery } from "../map/index";
+import {
+  type City,
+  drivable,
+  fromQuery,
+  makeCity,
+  renewed,
+  type Settings,
+  toQuery,
+} from "../map/index";
 import { CARRIES, type Carry, LATE } from "../play/arms";
 import {
   costOf,
@@ -317,7 +325,7 @@ function hunts(head: Head, scratch: Scratch, ctx: Tick) {
   const late = head.wanted.nr === 0 || city.time - scratch.empty > NEW_LIST;
   const nr = run ? run.day : head.wanted.nr + (empty && late ? 1 : 0);
   if (nr !== head.wanted.nr && (!run || run.phase === "day")) {
-    const picks = picksOf(city.city.islands.length, dice);
+    const picks = picksOf(drivable(city.city).length, dice);
     const cars = picks.flatMap(({ name, price, island }, k): WantedCar[] => {
       const spot = city.hides(k, name, island, dice);
       return spot ? [{ name, price, ...spot, sold: false }] : [];
@@ -328,7 +336,7 @@ function hunts(head: Head, scratch: Scratch, ctx: Tick) {
     // One at a time: whoever drives one still has it, and nothing is hidden twice.
     const k = head.wanted.cars.findIndex((c, i) => !c.sold && city.hidden(i) === null);
     const lost = head.wanted.cars[k];
-    const spot = lost && city.hides(k, lost.name, random.int(city.city.islands.length), dice);
+    const spot = lost && city.hides(k, lost.name, random.int(drivable(city.city).length), dice);
     if (lost && spot) {
       const cars = head.wanted.cars.map((c, i) => (i === k ? { ...c, ...spot } : c));
       head.wanted = { ...head.wanted, cars };

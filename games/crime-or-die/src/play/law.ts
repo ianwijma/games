@@ -175,6 +175,8 @@ export const CALL = 3;
 export const FULL_BAG = { sight: 1.5, call: 2 } as const;
 /** Seconds that nobody of the police sees somebody, before they begin to search. */
 export const UNSEEN = 1.5;
+/** Seconds after a shot out of the window of a shop that who is on the street sees them in there, and can shoot back. */
+export const BARE = 6;
 /** Seconds the police know a car or a face after they lost it (rows 122 and 344), and what another colour costs (row 84). */
 export const [KNOWN, RESPRAY] = [180, 500];
 /**

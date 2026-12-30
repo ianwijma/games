@@ -1,10 +1,12 @@
 /** Weapons in malls and shops: the same people go down for everybody, and it stays between those walls. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { stateIn } from "../draw/room";
 import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { traceInside } from "../play/shots";
 import type { World } from "../play/world";
+import { forget } from "../shops/comings";
 import type { Inside } from "../shops/inside";
 import { type Page, TestRoom } from "./testroom";
 
@@ -70,7 +72,10 @@ function victim(n: number, ahead: number): number {
   const k = shop.people.findIndex((p) => !p.staff);
   shop.people.forEach((p, i) => {
     const spot = i === k ? { a: a + ahead, b } : { a: 1, b: 1 };
-    Object.assign(p, { ...spot, path: [], wait: 60, rush: 0, down: 0, va: 0, vb: 0 });
+    // Whatever they were up to, and also when they left already.
+    forget(p);
+    const still = { path: [], wait: 60, rush: 0, down: 0, va: 0, vb: 0, gone: false };
+    Object.assign(p, { ...spot, ...still });
   });
   return k;
 }
@@ -180,7 +185,7 @@ describe("people in a mall", () => {
     expect(friend && at(1).town.dolls.of(friend)?.mode).toBe("limp");
   });
 
-  test("a bat does it at once, and a bullet from across the hall. The others run", () => {
+  test("a bat does it at once, and a bullet from across the hall. Most of the others go on", () => {
     const k = victim(0, 1.4);
     arm(0, "bat");
     use(0, 0.3);
@@ -190,7 +195,9 @@ describe("people in a mall", () => {
     const others = place(0).people.filter((p, i) => i !== k && !p.staff);
     use(0, 0.05);
     room.run(0.3);
-    expect(others.filter((p) => p.rush > 0).length).toBe(others.length);
+    // Who is far away in another part of the mall did not even hear it (decision 560).
+    const flees = (p: (typeof others)[number]) => p.rush > 0 || p.gone || p.hides !== undefined;
+    expect(others.filter(flees).length).toBeLessThan(others.length * 0.5);
     victim(0, 5);
     use(0, 0.05);
     room.run(0.2);
@@ -218,20 +225,23 @@ describe("people in a mall", () => {
     expect(Math.hypot((next?.a ?? 0) - a, (next?.b ?? 0) - b)).toBeGreaterThan(1);
   });
 
-  test("who works there runs from a shot too, and goes back to work when it is quiet", () => {
+  test("who works there ducks behind the counter for a shot, and goes on when it is quiet", () => {
     const shop = place(0);
     const staff = shop.people.filter((p) => p.staff);
     expect(staff.length).toBeGreaterThan(3);
     const from = staff.map(({ a, b }) => ({ a, b }));
-    shop.panic(shop.toRoom(at(0).hero.x, at(0).hero.y));
-    expect(staff.every((p) => p.rush > 0)).toBe(true);
-    const far = () =>
-      staff.map((p, i) => Math.hypot(p.a - (from[i]?.a ?? 0), p.b - (from[i]?.b ?? 0)));
+    // Something explodes: nobody thinks twice about that.
+    shop.panic(shop.toRoom(at(0).hero.x, at(0).hero.y), "blast");
+    const scared = staff.filter((p) => p.rush > 0);
+    expect(scared.length).toBeGreaterThan(1);
     room.run(3);
-    // Not everybody can get out from behind their counter.
-    expect(far().filter((d) => d > 2).length).toBeGreaterThan(staff.length / 3);
-    room.run(45);
-    expect(far().filter((d) => d < 0.6).length).toBeGreaterThan(staff.length * 0.8);
+    // Nobody gets into a storeroom of a mall, so there is no back room to run to.
+    const small = scared.filter((p) => stateIn(p) === "cower").length;
+    expect(small).toBeGreaterThan(scared.length * 0.8);
+    room.run(50);
+    const far = staff.map((p, i) => Math.hypot(p.a - (from[i]?.a ?? 0), p.b - (from[i]?.b ?? 0)));
+    expect(far.filter((d) => d < 0.6).length).toBeGreaterThan(staff.length * 0.8);
+    expect(staff.some((p) => stateIn(p) === "cower")).toBe(false);
   });
 
   test("a bullet stops at a wall, and flies over a counter", () => {

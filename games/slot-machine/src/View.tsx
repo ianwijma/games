@@ -1,20 +1,12 @@
 "use client";
-import { canNudge, TURNS } from "@games/wheels/slots";
+import { canNudge, TURNS, touches } from "@games/wheels/slots";
 import { useEffect, useRef } from "react";
 import { useKind } from "./kind";
 import { Pot } from "./Pot";
 import { usePlaces } from "./places";
 import type { Hud, Play } from "./play";
 
-/** Moving less than this (px) is a tap. */
-const STILL = 10;
-/** So close to the lever (px) your finger has it at once. */
-const NEAR = 44;
-
-/**
- * The machine under your finger. Pull down anywhere on it and the lever comes along, so a thumb does not have to
- * find it. A tap on a drum holds it.
- */
+/** The machine under your finger, and what lies on it. A tap on a drum holds it. */
 export function View({
   play,
   hud,
@@ -31,48 +23,7 @@ export function View({
   usePlaces(play);
   useEffect(() => {
     const el = area.current;
-    if (!el) return;
-    let finger: { id: number; x: number; y: number; from: number; pulls: boolean } | null = null;
-    const at = (e: PointerEvent) => {
-      const box = el.getBoundingClientRect();
-      return { x: e.clientX - box.left, y: e.clientY - box.top };
-    };
-    const down = (e: PointerEvent) => {
-      if (finger || (e.pointerType === "mouse" && e.button !== 0)) return;
-      const { x, y } = at(e);
-      finger = { id: e.pointerId, x, y, from: y, pulls: Math.abs(x - play.lever().x) < NEAR };
-      el.setPointerCapture(e.pointerId);
-      if (finger.pulls) play.drag(0);
-    };
-    const move = (e: PointerEvent) => {
-      if (e.pointerId !== finger?.id) return;
-      const { y } = at(e);
-      if (!finger.pulls && y - finger.y > STILL) finger = { ...finger, pulls: true, from: y };
-      if (finger.pulls) play.drag(y - finger.from);
-    };
-    const end = (e: PointerEvent) => {
-      if (e.pointerId !== finger?.id) return;
-      const { pulls, x, y } = finger;
-      finger = null;
-      if (pulls) return play.letGo();
-      if (e.type !== "pointerup") return;
-      for (let drum = 0; drum < drums; drum++) {
-        const { x: middle, wide } = play.drum(drum);
-        const [top, low] = [play.drum(drum, 1.5).y, play.drum(drum, -1.5).y];
-        if (Math.abs(x - middle) <= wide / 2 + 2 && y > top && y < low) play.hold(drum);
-      }
-    };
-    el.addEventListener("pointerdown", down);
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
-    return () => {
-      if (finger?.pulls) play.letGo();
-      el.removeEventListener("pointerdown", down);
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", end);
-      el.removeEventListener("pointercancel", end);
-    };
+    return el ? touches(el, play, drums, play.hold) : undefined;
   }, [play, drums]);
 
   const { game, shout, advice, busy } = hud;

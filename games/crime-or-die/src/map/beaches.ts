@@ -39,6 +39,7 @@ const FITS: Partial<Record<ZoneName, Weights>> = {
   airport: [0, 3, 5, 0],
   suburbs: [4, 4, 1, 1.5],
   "rich-side": [5, 4.5, 0.5, 0],
+  "ultra-rich": [7, 4, 0, 0],
   "poor-side": [3, 0.5, 2.5, 5],
   industry: [0.5, 0.5, 4, 5],
   waterfront: [4, 0, 0, 5],
@@ -115,14 +116,16 @@ export function baysOf(city: City): Bay[] {
   // Where the funfair is, there are people. And a city has one beach with towels at least.
   const fair = new Set(all.filter((bay) => hasFair(city.islands[bay.island] as Island, bay)));
   for (const bay of fair) bay.kind = "towels";
-  const [best] = [...all].sort((a, b) => b.long * b.wide - a.long * a.wide);
-  if (best && !all.some((b) => b.kind === "towels")) best.kind = "towels";
+  // An island without a bridge does not count: with one more of those every other beach stays what it was.
+  const own = all.filter((bay) => !city.islands[bay.island]?.far);
+  const [best] = [...own].sort((a, b) => b.long * b.wide - a.long * a.wide);
+  if (best && !own.some((b) => b.kind === "towels")) best.kind = "towels";
   for (const [k, kind] of KINDS.entries()) {
-    if (all.length < ENOUGH || all.some((b) => b.kind === kind)) continue;
+    if (own.length < ENOUGH || own.some((b) => b.kind === kind)) continue;
     // The one it fits best, but never the last one of another kind.
     const suits = (b: Bay) => fits.get(b)?.[k] ?? 0;
-    const alone = (b: Bay) => all.every((o) => o === b || o.kind !== b.kind);
-    const [other] = all
+    const alone = (b: Bay) => own.every((o) => o === b || o.kind !== b.kind);
+    const [other] = own
       .filter((b) => b !== best && !fair.has(b) && !alone(b))
       .sort((a, b) => suits(b) - suits(a));
     if (other) other.kind = kind;

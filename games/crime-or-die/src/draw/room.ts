@@ -717,8 +717,13 @@ export function stateIn({ down, v, pose, up, rush, look, duty }: Person): Pose["
 
 /** Seconds of one blow with a stick. */
 const SWINGS = 0.4;
-/** The stick of a guard of a hospital who goes after somebody (feedback 268). */
-function stickOf({ duty, down }: Person): Pick<Pose, "tool" | "blow"> {
+/** What who fights in there has in their hands, or the stick of a guard of a hospital who goes after somebody (feedback 268). */
+function stickOf({ duty, down, nerve }: Person): Pick<Pose, "tool" | "blow"> {
+  if (nerve?.does === "fights" && down <= 0) {
+    const { tool, side } = nerve;
+    const on = nerve.swung / SWINGS;
+    return { tool, blow: on < 1 ? { part: on, side } : null };
+  }
   if (duty?.crew.who !== "guard" || duty.hunts <= 0 || down > 0) return {};
   const part = duty.swung / SWINGS;
   return { tool: "bat", blow: part < 1 ? { part, side: 1 } : null };

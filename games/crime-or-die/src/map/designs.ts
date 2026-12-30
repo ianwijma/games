@@ -3,6 +3,7 @@
  * look like (colours, windows, roofs) is in `draw/art.ts` under the same name. The game can use the
  * boxes as walls.
  */
+import { MANSIONS } from "./mansiondesigns";
 import type { Rng } from "./num";
 import { ZONES, type ZoneName } from "./settings";
 import { THEMES } from "./themes";
@@ -1126,6 +1127,9 @@ DESIGNS.push(
     ],
   },
 );
+
+// The mansions of the rich island, and what stands in their gardens.
+DESIGNS.push(...MANSIONS);
 
 export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 

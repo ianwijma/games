@@ -5,9 +5,17 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  * Goes up when the same settings start to give another map. A link stores it, so the page can say
  * that an old link was made by an older generator.
  */
-export const GENERATOR_VERSION = 15;
-/** What an older link knows nothing of, and the first one that makes it. Without that it still makes the maps of before. */
-const LATER: Readonly<Record<string, number>> = { railway: 13, "grand-casino": 14 };
+export const GENERATOR_VERSION = 17;
+/**
+ * What an older link knows nothing of: the first version that makes it, and the value that means "without". With that it still
+ * makes the maps of before.
+ */
+const LATER: Readonly<Record<string, readonly [since: number, without: Value]>> = {
+  railway: [13, false],
+  "grand-casino": [14, false],
+  "nature-island": [16, false],
+  "boat-islands": [17, "none"],
+};
 
 /** What a link remembers besides the settings. */
 export interface LinkExtras {
@@ -32,7 +40,8 @@ export function toQuery(settings: Settings, extras: LinkExtras = {}): string {
   for (const s of ALL_SETTINGS) {
     const v = settings[s.name] ?? s.value;
     // An older map does not have it, and nobody turned it off.
-    if (v === false && generator < (LATER[s.name] ?? 0)) continue;
+    const [since, without] = LATER[s.name] ?? [0];
+    if (generator < since && v === without) continue;
     if (!extras.changedOnly || v !== s.value) q.set(s.name, write(v));
   }
   return `?${q}`;
@@ -62,10 +71,12 @@ export function fromQuery(query: string): FromLink {
     if (raw !== null) settings[s.name] = tidy(s, raw);
   }
   const generator = Number(q.get("generator") ?? GENERATOR_VERSION);
-  const unknown = Object.keys(LATER).filter(
-    (name) => generator < (LATER[name] as number) && !q.has(name),
-  );
-  for (const name of unknown) settings[name] = false;
+  const unknown: string[] = [];
+  for (const [name, [since, without]] of Object.entries(LATER)) {
+    if (generator >= since || q.has(name)) continue;
+    settings[name] = without;
+    unknown.push(name);
+  }
   const code = q.get("map-code");
   return {
     settings,

@@ -1,8 +1,9 @@
 /** One player on one road: what it is worth, what is kept, and what the page has to know. The road itself runs in `@games/road`. */
 import { copyOf, soundStore } from "@games/react";
+import { dayOf, doneGoals } from "@games/react/solo";
 import { createRoad, type Drive, type Moment as RoadMoment, type Told } from "@games/road";
-import { bestOn, dayOf, finish, type Game, type News, newGame, roadOf, type Trip } from "./game";
-import { count, doneBy, GOALS, newTally, type Tally, textOf } from "./goals";
+import { bestOn, finish, type Game, type News, newGame, roadOf, type Trip } from "./game";
+import { count, GOALS, newTally, type Tally, textOf } from "./goals";
 import { carOf, streetOf } from "./prizes";
 import { readAll, readCalm, readSave, writeAll, writeCalm, writeSave } from "./store";
 
@@ -69,7 +70,7 @@ const luck = () => Math.floor(Math.random() * 2 ** 32);
 /** `switches`: whoever tries a preview may have everything at once. */
 export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
   let all = switches && readAll();
-  let game: Game = readSave(undefined, all);
+  let game: Game = readSave(all);
   let panel = true;
   let trip: Trip = { street: game.street, day: null };
   let news: News | null = null;
@@ -105,7 +106,7 @@ export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
     if (drive.over) over(drive.over);
   };
   const newGoals = () => {
-    for (const i of doneBy(tally, game.done)) {
+    for (const i of doneGoals(GOALS, tally, game.done)) {
       if (goals.includes(i)) continue;
       goals.push(i);
       const goal = GOALS[i];
@@ -228,7 +229,7 @@ export function startPlay(box: HTMLElement, { switches = false } = {}): Play {
       writeAll(all);
       // Without it you are back in what you have.
       writeSave(game);
-      game = readSave(undefined, all);
+      game = readSave(all);
       again();
     },
     setCalm(calm) {

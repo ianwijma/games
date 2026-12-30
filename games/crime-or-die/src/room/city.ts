@@ -71,6 +71,8 @@ import {
 import { noOwn, type OwnSteps, showsFrom, UPS, type UpId } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
+import { further, isAtStreet, leaves } from "../play/ways";
+import { type Caller, HASTES } from "../shops/comings";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
@@ -84,6 +86,7 @@ import { noTally, type Tally } from "./run";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import {
   type Controls,
+  dressedAs,
   FLEET,
   fleetAt,
   isNewer,
@@ -187,6 +190,7 @@ export class Visitor implements Guest {
   readonly near: Nearby;
   shake = 0;
   away = false;
+  binned = false;
   money: number;
   pose: Pose | null = null;
   /** The car they drive, as they last said, and on a ferry the moment that this and `pose` are about. */
@@ -425,6 +429,12 @@ class OpenTown extends Town {
   override brawled(place: Company, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
     const shove = { vx: cm(vx), vy: cm(vy), hurts, burns };
     this.events.push({ k: "inside", by: "", shop: place.id, n, down, ...shove });
+  }
+  override welcomes(shop: number, { slot, trip, look }: Caller, door: number) {
+    this.events.push({ k: "caller", shop, door, slot, trip, ...dressedAs(look) });
+  }
+  override runsDry(shop: number, x: number, y: number) {
+    this.events.push({ k: "fled", shop, x: cm(x), y: cm(y) });
   }
   override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {
     // Only who is in there sees it.
@@ -937,7 +947,14 @@ export class LiveCity {
     const loud = gun !== undefined && !isThrown(gun);
     // Nor does anybody on the street hear what goes on in a shop, as long as that is shut.
     const heard = p.shop === 0 || this.town.stands.isOpenAt(p.shop, p.x, p.y, 3);
-    if (loud && v.pose && v.pose.blows !== p.blows && heard) this.town.bang(p.x, p.y, v);
+    if (loud && v.pose && v.pose.blows !== p.blows) {
+      // Unless they shoot out of the window (feedback 344): then it bangs there.
+      const out = p.shop === 0 ? null : this.comesOut(p, armOf(p.arm).reach);
+      if (out) this.town.bang(out.x, out.y, v);
+      else if (heard) this.town.bang(p.x, p.y, v);
+      // And everybody in that shop knows who it was.
+      if (p.shop !== 0) this.town.callers.loud(v, p.shop, p.x, p.y);
+    }
     // Some guns shoot more often than their page tells how they are.
     if (gun?.shot === "bullets" && v.pose?.arm === p.arm) {
       v.stats.now.bullets += (p.blows - v.pose.blows) & 255;
@@ -945,6 +962,7 @@ export class LiveCity {
     v.pose = p;
     [v.wheels, v.at] = [w, c.at ?? null];
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
+    v.binned = p.state === "bin";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
     // They woke up in the hospital. Who was helped up by a friend is not that well (row 84).
     if (p.health >= FULL && v.health <= 0) this.town.police.forgives(v);
@@ -1046,6 +1064,36 @@ export class LiveCity {
     return w && Math.hypot(w.x - v.hero.x, w.y - v.hero.y) < REACH ? w : null;
   }
 
+  /** The shop with this number, when it has a door on the street and is close enough to look into. */
+  private shopBy({ x, y }: { x: number; y: number }, shop: number): Unit | null {
+    const near = this.town.stands.unitsNear(x, y, PANES);
+    return near.find((u) => !u.mall?.den && shopId(hashText(u.key)) === shop) ?? null;
+  }
+  /** Where on the street a shot of somebody in a shop comes out. Null: it stays in there. */
+  private comesOut({ shop, x, y, h, dir }: Pose, reach: number): Muzzle | null {
+    const { stands } = this.town;
+    const unit = isHall(shop) ? null : stands.unitOf(shop, x, y);
+    const from = { x, y, h, dir };
+    const far = unit && leaves(stands, unit, from, reach);
+    return far === null ? null : further(from, far + 0.5);
+  }
+  /** Whether a spot lies outside of the shop they are in. */
+  private isOut({ shop, hero }: Visitor, x: number, y: number): boolean {
+    if (shop === 0 || isHall(shop)) return false;
+    const unit = this.town.stands.unitOf(shop, hero.x, hero.y);
+    if (!unit || !isAtStreet(unit)) return false;
+    const { a, b } = inUnit(unit, x, y);
+    return a < 0 || a > unit.wide || b < 0 || b > unit.deep;
+  }
+  /** Whether what one of them shoots can get to the other: in the same place, or through a window between that and the street. */
+  private isInReach(v: Visitor, o: Visitor): boolean {
+    const far = Math.hypot(o.hero.x - v.hero.x, o.hero.y - v.hero.y);
+    if (far > this.reachOf(v)) return false;
+    if (v.shop === o.shop) return true;
+    // Who exactly sees whom only the pages know. But one of the two has to be on the street.
+    const place = v.shop || o.shop;
+    return (v.shop === 0 || o.shop === 0) && this.shopBy(v.hero, place) !== null;
+  }
   private hear(v: Visitor, r: Report) {
     const { town } = this;
     const { hero } = v;
@@ -1090,6 +1138,9 @@ export class LiveCity {
         return;
       case "bet":
         town.casinos.ask(v, r[1], r[2]);
+        return;
+      case "dice":
+        town.casinos.throws(v, r[1], r[2]);
         return;
       case "cough":
         town.cough(v);
@@ -1303,7 +1354,7 @@ export class LiveCity {
         const made = MADE_OF[key.slice(0, 5)] ?? "wall";
         town.tearDown(key, x, y, vx, vy, made, v);
         if (/^(?:front|bite):/.test(key)) town.police.crime(v, "wreck", x, y);
-        if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16);
+        if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16, 0, "blow");
         return;
       }
       case "gone": {
@@ -1438,8 +1489,7 @@ export class LiveCity {
       case "strike": {
         const [, to, much, vx, vy] = r;
         const o = this.guests.get(to);
-        if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
-        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
+        if (!o || o === v || !town.friendlyFire || !this.isInReach(v, o)) return;
         town.events.push({ k: "blow", to, by: v.id, much, vx, vy, how: "friend" });
         town.flash("shout", o.hero.x, o.hero.y);
         return;
@@ -1449,12 +1499,15 @@ export class LiveCity {
         const own = armOf(arm);
         // Only what they have, from where they are, and no further than it goes.
         if (own.mounted ? !isTank(hero.car) : (v.gear[arm] ?? NONE) < 0) return;
-        if (Math.hypot(x - hero.x, y - hero.y) > this.armOf(v)) return;
+        // Out of a shop it begins at the window.
+        const out = this.isOut(v, x, y);
+        const begun = Math.hypot(x - hero.x, y - hero.y);
+        if (begun > (out ? own.reach : this.armOf(v))) return;
         const from = { x, y, h, dir };
         const car = carOf(hero);
-        const goes = Math.min(far, own.reach + (car ? car.long / 2 : 0));
-        town.launch(v, arm, from, goes);
-        const what = { arm, far: goes, shop: v.shop, car: car?.id ?? 0 };
+        const goes = Math.min(far, own.reach - (out ? begun : 0) + (car ? car.long / 2 : 0));
+        town.launch(v, arm, from, goes, out);
+        const what = { arm, far: goes, shop: out ? 0 : v.shop, car: car?.id ?? 0 };
         town.events.push({ k: "shell", by: v.id, ...what, ...from });
         return;
       }
@@ -1463,14 +1516,18 @@ export class LiveCity {
         // Who is there only the pages know, but it has to be the shop they are in.
         if (!ARMS_INSIDE || shop === 0) return;
         // Or one close by: whoever is outside, or in there in a car, reaches them too, through a window or a door.
-        const near = () =>
-          town.stands
-            .unitsNear(hero.x, hero.y, PANES)
-            .some((u) => !u.mall?.den && shopId(hashText(u.key)) === shop);
-        if (shop !== v.shop && (v.shop !== 0 || !near())) return;
+        if (shop !== v.shop && (v.shop !== 0 || !this.shopBy(hero, shop))) return;
         const { down, again } = town.tally(shop, n, much, v, { who, hurts });
         const shove = { vx, vy, hurts: hurts || again, burns };
         town.events.push({ k: "inside", by: v.id, shop, n, down, ...shove });
+        return;
+      }
+      case "leaves": {
+        const [, shop, door, who, trip, how] = r;
+        // Only of a shop that they are in or look into.
+        const unit = this.shopBy(hero, shop);
+        const haste = HASTES[how];
+        if (unit && haste) town.callers.leaves(v, unit, { door, who, trip, haste });
         return;
       }
       case "torch": {
@@ -1488,14 +1545,13 @@ export class LiveCity {
         const [, x, y] = r;
         if (armOf(v.pose?.arm ?? 0).gun?.shot !== "flame") return;
         if (Math.hypot(x - hero.x, y - hero.y) > this.reachOf(v)) return;
-        town.kindles(x, y, hero.h, v.shop, v);
+        town.kindles(x, y, hero.h, this.isOut(v, x, y) ? 0 : v.shop, v);
         return;
       }
       case "scald": {
         const [, to, much] = r;
         const o = this.guests.get(to);
-        if (!o || o === v || o.shop !== v.shop || !town.friendlyFire) return;
-        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > this.reachOf(v)) return;
+        if (!o || o === v || !town.friendlyFire || !this.isInReach(v, o)) return;
         town.events.push({ k: "burn", to, by: v.id, much });
       }
     }

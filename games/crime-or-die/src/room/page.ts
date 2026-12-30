@@ -360,12 +360,13 @@ export class RoomPage {
         // Out of a car it comes from where that car is here. Which way: as it is now, not halfway there.
         const ride = this.mirror?.numbered(car) ?? null;
         const { x, y, h } = ride ?? { ...own, h: high.h };
-        if (shop === world.shop) world.fight.seen({ x, y, h, dir: b.dir }, arm, ride);
+        world.watches({ x, y, h, dir: b.dir }, arm, shop, ride);
         const { gun } = armOf(arm);
         // In a shop or a station every page lets its own people run.
         const { company } = world;
         const loud = gun !== undefined && !isThrown(gun);
         if (company && shop === company.id && loud) company.panic(company.toRoom(own.x, own.y));
+        else if (shop === 0 && loud) world.booms(own.x, own.y);
       }
       // A flame goes on between two messages.
       const { every, gun } = armOf(arm);

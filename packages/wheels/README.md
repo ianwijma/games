@@ -1,6 +1,6 @@
 # Wheels
 
-Things that turn: a roulette wheel with its ball, the drums of a slot machine, later the money wheel. How
+Things that turn: a roulette wheel with its ball, the drums of a slot machine, a big wheel with pegs. How
 they look on `@games/stage`, how they move and how they sound. No image files, no sound files.
 
 It knows **no clock and no wallet**, and it decides nothing about looks: a game passes those in.
@@ -17,8 +17,11 @@ It knows **no clock and no wallet**, and it decides nothing about looks: a game 
 | `table/`            | A whole roulette table: `@games/wheels/table`, see [below](#a-table)       | All but `play` | Roulette     |
 | `slots/`            | Drums, a heavy lever, coins in a tray, their sounds and tunes              | All but `draw` | Slot machine |
 | `slots/card/`       | A machine as data, the rules of a card, the jackpot and the advice         | Yes            | Slot machine |
+| `slots/machines/`   | Four machines: Fruit, Street, Heist and High society, and how they look    | All but `kind` | Slot machine |
+| `upright/`          | A big wheel with pegs and a strip of leather, see [below](#a-big-wheel)    | All but `draw` | Money wheel  |
 
-The slot machine has an entry of its own, `@games/wheels/slots`, so a page with drums loads nothing else.
+The slot machine and the big wheel have an entry of their own, `@games/wheels/slots` and
+`@games/wheels/upright`, so a page with drums or with that wheel loads nothing else.
 Roulette does not use `turn/`: its wheel never stops.
 
 ## A spin of roulette
@@ -61,29 +64,27 @@ endOf(it); // where it ends
 ## A slot machine
 
 ```ts
-const drawer = createSlotDrawer(canvas, { drums: 5, places: 16, wide, high, gap }, look);
-const drums = createDrums(places, 16);
-const lever = createLever();
-const coins = createCoins(drawer.size.tray, luck);
-
-// For every picture:
-if (lever.step(seconds, mayPull).pulled) drums.turn([4, null, 9, null, 0], now, { luck }); // null: held
-const { locked, ticks, speed, rest } = drums.look(now);
-drawer.draw({ drums: views, dim, lever: lever.at, coins: coins.stands(now), lamps });
+const show = createSlotShow(canvas, heistKind, {
+  open: () => mayPull, // the lever may go over now
+  pulled: () => show.turn([4, null, 9, null, 0]), // it did. null: held
+  rest: () => say(what lies there), // the last drum stands still
+}, { at, held, name: false, calm: () => false });
+const stop = touches(finger, show, 5, (drum) => hold(drum)); // pull down anywhere, or tap a drum
 ```
 
-| You want                               | Call                                                                |
-| -------------------------------------- | ------------------------------------------------------------------- |
-| The lever under a finger               | `lever.hold(pixels)` and `lever.letGo()`                            |
-| A button that pulls it                 | `lever.pull()`                                                      |
-| A drum one place on or back            | `drums.nudge(drum, 1, now)`                                         |
-| Coins                                  | `coins.spit(count, now)`: the seconds until the last one lies still |
-| Coins from above, for a jackpot        | `coins.rain(count, now, height, seconds)`, with `jackpotTune()`     |
-| Something of the page on a drum        | `drawer.onScreen([size.drumX(drum), size.rowY(1), 0])`              |
-| Other signs on the drums while it runs | `drawer.repaintPaper()`                                             |
-| What there is to hear                  | `drumHits`, `leverHits`, `coinHits`, `humOf`, and `createTunes`     |
+| You want                          | Call                                                           |
+| --------------------------------- | -------------------------------------------------------------- |
+| A button that pulls the lever     | `show.pull()`                                                  |
+| A drum one place on or back       | `show.nudge(drum, 1)`                                          |
+| The lamps of what is held         | `show.hold([true, false, false, false, false])`                |
+| Coins, a tune and lamps for a win | `show.pay(coins, size)`: how long it takes until the next turn |
+| The jackpot                       | `show.jackpot(() => say(how much))`                            |
+| Something of the page on a drum   | `show.drum(drum, row)`                                         |
+| Big pixels, or only the drums     | `pixels` and `low` in the options                              |
 
-`games/slot-machine/src/play.ts` is the whole of it.
+`games/slot-machine/src/play.ts` has all of its rules on one page. In Crime or Die another device decides what
+comes, see `games/crime-or-die/src/designer/slots/`. What `show.ts` is made of can be used alone too:
+`createDrums`, `createLever`, `createCoins`, `createSlotDrawer` and `createSlotSound`.
 
 - **Nobody decides here where a drum stops.** The game draws that first.
 - **There is no physics.** Coins know where they will lie before they fall.
@@ -117,7 +118,10 @@ expect(problemsOf(machine)).toEqual([]); // in a test
 - **Say why something is ready.** With a joker nobody sees that by themselves, and then the machine looks
   broken. `madeOf` tells drum by drum which sign counts as what, `jokerHelps` which joker to point at.
 - **The jackpot pays by itself,** on top of the card. Its pot is in `Records`, and grows with `grown`.
-- How it looks is up to the game: `games/slot-machine/src/kind.ts`, with two of them in `machines/`.
+- **How it looks** is a `Kind` (`slots/kind.ts`): colours, and a function that paints a sign. Each of the four in
+  `slots/machines/` has two files, one with its rules and one with its look.
+- **For real money** count in parts of what a card costs, and measure what comes back. A game that changes `pays`
+  or the jackpot changes that too: Crime or Die has its own, in `casino/slots.ts`.
 
 ## A table
 
@@ -149,6 +153,32 @@ play.hud; // what the screen around it may say by now, and where every field is
 - **`hud` never says the number too early.** It is `null` until the ball lies still.
 - **Whoever runs the table counts with `PACE`** and the same `seekSpin`. Then the money comes when the ball
   lies still on every page.
+
+## A big wheel
+
+```ts
+const pegs = evenly(24); // or wherever you want them: a wedge is what is between two pegs
+const feel = feelOf(24); // as a real heavy wheel
+let stand = standIn(pegs, 0);
+
+drag(stand, pegs, feel, { to, speed, seconds }); // a finger on it, for every picture
+// It lets go. Only now the wedge is drawn, and a seed with it.
+const seek = seekSwing(stand, pegs, feel, { wedge, seed });
+const swing = seek.look(10); // some tries in every picture, until it is not null
+stand = swing.at(seconds);
+swing.ticks; // what there is to hear, and when
+swing.sure; // from here on everybody can see where it ends: say nothing before this
+```
+
+- **Nobody steers it.** `seekSwing` lets real wheels go, each with an axle that turns a bit more or less
+  easily, until one stops in that wedge by itself: about 30 of them, 0.3 ms each. Until it found one,
+  `letGo(stand, pegs, feel)` shows the same swing: in those few pictures nobody sees a difference.
+- **It never touches the last ticks,** and stops as close to the next peg as at a wheel where nothing was drawn.
+- **A swing of less than a whole turn cannot reach every wedge.** Refuse it, and let it hang still.
+- **A phone says where a finger is only now and then,** and often once less just before it lets go. Take its
+  speed from the last 80 ms, or that one moment stops the whole wheel.
+- **`slows` in `Feel` decides how long the last ticks take.** Real wheels: 1.1 and 1.2, and a light one 5.0.
+- `at` is the place on the rim under the leather, in turns since ever. It grows when the wheel turns to the left.
 
 ## Good to know
 

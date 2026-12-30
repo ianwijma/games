@@ -20,6 +20,8 @@ export interface Kept {
   write(game: object): void;
   /** A choice of this device apart from the game, such as less shaking. Null: they never chose. */
   flag(name: string): { read(): boolean | null; write(on: boolean): void };
+  /** The same for something with more than two answers. It can be any text that was there: look at it yourself. */
+  word(name: string): { read(): string | null; write(text: string): void };
 }
 
 /** `key`: as `games:<id>`. Another `version`, and older games start over. */
@@ -38,7 +40,12 @@ export function createKept(key: string, version: number, from: () => Area | null
       // Not kept.
     }
   };
+  const word = (name: string) => {
+    const own = `${key}:${name}`;
+    return { read: () => get(own), write: (text: string) => set(own, text) };
+  };
   return {
+    word,
     read() {
       try {
         const data = JSON.parse(get(key) ?? "null");
@@ -50,13 +57,13 @@ export function createKept(key: string, version: number, from: () => Area | null
     },
     write: (game) => set(key, JSON.stringify({ version, game })),
     flag(name) {
-      const own = `${key}:${name}`;
+      const { read, write } = word(name);
       return {
         read() {
-          const kept = get(own);
+          const kept = read();
           return kept === "1" ? true : kept === "0" ? false : null;
         },
-        write: (on) => set(own, on ? "1" : "0"),
+        write: (on) => write(on ? "1" : "0"),
       };
     },
   };

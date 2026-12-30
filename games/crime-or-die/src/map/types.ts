@@ -1,4 +1,5 @@
 /** What the map maker makes. Metres; x runs east and y runs south; (0, 0) is the main island. */
+import type { FarPart } from "./farislands";
 import type { PolySet } from "./poly";
 
 /** Road classes, also the tags on the edges of blocks. */
@@ -85,6 +86,8 @@ export interface Coast {
   quays: [number, number][];
   /** Points where a wall runs into the sea to hold the sand of a beach. */
   groynes: number[];
+  /** An island without a bridge: what is on it, and the point of the shore where a ferry can lie. Not given: a normal island. */
+  far?: { parts: FarPart[]; dock: number };
 }
 
 /** Ground that lies on top of a lot or a block: alleys, paths and what is in a park. */
@@ -153,6 +156,12 @@ export const PATH = {
   /** The floor of the cutting of the railway, and its upright walls. The tags say how deep: `SUNK`. */
   trackbed: 47,
   retaining: 48,
+  /** A golf course, from the shortest grass to the longest: the green, the light and the dark stripe of a fairway, and what lies beside it. */
+  green: 49,
+  fairway: 50,
+  stripe: 51,
+  semirough: 52,
+  bunker: 53,
 } as const;
 /** Fields with rows, which run along the longest side of the field. */
 export const ROWS: number[] = [
@@ -204,6 +213,7 @@ export const PARK = {
   bushland: 11,
   sandy: 12,
   red: 13,
+  golf: 14,
 } as const;
 
 /** Numbers per sports field in `Built.fields`: centre, direction, width, depth, sport. */
@@ -274,6 +284,7 @@ const SPOT_LIST = {
   styles: "lanterngate glassdome",
   quays:
     "icehouse netshed clubdeck drystack boatlift boatstand racetrailer nets houseboat davit pittent racestand startlights buoy",
+  golf: "golfflag teemarker golfcart dearcar guardpost widepost",
 } as const;
 type Words<S extends string> = S extends `${infer A} ${infer B}` ? A | Words<B> : S;
 export type SpotName = Words<(typeof SPOT_LIST)[keyof typeof SPOT_LIST]>;
@@ -591,6 +602,11 @@ export interface Ground {
   /** The block with the bus station, or -1. */
   station: number;
   labels: Label[];
+  /**
+   * On an island without streets: its paths, as x, y pairs. People walk on the first one, which goes all the way round, instead of
+   * round their block. Not given: an island with streets.
+   */
+  walks?: Float32Array[];
 }
 
 /** What the game uses a spot for. The generator shows them, and the score counts them. */
@@ -728,6 +744,11 @@ export interface City {
   thingCounts: number[];
   /** Same code on two devices = exactly the same map. */
   code: string;
+  /**
+   * The code that this city would have without its islands without a bridge. All dice for what is inside a building or lies about roll by
+   * this one (`diceOf`), so an island more changes nothing on the others. Not given: there are none, and it is `code`.
+   */
+  root?: string;
 }
 
 /** What the generator hands out while it works, in this order. */

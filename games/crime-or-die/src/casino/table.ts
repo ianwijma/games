@@ -1,12 +1,18 @@
 /**
  * What every game in a casino or an arcade has in common, for `play/casinos.ts`. A slot machine is a table for one. Pure.
  */
+import type { BaccaratView } from "./baccarat";
 import type { BlackjackView } from "./blackjack";
 import type { AnyBoardView } from "./board";
 import type { BonkView } from "./bonk";
 import type { BrakesView } from "./brakes";
-import type { CabinetView } from "./cabinet";
+import type { CansView } from "./cans";
 import type { ClawView } from "./claw";
+import type { CrooksView } from "./crooks";
+import type { DiceTableView } from "./dice";
+import type { LiarView } from "./domeliar";
+import type { OpenView } from "./domeopen";
+import type { StreakView } from "./domestreak";
 import type { PokerView } from "./poker";
 import type { PusherView } from "./pusher";
 import type { SlotsView } from "./slots";
@@ -30,9 +36,12 @@ export interface View {
   /** They could not carry what came out last, so somebody bought it from them. */
   sold?: boolean;
 }
+/** Three dice under a dome: every kind of house has its own way to play. */
+export type DomeTableView = LiarView | StreakView | OpenView;
 export type TableView =
-  | (SlotsView | BlackjackView | AnyBoardView | PokerView)
-  | (ClawView | PusherView | CabinetView | BrakesView | BonkView);
+  | (SlotsView | BlackjackView | AnyBoardView | PokerView | CrooksView | DiceTableView)
+  | (DomeTableView | BaccaratView)
+  | (ClawView | PusherView | CansView | BrakesView | BonkView);
 /** Without what is the same for all of them. */
 export type Own<T> = T extends View ? Omit<T, keyof View> : never;
 
@@ -44,6 +53,8 @@ export interface Game {
    * is not possible now or free, and less than that when they get something back.
    */
   ask(seat: number, what: number, much: number, cash: number): number;
+  /** They let go of the dice: throw number `n` of this table, as `handOf` in `dice.ts` writes it down. */
+  throws?(seat: number, n: number, hand: readonly number[]): void;
   /** `dt` seconds later. Who gets money now. */
   step(dt: number): Paid[];
   /** What became of a prize that came out: somebody bought it from them, or it is theirs. */

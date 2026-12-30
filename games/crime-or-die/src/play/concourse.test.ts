@@ -136,17 +136,25 @@ describe.each(["metro", "express"] as const)("in a station of the %s", (system) 
     expect(world.mess.stains.some((s) => Math.abs(s.h - deep) < 6)).toBe(true);
   });
 
-  test("whoever hears a shot runs out", () => {
+  test("some of those who hear a shot run out, and others keep still or only look (decision 560)", () => {
     const { world, run, enter } = start();
     const hall = enter(system);
     world.fight.give("pistol");
     world.fight.take(2);
     const before_ = here(hall).length;
     run(0.4, { fire: true, aim: 0, exact: true, far: 5 });
-    expect(here(hall).filter((p) => p.rush > 0).length).toBeGreaterThan(before_ * 0.7);
+    const ran = here(hall).filter((p) => p.rush > 0);
+    expect(ran.length).toBeGreaterThan(before_ * 0.08);
+    expect(ran.length).toBeLessThan(before_ * 0.75);
+    const still = here(hall).filter((p) => p.still);
+    expect(still.length).toBeGreaterThan(0);
+    // A moment later those go on with what they did.
+    run(9);
+    expect(still.every((p) => !p.still)).toBe(true);
+    expect(still.every((p) => p.pose !== "cower")).toBe(true);
     // From the far end of a platform it is a hundred metres to the street.
-    run(24);
-    expect(here(hall).length).toBeLessThan(before_ * 0.45);
+    run(15);
+    expect(ran.filter((p) => p.rush > 0).length).toBeLessThan(ran.length * 0.6);
     // Later new ones come in.
     run(80);
     expect(here(hall).length).toBeGreaterThan(before_ * 0.3);

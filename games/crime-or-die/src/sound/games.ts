@@ -49,85 +49,10 @@ export const GAMES = {
       .tone({ lasts: 0.055, loud: 1, from: 330, to: 170, bends: 2, falls: 4 })
       .finish(),
   ),
-  /** Dice in a cup. */
-  shake: once(0.26, () => rattle(0.24, 7, 980, 727).finish()),
-  /** One die lands on the cloth, and rolls over once more. */
-  lands: once(0.4, () =>
-    new Tape(0.26, 733)
-      .tone({ lasts: 0.07, loud: 1, from: 240, to: 120, bends: 2, falls: 4 })
-      .ring({ lasts: 0.04, loud: 0.8, notes: [1080, 1740, 2510], falls: 6 })
-      .ring({ at: 0.09, lasts: 0.035, loud: 0.5, notes: [1240, 1980], falls: 6 })
-      .ring({ at: 0.15, lasts: 0.03, loud: 0.25, notes: [1160, 1850], falls: 6 })
-      .finish(),
-  ),
-  /** A reel of a slot machine falls into place. */
-  stops: once(0.34, () =>
-    new Tape(0.2, 739)
-      .tone({ lasts: 0.09, loud: 1, from: 190, to: 85, bends: 2, falls: 4 })
-      .ring({ lasts: 0.1, loud: 0.7, notes: [640, 1130, 1870], spread: 0.02, falls: 6 })
-      .hiss({ lasts: 0.012, loud: 0.6, pass: "band", from: 2300 })
-      .finish(),
-  ),
-  /** The race of the tin crooks begins. */
-  starts: once(0.26, () =>
-    new Tape(0.62, 743)
-      .tone({ lasts: 0.55, loud: 1, from: 2380, hold: 0.42, attack: 0.02, wobble: [31, 0.035] })
-      .tone({ lasts: 0.55, loud: 0.6, from: 2790, hold: 0.42, attack: 0.02, wobble: [31, 0.035] })
-      .finish(),
-  ),
-  /** One small foot of tin. */
-  tin: once(0.16, () =>
-    new Tape(0.09, 751)
-      .ring({ lasts: 0.06, loud: 1, notes: [1490, 2360, 3720], spread: 0.03, falls: 7 })
-      .hiss({ lasts: 0.008, loud: 0.5, pass: "band", from: 2600 })
-      .finish(),
-  ),
-  /** One of them falls on their nose. */
-  tumbles: once(0.3, () =>
-    new Tape(0.5, 757)
-      .tone({ lasts: 0.14, loud: 0.7, from: 880, to: 340, bends: 1.5, falls: 2 })
-      .ring({ at: 0.13, lasts: 0.14, loud: 1, notes: [740, 1260, 2080], spread: 0.03 })
-      .ring({ at: 0.25, lasts: 0.1, loud: 0.6, notes: [910, 1510, 2390], spread: 0.03 })
-      .ring({ at: 0.33, lasts: 0.08, loud: 0.35, notes: [830, 1420], spread: 0.03 })
-      .finish(),
-  ),
   /** The dealer takes the chips away. */
   rake: once(0.18, () =>
     rattle(0.3, 11, 2700, 761)
       .hiss({ lasts: 0.3, loud: 0.3, pass: "band", from: 1500, to: 900, attack: 0.05 })
-      .finish(),
-  ),
-
-  // --- Uncanny ---
-  /** A can comes up out of its hole. */
-  peeks: once(0.13, () =>
-    new Tape(0.09, 773)
-      .tone({ lasts: 0.08, loud: 1, from: 260, to: 620, bends: 0.7, falls: 2, attack: 0.008 })
-      .finish(),
-  ),
-  /** The light gun. */
-  zap: once(0.2, () =>
-    new Tape(0.16, 809)
-      .tone({ lasts: 0.14, loud: 1, shape: "square", from: 1900, to: 260, bends: 2.4, cut: 4200 })
-      .finish(),
-  ),
-  /** A tin can flies off the shelf. */
-  can: once(0.4, () =>
-    new Tape(0.6, 811)
-      .ring({ lasts: 0.2, loud: 1, notes: [910, 1430, 2270, 3380], spread: 0.02 })
-      .hiss({ lasts: 0.015, loud: 0.7, pass: "band", from: 2100 })
-      .ring({ at: 0.21, lasts: 0.13, loud: 0.5, notes: [980, 1540, 2410], spread: 0.02 })
-      .ring({ at: 0.34, lasts: 0.1, loud: 0.3, notes: [940, 1490], spread: 0.02 })
-      .ring({ at: 0.42, lasts: 0.08, loud: 0.18, notes: [960, 1500], spread: 0.02 })
-      .finish(),
-  ),
-  /** That was the cat. */
-  meow: once(0.4, () =>
-    new Tape(0.62, 821)
-      .voice({
-        ...{ lasts: 0.56, loud: 1, attack: 0.05, hold: 0.24, falls: 2, head: 1.5, breath: 0.06 },
-        ...{ pitch: [520, 830, 790, 560], says: ["i", "e", "a", "u"] },
-      })
       .finish(),
   ),
 

@@ -3,33 +3,9 @@ import { findSpin } from "@games/wheels";
 import { PACE } from "@games/wheels/table";
 import { describe, expect, test, vi } from "vitest";
 import { Rng } from "../map/index";
-import {
-  AGAIN,
-  BETWEEN,
-  BOARD_BETS,
-  BoardGame,
-  type BoardView,
-  FIELD,
-  GO,
-  mostOn,
-  UNDO,
-} from "./board";
-import {
-  AGAINST,
-  BOARDS,
-  type BoardName,
-  boardOf,
-  digit,
-  luckOf,
-  NUMBERS,
-  ONCE,
-  RIM,
-  sides,
-  thrown,
-  WITH,
-} from "./boards";
+import { AGAIN, BOARD_BETS, BoardGame, type BoardView, FIELD, GO, mostOn, UNDO } from "./board";
+import { BOARDS, type BoardName, boardOf, NUMBERS, RIM } from "./boards";
 import { FREE, House } from "./house";
-import { NAMES as CROOKS, copAt, ODDS, placeAt } from "./race";
 
 vi.setConfig({ testTimeout: 60_000 });
 const NAMES = Object.keys(BOARDS) as BoardName[];
@@ -40,10 +16,6 @@ describe("the boards", () => {
     const keeps: Record<BoardName, (field: number) => number> = {
       roulette: () => 0,
       moneywheel: () => 4,
-      dice: (f) => (f < 2 ? 2.78 : f < 8 ? 7.87 : 13.89),
-      baccarat: (f) => [1.24, 1.06, 14.36][f] ?? 0,
-      craps: (f) => [1.41, 1.36, 2.78][f] ?? 0,
-      race: () => 8.4,
     };
     for (const name of NAMES) {
       const board = boardOf(name);
@@ -51,15 +23,9 @@ describe("the boards", () => {
       const many = 400_000;
       const back = board.fields.map(() => 0);
       for (let k = 0; k < many; k++) {
-        const first = board.draw(rng, board.begin?.(rng, null) ?? []);
+        const result = board.draw(rng);
         for (let f = 0; f < back.length; f++) {
-          // What stays on the table is only over when a throw decides it.
-          let result = first;
-          let worth = board.worth(f, result);
-          for (; worth === null; worth = board.worth(f, result)) {
-            result = board.draw(rng, board.begin?.(rng, result) ?? []);
-          }
-          back[f] = (back[f] as number) + worth;
+          back[f] = (back[f] as number) + board.worth(f, result);
         }
       }
       back.forEach((sum, f) => {
@@ -77,7 +43,7 @@ describe("the boards", () => {
     const { fields, worth } = BOARDS.roulette;
     const numbers = Array.from({ length: NUMBERS }, (_, n) => n);
     for (const [f, { label, pays }] of fields.entries()) {
-      const all = numbers.map((n) => worth(f, [n]) ?? 0);
+      const all = numbers.map((n) => worth(f, [n]));
       expect(
         all.reduce((a, b) => a + b, 0),
         label,
@@ -88,7 +54,7 @@ describe("the boards", () => {
     }
     const wins = (label: string) => {
       const f = fields.findIndex((o) => o.label === label);
-      return numbers.filter((n) => (worth(f, [n]) ?? 0) > 1);
+      return numbers.filter((n) => worth(f, [n]) > 1);
     };
     expect(wins("19 to 36")).toEqual(numbers.slice(19));
     expect(wins("The second twelve")).toEqual(numbers.slice(13, 25));
@@ -101,88 +67,6 @@ describe("the boards", () => {
     expect(many.map((_, f) => RIM.filter((o) => o === f).length)).toEqual(many);
     const crowns = RIM.flatMap((f, k) => (f === 4 ? [k] : []));
     expect(Math.abs((crowns[0] as number) - (crowns[1] as number))).toBeGreaterThan(15);
-  });
-
-  test("three dice of the same lose for small and big, and pay three times on their number", () => {
-    const { worth } = BOARDS.dice;
-    expect([0, 1, 8].map((f) => worth(f, [2, 2, 2]))).toEqual([0, 0, 31]);
-    expect(worth(3, [2, 2, 2])).toBe(4);
-    expect([worth(3, [2, 2, 5]), worth(3, [2, 4, 5]), worth(3, [1, 4, 5])]).toEqual([3, 2, 0]);
-    expect([worth(0, [1, 2, 7 - 1]), worth(1, [4, 4, 3])]).toEqual([2, 2]);
-  });
-
-  test("baccarat draws a third card by its own rules", () => {
-    const rng = new Rng(8, 8);
-    let third = 0;
-    for (let k = 0; k < 20_000; k++) {
-      const [player, banker] = sides(BOARDS.baccarat.draw(rng, [])) as [number[], number[]];
-      const [p, b] = [digit(player.slice(0, 2)), digit(banker.slice(0, 2))];
-      if (p >= 8 || b >= 8) expect([player.length, banker.length]).toEqual([2, 2]);
-      else {
-        expect(player.length).toBe(p <= 5 ? 3 : 2);
-        if (b <= 2) expect(banker.length).toBe(3);
-        if (b === 7) expect(banker.length).toBe(2);
-      }
-      if (player.length === 3) third++;
-    }
-    expect(third).toBeGreaterThan(5000);
-  });
-
-  test("two dice: the first throw wins, loses or makes the number, and then that or a 7 decides", () => {
-    const { worth, begin, open } = BOARDS.craps;
-    const all = (r: number[]) => [WITH, AGAINST, ONCE].map((f) => worth(f, r));
-    expect(all([3, 4, 0])).toEqual([2, 0, 0]);
-    expect(all([6, 5, 0])).toEqual([2, 0, 2]);
-    expect(all([1, 1, 0])).toEqual([0, 2, 3]);
-    // Against the thrower a 12 is a draw.
-    expect(all([6, 6, 0])).toEqual([0, 1, 4]);
-    expect(all([2, 4, 0])).toEqual([null, null, 0]);
-    expect(all([3, 3, 6])).toEqual([2, 0, 0]);
-    expect(all([3, 4, 6])).toEqual([0, 2, 0]);
-    expect(all([5, 6, 6])).toEqual([null, null, 2]);
-    const rng = new Rng(1, 1);
-    const next = (r: number[]) => begin?.(rng, r)?.[0];
-    expect([next([2, 4, 0]), next([5, 6, 6]), next([3, 3, 6]), next([3, 4, 6])]).toEqual([
-      ...[6, 6, 0, 0],
-    ]);
-    expect([open?.(WITH, [0]), open?.(WITH, [6]), open?.(ONCE, [6])]).toEqual([true, false, true]);
-  });
-
-  test("the race: every list of odds is as good for the house, and the picture ends as it was drawn", () => {
-    for (const list of ODDS) {
-      expect(list).toHaveLength(CROOKS.length);
-      expect(list.reduce((sum, p) => sum + 1 / p, 0)).toBeCloseTo(1.0917, 3);
-    }
-    const { begin, draw } = BOARDS.race;
-    const rng = new Rng(3, 9);
-    let leads = 0;
-    for (let k = 0; k < 400; k++) {
-      const odds = begin?.(rng, null) ?? [];
-      const result = draw(rng, odds);
-      const order = result.slice(0, 6);
-      expect([...order].sort()).toEqual([0, 1, 2, 3, 4, 5]);
-      expect(result[6]).toBe(odds[order[0] as number]);
-      const at = (t: number) => order.map((who) => placeAt(order, luckOf(result), who, t));
-      let last = at(0);
-      expect(last).toEqual([0, 0, 0, 0, 0, 0]);
-      for (let t = 0.02; t < 1.01; t += 0.02) {
-        const now = at(t);
-        // Nobody runs back, and nobody jumps.
-        now.forEach((a, n) => {
-          expect(a).toBeGreaterThanOrEqual(last[n] as number);
-          expect(a - (last[n] as number)).toBeLessThan(0.09);
-        });
-        expect(copAt(order, luckOf(result), t)).toBeLessThan(1);
-        last = now;
-      }
-      const end = at(1);
-      expect(end[0]).toBe(1);
-      expect([...end].sort((p, q) => q - p)).toEqual(end);
-      const half = at(0.6);
-      if (Math.max(...half) === half[0]) leads++;
-    }
-    // Halfway it is hardly ever the one who wins.
-    expect(leads).toBeLessThan(130);
   });
 });
 
@@ -314,15 +198,7 @@ describe("a round", () => {
     for (const name of NAMES) {
       const rng = new Rng(77, 7);
       const t = sits(name, 4, 1, 31);
-      const all = () => {
-        let sum = t.house.won;
-        for (const [k, c] of t.cash.entries()) {
-          // Whoever leaves gets half of what stays on the table.
-          const { stays } = t.view(k);
-          sum += c + t.table.owed(k) + stays - Math.floor(stays / 2);
-        }
-        return sum;
-      };
+      const all = () => t.cash.reduce((sum, c, k) => sum + c + t.table.owed(k), t.house.won);
       const begin = all();
       const { fields } = BOARDS[name];
       for (let k = 0; k < 3000; k++) {
@@ -341,61 +217,6 @@ describe("a round", () => {
       }
       expect(t.view().round, name).toBeGreaterThan(60);
     }
-  });
-
-  test("two dice: a bet stays until it is decided, and after a 7 that loses somebody else throws", () => {
-    let [made, lost, passed] = [0, 0, 0];
-    for (let seed = 0; seed < 60; seed++) {
-      const t = sits("craps", 2, 2, seed);
-      t.ask(0, FIELD + WITH, 100);
-      t.ask(1, FIELD + AGAINST, 100);
-      let sum = 0;
-      for (let k = 0; k < 400 && t.view().round < 14; k++) {
-        const v = t.view();
-        if (v.phase === "bet") {
-          const [point = 0] = v.state;
-          if (point > 0 && v.stays > 0) {
-            // It lies there, and nobody can take it back or put more on it.
-            expect(t.ask(0, UNDO)).toBe(-0);
-            expect(t.ask(0, FIELD + WITH, 25)).toBe(0);
-            expect(t.view().mine).toEqual([[WITH, 100]]);
-            expect(t.view().of).toBe(BETWEEN);
-            made++;
-          } else if (v.mine.length === 0) t.ask(0, FIELD + WITH, 100);
-          t.ask(0, GO);
-          t.ask(1, GO);
-        }
-        const [thrower, phase] = [v.thrower, v.phase];
-        t.run(0.5);
-        const now = t.view();
-        if (phase === "shows" && now.phase === "paid") {
-          sum = thrown(now.result).sum;
-          if (now.decided > 0 && now.won === 0) lost++;
-          expect(now.decided === 0 || now.decided === 100).toBe(true);
-        }
-        if (phase === "paid" && now.phase === "bet") {
-          const over = sum === 7 && (v.result[2] ?? 0) > 0;
-          expect(now.thrower === thrower).toBe(!over);
-          if (over) passed++;
-        }
-      }
-    }
-    expect(Math.min(made, lost, passed)).toBeGreaterThan(20);
-  });
-
-  test("two dice: whoever gets up in the middle leaves half of it to the house", () => {
-    for (let seed = 0; seed < 30; seed++) {
-      const t = sits("craps", 1, 2, seed);
-      t.ask(0, FIELD + WITH, 25);
-      t.ask(0, GO);
-      t.run(BOARDS.craps.shows + 2.2);
-      if (t.view().stays === 0) continue;
-      const { won } = t.house;
-      expect(t.table.leave(0)).toBe(12);
-      expect(t.house.won).toBe(won + 13);
-      return;
-    }
-    throw new Error("Nobody ever threw a number");
   });
 
   test("a big win is paid out, also when the house lost a lot already", () => {

@@ -8,6 +8,7 @@ import {
   type BlockAt,
   hash,
   inset,
+  outline,
   type Poly,
   Rng,
   ROAD,
@@ -20,7 +21,7 @@ import { type Area, type Flow, together, wider, within } from "./flow";
 import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";
-import { BRAWLS, dares, temperOf, toolOf } from "./temper";
+import { BRAWLS, dares, reactionTo, type Trouble, temperOf, toolOf } from "./temper";
 
 /** Metres of kerb from one place for a person to the next. */
 const PLACE = 11;
@@ -53,6 +54,8 @@ function noticed(roll: number): number {
 
 /** Metres before a car that stands still from which its horn chases them off. */
 const HORN = 9;
+/** Metres from the pavement to the door of a shop: over a car park that is a bit. How fast somebody walks that part. */
+const [NEAR_DOOR, TO_DOOR] = [34, 1.8];
 
 /** How fast they get off a road, in metres per second. */
 function briskOf({ pace, quick = 1 }: Kind): number {
@@ -118,6 +121,8 @@ const OFF_KERB = new Set<State>(["fly", "lie", "flee", "back", "work", "fight"])
 const BUSY = new Set<State>(["work", "call"]);
 /** Metres per second somebody comes after you, and metres from where they give up. */
 const [CHASES, LOSES] = [3.7, 17];
+/** Metres that count as right beside it, when somebody is hit and when somebody shoots: see `reactionTo`. */
+const [BESIDE, IN_IT] = [5, 11];
 /** Metres per second from which nobody runs after a car any more. */
 const OUTRUN = 4;
 /** Metres somebody who runs for their life looks ahead along the pavement. */
@@ -203,6 +208,8 @@ export class Walker implements Mover {
   indoors: Indoors | null = null;
   /** The same for a guard of somebody else: not one of the police. */
   hired = false;
+  /** On their way into a shop: where its door is, how far along the pavement, and what happens when they are in. */
+  errand: { x: number; y: number; s: number; arrives: () => void } | null = null;
   /** Hangs about in an alley, or works somewhere. */
   hangs = false;
   /** Where they belong and look, and the spot close by they walk to now. `roams`: they walk about there. */
@@ -222,7 +229,7 @@ export class Walker implements Mover {
     public block: BlockAt,
     readonly lane: number,
     /** Who they walk with: the leader, and which place beside or behind them. */
-    readonly leader: Walker | null,
+    public leader: Walker | null,
     readonly spot: number,
     ring: Ring,
   ) {
@@ -245,6 +252,8 @@ const CROWD: Record<ZoneName, number> = {
   suburbs: 0.8,
   industry: 0.4,
   countryside: 0.12,
+  // There are more people at work in the gardens than on the road.
+  "ultra-rich": 0.3,
 };
 /** How busy it is over the day: the hour, and which part of everybody is outside. */
 const DAY: readonly (readonly [hour: number, part: number])[] = [
@@ -422,10 +431,12 @@ export class People {
     const old = this.rings.get(key);
     if (old) return old;
     const off = Math.min(LANES[lane] as number, this.flow.city.pavement * 0.8);
-    let shape: Poly = inset(b.shape, () => off);
+    // Where no streets are they walk on the path that goes round the island. It is narrow: they all keep to the middle.
+    const [walk] = this.flow.city.islands[b.island]?.walks ?? [];
+    let shape: Poly = walk ? outline(walk) : inset(b.shape, () => off);
     if (shape.x.length < 3) shape = b.shape;
     const line = new Line([...shape.x, shape.x[0] as number], [...shape.y, shape.y[0] as number]);
-    const ring = { line, zebras: this.zebrasOf(b, line) };
+    const ring = { line, zebras: walk ? [] : this.zebrasOf(b, line) };
     this.rings.set(key, ring);
     return ring;
   }
@@ -537,6 +548,34 @@ export class People {
     this.walkers.push(w);
     return w;
   }
+  /**
+   * Two officers on the pavement there, who walk beside each other (decision 567), the way that leads to `to`. Null: there is no
+   * pavement close enough, or somebody would see them appear.
+   */
+  pair(x: number, y: number, looks: readonly [Look, Look], to: Spot): [Walker, Walker] | null {
+    const block = this.blockBy(x, y, 30);
+    const ring = block && this.ringOf(block, 1);
+    if (!ring || ring.line.long < 60) return null;
+    const { s } = ring.line.nearest(x, y);
+    const at = { x: 0, y: 0 };
+    ring.line.locate(s, at);
+    if (within(this.flow.view, at.x, at.y, 6)) return null;
+    const [tx, ty] = ring.line.way(s);
+    const way = tx * (to.x - at.x) + ty * (to.y - at.y) >= 0 ? 1 : -1;
+    const make = (look: Look, leader: Walker | null) => {
+      const w = new Walker(-1e12 - ++this.guests, look, block, 1, leader, leader ? 1 : 0, ring);
+      Object.assign(w, { ...at, px: at.x, py: at.y, s, way, duty: true, state: "walk" });
+      this.walkers.push(w);
+      return w;
+    };
+    const first = make(looks[0], null);
+    return [first, make(looks[1], first)];
+  }
+  /** Whatever they do now: from here on somebody else moves them. */
+  serves(w: Walker) {
+    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
+    Object.assign(w, { crossing: null, zebra: null, state: "work", v: 0, foe: null });
+  }
   /** The block they are on, or the closest one that is no more than so many metres off. */
   private blockBy(x: number, y: number, far: number): BlockAt | null {
     let [block, least] = [this.flow.finder.blockAt(x, y) ?? null, Infinity];
@@ -554,6 +593,65 @@ export class People {
   lands(w: Walker) {
     const block = this.blockBy(w.x, w.y, 500);
     if (block) this.onto(w, block);
+  }
+  /** Somebody runs out of a door there, away from what is that way behind them. See `play/callers.ts`. */
+  bursts(x: number, y: number, look: Look, dx: number, dy: number, long: number): Walker | null {
+    const w = this.join(x, y, look, undefined, 40);
+    if (w) this.scare(w, dx, dy, 1, long);
+    return w;
+  }
+  /** Seconds until somebody who walks here can be in that door. Null: they do not get there without crossing a road. */
+  reaches({ ring: { line }, s, kind }: Walker, x: number, y: number): number | null {
+    const door = line.nearest(x, y);
+    if (door.off > NEAR_DOOR) return null;
+    const on = Math.abs(door.s - s);
+    return Math.min(on, line.long - on) / kind.pace + door.off / Math.min(TO_DOOR, briskOf(kind));
+  }
+  /** Where somebody turns off the pavement to that door. Null: there is no pavement close enough. */
+  turnOff(x: number, y: number): { x: number; y: number } | null {
+    const block = this.blockBy(x, y, 40);
+    if (!block) return null;
+    const { line } = this.ringOf(block, 1);
+    const { s, off } = line.nearest(x, y);
+    if (off > NEAR_DOOR) return null;
+    const spot = { x: 0, y: 0 };
+    line.locate(s, spot);
+    return spot;
+  }
+  /**
+   * Somebody comes walking along the pavement from where nobody sees them, and is in that door in so many seconds. Null: from
+   * there somebody would see them appear.
+   */
+  comes(x: number, y: number, look: Look, seconds: number): Walker | null {
+    const block = this.blockBy(x, y, 40);
+    if (!block) return null;
+    const lane = Math.floor(look.dice * LANES.length);
+    const ring = this.ringOf(block, lane);
+    const { line } = ring;
+    const door = line.nearest(x, y);
+    const left = seconds - door.off / Math.min(TO_DOOR, briskOf(look.kind));
+    const far = look.kind.pace * (0.9 + look.dice * 0.2) * left;
+    // The short way round the block, or they would arrive from the other side.
+    if (door.off > NEAR_DOOR || left < 1 || far > line.long * 0.45) return null;
+    const spot = { x: 0, y: 0 };
+    for (const way of [1, -1] as const) {
+      const s = (door.s - way * far + line.long) % line.long;
+      line.locate(s, spot);
+      if (within(this.flow.view, spot.x, spot.y, 4) || !within(this.area, spot.x, spot.y)) continue;
+      const w = new Walker(-1e12 - ++this.guests, look, block, lane, null, 0, ring);
+      [w.x, w.y, w.px, w.py] = [spot.x, spot.y, spot.x, spot.y];
+      [w.s, w.way] = [s, way];
+      this.walkers.push(w);
+      return w;
+    }
+    return null;
+  }
+  /** They go on to that door, and in. Then nobody on the street sees them any more. */
+  sends(w: Walker, x: number, y: number, arrives: () => void) {
+    const { line } = w.ring;
+    const { s } = line.nearest(x, y);
+    w.way = (s - w.s + line.long) % line.long < line.long / 2 ? 1 : -1;
+    w.errand = { x, y, s, arrives };
   }
   /** Runs a few metres that way, and then on over the pavement. */
   away(w: Walker, dx: number, dy: number, seconds: number) {
@@ -608,7 +706,8 @@ export class People {
       this.walkers = this.walkers.filter((w) => {
         const stays =
           w.leader || w.hurt || w.hangs || BUSY.has(w.state) || within(view, w.x, w.y, 4);
-        if (spare <= 0 || stays || w.kind.group > 1) return true;
+        // Who walks a beat goes home when the police say so.
+        if (spare <= 0 || stays || w.duty || w.errand || w.kind.group > 1) return true;
         spare--;
         this.drop(w);
         return false;
@@ -705,14 +804,22 @@ export class People {
     const before = w.s;
     w.s += w.v * w.way * TICK;
     w.steps += w.v * TICK;
-    if (stops && this.rng.next() < (stops[1] * TICK) / 60) {
+    if (w.errand) {
+      const on = Math.abs(w.errand.s - w.s);
+      // Right before the door, so they turn to it.
+      if (Math.min(on, line.long - on) < w.v * TICK + 0.05) {
+        w.state = "back";
+        return;
+      }
+    }
+    if (stops && !w.errand && this.rng.next() < (stops[1] * TICK) / 60) {
       w.state = "stand";
       w.left = stops[0] * (0.6 + this.rng.next() * 0.8);
       // Mostly to look in a window: away from the road.
       [w.dx, w.dy] = [-w.dy * w.way, w.dx * w.way];
       return;
     }
-    for (const z of zebras) {
+    for (const z of w.errand ? [] : zebras) {
       const passed = (z.at - before) * (z.at - w.s) <= 0;
       // In a crowd fewer of them, or no car would ever get through.
       if (!passed || this.rng.next() > (CROWD[w.block.zone] > 2 ? 0.2 : 0.4)) continue;
@@ -854,6 +961,7 @@ export class People {
       this.head(w, w.x + dx * go, w.y + dy * go);
       return;
     }
+    if (w.errand) return this.goesIn(w, w.errand);
     const { s, off } = w.ring.line.nearest(w.x, w.y);
     const spot = { x: 0, y: 0 };
     w.ring.line.locate(s, spot);
@@ -868,7 +976,24 @@ export class People {
     this.head(w, w.x + (spot.x - w.x) * go, w.y + (spot.y - w.y) * go);
   }
 
+  /** The last bit, to the door and in. */
+  private goesIn(w: Walker, { x, y, arrives }: NonNullable<Walker["errand"]>) {
+    const [dx, dy] = [x - w.x, y - w.y];
+    const far = Math.hypot(dx, dy);
+    w.v = Math.min(TO_DOOR, briskOf(w.kind));
+    const move = w.v * TICK;
+    if (far > move) {
+      w.steps += move;
+      this.head(w, w.x + (dx / far) * move, w.y + (dy / far) * move);
+      return;
+    }
+    w.errand = null;
+    this.leave(w);
+    arrives();
+  }
+
   private calm(w: Walker) {
+    w.errand = null;
     if (w.crossing) this.flow.junctions.leave(w, w.crossing);
     [w.crossing, w.zebra, w.z, w.v] = [null, null, 0, 0];
     const here = this.flow.finder.blockAt(w.x, w.y);
@@ -1080,7 +1205,7 @@ export class People {
     w.z = 0.01;
     const counts = w.paid <= 0;
     w.paid = 20;
-    this.alarm(w.x, w.y, 14);
+    this.alarm(w.x, w.y, 12, 0, "blow");
     return counts;
   }
 
@@ -1098,8 +1223,35 @@ export class People {
       if (o === w || o.dazed || o.foe || (o.state !== "walk" && o.state !== "stand")) continue;
       const [ex, ey] = [o.x - w.x, o.y - w.y];
       const far = Math.hypot(ex, ey);
-      if (far < 5) this.scare(o, ex, ey, far);
+      if (far < 5) this.minds(o, ex, ey, far, "blow");
     }
+  }
+  /** Something bad happens to somebody else, close enough to notice. What this one does then depends on who they are. */
+  private minds(
+    w: Walker,
+    dx: number,
+    dy: number,
+    d: number,
+    what: Trouble,
+    long = 0,
+    foe: Foe | null = null,
+  ) {
+    const near = d < (what === "blow" ? BESIDE : IN_IT);
+    const does = reactionTo(w.look, what, near, foe?.fair ? foe.threat : null);
+    if (does === "runs") {
+      this.scare(w, dx, dy, d, long);
+      return;
+    }
+    // Who runs already or is on the phone goes on with that.
+    if (w.state !== "walk" && w.state !== "stand" && w.state !== "wait") return;
+    if (does === "fights" && foe) {
+      this.provoke(w, foe);
+      return;
+    }
+    w.state = "stand";
+    w.v = 0;
+    w.left = does === "freezes" ? 4 + w.look.dice * 4 : 2 + w.look.dice * 2;
+    [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
   }
 
   /** They are on fire and run, away from where it came from. */
@@ -1110,8 +1262,18 @@ export class People {
     this.scare(w, dx, dy, Math.hypot(dx, dy));
   }
 
-  /** Something bad happens here: whoever is close runs away, further off they look. `long`: that many seconds more than usual. */
-  alarm(x: number, y: number, far: number, long = 0) {
+  /**
+   * Something bad happens here: whoever is close runs away or keeps still, and further off they look. `long`: that many seconds
+   * more than usual. `foe`: who did it, for who is brave enough.
+   */
+  alarm(
+    x: number,
+    y: number,
+    far: number,
+    long = 0,
+    what: Trouble = "blast",
+    foe: Foe | null = null,
+  ) {
     for (const w of this.walkers) {
       if (w.duty || w.state === "fly" || w.state === "lie" || w.state === "cross") continue;
       const [dx, dy] = [w.x - x, w.y - y];
@@ -1122,18 +1284,20 @@ export class People {
       if (w.state === "fight" || w.foe) continue;
       if (d > far * 1.6 || w.kind.name === "statue") continue;
       if (d > far) {
-        if (w.state !== "walk") continue;
+        if (w.state !== "walk" || what === "blow") continue;
         w.state = "stand";
         w.left = 2 + w.look.dice * 2;
         [w.dx, w.dy] = [-dx / (d || 1), -dy / (d || 1)];
         continue;
       }
-      this.scare(w, dx, dy, d, long);
+      if (w.state === "work") {
+        if (what !== "blow" || d < BESIDE) this.scare(w, dx, dy, d, long);
+      } else this.minds(w, dx, dy, d, what, long, foe);
     }
   }
   /** Runs away. `dx, dy`: from what scared them to where they are, `d` metres. */
   private scare(w: Walker, dx: number, dy: number, d: number, long = 0) {
-    w.dazed = false;
+    [w.dazed, w.errand] = [false, null];
     const fast = (4.2 + w.look.dice * 0.8) * (w.kind.quick ?? 1);
     if (w.home) {
       // No pavement here: straight away from it, and back when it is over.

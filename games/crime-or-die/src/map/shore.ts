@@ -4,6 +4,7 @@
  * And the lamps on the bridges.
  */
 import { clearSea, type Site } from "./airport";
+import { coastRoadAt } from "./coastroad";
 import { type Extras, type Point, smooth } from "./extras";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { layFunfairPier, layMarina, layPier } from "./piers";
@@ -100,7 +101,13 @@ export function dressShore(
   const taken = roadsTaken(bridges, coast, waters);
   if (airport) clearSea(airport, taken);
   const town = outline(coast.city);
-  const life = at("beach-life") / 100;
+  /** Nobody lives here: no lamps, no kiosks, no road for a car park. Of the beaches only the sand is left, with driftwood on it. */
+  const wild = coast.far?.parts.includes("nature") === true;
+  /** Without a road there are no lamps and no places for cars. */
+  const hasRoad = coastRoadAt(coast);
+  /** The beaches of the rich island belong to somebody. */
+  const isPrivate = coast.far?.parts.includes("mansions") === true;
+  const life = wild ? 0 : at("beach-life") / 100;
   const put = (name: SpotName, p: Point, dx: number, dy: number, r: number): boolean => {
     if (!taken.free(p[0], p[1], r) || (name === "boat" && life === 0)) return false;
     // Two steps along a sharp bend can end up on the other side of the road.
@@ -121,10 +128,12 @@ export function dressShore(
   };
 
   for (const kind of Object.values(SHORE)) {
-    if (kind === SHORE.marsh || kind === SHORE.cliff) continue;
+    if (kind === SHORE.marsh || kind === SHORE.cliff || (wild && kind !== SHORE.wall)) continue;
     // The arm of a lamp hangs over the road, so it faces the other way along the coast.
     for (const run of runsOf(coast, kind)) {
-      every(run, 32, (p) => put("lamp", p.at(p.deep - 2.4), p.ax, p.ay, 0.5));
+      every(run, 32, (p) => {
+        if (hasRoad(p.i)) put("lamp", p.at(p.deep - 2.4), p.ax, p.ay, 0.5);
+      });
     }
   }
 
@@ -137,7 +146,7 @@ export function dressShore(
   };
   // An islet is smaller than such a pier.
   const around = coast.shoreKind.length * (pieceOf(coast, 0).long || 1);
-  const fairs = around > 5000 ? Math.round(at("funfair-piers")) : 0;
+  const fairs = around > 5000 && !coast.far ? Math.round(at("funfair-piers")) : 0;
   for (let k = 0; k < fairs; k++) {
     // A few tries: a bridge or another pier can be in the way.
     for (let t = 0; t < 6; t++) {
@@ -146,14 +155,14 @@ export function dressShore(
       if (site && layFunfairPier(out, site, at("funfair-pier-length"), rng)) break;
     }
   }
-  const piers = Math.round(at("piers"));
+  const piers = coast.far ? 0 : Math.round(at("piers"));
   for (let k = 0; k < piers; k++) {
     for (let t = 0; t < 6; t++) {
       const p = pickAt((k + rng.next()) / piers);
       if (p && layPier(out, { p, taken, land, town }, rng)) break;
     }
   }
-  const marinas = Math.round(at("marinas"));
+  const marinas = coast.far ? 0 : Math.round(at("marinas"));
   const calm = [...runsOf(coast, SHORE.wall), ...runsOf(coast, SHORE.rocks), ...beaches].flat();
   for (let k = 0; k < marinas && calm.length > 0; k++) {
     for (let t = 0; t < 8; t++) {
@@ -168,6 +177,7 @@ export function dressShore(
   for (const run of runsOf(coast, SHORE.wall)) promenade(run);
   for (const run of runsOf(coast, SHORE.rocks)) rocks(run);
   for (const run of runsOf(coast, SHORE.marsh)) marsh(run);
+  if (isPrivate) ownJetties();
   lighthouse();
   lampsOnBridges(out, coast, bridges, riversTaken(waters), rng);
 
@@ -183,7 +193,87 @@ export function dressShore(
     for (let d = 20; d > -36; d -= 6) taken.add(...p.at(d), 3);
   }
 
+  /** Sand without people: what the sea left there, grass at the back, and a bench where a path comes out. */
+  function wildBeach(run: number[]) {
+    every(run, 46, (p) => {
+      const name = rng.next() < 0.5 ? "logs" : rng.next() < 0.5 ? "deadtree" : "rock";
+      if (p.sand > 9) put(name, p.at(rng.range(4, p.sand)), p.ax, p.ay, 2);
+    });
+    every(run, 7, (p) => {
+      const back = p.deep - p.sand - p.rock;
+      if (back < 4) return;
+      const name = rng.next() < 0.75 ? "tuft" : rng.next() < 0.6 ? "bush" : "pine";
+      put(name, p.at(p.deep - rng.range(1, back)), 1, 0, 1.4);
+    });
+    every(run, 240, (p) => put("bench", p.at(p.sand + p.rock + 3), p.ax, p.ay, 1.6));
+    boulders(run, 0.6);
+  }
+
+  /** The beach of the mansions behind it: raked sand, a few loungers in a row that nobody lies on, and palms at the back. */
+  function ownBeach(run: number[]) {
+    every(run, 74, (p) => {
+      if (p.sand < 13 || life === 0) return;
+      const many = 2 + rng.int(3);
+      for (let k = 0; k < many; k++) {
+        const spot = p.at(p.sand * 0.55, (k - (many - 1) / 2) * 5);
+        if (!put("lounger", spot, p.ox, p.oy, 1.4)) continue;
+        put("parasol", [spot[0] + p.ax * 1.8, spot[1] + p.ay * 1.8], 1, 0, 0);
+      }
+    });
+    every(run, 11, (p) => {
+      const back = p.deep - p.sand - p.rock;
+      if (back > 5) put("palm", p.at(p.deep - rng.range(2.5, back - 1.5)), 1, 0, 1.6);
+    });
+    every(run, 130, (p) => {
+      if (p.sand > 9) out.stroke([p.at(p.deep), p.at(p.sand - 2)], false, 1.1, PATH.planks);
+    });
+    boulders(run, 0.3);
+  }
+
+  /** For about every mansion at the sea a jetty of its own, with a boat at it. Nowhere near the ferry, or on a cliff. */
+  function ownJetties() {
+    const n = coast.shoreKind.length;
+    const [dx, dy] = pieceOf(coast, coast.far?.dock ?? 0).at(0);
+    const run = Array.from({ length: n }, (_, i) => i).filter((i) => {
+      const [x, y] = [coast.shore[i * 2] as number, coast.shore[i * 2 + 1] as number];
+      const isFar = (x - dx) * (x - dx) + (y - dy) * (y - dy) > 340 * 340;
+      return isFar && coast.shoreKind[i] !== SHORE.cliff && coast.shoreKind[i] !== SHORE.marsh;
+    });
+    every(run, 112, (p) => {
+      const long = rng.range(20, 34);
+      if (!taken.free(...p.at(-long / 2), long / 2 + 5)) return;
+      // In a narrow bay it would end on the beach of the neighbours.
+      const isWet = [0.4, 0.7, 1, 1.4].every((t) =>
+        [-5, 5].every((s) => !land.at(...p.at(-long * t, s))),
+      );
+      if (!isWet) return;
+      const begin = -Math.min(p.deep - 1, p.sand + p.rock + 1.5);
+      const box = (a: number, b: number, half: number): Point[] => [
+        p.at(-a, -half),
+        p.at(-b, -half),
+        p.at(-b, half),
+        p.at(-a, half),
+      ];
+      out.deck(box(begin, long, 1.1), PATH.planks);
+      // Wider at its end, for a chair and a drink.
+      out.deck(box(long - 0.2, long + 4, 3.2), PATH.planks);
+      put("lounger", p.at(-long - 2, 1.4), p.ax, p.ay, 0);
+      out.spot(SPOT.lamp, ...p.at(-long - 3.2, -2.4), p.ox, p.oy);
+      const side = rng.next() < 0.5 ? -1 : 1;
+      for (const [s, chance] of [
+        [side, 0.85],
+        [-side, 0.3],
+      ] as const) {
+        const at_ = p.at(-long * rng.range(0.5, 0.7), s * 3.2);
+        if (rng.next() < chance * Math.min(1, life)) out.spot(SPOT.boat, ...at_, p.ox, p.oy);
+      }
+      taken.add(...p.at(-long / 2), long / 2 + 5);
+    });
+  }
+
   function beach(run: number[]) {
+    if (wild) return wildBeach(run);
+    if (isPrivate) return ownBeach(run);
     every(run, 300, (p) => {
       if (p.sand < 14) return;
       const spot = p.at(p.sand - 3);
@@ -249,6 +339,7 @@ export function dressShore(
 
   /** A row of places beside the coast road, with the sea in view. */
   function carPark(p: Piece, places: number) {
+    if (wild || !hasRoad(p.i)) return;
     const long = places * PARKING.wide;
     const middle = p.at(p.deep - 7 - PARKING.row / 2);
     const [ux, uy] = [p.ax, p.ay];
@@ -398,7 +489,7 @@ export function dressShore(
       }
       sandy = p.sand > 9;
       if (p.sand > 6 && rng.next() < 0.16 * life * (p.sand / 10)) towel(p);
-      if (p.sand > 9 && rng.next() < 0.03) put("boat", p.at(4), p.ox, p.oy, 3);
+      if (p.sand > 9 && rng.next() < 0.03 && !isPrivate) put("boat", p.at(4), p.ox, p.oy, 3);
     }
     every(run, 95, (p) => {
       const edge = p.sand + p.rock + 4;
@@ -463,6 +554,8 @@ export function dressShore(
     every(run, 210, (p) => {
       if (p.deep > 12) put("kiosk", p.at(p.deep - 6), p.ox, p.oy, 4);
     });
+    // The ferry needs its room there.
+    if (coast.far) return;
     // Private little jetties, a boat or two at each.
     let jetties = rng.next() < 0.55;
     every(run, 34, (p, k) => {

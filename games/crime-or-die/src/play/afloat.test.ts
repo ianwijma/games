@@ -79,9 +79,12 @@ describe("boats at the piers", () => {
     const near = moored.filter((k) => town.berth(k));
     expect(stuck).toHaveLength(0);
     expect(near.length / moored.length).toBeGreaterThan(0.9);
-    // Every island has some.
-    const islands = new Set(near.map((k) => k.key.split(":")[1]));
-    expect(islands.size).toBe(city.islands.length);
+    // Every island has some, but not the nature island: there you come with the ferry, or in a boat of your own.
+    const islands = new Set(near.map((k) => Number(k.key.split(":")[1])));
+    const wild = (n: number) => city.islands[n]?.far?.parts.includes("nature");
+    expect([...islands].filter((n) => !wild(n)).length).toBe(
+      city.islands.filter((_, n) => !wild(n)).length,
+    );
   });
 
   test("all three kinds lie there", () => {

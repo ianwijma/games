@@ -26,11 +26,46 @@ const shoresOf = (city: City) =>
   });
 
 // A normal crossing, a very short one, one with many bends, and a long one.
-describe.each(["a", "b", "p", "z"])("the ferries of city %s", (seed) => {
-  const city = withQuays(makeCity({ ...defaults(), seed }));
-  const ferries = new Ferries(city);
-  const { cycle, many, every, takes } = ferries;
-  const landings = ferryOf(city)?.landings ?? [];
+const cities = ["a", "b", "p", "z"].map((seed) => withQuays(makeCity({ ...defaults(), seed })));
+const all = cities.flatMap((city, k) => {
+  const { lines } = new Ferries(city);
+  return lines.map((line, n) => ({ name: `${"abpz"[k]}, line ${n}`, line, city }));
+});
+
+describe("the lines of a city", () => {
+  test("one between two islands with bridges, one to the nature island and one to the rich one", () => {
+    for (const city of cities) {
+      const { lines } = new Ferries(city);
+      const far = lines.map(({ ferry }) =>
+        ferry.landings.flatMap((l) => city.islands[l.island]?.far?.parts ?? []),
+      );
+      expect(far).toEqual([[], ["nature"], ["mansions", "casino"]]);
+      expect(lines[0]?.ferry).toBe(ferryOf(city));
+      // Every ship has a number of its own, and every landing a name.
+      const ships = new Ferries(city).all(50).map((s) => s.n);
+      expect(ships).toEqual(ships.map((_, n) => n));
+      const names = lines.flatMap((l) => l.ends.map((e) => e.name));
+      expect(new Set(names).size).toBe(6);
+    }
+  });
+  test("ferries of two lines never touch either", () => {
+    for (const city of cities) {
+      const ferries = new Ferries(city);
+      for (let now = 0; now < 1200; now += 1) {
+        const ships = ferries.all(now);
+        for (const [k, p] of ships.entries()) {
+          for (const q of ships.slice(k + 1)) {
+            if (Math.hypot(p.x - q.x, p.y - q.y) < 90) expect(touches(p, q)).toBe(false);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe.each(all)("the ferries of city $name", ({ line: ferries, city }) => {
+  const { cycle, many, every, takes, first } = ferries;
+  const { landings } = ferries.ferry;
 
   test("one leaves from both sides at least every two and a quarter minutes", () => {
     expect(many).toBeGreaterThan(0);
@@ -48,7 +83,7 @@ describe.each(["a", "b", "p", "z"])("the ferries of city %s", (seed) => {
   test("it lies with its end right against the front of each landing, and in line with it", () => {
     for (const [k, landing] of landings.entries()) {
       const now = k === 0 ? 1 : takes + LIES + 1;
-      const s = ferries.at(0, now);
+      const s = ferries.at(first, now);
       expect(s.at).toBe(k);
       const [a, b] = onDeckFrom(s, landing.x, landing.y);
       expect(Math.abs(a)).toBeCloseTo(CRAFT.long / 2 + 1, 1);
@@ -60,10 +95,10 @@ describe.each(["a", "b", "p", "z"])("the ferries of city %s", (seed) => {
   });
 
   test("it sails without a jump, never faster than it may, and turns slowly", () => {
-    let was = ferries.at(0, 0);
+    let was = ferries.at(first, 0);
     let [top, before] = [0, 0];
     for (let now = STEP; now < cycle + 1; now += STEP) {
-      const s = ferries.at(0, now);
+      const s = ferries.at(first, now);
       const v = Math.hypot(s.x - was.x, s.y - was.y) / STEP;
       const turn = Math.abs(Math.atan2(Math.sin(s.dir - was.dir), Math.cos(s.dir - was.dir)));
       top = Math.max(top, v);
@@ -102,5 +137,5 @@ test("a spot on its deck stays the same spot, there and back", () => {
 test("a city without a ferry has nothing that sails", () => {
   const none = new Ferries(makeCity(defaults()));
   expect(none.all(100)).toEqual([]);
-  expect(none.leaves(0, 100)[0]).toBe(Number.POSITIVE_INFINITY);
+  expect(none.sails).toEqual([]);
 });

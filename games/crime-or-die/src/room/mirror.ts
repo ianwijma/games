@@ -47,6 +47,8 @@ import { UPS, type UpId } from "../play/upgrades";
 import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
+import { HASTES, type Leaver } from "../shops/comings";
+import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/units";
 import type { Jet } from "../traffic/brigade";
@@ -64,6 +66,7 @@ import {
   type Controls,
   FLEET,
   isNewer,
+  lookFrom,
   MOST_LINES,
   MOST_REPORTS,
   NEUTRAL,
@@ -683,6 +686,7 @@ export class Mirror extends Town {
     this.shells.pools.length = 0;
     this.mess.clean();
     this.dealers.overnight();
+    this.callers.forgets();
   }
 
   /** Whether the car they drive is theirs on the owner's device too. */
@@ -919,6 +923,16 @@ export class Mirror extends Town {
     if (e.k === "got" && e.to === myself) this.me?.finds(e.what);
     if (e.k === "haul" && e.to === myself) this.me?.hauled(e);
     if (e.k === "inside") this.within(e, myself);
+    if (e.k === "fled") {
+      this.callers.fled(e.shop);
+      this.me?.hearsOf(e.shop, e.x, e.y);
+    }
+    if (e.k === "caller") {
+      const look = lookFrom(e);
+      const caller = look && { slot: e.slot, trip: e.trip, look };
+      if (caller) this.callers.met(e.shop, caller);
+      if (caller) this.me?.knows(e.shop)?.comings.welcomes(caller, e.door);
+    }
     if (e.k === "holdup" && e.by !== myself) this.me?.seesHoldup(e.shop, e.stall);
     if (e.k === "gain" && e.to === myself) this.me?.gains(e, e.x, e.y);
     if (e.k === "ram" && e.to === myself) this.felt(e);
@@ -958,8 +972,11 @@ export class Mirror extends Town {
     if (e.down && e.hurts) this.remembers(e.shop, e.n);
     for (const place of me ? [...me.shops.values(), ...me.halls] : []) {
       if (place.id !== e.shop) continue;
-      if (place === me?.company || place === me?.hole) this.brawled(place, e.n, e.down, e);
-      else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
+      if (place === me?.company || place === me?.hole) {
+        // The people there know who it was, also when that is somebody on another page.
+        const foe = e.by === myself ? me.foeIn(place) : me.rivalIn(place, e.by);
+        this.brawled(place, e.n, e.down, e, foe);
+      } else if (e.down) place.floor(e.n, e.vx, e.vy, e.hurts, false);
     }
   }
 
@@ -1411,8 +1428,8 @@ export class Mirror extends Town {
   /** The town counts the shots of everybody, and lets people run. */
   override bang() {}
   /** Here it only flies. What it does comes from the owner's device. */
-  override launch(by: Guest, arm: number, from: Muzzle, far: number) {
-    super.launch(by, arm, from, far);
+  override launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
+    super.launch(by, arm, from, far, out);
     const { x, y, h, dir } = from;
     this.send(["launch", arm, x, y, h, dir, far]);
   }
@@ -1423,7 +1440,12 @@ export class Mirror extends Town {
     by.offends?.(place, n);
     const { vx, vy, hurts, burns } = blow;
     this.send(["inside", place.id, n, much, vx, vy, hurts, burns, p.look.kind.name]);
-    this.brawled(place, n, much >= 100, blow);
+    this.brawled(place, n, much >= 100, blow, by.foeIn?.(place));
+  }
+  /** Only this page knows that, and only the town can let them walk on over the street. */
+  override leaves(_by: Guest, place: Inside, { door, who, trip, haste }: Leaver) {
+    const which = Number.isFinite(trip) ? trip : 0;
+    this.send(["leaves", place.id, door, who, which, HASTES.indexOf(haste)]);
   }
   /** What this page set on fire a moment ago. Once is enough for the town. */
   private readonly lit = new Map<unknown, number>();
@@ -1776,6 +1798,9 @@ export class Mirror extends Town {
     this.me?.spends(much);
     this.paid = this.send(["bet", what, much]);
   }
+  override throwsDice(_by: Guest, n: number, hand: readonly number[]) {
+    this.send(["dice", n, hand]);
+  }
   override tableOf(): TableView | null {
     return this.table;
   }
@@ -1879,6 +1904,7 @@ export function poseOf(w: World): Pose["state"] {
   if (w.inBed) return w.gown === "suit" ? "bunk" : "bed";
   if (w.seat) return w.seat.place.stands ? "bets" : "plays";
   if (w.inside) return w.gown ?? (w.hauls ? "hauls" : "inside");
+  if (w.binned) return "bin";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;
   if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";
