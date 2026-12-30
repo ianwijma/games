@@ -26,6 +26,8 @@ export const MACHINES = {
   gunbooth: { tools: ["leather", "golf", "iron"], first: 1, more: [1, 1, 0, 0, 0, -1, -1, -2] },
 } as const satisfies Record<string, Machine>;
 export type CansName = keyof typeof MACHINES;
+/** The light gun is everywhere. The booth is a rare find, and only in some of the arcades with this name: the light gun says so. */
+export const BOOTH_AT = "Ticket to Lie";
 
 /** Points for a can that is down, and for a shelf that is empty. */
 export const [CAN, SHELF] = [10, 100] as const;

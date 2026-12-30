@@ -14,6 +14,7 @@ import { Cans } from "./cans/Cans";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Claw } from "./claw/Claw";
 import { Crooks } from "./crooks/Crooks";
+import { Dice } from "./dice/Dice";
 import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
 import { Poker } from "./poker/Poker";
@@ -24,7 +25,9 @@ import "./casino.css";
 import "./arcade.css";
 
 /** These show how it ends in their own time. */
-const REAL: ReadonlySet<TableView["game"]> = new Set(["blackjack", "poker", "roulette", "slots"]);
+const REAL: ReadonlySet<TableView["game"]> = new Set([
+  ...(["blackjack", "poker", "roulette", "slots", "craps"] as const),
+]);
 
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
 function Game(props: CasinoProps) {
@@ -34,6 +37,7 @@ function Game(props: CasinoProps) {
   if (table.game === "blackjack") return <Blackjack {...props} table={table} />;
   if (table.game === "poker") return <Poker {...props} table={table} />;
   if (table.game === "roulette") return <Roulette {...props} table={table} />;
+  if (table.game === "craps") return <Dice {...props} table={table} />;
   if (table.game === "claw") return <Claw {...props} table={table} />;
   if (table.game === "pusher") return <Pusher {...props} table={table} />;
   if (table.game === "cans") return <Cans {...props} table={table} />;
@@ -81,7 +85,7 @@ export function Casino(props: CasinoProps) {
         </header>
       )}
       <Game {...props} />
-      {/* The cards, the ball or the drums have to say it first: those have a party of their own. */}
+      {/* The cards, the ball, the drums or the dice have to say it first: those have a party of their own. */}
       {!(table && REAL.has(table.game)) && <Party table={table} />}
       <footer>
         <button type="button" onClick={leave}>

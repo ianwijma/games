@@ -91,6 +91,7 @@ const ZONES: Readonly<
   countryside: [0.08, 1, 1, 0.25],
   parks: [0.25, 1, 0.9, 0.04],
   airport: [0.6, 0.15, 0.2, 0.3],
+  "ultra-rich": [0.15, 0.9, 0.8, 0.05],
 };
 const PLACES = [
   ...(["city", "birds", "crickets", "wind", "sea", "harbour", "crowd", "casino", "metro"] as const),

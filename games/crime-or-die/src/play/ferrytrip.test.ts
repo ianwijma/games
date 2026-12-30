@@ -225,9 +225,11 @@ describe("the sign at a landing", () => {
     const names = own?.places.map((p) => p.name) ?? [];
     expect(names[0]).toBe(`Ferry to ${islandOf(0)}`);
     expect(names).toContain(`Ferry to ${islandOf(1)}`);
-    // And of the one to the nature island: from the city, and back.
-    expect(names).toHaveLength(4);
-    expect(names).toContain(`Ferry to ${city.islands.find((i) => i.far)?.name}`);
+    // And of those to the islands without a bridge: from the city, and back.
+    const far = city.islands.filter((i) => i.far);
+    expect(far).toHaveLength(2);
+    expect(names).toHaveLength(2 + far.length * 2);
+    for (const { name } of far) expect(names).toContain(`Ferry to ${name}`);
     const [id = ""] = own?.places.map((p) => p.id) ?? [];
     const [x, y] = landings[1].stop;
     expect(spotOf(world, id)).toEqual({ x, y });

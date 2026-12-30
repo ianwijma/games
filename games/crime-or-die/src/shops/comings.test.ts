@@ -11,7 +11,8 @@ import { busyAt, lookAt, nextAt, visitAt } from "./visits";
 
 vi.setConfig({ testTimeout: 120_000 });
 const city: City = makeCity(defaults());
-const houses = [...new Finder(city).everyHouse()];
+// Those of the city itself. The casino of the rich island is so big and full that it would count for a third of everybody.
+const houses = [...new Finder(city).everyHouse()].filter((h) => !city.islands[h.island]?.far);
 const units = houses.flatMap((h) => unitsOf(city, h));
 const STEP = 1 / 20;
 

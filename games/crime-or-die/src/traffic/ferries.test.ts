@@ -33,19 +33,19 @@ const all = cities.flatMap((city, k) => {
 });
 
 describe("the lines of a city", () => {
-  test("one between two islands with bridges, and one to the nature island", () => {
+  test("one between two islands with bridges, one to the nature island and one to the rich one", () => {
     for (const city of cities) {
       const { lines } = new Ferries(city);
       const far = lines.map(({ ferry }) =>
         ferry.landings.flatMap((l) => city.islands[l.island]?.far?.parts ?? []),
       );
-      expect(far).toEqual([[], ["nature"]]);
+      expect(far).toEqual([[], ["nature"], ["mansions", "casino"]]);
       expect(lines[0]?.ferry).toBe(ferryOf(city));
       // Every ship has a number of its own, and every landing a name.
       const ships = new Ferries(city).all(50).map((s) => s.n);
       expect(ships).toEqual(ships.map((_, n) => n));
       const names = lines.flatMap((l) => l.ends.map((e) => e.name));
-      expect(new Set(names).size).toBe(4);
+      expect(new Set(names).size).toBe(6);
     }
   });
   test("ferries of two lines never touch either", () => {

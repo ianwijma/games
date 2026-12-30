@@ -290,7 +290,10 @@ function zones(lands: Land[], settings: Settings): Finding {
   const missing: Spot[] = [];
   const names = new Set<string>();
   for (const { island, blocks } of lands) {
+    // One without a bridge is of one kind, and that kind is nowhere else.
+    if (island.far) continue;
     for (const zone of ZONES) {
+      if (zone === "ultra-rich") continue;
       const share = settings[`${zone}-share`];
       if (typeof share === "number" && share < 4) continue;
       if (zone === "airport" && (island.index > 0 || settings.airports === 0)) continue;

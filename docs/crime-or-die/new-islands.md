@@ -9,8 +9,8 @@ without them.
 | --- | ------------------------------------------------------------------------------------------------ | ----- |
 | 1   | **Room in the sea:** where they lie, their settings, and a ferry line of its own for each        | Built |
 | 2   | **The nature island** (row 499): a car park at the ferry, and from there everything is on foot   | Built |
-| 3   | **The rich island** (rows 502 to 507): its shape, mansions, golf, parks, the casino with a hotel | Later |
-| 4   | **The shops and cars** of the rich island, and the other buildings that belong there             | Later |
+| 3   | **The rich island** (rows 502 to 512): its shape, mansions, golf, a park, the casino and a hotel | Built |
+| 4   | **What else belongs there:** shops of its own, an auction house, a car vault, a staff village    | Later |
 | 5   | **The rough island** (rows 500 and 501): a prison and a smugglers' camp, only for who has a boat | Later |
 
 Every part is a pull request of its own.
@@ -47,16 +47,54 @@ One line between two islands with bridges, as before, and one to every island th
 - **Boulders are solid now,** everywhere. Before, a car drove right through the ones on the hills.
 - **No cars that somebody wants, and no jobs** are hidden there: `drivable` in `map/farislands.ts`.
 - **Only at the ferry it looks like a city.** Every other island has a coast road, a promenade and street lamps all the way round. Here
-  `coastRoadAt` in `map/reserve.ts` says where that is, and nothing stands along the edge of a block without a road.
+  `coastRoadAt` in `map/coastroad.ts` says where that is, and nothing stands along the edge of a block without a road.
 - **Animals** live there as in all wild land: herons in the marsh, deer in the woods and so on (`traffic/herds.ts`).
 - **Limits:** a motorbike may still fit through the gap for who walks.
 
+## The rich island
+
+From research [56](research/56-where-the-ultra-rich-live.md), [57](research/57-mansions-and-their-plots.md) and
+[58](research/58-golf-courses.md). All of it is one zone, `ultra-rich`: "Ultra rich side". No other island ever gets that zone.
+
+| What                | How                                                                                                       |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Roads**           | One that flows round the island a plot behind the sea, one round the golf course, and bent links between  |
+| **Mansions**        | Eleven designs, 30 to 100 on an island. What you look at from the plot decides which ones may stand there |
+| **Gardens**         | Six ways to lay one out, and on a big plot a guest house, stables, tennis, a maze or a helipad            |
+| **Golf**            | 18 holes from 28 hectares on, or else 9. A plan drawn by hand, laid 24 ways, and pushed until it fits     |
+| **Club house**      | At the end of the avenue, with a row of golf carts that you can take: "Fairway Robbery", without a sound  |
+| **Park**            | A canal with fountains, clipped hedges, a palm house of glass, and a lake with a temple on an island      |
+| **At the ferry**    | A casino and a grand hotel at squares with a fountain, and rows of shops along the avenue                 |
+| **Shops**           | Only kinds with a number for `ultra-rich` in their zones: now the fifteen most expensive ones             |
+| **Guard posts**     | On every road out of the ferry quarter. The bars go up for everybody (row 506), and are only a picture    |
+| **At the sea**      | Jetties with a boat, and beaches with loungers. No promenade, no lamps, no car parks                      |
+| **Cars and people** | More than half of the cars are dear, the rest works there. Gardeners and butlers, hardly anybody at night |
+
+- **The same house hardly ever stands twice within 330 metres,** and three of the grandest have a most per island (`most` in
+  `map/mansiondesigns.ts`).
+- **A new house** is one entry in `HOUSES`, in metres, and a look with the same name in `draw/art.ts`. A part with `low` hangs in the air:
+  you drive under it, so a court behind one is a real court.
+- **The ground is flat at the ferry,** or the casino and the hotel could not open (`roomOn` in `map/terrain.ts`).
+- **On a small island** the second ring road is left out: there the golf course begins behind the first one.
+- **Not built yet:** doors in the mansions, so breaking in comes later (row 503). The guards do nothing. The shops of the study with names
+  of their own (part 5 of research 56) are not there either.
+
 ## In the code
 
-| File                 | What                                                                          |
-| -------------------- | ----------------------------------------------------------------------------- |
-| `map/farislands.ts`  | Which islands, how big, and where. The rich and the rough one wait in there   |
-| `map/reserve.ts`     | The nature island, with a map maker of its own                                |
-| `map/quays.ts`       | `ferriesFor`: the lines, and that they do not cross or come too close to land |
-| `traffic/ferries.ts` | `FerryLine`: one line. `Ferries`: all of them, with a number per ship         |
-| `play/ferrycars.ts`  | The cars of the game on every line with a road on both sides                  |
+| File                    | What                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `map/farislands.ts`     | Which islands, how big, and where. The rough one waits in there               |
+| `map/coastroad.ts`      | Where on their coast a road runs, for the map maker and the drawing           |
+| `map/reserve.ts`        | The nature island, with a map maker of its own                                |
+| `map/richisland.ts`     | The rich island, put together from the six files below                        |
+| `map/estate.ts`         | Its shape: the roads, the plots, and where the guard posts stand              |
+| `map/mansions.ts`       | One plot: which house, the hedge, the gate, the drive and the trees           |
+| `map/mansiondesigns.ts` | The houses and the small buildings, in metres                                 |
+| `map/mansiongardens.ts` | The six gardens, and what a big plot has besides                              |
+| `map/golfplan.ts`       | Where the holes lie. `map/golf.ts`: what they look like                       |
+| `map/richplaces.ts`     | The club house, the park and the ferry quarter                                |
+| `map/tidy.ts`           | Takes a tree or a lamp away that ended up in a wall, in a pool or on a road   |
+| `draw/guardpost.ts`     | The bars that go up                                                           |
+| `map/quays.ts`          | `ferriesFor`: the lines, and that they do not cross or come too close to land |
+| `traffic/ferries.ts`    | `FerryLine`: one line. `Ferries`: all of them, with a number per ship         |
+| `play/ferrycars.ts`     | The cars of the game on every line with a road on both sides                  |

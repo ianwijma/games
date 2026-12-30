@@ -1,8 +1,9 @@
 /** A craps table of the site: wood, brass and felt, with rubber pyramids on the back wall, in the light of one lamp. */
 import type { Colour, Form, Material, Part, Point, Scenery, StageLook } from "@games/stage";
 import { type DiceLook, TABLE } from "@games/tumble";
-import { createShape, type Shot, type Skin } from "@games/wheels";
-import { BETS, CHIP, GONE } from "./cloth";
+import type { Mover } from "@games/tumble/table";
+import type { Shot } from "@games/wheels";
+import { BETS, GONE } from "./cloth";
 import { type Cloth, clothPaint } from "./print";
 
 export const CREAM = "#fffaf0";
@@ -112,8 +113,6 @@ function pyramids(): Form {
   return { points, triangles, material: { kind: "plain", colour: "#1c5a40" } };
 }
 
-/** What moves on the table: the marker with ON. */
-export type Mover = "puck";
 export function scenery(cloth: () => Cloth): Scenery<Mover> {
   const wide = 2.5;
   const rail = (from: Point, to: Point, along: "x" | "z"): Part<Mover> => ({
@@ -161,43 +160,4 @@ export function scenery(cloth: () => Cloth): Scenery<Mover> {
     show: WHOLE.show,
     reach: { from: [-W - 8, -3, -D - 9], to: [W + 8, 14, D + 12] },
   };
-}
-
-/** A flat chip in the colour of who it belongs to, with light blocks in its edge. */
-export function chipShape() {
-  const { radius, thick } = CHIP;
-  const [top, inner] = [thick, radius * 0.62];
-  const clay: Skin = { kind: "dyed", colour: "#ffffff" };
-  const light: Skin = { kind: "plain", colour: "#fff6e2" };
-  const shape = createShape()
-    .ring(
-      [
-        [0.001, top],
-        [inner, top],
-      ],
-      light,
-      { parts: 28 },
-    )
-    .ring(
-      [
-        [inner, top],
-        [inner + 0.09, top],
-      ],
-      { kind: "dyed", colour: "#8a8a8a" },
-      { parts: 28 },
-    );
-  const outside = [
-    [inner + 0.09, top],
-    [radius - 0.04, top],
-    [radius, top - 0.04],
-    [radius, 0],
-  ] as const;
-  for (let k = 0; k < 12; k++) {
-    const wide = k % 2 === 0 ? -0.06 : 0.06;
-    shape.ring(outside, k % 2 === 0 ? light : clay, {
-      parts: 4,
-      span: [(k / 12) * Math.PI * 2 - wide, ((k + 1) / 12) * Math.PI * 2 + wide],
-    });
-  }
-  return shape.done();
 }
