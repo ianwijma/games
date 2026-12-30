@@ -35,12 +35,13 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | You add                 | It starts in                                                                                |
 | ----------------------- | ------------------------------------------------------------------------------------------- |
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                    |
-| A vehicle               | `drive/vehicles.ts`, and its looks in `draw/vehicles.ts` under the same name                |
+| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`         |
 | A weapon                | `play/arms.ts`. Then search for `minigun`: those files name each weapon                     |
 | A kind of shop          | A list in `shops/` that `shops/kinds.ts` puts together. Its things: `draw/shopthings.ts`    |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`         |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`    |
-| Something a player does | `play/actions.ts` for the button. A `Report` in `room/wire.ts`, read by `hear` in `city.ts` |
+| Something a player does | `play/actions.ts` for the button, and a report                                              |
+| A report                | `Report` and its check in `SHAPES`, both in `room/wire.ts`. Then `hear` in `room/city.ts`   |
 | Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                           |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                         |
 | A sound                 | `sound/ears.ts` when it happens once, `sound/hums.ts` when it goes on                       |
@@ -59,7 +60,11 @@ A folder imports from the rows above it, never from a row below.
 | 6   | `designer`            |                                                                |
 | 7   | `room`                | On top. Its screens use those of `designer`                    |
 
-`tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
+- `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
+- **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
+  `designer`, though the rest of `room` may.
+- **Tests and test helpers are not in this table.** They build a whole town, so tests in low folders take `parkedIn` and
+  `Rides` from `draw`, as `play/testpolice.ts` and `play/testshops.ts` do. Code of the game never copies that.
 
 These imports go the wrong way today. Do not add to them, and do not copy them:
 
@@ -73,8 +78,9 @@ These imports go the wrong way today. Do not add to them, and do not copy them:
 | `casino/prizes.ts` takes the type `Find` from `play/supplies.ts`                  | Not in the plan by name |
 | `designer/worker.ts` takes `keepCity` from `room/levels.ts`                       | Not in the plan by name |
 
-Files that import each other in a circle: ten in `map`, three in `traffic`, two pairs in `shops`, and 31 in `play` round
-`town.ts`. Stage 2 is about those too. Add no new ones.
+There are circles too: files that take **values** from each other, inside one folder. Ten files in `map`, three in `traffic`,
+two pairs in `shops`, and 31 in `play` round `town.ts`. Circles of types only and tests are not counted. Stage 2 is about
+those. Add no new ones.
 
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.
@@ -96,13 +102,14 @@ A test stands beside its file. From `games/crime-or-die`, one file, with two wor
 npx vitest run src/play/races.test.ts --maxWorkers=2
 ```
 
-Never run the whole suite on your own machine: push, and CI does it. Read [testing.md](../../docs/testing.md) first when
-you write one: files share a process, and a city takes over a second to make.
+**During this refactor, work on Crime or Die runs only the test files of what it touched on your own machine, and the full
+suite on CI.** That goes before the line in the root file that says to run everything before you finish. Read
+[testing.md](../../docs/testing.md) before you write a test: files share a process, and a city takes over a second to make.
 
 | Helper               | Use it for                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------------------- |
 | `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
-| `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN` is a simple city              |
+| `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
@@ -130,7 +137,7 @@ you write one: files share a process, and a city takes over a second to make.
 | spot           | A place, `x` and `y`. In capitals, `SPOT`: a single thing on the map, such as a crane or a bench |
 | stands, nearby | All that stands in the city and what of it is gone, and what stands round one player             |
 | den, chop      | A safehouse. A chop shop, that buys stolen cars                                                  |
-| heat           | How much the police want somebody, from 1 to 6                                                   |
+| heat           | How much the police want somebody: 0 is not at all, 6 is the most                                |
 | dice           | A number from a seed, the same on every device. Not chance                                       |
 
 In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisions.md) or
@@ -141,6 +148,9 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 
 - **Lists that travel as numbers only grow at the end.** `ARMS`, `FINDS`, `ENDS`, `JOB_IDS`, `PRIZES`, `FLEET`, `CREW`,
   `DESIGNS`, `THEMES`, `SYSTEMS` and more. The number is on the network, in a save or in a city. Never sort one.
+- **`FLEET` is made of groups, and `VEHICLES` is the first.** One more in `VEHICLES` gives every group after it another
+  number. So a new vehicle goes behind the last group of `FLEET`. But the traffic picks only from `VEHICLES`: a new car
+  that must drive around by itself needs an answer to that first.
 - **The order of `SHOP_KINDS` and `SPOT` counts too.** Another order gives other shops, or another code for every city.
 - **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4. Chance comes from `hash`, `unit` and
   `Rng` in `map/num.ts`.
