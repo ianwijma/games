@@ -24,6 +24,8 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
    **The whole screen** is for a board with `fullScreen: true` on its module, as a table in 3D
    (`games/blackjack`). Then the shell shows no buttons of its own: the board has a menu with the
    sound, feedback and a way out (`leave`, ask first).
+   **A tutorial** points at things with `Pointer` from `@games/react`: an arrow, a bubble with words,
+   and the rest gets darker. `games/tin-crooks/src/Lesson.tsx` and `games/fast-poker` are examples.
 5. `src/index.ts` exports a `GameModule` (definition, title, description, Board, Settings). Keep the
    `exports["./game"]` entry in `package.json`: it lets logic be imported without React.
 6. Register it in the web app, in four places: `apps/web/src/catalog.ts` (slug, title,

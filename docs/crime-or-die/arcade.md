@@ -15,6 +15,9 @@ the ideas for their games come from [research 39](research/39-arcades-casinos-cl
 ## How it works
 
 - **Stand before a machine** and the action button says "Play", as in a [casino](casino.md#sitting-down). Walking away stops it.
+- **Every arcade has every game, always** (feedback 331, row 492): a claw machine, a coin pusher, a slot machine, Tin Crooks, No Brakes,
+  Bonk a Cop and Uncanny. At least one of each, also in the smallest room and in a mall, and up to four where there is room. The rest is
+  what that arcade is known for. Tin Crooks is a cabinet for two there, and in a few big arcades the long table for six.
 - **Nobody watches you there.** Only a casino throws you out.
 - **What falls out is yours at once.** Bullets, a vest, a pistol, grenades and bottles with a rag you keep, as if you had found them.
   A toy is no use to you, so somebody buys it. So is something you cannot carry any more of.
@@ -35,12 +38,12 @@ that is what you pay for.
 - **Keys:** the ones you walk with steer, and the space bar drops. With a controller: the left stick, and A.
 - **An old browser** says that it is out of order. On an iPhone it needs iOS 16.4.
 
-| Machine                | A play | What is in it                                   | You win   | All of it | Where                                 |
-| ---------------------- | ------ | ----------------------------------------------- | --------- | --------- | ------------------------------------- |
-| Bright, "All mine"     | $5     | 10 toys, and one time in twenty something shady | 55 in 100 | $58 up    | Malls, the suburbs, downtown, seaside |
-| Shady, "No refunds"    | $5     | 10 things. Four in ten are of use on the street | 37 in 100 | $229 up   | The four dark arcades                 |
-| Evidence locker        | $10    | 7 paper bags. Sometimes it is a sandwich        | 26 in 100 | $40 up    | In some dark arcades, in a corner     |
-| Giant claw, "Big hugs" | $20    | 3 bears as big as you, $90 each                 | 26 in 100 | $33 up    | One in a few big arcades              |
+| Machine                | A play | What is in it                                   | You win   | All of it | Where                             |
+| ---------------------- | ------ | ----------------------------------------------- | --------- | --------- | --------------------------------- |
+| Bright, "All mine"     | $5     | 10 toys, and one time in twenty something shady | 55 in 100 | $58 up    | Every arcade that is not dark     |
+| Shady, "No refunds"    | $5     | 10 things. Four in ten are of use on the street | 37 in 100 | $229 up   | The four dark arcades             |
+| Evidence locker        | $10    | 7 paper bags. Sometimes it is a sandwich        | 26 in 100 | $40 up    | In some dark arcades, in a corner |
+| Giant claw, "Big hugs" | $20    | 3 bears as big as you, $90 each                 | 26 in 100 | $33 up    | One in a few big arcades          |
 
 Measured with a computer that aims up to 2.5 cm beside a thing that lies free, 24 boxes of each. "All of it": what somebody has left who
 goes on until the box is empty, which takes ten to twenty-five plays. By thing, when you aim at it: a bear, a duck, a spider and the
@@ -139,4 +142,5 @@ A play is $2. Every machine has a record on it, set by somebody nobody believes.
   looks, `box.ts` the box and what it tells, `look.ts` the four machines, `play.ts` the loop. A new prize needs a thing in there.
 - **No Brakes** has its road, its traffic, its drawer, its sound and the loop that runs them from `@games/road`. In `designer/brakes/`:
   `look.ts` is which street and car a machine has, and `Brakes.tsx` the panel around it.
-- **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel.
+- **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel. For an
+  arcade also a line in `PLAYED` in `shops/games.ts`, with a machine of at most 2 by 1 metres first: then every arcade gets one.

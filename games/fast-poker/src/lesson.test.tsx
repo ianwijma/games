@@ -97,7 +97,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const words = () => host.querySelector(".fp-bubble [aria-live]")?.textContent ?? "";
+const words = () => host.querySelector(".point-bubble [aria-live]")?.textContent ?? "";
 const buttons = () => [...host.querySelectorAll<HTMLButtonElement>(".fp-bar .btn")];
 const button = (name: string) => buttons().find((b) => b.textContent?.startsWith(name));
 const lit = () => host.querySelector(".fp-lit")?.textContent ?? "";
@@ -116,7 +116,7 @@ test("from the first word to the last, also when you try everything that is wort
       expect(words()).toBe(step.says + step.why);
       if (step.goes === "next") {
         expect(buttons().every((b) => b.disabled)).toBe(true);
-        await press(host.querySelector(".fp-bubble .btn"));
+        await press(host.querySelector(".point-bubble .btn"));
         continue;
       }
       if (step.goes === "lift") {
@@ -154,7 +154,7 @@ test("no words and no buttons while something still moves", async () => {
 test("a tap anywhere goes on, but not at once: somebody may just be tapping", async () => {
   const now = vi.spyOn(performance, "now").mockReturnValue(performance.now());
   const first = words();
-  await press(host.querySelector(".fp-bubble .btn"));
+  await press(host.querySelector(".point-bubble .btn"));
   const second = words();
   expect(second).not.toBe(first);
   await press(host.querySelector(".fp-anywhere"));

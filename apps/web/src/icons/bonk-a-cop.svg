@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Bonk a Cop</title>
+  <rect width="100" height="100" fill="#1f6b4a"/>
+  <path d="M0 0h100v14H0z" fill="#5c391f"/>
+  <path d="M0 14h100v3H0z" fill="#e9b550"/>
+  <ellipse cx="46" cy="87" rx="35" ry="13" fill="#e9b550"/>
+  <ellipse cx="46" cy="87" rx="30" ry="10" fill="#0d0a08"/>
+  <path d="M20 88c0-20 8-28 26-28s26 8 26 28c-14 8-38 8-52 0z" fill="#33508c"/>
+  <path d="M11 87a35 13 0 0 0 70 0h-5a30 10 0 0 1-60 0z" fill="#e9b550"/>
+  <ellipse cx="17" cy="59" rx="5" ry="7.500" fill="#d9a07c"/>
+  <ellipse cx="75" cy="59" rx="5" ry="7.500" fill="#d9a07c"/>
+  <ellipse cx="46" cy="58" rx="27" ry="24" fill="#e8b48f"/>
+  <ellipse cx="36" cy="54" rx="9" ry="10.500" fill="#fffaf0"/>
+  <ellipse cx="56" cy="54" rx="9" ry="10.500" fill="#fffaf0"/>
+  <circle cx="38.500" cy="47.500" r="3" fill="#17130f"/>
+  <circle cx="58.500" cy="47.500" r="3" fill="#17130f"/>
+  <circle cx="46" cy="65" r="6.500" fill="#e07f6a"/>
+  <ellipse cx="46" cy="76" rx="5.500" ry="4.200" fill="#5d1f1d"/>
+  <path d="M20 39h52l6-14C64 14 28 14 14 25z" fill="#3b5ba0"/>
+  <path d="M20 39h52v5c-14 4-38 4-52 0z" fill="#17130f"/>
+  <circle cx="46" cy="32" r="4.500" fill="#ffc94d"/>
+  <g transform="translate(76 21) rotate(-26)">
+    <path d="M16-5h40V5H16z" fill="#e2c08a"/>
+    <rect x="-17" y="-20" width="35" height="40" rx="6" fill="#d8483a"/>
+    <path d="M-17-14h35v6h-35zM-17 8h35v6h-35z" fill="#f3ead8"/>
+  </g>
+</svg>

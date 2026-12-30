@@ -13,6 +13,8 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
   release or push a `v*` tag yourself.
 - `docs/feedback.md`: the feedback button, its server, and how to handle a
   report. Never copy anything of a player into this repository: it is public.
+- `docs/testing.md`: how the tests run on CI and how they stay under 10 minutes.
+  Read it before you add a machine there, or a test to Crime or Die.
 - `docs/limitations.md`: asset budget, known limits, what is not built yet.
 - `docs/game-catalog.md`: the games the core is designed for. Add a row there
   before adding a core feature.
@@ -34,6 +36,8 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
 | `packages/wheels`      | Things that turn: ball, drums, drawing, sound  | stage                |
 | `packages/road`        | A road with traffic: rules, drawing, sound     | stage                |
+| `packages/bonk`        | A hammer game: rules, movement, drawing, sound | stage                |
+| `packages/race`        | A race of tin toys: chances, drawing, sound    | stage                |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |
@@ -44,7 +48,8 @@ Imports go down this table only. A game imports `@games/game` and
 real-time game may also import `@games/realtime`, a game that draws a machine or a table
 in 3D `@games/stage`, a game with a coin pusher in it `@games/chip-pusher`, one with a
 claw machine `@games/claw`, one with playing cards `@games/cards`, one with a wheel or
-drums `@games/wheels`, and one with a road full of traffic `@games/road`.
+drums `@games/wheels`, one with a road full of traffic `@games/road`, one with heads
+under a hammer `@games/bonk`, and one with a race of tin toys `@games/race`.
 
 ## Commands
 

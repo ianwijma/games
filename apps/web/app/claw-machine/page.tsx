@@ -4,11 +4,11 @@ import { feedbackUrl } from "../../src/feedback";
 import { homeScreen } from "../../src/home-screen";
 import { NoZoom } from "../../src/NoZoom";
 import { StayAwake } from "../../src/StayAwake";
-import { solo } from "../../src/solo";
+import { soloOf } from "../../src/solo";
 import { siteVersion } from "../../src/version";
 import { gameViewport } from "../../src/viewport";
 
-const [, { slug, title, description }] = solo;
+const { slug, title, description } = soloOf("claw-machine");
 export const metadata = { title, description, ...homeScreen(slug) };
 export const viewport = gameViewport;
 
