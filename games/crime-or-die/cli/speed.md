@@ -19,11 +19,11 @@ node cli/speed.mjs --against cli/speed.json
 
 ## What is measured
 
-| Number                   | What                                                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| One step of the host     | Every `game.tick` of the long evening ([long.md](../src/scenes/long.md)): 5 minutes, 30 a second. No drawing, no fingerprints         |
-| One frame, its script    | The page of the map maker while somebody plays, with its HUD: the frame, its timers and React. Ten seconds of 60 frames each          |
-| One frame, until the next | The same frame as the browser sees it: with layout and painting, on the real graphics card, and without waiting for the screen      |
+| Number                    | What                                                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| One step of the host      | Every `game.tick` of the long evening ([long.md](../src/scenes/long.md)): 5 minutes, 30 a second. No drawing, no fingerprints  |
+| One frame, its script     | The page of the map maker while somebody plays, with its HUD: the frame, its timers and React. Ten seconds of 60 frames each   |
+| One frame, until the next | The same frame as the browser sees it: with layout and painting, on the real graphics card, and without waiting for the screen |
 
 The page always shows the same: the default city, on a rainy evening, 1280x800, somebody who stands beside the road at the centre.
 
