@@ -1,8 +1,8 @@
 /**
- * Another machine, to show that a machine can be anything: things of Crime or Die on bigger drums. Only a preview of a
+ * Things of Crime or Die on bigger drums: the machine of a slot hall there. Of the game on the site only a preview of a
  * pull request has a page for it (`apps/web/app/slot-machine/street`), never a release.
  */
-import type { Machine } from "@games/wheels/slots";
+import type { Machine } from "../card/machine";
 
 export const [DONUT, CUFFS, SIREN, CROWBAR, CAR, SAFE, MASK] = [0, 1, 2, 3, 4, 5, 6] as const;
 const [D, H, S, B, C, V, M] = [DONUT, CUFFS, SIREN, CROWBAR, CAR, SAFE, MASK];

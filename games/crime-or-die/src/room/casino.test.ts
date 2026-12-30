@@ -1,12 +1,22 @@
 /** Two friends in a casino: who sits where, whose money it is, and what is left after a reload (feedback 215). */
 import { HIDDEN, priceOf } from "@games/cards/poker";
+import { isOver, ready } from "@games/wheels/slots";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type BoardView, FIELD, GO } from "../casino/board";
 import { BOARDS, NUMBERS } from "../casino/boards";
 import { levelOf } from "../casino/house";
 import { entryOf, IN, type PokerView, SEEN, STAY } from "../casino/poker";
 import { type Place, placesOf } from "../casino/seats";
-import { PULL, type SlotsView, TURNS } from "../casino/slots";
+import {
+  type Bought,
+  BUY,
+  MACHINES,
+  PULL,
+  SKIP,
+  type SlotsView,
+  SPINS,
+  TICK,
+} from "../casino/slots";
 import { type City, defaults, Finder, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { roomOf } from "../shops/floors";
@@ -74,7 +84,7 @@ describe("sitting down", () => {
     expect(wanted(actionsOf(a.me))?.label).toBe("Play: slot machine");
     wanted(actionsOf(a.me))?.act();
     room.run(0.5);
-    expect(slots(a)).toMatchObject({ game: "slots", round: 0, sum: 0, safe: 1000 });
+    expect(slots(a)).toMatchObject({ game: "slots", level: 1, round: 0, sum: 0, bought: null });
     expect(b.others[0]?.state).toBe("plays");
     // The friend comes to the same machine.
     stands(b, FIRST);
@@ -111,20 +121,31 @@ describe("playing", () => {
     a.me.play();
     room.run(0.6);
     const all = visitor(a).money + house().won;
+    const before = a.me.score;
+    expect(a.me.bet(BUY, 50)).toBe(true);
+    // At once on their own page.
+    expect(a.me.score).toBe(before - 50);
+    room.run(0.4);
+    let paid = 0;
     for (let k = 1; k <= 12; k++) {
-      const before = a.me.score;
-      expect(a.me.bet(PULL, 5)).toBe(true);
-      // At once on their own page.
-      expect(a.me.score).toBe(before - 5);
+      const { bought } = slots(a);
+      if (!bought || isOver(bought.card)) break;
+      a.me.bet(PULL, 0);
       room.run(0.4);
-      const { round, won } = slots(a);
-      expect(round).toBe(k);
-      expect(a.me.score).toBe(before - 5);
-      room.run(TURNS + 0.4);
-      expect(a.me.score).toBe(before - 5 + won);
+      expect(slots(a).round).toBe(k);
+      // The page hears where the drums stop, and the money waits for a task.
+      expect(a.me.score).toBe(before - 50 + paid);
+      room.run(SPINS + 0.2);
+      const card = (slots(a).bought as Bought).card;
+      const [square] = ready(MACHINES[1], card);
+      a.me.bet(square === undefined ? SKIP : TICK + square, 0);
+      room.run(1.2);
+      paid = (slots(a).bought as Bought).won;
+      expect(a.me.score).toBe(before - 50 + paid);
       expect(visitor(a).money).toBe(a.me.score);
       expect(visitor(a).money + house().won).toBe(all);
     }
+    expect(paid).toBeGreaterThan(0);
     expect(slots(a).sum).toBe(a.me.score - 250);
   });
 
@@ -132,33 +153,32 @@ describe("playing", () => {
     a.me.play();
     room.run(0.6);
     visitor(a).money = 3;
-    a.me.town.bets(a.me, PULL, 20);
+    a.me.town.bets(a.me, BUY, 50);
     room.run(0.5);
-    expect(slots(a).round).toBe(0);
+    expect(slots(a).bought).toBeNull();
     // And hears what they really have.
     expect(a.me.score).toBe(3);
   });
 
-  test("whoever gets up or leaves in the middle of a pull keeps what they won", () => {
+  test("whoever gets up in the middle of a card finds it again, and a save gives it back", () => {
     a.me.play();
     room.run(0.6);
     const own = visitor(a);
-    // Until a pull that wins something.
-    for (let k = 0; k < 60; k++) {
-      a.me.bet(PULL, 1);
-      room.run(0.4);
-      if (slots(a).won > 0) break;
-      room.run(TURNS);
-    }
-    const { won } = slots(a);
-    expect(won).toBeGreaterThan(0);
+    a.me.bet(BUY, 50);
+    room.run(0.4);
+    a.me.bet(PULL, 0);
+    room.run(SPINS + 0.6);
+    const { bought } = slots(a);
+    expect(bought?.card).toMatchObject({ turn: 1, pulls: 2 });
     const before = own.money;
-    // A save counts it already.
-    expect(room.live.save().kept[a.id]?.money).toBe(before + won);
+    // Nine turns are left. After a reload the machines are new, so the money comes back.
+    expect(room.live.save().kept[a.id]?.money).toBe(before + 50);
     a.me.getUpFromTable();
     room.run(0.4);
-    expect(own.money).toBe(before + won);
-    expect(a.me.score).toBe(before + won);
+    expect(own.money).toBe(before);
+    a.me.play();
+    room.run(0.6);
+    expect(slots(a).bought).toEqual(bought);
   });
 
   test("after a reload of the owner nobody sits there any more", () => {

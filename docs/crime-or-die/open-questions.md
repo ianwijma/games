@@ -366,6 +366,10 @@ About [the army](army.md). Built like this so that it can be played.
 - 282 GAME: How high is the record of a machine with [No Brakes](arcade.md#no-brakes) (row 511)? **Proposed:** 3,000 to 6,000 points. It
   still pays $75 once a morning, and a play is still $2. Why: measured with a clumsy computer, a beginner has about 1,200 points and a
   good player 5,000. So it takes a good player a few plays, and a beginner has something to come back for.
+- 283 GAME: What does a card for a [slot machine](casino.md#the-slot-machine) cost, and is it fair enough for who plays without a plan (row
+  513)? **Proposed:** $50 to $200 in a back room, up to $1,000 in a grand casino. Who plays well gets all of it back, and who only holds
+  what is alike 55% to 60%. Anybody can turn on what a good player would do. Why: it is a game where you decide something, so it matters
+  how you play. A machine that gives a bad player everything would be a gold mine for a good one.
 - 305 GAME: What is different at [Bonk a Cop](arcade.md#bonk-a-cop) from the game on the site (row 525)? **Proposed:** no goals, no shelf
   and no round of today. Every machine has paint, a hammer and hats of its own. The first time on a phone one policeman waits for you.
   Why: here you walk from machine to machine, and each of them is something new. The owner played it like this, and it is great.
