@@ -286,6 +286,14 @@ export class Squares {
       c.stroke();
       c.setLineDash([]);
     }
+    // On an island without streets the paths are what you find your way by.
+    for (const walk of sharp < 0.03 ? [] : (island.walks ?? [])) {
+      follow(c, walk, 2);
+      [c.strokeStyle, c.lineWidth] = [INK.trail, Math.max(2.6, 1.3 / sharp)];
+      c.setLineDash([Math.max(12, 4 / sharp), Math.max(9, 3 / sharp)]);
+      c.stroke();
+      c.setLineDash([]);
+    }
     c.lineCap = "round";
     c.strokeStyle = INK.deck;
     for (const { line: deck, half } of island.viaducts) {

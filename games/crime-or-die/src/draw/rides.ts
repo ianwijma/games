@@ -183,8 +183,8 @@ export class Rides implements Timetable, Vehicles {
     rides.sails = new Ferries(city).sails;
     return rides;
   }
-  /** The ferry is no line of an island. Whoever adds those one by one says here when it sails. */
-  sails: Sails | null = null;
+  /** The ferries are no lines of an island. Whoever adds those one by one says here when they sail. */
+  sails: readonly Sails[] = [];
 
   /** Adds the lines of the next island. Without the bridges no bus goes over them. */
   add(t: Transit, terrain: Terrain, bridges: readonly Bridge[] = []) {
@@ -264,7 +264,7 @@ export class Rides implements Timetable, Vehicles {
   clear() {
     this.services.length = 0;
     this.waits.length = 0;
-    this.sails = null;
+    this.sails = [];
     this.names = [];
     this.islands = 0;
   }

@@ -21,7 +21,7 @@ function begin(after: number, cars = 0) {
   const flow = new Flow(city, rides.street());
   Object.assign(flow, { cars, walkers: cars > 0 ? 40 : 0, hour: 14 });
   const { ferries } = flow;
-  let now = ferries.cycle * 4 + after;
+  let now = (ferries.lines[0]?.cycle ?? 0) * 4 + after;
   const area = (x: number, y: number) => ({ x0: x - 60, y0: y - 40, x1: x + 60, y1: y + 40 });
   const [x, y] = onMapFrom(ferries.at(0, now), 0, 3.3);
   flow.advance(now, area(x, y));
@@ -80,7 +80,7 @@ describe("the wheel of a ferry", () => {
     expect(ferry.vehicle.name).toBe(CRAFT.name);
     // As fast as it was, and it is not in the timetable any more.
     expect(speed(ferry)).toBeGreaterThan(15);
-    expect(ferries.all(now()).map((s) => s.n)).toEqual([1]);
+    expect(ferries.lines[0]?.all(now()).map((s) => s.n)).toEqual([1]);
     const dir = ferry.dir;
     run(12, { gas: 1, turn: 0.6 });
     expect(Math.abs(ferry.dir - dir)).toBeGreaterThan(0.2);
@@ -151,7 +151,7 @@ describe("the wheel of a ferry", () => {
     run(3);
     expect(town.loose.includes(ferry)).toBe(false);
     expect(ferries.taken.size).toBe(0);
-    expect(ferries.all(now())).toHaveLength(2);
+    expect(ferries.lines[0]?.all(now())).toHaveLength(2);
   });
 
   test("the drivers on it stay in their cars, and jump when it goes down", () => {

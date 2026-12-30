@@ -29,6 +29,7 @@ import {
 } from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
+import { coastRoadAt } from "../map/reserve";
 import { standsAlong } from "../traffic/fences";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { boundsIn, Packer, type Tile, tilesOf } from "./gl";
@@ -378,7 +379,8 @@ export function coastMesh(coast: Coast): Uint8Array<ArrayBuffer> {
     const d = Math.hypot(at(shore, i * 2) - x, at(shore, i * 2 + 1) - y);
     return spot(i, Math.max(wallTop(i), d - PROMENADE));
   };
-  strip(wide, road, () => SURFACE.pavement);
+  const hasRoad = coastRoadAt(coast);
+  strip(wide, road, (i) => (hasRoad(i) && hasRoad((i + 1) % n) ? SURFACE.pavement : -1));
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     triangle(
@@ -799,11 +801,14 @@ export function coastRoadMesh(coasts: Coast[], widths: Widths): Uint8Array<Array
   const out = new Packer();
   const road = ROAD.avenue;
   const half = (widths[road] as number) / 2;
-  for (const { city } of coasts) {
+  for (const coast of coasts) {
+    const { city } = coast;
     const n = city.length / 2;
+    const hasRoad = coastRoadAt(coast);
     let along = 0;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
+      if (!hasRoad(i) || !hasRoad(j)) continue;
       const [ax, ay] = [city[i * 2] as number, city[i * 2 + 1] as number];
       const dx = (city[j * 2] as number) - ax;
       const dy = (city[j * 2 + 1] as number) - ay;
