@@ -1,10 +1,10 @@
 /** The jobs "Reality Check" and "Compact Cars" on the town alone, and which cards are on the phone every day. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { cardsOf, goalOf, JOB_IDS, JOBS, type JobId, type JobSight, listOf } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";

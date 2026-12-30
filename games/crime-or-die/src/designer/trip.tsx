@@ -3,9 +3,9 @@
  * change and get off. A first version of the transit app on the phone in the game.
  */
 import type { CSSProperties } from "react";
-import { lineColour } from "../draw/transit";
 import type { Island, Journey, Leg, Ride, Walk } from "../map/index";
 import { LIVERY } from "../traffic/ferries";
+import { lineColour } from "../traffic/linecolours";
 
 export interface Spot {
   x: number;

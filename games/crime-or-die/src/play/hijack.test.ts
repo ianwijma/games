@@ -1,10 +1,10 @@
 /** The job "Ship Happens" on the town alone: the guards on deck, the door, the wheel, rivals, bumps and the quay. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, type Steering, speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import type { JobSight } from "./jobs";
 import { JUMPS } from "./shipwreck";
 import { testSpot } from "./testspot";

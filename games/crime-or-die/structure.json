@@ -54,7 +54,6 @@
   "allowed": {
     "wrongWay": {
       "designer/worker.ts": { "room/levels.ts": ["keepCity"] },
-      "room/city.ts": { "draw/rides.ts": ["Rides"] },
       "shops/inside.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] },
       "shops/jobs.ts": { "traffic/folk.ts": ["CREW", "FOLK", "lookOf"] },
       "shops/nerves.ts": {

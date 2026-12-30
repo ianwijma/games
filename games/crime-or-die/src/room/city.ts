@@ -7,7 +7,6 @@
  * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
  * place (see `Stands.gone`).
  */
-import { Rides } from "../draw/rides";
 import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { type Moor, ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
@@ -82,6 +81,7 @@ import { withWind } from "../sky/wind";
 import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { noTally, type Tally } from "./run";
