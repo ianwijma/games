@@ -194,12 +194,14 @@ describe("a car against the front of a shop", () => {
     expect(p.hurt).toBe(true);
   });
 
-  test("everybody else runs", () => {
+  test("nobody else goes on as if nothing happened (decision 560)", () => {
     drives(17);
     all.run(1);
     const up = shopOf().people.filter((p) => p.down <= 0 && !p.gone);
     expect(up.length).toBeGreaterThan(0);
-    expect(up.every((p) => p.rush > 0)).toBe(true);
+    // Some run, some do not dare to move, and some look.
+    const minds = (p: (typeof up)[number]) => p.rush > 0 || p.nerve || p.hides !== undefined;
+    expect(up.filter((p) => !minds(p)).map(({ a, b }) => ({ a, b }))).toEqual([]);
   });
 
   test("the police hear of it", () => {

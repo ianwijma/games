@@ -327,9 +327,6 @@ About [the army](army.md). Built like this so that it can be played.
 - 269 GAME: How much do [lamps that are off](police.md#losing-them) help (feedback 311)? **Proposed:** in the middle of the night the police
   see you from less than half as far, by day it does nothing, and the helicopter and whoever knows you from close by see you as before.
   You see less of the road yourself, and that is the price. Why: it should be a choice, and not something that you always do.
-- 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
-  at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
-  asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.
 - 247 GAME: Is one bullet of any gun enough for [who sits in a car](weapons.md#drivers-as-built) (feedback 283), and does it work on
   everybody? **Proposed:** yes, one bullet, through the door as well as the window, and also officers in their car. Not in a tank, a tram
   or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.
@@ -400,11 +397,28 @@ About [the army](army.md). Built like this so that it can be played.
 - 322 GAME: How much can [two dice](casino.md#two-dice) bring, and what is yours when you walk away in the middle (row 540)? **Proposed:**
   at jump off it ends at ten times the biggest bet, and you get that. Whoever walks away takes exactly what lies there. Why: every bet
   there is fair at every moment, so nobody gains by leaving. It was half, when the bets were not fair.
+- 325 GAME: What is different at [three dice](casino.md#three-dice) from the game on the site (row 545)? **Proposed:** the dome of a back
+  room is a closed lid, and the others are glass. At Open up you can also add money after a die, or take it. No points, no shouts, and
+  nobody guesses along at Liar. Why: here it is about your money, and the rest belongs to an evening with friends.
+- 326 GAME: With how many is [Liar](casino.md#three-dice) (row 545)? **Proposed:** with three, and two hearts each. Crooks fill it up. Why:
+  with four you wait longer than you play. Now a game takes about a minute and a half, half of it with your thumb on the dome.
+- 327 GAME: How much can [three dice](casino.md#three-dice) bring (row 545)? **Proposed:** at most ten times the biggest bet, or 216 times
+  the smallest chip. Why: more is not in the safe, and the smallest chip has to fit on every field.
+- 328 GAME: What do you put in at [Liar](casino.md#three-dice) (row 545)? **Proposed:** one chip, and whoever is first says which one.
+  Whoever gets up in the middle leaves it there. Why: as at fast poker, or you would leave as soon as it goes wrong.
 - 370 GAME: How do the 15 seconds in [a car in the water](cars-in-water.md) go (rows 566 and 580)? **Proposed:** 7 until it is under, and
   then 8 from full health to none. A vest does not help. Why: first you see what happens, and then you feel it.
 - 371 GAME: What happens to everybody else in [a car in the water](cars-in-water.md) (row 580)? **Proposed:** people of the game climb out
   and none of them drowns, the police lose their car, and whoever they caught is free. On a bike you swim at once. Why: it is about your
   own car, and a chase at the water stays fun.
+- 380 GAME: Which way to play [baccarat](casino.md#baccarat) is in which house (row 590)? **Proposed:** hold the bank in a back room and a
+  slot hall, and the squeeze in a casino and a grand casino. Why: double or nothing against somebody of the house fits where nobody asks,
+  and bending a card slowly for a price is what people do in a chic casino.
+- 381 GAME: May holding the bank at [baccarat](casino.md#baccarat) be a bit good for you (row 590)? **Proposed:** yes. A good player gets
+  back 101.4 of every 100 dollars, because the bank sees the third card of the other side before it chooses. Why: that is the only choice
+  in it, the best slot machine gives as much, and bets there are small. Without that choice it is exactly 100.
+- 382 GAME: What of [baccarat](casino.md#baccarat) on the site is not in the casinos (row 590)? **Proposed:** nine cards. Why: a square of
+  nine cards and the big card do not fit in a panel that is wider than it is high, and it takes a minute before anybody wins something.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

@@ -62,6 +62,7 @@ import type { Caller, Leaver } from "../shops/comings";
 import { denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
+import type { Foe } from "../shops/nerves";
 import {
   type Breaks,
   frontKey,
@@ -260,12 +261,16 @@ export interface Guest {
   readonly near: Nearby;
   /** In a shop or on a train: nothing on the street touches them. */
   readonly away: boolean;
+  /** They hide in a big bin: see `bins.ts`. */
+  readonly binned?: boolean;
   /** The other players they see on this page. */
   readonly friends?: readonly Friend[];
   /** The shop, the floor or the station they are in, as a number (`Company.id`), or 0 for the street. */
   readonly shop: number;
   /** Who is around them there. Only the page of who plays there knows that. */
   readonly company?: Company | null;
+  /** Who they are for the people of a shop, so those can hit back. */
+  foeIn?(place: Company): Foe;
   /** The shop they are in, when this one came in there from the street. Also only on their page. */
   shares?(w: Walker): Company | null;
   /** Everybody in the shop with this number, when it is ready on their page. */
@@ -449,6 +454,8 @@ export interface Shove {
 export interface Shot {
   own?: Loose | null;
   floor?: Floor | null;
+  /** The shop that whom they shoot at is in, while they are on the street themselves. */
+  into?: Floor | null;
   gun?: Shooter;
 }
 export const BODY = 0.35;
@@ -1454,8 +1461,8 @@ export class Town {
     this.allJump(car);
     this.ships.letGo(car);
     [car.idle, car.wild, car.by] = [0, false, who];
-    // Who sees that runs off.
-    this.flow.people.alarm(car.x, car.y, 7);
+    // Who sees that runs off, or stands and looks.
+    this.flow.people.alarm(car.x, car.y, 7, 0, "blow");
   }
   /** A garage makes it as good as new, unless it is a wreck. */
   mend(car: Loose) {
@@ -1619,7 +1626,7 @@ export class Town {
       g.shake = Math.max(g.shake, Math.min(0.6, (hard * car.mass * close) / 90000));
     }
     this.flash("glass", car.x, car.y);
-    this.flow.people.alarm(car.x, car.y, 14);
+    this.flow.people.alarm(car.x, car.y, 14, 0, "blow");
   }
 
   // --- Trailers ---
@@ -2127,7 +2134,7 @@ export class Town {
     at: Guest,
     aims: number,
     how: End,
-    { own = null, floor = null, gun = OFFICER }: Shot = {},
+    { own = null, floor = null, into = null, gun = OFFICER }: Shot = {},
   ) {
     const { x, y, h } = from;
     const { hero, near } = at;
@@ -2146,8 +2153,9 @@ export class Town {
     this.crack({ x, y, h, dir }, numberOfArm(gun.arm), floor?.id);
     if (!floor) this.bang(x, y);
     if (off !== 0) return;
-    if (floor) {
-      if (floor.clear(from, hero)) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
+    const room = floor ?? into;
+    if (room) {
+      if (room.clear(from, hero)) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
       return;
     }
     const around = { near, flow: this.flow, loose: this.loose, town: this };
@@ -2230,19 +2238,20 @@ export class Town {
   private banged = Number.NEGATIVE_INFINITY;
   /** Where the last shot was, and when. */
   lastBang: { x: number; y: number; at: number } | null = null;
-  /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that. */
+  /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that, also out of the window of a shop. */
   bang(x: number, y: number, by: Guest | null = null) {
+    if (by && by.shop !== 0) this.police.bares(by);
     this.police.crime(by, "shots", x, y);
     if (by) this.callers.loud(by, 0, x, y);
     this.lastBang = { x, y, at: this.now };
     // A whole burst is one fright.
     if (this.now - this.banged < 0.25) return;
     this.banged = this.now;
-    this.flow.people.alarm(x, y, LOUD, PANIC);
+    this.flow.people.alarm(x, y, LOUD, PANIC, "shot", by);
   }
-  /** Sends off a rocket or a burning bottle, `far` metres. */
-  launch(by: Guest, arm: number, from: Muzzle, far: number) {
-    this.shells.launch(by, arm, from, far, by.near, by.shop, carOf(by.hero));
+  /** Sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
+  launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
+    this.shells.launch(by, arm, from, far, by.near, out ? 0 : by.shop, carOf(by.hero));
   }
   /** The army does that, at somebody who plays. `own`: the tank it comes out of. Every page has to see it. */
   bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
@@ -2343,17 +2352,23 @@ export class Town {
     by.offends?.(place, n);
     const who = place.people[n]?.look.kind.name ?? "";
     const { down, again } = this.tally(place.id, n, much, by, { who, hurts: blow.hurts });
-    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again });
+    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again }, by.foeIn?.(place));
   }
-  /** Shows what it did to them. */
-  brawled(place: Company, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
+  /** Shows what it did to them. `foe`: who did it, for who hits back. */
+  brawled(
+    place: Company,
+    n: number,
+    down: boolean,
+    { vx, vy, hurts, burns }: Shove,
+    foe: Foe | null = null,
+  ) {
     const p = place.people[n];
     if (!p || p.down > 0) return;
     const { mess } = this;
     const [x, y] = place.toMap(p.a, p.b);
     const h = place.heightOf(p);
     if (down) {
-      place.floor(n, vx, vy, hurts, burns);
+      place.floor(n, vx, vy, hurts, burns, foe);
       this.splash(x, y, vx, vy, h);
       // A pool under them, also when it is not the first time.
       mess.gotUp(p);
@@ -2364,7 +2379,7 @@ export class Town {
       mess.floor = before;
       return;
     }
-    place.stagger(n, vx, vy);
+    place.stagger(n, vx, vy, foe);
     this.nick(x, y, vx, vy, h);
     mess.flinch(p);
     const [dx, dy] = place.wayOnMap(p.da, p.db);

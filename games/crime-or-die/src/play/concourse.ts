@@ -16,6 +16,7 @@ import type { Pose } from "../shops/duty";
 import type { Person } from "../shops/inside";
 import type { Point } from "../shops/layout";
 import { FOLK, type Item, lookOf } from "../traffic/folk";
+import { reactionTo, type Trouble } from "../traffic/temper";
 import type { Company } from "./company";
 import { APART } from "./height";
 import { THING } from "./ragdoll";
@@ -118,7 +119,17 @@ export interface Commuter extends Person {
   rides: boolean;
   /** The one of the spots they went by last. */
   last: number;
+  /** Something bad happened and they do not run: seconds they still look at it, or do not dare to move. */
+  still?: { left: number; at: Point; pose: Person["pose"] } | undefined;
 }
+/** Metres from which somebody in a station notices something, and in which it is right beside them. */
+const NOTICES = {
+  blow: [7, 5],
+  gun: [11, 6],
+  kill: [12, 8],
+  shot: [34, 10],
+  blast: [60, 45],
+} as const;
 
 /** How busy it is, from 0 to 1. */
 export function busyAt(hour: number): number {
@@ -473,6 +484,15 @@ export class Concourse implements Company {
   private moves(p: Commuter, dt: number, hero: Point | null) {
     const { rng } = this;
     p.rush = Math.max(0, p.rush - dt);
+    if (p.still) {
+      const { at, left, pose } = p.still;
+      p.v = 0;
+      p.still.left = left - dt;
+      const off = Math.hypot(at.a - p.a, at.b - p.b);
+      if (off > 0.1) turn(p, (at.a - p.a) / off, (at.b - p.b) / off, dt);
+      if (left > dt) return;
+      [p.still, p.pose] = [undefined, pose];
+    }
     const next = p.path[0];
     if (!next) {
       p.v = 0;
@@ -569,8 +589,9 @@ export class Concourse implements Company {
     if (!p || p.down > 0 || p.job === "gone") return;
     const down = hurts ? HURT : DAZED;
     const thrown = { va: vx * 0.8, vb: vy * 0.8, v: 0, path: [], rush: 0, pose: "stand" };
-    Object.assign(p, { down, hurt: hurts, ...thrown });
+    Object.assign(p, { down, hurt: hurts, still: undefined, ...thrown });
     if (burns) p.burns = 5;
+    this.panic(p, hurts ? "kill" : "blow");
   }
   stagger(n: number, vx: number, vy: number) {
     const p = this.people[n];
@@ -580,13 +601,30 @@ export class Concourse implements Company {
     this.flees(p, { a: p.a - vx, b: p.b - vy });
     // First they look at who did it.
     [p.v, p.wait] = [0, 0.5];
+    this.panic(p, "blow");
   }
-  panic(at: Point) {
-    this.quiet = QUIET;
+  /** From a fire everybody runs. Of anything else only who is close enough notices it, and not all of them run (decision 560). */
+  panic(at: Point, what: Trouble | "fire" = "shot") {
+    if (what !== "blow" && what !== "kill") this.quiet = QUIET;
     for (const p of this.people) {
-      if (p.down > 0 || p.job === "gone" || p.rush > RUSH - 1.5) continue;
+      if (p === at || p.down > 0 || p.job === "gone" || p.rush > RUSH - 1.5) continue;
+      if (what !== "fire") {
+        const off = Math.hypot(p.a - at.a, p.b - at.b);
+        const [far, near] = NOTICES[what];
+        if (off > far) continue;
+        const does = reactionTo(p.look, what, off < near, null);
+        if (does !== "runs" && p.rush === 0) {
+          this.stills(p, at, does === "freezes");
+          continue;
+        }
+      }
       this.flees(p, at);
     }
+  }
+  private stills(p: Commuter, at: Point, scared: boolean) {
+    const pose = p.still ? p.still.pose : p.pose;
+    p.still = { left: (scared ? 4 : 2) + p.look.dice * 3, at: { a: at.a, b: at.b }, pose };
+    p.pose = scared ? "cower" : "stand";
   }
   /** To the closest exit, but rather one that is not where it happens. */
   private flees(p: Commuter, at: Point) {
@@ -601,8 +639,7 @@ export class Concourse implements Company {
       const own = cost(e);
       if (own < least) [best, least] = [k, own];
     });
-    p.pose = "stand";
-    p.rush = RUSH;
+    [p.still, p.pose, p.rush] = [undefined, "stand", RUSH];
     this.heads(p, best);
   }
   private lies(p: Commuter, dt: number) {

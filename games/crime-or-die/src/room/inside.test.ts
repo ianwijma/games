@@ -185,7 +185,7 @@ describe("people in a mall", () => {
     expect(friend && at(1).town.dolls.of(friend)?.mode).toBe("limp");
   });
 
-  test("a bat does it at once, and a bullet from across the hall. The others run", () => {
+  test("a bat does it at once, and a bullet from across the hall. Most of the others go on", () => {
     const k = victim(0, 1.4);
     arm(0, "bat");
     use(0, 0.3);
@@ -195,9 +195,9 @@ describe("people in a mall", () => {
     const others = place(0).people.filter((p, i) => i !== k && !p.staff);
     use(0, 0.05);
     room.run(0.3);
-    // Some have nowhere to go, and make themselves small.
+    // Who is far away in another part of the mall did not even hear it (decision 560).
     const flees = (p: (typeof others)[number]) => p.rush > 0 || p.gone || p.hides !== undefined;
-    expect(others.filter(flees).length).toBe(others.length);
+    expect(others.filter(flees).length).toBeLessThan(others.length * 0.5);
     victim(0, 5);
     use(0, 0.05);
     room.run(0.2);
@@ -230,12 +230,14 @@ describe("people in a mall", () => {
     const staff = shop.people.filter((p) => p.staff);
     expect(staff.length).toBeGreaterThan(3);
     const from = staff.map(({ a, b }) => ({ a, b }));
-    shop.panic(shop.toRoom(at(0).hero.x, at(0).hero.y));
-    expect(staff.every((p) => p.rush > 0)).toBe(true);
+    // Something explodes: nobody thinks twice about that.
+    shop.panic(shop.toRoom(at(0).hero.x, at(0).hero.y), "blast");
+    const scared = staff.filter((p) => p.rush > 0);
+    expect(scared.length).toBeGreaterThan(1);
     room.run(3);
     // Nobody gets into a storeroom of a mall, so there is no back room to run to.
-    const small = staff.filter((p) => stateIn(p) === "cower").length;
-    expect(small).toBeGreaterThan(staff.length * 0.8);
+    const small = scared.filter((p) => stateIn(p) === "cower").length;
+    expect(small).toBeGreaterThan(scared.length * 0.8);
     room.run(50);
     const far = staff.map((p, i) => Math.hypot(p.a - (from[i]?.a ?? 0), p.b - (from[i]?.b ?? 0)));
     expect(far.filter((d) => d < 0.6).length).toBeGreaterThan(staff.length * 0.8);

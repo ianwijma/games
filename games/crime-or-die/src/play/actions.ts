@@ -53,6 +53,11 @@ export function actionsOf(world: World): Action[] {
   const all: Action[] = [];
   // While they play the whole screen is about that: see `designer/casino.tsx`.
   if (world.helpless || world.held || world.seat) return all;
+  // From in there they can do nothing else.
+  if (world.binned) {
+    const says = { label: "Climb out of the bin", short: "Climb out", key: "use" } as const;
+    return [{ place: "machine", sign: "out", ...says, act: () => void world.hideout.climbsOut() }];
+  }
 
   if (world.bagHere()) {
     const says = { label: "Pick up the bag", short: "Pick up" };
@@ -218,6 +223,11 @@ export function actionsOf(world: World): Action[] {
     const { label } = game.place;
     const says = { label: `Play: ${label.toLowerCase()}`, short: "Play" };
     all.push({ place: "machine", sign: "play", ...says, key: "use", act: () => world.play() });
+  }
+  if (world.hideout.here()) {
+    const says = { label: "Hide in the bin", short: "Hide", key: "use" } as const;
+    const act = () => void world.hideout.climbsIn();
+    all.push({ place: "machine", sign: "hatch", ...says, act });
   }
   if (machines.run) {
     const says = { label: "Climb down", short: "Climb down" };

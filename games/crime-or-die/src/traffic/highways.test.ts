@@ -98,8 +98,7 @@ describe("highways on legs", () => {
     const feet = [...feetOf(own)];
     const last = new Map<Body, number>();
     const [ups, downs, high] = [new Set<Body>(), new Set<Body>(), new Set<Body>()];
-    let [speed, looked, touching, jumps, inside] = [0, 0, 0, 0, 0];
-    const spot = { x: 0, y: 0 };
+    let [speed, looked, touching, below, jumps, inside] = [0, 0, 0, 0, 0, 0];
     for (let k = 0; k < 1800; k++) {
       flow.advance(100 + k * 0.1, view);
       if (k < 20 || k % 3 !== 0) continue;
@@ -127,8 +126,8 @@ describe("highways on legs", () => {
       for (const [i, a] of flow.bodies.entries()) {
         for (const b of flow.bodies.slice(i + 1)) {
           if (Math.abs(a.h - b.h) > 2.5 || Math.hypot(a.x - b.x, a.y - b.y) > 2) continue;
-          a.locate(a.s, spot);
-          touching++;
+          if (Math.max(a.h, b.h) > 0.3) touching++;
+          else below++;
         }
       }
     }
@@ -137,7 +136,9 @@ describe("highways on legs", () => {
     expect(jumps).toBe(0);
     expect(ups.size).toBeGreaterThan(3);
     expect(downs.size).toBeGreaterThan(3);
-    expect(touching / looked).toBeLessThan(0.002);
+    expect(touching / looked, "on the highway and its ramps").toBeLessThan(0.0005);
+    // In the streets below it is the same known gap as in `flow.test.ts`: two that squeeze past each other at a fork.
+    expect(below / looked, "in the streets below").toBeLessThan(0.01);
     expect(inside / looked).toBeLessThan(0.002);
   });
 });

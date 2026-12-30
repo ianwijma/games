@@ -408,13 +408,19 @@ describe("playing", () => {
   test("who flies knocks people over, and never ends up in a car, a wall or a tree", () => {
     const { world, flow, run } = start(20, 90);
     const { hero } = world;
-    let floored = 0;
+    let [floored, tried] = [0, 0];
     for (let k = 0; k < 40; k++) {
+      // All that flying can end in the hospital, and nobody walks past in there.
+      if (world.inside) {
+        Object.assign(world, { inside: null });
+        Object.assign(hero, { x: HERE.x, y: HERE.y, h: 0 });
+      }
       run(0.5, {});
       const w = flow.people.walkers.find(
         (o) => o.state === "walk" && Math.hypot(o.x - hero.x, o.y - hero.y) < 40,
       );
       if (!w) continue;
+      tried++;
       Object.assign(hero, { x: w.x - 2, y: w.y, v: 0, down: 0, z: 0, vz: 0 });
       run(STEP, {});
       world.knock(11, 0);
@@ -430,7 +436,8 @@ describe("playing", () => {
       if (fell) floored++;
       run(2, {});
     }
-    expect(floored).toBeGreaterThan(8);
+    expect(tried).toBeGreaterThan(15);
+    expect(floored / tried).toBeGreaterThan(0.5);
   });
 
   test("an explosion throws burning wreckage, and sets on fire who stands close by", () => {

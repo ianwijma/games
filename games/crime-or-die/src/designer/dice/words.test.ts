@@ -13,8 +13,9 @@ import {
 import { describe, expect, test } from "vitest";
 import type { DiceTableView } from "../../casino/dice";
 import { chipsOf, FIELDS_OF, isLost, ON, onSpot, puckAt, unitOf } from "./cloth";
+import { readKnown } from "./Hint";
 import { paysShort } from "./look";
-import { fieldOf, newsFrom, newsNow, newsText, putTells } from "./news";
+import { fieldOf, NEWS, newsNow, newsText, putTells } from "./news";
 import { fieldText, lineOf, money, toldText } from "./words";
 
 const view = (more: Partial<DiceTableView> = {}): DiceTableView => ({
@@ -137,9 +138,11 @@ describe("who is new", () => {
   });
 
   test("is still new when somebody else wrote in their browser", () => {
-    expect(newsFrom(null)).toEqual([]);
-    for (const text of ["{", "7", '{"throw":1}', "null"]) expect(newsFrom(text)).toEqual([]);
-    expect(newsFrom('["throw","what",3]')).toEqual(["throw"]);
+    expect(readKnown(null, NEWS)).toEqual([]);
+    for (const text of ["{", "7", '{"throw":1}', "null"]) {
+      expect(readKnown(text, NEWS)).toEqual([]);
+    }
+    expect(readKnown('["throw","what",3]', NEWS)).toEqual(["throw"]);
   });
 });
 

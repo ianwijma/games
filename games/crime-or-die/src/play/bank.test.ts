@@ -1,4 +1,4 @@
-/** In at the front, cash to a teller, and out again. Unless the police want you: then the door stays shut. */
+/** In at the front, cash to a teller, and out again. Unless the police want you: then no teller takes it. */
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
@@ -74,16 +74,23 @@ describe("in a bank", () => {
     expect(world.score).toBe(500);
   });
 
-  test("with heat the door stays shut, and it opens again when the police forgot you", () => {
-    const { world, run, walkIn } = start();
-    world.law.heat = 1;
-    expect(world.unwanted).toBeNull();
-    expect(walkIn()).toBeNull();
-    expect(world.unwanted, "they are told why").toBe("heat");
-    world.law.heat = 0;
-    run(5);
-    expect(world.unwanted).toBeNull();
+  test("with heat you walk in, but no teller takes your cash until the police forgot you", () => {
+    const { world, run, walkIn, toTeller } = start();
+    world.score = 300;
+    world.law.heat = 4;
     expect(walkIn()).not.toBeNull();
+    expect(world.unwanted, "nobody minds at the door").toBeNull();
+    toTeller();
+    expect(world.unwanted, "they are told why").toBe("wary");
+    expect(world.deposit()).toBe(false);
+    world.law.heat = 0;
+    run(0.1);
+    expect(world.unwanted).toBeNull();
+    expect(world.deposit()).toBe(true);
+    // With empty pockets there is nothing to say about it.
+    world.law.heat = 1;
+    world.score = 0;
+    expect(world.unwanted).toBeNull();
   });
 
   test("who gets heat inside is not helped, but can leave", () => {

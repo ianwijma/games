@@ -135,63 +135,68 @@ describe("a shot", () => {
     const s = open(u);
     const t = run(s, 2, 300);
     const [guests, crew] = [customers(s), staff(s)];
-    s.panic(at(s), fire);
+    s.panic(at(s), fire ? "fire" : "shot");
     run(s, seconds, t);
     return { s, guests, crew, left: s.leavers(), t: t + seconds };
   }
 
-  test("at the back sends the customers out of the door, and who works there to the back room", () => {
-    let [out, all, hid, crews] = [0, 0, 0, 0];
+  test("at the back sends some customers out of the door, and who works there hides", () => {
+    let [out, all, hid, crews, ran] = [0, 0, 0, 0, 0];
     for (const u of shops) {
-      const { s, guests, crew, left } = shoot(u, ({ room }) => ({ a: 1, b: room.split - 0.5 }));
+      const { guests, crew, left } = shoot(u, ({ room }) => ({ a: 1, b: room.split - 0.5 }), 9);
       all += guests.length;
-      out += guests.filter((p) => p.gone).length;
+      out += left.filter((l) => l.haste === "calls").length;
       crews += crew.length;
-      hid += crew.filter(behind(s)).length;
-      expect(left.every((l) => l.haste === "calls")).toBe(true);
+      // Not in the back room when its door is right beside the one with the gun.
+      hid += crew.filter((p) => p.hides !== undefined).length;
+      ran += guests.filter((p) => p.gone).length;
       expect(crew.some((p) => p.gone)).toBe(false);
     }
     expect(all).toBeGreaterThan(30);
-    expect(out / all).toBeGreaterThan(0.7);
-    expect(hid / crews).toBeGreaterThan(0.7);
+    // Not everybody (decision 560): the others do not dare to move, or only look.
+    expect(out / all).toBeGreaterThan(0.25);
+    expect(out / all).toBeLessThan(0.75);
+    expect(ran).toBeLessThan(all * 0.8);
+    expect(hid / crews).toBeGreaterThan(0.25);
+    expect(hid / crews).toBeLessThan(0.85);
   });
 
-  test("in the door sends everybody to the back room", () => {
+  test("in the door sends who runs to the back room, and nobody past the gun", () => {
     let [out, all, hid] = [0, 0, 0];
     for (const u of shops) {
-      const { s, guests } = shoot(u, ({ room }) => ({ a: room.door, b: 0.6 }));
+      const { s, guests, left } = shoot(u, ({ room }) => ({ a: room.door, b: 0.6 }), 9);
       all += guests.length;
-      out += guests.filter((p) => p.gone).length;
+      out += left.filter((l) => l.haste !== "walks").length;
       hid += guests.filter((p) => !p.gone && behind(s)(p)).length;
     }
     expect(out).toBe(0);
-    expect(hid / all).toBeGreaterThan(0.8);
+    expect(hid / all).toBeGreaterThan(0.25);
   });
 
-  test("from across the street makes some of them run out, and the others hide", () => {
+  test("from across the street makes some of them run out, and others hide or only look", () => {
     let [out, all, hid] = [0, 0, 0];
     for (const u of shops) {
-      const { guests } = shoot(u, ({ room }) => ({ a: room.door + 1, b: -7 }));
+      const { guests, left } = shoot(u, ({ room }) => ({ a: room.door + 1, b: -7 }), 9);
       all += guests.length;
-      out += guests.filter((p) => p.gone).length;
+      out += left.filter((l) => l.haste !== "walks").length;
       hid += guests.filter((p) => p.hides !== undefined).length;
     }
-    expect(out).toBeGreaterThan(all * 0.15);
-    expect(hid).toBeGreaterThan(all * 0.15);
-    expect(out + hid).toBeGreaterThan(all * 0.9);
+    expect(out + hid).toBeGreaterThan(all * 0.15);
+    expect(out + hid).toBeLessThan(all * 0.7);
   });
 
   test("leaves it quiet for a while, and then it goes on as before", () => {
     const [u] = shops;
     if (!u) throw new Error("No shop");
-    const { s, crew, t } = shoot(u, ({ room }) => ({ a: 1, b: room.split - 0.5 }));
+    const { s, guests, crew, t } = shoot(u, ({ room }) => ({ a: 1, b: room.split - 0.5 }));
     let now = run(s, 45, t);
     // Who works there is back, and nobody came in yet.
     for (const p of crew) {
       const at = p.post as NonNullable<typeof p.post>;
       expect(Math.hypot(p.a - at.a, p.b - at.b)).toBeLessThan(0.6);
     }
-    expect(customers(s).length).toBe(0);
+    // Who is still there did not run in the first place.
+    expect(customers(s).every((p) => guests.includes(p))).toBe(true);
     now = run(s, 260, now);
     expect(customers(s).length).toBeGreaterThan(1);
   });
@@ -204,15 +209,23 @@ describe("a shot", () => {
         .flatMap((m) => levelsOf(m).slice(0, 1)),
     );
     expect(halls.length).toBeGreaterThan(3);
-    let [out, all] = [0, 0];
+    let [out, near, far] = [0, 0, 0];
     for (const u of halls) {
-      const { guests, crew, left } = shoot(u, ({ room }) => ({ a: 2, b: room.deep - 2 }), 20);
-      all += guests.length;
-      out += guests.filter((p) => p.gone).length;
+      // Right beside one of the customers. Who is far away in another part of the building goes on.
+      const at = (s: Inside) => {
+        const [p] = customers(s);
+        return p ? { a: p.a + 1, b: p.b } : { a: s.room.wide / 2, b: s.room.deep / 2 };
+      };
+      const { guests, crew, left } = shoot(u, at, 20);
+      const ran = left.filter((l) => l.haste === "calls").length;
+      out += ran;
+      near += guests.length;
+      far += guests.filter((p) => !p.gone).length;
       expect(crew.some((p) => p.gone)).toBe(false);
       for (const l of left) expect(doorsOf(roomOf(u))[l.door]).toBeDefined();
     }
-    expect(out / all).toBeGreaterThan(0.7);
+    expect(out / near).toBeGreaterThan(0.12);
+    expect(far / near).toBeGreaterThan(0.25);
   });
 
   test("nobody comes out of a hold-up twice, and whoever was floored gets out too", () => {

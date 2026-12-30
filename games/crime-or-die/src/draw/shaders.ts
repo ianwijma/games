@@ -5,6 +5,7 @@
 import { RAIL_GAP, STACK } from "../map/index";
 import { GRID, MOST_SWELLS } from "../play/sea";
 import { SURFACE, SURFACE_COLOURS, ZONE_COLOURS } from "./art";
+import { FRINGE, PATCHES } from "./fringes";
 import { ROW_WAYS } from "./ground";
 import { BOXES } from "./palette";
 import { SIGN_FRAGMENT, SIGN_VERTEX } from "./signs";
@@ -313,6 +314,23 @@ void main() {
       alpha = clump < vAlpha * 0.9 + 0.05 ? 1.0 : 0.0;
     }
   }
+  if (vInfo.y >= ${FRINGE} && vInfo.y < ${FRINGE + PATCHES.length * 2}) {
+    // The end of one kind of ground over another: patches, smaller ones in their edges, and loose pixels.
+    int kind = vInfo.y - ${FRINGE};
+    float big = float[](${PATCHES.map((m) => m.toFixed(1)).join(", ")})[kind / 2];
+    vec2 q = (floor(vPos * 4.0) + 0.5) / 4.0;
+    // Turned and bent, or the squares that the patches are made of would show as straight edges from north to south.
+    vec2 t = vec2(q.x * 0.83 + q.y * 0.56, q.y * 0.83 - q.x * 0.56) / big;
+    t += (vec2(drift(t * 1.7, 74), drift(t * 1.7, 75)) - 0.5) * 0.9;
+    float lies = drift(t, 71) * 0.56 + mix(0.5, drift(t * 3.4, 72), seen(big * 0.3)) * 0.28
+               + mix(0.5, hash(ivec2(floor(vPos * 4.0)), 73), seen(0.25)) * 0.16;
+    lies = (lies - 0.5) * 1.7 + 0.5;
+    if (kind % 2 == 1) lies = 1.0 - lies;
+    // How much of it there is in the middle of this pixel of the ground, or the pixel would be cut through.
+    vec2 off = q - vPos;
+    float much = vAlpha + off.x * dFdx(vAlpha) / dFdx(vPos.x) + off.y * dFdy(vAlpha) / dFdy(vPos.y);
+    alpha = mix(vAlpha, lies < much ? 1.0 : 0.0, seen(big * 0.5));
+  }
   if (vLand.x > 0.05) {
     // A hill: one side catches the light. On grass a fine line at every step of 8 metres.
     n += vLand.y;
@@ -330,7 +348,7 @@ void main() {
     bool paved = s == ${S.pavement} || s == ${S.plaza} || s == ${S.quay} || s == ${S.path} || s == ${S.concrete} || s == ${S.slope} || s == ${S.ramp} || s == ${S.yard} || s == ${S.court} || s == ${S.planks} || s == ${S.marking};
     c = outside(c, vPos, water ? 0 : road ? 1 : paved ? 2 : 3);
   }
-  if (vInfo.y < 200) c = mix(c, zone(vInfo.y), uZones);
+  if (vInfo.y < ${FRINGE}) c = mix(c, zone(vInfo.y), uZones);
   colour = vec4(finish(c * uTint), alpha);
 }`;
 

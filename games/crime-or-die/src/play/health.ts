@@ -157,6 +157,8 @@ export interface Friend {
   state: string;
   /** They have cash on them. */
   cash?: boolean;
+  /** What they hold, by its number in `ARMS`. */
+  arm?: number;
   /** Which way they look, and how fast they go over the ground: for their ragdoll. */
   dir?: number;
   vx?: number;
