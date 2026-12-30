@@ -25,8 +25,8 @@ const fail = (why) => {
 };
 
 /**
- * `files`: files that move as they are, from and to. `moves`: declarations that go to a new file. `byHand`: files with an edit
- * that is no move, so their code is not compared. The order in which they run is.
+ * `files`: files that move as they are, from and to. `moves`: declarations that go to a new file. `byHand`: statements with an
+ * edit that is no move, each with its file, and a test by its title. They are not compared, the rest of their files is.
  */
 const PARTS = {
   shops: {
@@ -83,7 +83,15 @@ const PARTS = {
       },
     ],
     // `newSeed` had `Math.random` as a default. The host has its own dice, so it takes `seedFrom`, which has no default.
-    byHand: ["src/designer/surprise", "src/level/seeds", "src/room/cities"],
+    byHand: [
+      "src/designer/surprise WORDS",
+      "src/designer/surprise newSeed",
+      "src/level/seeds WORDS",
+      "src/level/seeds seedFrom",
+      "src/room/cities seedOf",
+      // New: it pins what the old code gave.
+      "src/room/workday.test the seeds of a world with Random never change",
+    ],
   },
 };
 const [PART, HOW, REF] = process.argv.slice(2);
@@ -370,7 +378,8 @@ function move() {
 //   - a file runs after every file it takes values from, unless the two were in one circle of the old commit and still are;
 //   - the files of such a circle run in the same order as before.
 // Not compared: the order in which all other files run, a name behind `import()` or `export … from` (the types see to those),
-// the comment above the imports of a new file, and the code of the files under `byHand`.
+// the comment above the imports of a new file, and the statements under `byHand`. In a file with one of those, an import of one
+// of them is not compared either.
 
 const say = ({ from, name, type }) => `${from} ${name}${type ? " (type)" : ""}`;
 /** Where what moved came from: so both sides call a thing by its old name. */
@@ -404,7 +413,8 @@ function read(files) {
         const what = meaningOf(checker, inner, source, file);
         names.push(`${inner.text} = ${what ? say(old(what)) : "local"}`);
       });
-      pieces.push({ declares: namesOf(node), text: node.getFullText(), names });
+      const title = node.expression?.arguments?.[0]?.text;
+      pieces.push({ declares: namesOf(node), title, text: node.getFullText(), names });
     }
     const first = source.statements[0];
     const head = first ? source.getFullText().slice(0, first.getStart()) : "";
@@ -444,12 +454,24 @@ function moved(before) {
   return due;
 }
 
+/** A file without its statements under `byHand` and its imports of those. One that is new has nothing else. */
+function withoutHand(file, all) {
+  if (!BY_HAND.some((one) => one.startsWith(`${file} `))) return all;
+  const { pieces, imports, head } = all ?? { pieces: [], imports: [] };
+  const isHand = ({ declares, title }) =>
+    [...declares, title].some((name) => BY_HAND.includes(`${file} ${name}`));
+  return {
+    pieces: pieces.filter((piece) => !isHand(piece)),
+    imports: new Set([...imports].filter((one) => !BY_HAND.includes(one.split(" = ")[1]))),
+    head,
+  };
+}
+
 function compareCode(due, found) {
   const wrong = [];
   let count = 0;
   for (const file of new Set([...due.keys(), ...found.keys()])) {
-    const [a, b] = [due.get(file), found.get(file)];
-    if (BY_HAND.includes(file)) continue;
+    const [a, b] = [due, found].map((all) => withoutHand(file, all.get(file)));
     if (!a || !b) {
       wrong.push(`${file}: ${a ? "is gone" : "is new"}`);
       continue;
