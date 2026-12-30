@@ -1,7 +1,15 @@
 /** What makes it safe that tests share a city: see `testcities.ts`. */
 import { expect, test, vi } from "vitest";
 import * as map from "./map/index";
-import { defaults, generate, LOOK_SETTINGS, makeCity, PRESETS, type Settings } from "./map/index";
+import {
+  defaults,
+  LOOK_SETTINGS,
+  makeCity,
+  PRESETS,
+  type Setting,
+  type Settings,
+  type Value,
+} from "./map/index";
 import { small } from "./map/testing/testmap";
 import { asShared, cityOf } from "./testcities";
 
@@ -18,26 +26,26 @@ test("the same map is the same city, whatever the light and the traffic", () => 
   expect(makeCity(small)).not.toBe(city);
 });
 
-test("the map maker never asks for a setting that is left out of that", () => {
-  const asked = new Set<string>();
-  const listens = (settings: Settings) =>
-    new Proxy(settings, {
-      get: (all, name) => {
-        asked.add(String(name));
-        return all[String(name)];
-      },
-      ownKeys: () => {
-        throw new Error("It takes all settings at once");
-      },
-    });
-  // Together they have every kind of island.
-  const presets = PRESETS.filter((p) => ["Twelve islands", "Safari coast"].includes(p.name));
-  expect(presets).toHaveLength(2);
-  for (const settings of [{}, ...presets.map((p) => p.settings)])
-    for (const _ of generate(listens({ ...defaults(), ...settings })));
-  expect(asked.size).toBeGreaterThan(50);
-  expect(LOOK_SETTINGS.map((s) => s.name).filter((name) => asked.has(name))).toEqual([]);
-});
+/** Another value than this one. */
+function another(s: Setting, now: Value | undefined): Value {
+  if (s.kind === "toggle") return now !== true;
+  if (s.kind === "number") return now === s.min ? s.max : s.min;
+  if (s.kind === "choice") return s.options.find((o) => o.value !== now)?.value ?? "";
+  return `${now} too`;
+}
+
+test.each(["", "Twelve islands", "Safari coast"])(
+  "every setting that does not count for that leaves the whole map as it is: %s",
+  (name) => {
+    const preset = PRESETS.find((p) => p.name === name);
+    expect(preset?.name ?? "").toBe(name);
+    const settings: Settings = { ...defaults(), ...preset?.settings };
+    const looks = LOOK_SETTINGS.map((s) => [s.name, another(s, settings[s.name])] as const);
+    for (const [look, value] of looks) expect(value, look).not.toBe(settings[look]);
+    const other = makeCity({ ...settings, ...Object.fromEntries(looks) });
+    expect(other).toEqual(makeCity(settings));
+  },
+);
 
 test("nobody can change it without being told", () => {
   const settings = { ...small, seed: "changed" };
