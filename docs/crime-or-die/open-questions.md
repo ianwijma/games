@@ -411,6 +411,9 @@ About [the army](army.md). Built like this so that it can be played.
 - 371 GAME: What happens to everybody else in [a car in the water](cars-in-water.md) (row 580)? **Proposed:** people of the game climb out
   and none of them drowns, the police lose their car, and whoever they caught is free. On a bike you swim at once. Why: it is about your
   own car, and a chase at the water stays fun.
+- 372 GAME: What do you get at a table with [free samples](people-in-shops.md#free-samples-row-581) (row 581)? **Proposed:** one bite, 8
+  health, and at the same table another one after a minute. In both warehouse clubs, two to five tables in each. Why: it is a joke that
+  helps a bit, and a hospital or a real snack stays worth its money.
 - 380 GAME: Which way to play [baccarat](casino.md#baccarat) is in which house (row 590)? **Proposed:** hold the bank in a back room and a
   slot hall, and the squeeze in a casino and a grand casino. Why: double or nothing against somebody of the house fits where nobody asks,
   and bending a card slowly for a price is what people do in a chic casino.

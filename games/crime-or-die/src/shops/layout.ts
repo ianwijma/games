@@ -10,6 +10,7 @@ import { DINING_TABLES, dine, diningOf, KITCHEN } from "./dining";
 import type { Fixture, Rgb, ShopKind } from "./kinds";
 import { THING_SIZE, type ThingName } from "./kinds";
 import type { Halls } from "./mall";
+import { putTastings, tastingsOf } from "./samples";
 import type { Unit } from "./units";
 
 /** Which way the front of a thing looks: 0 the street, 1 the right, 2 the back, 3 the left. */
@@ -86,8 +87,8 @@ export interface Room {
 }
 
 export const WALL = 0.3;
-const CELL = 0.5;
-const [FREE, SOLID, KEPT] = [0, 1, 2];
+export const CELL = 0.5;
+export const [FREE, SOLID, KEPT] = [0, 1, 2];
 
 /** Half metres of floor: free, taken, or kept free to walk. */
 export class Grid {
@@ -315,7 +316,7 @@ export function passes(room: Room): boolean {
   return room.split >= room.deep || there({ a: room.inner, b: room.split - 0.7 });
 }
 
-class Furnisher {
+export class Furnisher {
   readonly things: Placed[] = [];
   readonly grid: Grid;
   constructor(
@@ -723,6 +724,8 @@ function furnish(
       drop([0, salesRows + 1, cols, grid.rows], 0, 1, 30);
       return;
     }
+    case "tasting":
+      return putTastings(f, thing, wanted, sales.j1);
     case "island": {
       // What has to be there looks longer for a place.
       const tries = same ? 150 : Number.isFinite(wanted) ? wanted * 16 : 60;
@@ -832,7 +835,8 @@ function lookSpots(room: Room): Stand[] {
   };
   const end = room.kind.till === "back" ? (room.counters[0]?.b0 ?? room.split) : room.split;
   for (const t of room.things) {
-    if (t.behind || t.b1 > end) continue;
+    // At a stand with free samples they come to the front of it: see below.
+    if (t.behind || t.b1 > end || t.thing === "samples") continue;
     const [a, b] = [(t.a0 + t.a1) / 2, (t.b0 + t.b1) / 2];
     const sides = [
       { a, b: t.b0 - 0.5, da: 0, db: 1 },
@@ -850,6 +854,13 @@ function lookSpots(room: Room): Stand[] {
     }
     const s = sides.find((p, k) => (k + 4 - t.turn) % 2 === 0 && there(p.a, p.b));
     if (s) out.push(s);
+  }
+  // What is free draws more people than anything else: a few beside each other.
+  for (const { take } of tastingsOf(room)) {
+    for (const off of [-0.55, 0, 0.55, 0]) {
+      const p = { ...take, a: take.a - take.db * off, b: take.b + take.da * off };
+      if (there(p.a, p.b)) out.push(p);
+    }
   }
   return out;
 }
