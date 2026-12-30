@@ -18,6 +18,9 @@ less.
 | `engines.yml`      | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
+- A new push to a pull request cancels its older run.
+- **On `develop` a started run always finishes.** The next merge waits for it. Of the merges that wait, only the newest
+  runs, and it tests the ones before it too. GitHub shows those as cancelled, and they get no images.
 - The job `what to run` in `crime-or-die.yml` asks git what a pull request changes. It has no path filter, because
   GitHub only looks at the first 300 files for that.
 - Its rule lists what does **not** count. A new package counts by itself, and so does `package-lock.json`.
