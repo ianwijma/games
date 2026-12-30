@@ -54,6 +54,7 @@ import { isShut } from "./holdups";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
+import { Samples } from "./samples";
 import { boxAhead, entryOf, type Muzzle } from "./shots";
 import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
@@ -609,6 +610,8 @@ export abstract class Indoors {
     const car = this.theirs?.vehicle.label ?? null;
     return { health, armour, gear: this.gear, carry: town.carry, car, shoes: style.shoes > 1 };
   }
+  /** The free bites they had. */
+  private readonly samples = new Samples();
   /** Every weapon they have, with its bullets. */
   abstract readonly gear: Gear;
   /** What they can buy from here. */
@@ -627,6 +630,9 @@ export abstract class Indoors {
       return { shop: name, slogan: `Lie still for ${PATCH_TIME} seconds`, goods: [PATCHED] };
     }
     const at = inside?.toRoom(hero.x, hero.y);
+    const { stands, now } = this.town;
+    const bite = inside && at && this.samples.offer(inside, at, stands.taken, now);
+    if (bite) return { shop: "Free samples", slogan: "One each, please", goods: [bite] };
     const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
     const bay = this.bay();
     if (!shop && bay >= 0 && this.town.garage) {
@@ -784,8 +790,13 @@ export abstract class Indoors {
     if ((wanted.does === "paint" || wanted.does === "plates") && !car) return false;
     // Nobody pays for bullets they cannot carry.
     if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
-    // What costs nothing was not for sale: they take it out of a rack.
     const { inside } = this;
+    const at = inside?.toRoom(this.hero.x, this.hero.y);
+    if (inside && at && this.samples.takes(inside, at, this.town.stands.taken, this.town.now)) {
+      this.vitals.heal(mealOf(0));
+      return true;
+    }
+    // What costs nothing was not for sale: they take it out of a rack.
     if (inside?.rackAt(inside.toRoom(this.hero.x, this.hero.y))) this.offends(inside, null);
     if (this.team !== null) this.town.spends(wanted.price);
     else {

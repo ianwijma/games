@@ -126,7 +126,8 @@ export function doesFor(
     case "floor":
       return null;
     case "snack":
-      return heals(mealOf(price), who);
+      // They had their free one a moment ago.
+      return tells ? { icon: "health", text: tells, idle: true } : heals(mealOf(price), who);
     case "booze": {
       const { icon, text, idle } = heals(mealOf(price), who);
       const does = "It hurts less, and you sway";

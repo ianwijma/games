@@ -9,6 +9,7 @@ import type { Inside, Person } from "../shops/inside";
 import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/layout";
 import { type Halls, LIFT, type Lift } from "../shops/mall";
 import { minus, type Piece, stuffKey } from "../shops/pieces";
+import { tastingsOf } from "../shops/samples";
 import { onMapOf, type Unit } from "../shops/units";
 import { bankSolids } from "./bankthings";
 import { flames } from "./blast";
@@ -24,6 +25,8 @@ import { type Colour, PATTERN, Solids } from "./solids";
 /** Metres high: the walls you see, and the dark rest of the building round it. */
 const [HIGH, REST] = [2.6, 2.5];
 const DARK: Colour = [30, 27, 40];
+/** What costs nothing. */
+const GIFT: Colour = [255, 214, 90];
 const by = (c: readonly [number, number, number], k: number): Colour => [
   Math.min(255, c[0] * k),
   Math.min(255, c[1] * k),
@@ -448,6 +451,10 @@ function paint(s: Solids, unit: Unit, room: Room, lost: Lost) {
     );
   }
   if (room.belt) beltSolids(s, unit, room.belt, lost);
+  // You read it from the other end of the shop: a stand alone could be any table.
+  for (const { take } of tastingsOf(room)) {
+    onFloor(s, unit, "FREE", take.a - take.da * 0.35, take.b - take.db * 0.35, 0.075, GIFT);
+  }
   for (const t of room.things) if (!MOVES.has(t.thing) && !lost.gone(t)) thing(s, unit, t, 0);
 }
 

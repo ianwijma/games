@@ -104,6 +104,7 @@ export const THING_SIZE = {
   sacks: [1.5, 1, 0.8],
   icebox: [1.5, 1, 1],
   popcorn: [1, 1, 1.7],
+  samples: [1.5, 1, 1.2],
   // Electronics, games and tools.
   laptops: [2.5, 1, 1.1],
   headphones: [2, 0.5, 1.9],
@@ -277,9 +278,11 @@ export type ThingName = keyof typeof THING_SIZE;
 /**
  * Where a thing goes. `wall` with its back to one, `rows` in lines with an aisle between them, `island`
  * free on the floor, `corner`, `staff` against the wall behind the counter, `kitchen` free behind the
- * counter, `counter` near the till, `back` in the room behind.
+ * counter, `counter` near the till, `back` in the room behind. `tasting`: see `samples.ts`.
  */
-export type Rule = "wall" | "rows" | "island" | "corner" | "staff" | "kitchen" | "counter" | "back";
+export type Rule =
+  | ("wall" | "rows" | "island" | "corner" | "staff" | "kitchen" | "counter" | "back")
+  | "tasting";
 
 export interface Fixture {
   thing: ThingName;
@@ -395,6 +398,8 @@ export interface ShopKind {
   guests: readonly [number, number];
   things: readonly Fixture[];
   goods: readonly Goods[];
+  /** The bites that its stands with free samples hand out, one kind at each: see `samples.ts`. */
+  samples?: readonly string[];
   /** Plates ride past on a belt: see `belt.ts`. */
   belt?: boolean;
   /** Tables in pits, slots in banks and a cage: see `casino.ts`. */
@@ -1274,7 +1279,12 @@ const OWN: ShopKind[] = [
     staffRoom: 0,
     staff: [5, 8],
     guests: [9, 18],
+    samples: [
+      ...["Cheese on a stick", "One grape", "Soup in a thimble"],
+      ...["A fifth of a meatball", "Mystery dip", "Half a prawn"],
+    ],
     things: [
+      { thing: "samples", rule: "tasting", count: [2, 5], per: 380 },
       { thing: "trolleys", rule: "counter", count: [2, 5] },
       { thing: "forklift", rule: "island", count: [1, 2] },
       { thing: "tyres", rule: "wall", count: [4, 8] },
