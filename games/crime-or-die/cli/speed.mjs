@@ -3,7 +3,7 @@
 //   node cli/speed.mjs                          both, as a table and as one line of JSON
 //   node cli/speed.mjs --against cli/speed.json and compares: over 5% slower is an error, and for the slow end 10%
 //   node cli/speed.mjs --out <file>             and keeps the JSON there
-//   node cli/speed.mjs --only step              only the host. Or: frame
+//   node cli/speed.mjs --only step              only the evening: the host and its guests. Or: frame
 //
 //   --runs <n>    how many times everything is measured, to see the spread. Default 5
 //   --plays <n>   how many times one measurement plays the same. Default: 3 for the host, 4 for the page
@@ -60,8 +60,7 @@ const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
 
 async function playStep(built) {
   const { playEvening } = await import(pathToFileURL(join(built, "step/speed-step.js")).href);
-  const { times, work } = await playEvening();
-  return { lists: { step: times }, work };
+  return playEvening();
 }
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
@@ -279,6 +278,8 @@ function numbersOf(plays) {
 
 const TITLES = {
   step: "One step of the host",
+  guest: "One step of a guest's page",
+  heard: "One message that it takes in",
   script: "One frame, its script",
   whole: "One frame, until the next",
 };

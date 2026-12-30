@@ -13,17 +13,21 @@ node cli/speed.mjs --against cli/speed.json
 
 - **It takes about ten minutes.** Use the PC as little as you can meanwhile, and start no build or test yourself.
 - The end code is 1 when something is slower than it may be: 5% for the middle and the mean, 10% for the slow end (p95).
+- **Why 10% there:** p95 is about the few slowest steps, such as when JavaScript cleans up. By itself it already differs by 2 to 4% from
+  run to run, so with 5% it would be red without a reason. What makes every step slower shows in the middle and the mean anyway.
 - It prints a table, and one line of JSON. `--out <file>` keeps that. More options: at the top of `speed.mjs`.
 - No browser? `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install --no-shell chromium`. Without that first word it can throw away
   browsers that other checkouts still use.
 
 ## What is measured
 
-| Number                    | What                                                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| One step of the host      | Every `game.tick` of the long evening ([long.md](../src/scenes/long.md)): 5 minutes, 30 a second. No drawing, no fingerprints  |
-| One frame, its script     | The page of the map maker while somebody plays, with its HUD: the frame, its timers and React. Ten seconds of 60 frames each   |
-| One frame, until the next | The same frame as the browser sees it: with layout and painting, on the real graphics card, and without waiting for the screen |
+| Number                       | What                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| One step of the host         | Every `game.tick` of the long evening ([long.md](../src/scenes/long.md)): 5 minutes, 30 a second. No drawing, no fingerprints    |
+| One step of a guest's page   | The two guests in that same evening, 60 steps a second: take in what the host sent, their own step, and their answer. No drawing |
+| One message that it takes in | Only the first part of that: read what the host sent, and bring the mirror up to date. In one of every four steps                |
+| One frame, its script        | The page of the map maker while somebody plays, with its HUD: the frame, its timers and React. Ten seconds of 60 frames each     |
+| One frame, until the next    | The same frame as the browser sees it: with layout and painting, on the real graphics card, and without waiting for the screen   |
 
 The page always shows the same: the default city, on a rainy evening, 1280x800, somebody who stands beside the road at the centre.
 
@@ -47,7 +51,8 @@ The page always shows the same: the default city, on a rainy evening, 1280x800, 
 - **"Not steady"** is a spread over 2% between the runs. The slow end nearly always has that, up to 4%, and the page now and then, up to
   3.2%. The middle of the five runs counts, and that is steadier.
 - Plays are chosen by how long they took, so the spread in the table looks a bit better than it is. That is why it was measured twice.
-- It does not see the page of a guest in a room, the network, a phone, or places other than that street.
+- The guest is the page of `room/testroom.ts`, with the real mirror and the real wire. It does not see `room/page.ts` itself, the drawing
+  of a guest's page, the host that packs its messages, the relay, a phone, or places other than that street.
 
 ## When it is slower
 
