@@ -82,9 +82,14 @@ const marinasOn = (world: World): Pin[] =>
     return { x, y, colour: SAIL, kind: "sail", name: `${name}, ${boats.length} boats` };
   });
 
-/** And the cars that the team paid for. */
-const ownOn = (world: World): Pin[] =>
-  world.ownCars.map(({ x, y, name }) => ({ x, y, colour: DEN, kind: "chop", name }));
+/** And the cars that the team paid for, and the boat they left somewhere. */
+const ownOn = (world: World): Pin[] => {
+  const cars = world.ownCars.map(({ x, y, name }): Pin => {
+    return { x, y, colour: DEN, kind: "chop", name };
+  });
+  const { ownBoat: b } = world;
+  return b ? [...cars, { ...b, colour: DEN, kind: "ship", name: `Your ${b.name}` }] : cars;
+};
 
 /** And those that somebody wants: the middle of the circle each of them is in. */
 const wantedOn = (world: World): Pin[] =>

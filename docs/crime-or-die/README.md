@@ -123,6 +123,12 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 35 (row 471, feedback 295): [boat races](boats.md#boat-races-row-471) against boats of the game, friends and the clock.                 |
 | Built                      | Playtest points, part 36 (feedback 296 to 304, 309, 312 and 314): [life on the water](boats.md#who-is-on-a-boat), swimming, yachts and small piers.           |
 | Built                      | Playtest points, part 37 (feedback 311, 313, 315 and 319 to 321): [a waypoint of your own](screen.md#the-big-map), lamps you can turn off, and two cheats.    |
+| Built                      | Playtest points, part 38 (rows 478 to 482, feedback 307 and 308): [wind that turns](boats.md#wind-drifting-and-the-anchor-rows-478-to-482), and an anchor.    |
+| Built                      | Playtest points, part 39 (feedback 322 to 324 and 333): no zooming and no locked phone in any game, and a camera that goes out with speed.                    |
+| Built                      | Playtest points, part 40 (row 489, feedback 305, 306, 327 and 328): [floating piers](boats.md#a-part-of-a-pier-that-floats-row-489), and boats that keep off. |
+| Built                      | Playtest points, part 41 (rows 483 to 486, feedback 316 to 318): [sinking a container ship](ships.md#how-one-is-lost-rows-483-to-486).                        |
+| Built                      | Playtest points, part 42 (feedback 330): [walking on the big boats](ships.md#the-other-decks-feedback-330), the Tax Haven, the ferry and the barge.           |
+| Built                      | Playtest points, part 43 (feedback 338 to 341): [a crew on every container ship](ships.md#the-crew-feedback-339-and-340), and a teleport onto its deck.       |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey
@@ -159,7 +165,7 @@ The screens on the way: [HUD and screens](#hud-and-screens). Sound, hints and ac
 | Style     | "R2: Dusk shopfronts": lit shopfronts, neon doors, pools of light (row 29).                                                      |
 | Scale     | Buildings at 3x the R2 lot size; player, car and tram keep their size (row 35).                                                  |
 | On screen | On foot, one building front about fills a landscape phone. Driving fast, the zoom-out shows a few streets around you. (proposed) |
-| Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (row 12).                                                   |
+| Camera    | Straight top-down. Tall buildings lean outward. Zooms out with speed (row 12): 44 metres standing still, 88 at 200 km/h.         |
 | Tone      | Cartoon (row 14), with a little blood (row 220). People knocked over get up again and run. (proposed)                            |
 | People    | Hitting people pays like hitting objects (row 14).                                                                               |
 | Police    | Our own force, "the Patrol". (name proposed)                                                                                     |
@@ -610,6 +616,7 @@ question 214).
 | V                      | Take the cash of a friend who is down (row 342)            | -                                      | -                           | -                                       | - (proposed)          |
 | R                      | Bank at a teller                                           | Sell the car on a mat                  | -                           | -                                       | - (proposed)          |
 | H                      | -                                                          | Horn, for as long as you hold it       | -                           | Horn                                    | -                     |
+| Z                      | Tie up the boat beside you, or drop its anchor (row 479)   | -                                      | -                           | Tie it up, or drop the anchor           | -                     |
 | L                      | -                                                          | Lamps off, or on again (feedback 311)  | -                           | The same                                | -                     |
 | C                      | The next one on your phone (proposed)                      | [Next radio station](sound.md)         | As on foot                  | As on foot                              | -                     |
 | Hold X                 | - (proposed)                                               | - (proposed)                           | - (proposed)                | - (proposed)                            | Give up (proposed)    |

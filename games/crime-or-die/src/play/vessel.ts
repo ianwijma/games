@@ -6,6 +6,7 @@
 import type { Car } from "../drive/car";
 import type { Vehicle } from "../drive/vehicles";
 import { hash, unit } from "../map/index";
+import { boards, type Plan, planOf, type Slab } from "./decks";
 import type { Ramp } from "./height";
 import type { Wall } from "./nearby";
 
@@ -27,17 +28,22 @@ export const HOUSE = { a0: -45, a1: -35, b0: -8, b1: 8, high: 2.9 } as const;
 export const HELM = { a: -33.2, b: 0 } as const;
 /** A ladder on both sides close to the stern: where it is, and how wide the railing is open there. */
 export const LADDER = { a: -49.5, open: 2.2 } as const;
+/** Where somebody can stand guard, in metres of the ship, and which way they look: 0 is to the bow. */
+export const POSTS = [
+  [-47.5, 5.5, Math.PI / 2],
+  [-31.5, -5.5, 0],
+  [-15.8, 4.8, 0],
+  [-1.4, -4.8, Math.PI],
+  [12.9, 0.8, Math.PI],
+  [30.5, 6.6, Math.PI / 2],
+  [-47.5, -5.5, -Math.PI / 2],
+  [-31.5, 6, 0],
+  [12.9, -7, 0],
+  [40, 0, 0],
+] as const;
 /** Metres from the foot of a ladder that somebody can grab it, and from the wheel. */
 export const [GRABS, STEERS] = [5.5, 1.9] as const;
 
-interface Slab {
-  a: number;
-  b: number;
-  long: number;
-  wide: number;
-  /** Which way it lies, in radians. */
-  turn: number;
-}
 /** Containers on one spot of the deck. */
 export interface Stack {
   a: number;
@@ -130,6 +136,14 @@ const HOUSED: Slab = {
   turn: 0,
 };
 const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
+/** The same for the container ship as for the others in `decks.ts`. */
+const OF_SHIP: Plan = {
+  ...{ long: SHIP.long, wide: SHIP.wide, deck: SHIP.deck, from: -SHIP.long / 2, to: SHIP.long / 2 },
+  ...{ half: halfAt, solid: [HOUSED], rails: RAILS, helm: HELM, ladder: LADDER, bump: () => 0 },
+};
+/** What of a boat somebody can walk on. Null: nothing. */
+export const deckFor = (vehicle: Vehicle): Plan | null =>
+  isShip({ vehicle }) ? OF_SHIP : planOf(vehicle);
 
 type Pose = { x: number; y: number; dir: number };
 const mapped = ({ x, y, dir }: Pose, a: number, b: number): [number, number] => {
@@ -140,6 +154,8 @@ const planned = ({ x, y, dir }: Pose, px: number, py: number): [number, number] 
   const [c, s, ex, ey] = [Math.cos(dir), Math.sin(dir), px - x, py - y];
   return [ex * c + ey * s, ey * c - ex * s];
 };
+/** Where whoever steers it stands, on the map. */
+export const helmOf = (ship: Pose): [number, number] => mapped(ship, HELM.a, HELM.b);
 /** Somebody or something on its deck: it goes where the ship goes, and turns with it. */
 export interface Rider {
   x: number;
@@ -147,30 +163,52 @@ export interface Rider {
   /** Where it was a step ago, to draw what lies in between. */
   px?: number;
   py?: number;
-  /** Which way it looks. */
+  /** Which way it looks. A car has that in radians. */
   dx?: number;
   dy?: number;
+  dir?: number;
 }
 
-/** One ship that sails. */
-export class Vessel {
+/** Something that carries who stands on it while it moves: a ship, or a loose part of a pier. */
+export interface Floating {
+  /** From its own plan to the map, and back. */
+  toMap(a: number, b: number): [number, number];
+  toOwn(x: number, y: number): [number, number];
+  /** Which way it is turned. */
+  readonly way: number;
+}
+
+/** Where somebody comes on board of one that lies there, from beside it. Null: it is too far. */
+export function boardsAt(plan: Plan, pose: Pose, x: number, y: number): [number, number] | null {
+  const at = boards(plan, ...planned(pose, x, y));
+  return at && mapped(pose, at.a, at.b);
+}
+/** One ship that sails, or a boat big enough to walk on. */
+export class Vessel implements Floating {
+  readonly plan: Plan;
+  /** Only on a container ship. */
   readonly stacks: Stack[];
   /** What stops people and bullets on its deck. The same boxes all the time, moved along with the ship. */
   readonly walls: Wall[] = [];
+  /** The same without its railing. */
+  readonly inner: readonly Wall[];
   readonly deck: Ramp;
   private readonly slabs: Slab[];
   /** Where it was when somebody last asked it to carry them. */
   private was: Pose;
 
   constructor(readonly car: Car & { dice: number }) {
-    this.stacks = stacksOf(car.dice);
+    this.plan = deckFor(car.vehicle) ?? OF_SHIP;
+    this.stacks = isShip(car) ? stacksOf(car.dice) : [];
+    const { deck: z, from: a0, to: a1, solid, rails } = this.plan;
     const { long: l, wide: w } = BOX;
     const boxes = this.stacks.map(({ a, b }) => ({ a, b, long: l, wide: w, turn: 0 }));
-    this.slabs = [...boxes, HOUSED, ...RAILS];
+    this.slabs = [...boxes, ...solid, ...rails];
     for (const { long, wide } of this.slabs) {
-      this.walls.push({ x: 0, y: 0, dir: 0, long, wide, ...STILL, h: SHIP.deck });
+      this.walls.push({ x: 0, y: 0, dir: 0, long, wide, ...STILL, h: z });
     }
-    const [a0, a1, z, half] = [-SHIP.long / 2, SHIP.long / 2, SHIP.deck, SHIP.wide / 2];
+    this.inner = this.walls.slice(0, -rails.length);
+    const half = this.plan.wide / 2;
     this.deck = { x: 0, y: 0, dx: 1, dy: 0, a0, a1, z0: z, z1: z, half };
     this.was = { x: car.x, y: car.y, dir: car.dir };
     this.follow();
@@ -190,10 +228,23 @@ export class Vessel {
   toShip(x: number, y: number): [number, number] {
     return planned(this.car, x, y);
   }
+  toOwn(x: number, y: number): [number, number] {
+    return this.toShip(x, y);
+  }
+  get way(): number {
+    return this.car.dir;
+  }
   /** Whether that lies on its deck, or at most so many metres outside of it. */
   holds(x: number, y: number, more = 0): boolean {
     const [a, b] = this.toShip(x, y);
-    return Math.abs(a) < SHIP.long / 2 + more && Math.abs(b) < Math.max(0.5, halfAt(a)) + more;
+    const { from, to, half } = this.plan;
+    if (a < from - more || a > to + more) return false;
+    return Math.abs(b) < Math.max(0.5, half(a)) + more;
+  }
+  /** Whether somebody that high stands on its deck, or falls on it in a moment. */
+  carries(h: number): boolean {
+    const { deck } = this.plan;
+    return h > deck - Math.min(1.5, deck * 0.55) && h < deck + 2;
   }
   /** Takes everybody along who stood on it before it moved on. Gives back how far it turned. */
   carry(riders: Iterable<Rider>): number {
@@ -211,10 +262,22 @@ export class Vessel {
   /** Whether somebody stood on it before it moved on. */
   held(x: number, y: number): boolean {
     const [a, b] = planned(this.was, x, y);
-    return Math.abs(a) < SHIP.long / 2 + 0.3 && Math.abs(b) < SHIP.wide / 2 + 0.3;
+    const { long, wide } = this.plan;
+    return Math.abs(a) < long / 2 + 0.3 && Math.abs(b) < wide / 2 + 0.3;
   }
-  /** The top of the closest ladder, when its foot is close enough to grab. */
+  /** Where something lies now that lay there on its deck when the ship was at `then`. Null: it lay beside it. */
+  since(then: Pose, x: number, y: number): [number, number] | null {
+    const [a, b] = planned(then, x, y);
+    const { long, wide } = this.plan;
+    if (Math.abs(a) > long / 2 + 0.3 || Math.abs(b) > wide / 2 + 0.3) return null;
+    return mapped(this.car, a, b);
+  }
+  /** The top of the closest ladder, when its foot is close enough to grab. Of a low deck: the spot right inside its railing. */
   ladder(x: number, y: number): { x: number; y: number } | null {
+    if (!this.plan.ladder) {
+      const at = boardsAt(this.plan, this.car, x, y);
+      return at && { x: at[0], y: at[1] };
+    }
     const [a, b] = this.toShip(x, y);
     const side = Math.sign(b) || 1;
     const far = Math.hypot(a - LADDER.a, b - side * (SHIP.wide / 2));
@@ -225,6 +288,7 @@ export class Vessel {
   /** Whether they stand at the door of the bridge. */
   atHelm(x: number, y: number): boolean {
     const [a, b] = this.toShip(x, y);
-    return Math.hypot(a - HELM.a, b - HELM.b) < STEERS;
+    const { helm } = this.plan;
+    return Math.hypot(a - helm.a, b - helm.b) < STEERS;
   }
 }

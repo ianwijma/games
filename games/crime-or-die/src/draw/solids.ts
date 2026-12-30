@@ -29,7 +29,11 @@ export const PATTERN = {
   stars: 12,
   /** A puff of fire or smoke with a rough edge. Its colour says how hot it is instead: see `blast.ts`. */
   blaze: 13,
+  /** Oil on water, with a rough edge and a thin shine of colours. Its colour says nothing, but blue is another number for each. */
+  oil: 14,
 } as const;
+/** On top of a pattern: whatever is below the water of the sea fades away in it. */
+export const DROWNS = 64;
 /** Where a direction goes to when something is turned in space. */
 type Way = (x: number, y: number, z: number) => [number, number, number];
 /** How much bigger the box of a puff is than the puff. */
@@ -47,6 +51,15 @@ export class Solids {
   private floor = 0;
   /** Boxes with their middle there are left out: what sails under a bridge. */
   covered: ((x: number, y: number) => boolean) | null = null;
+  /** What follows goes under water: see `DROWNS`. */
+  drowns = false;
+  /** How black what follows is burnt, from 0 to 1. */
+  soot = 0;
+  private burnt(colour: Colour): Colour {
+    if (this.soot === 0) return colour;
+    const [k, to] = [1 - this.soot, 34 * this.soot];
+    return [colour[0] * k + to, colour[1] * k + to * 0.9, colour[2] * k + to];
+  }
 
   /**
    * What follows is placed from here: `a` metres along the direction, `b` metres to its side, and
@@ -96,7 +109,8 @@ export class Solids {
     const [from, to] = [z + p[2], z + q[2]];
     this.tips.f(x + p[0], y + p[1], x + q[0], y + q[1], from, from, to, to, width, this.base);
     this.tips.f(...side, ...top);
-    this.tips.b(colour[0], colour[1], colour[2], pattern);
+    const [red, green, blue] = this.burnt(colour);
+    this.tips.b(red, green, blue, pattern + (this.drowns ? DROWNS : 0));
   }
 
   private world(a: number, b: number): [number, number] {
@@ -118,7 +132,8 @@ export class Solids {
     const [a, b, c, d] = heights;
     const { floor } = this;
     this.out.f(...ends, a + floor, b + floor, c + floor, d + floor, width, this.base);
-    this.out.b(colour[0], colour[1], colour[2], pattern);
+    const [red, green, blue] = this.burnt(colour);
+    this.out.b(red, green, blue, pattern + (this.drowns ? DROWNS : 0));
   }
 
   /** A pitched roof over a box, with its ridge along the direction. */

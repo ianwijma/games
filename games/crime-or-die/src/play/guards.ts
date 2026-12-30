@@ -3,10 +3,11 @@
  * like everybody else, so all pages see them, and whatever hurts somebody on the street hurts them too. Those who know of
  * nothing yet only look around: somebody who comes from behind gets close. No screen.
  */
-import { CREW, lookOf } from "../traffic/folk";
+import { CREW, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { APART } from "./height";
 import { carOf, type Guest, type Town } from "./town";
+import { isShip } from "./vessel";
 
 type Spot = { x: number; y: number };
 /** Metres they shoot, and that they see somebody. Not further than a phone shows on foot. */
@@ -27,7 +28,14 @@ const [FINDS, BANGS] = [14, 45] as const;
 /** What a group of them knows. Calm: nothing yet. */
 export interface Minds {
   calm: boolean;
+  /** Whatever they see or hear, they stay calm until somebody else says that something is wrong. */
+  told?: boolean;
 }
+/** Where somebody is who can sit in a car. Whoever steers a container ship stands on its deck. */
+const placeOf = ({ hero }: Guest): Spot => {
+  const car = carOf(hero);
+  return car && !isShip(car) ? car : hero;
+};
 /** Whether nothing stands between two spots. */
 export type Clear = (a: Spot, b: Spot) => boolean;
 
@@ -70,11 +78,12 @@ export class Guard {
       // Back on their feet, and on with the work. Now they know.
       if (["back", "walk", "stand"].includes(w.state) && !w.dazed) {
         w.state = "work";
-        minds.calm = false;
+        if (!minds.told) minds.calm = false;
       } else return;
     }
     if (minds.calm) {
-      this.looks(town, others, dt, clear);
+      if (minds.told && Math.hypot(this.post.x - w.x, this.post.y - w.y) > 0.4) this.returns(dt);
+      else this.looks(town, minds.told ? [] : others, dt, clear);
       return;
     }
     const who = this.sees(town, others, busy, clear);
@@ -87,7 +96,7 @@ export class Guard {
     if (who !== this.at) this.aims = 0;
     this.at = who;
     busy.set(who, (busy.get(who) ?? 0) + 1);
-    const goal = carOf(who.hero) ?? who.hero;
+    const goal = placeOf(who);
     const far = Math.hypot(goal.x - w.x, goal.y - w.y) || 1;
     [w.dx, w.dy, w.v] = [(goal.x - w.x) / far, (goal.y - w.y) / far, 0];
     w.state = far < FAR ? "fight" : "work";
@@ -105,7 +114,8 @@ export class Guard {
     [w.state, w.v, w.dx, w.dy] = ["work", 0, Math.cos(way), Math.sin(way)];
     const { lastBang } = town;
     const heard = lastBang !== null && town.now - lastBang.at < 0.3;
-    if (heard && Math.hypot(lastBang.x - w.x, lastBang.y - w.y) < BANGS) minds.calm = false;
+    const near = heard && Math.hypot(lastBang.x - w.x, lastBang.y - w.y) < BANGS;
+    if (near && !minds.told) minds.calm = false;
     let sure = 0;
     for (const g of others) {
       const { hero } = g;
@@ -170,9 +180,15 @@ export function guardAt(
   spot: Spot,
   post: Spot,
   seed: number,
-  { low = 0, minds = { calm: false } as Minds, faces = 0, far = 250 } = {},
+  {
+    low = 0,
+    minds = { calm: false } as Minds,
+    faces = 0,
+    far = 250,
+    kind = CREW.courier as Kind,
+  } = {},
 ): Guard | null {
-  const w = town.flow.people.join(spot.x, spot.y, lookOf(CREW.courier, seed), undefined, far);
+  const w = town.flow.people.join(spot.x, spot.y, lookOf(kind, seed), undefined, far);
   if (!w) return null;
   Object.assign(w, { state: "work", duty: true, hired: true, low });
   [w.dx, w.dy] = [Math.cos(faces), Math.sin(faces)];

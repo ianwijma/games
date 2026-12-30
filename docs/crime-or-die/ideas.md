@@ -9,7 +9,7 @@ owner says what gets built, and in which order.
 | --------------------- | -------------------------------------------------------------------------------------------- | ------ |
 | Highways              | L11. With land and interchanges of their own, instead of a deck above a street               | Big    |
 | [Railway](railway.md) | Shops in the main hall, goods trains that drive, a tunnel below the platforms (question 227) | Medium |
-| [Ships](ships.md)     | A crew on board, containers that open, the inside of the tower, and the tanker               | Medium |
+| [Ships](ships.md)     | Containers that open, the inside of the tower, and the tanker                                | Medium |
 | [Boats](boats.md)     | A deck you walk on and cars you drive off, on the ferry that you can take                    | Medium |
 | [Harbours](boats.md)  | An old harbour in town: a stone basin between the houses, with a bridge over the way in      | Medium |
 | [Arcade](arcade.md)   | Air hockey against a friend                                                                  | Small  |

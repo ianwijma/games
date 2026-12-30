@@ -7,6 +7,7 @@
 import { hash, unit } from "../map/index";
 import type { Effect } from "../play/world";
 import type { Flow } from "../traffic/flow";
+import { smokeGoes } from "./breeze";
 import type { Life } from "./life";
 import { type Colour, PATTERN, PUFF_ROOM, type Solids } from "./solids";
 
@@ -47,6 +48,8 @@ interface Cast {
   share: number;
   /** Where whoever plays is, seen from the middle. */
   hero: { a: number; b: number };
+  /** It is over the sea, so no ground burns. */
+  wet: boolean;
 }
 
 /** Smoke is thin round whoever plays, or they would not see where they drive. */
@@ -56,8 +59,6 @@ function thinAt({ hero }: Cast, a: number, b: number, r: number): number {
 }
 
 const bigness = (size: number) => min(1, max(0, (size - 5) / 30));
-/** Where the smoke of all of them drifts to, in metres per second. */
-const WIND = [1.1, 0.5] as const;
 
 /**
  * One puff of fire or smoke, seen from above. `heat`: 1.2 is white, 0.6 orange, 0 only smoke. `left`: how much
@@ -219,9 +220,10 @@ function ball(c: Cast, b: Ball, from = 0, x = 0, y = 0, part = 1, salt = 0) {
     const cooling = max(0, b.heat - p * (b.heat - b.embers) - 0.2 * core * min(1, p));
     const heat = p < 1 ? cooling : b.embers * (1 - old) ** 2;
     const [la, lb] = b.lean;
+    const [wx, wy] = smokeGoes();
     const [px, py] = [
-      x + cos(angle) * far + WIND[0] * t * (0.3 + old) + la * lift,
-      y + sin(angle) * far + WIND[1] * t * (0.3 + old) + lb * lift,
+      x + cos(angle) * far + wx * t * (0.3 + old) + la * lift,
+      y + sin(angle) * far + wy * t * (0.3 + old) + lb * lift,
     ];
     // While it burns it hides everything. After that you want to see where you are.
     const thin = p < 0.8 ? 1 : 1 - min(1, (p - 0.8) * 2) * (1 - thinAt(c, px, py, r));
@@ -290,7 +292,8 @@ function tongue(c: Cast, k: number, tone: number) {
     const angle = way + (dice(k * 9 + n, 102) - 0.5) * 0.42;
     const far = size * (0.28 + reach * n) * (1 - exp(-12 * (t + 0.02)));
     const r = size * (0.25 - 0.024 * n) * (0.65 + 0.6 * dice(k * 9 + n, 103)) * (1 + 0.3 * p);
-    const [a, b] = [cos(angle) * far + WIND[0] * t * 0.4, sin(angle) * far + WIND[1] * t * 0.4];
+    const [wx, wy] = smokeGoes();
+    const [a, b] = [cos(angle) * far + wx * t * 0.4, sin(angle) * far + wy * t * 0.4];
     const thin = p < 0.8 ? 1 : thinAt(c, a, b, r);
     const left = p < 0.7 ? 1 : 1 - (p - 0.7);
     puff(o, a, b, 0.8 + r * 0.4 + t * 1.6, r, 1.35 - 0.95 * p - n * 0.02, left * thin, tone);
@@ -303,7 +306,7 @@ function burning(c: Cast, m: Mood) {
   /** From what a fireball has to what a black cloud has. */
   const mix = (fire: number, cloud: number) => fire + (cloud - fire) * m.dark;
   const { lean } = m;
-  scorch(c);
+  if (!c.wet) scorch(c);
   shock(c, mix(0.3, 0.16), mix(0.5, 0));
   const tone = mix(0.13, 0.04);
   if (m.dark > 0.25) {
@@ -365,6 +368,7 @@ export function drawBlast(
   now: number,
   share: number,
   hero: { x: number; y: number },
+  wet = false,
 ) {
   const h = e.h ?? 0;
   const t = now - e.since;
@@ -372,7 +376,7 @@ export function drawBlast(
   const o = life.roomAt(flow, e.x, e.y, h).at(e.x, e.y, 1, 0, h);
   const own = { a: hero.x - e.x, b: hero.y - e.y };
   const { size } = e;
-  const c: Cast = { o, size, big: bigness(size), t, dice: diceOf(e), share, hero: own };
+  const c: Cast = { o, size, big: bigness(size), t, dice: diceOf(e), share, hero: own, wet };
   burning(c, moodOf(c.dice));
 }
 

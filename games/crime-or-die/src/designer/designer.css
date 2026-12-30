@@ -1417,8 +1417,12 @@ body:has(.cod-play) * {
   flex: 1 0 100%;
   gap: 6px;
 }
+/* In a test version there are three of them, and on a phone the panel is only 240 pixels wide. */
 .cod-designer .cod-play .cod-citymap-goal div button {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+  font-size: clamp(13px, 3.7vw, 16px);
 }
 /* The parts of a trip on the phone: narrower than on the page of the map maker. */
 .cod-app .cod-legs {

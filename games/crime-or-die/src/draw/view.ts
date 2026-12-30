@@ -49,6 +49,7 @@ import { fieldsOf } from "./bays";
 import { bayMesh } from "./beaches";
 import { cutOf, drawBite } from "./bites";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
+import { drawPoles, setBreeze } from "./breeze";
 import { bridgesMesh, crossingSolids } from "./bridges";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
@@ -83,6 +84,7 @@ import {
   markTiles,
   pathTiles,
   roadTiles,
+  sideTiles,
 } from "./ground";
 import { Life as LifeSolids } from "./life";
 import {
@@ -96,7 +98,7 @@ import {
   type PatchIndex,
   wholeBoxShape,
 } from "./meshes";
-import { drawStumps, holeMesh, holesIn } from "./piers";
+import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
@@ -128,6 +130,7 @@ import {
 import { signSheet } from "./signs";
 import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
 import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
+import { drawOil, drawOilFire, oilLight } from "./spill";
 import { drawSprites } from "./sprites";
 import { trailTiles } from "./trails";
 import { lineColour, trackMesh, transitGlows, transitSolids } from "./transit";
@@ -347,6 +350,8 @@ export class CityView {
   private blocks: Layer[] = [];
   private lots: Layer[] = [];
   private paths: Layer[] = [];
+  /** The sides of piers and quays, and what stands below them. */
+  private piers: Layer[] = [];
   private fences: Layer[] = [];
   /** Thin lines that are only paint. */
   private marks: Layer[] = [];
@@ -540,6 +545,7 @@ export class CityView {
     return [
       this.coasts,
       this.bays,
+      this.piers,
       this.hills,
       this.blocks,
       this.lots,
@@ -736,6 +742,7 @@ export class CityView {
         if (land.length > 0) this.bays.push(this.flat(land, GROUND_FIELDS));
         // The harbours that were added to the finished map.
         for (const isle of city.islands) {
+          this.pile(this.piers, sideTiles(isle), GROUND_FIELDS);
           if (!isle.later) continue;
           this.pile(this.paths, laterTiles(isle, this.terrain), GROUND_FIELDS);
           const big = bigSolids(isle, this.terrain, isle.later.spots);
@@ -1012,7 +1019,8 @@ export class CityView {
     if (play && floor >= 0) {
       const blasts = flaresOf(play.effects, play.now, calm, sky.dark);
       const fires = firelight(play.town.flames, play.now, calm, sky.dark, camera);
-      flares = [...blasts, ...fires].filter(onScreen).slice(0, MOST_FLARES);
+      const seas = oilLight(play.town.spills, play.now, calm, sky.dark, camera);
+      flares = [...blasts, ...fires, ...seas].filter(onScreen).slice(0, MOST_FLARES);
     }
     const begin = (p: Program): Program => {
       // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
@@ -1109,6 +1117,8 @@ export class CityView {
     if (this.bridges && faint > 0) layer([this.bridges.banks]);
     layer(this.coasts);
     layer(this.bays);
+    // What is below the deck of a pier: under everything that lies higher, or you see one pier through another one.
+    layer(this.piers);
     layer(this.hills);
     layer(this.blocks);
     layer(this.lots);
@@ -1221,7 +1231,10 @@ export class CityView {
       const moving = this.moving.out;
       moving.clear();
       const gone = this.play?.taken ?? null;
+      const { wind, swell = wind } = sky.weather;
+      works.vane = Math.atan2(swell[1], swell[0]);
       drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
+      if (this.city) drawPoles(this.moving, this.city, view, camera.height, this.moment, gone);
       if (camera.height < HERDS && this.city) {
         const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
         const hero = this.play && !this.play.inside ? this.play.hero : null;
@@ -1918,6 +1931,7 @@ export class CityView {
     flow.hour = hour;
     flow.people.wet = this.sky.weather.rain;
     alive.dark = this.sky.dark;
+    setBreeze(this.sky.weather.swell ?? this.sky.weather.wind);
     alive.calm = look.lightning !== true || !this.flashes;
     alive.gone = this.play?.taken ?? null;
     alive.dolls = this.play?.town.dolls ?? null;
@@ -1963,8 +1977,12 @@ export class CityView {
         const passed = Math.min(0.1, Math.max(0, this.moment - this.sprayed));
         this.sprayed = this.moment;
         if (passed > 0) this.spray.draw(alive.solids, this.play.town, camera, passed);
-        const { torn } = this.play.town.ground;
-        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment);
+        const { ground, rafts, spills } = this.play.town;
+        const { torn } = ground;
+        drawOil(alive, spills, view);
+        drawOilFire(alive, spills, view, this.moment);
+        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment, rafts.floated);
+        drawRafts(alive, rafts, view);
       }
       if (this.play) drawPlay(alive, this.others, this.play, this.moment);
       if (this.play) drawOthers(alive, this.others, this.play, this.moment);
