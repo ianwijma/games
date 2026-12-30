@@ -686,6 +686,7 @@ export class Mirror extends Town {
     this.shells.pools.length = 0;
     this.mess.clean();
     this.dealers.overnight();
+    this.callers.forgets();
   }
 
   /** Whether the car they drive is theirs on the owner's device too. */

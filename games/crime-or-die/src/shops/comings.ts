@@ -73,10 +73,10 @@ const STIRRED = 50;
 /** Seconds that a page waits for somebody from the street before it lets them in by itself, and the shortest visit. */
 const [WAITS, SHORTEST] = [7, 20];
 /**
- * Metres from a fire at a door where nobody gets past it, from somebody with a gun where nobody goes on hiding, and where they
- * feel safe behind a wall.
+ * Metres from a fire at a door where nobody gets past it, from somebody with a gun where nobody goes on hiding, and from the
+ * door of the back room to where they hide in there.
  */
-const [HOT, FOUND, ENOUGH] = [1.8, 4, 9];
+const [HOT, FOUND, ASIDE] = [1.8, 4, 3.5];
 /** Seconds before somebody makes up their mind again. */
 const AGAIN = 1.5;
 
@@ -132,6 +132,8 @@ export class Comings {
   begin(dt: number, now: number, hour: number, hero: Point | null): Scare | null {
     // The clock of a room is set right now and then, so a small step back is nothing.
     const fresh = !(Math.abs(now - this.now) < LOST);
+    // Another day, or a save: what happened before is about another clock.
+    if (now < this.now - LOST) this.quiet = Number.NEGATIVE_INFINITY;
     [this.now, this.hero] = [now, hero];
     this.busy = busyAt(this.shop.unit.kind, hour);
     this.stirred = Math.max(0, this.stirred - dt);
@@ -386,14 +388,18 @@ export class Comings {
     if (back.length === 0 && p.post && far(p, p.post) < 1 && !(at && far(p, at) < 1.5)) return;
     const from = back.length > 0 ? back : room.spots;
     const others = shop.people.filter((q) => q !== p && q.hides !== undefined);
-    const tries = Array.from({ length: 12 }, () => from[rng.int(Math.max(1, from.length))])
+    const tries = Array.from({ length: 16 }, () => from[rng.int(Math.max(1, from.length))])
       .flatMap((s) => (s ? [s] : []))
       .map((s) => {
         const crowd = others.some((q) => far(q.goal, s) < 0.7) ? 8 : 0;
-        const seen = at && back.length === 0 && shop.sees(at, s) ? 6 : 0;
-        // Behind a wall it is fine close by. In the shop itself they want to be as far away as they can.
-        const off = at ? Math.min(back.length > 0 ? ENOUGH : 99, far(at, s)) : 0;
-        return { s, good: off - far(p, s) * (back.length > 0 ? 0.6 : 0.3) - crowd - seen };
+        if (back.length > 0) {
+          // Behind the wall, a few steps from the door that they come in by, and not in it.
+          const door = far(s, { a: room.inner, b: room.split });
+          return { s, good: -Math.abs(door - ASIDE) - crowd };
+        }
+        // In the shop itself: as far away as they can, and out of sight.
+        const seen = at && shop.sees(at, s) ? 6 : 0;
+        return { s, good: (at ? far(at, s) : 0) - far(p, s) * 0.3 - crowd - seen };
       })
       .sort((s, t) => t.good - s.good);
     for (const { s } of tries.slice(0, 3)) {

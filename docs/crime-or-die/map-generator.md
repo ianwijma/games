@@ -229,8 +229,6 @@ countryside, settings for everything new.
   no blood.
 - A floor of a mall takes about 10 ms to furnish on a fast desktop, once, when you
   come near. On a phone that can be a short hiccup.
-- In a shop customers walk from shelf to shelf. They never leave, and nobody new
-  comes in.
 - Cars cannot drive through a shop front. Street things such as tables and
   parasols outside a shop are not solid.
 - The names of the shops were only searched on the web, not checked as trademarks.

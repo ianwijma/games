@@ -77,12 +77,21 @@ export class Callers {
     for (const [id, until] of this.empty) if (until < now) this.empty.delete(id);
     this.empty.set(shop, now + EMPTY);
   }
+  /** Another day begins, and with it the clock. */
+  forgets() {
+    this.looks.clear();
+    this.empty.clear();
+  }
   /** Somebody is about to see this shop: who came in from the street looks the same in there. */
   opens(place: Inside) {
     const own = this.looks.get(place.id) ?? new Map<number, Caller>();
     this.looks.set(place.id, own);
     place.comings.callers = own;
-    if ((this.empty.get(place.id) ?? 0) > this.town.now) place.comings.empties();
+    if (this.isEmpty(place.id)) place.comings.empties();
+  }
+  private isEmpty(shop: number): boolean {
+    const left = (this.empty.get(shop) ?? Number.NEGATIVE_INFINITY) - this.town.now;
+    return left > 0 && left <= EMPTY;
   }
 
   // --- Who did it ---
@@ -170,7 +179,7 @@ export class Callers {
       const known = this.casts.has(id);
       const cast = this.castOf(u);
       if (!known) return;
-      if ((this.empty.get(id) ?? 0) > now || !isOnStreet(cast.room)) continue;
+      if (this.isEmpty(id) || !isOnStreet(cast.room)) continue;
       for (const { place } of cast.people) {
         if (!place) continue;
         const sits = place.sits !== null;

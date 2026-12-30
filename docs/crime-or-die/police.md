@@ -22,6 +22,9 @@ All numbers are first guesses, to be tuned by playing.
 5. When the police see you do something wrong, you get heat. That counts for every patrol car and officer in the city, also
    for one that only passes by.
 
+What you do in a shop nobody on the street sees. But when people run out of it because of you, the first one of them always
+calls: see [people in shops](people-in-shops.md#when-something-happens).
+
 Not everybody calls. How many do depends on the setting, and where nobody walks nobody calls. With
 [a bag that is too full](day.md#cash-that-shows) somebody always does, in 2 seconds, and the police see you from further away.
 
