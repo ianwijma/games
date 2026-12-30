@@ -1,7 +1,7 @@
 /** Which lamps are on: what the rules say, and a little time in between, because a lamp glows. */
 import { LAMPS, type Side } from "@games/chip-pusher";
 import { LAMP } from "./cabinet";
-import { METER } from "./game";
+import { METER, TOWER } from "./game";
 
 /** Steps in which a lamp is almost all the way on or off. */
 const GLOW = 7;
@@ -17,6 +17,8 @@ export interface Lights {
     /** All of them are on, since so many steps, and the card comes from this side. Null when not. */
     full: { steps: number; from: Side } | null;
     lane: number | null;
+    /** Cards that count for the next tower. */
+    cards?: number;
   }): void;
   /** The lamp at this dispenser goes on for a while: something comes. */
   call(side: Side): void;
@@ -32,8 +34,9 @@ export function createLights(): Lights {
     all[i] = (all[i] as number) + (on - (all[i] as number)) * (2.5 / GLOW);
   };
   return {
-    step({ lit, full, lane }) {
+    step({ lit, full, lane, cards = 0 }) {
       steps++;
+      for (let i = 0; i < TOWER.cards; i++) to(LAMP.tower + i, i < cards ? 1 : 0);
       // The light runs along the moon to the side where the card comes from.
       const out = full === null ? 0 : ((full.steps - FULL) / RUN) * METER;
       // One that needs more chips is on for a part, so every chip shows.

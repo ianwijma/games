@@ -24,11 +24,20 @@ export interface Places {
   bet(seat: number, hand: number, hands: number): Spot;
   /** Where the chips of somebody come from and go to. */
   purse(seat: number): Spot;
+  /** Where the name of somebody stands. Null, or without this: right under their bet. */
+  name?(seat: number): { x: number; z: number } | null;
+  /** Where it says what the cards of somebody else count. Null, or without this: at the top of them. */
+  sum?(seat: number, hand: number, hands: number): { x: number; z: number } | null;
 }
+/**
+ * Which table it is: where everything lies for these seats. `own`: your seat, or null when you only look. `seats`:
+ * everybody at the table, you too.
+ */
+export type Layout = (own: number | null, seats: readonly number[]) => Places;
 
 const row = (middle: number, gap: number, k: number, n: number) => middle + (k - (n - 1) / 2) * gap;
 
-/** `own`: your seat, or null when you only look. `seats`: everybody at the table, you too. */
+/** The narrow table: everything is as big as it can be on a small screen. A `Layout`. */
 export function placesFor(own: number | null, seats: readonly number[]): Places {
   const others = seats.filter((s) => s !== own);
   const alone = others.length === 0;

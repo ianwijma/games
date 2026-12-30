@@ -7,21 +7,11 @@
 import { HIDDEN } from "../cards";
 import { shiftCard, slideCard, sweepCard, turnCard } from "../motion/card";
 import { CHIP, chipsFor, pushChip, tossChip, VALUES } from "../motion/chip";
-import {
-  clamp,
-  type Hit,
-  type Move,
-  mix,
-  PI,
-  type Pose,
-  quirk,
-  type Spot,
-  smooth,
-  still,
-} from "../motion/move";
+import { clamp, type Move, mix, PI, quirk, type Spot, smooth } from "../motion/move";
+import { begun, createThings, endOf, type HeardAt, type Piece, type Thing } from "../motion/things";
 import { isBust } from "./count";
 import { tensionOf } from "./odds";
-import { type Places, placesFor } from "./places";
+import { type Layout, type Places, placesFor } from "./places";
 import { type Hand, type Outcome, RULES, type Rules, type TableView } from "./table";
 
 /** All times in one place, in seconds: this is what makes it feel quick or slow. */
@@ -52,22 +42,13 @@ export const turnTime = (tense: number): number =>
     ? PACE.turn
     : mix(PACE.tense[0], PACE.tense[1], (tense - PACE.calm) / (1 - PACE.calm));
 
-/** A card or a chip at one moment. */
-export interface Shown {
-  id: string;
-  kind: "card" | "chip";
-  /** Which card, or what the chip is worth. `HIDDEN` as long as nobody may know. */
-  face: number;
-  pose: Pose;
-}
+/** A card or a chip at one moment. Its face is `HIDDEN` as long as nobody may know. */
+export type Shown = Piece<"card" | "chip">;
+export type Heard = HeardAt;
 /** What somebody can read of a hand at one moment: only what lies there face up. */
 export interface Said {
   cards: number[];
   outcome: Outcome | null;
-}
-export interface Heard extends Hit {
-  /** Where on the table it was. */
-  x: number;
 }
 
 /** A card that is turned over slowly, because something hangs on it. */
@@ -78,35 +59,15 @@ export interface Hush {
   much: number;
 }
 
-interface Thing {
-  id: string;
-  kind: "card" | "chip";
-  face: number;
-  track: { at: number; move: Move }[];
-  /** From here on it is not there any more. */
-  gone: number;
-}
 interface Words extends Said {
   at: number;
 }
 /** With a lot of money not every chip is drawn. So what it is worth is a number of its own. */
 interface Stack {
-  chips: number;
+  /** The lowest one first. */
+  chips: Thing[];
   worth: number;
 }
-
-/** The place in the list of the last one that has begun, or -1. */
-function begun(all: readonly { at: number }[], now: number): number {
-  let k = all.length - 1;
-  while (k >= 0 && (all[k] as { at: number }).at > now) k--;
-  return k;
-}
-/**
- * A card that lies there, and is not on its way out already. One that leaves takes a moment, and in that
- * moment the same table can come again: then it may not be swept twice, with the new bets.
- */
-const stays = ({ kind, gone }: Thing): boolean =>
-  kind === "card" && gone === Number.POSITIVE_INFINITY;
 
 /** The part of the rules that you can see at the table. */
 export type Shows = Pick<Rules, "open" | "stands" | "draws">;
@@ -135,18 +96,28 @@ export interface Show {
 
 /**
  * `values`: which chips there are at this table, the biggest first. `turns`: how far a chip may lie turned, in
- * radians. Usually any way round. Where its figure has to be read it lies nearly straight.
+ * radians. Usually any way round. Where its figure has to be read it lies nearly straight. `layout`: which table it is.
  */
-export function createShow(own: number | null, values = VALUES, turns = PI): Show {
-  let things = new Map<string, Thing>();
+export function createShow(
+  own: number | null,
+  values = VALUES,
+  turns = PI,
+  layout: Layout = placesFor,
+): Show {
+  const things = createThings<Shown["kind"]>();
+  /**
+   * The cards that lie there, of the dealer and of every hand. One that is taken away is not in here any more, also
+   * while it is on its way: in that moment the same table can come again, and it may not be swept twice.
+   */
+  const cards = new Map<string, Thing[]>();
+  /** What lies in front of somebody. The same: chips that go are not in here. */
+  const stacks = new Map<string, Stack>();
   let words = new Map<string, Words[]>();
   let hushes: Hush[] = [];
-  /** What lies in front of somebody: how many chips, and what they are worth. */
-  let stacks = new Map<string, Stack>();
   /** The hands of this round of which the chips went already, or are on their way. */
   const settled = new Set<string>();
   let last: TableView | null = null;
-  let places: Places = placesFor(own, []);
+  let places: Places = layout(own, []);
   let [shoe, until] = [0, 0];
   let count = 0;
 
@@ -154,21 +125,20 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
     until = Math.max(until, time);
     return time;
   };
-  const say = (who: string, at: number, cards: readonly number[], outcome: Outcome | null) => {
-    const all = words.get(who) ?? [];
-    words.set(who, all);
-    all.push({ at, cards: cards.filter((c) => c >= 0), outcome });
+  const say = (who: string, at: number, all: readonly number[], outcome: Outcome | null) => {
+    const known = words.get(who) ?? [];
+    words.set(who, known);
+    known.push({ at, cards: all.filter((c) => c >= 0), outcome });
   };
   const move = (thing: Thing, at: number, own: Move) => {
     thing.track.push({ at, move: own });
     return busy(at + own.there);
   };
-  const add = (id: string, kind: Thing["kind"], face: number): Thing => {
-    const thing: Thing = { id, kind, face, track: [], gone: Number.POSITIVE_INFINITY };
-    things.set(id, thing);
-    return thing;
+  /** It goes there, and then it is gone. */
+  const leaves = (thing: Thing, at: number, own: Move) => {
+    move(thing, at, own);
+    thing.gone = at + own.lasts;
   };
-  const endOf = (thing: Thing): Spot => thing.track.at(-1)?.move.ends ?? { x: 0, z: 0 };
   /** Nobody lays two cards down exactly alike. */
   const loose = (spot: Spot, much = 1): Spot => {
     count++;
@@ -180,41 +150,38 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
     };
   };
 
+  const cardsOf = (who: string): Thing[] => cards.get(who) ?? [];
   /**
    * Out of the shoe, one after the other: there is only one hand that deals. Says when it falls on the
    * cloth, because that is when you can read it.
    */
-  const deal = (id: string, face: number, to: Spot, at: number): number => {
+  const deal = (who: string, face: number, to: Spot, at: number): number => {
     const start = Math.max(at, shoe);
     shoe = start + PACE.deal;
     // Nobody sees which end of a back comes first. So take the one that has to turn the least.
     const from = { ...places.shoe, turn: (places.shoe.turn ?? 0) + (to.faceDown ? PI : 0) };
     const own = slideCard({ from, to: loose(to) });
-    move(add(id, "card", face), start, own);
+    cards.set(who, [...cardsOf(who), things.add("card", face, start, own)]);
+    busy(start + own.there);
     return start + (own.hits.find((h) => h.what === "land")?.after ?? own.there);
   };
   /** Cards that lie there make room for another one. */
-  const room = (ids: string[], spot: (k: number, n: number) => Spot, n: number, at: number) => {
-    for (const [k, id] of ids.entries()) {
-      const thing = things.get(id);
+  const room = (who: string, spot: (k: number, n: number) => Spot, n: number, at: number) => {
+    for (const [k, card] of cardsOf(who).entries()) {
       const to = spot(k, n);
-      if (!thing || Math.abs(endOf(thing).x - to.x) < 0.3) continue;
-      const { turn, faceDown } = endOf(thing);
-      move(thing, at, shiftCard(endOf(thing), { ...to, turn, faceDown }));
+      const { x, z, turn, faceDown } = endOf(card);
+      if (Math.max(Math.abs(x - to.x), Math.abs(z - to.z)) < 0.3) continue;
+      move(card, at, shiftCard(endOf(card), { ...to, turn, faceDown }));
     }
   };
 
   const stackOf = (key: string): Stack => {
     const known = stacks.get(key);
     if (known) return known;
-    const fresh: Stack = { chips: 0, worth: 0 };
+    const fresh: Stack = { chips: [], worth: 0 };
     stacks.set(key, fresh);
     return fresh;
   };
-  const chipsOf = (key: string): Thing[] =>
-    Array.from({ length: stackOf(key).chips }, (_, k) => things.get(`${key}#${k}`)).flatMap((t) =>
-      t ? [t] : [],
-    );
   const onStack = (base: Spot, level: number): Spot => ({
     ...loose(base, 0.7),
     y: level * CHIP.thick * (base.size ?? 1),
@@ -225,36 +192,24 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
     const stack = stackOf(key);
     stack.worth += much;
     let time = at;
-    const chips = chipsFor(much, Math.max(1, HIGHEST - stack.chips), values);
-    for (const [row, value] of chips.entries()) {
-      const thing = add(`${key}#${stack.chips}`, "chip", value);
-      const to = onStack(base, stack.chips);
-      stack.chips++;
-      move(thing, time, tossChip({ from: loose(from, 4), to, row, onChip: stack.chips > 1 }));
+    const fresh = chipsFor(much, Math.max(1, HIGHEST - stack.chips.length), values);
+    for (const [row, value] of fresh.entries()) {
+      const level = stack.chips.length;
+      const to = onStack(base, level);
+      const own = tossChip({ from: loose(from, 4), to, row, onChip: level > 0 });
+      stack.chips.push(things.add("chip", value, time, own));
+      busy(time + own.there);
       const part = clamp(row / 8);
       time += quick ? PACE.chips[1] : mix(PACE.chips[0], PACE.chips[1], part);
     }
-    return until;
   };
   /** A whole stack goes over the cloth, and is gone there. */
   const take = (key: string, to: Spot, at: number) => {
-    for (const [level, thing] of chipsOf(key).entries()) {
-      const from = endOf(thing);
-      const own = pushChip(from, { ...from, x: to.x, z: to.z, size: to.size }, level);
-      move(thing, at, own);
-      thing.gone = at + own.lasts;
-      // The next bet has places of its own.
-      things.delete(thing.id);
-      things.set(`${thing.id}@${at}`, { ...thing, id: `${thing.id}@${at}` });
+    for (const [level, chip] of (stacks.get(key)?.chips ?? []).entries()) {
+      const from = endOf(chip);
+      leaves(chip, at, pushChip(from, { ...from, x: to.x, z: to.z, size: to.size }, level));
     }
     stacks.delete(key);
-  };
-
-  const cardId = (who: string, k: number) => `${who}/${k}`;
-  const cardsOf = (who: string) => {
-    const out: string[] = [];
-    while (things.has(cardId(who, out.length))) out.push(cardId(who, out.length));
-    return out;
   };
 
   /** Chips that went on a bet before the cards came, or were taken back. */
@@ -278,17 +233,16 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
     for (const k of [0, 1]) {
       for (const { seat, hands } of all) {
         // Somebody who split already: their second card came later.
-        const cards = hands.length > 1 ? hands.map((h) => h.cards[0] ?? HIDDEN) : hands[0]?.cards;
-        const face = cards?.[k] ?? HIDDEN;
+        const own = hands.length > 1 ? hands.map((h) => h.cards[0] ?? HIDDEN) : hands[0]?.cards;
         const who = handId(seat, 0);
-        const there = deal(cardId(who, k), face, places.card(seat, 0, 1, k, 2), now);
-        say(who, there, (cards ?? []).slice(0, k + 1), null);
+        const there = deal(who, own?.[k] ?? HIDDEN, places.card(seat, 0, 1, k, 2), now);
+        say(who, there, (own ?? []).slice(0, k + 1), null);
       }
       // The second one is face down. It lies half turned round, so it is right when it is turned over.
       const spot = places.dealer(k, 2);
       const hidden = k === 1 && !open;
       const to = hidden ? { ...spot, turn: -PI, faceDown: true } : spot;
-      const there = deal(cardId(DEALER, k), view.dealer[k] ?? HIDDEN, to, now);
+      const there = deal(DEALER, view.dealer[k] ?? HIDDEN, to, now);
       say(DEALER, there, view.dealer.slice(0, hidden ? 1 : k + 1), null);
     }
   }
@@ -296,19 +250,17 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
   /** One hand becomes two. */
   function splits(seat: number, hands: readonly Hand[], now: number) {
     const [one, two] = [handId(seat, 0), handId(seat, 1)];
-    const second = things.get(cardId(one, 1));
-    if (hands.length < 2 || things.has(cardId(two, 0)) || !second) return;
-    things.delete(second.id);
-    second.id = cardId(two, 0);
-    things.set(second.id, second);
-    for (const [hand, thing] of [things.get(cardId(one, 0)), second].entries()) {
-      if (!thing) continue;
+    const [first, second] = cardsOf(one);
+    if (hands.length < 2 || cards.has(two) || !first || !second) return;
+    cards.set(one, [first]);
+    cards.set(two, [second]);
+    for (const [hand, card] of [first, second].entries()) {
       const to = places.card(seat, hand, 2, 0, 2);
-      move(thing, now, shiftCard(endOf(thing), { ...to, turn: endOf(thing).turn }, 0.3));
+      move(card, now, shiftCard(endOf(card), { ...to, turn: endOf(card).turn }, 0.3));
       say(handId(seat, hand), now, (hands[hand]?.cards ?? []).slice(0, 1), null);
     }
     const base = places.bet(seat, 0, 2);
-    for (const [level, chip] of chipsOf(one).entries()) {
+    for (const [level, chip] of stackOf(one).chips.entries()) {
       const to = { ...endOf(chip), x: base.x, z: base.z, size: base.size };
       move(chip, now, pushChip(endOf(chip), to, level, 0.3));
     }
@@ -332,14 +284,15 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
           const spot = (at: number, of: number) => places.card(seat, n, hands.length, at, of);
           const many = Math.max(2, hand.cards.length);
           const start = Math.max(now, shoe);
-          room(cardsOf(who), spot, many, start + 0.12);
+          room(who, spot, many, start + 0.12);
           // The one card of a double lies across, as at every real table.
           const across = hand.doubled && k === hand.cards.length - 1 ? PI / 2 : 0;
-          const to = { ...spot(k, many), turn: across };
-          const there = deal(cardId(who, k), hand.cards[k] ?? HIDDEN, to, start);
-          const cards = hand.cards.slice(0, k + 1);
-          const bust = isBust(cards);
-          say(who, there, cards, bust ? "lost" : null);
+          const at = spot(k, many);
+          const to = { ...at, turn: (at.turn ?? 0) + across };
+          const there = deal(who, hand.cards[k] ?? HIDDEN, to, start);
+          const own = hand.cards.slice(0, k + 1);
+          const bust = isBust(own);
+          say(who, there, own, bust ? "lost" : null);
           if (!bust) continue;
           // The chips do not wait for the dealer.
           settled.add(who);
@@ -359,20 +312,19 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
       const seen = view.dealer.slice(0, k);
       const tense = Math.max(0, ...hands.map((h) => tensionOf(h, seen, rules)));
       const slow = tense >= PACE.calm;
-      const id = cardId(DEALER, k);
       const down = k === 1 || slow;
       if (k > 1) {
-        room(cardsOf(DEALER), places.dealer, view.dealer.length, time);
+        room(DEALER, places.dealer, view.dealer.length, time);
         const spot = places.dealer(k, view.dealer.length);
         const to = down ? { ...spot, turn: -PI, faceDown: true } : spot;
-        time = deal(id, face, to, time) + (slow ? 0.12 : 0);
+        time = deal(DEALER, face, to, time) + (slow ? 0.12 : 0);
       }
-      const thing = things.get(id);
-      if (thing && down) {
-        thing.face = face;
+      const card = cardsOf(DEALER)[k];
+      if (card && down) {
+        card.face = face;
         const seconds = turnTime(tense);
         if (slow) hushes.push({ at: time, until: time + seconds, much: tense });
-        time = move(thing, time, turnCard(endOf(thing), seconds, slow ? tense : 0));
+        time = move(card, time, turnCard(endOf(card), seconds, slow ? tense : 0));
       }
       say(DEALER, time, view.dealer.slice(0, k + 1), null);
       time = busy(time + PACE.breath * (slow ? 1 : 0.6));
@@ -410,26 +362,22 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
   /** The table is empty again. */
   function sweep(now: number) {
     const time = Math.max(now, until);
-    const cards = [...things.values()].filter(stays);
-    cards.sort((a, b) => endOf(b).x - endOf(a).x);
-    for (const [k, thing] of cards.entries()) {
-      const at = time + k * PACE.sweep;
-      const own = sweepCard(endOf(thing), { ...places.tray, y: 0.6 + k * 0.02 });
-      move(thing, at, own);
-      thing.gone = at + own.lasts;
-      things.delete(thing.id);
-      things.set(`${thing.id}@${time}`, { ...thing, id: `${thing.id}@${time}` });
+    const lie = new Set([...cards.values()].flat());
+    // From the right to the left. Of two above each other the one that was dealt first.
+    const all = things.all().filter((thing) => lie.has(thing));
+    all.sort((a, b) => endOf(b).x - endOf(a).x);
+    for (const [k, card] of all.entries()) {
+      const to = { ...places.tray, y: 0.6 + k * 0.02 };
+      leaves(card, time + k * PACE.sweep, sweepCard(endOf(card), to));
     }
-    for (const key of [...stacks.keys()]) {
-      const seat = Number.parseInt(key, 10);
-      take(key, places.purse(seat), time);
-    }
+    cards.clear();
+    for (const key of [...stacks.keys()]) take(key, places.purse(Number.parseInt(key, 10)), time);
     for (const who of words.keys()) say(who, time, [], null);
     settled.clear();
   }
 
   const forget = (now: number) => {
-    for (const [id, thing] of things) if (thing.gone < now - 1) things.delete(id);
+    things.forget(now);
     hushes = hushes.filter((h) => h.until > now - 1);
     for (const [who, all] of words) {
       const first = begun(all, now);
@@ -439,18 +387,16 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
 
   const show: Show = {
     rest(view, now, rules = RULES) {
-      things = new Map();
+      things.clear();
+      cards.clear();
+      stacks.clear();
       words = new Map();
-      stacks = new Map();
       settled.clear();
       last = null;
       [shoe, until] = [now - 1000, now - 1000];
       // The same plan, but long ago: so what lies there is exactly what would have come of it.
       show.next(view, now - 1000, rules);
-      for (const thing of things.values()) {
-        thing.track = [{ at: now - 500, move: still(endOf(thing)) }];
-        if (thing.gone < Number.POSITIVE_INFINITY) thing.gone = now - 500;
-      }
+      things.settle(now - 500);
       for (const all of words.values()) for (const w of all) w.at = Math.min(w.at, now - 500);
       hushes = [];
       [shoe, until] = [now, now];
@@ -458,29 +404,29 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
     next(view, now, rules = RULES) {
       forget(now);
       const seats = view.seats.map((s) => s.seat);
-      places = placesFor(own, seats);
+      places = layout(own, seats);
       shoe = Math.max(shoe, now);
       const before = last;
       const other = before !== null && before.round !== view.round;
       // The cards of a round that is over go first, also when we missed how it ended.
       const over = view.phase === "bet" || other;
-      if (over && [...things.values()].some(stays)) sweep(now);
+      if (over && cards.size > 0) sweep(now);
       const start = Math.max(now, over ? until : now);
       if (view.phase === "bet") bets(view, now);
       else {
-        const cards = things.has(cardId(DEALER, 0));
-        if (!cards) {
+        const dealt = cards.has(DEALER);
+        if (!dealt) {
           for (const { seat, hands } of view.seats) {
             const key = handId(seat, 0);
             // The bets of this round, for who comes in when the cards lie there already.
             const first = hands[0];
-            if (!first || stackOf(key).chips > 0) continue;
+            if (!first || stackOf(key).chips.length > 0) continue;
             const much = first.doubled ? first.bet / 2 : first.bet;
             pay(key, places.bet(seat, 0, 1), places.purse(seat), much, start, true);
           }
           opening(view, start, rules);
         }
-        draws(view, cards ? now : until);
+        draws(view, dealt ? now : until);
         if (view.phase === "paid" && (other || before?.phase !== "paid")) {
           dealer(view, now, rules);
           payout(view, now);
@@ -489,27 +435,8 @@ export function createShow(own: number | null, values = VALUES, turns = PI): Sho
       last = structuredClone(view);
       return until;
     },
-    at(now) {
-      const out: Shown[] = [];
-      for (const { id, kind, face, track, gone } of things.values()) {
-        const step = track[begun(track, now)];
-        if (!step || gone <= now) continue;
-        out.push({ id, kind, face, pose: step.move.at(now - step.at) });
-      }
-      return out;
-    },
-    heard(from, to) {
-      const out: Heard[] = [];
-      for (const { track } of things.values()) {
-        for (const { at, move } of track) {
-          for (const hit of move.hits) {
-            const when = at + hit.after;
-            if (when > from && when <= to) out.push({ ...hit, x: move.at(hit.after).x });
-          }
-        }
-      }
-      return out;
-    },
+    at: things.at,
+    heard: things.heard,
     said(who, now) {
       const all = words.get(who) ?? [];
       const { cards = [], outcome = null } = all[begun(all, now)] ?? {};

@@ -30,6 +30,20 @@ import { endText, number, sumText, toldOf } from "./words";
 
 const NOTHING = () => () => {};
 
+/** The screen stands up: then half a circle does not fit, and you see the middle of it from close by. */
+const STANDS = "(max-aspect-ratio: 1/1)";
+function useTall(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = matchMedia(STANDS);
+      query.addEventListener("change", changed);
+      return () => query.removeEventListener("change", changed);
+    },
+    () => matchMedia(STANDS).matches,
+    () => true,
+  );
+}
+
 /** Seconds until this moment, or null. */
 function useCountdown(deadline: number | null, serverNow: () => number): number | null {
   const [left, setLeft] = useState<number | null>(null);
@@ -84,6 +98,7 @@ export function Board(props: GameProps<Action, View, Config>) {
   const latest = useRef(view);
   latest.current = view;
   const seats = view.players.length;
+  const tall = useTall();
 
   useEffect(() => {
     const box = table.current;
@@ -100,6 +115,7 @@ export function Board(props: GameProps<Action, View, Config>) {
         made = createPlay(canvas, {
           ...{ cardBack, own: seat, seats: Array.from({ length: seats }, (_, k) => k) },
           calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+          ...{ tall, view: latest.current },
         });
         made.sound.on = soundStore.get();
         made.see(latest.current, true);
@@ -115,7 +131,7 @@ export function Board(props: GameProps<Action, View, Config>) {
       canvas.remove();
       setPlay(null);
     };
-  }, [seat, seats]);
+  }, [seat, seats, tall]);
 
   useEffect(() => play?.see(view), [play, view]);
   const hud: Hud | null = useSyncExternalStore(

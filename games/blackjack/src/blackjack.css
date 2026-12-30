@@ -440,6 +440,17 @@ button.bj-round {
   gap: 6px;
 }
 
+/* ---- a wide screen sees the whole table: what is said lies on the place for your bet, not on your cards ---- */
+@media (min-aspect-ratio: 1 / 1) and (min-height: 561px) {
+  .bj-told {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 196px);
+  }
+  .bj-hint {
+    left: calc(50% + 80px);
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 146px);
+  }
+}
+
 /* ---- a low screen: everything at the bottom in fewer lines ---- */
 @media (max-height: 560px) {
   .bj-top {

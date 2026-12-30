@@ -24,3 +24,5 @@ GAME = about this game. CORE = about code that other games may share.
 | 15  | GAME | The standalone game is good. It goes into `develop`, and is in the next release as a beta.                                                                         | 2026-12-29 |
 | 16  | CORE | In Crime or Die it is pretty much the same game.                                                                                                                   | 2026-12-29 |
 | 17  | GAME | In Crime or Die the casino keeps nothing at blackjack, unless we think that the game needs it. It is a video game: it has to stay fun, not be like the real world. | 2026-12-29 |
+| 18  | GAME | The standalone game has a table as in a real casino: half a circle, with the words printed on it. Above all for who plays on a computer.                           | 2026-12-30 |
+| 19  | CORE | The game chooses which table it has. Crime or Die keeps the narrow one, because there is little room on its screen.                                                | 2026-12-30 |

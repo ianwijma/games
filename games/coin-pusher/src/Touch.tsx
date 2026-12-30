@@ -1,13 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { TOWER } from "./game";
 import type { Notice, Play } from "./play";
+import { ROUND_CHIPS } from "./quota";
 
 /** Stay this long on one spot (ms), and chips keep coming. */
 export const HOLD = 350;
 /** Moving more than this (px) is aiming, not holding. */
 const STILL = 8;
-/** How long a number stays (ms), as in the stylesheet, and how many there are at once. */
+/** How long a number stays (ms), and something to read, as in the stylesheet. And how many there are at once. */
 const SHOWN = 1100;
+const SHOWN_BIG = 2400;
 const MOST = 12;
 
 /**
@@ -80,7 +83,8 @@ export function Touch({ play }: { play: Play }) {
 
 interface Shown {
   key: number;
-  what: "won" | "jackpot";
+  /** Something big, in the middle of the screen. Null: a number where the chip fell. */
+  text: string | null;
   value: number;
   x: number;
   y: number;
@@ -91,6 +95,29 @@ interface Shown {
 /** Chips that fall next to each other within this time (ms) and distance (px) are one number. */
 const TOGETHER = { ms: 450, px: 72 };
 
+/** What to say about something big. Null when it is only a number, or nothing at all. */
+export function big(news: Notice["news"]): string | null {
+  switch (news.what) {
+    case "jackpot":
+      return `Jackpot +${news.value.toLocaleString("en")}`;
+    case "card":
+      if (news.left === 0) return "A tower is coming!";
+      return `${news.left} more ${news.left === 1 ? "card" : "cards"} for a tower`;
+    case "tower":
+      if (news.why === "push") return `${TOWER.push} in one push: a tower!`;
+      if (news.why === "house") return "Full house: the highest tower!";
+      return `A tower of ${news.chips} chips`;
+    case "present":
+      return `In the present: ${news.name.toLowerCase()}`;
+    case "push":
+      if (news.round !== null) return `Round ${news.round}! ${ROUND_CHIPS} new chips`;
+      if (news.times === 1) return null;
+      return `${news.chips} chips × ${news.times}: ${news.points.toLocaleString("en")}`;
+    default:
+      return null;
+  }
+}
+
 /** The numbers with this one added. Null when it went into one that is already there. */
 export function addNotice(
   all: readonly Shown[],
@@ -98,19 +125,22 @@ export function addNotice(
   key: number,
   at: number,
 ): { all: Shown[]; fresh: boolean } | null {
-  if (news.what !== "won" && news.what !== "jackpot") return null;
-  const { what, value } = news;
+  const text = big(news);
+  if (text !== null) {
+    // Only the last one: they stand in the same place.
+    const rest = all.filter((n) => n.text === null);
+    return { all: [...rest.slice(1 - MOST), { key, text, value: 0, x, y, at }], fresh: true };
+  }
+  if (news.what !== "won") return null;
+  const { value } = news;
   const near = (n: Shown) =>
-    what === "won" &&
-    n.what === "won" &&
-    at - n.at < TOGETHER.ms &&
-    Math.abs(n.x - x) < TOGETHER.px;
+    n.text === null && at - n.at < TOGETHER.ms && Math.abs(n.x - x) < TOGETHER.px;
   const old = all.find(near);
   if (old) {
     const more = all.map((n) => (n === old ? { ...n, value: n.value + value } : n));
     return { all: more, fresh: false };
   }
-  return { all: [...all.slice(1 - MOST), { key, what, value, x, y, at }], fresh: true };
+  return { all: [...all.slice(1 - MOST), { key, text, value, x, y, at }], fresh: true };
 }
 
 /** What you won, where it fell. */
@@ -130,10 +160,11 @@ function Notices({ play }: { play: Play }) {
       if (!added) return;
       show(added.all);
       if (!added.fresh) return;
+      const stays = big(notice.news) === null ? SHOWN : SHOWN_BIG;
       const timer = window.setTimeout(() => {
         timers.delete(timer);
         show(all.filter((n) => n.key !== mine));
-      }, SHOWN);
+      }, stays);
       timers.add(timer);
     });
     return () => {
@@ -142,10 +173,10 @@ function Notices({ play }: { play: Play }) {
     };
   }, [play]);
 
-  return shown.map(({ key, what, value, x, y }) =>
-    what === "jackpot" ? (
+  return shown.map(({ key, text, value, x, y }) =>
+    text !== null ? (
       <span key={key} className="pusher-plus big" role="status">
-        Jackpot +{value.toLocaleString("en")}
+        {text}
       </span>
     ) : (
       <span key={key} className="pusher-plus" style={{ left: x, top: y }} aria-hidden="true">
