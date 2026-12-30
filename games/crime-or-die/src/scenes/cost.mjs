@@ -67,6 +67,8 @@ const [city] = timed(() => cityOf(PLAIN));
 const rows = [];
 for (let round = 1; round <= Number(values.rounds); round++) {
   for (const { does, ...kind } of KINDS) {
+    // Without a pause every town before this one stays in memory: the game has a `WeakRef` to it.
+    await new Promise((done) => setImmediate(done));
     const [before, on] = timed(() => new Stage(kind, door));
     does(on);
     // How much of it goes to the fingerprints.
