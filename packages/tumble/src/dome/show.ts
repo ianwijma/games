@@ -246,6 +246,11 @@ export function createDomeShow(engine: Engine, options: DomeOptions) {
     get openness() {
       return lid.angle / OPEN;
     },
+    /** How far it is with what comes to light now, from 0 to 1. */
+    get reached() {
+      if (!lifting) return 0;
+      return (lid.angle - lifting.from) / (lifting.stop - lifting.from || 1);
+    },
 
     /** Somebody shakes. `hand`: with a thumb, then `move` and `letGo` follow. `leave`: what lies outside stays there. */
     shake(hand: boolean, leave = false) {

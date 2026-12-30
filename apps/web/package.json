@@ -26,6 +26,7 @@
     "@games/realtime": "*",
     "@games/roulette": "*",
     "@games/slot-machine": "*",
+    "@games/three-dice": "*",
     "@games/tic-tac-toe": "*",
     "@games/tin-crooks": "*",
     "@games/two-dice": "*",
