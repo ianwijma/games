@@ -307,9 +307,10 @@ function plays(t: ReturnType<typeof sits>, seat: number, rng: Rng) {
     t.leaves(seat);
     t.game.sit(seat);
   } else if (phase === "bet") {
-    if (rng.int(4) === 0) t.ask(seat, GO);
-    else if (rng.int(6) === 0) t.ask(seat, UNDO);
-    else if (rng.int(6) === 0) t.ask(seat, AGAIN, t.view(seat).again);
+    const what = rng.int(8);
+    if (what < 2) t.ask(seat, GO);
+    else if (what === 2) t.ask(seat, UNDO);
+    else if (what === 3) t.ask(seat, AGAIN, t.view(seat).again);
     else t.ask(seat, FIELD + (point === null ? 0 : rng.int(FIELDS)), chip);
   } else if (phase === "choose") t.ask(seat, rng.int(3) === 0 ? TAKE : GO);
   else if (phase === "throw") {

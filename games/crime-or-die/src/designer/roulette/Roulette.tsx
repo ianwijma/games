@@ -297,7 +297,7 @@ export function Roulette(props: CasinoProps & { table: Table }) {
   const [first, second] = goes();
   const can = told ? late !== undefined || done !== hud.view.round : bets && (sum > 0 || repeats);
   return (
-    <div className="cod-cardgame cod-roulette" data-stage={stage}>
+    <div className="cod-cardgame cod-bettable" data-stage={stage}>
       <div className="cod-table">
         <div className="cod-table-view" ref={box} />
         <ol className="cod-table-sign" ref={sign} aria-label="The last numbers, the newest first">
@@ -329,7 +329,7 @@ export function Roulette(props: CasinoProps & { table: Table }) {
       <p className="cod-casino-says" role="status" data-won={won || undefined}>
         {says()}
       </p>
-      <div className="cod-roulette-bar">
+      <div className="cod-bettable-bar">
         <fieldset aria-label="Your chip">
           {chips.map((c, n) => (
             <button

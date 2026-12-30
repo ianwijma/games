@@ -13,7 +13,7 @@ export interface Field {
   /** Dollars for every dollar on it, besides that dollar itself. */
   pays: number;
 }
-/** What everybody knows before they bet, when it is not always the same: the odds of a race, or the number of the dice. */
+/** What everybody knows before they bet, when it is not always the same: the odds of a race. */
 export type State = readonly number[];
 /** How big a bet can be: on something simple, on one number, or in between. Parts of the most on something simple. */
 export interface Board {
@@ -23,19 +23,12 @@ export interface Board {
   part: (field: number, state: State) => number;
   /** What is new for the next round. `last`: the result before it, or null for the first one. */
   begin?: (rng: Rng, last: readonly number[] | null) => number[];
-  /** Whether a chip can go on it now. Without it: always. */
-  open?: (field: number, state: State) => boolean;
   /** What this field pays now, besides the dollar itself. Without it: what stands in `fields`. */
   pays?: (field: number, state: State) => number;
   /** Draws one result: a list of numbers, that says everything a page needs to show it. */
   draw: (rng: Rng, state: State) => number[];
-  /**
-   * What a dollar on this field is worth with that result, with the dollar itself: 0 when it is lost, and 1 when they get it
-   * back. Null: nothing is decided yet, and it stays where it is.
-   */
-  worth: (field: number, result: readonly number[]) => number | null;
-  /** One of them throws, and with this result somebody else gets the dice. Without it nobody does. */
-  passes?: (result: readonly number[]) => boolean;
+  /** What a dollar on this field is worth with that result, with the dollar itself: 0 when it is lost, 1 when they get it back. */
+  worth: (field: number, result: readonly number[]) => number;
   /** How the ball is thrown, for a real one: then it says itself when it lies still, and every page sees the same. */
   throws?: (rng: Rng) => Thrown;
   /** Seconds from "no more bets" until everybody has seen it. With a real ball: the longest that takes. */

@@ -84,9 +84,10 @@ export function takingsOf(t: TableView): Takings {
     case "pusher":
       return none;
     case "craps":
-      // Every throw is a result of its own. What they took is a win after it, so that counts as the next one.
-      if (t.took > 0) return { round: t.thrown + 0.5, won: t.took, bet: t.put };
-      return t.phase === "told"
+      // Every throw is a result of its own, and so is every time that they took their money: those are counted down.
+      if (t.took > 0) return { round: -t.jumps, won: t.took, bet: t.put };
+      // A bet that only grows is not theirs yet.
+      return t.phase === "told" && t.way === "number"
         ? { round: t.thrown, won: Math.max(0, t.bet + t.gain), bet: t.bet }
         : { ...none, round: t.thrown };
     default:

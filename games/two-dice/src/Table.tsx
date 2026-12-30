@@ -517,11 +517,10 @@ function Marks({
   return (
     // The buttons and the row of friends say all this too.
     <div className="td-marks" aria-hidden="true" ref={(el) => play.marks(el)}>
-      {all.map(({ id, seat, spot, text }) => (
+      {all.map(({ id, seat, text }) => (
         <i
           key={id}
-          data-x={spot.x}
-          data-z={spot.z}
+          data-id={id}
           data-own={seat === own || undefined}
           // `play` puts it in its place with the next picture.
           style={{ opacity: 0 }}

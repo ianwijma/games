@@ -66,7 +66,7 @@ export interface Play<V> {
   see(view: V): void;
   /** `bars`: so many pixels stay free above and below. */
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
-  /** An element with a child for every chip that says something: `data-x` and `data-z` say where on the cloth. */
+  /** An element with a child for every chip that says something: `data-id` is its name. */
   marks(el: HTMLElement | null): void;
   /** Where these places are in the picture that was drawn last, in CSS pixels. For who points at them. */
   where(places: readonly Point[]): (readonly [x: number, y: number])[];
@@ -111,8 +111,8 @@ export interface PlayOptions<V extends DiceView, Cloth> {
   lost(view: V, id: string): boolean;
   /** Where the marker stands. */
   puckAt(view: V): { x: number; z: number } | null;
-  /** The colour of somebody. */
-  dye(seat: number): Colour;
+  /** The colour of a chip of somebody. */
+  dye(seat: number, id: string): Colour;
   /** Whoever has the dice shakes them by themselves: a computer player. */
   shakes?(view: V): boolean;
   shots: {
@@ -419,10 +419,10 @@ export function createDicePlay<V extends DiceView, Cloth>(
     const falls = puck ? smooth((clock - puckTime) / 0.3) : 1;
     drawer.draw({
       ...{ dice: show.dice, glow, shot: eye.shot, bars: room },
-      chips: chips.at(clock).map(({ seat, pose }) => ({
+      chips: chips.at(clock).map(({ id, seat, pose }) => ({
         at: [pose.x, pose.y, pose.z] as Point,
         ...{ angle: pose.turn, lean: pose.lean, leans: pose.leans, size: pose.size },
-        dye: options.dye(seat),
+        dye: options.dye(seat, id),
       })),
       puck: puck && [
         mix(puck.from[0], puck.at[0], falls),
@@ -432,15 +432,21 @@ export function createDicePlay<V extends DiceView, Cloth>(
     });
   }
 
-  /** What stands on the chips goes along with the camera. A die that rolls over it is above it, so then it is gone. */
+  /** What stands on a chip goes along with it. A die that rolls over it is above it, so then it is gone. */
   function place() {
-    for (const mark of marks?.children ?? []) {
+    if (!marks) return;
+    const lying = new Map(chips.at(clock).map(({ id, pose }) => [id, pose]));
+    for (const mark of marks.children) {
       if (!(mark instanceof HTMLElement)) continue;
-      const [x, z] = [Number(mark.dataset.x), Number(mark.dataset.z)];
-      const p = drawer.onScreen([x, CHIP.thick, z]);
+      const pose = lying.get(mark.dataset.id ?? "");
+      mark.style.opacity = "0";
+      // It is still in a hand.
+      if (!pose) continue;
+      const { x, y, z } = pose;
+      if (show.dice.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < 2.4)) continue;
+      const p = drawer.onScreen([x, y + CHIP.thick, z]);
       mark.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
-      const under = show.dice.some(({ at }) => Math.hypot(at[0] - x, at[2] - z) < 2.4);
-      mark.style.opacity = under ? "0" : "1";
+      mark.style.opacity = "1";
     }
   }
 

@@ -36,9 +36,9 @@ function clawOf(shop: Unit, { thing }: Placed): ClawName {
   if (thing === "giantclaw") return "giant";
   return thing === "evidence" ? "evidence" : bagOf(shop);
 }
-/** Every kind of house has its own way to play with two dice: a real cloth in a real casino, and only your nerves in the others. */
+/** The way to play with two dice there: a real cloth where people come for it, and in a back room only your nerves. */
 export const diceIn = (shop: Pick<Unit, "kind" | "mall">): DiceWay =>
-  (levelOf(shop) ?? 0) >= 2 ? "number" : "jump";
+  (levelOf(shop) ?? 0) >= 1 ? "number" : "jump";
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
   pusher: (house, rng, shop) => {

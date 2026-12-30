@@ -105,10 +105,12 @@ interface Player {
   chips: Stake[];
   /** What is on the table and cannot be taken back. */
   stays: Stake[];
-  /** `jump`: what they have on it now, to the last part of a cent. 0: they are off. And what it cost them, and what they took. */
+  /** `jump`: what they have on it now, to the last part of a cent. 0: they are off. And what it cost them. */
   pot: number;
   put: number;
+  /** What they took the last time, until they bet again. And how often they took their money here. */
   took: number;
+  jumps: number;
   /** What they put down the last time, for "Again". */
   last: Stake[];
   ready: boolean;
@@ -145,10 +147,12 @@ export interface DiceTableView extends View {
   /** It is the first throw after the bets. */
   first: boolean;
   mine: Stake[];
-  /** `jump`: what they have on it, what that cost them, and what they took. */
+  /** `jump`: what they have on it, and what that cost them. */
   pot: number;
   put: number;
+  /** What they took the last time, until they bet again. And how often they took their money here. */
   took: number;
+  jumps: number;
   ready: boolean;
   /** Dollars of the same bets as the last time, or 0. */
   again: number;
@@ -215,7 +219,7 @@ export class DiceGame implements Game {
     const old = this.players.get(seat);
     if (old) return old;
     const own: Player = {
-      ...{ chips: [], stays: [], pot: 0, put: 0, took: 0, last: [], ready: false },
+      ...{ chips: [], stays: [], pot: 0, put: 0, took: 0, jumps: 0, last: [], ready: false },
       ...{ bet: 0, gain: 0, brings: null, late: false },
     };
     if (this.players.size === 0) this.thrower = seat;
@@ -236,7 +240,7 @@ export class DiceGame implements Game {
   private begins(): DiceTableView["phase"] {
     [this.point, this.first] = [null, false];
     for (const p of this.players.values()) {
-      Object.assign(p, { stays: [], pot: 0, put: 0, took: 0, ready: false });
+      Object.assign(p, { stays: [], pot: 0, ready: false });
     }
     if (this.way === "jump") return this.bets();
     this.clock(THROWS);
@@ -256,7 +260,7 @@ export class DiceGame implements Game {
       const all = heaps(p.chips);
       if (all.length > 0) p.last = all;
       p.chips = [];
-      if (this.way === "jump") [p.pot, p.put] = [total(all), total(all)];
+      if (this.way === "jump") [p.pot, p.put, p.took] = [total(all), total(all), 0];
       else p.stays = all;
     }
     this.first = true;
@@ -343,7 +347,7 @@ export class DiceGame implements Game {
       if (this.way === "number") this.house.gets(total(p.stays) - total(stays));
       else if (p.pot > 0 && pot === 0) this.house.gets(p.put);
       if (money > 0) this.house.gives(money);
-      if (this.way === "jump" && money > 0) p.took = money;
+      if (this.way === "jump" && money > 0) [p.took, p.jumps] = [money, p.jumps + 1];
       Object.assign(p, { stays, pot, bet, gain: Math.round(gain), brings: null, late: false });
       if (money > 0) paid.push({ seat, much: money, bet });
       matters ||= bet > 0 && this.way === "number";
@@ -453,7 +457,7 @@ export class DiceGame implements Game {
     this.house.gives(much);
     this.house.gets(p.put);
     this.due.push({ seat, much, bet: p.put });
-    Object.assign(p, { pot: 0, took: much, ready: false });
+    Object.assign(p, { pot: 0, took: much, jumps: p.jumps + 1, ready: false });
     this.jumped();
     return 0;
   }
@@ -586,7 +590,8 @@ export class DiceGame implements Game {
       ...{ left: clock ? Math.max(0, this.left) : null, of: this.of },
       ...{ chips: house.chips, most: house.most, seat, thrower: this.thrower },
       ...{ thrown: this.thrown, roll: this.roll && { ...this.roll }, point, first: this.first },
-      ...{ mine: lies(own), pot: own.pot, put: own.put, took: own.took, ready: own.ready },
+      ...{ mine: lies(own), pot: own.pot, put: own.put, took: own.took, jumps: own.jumps },
+      ready: own.ready,
       again: phase === "bet" ? total(this.same(own)) : 0,
       ...{ bet: own.bet, gain: own.gain, before: [...this.before] },
       others: this.seats

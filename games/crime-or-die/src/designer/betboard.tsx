@@ -34,15 +34,10 @@ const mateAt = (table: BoardView, mates: readonly Mate[], seat: number | null) =
   return mates.find((m) => m.id === id);
 };
 /** What they can do now, or what they wait for, while the chips go down. */
-function betText(table: BoardView, mates: readonly Mate[]): string {
-  const { ready, mine, thrower, seat } = table;
+function betText({ ready, mine }: BoardView): string {
   const sum = total(mine);
   if (ready) return "Waiting for the others";
-  if (sum > 0) return `${dollars(sum)} on the table`;
-  if (thrower !== null && thrower !== seat && table.mates.length > 0) {
-    return `${mateAt(table, mates, thrower)?.name ?? "Somebody"} has the dice`;
-  }
-  return "Choose a chip and tap a field";
+  return sum > 0 ? `${dollars(sum)} on the table` : "Choose a chip and tap a field";
 }
 
 export function BetBoard({
@@ -54,7 +49,7 @@ export function BetBoard({
   handle,
 }: CasinoProps & { table: BoardView<PanelName> }) {
   const { game, phase, left, of, chips, most, mine, ready, again, won, decided, result } = table;
-  const { round, state, stays, thrower, seat } = table;
+  const { round, state } = table;
   const board = boardOf(game);
   const [choice, setChoice] = useState(0);
   const chip = chips[choice] ?? 1;
@@ -94,9 +89,7 @@ export function BetBoard({
       ? "No more bets"
       : phase === "paid"
         ? `${resultText(game, result)}${decided > 0 ? `. ${endText(net, decided)}` : ""}`
-        : betText(table, mates);
-  // Where one of them throws, the others only say that they are ready.
-  const goes = thrower === null || thrower === seat ? GOES[game] : "Ready";
+        : betText(table);
   const wins = (decided > 0 && net > 0) || undefined;
   const slip = late && `Slip ${dollars(late)} on ${board.fields[lateField]?.label.split(",")[0]}`;
   return (
@@ -133,7 +126,7 @@ export function BetBoard({
         <button
           type="button"
           className="cod-casino-paper"
-          disabled={phase !== "bet" || sum === stays}
+          disabled={phase !== "bet" || sum === 0}
           onClick={() => bet(UNDO, 0)}
         >
           Undo
@@ -144,7 +137,7 @@ export function BetBoard({
           disabled={!open || (sum === 0 && !repeats)}
           onClick={go}
         >
-          {repeats ? `Again ${dollars(again)}` : goes}
+          {repeats ? `Again ${dollars(again)}` : GOES[game]}
           {keys && open && (sum > 0 || repeats) && <kbd>Space</kbd>}
         </button>
       </div>
@@ -191,7 +184,7 @@ function FieldButton({
       type="button"
       className="cod-betspot"
       data-own={own > 0 || undefined}
-      disabled={!open || board.open?.(n, state) === false}
+      disabled={!open}
       aria-label={said.join(", ")}
       onClick={() => put(n)}
     >

@@ -428,7 +428,7 @@ export function Show({ table, bets }: { table: BoardView<PanelName>; bets: reado
       )}
       <ul>
         {bets.slice(0, 6).map(([f, much]) => {
-          const wins = phase === "paid" && (BOARDS[game].worth(f, result) ?? 0) > 0;
+          const wins = phase === "paid" && BOARDS[game].worth(f, result) > 0;
           return (
             <li key={f} data-won={wins || undefined}>
               {fields[f]?.label.split(",")[0]} <b>{dollars(much)}</b>
