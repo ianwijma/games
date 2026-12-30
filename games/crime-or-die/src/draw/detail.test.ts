@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
 import { measure } from "../map/things";
-import { garagesOf } from "../play/garages";
+import { garagesOf } from "../shops/garages";
 import { DETAILS, detailOf, USUAL_DETAIL } from "./detail";
 import { garageSolids } from "./garage";
 import { indexPatches, thingPatch } from "./meshes";

@@ -29,9 +29,11 @@ import {
   type ZoneName,
 } from "../map/index";
 import type { Cart } from "../shops/carts";
+import { shopId } from "../shops/company";
 import { densOf } from "../shops/den";
 import { doorsOf, levelsOf, roomOf } from "../shops/floors";
 import { isOutOfPlace, mayBeOutOfPlace } from "../shops/fronts";
+import { type Garage, type Garages, garagesOf } from "../shops/garages";
 import { doorOf, type Rect, type Room } from "../shops/layout";
 import { floorIn, frontKey, homeOf, minus, type Piece, piecesOf } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
@@ -41,8 +43,6 @@ import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
 import { AFLOAT } from "./afloat";
 import { type Bite, biteOf, blocksOf, holeOf } from "./bites";
-import { shopId } from "./company";
-import { type Garage, type Garages, garagesOf } from "./garages";
 import { APART, EARTH_RAMP, type Ramp } from "./height";
 
 /** Which car stands on a parking place: the drawer knows, because it painted it there. */

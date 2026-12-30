@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
-import { shopId } from "../play/company";
 import { FULL } from "../play/health";
 import { freeShops, outside } from "../play/testshops";
 import { testSpot } from "../play/testspot";
 import { bangOf } from "../play/town";
+import { shopId } from "../shops/company";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { piecesOf } from "../shops/pieces";

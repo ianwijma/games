@@ -33,10 +33,10 @@ import {
   withQuays,
 } from "../map/index";
 import type { Bite } from "../play/bites";
-import type { Garage } from "../play/garages";
 import { carOf } from "../play/town";
 import { type Wish, World } from "../play/world";
 import { roomOf } from "../shops/floors";
+import type { Garage } from "../shops/garages";
 import { Inside } from "../shops/inside";
 import { nextDoor } from "../shops/nextdoor";
 import type { Unit } from "../shops/units";

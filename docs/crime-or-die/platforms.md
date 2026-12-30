@@ -35,7 +35,7 @@ Asked for on 2026-12-26: people there have to walk, and you must be able to figh
 | File                | What                                                                                         |
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `play/concourse.ts` | The people of one station: where they can walk, what they do, and what a blow or a bang does |
-| `play/company.ts`   | What a shop and a station have in common, so fights, fire and ragdolls work in both          |
+| `shops/company.ts`  | What a shop and a station have in common, so fights, fire and ragdolls work in both          |
 | `draw/play.ts`      | `drawHall` for everybody there, and `drawBelow` for the picture of the metro                 |
 
 - **Every page lets its own people walk,** as in shops. Only blows go over the wire, by the number of the station and the

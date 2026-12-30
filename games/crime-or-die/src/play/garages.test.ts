@@ -4,8 +4,8 @@ import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { defaults, makeCity } from "../map/index";
+import type { Garage } from "../shops/garages";
 import { Flow } from "../traffic/flow";
-import type { Garage } from "./garages";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });

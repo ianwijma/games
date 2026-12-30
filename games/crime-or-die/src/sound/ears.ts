@@ -4,12 +4,12 @@
  */
 import type { DayNow } from "../designer/top";
 import { type ArmId, armOf } from "../play/arms";
-import type { Company } from "../play/company";
 import type { Noise } from "../play/mess";
 import type { Pool, Shell } from "../play/shells";
 import { fellIn } from "../play/sinking";
 import { carOf, type Loose, STARS } from "../play/town";
 import type { World } from "../play/world";
+import type { Company } from "../shops/company";
 import type { Person } from "../shops/inside";
 import type { Walker } from "../traffic/people";
 import { type Here, hearFrom, hereOf, type SkyNow } from "./around";

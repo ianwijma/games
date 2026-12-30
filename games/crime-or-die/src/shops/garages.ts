@@ -5,6 +5,7 @@
  * building, so nothing has to be stored.
  */
 import type { Box } from "../drive/car";
+import type { Surface } from "../drive/surface";
 import {
   BUILDING_STRIDE,
   type City,
@@ -17,7 +18,6 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
-import type { Surface } from "../traffic/hollows";
 
 /** A place where a car stands: `a` metres along the front, `b` metres inwards. */
 export interface Bay {

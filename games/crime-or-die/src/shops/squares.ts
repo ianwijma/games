@@ -2,10 +2,10 @@
  * The floor of a shop or of one floor of a building as squares that burn one by one (feedback 221 to 224): which ones there
  * are, what stands on each, which walls are between two of them, and where stairs go up. The same on every device. No screen.
  */
-import type { Point, Rect, Room } from "../shops/layout";
-import type { Lift } from "../shops/mall";
-import { floorIn, type Piece } from "../shops/pieces";
-import type { Unit } from "../shops/units";
+import type { Point, Rect, Room } from "./layout";
+import type { Lift } from "./mall";
+import { floorIn, type Piece } from "./pieces";
+import type { Unit } from "./units";
 
 /** About so many metres from one side of a square to the other. */
 const SIDE = 2;

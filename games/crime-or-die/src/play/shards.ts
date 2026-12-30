@@ -5,11 +5,11 @@
  * is the same for everybody, and whoever caused it gets the money. No screen, and dice that always fall the same way.
  */
 import { hash, hashText, unit } from "../map/index";
+import { type Company, shopId } from "../shops/company";
 import { Inside } from "../shops/inside";
 import type { Point, Rect } from "../shops/layout";
 import { BLOWN, blownKey, type Piece, paysFor } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { type Company, shopId } from "./company";
 import { crosses } from "./detour";
 import type { Guest, Town } from "./town";
 
