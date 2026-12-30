@@ -215,13 +215,19 @@ describe("circles", () => {
       'const a = await import("./a");',
       'const load = () => import("./a"); const a = await load();',
       'const a = await (async () => (await import("./a")).a)();',
+      'const load = async (p = import("./a")) => p; const a = await load();',
+      'class C extends (await import("./a")).C {}',
     ]) {
       const { problems } = guard({ ...A_B, "play/b.ts": now });
       assert.equal(problems.length, 1, now);
       assert.match(problems[0], /circle of 2 files/);
     }
-    const later = { ...A_B, "play/b.ts": 'export const a = () => import("./a");' };
-    assert.deepEqual(guard(later).problems, []);
+    for (const later of [
+      'export const a = () => import("./a");',
+      'const load = async (p = import("./a")) => p; const a = await load(1);',
+    ]) {
+      assert.deepEqual(guard({ ...A_B, "play/b.ts": later }).problems, [], later);
+    }
   });
 
   test("an old circle stays green, and one more import inside it is red", () => {
@@ -302,6 +308,7 @@ describe("what a file changes when it loads", () => {
       "[LIST.x] = [1];",
       "Object.assign(LIST, { a: 1 });",
       "const n = LIST.push(1);",
+      'const n = LIST["push"](1);',
       "if (LIST.length) tell(1);",
       "LIST.length && tell(1);",
       "for (const x of [1, 2]) LIST.push(x);",
@@ -324,6 +331,7 @@ describe("what a file changes when it loads", () => {
       "const first = LIST[0]; first.x = 1;",
       "LIST.find((x) => x.a).b = 1;",
       "function start(l) { l.push(1); } start(LIST);",
+      "function start(l = LIST) { l.push(1); } start();",
       "const say = tell; say(1);",
     ]) {
       assert.deepEqual(changes(text), ["play/a.ts:2 play/b.ts"], text);
@@ -342,6 +350,8 @@ describe("what a file changes when it loads", () => {
       "const own = book.add(1);",
       "const own = shelf.put(1);",
       "const own = new Thing();",
+      "class More extends Thing {} const own = new More();",
+      "class More extends Thing { constructor() { super(); } } const own = new More();",
     ]) {
       assert.deepEqual(changes(text), ["play/a.ts:2 play/b.ts"], text);
     }
@@ -352,6 +362,9 @@ describe("what a file changes when it loads", () => {
       "const own = make(LIST);",
       "make(1);",
       "const own = [...LIST].sort();",
+      "const [...copy] = LIST; copy.push(1);",
+      "function start([...copy]) { copy.push(1); } start(LIST);",
+      "function start(l = LIST) { l.push(1); } start([]);",
       "const own = LIST.map((x) => make(x));",
       "const own = LIST.map((x) => x.toFixed(1));",
       "const own = []; own.push(...LIST);",

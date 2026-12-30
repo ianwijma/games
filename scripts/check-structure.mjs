@@ -59,6 +59,16 @@ const OPTIONS = {
   types: [],
 };
 
+/** A file is only read as a tree once, also when the test looks at the whole game again. */
+const trees = new Map();
+function treeOf(at, text, how) {
+  const known = trees.get(at);
+  if (known?.text === text) return known;
+  const tree = ts.createSourceFile(at, text, how, true);
+  trees.set(at, tree);
+  return tree;
+}
+
 /** These files as one program. No types are worked out: only which name means what, so it is quick. */
 function programOf(files, manifest) {
   const texts = new Map([...files].map(([name, text]) => [pathOf(name), text]));
@@ -73,14 +83,21 @@ function programOf(files, manifest) {
     fileExists: (at) => texts.has(at),
     readFile: (at) => texts.get(at),
     directoryExists: (at) => dirs.has(at.replace(/(.)\/$/, "$1")),
-    getSourceFile: (at, target) =>
-      texts.has(at) ? ts.createSourceFile(at, texts.get(at), target, true) : undefined,
+    // `how` also says that every file is a module, with names of its own.
+    getSourceFile: (at, how) => (texts.has(at) ? treeOf(at, texts.get(at), how) : undefined),
+    resolveModuleNameLiterals: (names, from) => names.map(({ text }) => resolve(from, text)),
     getCanonicalFileName: (at) => at,
     useCaseSensitiveFileNames: () => true,
     getCurrentDirectory: () => "/game",
     getDefaultLibFileName: () => "lib.d.ts",
     getNewLine: () => "\n",
     writeFile: () => {},
+  };
+  const resolved = new Map();
+  const resolve = (from, to) => {
+    const key = `${path.posix.dirname(from)} ${to}`;
+    if (!resolved.has(key)) resolved.set(key, ts.resolveModuleName(to, from, OPTIONS, host));
+    return resolved.get(key);
   };
   const program = ts.createProgram({
     rootNames: [...files.keys()].map(pathOf),
@@ -89,7 +106,7 @@ function programOf(files, manifest) {
   });
   /** Which file an import means, or undefined for a package, a style sheet and what is not code of the game. */
   const target = (from, to) => {
-    const found = ts.resolveModuleName(to, pathOf(from), OPTIONS, host).resolvedModule;
+    const found = resolve(pathOf(from), to).resolvedModule;
     const name = found && nameOf(found.resolvedFileName);
     return files.has(name) ? name : undefined;
   };
@@ -213,8 +230,10 @@ const GIVES = new Set(["get", "find", "at"]);
  * something at the top of its file, and a call of something of theirs that cannot be looked into when nobody uses the
  * answer. Names are those of TypeScript, so a local `LIST` is not the imported one, and `const l = LIST` is.
  *
- * It cannot see: a name that gets its value later (`let l; l = LIST`), a list that a function hands out
- * (`listOf().push(x)`), a method that is only known by its type, and what is told to a package.
+ * It is a net with holes, not a proof. It cannot see: a name that gets its value later (`let l; l = LIST`), one of two
+ * (`(a ?? LIST).push(x)`), a list that a function hands out (`listOf().push(x)`), a part of a copy (`[...LIST][0].x = 1`),
+ * a method that is only known by its type, `LIST.push.call(…)`, getters, decorators, a default inside `{ a = … }`, what
+ * runs after a `then` or a timer, and what is told to a package.
  */
 function followLoading({ checker, sources }) {
   const changes = [];
@@ -235,19 +254,20 @@ function followLoading({ checker, sources }) {
     if (isFunction(e)) return { at: e, fn: e, env };
     if (ts.isClassExpression(e)) return { at: e, cls: e, env };
     if (ts.isIdentifier(e)) return fromSymbol(symbolOf(e), env);
-    if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
-      const key = ts.isPropertyAccessExpression(e) ? e.name.text : e.argumentExpression.text;
+    if (isAccess(e)) {
+      const key = keyOf(e);
       const inner = bare(e.expression);
       const space = ts.isIdentifier(inner) ? symbolOf(inner) : undefined;
       if (space && space.flags & ts.SymbolFlags.ValueModule) {
-        return fromSymbol(real(checker.tryGetMemberInModuleExports(key, space)), env);
+        const member = key && checker.tryGetMemberInModuleExports(key, space);
+        return fromSymbol(real(member), env);
       }
       const of = origin(inner, env);
       return of && memberOf(of, key, env);
     }
     if (ts.isCallExpression(e)) {
       const callee = bare(e.expression);
-      if (ts.isPropertyAccessExpression(callee) && GIVES.has(callee.name.text)) {
+      if (isAccess(callee) && GIVES.has(keyOf(callee))) {
         const of = origin(callee.expression, env);
         return of && { ...of, value: undefined };
       }
@@ -265,6 +285,8 @@ function followLoading({ checker, sources }) {
     if (ts.isClassDeclaration(made)) return { at: made, cls: made, env };
     const variable = ts.findAncestor(made, (n) => !ts.isBindingElement(n) && !isPattern(n));
     if (!variable || !ts.isVariableDeclaration(variable)) return undefined;
+    // `[...copy] = LIST` is a list of its own.
+    if (made.dotDotDotToken) return { at: made, local: isLocal(made) };
     // Another name for something, or a part of it?
     busy.add(made);
     const loop = variable.parent.parent;
@@ -288,7 +310,7 @@ function followLoading({ checker, sources }) {
     else if (of.value && ts.isNewExpression(of.value)) {
       members = origin(of.value.expression, env)?.cls?.members.filter((m) => !isStatic(m)) ?? [];
     }
-    const member = members.find((m) => m.name?.text === key && (m.body || !isFunction(m)));
+    const member = members.find((m) => key && m.name?.text === key && (m.body || !isFunction(m)));
     if (!member) return part;
     if (isFunction(member)) return { ...part, fn: member, env, self: of };
     if (ts.isShorthandPropertyAssignment(member)) {
@@ -322,7 +344,7 @@ function followLoading({ checker, sources }) {
       if (ts.isIdentifier(e)) {
         const made = symbolOf(e)?.valueDeclaration;
         if (made) change({ at: made, local: isLocal(made) }, site);
-      } else if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
+      } else if (isAccess(e)) {
         change(origin(e.expression, env), site);
       } else if (ts.isArrayLiteralExpression(e)) {
         for (const one of e.elements)
@@ -344,9 +366,12 @@ function followLoading({ checker, sources }) {
       if (!ts.isArrowFunction(fn)) inside.set("this", self);
       fn.parameters.forEach((parameter, i) => {
         const whole = ts.isIdentifier(parameter.name);
+        const left = i >= given.length ? parameter.initializer : undefined;
+        if (left) run(left, inside, site);
+        const from = left ? origin(left, inside) : given[i];
         for (const name of namesIn(parameter.name)) {
           const symbol = checker.getSymbolAtLocation(name);
-          const thing = parameter.dotDotDotToken ? undefined : given[i];
+          const thing = name.parent.dotDotDotToken ? undefined : from;
           inside.set(symbol, thing && !whole ? { ...thing, value: undefined } : thing);
         }
       });
@@ -354,12 +379,16 @@ function followLoading({ checker, sources }) {
     };
 
     const construct = ({ cls, env }, given, site) => {
-      const base = cls.heritageClauses?.find((h) => h.token === ts.SyntaxKind.ExtendsKeyword);
-      const above = base && origin(base.types[0].expression, env);
-      if (above?.cls && above.cls !== cls) construct(above, [], site);
+      const base = baseOf(cls);
+      const above = base && origin(base, env);
+      const parent = above?.cls && above.cls !== cls ? above : undefined;
+      const inside = new Map(env).set("super", parent);
+      // Without a constructor of its own, the one above gets the same. Else `super(…)` says what it gets.
+      if (parent && !cls.members.some(ts.isConstructorDeclaration)) construct(parent, given, site);
       for (const member of cls.members) {
-        if (ts.isConstructorDeclaration(member)) enter({ fn: member, env }, given, site, true);
-        else if (ts.isPropertyDeclaration(member) && member.initializer && !isStatic(member)) {
+        if (ts.isConstructorDeclaration(member)) {
+          enter({ fn: member, env: inside }, given, site, true);
+        } else if (ts.isPropertyDeclaration(member) && member.initializer && !isStatic(member)) {
           run(member.initializer, env, site);
         }
       }
@@ -372,9 +401,10 @@ function followLoading({ checker, sources }) {
       }
       const callee = bare(node.expression);
       const args = [...(node.arguments ?? [])];
-      const target = origin(callee, env);
+      const isSuper = callee.kind === ts.SyntaxKind.SuperKeyword;
+      const target = isSuper ? env.get("super") : origin(callee, env);
       const given = () => args.map((arg) => origin(arg, env));
-      if (ts.isNewExpression(node)) {
+      if (isSuper || ts.isNewExpression(node)) {
         if (target?.cls) construct(target, given(), site);
         return;
       }
@@ -383,8 +413,8 @@ function followLoading({ checker, sources }) {
         enter(target, given(), site, unused);
         return;
       }
-      const on = ts.isPropertyAccessExpression(callee) ? callee.expression : undefined;
-      const method = on && callee.name.text;
+      const on = isAccess(callee) ? callee.expression : undefined;
+      const method = on && keyOf(callee);
       const isObject = on && ts.isIdentifier(on) && ["Object", "Reflect"].includes(on.text);
       if (isObject && ON_OBJECT.has(method) && args[0]) change(origin(args[0], env), site);
       else if (CHANGES.has(method)) change(origin(on, env), site);
@@ -402,6 +432,8 @@ function followLoading({ checker, sources }) {
       if (ts.isTypeNode(node) || isFunction(node)) return;
       const site = node.getSourceFile() === source ? node : before;
       if (ts.isClassLike(node)) {
+        const base = baseOf(node);
+        if (base) run(base, env, before);
         for (const m of node.members) {
           if (ts.isClassStaticBlockDeclaration(m)) run(m.body, env, before);
           else if (ts.isPropertyDeclaration(m) && m.initializer && isStatic(m)) {
@@ -430,6 +462,17 @@ function followLoading({ checker, sources }) {
 const idOf = (thing) => (thing ? `${fileOf(thing.at)}:${(thing.fn ?? thing.at).pos}` : "-");
 const isFunction = (node) => ts.isFunctionLike(node) && !ts.isTypeNode(node);
 const isPattern = (node) => ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node);
+const isAccess = (node) =>
+  ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node);
+/** `push` in `list.push` and in `list["push"]`. Nothing when that is only known while it runs. */
+const keyOf = (access) => {
+  if (ts.isPropertyAccessExpression(access)) return access.name.text;
+  const key = access.argumentExpression;
+  return ts.isStringLiteralLike(key) ? key.text : undefined;
+};
+/** What a class extends, as it is written. */
+const baseOf = (cls) =>
+  cls.heritageClauses?.find((h) => h.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
 const isStatic = (node) => node.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword);
 const isAssignment = (kind) =>
   kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
