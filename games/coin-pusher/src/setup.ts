@@ -1,5 +1,5 @@
 import { type Facts, type Kit, SIZES } from "@games/chip-pusher";
-import type { Begin, Rules } from "./game";
+import { type Begin, GIFT_CARD, type Rules } from "./game";
 
 /**
  * What is on this machine, and how generous it is. Every part can be off, and the game still works: a new
@@ -28,6 +28,14 @@ export interface Setup {
   sizes: boolean;
   /** The jackpot comes up out of the table as a tower. Off: every card over the edge gives it to you. */
   towers: boolean;
+  /** A board above the pins with the cards you won, and which one you still need for a full house. */
+  hand: boolean;
+  /** One gold token on the table: over the front it brings a tower at once. */
+  token: boolean;
+  /** Some cards are gift cards. Over the front they spin a wheel. */
+  wheel: boolean;
+  /** Boards that close the gaps at the sides for a while. The wheel or a present gives them. */
+  flaps: boolean;
   /** How hard it is to get a card over the edge. */
   level: Level;
   /** How a new table begins, when it has towers. */
@@ -67,6 +75,10 @@ export const SETUP: Setup = {
   stop: true,
   sizes: true,
   towers: true,
+  hand: true,
+  token: true,
+  wheel: true,
+  flaps: true,
   level: "normal",
   begin: "level",
 };
@@ -87,6 +99,10 @@ export const SWITCHES: readonly {
   { key: "stop", name: "Stop button" },
   { key: "sizes", name: "Every chip its own size" },
   { key: "towers", name: "The jackpot is a tower" },
+  { key: "hand", name: "Board with your cards", needs: ["towers"] },
+  { key: "token", name: "Gold token for a tower", needs: ["towers"] },
+  { key: "wheel", name: "Gift cards for the wheel" },
+  { key: "flaps", name: "Side flaps as a prize" },
 ];
 
 export const isOn = (setup: Setup, key: Part): boolean =>
@@ -105,9 +121,15 @@ const area = (): Area | null => {
   }
 };
 
-/** A setup out of something that was kept. What is not in it, or makes no sense, is as in `SETUP`. */
-export function setupFrom(kept: Partial<Setup> | null): Setup {
-  const setup = { ...SETUP };
+/** A machine without any of its parts. */
+export const BARE: Setup = {
+  ...SETUP,
+  ...Object.fromEntries(SWITCHES.map(({ key }) => [key, false])),
+};
+
+/** A setup out of something that was kept. What is not in it, or makes no sense, is as in `other`. */
+export function setupFrom(kept: Partial<Setup> | null, other = SETUP): Setup {
+  const setup = { ...other };
   if (!kept) return setup;
   for (const { key } of SWITCHES) {
     const on = kept[key];
@@ -135,9 +157,12 @@ export function writeSetup(setup: Setup, to: Area | null = area()) {
   }
 }
 
-export const rulesOf = ({ lamps, gifts, towers, level }: Setup): Rules => {
+export const rulesOf = (setup: Setup): Rules => {
+  const { lamps, gifts, towers, wheel, flaps, stop, level } = setup;
   const { each, start } = LEVELS[level];
-  return { counts: lamps ? "wins" : "drops", each, start, gifts, towers };
+  const token = isOn(setup, "token");
+  const counts = lamps ? "wins" : "drops";
+  return { counts, each, start, gifts, towers, token, wheel, flaps, stops: stop };
 };
 
 /** How a new table begins on this machine. */
@@ -151,8 +176,8 @@ const ROWS = 5;
 /** Steps (60 a second) for the slot there and back. Not the 240 of the shelf, or they always meet. */
 const SWEEP = 270;
 
-/** The size of every value, from 1 to 500: 20, 24, 28, 33 and 39 mm. */
-const SIZE = [1, 0, 2, 3, 4] as const;
+/** The size of every value, from 1 to 500: 20, 24, 28, 33 and 39 mm. And of the gold token: 33. */
+const SIZE = [1, 0, 2, 3, 4, 3] as const;
 /** What stands on a tower: a small box, in centimetres and grams. */
 const PRESENT = { width: 4.2, height: 3, long: 4.2, weight: 30 };
 
@@ -163,9 +188,21 @@ export const kitOf = (setup: Setup): Kit => ({
   dispensers: setup.dispensers ? ["left", "right"] : [],
   ...(setup.sizes && { chips: { wide: SIZES.wide, of: (tag) => SIZE[tag] ?? 0 } }),
   lift: setup.towers,
+  flaps: setup.flaps,
   // Always there: a table with a present on it does not load on a machine that does not know it.
   prizes: [PRESENT],
 });
+
+/**
+ * The cards of a new table, in the order that the engine lays them. A gift card gets the place that is the
+ * closest to the front: a card of the deck there would bring the first tower sooner than the level says. That
+ * place is the first one on the table with sizes, and the second one on the other.
+ */
+export function laid({ sizes }: Pick<Setup, "sizes">, cards: readonly number[]): readonly number[] {
+  const [first, second, ...rest] = cards;
+  if (sizes || first !== GIFT_CARD || second === undefined) return cards;
+  return [second, first, ...rest];
+}
 
 /** Where the slot is after so many steps, when it goes by itself: from -1 to 1. */
 export const sweepAt = (steps: number) => Math.sin((steps / SWEEP) * Math.PI * 2);
