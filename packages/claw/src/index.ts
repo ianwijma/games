@@ -26,6 +26,7 @@ export {
   type Block,
   type Box,
   type BoxOptions,
+  type ClawSetup,
   canPlay,
   type Engine,
   type Facts,
