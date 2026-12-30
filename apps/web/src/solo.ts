@@ -36,6 +36,12 @@ export const solo = [
     description: "They climb out of nine holes. Wait as long as you dare, then bonk. 1 player.",
     beta: true,
   },
+  {
+    slug: "uncanny",
+    title: "Uncanny",
+    description: "Knock every can off the shelf with as few balls as you can. 1 player.",
+    beta: true,
+  },
 ] as const;
 
 export type SoloSlug = (typeof solo)[number]["slug"];

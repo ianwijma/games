@@ -17,8 +17,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack) and [fast poker](#fast-poker): those are fair games (rows 487 and 490). The others become fair too, each when it
-gets its own turn (row 488).
+[blackjack](#blackjack), [fast poker](#fast-poker) and [roulette](#roulette): those are fair games (rows 487, 490 and 508). The others
+become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -58,7 +58,7 @@ A quick round over all games of a casino and an arcade (feedback 288, row 464), 
 - **A win:** coins fly over the panel, and how much it is jumps out. There are three sizes: more than your bet, from three times your
   bet, and from ten times (question 254). From the second size on the lamps round the panel run too. A coin pusher has real coins, so it
   has none of this.
-- **Every game has sounds of its own:** the ball on the rim, leather on the pegs, dice in a cup, feet of tin. When you lose, the dealer
+- **Every game has sounds of its own:** leather on the pegs, dice in a cup, feet of tin. When you lose, the dealer
   takes your chips away.
 - **The picture and the sound agree,** because both ask `casino/moments.ts` when a die lies still or somebody falls. The coins are in
   `designer/party.tsx`.
@@ -105,26 +105,48 @@ same dealer who takes their time, but in big pixels.
 - **Whoever gets up in the middle of a hand** gets half of the bet back. Somebody new is in from the next round.
 - **The hidden card** never goes to anybody's page before the dealer turns it. So nobody can find it in there.
 
-## Roulette, the money wheel, three dice and baccarat
+## Roulette
 
-One screen for four games, because they go the same way: everybody bets at the same moment, one result comes, and it counts
-for all of them. The rules of a round are in `casino/board.ts`, and what there is to bet on in `casino/boards.ts`.
+The [game on the site](../roulette/README.md), at a table of this casino (row 508): the same cloth, the same wheel and the same real
+ball, but in big pixels and with your own money. Both kinds of table have it, the long one and the one with eight desks.
+
+- **You sit at the long side,** so the cloth fits on a phone below the city: the zero and the wheel are on the left. All fields of a
+  real table are there, and all numbers at once.
+- **A number is as wide as a key of your keyboard, and works like one.** The field under your finger stands big above it. Slide on when
+  it is the wrong one: the chip goes down when you let go. Below the table it says what that field pays.
+- **Your chip** is one of the four below the table. What lies there of yours stands on it. Chips of friends have their colour and their
+  first letter.
+- **The house keeps nothing:** on zero all bets come back, and the zero itself pays 36 to 1. That is exactly 0% on every field.
+- **At most a tenth of what is in the safe** on something simple, a tenth of that on a number, and ten fields at once. When a chip does
+  not fit, it says why.
+- **With friends there are 12 seconds to bet.** It begins sooner when everybody is ready. Alone there is no clock. "Again" is the same
+  as the last time, in one tap.
+- **The camera goes to the wheel, and the ball rolls.** It takes 9 to 12 seconds until it lies still. That is 3 less than on the site,
+  because the city goes on: the ball is thrown softer, and all the rest is the same.
+- **Nothing tells the number before the ball lies still:** no light, no sound, no money and no words. The number is drawn after the last
+  bet. The owner's device looks for the same ball as every page does, so it knows when to pay (`seeks` in `casino/board.ts`).
+- **"Next spin"** makes the rest go faster, when everybody at the table has seen enough.
+- **The slider "Graphics"** makes the pixels finer here too: see [screen.md](screen.md#graphics).
+
+## The money wheel, three dice and baccarat
+
+One screen for three games, because they go the same way: everybody bets at the same moment, one result comes, and it counts
+for all of them. The rules of a round are in `casino/board.ts`, and what there is to bet on in `casino/boards.ts`. Roulette goes by the
+same rules.
 
 | Game        | What you bet on                                                     | Pays          | The house keeps     |
 | ----------- | ------------------------------------------------------------------- | ------------- | ------------------- |
-| Roulette    | Red, black, odd, even, a half, a dozen, or one of 37 numbers        | 1, 2 or 35    | 2.7%                |
 | Money wheel | One of five signs on a wheel with 50 stops                          | 1 to 23       | 4%                  |
 | Three dice  | Small, big, one number, or a triple                                 | 1 to 30       | 2.8%, 7.9% or 13.9% |
 | Baccarat    | Player, Banker or a tie. The cards are drawn by their own old rules | 0.95, 1, or 8 | 1.1%, 1.2% or 14.4% |
 
 - **Choose a chip, tap a field.** Another tap puts one more down, and "Undo" takes the last one back. "Again" is the same as
   the last time.
-- **The numbers of roulette** are one tap further, behind "Numbers", so whoever does not want them is not bothered.
 - **You see the chips of friends** on the fields: a token in their colour, with their first letter.
 - **With friends there are 12 seconds to bet.** It begins sooner when everybody is ready. Alone there is no clock.
-- **At most a tenth of what is in the safe** on something simple, a tenth of that on a number, and ten fields at once.
+- **At most a tenth of what is in the safe** on something simple, less on what pays more, and ten fields at once.
 - **"No more bets" comes first,** and only then the result is drawn. So nobody can bet on something that is known already.
-- **The wheel and the ball** really stop on what came out. For who does not want movement they only stand there.
+- **The wheel** really stops on what came out. For who does not want movement it only stands there.
 - **At a money wheel and at the dice** you stand, because there are no stools.
 
 ## Two dice
@@ -229,8 +251,10 @@ and scenes add to it, a late chip the most. Hearing a cough adds a bit to those 
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
   `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/table.ts`, and one panel.
-- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, the coin pusher and the claw
+- **What it sounds like** is in `sound/tables.ts`: see [sound.md](sound.md). Blackjack, fast poker, roulette, the coin pusher and the claw
   machine make their own sounds, where they move.
+- **Roulette** is `@games/wheels`: the wheel, the ball, the cloth, the chips on it, the camera and the sounds. `casino/board.ts` has the
+  round, and `designer/roulette/` how it looks and what you can do.
 - **Blackjack and fast poker** are `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
   `casino/blackjack.ts` and `casino/poker.ts` (money and the clock), `designer/blackjack/` and `designer/poker/` (the table and the
   buttons), and for both of them `designer/cardlook.ts` and `designer/cardtable.css` (cards, chips, wood and brass in big pixels).

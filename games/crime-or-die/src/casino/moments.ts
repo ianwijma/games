@@ -37,14 +37,12 @@ export function pegsAt(pegs: number, lasts: number, apart: number): number[] {
   return out;
 }
 
-/** The parts of the time at which the ball of a roulette wheel leaves the rim, and hits something on its way down. */
-export const [BALL_LEAVES, BALL_HITS] = [0.72, [0.8, 0.9, 0.97]] as const;
 /** The part of the time after which the first die lies still, the second, and the third. */
 export const lies = (k: number): number => 0.6 + k * 0.17;
 /** Seconds until this card of Player (side 0) or Banker lies there. */
 export const dealtAt = (side: number, k: number): number => 0.3 + (k * 2 + side) * 0.95;
 /** Seconds of what a board shows in which nothing moves any more. */
-export const RESTS = { dice: 0.6, craps: 0.6, roulette: 0.5, moneywheel: 0.5, race: 0.5 } as const;
+export const RESTS = { dice: 0.6, craps: 0.6, moneywheel: 0.5, race: 0.5 } as const;
 
 /** What a round at a game brought them. */
 export interface Takings {
@@ -78,6 +76,7 @@ export function takingsOf(t: TableView): Takings {
       };
     }
     case "cabinet":
+    case "bonk":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     case "brakes":
       return { round, won: t.paid, bet: t.price };

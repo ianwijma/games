@@ -46,6 +46,8 @@ const config: NextConfig = {
     "@games/roulette",
     "@games/tic-tac-toe",
     "@games/tin-crooks",
+    "@games/tumble",
+    "@games/two-dice",
     "@games/ohno",
     "@games/feedback",
     "@games/game",
@@ -54,6 +56,8 @@ const config: NextConfig = {
     "@games/relay-core",
     "@games/slot-machine",
     "@games/stage",
+    "@games/tumble",
+    "@games/uncanny",
     "@games/wheels",
   ],
 };

@@ -83,3 +83,13 @@ export function chipsOf(amount: number, least: number, most = 99): number[] {
   if (left > 0) chips.push(left);
   return chips.slice(0, most);
 }
+
+/** Your stack is at most so many chips high, and that of somebody else. With more it becomes bigger chips. */
+const [HIGH, LOW] = [8, 4] as const;
+/** The chips of a stack, from the cloth up. `taps`: what you put there, one after the other. Null: it is of somebody else. */
+export function pileOf(much: number, least: number, taps: readonly number[] | null): number[] {
+  if (!taps) return chipsOf(much, least, LOW);
+  const tapped = taps.flatMap((one) => chipsOf(one, least));
+  const right = tapped.reduce((a, b) => a + b, 0) === much;
+  return right && tapped.length <= HIGH ? tapped : chipsOf(much, least, HIGH);
+}
