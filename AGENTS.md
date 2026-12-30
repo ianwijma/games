@@ -38,7 +38,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/road`        | A road with traffic: rules, drawing, sound     | stage                |
 | `packages/bonk`        | A hammer game: rules, movement, drawing, sound | stage                |
 | `packages/race`        | A race of tin toys: chances, drawing, sound    | stage                |
-| `packages/tumble`      | Loose things: physics (Rust), dice, tin cans   | stage                |
+| `packages/tumble`      | Loose things: physics (Rust), dice, tin cans   | stage, wheels        |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |

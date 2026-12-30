@@ -140,8 +140,8 @@ is $2. There you play a shelf for stars, and here you go from one to the next un
 | ------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Aiming        | Drag anywhere, and let go. A mouse points and clicks. The keys you walk with push the ring, the space bar throws |
 | A controller  | The stick pushes the ring, A throws, and the arrows take another ball or gun                                     |
-| The light gun | Has the cork gun and the shotgun                                                                                 |
-| The booth     | Has the leather ball, the golf ball and the iron ball. Two can stand there                                       |
+| The light gun | Has the cork gun and the shotgun. In every arcade. It says where a booth can be                                  |
+| The booth     | Has the leather ball, the golf ball and the iron ball. Two can stand there. A rare find (row 536), see below     |
 | The shelves   | All thirty: three from the table, three from the fence, then the fair. The easy ones first, others in every play |
 | Turns         | Every shelf brings new ones, and what you have left goes along. The further you are, the fewer it brings         |
 | Points        | 10 for a can, 100 for an empty shelf                                                                             |
@@ -158,6 +158,8 @@ is $2. There you play a shelf for stars, and here you go from one to the next un
 
   The computer aims well but does not think about a shelf, so somebody good comes further than that.
 
+- **The booth is a rare find:** in one to six of about 130 arcades in a city, and only in some of those called Ticket to Lie. Counted in
+  eight cities, and every one of them had one.
 - **A play takes** half a minute to two minutes. There is no clock, so nobody has to hurry.
 - **No stars and nothing to unlock** here: those belong to the game on the site.
 - **A record** counts for everybody until the next morning, but it pays only once.
