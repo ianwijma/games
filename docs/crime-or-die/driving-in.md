@@ -22,12 +22,16 @@ car and by weapons, and that is what earns you money.
 
 - **A wall hurts as much as when it held** (row 374), for every vehicle: 18% at 40 km/h, 42% at 54, and from 72 km/h your car
   burns. So through a wall you get in, but not often. Aim for the glass.
+- **On the corner between two shops,** and from one shop into the next (feedback 360): the two walls that stand against each other
+  count as one. At 60 km/h about nine out of ten get through, for the price of one wall. The next wall costs it all again, so
+  nobody ploughs through a whole row.
 - **A setting of the world** (row 375), "Driving into buildings": through walls and windows, only through windows and doors, or
   off. It is picked in the lobby and stays with that world. Whatever an explosion opens is open with every choice.
 
 - **From then on it is a part of the street** (row 356). Cars drive in and out, and you walk through every hole.
 - **What you see:** within 7 metres its roof is gone, also for who only passes by. From further away it is a building with dark
-  holes and stones before them.
+  holes and stones before them. Is the wall to the shop next door gone, then you look into that one as well, when it is in the same
+  building.
 - **In there** you get out of your car and in again, on the spot where it stands. The people run, and who does not get away goes
   down.
 - **From the street** your bullets hit who is in there, and the other way round you see your friends outside. Through a window
@@ -49,11 +53,34 @@ car and by weapons, and that is what earns you money.
 
 - **The first time** a building is opened pays $100 more. All of it comes in one amount, half a second later.
 - **On the street** too (row 357): a food cart $40, a lamp post $10, a bin, a bench or a sign $4, a piece of fence $3.
-- **An explosion** takes everything within 4 metres. On the street that opens the front of a shop. Its windows break from further
-  away, and [the glass flies in](weapons.md#shop-windows-as-built).
+- **An explosion** takes walls and all: [the bigger, the more](#what-an-explosion-takes). Its windows break from further away, and
+  [the glass flies in](weapons.md#shop-windows-as-built).
 - **A bullet** flies over what is lower than a shelf, and breaks the last thing it skims. One of a minigun breaks all of it.
 - **On the upper floors** of a mall the outside holds, so nobody falls down.
 - **The next morning** all of it is whole again (row 19). In free roam it stays as it is.
+
+## What an explosion takes
+
+Feedback 359 and 361. Measured in the middle of 60 small shops, and right before their fronts:
+
+| What explodes       | Reaches | Of a shop | Of its walls | Next door               | On the street: of a shop |
+| ------------------- | ------- | --------- | ------------ | ----------------------- | ------------------------ |
+| A rocket, a grenade | 5 m     | 27%       | 3%           | Nothing                 | 8%                       |
+| A car               | 6 m     | 40%       | 16%          | Hardly ever             | 8%                       |
+| A bus               | 11 m    | 78%       | 65%          | Hardly ever             | 12%                      |
+| A fuel truck        | 20 m    | 98%       | 96%          | One or two, up to a half | 33%, and what is beside  |
+
+- **Walls** break within four fifths of that. So a rocket in the middle of a shop leaves them, and one right at a wall makes a hole.
+- **Through a wall it takes** it goes on into the shop next door, with 7 metres less. Through a hole that was there it loses 2. Six
+  shops at most.
+- **In the open air** most of it goes up: it reaches half as far, but never less than 4 metres for a rocket.
+- **In a mall, a hotel or a hospital** it is the same: a rocket takes 3 to 5 pieces of the walls in there, and a fuel truck 40 to
+  50.
+- **It runs outwards** at 45 metres a second, so what is closest goes first.
+- **Who is next door** goes down too, and players there are hurt.
+- **What holds:** the outside of upper floors, a safehouse, and the steel of a vault from 2.5 metres away.
+- **It pays** as breaking does, for the first 60 pieces.
+- **How:** `play/blows.ts`, only on the owner's device. What you see next door is `shops/nextdoor.ts`.
 
 ## Fire
 
@@ -164,3 +191,4 @@ These are the first guesses. Every one of them is a number or a line to change.
 1. The whole roof goes, and not only a hole round the car.
 2. The speeds above.
 3. What everything pays.
+4. How far an explosion reaches.

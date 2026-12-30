@@ -139,6 +139,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 47 (feedback 354): [soft borders](map-generator.md#how-it-works) between two kinds of ground, and dirt paths with a frayed edge.        |
 | Built                      | Row 569: [the police follow you into a station](police.md#in-a-metro-station-row-569), over the stairs. They arrest and shoot there. A train gets you away.   |
 | Built                      | [Three dice](casino.md#three-dice) as on the site (row 545), under a dome: Liar in back rooms, Streak in slot halls, Open up in casinos.                      |
+| Built                      | Playtest points, part 48 (feedback 359 to 361): [explosions take walls](driving-in.md#what-an-explosion-takes), and a car gets from shop to shop.            |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey
