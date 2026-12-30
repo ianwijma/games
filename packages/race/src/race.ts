@@ -9,7 +9,8 @@ import { atStart, type Gear, type Plan, planOf, type Runner, stepOf } from "./st
 /** Something that happened, at a moment of the race: in ticks, so 3.5 is halfway the fourth one. */
 export interface Happening {
   at: number;
-  what: "falls" | "over" | "up" | "caught" | "home" | "fast" | "wound" | "banana";
+  /** `over`: they came past a thing well. `breaks`: their spring let go, in a race with keys. */
+  what: "falls" | "over" | "up" | "caught" | "home" | "fast" | "wound" | "banana" | "breaks";
   who: number;
   on?: Trap["what"];
 }

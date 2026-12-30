@@ -70,6 +70,70 @@ export const boardShape = (): Triangles =>
     })
     .done();
 
+/** A stripe between two lanes, on every board. */
+export const stripeShape = (): Triangles =>
+  createTin()
+    .box([-0.28, 0, -BOARD * 0.28], [0.28, 0.05, BOARD * 0.28], "#ffffff", {
+      round: 0,
+      kind: "dyed",
+    })
+    .done();
+
+/** So far apart the houses stand, so deep they are, and so high is the highest. */
+export const HOUSE = { apart: 21, deep: 13, high: 34 } as const;
+/** Houses of pressed tin with their front to +z: a wall, a roof, windows with light in them, and a door. */
+export const houseShapes = (): Triangles[] =>
+  (
+    [
+      ["#8f4b3f", "#6b342c", 25, "flat"],
+      ["#50687f", "#394b5e", 31, "point"],
+      ["#a98850", "#7d6338", 22, "point"],
+      ["#6d5a80", "#4d3f5c", 28, "flat"],
+    ] as const
+  ).map(([wall, roof, high, top], n) => {
+    const [half, front] = [HOUSE.apart / 2 - 0.7, HOUSE.deep / 2];
+    const tin = createTin().box([-half, 0, -front], [half, high - 5, front], wall, { round: 0.3 });
+    if (top === "flat") {
+      tin.box(
+        [-half - 0.5, high - 5.2, -front - 0.5],
+        [half + 0.5, high - 3.6, front + 0.5],
+        roof,
+        {
+          round: 0.3,
+        },
+      );
+    } else {
+      // A roof in steps: that is how it is folded out of one plate.
+      for (const step of [0, 1, 2]) {
+        const w = half + 0.5 - step * 3.1;
+        const from: [number, number, number] = [-w, high - 5.2 + step * 1.7, -front - 0.3];
+        tin.box(from, [w, high - 3.4 + step * 1.7, front + 0.3], roof, { round: 0.25 });
+      }
+    }
+    for (let y = 9; y < high - 9; y += 6.2) {
+      for (const x of [-5.6, 0, 5.6]) {
+        const lit = (n * 7 + y + x * 3) % 5 > 1.4;
+        tin.box([x - 1.7, y, front - 0.1], [x + 1.7, y + 4, front + 0.35], "#e8dfc8", {
+          round: 0.1,
+        });
+        tin.box(
+          [x - 1.3, y + 0.4, front],
+          [x + 1.3, y + 3.6, front + 0.45],
+          lit ? "#ffd873" : "#2a3140",
+          {
+            round: 0.1,
+          },
+        );
+      }
+    }
+    const door = n % 2 === 0 ? -5.4 : 5.4;
+    tin.box([door - 2, 0, front - 0.1], [door + 2, 6.4, front + 0.4], roof, { round: 0.2 });
+    tin.box([-door - 3.6, 1.6, front - 0.1], [-door + 3.6, 6.2, front + 0.4], "#ffd873", {
+      round: 0.2,
+    });
+    return tin.done();
+  });
+
 /** The line in black and white. It lies on the belt. */
 export const lineShape = (): Triangles => {
   const tin = createTin();

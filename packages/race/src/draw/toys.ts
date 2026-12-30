@@ -125,7 +125,8 @@ function auntie(): Toy {
 }
 
 function twin(): Toy {
-  const green: Colour = "#3f8f58";
+  // Two of them in one trench coat. It is light, so they stand out on every track.
+  const coat: Colour = "#efe4cb";
   const tin = createTin().shell(
     [
       [0.5, 2.8],
@@ -136,12 +137,13 @@ function twin(): Toy {
       [2, 8.4],
       [0.8, 8.6],
     ],
-    ["#28583a", green, "#357a4b", green, green, "#28583a"],
+    ["#d9c9a6", coat, "#7a5a38", coat, coat, "#d9c9a6"],
     { flat: 0.55 },
   );
   // One coat, one row of buttons, two heads.
-  for (const y of [4, 5.2, 6.4])
-    tin.ball([0, y, 1.8], [0.27, 0.27, 0.2], "#e8c25a", { kind: "metal", fine: 7 });
+  for (const y of [3.7, 6.6, 7.4]) {
+    tin.ball([0, y, y > 7 ? 1.62 : 1.82], [0.3, 0.3, 0.2], "#4a3524", { fine: 7 });
+  }
   for (const [side, up] of [
     [-1, 0.25],
     [1, -0.1],
@@ -150,15 +152,15 @@ function twin(): Toy {
     tin
       .ball([x, y, 0.1], [1.2, 1.35, 1.15], SKIN as Colour)
       .ball([x, y - 0.25, 1.25], [0.24, 0.24, 0.32], "#dc9470", { fine: 7 })
-      .ball([x, y + 1.05, -0.05], [1.35, 0.62, 1.3], side < 0 ? "#28583a" : "#e8c25a");
+      .ball([x, y + 1.05, -0.05], [1.35, 0.62, 1.3], side < 0 ? "#2f9a94" : "#e2762f");
     eyes(tin, [x, y + 0.2, 1.14], 0.42, { mask: INK, size: 0.25 });
   }
   return {
     body: tin.done(),
-    colour: green,
+    colour: coat,
     hip: { y: 3.1, x: 1.5 },
-    legs: ["#28583a", "#e8c25a"],
-    arm: { y: 7.4, x: 3.2, z: 0, colour: green, size: 0.9 },
+    legs: ["#2f9a94", "#e2762f"],
+    arm: { y: 7.4, x: 3.2, z: 0, colour: coat, size: 0.9 },
     key: { y: 5.6, z: -1.7 },
     high: 11.6,
   };
@@ -397,7 +399,7 @@ export const makeToys = (): readonly Toy[] => [
 export const COLOURS: readonly Colour[] = [
   "#cf4436",
   "#9a4f9e",
-  "#3f8f58",
+  "#efe4cb",
   "#2f62b8",
   "#a85a26",
   "#e6b92f",

@@ -5,16 +5,12 @@ Nobody builds on a proposal here before the owner confirms it. Confirmed answers
 
 ## Open
 
-Asked after the owner has played the grey race.
-
 | #   | Question                                                          |
 | --- | ----------------------------------------------------------------- |
-| 1   | Which of the three ways to play, or all of them as modes?         |
-| 2   | From where do you look at the race?                               |
-| 3   | How long is a race?                                               |
-| 4   | With how many friends, and are there computer players?            |
 | 5   | How does an evening end?                                          |
 | 6   | What does it look like: wood and brass, or a street of tin plate? |
+
+Questions 1 to 4 are decided: rows 8 to 11 of [decisions.md](decisions.md).
 
 ## Built like this for now
 

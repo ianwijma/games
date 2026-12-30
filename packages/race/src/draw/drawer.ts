@@ -32,12 +32,15 @@ import {
   bananaShape,
   boardShape,
   carShape,
+  HOUSE,
+  houseShapes,
   laneAt,
   lineShape,
   marblesShape,
   markShape,
   puddleShape,
   ropeShape,
+  stripeShape,
   WIDE,
 } from "./props";
 import { TIN_POINT } from "./tin";
@@ -52,7 +55,14 @@ export interface RaceLook extends StageLook {
   /** What the machine is made of. */
   machine: Part["material"];
   edge: Part["material"];
+  /** Stripes between the lanes. Default: none. */
+  stripes?: Colour;
+  /** Houses of tin on both sides, that come by with the street. */
+  houses?: boolean;
+  /** More parts of the machine. `box` puts one across, up and along the way they run, and turns it for every side. */
+  more?: (box: PutBox, size: { half: number; from: number; to: number }) => Part[];
 }
+export type PutBox = (from: Point, to: Point, material: Part["material"], round?: number) => Part;
 
 /** One toy at this moment. */
 export interface Standing extends Pose {
@@ -188,7 +198,7 @@ export function createRaceDrawer(canvas: HTMLCanvasElement, looks: RaceLook, sid
         : [across, y, -along];
   /** What stands along +z is turned the way they run. */
   const facing: Quat = turn(0, 1, 0, side === "side" ? PI / 2 : side === "front" ? 0 : PI);
-  const box = (a: Three, b: Three, material: Part["material"], round = 0.4): Part => {
+  const box: PutBox = (a, b, material, round = 0.4) => {
     const [p, q] = [put(...a), put(...b)];
     return {
       from: [min(p[0], q[0]), min(p[1], q[1]), min(p[2], q[2])],
@@ -210,6 +220,7 @@ export function createRaceDrawer(canvas: HTMLCanvasElement, looks: RaceLook, sid
     ...[-1, 1].map((s) => box([s * HALF, 0, FROM], [s * (HALF + 5), 18, FROM + 5], machine, 0.8)),
     // Under the belt it is dark.
     box([-HALF, -30, FROM], [HALF, -0.7, TO], { kind: "plain", colour: "#0c0d10" }, 0),
+    ...(looks.more?.(box, { half: HALF, from: FROM, to: TO }) ?? []),
   ];
   const near = side === "side" ? 40 : 31;
   const far = side === "side" ? -44 : -42;
@@ -235,7 +246,7 @@ export function createRaceDrawer(canvas: HTMLCanvasElement, looks: RaceLook, sid
       show,
       reach: {
         from: [min(a[0], b[0]), -2, min(a[2], b[2])],
-        to: [max(a[0], b[0]), 26, max(a[2], b[2])],
+        to: [max(a[0], b[0]), looks.houses ? HOUSE.high : 26, max(a[2], b[2])],
       },
     },
     (gl) => things(gl, looks, toys, put, facing),
@@ -329,7 +340,12 @@ function things(
     group(carShape()),
     group(markShape()),
   ];
-  const all = [...bodies, leg, arm, key, rope, puddle, marbles, banana, board, line, car, mark];
+  const stripe = group(stripeShape());
+  const houses = looks.houses ? houseShapes().map(group) : [];
+  const all = [
+    ...[...bodies, leg, arm, key, rope, puddle, marbles, banana],
+    ...[board, stripe, line, car, mark, ...houses],
+  ];
   const dyes = new Map<string, Three>();
   const dye = (colour: Colour): Three => {
     const known = dyes.get(colour) ?? light(colour);
@@ -406,7 +422,19 @@ function things(
       const first = Math.ceil((FROM + focus * CELL) / BOARD);
       for (let k = first; k * BOARD - focus * CELL < TO + 40; k++) {
         const own = belt[((k % 2) + 2) % 2] as Three;
-        board.add(put(0, 0, k * BOARD - focus * CELL), facing, [1, 1, 1], own);
+        const along = k * BOARD - focus * CELL;
+        board.add(put(0, 0, along), facing, [1, 1, 1], own);
+        for (let lane = 1; lane < MANY && looks.stripes; lane++) {
+          stripe.add(put(laneAt(lane - 0.5), 0, along), facing, [1, 1, 1], dye(looks.stripes));
+        }
+      }
+      for (const [s, away] of [-1, 1].entries()) {
+        const next = Math.ceil((FROM + 12 + focus * CELL) / HOUSE.apart);
+        for (let k = next; houses.length > 0 && k * HOUSE.apart - focus * CELL < TO; k++) {
+          const own = houses[(((k * 2 + s * 3) % houses.length) + houses.length) % houses.length];
+          const at = put(away * (HALF + 5.4 + HOUSE.deep / 2), 0, k * HOUSE.apart - focus * CELL);
+          own?.add(at, both(facing, turn(0, 1, 0, (-away * PI) / 2)));
+        }
       }
       const seen = (cell: number) => place(cell) > FROM && place(cell) < TO + 34;
       for (const { cell, what, size = 0.5 } of course.traps) {

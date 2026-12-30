@@ -2,7 +2,7 @@
  * What a race looks like between two ticks: where everybody is, who is falling and who gets up. A moment `at` is in ticks. It
  * needs the tick after it, and nothing further: so a page can show a race that is still being drawn. Pure.
  */
-import { copAt, STEP } from "./course";
+import { copAt, everybody, STEP } from "./course";
 import { MANY } from "./crooks";
 import type { Race } from "./race";
 import type { Gear, Runner } from "./steps";
@@ -68,11 +68,14 @@ export function poseAt(race: Race, who: number, at: number): Pose {
     home: -1,
   };
 }
-/** Where the cop is. Once the first one is away he runs on to those who are left. */
-export const copPose = (race: Race, at: number): number => {
-  const cell = copAt(race.course, at);
+/** Where the cop is, when he left so many ticks later. Once the first one is away he runs on to those who are left. */
+export const copPose = (race: Race, at: number, later = 0): number => {
+  const cell = copAt(race.course, at - later);
   if (!race.first || at < race.first.at) return cell;
-  return cell + (at - race.first.at) * STEP * 1.1;
+  // He is not there at once: he runs on from where he is now, and stops behind the last of them.
+  const left = everybody.map((who) => poseAt(race, who, at)).filter((p) => !p.caught && p.home < 0);
+  const last = min(race.course.length, ...left.map((p) => p.cell)) - 5;
+  return max(cell, min(cell + (at - race.first.at) * STEP * 1.5, last));
 };
 
 /** How far the feet of this one went: every whole number is a foot that comes down. */

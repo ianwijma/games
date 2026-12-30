@@ -20,6 +20,17 @@ export {
 } from "./draw/drawer";
 export { COLOURS } from "./draw/toys";
 export { foresee } from "./foresee";
+export {
+  KEYS,
+  type KeyRace,
+  MOST_TURNS,
+  type Spring,
+  springsOf,
+  startKeys,
+  strain,
+  tickKeys,
+  turnKey,
+} from "./keys";
 export { luck } from "./luck";
 export {
   chancesNow,
@@ -31,6 +42,7 @@ export {
   tickOn,
   windUp,
 } from "./race";
+export { type Deed, doTrick, type Played, replay, type Script } from "./replay";
 export { copPose, feetAt, focusAt, order, type Pose, poseAt } from "./show";
 export { PITCH, TUNES, VOICES, type Voice } from "./sound";
 export type { Gear, Plan, Runner } from "./steps";
