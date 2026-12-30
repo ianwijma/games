@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { compareFolders, judge, loadKit } from "./scenes-compare.mjs";
+import { compareFolders, judge, loadKit, unusedIn } from "./scenes-compare.mjs";
 
 const kit = await loadKit();
 const tmp = mkdtempSync(join(tmpdir(), "scenes-"));
@@ -55,6 +55,12 @@ test("a scene that depends on another one is told apart from a change", () => {
   assert.match(both.text, /DEPENDS ON THE SCENES BEFORE IT.*says nothing about the game yet/);
 });
 
+test("without the extra play a difference stays a difference", () => {
+  const [v] = judged({ "road/a": film(1) }, { "road/a": film(2) }, {});
+  assert.equal(v.fine, false);
+  assert.match(v.text, /^road\/a: DIFFERENT after 1 seconds, at money/);
+});
+
 test("a new scene is fine, but not when it depends on another one", () => {
   const lacks = { failed: "The door has no ship", lacks: "ship" };
   const [v] = judged({ "water/a": lacks }, { "water/a": film(1) });
@@ -76,6 +82,14 @@ test("a scene that stops, or that one side did not play, is not fine", () => {
       ["a/stops", "broken", "head", false],
     ],
   );
+});
+
+test("a rule of MOVED is unused when no part found it", () => {
+  const at = folder({ "road/a": film(1) });
+  assert.deepEqual(unusedIn(at), []);
+  writeFileSync(join(at, "unused-1.json"), JSON.stringify(["town: a", "town: b"]));
+  writeFileSync(join(at, "unused-2.json"), JSON.stringify(["town: b", "host: c"]));
+  assert.deepEqual(unusedIn(at), ["town: b"]);
 });
 
 test("a side that was never played has no films", () => {

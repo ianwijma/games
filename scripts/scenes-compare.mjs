@@ -66,11 +66,21 @@ function prepare(base) {
   if (door !== undefined) fs.writeFileSync(join(base, DOOR), door);
 }
 
-/** Plays all scenes in a fresh process. Gives how that ended: a scene that stops is no error, its film says so. */
-function play(name, side, out, { reverse = false } = {}) {
-  const args = ["--max-semi-space-size=64", "src/scenes/play.mjs", "--out", resolve(out)];
-  if (reverse) args.push("--reverse");
+/**
+ * How many processes share the scenes of one side. A machine of GitHub has two real cores, so a third one hardly helps. Each needs
+ * about 2 GB, of the 16 there are for both sides.
+ */
+const PARTS = 2;
+/** Plays all scenes in fresh processes. Whether those went well: a scene that stops is no error, its film says so. */
+async function play(name, side, out, { reverse = false } = {}) {
   rmSync(out, { recursive: true, force: true });
+  const parts = Array.from({ length: PARTS }, (_, k) => `${k + 1}/${PARTS}`);
+  const ends = await Promise.all(parts.map((part) => playPart(name, side, out, part, reverse)));
+  return ends.every((code) => code === 0);
+}
+function playPart(name, side, out, part, reverse) {
+  const args = ["--max-semi-space-size=64", "src/scenes/play.mjs", "--out", resolve(out)];
+  args.push("--part", part, ...(reverse ? ["--reverse"] : []));
   const child = spawn(process.execPath, args, {
     cwd: join(side, GAME),
     stdio: ["ignore", "pipe", "pipe"],
@@ -82,6 +92,15 @@ function play(name, side, out, { reverse = false } = {}) {
     child.on("error", fail);
     child.on("close", (code) => done(code));
   });
+}
+
+/** The rules of `MOVED` in the door that found nothing in any part. */
+export function unusedIn(folder) {
+  const files = readdirSync(folder).filter((f) => /^unused-\d+\.json$/.test(f));
+  const [first = [], ...others] = files.map((f) =>
+    JSON.parse(readFileSync(join(folder, f), "utf8")),
+  );
+  return first.filter((rule) => others.every((list) => list.includes(rule)));
 }
 
 const filmsIn = (folder) =>
@@ -113,7 +132,10 @@ export function judge(kit, { base, head, again }) {
   const [orders, sameOrder] = all.some(isOpen) ? [by(again, head), by(base, again)] : [];
   return all.map((v) => {
     const other = isOpen(v) ? orders.get(v.file) : undefined;
-    if (!other || other.says === "same") return { ...v, fine: isFine(v), text: tell(v) };
+    // Missing: the extra play went wrong, and says nothing.
+    if (!other || other.says === "same" || other.says === "missing") {
+      return { ...v, fine: isFine(v), text: tell(v) };
+    }
     const so =
       sameOrder.get(v.file)?.says === "same"
         ? "In the order of the base it is the same as there, so the game did not change here."
@@ -159,12 +181,10 @@ async function main() {
   const [kit, ended, baseEnded] = await Promise.all([
     loadKit(),
     play("head", ROOT, is, { reverse: true }),
-    kept ? 0 : play("base", base, was),
+    kept || play("base", base, was),
   ]);
   const verdicts = compareFolders(kit, was, is);
-  const whole = !verdicts.some((v) => v.says === "missing" && v.side === "base");
-  // Killed halfway: then the last film can be half a film.
-  if (!kept && whole && baseEnded !== null) append(GITHUB_OUTPUT, "keep=true");
+  if (!kept && baseEnded) append(GITHUB_OUTPUT, "keep=true");
   if (verdicts.some(isOpen)) {
     console.log("\nNot everything is the same. Once more, in the order of the base:");
     await play("again", ROOT, again);
@@ -173,9 +193,14 @@ async function main() {
   const all = judge(kit, { base: was, head: is, again });
   const wrong = all.filter((v) => !v.fine).map((v) => [v.scene, v.text]);
   const open = all.filter((v) => v.fine && v.says === "new").map((v) => [v.scene, v.text]);
-  if (ended !== 0) {
+  if (!ended) {
     wrong.push(["The scenes", "play.mjs went wrong on the pull request. Its last lines say why."]);
   } else if (all.length === 0) wrong.push(["The scenes", "Nothing was played."]);
+  const unused = ended ? unusedIn(is) : [];
+  if (unused.length > 0) {
+    const text = `MOVED in door.ts has rules that found nothing:\n  ${unused.join("\n  ")}`;
+    wrong.push(["The door", text]);
+  }
   if (!hasDoor) {
     const text = `The base has no ${DOOR}: it is from before the scenes. It was played through the door of the pull request.`;
     open.push(["The door", text]);
