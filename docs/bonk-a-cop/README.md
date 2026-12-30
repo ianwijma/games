@@ -11,12 +11,12 @@ hammer game in the arcades of Crime or Die. Both use the same rules, movement, d
 
 ## Where it stands
 
-| Step               | State                                                                            |
-| ------------------ | -------------------------------------------------------------------------------- |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/s59rk1vv)                               |
-| 2. Grey test       | [Played](https://artifact.wijma.cloud/page/t5t8rv9x)                             |
-| 3. Standalone game | Built, played and good. A beta on the homepage                                   |
-| 4. Crime or Die    | Built, see [arcade.md](../crime-or-die/arcade.md#bonk-a-cop). The owner plays it |
+| Step               | State                                                                          |
+| ------------------ | ------------------------------------------------------------------------------ |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/s59rk1vv)                             |
+| 2. Grey test       | [Played](https://artifact.wijma.cloud/page/t5t8rv9x)                           |
+| 3. Standalone game | Built, played and good. A beta on the homepage                                 |
+| 4. Crime or Die    | Built, see [arcade.md](../crime-or-die/arcade.md#bonk-a-cop). Played and great |
 
 ## The game
 
