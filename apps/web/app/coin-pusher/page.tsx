@@ -12,13 +12,12 @@ const [{ slug, title, description }] = solo;
 export const metadata = { title, description, ...homeScreen(slug) };
 export const viewport = gameViewport;
 
-/** The switches for the parts of the machine are only in `next dev` and in PR previews. */
 export default function CoinPusherPage() {
   return (
     <FeedbackProvider url={feedbackUrl} game={{ id: slug, title }} version={siteVersion}>
       <NoZoom />
       <StayAwake />
-      <CoinPusher switches={process.env.NEXT_PUBLIC_TEST_TOOLS === "1"} />
+      <CoinPusher title={title} />
     </FeedbackProvider>
   );
 }

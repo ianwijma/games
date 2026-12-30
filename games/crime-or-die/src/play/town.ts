@@ -91,6 +91,7 @@ import type { Flying } from "./chopper";
 import { chopsOf } from "./chops";
 import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
 import { type Company, isHall, shopId } from "./company";
+import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
@@ -539,6 +540,8 @@ export class Town {
   readonly drivers = new Drivers(this);
   /** Cars of the game that go with the ferry. */
   readonly passengers = new FerryCars(this);
+  /** The sailors of the container ships. */
+  readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
   readonly holdups = new Holdups(this);
@@ -621,6 +624,7 @@ export class Town {
     flow.duty = () => {
       this.police.tick();
       this.passengers.tick();
+      this.crews.tick();
     };
     flow.brigade.hosing = this.hoses;
   }
@@ -2112,7 +2116,9 @@ export class Town {
   ) {
     const { x, y, h } = from;
     const { hero, near } = at;
-    const car = carOf(hero);
+    // Whoever steers a container ship stands on its deck, for everybody to see.
+    const sits = carOf(hero);
+    const car = sits && isShip(sits) ? null : sits;
     const goal = car ?? hero;
     const far = Math.hypot(goal.x - x, goal.y - y);
     const chance = chanceOf(aims * gun.aims, far, car ? speedOf(car) : hero.v, car !== null, gun);

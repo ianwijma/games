@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { type Facts, LAMPS, loadEngine } from "@games/chip-pusher";
 import { beforeAll, describe, expect, it } from "vitest";
 import { cabinet, LAMP, outline } from "./cabinet";
-import { GIFTS, METER, type Rules } from "./game";
+import { GIFTS, METER, type Rules, TOWER, VALUES } from "./game";
 import { createLights, FULL, RUN } from "./lights";
 import {
+  beginOf,
   isOn,
   kitOf,
   lanesOf,
@@ -30,22 +31,36 @@ const lampsOf = (setup: Setup) =>
 
 describe("the parts of the machine", () => {
   it("are all there, and everything can be off", () => {
-    const { level, ...parts } = SETUP;
+    const { level, begin, ...parts } = SETUP;
     expect(SWITCHES.map(({ key }) => key).sort()).toEqual(Object.keys(parts).sort());
-    expect(level).toBe("normal");
+    expect([level, begin]).toEqual(["normal", "level"]);
     const [all, none] = [cabinet(factsOf(SETUP), SETUP), cabinet(factsOf(off), off)];
     expect(all.length).toBeGreaterThan(none.length + 60);
     // The half moon stands higher than the board without it.
     const top = (parts: typeof all) => Math.max(...parts.map(({ to }) => to[1]));
     expect(top(all)).toBeGreaterThan(top(cabinet(factsOf(SETUP), { ...SETUP, lamps: false })) + 3);
     expect(lampsOf(off)).toEqual([]);
-    expect(kitOf(off)).toEqual({ tray: true, pins: 0, dispensers: [] });
+    // A present is always known: a table that has one has to load.
+    const { prizes, ...kit } = kitOf(off);
+    expect(kit).toEqual({ tray: true, pins: 0, dispensers: [], lift: false });
+    expect(prizes).toHaveLength(1);
+  });
+
+  it("give every value a chip that is bigger than the one before", () => {
+    const { chip, chips } = factsOf(SETUP);
+    const size = kitOf(SETUP).chips;
+    const wide = VALUES.map((_, tag) => [chip, ...chips][size?.of(tag) ?? 0]?.radius as number);
+    expect(wide.map((r) => Math.round(r * 20))).toEqual([20, 24, 28, 33, 39]);
+    // Without sizes the board has more pins, as before.
+    const pins = (setup: Setup) => new Set(factsOf(setup).pins?.at.map(({ up }) => up)).size;
+    expect([pins(SETUP), pins({ ...SETUP, sizes: false })]).toEqual([4, 5]);
   });
 
   it("have a lamp for everything, each with a number of its own", () => {
     const lamps = lampsOf(SETUP);
-    // The half moon, the lanes, the dispensers and the card.
-    expect(lamps).toHaveLength(METER + 8 + 2 + 1);
+    // The half moon, the lanes, the dispensers, the card, and the cards for a tower.
+    const lanes = lanesOf(factsOf(SETUP)).length;
+    expect(lamps).toHaveLength(METER + lanes + 2 + 1 + TOWER.cards);
     expect(new Set(lamps).size).toBe(lamps.length);
     expect(Math.max(...lamps)).toBeLessThan(LAMPS);
   });
@@ -67,7 +82,15 @@ describe("the parts of the machine", () => {
   });
 
   it("make sense in every mix", () => {
-    for (let n = 0; n < 2 ** SWITCHES.length; n++) {
+    // Every two of them together, on and off: there are too many mixes to try them all.
+    const mixes = new Set([0, 2 ** SWITCHES.length - 1]);
+    for (const [i] of SWITCHES.entries()) {
+      for (let k = 0; k <= i; k++) {
+        const two = (1 << i) | (1 << k);
+        mixes.add(two).add((2 ** SWITCHES.length - 1) ^ two);
+      }
+    }
+    for (const n of mixes) {
       const setup = { ...off };
       for (const [i, { key }] of SWITCHES.entries()) setup[key] = (n & (1 << i)) > 0;
       const facts = factsOf(setup);
@@ -77,6 +100,7 @@ describe("the parts of the machine", () => {
       expect(lamps.includes(LAMP.card)).toBe(setup.lamps);
       expect(lamps.includes(LAMP.lane)).toBe(isOn(setup, "lane"));
       expect(lamps.includes(LAMP.dispenser.left)).toBe(setup.dispensers);
+      expect(lamps.includes(LAMP.tower)).toBe(setup.towers);
       // One question for all boxes: a hundred for each of the mixes is slow.
       const good = parts.every(({ from, to }) => to.every((v, k) => v > (from[k] as number)));
       expect(good).toBe(true);
@@ -93,9 +117,10 @@ describe("the parts of the machine", () => {
       },
     };
     expect(readSetup(area)).toEqual(SETUP);
-    writeSetup({ ...SETUP, pins: false, level: "hard" }, area);
-    expect(readSetup(area)).toEqual({ ...SETUP, pins: false, level: "hard" });
-    for (const bad of ['{"pins":"no","hat":true}', '{"level":"toString"}', '{"level":3}']) {
+    writeSetup({ ...SETUP, pins: false, level: "hard", begin: "tower" }, area);
+    expect(readSetup(area)).toEqual({ ...SETUP, pins: false, level: "hard", begin: "tower" });
+    const text = ['{"pins":"no","hat":true}', '{"level":"toString"}', '{"level":3,"begin":"now"}'];
+    for (const bad of text) {
       for (const key of Object.keys(kept)) kept[key] = bad;
       expect(readSetup(area)).toEqual(SETUP);
     }
@@ -119,13 +144,23 @@ describe("the levels", () => {
     expect(rulesOf({ ...SETUP, lamps: false }).counts).toBe("drops");
     expect(rulesOf({ ...SETUP, gifts: false }).gifts).toBe(false);
   });
+
+  it("say how a new table begins, unless somebody chose that", () => {
+    const by = (level: Setup["level"], more: Partial<Setup> = {}) =>
+      beginOf({ ...SETUP, level, ...more });
+    expect([by("easy"), by("normal"), by("hard")]).toEqual(["tower", "near", "empty"]);
+    expect(by("hard", { begin: "tower" })).toBe("tower");
+    expect(by("easy", { towers: false })).toBe("empty");
+  });
 });
 
 describe("the ways out of the pins", () => {
   it("cover the whole width, next to each other", () => {
     const facts = factsOf(SETUP);
     const lanes = lanesOf(facts);
-    expect(lanes).toHaveLength(8);
+    // Wider ways for the biggest chip, so fewer than the eight for usual chips.
+    expect(lanes).toHaveLength(5);
+    expect(lanesOf(factsOf({ ...SETUP, sizes: false }))).toHaveLength(8);
     expect(lanes[0]?.from).toBeCloseTo(-facts.halfWidth);
     expect(lanes.at(-1)?.to).toBeCloseTo(facts.halfWidth);
     for (const [i, { from }] of lanes.slice(1).entries()) expect(from).toBe(lanes[i]?.to);
@@ -148,6 +183,11 @@ describe("the lights", () => {
     for (let i = 0; i < steps; i++) lights.step(now);
     return lights;
   };
+
+  it("show how many cards count for a tower", () => {
+    const { all } = shown(60, { lit: 0, full: null, lane: null, cards: 2 });
+    expect(all.slice(LAMP.tower, LAMP.tower + TOWER.cards).map(Math.round)).toEqual([1, 1, 0]);
+  });
 
   it("show how far the next card is", () => {
     const { all } = shown(60, { lit: 5, full: null, lane: 2 });

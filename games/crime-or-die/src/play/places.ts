@@ -93,6 +93,16 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
   return { name: "Friends", places };
 }
 
+/** How many container ships are in the list. */
+const MOST_SHIPS = 3;
+/** Where a cheat puts them, and nobody finds the way to: onto a container ship that sails (feedback 338). The closest one first. */
+export function shipsOf(world: Pick<World, "cargoShips">): PlaceGroup {
+  const places = world.cargoShips.slice(0, MOST_SHIPS).map(({ id, far }, k) => {
+    return { id: `ship-${id}`, name: `Container ship ${k + 1}, on deck`, sort: farText(far) };
+  });
+  return { name: "Container ships", places };
+}
+
 /** What comes and goes while they look at the list. Their own bags are at the very top of it (feedback 277). */
 export const movingOf = (world: World): PlaceGroup[] =>
   [bagsOf(world, true), friendsOf(world), bagsOf(world, false)].filter((g) => g.places.length > 0);
@@ -291,6 +301,7 @@ export function teleport(world: World, id: string): boolean {
   if (id.startsWith("marina-")) return world.visitMarina(Number(id.slice(7)));
   const landing = landingOf(world, id);
   if (landing) return world.visitSpot(landing.x, landing.y);
+  if (id.startsWith("ship-")) return world.visitShip(id.slice(5));
   if (id === "airport") return world.visitAirport();
   if (id.startsWith("cart-")) return Boolean(world.visitCart(id));
   if (id.startsWith("mall:")) return world.visitMall(id);

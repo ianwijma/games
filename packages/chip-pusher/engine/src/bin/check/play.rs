@@ -4,6 +4,7 @@ use crate::rig::*;
 use crate::{said, Said};
 use chip_pusher::machine::*;
 use chip_pusher::math::*;
+use chip_pusher::parts::Kit;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Aim {
@@ -33,15 +34,16 @@ pub fn tables<T: Send>(count: u32, play: impl Fn(u32) -> T + Sync) -> Vec<T> {
 /// What goes in must come out: in front, or at the side. How much in front is what a table pays, and
 /// a change that only feels better can break the casino. Dropped at five a second, on tables that are
 /// already in balance.
-pub fn pays(aim: Aim) -> Said {
+pub fn pays(aim: Aim, kit: &Kit) -> Said {
     const DROPS: usize = 600;
+    let chips = some(kit, DROPS + 300);
     let found = tables(4, |seed| {
-        let mut m = fitted(seed + 1, 1.0, &full());
-        m.fill(700);
+        let mut m = fitted(seed + 1, 1.0, kit);
+        m.fill_where(&chips[..700], |_, _| true);
         run(&mut m, 120);
         let mut before = (0, 0);
         let mut stock = vec![];
-        for k in 0..DROPS + 300 {
+        for (k, chip) in chips.iter().enumerate() {
             if k == 300 {
                 before = (m.won, m.lost);
             }
@@ -49,7 +51,7 @@ pub fn pays(aim: Aim) -> Said {
                 stock.push(m.on_table());
             }
             let x = aim.at(&mut m.rng);
-            m.drop(x, 0);
+            m.drop(x, *chip);
             run(&mut m, 12);
         }
         stock.push(m.on_table());
@@ -61,22 +63,23 @@ pub fn pays(aim: Aim) -> Said {
     let out = (won + lost) as f32 / (found.len() * DROPS) as f32 * 100.0;
     said(
         (50.0..100.0).contains(&pays),
-        format!("{aim:?}: {pays:.1}% comes out in front (per table {each:?}), the rest at the side | {out:.0}% of what went in came out | on the table, every 150 chips: {:?}", found.iter().map(|f| &f.2).collect::<Vec<_>>()),
+        format!("{aim:?}{}: {pays:.1}% comes out in front (per table {each:?}), the rest at the side | {out:.0}% of what went in came out | on the table, every 150 chips: {:?}", about(kit), found.iter().map(|f| &f.2).collect::<Vec<_>>()),
     )
 }
 
 /// The first minute of a new game: a player with 40 chips has to see something fall soon. And who does
 /// nothing gets nothing, however many cards there are: in some games a chip is worth something.
-pub fn start() -> Said {
+pub fn start(kit: &Kit) -> Said {
+    let chips = some(kit, 500);
     let found = tables(8, |seed| {
-        let mut m = Machine::played(Machine::FULL, &full(), seed, &[0], &[0; 3]);
+        let mut m = Machine::played(Machine::FULL, kit, seed, &chips, &[0; 3]);
         let on = m.on_table();
-        let mut idle = Machine::played(Machine::FULL, &full(), seed, &[0], &vec![0; seed as usize % 4]);
+        let mut idle = Machine::played(Machine::FULL, kit, seed, &chips, &vec![0; seed as usize % 4]);
         run(&mut idle, 60 * 30);
         let mut first = 0;
         for k in 0..40 {
             let x = Aim::Anywhere.at(&mut m.rng);
-            m.drop(x, 0);
+            m.drop(x, chips[k as usize]);
             run(&mut m, 25);
             if first == 0 && m.won > 0 {
                 first = k + 1;
@@ -89,20 +92,20 @@ pub fn start() -> Said {
     let idle: u32 = found.iter().map(|f| f.4).sum();
     let late = found.iter().map(|f| f.1).max().unwrap_or(0);
     let good = (20.0..90.0).contains(&won) && idle == 0 && found.iter().all(|f| f.1 > 0) && late < 25;
-    said(good, format!("{} on the table. 40 chips give back {won:.0} in front, the first one after {late} at the latest. Nobody plays for 30 s: {idle} fall on all of them together. Tables: {found:?}", found[0].0))
+    said(good, format!("{} on the table{}. 40 chips give back {won:.0} in front, the first one after {late} at the latest. Nobody plays for 30 s: {idle} fall on all of them together. Tables: {found:?}", found[0].0, about(kit)))
 }
 
 /// A full machine: time per picture, with a chip every half second.
-pub fn speed(chips: usize, size: f32) -> Said {
-    let mut m = fitted(0, size, &full());
-    m.fill(chips);
+pub fn speed(chips: usize, size: f32, kit: &Kit) -> Said {
+    let mut m = fitted(0, size, kit);
+    m.fill_where(&some(kit, chips), |_, _| true);
     run(&mut m, 240);
     let mut t = vec![];
     let mut up = 0;
     for f in 0..480 {
         if f % 30 == 0 {
             let x = m.rng.range(-11.0, 11.0) * size;
-            m.drop(x, 0);
+            m.drop(x, some(kit, 16)[f / 30]);
         }
         let s = std::time::Instant::now();
         m.frame();
@@ -111,7 +114,7 @@ pub fn speed(chips: usize, size: f32) -> Said {
     }
     let mean = t.iter().sum::<f64>() / t.len() as f64;
     t.sort_by(|a, b| a.total_cmp(b));
-    said(true, format!("{chips} chips: {mean:.2} ms a picture, half of them under {:.2} ms, the worst 1% {:.2} ms, {} awake", t[t.len() / 2], t[t.len() * 99 / 100], up / t.len()))
+    said(true, format!("{chips} chips{}: {mean:.2} ms a picture, half of them under {:.2} ms, the worst 1% {:.2} ms, {} awake", about(kit), t[t.len() / 2], t[t.len() * 99 / 100], up / t.len()))
 }
 
 /// Saved in the middle of play and loaded again: does anything jump? And two that load the same bytes

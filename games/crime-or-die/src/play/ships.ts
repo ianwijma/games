@@ -443,6 +443,7 @@ export class Ships {
       woken.delete(car);
       sails.delete(car);
       town.stands.gone(`back:${car.from}`, car.x, car.y);
+      if (!isThere) town.crews.renews(car.from, car);
     }
   }
 

@@ -8,6 +8,7 @@ import { isBoat, vehicleOf } from "../drive/vehicles";
 import type { Course } from "../traffic/rounds";
 import { hullsBy } from "./afloat";
 import { between, Hold, isFree, type Spot } from "./cargo";
+import { isAboard, isClear } from "./crew";
 import { type Guard, guardAt, type Minds } from "./guards";
 import {
   type Does,
@@ -19,9 +20,9 @@ import {
   TICK,
 } from "./jobs";
 import { isDoomed } from "./shipwreck";
-import { crosses, leastOf } from "./stage";
+import { leastOf } from "./stage";
 import { carOf, type Guest, type Loose, type Town } from "./town";
-import { BOX, HELM, HOUSE, LADDER, SHIP, STEERS, type Vessel } from "./vessel";
+import { HELM, HOUSE, LADDER, POSTS, SHIP, STEERS, type Vessel } from "./vessel";
 
 /** Seconds to force the door of the bridge. */
 const FORCES = 8;
@@ -51,20 +52,6 @@ const UNLOADS = 0.5;
 const [BUMP, AGAIN] = [2.2, 4] as const;
 /** Metres round the ship that count as there, and seconds without anybody until that was it. */
 const [ROUND, EMPTY] = [170, 45] as const;
-
-/** Where they stand at first, in metres of the ship, and which way they look: 0 is to the bow. */
-const POSTS = [
-  [-47.5, 5.5, Math.PI / 2],
-  [-31.5, -5.5, 0],
-  [-15.8, 4.8, 0],
-  [-1.4, -4.8, Math.PI],
-  [12.9, 0.8, Math.PI],
-  [30.5, 6.6, Math.PI / 2],
-  [-47.5, -5.5, -Math.PI / 2],
-  [-31.5, 6, 0],
-  [12.9, -7, 0],
-  [40, 0, 0],
-] as const;
 
 interface Raid {
   boat: Loose;
@@ -290,6 +277,15 @@ export class Hijack implements Running {
       this.lost = this.total - this.brought;
       return;
     }
+    if (isDoomed(ship.car as Loose) && posted.length > 0) {
+      // Nobody is paid for this. They jump like the rest of the crew (feedback 340).
+      const all = posted.map((p) => p.guard.w);
+      town.crews.abandons(
+        ship,
+        all.filter((w) => !w.hurt),
+      );
+      [posted.length, this.later] = [0, 0];
+    }
     for (const p of posted) p.guard.post = this.at(p.a, p.b);
     const guards = posted.map((p) => p.guard);
     if (minds.calm && guards.some((g) => guards.some((o) => g.finds(o, this.clear)))) {
@@ -310,27 +306,12 @@ export class Hijack implements Running {
     const away = jobs.members.every((g) => between(carOf(g.hero) ?? g.hero, ship.car) > ROUND);
     this.empty = this.boarded && away ? this.empty + TICK : 0;
   }
-  /** What stands between two of them on its deck: containers, and the tower. */
-  private clear = (p: Spot, q: Spot): boolean => {
-    const { ship } = this;
-    const [[pa, pb], [qa, qb]] = [ship.toShip(p.x, p.y), ship.toShip(q.x, q.y)];
-    const [from, to] = [
-      { a: pa, b: pb },
-      { a: qa, b: qb },
-    ];
-    if (crosses(HOUSE, from, to)) return false;
-    const [l, w] = [BOX.long / 2, BOX.wide / 2];
-    return !ship.stacks.some(({ a, b }) =>
-      crosses({ a0: a - l, a1: a + l, b0: b - w, b1: b + w }, from, to),
-    );
-  };
+  private readonly clear = (p: Spot, q: Spot): boolean => isClear(this.ship, p, q);
   private get driver(): Guest | null {
     return this.town.driverOf(this.ship.car as Loose);
   }
   private isOn(g: Guest): boolean {
-    const { hero } = g;
-    if (hero.car === this.ship.car) return true;
-    return !carOf(hero) && hero.h > SHIP.deck - 1.5 && this.ship.holds(hero.x, hero.y, 1.5);
+    return isAboard(this.ship, g);
   }
   private atDoor(g: Guest): boolean {
     const door = this.at(HELM.a, HELM.b);

@@ -92,7 +92,16 @@ import { isStanding, trainAt } from "./tracks";
 import { type Board, type Choice, Travels, type Vehicles } from "./travel";
 import { BOOST, gripOf, Tank, WILD } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import { type Floating, HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
+import {
+  type Floating,
+  HELM,
+  helmOf,
+  isShip,
+  LADDER,
+  lookoutOf,
+  SHIP,
+  type Vessel,
+} from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 
 export { keyOf, type ParkedLook } from "./nearby";
@@ -139,6 +148,8 @@ const FADES = 5;
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
 const FURTHEST = 18;
+/** Seconds that a cheat waits for the container ship it sent them to. */
+const ARRIVES = 6;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
 /** Seconds after something threw them in which that is why it hurts to come down. */
@@ -1190,6 +1201,50 @@ export class World extends Indoors implements Guest {
     const k = this.town.stands.moored.find((o) => o.key === key);
     return k ? this.town.berth(k) : null;
   }
+  /** The container ships, those on their round and the real ones close by, the closest one first. `id`: to find it again. */
+  get cargoShips(): { id: string; x: number; y: number; far: number }[] {
+    const { hero, town, flow } = this;
+    const real = town.ships.all.filter((v) => isShip(v.car)).map((v) => v.car as Loose);
+    const known = [
+      ...flow.rounds.ships(flow.time).map(({ id, x, y }) => ({ id: `r${id}`, x, y })),
+      ...real.filter((c) => c.damage < 100).map(({ id, x, y }) => ({ id: `c${id}`, x, y })),
+    ];
+    // One that a friend is on is a real one, and this page hears nothing of it when it is far away. But where they are it knows.
+    const isAt = (f: Friend) => Math.abs(f.h - SHIP.deck) < 1.5 && town.ground.wet(f.x, f.y);
+    for (const f of this.friends.filter(isAt)) {
+      if (known.some((s) => Math.hypot(s.x - f.x, s.y - f.y) < SHIP.long)) continue;
+      known.push({ id: `f${f.id}`, x: f.x, y: f.y });
+    }
+    return known
+      .map((s) => ({ ...s, far: Math.hypot(s.x - hero.x, s.y - hero.y) }))
+      .sort((p, q) => p.far - q.far);
+  }
+  /**
+   * Puts them on the deck of one of those, at the top of its ladder. Far away it is only a picture, and the town makes a real one of it
+   * when they are close. So for a moment they swim there: see `getsAboard`.
+   */
+  visitShip(id: string): boolean {
+    const to = this.cargoShips.find((s) => s.id === id);
+    if (!to) return false;
+    this.send({ x: to.x, y: to.y, h: 0, z: 0 });
+    this.sentTo = { x: to.x, y: to.y, until: this.town.now + ARRIVES };
+    return true;
+  }
+  private sentTo: { x: number; y: number; until: number } | null = null;
+  private getsAboard() {
+    const { hero, town, sentTo } = this;
+    if (!sentTo) return;
+    const off = (v: Vessel) => Math.hypot(v.car.x - sentTo.x, v.car.y - sentTo.y);
+    const ship = town.ships.all.find((v) => isShip(v.car) && off(v) < SHIP.long);
+    // Somebody who died there, or got into something, does not want to go any more.
+    if (!ship && town.now < sentTo.until && !carOf(hero)) return;
+    this.sentTo = null;
+    if (!ship || carOf(hero)) return;
+    const [x, y] = ship.toMap(LADDER.a, SHIP.wide / 2 - 1.6);
+    Object.assign(hero, { x, y, h: SHIP.deck, v: 0, z: 0, vz: 0, swims: false, down: 0 });
+    this.was = { x, y };
+    this.stood = null;
+  }
   /** Puts them on the pier beside a boat. */
   visitBoat(key: string): boolean {
     const at = this.boatAt(key);
@@ -1632,6 +1687,7 @@ export class World extends Indoors implements Guest {
   step(wish: Wish) {
     this.town.begin();
     this.crosses();
+    this.getsAboard();
     this.move(wish);
     this.town.step();
   }
