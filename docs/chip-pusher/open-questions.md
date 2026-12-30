@@ -42,7 +42,7 @@ owner says so after playing.
 
 ## To be confirmed
 
-| #   | Question                                               | Proposal                                                                                                                                       | Why                                                                                                              |
-| --- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| 4   | What happens in the small first version without chips? | 20 free chips at once, no waiting                                                                                                              | Decision 3 moves the free chips to later, but without them a player who runs out is stuck.                       |
-| 11  | What are the weapons on the table in Crime or Die?     | Chips and cards with a picture                                                                                                                 | A chip with a grenade on it needs no new shape in the engine. Small crates are possible too since 2026-12-29.    |
+| #   | Question                                               | Proposal                          | Why                                                                                                           |
+| --- | ------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 4   | What happens in the small first version without chips? | 20 free chips at once, no waiting | Decision 3 moves the free chips to later, but without them a player who runs out is stuck.                    |
+| 11  | What are the weapons on the table in Crime or Die?     | Chips and cards with a picture    | A chip with a grenade on it needs no new shape in the engine. Small crates are possible too since 2026-12-29. |
