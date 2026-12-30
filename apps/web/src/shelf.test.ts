@@ -1,10 +1,13 @@
+import { game as baccarat } from "@games/baccarat/game";
 import { game as blackjack } from "@games/blackjack/game";
 import { game as boxedIn } from "@games/boxed-in/game";
 import { game as crimeOrDie } from "@games/crime-or-die/game";
 import { game as fastPoker } from "@games/fast-poker/game";
 import { game as mineOrDie } from "@games/mine-or-die/game";
+import { game as moneyWheel } from "@games/money-wheel/game";
 import { game as ohno } from "@games/ohno/game";
 import { game as roulette } from "@games/roulette/game";
+import { game as threeDice } from "@games/three-dice/game";
 import { game as ticTacToe } from "@games/tic-tac-toe/game";
 import { game as tinCrooks } from "@games/tin-crooks/game";
 import { game as twoDice } from "@games/two-dice/game";
@@ -21,6 +24,9 @@ const rules: Record<Slug, { minPlayers: number; maxPlayers: number }> = {
   roulette,
   "tin-crooks": tinCrooks,
   "two-dice": twoDice,
+  "three-dice": threeDice,
+  "money-wheel": moneyWheel,
+  baccarat,
   "boxed-in": boxedIn,
   ohno,
   "tic-tac-toe": ticTacToe,
