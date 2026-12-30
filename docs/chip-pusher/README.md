@@ -23,9 +23,13 @@ the working title: the owner still picks the name.
 | Chips      | 1, 5, 25, 100 and 500, of 20, 24, 28, 33 and 39 mm. A chip you win is a chip you drop again, in the order you won them.                             |
 | Front      | Yours.                                                                                                                                              |
 | Side gaps  | To the jackpot on the brass plate.                                                                                                                  |
-| Cards      | Two on a new table, on easy three and on hard one. Every card over the front lights one of the three on the board in front of you.                  |
+| Cards      | Two on a new table, on hard one, and a gift card. Every card over the front lights one of the three on the board in front of you.                   |
+| Your cards | Five places above the pins: the cards you won, and which one you still need for a full house (`src/hand.ts`).                                       |
 | Tower      | The jackpot comes up out of the table: with three cards, with 40 chips in one push, or with a full house of all the cards you won. 60 to 210 chips. |
-| Present    | Stands on every tower. Over the front it is yours: 20 chips, a chip of 500, all your stops, or something that is only funny.                        |
+| Gold token | One on the table. Over the front it brings a tower at once. When it is gone, a new one comes with the next card.                                    |
+| Gift card  | About one card in six. Over the front it spins a wheel with eight equal parts: chips, the side flaps, stops, a token, a tower (`src/wheel.ts`).     |
+| Side flaps | Boards that close the side gaps for 20 seconds, with lamps that count down. Only the wheel or a present gives them.                                 |
+| Present    | Stands on every tower. Over the front it is yours: chips, a chip of 500, all your stops, the side flaps, or something that is only funny.           |
 | New game   | On easy a tower comes up at once, on normal you need one more card for it, and on hard there is nothing yet. It can be set.                         |
 | No chips   | After a second without chips there are 20 free ones, and the jackpot starts over.                                                                   |
 | Your game  | Stays in the browser: table, chips and jackpot. Saved every ten seconds and when you leave.                                                         |

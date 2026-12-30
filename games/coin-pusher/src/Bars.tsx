@@ -9,7 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { FREE } from "./game";
+import { cardOf, FREE } from "./game";
+import { slotsOf } from "./hand";
 import { type Hud, type Play, STILL } from "./play";
 import { isBetter } from "./quota";
 import { HOLD } from "./Touch";
@@ -241,6 +242,8 @@ export function Bar({
       </p>
       {hud.stops && <Stop stops={hud.stops} onStop={play.stop} />}
       <p className="sr-only">Jackpot {hud.jackpot.toLocaleString("en")}</p>
+      {hud.hand && <p className="sr-only">For a full house: {handText(hud.hand)}</p>}
+      {hud.flaps && <p className="sr-only">The gaps at the sides are closed.</p>}
       {hud.lamps && (
         <p className="sr-only">
           {hud.lamps.lit} of {hud.lamps.all} lamps are on. A card comes when all are.
@@ -248,6 +251,17 @@ export function Bar({
       )}
     </div>
   );
+}
+
+/** What the board above the pins shows, for whoever cannot see it. */
+function handText(hand: readonly number[]): string {
+  return slotsOf(hand)
+    .map((slot) => {
+      if ("needs" in slot) return `${slot.needs.join(" or ") || "any card"} to come`;
+      const { rank, suit } = cardOf(slot.tag);
+      return `${rank} of ${suit}`;
+    })
+    .join(", ");
 }
 
 /** The button that stops the shelf, with a dot for every time you still can. */
