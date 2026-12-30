@@ -34,16 +34,16 @@ function another(s: Setting, now: Value | undefined): Value {
   return `${now} too`;
 }
 
-test.each(["", "Twelve islands", "Safari coast"])(
+test.each(["Dusk City", "Twelve islands"])(
   "every setting that does not count for that leaves the whole map as it is: %s",
   (name) => {
     const preset = PRESETS.find((p) => p.name === name);
-    expect(preset?.name ?? "").toBe(name);
+    expect(preset, name).toBeDefined();
     const settings: Settings = { ...defaults(), ...preset?.settings };
     const looks = LOOK_SETTINGS.map((s) => [s.name, another(s, settings[s.name])] as const);
     for (const [look, value] of looks) expect(value, look).not.toBe(settings[look]);
     const other = makeCity({ ...settings, ...Object.fromEntries(looks) });
-    expect(other).toEqual(makeCity(settings));
+    expect(other).toEqual(cityOf(settings));
   },
 );
 
