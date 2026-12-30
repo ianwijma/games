@@ -132,8 +132,8 @@ export interface Frame {
   mine: number;
 }
 export interface Drawer {
-  /** CSS pixels, and device pixels for each of them. */
-  resize(width: number, height: number, dots: number): void;
+  /** CSS pixels, and device pixels for each of them. `pixel`: how big its chunky ones are, 1 is as in the look. */
+  resize(width: number, height: number, dots: number, pixel?: number): void;
   draw(frame: Frame): void;
   /** What the last picture took: calls to the graphics card and triangles. */
   readonly cost: { calls: number; triangles: number };
@@ -214,7 +214,7 @@ export function createDrawer(canvas: HTMLCanvasElement, look: RoadLook): Drawer 
   });
   if (!gl) throw new Error("This browser has no WebGL 2");
   let kit = build(gl, look);
-  let size: [number, number, number] = [1, 1, 1];
+  let size: [number, number, number, number] = [1, 1, 1, 1];
   // A phone may take the graphics card away while the page is in the background.
   const lost = (event: Event) => event.preventDefault();
   const back = () => {
@@ -224,11 +224,11 @@ export function createDrawer(canvas: HTMLCanvasElement, look: RoadLook): Drawer 
   canvas.addEventListener("webglcontextlost", lost);
   canvas.addEventListener("webglcontextrestored", back);
   const api: Drawer = {
-    resize(width, height, dots) {
-      size = [width, height, dots];
+    resize(width, height, dots, pixel = 1) {
+      size = [width, height, dots, pixel];
       canvas.width = Math.max(1, Math.round(width * dots));
       canvas.height = Math.max(1, Math.round(height * dots));
-      kit.resize(canvas.width, canvas.height, dots);
+      kit.resize(canvas.width, canvas.height, dots * pixel);
     },
     draw(frame) {
       if (!gl.isContextLost()) kit.draw(frame);

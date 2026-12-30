@@ -36,6 +36,7 @@ export {
   HOT,
   MINE,
   MOST_TIMES,
+  mostPoints,
   newDrive,
   STEP,
   step,
@@ -44,4 +45,5 @@ export {
   timesOf,
 } from "./drive";
 export { createFingers, type Fingers, type Habit, type Side } from "./fingers";
+export { createRoad, type Mode, type Moment, type Road } from "./run";
 export { createRoadSound, gearAt, type RoadSound, roadSoundOn, type Tune } from "./sound";

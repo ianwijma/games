@@ -1,5 +1,6 @@
 /** Playing in an arcade in a real room: what falls out is really yours, for you and not for a friend. */
 import { beforeEach, expect, test, vi } from "vitest";
+import { type BrakesView, DONE, PLAY as DRIVE, PRICE, RECORD } from "../casino/brakes";
 import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/claw";
 import { PRIZES, prizeOf } from "../casino/prizes";
 import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
@@ -23,11 +24,21 @@ const settings = {
 };
 const city: City = makeCity(settings);
 const has = (u: Unit, game: GameName) => placesOf(roomOf(u)).some((p) => p.game === game);
-/** One with a claw machine and a coin pusher. */
-const HALL = [...new Finder(city).everyHouse()]
+const arcades = [...new Finder(city).everyHouse()]
   .flatMap((h) => unitsOf(city, h))
-  .find((u) => sortOf(u) === "Arcade" && has(u, "claw") && has(u, "pusher")) as Unit;
+  .filter((u) => sortOf(u) === "Arcade");
+/** One with a claw machine and a coin pusher, and one with a road in it that has nothing else beside it. */
+const TOYS = arcades.find((u) => has(u, "claw") && has(u, "pusher")) as Unit;
+const ROADS = arcades.find((u) => {
+  const all = placesOf(roomOf(u));
+  const own = all.find((p) => p.game === "brakes");
+  const at = own?.stools[0];
+  const far = (s: Stand) => (at ? Math.hypot(s.a - at.a, s.b - at.b) : 0);
+  return own && all.every((p) => p === own || p.stools.every((s) => far(s) > 2.2));
+}) as Unit;
 
+/** Where they are now. */
+let HALL: Unit;
 let room: TestRoom;
 let a: Page;
 let b: Page;
@@ -74,7 +85,8 @@ function wins(p: Page, many = 1) {
   room.run(0.6);
   expect(claw(p)?.got).toHaveLength(many);
 }
-beforeEach(() => {
+function arrive(hall: Unit) {
+  HALL = hall;
   room = new TestRoom(city, settings, 2, 0.06);
   [a, b] = room.pages as [Page, Page];
   const [x, y] = onMapOf(HALL, HALL.wide / 2, -3);
@@ -85,7 +97,8 @@ beforeEach(() => {
   shop = a.me.shops.get(HALL.key) as Inside;
   for (const p of [a, b]) visitor(p).money = 5000;
   room.run(0.5);
-});
+}
+beforeEach(() => arrive(TOYS));
 
 test("beside a claw machine the button says so, and grenades that fall out are yours", () => {
   sits(a, "claw");
@@ -199,6 +212,32 @@ test("a coin pusher takes a coin, and what falls in the truck is in your pocket"
   a.me.play();
   room.run(0.5);
   expect(pusher(a)).toMatchObject({ seed: first.seed, round: 20, won: 0 });
+});
+
+test("a record at No Brakes pays once, and a friend who comes after you has to beat yours", () => {
+  arrive(ROADS);
+  const road = (p: Page) => p.me.table as BrakesView;
+  sits(a, "brakes");
+  expect(wanted(actionsOf(a.me))?.label).toBe("Play: no brakes");
+  expect(a.me.play()).toBe(true);
+  room.run(0.5);
+  const had = visitor(a).money;
+  const { best, look } = road(a);
+  expect(a.me.bet(DRIVE, PRICE)).toBe(true);
+  room.run(0.5);
+  expect(road(a)).toMatchObject({ phase: "on", round: 1, score: null });
+  // Half a minute on the road, and more points than there were ever.
+  room.run(30);
+  expect(a.me.bet(DONE, best + 12)).toBe(true);
+  room.run(0.5);
+  expect(road(a)).toMatchObject({ phase: "idle", score: best + 12, paid: RECORD, beaten: true });
+  expect(visitor(a).money).toBe(had - PRICE + RECORD);
+  a.me.getUpFromTable();
+  room.run(0.5);
+  sits(b, "brakes");
+  expect(b.me.play()).toBe(true);
+  room.run(0.5);
+  expect(road(b)).toMatchObject({ best: best + 12, beaten: true, score: null, look });
 });
 
 test("whoever breaks a machine has all that is in it, once", () => {
