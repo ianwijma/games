@@ -17,7 +17,7 @@ export interface Life extends Counts {
 export const ENDS = [
   ...(["other", "arrest", "police", "fbi", "street", "friend"] as const),
   ...(["car", "crash", "fall", "blast", "fire", "wire", "casino", "army"] as const),
-  "guard",
+  ...(["guard", "drown"] as const),
 ] as const;
 export type End = (typeof ENDS)[number];
 export const SAYS: Readonly<Record<End, string>> = {
@@ -27,6 +27,7 @@ export const SAYS: Readonly<Record<End, string>> = {
   ...{ car: "Run over", crash: "A crash", fall: "A bad fall" },
   ...{ blast: "Blown up", fire: "Burned", wire: "Barbed wire" },
   ...{ casino: "Thrown out of a casino", guard: "Hit by a hospital guard" },
+  ...{ drown: "Drowned in a car" },
 };
 export interface Past extends Life {
   how: End;

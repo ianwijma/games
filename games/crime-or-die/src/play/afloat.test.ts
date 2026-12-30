@@ -465,8 +465,10 @@ describe("getting out", () => {
     const car = town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, x + 20, y, 0);
     Object.assign(hero, { car, x: x + 20, y });
     run(0.2);
-    expect(hero.car).toBeNull();
-    expect(town.loose).not.toContain(car);
-    expect(town.loose.filter(isBoat)).toHaveLength(1);
+    // Slowly, and with them in it: see `depths.test.ts`. A boat beside it does not.
+    expect(car.sunk).toBeGreaterThan(0);
+    const [boat] = town.loose.filter(isBoat);
+    expect(boat).toBeDefined();
+    expect(boat?.sunk).toBeUndefined();
   });
 });

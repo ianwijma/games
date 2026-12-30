@@ -1804,6 +1804,13 @@ body:has(.cod-play) * {
   border-color: #ff6a5e;
   background: rgb(70 18 24 / 0.95);
 }
+.cod-law[data-kind="water"] {
+  border-color: #6fc0f0;
+  background: rgb(14 44 72 / 0.95);
+}
+.cod-law[data-kind="water"] > i > i {
+  background: #6fc0f0;
+}
 .cod-law[data-kind="guards"],
 .cod-law[data-kind="news"] {
   border-color: #e83e3a;
@@ -2800,6 +2807,22 @@ section.cod-cuffed > p:first-child {
 @keyframes cod-hurt {
   from {
     opacity: 1;
+  }
+}
+/* In a car in the water: it comes up from below, and closes over them. */
+.cod-under {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 45%, rgb(20 74 120 / 0.55));
+  animation: cod-under 0.8s ease-out;
+}
+.cod-under[data-deep] {
+  background: radial-gradient(ellipse at center, rgb(12 52 92 / 0.3) 20%, rgb(4 20 44 / 0.88) 105%);
+}
+@keyframes cod-under {
+  from {
+    opacity: 0;
   }
 }
 /* Black while they are brought away, and the light comes back where they wake up. What it says stays on top. */

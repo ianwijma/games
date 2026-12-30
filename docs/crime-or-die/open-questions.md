@@ -406,6 +406,11 @@ About [the army](army.md). Built like this so that it can be played.
   the smallest chip. Why: more is not in the safe, and the smallest chip has to fit on every field.
 - 328 GAME: What do you put in at [Liar](casino.md#three-dice) (row 545)? **Proposed:** one chip, and whoever is first says which one.
   Whoever gets up in the middle leaves it there. Why: as at fast poker, or you would leave as soon as it goes wrong.
+- 370 GAME: How do the 15 seconds in [a car in the water](cars-in-water.md) go (rows 566 and 580)? **Proposed:** 7 until it is under, and
+  then 8 from full health to none. A vest does not help. Why: first you see what happens, and then you feel it.
+- 371 GAME: What happens to everybody else in [a car in the water](cars-in-water.md) (row 580)? **Proposed:** people of the game climb out
+  and none of them drowns, the police lose their car, and whoever they caught is free. On a bike you swim at once. Why: it is about your
+  own car, and a chase at the water stays fun.
 - 372 GAME: What do you get at a table with [free samples](people-in-shops.md#free-samples-row-581) (row 581)? **Proposed:** one bite, 8
   health, and at the same table another one after a minute. In both warehouse clubs, two to five tables in each. Why: it is a joke that
   helps a bit, and a hospital or a real snack stays worth its money.

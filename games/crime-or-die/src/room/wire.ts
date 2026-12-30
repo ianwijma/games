@@ -216,7 +216,6 @@ export type Report =
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
   | ["kindle", x: number, y: number]
   | ["glass", string, x: number, y: number, vx: number, vy: number]
-  | ["gone"]
   | ["drop"]
   | ["hook", number]
   | ["sell"]
@@ -431,7 +430,6 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   smash: [text, speed, speed],
   cart: [text, speed, speed],
   panel: [text, speed, speed],
-  gone: [],
   drop: [],
   hook: [handle],
   sell: [],

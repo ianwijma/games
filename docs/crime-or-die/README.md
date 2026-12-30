@@ -133,6 +133,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Tin Crooks](casino.md#tin-crooks-a-race) as on the site (rows 520 and 521): jump over in the casinos, bananas in the shady halls, and a fair price.          |
 | Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507): a nature island with its own ferry is built. A rich one and a rough one come after it.          |
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
+| Built                      | [A car in the water](cars-in-water.md) (feedback 357, rows 566 and 580): it sinks slowly, and you have to get out before you drown.                           |
 | Built                      | Playtest points, part 44 (feedback 344 and 345): [shooting out of a shop](weapons.md#shop-windows-as-built), and at an officer or a friend in one.            |
 | Built                      | Playtest points, part 45 (rows 560 to 563): in a shop [some hit back](people-in-shops.md#when-something-happens), fewer run, and casinos have guards.         |
 | Built                      | Playtest points, part 46 (feedback 350 and 356): [hiding in a big bin](police.md#losing-them), and [officers on foot](police.md#on-foot-two-by-two-row-567).  |
@@ -409,7 +410,7 @@ Heat has six levels, shown as colour-safe siren lights (rows 79 and 430; the sym
 | Transit         | Fast travel across the map (rows 8, 86).                                                                                                                        |
 | Swimming        | Slowly to shore (row 90).                                                                                                                                       |
 
-**A car in the water** sinks. A stolen car is lost; a bought car can be repaired (row 130), and so can a bought bike or boat (row 143).
+**A car in the water** sinks slowly, and whoever stays in it drowns (rows 566 and 580): [a car in the water](cars-in-water.md). A stolen car is lost; a bought car can be repaired (row 130), and so can a bought bike or boat (row 143).
 
 **Transit (row 86):** each map gets a random mix of street trams, an elevated express and an underground metro.
 

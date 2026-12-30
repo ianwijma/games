@@ -29,6 +29,7 @@ import {
   TICK,
 } from "./jobs";
 import type { Kerb } from "./nearby";
+import { fellIn } from "./sinking";
 import { beforeDealer, beforeShop, leastOf } from "./stage";
 import { carOf, type Guest, type Loose, type Town } from "./town";
 
@@ -323,7 +324,7 @@ export class SwingShift implements Running {
   private falls(p: Prize) {
     const { town, drop } = this;
     const { box } = p;
-    if (!box || !town.loose.includes(box)) {
+    if (!box || !town.loose.includes(box) || fellIn(box)) {
       this.misses(p);
       return;
     }
