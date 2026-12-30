@@ -17,7 +17,7 @@ import { Face } from "./Face";
 import { chipKey, Frame, Go, isGo, Plate, Purse, Take } from "./Frame";
 import { NEWS, newsNow } from "./news";
 import { useDome } from "./useDome";
-import { canBe, fieldName, fieldSays, openText, paysText } from "./words";
+import { canBe, fieldName, fieldSays, fieldShort, openText, paysText } from "./words";
 
 /** Milliseconds that a reason stays there why something did not go. */
 const SAYS = 2200;
@@ -96,7 +96,7 @@ export function Open(props: CasinoProps & { table: OpenView & View }) {
   const late = [...chips].reverse().find((c) => c <= lateMost && c <= cash);
   const goes = (): { does?: () => void; text: string; small?: string } => {
     if (late) {
-      const small = `${dollars(late)} on ${fieldName(lateField)}`;
+      const small = `${dollars(late)} on ${fieldShort(lateField)}`;
       return { does: () => void bet(LATE, late), text: "Slip", small };
     }
     // Once all of it is open, that is what comes next.
@@ -122,7 +122,7 @@ export function Open(props: CasinoProps & { table: OpenView & View }) {
         return {
           does: more,
           text: "Again",
-          small: `${dollars(again[1])} on ${fieldName(again[0])}`,
+          small: `${dollars(again[1])} on ${fieldShort(again[0])}`,
         };
       }
       if (alone) return { text: "Lift" };
@@ -246,11 +246,7 @@ function Cloth({
         aria-label={fieldSays(field, seen, nameAt)}
         onClick={() => onPut(field)}
       >
-        {eyes !== null ? (
-          <Face eyes={eyes} />
-        ) : (
-          <b>{total ?? (field === SAME ? "3 same" : fieldName(field))}</b>
-        )}
+        {eyes !== null ? <Face eyes={eyes} /> : <b>{fieldShort(field)}</b>}
         {total === null && eyes === null && field !== SAME && (
           <span>{field === SMALL ? "3 to 10" : "11 to 18"}</span>
         )}

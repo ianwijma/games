@@ -46,6 +46,9 @@ export function fieldName(field: number): string {
   const eyes = eyesOn(field);
   return eyes === null ? `${totalOn(field)} in all` : `a ${eyes}`;
 }
+/** The same where there is hardly any room. */
+export const fieldShort = (field: number): string =>
+  field === SAME ? "3 same" : `${totalOn(field) ?? fieldName(field)}`;
 /** A number of a die can come more than once, and then it brings more. */
 const isLeast = (field: number, opened: readonly number[]): boolean => {
   const { least, most } = chanceOn(field, opened);
