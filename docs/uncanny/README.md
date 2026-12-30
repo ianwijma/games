@@ -57,8 +57,9 @@ Measured on 2026-12-30 on PopOS, one ball at each stack:
 | A picture with 21 cans that stand still              | 0.48 ms     | 0.06 ms      | 0.20 ms        |
 | The same shot, the same end, twice on one computer   | Yes         | Yes          | Yes            |
 
-Not tested yet: whether two phones get the same end. The speed test in the grey page saves a number for
-it (`pa data pjbpr6nc list --json`, keys `speed:`).
+The owner ran the speed test of the grey page on their iPhone: 21 cans and three balls end the same there
+as on PopOS, to the last bit, in all three engines (`node same.mjs`). A picture took 0.30 ms in ours,
+0.09 in Box3D and 0.16 in Rapier.
 
 What was learned:
 

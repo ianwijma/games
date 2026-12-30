@@ -8,10 +8,11 @@ Nobody builds on a proposal here before the owner confirms it. Confirmed answers
 | #   | Question                                | Proposal                                                                                  |
 | --- | --------------------------------------- | ----------------------------------------------------------------------------------------- |
 | 4   | Which engine carries the cans and dice? | Our own. Two dice asks it once, for dice and cans together                                |
-| 5   | How does it look?                       | Pictures come with the question                                                           |
 | 14  | Do things in balance come in too?       | Yes, as shelves in "Few balls". They were the shelves of "One ball", which was not chosen |
+| 15  | Which places come after the first?      | The fence at dusk and the stall at the fair: both were shown as looks, not chosen as the first |
+| 16  | Which balls and guns, and at how many stars? | Not proposed yet. Each has to do something of its own, measured by the computer       |
 
-Questions 1, 2, 3 and 6 are answered: decisions 8 to 11.
+Questions 1, 2, 3, 5 and 6 are answered: decisions 8 to 14.
 
 ## Built like this in the grey test
 

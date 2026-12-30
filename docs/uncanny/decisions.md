@@ -18,3 +18,6 @@ GAME = about this game. CORE = about code that other games may share.
 | 9   | GAME | You aim with a ring that moves above your thumb: drag anywhere, let go to throw. With a mouse it is point and click.                                                  | 2026-12-30 |
 | 10  | GAME | You choose what you throw or shoot with, guns or balls, and you unlock more guns and more balls as the game goes on.                                                  | 2026-12-30 |
 | 11  | GAME | You play it alone.                                                                                                                                                    | 2026-12-30 |
+| 12  | GAME | It looks like wood, brass and green felt, as the site, the coin pusher and the claw machine. Settles the open half of 5.                                              | 2026-12-30 |
+| 13  | GAME | You travel: after a number of shelves you reach another place, with shelves of its own. The first place is that of 12.                                                | 2026-12-30 |
+| 14  | GAME | Stars unlock new balls and guns. Every shelf gives up to three, so playing an old shelf better helps too.                                                             | 2026-12-30 |
