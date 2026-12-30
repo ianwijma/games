@@ -262,6 +262,10 @@ class Wild {
     this.out.stroke(points, false, wide / 2, kind);
     this.lines.push({ points, half: wide / 2 + room });
   }
+  /** Keeps so many metres on both sides of a line free. */
+  avoid(points: Point[], half: number) {
+    if (points.length > 1) this.lines.push({ points, half });
+  }
   put(name: SpotName, x: number, y: number, angle = this.rng.range(0, TAU)) {
     if (holds(this.inner, x, y)) this.out.spot(SPOT[name], x, y, cos(angle), sin(angle));
   }
@@ -306,9 +310,18 @@ function offLine(x: number, y: number, [ax, ay]: Point, [bx, by]: Point): number
 }
 
 /** Lays one block of wild land. Its ground takes the colour of its `PARK`. */
-export function layNature(out: Extras, land: Poly, nature: Nature, tracks: number, rng: Rng) {
+export function layNature(
+  out: Extras,
+  land: Poly,
+  nature: Nature,
+  tracks: number,
+  rng: Rng,
+  /** Paths that somebody else lays over it: nothing comes on them. */
+  paths: readonly Point[][] = [],
+) {
   const w = new Wild(out, land, rng);
   if (w.hectares < 0.3) return;
+  for (const p of paths) w.avoid(p, 2.6);
   // A dirt track from road to road, that bends where the ground asks for it.
   const { u0, u1 } = w.box;
   const wet = nature === "wetland";

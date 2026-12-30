@@ -376,6 +376,12 @@ About [the army](army.md). Built like this so that it can be played.
 - 306 GAME: What does a machine with [Bonk a Cop](arcade.md#bonk-a-cop) pay (row 525)? **Proposed:** something falls out from 2,500 points,
   and the record is 7,000 to 12,000. It still pays $75 once a morning, and a play is still $2. Why: measured with players by the computer,
   somebody new wins a prize in 41 of 100 plays. Whoever knows it always does, but a round takes them more than a minute.
+- 315 GAME: How do you play [Uncanny](arcade.md#uncanny) in an arcade (row 535)? **Proposed:** shelf after shelf, as far as you get, and
+  what you have left goes along. The light gun has the two guns and the booth has three balls. No stars, and nothing to unlock. Why: a
+  play in an arcade has to end by itself, and both machines are something of their own. The owner played it like this: good to go.
+- 316 GAME: What does a machine with [Uncanny](arcade.md#uncanny) pay (row 535)? **Proposed:** something falls out from 1,000 points, and
+  the record is 1,800 to 2,700. It still pays $75 once a morning, and a play is still $2. Why: measured with players by the computer,
+  somebody new has a prize in 30 to 55 of 100 plays, about as at Bonk a Cop.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

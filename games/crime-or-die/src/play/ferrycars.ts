@@ -9,7 +9,16 @@
  */
 import { colourOf, trafficIn } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/index";
-import { CRAFT, LIES, onDeckFrom, onMapFrom, RAMP, type Sailing } from "../traffic/ferries";
+import {
+  CRAFT,
+  type Ferries,
+  type FerryLine,
+  LIES,
+  onDeckFrom,
+  onMapFrom,
+  RAMP,
+  type Sailing,
+} from "../traffic/ferries";
 import { type Gateway, gatewayOf, placeOf, SLOTS, type Slot } from "../traffic/ferrylanes";
 import { type Body, type Flow, within } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
@@ -79,11 +88,68 @@ interface Ship {
 const side = (): Side => ({ gateway: null, near: false, queue: [], leaves: [], next: 0 });
 const isSame = (a: Slot, b: Slot) => a.lane === b.lane && a.row === b.row;
 
+/** Those of all lines. On an island without a road for them nobody of the game drives on board. */
 export class FerryCars {
+  private known: { of: Ferries; lines: readonly LineCars[] } | null = null;
+  constructor(private readonly town: Town) {}
+
+  private get lines(): readonly LineCars[] {
+    const { ferries, city } = this.town.flow;
+    if (this.known?.of !== ferries) {
+      const roads = ({ ferry }: FerryLine) =>
+        ferry.landings.every((l) => (city.islands[l.island]?.streets.edges.length ?? 0) > 0);
+      const lines = ferries.lines.filter(roads).map((l) => new LineCars(this.town, l));
+      this.known = { of: ferries, lines };
+    }
+    return this.known?.lines ?? [];
+  }
+  /** One that stands on deck with its driver in it: nobody gets out, and it is never tidied up. */
+  has(car: Loose): boolean {
+    return this.lines.some((l) => l.has(car));
+  }
+  /** How many wait at each landing of the first line, and how many are on board of each of its ships: for the tests. */
+  get counts(): LineCars["counts"] {
+    return this.lines[0]?.counts ?? { waits: [0, 0], aboard: [] };
+  }
+  /** Once in every step of the traffic. */
+  tick() {
+    const { town } = this;
+    const { flow } = town;
+    if (flow.ferries.many === 0) return;
+    for (const line of this.lines) line.tick();
+    for (const w of [...flow.people.walkers]) if (w.low > 1) this.staysAboard(w);
+  }
+
+  /** Somebody who was thrown out of their car on deck. At sea there is nowhere to go, and at a landing they walk off over the ramp. */
+  private staysAboard(w: Walker) {
+    const { town } = this;
+    const { flow } = town;
+    const on = town.ships.onFerry(w.x, w.y, w.low);
+    if (!on || w.state === "fly" || w.state === "lie") return;
+    const s = on.car;
+    const open = town.ships.downs(on).map((down) => down > 0.9);
+    const [a, b] = onDeckFrom(s, w.x, w.y);
+    const edge = CRAFT.long / 2 - 0.8;
+    const [least, most] = [open[0] ? -Infinity : -edge, open[1] ? Infinity : edge];
+    const { half } = LANES;
+    const [x, y] = [Math.max(least, Math.min(most, a)), Math.max(-half, Math.min(half, b))];
+    if (x !== a || y !== b) [w.x, w.y] = onMapFrom(s, x, y);
+    const waits = w.state === "stand" && w.left > WAITS;
+    if (open[0] || open[1]) {
+      if (waits) flow.people.lands(w);
+    } else if (!waits && STROLLS.has(w.state)) [w.state, w.left, w.v] = ["stand", WAITS * 2, 0];
+  }
+}
+
+/** Those of one line. */
+class LineCars {
   private readonly sides: readonly [Side, Side] = [side(), side()];
   private readonly ships = new Map<number, Ship>();
 
-  constructor(private readonly town: Town) {}
+  constructor(
+    private readonly town: Town,
+    private readonly line: FerryLine,
+  ) {}
 
   private get flow(): Flow {
     return this.town.flow;
@@ -101,14 +167,9 @@ export class FerryCars {
     return { waits, aboard: [...this.ships.values()].map((s) => s.aboard.length) };
   }
 
-  /** Once in every step of the traffic. */
   tick() {
-    const { flow, town } = this;
-    const { ferries, now } = flow;
-    if (ferries.many === 0) return;
-    const [first, second] = ferries.ferry?.landings ?? [];
-    if (!first || !second) return;
-    for (const [e, l] of [first, second].entries()) {
+    const { flow, town, line } = this;
+    for (const [e, l] of line.ferry.landings.entries()) {
       const s = this.sides[e] as Side;
       const was = s.near;
       s.near = flow.cars > 0 && (town.closest(l.x, l.y)?.far ?? Infinity) < LANDS;
@@ -116,9 +177,8 @@ export class FerryCars {
       if (s.near) this.lines(e === 0 ? 0 : 1, s);
       else [s.queue, s.leaves] = [[], []];
     }
-    for (const s of ferries.all(now)) this.sails(s);
-    for (const n of ferries.taken) this.stolen(n);
-    for (const w of [...flow.people.walkers]) if (w.low > 1) this.staysAboard(w);
+    for (const s of line.all(flow.now)) this.sails(s);
+    for (const n of flow.ferries.taken) if (line.has(n)) this.stolen(n);
   }
 
   /**
@@ -148,25 +208,6 @@ export class FerryCars {
     }
   }
 
-  /** Somebody who was thrown out of their car on deck. At sea there is nowhere to go, and at a landing they walk off over the ramp. */
-  private staysAboard(w: Walker) {
-    const { town, flow } = this;
-    const on = town.ships.onFerry(w.x, w.y, w.low);
-    if (!on || w.state === "fly" || w.state === "lie") return;
-    const s = on.car;
-    const open = town.ships.downs(on).map((down) => down > 0.9);
-    const [a, b] = onDeckFrom(s, w.x, w.y);
-    const edge = CRAFT.long / 2 - 0.8;
-    const [least, most] = [open[0] ? -Infinity : -edge, open[1] ? Infinity : edge];
-    const { half } = LANES;
-    const [x, y] = [Math.max(least, Math.min(most, a)), Math.max(-half, Math.min(half, b))];
-    if (x !== a || y !== b) [w.x, w.y] = onMapFrom(s, x, y);
-    const waits = w.state === "stand" && w.left > WAITS;
-    if (open[0] || open[1]) {
-      if (waits) flow.people.lands(w);
-    } else if (!waits && STROLLS.has(w.state)) [w.state, w.left, w.v] = ["stand", WAITS * 2, 0];
-  }
-
   // --- At a landing ---
 
   /** How many want to go with the ship that leaves then: the same ones on every device, fewer at night. */
@@ -178,8 +219,7 @@ export class FerryCars {
   }
   private lines(e: 0 | 1, s: Side) {
     const { flow } = this;
-    const l = flow.ferries.ferry?.landings[e];
-    if (!l) return;
+    const l = this.line.ferry.landings[e];
     const isNew = s.gateway === null;
     s.gateway ??= gatewayOf(flow, l);
     const { gateway } = s;
@@ -236,8 +276,8 @@ export class FerryCars {
     const { flow } = this;
     const roll = (question: number) =>
       unit(hash(flow.city.thingSeed, 497 + question, hashText(trip), n));
-    const l = flow.ferries.ferry?.landings[0];
-    const zone = (l && flow.finder.zoneAt(...l.gate)) ?? "suburbs";
+    const [l] = this.line.ferry.landings;
+    const zone = flow.finder.zoneAt(...l.gate) ?? "suburbs";
     const vehicle = trafficIn(zone, LONG, flow.hour, [roll(0), roll(1)]);
     return { vehicle, colour: colourOf(vehicle, roll(2)), dice: roll(3) };
   }
@@ -269,17 +309,18 @@ export class FerryCars {
 
   /** One crossing: which ship, to which side, and how often it sailed before. While it lies there it is the one that comes. */
   private tripOf({ n, at, to, left }: Sailing, now = this.flow.now): string {
-    const { every, cycle } = this.flow.ferries;
+    const { every, cycle, first } = this.line;
     const then = at === null ? now : now + left + 1;
     const goes = at === null ? to : 1 - at;
-    return `${n}:${goes}:${Math.floor((then + n * every) / cycle)}`;
+    return `${n}:${goes}:${Math.floor((then + (n - first) * every) / cycle)}`;
   }
   /** The next crossing from a landing that somebody can still drive on for. */
   private nextTrip(e: 0 | 1): string {
-    const { ferries, now } = this.flow;
-    const [first, next] = ferries.leaves(e, now);
+    const { line } = this;
+    const { now } = this.flow;
+    const [first, next] = line.leaves(e, now);
     const then = now + (first > TOO_LATE ? first : next) + 1;
-    const goes = ferries.all(then).filter((s) => s.at === null && s.to !== e);
+    const goes = line.all(then).filter((s) => s.at === null && s.to !== e);
     const [last] = goes.sort((a, b) => b.left - a.left);
     return last ? this.tripOf(last, then) : "";
   }
@@ -351,8 +392,7 @@ export class FerryCars {
   private lies(s: Sailing, ship: Ship, e: 0 | 1) {
     const { flow } = this;
     const own = this.sides[e] as Side;
-    const l = flow.ferries.ferry?.landings[e];
-    if (!own.near || !own.gateway || !l) return;
+    if (!own.near || !own.gateway) return;
     const trip = this.tripOf(s);
     if (ship.trip === "") {
       // Somebody comes along while it lies there. When it leaves soon they are on it by now.

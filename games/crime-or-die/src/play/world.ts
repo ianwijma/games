@@ -2112,9 +2112,10 @@ export class World extends Indoors implements Guest {
   /** Where the ferry leaves, for the maps and for "Go to". `to`: the island it goes to. */
   get landings(): { n: number; to: string; x: number; y: number }[] {
     const { ferries, city } = this.flow;
-    return ferries.ends.map(({ x, y }, n) => {
-      return { n, to: city.islands[ferries.ends[1 - n]?.island ?? -1]?.name ?? "", x, y };
+    const all = ferries.lines.flatMap(({ ends }) => {
+      return ends.map(({ x, y }, e) => ({ x, y, island: ends[1 - e]?.island ?? -1 }));
     });
+    return all.map(({ x, y, island }, n) => ({ n, to: city.islands[island]?.name ?? "", x, y }));
   }
   /** Get on, get off, go down to the platform and up again. */
   choices(): Choice[] {

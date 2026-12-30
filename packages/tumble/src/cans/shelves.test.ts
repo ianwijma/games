@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
-import { type Engine, loadEngine } from "@games/tumble";
-import { createStall, type Stall } from "@games/tumble/cans";
 import { beforeAll, describe, expect, it } from "vitest";
+import { type Engine, loadEngine } from "../engine";
 import { PROOFS } from "./proofs";
 import { layoutOf, PLACES, SHELVES } from "./shelves";
+import { createStall, type Stall } from "./stall";
 
 let engine: Engine;
 beforeAll(async () => {
-  const file = new URL("../../../packages/tumble/src/engine.wasm", import.meta.url);
+  const file = new URL("../engine.wasm", import.meta.url);
   engine = await loadEngine(new Uint8Array(readFileSync(file)));
 });
 /** Until nothing falls any more. As in the script that found the proofs. */
