@@ -5,8 +5,11 @@
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "out/**", "dist/**"]
     },
-    "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": { "dependsOn": ["^typecheck"] },
+    // No package has a script with this name, so it runs nothing. It only tells Turborepo that the outcome of a package
+    // follows from the packages it uses, without running their type checks or tests too: `--affected` in ci.yml needs that.
+    "transit": { "dependsOn": ["^transit"] },
+    "typecheck": { "dependsOn": ["transit"] },
+    "test": { "dependsOn": ["transit"] },
     "dev": { "cache": false, "persistent": true }
   }
 }

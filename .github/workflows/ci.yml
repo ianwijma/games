@@ -30,12 +30,30 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check
-      - run: npm run typecheck
+      # A pull request that changes only games and documents: the types, tests and build of those games and of what uses
+      # them, no more. Any other file can break more than Turborepo knows (the build of apps/feedback reads the lists of
+      # games in apps/web), so then all of it runs, as after a merge and before a release.
+      - name: What to run
+        if: github.event_name == 'pull_request'
+        run: |
+          base="origin/$GITHUB_BASE_REF"
+          # Both names of a file that moved: the game it left can break too.
+          files="$(git diff --name-only --no-renames "$base...HEAD")"
+          others="$(grep -vE '^(games|docs)/|\.md$' <<< "$files" || true)"
+          if [[ -z "$files" || -n "$others" ]]; then
+            printf 'Everything, because of:\n%s\n' "${others:-no changed files found}"
+            exit 0
+          fi
+          printf 'Only what these files can change:\n%s\n' "$files"
+          echo "TURBO_SCM_BASE=$base" >> "$GITHUB_ENV"
+          echo "AFFECTED=--affected" >> "$GITHUB_ENV"
+      # $AFFECTED is empty when everything runs.
+      - run: npm run typecheck -- $AFFECTED
       # Two packages at once. Turborepo takes ten by itself, and each of them starts a worker for every core:
       # on these four cores every new game then made all other tests slower, until some ran out of time
       # (31 seconds for one that takes 4). Like this only the whole gets longer with a new game.
-      - run: npm test -- --filter='!@games/crime-or-die' --concurrency=2
-      - run: npm run build
+      - run: npm test -- $AFFECTED --filter='!@games/crime-or-die' --concurrency=2
+      - run: npm run build -- $AFFECTED
 
   # On a pull request these two start by themselves, and only when it changes something they test: a machine that is
   # not needed is one that others wait for. After a merge and before a release they always run, as a part of this.
