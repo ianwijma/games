@@ -39,6 +39,11 @@ export function habitsOf(guest: number, level: Level): Habits {
   const lie = lies * much + 0.09 * (1 - much);
   return { brave: brave * much, lies: lie, stubborn: stubborn * much, dull: DULL[level] };
 }
+/** The same people under a dome: how easily they lie there and doubt, from 0 to 1. */
+export function liarOf(guest: number): { brave: number } {
+  const { lies } = (GUESTS[guest] ?? (GUESTS[0] as Guest)).habits;
+  return { brave: Math.min(1, 0.1 + lies * 2.7) };
+}
 /** Somebody who does not sit there yet. */
 export function nextGuest(there: readonly number[], rng: Rng): number {
   const free = GUESTS.map((_, k) => k).filter((k) => !there.includes(k));

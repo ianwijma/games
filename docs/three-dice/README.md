@@ -5,7 +5,8 @@ three-dice tables in the casinos of Crime or Die. Both use the same dome, engine
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
-- The shared part: `packages/tumble/src/dome`. The game: `games/three-dice`.
+- The shared part: `packages/tumble/src/dome` and `sicbo.ts`. The game: `games/three-dice`. The tables in a
+  casino: `casino/dome*.ts` and `designer/dome/` in `games/crime-or-die/src`.
 
 ## Where it stands
 
@@ -13,8 +14,8 @@ three-dice tables in the casinos of Crime or Die. Both use the same dome, engine
 | ------------------ | ------------------------------------------------------------------------------------ |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/em2nqpx8)                                   |
 | 2. Grey table      | [Played](https://artifact.wijma.cloud/page/ko59y52y). The owner chose all three ways |
-| 3. Standalone game | Built. The owner has not played it yet                                               |
-| 4. Crime or Die    | Next                                                                                 |
+| 3. Standalone game | In develop since 2026-12-30. The owner has not played it yet                         |
+| 4. Crime or Die    | [Built](../crime-or-die/casino.md#three-dice): each kind of house its own way        |
 
 ## What makes it different from Two Dice
 
@@ -49,7 +50,7 @@ Learn it in a minute") and in the menu. Who is alone and new is asked once, befo
 ## Every bet is fair
 
 What a dollar gives back, with the dollar itself. On average it is exactly a dollar, before the first die and
-after every one: money that moves is worth the same on every field. `odds.test.ts` works it out.
+after every one: money that moves is worth the same on every field. `sicbo.test.ts` works it out.
 
 | Field            | It wins when            | Gives back                                                         |
 | ---------------- | ----------------------- | ------------------------------------------------------------------ |
@@ -73,7 +74,7 @@ after every one: money that moves is worth the same on every field. `odds.test.t
 - **Who opens it gets the next one when they take hold of the dome,** and only that one. The others see it when
   it is open. After six seconds it opens by itself.
 - **In Liar who looks has all three.** The others see the dome tip up on the other side.
-- **A page shows one thing after the other** (`play.ts`). The words, the money and the sounds come when the dome
+- **A page shows one thing after the other** (`dome/play.ts`). The words, the money and the sounds come when the dome
   is up on that page, also when the host is further.
 
 ## With many
