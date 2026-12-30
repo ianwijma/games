@@ -37,6 +37,8 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 23  | **Two Dice** (beta, see [two-dice/README.md](two-dice/README.md))                | Turn-based, 1-20 friends: one throws, all win or lose with it                | Real dice from your own hand with a drawn number, the same on every page to the last bit, that fly before the host has answered    |
 | 24  | **Uncanny** (beta, see [uncanny/README.md](uncanny/README.md))                   | Solo for good, on the player's own device, no room and no relay              | Tin cans that stack, fly and dent with real physics (Rust, WebAssembly), one engine for dice and cans, and a proof for every shelf |
 | 25  | **Three Dice** (beta, see [three-dice/README.md](three-dice/README.md))          | Turn-based, 1-20 friends around one dome                                     | A result that lies there before anybody chooses: nobody may find it, one player may know it, and it comes to light in three parts  |
+| 26  | **The Money Wheel** (beta, see [money-wheel/README.md](money-wheel/README.md))   | Turn-based, 1-20 friends on one wheel, or everybody with their own           | A heavy wheel under a thumb that ends where it was drawn, the same on every page, with the last ticks of a real one                |
+| 27  | **Baccarat** (beta, see [baccarat/README.md](baccarat/README.md))                | Turn-based without turns: 1-20 friends around one card                       | A card that one of them bends open and all of them see bend, sent in parts so no page knows more than it shows                     |
 
 ## What that demands from the core
 
