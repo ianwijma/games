@@ -1,6 +1,8 @@
 /** The big door of a warehouse in a room: who opens it, who sees it, and what a save knows (feedback 213). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { roomOf } from "../shops/floors";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";

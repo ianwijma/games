@@ -3,6 +3,8 @@
  * the big map on the phone. It is drawn in squares that stay, one at most in every picture, so a phone never waits for
  * it. Seen from further away a square is bigger and has less in it.
  */
+import { pointAt } from "../map/along";
+import { TRAIL, type Trail, trailsIn } from "../map/trails";
 import {
   BUILDING,
   BUILDING_STRIDE,
@@ -11,14 +13,10 @@ import {
   isShorePath,
   PARK,
   PATH,
-  pointAt,
   ROAD,
-  TRAIL,
-  type Trail,
-  trailsIn,
   WATER,
   WATER_STRIDE,
-} from "../map/index";
+} from "../map/types";
 import { ZONE_COLOURS } from "./art";
 
 type PolySet = Island["blocks"];

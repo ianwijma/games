@@ -1,6 +1,9 @@
 /** The sailors of a container ship over the wire (feedback 338 to 340): the cheat that puts you there, what a friend sees, and a save. */
 import { expect, test, vi } from "vitest";
-import { type City, defaults, makeCity, withQuays } from "../map/index";
+import { makeCity } from "../map/generate";
+import { withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { shipsOf, teleport } from "../play/places";
 import type { Loose } from "../play/town";
 import { isShip, SHIP } from "../play/vessel";

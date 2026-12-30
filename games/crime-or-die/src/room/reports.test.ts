@@ -7,7 +7,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { defaults, withQuays } from "../map/index";
+import { withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
 import { numberOfArm } from "../people/arms";
 import { FOLK, type Kind } from "../people/folk";
 import type { Kerb } from "../play/nearby";

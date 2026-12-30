@@ -3,21 +3,12 @@
  * of every hardware shop. Each sells one or two things. Where they stand follows from the map alone, and is
  * worked out per block, when somebody comes near.
  */
-import {
-  type BlockAt,
-  type City,
-  type Finder,
-  hash,
-  isOffBeach,
-  measure,
-  ROAD,
-  SPOT,
-  SPOT_STRIDE,
-  type Totals,
-  thingsOnBlock,
-  unit,
-  type ZoneName,
-} from "../map/index";
+import { isOffBeach } from "../map/beaches";
+import type { BlockAt, Finder } from "../map/finder";
+import { hash, unit } from "../map/num";
+import type { ZoneName } from "../map/settings";
+import { measure, type Totals, thingsOnBlock } from "../map/things";
+import { type City, ROAD, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Goods, Rgb } from "./kind";
 import { doorOf } from "./layout";
 import { type Unit, unitsOf } from "./units";

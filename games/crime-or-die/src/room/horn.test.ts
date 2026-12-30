@@ -1,7 +1,9 @@
 /** The horn on the real wire (row 151): who hears it, and who jumps aside for it. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { testSpot } from "../play/testspot";
 import type { Walker } from "../traffic/people";

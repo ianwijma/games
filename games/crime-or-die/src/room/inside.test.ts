@@ -1,7 +1,9 @@
 /** Weapons in malls and shops: the same people go down for everybody, and it stays between those walls. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { stateIn } from "../draw/room";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { FULL } from "../people/health";
 import { traceInside } from "../play/shots";

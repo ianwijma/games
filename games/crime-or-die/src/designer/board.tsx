@@ -4,14 +4,9 @@
  */
 import { type CSSProperties, useMemo, useState } from "react";
 import type { CityView } from "../draw/view";
-import {
-  type BoardLine,
-  boardOf,
-  floorOf,
-  type Island,
-  type System,
-  type TransitLine,
-} from "../map/index";
+import { type BoardLine, boardOf } from "../map/board";
+import { floorOf } from "../map/floors";
+import type { Island, System, TransitLine } from "../map/types";
 import { lineColour } from "../traffic/linecolours";
 
 /** A stop on the map of the page: which island, and which of its stops. */

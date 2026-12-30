@@ -7,7 +7,7 @@
  * hits. See docs/crime-or-die/ragdolls.md.
  */
 import { inBox, STEP, speedOf } from "../drive/car";
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import { type Company, isHall } from "../shops/company";
 import { BOX, CAR, Doll, FLINCHES, MOST_BOXES, PART, PARTS, RISE, WALL } from "./ragdoll";
 import { solidsNear, solidsOf } from "./solid";

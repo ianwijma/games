@@ -3,7 +3,7 @@
  * (`games/no-brakes`), with the same rules, out of `@games/road`. What it costs, and who has the record, is in `score.ts`. Pure.
  */
 import { mostPoints } from "@games/road";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { ThingName } from "../shops/kind";
 import { ScoreGame, type ScoreView } from "./score";
 import type { Own, View } from "./table";

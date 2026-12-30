@@ -4,7 +4,8 @@
  * let it through. It ends when nothing is left, or when the fire brigade puts it out. Only the device that runs the town works it
  * out. No screen, and dice that always fall the same way.
  */
-import { type House, hash, hashText, unit } from "../map/index";
+import type { House } from "../map/finder";
+import { hash, hashText, unit } from "../map/num";
 import { shopId } from "../shops/company";
 import { floorAt } from "../shops/floors";
 import type { Point, Rect } from "../shops/layout";

@@ -4,7 +4,7 @@
  */
 import { bestChoice, HIDDEN, handOf, seatOf, type Table } from "@games/cards";
 import { describe, expect, test, vi } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import {
   ASKS,
   BET,

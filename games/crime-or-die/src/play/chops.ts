@@ -2,15 +2,11 @@
  * Where the chop shops are: all over the city, against buildings that stand there anyway (feedback 148). The map knows
  * nothing about them. Each needs a wall without a door, and a free way straight back to the street. No screen.
  */
-import {
-  type City,
-  DESIGNS,
-  finderOf,
-  type House,
-  heightAt,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
+import { DESIGNS } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { ZONES, type ZoneName } from "../map/settings";
+import { heightAt } from "../map/terrain";
+import type { City } from "../map/types";
 import { entrancesOf, onWay } from "../shops/entrances";
 import { unitsOf } from "../shops/units";
 import { alleysOf } from "../traffic/alleys";

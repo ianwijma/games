@@ -3,15 +3,12 @@
  * work.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
-  type City,
-  DESIGNS,
-  defaults,
-  finderOf,
-  type House,
-  makeCity,
-  PRESETS,
-} from "../map/index";
+import { DESIGNS } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { PRESETS } from "../map/presets";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { type CivicPlan, civicPlanOf, civicSiteOf, DOORS, levelsIn } from "./civicsite";
 import { LIES } from "./duty";

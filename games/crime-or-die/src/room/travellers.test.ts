@@ -3,7 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import { Life } from "../draw/life";
 import { drawBelow, drawOthers, type Other, rowOf, sees } from "../draw/play";
 import { SOLID_BYTES, type Solids } from "../draw/solids";
-import { type City, defaults, heightAt, makeCity, type System } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { heightAt } from "../map/terrain";
+import type { City, System } from "../map/types";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });

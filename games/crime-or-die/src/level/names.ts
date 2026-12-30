@@ -3,9 +3,14 @@
  * `DESIGNS`. Those lists change, a level does not. So a level has the lists of its own day with it,
  * and here its numbers are changed into the ones of another day.
  */
+import { DESIGNS } from "../map/designs";
+import type { PolySet } from "../map/poly";
+import { ZONES } from "../map/settings";
+import { STATION_LOOKS } from "../map/stations";
+import { THEMES } from "../map/themes";
+import { THINGS } from "../map/things";
 import {
   type City,
-  DESIGNS,
   FIELD_STRIDE,
   type Network,
   PARK,
@@ -14,13 +19,8 @@ import {
   SHORE,
   SPORT,
   SPOT,
-  STATION_LOOKS,
-  THEMES,
-  THINGS,
   type Transit,
-  ZONES,
-} from "../map/index";
-import type { PolySet } from "../map/poly";
+} from "../map/types";
 import { damaged, missing } from "./error";
 
 /** Every list, and what one thing in it is called when a player has to read about it. */

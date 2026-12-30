@@ -2,7 +2,8 @@
 import { expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { badgeOf, type Garage } from "../play/garage";
 import { testSpot } from "../play/testspot";
 import { type Page, TestRoom } from "./testroom";

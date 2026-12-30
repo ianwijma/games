@@ -2,7 +2,9 @@
  * Who waits on a platform or stands in a hall of the metro, as small pictures for the map maker. They do not walk. As soon as
  * somebody plays there are real people instead: see `concourse.ts`.
  */
-import { hash, holesIn, piecesOf, type Station, unit } from "../map/index";
+import { hash, unit } from "../map/num";
+import { holesIn, piecesOf } from "../map/stations";
+import type { Station } from "../map/types";
 
 export interface Stander {
   /** Along the line and across it, and the height of the floor. */

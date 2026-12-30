@@ -3,7 +3,7 @@
  * with what they have on them. It follows from who they are, so every device knows the same without a word about
  * it. The police will be built on this. No screen.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import type { Look } from "./folk";
 
 export type Temper = "runs" | "stares" | "fights";

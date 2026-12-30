@@ -2,7 +2,7 @@
  * The numbers of the police, and what the screen of one player has to know about them: see
  * docs/crime-or-die/police.md. Every number is a first guess, to be tuned by playing. No screen.
  */
-import type { ZoneName } from "../map/index";
+import type { ZoneName } from "../map/settings";
 import { GUN } from "../shops/lawconsts";
 
 /** How strong the police are is a setting of the world (rows 92 and 323). */

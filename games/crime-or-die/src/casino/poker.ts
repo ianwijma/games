@@ -23,7 +23,7 @@ import {
   showCards,
   sitDown,
 } from "@games/cards/poker";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { House, Level } from "./house";
 import { habitsOf, nextGuest } from "./pokerguests";
 import type { Game, Own, Paid, View } from "./table";

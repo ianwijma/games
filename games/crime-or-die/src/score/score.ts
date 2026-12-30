@@ -2,20 +2,13 @@
  * How good a map is to play on, from docs/crime-or-die/map.md section 11. Musts are yes or no. The
  * others give 1 on target and fall in a straight line to 0 where a value is off by half its target.
  */
-import {
-  type City,
-  heightAt,
-  type Island,
-  numberOf,
-  ROAD,
-  type Settings,
-  Stream,
-  Ways,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
 import { polyAt } from "../map/lots";
+import { Ways } from "../map/network";
 import { area, centroid, holds, type Poly } from "../map/poly";
+import { numberOf, type Settings, ZONES, type ZoneName } from "../map/settings";
+import { Stream } from "../map/stream";
+import { heightAt } from "../map/terrain";
+import { type City, type Island, ROAD } from "../map/types";
 
 export interface Spot {
   x: number;

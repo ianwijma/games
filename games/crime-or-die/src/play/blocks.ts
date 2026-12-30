@@ -3,7 +3,7 @@
  * a spike strip in front of a car. One crossing always stays open (row 42). See docs/crime-or-die/police.md. No screen.
  */
 import { speedOf } from "../drive/car";
-import { hash } from "../map/index";
+import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { aheadOf } from "../traffic/ways";
 import { type Force, WAR } from "./law";

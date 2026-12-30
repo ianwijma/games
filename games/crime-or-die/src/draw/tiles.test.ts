@@ -1,6 +1,7 @@
 /** What is off the screen is not drawn, and nothing that can be seen is ever left out. */
 import { describe, expect, test } from "vitest";
-import { defaults, makeCity, stepsOf } from "../map/index";
+import { makeCity, stepsOf } from "../map/generate";
+import { defaults } from "../map/settings";
 import { type Bounds, Packer, runsOf } from "./gl";
 import { coastMesh, hillMesh } from "./ground";
 import { bigSolids } from "./meshes";

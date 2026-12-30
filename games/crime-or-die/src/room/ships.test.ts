@@ -1,7 +1,9 @@
 /** A container ship with several players: over the wire, with the town on the device of the owner. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { testSpot } from "../play/testspot";
 import { HELM, isShip, LADDER, SHIP, type Vessel } from "../play/vessel";
 import { type Page, TestRoom } from "./testroom";

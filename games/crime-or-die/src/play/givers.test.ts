@@ -1,6 +1,8 @@
 /** The people who have a job for the whole group: everybody finds the same ones, on foot and not at the end of the world (row 402). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { homesOf } from "../room/homes";
 import { Flow } from "../traffic/flow";
 import { GIVERS, type Giver, giversOf } from "./givers";

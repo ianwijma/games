@@ -3,7 +3,8 @@
  * change and get off. A first version of the transit app on the phone in the game.
  */
 import type { CSSProperties } from "react";
-import type { Island, Journey, Leg, Ride, Walk } from "../map/index";
+import type { Journey, Leg, Ride, Walk } from "../map/journey";
+import type { Island } from "../map/types";
 import { LIVERY } from "../traffic/ferries";
 import { lineColour } from "../traffic/linecolours";
 

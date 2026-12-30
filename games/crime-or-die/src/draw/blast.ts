@@ -4,7 +4,7 @@
  * reaches higher and lasts longer. What one shows follows from its place, its size and its age, so nothing is
  * kept from one picture to the next.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import type { Effect } from "../play/world";
 import type { Flow } from "../traffic/flow";
 import { smokeGoes } from "./breeze";

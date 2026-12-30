@@ -4,8 +4,10 @@
  */
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { type City, type Settings, withQuays } from "../map/index";
+import { withQuays } from "../map/quays";
+import type { Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
+import type { City } from "../map/types";
 import { type Wish, World } from "../play/world";
 import { Rides } from "../traffic/rides";
 import { besideHome, LiveCity, TICK } from "./city";

@@ -4,7 +4,7 @@
  */
 import { speedOf } from "../drive/car";
 import { DRIVES } from "../drive/vehicles";
-import type { ZoneName } from "../map/index";
+import type { ZoneName } from "../map/settings";
 import { armOf } from "../people/arms";
 import { reachOf } from "../play/oil";
 import { isDoomed } from "../play/shipwreck";

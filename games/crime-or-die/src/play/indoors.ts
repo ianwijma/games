@@ -8,7 +8,9 @@ import { besideStool, type Place, placesOf } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { type House, inStation, ZONE_LABELS } from "../map/index";
+import type { House } from "../map/finder";
+import { ZONE_LABELS } from "../map/settings";
+import { inStation } from "../map/stations";
 import { armOf, type Gear, numberOfArm } from "../people/arms";
 import {
   cureOf,

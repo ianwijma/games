@@ -4,7 +4,8 @@
  * docs/crime-or-die/research/53-piers-that-break.md.
  * Which pieces are gone is a list of names that everybody gets, as with fences. No screen.
  */
-import { type City, isShorePath, PATH, type Poly, polyAt } from "../map/index";
+import { type Poly, polyAt } from "../map/poly";
+import { type City, isShorePath, PATH } from "../map/types";
 
 export interface Plank {
   /** Its name in the list of what is gone. */

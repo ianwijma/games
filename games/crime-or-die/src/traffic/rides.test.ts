@@ -1,5 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { type City, DRIVE, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { DRIVE } from "../map/transit";
+import type { City } from "../map/types";
 import { Rides } from "./rides";
 import { baysOf, busSide } from "./routes";
 

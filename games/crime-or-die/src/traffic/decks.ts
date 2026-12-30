@@ -2,7 +2,7 @@
  * Everywhere a road goes over water. There the map has two levels: the deck with its cars, and the water
  * below it with boats and swimmers. Everything else asks here which spots lie on a deck.
  */
-import { type City, type Crossing, ROAD, type Widths } from "../map/index";
+import { type City, type Crossing, ROAD, type Widths } from "../map/types";
 
 /** A straight piece of deck. The ends can be slanted, when the banks are not square to the road. */
 export interface Deck {

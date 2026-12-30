@@ -3,7 +3,7 @@
  * truck of their own and sells. Machines somebody drives away themselves: see `dealers.ts`. Pure.
  */
 import type { Vehicle } from "../drive/vehicles";
-import { type City, SPOT } from "../map/index";
+import { type City, SPOT } from "../map/types";
 import type { Loose } from "./town";
 
 /** What is worth taking, and what it is called. */

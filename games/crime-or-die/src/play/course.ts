@@ -2,7 +2,8 @@
  * The lap in front of the race harbour (row 471): where it begins, the buoys in their order, and when somebody is past one. Found
  * from the map alone, so every device knows the same one. No screen.
  */
-import { type City, quaysOf } from "../map/index";
+import { quaysOf } from "../map/quays";
+import type { City } from "../map/types";
 
 export interface Spot {
   x: number;

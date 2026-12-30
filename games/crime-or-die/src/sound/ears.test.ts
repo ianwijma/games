@@ -1,7 +1,9 @@
 /** What somebody hears of what happens round them, with two players on the real wire. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { numberOfArm } from "../people/arms";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { testSpot } from "../play/testspot";

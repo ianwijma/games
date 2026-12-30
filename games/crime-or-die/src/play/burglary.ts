@@ -3,7 +3,7 @@
  * door in is fast, and everybody does. What is in a room is theirs, once a day. The more rooms of one hotel are empty, the sooner
  * somebody there notices. See docs/crime-or-die/burglary.md. No screen.
  */
-import { hash, Rng, unit } from "../map/index";
+import { hash, Rng, unit } from "../map/num";
 import type { Find } from "../shops/finds";
 import { type Lock, lockKey, lootKey } from "../shops/hotel";
 import type { HotelStyle } from "../shops/hotelsite";

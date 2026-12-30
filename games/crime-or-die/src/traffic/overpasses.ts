@@ -3,19 +3,11 @@
  * short straight pieces, sorted into squares.
  */
 import type { Surface } from "../drive/surface";
-import {
-  type City,
-  Highline,
-  inCutting,
-  LEG_STRIDE,
-  onMap,
-  pointAt,
-  RAIL_STRIDE,
-  RAMP_HALF,
-  SEA_BRIDGE,
-  type Span,
-  type Transit,
-} from "../map/index";
+import { pointAt } from "../map/along";
+import { inCutting, onMap } from "../map/stations";
+import { SEA_BRIDGE } from "../map/trainstation";
+import { type City, LEG_STRIDE, RAIL_STRIDE, type Span, type Transit } from "../map/types";
+import { Highline, RAMP_HALF } from "../map/viaducts";
 
 /** The bridge of the railway begins where its rails lie this high, and its deck is never lower than that. */
 const [ENDS, LEAST] = [-0.45, 0.12];

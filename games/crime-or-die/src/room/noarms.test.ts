@@ -1,6 +1,8 @@
 /** A game that wants no weapons in shops puts one switch off (row 280). Then nothing works there any more. */
 import { expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { type Page, TestRoom } from "./testroom";
 
 vi.mock("../people/arms", async (load) => ({

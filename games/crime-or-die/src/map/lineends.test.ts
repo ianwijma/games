@@ -1,9 +1,11 @@
 import { expect, test, vi } from "vitest";
 import { drivable } from "./bends";
 import type { Point } from "./extras";
-import { BUILDING, BUILDING_STRIDE, defaults, makeCity } from "./index";
+import { makeCity } from "./generate";
 import { toPath } from "./lineends";
 import { holds, polyAt } from "./poly";
+import { defaults } from "./settings";
+import { BUILDING, BUILDING_STRIDE } from "./types";
 
 vi.setConfig({ testTimeout: 60_000 });
 

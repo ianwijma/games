@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { type Engine, loadEngine } from "@games/tumble";
 import { canFire, createStall, fire, GUNS, KINDS, layoutOf, SHELVES } from "@games/tumble/cans";
 import { beforeAll, describe, expect, test } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import {
   CAN,
   Cans,

@@ -4,7 +4,7 @@
  * mostly take it with you there is a bar at the window and a table or two. This comes after everything else
  * in the shop, so the tables take the floor that is left, and never the way to the till.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { Fixture, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
 import type { Grid, Stand, Turn } from "./layout";

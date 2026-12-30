@@ -2,7 +2,8 @@
  * Buildings that you walk into as a whole: with floors above each other, or one big hall. A mall, a hotel, a bank, a police
  * station, a hospital, a warehouse or a safehouse.
  */
-import type { City, House } from "../map/index";
+import type { House } from "../map/finder";
+import type { City } from "../map/types";
 import { bankExits, bankFloor, bankOf, bankRoom } from "./bank";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { type CivicPlan, civicExits } from "./civicsite";

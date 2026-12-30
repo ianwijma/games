@@ -3,7 +3,7 @@
  * of them one comes in, looks round and leaves again, and a while later there is another. All of it comes out of the clock of
  * the game, so every page sees the same people in there. Pure.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import { FOLK, type Look, lookOf } from "../people/folk";
 import type { ShopKind } from "./kind";
 

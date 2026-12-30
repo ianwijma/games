@@ -2,7 +2,8 @@
  * Where a team begins its day, and where somebody who roams free comes in: the safehouses of the city (rows 43, 55 and
  * 306). Every device finds the same ones in the same order, so on the line they are only a number.
  */
-import { type City, ZONES } from "../map/index";
+import { ZONES } from "../map/settings";
+import type { City } from "../map/types";
 import { type JobBoard, jobsOf } from "../play/jobs";
 import type { Strength } from "../play/law";
 import type { Run } from "./run";

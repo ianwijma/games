@@ -2,7 +2,7 @@
  * Who is in a shop: they look at things, queue up, pay and make room for you. How they come in, leave again and get away when
  * something happens is in `comings.ts`. No screen.
  */
-import { hashText, Rng } from "../map/index";
+import { hashText, Rng } from "../map/num";
 import { FOLK, type Look, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
 import type { Crew } from "./civic";

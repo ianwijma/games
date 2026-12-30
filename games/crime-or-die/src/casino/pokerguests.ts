@@ -3,7 +3,7 @@
  * a while can learn to read them. How well they play depends on the house. Pure.
  */
 import type { Habits } from "@games/cards/poker";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { Level } from "./house";
 
 interface Guest {

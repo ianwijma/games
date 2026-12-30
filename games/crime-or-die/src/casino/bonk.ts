@@ -3,7 +3,7 @@
  * `@games/bonk`. What it costs, and who has the record, is in `score.ts`. Pure.
  */
 import { mostPoints } from "@games/bonk";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { BagName } from "./prizes";
 import { ScoreGame, type ScoreView } from "./score";
 import type { Own, View } from "./table";

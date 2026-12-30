@@ -4,7 +4,7 @@
  * which its boats never meet those of another one, for ever: they all pass a spot in the same rhythm. No dice, so every page and
  * every device has the same ways.
  */
-import { holds, type Poly } from "../map/index";
+import { holds, type Poly } from "../map/poly";
 
 const { abs, ceil, floor, hypot, max, min, round, sqrt } = Math;
 export type Spot = [x: number, y: number];

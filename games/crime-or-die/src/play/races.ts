@@ -5,7 +5,7 @@
  */
 import { HANDS_OFF, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
 import { colourOf, DRIVES, type Vehicle } from "../drive/vehicles";
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import { hullsBy } from "./afloat";
 import { type Course, courseOf, type Mark, partOf, passes, RING, type Spot } from "./course";
 import { boxOfKerb, type Kerb } from "./nearby";

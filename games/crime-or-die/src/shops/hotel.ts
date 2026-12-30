@@ -3,7 +3,11 @@
  * like a mall: every floor is one big room above the same spot. The doors of the rooms are locked, but for
  * a few the cleaner has open. You rent one, or kick it in.
  */
-import { type City, diceOf, type House, hash, Rng, ZONES, type ZoneName } from "../map/index";
+import { diceOf } from "../map/code";
+import type { House } from "../map/finder";
+import { hash, Rng } from "../map/num";
+import { ZONES, type ZoneName } from "../map/settings";
+import type { City } from "../map/types";
 import { type HotelStyle, type Site, siteOf } from "./hotelsite";
 import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";

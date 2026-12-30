@@ -2,7 +2,7 @@
 import { drives, MINE, newDrive, STEP, step } from "@games/road";
 import { describe, expect, test } from "vitest";
 import { CARS, carOf, STREETS, streetOf } from "../designer/brakes/look";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import {
   Brakes,
   type BrakesView,

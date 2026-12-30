@@ -1,15 +1,11 @@
 /** What lies under a spot of the city: road, grass, sand or water, and which way the street runs there. */
 import type { Car } from "../drive/car";
-import {
-  type City,
-  holds,
-  inDunes,
-  type Poly,
-  Stream,
-  trailFinderOf,
-  type Water,
-  type ZoneName,
-} from "../map/index";
+import { inDunes } from "../map/beaches";
+import { holds, type Poly } from "../map/poly";
+import type { ZoneName } from "../map/settings";
+import { Stream } from "../map/stream";
+import { trailFinderOf } from "../map/trails";
+import type { City, Water } from "../map/types";
 import type { Flow } from "../traffic/flow";
 import { Piers } from "../traffic/piers";
 import { Planks } from "../traffic/planks";

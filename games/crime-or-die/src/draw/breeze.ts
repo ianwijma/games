@@ -3,7 +3,8 @@
  * the big boats. The wind itself is that of the weather: see `sky/wind.ts`.
  */
 import { vehicleOf } from "../drive/vehicles";
-import { type City, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
+import { mooringsOf } from "../map/moorings";
+import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Bounds } from "./gl";
 import { type Colour, PATTERN, type Solids } from "./solids";
 

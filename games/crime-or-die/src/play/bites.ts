@@ -4,7 +4,9 @@
  * is follows from that name alone. See docs/crime-or-die/driving-in.md. No screen.
  */
 import type { Box } from "../drive/car";
-import { type City, DESIGNS, type House } from "../map/index";
+import { DESIGNS } from "../map/designs";
+import type { House } from "../map/finder";
+import type { City } from "../map/types";
 import type { Rect } from "../shops/layout";
 
 /** Metres of one bite along the front, and into the building. */

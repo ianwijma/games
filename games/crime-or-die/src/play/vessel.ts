@@ -5,7 +5,7 @@
  */
 import type { Car } from "../drive/car";
 import type { Vehicle } from "../drive/vehicles";
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import { boards, type Plan, planOf, type Slab } from "./decks";
 import type { Ramp } from "./height";
 import type { Wall } from "./nearby";

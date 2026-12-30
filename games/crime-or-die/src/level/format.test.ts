@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defaults } from "../map/index";
+import { defaults } from "../map/settings";
 import { openLevel } from "./level";
 import { testCity } from "./testcity";
 

@@ -1,6 +1,8 @@
 /** Draws everything that stands in the alleys, in the gardens and round the lots, without a screen. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { alleysOf } from "../traffic/alleys";
 import { fencesOf } from "../traffic/fences";
 import { drawAlleyItem, drawAlleyLife } from "./alleys";

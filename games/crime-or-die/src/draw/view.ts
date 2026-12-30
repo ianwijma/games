@@ -5,35 +5,27 @@
  */
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import {
-  Assembly,
-  type Bridge,
-  type City,
-  defaults,
-  floorOf,
-  type Ground,
-  type House,
-  heightAt,
-  isOffCourt,
-  isSeen,
-  type Label,
-  type Life,
-  measure,
-  numberOf,
-  type Place,
-  type Settings,
-  type Step,
-  type Storeys,
-  stepsOf,
-  storeysAt,
-  type Terrain,
-  type Timetable,
-  type Totals,
-  type Transit,
-  type Widths,
-  withQuays,
-} from "../map/index";
+import { isOffCourt } from "../map/beaches";
+import type { House } from "../map/finder";
+import { floorOf, isSeen, type Storeys, storeysAt } from "../map/floors";
+import { Assembly, stepsOf } from "../map/generate";
+import type { Timetable } from "../map/journey";
+import { withQuays } from "../map/quays";
+import { defaults, numberOf, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
+import { heightAt } from "../map/terrain";
+import { type Life, measure, type Totals } from "../map/things";
+import type {
+  Bridge,
+  City,
+  Ground,
+  Label,
+  Place,
+  Step,
+  Terrain,
+  Transit,
+  Widths,
+} from "../map/types";
 import type { Bite } from "../play/bites";
 import { garageOnRight } from "../play/chops";
 import { carOf } from "../play/town";

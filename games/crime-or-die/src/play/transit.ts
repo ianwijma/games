@@ -3,17 +3,16 @@
  * where to get off. It plans with the real timetable, and then watches what they do: `look`, a few times a second.
  * Whoever does something else gets another plan from where they are. The walks go by `guide.ts`.
  */
+import { titleOf } from "../map/board";
 import {
   type Journey,
   type Leg,
   leavingAt,
-  type TripPlace as Place,
+  type Place,
   type Ride,
-  type TransitLine,
-  type TransitStop,
-  titleOf,
   type Walk,
-} from "../map/index";
+} from "../map/journey";
+import type { TransitLine, TransitStop } from "../map/types";
 import type { Sailing } from "../traffic/ferries";
 import { follow, type Goal, type Guide, type News } from "./guide";
 import { getOn, type Travel } from "./travel";

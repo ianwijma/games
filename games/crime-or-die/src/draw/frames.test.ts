@@ -10,7 +10,8 @@
  * the difference: `PINS=write npx vitest run src/draw/frames.test.ts`. What is in the worlds is in `testworlds.ts`.
  */
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
-import { defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { type Picture, Studio } from "./testview";
 import { VIEWS, WORLDS } from "./testworlds";

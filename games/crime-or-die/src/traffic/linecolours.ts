@@ -1,6 +1,6 @@
 /** The colour of every line of trams, trains, the metro and buses. */
 import type { Rgb as Colour } from "../drive/vehicles";
-import type { System, TransitLine } from "../map/index";
+import type { System, TransitLine } from "../map/types";
 
 /** The colours of the lines, in the order of their numbers. */
 const LINES: Record<System, Colour[]> = {

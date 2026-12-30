@@ -19,18 +19,12 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import {
-  type City,
-  DIRT_ROAD,
-  type Finder,
-  finderOf,
-  finish,
-  hash,
-  Rng,
-  ROAD,
-  unit,
-  type ZoneName,
-} from "../map/index";
+import { finish } from "../map/bites";
+import { type Finder, finderOf } from "../map/finder";
+import { hash, Rng, unit } from "../map/num";
+import type { ZoneName } from "../map/settings";
+import { DIRT_ROAD } from "../map/trails";
+import { type City, ROAD } from "../map/types";
 import { Carts } from "../shops/carts";
 import { type Area, together, wider, within } from "./areas";
 import { type Blaze, Brigade } from "./brigade";

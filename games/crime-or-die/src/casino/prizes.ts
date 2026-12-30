@@ -2,7 +2,7 @@
  * What falls out of the machines of an arcade (L6 of the feedback): toys that somebody buys from you at once, and things that
  * a child should not win. What is in a machine follows from the arcade it stands in. See docs/crime-or-die/arcade.md. Pure.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { Find } from "../shops/finds";
 
 export interface Prize {

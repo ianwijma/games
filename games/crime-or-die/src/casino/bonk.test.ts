@@ -2,7 +2,7 @@
 import { HAMMERS, HATS, newHand, newRound, plays, SKILLS, STEP, step } from "@games/bonk";
 import { describe, expect, test } from "vitest";
 import { dressOf, LOOKS, looksOf } from "../designer/bonk/look";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { Bonk, type BonkView, endsWith, GOAL, PLAY, PRICE, RECORD } from "./bonk";
 import { prizesIn } from "./prizes";
 

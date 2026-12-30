@@ -1,6 +1,8 @@
 /** The revolver, the assault rifle and the sniper rifle (feedback 229, 233 and 241), and bullets that two weapons share. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, armOf, mostFor, NONE, numberOfArm } from "../people/arms";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { GROUPS } from "../play/groups";

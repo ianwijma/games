@@ -1,8 +1,10 @@
 /** How good the picture is (feedback 276): parked cars in full, and nothing else in the streets changes. */
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../drive/parked";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { measure } from "../map/things";
+import type { City } from "../map/types";
 import { garagesOf } from "../shops/garages";
 import { DETAILS, detailOf, USUAL_DETAIL } from "./detail";
 import { garageSolids } from "./garage";

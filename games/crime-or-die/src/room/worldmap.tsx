@@ -10,7 +10,10 @@ import type { FromWorker, Job } from "../designer/worker";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
 import { mapPart } from "../level/mapparts";
-import { Assembly, type City, type Settings, withQuays } from "../map/index";
+import { Assembly } from "../map/generate";
+import { withQuays } from "../map/quays";
+import type { Settings } from "../map/settings";
+import type { City } from "../map/types";
 import { CUSTOM, chosenFor, settingsOf } from "./config";
 import type { LobbyPart } from "./Settings";
 

@@ -2,7 +2,7 @@
  * The stalls in a station: coffee, something to eat, and something to read. A long kiosk is a few of them beside each other. Which
  * one is where follows from the map alone, and it goes with the colour of its roof: see `draw/stationparts.ts`.
  */
-import type { Station, StationThing } from "../map/index";
+import type { Station, StationThing } from "../map/types";
 import type { Goods } from "./kind";
 import { bag, drink, snack } from "./variant";
 

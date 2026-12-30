@@ -3,7 +3,8 @@
  * quarries. The map keeps for every corner how deep it lies, so between them it is a plane you stand on.
  */
 import type { Surface } from "../drive/surface";
-import { type City, FADES, PATH, polyAt, SUNK } from "../map/index";
+import { polyAt } from "../map/poly";
+import { type City, FADES, PATH, SUNK } from "../map/types";
 
 interface Piece {
   x: number[];

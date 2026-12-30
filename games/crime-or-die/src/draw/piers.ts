@@ -2,7 +2,7 @@
  * What you see where a pier broke (row 469): the water that was below it, ragged ends, the posts that still stand, boards that
  * float, and the parts that floated away whole. Which pieces are gone is in `traffic/planks.ts`.
  */
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
 import type { Rafts } from "../play/rafts";
 import { cornersOf, isOn, type Plank, type Planks, RIM } from "../traffic/planks";
 import { SURFACE } from "./art";

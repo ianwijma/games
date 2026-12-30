@@ -1,7 +1,9 @@
 /** A tank over the wire (feedback 230): everybody sees its turret turn, its shells, and the ones of the army hurt anybody. */
 import { beforeEach, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { CANNON } from "../people/arms";
 import { CREW, lookOf } from "../people/folk";
 import { TANK } from "../play/army";

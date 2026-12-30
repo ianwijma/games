@@ -1,6 +1,9 @@
 /** The machines of an arcade: what falls out of them, and whether somebody can get to them. */
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, makeCity, Rng } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { Rng } from "../map/num";
+import { defaults } from "../map/settings";
 import { roomOf } from "../shops/floors";
 import { PLAYED } from "../shops/games";
 import { Inside } from "../shops/inside";

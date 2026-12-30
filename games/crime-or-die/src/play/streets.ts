@@ -4,7 +4,8 @@
  *
  * Highways on legs run above a road at street level, so the way along that road is right for who drives on top too.
  */
-import { type City, Ways } from "../map/index";
+import { Ways } from "../map/network";
+import type { City } from "../map/types";
 import { SPEED } from "../traffic/flow";
 import { wholeNetwork } from "../traffic/roads";
 

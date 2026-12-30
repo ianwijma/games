@@ -1,7 +1,8 @@
 /** Everything alive on the streets as boxes for the graphics card: cars, people and traffic lights. */
 
 import { HITCH } from "../drive/vehicles";
-import { type City, heightAt, SPOT, SPOT_STRIDE, type Terrain } from "../map/index";
+import { heightAt } from "../map/terrain";
+import { type City, SPOT, SPOT_STRIDE, type Terrain } from "../map/types";
 import { toolOf } from "../people/temper";
 import { ofArmy } from "../play/army";
 import type { Dolls } from "../play/dolls";

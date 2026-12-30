@@ -4,7 +4,7 @@
  * until they have nothing left to throw. What it costs, and who has the record, is in `score.ts`. Pure.
  */
 import { type FullShelf, SHELVES, type Tool, type Turns } from "@games/tumble/cans";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import type { BagName } from "./prizes";
 import { ScoreGame, type ScoreView } from "./score";
 import type { Own, View } from "./table";

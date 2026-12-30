@@ -23,7 +23,7 @@ import * as slots from "../casino/slots";
 import * as wheel from "../casino/wheel";
 import { COLOURS } from "../casino/wheelcolours";
 import { FLEET, type Rgb, TRAILERS, type TrailerName } from "../drive/vehicles";
-import { hashText } from "../map/index";
+import { hashText } from "../map/num";
 import { inLines, pinsIn } from "../map/testpins";
 import { ARMS } from "../people/arms";
 import { ALLEY_FOLK, CREW, FOLK, type Head, type Item, type Kind, YARD_FOLK } from "../people/folk";

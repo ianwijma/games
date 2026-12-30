@@ -4,7 +4,7 @@
  * A big one has a round bar in the middle, a poker corner and a salon for high stakes. The rest of the shop
  * is made in `layout.ts`: the cage at the back, slots along the walls, and the way to all of it.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { Fixture, Rgb, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
 import type { Grid, Rect, Stand, Turn } from "./layout";

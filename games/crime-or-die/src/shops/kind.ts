@@ -1,5 +1,5 @@
 /** What a kind of shop is made of, and how big everything is that can stand in one. The kinds are in `kinds.ts`. */
-import type { ZoneName } from "../map/index";
+import type { ZoneName } from "../map/settings";
 import type { CasinoFloor } from "./casino";
 import type { DiningStyle } from "./dining";
 import type { Family } from "./names";

@@ -5,7 +5,7 @@
 import type { Float } from "../drive/boat";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import { type Crest, fades, GRID, LASTS, MOST_SWELLS, type Sea, SWELLS } from "../play/sea";
 import type { Loose, Town } from "../play/town";
 import { SURFACE } from "./art";

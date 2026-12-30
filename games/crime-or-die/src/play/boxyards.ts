@@ -3,7 +3,7 @@
  * containers are those of the map, so there is nothing to put there first. No screen.
  */
 import { paintOf } from "../drive/vehicles";
-import { type City, SPOT, SPOT_STRIDE } from "../map/index";
+import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import { fencesOf } from "../traffic/fences";
 import type { Works } from "../traffic/works";
 import type { Kerb } from "./nearby";

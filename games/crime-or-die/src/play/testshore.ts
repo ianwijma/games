@@ -2,7 +2,7 @@
  * Where the tests about water begin: on dry land right at the edge, with open water ahead. It is looked up, so it still is one when the
  * map changes.
  */
-import type { City } from "../map/index";
+import type { City } from "../map/types";
 import type { Ground } from "./ground";
 
 /** Metres of dry land behind the edge, and of open water ahead of it. */

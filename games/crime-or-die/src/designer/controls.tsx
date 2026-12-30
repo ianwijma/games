@@ -7,7 +7,7 @@ import {
   type Settings,
   tidy,
   type Value,
-} from "../map/index";
+} from "../map/settings";
 
 type Change = (name: string, value: Value) => void;
 

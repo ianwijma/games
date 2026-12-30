@@ -4,7 +4,7 @@
  * beside them for a while, and then both get up. When nobody close by needs help any more they get in again
  * and drive off. Nobody who is hurt gets up without them.
  */
-import { hash } from "../map/index";
+import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import type { Body, Flow } from "./flow";
 import type { Walker } from "./people";

@@ -4,7 +4,7 @@
  * way of a bullet is in `shots.ts`. No screen.
  */
 import { inBox, STEP, turnTo } from "../drive/car";
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import {
   ARMS,
   ARMS_INSIDE,

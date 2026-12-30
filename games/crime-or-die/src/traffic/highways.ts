@@ -3,7 +3,8 @@
  * merge in between, where nobody ever stops for a light. A ramp is one lane more on the road below: it
  * runs on to the same stop line, or starts at the same junction.
  */
-import { DECK_HIGH, Highline, RAMP_HALF, type Viaduct, type ViaductRamp } from "../map/index";
+import type { Viaduct, ViaductRamp } from "../map/types";
+import { DECK_HIGH, Highline, RAMP_HALF } from "../map/viaducts";
 import { type Dot, Line } from "./line";
 import type { Arm, Junction, Lane, Stretch, Turn } from "./roads";
 

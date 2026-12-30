@@ -4,7 +4,7 @@
  * `crooks.ts`. Pure.
  */
 import { FIELDS, POCKETS, type Throw, worth as worthOf } from "@games/wheels";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 
 /** Something to bet on. */
 export interface Field {

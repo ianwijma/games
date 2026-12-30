@@ -1,6 +1,9 @@
 /** Breaking into the rooms of a hotel (L9), in a real room: the lock, what is in there, and who hears it. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { lootOf, lootText, PICKS, SEARCHES, searchSpot } from "../play/burglary";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { type Lock, lootKey } from "../shops/hotel";

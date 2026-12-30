@@ -4,7 +4,8 @@
  * the other until they are out. Then they get in again and drive off. A whole building can burn too: see `play/spread.ts`. Into
  * that they go themselves, with a hose each: see `play/hoses.ts`.
  */
-import { type House, hash } from "../map/index";
+import type { House } from "../map/finder";
+import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import type { Body, Flow } from "./flow";
 import type { Walker } from "./people";

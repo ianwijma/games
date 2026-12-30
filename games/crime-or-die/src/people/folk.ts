@@ -4,7 +4,8 @@
  * are no children (row 210). The list comes from docs/crime-or-die/research/30-people.md.
  */
 import { pick, type Rgb } from "../drive/vehicles";
-import { hash, unit, type ZoneName } from "../map/index";
+import { hash, unit } from "../map/num";
+import type { ZoneName } from "../map/settings";
 
 export type Head =
   | "hair"

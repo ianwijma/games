@@ -6,29 +6,16 @@
 import type { Box } from "../drive/car";
 import type { FenceKind } from "../drive/fencekind";
 import { DEAR, mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
-import {
-  baysOf,
-  berthDice,
-  bulkOf,
-  type City,
-  DESIGNS,
-  FENCE,
-  type Finder,
-  type Flotsam,
-  flotsamOf,
-  type House,
-  hashText,
-  isBuiltOver,
-  isOffBeach,
-  measure,
-  mooringsOf,
-  SPOT,
-  SPOT_STRIDE,
-  THINGS,
-  type Totals,
-  thingsOnBlock,
-  type ZoneName,
-} from "../map/index";
+import { baysOf, isOffBeach } from "../map/beaches";
+import { DESIGNS } from "../map/designs";
+import type { Finder, House } from "../map/finder";
+import { bulkOf, FENCE, type Flotsam, flotsamOf } from "../map/flotsam";
+import { berthDice, mooringsOf } from "../map/moorings";
+import { hashText } from "../map/num";
+import { isBuiltOver } from "../map/quays";
+import type { ZoneName } from "../map/settings";
+import { measure, THINGS, type Totals, thingsOnBlock } from "../map/things";
+import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Cart } from "../shops/carts";
 import { shopId } from "../shops/company";
 import { densOf } from "../shops/den";

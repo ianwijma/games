@@ -1,6 +1,9 @@
 /** Nobody walks through a wall or a window, in every kind of building with shops or guests (feedback 202). */
 import { expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { bankOf } from "./bank";
 import { levelsOf, roomOf } from "./floors";
 import { hotelOf } from "./hotel";

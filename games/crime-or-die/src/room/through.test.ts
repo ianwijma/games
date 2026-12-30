@@ -2,7 +2,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Life } from "../draw/life";
 import { SOLID_BYTES } from "../draw/solids";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { entryOf } from "../play/shots";
 import { freeShops, outside } from "../play/testshops";

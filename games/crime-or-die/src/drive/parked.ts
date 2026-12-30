@@ -1,5 +1,5 @@
 /** Which car stands parked somewhere. */
-import type { ZoneName } from "../map/index";
+import type { ZoneName } from "../map/settings";
 import { colourOf, type Rgb, trafficIn, type Vehicle } from "./vehicles";
 
 export const again = (dice: number, k: number) => (dice * 613 * k) % 1;

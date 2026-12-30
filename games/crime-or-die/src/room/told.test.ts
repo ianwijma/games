@@ -8,8 +8,9 @@
 import { describe, expect, test } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { testCity } from "../level/testcity";
-import { type City, defaults } from "../map/index";
+import { defaults } from "../map/settings";
 import { asSent, inLines, pinsIn } from "../map/testpins";
+import type { City } from "../map/types";
 import { FOLK, type Kind } from "../people/folk";
 import type { Loose } from "../play/town";
 import { Body, type Service } from "../traffic/flow";

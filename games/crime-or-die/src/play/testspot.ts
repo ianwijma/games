@@ -2,7 +2,8 @@
  * Where the tests of the game begin: on a road of the main city with room to drive to the east, a pavement
  * beside it and shops close by. It is looked up, so it still is one when the map changes.
  */
-import { type City, Finder } from "../map/index";
+import { Finder } from "../map/finder";
+import type { City } from "../map/types";
 
 /** Metres of open road before and behind the spot, and to both sides. */
 const [AHEAD, BEHIND, ASIDE] = [34, 10, 4];
