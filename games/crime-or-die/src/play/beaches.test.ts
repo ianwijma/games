@@ -34,7 +34,7 @@ import { Flow } from "../traffic/flow";
 import { Ground } from "./ground";
 import { type Wish, World } from "./world";
 
-// One of them makes the city of every preset, and that takes long on a busy machine.
+// Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 180_000 });
 const cityOf = (name: string): City =>
   makeCity({ ...defaults(), ...PRESETS.find((p) => p.name === name)?.settings });
@@ -44,18 +44,8 @@ const isle = (bay: Bay) => city.islands[bay.island] as Island;
 const ofKind = (kind: BeachKind) => bays.filter((b) => b.kind === kind);
 const all = bays.flatMap((bay) => flotsamOf(city, bay));
 
+// Which kinds a city has is tested with the cities of all presets: see `map/presets.test.ts`.
 describe("which beach lies where", () => {
-  test("a city with five beaches has every kind, and any city with a beach has one with towels", () => {
-    for (const { name } of PRESETS) {
-      const made = cityOf(name);
-      // Those of an island without a bridge do not count.
-      const own = baysOf(made).filter((b) => !made.islands[b.island]?.far);
-      const kinds = new Set(own.map((b) => b.kind));
-      if (own.length > 0) expect(kinds.has("towels"), name).toBe(true);
-      if (own.length >= 5) expect(kinds.size, name).toBe(4);
-    }
-  });
-
   test("the same city always has the same ones, with the same things on them", () => {
     const again = cityOf("Safari coast");
     expect(baysOf(again)).toEqual(bays);

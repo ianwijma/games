@@ -1,14 +1,25 @@
 /** The game on the whole runtime: lobby, relay, and everybody who comes and goes. */
 import { createRealtimeTable } from "@games/realtime/testing";
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
 import { fromQuery, makeCity } from "../map/index";
 import { tidyConfig } from "./config";
 import { type Action, type Gone, game } from "./game";
 import { homesOf } from "./homes";
-import { type Handle, idOf, must, open, pose, says, type Table, tracked } from "./testtable";
+import {
+  forgetCities,
+  type Handle,
+  idOf,
+  must,
+  open,
+  pose,
+  says,
+  type Table,
+  tracked,
+} from "./testtable";
 import { parseControls, type Report, readNear, readSeats } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000 });
+afterAll(forgetCities);
 
 describe("the runtime", () => {
   test("everybody gets the map, its code, and what is close to them", async () => {

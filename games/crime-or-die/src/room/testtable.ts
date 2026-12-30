@@ -1,7 +1,8 @@
 /** A table with the whole game on it, for the tests that play on the runtime. */
 import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+import * as map from "../map/index";
 import { type City, hashText } from "../map/index";
 import { shopId } from "../play/company";
 import { aimed } from "../play/hitlist";
@@ -30,6 +31,26 @@ export function must<T>(v: T | null | undefined): T {
 /** The loose cars, without those that are parked somewhere because somebody wants them, or wants them gone. */
 export const looseIn = (live: LiveCity) =>
   live.town.loose.filter((c) => whichOf(c.from) < 0 && aimed(c.from) < 0);
+
+// Before `inKnownCity` puts something else in its place.
+const { makeCity } = map;
+const cities = new Map<string, City>();
+/** Every file that opens tables calls this at its end (`afterAll`): the next file runs in the same process. */
+export const forgetCities = () => cities.clear();
+/** The game makes its city by itself. Here it gets the one that an earlier test of the same file had on the same map. */
+function inKnownCity<T>(run: () => T): T {
+  const spy = vi.spyOn(map, "makeCity").mockImplementation((settings) => {
+    const key = JSON.stringify(settings);
+    const city = cities.get(key) ?? makeCity(settings);
+    cities.set(key, city);
+    return city;
+  });
+  try {
+    return run();
+  } finally {
+    spy.mockRestore();
+  }
+}
 /** The game, the city its worker made last, and the head as that worker has it. */
 export function tracked() {
   const made: LiveCity[] = [];
@@ -44,7 +65,7 @@ export function tracked() {
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
-        const city = world.create(input);
+        const city = inKnownCity(() => world.create(input));
         made.push(city);
         return city;
       },

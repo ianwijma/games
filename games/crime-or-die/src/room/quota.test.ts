@@ -1,5 +1,5 @@
 /** The days on the whole runtime: how one begins and ends, and the night after it. */
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { fromQuery, makeCity } from "../map/index";
 import { type Asked, cardsOf } from "../play/jobs";
@@ -12,6 +12,7 @@ import { homesOf } from "./homes";
 import type { Run } from "./run";
 import {
   begun,
+  forgetCities,
   type Handle,
   idOf,
   inDen,
@@ -27,6 +28,7 @@ import {
 import type { Report } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000 });
+afterAll(forgetCities);
 
 describe("the days and the quota", () => {
   test("the day begins when the first one goes out of the safehouse, for everybody (P102)", async () => {

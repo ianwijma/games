@@ -1,7 +1,8 @@
 /** The cheats that need the owner's device, on the whole runtime. */
 import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
+import * as map from "../map/index";
 import { hourAt, type LiveCity, weatherIn } from "../room/city";
 import { type Config, tidyConfig } from "../room/config";
 import { type Action, game, type Head } from "../room/game";
@@ -19,6 +20,25 @@ function must<T>(v: T | null | undefined): T {
   if (v === null || v === undefined) throw new Error("missing");
   return v;
 }
+// Before `inKnownCity` puts something else in its place.
+const { makeCity } = map;
+const cities = new Map<string, map.City>();
+// The next test file runs in the same process.
+afterAll(() => cities.clear());
+/** The game makes its city by itself. Here it gets the one that an earlier test had on the same map. */
+function inKnownCity<T>(run: () => T): T {
+  const spy = vi.spyOn(map, "makeCity").mockImplementation((settings) => {
+    const key = JSON.stringify(settings);
+    const known = cities.get(key) ?? makeCity(settings);
+    cities.set(key, known);
+    return known;
+  });
+  try {
+    return run();
+  } finally {
+    spy.mockRestore();
+  }
+}
 let t: Table;
 let city: LiveCity;
 async function begin(more: Partial<Config> = {}) {
@@ -28,7 +48,7 @@ async function begin(more: Partial<Config> = {}) {
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
-        city = world.create(input);
+        city = inKnownCity(() => world.create(input));
         return city;
       },
     },

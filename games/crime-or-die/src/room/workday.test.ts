@@ -1,5 +1,5 @@
 /** What there is to do in a day on the whole runtime, and what a save keeps. */
-import { describe, expect, test, vi } from "vitest";
+import { afterAll, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { fromQuery } from "../map/index";
 import { NONE, numberOfArm, START } from "../play/arms";
@@ -13,6 +13,7 @@ import { game, type Head, lobbyOf } from "./game";
 import type { Took } from "./saved";
 import {
   begun,
+  forgetCities,
   type Handle,
   idOf,
   inDen,
@@ -26,6 +27,7 @@ import {
 import type { Report } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000 });
+afterAll(forgetCities);
 
 describe("the days and the quota", () => {
   test("a friend who is new on a later day has a pistol, and on the first day nobody has (row 135)", async () => {

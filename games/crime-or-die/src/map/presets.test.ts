@@ -1,5 +1,6 @@
 /** The map of every preset, with all of it where it belongs. */
 import { afterAll, describe, expect, test, vi } from "vitest";
+import { baysOf } from "./beaches";
 import { makeCity } from "./generate";
 import { pavementOf, polyAt } from "./lots";
 import { area, holds, inset } from "./poly";
@@ -102,7 +103,7 @@ describe("the city", () => {
     "every preset makes a city, with all of it where it belongs: part %i",
     (part) => {
       for (const p of PRESETS.filter((_, i) => i % 3 === part)) {
-        const city = makeCity(withSettings(p.settings));
+        const city = cityOf(withSettings(p.settings));
         const buildings = city.islands.reduce((n, i) => n + i.buildingKind.length, 0);
         expect(buildings, p.name).toBeGreaterThan(500);
         // One corner of one building in ten thousand can stick out by a hand.
@@ -147,4 +148,18 @@ describe("the city", () => {
       }
     }
   });
+});
+
+// The other tests of the beaches are in `play/beaches.test.ts`. This one is here for the cities: they are made already.
+describe("which beach lies where", () => {
+  test("a city with five beaches has every kind, and any city with a beach has one with towels", () => {
+    for (const { name, settings } of PRESETS) {
+      const made = cityOf(withSettings(settings));
+      // Those of an island without a bridge do not count.
+      const own = baysOf(made).filter((b) => !made.islands[b.island]?.far);
+      const kinds = new Set(own.map((b) => b.kind));
+      if (own.length > 0) expect(kinds.has("towels"), name).toBe(true);
+      if (own.length >= 5) expect(kinds.size, name).toBe(4);
+    }
+  }, 180_000);
 });
