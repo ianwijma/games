@@ -1,0 +1,107 @@
+// Holds the pictures of two builds against each other, pixel by pixel. There is no tolerance: see README.md. Of every picture that
+// differs it makes one image with the base, the pull request and the difference next to each other.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { chromium } from "playwright";
+import { BROWSER } from "./shoot.mjs";
+
+/** The names of all pictures in a folder, such as `phone/map/street`. */
+export const picturesIn = (folder) =>
+  existsSync(folder)
+    ? readdirSync(folder, { recursive: true })
+        .filter((f) => f.endsWith(".png"))
+        .map((f) => f.slice(0, -".png".length).replaceAll("\\", "/"))
+        .sort()
+    : [];
+
+/** Runs in a page: two pictures in, how they differ out. */
+async function look([base, head]) {
+  const open = async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    return image;
+  };
+  const both = await Promise.all([open(base), open(head)]);
+  const [wide, high] = ["width", "height"].map((side) => Math.max(...both.map((i) => i[side])));
+  const canvasOf = (w, h) => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [w, h];
+    return canvas.getContext("2d", { willReadFrequently: true });
+  };
+  const [was, is] = both.map((image) => {
+    const c = canvasOf(wide, high);
+    c.drawImage(image, 0, 0);
+    return c.getImageData(0, 0, wide, high).data;
+  });
+  const out = new ImageData(wide, high);
+  let count = 0;
+  const box = [wide, high, 0, 0];
+  for (let i = 0; i < was.length; i += 4) {
+    const differs = [0, 1, 2, 3].some((k) => was[i + k] !== is[i + k]);
+    // What is the same is there in grey, very light, so you see where you are.
+    const grey = 225 + (was[i] + was[i + 1] + was[i + 2]) / 26;
+    out.data.set(differs ? [230, 0, 60, 255] : [grey, grey, grey, 255], i);
+    if (!differs) continue;
+    count++;
+    const [x, y] = [(i / 4) % wide, Math.floor(i / 4 / wide)];
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
+  }
+  const [gap, top] = [16, 44];
+  const c = canvasOf(wide * 3 + gap * 4, high + top + gap);
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  c.fillStyle = "#111";
+  c.font = "bold 24px sans-serif";
+  ["Base", "Pull request", "Difference, in red"].forEach((title, k) => {
+    c.fillText(title, gap + k * (wide + gap), 31);
+  });
+  both.forEach((image, k) => {
+    c.drawImage(image, gap + k * (wide + gap), top);
+  });
+  c.putImageData(out, gap + 2 * (wide + gap), top);
+  return { count, of: wide * high, box, image: c.canvas.toDataURL("image/png").split(",")[1] };
+}
+
+/**
+ * `says`: same, differs, or missing on one side. Of a picture that differs also how many pixels, of how many, and the box round them:
+ * left, top, right, bottom.
+ */
+export async function compareAll({ base, head, out }) {
+  const names = [...new Set([...picturesIn(base), ...picturesIn(head)])].sort();
+  const verdicts = [];
+  let browser;
+  let page;
+  for (const name of names) {
+    const files = [base, head].map((folder) => join(folder, `${name}.png`));
+    const [was, is] = files.map((file) => (existsSync(file) ? readFileSync(file) : undefined));
+    if (!was || !is) {
+      verdicts.push({ name, says: "missing", on: was ? "head" : "base" });
+      continue;
+    }
+    // The same browser wrote both, so the same pixels are the same bytes.
+    if (was.equals(is)) {
+      verdicts.push({ name, says: "same" });
+      continue;
+    }
+    browser ??= await chromium.launch({ args: BROWSER });
+    page ??= await browser.newPage();
+    const { image, ...found } = await page.evaluate(
+      look,
+      [was, is].map((b) => b.toString("base64")),
+    );
+    if (found.count === 0) {
+      verdicts.push({ name, says: "same" });
+      continue;
+    }
+    const file = join(out, `${name}.png`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, Buffer.from(image, "base64"));
+    verdicts.push({ name, says: "differs", ...found });
+  }
+  await browser?.close();
+  return verdicts;
+}
