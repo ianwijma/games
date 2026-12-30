@@ -139,6 +139,15 @@ function readKept(file) {
     return undefined;
   }
 }
+/** What came in after that commit: when runs in between were skipped it is more than one, and any of them can be to blame. */
+function mergesSince(commit) {
+  try {
+    const all = git("log", "--first-parent", "--format=  %h %s", `${commit}..HEAD`);
+    return all ? ["What came in since then:", ...all.split("\n")] : [];
+  } catch {
+    return [`What came in since ${commit.slice(0, 8)} is not known: this checkout has no history.`];
+  }
+}
 /** A checkout of that commit, with the scenes of this one behind its own door. Only made when something asks for it. */
 function otherSide(commit) {
   let ready;
@@ -337,7 +346,11 @@ async function main() {
       (r) => `${r.scene}: REMOVED. ${kept.commit.slice(0, 8)} has it, and this commit does not.`,
     );
   const wrong = [...told(verdicts.filter((v) => !isFine(v))), ...gone, ...fresh];
-  const others = [...told(verdicts.filter(isFine)), ...known];
+  const others = [
+    ...(wrong.length > 0 && other ? mergesSince(against) : []),
+    ...told(verdicts.filter(isFine)),
+    ...known,
+  ];
   const than = values.twice ? "twice" : against && other ? `as in ${against.slice(0, 8)}` : "";
   const count = verdicts.filter((v) => v.says === "new").length;
   const open = count > 0 ? `. New, so NOT compared: ${count}` : "";
