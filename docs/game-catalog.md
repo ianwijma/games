@@ -34,6 +34,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 20  | **Slot machine** (beta, see [slot-machine/README.md](slot-machine/README.md))    | Solo, on the player's own device, no room and no relay                       | Advice that is worked out from every way the drums can stop, drums and a lever shared with Crime or Die                            |
 | 21  | **Bonk a Cop** (beta, see [bonk-a-cop/README.md](bonk-a-cop/README.md))          | Solo, on the player's own device, no room and no relay                       | A hit that is heard and seen within a blink of a tap, one machine shared with Crime or Die, and the parts of a solo game shared    |
 | 22  | **Tin Crooks** (beta, see [tin-crooks/README.md](tin-crooks/README.md))          | Turn-based, but it runs: 1-20 friends around one race                        | Luck that is drawn a second before it is seen, a race that every page replays from it, exact prices that change all the time       |
+| 27  | **Baccarat** (being designed, see [baccarat/README.md](baccarat/README.md))      | Turn-based without turns: 1-20 friends around one card                       | A card that one of them bends open and all of them see bend, sent in parts so no page knows more than it shows                     |
 
 ## What that demands from the core
 
