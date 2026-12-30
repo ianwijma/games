@@ -1,0 +1,206 @@
+# Scenes
+
+A scene is a few players in a real room for 5 to 15 seconds of the game. The kit takes a fingerprint of every second and one
+at the very end. The scenes of a pull request are played on that pull request and on its base. Code that only moved gives the
+same fingerprints.
+
+| File                               | What                                                                  |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| `door.ts`                          | The only file that imports the game                                   |
+| `kit.ts`                           | `Scene`, `Stage` (what a scene can do), `play`, `twice`               |
+| `print.ts`, `snap.ts`              | What is in a fingerprint, and the walk through all that is alive      |
+| `compare.ts`                       | The first moment and the first field that differ. Runs in plain Node. |
+| `all.ts`                           | Every scene, by hand                                                  |
+| `road/` `water/` `law/` `indoors/` | The four lists                                                        |
+| `example.ts`                       | The scene to copy                                                     |
+| `play.mjs`                         | Plays scenes from the command line                                    |
+
+## Play them
+
+In `games/crime-or-die`:
+
+```sh
+node --max-semi-space-size=64 src/scenes/play.mjs --twice        # all, and again from the last to the first
+node --max-semi-space-size=64 src/scenes/play.mjs --twice road   # only names that begin with this
+node --max-semi-space-size=64 src/scenes/play.mjs --out films    # keeps each film as a file in that folder
+```
+
+The flag gives short-lived memory more room, so less time goes to cleaning up. `scenes.test.ts` plays only the example, so
+the usual tests do not get slower with every scene.
+
+## Write a scene
+
+1. Copy `example.ts` into the folder of your list, one file for each feature, and add it to the `index.ts` there.
+2. Name it after its list and what happens: `road/crash`.
+3. Take what you need of the game from the door that `play` gets: `play(on, { speedOf })`. Import only types from `../door`.
+4. Play it with `--twice`. It has to say "the same".
+
+What makes a good one:
+
+- **Start at the spot.** `from` says where everybody begins, `on.put` moves somebody. Do not walk there.
+- **Let player 1 do it.** What a guest does goes over the wire. Player 0 is on the device that runs the city.
+- **Say what has to happen,** with `on.sure`, `on.until` and `on.does`. A scene in which nothing happens is always the same.
+- **Reach what it is about.** A rule that the scene does not use can change, and nobody sees it: driving straight on says
+  nothing about steering. Change a number of that rule for a moment, and look whether the fingerprint changes.
+- **Use a map that is there.** Making one takes about two seconds. Worlds that only differ in traffic, people, the hour or the
+  weather have the same one. `{ ...PLAIN, ...EMPTY }` is the quickest to play, and its films are the smallest.
+- **A scene begins cold, as a session does.** The game works out many things only where somebody comes, and keeps them for the
+  city: the boats round an island, who works where, the ways through a station. So every scene has a copy of its city in which
+  nobody did that yet. That takes two to three seconds.
+- **`warm: true` is the exception.** Then the scene is in a city where others were played before, with all boats and everybody at
+  work there from the beginning. It is about two seconds quicker, but nobody guards then how and when the game does it. Only for a
+  scene that has nothing to do with it, and never for one with boats, the harbour or a station.
+- **Let time pass with `on.run`.** `on.room.run`, `on.room.lose` and `on.room.dawn` count too.
+- No dice of your own, no clock, and nothing outside of `play` that changes: every scene has to be the same in any order.
+
+## Keep the door
+
+- **Code moves:** change the path in `door.ts`. The name stays, and no scene changes. The base has its own door, with
+  the old path and the same name.
+- **State moves to another object:** say so in `MOVED`, with where it is now and where it was, such as
+  `{ "systems.races": "races" }`. Then the fingerprint, and everything in it that knows this state, has it under its old name.
+  It can come out of a map by its key and out of a list by its number. After the merge that line stays: the next pull request
+  compares with this one.
+  - It never hides anything: **every step of the way to the old place has to be free.** No field, also not an empty one, nothing
+    that the door works out, nothing that is left out, and nothing that another rule put there. Otherwise the scene stops.
+  - So `"races"` and `"old.races"` are fine when there is no `races` and no `old` any more. State that moved out of a thing that
+    is still there, such as `police`, cannot go back into it. Tell the lead: that needs a change here first.
+  - A rule that found nothing in all scenes makes `play.mjs` fail, also with `--out`. Then the path is wrong, or it can go.
+- **There is a new field that is only a memo:** add it to group 3 of `WITHOUT`. That needs a reviewer who agrees, because from
+  then on nobody guards it. A field that does say something about the game is a difference, and that is right.
+- **There is a new map or set in which the game only looks things up:** add it to `UNORDERED`. Without that its order counts too.
+- What is left out on the pull request but not on the base is a difference as well. So nobody can hide something by accident.
+- **A scene needs something new of the game:** add it to the part of your own list in `door.ts`. The base cannot play that
+  scene, so the comparison calls it "new" once. **New means: not compared.**
+- **A scene reaches into something that moves,** such as `on.town.police.units`: do it in two pull requests. First a
+  function in the door, and the scene uses it. After the merge, the move.
+- Never take a name off the door while a scene, or the kit, uses it.
+
+## What is in a fingerprint
+
+**Everything that the town, the players and the pages hold,** also private fields and what somebody adds later. `snap.ts`
+walks through all of it. So nobody has to think of a field, but what is left out has a name: `WITHOUT`, `MAP` and `THINGS` in
+`door.ts`. In this order, so the first difference is close to the cause:
+
+| Part      | What                                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `step`    | How many steps it is from the beginning, 60 a second                                                                    |
+| `city`    | The code of the map                                                                                                     |
+| `save`    | `live.save()`                                                                                                           |
+| `town`    | Of the host. In `things`: cars, trailers, traffic and walkers. Then every part: police and their calls, fires, jobs, …  |
+| `guests`  | Everybody as the host knows them: money, wounds, timers, what it told them                                              |
+| `host`    | The rest of `LiveCity`: its clock, what is gone, wishes and deals, the numbers it gave to things                        |
+| `players` | Everybody as their own page has them, with the shops around them and who is in there, and what their buttons say        |
+| `says`    | What each page sent: its reports in full, and one number for each other part                                            |
+| `hears`   | Each delivery with its step, its moment and its events. One number for each part of the messages, and one for its bytes |
+| `sees`    | The town that each page shows                                                                                           |
+| `pages`   | The clock of each page, and where it has the others                                                                     |
+
+- **No number is rounded.** They are the same twice, in one process and in two, with the same version of Node.
+- **Everything is written out once.** Where it is met again there is only which one it is: `@car 12`, `@inside 0:131:0`, or the
+  place where it is written out, such as `@town.police.files.0.1`. So two things that look alike are never mixed up.
+  Only up to four numbers together, such as a colour or a spot, are a value: those are written out every time.
+- What JSON does not know has a sign too: `#NaN`, `#Infinity`, `#-0`. A text that begins with `@`, `#` or `'` gets a `'` in front.
+- **The order of a list, a map or a set counts,** but not where the game only looks things up (`UNORDERED`).
+- Weak maps and weak sets are asked about everything else that is in the fingerprint.
+- More than 64 numbers in a row are one: `#7279 numbers 10grdwxou5d`. It changes with every one of them, but it does not say which.
+- Bytes are in it as numbers. Something else that the walk cannot look into, such as a generator, stops the scene and says so.
+  It cannot see JavaScript's own `#private` fields. The game has none, and a test says when it gets one.
+- It only looks. No getter and no method of the game runs but `live.save()`, `actionsOf` and `readNear`, and a test says that
+  this changes nothing.
+
+**What is knowingly not in it:**
+
+| Not in it                                                                                                | Why                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The map, and what somebody worked out from it and keeps: roads, walls, rooms, what stands round a player | It follows from `city` and from what is gone (`town.stands.taken`). Other towns of that city share it, so it can grow |
+| Which way the traffic goes on a street, trams' timetables, where the ferries sail                        | The same. Where everything is now is in it                                                                            |
+| Each setting of the world                                                                                | They are one number together, `host.settings`                                                                         |
+| State inside a function: the cards on their way over a table, and how far a search for a throw is        | Nobody can look in there. It lives in `packages/cards` and `packages/wheels`. The result is in it                     |
+| What a weak map knows of something that is nowhere else in the fingerprint                               | Nobody can list a weak map                                                                                            |
+| What happens and is over between two seconds                                                             | Unless it leaves something behind. Events, reports and messages are all in it                                         |
+| What is drawn and what sounds                                                                            | Parts L6 and L7                                                                                                       |
+
+What a scene is about can live in a function, or behind a key that nobody else has. Then the scene has to reach what it
+**causes**: play the hand to its end, wait until the ball lies still, let somebody call the police.
+
+### Memos
+
+Moving code may change **when** something is worked out, and that is no difference. So a memo of a pure calculation is left out
+(group 3 of `WITHOUT`): whoever asks sooner gets the same. A test runs every getter of everything alive, and then the
+fingerprint has to be the same.
+
+| Of            | What it keeps                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| The town      | Marinas, and who has a job to give today                                                          |
+| What stands   | Walls, things and shops by block, furnished rooms, what is broken in a shop that is open          |
+| Each player   | What stands round them (`Nearby`). The spot where they last looked is in it, and that decides it  |
+| The ground    | Where it is wet, by the metre. The holes in the piers are in it                                   |
+| The sea       | `Sea.shelter`: the shores by square, and how much of a wave is left at 20,000 spots               |
+| Shops         | In `Inside`: the pieces, what is left of them and what burned                                     |
+| Police, hoses | Shops as floors to walk on, safehouses, police stations, the ends of bridges                      |
+| Fire          | What can burn in a shop, and what is next to what                                                 |
+| Traffic       | Zones, rings of pavement, the ways of trams and buses, carts, stops, roads to work out ahead      |
+| Supplies      | What lies in a part of the city, before anybody took it                                           |
+| Stations      | Which spot is where, and the way to every exit. How far they are with it, and all of it, is in it |
+| Jobs of today | The streets and the coffee shops, to pick a place from                                            |
+
+**The question for a new line there:** does the game read it to decide something, in an order or at a moment that a scene can see?
+Then it is no memo, whatever it looks like. These are in the fingerprint:
+
+- **A station:** how many spots they know, where you can go from each, and every exit with its way, in their order. Its people
+  only come when that is done, and then it says where they go.
+- **What just broke in a shop** and its people did not notice (`news`). It is kept in two steps, and the first depends on who
+  looked, so the door works it out.
+- **`Callers.casts`:** the first time that a shop is looked at nobody goes in or out. And `Callers.free`: which doors have a way
+  in, as it was when somebody asked.
+- **When the next lorry can turn in** at a gate of the harbour (`busy`). The rest of such a yard is a memo.
+- **Which roads and blocks are near,** because the traffic throws dice over those lists. And where everything was when the traffic
+  last looked round: who of two is hit first depends on that.
+- **The ramps and the decks of ships** of this step, the doors for a hose, and the dolls that wait to be used again.
+- **Berths, docks, doors by the water and where boats can sail:** only once a pier has a hole or a piece of it floats around.
+  Until then everybody gets the same answer, and after that it counts who asked already.
+- **The cars of a ferry line,** from the moment that there are some.
+
+- **What is worked out for the city where somebody comes:** the islands and the squares that still wait (`pending`), and all boats,
+  tractors, machines and people at work of the others, in the order they were made. The game goes through the boats in that order,
+  for instance when oil burns.
+
+What is one number (the settings, the spots of a station, and each kind of the harbour: `machines`, `crew`, `hauls`, `ways`) says that
+it differs, but not where. The order in which the fields of a thing were written never counts, and the order of a list always does.
+
+One thing is not as in a session: there every device has a city of its own, and in a scene the host and all pages have one
+together (`TestRoom`). So when one of them works something out, it is there for all.
+
+Lanes have a number that depends on which one was asked for first. In the fingerprint they are called by their road.
+
+## Compare two sides
+
+`compareAll(base, head)` in `compare.ts` gives a verdict for every scene, `tell` makes a line of it, and `isFine` says whether
+it may go in. `fromLines` reads the file of a film.
+
+| Verdict   | When                                                                                                 | Fine |
+| --------- | ---------------------------------------------------------------------------------------------------- | ---- |
+| `same`    | Every fingerprint is the same                                                                        | Yes  |
+| `new`     | The scene itself asked the door of the base for something that is not there. It was **not compared** | Yes  |
+| `differs` | With the moment, the first field, and what it was and is                                             | No   |
+| `broken`  | It stops halfway, on the base or on the pull request                                                 | No   |
+| `missing` | One side did not play it                                                                             | No   |
+
+### What the job on CI has to do (part L2)
+
+- **The base plays the scenes of the pull request through its own door:** its own `door.ts`, and everything else in this
+  folder from the pull request.
+- **A base without a door** (from before this folder was there) has to get one on purpose. Do not let it look like "new".
+  Try the job once with a real older door, and not only with one that is the same.
+- **Play the two orders in two fresh processes:** `play.mjs --out a` and `play.mjs --reverse --out b`. `--twice` and `twice()`
+  play A B and then B A in one process. When A sets something that B reads, both times B runs after A, so they say "the same".
+- **Keep the films compressed, and compare one scene at a time.** A second in traffic is about 1 MB, and gzip makes that 7
+  times less. There is one file for each scene, so never have all of them in memory.
+- With `--out` a scene that stops is no error of `play.mjs`: the verdict says it. A rule of `MOVED` that found nothing is one.
+  On the base that says nothing, so there only the films count.
+- Both sides need the same version of Node.
+- Count two to three seconds for every scene before it begins. Making the map comes on top, once for each world.
+- When only such a number of the harbour or a station differs, the log does not say which machine or spot it is. If that turns out
+  to be a problem, write those out in full for the one scene that differs, on both sides.
+- Decide what "new" means on a branch that only moves code: that scene was not compared.
