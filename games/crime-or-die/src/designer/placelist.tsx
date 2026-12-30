@@ -24,12 +24,22 @@ const Groups = memo(function Groups({
   ));
 });
 
-export function PlaceList({ world, pick }: { world: World; pick: (place: Place) => void }) {
+export function PlaceList({
+  world,
+  pick,
+  more,
+}: {
+  world: World;
+  pick: (place: Place) => void;
+  /** What moves, and is only in the list of this app. */
+  more?: (world: World) => PlaceGroup;
+}) {
   const [words, setWords] = useState("");
   // Which hotel is the closest does not change while they look at their phone. How far a friend is does, and who has a bag.
   const all = useMemo(() => placesOf(world), [world]);
   const found = useMemo(() => search(all, words), [all, words]);
-  const moving = search(movingOf(world), words);
+  const own = more ? [more(world)].filter((g) => g.places.length > 0) : [];
+  const moving = search([...movingOf(world), ...own], words);
   const now = useRef(pick);
   now.current = pick;
   const same = useCallback((p: Place) => now.current(p), []);

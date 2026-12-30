@@ -1,6 +1,7 @@
 /** Boats: the hull, the water they push aside, and those somebody who plays can take. */
 import { seatsOf } from "../drive/boatseats";
 import type { Rgb, Vehicle } from "../drive/vehicles";
+import { drawFerry } from "./ferry";
 import { beacon, isBlack, letters } from "./livery";
 import { RACER_SHAPES } from "./racers";
 import { type Colour, PATTERN, type Solids } from "./solids";
@@ -125,6 +126,10 @@ export type Shape = (o: Solids, v: Vehicle, c: Colour, steer: number, d: Afloat)
 const SHAPES: Record<string, Shape> = {
   ...RACER_SHAPES,
   ...YACHT_SHAPES,
+  /** While it goes down. As long as it sails `draw/play.ts` draws it, with its ramps. */
+  godmother(o, _v, _c, _steer, { clock = 0 }) {
+    drawFerry(o, [0, 0], clock);
+  },
   bobber(o, v, c, steer, d) {
     const { dice = 0 } = d;
     const trim = trimOf(c, dice);

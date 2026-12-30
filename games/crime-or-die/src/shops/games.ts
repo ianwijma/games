@@ -1,8 +1,7 @@
 /**
- * Arcades, casinos and clubs, from a black room with six cabinets to a hall with a hundred slots. No arcade
- * has every machine, so you have to look for the one you want. In a casino you can play: see `casino/seats.ts`. In an
- * arcade not yet: there the `Goods` are drinks and coins. Sizes, levels and names come from research 39, where every
- * name was looked up.
+ * Arcades, casinos and clubs, from a black room with six cabinets to a hall with a hundred slots. Every arcade has at
+ * least one machine of each game, and more of what it is known for. Which of them you can play: see `casino/seats.ts`. The
+ * `Goods` of an arcade are drinks and coins. Sizes, levels and names come from research 39, where every name was looked up.
  * Everybody in a club is an adult and wears clothes.
  */
 import type { CasinoFloor } from "./casino";
@@ -75,7 +74,9 @@ type Style = Omit<Variant, "id" | "name" | "slogan" | "sign" | "colours" | "thin
 /** Every place gets the style, and leaves out other machines than the one before it. */
 const all = (
   style: Style,
-  places: readonly (Place & { more?: readonly Short[]; casino?: CasinoFloor })[],
+  places: readonly (Place & { more?: readonly Short[] } & Partial<
+      Pick<Style, "casino" | "wide" | "deep" | "back" | "staff" | "guests">
+    >)[],
 ): Variant[] =>
   places.map(({ more = [], ...p }) => {
     const { list, ...rest } = style;
@@ -88,8 +89,87 @@ const all = (
     };
   });
 
+/**
+ * The machines somebody can play at in an arcade, a line for each game: the small one that fits everywhere, and its bigger sisters.
+ * Nobody has to go from door to door for the one they want (feedback 331). The widest come first, while the walls are still free.
+ */
+export const PLAYED: readonly (readonly [small: ThingName, ...others: ThingName[]])[] = [
+  ["derby", "horserace"],
+  ["bandit"],
+  ["claw", "claws", "giantclaw"],
+  ["pusher", "roundpusher", "pennycarousel"],
+  ["arcadegame", "racer", "racers", "moto"],
+  ["hammer"],
+  ["lightgun", "gunbooth"],
+];
+/**
+ * The same for a casino (feedback 332). These stand in the pits, with a dealer. In this order three and three of them make two
+ * rows of eleven metres, and that is all there is in the smallest slot hall: see `fill` in `casino.ts`.
+ */
+const DEALT: typeof PLAYED = [
+  ["craps"],
+  ["poker"],
+  ["blackjack"],
+  ["baccarat"],
+  ["roulette", "robotroulette"],
+  ["sicbo"],
+];
+/** And these along the walls. */
+const ALONE: typeof PLAYED = [
+  ["moneywheel"],
+  ["derby", "horserace"],
+  ["pusher"],
+  ["bandit", "slot", "slotring"],
+];
+export const BETS: typeof PLAYED = [...DEALT, ...ALONE];
+
+/** One of each of these games, but only what is not there yet. */
+const one = (games: typeof PLAYED, rule: Rule): Fixture[] =>
+  games.map((game) => ({ thing: game[0], rule, count: [1, 1], same: game }));
+/** One of each for every so many square metres, up to so many (row 492). */
+const more = (games: typeof PLAYED, rule: Rule, per: number, most: number): Fixture[] =>
+  one(games, rule).map((f) => ({ ...f, count: [1, most], per, aisle: 2 }));
+/** First one of each game, while there is still room, and then what makes this place another one than the next. */
+const first = (v: Variant, games: Fixture[]): Variant => {
+  const own = v.things ?? [];
+  // A big one that it is known for counts too, and that needs its place before all others.
+  const sure = (t: Fixture) =>
+    (t.rule === "island" || t.rule === "corner") && (t.count?.[0] ?? 0) > 0;
+  const big = own.flatMap((t) => {
+    const same = sure(t) && games.find((g) => g.same?.includes(t.thing))?.same;
+    return same ? [{ ...t, same }] : [];
+  });
+  const known = new Set(big.map((t) => t.thing));
+  return { ...v, things: [...big, ...games, ...own.filter((t) => !known.has(t.thing))] };
+};
+// A long table does not fit in every room. In the smallest one the walls are full before the last game, and then it stands free.
+const arcade = (...args: Parameters<typeof all>): Variant[] =>
+  all(...args).map((v) => {
+    const own = first(v, [...one(PLAYED, "wall"), ...one(PLAYED, "island")]);
+    // What it is known for comes first. In a big one there is still a lot of floor after that.
+    const extra = [...more(PLAYED, "wall", 75, 4), ...more(PLAYED, "rows", 75, 4)];
+    return { ...own, things: [...(own.things ?? []), ...extra] };
+  });
+const casino = (...args: Parameters<typeof all>): Variant[] =>
+  all(...args).map((v) => {
+    const { casino: floor } = v;
+    if (!floor) return v;
+    return {
+      ...first(v, [
+        ...one([["moneywheel"]], "corner"),
+        ...one(ALONE, "wall"),
+        // Before the bar and more pushers: also the smallest stays a place full of slots.
+        { thing: floor.machine, rule: "wall", count: [8, 8], same: [floor.machine], least: 6 },
+        ...one(BETS, "island"),
+        // Of the tables there are more in the pits, and more pushers and slots in the list of the house itself.
+        ...more([["moneywheel"], ["derby", "horserace"]], "wall", 300, 3),
+      ]),
+      casino: { ...floor, every: DEALT.map(([table]) => table) },
+    };
+  });
+
 const ARCADES: Variant[] = [
-  ...all(
+  ...arcade(
     {
       list: [
         ["arcadegame", "rows", 0.8],
@@ -158,7 +238,7 @@ const ARCADES: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...arcade(
     {
       list: [
         ["prizewall", "staff", 0.9],
@@ -229,7 +309,7 @@ const ARCADES: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...arcade(
     {
       list: [
         ["pusher", "wall", [3, 8]],
@@ -302,7 +382,7 @@ const ARCADES: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...arcade(
     {
       list: [
         ["claw", "rows", 0.95],
@@ -433,9 +513,9 @@ const SEAT: readonly Goods[] = [
 const CAGE = { till: "back", staffRoom: 2, back: [3, 5] } as const;
 
 const CASINOS: Variant[] = [
-  ...all(
+  ...casino(
     {
-      // A few tables below bare lamps, behind a dull front.
+      // Tables below bare lamps, behind a dull front. In three sizes, and every name has its own (row 492).
       ...CAGE,
       casino: {
         tables: ["poker", "blackjack", "poker", "roulette"],
@@ -454,9 +534,9 @@ const CASINOS: Variant[] = [
         drink("Beer from a crate", 3),
         bag("Loan, ask Frank", 20),
       ],
-      zones: { "poor-side": 0.4, industry: 2.6, waterfront: 0.2 },
-      wide: [14, 19],
-      deep: [16, 22],
+      zones: { "poor-side": 1, industry: 3.2, waterfront: 0.8, downtown: 0.3 },
+      wide: [17, 21],
+      deep: [18, 23],
       floor: { colour: [92, 86, 82], pattern: "plain" },
       wall: [70, 78, 66],
       light: [0.98, 0.8, 0.58],
@@ -486,6 +566,11 @@ const CASINOS: Variant[] = [
           [240, 236, 220],
         ),
         more: [["washer", "wall", FEW]],
+        // The big one.
+        wide: [21, 29],
+        deep: [20, 28],
+        staff: [2, 3],
+        guests: [6, 12],
       },
       {
         ...place(
@@ -500,10 +585,14 @@ const CASINOS: Variant[] = [
           ["taxman", "corner", RARE],
           ["fruit", "wall", FEW],
         ],
+        // The small one, narrow and deep. Any less deep and the second row of tables does not fit.
+        wide: [14, 16],
+        deep: [23, 27],
+        back: [3, 3],
       },
     ],
   ),
-  ...all(
+  ...casino(
     {
       // One or two pits, rows of slots, a worn carpet, and no clock.
       ...CAGE,
@@ -525,8 +614,9 @@ const CASINOS: Variant[] = [
       goods: [bag("Roll of quarters", 10), drink("Bad coffee, free", 0.1), snack("Toast", 2)],
       zones: { "poor-side": 1, suburbs: 0.8, waterfront: 0.6, "leisure-coast": 0.8 },
       fits: { "strip-mall": 2 },
-      wide: [17, 30],
-      deep: [17, 28],
+      // Smaller than this, and there is no room for six slot machines beside a table of every game.
+      wide: [18, 30],
+      deep: [17.5, 28],
       floor: { colour: [92, 56, 58], pattern: "check" },
       wall: [110, 60, 90],
       light: [0.98, 0.84, 0.86],
@@ -572,7 +662,7 @@ const CASINOS: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...casino(
     {
       // Pits in the middle with a bar beside them, and slots all round.
       ...CAGE,
@@ -650,7 +740,7 @@ const CASINOS: Variant[] = [
       },
     ],
   ),
-  ...all(
+  ...casino(
     {
       // Marble, a fountain, and more of everything.
       ...CAGE,

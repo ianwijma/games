@@ -1,7 +1,18 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, holds, makeCity, PATH, type Poly, polyAt } from "../map/index";
+import {
+  defaults,
+  Finder,
+  holds,
+  makeCity,
+  mooringsOf,
+  PATH,
+  type Poly,
+  PRESETS,
+  polyAt,
+  withQuays,
+} from "../map/index";
 import { Decks } from "./decks";
-import { Rounds as Real } from "./rounds";
+import { BOATS, Rounds as Real, type Rounder } from "./rounds";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity(defaults());
@@ -11,6 +22,8 @@ class Rounds extends Real {
     super(of, finder, new Decks(of));
   }
 }
+/** As on another device: all rounds of one city share what was worked out, and a copy of the city begins from nothing. */
+const elsewhere = () => new Rounds({ ...city });
 const FAR = 1e5;
 const all = (rounds: Rounds, now: number) => rounds.at(now, -FAR, -FAR, FAR, FAR);
 const shores = city.islands.map(({ shore }): Poly => {
@@ -28,7 +41,7 @@ describe("tractors and boats", () => {
     const seen = all(rounds, 500);
     expect(seen.filter((r) => r.tractor).length).toBeGreaterThan(5);
     expect(seen.filter((r) => r.boat).length).toBeGreaterThan(30);
-    expect(all(new Rounds(city), 500)).toEqual(seen);
+    expect(all(elsewhere(), 500)).toEqual(seen);
   });
 
   test("they go on without a jump", () => {
@@ -64,27 +77,85 @@ describe("tractors and boats", () => {
     expect(ashore / count).toBeLessThan(0.3);
   });
 
-  test("nobody sails over a runway or a quay", () => {
-    const rounds = new Rounds(city);
-    const of = (...kinds: number[]) =>
-      city.islands.flatMap(({ paths }) =>
-        Array.from({ length: paths.kind.length }, (_, i) => i)
-          .filter((i) => kinds.includes(paths.kind[i] as number))
-          .map((i) => polyAt(paths, i)),
-      );
-    const dry = of(PATH.quay, PATH.taxi);
-    // A river lies on top of the quay it was dug through.
-    const river = of(PATH.river);
-    let [over, count] = [0, 0];
-    for (let t = 0; t < 4000; t += 61) {
-      for (const r of all(rounds, t)) {
-        if (!r.boat) continue;
-        count++;
-        const on = (list: Poly[]) => list.some((p) => holds(p, r.x, r.y));
-        if (on(dry) && !on(river)) over++;
+  /** A boat with the corners of its hull, and two more on each side of it. */
+  const hullOf = (r: Rounder) => {
+    const { long, wide } = BOATS[r.boat ?? "tug"];
+    const spots = [-0.5, -0.17, 0.17, 0.5].flatMap((i) =>
+      [-0.5, 0.5].map((j): [number, number] => [
+        r.x + r.dx * i * long - r.dy * j * wide,
+        r.y + r.dy * i * long + r.dx * j * wide,
+      ]),
+    );
+    const covers = ([x, y]: [number, number]) => {
+      const [ex, ey] = [x - r.x, y - r.y];
+      const [a, b] = [Math.abs(ex * r.dx + ey * r.dy), Math.abs(ey * r.dx - ex * r.dy)];
+      return a < long / 2 && b < wide / 2;
+    };
+    return { r, long, spots, covers };
+  };
+
+  // The harbours of the default city, islands so close that nobody can sail round them, and a city with rivers and marshes.
+  test.each(["Dusk City", "City and county", "Keys and marsh"])(
+    "in %s nobody sails through a pier, a wall, a quay, a moored boat or each other (feedback 327 and 328)",
+    (name) => {
+      const { settings } = PRESETS.find((p) => p.name === name) ?? { settings: {} };
+      const own = withQuays(makeCity({ ...defaults(), ...settings }));
+      const rounds = new Real(own, new Finder(own), new Decks(own));
+      // What stands in the water, by squares of 60 metres.
+      const cells = new Map<string, Poly[]>();
+      const cell = (v: number) => Math.floor(v / 60);
+      const rivers: Poly[] = [];
+      for (const { paths } of own.islands) {
+        paths.kind.forEach((kind, i) => {
+          if (kind === PATH.river) rivers.push(polyAt(paths, i));
+          if (![PATH.planks, PATH.rock, PATH.quay, PATH.taxi].some((k) => k === kind)) return;
+          const poly = polyAt(paths, i);
+          for (let a = cell(Math.min(...poly.x)); a <= cell(Math.max(...poly.x)); a++) {
+            for (let b = cell(Math.min(...poly.y)); b <= cell(Math.max(...poly.y)); b++) {
+              cells.set(`${a},${b}`, [...(cells.get(`${a},${b}`) ?? []), poly]);
+            }
+          }
+        });
       }
-    }
-    expect(over / count).toBeLessThan(0.004);
+      // A river lies on top of the quay it was dug through.
+      const isRiver = (x: number, y: number) => rivers.some((p) => holds(p, x, y));
+      const moored = mooringsOf(own);
+      let boats = 0;
+      const hits = new Set<string>();
+      for (let t = 0; t < 5000; t += 71) {
+        const hulls = rounds.at(t, -FAR, -FAR, FAR, FAR).flatMap((r) => (r.boat ? hullOf(r) : []));
+        boats = hulls.length;
+        for (const h of hulls) {
+          const { id } = h.r;
+          for (const [x, y] of h.spots) {
+            const on = cells.get(`${cell(x)},${cell(y)}`)?.some((p) => holds(p, x, y));
+            if (on && !isRiver(x, y)) hits.add(`${id} on something at ${x | 0},${y | 0}`);
+          }
+          const near = moored.filter((m) => Math.hypot(m.x - h.r.x, m.y - h.r.y) < h.long / 2 + 2);
+          if (near.some((m) => h.covers([m.x, m.y]))) hits.add(`${id} on a moored boat`);
+          for (const o of hulls) {
+            if (o === h || Math.hypot(o.r.x - h.r.x, o.r.y - h.r.y) > (h.long + o.long) / 2) {
+              continue;
+            }
+            if (o.spots.some(h.covers)) hits.add(`${id} through ${o.r.id}`);
+          }
+        }
+      }
+      expect([...hits]).toEqual([]);
+      // And the sea is not empty because of that.
+      expect(boats).toBeGreaterThan(100);
+    },
+  );
+
+  test("a boat gets the same way and the same moment on every device, whatever is worked out first", () => {
+    const [one, two] = [elsewhere(), elsewhere()];
+    for (const _ of one.work());
+    // The other one begins where somebody looks: at the last island.
+    const { shore } = city.islands[city.islands.length - 1] as (typeof city.islands)[0];
+    const [x, y] = [shore[0] as number, shore[1] as number];
+    two.at(0, x - 50, y - 50, x + 50, y + 50);
+    const by = (rounds: Rounds) => all(rounds, 777).sort((a, b) => a.id.localeCompare(b.id));
+    expect(by(two)).toEqual(by(one));
   });
 
   test("a tractor that was taken is gone, and what it pulled is still there", () => {
@@ -94,5 +165,28 @@ describe("tractors and boats", () => {
     rounds.take(r);
     expect(all(rounds, 20).some((o) => o.id === r.id)).toBe(false);
     expect(rounds.left).toEqual([r]);
+  });
+
+  test("what was taken in one town is still there in another town of the same city", () => {
+    const [one, two] = [new Rounds(city), new Rounds(city)];
+    const r = all(one, 10).find((o) => o.tractor);
+    if (!r) throw new Error("no tractor");
+    one.take(r);
+    expect(all(two, 10).some((o) => o.id === r.id)).toBe(true);
+    expect(two.left).toEqual([]);
+    // Nor does a town that begins later know of it.
+    expect(all(new Rounds(city), 10).some((o) => o.id === r.id)).toBe(true);
+  });
+
+  test("a town can go on while another one of the same city is halfway working it out", () => {
+    const copy = { ...city };
+    const [one, two] = [new Rounds(copy), new Rounds(copy)];
+    const work = one.work();
+    for (let k = 0; k < 40; k++) work.next();
+    const seen = all(two, 500);
+    for (const _ of work);
+    const by = (list: Rounder[]) => list.sort((a, b) => a.id.localeCompare(b.id));
+    expect(by(all(one, 500))).toEqual(by(seen));
+    expect(by(all(elsewhere(), 500))).toEqual(by(seen));
   });
 });

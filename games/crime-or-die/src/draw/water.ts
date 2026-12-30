@@ -6,7 +6,7 @@ import type { Float } from "../drive/boat";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { hash, unit } from "../map/index";
-import { type Crest, fades, GRID, LASTS, type Sea, SWELLS } from "../play/sea";
+import { type Crest, fades, GRID, LASTS, MOST_SWELLS, type Sea, SWELLS } from "../play/sea";
 import type { Loose, Town } from "../play/town";
 import { SURFACE } from "./art";
 import type { Bounds, Packer, Program } from "./gl";
@@ -76,10 +76,14 @@ export class Waves {
     if (sea && much > 0) this.fill(sea, view);
     gl.activeTexture(gl.TEXTURE2);
     if (!sea || much === 0) return;
-    SWELLS.forEach((w, n) => {
-      const from = (w.at - w.om * sea.now) % TAU;
-      gl.uniform4f(p.at(`uSwell[${n}]`), w.kx, w.ky, from, sea.heights[n] as number);
-    });
+    // Only those that are not flat, and after the last one a flat one: there the shader stops.
+    for (let k = 0; k < MOST_SWELLS; k++) {
+      const n = sea.awake[k];
+      const w = n === undefined ? undefined : SWELLS[n];
+      const from = w ? (w.at - w.om * sea.now) % TAU : 0;
+      const high = n === undefined ? 0 : (sea.heights[n] ?? 0);
+      gl.uniform4f(p.at(`uSwell[${k}]`), w?.kx ?? 0, w?.ky ?? 0, from, high);
+    }
   }
 }
 

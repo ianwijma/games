@@ -185,6 +185,8 @@ select {
   width: 100%;
   min-height: 46px;
   font: inherit;
+  /* Below 16 px an iPhone zooms in on it. */
+  font-size: max(1rem, 1em);
   color: var(--ink);
   background: #fff;
   border: 2px solid var(--paper-edge);
@@ -2171,8 +2173,9 @@ fieldset.paper {
   border-radius: 10px;
   background: var(--fb-field);
   color: inherit;
-  /* From 16 px on an iPhone does not zoom in on it. */
+  /* From 16 px on an iPhone does not zoom in on it. It stands in a label, and the letters of those are smaller. */
   font: inherit;
+  font-size: max(1rem, 1em);
   font-weight: 400;
   line-height: 1.4;
   resize: none;

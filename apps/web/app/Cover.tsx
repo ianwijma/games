@@ -177,6 +177,74 @@ function RouletteCover() {
   );
 }
 
+/** A wind-up crook who runs to the right with the bag, and a tin cop behind. */
+function TinCrooksCover() {
+  const key = (x: number, y: number) => (
+    <g fill="none" stroke="#f0c56a" strokeWidth="2.6">
+      <path d={`M${x} ${y}h-7`} />
+      <circle cx={x - 10} cy={y - 4} r="3.600" />
+      <circle cx={x - 10} cy={y + 4} r="3.600" />
+    </g>
+  );
+  const legs = (colour: string) => (
+    <g fill="none" stroke={colour} strokeWidth="5" strokeLinecap="round">
+      <path d="M-4 12-13 24M5 12 13 22" />
+      <path d="M-13 24.500h5M13 22.500h5.500" stroke={INK} />
+    </g>
+  );
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <path
+        d="M0 96h160M0 108h160"
+        stroke="#e9dfc4"
+        strokeWidth="2.500"
+        strokeDasharray="14 10"
+        opacity="0.5"
+      />
+      <ellipse cx="44" cy="98" rx="24" ry="5" fill={INK} opacity="0.35" />
+      <ellipse cx="108" cy="98" rx="27" ry="5" fill={INK} opacity="0.35" />
+      <g transform="translate(43 71) rotate(8)">
+        {key(-11, -2)}
+        {legs("#26407e")}
+        <path d="M-12 12C-15-6-9-18 0-18S15-6 12 12Z" fill="#2f4f9a" />
+        <path d="M-13 5h26v4h-26z" fill={INK} />
+        <path d="M8-6 24-12" stroke="#2f4f9a" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="27" cy="-13" r="3.600" fill="#e9b48c" />
+        <circle cy="-26" r="9" fill="#e9b48c" />
+        <path d="M-11-30C-12-41 12-41 11-30L17-28H-10Z" fill="#26407e" />
+        <circle cx="2" cy="-34" r="2.200" fill="#f0c56a" />
+        <circle cx="5" cy="-26" r="1.500" fill={INK} />
+        <path d="M3-21.500h9" stroke="#3b2417" strokeWidth="3" strokeLinecap="round" />
+      </g>
+      <g transform="translate(106 69) rotate(10) scale(1.12)">
+        {key(-11, -2)}
+        {legs("#2b2f3a")}
+        <path d="M-11 12C-14-6-8-18 0-18S14-6 11 12Z" fill="#fffaf0" />
+        <path
+          d="M-10-7h20.500M-11.800 0h23.600M-11.800 7h23.300"
+          stroke="#cf4436"
+          strokeWidth="4"
+          fill="none"
+        />
+        <path d="M-6-8-19-16" stroke="#cf4436" strokeWidth="5.500" strokeLinecap="round" />
+        <path d="M-34-20C-34-31-16-33-14-22-13-14-33-10-34-20Z" fill="#a9824f" />
+        <path d="M-16-20-12-17" stroke="#a9824f" strokeWidth="5" />
+        <path
+          d="M-24-26v11M-20.500-23.500c-7-2.500-8 2.500-3.500 3s4 5-3.500 2.800"
+          stroke={INK}
+          strokeWidth="1.600"
+          fill="none"
+        />
+        <circle cy="-26" r="9" fill="#e9b48c" />
+        <path d="M-9-28.500H9.200v5H-8Z" fill={INK} />
+        <circle cx="5" cy="-26" r="1.900" fill="#fffaf0" />
+        <circle cx="9.500" cy="-23.500" r="2" fill="#dc9470" />
+        <path d="M-10-31C-10-39 9-39 9-31L15-29.500H-10Z" fill="#cf4436" />
+      </g>
+    </svg>
+  );
+}
+
 /** A brass cup, seen from the side, with its foot at 0, 0. */
 const CUP = {
   side: "M-23 0C-23-3-21-4-20.500-6C-19.500-20-18-31-9-34.500C-6-35.500-4-36-3.500-38.500H3.500C4-36 6-35.500 9-34.500C18-31 19.500-20 20.500-6C21-4 23-3 23 0Z",
@@ -1069,6 +1137,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "fast-poker": { color: "#23567a", art: FastPokerCover },
   roulette: { color: "#1f5f4a", art: RouletteCover },
+  "tin-crooks": { color: "#2b7a72", art: TinCrooksCover },
   "two-dice": { color: "#5c2320", art: TwoDiceCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },

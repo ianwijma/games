@@ -19,6 +19,7 @@ import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { civicDoor } from "../shops/civic";
 import { denDoor } from "../shops/den";
+import { FOAM } from "../traffic/ferries";
 import { writtenOn } from "./controller";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
@@ -82,9 +83,20 @@ const marinasOn = (world: World): Pin[] =>
     return { x, y, colour: SAIL, kind: "sail", name: `${name}, ${boats.length} boats` };
   });
 
-/** And the cars that the team paid for. */
-const ownOn = (world: World): Pin[] =>
-  world.ownCars.map(({ x, y, name }) => ({ x, y, colour: DEN, kind: "chop", name }));
+/** And where the ferry leaves (row 493). */
+const landingsOn = (world: World): Pin[] =>
+  world.landings.map(({ x, y, to }) => {
+    return { x, y, colour: FOAM, kind: "ship", name: `Ferry to ${to}` };
+  });
+
+/** And the cars that the team paid for, and the boat they left somewhere. */
+const ownOn = (world: World): Pin[] => {
+  const cars = world.ownCars.map(({ x, y, name }): Pin => {
+    return { x, y, colour: DEN, kind: "chop", name };
+  });
+  const { ownBoat: b } = world;
+  return b ? [...cars, { ...b, colour: DEN, kind: "ship", name: `Your ${b.name}` }] : cars;
+};
 
 /** And those that somebody wants: the middle of the circle each of them is in. */
 const wantedOn = (world: World): Pin[] =>
@@ -151,7 +163,7 @@ export function CityMap({
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
     const places = [...hospitalsOf(world), ...banksOn(world), ...densOn(world)];
     const water = [...marinasOn(world), ...waterDoorsOn(world), ...startMark(world)];
-    const fixed = [...buyersOn(world), ...water, ...places];
+    const fixed = [...landingsOn(world), ...buyersOn(world), ...water, ...places];
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {

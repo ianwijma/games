@@ -27,6 +27,7 @@
     "@games/roulette": "*",
     "@games/slot-machine": "*",
     "@games/tic-tac-toe": "*",
+    "@games/tin-crooks": "*",
     "@games/two-dice": "*",
     "next": "16.4.6",
     "react": "19.3.1",

@@ -95,6 +95,8 @@ export interface SavedWorld {
   cash: SavedCash[];
   /** Where somebody picked something up, and in how many seconds there is something new. */
   found: [part: string, seconds: number][];
+  /** Parts of piers that float: the names of their pieces, where their middle is, and how far they turned. */
+  rafts: { keys: string[]; x: number; y: number; dir: number }[];
 }
 
 /** The most small things, loose cars and taken vehicles that are believed. A town never has that many. */
@@ -227,5 +229,10 @@ export function readWorld(raw: unknown): SavedWorld {
     yards: list(raw.yards ?? [], MOST_TAKEN, yard),
     cash: list(raw.cash ?? [], MOST_CARS, cash),
     found: list(raw.found ?? [], MOST_TAKEN, yard),
+    rafts: list(raw.rafts ?? [], MOST_CARS, (v) => {
+      const raft = bag(v);
+      const keys = list(raft.keys, MOST_TAKEN, (key) => text(key, 80));
+      return { ...spot(raft), dir: num(raft.dir, TURN), keys };
+    }),
   };
 }
