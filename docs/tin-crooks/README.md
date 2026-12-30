@@ -5,16 +5,39 @@ its own first, and later the race machines in the casinos and slot halls of Crim
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
-- The shared part: `packages/race`.
+- The shared part: `packages/race`. The game: `games/tin-crooks`.
 
 ## Where it stands
 
-| Step               | State                                                                       |
-| ------------------ | --------------------------------------------------------------------------- |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/tbg0le0h)                          |
-| 2. Grey race       | [To be played by the owner](https://artifact.wijma.cloud/page/a6js48k3)     |
-| 3. Standalone game | After the grey race                                                         |
-| 4. Crime or Die    | After the owner is happy with the standalone game                           |
+| Step               | State                                                |
+| ------------------ | ---------------------------------------------------- |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/tbg0le0h)   |
+| 2. Grey race       | [Played](https://artifact.wijma.cloud/page/a6js48k3) |
+| 3. Standalone game | Built, and waits for the owner to play it            |
+| 4. Crime or Die    | After the owner is happy with the standalone game    |
+
+## An evening
+
+Everybody chooses at the same moment, and when all are ready they run. The owner of the room chooses in the
+lobby (`config.ts`) what you do then, and how it is won.
+
+| Way to play      | What you do                                                                         | What it brings                            |
+| ---------------- | ----------------------------------------------------------------------------------- | ----------------------------------------- |
+| **Jump over**    | Bet on one. While they run, jump to another one, or take your money                 | Exactly what it is worth at the next tick |
+| **The key**      | One is yours. You wind it: tight is fast, too tight breaks. Halfway you do it again | $300, $150 and $50 for the first three    |
+| **Dirty tricks** | Bet in secret. Then three tricks: a banana for another one, an extra turn for yours | The price of before the race              |
+
+| How it is won              | When                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| The most money             | After 5, 10 or 15 races. The last one has three times the money                |
+| The first with enough      | Somebody has the sum that was chosen                                           |
+| All of you against the cop | All friends together have the sum before the last race is over. Not in The key |
+| Nobody                     | It goes on until the owner goes back to the lobby                              |
+
+- **In The key six crooks need six hands.** Computer players take the crooks without a friend. With more than
+  six friends you share one, and all turn the same key.
+- **With many of you there are fewer tricks:** three each up to six, two up to ten, and one above that.
+- **On a wide screen** you see the race from the side.
 
 ## The race
 
@@ -26,6 +49,21 @@ its own first, and later the race machines in the casinos and slot halls of Crim
   get bigger near the end.
 - **What they are known for is in their chances.** Quiet Carl really saves it for the end.
 - **The cop is real.** Whoever is too slow is caught, and is out.
+- **No physics engine.** The chances have to be exact, and movement is enough for the eye.
+
+## In a room
+
+- **Only luck and deeds are sent:** one number for every tick, and what people did. Every page makes the same
+  race of it (`replay`).
+- **The luck of a tick is drawn about a second and a half before it is seen,** two ticks at a time. Somebody
+  who reads the messages of the relay knows that much more, and no further. Nobody knows the end.
+- **The page never tells what is there already:** no price, no sound and no word comes from a tick that is
+  not on the screen yet. The computer players also only see what is on the screen.
+- **What you do counts from the next tick.** Your own turns of the key are there at once, and the room
+  confirms them.
+- **In Dirty tricks a view has only your own bet** until the race is over.
+
+## Numbers
 
 ### How early somebody can know who wins
 
@@ -49,24 +87,53 @@ second wins 66% of the races.
 
 1,600 races of the normal length.
 
-| What                                                 | How often    |
-| ---------------------------------------------------- | ------------ |
-| How long                                             | 25 to 30 s   |
-| Falls                                                | 5.0          |
-| Somebody else in front                               | 3.6 times    |
-| Caught by the cop                                    | 0.8          |
-| The winner fell at least once                        | 48%          |
-| The winner was not in front 3 seconds before the end | 30%          |
-| The chance of one crook, before the race             | 3% to 45%    |
+| What                                                 | How often  |
+| ---------------------------------------------------- | ---------- |
+| How long                                             | 25 to 30 s |
+| Falls                                                | 5.0        |
+| Somebody else in front                               | 3.6 times  |
+| Caught by the cop                                    | 0.8        |
+| The winner fell at least once                        | 48%        |
+| The winner was not in front 3 seconds before the end | 30%        |
+| The chance of one crook, before the race             | 3% to 45%  |
 
-### Physics
+### Is it fair?
 
-None. The chances have to be exact, and movement is enough for the eye.
+8,000 races, one look at the chances in each.
 
-## Three things to do, in the grey race
+| Chance     | Expected to win | Won   |
+| ---------- | --------------- | ----- |
+| Under 1%   | 12.3            | 13    |
+| 1% to 3%   | 75.3            | 88    |
+| 3% to 6%   | 244.1           | 235   |
+| 6% to 12%  | 924.1           | 946   |
+| 12% to 25% | 2,602.6         | 2,604 |
+| 25% to 50% | 2,855.7         | 2,832 |
+| Over 50%   | 1,285.6         | 1,282 |
 
-| Way              | What you do                                                                  | Fair?                                                              |
-| ---------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **Jump over**    | Bet on one, and jump to another one while they run, or take your money       | Exactly. A jump goes at the price of the next tick                 |
-| **The key**      | One is yours. You wind it: tight is fast, too tight breaks. Halfway again    | Skill. A computer player wins 18%, somebody who listens well 33%   |
-| **Dirty tricks** | Bet in secret, and then three tricks: a banana, or an extra turn for your own | Everybody has as many tricks. The price is that of before the race |
+In 6,000 races a dollar that always jumps to the best one brings $1.003, give or take 0.034, and one that is
+taken as soon as it is doubled $1.002, give or take 0.043.
+
+### The key
+
+1,500 races, one person against five computer players. Measured with the grey race, which has the same
+numbers.
+
+| How they wind                     | First | Caught |
+| --------------------------------- | ----- | ------ |
+| Two turns into the creaking       | 33%   | 6%     |
+| Stops when it creaks              | 22%   | 14%    |
+| As the computer                   | 18%   | 18%    |
+| Until it is empty, and then again | 15%   | 27%    |
+| Always twenty turns               | 26%   | 48%    |
+| Careful: ten turns                | 0%    | 63%    |
+
+### Together against the cop
+
+100 evenings of five races. The sum is 90% of what a fair evening brings, and 110% with tricks.
+
+| How they play                             | They made it |
+| ----------------------------------------- | ------------ |
+| Jump over, but nobody jumps               | 44%          |
+| Jump over, and the money home when double | 51%          |
+| Dirty tricks, at random                   | 38%          |

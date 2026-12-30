@@ -27,8 +27,8 @@ export const ropeShape = (): Triangles => {
 /** A wet place on one lane. */
 export const puddleShape = (): Triangles =>
   createTin()
-    .ball([0, 0, 0], [LANE * 0.44, 0.16, 3.6], "#7fb4d6", { kind: "wet", fine: 14 })
-    .ball([LANE * 0.24, 0, 1.9], [LANE * 0.2, 0.15, 2], "#7fb4d6", { kind: "wet", fine: 10 })
+    .ball([0, 0, 0], [LANE * 0.44, 0.16, 3.6], "#4aa6f0", { kind: "wet", fine: 14 })
+    .ball([LANE * 0.24, 0, 1.9], [LANE * 0.2, 0.15, 2], "#4aa6f0", { kind: "wet", fine: 10 })
     .done();
 /** Marbles that somebody lost, on one lane. */
 export const marblesShape = (): Triangles => {

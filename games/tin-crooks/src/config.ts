@@ -65,14 +65,16 @@ export const moneyIn = (config: Config, round: number): number =>
 export const prizesIn = (config: Config, round: number): readonly number[] =>
   [3, 1.5, 0.5].map((times) => times * moneyIn(config, round));
 
+/** In a race with keys the prizes are always the same sum, so there is nothing to reach together. */
+export const canEnd = (mode: Mode, ends: Ends): boolean => mode !== "key" || ends !== "together";
+
 /**
- * What all of you together need. A fair race gives back what went in, and the prizes of a race with keys are 5 for 6 crooks.
- * It asks for a bit more than that, so luck or a good hand has to help.
+ * What so many friends need together. A fair race gives back what went in, on average, and about half of the evenings are
+ * under that. Tricks help who you bet on, so then it is more.
  */
-export function targetOf(config: Config, seats: number): number {
-  const all = config.each * (config.races - 1 + LAST) * seats;
-  const much = all * (config.mode === "key" ? (5 / 6) * 1.05 : 1.05);
-  return Math.ceil(much / 50) * 50;
+export function targetOf(config: Config, friends: number): number {
+  const all = config.each * (config.races - 1 + LAST) * friends;
+  return Math.ceil((all * (config.mode === "tricks" ? 1.1 : 0.9)) / 50) * 50;
 }
 
 /** Comes from another page, so it can be anything. What is left out is as always. */
@@ -84,8 +86,9 @@ export function readConfig(config: unknown): Config {
     if (found === undefined) throw new GameError(`Choose one of the settings for ${name}`);
     return found;
   };
+  const [mode, ends] = [one("mode", MODES), one("ends", ENDS)];
   return {
-    ...{ mode: one("mode", MODES), long: one("long", LONG), ends: one("ends", ENDS) },
+    ...{ mode, long: one("long", LONG), ends: canEnd(mode, ends) ? ends : DEFAULTS.ends },
     ...{ races: one("races", RACES), goal: one("goal", GOALS), each: one("each", EACH) },
     ...{ fill: one("fill", FILLS), wait: one("wait", WAITS) },
   };

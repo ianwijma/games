@@ -34,6 +34,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "tin-crooks",
+    title: "Tin Crooks",
+    description: "Six wind-up crooks run to the car. Bet, wind, or throw bananas. 1 to 20 players.",
+    beta: true,
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",

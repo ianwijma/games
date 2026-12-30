@@ -152,7 +152,7 @@ void main() {
   float edge = pow(1.0 - max(dot(-see, n), 0.0), 3.0);
   vec3 c;
   if (vKind > 2.5) {
-    c = lit(vColour * 0.5, vAt, n, 0.9) + (uSky + uSun * 0.3) * sky * 0.35;
+    c = lit(vColour * 0.85, vAt, n, 0.9) + (uSky + uSun * 0.3) * sky * 0.16;
   } else if (vKind > 1.5) {
     c = lit(mix(vColour * 0.35, vColour * 1.1, clamp(sky + 0.15, 0.0, 1.1)), vAt, n, 0.6);
   } else if (vKind > 0.5) {

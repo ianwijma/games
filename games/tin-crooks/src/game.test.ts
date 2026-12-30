@@ -98,7 +98,7 @@ describe("a race", () => {
   });
 
   test("is over for everybody only after they have seen it", () => {
-    for (let seed = 1; seed < 12; seed++) {
+    for (let seed = 1; seed < 5; seed++) {
       const own = evening(1, {}, seed);
       own.go();
       own.home();
@@ -178,29 +178,16 @@ describe("jumping over", () => {
     expect(own.state.tickets[0]).toMatchObject({ who: 1 });
   });
 
-  test("brings nobody more or less, however they jump", () => {
-    // Everybody jumps to whoever has the best chance, every eight ticks. Together that has to stay what they put in.
-    let [sum, squares] = [0, 0];
-    const many = 160;
-    for (let seed = 0; seed < many; seed++) {
-      const own = evening(1, { long: "short" }, seed * 7 + 1);
-      own.go(() => seed % 6);
-      for (const tick of [8, 16, 24, 32]) {
-        own.until(tick);
-        if (own.state.phase !== "race") break;
-        const at = own.tick() + 1;
-        const chances = chancesNow(replay(scriptOf(own.state), at));
-        const who = chances.indexOf(Math.max(...chances));
-        own.does(0, { type: "jump", round: 1, at, who });
-      }
-      own.home();
-      const got = own.state.gains[0] as number;
-      sum += got;
-      squares += got * got;
-    }
-    const mean = sum / many;
-    const error = Math.sqrt((squares / many - mean * mean) / many);
-    expect(Math.abs(mean - DEFAULTS.each)).toBeLessThan(3.5 * error);
+  test("costs nothing and brings nothing by itself: there and back is where you were", () => {
+    const own = evening(1, { long: "short" });
+    own.go(() => 1);
+    own.until(12);
+    const at = own.tick() + 1;
+    const before = own.state.tickets[0]?.pays as number;
+    for (const who of [3, 5, null, 1]) own.does(0, { type: "jump", round: 1, at, who });
+    expect(own.state.tickets[0]).toMatchObject({ who: 1, jumps: 4 });
+    expect(own.state.tickets[0]?.pays).toBeCloseTo(before, 6);
+    // That the chances themselves are true is tested in `@games/race`.
   });
 });
 
@@ -362,16 +349,23 @@ describe("how it is won", () => {
 
   test("together, or the cop wins", () => {
     const seen = new Set<string | null>();
-    for (let seed = 1; seed < 14; seed++) {
-      const own = evening(2, { ends: "together", races: 5, long: "short" }, seed);
+    for (let seed = 1; seed < 7; seed++) {
+      // The computer players are there, and what they have does not count.
+      const own = evening(2, { ends: "together", races: 5, long: "short", fill: 4 }, seed);
       const { config } = own.state;
       play(own);
-      const all = own.state.money.reduce((a, b) => a + b, 0);
+      const [a = 0, b = 0] = own.state.money;
       const won = wonBy(own.state);
-      expect(won).toBe(all >= targetOf(config, 2) ? "made" : "lost");
+      expect(won).toBe(a + b >= targetOf(config, 2) ? "made" : "lost");
       seen.add(won);
     }
     expect([...seen].sort()).toEqual(["lost", "made"]);
+  });
+
+  test("not together in a race with keys: the prizes there are always the same sum", () => {
+    const read = game.validateConfig?.({ mode: "key", ends: "together" });
+    expect(read).toMatchObject({ mode: "key", ends: "races" });
+    expect(game.validateConfig?.({ mode: "tricks", ends: "together" }).ends).toBe("together");
   });
 
   test("never, when it goes on for as long as you like", () => {

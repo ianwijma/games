@@ -346,20 +346,29 @@ function comesHome(state: State, now: number): void {
 
 /** How it is won, once it is: by somebody alone, or by all of you together, or by the cop. */
 export type Won = "most" | "made" | "lost";
-export function wonBy({
-  config,
-  money,
-  round,
-  phase,
-}: Pick<State, "config" | "money" | "round" | "phase">): Won | null {
+export function wonBy(
+  state: Pick<State, "config" | "money" | "round" | "phase" | "chairs">,
+): Won | null {
+  const { config, money, round, phase } = state;
   if (phase !== "home" && phase !== "over") return null;
   const { ends, goal, races } = config;
   if (ends === "goal") return Math.max(...money) >= goal ? "most" : null;
   if (ends === "races") return round >= races ? "most" : null;
   if (ends === "never") return null;
-  const all = money.reduce((a, b) => a + b, 0);
-  if (all >= targetOf(config, money.length)) return "made";
+  const { has, needs } = togetherIn(state);
+  if (has >= needs) return "made";
   return round >= races ? "lost" : null;
+}
+/** What all friends together have and need. The computer players are not with you. */
+export function togetherIn({ config, chairs, money }: Pick<State, "config" | "chairs" | "money">): {
+  has: number;
+  needs: number;
+} {
+  const friends = [...chairs.keys()].filter((s) => chairs[s]?.player !== null);
+  return {
+    has: friends.reduce((sum, s) => sum + (money[s] ?? 0), 0),
+    needs: targetOf(config, friends.length),
+  };
 }
 const isLast = (state: State): boolean => wonBy(state) !== null;
 

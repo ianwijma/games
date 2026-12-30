@@ -125,7 +125,8 @@ export function stepOf(plan: Plan, runner: Runner, roll: () => number): Stepped 
       left -= chance;
       if (left < 0) return k;
     }
-    return chances.findLastIndex((chance) => chance > 0);
+    // Rounding left a crumb: then it is the last one that can happen at all.
+    return chances.reduce((last, chance, k) => (chance > 0 ? k : last), 0);
   };
   const part = partOf(runner.cell, plan.length);
   const steps = plan.steps[runner.gear]?.[part] ?? [];

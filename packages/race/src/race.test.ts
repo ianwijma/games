@@ -110,6 +110,27 @@ describe("the chances", () => {
     }
   });
 
+  it("are on average the same one tick later, so nobody gains by waiting", () => {
+    const race = run(14, 40);
+    const now = chancesNow(race);
+    const roll = luck(5);
+    const many = 70;
+    const [sum, squares] = [everybody.map(() => 0), everybody.map(() => 0)];
+    for (let n = 0; n < many; n++) {
+      const copy: Race = { ...race, ticks: [...race.ticks], happened: [] };
+      tickOn(copy, roll);
+      for (const [who, chance] of chancesNow(copy).entries()) {
+        sum[who] = (sum[who] as number) + chance;
+        squares[who] = (squares[who] as number) + chance * chance;
+      }
+    }
+    for (const who of everybody) {
+      const mean = (sum[who] as number) / many;
+      const error = Math.sqrt(Math.max(0, (squares[who] as number) / many - mean * mean) / many);
+      expect(Math.abs(mean - (now[who] as number))).toBeLessThan(4 * error + 0.0005);
+    }
+  });
+
   it("get worse with a banana and better with an extra turn", () => {
     for (const seed of [2, 5, 9]) {
       const race = run(seed, 20);
