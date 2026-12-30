@@ -6,25 +6,32 @@ import {
   actionsOf,
   type Controls,
   MOVED,
-  named,
   type Page,
   playersIn,
   readNear,
+  SHAPE,
   type TestRoom,
   type Town,
   type TownEvent,
   thingsIn,
-  without,
 } from "./door";
-import { type Plain, Snap } from "./snap";
+import { type Bag, type Plain, Snap } from "./snap";
 
-type Bag = { [name: string]: Plain };
-const isBag = (v: Plain | undefined): v is Bag =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
-/** Values without anything in them that has a name. */
-export const plain = (v: unknown): Plain =>
-  new Snap({ names: new Map(), named: () => undefined, without: () => undefined }).of(v) ?? null;
+const nothing = () => undefined;
+const BARE = {
+  named: nothing,
+  titled: nothing,
+  without: nothing,
+  unordered: nothing,
+  also: nothing,
+};
+/** Values of which nothing has a name. */
+export function plain(v: unknown): Plain {
+  const snap = new Snap(BARE);
+  const own = snap.plain(v, null, "it") ?? null;
+  snap.ends();
+  return own;
+}
 
 /** Text as a short number, 53 bits of it (cyrb53). */
 export function short(text: string): string {
@@ -39,48 +46,28 @@ export function short(text: string): string {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
-/** Puts what moved in the code back under the name that it had: see `MOVED` on the door. */
-export function putBack(all: Bag, moved: Readonly<Record<string, string | null>>): Bag {
-  for (const [now, before] of Object.entries(moved)) {
-    const way = now.split(".");
-    const last = way.pop() as string;
-    const over = [all];
-    for (const name of way) {
-      const next = over.at(-1)?.[name];
-      if (!isBag(next)) break;
-      over.push(next);
-    }
-    const at = over.at(-1) as Bag;
-    if (over.length <= way.length || !(last in at)) continue;
-    const value = at[last] as Plain;
-    delete at[last];
-    // What only held this is gone too: it was not there before.
-    for (let k = way.length; k > 0 && Object.keys(over[k] as Bag).length === 0; k--) {
-      delete (over[k - 1] as Bag)[way[k - 1] as string];
-    }
-    if (before === null) continue;
-    const to = before.split(".");
-    const name = to.pop() as string;
-    let into = all;
-    for (const step of to) {
-      const next = isBag(into[step]) ? (into[step] as Bag) : {};
-      into[step] = next;
-      into = next;
-    }
-    into[name] = value;
-  }
-  return all;
+type Section = keyof typeof MOVED;
+const found = new Set<string>();
+const rule = (section: Section, from: string) => `${section}: ${from}`;
+/** The rules of `MOVED` that found nothing in any fingerprint until now. After all scenes there should be none. */
+export const unused = (moved: typeof MOVED = MOVED): string[] =>
+  (Object.keys(moved) as Section[])
+    .flatMap((s) => Object.keys(moved[s]).map((from) => rule(s, from)))
+    .filter((r) => !found.has(r));
+function whole(snap: Snap, o: object, section: Section, as: string): Bag {
+  for (const from of snap.before(o, MOVED[section])) found.add(rule(section, from));
+  return snap.whole(o, as);
 }
 
 /** A town with all that is in it: that of the host, or the one that a page shows. */
-function townOf(town: Town, snap: Snap): Plain {
+function townOf(town: Town, snap: Snap, as: string): Bag {
   const { cars, trailers, traffic, walkers } = thingsIn(town);
-  // First what moves, each of them in the order the town has them.
-  const things = {
-    ...{ cars: snap.all(cars), trailers: snap.all(trailers) },
-    ...{ traffic: snap.all(traffic), walkers: snap.all(walkers) },
+  return {
+    // First what moves, each of them in the order the town has them.
+    ...{ cars: snap.all(cars, "cars"), trailers: snap.all(trailers, "trailers") },
+    ...{ traffic: snap.all(traffic, "traffic"), walkers: snap.all(walkers, "walkers") },
+    ...whole(snap, town, "town", as),
   };
-  return { ...things, ...putBack(snap.whole(town) as Bag, MOVED.town) };
 }
 /** Whoever is in a town goes by their name, and so does everything that moves there. */
 function snapOf(town: Town, more: Iterable<readonly [object, string]>): Snap {
@@ -90,7 +77,7 @@ function snapOf(town: Town, more: Iterable<readonly [object, string]>): Snap {
   for (const t of trailers) names.set(t, `trailer ${t.id}`);
   for (const b of traffic) names.set(b, `traffic ${b.id}`);
   for (const w of walkers) names.set(w, `walker ${w.id}`);
-  return new Snap({ names, named, without });
+  return new Snap(SHAPE, names);
 }
 
 /** What went between one page and the host since the last fingerprint. */
@@ -147,30 +134,29 @@ export class Line {
 /** One moment of a scene. `step`: how many steps it is from the beginning, 60 a second. */
 export function printOf(room: TestRoom, step: number, lines: ReadonlyMap<string, Line>): Bag {
   const { live, pages } = room;
-  const { town } = live;
   const players = playersIn(live);
-  const host = snapOf(town, players);
+  const host = snapOf(live.town, players);
+  const town = townOf(live.town, host, "town");
+  const guests = players.map(([v, id]) => [id, whole(host, v, "guest", `guests.${id}`)] as const);
+  const rest = whole(host, live, "host", "host");
+  host.ends();
   // Whose page did not hear anything yet is not in the city.
-  const here = pages.flatMap((p: Page) => (p.world ? [{ p, me: p.world }] : []));
-  const own = here.map(({ p, me }) => {
-    const snap = snapOf(me.town, [[me, p.id]]);
+  const here = pages.flatMap((p: Page) => (p.world ? [{ p, id: p.id, me: p.world }] : []));
+  const own = here.map(({ p, id, me }) => {
+    const snap = snapOf(me.town, [[me, id]]);
+    // As the buttons say it, in their order: the first one is what a tap does.
     const actions = actionsOf(me).map((a) => a.label + (a.off ? " (off)" : ""));
-    return {
-      id: p.id,
-      // As the buttons say it, in their order: the first one is what a tap does.
-      plays: { actions, ...putBack(snap.whole(me) as Bag, MOVED.player) },
-      sees: townOf(me.town, snap),
-      page: snap.whole(p),
-    };
+    const plays = { actions, ...whole(snap, me, "player", `players.${id}`) };
+    const sees = townOf(me.town, snap, `sees.${id}`);
+    const page = snap.whole(p, `pages.${id}`);
+    snap.ends();
+    return { id, plays, sees, page };
   });
-  const each = (of: "plays" | "sees" | "page") =>
-    Object.fromEntries(own.map((o) => [o.id, o[of] as Plain]));
+  const each = (of: "plays" | "sees" | "page") => Object.fromEntries(own.map((o) => [o.id, o[of]]));
   const travelled = [...lines].map(([id, line]) => [id, line.take()] as const);
   return {
     ...{ step, city: live.city.code, save: plain(live.save()) },
-    town: townOf(town, host),
-    guests: Object.fromEntries(players.map(([v, id]) => [id, host.whole(v)])),
-    host: putBack(host.whole(live) as Bag, MOVED.host),
+    ...{ town, guests: Object.fromEntries(guests), host: rest },
     players: each("plays"),
     says: Object.fromEntries(travelled.map(([id, l]) => [id, l.says])),
     hears: Object.fromEntries(travelled.map(([id, l]) => [id, l.hears])),

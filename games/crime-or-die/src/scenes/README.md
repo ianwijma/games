@@ -55,10 +55,15 @@ What makes a good one:
 - **Code moves:** change the path in `door.ts`. The name stays, and no scene changes. The base has its own door, with
   the old path and the same name.
 - **State moves to another object:** say so in `MOVED`, with where it is now and where it was, such as
-  `{ "systems.races": "races" }`. Then the fingerprint has it under its old name. After the merge that line stays: the next
-  pull request compares with this one.
-- **There is a new field that says nothing about the game,** such as something worked out once and kept: give it `null` in
-  `MOVED`. A field that does say something is a difference, and that is right.
+  `{ "systems.races": "races" }`. Then the fingerprint, and everything in it that knows this state, has it under its old name.
+  It also goes into maps by their key and into lists by their number. After the merge that line stays: the next pull request
+  compares with this one.
+  - It never hides anything: a scene stops when something else is at that place already, or when two rules go to one place.
+  - A rule that found nothing in all scenes makes `play.mjs` fail, also with `--out`. Then the path is wrong, or it can go.
+- **There is a new field that is only a cache:** add it to group 3 of `WITHOUT`. That needs a reviewer who agrees, because from
+  then on nobody guards it. A field that does say something about the game is a difference, and that is right.
+- **There is a new map or set in which the game only looks things up:** add it to `UNORDERED`. Without that its order counts too.
+- What is left out on the pull request but not on the base is a difference as well. So nobody can hide something by accident.
 - **A scene needs something new of the game:** add it to the part of your own list in `door.ts`. The base cannot play that
   scene, so the comparison calls it "new" once. **New means: not compared.**
 - **A scene reaches into something that moves,** such as `on.town.police.units`: do it in two pull requests. First a
@@ -68,7 +73,7 @@ What makes a good one:
 ## What is in a fingerprint
 
 **Everything that the town, the players and the pages hold,** also private fields and what somebody adds later. `snap.ts`
-walks through all of it. So nobody has to think of a field, but what is left out has a name: `WITHOUT` and `named` in
+walks through all of it. So nobody has to think of a field, but what is left out has a name: `WITHOUT`, `MAP` and `THINGS` in
 `door.ts`. In this order, so the first difference is close to the cause:
 
 | Part      | What                                                                                                                    |
@@ -86,8 +91,14 @@ walks through all of it. So nobody has to think of a field, but what is left out
 | `pages`   | The clock of each page, and where it has the others                                                                     |
 
 - **No number is rounded.** They are the same twice, in one process and in two, with the same version of Node.
-- Something that has a place of its own (a car, a walker, a shop) is written out there, and has only its name elsewhere.
-  `(seen)`: this very thing is in the fingerprint already, a bit earlier.
+- **Everything is written out once.** Where it is met again there is only which one it is: `@car 12`, `@inside 0:131:0`, or the
+  place where it is written out, such as `@town.police.files.0.1`. So two things that look alike are never mixed up.
+  Only up to four numbers together, such as a colour or a spot, are a value: those are written out every time.
+- What JSON does not know has a sign too: `#NaN`, `#Infinity`, `#-0`. A text that begins with `@`, `#` or `'` gets a `'` in front.
+- **The order of a list, a map or a set counts,** but not where the game only looks things up (`UNORDERED`).
+- Weak maps and weak sets are asked about everything else that is in the fingerprint.
+- Bytes are in it as numbers. Something else that the walk cannot look into, such as a generator, stops the scene and says so.
+  It cannot see JavaScript's own `#private` fields. The game has none, and a test says when it gets one.
 - It only looks. No getter and no method of the game runs but `live.save()`, `actionsOf` and `readNear`, and a test says that
   this changes nothing.
 
@@ -99,9 +110,38 @@ walks through all of it. So nobody has to think of a field, but what is left out
 | Which way the traffic goes on a street, trams' timetables, where the ferries sail                        | The same. Where everything is now is in it                                                                            |
 | The settings of the world                                                                                | A scene gives them. What they do is in it, such as `town.flow.hour` and `town.grip`                                   |
 | State inside a function: the cards on their way over a table, and how far a search for a throw is        | Nobody can look in there. It lives in `packages/cards` and `packages/wheels`. The result is in it                     |
-| What a weak map knows of something without a name, such as a stain                                       | Nobody can list a weak map. What it knows of cars, walkers, traffic and players is in it                              |
+| What a weak map knows of something that is nowhere else in the fingerprint                               | Nobody can list a weak map                                                                                            |
 | What happens and is over between two seconds                                                             | Unless it leaves something behind. Events, reports and messages are all in it                                         |
 | What is drawn and what sounds                                                                            | Parts L6 and L7                                                                                                       |
+
+What a scene is about can live in a function, or behind a key that nobody else has. Then the scene has to reach what it
+**causes**: play the hand to its end, wait until the ball lies still, let somebody call the police.
+
+### Caches
+
+Moving code may change **when** something is worked out, and that is no difference. So these are left out (group 3 of `WITHOUT`).
+A test runs every getter of everything alive, and then the fingerprint has to be the same.
+
+| Of            | What it keeps                                                                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------- |
+| The town      | Berths, marinas, doors by the water, what never breaks, who has a job to give today                            |
+| What stands   | Walls, things and shops by block, furnished rooms, what is broken in a shop that is open                       |
+| The sea       | `Sea.shelter`: the shores by square, and how much of a wave is left at 20,000 spots                            |
+| Shops         | In `Inside`: the pieces, what is left of them and what burned. In `Callers.free`: which doors have a way in    |
+| Police, hoses | Shops and stations as floors to walk on, safehouses, stations, bridge ends, where a police boat can sail, ways |
+| Fire          | What can burn in a shop, and what is next to what                                                              |
+| Traffic       | Zones, rings of pavement, lanes and yards of the harbour, rounds of boats and tractors, carts, stops, pads     |
+| Supplies      | What lies in a part of the city, before anybody took it                                                        |
+| Dolls         | The ones that wait to be used again                                                                            |
+| Jobs of today | The streets, the coffee shops and the water, to pick a place from                                              |
+
+Four things look like caches and are not, because when they are filled changes the game:
+
+- **`Callers.casts`:** the first time a shop is looked at nobody goes in or out.
+- **What just broke in a shop.** It is kept in two steps, and the first depends on who looked. So the door works it out: `news`.
+- **`FerryCars`:** its lines are made at the first question. They are in it from the moment that there is something in them.
+- **The ways through a station:** worked out a bit in every step, and its people only come when that is done. They are kept for
+  the city, so the next scene in that city has them at once: that is why such a scene needs `fresh: true`.
 
 ## Compare two sides
 
@@ -124,6 +164,9 @@ it may go in. `fromLines` reads the file of a film.
   Try the job once with a real older door, and not only with one that is the same.
 - **Play the two orders in two fresh processes:** `play.mjs --out a` and `play.mjs --reverse --out b`. `--twice` and `twice()`
   play A B and then B A in one process. When A sets something that B reads, both times B runs after A, so they say "the same".
-- With `--out` a scene that stops is no error of `play.mjs`: the verdict says it.
+- **Keep the films compressed, and compare one scene at a time.** A second in traffic is about 1 MB, and gzip makes that 7
+  times less. There is one file for each scene, so never have all of them in memory.
+- With `--out` a scene that stops is no error of `play.mjs`: the verdict says it. A rule of `MOVED` that found nothing is one.
+  On the base that says nothing, so there only the films count.
 - Both sides need the same version of Node.
 - Decide what "new" means on a branch that only moves code: that scene was not compared.

@@ -1,69 +1,222 @@
 /**
  * Everything that something holds, as plain values: also what is private, and what somebody adds to it later. What is left out
  * has to be named, on the door. It only looks: no getter and no method of the game runs.
+ *
+ * What is no plain value gets a sign in front of it, so it is never the same as a text: `@town.police` is a thing that is written
+ * out there, and `#NaN` is something that JSON does not know. A text that begins with one of those signs gets a `'` in front.
  */
 export type Plain = string | number | boolean | null | Plain[] | { [name: string]: Plain };
+export type Bag = { [name: string]: Plain };
 
-export interface Known {
-  /** Things that are written out in one place, and that have only their name everywhere else. */
-  names: ReadonlyMap<object, string>;
+/** What the door says about the things of the game. */
+export interface Shape {
   /** The name of something that follows from the map, so it never changes. Null: nobody has to know that it is there. */
-  named: (o: object) => string | null | undefined;
+  named(o: object): string | null | undefined;
+  /** What something is called that is written out where it is met first. Not given: it is called after that place. */
+  titled(o: object): string | undefined;
   /** The fields of this one that are left out. */
-  without: (o: object) => ReadonlySet<string> | undefined;
+  without(o: object): ReadonlySet<string> | undefined;
+  /** The maps and sets in this one in which the game only looks things up, so their order says nothing. */
+  unordered(o: object): ReadonlySet<string> | undefined;
+  /** What has to be worked out, because how it is kept depends on when somebody looked. */
+  also(o: object): Readonly<Record<string, unknown>> | undefined;
 }
 
-/** Every bit of a number. JSON would make `null` of the broken ones, and would lose that a zero is below zero. */
-export const exact = (v: number): Plain =>
-  !Number.isFinite(v) ? String(v) : Object.is(v, -0) ? "-0" : v;
+const isEmpty = (v: Plain) => typeof v === "object" && v !== null && Object.keys(v).length === 0;
+/** A colour, a spot or a stretch: a few numbers together are a value, whoever else has the same ones. */
+const isValue = (v: object): v is number[] =>
+  Array.isArray(v) && v.length > 0 && v.length <= 4 && v.every((n) => typeof n === "number");
+type Weak = WeakMap<object, unknown> | WeakSet<object>;
+type Holder = Record<string, unknown>;
 
-/** Makes the plain values of one moment. Each thing is written out once: where it is met again it says `(seen)`. */
+/** Every bit of a number. JSON makes `null` of the broken ones, and loses that a zero is below zero. */
+const exact = (v: number): Plain =>
+  !Number.isFinite(v) || Object.is(v, -0) ? `#${Object.is(v, -0) ? "-0" : v}` : v;
+const text = (v: string) => (/^['@#]/.test(v) ? `'${v}` : v);
+
+/** Makes the plain values of one moment. */
 export class Snap {
-  private readonly seen = new Set<object>();
-  constructor(private readonly known: Known) {}
+  /** In what everything was met first, and as which field. */
+  private readonly met = new Map<object, readonly [within: object | null, as: string]>();
+  private readonly titles = new Map<string, object>();
+  private readonly weak: { of: Weak; into: Bag; asked: number }[] = [];
+  /** What moved away from a thing, and what is shown in it instead: see `before`. */
+  private readonly hidden = new Map<object, Set<string>>();
+  private readonly shown = new Map<object, Holder>();
 
-  /** One thing, also when it has a name. */
-  whole(o: object, without?: ReadonlySet<string>): Plain {
-    this.seen.add(o);
-    return this.fields(o, without ?? this.known.without(o));
+  constructor(
+    private readonly shape: Shape,
+    /** What has a place of its own in the fingerprint, and only its name everywhere else. */
+    private readonly names: ReadonlyMap<object, string> = new Map(),
+  ) {}
+
+  /** One thing with all that is in it, at this place in the fingerprint. */
+  whole(o: object, as: string): Bag {
+    this.meets(o, null, as);
+    return this.fields(o) as Bag;
   }
-  all(list: readonly object[]): Plain[] {
-    return list.map((o) => this.whole(o));
+  all(list: readonly object[], as: string): Plain[] {
+    return list.map((o, k) => this.whole(o, `${as}.${k}`));
+  }
+
+  /**
+   * Shows a thing as it was before the code moved, so everything in it is met in the old order and has its old name. Gives the rules
+   * that found something. Call it before `whole`.
+   */
+  before(root: object, moved: Readonly<Record<string, string>>): string[] {
+    const rules = Object.entries(moved);
+    const twice = rules.find(([, to], k) => rules.some(([, other], n) => n < k && other === to));
+    if (twice) throw new Error(`MOVED names ${twice[1]} twice`);
+    const found = rules.flatMap(([from, to]) => {
+      const way = from.split(".");
+      const last = way.pop() as string;
+      let at: unknown = root;
+      for (const step of way) at = this.held(at, step)?.value;
+      const own = this.held(at, last);
+      return own ? [{ from, to, last, at: at as object, value: own.value }] : [];
+    });
+    // First all of them away, and then to their places: two can change places.
+    for (const { at, last } of found) {
+      this.hidden.set(at, (this.hidden.get(at) ?? new Set<string>()).add(last));
+    }
+    for (const { from, to, value } of found) {
+      const way = to.split(".");
+      const last = way.pop() as string;
+      let at = root;
+      for (const step of way) {
+        const next = this.held(at, step)?.value;
+        const into = typeof next === "object" && next !== null ? next : {};
+        if (into !== next) this.shows(at, step, into);
+        at = into;
+      }
+      if (this.held(at, last)) throw new Error(`MOVED puts ${from} at ${to}, but that is taken`);
+      this.shows(at, last, value);
+    }
+    return found.map((f) => f.from);
+  }
+  private shows(at: object, name: string, value: unknown) {
+    this.shown.set(at, { ...this.shown.get(at), [name]: value });
+  }
+  /** What a thing has under a name, when that is still there. Without running a getter. */
+  private held(at: unknown, name: string): { value: unknown } | null {
+    if (typeof at !== "object" || at === null) return null;
+    const shown = this.shown.get(at);
+    if (shown && name in shown) return { value: shown[name] };
+    if (this.hidden.get(at)?.has(name)) return null;
+    if (at instanceof Map) return at.has(name) ? { value: at.get(name) } : null;
+    const value = Object.getOwnPropertyDescriptor(at, name)?.value;
+    return value === undefined ? null : { value };
+  }
+
+  /**
+   * Fills in what weak maps and sets hold. Nobody can list that, but they can be asked about everything that was met. Call it last.
+   */
+  ends() {
+    for (let more = true; more; ) {
+      more = false;
+      const all = [...this.names.keys(), ...this.met.keys()];
+      for (const one of this.weak) {
+        for (const o of all.slice(one.asked)) {
+          if (!one.of.has(o)) continue;
+          const name = this.nameOf(o);
+          one.into[name] = "get" in one.of ? this.of(one.of.get(o), one.of, name) : true;
+        }
+        one.asked = all.length;
+      }
+      // What was in there can be a key itself.
+      more = this.names.size + this.met.size > all.length;
+    }
+  }
+
+  private meets(o: object, within: object | null, as: string) {
+    this.met.set(o, [within, as]);
+    const title = this.shape.titled(o);
+    if (title !== undefined && !this.titles.has(title)) this.titles.set(title, o);
+  }
+  private nameOf(o: object): string {
+    const own = this.names.get(o);
+    if (own !== undefined) return own;
+    const title = this.shape.titled(o);
+    if (title !== undefined && this.titles.get(title) === o) return title;
+    const [within, as] = this.met.get(o) as readonly [object | null, string];
+    return within ? `${this.nameOf(within)}.${as}` : as;
+  }
+
+  /** A value in a list, where something has to be. */
+  private of(v: unknown, within: object, as: string, loose = false): Plain {
+    return (
+      this.plain(v, within, as, loose) ?? (typeof v === "object" ? "#left out" : `#${typeof v}`)
+    );
   }
   /** Undefined: it says nothing about the game, such as a function or something that is only a cache of the map. */
-  of(v: unknown): Plain | undefined {
+  plain(v: unknown, within: object | null, as: string, loose = false): Plain | undefined {
     if (typeof v === "number") return exact(v);
-    if (typeof v === "string" || typeof v === "boolean" || v === null) return v;
+    if (typeof v === "string") return text(v);
+    if (typeof v === "boolean" || v === null) return v;
     if (typeof v !== "object") return undefined;
-    const name = this.known.names.get(v) ?? this.known.named(v);
-    if (name !== undefined) return name ?? undefined;
-    if (this.seen.has(v)) return "(seen)";
-    this.seen.add(v);
-    return this.fields(v, this.known.without(v));
+    if (isValue(v)) return v.map(exact);
+    if (this.names.has(v)) return `@${this.nameOf(v)}`;
+    const name = this.shape.named(v);
+    if (name !== undefined) return name === null ? undefined : `@${name}`;
+    if (this.met.has(v)) return `@${this.nameOf(v)}`;
+    this.meets(v, within, as);
+    const own = this.fields(v, loose);
+    // What only held something that moved was not there before.
+    return this.hidden.has(v) && isEmpty(own) ? undefined : own;
   }
 
-  private fields(o: object, without?: ReadonlySet<string>): Plain {
-    // The order counts: what comes first in a list or a map also goes first.
-    if (Array.isArray(o)) return o.map((v) => this.of(v) ?? null);
-    if (ArrayBuffer.isView(o)) return Array.from(o as Uint8Array, exact);
-    if (o instanceof Set) return Array.from(o, (v) => this.of(v) ?? null);
-    if (o instanceof Map) return Array.from(o, (p) => p.map((v) => this.of(v) ?? null));
-    if (o instanceof WeakMap || o instanceof WeakSet) return this.behind(o);
-    const out: { [name: string]: Plain } = {};
+  /** `loose`: the order of this map or set says nothing. */
+  private fields(o: object, loose = false): Plain {
+    const gone = this.hidden.get(o);
+    if (Array.isArray(o)) {
+      return o.flatMap((v, k) => (gone?.has(String(k)) ? [] : [this.of(v, o, String(k))]));
+    }
+    if (ArrayBuffer.isView(o)) {
+      const list = o instanceof DataView ? new Uint8Array(o.buffer, o.byteOffset, o.byteLength) : o;
+      return Array.from(list as Uint8Array, exact);
+    }
+    if (o instanceof ArrayBuffer) return Array.from(new Uint8Array(o));
+    if (o instanceof WeakMap || o instanceof WeakSet) {
+      const into: Bag = {};
+      this.weak.push({ of: o, into, asked: 0 });
+      return into;
+    }
+    if (o instanceof Map || o instanceof Set) return this.entries(o, loose, gone);
+    const tag = Object.prototype.toString.call(o);
+    if (tag !== "[object Object]") {
+      throw new Error(
+        `A fingerprint cannot look into ${tag}. Handle it in snap.ts, or name it on the door`,
+      );
+    }
+    const [without, unordered] = [this.shape.without(o), this.shape.unordered(o)];
+    const more = { ...this.shape.also(o), ...this.shown.get(o) };
+    const out: Bag = {};
     // By name, so it is the same when only the order in the source changes.
-    for (const k of Object.keys(o).sort()) {
-      if (without?.has(k)) continue;
-      const v = this.of((o as Record<string, unknown>)[k]);
+    for (const k of new Set([...Object.keys(o), ...Object.keys(more)].sort())) {
+      if (!(k in more) && (without?.has(k) || gone?.has(k))) continue;
+      const v = this.plain((k in more ? more : (o as Holder))[k], o, k, unordered?.has(k));
       if (v !== undefined) out[k] = v;
     }
     return out;
   }
-  /** Nobody can list what a weak map holds. But it can be asked about everything that has a name. */
-  private behind(o: WeakMap<object, unknown> | WeakSet<object>): Plain {
-    const out: { [name: string]: Plain } = {};
-    for (const [thing, name] of this.known.names) {
-      if (!o.has(thing)) continue;
-      out[name] = (o instanceof WeakMap ? this.of(o.get(thing)) : true) ?? null;
+  private entries(
+    o: Map<unknown, unknown> | Set<unknown>,
+    loose: boolean,
+    gone?: Set<string>,
+  ): Plain {
+    if (!loose) {
+      if (o instanceof Set) return Array.from(o, (v, k) => this.of(v, o, String(k)));
+      const pairs = [...o].filter(([k]) => typeof k !== "string" || !gone?.has(k));
+      return pairs.map(([k, v], n) => [this.of(k, o, `${n}.0`), this.of(v, o, `${n}.1`)]);
+    }
+    const list = Array.from(o.keys(), (k) => {
+      const key = this.of(k, o, "key");
+      return { k, name: typeof key === "string" ? key : JSON.stringify(key) };
+    });
+    const out: Bag = {};
+    for (const { k, name } of list.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      if (typeof k === "string" && gone?.has(k)) continue;
+      out[name] = o instanceof Map ? this.of(o.get(k), o, name) : true;
     }
     return out;
   }

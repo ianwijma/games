@@ -10,7 +10,7 @@ import { EXAMPLE } from "./example";
 import { INDOORS } from "./indoors";
 import { cityOf, EMPTY, type Film, PLAIN, play, type Scene, Stage, twice } from "./kit";
 import { LAW } from "./law";
-import { Line, plain, printOf, putBack, short } from "./print";
+import { Line, printOf, short, unused } from "./print";
 import { ROAD } from "./road";
 import type { Plain } from "./snap";
 import { WATER } from "./water";
@@ -95,20 +95,28 @@ describe("a scene", () => {
 });
 
 describe("a fingerprint", () => {
-  test("has all that the town and the pages hold, to the last bit, and changes nothing itself", () => {
+  /** A street with traffic, a wreck that burns, and somebody the police look for. */
+  function busy() {
     const on = new Stage({ ...EXAMPLE, players: 1 }, door);
+    on.room.live.police = "normal";
     const wreck = on.car("mulligan", on.spot.x + 20, on.spot.y);
     Object.assign(wreck, { damage: 100, fuse: 0.05 });
+    on.town.police.accuse(on.guest(0), 2);
     on.run(1);
+    return on;
+  }
+  const look = (on: Stage) => printOf(on.room, 0, new Map());
+
+  test("has all that the town and the pages hold, to the last bit, and changes nothing itself", () => {
+    const on = busy();
     const { live } = on.room;
     const { town } = live;
-    const look = () => printOf(on.room, 0, new Map());
-    const before = look();
-    expect([...fieldsOf(before, look())]).toEqual([]);
+    const before = look(on);
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
     // Neither the save nor a message has any of these, or not all of it.
     const hidden: [field: string, of: object | undefined][] = [
       ["town.fires.0.left", town.fires[0]],
-      ["town.cars.0.idle", wreck],
+      ["town.cars.0.idle", town.loose[0]],
       ["town.walkers.3.rests", town.flow.people.walkers[3]],
       ["town.grip", town],
       ["town.flow.hour", town.flow],
@@ -128,10 +136,10 @@ describe("a fingerprint", () => {
       const was = own[name] as number;
       expect(was, field).toBeTypeOf("number");
       own[name] = was + 1e-9;
-      expect([...fieldsOf(before, look())].map((f) => f.field)).toEqual([field]);
+      expect([...fieldsOf(before, look(on))].map((f) => f.field)).toEqual([field]);
       own[name] = was;
     }
-    expect([...fieldsOf(before, look())]).toEqual([]);
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
   });
 
   test("is also taken at the very end, when something happens after the last whole second", () => {
@@ -173,24 +181,77 @@ describe("a fingerprint", () => {
     expect([...fieldsOf(one, travels(1, 3, true))]).toHaveLength(1);
   });
 
-  test("rounds nothing, and has a name for every number that JSON does not know", () => {
-    expect(plain(0.00004)).not.toBe(plain(0));
-    expect(plain(0.1 + 0.2)).toBe(0.30000000000000004);
-    expect(plain([Number.NaN, Infinity, -Infinity, -0])).toEqual([
-      ...["NaN", "Infinity", "-Infinity", "-0"],
-    ]);
-    expect(plain({ b: new Map([[1, 2]]), a: new Set([3]) })).toEqual({ a: [3], b: [[1, 2]] });
-    expect(short("ab")).not.toBe(short("ba"));
+  test("has what broke in a shop and its people did not notice yet, whoever looked at it", () => {
+    const on = busy();
+    const me = on.me(0);
+    const { stands } = me.town;
+    const [shop] = me.shops.values();
+    if (!shop) throw new Error("No shop at the spot");
+    // From now on whatever breaks is news in there.
+    shop.news();
+    const before = look(on);
+    const changed = () => [...fieldsOf(before, look(on))].map((f) => [f.field, f.is]);
+    // Whether somebody drove into it before decides if they call the police now.
+    const { broken } = me as unknown as { broken: WeakSet<object> };
+    broken.add(shop);
+    expect(changed()).toEqual([[`players.p0.broken.inside ${shop.unit.key}`, true]]);
+    broken.delete(shop);
+
+    const [piece] = stands.roomIn(shop.unit).pieces;
+    if (!piece) throw new Error("Nothing in there can break");
+    stands.taken.add(piece.key);
+    const now = look(on);
+    const news = { field: expect.stringMatching(/^players\.p0\.shops\.\d+\.1\.news\.0$/) };
+    const all = [...fieldsOf(before, now)];
+    expect(all).toContainEqual({ ...news, was: undefined, is: `@piece ${piece.key}` });
+    // Somebody looks at the floor. That sorts out what is broken, but nobody in there heard of it.
+    expect(shop.scorched).toEqual([]);
+    expect([...fieldsOf(now, look(on))]).toEqual([]);
+    expect(shop.news()).toEqual([piece]);
+    expect([...fieldsOf(now, look(on))]).toMatchObject([news]);
   });
 
-  test("puts what moved in the code back under its old name", () => {
-    const now = () => ({ all: { races: { wait: 1 } }, cache: 3, jobs: { better: 2, races: 4 } });
-    expect(putBack(now(), { "all.races": "races", cache: null })).toEqual({
-      ...{ races: { wait: 1 }, jobs: { better: 2, races: 4 } },
-    });
-    expect(putBack(now(), { "jobs.races": "old.races", "gone.long": "x" })).toEqual({
-      ...{ all: { races: { wait: 1 } }, cache: 3, jobs: { better: 2 }, old: { races: 4 } },
-    });
+  test("is the same when somebody asks for something sooner, so a cache is filled already", () => {
+    const on = busy();
+    const met = vi.spyOn(door.SHAPE, "without");
+    const before = look(on);
+    const all = new Set(met.mock.calls.map(([o]) => o));
+    met.mockRestore();
+    let asked = 0;
+    for (const o of all) {
+      for (let p = Object.getPrototypeOf(o); p !== null; p = Object.getPrototypeOf(p)) {
+        if (p === Object.prototype) break;
+        for (const [name, own] of Object.entries(Object.getOwnPropertyDescriptors(p))) {
+          // The end of a car that only a page shows is nowhere: it has no road.
+          if (!own.get || name === "end") continue;
+          own.get.call(o);
+          asked++;
+        }
+      }
+    }
+    expect(asked).toBeGreaterThan(500);
+    for (const { sea } of [on.town, on.me(0).town]) expect(sea.shelter.at(9, 9)).toBeGreaterThan(0);
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
+  });
+
+  test("has what moved in the code under its old name, and a rule that finds nothing is reported", () => {
+    const on = busy();
+    const rules = door.MOVED.town as Record<string, string>;
+    const town = { "casinos.secret": "hush", "gone.long": "x" };
+    const own = { town, guest: {}, host: {}, player: {} };
+    rules["casinos.secret"] = "hush";
+    const print = look(on) as Record<string, Record<string, Record<string, unknown>>>;
+    delete rules["casinos.secret"];
+    for (const town of [print.town, print.sees?.p0]) {
+      expect(town).toHaveProperty("hush", 0);
+      expect(town?.casinos).not.toHaveProperty("secret");
+    }
+    expect(unused(own)).toEqual(["town: gone.long"]);
+  });
+
+  test("has another short number for another text", () => {
+    expect(short("ab")).not.toBe(short("ba"));
+    expect(short("ab")).toBe(short("ab"));
   });
 });
 

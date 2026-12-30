@@ -22,7 +22,7 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false, watch: null, ws: false },
   optimizeDeps: { noDiscovery: true },
 });
-const { ALL, compareAll, isFine, play, short, tell, toLines } =
+const { ALL, compareAll, isFine, play, short, tell, toLines, unused } =
   await server.ssrLoadModule("/src/scenes/all.ts");
 
 const wanted = ALL.filter(
@@ -57,6 +57,11 @@ if (values.twice) {
   for (const v of verdicts) console.log(tell(v));
   good &&= verdicts.every((v) => isFine(v));
 }
+// Only after all scenes: what moved may be there in one of them only.
+const stale = positionals.length === 0 ? unused() : [];
+if (stale.length > 0) {
+  console.error(`MOVED in door.ts has rules that found nothing:\n  ${stale.join("\n  ")}`);
+}
 await server.close();
-// With `--out` the one who compares says what is wrong: the base may not know a new scene.
-process.exit(good || values.out ? 0 : 1);
+// With `--out` the one who compares says what is wrong with a scene: the base may not know a new one.
+process.exit((good || values.out) && stale.length === 0 ? 0 : 1);

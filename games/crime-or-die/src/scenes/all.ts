@@ -8,6 +8,6 @@ import { WATER } from "./water";
 
 export { compareAll, isFine, tell, toLines } from "./compare";
 export { play } from "./kit";
-export { short } from "./print";
+export { short, unused } from "./print";
 
 export const ALL: readonly Scene[] = [EXAMPLE, ...ROAD, ...WATER, ...LAW, ...INDOORS];
