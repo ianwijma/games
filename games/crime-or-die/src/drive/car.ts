@@ -3,7 +3,10 @@
  * docs/crime-or-die/research/28-driving.md, section 4. Always the same steps, no screen and no dice, so a
  * host and a phone get the same answer.
  */
+import { forwards, speedOf } from "./speed";
 import { DRIVES, type Drive, HITCH, TRAILERS, type TrailerName, type Vehicle } from "./vehicles";
+
+export { forwards, speedOf };
 
 /** Seconds per step. Never mix it with another one: the car would drive differently. */
 export const STEP = 1 / 60;
@@ -115,9 +118,6 @@ function shapeOf(p: Drive, wide: number): Shape {
 
 export const driveOf = (car: Car): Drive =>
   car.trailer ? DRIVES.towing : DRIVES[car.vehicle.drive];
-export const speedOf = (b: Box): number => hypot(b.vx, b.vy);
-/** Metres per second forwards. Less than zero is backwards. */
-export const forwards = (b: Box): number => b.vx * cos(b.dir) + b.vy * sin(b.dir);
 
 export function parked(
   vehicle: Vehicle,

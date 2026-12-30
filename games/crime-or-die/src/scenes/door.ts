@@ -370,7 +370,7 @@ export function warmUp({ rounds, works }: Flow) {
 
 // --- For every list ---
 
-export { speedOf } from "../drive/car";
+export { speedOf } from "../drive/speed";
 export { Finder, hashText } from "../map/index";
 export { ARMS, NONE, numberOfArm } from "../play/arms";
 export { freeShops, outside } from "../play/testshops";

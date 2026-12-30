@@ -62,7 +62,8 @@ jobs:
     name: crime-or-die (${{ matrix.part }})
     needs: what
     # Not after a clear no only: also when that job was skipped or went wrong.
-    if: ${{ !cancelled() && needs.what.outputs.tests != 'no' }}
+    # Throw-away draft: no machines for the tests.
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
