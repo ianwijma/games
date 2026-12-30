@@ -187,8 +187,53 @@ export function heightAt(t: Terrain, x: number, y: number): number {
   return top + (low - top) * fy;
 }
 
-/** Works out the heights of the whole map, and where each island has its highest spot. */
-export function makeTerrain(settings: Settings, plans: Plan[], warp: Warp, seed: number): Terrain {
+/**
+ * The heights of the whole map. `own`: those of the islands with a bridge alone, on the same grid. Those without a bridge only make that
+ * grid bigger, so the hills of a city are the same with and without them, to the last number.
+ */
+export function makeTerrain(
+  settings: Settings,
+  plans: Plan[],
+  warp: Warp,
+  seed: number,
+): { own: Terrain; whole: Terrain } {
+  const of = (some: Plan[], on: Terrain) => raise(settings, some, warp, seed, on);
+  const isFar = (p: Plan) => p.far !== undefined;
+  const own = of(
+    plans.filter((p) => !isFar(p)),
+    FLAT,
+  );
+  const more = of(plans.filter(isFar), own);
+  return { own, whole: joined(own, more) };
+}
+
+/** Two pieces on the same grid as one. They lie on other islands, so there is never something in both. */
+function joined(a: Terrain, b: Terrain): Terrain {
+  if (b.wide === 0) return a;
+  if (a.wide === 0) return b;
+  const { cell } = a;
+  // Whole cells from the first corner of the one to that of the other.
+  const [di, dj] = [Math.round((b.x - a.x) / cell), Math.round((b.y - a.y) / cell)];
+  const [i0, j0] = [Math.min(0, di), Math.min(0, dj)];
+  const wide = Math.max(a.wide, di + b.wide) - i0;
+  const high = Math.max(a.high, dj + b.high) - j0;
+  const up = new Float32Array(wide * high);
+  for (const [t, i, j] of [
+    [a, -i0, -j0],
+    [b, di - i0, dj - j0],
+  ] as const) {
+    for (let row = 0; row < t.high; row++) {
+      for (let k = 0; k < t.wide; k++) {
+        const to = (row + j) * wide + k + i;
+        up[to] = Math.max(up[to] as number, t.up[row * t.wide + k] as number);
+      }
+    }
+  }
+  return { x: a.x + i0 * cell, y: a.y + j0 * cell, cell, wide, high, up };
+}
+
+/** Works out the heights of some islands, and where each of them has its highest spot. `on`: the grid to lie on, when there is one. */
+function raise(settings: Settings, plans: Plan[], warp: Warp, seed: number, on: Terrain): Terrain {
   const hilly = plans.filter((p) => p.hill);
   if (hilly.length === 0) return FLAT;
   // Only the part of the map with hills on it.
@@ -201,7 +246,11 @@ export function makeTerrain(settings: Settings, plans: Plan[], warp: Warp, seed:
     [x1, y1] = [Math.max(x1, x + reach), Math.max(y1, y + reach)];
   }
   // A phone draws from this grid too, so it never gets more than a thousand cells wide.
-  const cell = Math.max(24, Math.max(x1 - x0, y1 - y0) / 1000);
+  const cell = on.wide > 0 ? on.cell : Math.max(24, Math.max(x1 - x0, y1 - y0) / 1000);
+  if (on.wide > 0) {
+    x0 = on.x + Math.floor((x0 - on.x) / cell) * cell;
+    y0 = on.y + Math.floor((y0 - on.y) / cell) * cell;
+  }
   const [wide, high] = [Math.ceil((x1 - x0) / cell) + 2, Math.ceil((y1 - y0) / cell) + 2];
   const up = new Float32Array(wide * high);
   for (const plan of hilly) {

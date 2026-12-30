@@ -20,6 +20,8 @@ Every part is a pull request of its own.
 - **Beside the city,** with about 700 metres of water round them. Never under a bridge, on the railway over the sea or where planes come in.
 - **Across from a spot where a ferry can lie.** Or it would have to sail round half the city.
 - **Each has dice of its own.** So one island stays the same when another one is switched on or off.
+- **Nothing else notices.** A city keeps a second code, `root`: the one it would have without these islands. What is in a shop, a casino or on
+  the street rolls by that one (`diceOf` in `map/code.ts`). Use it for every new thing that depends on the code of a city.
 - **Old cities keep their map.** A link or a saved game from before generator 16 has none of them. A new city does.
 - **Settings:** the group "Islands without a bridge" of the map maker. The size differs a bit from city to city (row 505).
 
@@ -44,7 +46,8 @@ One line between two islands with bridges, as before, and one to every island th
 
 - **Boulders are solid now,** everywhere. Before, a car drove right through the ones on the hills.
 - **No cars that somebody wants, and no jobs** are hidden there: `drivable` in `map/farislands.ts`.
-- **Limits:** a motorbike may still fit through the gap for who walks. There are no animals yet.
+- **Animals** live there as in all wild land: herons in the marsh, deer in the woods and so on (`traffic/herds.ts`).
+- **Limits:** a motorbike may still fit through the gap for who walks.
 
 ## In the code
 

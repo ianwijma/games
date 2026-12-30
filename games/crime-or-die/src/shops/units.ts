@@ -6,6 +6,7 @@ import {
   type City,
   DESIGNS,
   type Design,
+  diceOf,
   finderOf,
   type House,
   hash,
@@ -139,7 +140,7 @@ function findUnits(city: City, house: House, always?: (k: ShopKind) => boolean):
   );
   if (fronts.length === 0) return [];
   const zone = ZONES[island.buildingZone[house.index] as number] as ZoneName;
-  const seed = hash(hashText(city.code), house.island, house.index, 301);
+  const seed = hash(diceOf(city), house.island, house.index, 301);
   const rng = new Rng(seed, 1);
   const out: Unit[] = [];
   // The shops before a hotel are shallow, and leave its way in free.

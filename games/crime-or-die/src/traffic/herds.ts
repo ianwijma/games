@@ -5,9 +5,9 @@
  */
 import {
   type City,
+  diceOf,
   extent,
   hash,
-  hashText,
   holds,
   type Island,
   PARK,
@@ -113,7 +113,7 @@ function findHerds(city: City, island: Island, n: number): Herd[] {
     for (let i = lotPaths[l * 2] as number; i < (lotPaths[l * 2 + 1] as number); i++) {
       if (paths.kind[i] === PATH.water || paths.kind[i] === PATH.ore) wet.push(polyAt(paths, i));
     }
-    const rng = new Rng(hash(hashText(city.code), n, l, 951), 1);
+    const rng = new Rng(hash(diceOf(city), n, l, 951), 1);
     // In a desert you meet them far less.
     const dry = (lotPark[l] as number) >= PARK.sandy ? 3 : 1;
     const wanted = ((e.u1 - e.u0) * (e.v1 - e.v0)) / (LAND * dry);

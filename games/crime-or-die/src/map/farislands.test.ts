@@ -1,11 +1,13 @@
 /** The islands without a bridge (rows 498 and 499): where they lie, that nothing else moves for them, and what is on the nature island. */
 import { describe, expect, test, vi } from "vitest";
+import { diceOf } from "./code";
 import { drivable } from "./farislands";
 import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { holds, polyAt } from "./poly";
 import { defaults, type Settings } from "./settings";
 import { outline } from "./taken";
+import { heightAt } from "./terrain";
 import { type City, type Island, PARK, PATH, SPOT, SPOT_STRIDE } from "./types";
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -51,16 +53,14 @@ describe.each(SEEDS)("the nature island of city %s", (seed) => {
   test("everything else is exactly the same without it", () => {
     const without = cityOf(seed, { "nature-island": false });
     expect(without.islands).toHaveLength(city.islands.length - 1);
-    expect(without.bridges).toEqual(city.bridges);
-    without.islands.forEach((old, k) => {
-      const own = city.islands[k] as Island;
-      expect(own.shore).toEqual(old.shore);
-      expect(own.blocks).toEqual(old.blocks);
-      expect(own.buildings).toEqual(old.buildings);
-      expect(own.places).toEqual(old.places);
-      // What stands in the water beside it can differ: a pier keeps away from other land.
-      expect(own.streets).toEqual(old.streets);
-    });
+    // Every number of the map, also those of the hills. And so all dice for what is inside a building fall the same way.
+    expect(city.root).toBe(without.code);
+    expect(city.code).not.toBe(without.code);
+    expect(without.root).toBeUndefined();
+    expect(diceOf(city)).toBe(diceOf(without));
+    for (const { x, y } of without.islands.flatMap((i) => i.districts)) {
+      expect(heightAt(city.terrain, x, y)).toBeCloseTo(heightAt(without.terrain, x, y), 9);
+    }
   });
 
   test("it is wild land with paths, and a car park where the cars stay", () => {
