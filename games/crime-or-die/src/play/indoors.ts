@@ -1157,8 +1157,12 @@ export abstract class Indoors {
   discharge(): boolean {
     const unit = this.gown ? this.inside?.unit : null;
     if (!unit) return false;
-    const [x, y] = civicDoor(unit);
-    this.send({ x, y, dx: unit.uy, dy: -unit.ux });
+    // Out of the prison is out of the lodge in its wall. From there they walk to the ferry.
+    const isPrison = unit.mall?.civic?.site.id === "prison";
+    const gate = this.prisons.find((u) => u.mall?.civic?.site.id === "prison-gate");
+    const by = (isPrison && gate) || unit;
+    const [x, y] = civicDoor(by);
+    this.send({ x, y, dx: by.uy, dy: -by.ux });
     this.gown = null;
     return true;
   }

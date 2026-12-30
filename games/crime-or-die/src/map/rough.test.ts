@@ -1,16 +1,16 @@
 /** The prison island (rows 500 and 541 to 543): nothing else moves for it, the prison is open, and its wall has no gap. */
 import { describe, expect, test, vi } from "vitest";
-import { civicOf, civicRoom, civicFloors } from "../shops/civic";
+import { civicFloors, civicOf, civicRoom } from "../shops/civic";
 import { civicSiteOf } from "../shops/civicsite";
 import { diceOf } from "./code";
 import { DESIGNS } from "./designs";
 import { finderOf } from "./finder";
 import { makeCity } from "./generate";
+import { holds } from "./poly";
 import { ferriesOf, withQuays } from "./quays";
 import { PRISON_SIZE } from "./rough";
 import { defaults, type Settings } from "./settings";
 import { outline } from "./taken";
-import { holds } from "./poly";
 import { type City, type Island, SPOT, SPOT_STRIDE } from "./types";
 
 vi.setConfig({ testTimeout: 90_000 });
