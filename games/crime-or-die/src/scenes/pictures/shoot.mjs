@@ -13,12 +13,7 @@ export const BROWSER = [
   ...["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   // The page is painted in tiles of one size, each of them whole. Otherwise a tile that is left from a moment ago shows: the colours
   // of a slope are spread per tile, so they are one step off then.
-  ...[
-    "--disable-gpu-rasterization",
-    "--disable-gpu-compositing",
-    "--default-tile-width=512",
-    "--default-tile-height=512",
-  ],
+  ...["--disable-gpu-rasterization", "--default-tile-width=512", "--default-tile-height=512"],
   ...["--disable-partial-raster", "--disable-threaded-animation", "--disable-checker-imaging"],
   ...["--run-all-compositor-stages-before-draw", "--disable-image-animation-resync"],
   // A flat canvas always by the same hand: by itself the browser changes its mind about that halfway.

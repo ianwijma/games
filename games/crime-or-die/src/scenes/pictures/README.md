@@ -58,7 +58,8 @@ It only runs for a pull request that can change a picture. The rules for that ar
 | What moves by CSS                     | Paused in the task that starts it, and put where it belongs at every frame                                  |
 | Hour and weather                      | In the link of the page: a fixed hour, a day that does not go on, and one kind of weather                   |
 | What the browser painted a moment ago | Between two pictures the page is invisible, so it paints nothing. Tiles have one size and are painted whole |
-| The pointer                           | A mouse goes off the page. After a finger the last button stays lit. Either way the browser is done with it |
+| What fades in or out                  | No picture halfway: time goes on until the fade is over, just as long on both sides                         |
+| The pointer                           | A mouse goes off the page. On the phone the CSS comes without `:hover`: a finger does not hover             |
 
 Everything is drawn by the processor. **Never let this use a graphics card:** see `BROWSER` in `shoot.mjs`.
 
@@ -83,7 +84,8 @@ node games/crime-or-die/src/scenes/pictures/pictures.mjs --out /tmp/pictures --b
    as long as ten pictures, so a new trip is the last choice.
 2. Go there as a player does: `eye.tap`, `eye.type`, `eye.press`, and `eye.run` to let time pass. The cheats bring you to every place.
 3. Run that trip against itself. It has to say "the same", a few times in a row.
-4. **Look at it.** A picture of the wrong thing is just as steady.
+4. **Look at it.** A picture of the wrong thing is just as steady: once the city was white above every table, on both sides, and all was
+   "the same". The same goes for every change of the flags in `shoot.mjs`.
 
 - `{ over: true }` is for a picture about the phone or a panel: the city below it is not painted again, which saves half a second.
 - `INSIDE` in `trips.mjs` is the only part that looks into the game: `window.cityView.play` with its `hero`, `inside` and `gameHere`.
