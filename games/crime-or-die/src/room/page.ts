@@ -366,6 +366,7 @@ export class RoomPage {
         const { company } = world;
         const loud = gun !== undefined && !isThrown(gun);
         if (company && shop === company.id && loud) company.panic(company.toRoom(own.x, own.y));
+        else if (shop === 0 && loud) world.booms(own.x, own.y);
       }
       // A flame goes on between two messages.
       const { every, gun } = armOf(arm);
