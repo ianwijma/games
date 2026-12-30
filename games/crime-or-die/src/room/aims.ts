@@ -4,6 +4,7 @@
  * `play/hitlist.ts`.
  */
 import { isBoat } from "../drive/vehicles";
+import { drivable } from "../map/index";
 import { NONE, threatOf } from "../play/arms";
 import {
   A_DAY,
@@ -70,8 +71,10 @@ export class Aims {
     police: boolean,
     dice: Dice,
   ): HitList {
-    const { islands } = this.live.city;
-    const home = this.islandAt(from.x, from.y);
+    // Without the ones that have no road: those come last.
+    const islands = drivable(this.live.city);
+    const at = this.islandAt(from.x, from.y);
+    const home = at < islands.length ? at : 0;
     const can = (kind: HitKind) => {
       if (kind === "store") return hasGun(v);
       if (kind === "boat") return this.water.all.length > 1;

@@ -1,20 +1,22 @@
 "use client";
+import { big, SoloGoals, SoloNext, SoloShelf, SoloWon } from "@games/react/solo";
 import { useEffect, useRef } from "react";
-import { Garage } from "./Garage";
 import { bestOn, roadOf } from "./game";
-import { GOALS, open, textOf } from "./goals";
+import { GOALS, textOf } from "./goals";
+import { pictures, SIZE } from "./pictures";
 import type { Hud, Play } from "./play";
-import { nextAfter, type Prize, streetOf } from "./prizes";
-import { Bar, big, far } from "./words";
+import { CARS, carOf, PRIZES, type Prize, STREETS, streetOf } from "./prizes";
+import { far } from "./words";
 
 /** Before a drive and after it: how it went, what to go for, and the button to go again. */
 export function Panel({
   play,
   hud,
-  switches,
+  switches = false,
 }: {
   play: Pick<Play, "drive" | "choose" | "giveAll">;
   hud: Hud;
+  /** Only in a preview: somebody who tries the game can have everything at once. */
   switches?: boolean;
 }) {
   const { news, game, trip, day } = hud;
@@ -30,18 +32,31 @@ export function Panel({
   const today = roadOf(day);
   const todays = bestOn(game, { street: today.street, day });
   const onToday = news !== null && trip.day !== null;
-  const prizes = news?.prizes ?? [];
   return (
-    <section className="paper nb-panel" aria-label={news ? "How it went" : "No Brakes"}>
+    <section className="paper solo-panel" aria-label={news ? "How it went" : "No Brakes"}>
       {news ? <Result hud={hud} /> : <h1>No Brakes</h1>}
-      {/* After a long drive there can be more. The best ones, and the rest waits in the garage. */}
-      {prizes.slice(-2).map((prize) => (
-        <Won key={prize.it.id} prize={prize} play={play} />
-      ))}
-      {prizes.length > 2 && <p className="nb-soft">And {prizes.length - 2} more in your garage</p>}
-      <Goals hud={hud} />
-      <Next metres={game.metres} />
-      <div className="nb-go">
+      <SoloWon<Prize>
+        prizes={news?.prizes ?? []}
+        what={(p) => p.what}
+        take={(p) => (p.what === "car" ? "Take it" : "Go there")}
+        onTake={(p) => play.choose(p.what, p.id)}
+        where="in your garage"
+      />
+      <SoloGoals
+        list={GOALS}
+        done={game.done}
+        did={news?.goals ?? []}
+        tally={news?.tally ?? null}
+        textOf={textOf}
+        gives={(metres) => `+${far(metres)}`}
+      />
+      <SoloNext<Prize>
+        list={PRIZES}
+        much={game.metres}
+        what={(p) => p.what}
+        togo={(metres) => `${far(metres)} to go`}
+      />
+      <div className="solo-go">
         <button
           ref={go}
           type="button"
@@ -62,7 +77,25 @@ export function Panel({
           </button>
         )}
       </div>
-      <Garage play={play} hud={hud} switches={switches} />
+      <SoloShelf<Prize>
+        title="Garage"
+        label={
+          <>
+            <b>{carOf(game.car).name}</b> on <b>{streetOf(game.street).name}</b>
+          </>
+        }
+        parts={[
+          { id: "car", name: "Cars", list: CARS, own: game.car },
+          { id: "street", name: "Streets", list: STREETS, own: game.street, wide: true },
+        ]}
+        much={game.metres}
+        counts={`You drove ${far(game.metres)}`}
+        togo={(metres) => `In ${far(metres)}`}
+        pictures={(part) => pictures(part as Prize["what"])}
+        size={SIZE}
+        onChoose={(part, id) => play.choose(part as Prize["what"], id)}
+        all={switches ? { on: hud.all, set: play.giveAll } : undefined}
+      />
     </section>
   );
 }
@@ -73,7 +106,7 @@ function Result({ hud }: { hud: Hud }) {
   const { tally, why, record, further } = news;
   const best = bestOn(game, trip);
   return (
-    <div className="nb-result" role="status">
+    <div className="solo-result" role="status">
       <h1>
         {big(tally.points)} <span>points</span>
       </h1>
@@ -85,65 +118,10 @@ function Result({ hud }: { hud: Hud }) {
           best && best.points > tally.points && `Best ${big(best.points)}`
         )}
       </p>
-      <p className="nb-soft">
+      <p className="solo-soft">
         {why === "caught" ? "The police has you" : "Crash"} after {far(tally.metres)}, with{" "}
         {tally.misses === 1 ? "1 near miss" : `${tally.misses} near misses`}
       </p>
-    </div>
-  );
-}
-
-/** What you did just now stands on top, then what is open. */
-function Goals({ hud }: { hud: Hud }) {
-  const { news, game } = hud;
-  const did = news?.goals ?? [];
-  const now = open(game.done);
-  // One that only opened now did not count in this drive.
-  const counted = open(game.done.filter((i) => !did.includes(i)));
-  if (did.length + now.length === 0) return <p className="nb-soft">You did every goal there is!</p>;
-  return (
-    <ul className="nb-goals" aria-label="Goals">
-      {[...did, ...now].map((i) => {
-        const goal = GOALS[i];
-        if (!goal) return null;
-        const done = did.includes(i);
-        const so = news && counted.includes(i) ? news.tally[goal.kind] : 0;
-        return (
-          <li key={i} className={done ? "done" : undefined}>
-            <span>{textOf(goal)}</span>
-            <em>{done ? `Done! +${far(goal.gives)}` : `+${far(goal.gives)}`}</em>
-            <Bar part={done ? 1 : so / goal.n} />
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-function Next({ metres }: { metres: number }) {
-  const next = nextAfter(metres);
-  if (!next) return null;
-  return (
-    <div className="nb-next">
-      <span>
-        Next {next.what}: <b>{next.it.name}</b>
-      </span>
-      <span>{far(next.it.at - metres)} to go</span>
-      <Bar part={metres / next.it.at} />
-    </div>
-  );
-}
-
-function Won({ prize, play }: { prize: Prize; play: Pick<Play, "choose"> }) {
-  const { what, it } = prize;
-  return (
-    <div className="nb-won" role="status">
-      <span>
-        New {what}: <b>{it.name}</b>
-      </span>
-      <button type="button" className="btn small" onClick={() => play.choose(what, it.id)}>
-        {what === "car" ? "Take it" : "Go there"}
-      </button>
     </div>
   );
 }

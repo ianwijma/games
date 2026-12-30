@@ -5,9 +5,10 @@
  * thing, and a city that somebody has already gets them too. The plans to scale: research/54-harbours-with-many-boats.md.
  */
 import { Extras, type Point } from "./extras";
+import type { FarPart } from "./farislands";
 import { finderOf } from "./finder";
-import { type Route, routesOf, type Shore, type Spot, sharpest } from "./landings";
-import { hash, Rng } from "./num";
+import { DRIVES, type Route, routesOf, SAILS, type Shore, type Spot, sharpest } from "./landings";
+import { cos, hash, Rng, sin, TAU } from "./num";
 import { holds, type Poly, type PolySet, polyAt } from "./poly";
 import type { ZoneName } from "./settings";
 import { type Piece, pieceOf } from "./shore";
@@ -666,6 +667,8 @@ const doorsOf = (city: City): Point[] =>
 function shoresOf(city: City): { island: number; i: number; p: Piece }[] {
   return city.islands.flatMap((island, n) => {
     const out: { island: number; i: number; p: Piece }[] = [];
+    // An island without a bridge has jetties of its own.
+    if (island.far) return out;
     for (let i = 0; i < island.shoreKind.length; i += 2) {
       if (!GOOD.includes(island.shoreKind[i] as number)) continue;
       const p = pieceOf(island, i);
@@ -840,17 +843,62 @@ function sizeOf(shore: ArrayLike<number>): number {
   }
   return Math.abs(twice / 2);
 }
-/** One line per city (row 493), on the best route on which both landings fit. After everything else, so nothing else moves for it. */
-function ferryFor(
+/** Metres between the landings of two lines, and between their ways at sea: each ship keeps to the right of its own one. */
+const [APART_LINES, LANE] = [420, 110] as const;
+type Fits = (way: Point[], route: Route) => boolean;
+/** A way over the sea with a spot every twenty metres. */
+const TIGHT = 20;
+const spotsOn = (way: readonly Point[]): Point[] =>
+  way.slice(1).flatMap(([x, y], k): Point[] => {
+    const [px, py] = way[k] as Point;
+    const steps = Math.max(1, Math.round(Math.sqrt(gapOf(px, py, x, y)) / TIGHT));
+    return Array.from({ length: steps }, (_, s): Point => {
+      return [px + ((x - px) * s) / steps, py + ((y - py) * s) / steps];
+    });
+  });
+/** Whether two ways come so close to each other that ships could touch. */
+function isCrossed(a: readonly Point[], b: readonly Point[]): boolean {
+  const others = spotsOn(b);
+  return spotsOn(a).some(([x, y]) => others.some(([p, q]) => gapOf(x, y, p, q) < LANE * LANE));
+}
+/**
+ * Whether a ship gets too close to the land somewhere. It takes its bends wide, so there it is on the inside of the way: about where
+ * the middle lies of what is up to 150 metres before and after it.
+ */
+function cutsLand(land: Land, way: readonly Point[]): boolean {
+  const all = spotsOn(way);
+  const reach = Math.round(150 / TIGHT);
+  for (let k = reach; k < all.length - reach; k += 2) {
+    const part = all.slice(k - reach, k + reach + 1);
+    const x = part.reduce((sum, p) => sum + p[0], 0) / part.length;
+    const y = part.reduce((sum, p) => sum + p[1], 0) / part.length;
+    for (let a = 0; a < 8; a++) {
+      if (land.at(x + cos((a / 8) * TAU) * HULL, y + sin((a / 8) * TAU) * HULL)) return true;
+    }
+  }
+  return false;
+}
+/** Metres round the way that a ship can be: it keeps to the right, and is long. */
+const HULL = 55;
+/** To which islands without a bridge a ferry goes. To the rough one you need a boat of your own (row 498). */
+const SERVED: readonly FarPart[] = ["mansions", "casino", "nature"];
+/** How much of the drive from the middle of the city to the landing counts, compared with a second at sea. */
+const DRIVE_COUNTS = 0.6;
+
+/**
+ * The lines of a city. First the one between two islands with bridges (row 493), on the best route on which both landings fit. Then one to
+ * every island without a bridge that has something for everybody. After everything else, so nothing else moves for them.
+ */
+function ferriesFor(
   city: City,
   quays: readonly Quay[],
   piers: readonly Pier[],
   coastOf: (island: number) => Coastline,
   extrasOf: (island: number) => Extras,
-): Ferry | null {
+): Ferry[] {
   const shores: Shore[] = [];
   city.islands.forEach((island, n) => {
-    if (sizeOf(island.shore) < BIG) return;
+    if (island.far || sizeOf(island.shore) < BIG) return;
     for (let i = 0; i < island.shoreKind.length; i += 2) {
       if (!GOOD.includes(island.shoreKind[i] as number)) continue;
       const p = pieceOf(island, i);
@@ -912,28 +960,80 @@ function ferryFor(
     way: Point[];
     ends: [Frame, Frame];
   }
+  const lines: Ferry[] = [];
+  const first = bestOf(routesOf(city, shores, quays));
+  if (first) lines.push(first);
+  const [hub] = city.islands;
+  city.islands.forEach((island, n) => {
+    const { far } = island;
+    if (!hub || !far?.parts.some((p) => SERVED.includes(p))) return;
+    const p = pieceOf(island, far.dock);
+    const [x, y] = p.at(0);
+    const dock: Shore = { island: n, i: far.dock, x, y, ox: p.ox, oy: p.oy };
+    const known = lines.flatMap((l) => l.landings);
+    const free = shores.filter((s) =>
+      known.every((l) => gapOf(l.x, l.y, s.x, s.y) > APART_LINES * APART_LINES),
+    );
+    // Nobody can drive there, so it is about how long the whole trip takes: close to town, and not far over the water.
+    const worth = ({ to, from, long }: Route) => {
+      const s = to.island === n ? from : to;
+      const drive = Math.sqrt(gapOf(hub.x, hub.y, s.x, s.y)) * 1.35;
+      return -long / SAILS - (drive / DRIVES) * DRIVE_COUNTS;
+    };
+    const routes = routesOf(city, [dock, ...free], quays, dock).map((r) => ({
+      ...r,
+      gain: worth(r),
+    }));
+    routes.sort((a, b) => b.gain - a.gain || a.to.i - b.to.i);
+    // Two that cross would sail through each other one day. Without another way that is still better than no ferry.
+    const lands = new Map<number, Land>();
+    const landOf = (k: number) => {
+      const own = lands.get(k) ?? new Land(city.islands, k);
+      lands.set(k, own);
+      return own;
+    };
+    const isAground = (way: Point[], r: Route) =>
+      [r.from.island, r.to.island].some((k) => cutsLand(landOf(k), way));
+    const isFree = (way: Point[], r: Route) =>
+      !isAground(way, r) && !lines.some((l) => isCrossed(way, l.path));
+    const line = bestOf(routes, isFree) ?? bestOf(routes, (way, r) => !isAground(way, r));
+    if (!line) return;
+    // From the city to there, as anybody would tell it.
+    const [there, here] = line.landings;
+    lines.push({ ...line, landings: [here, there], path: [...line.path].reverse() });
+  });
+  return lines;
+
   // A ship as long as a street does not turn round on the spot. With a sharper bend it has to save a good bit more.
-  let best = null as Found | null;
-  for (const r of routesOf(city, shores, quays)) {
-    if (best && r.gain < best.gain + BENT) continue;
-    const ends = [fits(r.from), fits(r.to)] as const;
-    if (!ends[0] || !ends[1]) continue;
-    const [a, b] = ends.map((own): Spot => {
-      const [x, y] = spotIn(own as Frame, 0, APRON);
-      return { x, y, ox: (own as Frame).ox, oy: (own as Frame).oy };
-    }) as [Spot, Spot];
-    const way = r.path(a, b);
-    const bend = sharpest(way);
-    if (bend < SHARPEST) continue;
-    const found: Found = { ...r, way, ends: [ends[0], ends[1]] };
-    if (bend >= SHARP) {
-      best = !best || best.gain < r.gain + BENT ? found : best;
-      break;
-    }
-    best ??= found;
+  function bestOf(routes: readonly Route[], fits?: Fits): Ferry | null {
+    const best = pick(routes, fits);
+    if (!best) return null;
+    const { from, to, ends, way, road, gain } = best;
+    return { landings: [build(from, ends[0]), build(to, ends[1])], path: way, road, gain };
   }
-  if (!best) return null;
-  const build = (s: Shore, own: Frame): Landing => {
+  function pick(routes: readonly Route[], isGood?: Fits): Found | null {
+    let best = null as Found | null;
+    for (const r of routes) {
+      if (best && r.gain < best.gain + BENT) continue;
+      const ends = [fits(r.from), fits(r.to)] as const;
+      if (!ends[0] || !ends[1]) continue;
+      const [a, b] = ends.map((own): Spot => {
+        const [x, y] = spotIn(own as Frame, 0, APRON);
+        return { x, y, ox: (own as Frame).ox, oy: (own as Frame).oy };
+      }) as [Spot, Spot];
+      const way = r.path(a, b);
+      const bend = sharpest(way);
+      if (bend < SHARPEST || isGood?.(way, r) === false) continue;
+      const found: Found = { ...r, way, ends: [ends[0], ends[1]] };
+      if (bend >= SHARP) {
+        best = !best || best.gain < r.gain + BENT ? found : best;
+        break;
+      }
+      best ??= found;
+    }
+    return best;
+  }
+  function build(s: Shore, own: Frame): Landing {
     const rng = new Rng(hash(city.thingSeed, s.island, s.i, 493), 0);
     const strip = LANDING.strip ?? STRIP;
     const h = new Builder(extrasOf(s.island), own, coastOf(s.island), rng, strip);
@@ -941,15 +1041,13 @@ function ferryFor(
     const [x, y] = h.at(0, APRON);
     const [dx, dy, stop] = [own.ox, own.oy, h.at(h.right * -11.5, APRON - 12)];
     return { island: s.island, x, y, dx, dy, gate: h.gate, stop, covers: h.covers };
-  };
-  const { from, to, ends, way, road, gain } = best;
-  return { landings: [build(from, ends[0]), build(to, ends[1])], path: way, road, gain };
+  }
 }
 
 interface Made {
   quays: readonly Quay[];
   piers: readonly Pier[];
-  ferry: Ferry | null;
+  ferries: readonly Ferry[];
   /** Per island what is built there. */
   extras: ReadonlyMap<number, Extras>;
 }
@@ -988,8 +1086,8 @@ function madeFor(city: City): Made {
     }
   });
   const piers = piersFor(city, quays, coastOf, extrasOf);
-  const ferry = ferryFor(city, quays, piers, coastOf, extrasOf);
-  const made = { quays, piers, ferry, extras };
+  const ferries = ferriesFor(city, quays, piers, coastOf, extrasOf);
+  const made = { quays, piers, ferries, extras };
   known.set(city, made);
   return made;
 }
@@ -1039,8 +1137,14 @@ export function withQuays(city: City): City {
 /** The harbours of a city that `withQuays` gave, and its small piers. Of any other one there are none. */
 export const quaysOf = (city: City): readonly Quay[] => builtIn.get(city)?.quays ?? [];
 export const piersOf = (city: City): readonly Pier[] => builtIn.get(city)?.piers ?? [];
-/** The ferry line of a city that `withQuays` gave. Null: there is none, because no route is any good. */
-export const ferryOf = (city: City): Ferry | null => builtIn.get(city)?.ferry ?? null;
+/**
+ * The ferry lines of a city that `withQuays` gave: first the one between two islands with bridges, when a route is any good, and then one
+ * to every island without a bridge where it goes.
+ */
+export const ferriesOf = (city: City): readonly Ferry[] => builtIn.get(city)?.ferries ?? [];
+/** The line between two islands that you can drive to as well. Null: there is none, because no route is any good. */
+export const ferryOf = (city: City): Ferry | null =>
+  ferriesOf(city).find((f) => f.landings.every((l) => !city.islands[l.island]?.far)) ?? null;
 
 /** Whether something of the old map stood where a harbour is now. `n`: which spot of that island. */
 export function isBuiltOver(city: City, island: number, n: number): boolean {
@@ -1051,6 +1155,6 @@ export function isBuiltOver(city: City, island: number, n: number): boolean {
     q.island === island &&
     gapOf(q.x, q.y, x, y) < far * far &&
     q.covers.some((shape) => holds(shape, x, y));
-  if (ferryOf(city)?.landings.some((q) => covered(q, 280))) return true;
+  if (ferriesOf(city).some((f) => f.landings.some((q) => covered(q, 280)))) return true;
   return quaysOf(city).some((q) => covered(q, 200)) || piersOf(city).some((q) => covered(q, 90));
 }

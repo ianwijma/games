@@ -6,16 +6,17 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
 - The shared part: [`packages/road`](../../packages/road/README.md). The game: `games/no-brakes`.
+- Records, goals, the garage and the menu: `packages/react/src/solo`, the same as in Bonk a Cop.
 
 ## Where it stands
 
-| Step               | State                                                                           |
-| ------------------ | ------------------------------------------------------------------------------- |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/ks0mpuc5)                              |
-| 2. Rules, shared   | Built: `packages/road`                                                          |
-| 3. Grey test       | [Played](https://artifact.wijma.cloud/page/tr28zc4c)                            |
-| 4. Standalone game | Built, played and good. A beta on the homepage                                  |
-| 5. Crime or Die    | Built, see [arcade.md](../crime-or-die/arcade.md#no-brakes). The owner plays it |
+| Step               | State                                                                        |
+| ------------------ | ---------------------------------------------------------------------------- |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/ks0mpuc5)                           |
+| 2. Rules, shared   | Built: `packages/road`                                                       |
+| 3. Grey test       | [Played](https://artifact.wijma.cloud/page/tr28zc4c)                         |
+| 4. Standalone game | Built, played and good. A beta on the homepage                               |
+| 5. Crime or Die    | Built, played and good. See [arcade.md](../crime-or-die/arcade.md#no-brakes) |
 
 ## The game
 
@@ -39,7 +40,7 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 | Dusk street    | 0         | Wedge                                                            |
 | Night motorway | 8         | Bubble (0.75), Taxi, Pizza car, Farm pickup, Beach day           |
 | Desert road    | 17.5      | Muscle, Ladybird, Grandpa, Rally                                 |
-| Hill road      | 30        | Dune buggy, Borrowed, Bathtub, Fire engine                       |
+| Hill road      | 30        | Dune buggy, Stolen police car, Bathtub, Fire engine              |
 | Snow pass      | 45.5      | Hot rod, Cheese, Go-kart, Tractor, Racer                         |
 | The table      | 75        | Sleigh, Shark, Wind-up, Living room, Monster, Little train       |
 |                |           | After it: Lucky dice, UFO, Cat, Rocket, and the Gold wedge (100) |

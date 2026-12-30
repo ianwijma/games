@@ -683,6 +683,70 @@ function SlotMachineCover() {
   );
 }
 
+/** A shelf with tin cans, and a ball that just went into the middle of them. */
+function UncannyCover() {
+  /** A can with its middle at `x`, `y`: tin, a paper label with two bands, and a star. */
+  const can = (x: number, y: number, paper: string, ink: string, turn = 0) => (
+    <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn})`}>
+      <rect x="-9" y="-11.500" width="18" height="23" rx="2" fill="#d5dae0" />
+      <rect x="-9.500" y="-7.500" width="19" height="15" fill={paper} />
+      <path d="M-9.500-5.800h19M-9.500 5.800h19" stroke="#e8b04a" strokeWidth="1.4" />
+      <path
+        d="M0-3.900l1.200 2.500 2.700.4-2 1.900.5 2.700L0 2.300l-2.400 1.300.5-2.700-2-1.900 2.700-.4z"
+        fill={ink}
+      />
+    </g>
+  );
+  const [red, cream, blue] = ["#b3352a", "#efe3c6", "#235f86"];
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <rect x="6" y="6" width="148" height="108" rx="8" fill="#6e4527" />
+      <rect x="16" y="22" width="128" height="80" fill="#1f6b4a" />
+      <rect x="6" y="15" width="148" height="7" rx="2" fill="#e9b550" />
+      <rect x="22" y="88" width="116" height="5" fill="#94623a" />
+      <rect x="21" y="91" width="118" height="4" rx="1.5" fill="#e9b550" />
+      {can(38, 76.5, red, cream)}
+      {can(38, 53.5, blue, cream)}
+      {can(122, 76.5, cream, "#9c2f27")}
+      {can(102, 76.5, red, cream, 0)}
+      {/* what the ball does */}
+      {can(62, 40, cream, "#9c2f27", -28)}
+      {can(92, 36, blue, cream, 34)}
+      {can(118, 45, red, cream, 62)}
+      <g stroke="#fff6da" strokeWidth="2.6" strokeLinecap="round">
+        <path d="M66 58l-5-6M78 53V45M90 58l5-6M61 68h-7" />
+      </g>
+      <circle cx="78" cy="72" r="13" fill="#e04a36" />
+      <path d="M65.300 69.500c6 5.300 14.500 7.700 25 5.300a13 13 0 0 1-25-5.300z" fill="#f3e2b6" />
+      <ellipse
+        cx="73.500"
+        cy="65"
+        rx="4.200"
+        ry="2.700"
+        fill="#fff"
+        opacity="0.45"
+        transform="rotate(-30 73.500 65)"
+      />
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /** A street at dusk from behind the car, with the police right behind it. */
 function NoBrakesCover() {
   /** The back of a car in blocks, with the middle of its bumper at `x`, `y`. */
@@ -1193,6 +1257,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "no-brakes": { color: "#6a3568", art: NoBrakesCover },
   "slot-machine": { color: "#a5642a", art: SlotMachineCover },
   "bonk-a-cop": { color: "#2f4a80", art: BonkACopCover },
+  uncanny: { color: "#7a3324", art: UncannyCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },

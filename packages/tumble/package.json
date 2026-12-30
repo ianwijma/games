@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./cans": "./src/cans/index.ts",
     "./dome": "./src/dome/index.ts"
   },
   "scripts": {

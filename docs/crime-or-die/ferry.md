@@ -14,9 +14,9 @@ Rows 493 to 497. A fast ferry between two islands, for cars and for people on fo
 | 5   | **The transit app:** a line of its own, with trips that use it, a board at the landing, and the wait | Built |
 | 6   | **Other cars:** they drive on and off, and park. One lane of the three stays free for players        | Built |
 | 7   | **Stealing it,** and what happens to who is on board, when it burns or sinks                         | Built |
-| 8   | **An island of its own,** without a bridge: smugglers, a casino with a hotel, villas, a prison       | Later |
+| 8   | **Islands without a bridge,** each with a line of its own: see [new-islands.md](new-islands.md)      | Begun |
 
-Parts 1 to 7 are one pull request. Part 8 is another one.
+Parts 1 to 7 are one pull request. Part 8 is a few other ones.
 
 ## How it is going to work
 

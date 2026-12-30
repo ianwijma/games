@@ -97,7 +97,7 @@ The [game on the site](../no-brakes/README.md), with the same rules, on every ca
 | Points        | A metre is a point. Get out of the way late, and every metre counts up to five times                          |
 | The police    | A scrape brings it for 8 seconds. Another bump in that time ends it, and so does the back of a car            |
 | The record    | 3,000 to 6,000 points in the morning. Who beats it gets $75, once for every machine                           |
-| Every machine | Has a street and a car of its own, out of six streets. They only change how it looks                          |
+| Every machine | Has a street and a car of its own, out of six streets. Their names stand on the screen before a drive         |
 | Four seats    | One street, four colours of car, a road for everybody and one record                                          |
 | The motorbike | Has a sidecar with a dog in it, so it is as wide as the rules say                                             |
 
@@ -133,14 +133,35 @@ The [game on the site](../bonk-a-cop/README.md), with the same rules, on every h
 
 ## Uncanny
 
-A play is $2, on the light gun and in the black booth. Tin cans pop up out of nine holes, for half a minute. From 250 points something
-falls out, and the record pays $75, once a machine.
+The [game on the site](../uncanny/README.md), with the same shelves and the same physics, on the light gun and in the black booth. A play
+is $2. There you play a shelf for stars, and here you go from one to the next until you have nothing left to throw.
 
-- **You see and hear what you hit** (row 464): a can flies away and the cat meows. A win looks as
-  [in a casino](casino.md#what-you-see-and-hear).
-- **Leave the cat alone:** it costs 25 points. What is worth 30 is gone sooner.
+| Part          | What it does                                                                                                     |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Aiming        | Drag anywhere, and let go. A mouse points and clicks. The keys you walk with push the ring, the space bar throws |
+| A controller  | The stick pushes the ring, A throws, and the arrows take another ball or gun                                     |
+| The light gun | Has the cork gun and the shotgun                                                                                 |
+| The booth     | Has the leather ball, the golf ball and the iron ball. Two can stand there                                       |
+| The shelves   | All thirty: three from the table, three from the fence, then the fair. The easy ones first, others in every play |
+| Turns         | Every shelf brings new ones, and what you have left goes along. The further you are, the fewer it brings         |
+| Points        | 10 for a can, 100 for an empty shelf                                                                             |
+| A prize       | From 1,000 points something falls out                                                                            |
+| The record    | 1,800 to 2,700 points in the morning. Who beats it gets $75, once for every machine                              |
+| First time    | Two tips with an arrow: how to aim, and that what you have left goes along. Only until your first empty shelf    |
+
+- **How hard is it?** Measured with two players by the computer, 20 plays each on both machines:
+
+  | Player             | Light gun: half has more than | From 1,000 | Booth: half has more than | From 1,000 |
+  | ------------------ | ----------------------------- | ---------- | ------------------------- | ---------- |
+  | Somebody new       | 1,060 points, 4 shelves       | 55%        | 910 points, 4 shelves     | 30%        |
+  | Somebody who knows | 950 points, 4 shelves         | 40%        | 1,400 points, 6 shelves   | 90%        |
+
+  The computer aims well but does not think about a shelf, so somebody good comes further than that.
+
+- **A play takes** half a minute to two minutes. There is no clock, so nobody has to hurry.
+- **No stars and nothing to unlock** here: those belong to the game on the site.
 - **A record** counts for everybody until the next morning, but it pays only once.
-- **Keys:** 1 to 9. On a block of numbers the 7 is the hole at the top left.
+- **An old browser** says that it is out of order. On an iPhone it needs iOS 16.4.
 
 ## Who decides
 
@@ -152,11 +173,11 @@ falls out, and the record pays $75, once a machine.
   can have been on the table.
 - **The claw and the things too.** The page says "it goes down" and "number 4 fell". The owner's device takes the money, knows what
   number 4 is, and gives it once: only after somebody paid, and four at most in one play.
-- **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/brakes.ts`, `casino/bonk.ts` and `casino/popups.ts`,
-  what the last one pays in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in
-  `designer/`. The rest goes as in a casino: see `play/casinos.ts`.
-- **A game for points** against a record, such as No Brakes and Bonk a Cop, is a `ScoreGame` in `casino/score.ts`: it takes the money,
-  keeps the record and looks whether a score can be true. It only needs to hear the most points that somebody can have by then.
+- **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/brakes.ts`, `casino/bonk.ts` and `casino/cans.ts`,
+  and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The rest goes as in a casino: see
+  `play/casinos.ts`.
+- **A game for points** against a record, such as No Brakes, Bonk a Cop and Uncanny, is a `ScoreGame` in `casino/score.ts`: it takes the
+  money, keeps the record and looks whether a score can be true. It only needs to hear the most points that somebody can have by then.
 - **The coin pusher** has its physics, its drawer and its sound from `@games/chip-pusher`, which the game of its own uses too. In
   `designer/pusher/`: `push.ts` is the table and what it tells, `street.ts` the boxes, `look.ts` the paint, `play.ts` the loop.
 - **The claw machine** has all of that from `@games/claw`. In `designer/claw/`: `things.ts` is what every prize is made of and how it
@@ -165,5 +186,7 @@ falls out, and the record pays $75, once a machine.
   `look.ts` is which street and car a machine has, and `Brakes.tsx` the panel around it.
 - **Bonk a Cop** has all of that from `@games/bonk`. In `designer/bonk/`: `look.ts` is which paint, hammer and hats a machine has, and
   `Bonk.tsx` the panel around it.
+- **Uncanny** has its physics, its shelves, its drawer, its sound, the ring and the loop that runs them from `@games/tumble/cans`. In
+  `designer/cans/`: `look.ts` is the paint, `play.ts` goes from shelf to shelf, and `Cans.tsx` is the panel around it.
 - **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel. For an
   arcade also a line in `PLAYED` in `shops/games.ts`, with a machine of at most 2 by 1 metres first: then every arcade gets one.

@@ -29,6 +29,8 @@
     "@games/realtime": "*",
     "@games/road": "*",
     "@games/stage": "*",
+    "@games/tumble": "*",
+    "@games/wheels": "*",
     "react": "19.3.1",
     "uqr": "0.1.3"
   },

@@ -37,14 +37,12 @@ export function pegsAt(pegs: number, lasts: number, apart: number): number[] {
   return out;
 }
 
-/** The parts of the time at which the ball of a roulette wheel leaves the rim, and hits something on its way down. */
-export const [BALL_LEAVES, BALL_HITS] = [0.72, [0.8, 0.9, 0.97]] as const;
 /** The part of the time after which the first die lies still, the second, and the third. */
 export const lies = (k: number): number => 0.6 + k * 0.17;
 /** Seconds until this card of Player (side 0) or Banker lies there. */
 export const dealtAt = (side: number, k: number): number => 0.3 + (k * 2 + side) * 0.95;
 /** Seconds of what a board shows in which nothing moves any more. */
-export const RESTS = { dice: 0.6, craps: 0.6, roulette: 0.5, moneywheel: 0.5, race: 0.5 } as const;
+export const RESTS = { dice: 0.6, craps: 0.6, moneywheel: 0.5, race: 0.5 } as const;
 
 /** What a round at a game brought them. */
 export interface Takings {
@@ -57,8 +55,9 @@ export function takingsOf(t: TableView): Takings {
   const { round } = t;
   const none = { round, won: 0, bet: 0 };
   switch (t.game) {
+    // Many small things pay for one card, and it shows each of them itself: see `designer/slots`.
     case "slots":
-      return { round, won: t.won, bet: t.bet };
+      return { round: t.paid, won: t.won, bet: t.bought?.price ?? 0 };
     case "blackjack": {
       const own = seatOf(t.cards, t.seat);
       return own ? { round, won: gotOf(own), bet: putOf(own) } : none;
@@ -77,7 +76,7 @@ export function takingsOf(t: TableView): Takings {
         won: known.reduce((sum, [prize]) => sum + prizeOf(prize).pays, 0),
       };
     }
-    case "cabinet":
+    case "cans":
     case "bonk":
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     case "brakes":

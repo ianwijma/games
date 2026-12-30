@@ -4,6 +4,7 @@
 //!   check drop throws  some of them
 //!
 //! Every check says what it measured, and `BAD` when that is not good enough. Then the last line and the exit code say so too.
+mod cans;
 mod dice;
 
 use tumble::math::*;
@@ -153,7 +154,7 @@ fn parts(j: &mut Judge) {
 fn main() {
     let wanted: Vec<String> = std::env::args().skip(1).collect();
     let mut j = Judge::default();
-    let all: [(&str, fn(&mut Judge)); 8] = [
+    let all: [(&str, fn(&mut Judge)); 13] = [
         ("drop", drop),
         ("slide", slide),
         ("tip", tip),
@@ -162,6 +163,11 @@ fn main() {
         ("energy", dice::energy),
         ("throws", dice::throws),
         ("grey", dice::grey),
+        ("touches", cans::touches),
+        ("stacks", cans::stacks),
+        ("miss", cans::miss),
+        ("spin", cans::spin),
+        ("settle", cans::settle),
     ];
     for (name, run) in all {
         if wanted.is_empty() || wanted.iter().any(|w| w == name) {

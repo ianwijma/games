@@ -119,8 +119,11 @@ const CLOSE = [1, 0.4, 0.5, 5, 1.5, 0.4, 0.3, 0, 0, 0, 0, 0, 0, 0];
 interface Line {
   /** Metres of kerb or square metres of green before each block or lot, weighed by zone. */
   before: Float64Array[];
+  /** Of the islands with a bridge. One without lies behind them in the row and gets as many for its size, so nothing moves for it. */
   all: number;
 }
+/** No small things stand along the edge of a block here: it is a highway, or wild land that has no road along it. */
+const isBare = (road: number | undefined): boolean => road === ROAD.highway || road === ROAD.none;
 export interface Totals {
   /** In the order of `THINGS`. */
   lines: Line[];
@@ -134,7 +137,7 @@ export function measure(islands: Island[]): Totals {
       const p = polyAt(blocks, b);
       let length = 0;
       for (let i = 0; i < p.x.length; i++) {
-        if (p.tag[i] === ROAD.highway) continue;
+        if (isBare(p.tag[i])) continue;
         const j = (i + 1) % p.x.length;
         const dx = (p.x[j] as number) - (p.x[i] as number);
         const dy = (p.y[j] as number) - (p.y[i] as number);
@@ -162,7 +165,7 @@ export function measure(islands: Island[]): Totals {
     const key = `${on} ${JSON.stringify(spread)}`;
     const old = known.get(key);
     if (old) return old;
-    let all = 0;
+    let [all, bridged] = [0, 0];
     const before = islands.map((island, n) => {
       const zones = on === "kerb" ? island.blocks.kind : island.lots.kind;
       const sizes = (on === "kerb" ? kerbs[n] : greens[n]) as number[];
@@ -172,9 +175,10 @@ export function measure(islands: Island[]): Totals {
         all += (sizes[i] as number) * weightOf(spread, zones[i] as number);
       }
       line[zones.length] = all;
+      if (!island.far) bridged = all;
       return line;
     });
-    const line = { before, all };
+    const line = { before, all: bridged };
     known.set(key, line);
     return line;
   });
@@ -210,7 +214,7 @@ function rowOf(city: City, totals: Totals, kind: number, n: number, i: number): 
   const jitter = (THINGS[kind] as ThingKind).jitter;
   return {
     first: Math.max(0, Math.floor(from / gap) - 1),
-    last: Math.min(count - 1, Math.ceil(to / gap)),
+    last: Math.ceil(to / gap),
     at: (k) => {
       const at = (k + 0.5 + (unit(hash(city.thingSeed, kind, k, 1)) * 2 - 1) * jitter) * gap;
       return at >= from && at < to ? at - from : null;
@@ -247,7 +251,7 @@ export function thingsOnBlock(city: City, totals: Totals, n: number, block: numb
       const at = weighed / weight;
       // The numbers come in order, so the walk round the block only ever goes forward.
       for (; edge < points; edge++) {
-        if (p.tag[edge] === ROAD.highway) continue;
+        if (isBare(p.tag[edge])) continue;
         const j = (edge + 1) % points;
         const ax = p.x[edge] as number;
         const ay = p.y[edge] as number;

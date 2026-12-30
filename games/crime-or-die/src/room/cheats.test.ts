@@ -182,7 +182,9 @@ describe("a scene", () => {
     const table = () => a.me.table as BoardView;
     a.me.bet(FIELD + NUMBERS, 10);
     a.me.bet(GO, 0);
-    room.run(BOARDS.roulette.shows + 0.6);
+    room.run(0.6);
+    expect(table().phase).toBe("shows");
+    for (let t = 0; t < BOARDS.roulette.shows && table().phase === "shows"; t += 0.2) room.run(0.2);
     expect(table().phase).toBe("paid");
     expect(table().late).toBeUndefined();
     // Bob knocks somebody over.

@@ -344,9 +344,10 @@ All eight work in malls, shops and hotels too (row 280). One switch turns that o
 `play/arms.ts`. A test proves that the switch does it.
 
 - **People inside** flinch, fall and burn as on the street. After a punch they get up in 5 seconds, and run. After
-  something worse they stay down. No ambulance comes in, so after five minutes somebody else comes in through the door
-  instead.
-- **Whoever hears a shot runs**, as far away as the shop goes. Staff runs too, and goes back to work when it is quiet.
+  something worse they stay down. No ambulance comes in, so after five minutes they are gone, and somebody else comes in
+  through the door.
+- **Whoever hears a shot runs**: out to the street, or to the back room when you are in between. Staff goes to the back room,
+  and back to work when it is quiet. One of those outside calls the police: see [people in shops](people-in-shops.md).
 - **A bullet** stops at walls and tall shelves, and flies over a counter.
 - **A rocket** reaches 7 metres between the walls. Nobody outside or on another floor feels it.
 - **Money:** somebody inside pays once every 20 seconds at most.

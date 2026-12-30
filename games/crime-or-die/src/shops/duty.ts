@@ -31,7 +31,7 @@ export type Pose =
   | "open"
   | "gone";
 /** Whoever lies does not look up when something bangs. */
-export const LIES: ReadonlySet<Pose | undefined> = new Set<Pose>([
+export const LIES: ReadonlySet<Pose | "cower" | undefined> = new Set<Pose>([
   "sleep",
   "bed",
   "cloth",

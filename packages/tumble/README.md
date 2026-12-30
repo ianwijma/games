@@ -1,7 +1,7 @@
 # Tumble
 
 Loose things with flat sides that fall, bounce, tumble and stack: physics for every game that
-wants them. Two dice use it, and Crime or Die. Tin cans come next.
+wants them. Two dice and three dice use it, and Uncanny for its tin cans, on the site and in Crime or Die.
 
 It knows **no rules, no money and no table**. A game says what stands still, what is loose, and
 what they are made of. It hears what hit what, and how hard.
@@ -12,7 +12,7 @@ what they are made of. It hears what hit what, and how hard.
 import { canPlay, loadEngine, POSE } from "@games/tumble";
 
 if (!canPlay()) return sayThatTheBrowserIsTooOld(); // iPhones before iOS 16.4
-const engine = await loadEngine(); // about 30 KB, the first time only
+const engine = await loadEngine(); // about 44 KB, the first time only
 
 const world = engine.open(); // the one before it is gone
 world.still({ at: [0, -5, 0], size: [40, 10, 40], grip: 0.4, bounce: 0.45 });
@@ -53,11 +53,97 @@ dice.set(show.dice); // from createDice(gl, DIE.size, look), in the `things` of 
 - **Never send the numbers before nobody can bet any more,** and show nothing before `show.state` is `lies`.
 - `readThrown` checks what comes from another page.
 
+## Dice under a dome
+
+`@games/tumble/dome`: a dish with a dome of dull glass or metal. Somebody shakes it, the dice lie there and
+nobody knows what they show, and then it goes up die by die.
+
+```ts
+import { bumpOf, createDome, createDomeShow, DOME_VOICES, rattleOf } from "@games/tumble/dome";
+
+const show = createDomeShow(engine, { eye: () => camera.eye }); // the eye decides which die is seen first
+show.shake(true); // a thumb has it: show.move(right, up) in every picture, and show.letGo()
+show.opens(1, true); // the next die may come to light. A thumb drags it open with show.lift(part)
+show.light([5]); // and this is what it shows. Until now the page does not have to know it
+
+const { rattles, bumps } = show.step(dt); // in every picture, for rattleOf and bumpOf
+dome.set({ dice: show.dice, dish: show.dish, dome: show.dome, kind: "glass" }); // from createDome(gl, look)
+```
+
+- **A die without eyes is only a dark shape.** It gets them with `light`, so ask for a number when somebody
+  takes hold of the dome, and not before. Nothing that a page draws or plays can give it away then.
+- **The dish turns a bit after every shake,** so that the dice come to light one by one, from the front.
+- **`slidesOut` puts one of them beside the dish,** for all to see. `shake(hand, true)` leaves it there.
+- **Every page shakes its own dice.** They lie in another place for everybody, and show the same.
+- **The walls of the engine stand still,** so all of it is worked out as seen from inside the dome.
+- A die goes at most 3.3 m/s in there. Faster ones end up in each other, and stay stuck.
+
+## Cans
+
+```ts
+const TIN = { round: 0.3, hollow: true, grip: 0.35, bounce: 0.3, rolls: 0.012 };
+const can = world.can({ ...TIN, wide: 6.6, high: 11.5, weight: 15, at: [0, 5.75, 0] }); // a drink can
+const ball = world.ball({
+  radius: 4,
+  weight: 120,
+  grip: 0.5,
+  bounce: 0.35,
+  rolls: 0.02,
+  at: [0, 16, 200],
+});
+world.kick(ball, [0, 90, -1250], [-14, 0, 0]);
+
+const far = world.line(can, eye, way); // under a finger or before a gun? Then it is so many cm away
+world.push(can, [0, 9, 3.3], [0, 0, -15000]); // a shot at that place
+```
+
+- **A can is really round:** it rolls on its side and spins on its rim. `hollow` puts all of its weight in
+  its skin, so it turns as an empty can does.
+- **Give it a little `rolls`,** or it rolls on for ever.
+- **A tower stands until something hits it,** also a plank of 500 g on cans of 15 g.
+- **A ball may go 90 km/h.** It never goes through a can, and what just misses really misses.
+
+## A whole stall
+
+`@games/tumble/cans` is Uncanny without its rules: shelves, balls and guns, how it looks, sounds and moves.
+
+```ts
+import {
+  createAim,
+  createGallery,
+  fire,
+  KINDS,
+  layoutOf,
+  lookOf,
+  SHELVES,
+} from "@games/tumble/cans";
+
+const shelf = SHELVES[0]; // thirty of them, and each can be cleared with `best` balls
+const gallery = createGallery(canvas, engine, {
+  look: lookOf(shelf.place.id),
+  layout: layoutOf(shelf),
+  ready: () => ({ tool: "leather", many: turns.turns }), // what lies on the counter
+  stepped: (before) => {}, // after every step: gallery.stall.left says how many still stand
+});
+const aim = createAim(area, ring, {
+  middle: gallery.middle,
+  fire: (x, y) => fire(turns, KINDS.leather) && gallery.fire("leather", x, y),
+  live: () => true,
+});
+```
+
+- **It knows no turns, no stars and no money.** Whoever uses it says when somebody may throw, and what it means
+  that a shelf is empty: see `games/uncanny/src/play.ts` for stars, and `designer/cans/play.ts` in Crime or Die
+  for points.
+- **Another place is another `createGallery`,** on a canvas of its own. Another shelf in the same place is `open`.
+- **`pixels` in the look** makes big pixels of it, as in every game on `@games/stage`.
+
 ## Good to know
 
 - **The same calls give the same end**, to the last bit, in Chrome, Firefox and WebKit, on an iPhone
   and on a computer. So friends can see the same dice from one small message. Take care of what you
   put in: `Math.sin` is not the same everywhere.
 - **Things may not begin inside each other.**
-- **`engine.open(4)` looks four times as often** at the same movement, for slow motion.
+- **`engine.open(4)` looks four times as often** at the same movement, for slow motion. With a fast ball or
+  can it ends in another way than `engine.open(1)`.
 - How it is made, and what to do before you change it: [engine/README.md](engine/README.md).

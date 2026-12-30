@@ -35,7 +35,8 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 21  | **Bonk a Cop** (beta, see [bonk-a-cop/README.md](bonk-a-cop/README.md))          | Solo, on the player's own device, no room and no relay                       | A hit that is heard and seen within a blink of a tap, one machine shared with Crime or Die, and the parts of a solo game shared    |
 | 22  | **Tin Crooks** (beta, see [tin-crooks/README.md](tin-crooks/README.md))          | Turn-based, but it runs: 1-20 friends around one race                        | Luck that is drawn a second before it is seen, a race that every page replays from it, exact prices that change all the time       |
 | 23  | **Two Dice** (beta, see [two-dice/README.md](two-dice/README.md))                | Turn-based, 1-20 friends: one throws, all win or lose with it                | Real dice from your own hand with a drawn number, the same on every page to the last bit, that fly before the host has answered    |
-| 25  | **Three dice** (planned, see [three-dice/README.md](three-dice/README.md))       | Turn-based, 1-20 friends around one dome (proposed)                          | A result that lies there before anybody chooses: nobody may find it, one player may know it, and it comes to light in three parts   |
+| 24  | **Uncanny** (beta, see [uncanny/README.md](uncanny/README.md))                   | Solo for good, on the player's own device, no room and no relay              | Tin cans that stack, fly and dent with real physics (Rust, WebAssembly), one engine for dice and cans, and a proof for every shelf |
+| 25  | **Three Dice** (beta, see [three-dice/README.md](three-dice/README.md))          | Turn-based, 1-20 friends around one dome                                     | A result that lies there before anybody chooses: nobody may find it, one player may know it, and it comes to light in three parts  |
 
 ## What that demands from the core
 

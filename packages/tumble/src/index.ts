@@ -26,6 +26,7 @@ export {
   type Loose,
   type LooseBall,
   type LooseBlock,
+  type LooseCan,
   loadEngine,
   POSE,
   type StillBlock,
