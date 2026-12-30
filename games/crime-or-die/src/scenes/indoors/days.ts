@@ -30,6 +30,26 @@ export const DAY: Scene = {
     on.me(1).inside = null;
     on.put(1, ...door.bankDoor(bank));
     on.guest(1).earned(run.quota);
+    // Meanwhile the owner leaves something of everything behind, for the save: a bag, a lamp that broke, something that they
+    // picked up, a lorry with its trailer, and the car they sit in.
+    on.guest(0).earned(40);
+    on.run(0.2);
+    on.does(0, "Drop your bag");
+    const lamp = first("lamp", on.me(0).near.kerbs, (k) => k.what === "loose");
+    on.me(0).town.smash(lamp, 4, 0);
+    on.me(0).hurt(30, "fall");
+    const { supplies } = on.town;
+    const find = first("box to pick up", supplies.all, (d) => d.from !== "" && d.what !== "bullets");
+    on.run(0.2);
+    on.put(0, find.x, find.y);
+    on.until("something that they picked up", 1, () => supplies.away().length === 1);
+    const lorry = on.car("goliard", home.x + 30, home.y);
+    on.town.hangs(lorry, "box");
+    const own = on.car("merrow", home.x, home.y);
+    own.damage = 20;
+    on.put(0, own.x, own.y + own.wide / 2 + 0.6);
+    on.run(0.3);
+    on.does(0, `Steal ${own.vehicle.label}`);
     on.guest(0).earned(90);
     on.until("the bank is furnished", 1, () => on.me(1).shops.has(bank.key));
     stands(on, door, 1, bank, till.pay);
@@ -37,14 +57,21 @@ export const DAY: Scene = {
     on.run(0.1);
     on.does(1, `Bank $${run.quota.toLocaleString("en")}`);
     on.until("the quota", 1, () => run.banked >= run.quota);
+    // Also what was in the box.
+    const { money } = on.guest(0);
     round.loads();
     on.run(0.5);
     on.sure("the same day after a load", round.run.day === 1 && round.run.phase === "day");
-    on.sure("with what they had", on.guest(0).money === 90 && round.run.wallet === run.quota);
+    on.sure("with their cash", money >= 90 && on.guest(0).money === money);
+    on.sure("with what is in the bank", round.run.wallet === run.quota);
+    on.sure("in the same car", on.guest(0).hero.car?.id === own.id);
+    on.sure("the lorry has its trailer", on.town.loose.some((c) => c.trailer?.kind === "box"));
+    on.sure("the bag lies there",on.town.supplies.bags.length === 1);
+    on.sure("the lamp is broken", on.town.stands.taken.has(lamp.key));
     // They have enough, and do not want to wait for the evening.
     for (const n of [0, 1]) round.asks(n, { type: "ready", on: true });
     on.until("the night", 1, () => round.run.phase === "night");
-    on.sure("what they had on them is lost", round.run.report?.rows[0]?.lost === 90);
+    on.sure("what they had on them is lost", round.run.report?.rows[0]?.lost === money);
     on.run(0.4);
     on.sure("everybody is in the safehouse", on.guest(1).shop !== 0);
   },

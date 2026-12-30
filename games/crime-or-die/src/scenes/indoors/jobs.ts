@@ -74,6 +74,8 @@ export const CASHVAN: Scene = {
   play(on) {
     const { town } = on;
     const { jobs } = town;
+    // On a day with a quota, and they did another one already: then it pays less.
+    Object.assign(jobs, { quota: 6250, done: ["snow-day"] });
     begins(on, "slow-money");
     const van = town.loose.find((c) => jobs.has(c));
     if (!van) return on.sure("a cash van", false);
