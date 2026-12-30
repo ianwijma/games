@@ -28,7 +28,10 @@ const judged = (base, head, again = head) =>
   judge(kit, { base: folder(base), head: folder(head), again: folder(again) });
 
 test("the same films are fine", () => {
-  const all = judged({ "road/a": film(1, 2), "law/b": film(3) }, { "road/a": film(1, 2), "law/b": film(3) });
+  const all = judged(
+    { "road/a": film(1, 2), "law/b": film(3) },
+    { "road/a": film(1, 2), "law/b": film(3) },
+  );
   assert.deepEqual(
     all.map(({ scene, says, fine }) => [scene, says, fine]),
     [

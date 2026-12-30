@@ -188,7 +188,9 @@ async function main() {
       ? `Not the same as the base: ${wrong.map(([name]) => name).join(", ")}`
       : `The same as the base: ${same} of ${all.length} scenes`;
   const notes = [
-    ...(open.some(([name]) => name !== "The door") ? ["New means: not compared with anything."] : []),
+    ...(open.some(([name]) => name !== "The door")
+      ? ["New means: not compared with anything."]
+      : []),
     ...(wrong.length > 0 && !values.strict
       ? ["This branch has no `refactor` in its name, so this only reports."]
       : []),
