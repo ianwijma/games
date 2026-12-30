@@ -19,7 +19,6 @@ on:
       - "!apps/**"
       - "!games/**"
       - "games/crime-or-die/**"
-      - "!packages/bonk/**"
       - "!packages/race/**"
       - "!packages/tumble/**"
       - "!packages/wheels/**"
