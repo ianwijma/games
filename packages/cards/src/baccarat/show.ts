@@ -4,7 +4,7 @@
  */
 import { HIDDEN } from "../cards";
 import { shiftCard, slideCard, slideTime, sweepCard, turnCard } from "../motion/card";
-import { CHIP, chipsFor, pushChip, tossChip } from "../motion/chip";
+import { CHIP, chipsFor, pushChip, tossChip, VALUES } from "../motion/chip";
 import { type Move, PI, type Pose, type Spot, still } from "../motion/move";
 import { createThings, endOf, type HeardAt, type Piece, type Thing } from "../motion/things";
 
@@ -68,7 +68,8 @@ const spotOf = ({ card, at }: Pick<CardLies, "card" | "at">): Spot =>
 const same = (a: Spot, b: Spot) =>
   a.x === b.x && a.z === b.z && (a.y ?? 0) === (b.y ?? 0) && (a.size ?? 1) === (b.size ?? 1);
 
-export function createTableShow(): TableShow {
+/** `values`: which chips there are at this table, the biggest first. */
+export function createTableShow(values: readonly number[] = VALUES): TableShow {
   const things = createThings<"card" | "chip">();
   type Own = Thing<"card" | "chip">;
   const cards = new Map<string, { thing: Own; lies: CardLies; there: number }>();
@@ -95,7 +96,7 @@ export function createTableShow(): TableShow {
     });
   }
   /** Chips for this much, and never so many that they fall over. */
-  const chipsOf = (much: number) => chipsFor(much, MOST);
+  const chipsOf = (much: number) => chipsFor(much, MOST, values);
 
   function goesAway(id: string, to: Spot, now: number) {
     const pile = piles.get(id);

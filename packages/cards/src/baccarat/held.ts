@@ -173,6 +173,8 @@ export interface Grip extends Known {
 export interface HeldOptions {
   /** Paints in centimetres. */
   back: Paint;
+  /** The same for its face. Only what is known of it, or it tells a secret. */
+  face?: (known: Known) => Paint;
   /** Nothing flies or falls: for who does not want that. */
   calm: boolean;
   /** You begin to look at this edge. It only shows what is there once `know` has said it. */
@@ -229,12 +231,14 @@ const AHEAD = 1.3;
 const [HEAVY, FURTHER] = [0.5, 1.15] as const;
 /** When it may bend further than this, what is at that edge is known. */
 const READS = 2;
+/** So many seconds a flick counts after the finger is gone: over a slow line the edge is only known then. */
+const FLICK = 0.9;
 const NEAR: Way = [0, -1];
 const SIDE: Way = [-1, 0];
 
 /** It fails when there is no WebGL 2. */
 export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Held {
-  const { back, calm, onEdge, onWants } = options;
+  const { back, face = bentFace, calm, onEdge, onWants } = options;
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     premultipliedAlpha: true,
@@ -263,8 +267,10 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
   let begins = { fold: 0, angle: 0 };
   /** `wants`: how far it would bend if nothing held it back. */
   let finger: { hold: Dot; x: number; y: number; moved: boolean; wants: number } | null = null;
+  /** Where the finger let go of it, and how long ago. */
+  let flick: { way: Way; wants: number; since: number } | null = null;
 
-  const paint = () => grip && kit.face(bentFace(grip));
+  const paint = () => grip && kit.face(face(grip));
   const clear = () => {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
@@ -286,9 +292,14 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
   const wish = () => {
     if (!grip?.opens || wants) return;
     wants = true;
-    finger = null;
+    [finger, flick] = [null, null];
     onWants();
     if (grip?.card !== null) api.open();
+  };
+  /** Bent so far over what may be seen that it opens. Only after this edge could be read, so never by accident in one go. */
+  const opensAt = (from: Way, wanted: number) => {
+    const end = grip ? farthest(from, grip.may) : 0;
+    if (end > READS && wanted > end + FURTHER) wish();
   };
   /**
    * Where a finger has it. It gets heavy at the end, and far over that it wants to open. What may be seen can become
@@ -412,7 +423,7 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
         0,
       ];
       isOpen = false;
-      finger = null;
+      [finger, flick] = [null, null];
       at = { ...start };
       goesTo(home, COMES);
       canvas.style.visibility = "visible";
@@ -425,6 +436,9 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
       const same = before.may.join() === grip.may.join() && before.card === grip.card;
       if (!same || before.suit !== grip.suit) paint();
       if (wants && grip.card !== null && stage === "held") api.open();
+      // They pulled it over long ago, and only now it is known what is there.
+      if (finger?.moved) opensAt(aim, finger.wants);
+      else if (flick) opensAt(flick.way, flick.wants);
     },
     lift(edge) {
       if (stage !== "held" && stage !== "comes") return;
@@ -464,6 +478,7 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
       const [cx, cy] = onCard(x, y);
       if (Math.abs(cx) > WIDE / 2 + AROUND || Math.abs(cy) > LONG / 2 + AROUND) return false;
       finger = { hold: grab([cx, cy]), x: cx, y: cy, moved: false, wants: 0 };
+      flick = null;
       return true;
     },
     move(x, y) {
@@ -478,16 +493,15 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
       aim = next.way;
       finger.wants = next.wants;
       if (next.wants > 0.2) ask(edgeOf(aim));
-      // It only opens after this edge could be read, so never by accident in one go.
-      const end = farthest(aim, grip.may);
-      if (end > READS && next.wants > end + FURTHER) wish();
+      opensAt(aim, next.wants);
     },
     release() {
       if (!finger) return;
-      const { moved } = finger;
+      const { moved, wants: wanted } = finger;
       finger = null;
-      if (moved) target = 0;
-      else api.tap();
+      if (!moved) return api.tap();
+      flick = { way: aim, wants: wanted, since: 0 };
+      target = 0;
     },
     tap() {
       if (!grip?.yours || stage !== "held" || wants) return;
@@ -499,6 +513,8 @@ export function createHeld(canvas: HTMLCanvasElement, options: HeldOptions): Hel
     frame(dt) {
       if (!grip) return;
       const before = fold;
+      if (flick) flick.since += dt;
+      if (flick && flick.since > FLICK) flick = null;
       if (stage === "comes" || stage === "leaves") flies(dt);
       if (!grip) {
         clear();

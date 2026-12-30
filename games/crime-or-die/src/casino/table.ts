@@ -1,6 +1,7 @@
 /**
  * What every game in a casino or an arcade has in common, for `play/casinos.ts`. A slot machine is a table for one. Pure.
  */
+import type { BaccaratView } from "./baccarat";
 import type { BlackjackView } from "./blackjack";
 import type { AnyBoardView } from "./board";
 import type { BonkView } from "./bonk";
@@ -39,7 +40,7 @@ export interface View {
 export type DomeTableView = LiarView | StreakView | OpenView;
 export type TableView =
   | (SlotsView | BlackjackView | AnyBoardView | PokerView | CrooksView | DiceTableView)
-  | DomeTableView
+  | (DomeTableView | BaccaratView)
   | (ClawView | PusherView | CansView | BrakesView | BonkView);
 /** Without what is the same for all of them. */
 export type Own<T> = T extends View ? Omit<T, keyof View> : never;
