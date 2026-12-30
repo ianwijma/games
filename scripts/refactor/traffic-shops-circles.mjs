@@ -1,0 +1,493 @@
+// Part U3 of the refactor of Crime or Die: the moves that end the import circles in `traffic/` and `shops/`. Ran once, kept
+// to read. It began as a copy of `map-circle.mjs`, and works on the whole game instead of one folder.
+//
+//   node scripts/refactor/traffic-shops-circles.mjs                 moves the code, on the tree from before the move
+//   node scripts/refactor/traffic-shops-circles.mjs --verify <ref>  checks that the code of that commit only moved, see
+//                                                                   "The proof"
+//
+// It reads the code as a tree. A declaration moves as its own piece of text, with the comment above it. Of the files that
+// used what moved, only the imports that name it are written new.
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const GAME = "games/crime-or-die";
+const WIDTH = 100;
+
+const MOVES = [
+  {
+    from: "src/traffic/flow",
+    to: "src/traffic/areas",
+    about: "Rectangles of the map where something is worked out, and what lies in them.",
+    names: ["Area", "within", "wider", "together"],
+  },
+  {
+    from: "src/shops/kinds",
+    to: "src/shops/kind",
+    about:
+      "What a kind of shop is made of, and how big everything is that can stand in one. The kinds are in `kinds.ts`.",
+    names: ["Rgb", "THING_SIZE", "ThingName", "Rule", "Fixture", "Effect", "Goods", "ShopKind"],
+  },
+  {
+    from: "src/shops/layout",
+    to: "src/shops/cells",
+    about: "The cells of the grid that a shop is furnished on: how big one is, and what is on it.",
+    names: ["CELL", "FREE", "SOLID", "KEPT"],
+  },
+];
+
+const fail = (why) => {
+  throw new Error(why);
+};
+const isCode = (file) => /(?<!\.d)\.tsx?$/.test(file);
+const bare = (file) => file.replace(/\.tsx?$/, "");
+const isType = (node) => ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node);
+
+/** The names a statement declares: more than one for `const [A, B] = …`. */
+function namesOf(node) {
+  if (!ts.isVariableStatement(node)) return node.name?.text ? [node.name.text] : [];
+  const inside = (name) =>
+    ts.isIdentifier(name)
+      ? [name.text]
+      : name.elements.flatMap((one) => (ts.isOmittedExpression(one) ? [] : inside(one.name)));
+  return node.declarationList.declarations.flatMap((one) => inside(one.name));
+}
+/** Whether these names of one statement move. All of them do, or none. */
+function goes(names, list) {
+  const some = names.filter((name) => list.includes(name));
+  if (some.length > 0 && some.length < names.length) fail(`Only a part would move: ${names}`);
+  return some.length > 0;
+}
+
+/** Which file an import means, as `src/shops/kinds`. A package keeps its own name. */
+const targetOf = (file, specifier) =>
+  specifier.startsWith(".") ? path.posix.join(path.posix.dirname(file), specifier) : specifier;
+function specifierOf(file, target) {
+  const way = path.posix.relative(path.posix.dirname(file), target);
+  return way.startsWith(".") ? way : `./${way}`;
+}
+
+/** The code of the game now, tests too: the name without its ending, then where it is and its text. */
+function filesNow() {
+  const files = new Map();
+  for (const dir of ["src", "cli"]) {
+    for (const found of readdirSync(path.join(ROOT, GAME, dir), { recursive: true }).sort()) {
+      const file = `${dir}/${found.split(path.sep).join("/")}`;
+      if (isCode(file))
+        files.set(bare(file), { file, text: readFileSync(path.join(ROOT, GAME, file), "utf8") });
+    }
+  }
+  return files;
+}
+
+/** The files as trees that know what each name in them is. Every file on its own: what another one holds is not asked. */
+function treesOf(files) {
+  const trees = new Map(
+    [...files].map(([name, { file, text }]) => [
+      name,
+      ts.createSourceFile(`/${file}`, text, ts.ScriptTarget.ES2022, true),
+    ]),
+  );
+  const byPath = new Map([...trees.values()].map((tree) => [tree.fileName, tree]));
+  const options = {
+    target: ts.ScriptTarget.ES2022,
+    jsx: ts.JsxEmit.ReactJSX,
+    noLib: true,
+    noResolve: true,
+    types: [],
+  };
+  const program = ts.createProgram([...byPath.keys()], options, {
+    ...ts.createCompilerHost(options),
+    fileExists: (at) => byPath.has(at),
+    readFile: (at) => byPath.get(at)?.text,
+    getSourceFile: (at) => byPath.get(at),
+  });
+  return { trees, checker: program.getTypeChecker() };
+}
+
+function symbolOf(checker, node) {
+  if (ts.isShorthandPropertyAssignment(node.parent)) {
+    return checker.getShorthandAssignmentValueSymbol(node.parent);
+  }
+  if (ts.isExportSpecifier(node.parent) && !node.parent.parent.parent.moduleSpecifier) {
+    return checker.getExportSpecifierLocalTargetSymbol(node.parent);
+  }
+  return checker.getSymbolAtLocation(node);
+}
+
+/** What an import brings in under one name. Undefined for a node that is not such a name. */
+function broughtBy(node, file) {
+  if (!ts.isImportSpecifier(node) && !ts.isNamespaceImport(node) && !ts.isImportClause(node))
+    return;
+  let clause = node;
+  while (!ts.isImportClause(clause)) clause = clause.parent;
+  const name = ts.isImportSpecifier(node)
+    ? (node.propertyName ?? node.name).text
+    : ts.isNamespaceImport(node)
+      ? "*"
+      : "default";
+  const type = clause.isTypeOnly || (ts.isImportSpecifier(node) && node.isTypeOnly);
+  return { from: targetOf(file, clause.parent.moduleSpecifier.text), name, type };
+}
+
+/** What a name means when it comes from the top of its file. Undefined for a local one and a property. */
+function meaningOf(checker, node, source, file) {
+  const at = symbolOf(checker, node)?.declarations?.[0];
+  if (at?.getSourceFile() !== source) return;
+  const brought = broughtBy(at, file);
+  if (brought) return brought;
+  let top = at;
+  while (ts.isBindingElement(top) || ts.isBindingPattern(top)) top = top.parent;
+  if (ts.isVariableDeclaration(top)) top = top.parent.parent;
+  return top.parent === source ? { from: file, name: node.text, type: isType(top) } : undefined;
+}
+
+/** Calls `see` for every name in a piece of code. */
+function eachName(node, see) {
+  if (ts.isIdentifier(node)) see(node);
+  ts.forEachChild(node, (inner) => eachName(inner, see));
+}
+
+// --- The move
+
+/** The order of Biome: letter by letter, a capital before the same small letter. */
+function byName(a, b) {
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    if (a[i] === b[i]) continue;
+    const [p, q] = [a[i].toLowerCase(), b[i].toLowerCase()];
+    if (p !== q) return p < q ? -1 : 1;
+    return a[i] < b[i] ? -1 : 1;
+  }
+  return a.length - b.length;
+}
+
+/** One import as text. `names`: each with whether it is only a type. */
+function printed(names, from) {
+  const sorted = [...names].sort(([a], [b]) => byName(a, b));
+  const all = sorted.every(([, type]) => type);
+  const each = sorted.map(([name, type]) => (type && !all ? `type ${name}` : name));
+  const start = all ? "import type" : "import";
+  const line = `${start} { ${each.join(", ")} } from "${from}";`;
+  const long = `${start} {\n${each.map((one) => `  ${one},\n`).join("")}} from "${from}";`;
+  return line.length <= WIDTH ? line : long;
+}
+
+/** An import as the names it takes, or undefined when it is of another form: `import * as`, `import x`, `import "./x"`. */
+function namesIn(node) {
+  const { importClause: clause } = node;
+  const named = clause?.namedBindings;
+  if (!clause || clause.name || !named || !ts.isNamedImports(named)) return;
+  return named.elements.map((one) => ({
+    name: one.name.text,
+    of: (one.propertyName ?? one.name).text,
+    type: clause.isTypeOnly || one.isTypeOnly,
+  }));
+}
+
+function move() {
+  const files = filesNow();
+  if (MOVES.some(({ to }) => files.has(to))) fail("Already moved");
+  const { trees, checker } = treesOf(files);
+  const home = new Map(
+    MOVES.flatMap(({ from, to, names }) => names.map((name) => [`${from} ${name}`, to])),
+  );
+  /** What these statements use of the top of their file, at its new place: place, then name, then whether it is a type. */
+  const usedBy = (statements, file) => {
+    const used = new Map();
+    for (const statement of statements) {
+      eachName(statement, (node) => {
+        const what = meaningOf(checker, node, trees.get(file), file);
+        if (!what) return;
+        const place = home.get(`${what.from} ${what.name}`) ?? what.from;
+        if (!used.has(place)) used.set(place, new Map());
+        used.get(place).set(what.name, what.type);
+      });
+    }
+    return used;
+  };
+
+  const written = new Map();
+  for (const { from, to, about, names } of MOVES) {
+    const moved = trees.get(from).statements.filter((node) => goes(namesOf(node), names));
+    const found = moved.flatMap(namesOf);
+    if (found.length !== names.length) fail(`Not all of ${names} is in ${from}`);
+    const used = usedBy(moved, from);
+    if (used.has(from)) fail(`${to} would need ${[...used.get(from).keys()]} of ${from}`);
+    used.delete(to);
+    const imports = [...used]
+      .map(([place, all]) => [specifierOf(to, place), all])
+      .sort(([a], [b]) => byName(a, b))
+      .map(([place, all]) => printed(all, place));
+    const code = moved.map((node) => node.getFullText()).join("");
+    const top = [`/** ${about} */`, ...imports].join("\n");
+    // The first statement brings its own line break, and what was right below the imports an empty line too.
+    written.set(to, { file: `${to}.ts`, text: `${top}\n${code.replace(/^\n*/, "\n")}\n` });
+  }
+
+  for (const [file, source] of trees) {
+    const own = MOVES.find(({ from }) => from === file);
+    const isImport = ts.isImportDeclaration;
+    const imports = source.statements.filter(isImport);
+    const names = (node) => namesIn(node) ?? [];
+    const toOf = (node, name) => home.get(`${targetOf(file, node.moduleSpecifier.text)} ${name}`);
+    if (!own && !imports.some((node) => names(node).some(({ of }) => toOf(node, of)))) continue;
+
+    const rest = source.statements.filter((node) => !isImport(node));
+    const stay = own ? rest.filter((node) => !goes(namesOf(node), own.names)) : rest;
+    const text = source.getFullText();
+    if (imports.at(-1).end !== rest[0].getFullStart()) fail(`Imports in the middle of ${file}`);
+    const used = own && usedBy(stay, file);
+
+    /** Every import: where from, and its text. One that takes nothing that moves keeps its own. */
+    const lines = [];
+    const fresh = [];
+    for (const [i, node] of imports.entries()) {
+      if (i > 0 && node.getFullText() !== `\n${node.getText()}`) fail(`Between imports: ${file}`);
+      const from = node.moduleSpecifier.text;
+      const list = names(node);
+      if (list.some(({ name, of }) => name !== of && toOf(node, of))) fail(`Renamed in ${file}`);
+      const kept = list.filter(
+        ({ name, of }) => !toOf(node, of) && (!own || used.get(targetOf(file, from))?.has(name)),
+      );
+      if (list.length === 0 || kept.length === list.length) {
+        lines.push({ from, text: node.getText() });
+        continue;
+      }
+      const pairs = (some) => some.map(({ name, type }) => [name, type]);
+      if (kept.length > 0) lines.push({ from, text: printed(pairs(kept), from) });
+      for (const to of new Set(list.map(({ of }) => toOf(node, of)).filter(Boolean))) {
+        const place = specifierOf(file, to);
+        const taken = list.filter(({ of }) => toOf(node, of) === to);
+        fresh.push({ from: place, text: printed(pairs(taken), place) });
+      }
+    }
+    if (own && used.has(own.to)) {
+      const place = specifierOf(file, own.to);
+      fresh.push({ from: place, text: printed(used.get(own.to), place) });
+    }
+    for (const one of fresh) {
+      const at = lines.findIndex(({ from }) => from.startsWith(".") && byName(from, one.from) > 0);
+      lines.splice(at < 0 ? lines.length : at, 0, one);
+    }
+    const code = stay.map((node) => node.getFullText()).join("");
+    const head = text.slice(0, imports[0].getStart());
+    const end = text.slice(source.statements.at(-1).end);
+    const all = lines.map((line) => line.text).join("\n");
+    written.set(file, { file: files.get(file).file, text: head + all + code + end });
+  }
+  for (const { file, text } of written.values()) {
+    const at = path.join(ROOT, GAME, file);
+    if (!files.has(bare(file)) && existsSync(at)) fail(`${file} is there already`);
+    writeFileSync(at, text);
+  }
+  console.log(`Written: ${written.size} files.\n${[...written.keys()].join("\n")}`);
+}
+
+// --- The proof
+
+// Compared for every file in `src/` and `cli/`, tests too, with MOVES applied to the old commit first:
+//   - every statement that is not an import, with its comment, character for character and in its order;
+//   - what every name in it means: the file it comes from, whichever way its path is written, its name there, and whether it
+//     is only a type;
+//   - the names every file imports, also those it does not use, and what is above the first import.
+// And of the order in which files run when they load, with each file that is not a test as the first one:
+//   - a file runs after every file it takes values from, unless the two were in one circle of the old commit and still are;
+//   - the files of such a circle run in the same order as before.
+// Not compared: the order in which all other files run, a name behind `import()` or `export … from` (the types see to those),
+// and the comment above the imports of a new file.
+
+const say = ({ from, name, type }) => `${from} ${name}${type ? " (type)" : ""}`;
+/** Where what moved came from: so both sides call a thing by its old name. */
+const CAME_FROM = new Map(
+  MOVES.flatMap(({ from, to, names }) => names.map((name) => [`${to} ${name}`, from])),
+);
+const old = (what) => ({ ...what, from: CAME_FROM.get(`${what.from} ${what.name}`) ?? what.from });
+
+/** Per file its statements in order, each with its text and what its names mean, and what the file imports. */
+function read(files) {
+  const { trees, checker } = treesOf(files);
+  const out = new Map();
+  for (const [file, source] of trees) {
+    const pieces = [];
+    const imports = new Set();
+    for (const node of source.statements) {
+      if (ts.isImportDeclaration(node) && node.importClause) {
+        const { name: whole, namedBindings: named } = node.importClause;
+        const each = named && ts.isNamedImports(named) ? named.elements : named ? [named] : [];
+        const add = (as, by) => imports.add(`${as} = ${say(old(broughtBy(by, file)))}`);
+        if (whole) add(whole.text, node.importClause);
+        for (const one of each) add(one.name.text, one);
+        continue;
+      }
+      const names = [];
+      eachName(node, (inner) => {
+        const what = meaningOf(checker, inner, source, file);
+        names.push(`${inner.text} = ${what ? say(old(what)) : "local"}`);
+      });
+      pieces.push({ declares: namesOf(node), text: node.getFullText(), names });
+    }
+    const first = source.statements[0];
+    const head = first ? source.getFullText().slice(0, first.getStart()) : "";
+    out.set(file, { pieces, imports, head: first && ts.isImportDeclaration(first) ? head : "" });
+  }
+  return out;
+}
+
+/** The old files as they should be after the move. */
+function moved(before) {
+  const due = new Map(before);
+  for (const { from, to, about, names } of MOVES) {
+    const taken = due.get(from);
+    const isMoved = (piece) => goes(piece.declares, names);
+    const pieces = taken.pieces.filter(isMoved);
+    if (pieces.flatMap((piece) => piece.declares).length !== names.length) fail(`Not all: ${to}`);
+    // One empty line above the first one. Without imports the comment at the top of the file belongs to it as well.
+    const [first, ...others] = pieces;
+    const hasImports = pieces.some((piece) =>
+      piece.names.some((one) => !one.endsWith("= local") && !one.includes(` = ${from} `)),
+    );
+    const above = hasImports ? "" : `/** ${about} */`;
+    const text = above + first.text.replace(/^\n*/, "\n\n");
+    due.set(to, { pieces: [{ ...first, text }, ...others] });
+    due.set(from, { ...taken, pieces: taken.pieces.filter((piece) => !isMoved(piece)) });
+  }
+  // A file that gave or got code imports exactly what its code uses of other files.
+  for (const file of MOVES.flatMap(({ from, to }) => [from, to])) {
+    const { pieces, head } = due.get(file);
+    const own = new Set(pieces.flatMap((piece) => piece.declares));
+    const uses = pieces.flatMap((piece) => piece.names).filter((one) => !one.endsWith("= local"));
+    const imports = new Set(uses.filter((one) => !own.has(one.split(" = ")[0])));
+    due.set(file, { pieces, imports, head });
+  }
+  return due;
+}
+
+function compareCode(due, found) {
+  const wrong = [];
+  let count = 0;
+  for (const file of new Set([...due.keys(), ...found.keys()])) {
+    const [a, b] = [due.get(file), found.get(file)];
+    if (!a || !b) {
+      wrong.push(`${file}: ${a ? "is gone" : "is new"}`);
+      continue;
+    }
+    if (a.head !== undefined && a.head !== b.head) wrong.push(`${file}: another text at the top`);
+    for (const one of a.imports) if (!b.imports.has(one)) wrong.push(`${file}: no import ${one}`);
+    for (const one of b.imports) if (!a.imports.has(one)) wrong.push(`${file}: imports ${one}`);
+    for (let i = 0; i < Math.max(a.pieces.length, b.pieces.length); i++) {
+      const [p, q] = [a.pieces[i], b.pieces[i]];
+      count++;
+      if (p?.text !== q?.text) {
+        const show = (piece) => piece?.text.trim().slice(0, 200) ?? "(nothing)";
+        wrong.push(`${file}, statement ${i + 1}, should be:\n${show(p)}\nbut is:\n${show(q)}`);
+        break;
+      }
+      const k = p.names.findIndex((one, at) => one !== q.names[at]);
+      if (k >= 0) {
+        const name = p.declares.join(", ") || `statement ${i + 1}`;
+        wrong.push(`${file}, ${name}: should use ${p.names[k]}, but uses ${q.names[k]}`);
+      }
+    }
+  }
+  return { wrong, count };
+}
+
+/** Which files each file loads, in the order of its imports, and which of those it takes a value from. */
+function loadsOf(files) {
+  const loads = new Map();
+  for (const [name, { file, text }] of files) {
+    const list = [];
+    for (const node of ts.createSourceFile(file, text, ts.ScriptTarget.ES2022).statements) {
+      const isExport = ts.isExportDeclaration(node);
+      if ((!ts.isImportDeclaration(node) && !isExport) || !node.moduleSpecifier) continue;
+      if (isExport ? node.isTypeOnly : node.importClause?.isTypeOnly) continue;
+      const to = targetOf(name, node.moduleSpecifier.text);
+      const place = [to, `${to}/index`].find((one) => files.has(one));
+      if (place) list.push(place);
+    }
+    loads.set(name, list);
+  }
+  return loads;
+}
+/** The order in which files run when this one is loaded first: what a file imports runs before it, in the order it says. */
+function orderFrom(first, loads) {
+  const seen = new Set();
+  const order = [];
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const next of loads.get(file)) visit(next);
+    order.push(file);
+  };
+  visit(first);
+  return order;
+}
+/** For every file in a circle the number of its circle. */
+function circlesOf(loads) {
+  const reach = new Map([...loads.keys()].map((file) => [file, new Set(orderFrom(file, loads))]));
+  const circle = new Map();
+  let count = 0;
+  for (const [file, all] of reach) {
+    if (circle.has(file)) continue;
+    const same = [...all].filter((other) => other !== file && reach.get(other).has(file));
+    if (same.length > 0) for (const one of [file, ...same]) circle.set(one, count);
+    if (same.length > 0) count++;
+  }
+  return circle;
+}
+
+function compareOrder(before, now) {
+  const [then, loads] = [loadsOf(before), loadsOf(now)];
+  const [oldCircle, circle] = [circlesOf(then), circlesOf(loads)];
+  const together = (all, a, b) => all.has(a) && all.get(a) === all.get(b);
+  const wrong = new Set();
+  let count = 0;
+  for (const first of loads.keys()) {
+    if (/\.test$/.test(first) || !then.has(first)) continue;
+    count++;
+    const order = orderFrom(first, loads);
+    const at = new Map(order.map((file, k) => [file, k]));
+    for (const file of order) {
+      for (const from of loads.get(file)) {
+        if (at.get(from) < at.get(file)) continue;
+        if (together(oldCircle, file, from) && together(circle, file, from)) continue;
+        wrong.add(`${file} runs before ${from}`);
+      }
+    }
+    const inCircle = (list) => list.filter((file) => circle.has(file)).join(" ");
+    if (inCircle(order) !== inCircle(orderFrom(first, then)))
+      wrong.add(`With ${first} first, the files of a circle run in another order`);
+  }
+  return { wrong: [...wrong], count, circle, oldCircle };
+}
+
+function verify(ref) {
+  const git = (...what) =>
+    execFileSync("git", what, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+  const before = new Map();
+  for (const at of git("ls-tree", "-r", "--name-only", ref, `${GAME}/src/`, `${GAME}/cli/`).split(
+    "\n",
+  )) {
+    if (!isCode(at)) continue;
+    const file = at.slice(GAME.length + 1);
+    before.set(bare(file), { file, text: git("show", `${ref}:${at}`) });
+  }
+  const now = filesNow();
+  const code = compareCode(moved(read(before)), read(now));
+  const order = compareOrder(before, now);
+  const wrong = [...code.wrong, ...order.wrong];
+  if (wrong.length > 0) {
+    console.error(["Not the same.", ...wrong].join("\n"));
+    process.exit(1);
+  }
+  console.log(`The same: ${code.count} statements in ${before.size} files, now in ${now.size}.`);
+  console.log(
+    `The order of loading is good from each of ${order.count} files. Files in a circle of values: ${order.oldCircle.size}, now ${order.circle.size}.`,
+  );
+}
+
+if (process.argv[2] === "--verify") verify(process.argv[3] ?? fail("Which commit?"));
+else move();
