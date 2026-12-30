@@ -433,6 +433,16 @@
   pointer-events: none;
   animation: slot-hint 0.25s both cubic-bezier(0.2, 1.5, 0.4, 1);
 }
+/* The sign that a joker is now. */
+.slot-as {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.slot-as img {
+  width: 32px;
+  height: 32px;
+}
 .slot-hint::after {
   content: "";
   position: absolute;

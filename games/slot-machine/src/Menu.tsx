@@ -3,7 +3,7 @@ import { useFeedback } from "@games/react";
 import { NUDGES, placesOf, TURNS } from "@games/wheels/slots";
 import { useEffect, useRef, useState } from "react";
 import { pictureOf, useKind } from "./kind";
-import { TESTING } from "./testing";
+import { type Rigged, TESTING } from "./testing";
 
 /** What pays, and what the chances are. It paints the signs, so it needs a browser. */
 function Facts() {
@@ -20,8 +20,8 @@ function Facts() {
         {jackpot && <li>{jackpot.says} on the line: the jackpot</li>}
         {joker !== null && (
           <li>
-            <img src={pictureOf(kind, joker)} alt={signs[joker]?.name} width={24} height={24} /> is
-            whatever you need
+            <img src={pictureOf(kind, joker)} alt={signs[joker]?.name} width={30} height={30} /> is
+            any sign you need
           </li>
         )}
       </ul>
@@ -50,7 +50,7 @@ export function Menu({
 }: {
   /** Null as long as there is no machine. */
   onTeach: (() => void) | null;
-  onRig(): void;
+  onRig(what: Rigged): void;
   onStartOver(): void;
 }) {
   const { id } = useKind();
@@ -129,8 +129,19 @@ export function Menu({
               {TESTING && (
                 <div className="slot-tests">
                   <p>Only in this test version</p>
-                  <button type="button" className="btn block" onClick={closing(onRig)}>
+                  <button
+                    type="button"
+                    className="btn block"
+                    onClick={closing(() => onRig("jackpot"))}
+                  >
                     A jackpot at the next pull
+                  </button>
+                  <button
+                    type="button"
+                    className="btn block"
+                    onClick={closing(() => onRig("joker"))}
+                  >
+                    A joker at the next pull
                   </button>
                   <a className="btn block" href={otherTest(id)}>
                     {id === "slot-machine"

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Bar } from "./Bar";
 import { Book } from "./Book";
 import { Card } from "./Card";
+import { Hint } from "./Hint";
 import { type Kind, KindContext } from "./kind";
 import { fruit } from "./machines/fruit";
 import { fruitKind } from "./machines/fruit-kind";
@@ -39,7 +40,7 @@ const game = (over: Partial<Game> = {}): Game => ({
 });
 const hudOf = (g: Game, over: Partial<Hud> = {}): Hud => ({
   ...{ game: g, records: newRecords(fruit), coins: 0, busy: false, ready: ready(fruit, g) },
-  ...{ lines: [], shout: null, advice: null, first: false, end: null },
+  ...{ lines: [], shout: null, advice: null, joker: null, first: false, end: null },
   ...over,
 });
 const drum = (apart: number) => (i: number) => ({ x: 100 + i * apart, y: 50, wide: apart - 4 });
@@ -71,6 +72,46 @@ describe("the page", () => {
     expect(button("2 bells")?.getAttribute("aria-disabled")).toBe("true");
     act(() => plums?.click());
     expect(onTick).toHaveBeenCalledWith(0);
+  });
+
+  describe("a joker", () => {
+    /** Two plums, a joker, a cherry and a lemon. */
+    const joker = game({
+      at: [2, 0, 5, 1, 2].map((s, i) => (fruit.strips[i] as readonly Sign[]).indexOf(s)),
+    });
+    it("lies in the square that is ready with it, where the drums have it", () => {
+      draw(<Card hud={hudOf(joker)} onTick={() => {}} />);
+      const plums = button("3 plums");
+      expect(plums?.getAttribute("aria-label")).toBe(
+        "3 plums, 10 coins, on the line now, with a joker as plum",
+      );
+      const signs = [...(plums?.querySelector("i")?.children ?? [])];
+      expect(signs.map((el) => el.getAttribute("src"))).toEqual([
+        ...["plum.png", null, "joker.png", null, "plum.png"],
+      ]);
+      // One that is not ready still shows what it asks for.
+      const bells = button("2 bells")?.querySelectorAll("img");
+      expect([...(bells ?? [])].map((el) => el.getAttribute("src"))).toEqual([
+        ...["bell.png", "bell.png"],
+      ]);
+    });
+    it("is explained before anything else, with the sign that it is now", () => {
+      const play = { onPlace: () => () => {}, drum: drum(60), lever: () => ({ x: 0, y: 0 }) };
+      const show = (over: Partial<Hud>) =>
+        draw(
+          <Hint
+            {...{ play: play as unknown as Play, hud: hudOf(joker, over), nudging: false }}
+            board={{ current: place as HTMLDivElement }}
+          />,
+        );
+      show({ joker: { drum: 2, as: 2, square: 0 }, advice: { do: "tick", square: 0 } });
+      expect(place.textContent).toContain("Joker: any sign you need.");
+      expect(place.querySelector("img")?.getAttribute("alt")).toBe("plum");
+      expect(place.textContent).not.toContain("Take");
+      show({ advice: { do: "tick", square: 0 } });
+      expect(place.textContent).toContain("Take “3\u00a0plums”");
+      expect(place.textContent).not.toContain("Joker");
+    });
   });
 
   it("shows the signs, the tasks and the prizes of the machine that it is about", () => {

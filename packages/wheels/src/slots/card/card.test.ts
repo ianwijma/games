@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { type Advice, advise, chanceOf, chanceWith, insteadOf, wordsOf } from "./advice";
 import { problemsOf } from "./check";
-import { isDone, type Machine, type Task } from "./machine";
+import { countsAs, isDone, type Machine, type Task } from "./machine";
 import {
   type Dice,
   finished,
@@ -98,6 +98,17 @@ describe("any machine", () => {
     expect(isDone(small, { at: [W, null, null] }, [A, B, C])).toBe(false);
     expect(isDone(small, { at: [W, null, null] }, [W, B, C])).toBe(true);
     expect(isDone(small, { some: 2, of: W }, [W, B, C])).toBe(false);
+  });
+  it("says which sign a joker is, and which drums play no part", () => {
+    expect(countsAs(small, { some: 2, of: B }, [B, W, A])).toEqual([B, B, null]);
+    expect(countsAs(small, { some: 2, of: B }, [B, W, B])).toEqual([B, null, B]);
+    expect(countsAs(small, { each: true }, [C, W, A])).toEqual([C, B, A]);
+    expect(countsAs(small, { mirror: true }, [W, C, A])).toEqual([A, C, A]);
+    expect(countsAs(small, { groups: [2, 1] }, [B, W, A])).toEqual([B, A, A]);
+    expect(countsAs(small, { without: [A] }, [B, W, C])).toEqual([B, W, C]);
+    // A joker that is asked for is a joker.
+    expect(countsAs(small, { some: 2, of: W }, [W, B, W])).toEqual([W, null, W]);
+    expect(countsAs(small, { at: [W, null, null] }, [W, B, C])).toEqual([W, null, null]);
   });
   it("may have no joker", () => {
     const plain: Machine = { ...small, joker: null };

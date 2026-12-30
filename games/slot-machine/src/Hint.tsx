@@ -1,13 +1,15 @@
 "use client";
-import { insteadOf, type Machine, wordsOf } from "@games/wheels/slots";
-import { type RefObject, useLayoutEffect, useRef } from "react";
-import { useKind } from "./kind";
+import { insteadOf, type Machine, type Sign, wordsOf } from "@games/wheels/slots";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { type Kind, pictureOf, useKind } from "./kind";
 import { buttonOf, usePlaces } from "./places";
 import type { Hud, Play } from "./play";
 
 /** What it says, and what it points at. `below`: it lies under that, with its tip up. */
 interface Pointing {
-  words: string;
+  /** Another key is another hint. */
+  key?: string;
+  words: ReactNode;
   at(board: HTMLElement): { x: number; y: number };
   below: boolean;
 }
@@ -25,7 +27,21 @@ const inBoard = (board: HTMLElement, q: string) => {
   };
 };
 
-function pointing(m: Machine, play: Play, { game, advice, first }: Hud): Pointing | null {
+/** What a joker is, with the sign that it is now: words alone do not say it so well. */
+function Joker({ kind, as }: { kind: Kind; as: Sign }) {
+  return (
+    <>
+      Joker: any sign you need.
+      <span className="slot-as">
+        Here it is a <img src={pictureOf(kind, as)} alt={kind.machine.signs[as]?.name} />
+      </span>
+    </>
+  );
+}
+
+function pointing(kind: Kind, play: Play, hud: Hud): Pointing | null {
+  const m: Machine = kind.machine;
+  const { game, advice, first, joker } = hud;
   /** A point of the machine, in the board. */
   const on = (board: HTMLElement, { x, y }: { x: number; y: number }) => {
     const [own, view] = [board, board.querySelector(".slot-view") ?? board].map((el) =>
@@ -37,6 +53,16 @@ function pointing(m: Machine, play: Play, { game, advice, first }: Hud): Pointin
     const { x, y } = play.lever();
     return on(board, { x, y: y + 14 });
   };
+  if (joker) {
+    const { x } = play.drum(joker.drum);
+    const { y } = play.drum(joker.drum, -0.5);
+    return {
+      key: `joker ${joker.drum} ${joker.as}`,
+      words: <Joker kind={kind} as={joker.as} />,
+      at: (board) => on(board, { x, y: y - 6 }),
+      below: true,
+    };
+  }
   if (first) return { words: "Pull the lever down", at: lever, below: true };
   if (!advice) return null;
   const words = wordsOf(m, game, advice);
@@ -91,8 +117,8 @@ export function Hint({
 }) {
   const box = useRef<HTMLParagraphElement>(null);
   usePlaces(play);
-  const { machine } = useKind();
-  const now = nudging ? null : pointing(machine, play, hud);
+  const kind = useKind();
+  const now = nudging ? null : pointing(kind, play, hud);
   useLayoutEffect(() => {
     const [el, all] = [box.current, board.current];
     if (!el || !all || !now) return;
@@ -105,7 +131,13 @@ export function Hint({
   });
   if (!now) return null;
   return (
-    <p key={now.words} ref={box} className="slot-hint" data-below={now.below} role="status">
+    <p
+      key={now.key ?? String(now.words)}
+      ref={box}
+      className="slot-hint"
+      data-below={now.below}
+      role="status"
+    >
       {now.words}
     </p>
   );

@@ -15,7 +15,8 @@ import type { Kind } from "./kind";
 export const keyOf = (kind: Pick<Kind, "id">) => `games:${kind.id}`;
 /**
  * Another number, and older games start over. Tasks that come or go need none, because the book knows them by
- * name. The jackpot needed none either: whoever played before it begins with a new pot.
+ * name. The jackpot needed none either: whoever played before it begins with a new pot. And whoever played before
+ * the joker was explained still gets to hear it.
  */
 const VERSION = 1;
 
@@ -35,7 +36,11 @@ export interface Save {
   records: Records;
   /** Turns in which somebody new still gets advice. */
   lessons: number;
+  /** Times that it still says what a joker is. */
+  jokers: number;
 }
+/** So often it says what a joker is: the first time you may tap it away by accident. */
+export const JOKERS = 3;
 
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
 const countOr = (n: unknown, otherwise: number) => (isCount(n) ? n : otherwise);
@@ -78,6 +83,7 @@ export function readSave(kind: Saved, from: Area | null = area()): Save | null {
         ...{ jackpots: countOr(jackpots, 0), biggest: countOr(biggest, 0) },
       },
       lessons: data.lessons,
+      jokers: countOr(data.jokers, JOKERS),
     };
   } catch {
     return null;
@@ -86,13 +92,13 @@ export function readSave(kind: Saved, from: Area | null = area()): Save | null {
 
 /** Storage can be full or closed. Then the game goes on, it is only not kept. */
 export function writeSave(kind: Saved, save: Save, to: Area | null = area()) {
-  const { game, records, lessons } = save;
+  const { game, records, lessons, jokers } = save;
   const name = (t: number) => kind.machine.tasks[t]?.id ?? "";
   const data = {
     version: VERSION,
     game: game && { ...game, card: game.card.map(name) },
     records: { ...records, book: Object.fromEntries(records.book.map((n, t) => [name(t), n])) },
-    lessons,
+    ...{ lessons, jokers },
   };
   try {
     to?.setItem(keyOf(kind), JSON.stringify(data));

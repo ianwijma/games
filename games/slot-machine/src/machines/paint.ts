@@ -31,6 +31,20 @@ export function tube(ctx: Ctx, colour: string, path: () => void, wide: number, l
   }
 }
 
+/** The word on a joker, at the bottom of its sign. Without it nobody knows that it is whatever they need. */
+export function jokerPlate(ctx: Ctx) {
+  shape(ctx, "#fffaf0", () => ctx.roundRect(-0.44, 0.14, 0.88, 0.3, 0.08), 0.045);
+  ctx.save();
+  // Letters smaller than a pixel are not drawn well everywhere.
+  ctx.scale(0.01, 0.01);
+  ctx.fillStyle = INK;
+  ctx.font = "900 25px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("JOKER", 0, 30.5, 78);
+  ctx.restore();
+}
+
 export function glint(ctx: Ctx, x: number, y: number, r: number) {
   ctx.beginPath();
   ctx.ellipse(x, y, r, r * 0.6, -0.7, 0, Math.PI * 2);

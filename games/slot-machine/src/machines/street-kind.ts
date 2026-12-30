@@ -1,6 +1,6 @@
 /** What the machine with things of Crime or Die looks like: dark metal and pink lamps. Only for previews, see `street.ts`. */
 import type { Kind } from "../kind";
-import { type Ctx, glint, INK, shape, tube } from "./paint";
+import { type Ctx, glint, INK, jokerPlate, shape, tube } from "./paint";
 import { CAR, CROWBAR, CUFFS, DONUT, MASK, SAFE, SIREN, street } from "./street";
 
 const round = Math.PI * 2;
@@ -138,7 +138,7 @@ const PAINT: Readonly<Record<number, (ctx: Ctx) => void>> = {
       ctx.arc(x, -0.07, 0.025, 0, round);
       ctx.fill();
     }
-    shape(ctx, "#d87a7a", () => ctx.ellipse(0, 0.17, 0.09, 0.04, 0, 0, round), 0.03);
+    jokerPlate(ctx);
   },
 };
 

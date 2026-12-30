@@ -18,6 +18,7 @@ import {
   finished,
   type Game,
   grown,
+  type Helps,
   hasJackpot,
   hold,
   humOf,
@@ -25,6 +26,7 @@ import {
   isOver,
   JACKPOT_SECONDS,
   jackpotTune,
+  jokerHelps,
   leverHits,
   newGame,
   newRecords,
@@ -43,9 +45,11 @@ import {
 } from "@games/wheels/slots";
 import type { Kind } from "./kind";
 import { BULBS, bulb, drumSetOf, holdLamp, LINE_LAMP, lampCount, lookOf } from "./look";
-import { readSave, writeSave } from "./store";
-import { TESTING } from "./testing";
+import { JOKERS, readSave, writeSave } from "./store";
+import { type Rigged, rig, TESTING } from "./testing";
 
+/** A tap so soon after it says what a joker is was meant for something else. */
+const READ = 0.7;
 /** At most this many device pixels for one of the page. */
 const SHARP = 2;
 /** Turns in which somebody new gets advice. */
@@ -84,6 +88,8 @@ export interface Hud {
   lines: readonly number[];
   shout: Shout | null;
   advice: Advice | null;
+  /** A joker that makes a square ready, for who does not know yet what it is. A tap anywhere takes it away. */
+  joker: Helps | null;
   /** Somebody never pulled the lever yet. */
   first: boolean;
   end: End | null;
@@ -108,8 +114,8 @@ export interface Play {
   next(): void;
   /** Advice for the next turns, also for who had it before. */
   teach(): void;
-  /** Only in a test version: the next pull is the jackpot. */
-  rig(): void;
+  /** Only in a test version: what the next pull is. */
+  rig(what: Rigged): void;
   resize(width: number, height: number): void;
   /** In CSS pixels of the canvas: the middle of a drum in a row (1 is above the line), and how wide a drum is. */
   drum(drum: number, row?: number): { x: number; y: number; wide: number };
@@ -150,8 +156,9 @@ export function startPlay(
   let records = saved?.records ?? newRecords(m);
   let game = saved?.game ?? newGame(m, records.book, luck);
   let lessons = saved?.lessons ?? LESSONS;
+  let jokers = saved?.jokers ?? JOKERS;
   let fresh: number[] = [];
-  let rigged = false;
+  let rigged: Rigged | null = null;
 
   const name = place.height - HEAD >= place.width * LOW;
   const drawer = createSlotDrawer(canvas, drumSetOf(m), lookOf(kind, { name }));
@@ -169,7 +176,10 @@ export function startPlay(
     // The switch is a tap as well.
     sound.tap();
   });
-  const tapped = () => sound.tap();
+  const tapped = () => {
+    sound.tap();
+    heard();
+  };
   document.addEventListener("pointerdown", tapped);
   document.addEventListener("keydown", tapped);
   const hit = (what: SlotVoice, loud: number, x = 0, pitch?: number) =>
@@ -200,24 +210,40 @@ export function startPlay(
     if (asked.about !== about) asked = { about, advice: advise(m, game, records.pot) };
     return asked.advice;
   };
+  /** Once in a turn it says what a joker is: in which turn it last did, and since when it does now. */
+  let told = { turn: 0, since: 0 };
   const read = (): Hud => {
     const busy = drums.turning || paying;
     const teach = !busy && !end && lessons > 0;
+    const says = !busy && !end && jokers > 0 && told.turn !== game.turn;
+    const joker = says ? jokerHelps(m, game) : null;
     return {
-      ...{ game, records, busy, lines, shout, end, coins: counted() },
+      ...{ game, records, busy, lines, shout, end, joker, coins: counted() },
       ready: busy ? [] : ready(m, game),
-      advice: teach ? advised() : null,
+      // One thing at a time.
+      advice: teach && !joker ? advised() : null,
       first: teach && lessons === LESSONS && game.turn === 1 && game.pulls === PULLS,
     };
   };
   let hud = read();
   const changed = () => {
+    const before = hud.joker;
     hud = read();
+    if (hud.joker && !before) told.since = now;
     for (const listener of watchers) listener();
   };
   let discarded = false;
   const save = () => {
-    if (!discarded) writeSave(kind, { game: isOver(game) ? null : game, records, lessons });
+    const kept = isOver(game) ? null : game;
+    if (!discarded) writeSave(kind, { game: kept, records, lessons, jokers });
+  };
+  /** Somebody taps: they know now what a joker is. */
+  const heard = () => {
+    if (!hud.joker || now - told.since < READ) return;
+    told = { turn: game.turn, since: now };
+    jokers--;
+    save();
+    changed();
   };
   const set = (next: Game) => {
     game = next;
@@ -286,11 +312,9 @@ export function startPlay(
     const before = game;
     game = pull(m, game, luck);
     if (game === before) return;
-    if (TESTING && rigged && m.jackpot) {
-      const signs = m.jackpot.shows;
-      const at = m.strips.map((strip, i) => Math.max(0, strip.indexOf(signs[i] ?? 0)));
-      game = { ...game, at, hit: 0 };
-      rigged = false;
+    if (TESTING && rigged) {
+      game = rig(m, game, rigged, luck);
+      rigged = null;
     }
     records = grown(m, records);
     const turns = game.at.map((place, i) => (game.held[i] ? null : place));
@@ -463,6 +487,7 @@ export function startPlay(
       if (paying) return;
       coins.clear();
       game = newGame(m, records.book, luck, game.at);
+      told = { turn: 0, since: now };
       count = { from: 0, to: 0, since: 0, until: 0 };
       [end, fresh] = [null, []];
       hit("key", 0.45);
@@ -470,12 +495,18 @@ export function startPlay(
       changed();
     },
     teach() {
-      lessons = LESSONS;
+      [lessons, jokers] = [LESSONS, JOKERS];
+      told = { turn: 0, since: now };
       save();
       changed();
     },
-    rig() {
-      rigged = TESTING;
+    rig(what) {
+      if (!TESTING) return;
+      rigged = what;
+      if (what !== "joker") return;
+      // Also for who knows by now what a joker is.
+      jokers = Math.max(1, jokers);
+      told = { turn: 0, since: now };
     },
     resize(...next) {
       screen = next;

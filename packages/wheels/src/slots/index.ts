@@ -20,6 +20,7 @@ export {
 } from "./card/advice";
 export { levelOf, problemsOf } from "./card/check";
 export {
+  countsAs,
   isDone,
   type Jackpot,
   LEVELS,
@@ -40,10 +41,13 @@ export {
   found,
   type Game,
   grown,
+  type Helps,
   hasJackpot,
   hold,
   inBook,
   isOver,
+  jokerHelps,
+  madeOf,
   NUDGES,
   newCard,
   newGame,

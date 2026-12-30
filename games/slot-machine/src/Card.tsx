@@ -1,5 +1,5 @@
 "use client";
-import { type Task, taskOn } from "@games/wheels/slots";
+import { lineAt, madeOf, type Sign, type Task, taskOn } from "@games/wheels/slots";
 import { pictureOf, useKind } from "./kind";
 import type { Hud } from "./play";
 
@@ -19,10 +19,23 @@ export function Signs({ shows }: Pick<Task, "shows">) {
   );
 }
 
-/** Nine tasks on a slip of paper. One that is on the line can be ticked. */
+/**
+ * Nine tasks on a slip of paper. One that is on the line can be ticked. Then it shows the line itself and no longer
+ * an example, drum by drum: so you see what makes it good, and where a joker is a plum.
+ */
 export function Card({ hud, onTick }: { hud: Hud; onTick(square: number): void }) {
   const { machine } = useKind();
   const { game, ready, lines, advice } = hud;
+  const line = lineAt(machine, game.at);
+  const why = (square: number) => {
+    const made = madeOf(machine, game, square);
+    const as = made.filter((s, i) => s !== null && s !== machine.joker && s !== line[i]);
+    const names = as.map((s) => machine.signs[s as Sign]?.name);
+    return {
+      shows: line.map((sign, i) => (made[i] === null ? null : sign)),
+      words: `, on the line now${names.length > 0 ? `, with a joker as ${names.join(" and ")}` : ""}`,
+    };
+  };
   const asked =
     advice?.do === "tick" ? advice.square : advice && "aim" in advice ? advice.aim : null;
   return (
@@ -32,7 +45,7 @@ export function Card({ hud, onTick }: { hud: Hud; onTick(square: number): void }
         const task = taskOn(machine, game, square);
         const pays = machine.pays[task.level];
         const ticked = game.ticked[square];
-        const open = ready.includes(square);
+        const open = ready.includes(square) ? why(square) : null;
         const state = ticked ? "done" : open ? "ready" : "open";
         return (
           <button
@@ -46,12 +59,10 @@ export function Card({ hud, onTick }: { hud: Hud; onTick(square: number): void }
             ].join(" ")}
             data-square={square}
             aria-disabled={!open}
-            aria-label={`${task.says}, ${pays} coins${
-              ticked ? ", done" : open ? ", on the line now" : ""
-            }`}
+            aria-label={`${task.says}, ${pays} coins${ticked ? ", done" : (open?.words ?? "")}`}
             onClick={() => onTick(square)}
           >
-            <Signs shows={task.shows} />
+            <Signs shows={open?.shows ?? task.shows} />
             <span>{task.says}</span>
             <b>{ticked ? "✓" : pays}</b>
           </button>

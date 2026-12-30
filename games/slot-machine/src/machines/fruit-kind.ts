@@ -1,7 +1,7 @@
 /** What the machine of this game looks like: the wood, brass and felt of the site, and fruit on its drums. */
 import type { Kind } from "../kind";
 import { BELL, CHERRY, fruit, JOKER, LEMON, PLUM, STAR } from "./fruit";
-import { type Ctx, glint, INK, shape } from "./paint";
+import { type Ctx, glint, INK, jokerPlate, shape } from "./paint";
 
 const HUES: Readonly<Record<number, string>> = {
   [CHERRY]: "#d23b3b",
@@ -9,7 +9,7 @@ const HUES: Readonly<Record<number, string>> = {
   [PLUM]: "#7d4fb0",
   [BELL]: "#e08a1e",
   [STAR]: "#2f9fc4",
-  [JOKER]: "#fffaf0",
+  [JOKER]: "#f0c22e",
 };
 function leaf(ctx: Ctx, x: number, y: number, turn: number) {
   ctx.save();
@@ -90,22 +90,33 @@ const PAINT: Readonly<Record<number, (ctx: Ctx, hue: string) => void>> = {
     });
     glint(ctx, -0.07, -0.09, 0.06);
   },
-  // A piece of every other sign: it is whatever you need.
+  // The cap of a jester, as everybody knows it from a pack of cards.
   [JOKER]: (ctx, hue) => {
-    for (const [i, sign] of [CHERRY, LEMON, PLUM, BELL, STAR].entries()) {
-      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
-      shape(
-        ctx,
-        HUES[sign] as string,
-        () => {
-          ctx.moveTo(0, 0);
-          ctx.arc(0, 0, 0.4, a, a + (Math.PI * 2) / 5);
-          ctx.closePath();
-        },
-        0.045,
-      );
+    for (const [side, sign] of [
+      [-1, CHERRY],
+      [1, STAR],
+    ] as const) {
+      shape(ctx, HUES[sign] as string, () => {
+        ctx.moveTo(side * 0.27, 0.16);
+        ctx.bezierCurveTo(side * 0.29, -0.1, side * 0.33, -0.2, side * 0.41, -0.06);
+        ctx.bezierCurveTo(side * 0.4, -0.4, side * 0.12, -0.42, 0, 0.16);
+        ctx.closePath();
+      });
     }
-    shape(ctx, hue, () => ctx.arc(0, 0, 0.15, 0, Math.PI * 2), 0.045);
+    shape(ctx, hue, () => {
+      ctx.moveTo(-0.17, 0.16);
+      ctx.quadraticCurveTo(-0.14, -0.16, 0, -0.38);
+      ctx.quadraticCurveTo(0.14, -0.16, 0.17, 0.16);
+      ctx.closePath();
+    });
+    for (const [x, y] of [
+      [-0.39, -0.02],
+      [0.39, -0.02],
+      [0, -0.4],
+    ] as const) {
+      shape(ctx, "#ffdf7a", () => ctx.arc(x, y, 0.07, 0, Math.PI * 2), 0.045);
+    }
+    jokerPlate(ctx);
   },
 };
 

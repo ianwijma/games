@@ -92,3 +92,41 @@ export function isDone({ signs, joker }: Machine, need: Need, line: Line): boole
   const [n, m] = need.groups;
   return Math.max(0, n - most) + Math.max(0, m - next) <= jokers;
 }
+
+/**
+ * Why something is done, drum by drum: the sign that it counts as there, or null where it plays no part. So it says
+ * which sign a joker is now. Only for a line on which it is done.
+ */
+export function countsAs(m: Machine, need: Need, line: Line): (Sign | null)[] {
+  const { joker } = m;
+  if ("at" in need) return [...need.at];
+  if ("without" in need) return [...line];
+  if ("mirror" in need) {
+    return line.map((sign, i) => (sign === joker ? (line[line.length - 1 - i] as Sign) : sign));
+  }
+  /** The signs that count, and those that a joker has to be. */
+  const [own, missing] = partsOf(m, need, line);
+  return line.map((sign) => {
+    if (own.includes(sign)) return sign;
+    return sign === joker ? (missing.shift() ?? null) : null;
+  });
+}
+function partsOf(
+  { signs, joker }: Machine,
+  need: Exclude<Need, { at: unknown } | { without: unknown } | { mirror: unknown }>,
+  line: Line,
+): [own: Sign[], missing: Sign[]] {
+  const count = (sign: Sign) => line.filter((s) => s === sign).length;
+  const lack = (sign: Sign, n: number) => Array<Sign>(Math.max(0, n - count(sign))).fill(sign);
+  if ("some" in need) return [[need.of], lack(need.of, need.some)];
+  const real = signs.map((_, sign) => sign).filter((sign) => sign !== joker);
+  if ("each" in need) return [real, real.filter((sign) => count(sign) === 0)];
+  // The one that is there most is the first.
+  const [first = 0, second = 0] = real.sort((a, b) => count(b) - count(a));
+  if ("same" in need) return [[first], lack(first, need.same)];
+  const [n, k] = need.groups;
+  return [
+    [first, second],
+    [...lack(first, n), ...lack(second, k)],
+  ];
+}

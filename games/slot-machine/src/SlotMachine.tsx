@@ -83,7 +83,7 @@ export function SlotMachine({ kind = fruitKind }: { kind?: Kind }) {
           {hud && <Book records={hud.records} />}
           <Menu
             onTeach={play ? () => play.teach() : null}
-            onRig={() => play?.rig()}
+            onRig={(what) => play?.rig(what)}
             onStartOver={startOver}
           />
         </TopBar>

@@ -4,7 +4,15 @@
  * in a card you may nudge a drum one place. The jackpot is on top of that: it pays by itself. Pure, and the state
  * is plain JSON.
  */
-import { isDone, type Level, lineAt, type Machine, type Task } from "./machine";
+import {
+  countsAs,
+  isDone,
+  type Level,
+  lineAt,
+  type Machine,
+  type Sign,
+  type Task,
+} from "./machine";
 
 export const PULLS = 3;
 /** As many as there are squares: for a full card every turn has to be a good one. */
@@ -148,6 +156,27 @@ export function ready(m: Machine, g: Game): number[] {
   return g.card.flatMap((_, i) =>
     !g.ticked[i] && isDone(m, taskOn(m, g, i).need, line) ? [i] : [],
   );
+}
+
+/** Drum by drum what makes this square ready: the sign that lies there counts as this one. Null: it plays no part. */
+export const madeOf = (m: Machine, g: Game, square: number) =>
+  countsAs(m, taskOn(m, g, square).need, lineAt(m, g.at));
+
+/** A joker on the line that is another sign now, for a square that is ready with it. */
+export interface Helps {
+  drum: number;
+  as: Sign;
+  square: number;
+}
+/** The first one, for who does not know what a joker is. */
+export function jokerHelps(m: Machine, g: Game): Helps | null {
+  const line = lineAt(m, g.at);
+  for (const square of ready(m, g)) {
+    for (const [drum, as] of madeOf(m, g, square).entries()) {
+      if (line[drum] === m.joker && as !== null && as !== m.joker) return { drum, as, square };
+    }
+  }
+  return null;
 }
 
 export const LINES = [

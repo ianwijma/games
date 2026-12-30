@@ -82,6 +82,8 @@ expect(problemsOf(machine)).toEqual([]); // in a test
   nobody guesses that right: the first try of the second machine had five of them wrong.
 - **A `need`** is so many of a sign, so many alike, pairs, all different, a mirror, certain signs on certain
   drums, or none of some.
+- **Say why something is ready.** With a joker nobody sees that by themselves, and then the machine looks
+  broken. `madeOf` tells drum by drum which sign counts as what, `jokerHelps` which joker to point at.
 - **The jackpot pays by itself,** on top of the card. Its pot is in `Records`, and grows with `grown`.
 - How it looks is up to the game: `games/slot-machine/src/kind.ts`, with two of them in `machines/`.
 

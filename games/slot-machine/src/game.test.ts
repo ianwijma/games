@@ -3,16 +3,20 @@ import {
   type Advice,
   advise,
   chanceOf,
+  countsAs,
   type Dice,
   finished,
   found,
   type Game,
   grown,
+  hasJackpot,
   hold,
   inBook,
   isDone,
   isOver,
+  jokerHelps,
   lineAt,
+  madeOf,
   newCard,
   newGame,
   newRecords,
@@ -32,7 +36,8 @@ import { BELL, CHERRY, fruit, JOKER, LEMON, PLUM, STAR } from "./machines/fruit"
 import { fruitKind } from "./machines/fruit-kind";
 import { street } from "./machines/street";
 import { streetKind } from "./machines/street-kind";
-import { keyOf, readSave, writeSave } from "./store";
+import { JOKERS, keyOf, readSave, writeSave } from "./store";
+import { rig } from "./testing";
 
 /** The same numbers in every run. */
 function dice(seed = 5): Dice {
@@ -119,6 +124,71 @@ describe("the tasks", () => {
     expect(done("full", [C, C, L, L, J])).toBe(true);
     expect(done("middle", [C, C, J, C, C])).toBe(true);
     expect(done("joker2", [J, C, C, C, S])).toBe(false);
+  });
+  it("say what a joker is, on every line of every machine", () => {
+    // With the signs that it counts as in place of the jokers, it has to be done without any joker.
+    const wrong: string[] = [];
+    let checked = 0;
+    for (const m of [fruit, street]) {
+      const [signs, drums] = [m.signs.length, m.strips.length];
+      for (let n = 0; n < signs ** drums; n++) {
+        const line = Array.from({ length: drums }, (_, i) => Math.floor(n / signs ** i) % signs);
+        for (const { id, need } of m.tasks) {
+          if (!isDone(m, need, line)) continue;
+          checked++;
+          const as = countsAs(m, need, line);
+          const real = as.every((s, i) => s === null || s === line[i] || line[i] === m.joker);
+          const good = isDone(
+            { ...m, joker: null },
+            need,
+            as.map((s) => s ?? -1),
+          );
+          if (!real || !good) wrong.push(`${id}: ${line} as ${as}`);
+        }
+      }
+    }
+    expect(wrong.slice(0, 5)).toEqual([]);
+    expect(checked).toBeGreaterThan(20000);
+  });
+  it("show why they are ready: the line of somebody who thought that it was broken", () => {
+    const card = [
+      "middle",
+      "lemon3",
+      "cherry5",
+      "four",
+      "plum3",
+      "each",
+      "cherry4",
+      "pairs",
+      "rare",
+    ];
+    const ticked = card.map((id) => ["lemon3", "cherry4", "pairs"].includes(id));
+    const g = game([J, L, J, L, L], { card: card.map(task), ticked, turn: 6 });
+    expect(ready(fruit, g)).toEqual([0, 3]);
+    // The joker in the middle is the plum. For four alike it takes one more lemon, and not two.
+    expect(madeOf(fruit, g, 0)).toEqual([null, null, P, null, null]);
+    expect(madeOf(fruit, g, 3)).toEqual([L, L, null, L, L]);
+    expect(jokerHelps(fruit, g)).toEqual({ drum: 2, as: P, square: 0 });
+  });
+  it("say nothing about a joker that does not help", () => {
+    // Three lemons are there without it.
+    expect(jokerHelps(fruit, game([L, L, L, C, J]))).not.toBeNull();
+    const only = { ticked: CARD.map((id) => id !== "lemon3") };
+    expect(jokerHelps(fruit, game([L, L, L, C, J], only))).toBeNull();
+    expect(jokerHelps(fruit, game([P, C, P, L, P]))).toBeNull();
+  });
+  it("can be asked for in a test version, on every machine", () => {
+    for (const m of [fruit, street]) {
+      const luck = dice();
+      for (let n = 0; n < 50; n++) {
+        const before = hold(pull(m, newGame(m, newRecords(m).book, luck), luck), 2);
+        const next = rig(m, before, "joker", luck);
+        expect(jokerHelps(m, next)?.drum).toBe(2);
+        // A drum that is held does not turn, so it would show something else.
+        expect(next.held).not.toContain(true);
+        expect(hasJackpot(m, rig(m, before, "jackpot", luck))).toBe(true);
+      }
+    }
   });
 });
 
@@ -312,13 +382,13 @@ describe("what is kept", () => {
     const save = {
       game: game([P, C, P, L, C], { turn: 4, jackpot: 700, hit: 2 }),
       records: { ...records, jackpots: 1, biggest: 700 },
-      lessons: 1,
+      ...{ lessons: 1, jokers: 2 },
     };
     writeSave(fruitKind, save, to);
     const other = {
       game: newGame(street, newRecords(street).book, dice()),
       records: newRecords(street),
-      lessons: 3,
+      ...{ lessons: 3, jokers: 3 },
     };
     writeSave(streetKind, other, to);
     expect(readSave(fruitKind, to)).toEqual(save);
@@ -346,6 +416,8 @@ describe("what is kept", () => {
     expect(save?.records).toMatchObject({ cards: 6, best: 210, pot: 250, jackpots: 0, biggest: 0 });
     expect(save?.records.book[task("pairs")]).toBe(4);
     expect(found(save?.records ?? newRecords(fruit))).toBe(2);
+    // Nobody told them what a joker is.
+    expect(save?.jokers).toBe(JOKERS);
   });
   it("starts a new card when that one was over or is broken, and keeps the book", () => {
     const records = inBook(newRecords(fruit), 3);
@@ -356,8 +428,9 @@ describe("what is kept", () => {
       { pulls: -1 },
     ]) {
       const to = area();
-      writeSave(fruitKind, { game: game([C, L, C, L, C], over), records, lessons: 0 }, to);
-      expect(readSave(fruitKind, to)).toEqual({ game: null, records, lessons: 0 });
+      const rest = { records, lessons: 0, jokers: 0 };
+      writeSave(fruitKind, { game: game([C, L, C, L, C], over), ...rest }, to);
+      expect(readSave(fruitKind, to)).toEqual({ game: null, ...rest });
     }
   });
   it("is nothing when it is no game at all", () => {
