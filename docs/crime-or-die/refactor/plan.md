@@ -181,7 +181,7 @@ Done when: Four numbers, and the length of a scene that follows from them.
 
 Owns: `.github/workflows/crime-or-die.yml`, `scripts/scenes-compare.mjs`
 
-Done when: A PR with a move is green. A PR that changes a rule shows which second differs.
+Done when: A PR with a move is green. A PR that changes a rule shows which second differs. Two old gaps in this workflow are closed, found in the review of C4a: a PR that changes only the lock file skips the game's tests, and so does a very large PR whose only matching file is past GitHub's limit for path filters.
 
 #### L3a · Scenes: on the road
 
@@ -361,7 +361,7 @@ Done when: Every part it waits for is done.
 
 ### Stage 2 · Untangle
 
-Small moves and three codemods that break the import circles.
+Small moves and three codemods that break the import circles. Each part takes its own lines out of the guard's list in `structure.json`.
 
 | Part | Name                                            | Size | Who      | Level      | Waits for           |
 | ---- | ----------------------------------------------- | ---- | -------- | ---------- | ------------------- |
@@ -414,7 +414,7 @@ Done when: `room/city.ts` imports nothing from `draw/`.
 
 Owns: Those files and their importers
 
-Done when: The guard's list of wrong-way imports is 12 shorter.
+Done when: The guard's list of wrong-way imports is 8 shorter: 6 from shops and 2 from the host, as the guard counts them. U4 takes out 3 more and U7 takes out 6. Two that the guard found stay on the list: `casino/prizes.ts` takes a type from `play/supplies.ts` (move it here if it is small), and `designer/worker.ts` takes `keepCity` from `room/levels.ts` (part Q6).
 
 #### U6 · Nothing happens on import
 
@@ -931,7 +931,7 @@ Done when: A new app is one file and one line.
 #### F7 · Weapons and vehicles
 
 - A weapon is named in 14 to 24 files, the town and the world among them. It becomes one definition, read by rules, shops, drawing, sound and HUD.
-- Vehicles are cheap already. New ones go at the end.
+- Vehicles are cheap already. New ones go at the end of `FLEET`. One trap, found by G2: the traffic picks only from `VEHICLES`, the first group of `FLEET`, so a new car that drives around by itself cannot be added without renumbering all later vehicles. This part writes that down and changes nothing: a fix would change the bytes.
 - It goes in before the 33 features move: they use weapons.
 
 Owns: `arms.ts` and the files that name each weapon
