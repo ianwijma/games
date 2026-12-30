@@ -35,13 +35,21 @@ jobs:
       # games in apps/web), so then all of it runs, as after a merge and before a release.
       - name: What to run
         if: github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          base="origin/$GITHUB_BASE_REF"
+          # GitHub checks out the pull request merged into its base: the first parent is that base, the second the pull
+          # request. When that is not so, or git fails, everything runs.
           # Both names of a file that moved: the game it left can break too.
-          files="$(git diff --name-only --no-renames "$base...HEAD")"
+          if [[ -z "$PR_HEAD" || "$(git rev-parse -q --verify 'HEAD^2')" != "$PR_HEAD" ]] ||
+            ! base="$(git rev-parse -q --verify 'HEAD^1')" ||
+            ! files="$(git diff --name-only --no-renames "$base" HEAD)" || [[ -z "$files" ]]; then
+            echo "Everything: could not tell what this pull request changes."
+            exit 0
+          fi
           others="$(grep -vE '^(games|docs)/|\.md$' <<< "$files" || true)"
-          if [[ -z "$files" || -n "$others" ]]; then
-            printf 'Everything, because of:\n%s\n' "${others:-no changed files found}"
+          if [[ -n "$others" ]]; then
+            printf 'Everything, because of:\n%s\n' "$others"
             exit 0
           fi
           printf 'Only what these files can change:\n%s\n' "$files"
