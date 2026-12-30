@@ -10,13 +10,13 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 
 ## Where it stands
 
-| Step               | State                                                                           |
-| ------------------ | ------------------------------------------------------------------------------- |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/ks0mpuc5)                              |
-| 2. Rules, shared   | Built: `packages/road`                                                          |
-| 3. Grey test       | [Played](https://artifact.wijma.cloud/page/tr28zc4c)                            |
-| 4. Standalone game | Built, played and good. A beta on the homepage                                  |
-| 5. Crime or Die    | Built, played and good. See [arcade.md](../crime-or-die/arcade.md#no-brakes)    |
+| Step               | State                                                                        |
+| ------------------ | ---------------------------------------------------------------------------- |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/ks0mpuc5)                           |
+| 2. Rules, shared   | Built: `packages/road`                                                       |
+| 3. Grey test       | [Played](https://artifact.wijma.cloud/page/tr28zc4c)                         |
+| 4. Standalone game | Built, played and good. A beta on the homepage                               |
+| 5. Crime or Die    | Built, played and good. See [arcade.md](../crime-or-die/arcade.md#no-brakes) |
 
 ## The game
 
