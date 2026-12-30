@@ -2,8 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, hang, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
+import { type City, defaults, SPOT, SPOT_STRIDE } from "../map/index";
 import { isOutOfPlace } from "../shops/fronts";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { HOSPITAL } from "./health";
 import { PLAIN, testSpot } from "./testspot";
@@ -11,7 +12,7 @@ import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), ...PLAIN });
+const city: City = cityOf({ ...defaults(), ...PLAIN });
 const hub = city.islands[0] as City["islands"][0];
 const HERE = testSpot(city);
 

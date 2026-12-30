@@ -2,7 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { DRIVES, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, withQuays } from "../map/index";
+import { type City, defaults, withQuays } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Course, courseOf, type Mark, passes, RING } from "./course";
 import { lapsFor, mayRace, timesFor } from "./races";
 import { policeTown } from "./testpolice";
@@ -11,7 +12,7 @@ import type { Loose } from "./town";
 import type { Wish } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = withQuays(makeCity({ ...defaults(), ...PLAIN }));
+const city: City = withQuays(cityOf({ ...defaults(), ...PLAIN }));
 const course = courseOf(city) as Course;
 const RACING = ["tunnel-vision", "sea-ya", "shallow-grave", "jet-lag"];
 
@@ -96,7 +97,7 @@ describe("the lap", () => {
   });
 
   test("a city without a race harbour has none", () => {
-    expect(courseOf(makeCity({ ...defaults(), ...PLAIN }))).toBeNull();
+    expect(courseOf(cityOf({ ...defaults(), ...PLAIN }))).toBeNull();
   });
 });
 

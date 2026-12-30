@@ -4,10 +4,11 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, type Poly } from "../map/index";
+import { type City, defaults, type Poly } from "../map/index";
 import { testSpot } from "../play/testspot";
 import { carOf, type Loose } from "../play/town";
 import { World } from "../play/world";
+import { cityOf } from "../testcities";
 import { Flow } from "./flow";
 import { isOn, type Plank, Planks } from "./planks";
 
@@ -103,7 +104,7 @@ describe("a pier in pieces", () => {
 });
 
 describe("a boat and a pier", () => {
-  const city: City = makeCity(defaults());
+  const city: City = cityOf(defaults());
   const rides = Rides.of(city);
   const SPOT = testSpot(city);
   /** In a boat of this kind, right before the side of a pier of this strength. */

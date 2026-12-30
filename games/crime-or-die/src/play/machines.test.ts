@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { defaults, makeCity } from "../map/index";
+import { defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Machine } from "../traffic/works";
 import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = makeCity(defaults());
+const city = cityOf(defaults());
 const STILL: Wish = { ...HANDS_OFF, run: false };
 const diceOf = (spot: number) => ((spot * 37) % 101) / 101;
 let world: World;

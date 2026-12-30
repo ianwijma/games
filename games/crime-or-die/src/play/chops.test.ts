@@ -3,9 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { defaults, finderOf, makeCity } from "../map/index";
+import { defaults, finderOf } from "../map/index";
 import { homesOf } from "../room/homes";
 import { entrancesOf } from "../shops/entrances";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Pad } from "./dealers";
 import { badgeOf } from "./garage";
@@ -14,7 +15,7 @@ import { World } from "./world";
 vi.setConfig({ testTimeout: 60_000 });
 
 const worlds = ["dusk-4821", "chop-1"].map((seed) => {
-  const flow = new Flow(makeCity({ ...defaults(), seed }));
+  const flow = new Flow(cityOf({ ...defaults(), seed }));
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   return new World(flow, 0, 0, parkedIn);
 });

@@ -2,7 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { CUTTER, PULLS } from "./cutters";
 import { ARMY } from "./law";
 import { policeTown } from "./testpolice";
@@ -10,7 +11,7 @@ import { PLAIN, testSpot } from "./testspot";
 import { carOf, type Loose } from "./town";
 
 vi.setConfig({ testTimeout: 90_000 });
-const city: City = makeCity({ ...defaults(), ...PLAIN });
+const city: City = cityOf({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 
 /** Somebody in a boat, far out on the water, with its bow to the east. */

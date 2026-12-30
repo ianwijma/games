@@ -2,12 +2,13 @@
 import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, makeCity, PRESETS } from "../map/index";
+import { type City, defaults, PRESETS } from "../map/index";
 import { civicDoor } from "../shops/civic";
 import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import type { Inside } from "../shops/inside";
 import type { Point } from "../shops/layout";
 import { HELP } from "../shops/shift";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { FULL } from "./health";
 import { PLAIN, testSpot } from "./testspot";
@@ -15,7 +16,7 @@ import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 const settings = { ...defaults(), ...PLAIN, "more-centres": "none" };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const begin = testSpot(city);
 
 /** A city with this one in it. The small ones do not stand in the plain city. */
@@ -23,7 +24,7 @@ let islands: City | null = null;
 const cityWith = (id: string): City => {
   if (!id.startsWith("small")) return city;
   const preset = PRESETS.find((p) => p.name === "Twelve islands");
-  islands ??= makeCity({ ...defaults(), ...preset?.settings, seed: "ward-Twelve islands-3" });
+  islands ??= cityOf({ ...defaults(), ...preset?.settings, seed: "ward-Twelve islands-3" });
   return islands;
 };
 

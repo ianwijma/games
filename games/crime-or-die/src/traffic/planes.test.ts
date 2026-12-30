@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { airTimes, planesAt } from "./planes";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -7,7 +8,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const ALL = [-1e6, -1e6, 1e6, 1e6] as const;
 const cities: City[] = ["dusk-4821", "b", "c"].flatMap((seed) =>
   ["strip", "crossed", "hub", "airfield", "sea"].map((layout) =>
-    makeCity({ ...defaults(), seed, "airport-layout": layout }),
+    cityOf({ ...defaults(), seed, "airport-layout": layout }),
   ),
 );
 

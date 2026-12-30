@@ -1,6 +1,7 @@
 /** The map: its numbers, its link, what is in a city, and how much of it differs. */
-import { afterAll, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
+import { cityOf } from "../testcities";
 import { finish } from "./bites";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
@@ -43,17 +44,6 @@ declare global {
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
-
-const cities = new Map<string, City>();
-/** A city with the same settings is made once for this file. A test that has to make its own uses `makeCity`. */
-function cityOf(settings: Settings): City {
-  const key = JSON.stringify(settings);
-  const city = cities.get(key) ?? makeCity(settings);
-  cities.set(key, city);
-  return city;
-}
-// The next test file runs in the same process.
-afterAll(() => cities.clear());
 
 describe("numbers", () => {
   test("the map maker only uses maths that is the same in every browser", () => {

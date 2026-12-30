@@ -1,6 +1,7 @@
 /** No fence stands on a bridge or across a road, and those beside a road or along the water stay (feedback 281). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { type City, defaults, finderOf } from "../map/index";
+import { cityOf } from "../testcities";
 import { Decks } from "./decks";
 import { type Fence, fencesOf } from "./fences";
 import { Hollows } from "./hollows";
@@ -23,7 +24,7 @@ const spot = (f: Fence, x: number, y: number) =>
   `${f.kind.name} ${Math.round(x)}, ${Math.round(y)}`;
 
 describe.each(["h", "glass", "q", "l"])("in the city of seed %s", (seed) => {
-  const city = makeCity({ ...defaults(), seed });
+  const city = cityOf({ ...defaults(), seed });
   const decks = new Decks(city);
 
   test("a bridge is free from one side to the other", () => {

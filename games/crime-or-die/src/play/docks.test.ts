@@ -3,13 +3,14 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import type { Pad } from "./dealers";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
-const cities: City[] = ["dusk-4821", "a", "b"].map((seed) => makeCity({ ...defaults(), seed }));
+const cities: City[] = ["dusk-4821", "a", "b"].map((seed) => cityOf({ ...defaults(), seed }));
 const city = cities[0] as City;
 
 function start(own: City = city) {

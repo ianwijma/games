@@ -5,10 +5,11 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
-import { defaults, fromQuery, GENERATOR_VERSION, makeCity, toQuery } from "../map/index";
+import { defaults, fromQuery, GENERATOR_VERSION, toQuery } from "../map/index";
 import { noGarage } from "../play/garage";
 import { NO_JOBS } from "../play/jobs";
 import { NOTHING_WANTED } from "../play/wanted";
+import { cityOf } from "../testcities";
 import { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { type Action, type Gone, game, type Head } from "./game";
@@ -37,7 +38,7 @@ function must<T>(v: T | null | undefined): T {
   return v;
 }
 const settings = { ...defaults(), "island-count": 1, seed: "old" };
-const city = makeCity(settings);
+const city = cityOf(settings);
 let file: Bytes;
 beforeAll(async () => {
   file = (await packLevel(city, { name: "x", settings })) as Bytes;

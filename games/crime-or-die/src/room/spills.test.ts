@@ -1,7 +1,7 @@
 /** A container ship that is lost, for two players: the oil, the fire and what floats go over the wire. */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { MOST_PATCHES } from "../play/oil";
 import { ROCKET } from "../play/shells";
 import { FLOATS, isBroken, isDoomed, LEAKS } from "../play/shipwreck";
@@ -9,6 +9,7 @@ import { sinksFor } from "../play/sinking";
 import { bobs } from "../play/spills";
 import type { Loose } from "../play/town";
 import { isShip, SHIP } from "../play/vessel";
+import { cityOf } from "../testcities";
 import type { Rounder } from "../traffic/rounds";
 import { type Page, TestRoom } from "./testroom";
 import { NEAR_MOST } from "./wire";
@@ -18,7 +19,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 
 /** Two in the water beside a real ship. */
 function start() {

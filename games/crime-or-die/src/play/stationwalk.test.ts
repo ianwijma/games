@@ -1,11 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, heightAt, makeCity, onMap, type Station } from "../map/index";
+import { type City, defaults, heightAt, onMap, type Station } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Stand, StationWalk } from "./stationwalk";
 
 vi.setConfig({ testTimeout: 90_000 });
 
 const mix = { "transit-mix": "tram-and-express-and-metro" };
-const cities = ["dusk-4821", "b"].map((seed) => makeCity({ ...defaults(), ...mix, seed }));
+const cities = ["dusk-4821", "b"].map((seed) => cityOf({ ...defaults(), ...mix, seed }));
 
 interface Case {
   city: City;
@@ -140,7 +141,7 @@ describe("walking through stations", () => {
   test("on a hillside at the height of a hall below it, only the stairs lead in and out", () => {
     // Stroud Farms: the street beside it drops as far as its hall lies deep.
     const own = { "downtown-place": "centre", "more-centres": "none", railway: false };
-    const city = makeCity({ ...defaults(), ...own });
+    const city = cityOf({ ...defaults(), ...own });
     const wrong = new Set<string>();
     let level = 0;
     for (const { transit } of city.islands) {
