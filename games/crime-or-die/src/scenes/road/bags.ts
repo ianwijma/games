@@ -25,7 +25,10 @@ export const BAGS: Scene = {
     on.sure("the guest has nothing left", moneyOf(1) === 0 && me.score === 0);
     const [bag] = bagsIn(on.town);
     on.sure("a bag with all of it", bag?.much === own);
-    on.sure("both pages have it", [me, friend].every((w) => w.town.bags.length === 1));
+    on.sure(
+      "both pages have it",
+      [me, friend].every((w) => w.town.bags.length === 1),
+    );
     if (!bag) return;
     on.put(0, bag.x - 0.6, bag.y);
     on.run(0.3);

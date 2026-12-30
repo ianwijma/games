@@ -13,7 +13,8 @@ export const SNOW: Scene = {
   play(on, { depotOf, inUnit, onMapOf, speedOf, stepOf, takesJob }) {
     const { town } = on;
     const [me, friend] = [on.me(1), on.me(0)];
-    for (const n of [0, 1]) on.sure("they are in the crew", takesJob(town, on.guest(n), "snow-day"));
+    for (const n of [0, 1])
+      on.sure("they are in the crew", takesJob(town, on.guest(n), "snow-day"));
     on.run(0.4);
     const markOf = (what: string) => me.job?.marks.find(([k]) => k === what);
     const [, hx, hy] = markOf("place") ?? ["", 0, 0];
@@ -62,7 +63,10 @@ export const SNOW: Scene = {
     for (let k = 0; k < 28 && stepOf(town) !== "load"; k++) on.run(0.2, there);
     for (const n of [0, 1]) on.wish(n);
     on.sure("the big door is open", stepOf(town) === "load");
-    on.sure("somebody new guards it", town.flow.people.walkers.some((w) => w.hired && !w.hurt));
+    on.sure(
+      "somebody new guards it",
+      town.flow.people.walkers.some((w) => w.hired && !w.hurt),
+    );
 
     // In with the van, and a sack for each of them.
     for (const w of town.flow.people.walkers) if (w.hired) w.hurt = true;

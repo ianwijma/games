@@ -37,7 +37,10 @@ export const DRIVEIN: Scene = {
     on.wish(1, { hand: true });
     on.run(0.8);
     on.sure("the shop is open for everybody", town.stands.isOpen(shop));
-    on.sure("somebody in there is down on both pages", [0, 1].every((n) => (inThere(n)?.down ?? 0) > 0));
+    on.sure(
+      "somebody in there is down on both pages",
+      [0, 1].every((n) => (inThere(n)?.down ?? 0) > 0),
+    );
     on.sure("the friend looks into it from the street", friend.hole?.unit.key === shop.key);
     on.sure("it costs the car something", car.damage > 0 && car.damage < 100);
 
