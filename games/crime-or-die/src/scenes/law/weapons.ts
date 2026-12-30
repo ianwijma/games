@@ -16,7 +16,7 @@ interface Target {
 type Turn = readonly [weapon: string, from: Spot, target: () => Target];
 
 const ONCE = new Set(["molotov", "fireworks", "launcher", "grenade", "rocket"]);
-const lies =(w: Walker) => w.state === "fly" || w.state === "lie";
+const lies = (w: Walker) => w.state === "fly" || w.state === "lie";
 
 export const WEAPONS: Scene = {
   name: "law/weapons",
@@ -79,7 +79,8 @@ export const WEAPONS: Scene = {
           on.wish(n, holds || !ONCE.has(weapon) ? fires(on.me(n).hero, at) : {});
           yield;
         }
-        on.wish(n);      }
+        on.wish(n);
+      }
     }
     const both = lists.map((list, n) => uses(n, list));
     while (both.map((one) => one.next().done).some((done) => !done)) on.run(1 / 60);
