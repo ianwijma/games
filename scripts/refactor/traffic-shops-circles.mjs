@@ -464,17 +464,29 @@ function compareOrder(before, now) {
   return { wrong: [...wrong], count, circle, oldCircle };
 }
 
-function verify(ref) {
-  const git = (...what) =>
-    execFileSync("git", what, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
-  const before = new Map();
-  for (const at of git("ls-tree", "-r", "--name-only", ref, `${GAME}/src/`, `${GAME}/cli/`).split(
-    "\n",
-  )) {
-    if (!isCode(at)) continue;
+/** The code of the game in a commit, as `filesNow` gives it. In one question to git: one for each file takes half a minute. */
+function filesOf(ref) {
+  const git = (what, input) => execFileSync("git", what, { cwd: ROOT, input, maxBuffer: 1 << 28 });
+  const list = git(["ls-tree", "-r", "--name-only", ref, `${GAME}/src/`, `${GAME}/cli/`]);
+  const paths = list.toString().split("\n").filter(isCode);
+  const all = git(["cat-file", "--batch"], paths.map((at) => `${ref}:${at}\n`).join(""));
+  const files = new Map();
+  let from = 0;
+  for (const at of paths) {
+    // Every file comes as a line with its code, `blob` and its size, then its text and the end of a line.
+    const line = all.indexOf("\n", from);
+    const [, kind, size] = all.toString("utf8", from, line).split(" ");
+    if (kind !== "blob") fail(`Git does not give ${at}`);
+    const end = line + 1 + Number(size);
     const file = at.slice(GAME.length + 1);
-    before.set(bare(file), { file, text: git("show", `${ref}:${at}`) });
+    files.set(bare(file), { file, text: all.toString("utf8", line + 1, end) });
+    from = end + 1;
   }
+  return files;
+}
+
+function verify(ref) {
+  const before = filesOf(ref);
   const now = filesNow();
   const code = compareCode(moved(read(before)), read(now));
   const order = compareOrder(before, now);
