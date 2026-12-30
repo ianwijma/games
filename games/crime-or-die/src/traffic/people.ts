@@ -229,7 +229,7 @@ export class Walker implements Mover {
     public block: BlockAt,
     readonly lane: number,
     /** Who they walk with: the leader, and which place beside or behind them. */
-    readonly leader: Walker | null,
+    public leader: Walker | null,
     readonly spot: number,
     ring: Ring,
   ) {
@@ -547,6 +547,33 @@ export class People {
     w.state = "back";
     this.walkers.push(w);
     return w;
+  }
+  /**
+   * Two officers on the pavement there, who walk beside each other (decision 567). Null: there is no pavement close enough, or
+   * somebody would see them appear.
+   */
+  pair(x: number, y: number, looks: readonly [Look, Look]): [Walker, Walker] | null {
+    const block = this.blockBy(x, y, 30);
+    const ring = block && this.ringOf(block, 1);
+    if (!ring || ring.line.long < 60) return null;
+    const { s } = ring.line.nearest(x, y);
+    const at = { x: 0, y: 0 };
+    ring.line.locate(s, at);
+    if (within(this.flow.view, at.x, at.y, 6)) return null;
+    const make = (look: Look, leader: Walker | null) => {
+      const w = new Walker(-1e12 - ++this.guests, look, block, 1, leader, leader ? 1 : 0, ring);
+      Object.assign(w, { ...at, px: at.x, py: at.y, s, duty: true, state: "walk" });
+      w.way = looks[0].dice < 0.5 ? 1 : -1;
+      this.walkers.push(w);
+      return w;
+    };
+    const first = make(looks[0], null);
+    return [first, make(looks[1], first)];
+  }
+  /** Whatever they do now: from here on somebody else moves them. */
+  serves(w: Walker) {
+    if (w.crossing) this.flow.junctions.leave(w, w.crossing);
+    Object.assign(w, { crossing: null, zebra: null, state: "work", v: 0, foe: null });
   }
   /** The block they are on, or the closest one that is no more than so many metres off. */
   private blockBy(x: number, y: number, far: number): BlockAt | null {

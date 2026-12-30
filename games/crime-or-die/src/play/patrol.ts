@@ -69,6 +69,8 @@ const [LOOKS, STEPS, ROUND] = [22, 11, 70];
 const STROLL = 1.9;
 /** Metres between two officers who shoot into a shop beside each other. */
 const ELBOWS = 1.1;
+/** Seconds in which two officers on foot have to be where something happened. */
+const ON_FOOT = 16;
 /** Seconds after which a car that cannot get there turns back, and metres from everybody where one that is done goes. */
 const [NEVER, AWAY] = [60, 85];
 /** Metres to the station that count as there, and seconds in which the officers have to be back in the car. */
@@ -182,6 +184,8 @@ export class Patrol {
   army = false;
   /** They came in a tank, whether they still have it or not. */
   tank = false;
+  /** Two of them who walk along the street, without a car: see `beats.ts`. */
+  foot = false;
   private readonly turret: Turret;
 
   constructor(private readonly police: Police) {
@@ -225,6 +229,10 @@ export class Patrol {
   /** Whether they can be sent somewhere else. */
   get free(): boolean {
     return this.file === null && this.prisoners.length === 0;
+  }
+  /** Nobody to go after, and nowhere to look. */
+  get idle(): boolean {
+    return this.free && this.place === null;
   }
   /** Where it is, for who has to know which one is close. */
   get spot(): Spot {
@@ -303,6 +311,10 @@ export class Patrol {
       this.post = null;
       this.done();
     }
+    if (this.foot && this.idle) {
+      this.beat(out);
+      return;
+    }
     if (out.length > 0) this.walks(out);
     const { car } = this;
     if (!car) return;
@@ -317,6 +329,24 @@ export class Patrol {
     }
   }
 
+  /** On along the pavement, beside each other, as everybody does. */
+  private beat(out: readonly Officer[]) {
+    const all = this.onStreet;
+    for (const o of out) {
+      const { w } = o;
+      if (!w) continue;
+      // First out of the shop they looked in.
+      if (o.floor) {
+        if (w.state !== "work") this.police.town.flow.people.serves(w);
+        this.indoors(o, w, o.floor);
+        continue;
+      }
+      this.breathes(o);
+      // Who lost the other one goes on alone.
+      if (w.leader && !all.includes(w.leader)) w.leader = null;
+      if (w.state === "work") w.state = "back";
+    }
+  }
   /** Stands still, or stops. */
   private stands() {
     const { car } = this;
@@ -376,7 +406,7 @@ export class Patrol {
       // Whoever wants it can have the car.
       if (this.car) Object.assign(this.car, { aboard: [], by: null });
       this.gone = true;
-    } else if (!this.car && !this.file) this.dismiss();
+    } else if (!this.car && !this.file && !this.foot) this.dismiss();
   }
   /** Without a car and with nobody to go after they walk off, as somebody on the street. */
   dismiss() {
@@ -473,10 +503,10 @@ export class Patrol {
       const { w } = o;
       if (!w) continue;
       if (w.state !== "work") {
-        // Back on their feet, and on with the work.
-        const up = ["back", "walk", "stand"].includes(w.state) && !w.dazed;
-        if (up) Object.assign(w, { state: "work", foe: null });
-        else continue;
+        // Back on their feet, and on with the work. Who walks a beat can be halfway across a road.
+        const up = ["back", "walk", "stand", "wait", "cross"].includes(w.state) && !w.dazed;
+        if (!up) continue;
+        police.town.flow.people.serves(w);
       }
       if (this.tends(o, w)) continue;
       if (who && this.shoots(o, w)) continue;
@@ -496,7 +526,16 @@ export class Patrol {
         this.wanders(o, w, this.place);
         continue;
       }
+      if (this.foot && this.place && !this.arrived) {
+        this.nears(o, w, this.place);
+        continue;
+      }
       if (!car) {
+        // On foot they go on with their round.
+        if (this.foot) {
+          this.done();
+          return;
+        }
         // Too far to run after them.
         this.file = null;
         w.v = 0;
@@ -506,6 +545,13 @@ export class Patrol {
     }
   }
 
+  /** Without a car, to where something happened. When that takes too long something is in between, and they go on. */
+  private nears(o: Officer, w: Walker, place: Place) {
+    const { police } = this;
+    if (between(w, place) < 7) this.arrived = police.now;
+    else if (police.now - this.since > ON_FOOT) this.done();
+    else this.goes(o, w, place, JOG);
+  }
   /**
    * After somebody on the street. Out of sight they only know where they saw them last (feedback 260): they go there, into the
    * shop they saw them go into, and look around for a while. False when they go back to their car instead.
@@ -783,7 +829,9 @@ export class Patrol {
     // Who shoots does not have to be any closer, but has to see them.
     const { keeps } = shooterFor(w.kind.name);
     const aims = file.heat >= WAR && far < keeps && police.clear(w, goal);
-    const close = theirs ? inBox(theirs, w.x, w.y, 0.75) : far < ARM * 0.68;
+    // Beside a bin nobody gets any closer than its side.
+    const near = file.who.binned ? ARM + 0.4 : ARM * 0.68;
+    const close = theirs ? inBox(theirs, w.x, w.y, 0.75) : far < near;
     if (close || aims) {
       w.v = 0;
       if (far > 0.1) [w.dx, w.dy] = towards(w, goal);
@@ -1089,7 +1137,12 @@ const recruit = (look: Look, w: Walker | null): Officer => {
   const calm = { over: Number.NEGATIVE_INFINITY, aims: 0, shot: 0, warned: false };
   return { look, w, ...fresh, ...calm, ...OUTSIDE, task: null, mends: 0 };
 };
-const isAble = (w: Walker) => w.state === "work" || w.state === "fight";
+const isAble = (w: Walker) => ABLE.has(w.state) && !w.dazed;
+/** What they do when they are at work, and when they only walk their beat. */
+const ABLE: ReadonlySet<Walker["state"]> = new Set([
+  ...(["work", "fight"] as const),
+  ...(["walk", "back", "stand", "wait", "cross"] as const),
+]);
 /** The way from one spot to another, one metre long. */
 const towards = (from: Spot, to: Spot): [number, number] => {
   const far = between(from, to) || 1;

@@ -843,6 +843,11 @@ function drawMyself(life: Life, world: World, clock: number) {
     return;
   }
   const h = hero.h + liftAt(world, hero.x, hero.y, hero.h, clock);
+  if (world.binned) {
+    const layer = life.layer(flow, hero.x, hero.y, h);
+    peeks(layer.at(hero.x, hero.y, hero.dx, hero.dy, h), look, clock);
+    return;
+  }
   const z = h + (hero.swims ? 0 : hero.z + world.above);
   const part = world.climbPart;
   const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch };
@@ -882,7 +887,7 @@ export interface Other {
   state:
     | Pose["state"]
     | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help")
-    | ("gown" | "bunk" | "suit" | "caught" | "plays" | "bets" | "hauls");
+    | ("gown" | "bunk" | "suit" | "caught" | "plays" | "bets" | "hauls" | "bin");
   burns: boolean;
   /** From 0 to 100, and seconds left for who is down. */
   health: number;
@@ -972,6 +977,24 @@ function cross(o: Solids, z: number) {
   ] as const) {
     o.box([-a - 0.13, a + 0.13], [-b - 0.13, b + 0.13], [z, z + 0.05], [255, 244, 240]);
     o.box([-a, a], [-b, b], [z + 0.05, z + 0.1], HELP, PATTERN.light);
+  }
+}
+/**
+ * Somebody who hides in a big bin (feedback 356): only their head, in the half that the lid leaves open. Now and then they duck. The
+ * bin itself is in `props.ts`, with the same measures.
+ */
+function peeks(o: Solids, { skin, hair, head }: Look, clock: number) {
+  const up = Math.max(0, Math.min(1, 1.6 + 1.9 * Math.sin(clock * 0.9)));
+  const z = 1.02 + 0.42 * up;
+  const top: Colour = head === "bald" ? [...skin] : [...hair];
+  o.box([-0.2, 0.2], [-0.56, -0.16], [z, z + 0.16], [...skin]);
+  o.box([-0.22, 0.22], [-0.5, -0.12], [z + 0.12, z + 0.26], top);
+  if (up < 0.6) return;
+  // They look round.
+  const look = Math.sin(clock * 1.7) * 0.035;
+  for (const a of [-0.09, 0.09]) {
+    o.box([a - 0.06, a + 0.06], [-0.6, -0.5], [z + 0.13, z + 0.22], [250, 250, 244]);
+    o.box([a - 0.03 + look, a + 0.03 + look], [-0.62, -0.53], [z + 0.15, z + 0.24], [24, 20, 30]);
   }
 }
 /** How somebody on foot stands there, for who sees them from outside. */
@@ -1082,6 +1105,11 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     if (swims && flow.decks.over(o.x, o.y)) continue;
     const h = o.h + liftAt(world, o.x, o.y, o.h, clock);
     const layer = life.layer(flow, o.x, o.y, h);
+    if (o.state === "bin") {
+      peeks(layer.at(o.x, o.y, dx, dy, h), look, clock);
+      ringOf(layer.at(o.x, o.y, 1, 0, h), o.colour, 1.42);
+      continue;
+    }
     const doll = world.town.dolls.of(o);
     if (doll) drawDoll(layer, look, doll, false, null);
     else drawPerson(layer, look, { ...pose, z: h + (swims ? 0 : o.z), state, part: 0.5 });

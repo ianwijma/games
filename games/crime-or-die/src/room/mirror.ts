@@ -1904,6 +1904,7 @@ export function poseOf(w: World): Pose["state"] {
   if (w.inBed) return w.gown === "suit" ? "bunk" : "bed";
   if (w.seat) return w.seat.place.stands ? "bets" : "plays";
   if (w.inside) return w.gown ?? (w.hauls ? "hauls" : "inside");
+  if (w.binned) return "bin";
   if (w.climbPart !== null) return "climb";
   const { z, vz, down, vx, vy, flails, v, swims } = hero;
   if (z > 0 || vz > 0 || (down > 0 && Math.hypot(vx, vy) > 2)) return flails ? "flail" : "fly";

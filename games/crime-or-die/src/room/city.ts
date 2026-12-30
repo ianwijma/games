@@ -190,6 +190,7 @@ export class Visitor implements Guest {
   readonly near: Nearby;
   shake = 0;
   away = false;
+  binned = false;
   money: number;
   pose: Pose | null = null;
   /** The car they drive, as they last said, and on a ferry the moment that this and `pose` are about. */
@@ -961,6 +962,7 @@ export class LiveCity {
     v.pose = p;
     [v.wheels, v.at] = [w, c.at ?? null];
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
+    v.binned = p.state === "bin";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
     // They woke up in the hospital. Who was helped up by a friend is not that well (row 84).
     if (p.health >= FULL && v.health <= 0) this.town.police.forgives(v);

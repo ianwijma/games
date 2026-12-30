@@ -22,6 +22,7 @@ import {
   TANKS,
   WAR_ZONE,
 } from "./army";
+import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
 import { isHall, shopId } from "./company";
@@ -100,6 +101,8 @@ export interface File {
   inside: Floor | null;
   /** They shot out of the shop they are in: until then who is on the street sees them through the window (feedback 344). */
   bare: number;
+  /** They sit in a big bin. `found`: somebody of the police saw them climb in, so that hides nothing (decision 565). */
+  bin: "out" | "hides" | "found";
   circle: (Spot & { r: number }) | null;
   grip: number;
   crumbs: Crumb[];
@@ -159,6 +162,8 @@ const [NEXT, QUIET] = [4, 6];
 const [HURRY, CLOSEST] = [14, 4];
 /** Metres from where a patrol car that drives by joins in, for somebody they chase and for a call. */
 const [JOINS, HEARS] = [130, 220];
+/** Metres from which two officers on foot go after somebody, or to where it bangs. */
+const WALKS_TO = 58;
 /** Two calls about spots this close to each other are one. */
 const SAME = 70;
 /** Seconds from heat 3 to the first spikes on somebody's way, and that somebody who aimed still has their turn. */
@@ -189,6 +194,8 @@ export class Police {
   readonly chopper = new Chopper(this);
   /** Their boats. */
   readonly cutters = new Cutters(this);
+  /** Two by two, on foot. */
+  readonly beats = new Beats(this);
   private readonly files = new Map<Guest, File>();
   private readonly calls: Call[] = [];
   private readonly jobs: Job[] = [];
@@ -222,7 +229,8 @@ export class Police {
       const last = { x, y, h, vx: 0, vy: 0 };
       const trail = { crumbs: [], made: 0, last, car: null, looks: false };
       const war = { strip: 0, ram: 0, rammer: null, guns: new Map(), angry: 0, lasts: 0 };
-      const went = { shop: who.shop, inside: null, bare: Number.NEGATIVE_INFINITY };
+      const nowhere = { inside: null, bare: Number.NEGATIVE_INFINITY, bin: "out" } as const;
+      const went = { shop: who.shop, ...nowhere };
       const waits = { next: 0, tanks: 0, tank: 0, quiet: 0 };
       own = { who, ...calm, ...trail, ...war, ...went, ...waits, did: new Map() };
       this.files.set(who, own);
@@ -245,6 +253,7 @@ export class Police {
       (e) => this.spies(e, by, loud) || this.sees(e, { x, y }, hero.h, loud),
     );
     if (!saw) {
+      if (loud) this.hears(x, y);
       this.witness(file, what, x, y, victim);
       return;
     }
@@ -433,9 +442,14 @@ export class Police {
    */
   private spies(e: Eye, who: Guest, loud = false): boolean {
     const { hero, flashy } = who;
+    if (this.hides(who)) return false;
     const dim = carOf(hero)?.dim ? 1 - UNLIT * lightAt(this.town.flow.hour).lamps : 1;
     const more = (flashy ? FULL_BAG.sight : 1) * dim;
     return this.sees(e, hero, hero.h, loud, more, this.bareIn(who));
+  }
+  /** They sit in a big bin, and nobody of the police saw them get in there. */
+  hides(who: Guest): boolean {
+    return who.binned === true && this.files.get(who)?.bin !== "found";
   }
   private sees(
     e: Eye,
@@ -673,6 +687,7 @@ export class Police {
     this.follows();
     this.sends(force);
     this.blocks.tick([...this.files.values()], force);
+    this.beats.tick();
     for (const u of [...this.units]) {
       u.tick();
       if (u.gone) this.units.splice(this.units.indexOf(u), 1);
@@ -720,6 +735,9 @@ export class Police {
       if (file.heat > 0) this.clears(file);
       return;
     }
+    // Who climbs into a bin before their eyes is found there.
+    if (!who.binned) file.bin = "out";
+    else if (file.bin === "out") file.bin = file.heat > 0 && file.seen ? "found" : "hides";
     /** Whether one of them sees them from less than so many metres. */
     const within = (far: number) =>
       (!who.away || this.bareIn(who) !== null) &&
@@ -820,7 +838,9 @@ export class Police {
       const by = !isTank(car) && officers.some((w) => inBox(car, w.x, w.y, WINDOW));
       file.grip += by && speedOf(car) < CREEPS ? TICK / HOLD.sits : -TICK;
     } else {
-      const by = !hero.swims && officers.some((w) => between(w, hero) < ARM);
+      // Over the edge of a bin they reach a bit further.
+      const arm = who.binned ? ARM + 0.7 : ARM;
+      const by = !hero.swims && officers.some((w) => between(w, hero) < arm);
       const long = hero.down > 0 ? HOLD.lies : HOLD.stands / (hero.v > RUNS ? SLIPS : 1);
       file.grip += by ? TICK / long : -TICK / 0.7;
     }
@@ -868,8 +888,9 @@ export class Police {
     const wanted = [...this.files.values()]
       .filter((f) => f.heat > 0)
       .sort((a, b) => b.heat - a.heat);
-    // Those at a closed bridge or with a spike strip come on top.
-    const busy = () => units.filter((u) => !u.post).length;
+    this.alerts(wanted);
+    // Those at a closed bridge or with a spike strip come on top, and who walks there already.
+    const busy = () => units.filter((u) => !u.post && !u.foot).length;
     // Two players they want bring twice as many (feedback 255).
     const most = Math.min(TEAM, force.most * Math.max(1, wanted.length));
     for (const file of wanted) {
@@ -877,7 +898,7 @@ export class Police {
         this.mobilises(file, force);
         continue;
       }
-      const own = units.filter((u) => u.file === file && !u.post).length;
+      const own = units.filter((u) => u.file === file && !u.post && !u.foot).length;
       if (own >= forHeat(force.cars, file.heat)) continue;
       const close = this.joins(file.last, JOINS);
       if (close) {
@@ -899,6 +920,24 @@ export class Police {
       job.left--;
       if (job.left <= 0) this.jobs.splice(this.jobs.indexOf(job), 1);
     }
+  }
+  /** Who walks a beat close to somebody they want goes after them too. The closest one first, until the army takes over. */
+  private alerts(wanted: readonly File[]) {
+    for (const u of this.units) {
+      if (!u.foot || u.gone || !u.free) continue;
+      const [file] = wanted
+        .filter((f) => f.heat < ARMY && between(u.spot, f.last) < WALKS_TO && f.hidden < UNSEEN)
+        .sort((a, b) => between(a.last, u.spot) - between(b.last, u.spot));
+      if (file) u.chase(file);
+    }
+  }
+  /** It bangs, and they did not see who did it. Two of them on foot who hear that go and look. */
+  private hears(x: number, y: number) {
+    const at = { x, y };
+    const [near] = this.units
+      .filter((u) => u.foot && u.idle && !u.gone && between(u.spot, at) < WALKS_TO)
+      .filter((u) => this.clear(u.spot, at));
+    near?.look(at);
   }
   /** The army takes over (feedback 228): the police and the FBI leave, and carriers with soldiers come. */
   private mobilises(file: File, force: Force) {
@@ -951,7 +990,7 @@ export class Police {
   /** One that is close by and has nothing better to do: of theirs, or out of the traffic. */
   private joins(to: Spot, far: number): Patrol | null {
     const [own] = this.units
-      .filter((u) => u.free && !u.army && !u.gone && between(u.spot, to) < far)
+      .filter((u) => u.free && !u.army && !u.foot && !u.gone && between(u.spot, to) < far)
       .sort((a, b) => between(a.spot, to) - between(b.spot, to));
     if (own) return own;
     const { flow } = this.town;

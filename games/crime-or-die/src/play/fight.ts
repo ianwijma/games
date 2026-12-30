@@ -250,7 +250,9 @@ export class Fight {
     if (hero.down > 0 || hero.z > 0 || hero.swims || aboard) return false;
     // Not in a lift or on an escalator: there they are on no floor at all.
     if (inside && (!ARMS_INSIDE || between)) return false;
-    return vitals.condition === "up" && climbPart === null && !machines.run && !tending;
+    // With the lid over their head they hit nothing.
+    const free = climbPart === null && !machines.run && !tending && !this.me.binned;
+    return vitals.condition === "up" && free;
   }
   /** Takes something else in their hands. */
   take(number: number): boolean {

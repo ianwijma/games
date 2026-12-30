@@ -256,6 +256,8 @@ export interface Guest {
   readonly near: Nearby;
   /** In a shop or on a train: nothing on the street touches them. */
   readonly away: boolean;
+  /** They hide in a big bin: see `bins.ts`. */
+  readonly binned?: boolean;
   /** The other players they see on this page. */
   readonly friends?: readonly Friend[];
   /** The shop, the floor or the station they are in, as a number (`Company.id`), or 0 for the street. */

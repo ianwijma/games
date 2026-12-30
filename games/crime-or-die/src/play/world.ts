@@ -32,6 +32,7 @@ import { CLASH, KEEPS, type Walker } from "../traffic/people";
 import { ashore, boxOfRound, LEAPS } from "./afloat";
 import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "./arms";
 import { isTank } from "./army";
+import { Hideout } from "./bins";
 import { CHAINS, type Gain } from "./combo";
 import { type Company, isHall } from "./company";
 import type { Concourse } from "./concourse";
@@ -204,6 +205,11 @@ export class World extends Indoors implements Guest {
   /** The guards of a hospital, when they make trouble in there. */
   readonly security = new Security(this);
   private readonly scuffles = new Scuffles(this);
+  /** The big bin they hide in, or can climb into. */
+  readonly hideout = new Hideout(this);
+  get binned(): boolean {
+    return this.hideout.bin !== null;
+  }
 
   constructor(
     flow: Flow,
@@ -395,7 +401,7 @@ export class World extends Indoors implements Guest {
   }
   get fair(): boolean {
     const { hero, vitals } = this;
-    if (carOf(hero) || this.away || hero.swims || this.machines.run) return false;
+    if (carOf(hero) || this.away || hero.swims || this.machines.run || this.binned) return false;
     return hero.down <= 0 && vitals.condition === "up";
   }
   mugged(much: number, vx: number, vy: number, how: End) {
@@ -755,6 +761,7 @@ export class World extends Indoors implements Guest {
   /** Whatever they were busy with. */
   private letsGo() {
     this.machines.stop();
+    this.hideout.forgets();
     [this.climbing, this.above, this.tending, this.inBed] = [null, 0, null, null];
   }
   /** A friend helped them up. */
@@ -1841,6 +1848,7 @@ export class World extends Indoors implements Guest {
     else if (this.lifting) this.carry(this.along(wish));
     else if (this.inBed) this.rest(this.towards(wish));
     else if (this.seat) this.playing();
+    else if (this.hideout.step()) hero.v = 0;
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // An officer has them.
