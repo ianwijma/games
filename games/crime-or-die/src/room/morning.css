@@ -154,9 +154,18 @@
   font-size: 14px;
   text-align: center;
 }
-.cod-morning-card {
+/* The cards of all safehouses lie in one place, and what is off keeps its room. */
+.cod-morning-cards {
   display: grid;
   width: min(100%, 460px);
+}
+.cod-morning > footer [data-off] {
+  visibility: hidden;
+}
+.cod-morning-card {
+  display: grid;
+  grid-area: 1 / 1;
+  align-content: start;
   padding: 8px 12px;
   border: 3px solid #ffc76a;
   background: #3b2f1c;

@@ -24,8 +24,24 @@ export const solo = [
     description: "It only goes faster. Dodge the traffic, and wait as long as you dare. 1 player.",
     beta: true,
   },
+  {
+    slug: "slot-machine",
+    title: "Slot machine",
+    description: "Pull the lever, hold the right drums and fill your card. 1 player.",
+    beta: true,
+  },
+  {
+    slug: "bonk-a-cop",
+    title: "Bonk a Cop",
+    description: "They climb out of nine holes. Wait as long as you dare, then bonk. 1 player.",
+    beta: true,
+  },
 ] as const;
 
 export type SoloSlug = (typeof solo)[number]["slug"];
+
+/** The game of a page, by its name. Never by its place in the list: that changes when another game comes in before it. */
+export const soloOf = (slug: SoloSlug) =>
+  solo.find((g) => g.slug === slug) as (typeof solo)[number];
 
 export const findSolo = (slug: string) => solo.find((g) => g.slug === slug);

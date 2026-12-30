@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@games/blackjack": "*",
+    "@games/bonk-a-cop": "*",
     "@games/boxed-in": "*",
     "@games/claw-machine": "*",
     "@games/coin-pusher": "*",
@@ -24,6 +25,7 @@
     "@games/react": "*",
     "@games/realtime": "*",
     "@games/roulette": "*",
+    "@games/slot-machine": "*",
     "@games/tic-tac-toe": "*",
     "next": "16.4.6",
     "react": "19.3.1",

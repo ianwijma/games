@@ -8,6 +8,7 @@ import type { Pool } from "../play/shells";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { type Flare, puff } from "./blast";
+import { smokeGoes } from "./breeze";
 import type { Life } from "./life";
 import type { Colour } from "./solids";
 
@@ -29,9 +30,10 @@ export function drawOutside(life: Life, p: Pool, clock: number) {
 function smoke(life: Life, p: Pool, clock: number) {
   const { x, y, h } = p;
   const from = h > 1 ? h : 4;
+  const [wx, wy] = smokeGoes();
   for (let k = 0; k < 4; k++) {
     const t = (clock * 0.28 + k / 4 + ownOf(p)) % 1;
-    const o = life.above.at(x + t * 3.2, y + t * 1.4, 1, 0);
+    const o = life.above.at(x + t * 2.9 * wx, y + t * 2.9 * wy, 1, 0);
     const heat = Math.max(0, 0.75 - t * 2.6);
     puff(o, 0, 0, from + t * 5, 0.7 + t * 1.5, heat, 0.6 * (1 - t) + heat * 0.4, 0.25);
   }

@@ -84,6 +84,8 @@ export class Ground {
   private readonly world: Bounds;
   /** Whether the deck of a ship carries somebody there, who is as high as that. */
   carries: (x: number, y: number, h: number) => boolean = () => false;
+  /** Whether a part of a pier floats there, also for who climbs on it out of the water. */
+  floats: (x: number, y: number, h: number) => boolean = () => false;
 
   constructor(private readonly flow: Flow) {
     const { city }: { city: City } = flow;
@@ -112,6 +114,10 @@ export class Ground {
     below = false,
     h = 0,
   ): Under {
+    return this.floats(x, y, h) ? ROAD : this.lies(x, y, below, h);
+  }
+  /** The same, without what floats there. */
+  private lies(x: number, y: number, below: boolean, h: number): Under {
     if (h > 0.1 && (this.flow.highways.carries(x, y, h) || this.carries(x, y, h))) return ROAD;
     const block = this.flow.finder.blockAt(x, y);
     if (block) {
@@ -172,7 +178,7 @@ export class Ground {
     const old = this.known.get(key);
     if (old !== undefined) return old;
     if (this.known.size > 4e4) this.known.clear();
-    const { water } = this.at(i + 0.5, j + 0.5, true);
+    const { water } = this.lies(i + 0.5, j + 0.5, true, 0);
     this.known.set(key, water);
     return water;
   };

@@ -760,6 +760,28 @@ export const CREW = {
     ["armyhelmet"],
     "webbing",
   ),
+  // On a container ship: see `play/crew.ts`. In white is who has no gun, and in dark blue who has one.
+  sailor: kind(
+    "sailor",
+    "Sailor",
+    1.4,
+    {},
+    [1, 1, 1, 1],
+    [[230, 234, 240]],
+    [[48, 58, 96]],
+    ["beanie", "bald", "cap"],
+  ),
+  deckguard: kind(
+    "deckguard",
+    "Armed sailor",
+    2,
+    {},
+    [1, 1, 1, 1],
+    [[38, 50, 92]],
+    [[28, 30, 44]],
+    ["beanie"],
+    "webbing",
+  ),
 } as const;
 
 const SKINS: Rgb[] = [

@@ -11,10 +11,11 @@ const [DECK, HATCH, RAIL, PAPER, GLASS, DARK]: Colour[] = [
   [38, 52, 78],
   [44, 42, 52],
 ];
-const [YELLOW, WARM, ORANGE]: Colour[] = [
+const [YELLOW, WARM, ORANGE, KEEL]: Colour[] = [
   [236, 190, 60],
   [255, 226, 160],
   [214, 104, 44],
+  [120, 48, 44],
 ];
 
 export interface ShipDress {
@@ -24,11 +25,78 @@ export interface ShipDress {
   plain?: boolean;
   /** Containers that are not there any more, by their number in `stacksOf`: how many levels are left. */
   left?: ReadonlyMap<number, number>;
+  /** It burns, so its railing is gone. */
+  open?: boolean;
+  /** One end of it comes up out of the water, so you see what is below that. */
+  keel?: boolean;
+}
+
+type Pen = Pick<Solids, "box" | "beam" | "round">;
+type Ends = readonly [number, number];
+/** Where it breaks, in metres along the ship: between two rows of containers. */
+const CUT = -1.4;
+/** What each half of it is, and its middle: 0 is the stern. */
+export const HALVES = [
+  { from: -SHIP.long / 2, to: CUT, middle: (CUT - SHIP.long / 2) / 2 },
+  { from: CUT, to: SHIP.long / 2, middle: (CUT + SHIP.long / 2) / 2 },
+] as const;
+/** Draws only what lies on one half, and counts from the middle of that. */
+function only(o: Solids, { from, to, middle }: (typeof HALVES)[number]): Pen {
+  const [lo, hi] = [from - 0.5, to + (to === CUT ? 0 : 0.5)];
+  return {
+    box([a0, a1], b, z, colour, pattern, far) {
+      const [p, q] = [Math.max(lo, a0), Math.min(hi, a1)];
+      if (q > p) o.box([p - middle, q - middle], b, z, colour, pattern, far);
+    },
+    beam([a0, b0, z0], [a1, b1, z1], thick, colour, pattern, high) {
+      const long = a1 - a0;
+      const at = (a: number) => (long === 0 ? 0 : Math.min(1, Math.max(0, (a - a0) / long)));
+      const [s, t] = long === 0 ? [0, 1] : [at(lo), at(hi)];
+      if (long === 0 ? a0 < lo || a0 > hi : t <= s) return;
+      const on = (k: number): [number, number, number] => [
+        a0 + long * k - middle,
+        b0 + (b1 - b0) * k,
+        z0 + (z1 - z0) * k,
+      ];
+      o.beam(on(s), on(t), thick, colour, pattern, high);
+    },
+    round(a, b, r, z, colour) {
+      if (a > lo && a < hi) o.round(a - middle, b, r, z, colour);
+    },
+  };
+}
+/** One half of it. `o` stands in the middle of that half. */
+export function drawHalf(o: Solids, n: 0 | 1, dress: ShipDress) {
+  const half = HALVES[n];
+  hull(only(o, half), { ...dress, open: true, keel: true });
+  // Where it broke: decks and beams that stick out, and it is dark in there.
+  const way = n === 0 ? 1 : -1;
+  const end = CUT - half.middle;
+  const out = (from: number, to: number): Ends =>
+    way > 0 ? [end + from, end + to] : [end - to, end - from];
+  o.box(out(0, 0.12), [-10.7, 10.7], [0.2, SHIP.deck - 0.2], DARK as Colour);
+  for (const [k, z] of [0.4, 2.3, 4.2, SHIP.deck - 0.35].entries()) {
+    for (let i = 0; i < 9; i++) {
+      const roll = (Math.sin(i * 12.9 + k * 78.2 + n * 37.7 + dress.dice * 9) * 43758.5) % 1;
+      const long = 0.4 + Math.abs(roll) * 2.2;
+      const b = -10.8 + i * 2.4;
+      const steel = (k === 3 ? DECK : dress.colour) as Colour;
+      o.box(out(0, long), [b, b + 2.4], [z, z + 0.3], steel);
+    }
+  }
 }
 
 /** `o` stands in the middle of the ship, on the water. */
-export function drawShip(o: Solids, { colour, dice, plain = false, left }: ShipDress) {
+export const drawShip = (o: Solids, dress: ShipDress) => hull(o, dress);
+function hull(o: Pen, dress: ShipDress) {
+  const { colour, dice, plain = false, left, open = false, keel = false } = dress;
   const c = colour as Colour;
+  if (keel) {
+    for (let a = -SHIP.long / 2; a < SHIP.long / 2 - 1; a += 5.5) {
+      const half = Math.min(SHIP.wide / 2 - 0.4, halfAt(a + 3));
+      o.box([a, a + 5.5], [-half, half], [-3.4, 0], KEEL as Colour);
+    }
+  }
   const z = SHIP.deck;
   // Exactly below its deck: where that is still wide a hull as of a small boat is narrow already (feedback 314).
   const back = -SHIP.long / 2;
@@ -103,7 +171,7 @@ export function drawShip(o: Solids, { colour, dice, plain = false, left }: ShipD
     }
   }
   if (plain) return;
-  for (const { a, b, long, wide, turn } of RAILS) {
+  for (const { a, b, long, wide, turn } of open ? [] : RAILS) {
     const [c0, s0] = [Math.cos(turn), Math.sin(turn)];
     // The two across the ship are wide and not long.
     const [ex, ey] = long >= wide ? [(c0 * long) / 2, (s0 * long) / 2] : [0, wide / 2];

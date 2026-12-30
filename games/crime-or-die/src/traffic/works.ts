@@ -168,6 +168,8 @@ export class Works {
   private readonly spots = new Map<string, Spot[]>();
   /** Vehicles somebody drove off with or hit, and when. */
   readonly taken = new Map<string, number>();
+  /** Which way the wind goes, in radians: at night a crane hangs loose in it. Whoever draws it says so. */
+  vane = 0.7;
 
   constructor(
     readonly city: City,
@@ -758,7 +760,8 @@ export class Works {
       const sway = 0.06 * Math.sin(now * 0.13 + m.phase);
       // Counted from where it begins, or it could suddenly be shorter the other way round.
       const from = m.dice * Math.PI * 2;
-      const wind = from + modulo(0.7 - from + Math.PI, Math.PI * 2) - Math.PI;
+      const way = this.vane - Math.atan2(m.dy, m.dx);
+      const wind = from + modulo(way - from + Math.PI, Math.PI * 2) - Math.PI;
       const far = wind + sway - works.turn;
       return {
         turn: works.turn + far * rest,

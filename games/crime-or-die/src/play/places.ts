@@ -93,6 +93,16 @@ export function friendsOf({ friends, hero }: Pick<World, "friends" | "hero">): P
   return { name: "Friends", places };
 }
 
+/** How many container ships are in the list. */
+const MOST_SHIPS = 3;
+/** Where a cheat puts them, and nobody finds the way to: onto a container ship that sails (feedback 338). The closest one first. */
+export function shipsOf(world: Pick<World, "cargoShips">): PlaceGroup {
+  const places = world.cargoShips.slice(0, MOST_SHIPS).map(({ id, far }, k) => {
+    return { id: `ship-${id}`, name: `Container ship ${k + 1}, on deck`, sort: farText(far) };
+  });
+  return { name: "Container ships", places };
+}
+
 /** What comes and goes while they look at the list. Their own bags are at the very top of it (feedback 277). */
 export const movingOf = (world: World): PlaceGroup[] =>
   [bagsOf(world, true), friendsOf(world), bagsOf(world, false)].filter((g) => g.places.length > 0);
@@ -106,6 +116,8 @@ export function placesOf(
     | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
     | ("ownCars" | "givers" | "wanted" | "hits" | "marinas")
   > & {
+    ownBoat?: World["ownBoat"];
+    landings?: World["landings"];
     hero: { x: number; y: number };
     railway?: boolean;
   },
@@ -124,6 +136,22 @@ export function placesOf(
       world.ownCars.map(({ place, name, x, y }) => {
         return { id: `own-${place}`, name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
       }),
+    ),
+    list(
+      "Your boat",
+      (world.ownBoat ? [world.ownBoat] : []).map(({ name, x, y }) => {
+        return { id: "own-boat", name, sort: farText(Math.hypot(x - hero.x, y - hero.y)) };
+      }),
+    ),
+    // Two of them, the closest one first: it takes cars too, so it stands apart from the stops.
+    list(
+      "Ferry, for you and your car",
+      (world.landings ?? [])
+        .map((l) => ({ ...l, far: Math.hypot(l.x - hero.x, l.y - hero.y) }))
+        .sort((a, b) => a.far - b.far)
+        .map(({ n, to, far }) => {
+          return { id: `ferry-${n}`, name: `Ferry to ${to}`, sort: farText(far) };
+        }),
     ),
     list(
       "Your hit list",
@@ -214,6 +242,7 @@ export function search(groups: readonly PlaceGroup[], words: string): PlaceGroup
 
 const friendOf = (world: World, id: string) => world.friends.find((f) => `friend-${f.id}` === id);
 const bagOf = (world: World, id: string) => world.town.bags.find((b) => `bag-${b.id}` === id);
+const landingOf = (world: World, id: string) => world.landings.find((l) => `ferry-${l.n}` === id);
 const hitOf = (world: World, id: string) => {
   const hit = world.hits.find((_, k) => `hit-${k}` === id);
   return hit ? goalOf(hit) : null;
@@ -226,6 +255,7 @@ export function spotOf(world: World, id: string): Spot | null {
   if (friend) return { x: friend.x, y: friend.y, friend: friend.id };
   const bag = bagOf(world, id);
   if (bag) return { x: bag.x, y: bag.y, bag: bag.id };
+  if (id === "own-boat") return world.ownBoat;
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return { x: own.x, y: own.y };
   const hit = hitOf(world, id);
@@ -240,6 +270,8 @@ export function spotOf(world: World, id: string): Spot | null {
   if (buyer) return world.closestDealer(buyer[0]);
   if (id.startsWith("boat-")) return world.boatAt(id.slice(5));
   if (id.startsWith("marina-")) return world.marinaAt(Number(id.slice(7)));
+  const landing = landingOf(world, id);
+  if (landing) return { x: landing.x, y: landing.y };
   if (id === "airport") return world.airportSpot();
   if (id.startsWith("cart-")) return world.cartSpot(id);
   return id.startsWith("mall:") ? world.mallDoor(id) : world.shopDoor(id);
@@ -251,6 +283,8 @@ export function teleport(world: World, id: string): boolean {
   if (friend) return world.visitPavement(friend.x, friend.y);
   const bag = bagOf(world, id);
   if (bag) return world.visitPavement(bag.x, bag.y);
+  const { ownBoat: boat } = world;
+  if (id === "own-boat") return boat ? world.visitSpot(boat.x, boat.y) : false;
   const own = world.ownCars.find((c) => `own-${c.place}` === id);
   if (own) return world.visitPavement(own.x, own.y);
   const hit = hitOf(world, id);
@@ -265,6 +299,9 @@ export function teleport(world: World, id: string): boolean {
   if (buyer) return world.visitDealer(buyer[0]);
   if (id.startsWith("boat-")) return world.visitBoat(id.slice(5));
   if (id.startsWith("marina-")) return world.visitMarina(Number(id.slice(7)));
+  const landing = landingOf(world, id);
+  if (landing) return world.visitSpot(landing.x, landing.y);
+  if (id.startsWith("ship-")) return world.visitShip(id.slice(5));
   if (id === "airport") return world.visitAirport();
   if (id.startsWith("cart-")) return Boolean(world.visitCart(id));
   if (id.startsWith("mall:")) return world.visitMall(id);

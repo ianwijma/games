@@ -26,6 +26,8 @@ function start() {
   flow.advance(100, look(SPOT.x, SPOT.y));
   const world = new World(flow, SPOT.x, SPOT.y, parkedIn);
   const { town, hero } = world;
+  // Nobody of the crew is on board here: see `crew.test.ts`.
+  vi.spyOn(town.crews, "tick").mockImplementation(() => {});
   let now = 100;
   const run = (seconds: number, wish: Partial<typeof HANDS_OFF> = {}, each?: () => void) => {
     for (let t = 0; t < seconds; t += STEP) {
