@@ -17,12 +17,12 @@ cans. The owner played with them on both grey pages on 2026-12-30 and chose our 
 | One throw, in Chrome on PopOS              | 1.0 ms | 3.4 ms | 4.8 ms | 0.8 ms        |
 | The same end in four browsers              | Yes    | Yes    | Yes    | Yes           |
 
-| Cans, measured by the thread of Uncanny              | Ours  | Box3D  | Rapier |
-| ---------------------------------------------------- | ----- | ------ | ------ |
-| Size with gzip, with cans                            | 51 KB | 226 KB | 678 KB |
+| Cans, measured by the thread of Uncanny                | Ours  | Box3D  | Rapier |
+| ------------------------------------------------------ | ----- | ------ | ------ |
+| Size with gzip, with cans                              | 51 KB | 226 KB | 678 KB |
 | Cans that fall, of 21. With very fine steps it is 14.2 | 14.3  | 13.7   | 15.3   |
-| Not still after ten seconds, of 120 throws           | 3     | 0      | 112    |
-| 21 cans that stand still, a picture                  | 0.48  | 0.06   | -      |
+| Not still after ten seconds, of 120 throws             | 3     | 0      | 112    |
+| 21 cans that stand still, a picture                    | 0.48  | 0.06   | -      |
 
 - **The price of ours:** we look after it ourselves, and it never sleeps.
 - **Box3D has no round edges:** ours cut the corners of the die there. So it can stand on one.
