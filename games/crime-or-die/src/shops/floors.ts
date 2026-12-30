@@ -5,7 +5,7 @@
 import type { City, House } from "../map/index";
 import { bankExits, bankFloor, bankOf, bankRoom } from "./bank";
 import { civicFloors, civicOf, civicRoom } from "./civic";
-import { civicExits } from "./civicsite";
+import { type CivicPlan, civicExits } from "./civicsite";
 import { denExits, denFloor, denOf, denRoom } from "./den";
 import { hotelDoor, hotelFloors, hotelOf, hotelRoom } from "./hotel";
 import { layoutOf, panesOf, type Room, WALL } from "./layout";
@@ -36,7 +36,7 @@ export const floorAt = (tower: Mall, level: number): Unit | undefined =>
 
 /** Its doors to the street, on the ground floor, and what kind of place they lead into. */
 export function waysInto(tower: Mall): {
-  what: "mall" | "hotel" | "bank" | "police" | "hospital" | "warehouse" | "safehouse";
+  what: "mall" | "hotel" | "bank" | CivicPlan["what"] | "warehouse" | "safehouse";
   exits: Exit[];
 } {
   if (tower.den) return { what: "safehouse", exits: denExits(tower) };

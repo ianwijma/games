@@ -15,6 +15,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const NOTHING = {
   ...{ malls: [], hotels: [], banks: [], dens: [], ownCars: [], givers: [], wanted: [] },
   ...{ stations: [], hospitals: [], warehouses: [], boats: () => [], hits: [], marinas: [] },
+  prisons: [],
 };
 const ALL = placesOf({ ...NOTHING, hero: { x: 0, y: 0 } });
 const found = (words: string) => search(ALL, words).flatMap((g) => g.places);
@@ -65,6 +66,8 @@ describe("where they are", () => {
     expect(there.length, `of ${all.length}`).toBeGreaterThan(all.length * 0.6);
     for (const { id, name, spot } of there) {
       const { x, y } = spot as { x: number; y: number };
+      // On the prison island there is no street but the one at the ferry.
+      if (world.prisons.some((u) => u.key === id)) continue;
       // Planes stand far from any street. The last bit is over the field.
       expect(streets.door(x, y)?.off, name).toBeLessThan(id === "airport" ? 600 : 260);
     }

@@ -5,7 +5,7 @@ import { ALL_SETTINGS, defaults, type Settings, tidy, type Value } from "./setti
  * Goes up when the same settings start to give another map. A link stores it, so the page can say
  * that an old link was made by an older generator.
  */
-export const GENERATOR_VERSION = 17;
+export const GENERATOR_VERSION = 18;
 /**
  * What an older link knows nothing of: the first version that makes it, and the value that means "without". With that it still
  * makes the maps of before.
@@ -15,6 +15,7 @@ const LATER: Readonly<Record<string, readonly [since: number, without: Value]>> 
   "grand-casino": [14, false],
   "nature-island": [16, false],
   "boat-islands": [17, "none"],
+  "prison-island": [18, false],
 };
 
 /** What a link remembers besides the settings. */

@@ -5,6 +5,7 @@ import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
 import { layReserve, reserveGround } from "./reserve";
 import { layRich, richGround } from "./richisland";
+import { layRough, roughGround } from "./rough";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
 import { CAR_WIDTH, THINGS } from "./things";
@@ -70,6 +71,16 @@ export function* generate(settings: Settings): Generator<Step, void> {
       code.ground(ground);
       yield { type: "ground", ground };
       const built = layReserve(settings, plan, coasts, terrain, buildingSeed);
+      code.built(built);
+      yield { type: "built", built };
+      continue;
+    }
+    if (plan.far?.parts.includes("prison")) {
+      const coast = coasts[plan.index] as Coast;
+      const ground = roughGround(settings, plan, coast, layout.warp);
+      code.ground(ground);
+      yield { type: "ground", ground };
+      const built = layRough(settings, plan, coasts, buildingSeed);
       code.built(built);
       yield { type: "built", built };
       continue;

@@ -194,9 +194,10 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"RF2334"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"YVH28L"`);
+    expect(makeCity(withSettings({ "prison-island": false })).code).toBe("RF2334");
     // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
-    const without = { "nature-island": false, "boat-islands": "none" };
+    const without = { "nature-island": false, "boat-islands": "none", "prison-island": false };
     expect(makeCity(withSettings(without)).code).toBe("BWJPJN");
   });
 
@@ -209,6 +210,7 @@ describe("the city", () => {
       "grand-casino",
       "nature-island",
       "boat-islands",
+      "prison-island",
     ]);
     expect(of("?generator=13")).toMatchObject({ railway: true, "grand-casino": false });
     expect(of("")).toMatchObject({ railway: true, "grand-casino": true });
