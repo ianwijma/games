@@ -96,13 +96,18 @@ describe("sitting down", () => {
     expect(room.live.town.casinos.sit(visitor(b), HALL, place.n, stool)).toBe(false);
   });
 
-  test("walking gets them up, and so does somebody who knocks them down", () => {
+  test("the walking keys leave them there, and E or somebody who knocks them down gets them up", () => {
     a.me.play();
     room.run(1.2);
     expect(a.me.seat).not.toBeNull();
-    a.wish = { push: 1, toward: 0 };
-    room.run(0.2);
+    // Whoever steers in a game with them stays there, however long that takes (feedback 343).
+    a.wish = { push: 1, toward: 0, run: true };
+    room.run(2.5);
     a.wish = {};
+    expect(a.me.seat).not.toBeNull();
+    expect(room.live.town.casinos.has(visitor(a))).toBe(true);
+    a.me.use();
+    room.run(0.2);
     expect(a.me.seat).toBeNull();
     room.run(0.4);
     expect(room.live.town.casinos.has(visitor(a))).toBe(false);

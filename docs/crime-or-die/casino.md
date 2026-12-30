@@ -44,8 +44,9 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 
 ## Sitting down
 
-- **Beside a free stool** the action button says "Play". On a desktop that is E. Walking away gets you up again, and so does
-  E, Escape or the button "Stand up".
+- **Beside a free stool** the action button says "Play". On a desktop that is E. You stay there until you press E again, or
+  Escape or the button "Stand up". The keys and the stick you walk with do nothing then, because you steer with them in some
+  games (feedback 343).
 - **The city stays on the screen:** above the machine on a phone that stands up, beside it otherwise. The clock goes on. When
   somebody knocks you off your stool, you see it coming.
 - **Friends see you sit there,** and nobody else gets that stool.
@@ -344,8 +345,9 @@ Playing honestly loses slowly. Cheating is how you win, and it takes two of you.
 | Break a slot machine | It spits out $40, $80, $200 or $400, by the kind of house. The alarm gives heat 1                                                          |
 | Count cards          | The two decks of blackjack are real. Whoever remembers what is gone knows something, and nobody can see that                               |
 
-**What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card, coughing
-and scenes add to it, a late chip the most. Hearing a cough adds a bit to those who sit there. It goes down when you walk away.
+**What they think of you** is a number that nobody sees (`casino/eyes.ts`). Standing behind a table, looking at a card and
+coughing add to it, a late chip the most. Hearing a cough adds a bit to those who sit there. It goes down when you walk away.
+A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 518).
 
 1. **The closest one who works there looks at you.**
 2. **Everybody around you stares.** That is the moment to go.

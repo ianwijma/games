@@ -4,6 +4,7 @@
  */
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Goal } from "../play/guide";
+import { doesNow } from "./ownkeys";
 
 export interface App {
   id: string;
@@ -71,6 +72,9 @@ export function News({ n = 0 }: { n?: number | undefined }) {
   );
 }
 
+const isWriting = (at: EventTarget | null): boolean =>
+  at instanceof HTMLElement && (at.isContentEditable || at.matches("input, textarea, select"));
+
 export function Phone({
   apps,
   clock,
@@ -103,18 +107,30 @@ export function Phone({
   }, []);
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code !== "Escape") return;
-      // Somebody picks a key there. Then this one says that they do not want to.
+      // Somebody picks a key there. Then Escape says that they do not want to, and any other one is what they pick.
       if (box.current?.querySelector(".cod-key[data-waits]")) return;
+      if (e.code !== "Escape") {
+        // With Shift, Tab still goes from button to button, for who has no mouse.
+        if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        const does = doesNow(e.code);
+        const isApp = does !== null && apps.some((a) => a.id === does && a.screen);
+        if (does !== "apps" && !isApp) return;
+        // A letter is for what they write there.
+        if (e.key.length === 1 && isWriting(e.target)) return;
+        // The key that took it out puts it away, whatever is open (feedback 353). Not when it is still down from that.
+        if (!e.repeat) {
+          if (does === "apps" || does === id) close();
+          else setId(does);
+        }
+      } else if (id === null) close();
       // One step back, and from the first screen out of it.
-      if (id === null) close();
       else setId(back);
       e.preventDefault();
       e.stopPropagation();
     };
     window.addEventListener("keydown", down, true);
     return () => window.removeEventListener("keydown", down, true);
-  }, [id, back, close]);
+  }, [id, back, close, apps]);
 
   return (
     <div className="cod-phone-back">

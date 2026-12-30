@@ -29,6 +29,8 @@ export interface Tables {
   /** Behind every table that is open, and who plays at it. */
   dealers: Stand[];
   players: Stand[];
+  /** Who guards the place: see `nerves.ts`. */
+  guards?: Stand[];
 }
 interface Maker {
   grid: Grid;
@@ -58,6 +60,34 @@ const cells = (t: ThingName): [number, number] => {
   const [long, deep] = THING_SIZE[t];
   return [Math.round(long / CELL), Math.round(deep / CELL)];
 };
+
+/** From so many square metres on a casino has a second guard, and two more before the cage. */
+const [TWO_GUARDS, FOUR_GUARDS] = [130, 420];
+/**
+ * Where the guards of a casino stand (decision 562): on both sides of the door, and in a big one also before the cage, where they
+ * see the whole floor. `half`: half the door. `end`: the row where the cage begins.
+ */
+export function guardPosts(grid: Grid, door: number, half: number, end: number): Stand[] {
+  const floor = grid.cols * end * CELL * CELL;
+  const isFree = (i: number, j: number) => grid.all(i - 1, j - 1, i + 2, j + 2, (c) => c !== 1);
+  /** The first free spot in this row, looking from one column on, the way of `step`. */
+  const find = (i: number, j: number, step: number): number | null => {
+    for (let k = 0; k < grid.cols; k++) if (isFree(i + step * k, j)) return i + step * k;
+    return null;
+  };
+  const out: Stand[] = [];
+  const stand = (i: number | null, j: number, db: 1 | -1) => {
+    if (i !== null) out.push({ a: grid.a(i), b: grid.b(j), da: 0, db });
+  };
+  stand(find(grid.col(door + half + 0.8), 1, 1), 1, 1);
+  if (floor > TWO_GUARDS) stand(find(grid.col(door - half - 0.8), 1, -1), 1, 1);
+  if (floor > FOUR_GUARDS) {
+    const middle = Math.floor(grid.cols / 2);
+    stand(find(middle + 5, end - 2, 1), end - 2, -1);
+    stand(find(middle - 5, end - 2, -1), end - 2, -1);
+  }
+  return out;
+}
 
 /** Furnishes the floor from the door, so many metres along the street, to row `end`, where the cage begins. */
 export function casinoFloor(f: Maker, plan: CasinoFloor, door: number, end: number): Tables {

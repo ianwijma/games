@@ -28,6 +28,8 @@ const [OUT_FROM, OUT_TO] = [4, 14];
 const STEP_OUT = 1.6;
 /** Seconds that a shop is empty after everybody ran out, and that things of a while ago are remembered. */
 const [EMPTY, KEPT] = [90, 400];
+/** Which part of its customers has to run out for that. */
+const DRY = 0.4;
 /** So long somebody with a gun is the one it was about, and the metres from a door in which that counts on the street. */
 const [BLAME, AROUND] = [25, 70];
 /** The most people that run out of one shop in a row, and shops that are remembered with everybody in them. */
@@ -45,6 +47,8 @@ interface Panic {
   at: number;
   many: number;
   told: boolean;
+  /** So many ran that the shop counts as empty. */
+  dry: boolean;
 }
 
 export class Callers {
@@ -137,20 +141,37 @@ export class Callers {
       flow.people.join(x, y, look, undefined, 40);
       return;
     }
-    this.runs(by, id, look, x, y, haste === "calls");
+    const due = cast.people.filter(({ place }) => {
+      return place && this.visitOf(unit, place.slot, place.sits !== null).here;
+    });
+    this.runs(by, id, look, x, y, haste === "calls", due.length);
   }
-  private runs(by: Guest, shop: number, look: Look, x: number, y: number, calls: boolean) {
+  /** `due`: how many customers there are in that shop, by the clock. */
+  private runs(
+    by: Guest,
+    shop: number,
+    look: Look,
+    x: number,
+    y: number,
+    calls: boolean,
+    due: number,
+  ) {
     const { flow, now, police } = this.town;
     let panic = this.panics.get(shop);
     const who = this.culprit(shop, x, y) ?? by;
     const { hero } = who;
     if (!panic || panic.at < now - EMPTY) {
-      panic = { at: now, many: 0, told: false };
+      panic = { at: now, many: 0, told: false, dry: false };
       this.panics.set(shop, panic);
+    }
+    panic.many++;
+    // Not everybody runs (decision 560). But once a good part did, it is empty for who comes along later.
+    if (!panic.dry && panic.many >= Math.max(2, due * DRY)) {
+      panic.dry = true;
       this.fled(shop);
       this.town.runsDry(shop, hero.x, hero.y);
     }
-    if (++panic.many > MOST_OUT) return;
+    if (panic.many > MOST_OUT) return;
     // Away from who shoots on the street. From who does that in there it is all the same, so half of them go each way.
     const outside = who.shop !== shop && Math.hypot(hero.x - x, hero.y - y) < AROUND;
     const way = panic.many % 2 === 0 ? 1 : -1;

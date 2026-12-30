@@ -10,9 +10,10 @@ const [ENOUGH, LOOKS, NEARLY] = [100, 30, 65] as const;
  * - pit: they stand behind a table, where only who works there comes. peek: and look at a hidden card.
  * At once:
  * - cough: they tell the table which card it is. hears: somebody at that table hears it.
- * - scene: they hit somebody in there. late: they put down a chip when it is known already what came out.
+ * - late: they put down a chip when it is known already what came out.
+ * A fight or a shot in there is no cheating, so nobody is thrown out for that (feedback 346).
  */
-const ADDS = { pit: 1.5, peek: 3, cough: 12, hears: 5, scene: 34, late: 45 } as const;
+const ADDS = { pit: 1.5, peek: 3, cough: 12, hears: 5, late: 45 } as const;
 export type Trick = keyof typeof ADDS;
 /** What it goes down again in a second, and for how many seconds all of them look at a scene. */
 const [FADES, SCENE] = [1.2, 6] as const;
@@ -40,11 +41,9 @@ export class Eyes {
     this.marks.set(who, much);
     return much >= ENOUGH;
   }
-  /** Somebody goes down in here, or something bangs, and everybody looks at that. True: this one is thrown out for it. */
-  scene(who: string): boolean {
-    const out = this.does(who, "scene");
-    this.away = SCENE;
-    return out;
+  /** Somebody goes down in here, or something bangs, and everybody looks at that. */
+  scene() {
+    if (!this.blind) this.away = SCENE;
   }
   /** 0: nobody minds them. 1: they look at them. 2: once more, and they are out. */
   nerves(who: string): 0 | 1 | 2 {

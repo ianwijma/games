@@ -20,13 +20,14 @@ Asked for on 2026-12-26: people there have to walk, and you must be able to figh
 - **Everything works:** fists, bat, guns, bottles, grenades, rockets and the flamethrower. Not on board of a train, tram or bus.
 - **As in a shop:** after a punch they lie there for 5 seconds. Shot, they stay down for 5 minutes, and then somebody else
   comes in (row 350).
-- **Whoever hears a shot runs** to the closest exit that is not where it happens. For 25 seconds nobody new comes in.
+- **Some of those who hear a shot run** to the closest exit that is not where it happens. Others do not dare to move, or only
+  look (row 560). For 25 seconds nobody new comes in.
 - **In the metro a wall stops a bullet.** It flies over the rails to the other platform. Up on an elevated station it goes on
   into the air, and hits nobody on the street.
 - **Your cash** falls there too, and stays there until somebody picks it up. Not on the rails.
 - **A friend** can be hit there, helped up, and robbed, as everywhere.
-- **The police** see nothing of it. They never did in a station (decision 58), and nobody calls them from there. At heat 3 the
-  entrance still refuses you.
+- **The police** see nothing of it. They never did in a station (decision 58), and nobody calls them from there. The
+  entrance lets you in with any heat (row 564).
 
 ## How it is made
 

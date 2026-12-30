@@ -35,7 +35,7 @@ export const DOES = {
   closer: { group: "Looking", name: "Closer", keys: ["Equal", "NumpadAdd"] },
   further: { group: "Looking", name: "Further away", keys: ["Minus", "NumpadSubtract"] },
 
-  apps: { group: "Your phone", name: "Take it out", keys: ["Tab"] },
+  apps: { group: "Your phone", name: "Take it out, or away", keys: ["Tab"] },
   map: { group: "Your phone", name: "Map", keys: ["KeyM"] },
   navigate: { group: "Your phone", name: "Navigate", keys: ["KeyN"] },
   transit: { group: "Your phone", name: "Transit", keys: ["KeyT"] },

@@ -33,7 +33,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Police stations](stations.md) (rows 310 to 315): four plans, up to three floors, every room open, and people who do their work by the clock.                 |
 | Built                      | [Hospitals](hospitals.md) (rows 307 to 310 and 316 to 319): all of them, in five plans with ten operating rooms. You wake up in a bed there.                  |
 | Built                      | [The police](police.md) (rows 320 to 324), part 1: who calls them, what they see, the chase, the search, the arrest and the cell. Heat 1 and 2.               |
-| Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations refuse you.                    |
+| Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations still take you (row 564).      |
 | Built                      | The police, part 3 (rows 327 to 329): heat 4 and 5. A helicopter that follows you with its light, armoured vans, riot trucks, and heat 5 pays.                |
 | Built                      | Playtest points, part 1 (feedback 167 to 175 and 189 to 191, rows 330 to 335): boards per platform, dogs, toilets, waking up, zoom, heat lights.              |
 | Built                      | Playtest points, part 2 (feedback 176 to 178, rows 336 and 337): holding back what you throw, a gun that takes every tap, and how much ammo you carry.        |
@@ -133,6 +133,10 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Tin Crooks](casino.md#tin-crooks-a-race) as on the site (rows 520 and 521): jump over in the casinos, bananas in the shady halls, and a fair price.          |
 | Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507): a nature island with its own ferry is built. A rich one and a rough one come after it.          |
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
+| Built                      | Playtest points, part 44 (feedback 344 and 345): [shooting out of a shop](weapons.md#shop-windows-as-built), and at an officer or a friend in one.            |
+| Built                      | Playtest points, part 45 (rows 560 to 563): in a shop [some hit back](people-in-shops.md#when-something-happens), fewer run, and casinos have guards.         |
+| Built                      | Playtest points, part 46 (feedback 350 and 356): [hiding in a big bin](police.md#losing-them), and [officers on foot](police.md#on-foot-two-by-two-row-567).  |
+| Built                      | Playtest points, part 47 (feedback 354): [soft borders](map-generator.md#how-it-works) between two kinds of ground, and dirt paths with a frayed edge.        |
 | Built                      | [Three dice](casino.md#three-dice) as on the site (row 545), under a dome: Liar in back rooms, Streak in slot halls, Open up in casinos.                      |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
@@ -267,11 +271,11 @@ Multipliers (row 18). Start values from row 80, tuned by play:
 
 The core tension of a day: greed against getting home (row 18).
 
-**"Chased" means heat 2 or more (row 116).** A bank is stricter: it refuses you with any heat at all (row 295).
+**"Chased" means heat 2 or more (row 116).** A bank is stricter: it takes no cash with any heat at all (rows 295 and 519).
 
 | Place     | No heat | With heat                                            | How many                                              |
 | --------- | ------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| Bank      | Yes     | No, you are refused at the door (row 295)            | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
+| Bank      | Yes     | No. You can walk in, but no teller helps (row 519)   | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
 | Safehouse | Yes     | Yes (row 31), as often as you like for now (row 117) | 1 per island, 2 on the hub (row 111)                  |
 
 | Point          | Rule                                                                                                                                                                        |
@@ -358,7 +362,7 @@ Heat has six levels, shown as colour-safe siren lights (rows 79 and 430; the sym
 | Your car      | Police remember it for 3 more minutes after you lose them, or until a respray (row 122). If they see it in that time: heat 1 (row 143). |
 | Your face     | The same, once they saw you on foot, until you wear other clothes or other hair (row 344). Icons show what they know.                   |
 | Respray       | About $500 (row 84), from carried cash (row 135).                                                                                       |
-| Transit       | A fair way to escape heat 1 and 2 (row 121). Stops refuse heat 3 or more (row 98).                                                      |
+| Transit       | A fair way to escape, with any heat (rows 121 and 564).                                                                                 |
 | Storm channel | Drive into it to lose police (row 89).                                                                                                  |
 | Alleys        | Walkers and bikes fit, cars don't (row 143).                                                                                            |
 

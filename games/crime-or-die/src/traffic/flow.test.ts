@@ -68,9 +68,11 @@ describe("traffic", () => {
     let [touching, looked, moving] = [0, 0, 0];
     const kinds = new Set<string>();
     const bad: string[] = [];
-    // Four moments of the day one after the other: with only one it depends on luck.
-    for (let k = 0; k * step < seconds * 4; k++) {
+    // Four moments of the day one after the other: with only one it depends on luck. Two of them in the morning, because then
+    // most lorries drive, and it goes on until one came by.
+    for (let k = 0; k * step < seconds * (kinds.size < 4 ? 10 : 4); k++) {
       const round = Math.floor((k * step) / seconds);
+      flow.hour = round < 2 ? 17 : 9;
       flow.advance(100 + round * 50 + k * step, view);
       if (k % 5 !== 0 || (k * step) % seconds < 5) continue;
       const list = flow.bodies.map((b) => ({ b, own: rects(b) }));

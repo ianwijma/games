@@ -84,9 +84,10 @@ test("what they do adds up, it fades, and behind their back they see nothing", (
   expect([eyes.nerves("a"), eyes.nerves("b")]).toEqual([1, 0]);
   eyes.step(40);
   expect(eyes.nerves("a")).toBe(0);
-  // During a scene only who makes it and who puts down a late chip adds anything.
-  expect(eyes.scene("b")).toBe(false);
+  // During a scene only who puts down a late chip adds anything. Whoever makes it does not cheat.
+  eyes.scene();
   expect(eyes.blind).toBe(true);
+  expect(eyes.nerves("b")).toBe(0);
   for (let k = 0; k < 30; k++) expect(eyes.does("a", "cough")).toBe(false);
   expect(eyes.nerves("a")).toBe(0);
   expect([eyes.does("a", "late"), eyes.does("a", "late")]).toEqual([false, false]);
@@ -208,18 +209,15 @@ describe("a scene", () => {
     expect(a.me.score).toBe(visitor(a).money);
   });
 
-  test("whoever makes too many of them is thrown out", () => {
+  test("nobody is put outside for them, however many they make (feedback 346)", () => {
     goes(b, { a: HALL.wide / 2, b: 2.5 });
     room.run(0.3);
-    for (let k = 0; k < 3; k++) {
-      expect(b.me.inside).not.toBeNull();
+    for (let k = 0; k < 6; k++) {
       room.live.town.tally(shop.id, k, 100, visitor(b), FELLED);
-      room.run(6.3);
+      room.run(k % 2 ? 1 : 6.3);
     }
-    // Three in a row fade a bit in between, and the fourth is too much.
-    room.live.town.tally(shop.id, 9, 100, visitor(b), FELLED);
-    room.run(0.5);
-    expect(b.me.inside).toBeNull();
+    expect(b.me.inside).not.toBeNull();
+    expect(room.live.town.barred(visitor(b))).toEqual([]);
   });
 });
 
