@@ -1,0 +1,160 @@
+# The codemods of the refactor of Crime or Die
+
+Three big moves of imports, written as programs. Each reads the code as a tree with TypeScript, makes its move, and can prove that
+nothing else changed. They were tried in part U0; parts U7, U8 and U1 run them for real, in that order.
+
+| Part | Codemod               | What it does                                                                    | Writes    |
+| ---- | --------------------- | ------------------------------------------------------------------------------- | --------- |
+| U7   | `people-down.mjs`     | Weapons, health and people to `people/`. Two groups of types to where they fit  | 151 files |
+| U8   | `past-the-barrel.mjs` | Nobody in `src/` takes things through `map/index.ts` any more                   | 431 files |
+| U1   | `out-of-town.mjs`     | What others take from `play/town.ts` goes to six small files, `JobSight` to one | 143 files |
+
+The other scripts in this folder belong to parts that are done. Each says at its top what it did.
+
+## The commits to take
+
+They are on `t3/crime-or-die-refactor-u0-three-codemods`, the branch of draft #303. **That branch stays until U1 is merged.**
+
+| Part | Before the run                                                     | After the run, in this order |
+| ---- | ------------------------------------------------------------------ | ---------------------------- |
+| U7   | `8f95c4fc`, the codemods. Then the newest of the branch, this page | `93d02fa6`, then `f0c3a001`  |
+| U8   | Nothing: develop has them, with U7                                 | `3b36e3fa`                   |
+| U1   | Nothing                                                            | `0fafff2c`                   |
+
+What the ones after the run are. When one does not fit any more, make its edits again by hand, as a commit of its own:
+
+| Commit     | What                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `93d02fa6` | Paths in `docs/crime-or-die/`, the folders and rows in `AGENTS.md` of the game, five lines of `structure.json`         |
+| `f0c3a001` | The formatter, on one table in `docs/crime-or-die/map-generator.md`                                                    |
+| `3b36e3fa` | The guard gets a rule: nobody but `map/` and `cli/` takes things through `map/index.ts`, tests too. And in `AGENTS.md` |
+| `0fafff2c` | The circle goes out of `AGENTS.md` of the game, and all lines under `circles` out of `structure.json`                  |
+
+The results themselves are on the branch as well, to look at: `2b0b9fcf`, `c70557b5` and `9fe86c03`. Never take those: run the
+codemod.
+
+## Run one
+
+From the root of the repository, in a clean worktree.
+
+```sh
+git fetch origin && git switch -c <a name with refactor in it> origin/develop && npm ci
+git cherry-pick <before the run>                     # only U7
+
+BASE=$(git rev-parse HEAD)
+node scripts/refactor/<codemod>.mjs --dry            # 5 s. Every file, and what would happen to it
+node scripts/refactor/<codemod>.mjs                  # 5 s. Makes the move. A second time it says "wrote 0 files"
+node scripts/refactor/<codemod>.mjs --verify $BASE   # 12 s. Has to begin with "The same:"
+node scripts/refactor/map-alone.mjs                  # 3 s. Only U8
+git add -A games && git commit                       # the result, and nothing else
+
+git cherry-pick <after the run>
+npm run lint                                         # 2 s. No errors. Then the formatter has nothing to do
+npx tsc --noEmit -p games/crime-or-die               # 25 s
+npm run check                                        # 10 s. The guard, with the counts below
+```
+
+Then the lock on your own machine, 2.5 minutes:
+
+```sh
+git worktree add --detach /tmp/base $BASE && (cd /tmp/base && npm ci)
+node scripts/scenes-compare.mjs --base /tmp/base --films /tmp/films --strict
+```
+
+The counts of the guard should be:
+
+|                      | Before          | After U7        | After U8        | After U1 |
+| -------------------- | --------------- | --------------- | --------------- | -------- |
+| Values the wrong way | 7               | 1               | 1               | 1        |
+| Types the wrong way  | 8               | 0               | 0               | 0        |
+| Circles of values    | 1 with 31 files | 1 with 31 files | 1 with 31 files | **0**    |
+
+The one that stays is `keepCity`, which `designer/worker.ts` takes from `room/levels.ts`. It goes with part Q6.
+
+- **U7 lists every file that still names an old path.** The pages in `docs/crime-or-die/research/` and the plan stay as they are: they
+  say how it was then.
+- **Edits in comments are in the codemods themselves,** under `edits`, each with the statement, the old text, the new text and why.
+  There are six. The proof expects exactly those, so no statement is skipped.
+
+## How long develop has to stand still
+
+Nothing else merges **from the run until the merge**: about 15 minutes when nothing is wrong, of which 10 are CI. Longer when the
+review takes longer. It is the same for all three. What would go wrong otherwise:
+
+| Part | What another merge breaks                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------------------------- |
+| U7   | A new file that names `play/arms`. The types are red on develop. Also a conflict in any import line nearby |
+| U8   | A new file that goes through the barrel. The guard is red on develop                                       |
+| U1   | A new file that takes `Loose` from `./town`. The types are red on develop                                  |
+
+## When develop moved
+
+Do not merge develop into a finished run, and solve no conflict by hand. Start again with "Run one", from the first line: a run takes
+five seconds. This was tried three times: the codemods were written on `a6af94e5`, and ran on `41621113`, `be17b163` and `a3112cb7`
+without one edit. On the last one the commits to take fitted too.
+
+When a merge of develop went without conflicts, running the codemod again is enough: it also puts right what came later and still
+names an old place. Then `--verify` compares with that newer develop.
+
+### What makes one too old
+
+It stops and says why before it writes anything, when
+
+- a file or a name in its list is gone, or only some of the names of one statement are in the list
+- a comment under `edits` is not there exactly once
+- something new holds a moved thing back: `… would need X of play/town`. Then X goes along: add it to the list
+- somebody takes all of a file that gives something away, such as `import * as town`
+- a path to something that moves is in no import: a glob with it in there, a mock whose path waits under a name, `require`, or a path
+  that is worked out. Two globs exist today, and none has to do with a move. `shared/hidden.mjs` knows them all
+
+It does **not** see a file that is read by its place on the disk, such as `join(import.meta.dirname, "../play")`. U7 lists those when
+they name the whole path.
+
+## Run ahead
+
+U8 and U1 can be made on top of a U7 that is not merged yet, as pull requests on top of each other. **The order does not matter:** all
+three in any order give the same code, letter by letter, and each also runs alone. It is not safe when
+
+- the pull request below changes in review. Then run the ones above it again from its new commit, and prove them against that
+- anything else merges in between
+- the pull request does not have the one below as its base. Then the lock and `--verify` compare with the wrong commit
+
+## What the proof looks at
+
+`shared/proof.mjs` reads both sides and shares only the plan with the move:
+
+- every statement that is no import: the same text, with its comment, in the same order
+- every name in it: made in the same file, after the move, and called the same there. So `diceOf` of a city is never that of a spot
+- every import: the same thing, straight from the file in the plan. A type stays a type, a value a value
+- nothing is exported that was not before, so nothing is handed on from its old place
+- the comments above the imports, where the imports stand between the code, and the end of the file
+- a new file has the comment of the plan at its top, its imports, its code and one line break. Nothing else, so no `@ts-nocheck`
+
+`shared/order.mjs` takes each of the 1,009 files as the first one that loads, so every page, the host, the map maker, the command line
+and each test:
+
+- **No file reads a value of a file that did not run yet.** With each first file, every read of every file is held against the order:
+  some 290,000 times. What runs while a file loads is followed into each function and class that it calls or hands to a call, also in
+  our own packages, and all that stands in those is counted. That is too much rather than too little.
+- **Where that stops:** types are not asked. So what a function put into a list or a `let` is not known, nor what a package of others
+  does. The top of the file says it in full.
+- **Loud files run in the same order, and all of them still do.** Loud is a style sheet, and what touches something outside while it
+  loads, such as `self` or React. The others only make their own things, so nobody can see when they run.
+
+`map-alone.mjs` belongs to U8, and does not reason but looks. It really loads each file of `map/` alone, and compares everything at
+its top, also what is private, with a world in which all of `map/` was loaded.
+
+**What none of them sees:** that a file changes a thing of another file while it loads. The guard sees that: "Files changed on load"
+has to stay 0. And how fast it is.
+
+## Their tests
+
+```sh
+node --test scripts/refactor/codemods.test.mjs       # 6 s
+```
+
+- A tiny game goes through the same move and proof. Then somebody makes a mistake in it, and the proof has to name it.
+- For the order of loading Node is the judge: it really loads 200 small games made by dice, and whatever it finds read too early, the
+  proof has to name.
+
+Not in `npm run check`: the codemods run three times and then never again.
