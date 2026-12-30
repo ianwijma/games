@@ -21,3 +21,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 12  | GAME | It looks like wood, brass and green felt, as the site, the coin pusher and the claw machine. Settles the open half of 5.                                              | 2026-12-30 |
 | 13  | GAME | You travel: after a number of shelves you reach another place, with shelves of its own. The first place is that of 12.                                                | 2026-12-30 |
 | 14  | GAME | Stars unlock new balls and guns. Every shelf gives up to three, so playing an old shelf better helps too.                                                             | 2026-12-30 |
+| 15  | CORE | Our own engine carries the dice and the cans, over Box3D and Rapier. Asked in the thread of two dice, after the owner played both grey pages. Settles 4.              | 2026-12-30 |

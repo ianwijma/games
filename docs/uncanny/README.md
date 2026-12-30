@@ -11,8 +11,8 @@ the shooting booth in Crime or Die. Alone, on your own phone.
 | Step               | State                                                                                            |
 | ------------------ | ------------------------------------------------------------------------------------------------ |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/msn85p6r)                                               |
-| 2. Grey test       | [To play](https://artifact.wijma.cloud/page/pjbpr6nc): three ways to play, four to aim, three engines |
-| 3. Standalone game | After the owner played the grey test                                                             |
+| 2. Grey test       | [Played](https://artifact.wijma.cloud/page/pjbpr6nc), and decisions 8 to 15 came out of it       |
+| 3. Standalone game | Next. Two dice makes `packages/tumble` with dice, then the cans go in, then the game             |
 | 4. Crime or Die    | After the standalone game                                                                        |
 
 ## How it differs from Bonk a Cop
