@@ -101,10 +101,10 @@ type Arms = Extract<Effect, Find>;
 const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(does);
 
 /**
- * Why somebody gets nothing here: the police, what they did in there, it is night and they are in a safehouse, or this shop
- * was held up today. `wary`: they are in a bank, but no teller takes their cash with the police behind them.
+ * Why somebody gets nothing here: they cheated in there, it is night and they are in a safehouse, or this shop was held up
+ * today. `wary`: they are in a bank, but no teller takes their cash with the police behind them.
  */
-export type Because = "heat" | "cheat" | "night" | "shut" | "wary";
+export type Because = "cheat" | "night" | "shut" | "wary";
 /** A door of a hotel that they can pick, or a room that they can go through. */
 export interface Break {
   shop: Inside;
@@ -846,9 +846,9 @@ export abstract class Indoors {
     if (minds) this.turnsAway("cheat");
     return minds;
   }
-  private because: Because = "heat";
+  private because: Because = "night";
   /** They do not get through here now. */
-  protected turnsAway(why: Because = "heat") {
+  protected turnsAway(why: Because) {
     [this.refused, this.because] = [this.town.now, why];
   }
   /** They were just told that this door stays shut, or they stand at a till that somebody emptied. */

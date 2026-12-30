@@ -8,7 +8,7 @@ All numbers are first guesses, to be tuned by playing.
 | Part | Heat    | What                                                                        | State |
 | ---- | ------- | --------------------------------------------------------------------------- | ----- |
 | 1    | 1 and 2 | Witnesses, patrol cars, officers on foot, the arrest, losing them, the cell | Built |
-| 2    | 3       | They shoot and ram, bridges closed, spike strips, transit refuses you       | Built |
+| 2    | 3       | They shoot and ram, bridges closed, spike strips                            | Built |
 | 3    | 4 and 5 | Helicopter with a spotlight, and the FBI with vans and riot trucks          | Built |
 
 ## Somebody calls (row 324)
@@ -78,7 +78,7 @@ In the crowd there is the most to earn, so there the police are closest by. `bea
 | They get out | When you are on foot, or your car stands still                                                                           |
 | Officers run | A sprint a bit faster than you, for a few seconds. Then they are out of breath, and slower than you                      |
 
-## Heat 3 (rows 42, 57, 98, 325 and 326)
+## Heat 3 (rows 42, 57, 325, 326 and 564)
 
 | What             | How                                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
@@ -92,7 +92,7 @@ In the crowd there is the most to earn, so there the police are closest by. `bea
 | Breaking through | A truck pushes the cars aside, on flat tyres. A motorbike fits past them on the pavement. Two of them come after you       |
 | Spike strip      | Ahead of your car, only across your own half of the road, and rolled out when you are close. Go round it on the other half |
 | Flat tyres       | Half as fast, with a lot less grip, until a garage mends the car or you take another one                                   |
-| Transit          | No tram, bus, train or station lets you in. Whoever is on a platform or on board already can go on                         |
+| Transit          | Every tram, bus, train and station still lets you in, with any heat (row 564)                                              |
 | No health left   | They leave you alone. A friend can still help you up, but you keep your heat                                               |
 
 ## Heat 4 and 5 (rows 327 to 329)

@@ -182,7 +182,6 @@ const FOUND: Record<Find, string> = {
 
 /** What it says when a door stays shut for them. */
 const SHUT: Readonly<Record<Because, readonly [what: string, so: string]>> = {
-  heat: ["You have heat. You are not coming in.", "Lose the police first"],
   cheat: ["They know your face. You are not coming in.", "Wear something else, or wait"],
   night: ["It is night. This door stays shut.", "Walk to NEXT DAY when you are ready"],
   shut: ["Closed for today.", "Somebody emptied the till"],

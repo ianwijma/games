@@ -33,7 +33,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Police stations](stations.md) (rows 310 to 315): four plans, up to three floors, every room open, and people who do their work by the clock.                 |
 | Built                      | [Hospitals](hospitals.md) (rows 307 to 310 and 316 to 319): all of them, in five plans with ten operating rooms. You wake up in a bed there.                  |
 | Built                      | [The police](police.md) (rows 320 to 324), part 1: who calls them, what they see, the chase, the search, the arrest and the cell. Heat 1 and 2.               |
-| Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations refuse you.                    |
+| Built                      | The police, part 2 (rows 325 and 326): heat 3. They shoot, ram, close a bridge ahead of you and lay spikes. Trams and stations still take you (row 564).      |
 | Built                      | The police, part 3 (rows 327 to 329): heat 4 and 5. A helicopter that follows you with its light, armoured vans, riot trucks, and heat 5 pays.                |
 | Built                      | Playtest points, part 1 (feedback 167 to 175 and 189 to 191, rows 330 to 335): boards per platform, dogs, toilets, waking up, zoom, heat lights.              |
 | Built                      | Playtest points, part 2 (feedback 176 to 178, rows 336 and 337): holding back what you throw, a gun that takes every tap, and how much ammo you carry.        |
@@ -355,7 +355,7 @@ Heat has six levels, shown as colour-safe siren lights (rows 79 and 430; the sym
 | Your car      | Police remember it for 3 more minutes after you lose them, or until a respray (row 122). If they see it in that time: heat 1 (row 143). |
 | Your face     | The same, once they saw you on foot, until you wear other clothes or other hair (row 344). Icons show what they know.                   |
 | Respray       | About $500 (row 84), from carried cash (row 135).                                                                                       |
-| Transit       | A fair way to escape heat 1 and 2 (row 121). Stops refuse heat 3 or more (row 98).                                                      |
+| Transit       | A fair way to escape, with any heat (rows 121 and 564).                                                                                 |
 | Storm channel | Drive into it to lose police (row 89).                                                                                                  |
 | Alleys        | Walkers and bikes fit, cars don't (row 143).                                                                                            |
 

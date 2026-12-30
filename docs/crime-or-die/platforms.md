@@ -25,8 +25,8 @@ Asked for on 2026-12-26: people there have to walk, and you must be able to figh
   into the air, and hits nobody on the street.
 - **Your cash** falls there too, and stays there until somebody picks it up. Not on the rails.
 - **A friend** can be hit there, helped up, and robbed, as everywhere.
-- **The police** see nothing of it. They never did in a station (decision 58), and nobody calls them from there. At heat 3 the
-  entrance still refuses you.
+- **The police** see nothing of it. They never did in a station (decision 58), and nobody calls them from there. The
+  entrance lets you in with any heat (row 564).
 
 ## How it is made
 

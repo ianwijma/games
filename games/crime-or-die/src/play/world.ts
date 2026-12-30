@@ -2120,11 +2120,7 @@ export class World extends Indoors implements Guest {
   choices(): Choice[] {
     const { hero, travels } = this;
     if (!travels || carOf(hero) || this.inside || hero.down > 0 || hero.swims) return [];
-    const all = travels.choices(hero, this.time);
-    // Whoever is on a platform or on board already can go on.
-    if (this.heat < WAR || travels.now || all.length === 0) return all;
-    this.turnsAway();
-    return [];
+    return travels.choices(hero, this.time);
   }
 
   // --- On foot ---
@@ -2216,12 +2212,6 @@ export class World extends Indoors implements Guest {
       else if (!travels.blocks(hero.x, y)) x = hero.x;
       else if (!travels.blocks(hero.x, hero.y)) [x, y] = [hero.x, hero.y];
     }
-    // At heat 3 no station lets them in (row 98).
-    if (this.heat >= WAR && travels?.leadsIn(x, y)) {
-      this.turnsAway();
-      if (!travels.leadsIn(hero.x, hero.y)) [x, y] = [hero.x, hero.y];
-      hero.v = 0;
-    }
     [x, y] = this.fenced(x, y);
     const f = town.floors.at(x, y, hero.h);
     // Nobody walks up a wall. On a steep side they climb, slowly.
@@ -2243,7 +2233,8 @@ export class World extends Indoors implements Guest {
       Object.assign(hero, { z: drop, vz: 0, vx, vy, down: 0 });
       return;
     }
-    if (this.heat < WAR && travels?.enter(hero)) return;
+    // With any heat: no station refuses anybody (row 564).
+    if (travels?.enter(hero)) return;
     // Somebody drives into them.
     for (const c of this.loose) {
       if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) this.meetsCar(c);

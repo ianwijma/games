@@ -34,7 +34,7 @@ too wide so you can see them. Where a picture and a rule differ, the rule wins.
 | 89      | Inland water: a river for boats and a concrete storm channel cars drive in to lose police.                                                                                |
 | 90, 130 | In the water you swim slowly to shore. A car sinks. A stolen car is lost; a bought one can be repaired the next day.                                                      |
 | 91      | One airport per map, on the hub island. The runway raises heat.                                                                                                           |
-| 98, 121 | Transit stops refuse players at heat 3 or more. Transit may be used to escape heat 1 and 2.                                                                               |
+| 564     | Transit takes players with any heat, and may be used to escape (also row 121).                                                                                            |
 | 111     | The hub is the biggest island, in the centre, with the main downtown and the airport. Other islands have smaller centres and 1 safehouse; the hub has 2.                  |
 | 114     | Banking spot density is a lobby setting. Default 4–6 per normal island, 8–12 on the hub.                                                                                  |
 | 129     | Hit-list jobs are spread over the whole island.                                                                                                                           |
@@ -468,9 +468,8 @@ and at the outer train stations, and go into the quiet streets where no train
 comes. They also go where the trains go, but slower, because of the traffic
 (decision 180). Every system works as fast travel
 (decision 8): from any stop, ride to any stop on any network the map has. Heat
-freezes during the ride (decision 84). Riding away from heat 1 or 2 is allowed
-(decision 121); stops refuse players at heat 3 or more (decision 98). A ride
-takes 5–20 s (proposed).
+freezes during the ride (decision 84). Riding away from the police
+is allowed with any heat (decisions 121 and 564). A ride takes 5–20 s (proposed).
 
 | System            | Layout (proposed)                                                                                                                                                                                                          | Seen from above     |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
@@ -489,7 +488,7 @@ takes 5–20 s (proposed).
 | Boards              | Every stop has an information board: a map with the lines, the stops in order, where you are and where you can change, and the exits (decision 178).                                                                                                                                      |
 | Names and exits     | A station is named after its district, a stop next to it has the same name. Exits have a letter and say where they lead. They are clearly marked at every stop (decision 178).                                                                                                            |
 | Metro view          | Going down fades the city to nearly black (decision 177). It is the same view the building interiors need (decision 28).                                                                                                                                                                  |
-| Metro and police    | Stations are walkable on foot, tunnels not yet (decision 179). Police lose sight there, like the search circle (decision 58). They follow only if they saw you go in. At heat 3 or more the entrances refuse you too (decision 98), so it helps at heat 1–2, or if you are already below. |
+| Metro and police    | Stations are walkable on foot, tunnels not yet (decision 179). Police lose sight there, like the search circle (decision 58). They should follow only if they saw you go in, which is not built yet. The entrances let you in with any heat (decision 564), so it always helps to get in. |
 | Metro risk          | The study's warning: a metro with few stops feels useless. Keep the counts above, never a cutscene ride.                                                                                                                                                                                  |
 
 ### Stations and stops (decision 181)
