@@ -216,7 +216,6 @@ export type Report =
   | ["smash" | "cart" | "panel", string, vx: number, vy: number]
   | ["kindle", x: number, y: number]
   | ["glass", string, x: number, y: number, vx: number, vy: number]
-  | ["gone"]
   | ["drop"]
   | ["hook", number]
   | ["sell"]
@@ -267,7 +266,7 @@ export type Report =
   /** Their car landed, after so many tenths of a second in the air. */
   | ["jump", tenths: number]
   | ["bet", what: number, much: number]
-  /** They threw the dice at their table: which throw it is, and how. See `handOf` in `casino/dice.ts`. */
+  /** They threw the dice at their table, or swung the wheel: which time it is, and how. See `handOf` in `casino/dice.ts` and `wheel.ts`. */
   | ["dice", n: number, hand: readonly number[]]
   | [
       ...["inside", shop: number, n: number, much: number],
@@ -431,7 +430,6 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   smash: [text, speed, speed],
   cart: [text, speed, speed],
   panel: [text, speed, speed],
-  gone: [],
   drop: [],
   hook: [handle],
   sell: [],
@@ -498,7 +496,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   // Whether anybody can throw like that is for the table to say.
   dice: [
     (v) => num(v, 1e9) && Number.isInteger(v) && v >= 1,
-    (v) => Array.isArray(v) && v.length === 7 && v.every((n) => num(n, 2 ** 31)),
+    (v) => Array.isArray(v) && v.length <= 7 && v.every((n) => num(n, 2 ** 31)),
   ],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
   leaves: [

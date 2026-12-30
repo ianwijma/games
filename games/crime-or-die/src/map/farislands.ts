@@ -21,17 +21,9 @@ interface Wish {
 
 /** How the parts go together, per value of the setting. */
 const TOGETHER: Readonly<Record<string, readonly (readonly FarPart[])[]>> = {
-  two: [
-    ["mansions", "casino"],
-    ["prison", "smugglers"],
-  ],
-  one: [["mansions", "casino", "prison", "smugglers"]],
-  each: [["mansions"], ["casino"], ["prison"], ["smugglers"]],
+  two: [["mansions", "casino"]],
   none: [],
 };
-
-/** What the map maker can already make. The rest comes later: see the plan. */
-const BUILT: readonly FarPart[] = ["mansions", "casino", "nature"];
 
 /** The islands that the settings ask for. */
 export function wishesOf(settings: Settings): Wish[] {
@@ -41,15 +33,18 @@ export function wishesOf(settings: Settings): Wish[] {
   if (settings["nature-island"] === true) {
     out.push({ parts: ["nature"], size: metres("nature-island-size") });
   }
-  for (const wanted of TOGETHER[String(settings["boat-islands"])] ?? []) {
-    const parts = wanted.filter((p) => BUILT.includes(p));
-    if (parts.length === 0) continue;
-    const isRich = parts.includes("mansions");
-    const size = metres(isRich ? "rich-island-size" : "rough-island-size");
-    out.push({ parts: [...parts], size });
+  for (const parts of TOGETHER[String(settings["boat-islands"])] ?? []) {
+    out.push({ parts: [...parts], size: metres("rich-island-size") });
+  }
+  // And this one last, for the same reason. The smugglers come on it later.
+  if (settings["prison-island"] === true) {
+    out.push({ parts: ["prison"], size: metres("prison-island-size") });
   }
   return out;
 }
+/** Without a road along the sea but at the ferry, and nobody lives there: no lamps, no beach life, no places for cars. */
+export const isWild = (far: { parts: readonly FarPart[] } | undefined): boolean =>
+  far?.parts.some((p) => p === "nature" || p === "prison") === true;
 /** How much the size of an island differs from what the settings say, from city to city. */
 const VARIES = [0.87, 1.15] as const;
 
@@ -77,7 +72,11 @@ function coastFor(settings: Settings, parts: readonly FarPart[]): Settings {
   if (parts.includes("mansions") || parts.includes("casino")) {
     return own({ "beach-coast": 30, "marsh-coast": 0, "coast-park-width": 60 });
   }
-  return own({ "beach-coast": 6, "sea-wall-coast": 0, "rocky-coast": 40, "cliff-coast": 45 });
+  // Round and small, so there is room for the wall of the prison.
+  return own({
+    ...{ "beach-coast": 6, "sea-wall-coast": 0, "rocky-coast": 40, "cliff-coast": 45 },
+    ...{ "coast-stretch": 10, "coast-lobe-size": 6, "coast-wildness": 40, "coast-park-width": 40 },
+  });
 }
 
 type Spot = readonly [x: number, y: number];

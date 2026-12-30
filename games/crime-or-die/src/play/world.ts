@@ -47,6 +47,7 @@ import {
   BARBED,
   BESIDE,
   BURNS,
+  DROWNS,
   type Friend,
   FULL,
   HELP_WINDOW,
@@ -71,6 +72,7 @@ import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import type { Muzzle } from "./shots";
+import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
 import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { type Drop, FIRST_AID, type Find, isWeapon } from "./supplies";
 import {
@@ -154,6 +156,8 @@ const BURNS_AFTER = 6;
 const FURTHEST = 18;
 /** Seconds that a cheat waits for the container ship it sent them to. */
 const ARRIVES = 6;
+/** Who goes down with this much heat wakes up in the prison (row 541). */
+const SENTENCED = 5;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
 /** Seconds after something threw them in which that is why it hurts to come down. */
@@ -584,6 +588,7 @@ export class World extends Indoors implements Guest {
     }
     if (this.vitals.condition !== "down") return false;
     this.vitals.leave();
+    this.sentenced = this.heat >= SENTENCED && this.cells !== undefined;
     const { x, y } = this.hero;
     this.lost = this.score;
     if (this.score > 0) this.town.leaveBag(this, this.score, x, y, true);
@@ -809,12 +814,22 @@ export class World extends Indoors implements Guest {
     if (gone) this.wake();
     else this.giveUp();
   }
+  /** They went down with so much heat that they wake up in the prison (row 541). Stays true until they do. */
+  sentenced = false;
+  /** The prison with its cells, when this city has one that did not burn down. */
+  private get cells(): Unit | undefined {
+    return this.prisons.find(
+      (u) => u.mall?.civic?.site.id === "prison" && !this.town.stands.isScorched(u.house),
+    );
+  }
   /**
    * In a bed of the closest hospital that is open (row 307): on an island without one they wake up before the door of the
-   * closest. Or in a cell of the closest station that is open, on whatever island that is (row 321).
+   * closest. Or in a cell of the closest station that is open, on whatever island that is (row 321). Or in the prison.
    */
   private wake() {
     const { hero, arrested } = this;
+    const cells = this.sentenced ? this.cells : undefined;
+    this.sentenced = false;
     [this.arrested, this.helmet] = [false, false];
     // They are not after who they had already, nor after who was that badly hurt.
     this.town.police.forgives(this);
@@ -830,7 +845,7 @@ export class World extends Indoors implements Guest {
     const open = arrested ? this.stations : this.hospitals;
     const own = open.find((u) => u.house.island === near?.island && whole(u));
     // The police drive on until there is a station with a cell.
-    const ward = own ?? (arrested ? open.find(whole) : undefined);
+    const ward = cells ?? own ?? (arrested ? open.find(whole) : undefined);
     const { x, y } = ward ?? near ?? hero;
     this.wakeAt(x, y);
     if (ward) this.wakeIn(ward);
@@ -1665,10 +1680,10 @@ export class World extends Indoors implements Guest {
       return { x, y, side: 1, swims: false, deck };
     };
     if (isShip(car)) return stays();
-    if (isBoat(car)) {
+    if (isBoat(car) || fellIn(car)) {
       const free = (x: number, y: number) => !walls.some((w) => inBox(w, x, y, BODY));
       const { x, y, dry } = ashore(car, this.town.ground, free);
-      // At a pier they step off it. At sea they stay on board, if there is room to stand.
+      // At a pier they step off it. At sea they stay on board, if there is room to stand. Out of a car that sinks they swim.
       return (dry ? null : stays()) ?? { x, y, side: -1, swims: !dry };
     }
     for (const side of drove ? [-1, 1] : [1, -1]) {
@@ -1864,6 +1879,7 @@ export class World extends Indoors implements Guest {
       if (!this.breaks(wish.help === true) && !this.travel(wish)) this.walk(wish);
     }
     if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
+    this.drowns();
     this.onTracks();
     if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.letsTillGo();
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
@@ -2570,14 +2586,17 @@ export class World extends Indoors implements Guest {
       return;
     }
     const { hero, town } = this;
-    const wreck = car.damage >= 100;
-    const under = this.ground(car.x, car.y, car.h < -APART, car.h);
-    if (under.water) {
-      // It sinks, and they swim.
-      Object.assign(hero, { car: null, x: car.x, y: car.y, v: 1, swims: true });
-      town.sink(car);
+    if (town.depths.takes(car) || fellIn(car)) {
+      // No wheel and no pedal does a thing any more.
+      town.depths.floats(car);
+      town.depths.parts(car);
+      car.idle = 0;
+      [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
+      [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
       return;
     }
+    const wreck = car.damage >= 100;
+    const under = this.ground(car.x, car.y, car.h < -APART, car.h);
     this.help.street = town.ground.street(car);
     const rough = driveOf(car) && ["offroad", "pickup", "tractor"].includes(car.vehicle.drive);
     const tune = town.tuneOf(car);
@@ -2615,6 +2634,31 @@ export class World extends Indoors implements Guest {
     this.holdOn(car, vx, vy);
     // Who flies out of it feels nothing yet: that comes with what they land on.
     if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
+  }
+
+  // --- In a car that fell in the water (feedback 357): see `depths.ts` ---
+
+  /** Nothing holds them on a bike, so there they swim at once. In a car they have no air as soon as it is below the water. */
+  private drowns() {
+    const { hero, vitals } = this;
+    const car = carOf(hero);
+    if (!car || !fellIn(car)) return;
+    if (car.vehicle.family === "bike") {
+      const { x, y } = car;
+      Object.assign(hero, { car: null, rides: null, x, y, h: 0, v: 1, swims: true });
+      return;
+    }
+    if (!isUnder(car) || !vitals.hurt(DROWNS * STEP, true)) return;
+    this.how = "drown";
+    this.collapse();
+  }
+  /** How they are doing in there. `left`: which part of the time until it is below the water, and after that of their own air. */
+  get sinking(): { left: number; under: boolean } | null {
+    const { hero, vitals } = this;
+    const car = carOf(hero);
+    if (!car || !fellIn(car) || vitals.condition !== "up") return null;
+    const under = isUnder(car);
+    return { under, left: under ? vitals.health / FULL : 1 - (car.sunk ?? 0) / DEEP };
   }
 
   // --- Tied up, and at anchor (row 479) ---
@@ -2769,7 +2813,7 @@ export class World extends Indoors implements Guest {
     const car = carOf(hero);
     const what = car && safetyOf(car.vehicle);
     // Who rides along in a car never flies out of it.
-    if (what === "belt" && hero.car) return { what, on: belted };
+    if (what === "belt" && hero.car && !fellIn(hero.car)) return { what, on: belted };
     return what === "helmet" || (helmet && !car) ? { what: "helmet", on: helmet } : null;
   }
   wear(): boolean {

@@ -62,7 +62,8 @@ describe.each(SEEDS)("the nature island of city %s", (seed) => {
   });
 
   test("everything else is exactly the same without it", () => {
-    const without = cityOf(seed, { "nature-island": false, "boat-islands": "none" });
+    const off = { "nature-island": false, "boat-islands": "none", "prison-island": false };
+    const without = cityOf(seed, off);
     expect(without.islands).toHaveLength(drivable(city).length);
     // Every number of the map, also those of the hills. And so all dice for what is inside a building fall the same way.
     expect(city.root).toBe(without.code);

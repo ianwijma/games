@@ -1,7 +1,7 @@
 /**
- * The tables where everybody bets on one result: roulette and the money wheel. Which fields there are, what each pays, and how the
- * result is drawn. How a round goes is the same for both: see `board.ts`. Dice, baccarat and the race of the tin crooks have rules
- * of their own: see `dice.ts`, `dome.ts`, `baccarat.ts` and `crooks.ts`. Pure.
+ * What there is to bet on at roulette, what each field pays, and how the ball is thrown. How a round goes is in `board.ts`. The other
+ * tables where one result counts for everybody have rules of their own: see `wheel.ts`, `dice.ts`, `dome.ts`, `baccarat.ts` and
+ * `crooks.ts`. Pure.
  */
 import { FIELDS, POCKETS, type Throw, worth as worthOf } from "@games/wheels";
 import type { Rng } from "../map/index";
@@ -12,28 +12,11 @@ export interface Field {
   /** Dollars for every dollar on it, besides that dollar itself. */
   pays: number;
 }
-/** How big a bet can be: on something simple, on one number, or in between. Parts of the most on something simple. */
-export interface Board {
-  name: string;
-  fields: readonly Field[];
-  /** The most on this field, as a part of the most at the table. */
-  part: (field: number) => number;
-  /** Draws one result: a list of numbers, that says everything a page needs to show it. */
-  draw: (rng: Rng) => number[];
-  /** What a dollar on this field is worth with that result, with the dollar itself: 0 when it is lost, 1 when they get it back. */
-  worth: (field: number, result: readonly number[]) => number;
-  /** How the ball is thrown, for a real one: then it says itself when it lies still, and every page sees the same. */
-  throws?: (rng: Rng) => Thrown;
-  /** Seconds from "no more bets" until everybody has seen it. With a real ball: the longest that takes. */
-  shows: number;
-}
 export interface Thrown {
   thrown: Throw;
   /** Which ball it is of all that fall in the number that was drawn. */
   seed: number;
 }
-
-// --- Roulette ---
 
 export const NUMBERS = POCKETS;
 /** How hard the ball is thrown, in radians a second. Softer than on the site: here the city goes on while it rolls. */
@@ -41,65 +24,27 @@ const [SOFT, HARD] = [4.6, 5.2] as const;
 /** How fast the numbers go the other way. */
 const TURN = -1.7;
 /** The game on the site: its wheel, its fields and what they pay, so the house keeps nothing. */
-const ROULETTE: Board = {
-  name: "Roulette",
-  fields: FIELDS.map(({ says, many }, n) => ({
-    label: n < NUMBERS ? `${n}` : says,
-    pays: n === 0 ? 36 : 36 / many - 1,
-  })),
-  // A number wins so much that only a small bet fits on it.
-  part: (f) => (f < NUMBERS ? 0.1 : 1),
-  draw: (rng) => [rng.int(NUMBERS)],
-  worth: (f, [n = 0]) => worthOf(f, n),
-  throws: (rng) => ({
+export const ROULETTE = {
+  fields: FIELDS.map(
+    ({ says, many }, n): Field => ({
+      label: n < NUMBERS ? `${n}` : says,
+      pays: n === 0 ? 36 : 36 / many - 1,
+    }),
+  ),
+  /** The most on this field, as a part of the most at the table. A number wins so much that only a small bet fits on it. */
+  part: (field: number): number => (field < NUMBERS ? 0.1 : 1),
+  /** Draws a number, as the list that a page gets of it. */
+  draw: (rng: Rng): number[] => [rng.int(NUMBERS)],
+  /** What a dollar on this field is worth with that number, with the dollar itself: 0 when it is lost, 1 when they get it back. */
+  worth: (field: number, [came = 0]: readonly number[]): number => worthOf(field, came),
+  /** How the ball is thrown: it says itself when it lies still, and every page sees the same. */
+  throws: (rng: Rng): Thrown => ({
     seed: rng.int(2 ** 31),
     thrown: {
       ...{ angle: rng.next() * 2 * Math.PI, speed: SOFT + rng.next() * (HARD - SOFT) },
       ...{ wheel: rng.next() * 2 * Math.PI, turn: TURN },
     },
   }),
+  /** Seconds from "no more bets" until everybody has seen it: the longest that takes. */
   shows: 12.5,
-};
-
-// --- The money wheel ---
-
-/** Fifty stops in five colours: how many each has, and what it pays. The house keeps exactly 4% on all of them. */
-const STOPS = [
-  { label: "Coin", pays: 1, many: 24 },
-  { label: "Clover", pays: 3, many: 12 },
-  { label: "Bell", pays: 5, many: 8 },
-  { label: "Star", pays: 11, many: 4 },
-  { label: "Crown", pays: 23, many: 2 },
-] as const;
-/** Which field every stop has, spread round the wheel. */
-export const RIM: readonly number[] = (() => {
-  const rim: number[] = Array.from({ length: 50 }, () => -1);
-  // The rare ones first, evenly, and each in the first place that is still free.
-  for (let f = STOPS.length - 1; f >= 0; f--) {
-    const { many } = STOPS[f] as (typeof STOPS)[number];
-    for (let k = 0; k < many; k++) {
-      let at = Math.round((k * 50) / many + f * 3) % 50;
-      while (rim[at] !== -1) at = (at + 1) % 50;
-      rim[at] = f;
-    }
-  }
-  return rim;
-})();
-const MONEY: Board = {
-  name: "Money wheel",
-  fields: STOPS.map(({ label, pays }) => ({ label, pays })),
-  part: (f) => 1 / (STOPS[f]?.pays ?? 1),
-  draw: (rng) => [rng.int(RIM.length)],
-  worth: (f, [stop = 0]) => (RIM[stop] === f ? (STOPS[f]?.pays ?? 0) + 1 : 0),
-  shows: 6,
-};
-
-export const BOARDS = {
-  roulette: ROULETTE,
-  moneywheel: MONEY,
-} as const satisfies Record<string, Board>;
-export type BoardName = keyof typeof BOARDS;
-/** Those that share one panel. Roulette has a real table. */
-export type PanelName = Exclude<BoardName, "roulette">;
-/** As a board of any kind, with everything that only some of them have. */
-export const boardOf = (name: BoardName): Board => BOARDS[name];
+} as const;

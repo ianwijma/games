@@ -236,12 +236,13 @@ function split(words: string): string[] {
 /** Every word there is, for the test. */
 export const WORDS: ReadonlySet<string> = new Set(known.values());
 
+const CIVIC = { police: "Police station", hospital: "Hospital", prison: "Prison" } as const;
 /** Null for one nobody gave a word. A test sees to it that there is none. */
 export function sortOf({ kind, mall }: Pick<Unit, "kind" | "mall">): string | null {
   if (mall?.bank) return "Bank";
   if (mall?.warehouse) return "Warehouse";
   if (mall?.den) return "Safehouse";
-  if (mall?.civic) return mall.civic.site.what === "police" ? "Police station" : "Hospital";
+  if (mall?.civic) return CIVIC[mall.civic.site.what];
   if (mall?.hotel) return HOTELS[mall.hotel.site.style];
   return mall ? "Shopping mall" : (known.get(kind.id) ?? null);
 }

@@ -1,44 +1,11 @@
 /**
- * When what happens while a wheel turns, and how big a win is. The picture and the sound both ask here, so what somebody hears is
- * what they see. Pure.
+ * What a round at any game in a casino or an arcade brought somebody, and how big a win that is. The picture and the sound both ask
+ * here, so what somebody hears is what they see. Pure.
  */
 import { gotOf, putOf, seatOf } from "@games/cards";
 import { pokerSeat } from "@games/cards/poker";
 import { prizeOf } from "./prizes";
 import type { TableView } from "./table";
-
-/** How a wheel slows down, as the four numbers of `cubic-bezier` in the styles. */
-export const WHIRL = [0.12, 0.6, 0.25, 1] as const;
-/** Whole turns that a wheel makes before it stands still. */
-export const TURNS_ROUND = 3;
-/** The part of the way it did after this part of the time. */
-export function whirlAt(time: number): number {
-  const [x1, y1, x2, y2] = WHIRL;
-  const on = (a: number, b: number, s: number) =>
-    3 * a * s * (1 - s) * (1 - s) + 3 * b * s * s * (1 - s) + s * s * s;
-  let [from, to] = [0, 1];
-  for (let k = 0; k < 24; k++) {
-    const s = (from + to) / 2;
-    if (on(x1, x2, s) < time) from = s;
-    else to = s;
-  }
-  return on(y1, y2, (from + to) / 2);
-}
-/** Seconds at which one of so many pegs goes past the pointer. In the beginning that is too fast to hear every one. */
-export function pegsAt(pegs: number, lasts: number, apart: number): number[] {
-  const out: number[] = [];
-  let last = -1;
-  for (let t = 0; t < 1; t += 0.002) {
-    const now = Math.floor(whirlAt(t) * pegs);
-    if (now === last || (out.length > 0 && t * lasts - (out.at(-1) as number) < apart)) continue;
-    last = now;
-    out.push(t * lasts);
-  }
-  return out;
-}
-
-/** Seconds of what a board shows in which nothing moves any more. */
-export const RESTS = { moneywheel: 0.5 } as const;
 
 /** What a round at a game brought them. */
 export interface Takings {
@@ -90,8 +57,9 @@ export function takingsOf(t: TableView): Takings {
       return t.phase === "told" && t.way === "number"
         ? { round: t.thrown, won: Math.max(0, t.bet + t.gain), bet: t.bet }
         : { ...none, round: t.thrown };
-    // Money that only grows under the dome is not theirs yet. It counts every time that they got some.
+    // Money that only grows under the dome or on the wheel is not theirs yet. It counts every time that they got some.
     case "dice":
+    case "moneywheel":
       return { round, won: t.won, bet: t.bet };
     case "baccarat":
       // Whoever takes their money halfway has it at once, and at the end that is no second win.

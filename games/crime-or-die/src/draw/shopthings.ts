@@ -1259,6 +1259,38 @@ const DRAW: Record<ThingName, Drawing> = {
     }
     o.box([-0.38, 0.38], [-0.32, -0.2], [1.4, 1.6], [204, 44, 48]);
   },
+  // A red and white cloth, a tray full of bites on sticks, and a hot plate for the next ones.
+  samples({ o, l, d, dice, clock }) {
+    o.box([-l, l], [-d, d], [0, 0.84], WHITE);
+    for (let k = 0; k < 6; k++) {
+      const a = -l + ((k + 0.5) * l) / 3;
+      if (k % 2 === 0) o.box([a - l / 6, a + l / 6], [-d, d], [0.84, 0.86], [206, 52, 48]);
+    }
+    o.box([-l + 0.1, 0.24], [-d + 0.08, d - 0.18], [0.86, 0.9], [204, 208, 216]);
+    const bites: Colour[] = [
+      [240, 200, 84],
+      [196, 92, 58],
+      [226, 150, 78],
+      [150, 186, 84],
+      [222, 96, 88],
+      [236, 222, 190],
+    ];
+    const c = bites[Math.floor(dice * bites.length)] as Colour;
+    for (let k = 0; k < 12; k++) {
+      // Somebody was here before you.
+      if (roll(dice, k) < 0.2) continue;
+      const [a, b] = [-l + 0.22 + (k % 4) * 0.21, -d + 0.2 + Math.floor(k / 4) * 0.2];
+      const own = by(c, 0.9 + 0.2 * roll(dice, k + 30));
+      o.box([a - 0.065, a + 0.065], [b - 0.065, b + 0.065], [0.9, 0.99], own);
+      o.box([a - 0.015, a + 0.015], [b - 0.015, b + 0.015], [0.99, 1.12], WHITE);
+    }
+    o.box([0.32, l - 0.06], [-d + 0.12, d - 0.14], [0.86, 0.96], IRON);
+    const hot = 0.7 + 0.3 * Math.sin(clock * 3 + dice * 20);
+    o.round(0.51, 0, 0.15, [0.96, 0.98], [230 * hot, 84, 40], PATTERN.light);
+    const done = by(c, 0.75);
+    for (const b of [-0.07, 0.07]) o.box([0.45, 0.57], [b - 0.04, b + 0.04], [0.98, 1.04], done);
+    steam(o, 0.51, 0, 1.05, clock, dice);
+  },
 };
 
 /** Three thin walls and a floor: a room to look at in the furniture shop. */
@@ -1305,6 +1337,7 @@ export const MOVES = new Set<ThingName>([
   "slushies",
   "coffee",
   "popcorn",
+  "samples",
   "consoles",
   "copier",
   "grilltable",

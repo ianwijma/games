@@ -3,14 +3,15 @@ import { priceOf } from "@games/cards/poker";
 import { describe, expect, test } from "vitest";
 import { BaccaratGame, bendAt } from "../casino/baccarat";
 import { BET, Blackjack, DEAL, STAND } from "../casino/blackjack";
-import { type AnyBoardView, type BoardView, FIELD, GO } from "../casino/board";
-import { BOARDS, type BoardName, RIM } from "../casino/boards";
+import { type BoardView, FIELD, GO } from "../casino/board";
 import { DiceGame } from "../casino/dice";
 import { FREE, House } from "../casino/house";
-import { bigOf, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
+import { bigOf, takingsOf } from "../casino/moments";
 import { entryOf, IN, Poker, STAY } from "../casino/poker";
 import { BUY, PULL, Slots } from "../casino/slots";
 import type { TableView } from "../casino/table";
+import { handOf } from "../casino/wheel";
+import { FiveColours } from "../casino/wheelcolours";
 import { Rng } from "../map/index";
 import type { Hear, Speaker } from "./mixer";
 import { Tables } from "./tables";
@@ -30,16 +31,17 @@ function won(): TableView {
   }
   throw new Error("Nobody ever wins");
 }
-const board = (game: BoardName, more: Partial<BoardView> = {}): AnyBoardView => {
-  const view: BoardView = {
-    ...{ game, ...sits, round: 1, phase: "bet", left: null, of: 12, chips: [5], most: 100 },
-    ...{ mine: [[0, 5]], others: [], result: [], before: [], ready: false },
-    ...{ again: 0, won: 0, decided: 0, seat: 1, ...more },
-  };
-  return view as AnyBoardView;
-};
-/** One result of every table, as `draw` gives them. */
-const RESULTS: Record<BoardName, number[]> = { roulette: [17], moneywheel: [23] };
+const roulette = (more: Partial<BoardView> = {}): BoardView => ({
+  ...{ game: "roulette", ...sits, round: 1, phase: "bet", left: null, of: 12, chips: [5] },
+  ...{ most: 100, mine: [[0, 5]], others: [], result: [], before: [], ready: false },
+  ...{ again: 0, won: 0, decided: 0, seat: 1, ...more },
+});
+const race = (more: Partial<Of<"race">> = {}): TableView => ({
+  ...{ game: "race", ...sits, way: "jump", round: 0, phase: "bet", left: null, of: 12 },
+  ...{ chips: [5], most: 50, pays: 500, course: 1, luck: "", deeds: [], since: null },
+  ...{ who: 2, put: 0, ready: false, ticket: null, tricks: 0, again: null, won: 0 },
+  ...{ over: false, others: [], all: [], before: [], ...more },
+});
 
 /** What they hear in so many seconds. `steps`: what lies on the table from when on. */
 function hears(until: number, ...steps: (readonly [at: number, table: TableView | null])[]) {
@@ -58,16 +60,10 @@ function hears(until: number, ...steps: (readonly [at: number, table: TableView 
   return played;
 }
 const names = (all: { name: string }[]) => all.map((p) => p.name);
-/** What they hear from "no more bets" on. */
-function shows(game: BoardName) {
-  const shown = board(game, { phase: "shows", result: RESULTS[game] });
-  const all = hears(BOARDS[game].shows + 1, [0, board(game)], [0.5, shown]);
-  return all.map(({ name, at }) => ({ name, at: at - 0.5 }));
-}
 
 describe("in a casino", () => {
   test("sitting down is no sound, whatever lies there already", () => {
-    expect(hears(1, [0, board("roulette", { phase: "shows", result: [3] })])).toEqual([]);
+    expect(hears(1, [0, race({ put: 5, over: true, won: 12 })])).toEqual([]);
   });
   test("a slot machine is heard itself, so nothing here tells what its drums will show", () => {
     const table = new Slots(new House(1, FREE), new Rng(3, 3), 1);
@@ -99,9 +95,26 @@ describe("in a casino", () => {
     expect(hears(12, ...steps, [10, view()])).toEqual([]);
   });
   test("and so at roulette, where the ball itself is heard", () => {
-    const shown = board("roulette", { phase: "shows", result: RESULTS.roulette });
-    const paid = board("roulette", { phase: "paid", result: [17], won: 180, decided: 5 });
-    expect(hears(9, [0, board("roulette")], [0.5, shown], [6, paid])).toEqual([]);
+    const shown = roulette({ phase: "shows", result: [17] });
+    const paid = roulette({ phase: "paid", result: [17], won: 180, decided: 5 });
+    expect(hears(9, [0, roulette()], [0.5, shown], [6, paid])).toEqual([]);
+  });
+  test("and so at the money wheel, where the leather itself is heard", () => {
+    const table = new FiveColours(new House(1, FREE), new Rng(3, 3));
+    table.sit(0);
+    const view = () => ({ ...sits, ...table.view(0) }) as Of<"moneywheel">;
+    const steps: [number, TableView][] = [[0, view()]];
+    for (let at = 0.1; at < 40; at += 0.1) {
+      const { phase, n, hangs } = view();
+      if (phase === "bet") {
+        table.ask(0, FIELD, 10, 5000);
+        table.throws(0, n + 1, handOf(1.2, hangs));
+      }
+      table.step(0.1);
+      steps.push([at, view()]);
+    }
+    expect(view().round).toBeGreaterThan(0);
+    expect(hears(41, ...steps)).toEqual([]);
   });
   test("and so at two dice, where a sound could tell the number before they lie still", () => {
     const table = new DiceGame("jump", new House(1, FREE), new Rng(3, 3));
@@ -135,84 +148,40 @@ describe("in a casino", () => {
     expect(view().round).toBeGreaterThan(1);
     expect(hears(31, ...steps)).toEqual([]);
   });
-  test("who gets up hears no more of it", () => {
-    const wheel = board("moneywheel", { phase: "shows", result: RESULTS.moneywheel });
-    const last = hears(9, [0, board("moneywheel")], [0.5, wheel], [1, null]).at(-1);
-    expect(last?.at).toBeLessThan(1.1);
-  });
 });
 
-describe("the tables where one result decides", () => {
-  const every = (Object.keys(BOARDS) as BoardName[]).filter((game) => game !== "roulette");
-  test("each of them has a sound of its own, and none is silent for long", () => {
-    const own = new Map(every.map((game) => [game, new Set(names(shows(game)))]));
-    for (const game of every) {
-      const rest = every.filter((o) => o !== game).flatMap((o) => [...(own.get(o) ?? [])]);
-      const mine = [...(own.get(game) ?? [])].filter((n) => !rest.includes(n));
-      expect(mine.length, game).toBeGreaterThan(0);
-
-      const at = shows(game).map((p) => p.at);
-      const gaps = at.map((t, k) => (at[k + 1] ?? t) - t);
-      expect(Math.max(...gaps), game).toBeLessThan(1.6);
-      expect(at.at(-1), game).toBeGreaterThan(BOARDS[game].shows * 0.6);
-      expect(at.at(-1), game).toBeLessThanOrEqual(BOARDS[game].shows);
-    }
-  });
-  test("the leather hits a peg as often as pegs go by, and slower and slower", () => {
-    const lasts = BOARDS.moneywheel.shows - RESTS.moneywheel;
-    const pegs = RIM.length * TURNS_ROUND - 23;
-    const at = pegsAt(pegs, lasts, 0.055);
-    expect(at.length).toBeGreaterThan(30);
-    const gaps = at.slice(1).map((t, k) => t - (at[k] as number));
-    expect(gaps[0]).toBeLessThan(0.08);
-    expect(gaps.at(-1)).toBeGreaterThan(0.12);
-    expect(whirlAt(0)).toBeCloseTo(0, 3);
-    expect(whirlAt(1)).toBeCloseTo(1, 3);
-    expect(names(shows("moneywheel")).filter((n) => n === "flap")).toHaveLength(at.length);
-  });
-  test("at the race machine: the chips, and what it brought. The race itself makes its own sound", () => {
-    const race = (more: Partial<Of<"race">>): TableView => ({
-      ...{ game: "race", ...sits, way: "jump", round: 0, phase: "bet", left: null, of: 12 },
-      ...{ chips: [5], most: 50, pays: 500, course: 1, luck: "", deeds: [], since: null },
-      ...{ who: 2, put: 0, ready: false, ticket: null, tricks: 0, again: null, won: 0 },
-      ...{ over: false, others: [], all: [], before: [], ...more },
-    });
-    const runs = race({ round: 1, phase: "race", put: 5 });
-    const all = (end: Partial<Of<"race">>) =>
-      names(
-        hears(
-          4,
-          [0, race({})],
-          [0.5, race({ put: 5 })],
-          [1, runs],
-          [2, { ...runs, ...end } as TableView],
-        ),
-      );
+describe("at the race machine", () => {
+  const runs = race({ round: 1, phase: "race", put: 5 }) as Of<"race">;
+  /** What they hear when it is over at 2 seconds, until they get up. */
+  const all = (end: Partial<Of<"race">>, until = 4) =>
+    names(
+      hears(
+        4,
+        [0, race()],
+        [0.5, race({ put: 5 })],
+        [1, runs],
+        [2, { ...runs, ...end }],
+        [until, null],
+      ),
+    );
+  test("the chips, and what it brought. The race itself makes its own sound", () => {
     expect(all({}).every((n) => n === "chip")).toBe(true);
     // Also when they take their money halfway.
     expect(all({ over: true, won: 12 })).toContain("pays");
     expect(all({ over: true, won: 0, phase: "paid" })).toContain("rake");
+    // Only their own money back is a chip on the table.
+    expect(all({ over: true, won: 5 }).slice(-1)).toEqual(["chip"]);
   });
-  test("a lost bet: the chips go away. And who had nothing on it hears nothing", () => {
-    const result = RESULTS.moneywheel;
-    const shown = board("moneywheel", { phase: "shows", result });
-    const paid = (more: Partial<BoardView>) => {
-      const over = board("moneywheel", { phase: "paid", result, ...more });
-      const all = names(hears(9, [0, board("moneywheel")], [0.1, shown], [6, over]));
-      return all.filter((n) => n !== "flap");
-    };
-    expect(paid({ decided: 5 })).toEqual(["rake"]);
-    expect(paid({ decided: 0 })).toEqual([]);
-    expect(paid({ decided: 5, won: 10 })).toEqual(["pays"]);
-    expect(paid({ decided: 5, won: 5 })).toEqual(["chip"]);
+  test("who gets up hears no more of it", () => {
+    expect(all({ over: true, won: 0, phase: "paid" }, 2.05)).not.toContain("rake");
   });
 });
 
 test("how big a win is", () => {
   const big = (won: number, bet: number) => bigOf({ won, bet });
   expect([big(0, 5), big(5, 5), big(10, 5), big(15, 5), big(50, 5)]).toEqual([0, 0, 1, 2, 3]);
-  // What a board pays is only a win when everybody has seen it.
-  const shown = board("roulette", { phase: "shows", won: 180, decided: 5, result: [3] });
+  // What roulette pays is only a win when everybody has seen it.
+  const shown = roulette({ phase: "shows", won: 180, decided: 5, result: [3] });
   expect(takingsOf(shown).won).toBe(0);
   expect(takingsOf({ ...shown, phase: "paid" })).toEqual({ round: 1, won: 180, bet: 5 });
 });

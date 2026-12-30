@@ -1,7 +1,7 @@
 # Crime or Die: islands without a bridge
 
-Rows 498 to 507. Islands that you only reach over the water. They come after all others, so the rest of a city is exactly the same with and
-without them.
+Rows 498 to 507, 512, 541 to 544, 546 and 547. Islands that you only reach over the water. They come after all others, so the rest of a city is
+exactly the same with and without them.
 
 ## Parts
 
@@ -10,8 +10,9 @@ without them.
 | 1   | **Room in the sea:** where they lie, their settings, and a ferry line of its own for each        | Built |
 | 2   | **The nature island** (row 499): a car park at the ferry, and from there everything is on foot   | Built |
 | 3   | **The rich island** (rows 502 to 512): its shape, mansions, golf, a park, the casino and a hotel | Built |
-| 4   | **What else belongs there:** shops of its own, an auction house, a car vault, a staff village    | Later |
-| 5   | **The rough island** (rows 500 and 501): a prison and a smugglers' camp, only for who has a boat | Later |
+| 4   | **The prison** (rows 500 and 541) on the rough island, with a ferry for people only (row 542)    | Built |
+| 5   | **The smugglers' camp** (rows 501, 544 and 547) on the same island                               | Later |
+| 6   | **More on the rich island:** doors in the mansions, guards that act, shops of its own (row 546)  | Later |
 
 Every part is a pull request of its own.
 
@@ -32,6 +33,7 @@ One line between two islands with bridges, as before, and one to every island th
 - **Every line has its own timetable,** and its own signs: "Ferry to Tallow Holm" in the city, and "Tallow Holm landing" over there.
 - **In 30 cities** a crossing to the nature island takes a minute in most of them, and 282 seconds in the worst one. No two lines cross.
 - **No cars of the game** drive on board to an island without a road. So there is all the more room for yours.
+- **To the prison only people go** (row 542). At both landings of that line blocks of concrete (`carstop`) stand round the ramp.
 
 ## The nature island
 
@@ -79,11 +81,35 @@ From research [56](research/56-where-the-ultra-rich-live.md), [57](research/57-m
 - **Not built yet:** doors in the mansions, so breaking in comes later (row 503). The guards do nothing. The shops of the study with names
   of their own (part 5 of research 56) are not there either.
 
+## The prison island
+
+From research [59](research/59-inside-a-prison.md). The setting is "Prison island", generator 18. Small and round, with rocks at the sea.
+
+| What            | How                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| **The prison**  | "Second Thoughts", 78 x 61 m, 68 rooms on one floor: two wings with cells round a yard, and every door open  |
+| **Round it**    | A wall of 112 x 122 m, 6 m high, with four towers, a fence inside it, a sports field and a yard for goods    |
+| **The way in**  | Only through the lodge in the wall: the front hall for people, and a gate on both sides for a van            |
+| **By day**      | About 45 people: they press number plates, cook, wash, learn, lift weights, dig in the garden, and are bored |
+| **At night**    | Everybody sleeps in a cell, and an officer walks past and counts                                             |
+| **You wake up** | In a free cell, in orange, when you went down at heat 5 or 6 (row 541). Your bag still lies where you fell   |
+| **"Outside"**   | Puts you before the lodge. From there you walk to the ferry                                                  |
+| **To take**     | The armoury, the property store, the tool cage and the clothes store, as in a police station (row 312)       |
+
+- **It is a public building** like a station or a hospital: see [stations](stations.md#how-it-is-made). `site.what` is `prison`, and the lodge
+  is a second one with the id `prison-gate`.
+- **The wall and the towers are buildings,** so they stop people, cars, bullets and a rocket without a rule of their own.
+- **Not built yet:** guards who do something when you hit somebody or take a gun, doors that shut at night, somebody who is brought in, and the
+  second floor.
+
 ## In the code
 
 | File                    | What                                                                          |
 | ----------------------- | ----------------------------------------------------------------------------- |
-| `map/farislands.ts`     | Which islands, how big, and where. The rough one waits in there               |
+| `map/farislands.ts`     | Which islands, how big, and where                                             |
+| `map/rough.ts`          | The prison island: the wall, the towers, the fence and what stands outside    |
+| `shops/prisonplans.ts`  | The drawings of the prison and its lodge. `prisonkit.ts`: what every sign is  |
+| `shops/prisonpeople.ts` | Who is in there, and what they do by day and at night                         |
 | `map/coastroad.ts`      | Where on their coast a road runs, for the map maker and the drawing           |
 | `map/reserve.ts`        | The nature island, with a map maker of its own                                |
 | `map/richisland.ts`     | The rich island, put together from the six files below                        |

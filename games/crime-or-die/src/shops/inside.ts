@@ -25,6 +25,7 @@ import { type Point, type Rect, type Room, type Side, type Stand, WALL } from ".
 import { type Lift, stallAt } from "./mall";
 import { type Foe, type Nerve, Nerves } from "./nerves";
 import { ashKey, BLOWN, blownKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
+import { tastingsOf } from "./samples";
 import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
 import { onMapOf, type Unit } from "./units";
 import { lookAt, PLACES } from "./visits";
@@ -135,6 +136,11 @@ export class Inside implements Company {
       this.add(goal, till.of ?? unit);
     }
     for (const p of room.halls?.posts ?? []) this.add(p, unit);
+    for (const { serve } of tastingsOf(room)) {
+      const p = this.add(serve, unit);
+      p.look.head = "chef";
+      p.stays = true;
+    }
     for (const g of room.halls?.guards ?? []) this.add(g, unit).guard = "bank";
     for (const c of room.belt?.cooks ?? []) this.add(c, unit).stays = true;
     for (const d of room.tables?.dealers ?? []) this.add(d, unit).stays = true;

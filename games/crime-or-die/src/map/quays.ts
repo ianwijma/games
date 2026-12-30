@@ -880,8 +880,8 @@ function cutsLand(land: Land, way: readonly Point[]): boolean {
 }
 /** Metres round the way that a ship can be: it keeps to the right, and is long. */
 const HULL = 55;
-/** To which islands without a bridge a ferry goes. To the rough one you need a boat of your own (row 498). */
-const SERVED: readonly FarPart[] = ["mansions", "casino", "nature"];
+/** To which islands without a bridge a ferry goes. To the prison only for people on foot (row 542). */
+const SERVED: readonly FarPart[] = ["mansions", "casino", "nature", "prison"];
 /** How much of the drive from the middle of the city to the landing counts, compared with a second at sea. */
 const DRIVE_COUNTS = 0.6;
 
@@ -1009,7 +1009,9 @@ function ferriesFor(
     const best = pick(routes, fits);
     if (!best) return null;
     const { from, to, ends, way, road, gain } = best;
-    return { landings: [build(from, ends[0]), build(to, ends[1])], path: way, road, gain };
+    const onFoot = [from, to].some((s) => city.islands[s.island]?.far?.parts.includes("prison"));
+    const landings = [build(from, ends[0], onFoot), build(to, ends[1], onFoot)] as const;
+    return { landings: [...landings], path: way, road, gain };
   }
   function pick(routes: readonly Route[], isGood?: Fits): Found | null {
     let best = null as Found | null;
@@ -1033,11 +1035,18 @@ function ferriesFor(
     }
     return best;
   }
-  function build(s: Shore, own: Frame): Landing {
+  function build(s: Shore, own: Frame, onFoot: boolean): Landing {
     const rng = new Rng(hash(city.thingSeed, s.island, s.i, 493), 0);
     const strip = LANDING.strip ?? STRIP;
     const h = new Builder(extrasOf(s.island), own, coastOf(s.island), rng, strip);
     ferryLanding(h);
+    if (onFoot) {
+      // Round the spot where the ramp comes down, so no car gets to it (row 542). Between two of them there is room for people.
+      for (let k = -4; k <= 4; k++) h.put("carstop", k * 2.5, APRON - 9);
+      for (const s of [-10, 10]) {
+        for (const d of [6.5, 4, 1.5]) h.put("carstop", s, APRON - d, 1, 0);
+      }
+    }
     const [x, y] = h.at(0, APRON);
     const [dx, dy, stop] = [own.ox, own.oy, h.at(h.right * -11.5, APRON - 12)];
     return { island: s.island, x, y, dx, dy, gate: h.gate, stop, covers: h.covers };

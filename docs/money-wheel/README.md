@@ -1,11 +1,12 @@
 # The money wheel
 
 A big wheel that stands upright, with pegs and a strip of leather that ticks slower and slower. A game of its
-own first, and later the money wheels in the casinos of Crime or Die. Both use the same wheel.
+own, and the money wheels in the casinos of Crime or Die. Both use the same wheel.
 
 - What was decided: [decisions.md](decisions.md). What is still open: [open-questions.md](open-questions.md).
-- The wheel itself (movement, leather, drawing, sound): `packages/wheels/src/upright`. The game:
-  `games/money-wheel`.
+- The wheel itself (movement, leather, drawing, sound, and your hand on it): `packages/wheels/src/upright`. The
+  game: `games/money-wheel`. The wheels in a casino: `casino/wheel*.ts` and `designer/wheel/` in
+  `games/crime-or-die/src`.
 
 ## Where it stands
 
@@ -13,8 +14,8 @@ own first, and later the money wheels in the casinos of Crime or Die. Both use t
 | ------------------ | ------------------------------------------------------------------------------------ |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/mazfkk16)                                   |
 | 2. Grey wheel      | [Played](https://artifact.wijma.cloud/page/w0cmkg0f). The owner chose all three ways |
-| 3. Standalone game | Built, with a lesson for each way                                                    |
-| 4. Crime or Die    | Next                                                                                 |
+| 3. Standalone game | In develop since 2026-12-30. The owner has not played it yet                         |
+| 4. Crime or Die    | [Built](../crime-or-die/casino.md#the-money-wheel): each kind of house its own way   |
 
 ## The idea
 
@@ -56,7 +57,7 @@ buttons. Only the luck is chosen, so the story is the same every time.
 - **It is drawn when the wheel is let go** (`goes` in `game.ts`). By then nobody can choose anything any more.
 - **From then on a view has it,** because every page needs it to show the same swing. Somebody who reads the
   messages of the relay knows it some seconds early, and can do nothing with it.
-- **The page keeps it to itself** (`play.ts`): a view that is further than the wheel waits until everybody can see
+- **The page keeps it to itself** (`upright/play.ts`): a view that is further than the wheel waits until everybody can see
   where it stops. So there is no money, no colour and no sound before that. A bug report does not have it either.
 - **What you chose is secret** until all of you did, and that the computer players chose already is all you see.
 

@@ -365,6 +365,10 @@ export const CHAINS: Variant[] = [
       { name: "Tyres, set of five", price: 180, does: "repair" },
       bag("Coffin, bulk", 900),
     ],
+    samples: [
+      ...["Hot dog, one slice", "Muffin crumb", "Pizza, the corner"],
+      ...["Lasagne, one layer", "Juice, two drops", "Something on a cracker"],
+    ],
   },
   {
     like: "furniture",

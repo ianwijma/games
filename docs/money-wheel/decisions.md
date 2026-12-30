@@ -18,3 +18,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 9   | GAME | As its own game: wood and brass, with green felt behind it, like the claw machine and the card table. Not the fair at dusk.                               | 2026-12-30 |
 | 10  | GAME | 1 to 20 players, and computer players fill up. "Your wheel" stays a game for one.                                                                         | 2026-12-30 |
 | 11  | CORE | The wheel feels good as it is in the grey wheel ("as a real one"): how heavy it is and how it ticks to a stop. The real game keeps it.                    | 2026-12-30 |
+| 12  | GAME | In Crime or Die each kind of house has its own way: five colours in back rooms and slot halls, Stay on in casinos and grand casinos.                      | 2026-12-30 |

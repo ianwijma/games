@@ -1,0 +1,212 @@
+/* What only the money wheel has. The picture and the buttons are as at roulette, two dice and the dome: see their `table.css`. */
+.cod-bigwheel .cod-table {
+  /* Nothing stands above a finger here. */
+  overflow: hidden;
+}
+.cod-bigwheel .cod-table-view {
+  cursor: grab;
+}
+.cod-bigwheel .cod-table-view:active {
+  cursor: grabbing;
+}
+
+/* --- The five colours, over the lower part of the wheel --- */
+.cod-casino .cod-bigwheel-low {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.cod-designer .cod-play .cod-casino .cod-bigwheel-low button {
+  position: relative;
+  display: grid;
+  place-content: center;
+  place-items: center;
+  height: 58px;
+  min-height: 0;
+  padding: 0;
+  border: 3px solid #17101f;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paint);
+  line-height: 1.1;
+  opacity: 1;
+}
+.cod-play .cod-casino .cod-bigwheel-low button span {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 900;
+}
+.cod-bigwheel-low svg,
+.cod-bigwheel-before svg {
+  width: 18px;
+  height: 18px;
+  fill: currentcolor;
+}
+.cod-designer .cod-play .cod-casino .cod-bigwheel-low button[data-own] {
+  border-color: #fff;
+}
+/* The one that it stopped on, and all the others. */
+.cod-designer .cod-play .cod-casino .cod-bigwheel-low button[data-came] {
+  border-color: #fff0a8;
+  box-shadow: 0 0 0 3px #fff0a8;
+}
+.cod-designer .cod-play .cod-casino .cod-bigwheel-low button[data-gone] {
+  /* Dark, and not see-through: there is a wheel behind it. */
+  filter: brightness(0.42);
+}
+/* Your money, as a chip. */
+.cod-play .cod-casino .cod-bigwheel-low button b {
+  min-width: 34px;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  color: #ffd34d;
+  background: #17101f;
+  font-size: 14px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+/* Whose chip that is, with the first letter of their name on it. */
+.cod-bigwheel-low button i {
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #17101f;
+  border-radius: 50%;
+  color: #17101f;
+  background: var(--own, #c4b8d4);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+.cod-bigwheel-low button i + i {
+  right: 12px;
+}
+.cod-bigwheel-low button i + i + i {
+  right: 27px;
+}
+/* What came before, in the corner that a round wheel leaves free. The newest one is the biggest. */
+.cod-play .cod-casino .cod-bigwheel-before {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+.cod-bigwheel-before li {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #17101f;
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--paint);
+}
+.cod-bigwheel-before li:first-child {
+  width: 30px;
+  height: 30px;
+}
+.cod-bigwheel-before svg {
+  width: 13px;
+  height: 13px;
+}
+.cod-bigwheel-before li:first-child svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* --- Your money at stay on, on the hub --- */
+.cod-play .cod-casino .cod-bigwheel-pot {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  padding: 3px 12px 4px;
+  border: 3px solid #ffd34d;
+  border-radius: 12px;
+  color: #ffe08a;
+  background: #221a31;
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.cod-bigwheel-pot span {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* --- The buttons below it: as at the dome --- */
+.cod-bigwheel .cod-bettable-bar:not(:has(> fieldset)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* A narrow phone: beside four chips there is not much room. */
+@media (max-width: 380px) {
+  .cod-designer .cod-play .cod-casino .cod-bigwheel .cod-bettable-bar {
+    gap: 6px;
+  }
+  .cod-designer
+    .cod-play
+    .cod-casino
+    .cod-bigwheel
+    .cod-bettable-bar:has(> fieldset)
+    .cod-casino-go {
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .cod-designer .cod-play .cod-casino .cod-bigwheel .cod-bettable-bar:has(> fieldset) small {
+    font-size: 12px;
+  }
+  .cod-play .cod-casino .cod-bigwheel-low button span {
+    gap: 1px;
+    font-size: 16px;
+  }
+}
+/* A phone on its side: the buttons stand below each other beside the wheel, and the big one is always in the same place. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  .cod-bigwheel .cod-bettable-bar.cod-bettable-bar.cod-bettable-bar {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+  }
+  .cod-designer .cod-play .cod-casino .cod-bigwheel .cod-bettable-bar .cod-casino-go {
+    font-size: 16px;
+    letter-spacing: -0.02em;
+  }
+  .cod-designer .cod-play .cod-casino .cod-bigwheel .cod-bettable-bar small {
+    font-size: 13px;
+  }
+  .cod-bigwheel > .cod-casino-says {
+    line-height: 1.5;
+  }
+  .cod-designer .cod-play .cod-casino .cod-bigwheel-low button {
+    height: 50px;
+  }
+  .cod-play .cod-casino .cod-bigwheel-low button span {
+    gap: 1px;
+    font-size: 16px;
+  }
+}

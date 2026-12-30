@@ -297,8 +297,10 @@ describe("Swing Shift", () => {
     t.run(0.3);
     expect(p).toMatchObject({ found: true, state: "loose" });
     expect(t.job["minds"].calm).toBe(false);
-    t.town.sink(p.box as Loose);
+    // Far out at sea.
+    Object.assign(p.box as Loose, { x: 99_000, y: 0, h: 0 });
     t.run(0.3);
+    expect(p.box?.sunk).toBeGreaterThan(0);
     expect(t.jobs.now).toMatchObject({ lost: 1, brought: 0 });
   });
 

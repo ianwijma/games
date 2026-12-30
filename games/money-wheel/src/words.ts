@@ -1,9 +1,9 @@
 /** What the game says, in words. Pure. */
+import { MOST } from "@games/wheels/upright";
 import { asksOf, type Brought, PIECES, SWINGS } from "./build";
 import type { Config, Mode } from "./config";
 import { CREW, type Said, type View } from "./game";
 import { LAST, offBy, RINGS } from "./hand";
-import { MOST } from "./roll";
 import { WEDGES } from "./stay";
 
 export const dollars = (n: number): string => `$${Math.round(n).toLocaleString("en-US")}`;
