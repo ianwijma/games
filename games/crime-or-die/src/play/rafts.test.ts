@@ -1,8 +1,8 @@
 /** What is left of a pier once it is loose from the land: it floats away whole, with who stands on it, and without the boats (feedback 305 and 306). */
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { isBoat } from "../drive/vehicles";
 import { type City, defaults, makeCity, type Poly } from "../map/index";
 import { Flow } from "../traffic/flow";

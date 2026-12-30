@@ -1,7 +1,7 @@
 /** A visit to a police station: in at the front, up the stairs, something out of the evidence, and out at the back. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity } from "../map/index";
 import type { Inside } from "../shops/inside";
 import type { Point } from "../shops/layout";

@@ -7,12 +7,11 @@
  * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
  * place (see `Stands.gone`).
  */
-import { diceOf } from "../draw/meshes";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { type Moor, ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
+import { parkedIn } from "../drive/parked";
 import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
 import {
   type City,
@@ -24,6 +23,7 @@ import {
   withQuays,
   ZONES,
 } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { AFLOAT } from "../play/afloat";
 import {
   ARMS,

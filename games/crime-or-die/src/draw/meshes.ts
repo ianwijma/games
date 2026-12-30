@@ -29,6 +29,7 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { keyOf } from "../play/world";
 import { bankExits, bankFloor, bankOf } from "../shops/bank";
 import { civicFloors, civicOf } from "../shops/civic";
@@ -236,8 +237,6 @@ export function boxShape(): Float32Array {
 
 /** What each spot looks like, in the order of `SPOT`. */
 const SPOTS = (Object.keys(SPOT) as SpotName[]).map((name): Prop => SPOT_PROPS[name]);
-/** Always the same throw for the same spot. */
-export const diceOf = (spot: number): number => ((spot * 37) % 101) / 101;
 
 /** What starts in which patch, so a patch can be worked out on its own. */
 export interface PatchEntry {

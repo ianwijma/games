@@ -1,7 +1,7 @@
 /** What somebody hears of the trains round them: beside the cutting, on the tracks, and in a station. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity, pointAt, type TransitLine } from "../map/index";
 import { World } from "../play/world";
 import { weatherAt } from "../sky/weather";

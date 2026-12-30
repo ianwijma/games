@@ -1,11 +1,11 @@
 /** The job "Swing Shift": its puzzle on every yard of a few cities, and the whole job on the town alone. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { diceOf } from "../draw/meshes";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, hang, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { BOX_PAINT, diceForLoad, EMPTY, loadOf, paintOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import { homesOf } from "../room/homes";
 import { Flow } from "../traffic/flow";
 import {

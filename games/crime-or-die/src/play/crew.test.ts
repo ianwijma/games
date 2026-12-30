@@ -1,8 +1,8 @@
 /** The sailors of a container ship (feedback 338 to 340): calm until you climb on board, never more than there were, and off it when it burns. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";

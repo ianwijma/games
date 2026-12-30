@@ -1,12 +1,12 @@
 /** How good the picture is (feedback 276): parked cars in full, and nothing else in the streets changes. */
 import { describe, expect, test, vi } from "vitest";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity } from "../map/index";
 import { measure } from "../map/things";
 import { garagesOf } from "../shops/garages";
 import { DETAILS, detailOf, USUAL_DETAIL } from "./detail";
 import { garageSolids } from "./garage";
 import { indexPatches, thingPatch } from "./meshes";
-import { parkedIn } from "./props";
 import { SOLID_BYTES, Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 

@@ -1,8 +1,8 @@
 /** Fire that creeps over the floor through a whole building, until nothing is left or the fire brigade comes (feedback 203, 221 to 224). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
 import { shopId } from "../shops/company";
