@@ -55,7 +55,9 @@ export interface Pose {
     | "open"
     // In the water, and in the sun on the deck of a boat.
     | "swim"
-    | "sun";
+    | "sun"
+    // Out of sight from somebody with a gun, as small as they can be.
+    | "cower";
   /** For who climbs over a fence: how far they are, from 0 to 1. */
   part?: number;
   /** Seconds on the clock. */
@@ -125,6 +127,7 @@ export function drawPerson(s: Solids, l: Look, p: Pose) {
   if (p.state === "flail") flail(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p.clock);
   else if (p.state === "lie" || p.state === "fly") tumble(s, l, p);
   else if (p.state === "kneel") kneel(s, l, p);
+  else if (p.state === "cower") cower(s, l, p);
   else if (p.state === "climb") climb(s, l, p);
   else if (p.state === "swim") swims(s, l, p);
   else if (p.state === "sun") sunbathes(s.at(p.x, p.y, p.dx, p.dy, p.z), l, p.clock);
@@ -482,6 +485,28 @@ function kneel(s: Solids, l: Look, p: Pose) {
     o.box([-0.04, 0.34], [w + 0.42, w + 0.54], [0.34, 0.37], WHITE);
   }
   head(s.at(p.x, p.y, p.dx, p.dy, p.z - 0.5), l, 0.14, p);
+}
+
+/** On their knees with their head down and both arms over it. They shake a bit. */
+function cower(s: Solids, l: Look, p: Pose) {
+  const [top, legs, skin] = [l.top as Colour, l.legs as Colour, l.skin as Colour];
+  const shake = Math.sin(p.clock * 31 + l.dice * 40) * 0.012;
+  const o = s.at(p.x, p.y, p.dx, p.dy, p.z);
+  const w = 0.46 * l.size;
+  o.box([-0.5, 0.14], [0.03, 0.27], [0, 0.26], legs);
+  o.box([-0.5, 0.14], [-0.27, -0.03], [0, 0.26], legs);
+  if (!p.plain) o.box([-0.62, -0.48], [-0.25, 0.25], [0, 0.18], BLACK);
+  // The back slopes down to the front.
+  o.box([-0.42, -0.06], [-w + shake, w + shake], [0.26, 0.78], top);
+  o.box([-0.06, 0.22], [-w + shake, w + shake], [0.2, 0.66], dark(l.top, 0.94));
+  head(s.at(p.x, p.y, p.dx, p.dy, p.z - 1.06), l, 0.34 + shake, p);
+  for (const side of [1, -1]) {
+    const elbow = [0.44, side * (w + 0.02), 0.62 + shake] as [number, number, number];
+    o.beam([0.06, side * w, 0.62], elbow, 0.15, dark(l.top, 0.86));
+    o.beam(elbow, [0.3, side * 0.09, 0.84 + shake], 0.13, dark(l.top, 0.86));
+    const hand = [side * 0.1 - 0.08, side * 0.1 + 0.08] as [number, number];
+    o.box([0.2, 0.36], hand, [0.78 + shake, 0.9 + shake], skin);
+  }
 }
 
 /** Somebody upright, on the spot where `o` was put and looking along its direction. */

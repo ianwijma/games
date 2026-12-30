@@ -109,8 +109,8 @@ export interface Timetable {
   run(island: number, line: number, way: 1 | -1): Run | undefined;
   /** Whether a line to another island really drives on there. Otherwise it turns round on this side. */
   crosses(island: number, line: number): boolean;
-  /** Null or left out: no ferry sails in this city. */
-  sails?: Sails | null;
+  /** The ferries, one for every line. Left out: none sails in this city. */
+  sails?: readonly Sails[];
 }
 /** One side of the ferry: the island, what the landing is called, and where you wait. */
 export interface End {
@@ -192,6 +192,16 @@ function pairsBack(path: Float32Array): number[] {
   return out;
 }
 
+/** A landing on an island. */
+interface Pier {
+  sails: Sails;
+  /** Which of its two ends this is, the island on the other side, and the way from here to the middle of the water. */
+  e: 0 | 1;
+  end: End;
+  to: string;
+  over: Float32Array;
+}
+
 /** Everything about one island that a trip needs. Worked out once. */
 class Land {
   readonly ways: Ways;
@@ -205,17 +215,19 @@ class Land {
   private readonly shore: Poly;
   constructor(
     readonly island: Island,
-    /** `over`: from here to the middle of the water. */
-    private readonly pier: { end: End; to: string; over: Float32Array } | null = null,
+    readonly piers: readonly Pier[] = [],
   ) {
     const { stops, lines } = island.transit;
-    [this.stops, this.lines] = [stops, lines];
-    if (pier) {
-      const { end, to, over: path } = pier;
-      this.stops = [...stops, { name: end.name, x: end.x, y: end.y, system: "ferry" }];
-      const own = { name: "Ferry", path, stops: [stops.length], layer: 0, to };
-      this.lines = [...lines, { ...own, system: "ferry" }];
-    }
+    this.stops = [
+      ...stops,
+      ...piers.map(({ end: { name, x, y } }) => ({ name, x, y, system: "ferry" }) as const),
+    ];
+    this.lines = [
+      ...lines,
+      ...piers.map(({ to, over: path }, k): Line => {
+        return { name: "Ferry", path, stops: [stops.length + k], layer: 0, to, system: "ferry" };
+      }),
+    ];
     this.ways = new Ways(island.roads);
     this.door = this.stops.map((s) => this.nearest(s));
     this.along = this.lines.map((l) =>
@@ -231,14 +243,16 @@ class Land {
     }
   }
   has(x: number, y: number): boolean {
-    if (this.pier && between(this.pier.end, { x, y }) < PIER) return true;
+    if (this.piers.some(({ end }) => between(end, { x, y }) < PIER)) return true;
     return holds(this.shore, x, y);
   }
   /** Metres from the road to a stop. Only a landing lies that far from it that it counts. */
   beside(stop: number): number {
     const s = this.stops[stop] as Halt;
     const k = this.door[stop] as number;
-    return s.system === "ferry" ? between(s, { x: this.ways.x(k), y: this.ways.y(k) }) : 0;
+    return s.system === "ferry" && this.ways.count > 0
+      ? between(s, { x: this.ways.x(k), y: this.ways.y(k) })
+      : 0;
   }
   nearest(spot: { x: number; y: number }): number {
     let [best, least] = [0, Infinity];
@@ -259,21 +273,25 @@ export class Trips {
   private readonly platform: number[][] = [];
 
   constructor(city: City, timetable: Timetable) {
-    const { sails } = timetable;
+    const { sails: ferries = [] } = timetable;
     this.lands = city.islands.map((island, i) => {
-      const e = sails ? sails.ends.findIndex((o) => o.island === i) : -1;
-      if (!sails || e < 0) return new Land(island);
-      const { path, ends } = sails;
-      const half = Math.ceil(path.length / 4) * 2;
-      const back = () => Float32Array.from(pairsBack(path.slice(half)));
-      const over = e === 0 ? path.slice(0, half + 2) : back();
-      const to = (city.islands[(ends[1 - e] as End).island] as Island).name;
-      return new Land(island, { end: ends[e] as End, to, over });
+      const piers = ferries.flatMap((sails): Pier[] => {
+        const { path, ends } = sails;
+        const e = ends[0].island === i ? 0 : 1;
+        if (ends[e].island !== i) return [];
+        const half = Math.ceil(path.length / 4) * 2;
+        const back = () => Float32Array.from(pairsBack(path.slice(half)));
+        const over = e === 0 ? path.slice(0, half + 2) : back();
+        const to = (city.islands[(ends[1 - e] as End).island] as Island).name;
+        return [{ sails, e, end: ends[e], to, over }];
+      });
+      return new Land(island, piers);
     });
     const run = (i: number, l: number, way: 1 | -1): Run | undefined => {
-      if (this.lands[i]?.lines[l]?.system !== "ferry") return timetable.run(i, l, way);
-      if (!sails) return undefined;
-      const e = sails.ends[0].island === i ? 0 : 1;
+      const land = this.lands[i];
+      const pier = land?.piers[l - land.island.transit.lines.length];
+      if (!pier) return timetable.run(i, l, way);
+      const { e, sails } = pier;
       const { every, round, comes, leaves } = sails;
       return { every, round, comes: [comes[e]], leaves: [leaves[e]] };
     };
@@ -327,21 +345,22 @@ export class Trips {
     });
     // Hardly any landing has a stop round the corner. For a ferry a walk of some minutes is worth it.
     this.lands.forEach((land, i) => {
-      const quay = land.stops.findIndex((s) => s.system === "ferry");
-      if (quay < 0) return;
-      const { far } = land.ways.from(land.door[quay] as number, () => 1);
-      const own = land.stops[quay] as Halt;
-      land.stops.forEach((s, stop) => {
-        const metres = land.beside(quay) + (far[land.door[stop] as number] as number);
-        if (stop === quay || metres > TO_FERRY || between(s, own) <= CHANGE) return;
-        const cost = metres / WALK + STAIRS[s.system] + STAIRS.ferry;
-        for (const [a, b] of [
-          [stop, quay],
-          [quay, stop],
-        ] as const) {
-          this.walks.set(`${i} ${a} ${i} ${b}`, { metres });
-          this.join(this.platform[i]?.[a], this.platform[i]?.[b], cost);
-        }
+      land.stops.forEach((own, quay) => {
+        // Where no road is there is nothing else to walk to.
+        if (own.system !== "ferry" || land.ways.count === 0) return;
+        const { far } = land.ways.from(land.door[quay] as number, () => 1);
+        land.stops.forEach((s, stop) => {
+          const metres = land.beside(quay) + (far[land.door[stop] as number] as number);
+          if (stop === quay || metres > TO_FERRY || between(s, own) <= CHANGE) return;
+          const cost = metres / WALK + STAIRS[s.system] + STAIRS.ferry;
+          for (const [a, b] of [
+            [stop, quay],
+            [quay, stop],
+          ] as const) {
+            this.walks.set(`${i} ${a} ${i} ${b}`, { metres });
+            this.join(this.platform[i]?.[a], this.platform[i]?.[b], cost);
+          }
+        });
       });
     });
     // Over the water you stay on board: the line there is the other half of this one.
@@ -500,6 +519,11 @@ export class Trips {
   /** How far it is over the roads from a spot to every stop of its island. */
   private reach(island: number, spot: { x: number; y: number }) {
     const land = this.lands[island] as Land;
+    // An island without a road: right over the land.
+    if (land.ways.count === 0) {
+      const metres = land.stops.map((s) => between(spot, s) * 1.25);
+      return { door: 0, far: new Float64Array(1), near: Infinity, metres };
+    }
     const door = land.nearest(spot);
     const { far } = land.ways.from(door, () => 1);
     const near = between(spot, { x: land.ways.x(door), y: land.ways.y(door) });
@@ -519,6 +543,8 @@ export class Trips {
   ): number | null {
     const direct = between(from, to);
     if (direct < 120) return direct * 1.2;
+    // Without a road: right over the land.
+    if (here.near === Infinity) return direct * 1.25;
     const metres = here.near + (here.far[there.door] as number) + there.near;
     return metres === Infinity ? null : metres;
   }
@@ -531,7 +557,8 @@ export class Trips {
     to: { x: number; y: number },
   ): Float32Array {
     const { ways } = this.lands[island] as Land;
-    const way = between(from, to) < 120 ? [] : ways.route(a, b, () => 1);
+    const isShort = between(from, to) < 120 || ways.count === 0;
+    const way = isShort ? [] : ways.route(a, b, () => 1);
     return Float32Array.from([
       from.x,
       from.y,

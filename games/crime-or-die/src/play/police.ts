@@ -128,6 +128,8 @@ interface Call extends Place {
   /** Seconds they are on the phone already, and how long it takes. */
   t: number;
   long: number;
+  /** They ran out of a shop: as soon as they stop running they call, also when they are not on the pavement yet. */
+  ran?: true;
 }
 /** Where a call was about, and how many cars still have to go there. */
 interface Job {
@@ -545,6 +547,20 @@ export class Police {
     const long = file.who.flashy ? FULL_BAG.call : CALL;
     if (w) this.calls.push({ w, about: file.who, heavy: heat > 1, x, y, since: now, t: 0, long });
   }
+  /**
+   * People ran out of a shop there because of `who`, and this one of them calls as soon as they have their breath back. Nobody
+   * does when the police are on their way there already. Whether they call. Whoever stops them in time stops the call too.
+   */
+  ranOut(who: Guest, w: Walker, x: number, y: number): boolean {
+    const { force, now } = this;
+    if (!force || who.police || this.calls.some((c) => c.about === who)) return false;
+    if (this.jobs.some(({ place }) => between(place, { x, y }) < SAME)) return false;
+    if (this.units.some((u) => u.place && between(u.place, { x, y }) < SAME)) return false;
+    this.fileOf(who).quiet = now + QUIET;
+    const about = { about: who, heavy: true, x, y };
+    this.calls.push({ w, ...about, since: now, t: 0, long: CALL, ran: true });
+    return true;
+  }
   private phones() {
     const { flow } = this.town;
     const { people } = flow;
@@ -562,7 +578,10 @@ export class Police {
         this.calls.splice(this.calls.indexOf(c), 1);
         people.hangUp(w);
         this.reported(c, c.heavy);
-      } else if ((w.state === "walk" || w.state === "stand") && !w.dazed) {
+        continue;
+      }
+      const calm = w.state === "walk" || w.state === "stand" || (c.ran && w.state === "back");
+      if (calm && !w.dazed) {
         // Whoever was scared in between begins again.
         c.t = 0;
         people.phones(w, c.about.hero);

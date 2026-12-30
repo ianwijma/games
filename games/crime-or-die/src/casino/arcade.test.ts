@@ -136,7 +136,7 @@ describe("the arcades of a city", () => {
       }
     }
     // The race of tin crooks stands at the seaside too.
-    const own = ["claw", "pusher", "slots", "cabinet", "brakes", "bonk"];
+    const own = ["claw", "pusher", "slots", "cans", "brakes", "bonk"];
     for (const game of games) expect([...own, "race"]).toContain(game);
     for (const game of own) expect(games.has(game), game).toBe(true);
     expect(far / all, `${far} of ${all}`).toBeLessThan(0.06);

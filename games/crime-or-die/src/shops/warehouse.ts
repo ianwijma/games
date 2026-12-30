@@ -7,10 +7,10 @@
 import {
   type City,
   DESIGNS,
+  diceOf,
   finderOf,
   type House,
   hash,
-  hashText,
   heightAt,
   Rng,
   ZONES,
@@ -155,7 +155,7 @@ export const warehouseExits = (site: WarehouseSite): Exit[] => [
 export function warehouseOf(city: City, house: House): Mall | null {
   const site = warehouseSiteOf(city, house);
   if (!site) return null;
-  const seed = hash(hashText(city.code), house.island, house.index, 371);
+  const seed = hash(diceOf(city), house.island, house.index, 371);
   const { name, slogan, sign } = firmOf(seed);
   const title = { name, slogan, sign };
   return { house, zone: "industry", levels: 1, seed, title, warehouse: { site } };

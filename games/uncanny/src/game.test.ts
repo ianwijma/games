@@ -1,4 +1,5 @@
 import { createKept } from "@games/react/solo";
+import { SHELVES } from "@games/tumble/cans";
 import { describe, expect, it } from "vitest";
 import {
   canFire,
@@ -16,7 +17,6 @@ import {
   toolOf,
   total,
 } from "./game";
-import { SHELVES } from "./shelves";
 import { readSave, SAVE_KEY, writeSave } from "./store";
 
 describe("a round", () => {

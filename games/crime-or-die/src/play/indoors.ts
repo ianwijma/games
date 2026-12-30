@@ -68,6 +68,8 @@ const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
 const [NEAR_HOLE, FAR_HOLE] = [7, 9];
 /** Steps between two looks at what somebody aims into, and seconds that such a shop stays open after that. */
 const [GLANCES, STAYS_OPEN] = [4, 0.6];
+/** Metres from the walls of a shop where everybody in there hears a shot on the street, and steps between two looks at fire. */
+const [HEARD, SMELLS] = [10, 20];
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
 /** What you have in your pocket when you begin. */
@@ -247,12 +249,64 @@ export abstract class Indoors {
       ? null
       : (near(0) ?? this.looksInto() ?? near(hole?.open ? FAR_HOLE : NEAR_HOLE));
     this.hole = unit ? (this.shops.get(unit.key) ?? this.furnish(unit)) : null;
-    this.hole?.step(STEP, null, this.time, this.flow.hour);
+    this.smells();
+    for (const s of this.shops.values()) {
+      if (s === inside) this.letsOut(s);
+      // In the one they look into life goes on, and wherever people still run.
+      if (s === inside || (s !== this.hole && s.comings.stirred <= 0)) continue;
+      s.step(STEP, null, this.time, this.flow.hour);
+      this.letsOut(s);
+    }
     const shop = inside ?? this.hole;
     // Whatever breaks in there, everybody runs from it.
     const [first] = shop?.news() ?? [];
     if (first) shop?.panic({ a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 });
     this.makesRoom();
+  }
+
+  // --- When something bangs or burns (feedback 342) ---
+
+  /** Whoever went out of a door is on the street now. */
+  private letsOut(s: Inside) {
+    for (const l of s.leavers()) this.town.leaves(this.self, s, l);
+  }
+  /** Something bangs on the street there. Whoever is in a shop close by hears it, and in the one they aim into. */
+  booms(x: number, y: number, reach = HEARD) {
+    for (const s of this.shops.values()) {
+      const { mall } = s.unit;
+      if (mall?.den || (mall?.level ?? 0) !== 0) continue;
+      const at = s.toRoom(x, y);
+      const { wide, deep } = s.room;
+      const off = Math.hypot(
+        at.a - Math.max(0, Math.min(wide, at.a)),
+        at.b - Math.max(0, Math.min(deep, at.b)),
+      );
+      // Where they are themselves it has to be right before the window.
+      if (s === this.inside ? off < reach / 2 : off < reach || s === this.hole) s.panic(at);
+    }
+  }
+  /** Everybody runs out of this shop because of somebody there, as another page saw it. */
+  hearsOf(shop: number, x: number, y: number) {
+    const s = this.knows(shop);
+    if (!s) return;
+    // Here they see it happen. And everywhere else it did already, when they look.
+    if ((s === this.inside || s === this.hole) && s.comings.stirred <= 0) s.panic(s.toRoom(x, y));
+    else s.comings.empties();
+  }
+  private smelled = 0;
+  /** Fire on the floor of a shop that they are not in themselves. Of the one they are in, see `smoulder`. */
+  private smells() {
+    if (++this.smelled % SMELLS !== 0) return;
+    for (const f of this.town.flames) {
+      if (f.behind) continue;
+      for (const s of this.shops.values()) {
+        const { mall } = s.unit;
+        if (s === this.inside || mall?.den || !s.covers(f.x, f.y)) continue;
+        if (f.shop === s.id || (f.shop === 0 && (mall?.level ?? 0) === 0)) {
+          s.panic(s.toRoom(f.x, f.y), true);
+        }
+      }
+    }
   }
 
   /** Where they aim a gun from now, which way, and how far it shoots. */
@@ -305,7 +359,7 @@ export abstract class Indoors {
         const [px, py] = shop.toMap(at.a, at.b);
         this.town.tearDown(shop.paneKey(pane), px, py, vx, vy, "glass");
         count++;
-        if (shop === inside) inside.panic(at);
+        shop.panic(at);
       }
     }
     return count;

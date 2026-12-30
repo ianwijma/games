@@ -21,6 +21,13 @@ const [OFFENDED, STARTLED] = [2.4, 1.4];
 /** Seconds a team round an operating table looks at whoever walks in (row 319). */
 export const STARES = 5;
 const RUNS = 4.2;
+/**
+ * Seconds that somebody gets away from a gun and stays away, how many of those are left when they do not think again yet, and
+ * how long who ran outside does not come back (feedback 342).
+ */
+const [COVER, AT_ONCE, SHY] = [18, 16, 90];
+/** Who does not run in a hospital: they are ill. */
+const STAYS: ReadonlySet<JobName> = new Set<JobName>(["patient", "newface"]);
 /** Metres per second of an officer who goes after somebody, between those of who walks and who runs, and for how long. */
 const [HUNTS, KEEN] = [5.4, 14];
 /** Metres from which they hold on to somebody. */
@@ -67,6 +74,8 @@ export interface Duty {
   met: boolean;
   /** Which time round it is, for who looks different every time. */
   turn: number;
+  /** Seconds that they stay away after they ran out. */
+  shy: number;
 }
 export const newDuty = (crew: Crew): Duty => ({
   crew,
@@ -84,6 +93,7 @@ export const newDuty = (crew: Crew): Duty => ({
   called: false,
   met: false,
   turn: Number.NaN,
+  shy: 0,
 });
 type Worker = Person & { duty: Duty };
 
@@ -92,7 +102,13 @@ export class Shift {
   private last = Number.NaN;
   /** From so many metres away they shoot, instead of holding on to somebody (feedback 197). 0: they do not. */
   range = 0;
-  constructor(private readonly room: Room) {}
+  /** Who ran out since somebody asked last. */
+  readonly ran: Worker[] = [];
+  /** `tender`: who works here is no officer, and gets away from a gun too (feedback 342). */
+  constructor(
+    private readonly room: Room,
+    private readonly tender = false,
+  ) {}
   private way(from: Point, to: Point): Point[] {
     return this.room.halls?.way?.(from, to) ?? [to];
   }
@@ -126,8 +142,9 @@ export class Shift {
   step(p: Worker, dt: number, now: number, hour: number, hero: Point | null) {
     const { duty } = p;
     const due = duty.called || isDue(duty.crew.when, hour);
+    duty.shy = Math.max(0, duty.shy - dt);
     if (!duty.here) {
-      if (!due) return hide(p);
+      if (!due || duty.shy > 0) return hide(p);
       // Their hours begin: in by the door, or down the stairs.
       const { a, b } = duty.crew.from;
       Object.assign(duty, { here: true, leaves: false, away: true });
@@ -240,6 +257,7 @@ export class Shift {
     if (p.path.length === 0) {
       if (duty.leaves) {
         Object.assign(duty, { here: false, leaves: false, away: false });
+        if (p.rush > 0) this.ran.push(p);
         return hide(p);
       }
       if (p.rush > 0) {
@@ -317,18 +335,42 @@ export class Shift {
     if (p.duty.crew.works) p.duty.hold = OFFENDED;
     else this.flee(p, p);
   }
-  /** Something bangs. Who works there looks up, and goes on. */
-  startle(p: Worker, at: Point) {
+  /**
+   * Something bangs, or burns. Who works in a station looks up, and goes on. In a hospital they get away from it, and so does
+   * everybody who only came to visit: out of the door when nothing is in the way.
+   */
+  startle(p: Worker, at: Point, fire = false) {
     const { duty } = p;
-    if (!duty.here || duty.leaves) return;
-    if (!duty.crew.works) return this.flee(p, at);
+    const { who, works } = duty.crew;
+    if (!duty.here || p.rush > AT_ONCE) return;
+    if (!works) return this.runsOut(p, at, fire);
+    if (duty.leaves) return;
     if (duty.hold > 0 || duty.stuck < 0) return;
     const far = Math.hypot(at.a - p.a, at.b - p.b) || 1;
     // Asleep, in bed or on the table: they do not even look.
     if (LIES.has(p.pose)) return;
+    if (this.tender && !isHunter(duty.crew) && !STAYS.has(who)) {
+      if (fire) return this.runsOut(p, at, fire);
+      this.flee(p, at);
+      p.rush = COVER;
+      return;
+    }
     if (duty.crew.who === "prisoner") p.pose = "hands";
     duty.hold = STARTLED;
     [p.da, p.db] = [(at.a - p.a) / far, (at.b - p.b) / far];
+  }
+  /** To the door they came in by, unless what scares them is closer to it than they are. */
+  private runsOut(p: Worker, at: Point, fire: boolean) {
+    const { duty } = p;
+    const { from } = duty.crew;
+    const off = (q: Point) => Math.hypot(q.a - from.a, q.b - from.b);
+    if (fire ? off(at) < 2 : off(at) < off(p) + 0.5) {
+      if (!duty.leaves) this.flee(p, at);
+      return;
+    }
+    if (!duty.leaves) p.path = this.way(p, from);
+    [p.pose, p.rush] = ["stand", COVER];
+    Object.assign(duty, { leaves: true, away: true, hold: 0, shy: SHY });
   }
   private flee(p: Worker, at: Point) {
     const { spots } = this.room;

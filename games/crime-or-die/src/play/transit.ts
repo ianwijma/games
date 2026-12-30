@@ -214,7 +214,8 @@ export class Transit {
     if (ride.system === "ferry") {
       const there = this.leadTo({ name: to.name, x: to.x, y: to.y });
       const { flow, time } = this.world;
-      const { here, seconds } = flow.ferries.next(this.endOf(to), time);
+      const own = flow.ferries.called(to.name);
+      const { here, seconds } = own?.line.next(own.end, time) ?? { here: false, seconds: 0 };
       this.step = there ? { do: "board", ride, here, seconds } : { do: "walk", to: to.name };
       return;
     }
@@ -291,33 +292,33 @@ export class Transit {
 
   // --- On board ---
 
-  /** Which landing of the ferry a place is. */
-  private endOf({ island }: Pick<Place, "island">): 0 | 1 {
-    return this.world.flow.ferries.ends[0]?.island === island ? 0 : 1;
-  }
   /**
    * On the deck of the ferry. Nobody pressed anything to get on, and as long as it lies there they can walk off again. False: it is
    * not in the plan, and they are not at sea yet.
    */
-  private sails({ at: lies, to, left }: Sailing, now: number): boolean {
+  private sails({ n, at: lies, to, left }: Sailing, now: number): boolean {
     const { world } = this;
     const { ferries } = world.flow;
+    const line = ferries.lineOf(n);
     if (this.hasMoved(now)) this.journey = null;
     const { journey, at } = this;
     const k = journey?.legs.findIndex((l, i) => i >= at && isFerry(l)) ?? -1;
     const ride = journey?.legs[k];
-    if (ride?.kind === "ride" && (lies ?? to) === this.endOf(ride.to)) {
+    // Where the plan gets off, when it is with a ship of this line.
+    const goes = ride?.kind === "ride" ? ferries.called(ride.to.name) : null;
+    const goal = goes?.line === line ? goes.end : null;
+    if (ride?.kind === "ride" && goal !== null && (lies ?? to) === goal) {
       // There, or on its way there.
       this.on(k, ride, lies === null ? left : 0);
       return true;
     }
-    if (ride?.kind === "ride" && lies !== null && to === this.endOf(ride.to)) {
-      this.on(k, ride, left + ferries.takes);
+    if (ride?.kind === "ride" && lies !== null && to === goal) {
+      this.on(k, ride, left + line.takes);
       return true;
     }
     if (lies !== null) return false;
     // It takes them to the other side whatever they want: what is best from there?
-    const end = ferries.ends[to];
+    const end = line.ends[to];
     this.guide.stop();
     this.lead = null;
     if (end && (this.from !== end.name || !journey)) {

@@ -210,14 +210,17 @@ const timetable = (settings: Settings): Record<System, number> => {
   };
 };
 
+/** An island where nothing runs. */
+export const noTransit = (settings: Settings): Transit => ({
+  lines: [],
+  stops: [],
+  kerbs: [],
+  stations: [],
+  every: timetable(settings),
+});
+
 export function layTransit(o: Input): Transit {
-  const none: Transit = {
-    lines: [],
-    stops: [],
-    kerbs: [],
-    stations: [],
-    every: timetable(o.settings),
-  };
+  const none = noTransit(o.settings);
   // An islet is a few minutes on foot from end to end.
   if (o.plan.theme >= 0 || o.net.edges.length === 0) return none;
   return new Planner(o).run();

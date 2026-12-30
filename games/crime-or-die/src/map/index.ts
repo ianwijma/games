@@ -13,8 +13,9 @@ export {
 } from "./beaches";
 export { finish } from "./bites";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
-export { codeOf } from "./code";
+export { codeOf, diceOf } from "./code";
 export { DESIGNS, type Design, type Part } from "./designs";
+export { drivable, type FarPart } from "./farislands";
 export { type BlockAt, Finder, finderOf, type House } from "./finder";
 export {
   type Floor,
@@ -57,6 +58,7 @@ export { centroid, extent, holder, holds, inset, type Poly, polyAt, spanAt } fro
 export { PRESETS, type Preset } from "./presets";
 export {
   type Ferry,
+  ferriesOf,
   ferryOf,
   isBuiltOver,
   type Landing,
@@ -83,6 +85,7 @@ export {
   TRAIN,
 } from "./stations";
 export { Stream } from "./stream";
+export { outline } from "./taken";
 export { heightAt } from "./terrain";
 export { THEMES, type Theme } from "./themes";
 export {

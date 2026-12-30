@@ -716,8 +716,14 @@ export class Fight {
     const { town, inside, company, hero, safe } = this.me;
     // Whoever works in a safehouse is used to it.
     if (safe) return;
-    if (company) company.panic(company.toRoom(hero.x, hero.y));
-    else town.bang(hero.x, hero.y, this.me);
+    if (company) {
+      company.panic(company.toRoom(hero.x, hero.y));
+      town.callers.loud(this.me, company.id, hero.x, hero.y);
+    } else {
+      town.bang(hero.x, hero.y, this.me);
+      // Also who is in a shop close by, or in the one they shoot into.
+      this.me.booms(hero.x, hero.y);
+    }
     if (inside) this.me.offends(inside, null, true);
   }
 

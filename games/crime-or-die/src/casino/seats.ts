@@ -91,8 +91,8 @@ const GAMES: Partial<Record<ThingName, Kind>> = {
   racers: { game: "brakes", label: "No Brakes", stools: row([-1.5, -0.5, 0.5, 1.5], -0.55) },
   moto: { game: "brakes", label: "No Brakes", stools: row([0], -0.5) },
   hammer: { game: "bonk", label: "Bonk a Cop", stands: true, stools: row([0], -0.72) },
-  lightgun: { game: "cabinet", label: "Uncanny", stands: true, stools: row([0], -0.78) },
-  gunbooth: { game: "cabinet", label: "Uncanny", stands: true, stools: row([-0.45, 0.45], -1.45) },
+  lightgun: { game: "cans", label: "Uncanny", stands: true, stools: row([0], -0.78) },
+  gunbooth: { game: "cans", label: "Uncanny", stands: true, stools: row([-0.45, 0.45], -1.45) },
 };
 const TURNS = [
   [1, 0],

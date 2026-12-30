@@ -60,14 +60,6 @@ export const GAMES = {
       .ring({ at: 0.15, lasts: 0.03, loud: 0.25, notes: [1160, 1850], falls: 6 })
       .finish(),
   ),
-  /** A reel of a slot machine falls into place. */
-  stops: once(0.34, () =>
-    new Tape(0.2, 739)
-      .tone({ lasts: 0.09, loud: 1, from: 190, to: 85, bends: 2, falls: 4 })
-      .ring({ lasts: 0.1, loud: 0.7, notes: [640, 1130, 1870], spread: 0.02, falls: 6 })
-      .hiss({ lasts: 0.012, loud: 0.6, pass: "band", from: 2300 })
-      .finish(),
-  ),
   /** The race of the tin crooks begins. */
   starts: once(0.26, () =>
     new Tape(0.62, 743)
@@ -95,39 +87,6 @@ export const GAMES = {
   rake: once(0.18, () =>
     rattle(0.3, 11, 2700, 761)
       .hiss({ lasts: 0.3, loud: 0.3, pass: "band", from: 1500, to: 900, attack: 0.05 })
-      .finish(),
-  ),
-
-  // --- Uncanny ---
-  /** A can comes up out of its hole. */
-  peeks: once(0.13, () =>
-    new Tape(0.09, 773)
-      .tone({ lasts: 0.08, loud: 1, from: 260, to: 620, bends: 0.7, falls: 2, attack: 0.008 })
-      .finish(),
-  ),
-  /** The light gun. */
-  zap: once(0.2, () =>
-    new Tape(0.16, 809)
-      .tone({ lasts: 0.14, loud: 1, shape: "square", from: 1900, to: 260, bends: 2.4, cut: 4200 })
-      .finish(),
-  ),
-  /** A tin can flies off the shelf. */
-  can: once(0.4, () =>
-    new Tape(0.6, 811)
-      .ring({ lasts: 0.2, loud: 1, notes: [910, 1430, 2270, 3380], spread: 0.02 })
-      .hiss({ lasts: 0.015, loud: 0.7, pass: "band", from: 2100 })
-      .ring({ at: 0.21, lasts: 0.13, loud: 0.5, notes: [980, 1540, 2410], spread: 0.02 })
-      .ring({ at: 0.34, lasts: 0.1, loud: 0.3, notes: [940, 1490], spread: 0.02 })
-      .ring({ at: 0.42, lasts: 0.08, loud: 0.18, notes: [960, 1500], spread: 0.02 })
-      .finish(),
-  ),
-  /** That was the cat. */
-  meow: once(0.4, () =>
-    new Tape(0.62, 821)
-      .voice({
-        ...{ lasts: 0.56, loud: 1, attack: 0.05, hold: 0.24, falls: 2, head: 1.5, breath: 0.06 },
-        ...{ pitch: [520, 830, 790, 560], says: ["i", "e", "a", "u"] },
-      })
       .finish(),
   ),
 

@@ -47,7 +47,11 @@ export interface Sides {
   rich: number;
   poor: number;
   hills: number;
+  /** The working side is no harbour, but a wall where one ferry lies. */
+  dock?: boolean;
 }
+/** Metres of that wall. */
+const DOCK = 310;
 
 const wrap = (i: number): number => ((i % RAYS) + RAYS) % RAYS;
 const angleOf = (ray: number): number => (wrap(ray) / RAYS) * TAU;
@@ -110,7 +114,8 @@ function stretchesOf(
   const share = (name: string) => clamp(numberOf(settings, name) / 100, 0, 1);
   const raysOf = (angle: number) => Math.round((angle / TAU) * RAYS);
   // An islet of villas has no harbour, and one full of works has nothing else.
-  const port = theme < 0 ? share("harbour-coast") : theme === INDUSTRY ? 0.7 : 0;
+  const islet = sides.dock ? Math.min(0.1, DOCK / around) : theme === INDUSTRY ? 0.7 : 0;
+  const port = theme < 0 ? share("harbour-coast") : islet;
   const harbour = Math.round(RAYS * port);
   const beach = Math.min(RAYS - harbour, Math.round(RAYS * share("beach-coast")));
   const out: Stretch[] = [];
@@ -134,7 +139,7 @@ function stretchesOf(
   };
   // The harbour starts at ray h0; everything else follows round the island from there.
   const h0 = raysOf(sides.working) - Math.floor(harbour / 2);
-  if (harbour > 0) add(SHORE.quay, h0, h0 + harbour);
+  if (harbour > 0) add(sides.dock ? SHORE.wall : SHORE.quay, h0, h0 + harbour);
   let b0 = raysOf(sides.leisure) - Math.floor(beach / 2);
   while (b0 < h0 + harbour) b0 += RAYS;
   b0 = Math.min(b0, h0 + RAYS - beach);
@@ -373,8 +378,10 @@ export function layShoreline(
   const wall = rays(16);
   for (const s of stretches) {
     if (s.kind !== SHORE.wall) continue;
-    // Straight pieces with a corner now and then.
-    straighten(water, { ...s, from: s.from + wall, to: s.to - wall }, perRay, rng, 90, 210);
+    const own = { ...s, from: s.from + wall, to: s.to - wall };
+    // Straight pieces with a corner now and then. Where a ferry lies it is one piece.
+    if (sides.dock && s === stretches[0]) straighten(water, own, perRay, rng, DOCK, DOCK * 2);
+    else straighten(water, own, perRay, rng, 90, 210);
   }
 
   // The road follows the big shape of the coast. It never comes closer than each kind allows.
