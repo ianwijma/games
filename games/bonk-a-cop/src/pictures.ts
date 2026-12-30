@@ -2,12 +2,11 @@
 import {
   about,
   type BonkLook,
+  type BonkScene,
   both,
   createDrawer,
   createMotion,
-  type Drawer,
   type Dress,
-  HAMMERS,
   HATS,
   type HammerId,
   type HatId,
@@ -17,30 +16,41 @@ import {
   spotOf,
   type Who,
 } from "@games/bonk";
-import type { ShelfPictures } from "@games/react/solo";
 import { WOOD } from "./look";
-import { FIRST, MACHINES, type MachineId, type What } from "./prizes";
+import { FIRST, listOf, MACHINES, type MachineId, type What } from "./prizes";
 
 /** The size of a picture, in dots. */
 export const SIZE = [264, 220] as const;
 const DOTS = 2;
 
-/** One picture on a canvas that is given back at once: a page may only have a few of them. */
-function shot(look: BonkLook, dress: Dress, draws: (drawer: Drawer) => void): string {
+/** One after the other, so the page can move in between. */
+type Shots = Generator<readonly [id: string, picture: string], void>;
+
+/** All pictures on one canvas, that is given back after them: a page may only have a few, and a new one takes a while. */
+function* shots(
+  look: BonkLook,
+  scenes: readonly (readonly [id: string, scene: BonkScene])[],
+  extra: Parameters<typeof createDrawer>[3] = {},
+): Shots {
   const canvas = document.createElement("canvas");
-  const drawer = createDrawer(canvas, look, dress);
-  drawer.resize({ width: SIZE[0] / DOTS, height: SIZE[1] / DOTS }, DOTS);
-  draws(drawer);
-  // In the same breath: the picture is gone after this frame.
-  const url = canvas.toDataURL();
-  drawer.dispose();
-  return url;
+  const drawer = createDrawer(canvas, look, DRESS, extra);
+  try {
+    drawer.resize({ width: SIZE[0] / DOTS, height: SIZE[1] / DOTS }, DOTS);
+    for (const [id, scene] of scenes) {
+      drawer.draw(scene);
+      // In the same breath: the picture is gone after this frame.
+      yield [id, canvas.toDataURL()];
+    }
+  } finally {
+    drawer.dispose();
+  }
 }
+const DRESS: Dress = { hammer: hammerOf(FIRST.hammer), hat: FIRST.hat };
 const NOTHING = { lamps: [], shake: [0, 0] } as const;
 const DARK: BonkLook = { ...WOOD, room: "#33261c" };
 
 /** In the air above the machine, turned a bit so you see its head. */
-function hammers(): ShelfPictures {
+function hammers(ids: readonly HammerId[]): Shots {
   const y = 150;
   const look: BonkLook = {
     ...DARK,
@@ -54,12 +64,22 @@ function hammers(): ShelfPictures {
   };
   // First lifted, and then turned to the side.
   const way = both(about(1, 1.05), about(0, 0.62));
-  const fill = (put: Put) => put("hammer", [12, y - 8, 6], way, [1, 1, 1]);
-  return Object.fromEntries(
-    (Object.keys(HAMMERS) as HammerId[]).map((id) => [
-      id,
-      shot(look, { hammer: hammerOf(id), hat: FIRST.hat }, (d) => d.draw({ ...NOTHING, fill })),
-    ]),
+  const all = ids.map((id) => {
+    const { pieces } = hammerOf(id);
+    // Whatever is longer than a hammer is drawn smaller, so its end is in the picture too.
+    const long = pieces.reduce(
+      (far, { shape }) =>
+        shape.points.reduce((a, v, i) => (i % 6 === 2 ? Math.max(a, -v) : a), far),
+      0,
+    );
+    const size = Math.min(1, 33 / long);
+    const fill = (put: Put) => put(`hammer ${id}`, [12, y - 8, 6], way, [size, size, size]);
+    return { id, pieces, scene: { ...NOTHING, fill } };
+  });
+  return shots(
+    look,
+    all.map(({ id, scene }) => [id, scene]),
+    Object.fromEntries(all.map(({ id, pieces }) => [`hammer ${id}`, pieces])),
   );
 }
 
@@ -72,7 +92,7 @@ const still = (heads: readonly (readonly [hole: number, who: Who, up: number])[]
     };
   return round;
 };
-function hats(): ShelfPictures {
+function hats(ids: readonly HatId[]): Shots {
   const [x, y, z] = spotOf(4);
   const look: BonkLook = {
     ...WOOD,
@@ -84,21 +104,21 @@ function hats(): ShelfPictures {
       [x + 11, y + 25, z],
     ],
   };
-  return Object.fromEntries(
-    (Object.keys(HATS) as HatId[]).map((hat) => {
-      const dress = { hammer: hammerOf(FIRST.hammer), hat };
-      const scene = createMotion({ dress, calm: true }).scene(still([[4, "cop", 0.6]]));
+  const scene = createMotion({ dress: DRESS, calm: true }).scene(still([[4, "cop", 0.6]]));
+  return shots(
+    look,
+    ids.map((hat) => {
       // Only him, without what he is worth.
       const fill = (put: Put) =>
         scene.fill((what, ...rest) => {
-          if (!/^(n\d|gauge|hammer)/.test(what)) put(what, ...rest);
+          if (!/^(n\d|gauge|hammer)/.test(what)) put(what === "cap" ? `hat ${hat}` : what, ...rest);
         });
-      return [hat, shot(look, dress, (d) => d.draw({ ...scene, fill }))];
+      return [hat, { ...scene, fill }];
     }),
+    Object.fromEntries(ids.map((hat) => [`hat ${hat}`, HATS[hat].pieces()])),
   );
 }
-function machines(): ShelfPictures {
-  const dress = { hammer: hammerOf(FIRST.hammer), hat: FIRST.hat };
+function* machines(ids: readonly MachineId[]): Shots {
   const round = still([
     [0, "cop", 0.55],
     [2, "riot", 0.6],
@@ -106,24 +126,32 @@ function machines(): ShelfPictures {
     [6, "chief", 0.55],
     [8, "cop", 0.7],
   ]);
-  return Object.fromEntries(
-    (Object.keys(MACHINES) as MachineId[]).map((id) => {
-      const { look } = MACHINES[id];
-      // Its pixels would be as big as an eye in a picture this small.
-      const sharp = look.pixels ? { ...look, pixels: { ...look.pixels, size: 1 } } : look;
-      const scene = createMotion({ dress, calm: true }).scene(round, 0.6);
-      return [id, shot(sharp, dress, (d) => d.draw(scene))];
-    }),
-  );
+  const scene = createMotion({ dress: DRESS, calm: true }).scene(round, 0.6);
+  for (const id of ids) {
+    const look: BonkLook = MACHINES[id].look;
+    // Its pixels would be as big as an eye in a picture this small.
+    const sharp = look.pixels ? { ...look, pixels: { ...look.pixels, size: 1 } } : look;
+    yield* shots(sharp, [[id, scene]]);
+  }
 }
 
-const made: Partial<Record<What, ShelfPictures>> = {};
-/** Without WebGL there are none, and only names. */
-export function pictures(what: What): ShelfPictures {
+const MAKE = { hammer: hammers, hat: hats, machine: machines } as const satisfies Record<
+  What,
+  (ids: readonly never[]) => Shots
+>;
+const made: Record<What, Map<string, string>> = {
+  ...{ hammer: new Map(), hat: new Map(), machine: new Map() },
+};
+/** In the order of the shelf. What was made stays, and the rest comes when somebody looks again. Without WebGL there are none. */
+export function* pictures(what: What): Shots {
+  const have = made[what];
+  yield* have;
+  const ids = listOf(what).flatMap(({ id }) => (have.has(id) ? [] : [id]));
+  if (ids.length === 0) return;
   try {
-    made[what] ??= { hammer: hammers, hat: hats, machine: machines }[what]();
-    return made[what];
-  } catch {
-    return {};
-  }
+    for (const [id, picture] of MAKE[what](ids as never[])) {
+      have.set(id, picture);
+      yield [id, picture];
+    }
+  } catch {}
 }

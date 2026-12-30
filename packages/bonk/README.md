@@ -12,7 +12,8 @@ It knows **no records, no goals and no wallet.** A game adds those, and it says 
 | `bot.ts`                          | Somebody who plays with the eyes and thumbs of a person, to measure with | Yes  |
 | `feel.ts`                         | How a bonk feels, in numbers                                             | Yes  |
 | `motion.ts`                       | From the rules to where everything is, and which hole a finger means     | Yes  |
-| `draw/hammers.ts`, `draw/hats.ts` | Twelve hammers with their own feel and sound, and ten hats               | Yes  |
+| `draw/hammers.ts`, `draw/hats.ts` | 24 hammers with their own feel and sound, and 22 hats: half in `odd-*`   | Yes  |
+| `draw/toppings.ts`                | What can stand on top of a machine: a siren, a crown                     | Yes  |
 | `draw/machine.ts`, `draw/toys.ts` | The machine out of boxes and rings, and who stands in it                 | Yes  |
 | `draw/drawer.ts`                  | Puts it on the stage                                                     | No   |
 | `sound.ts`                        | Every hit, the nurse, the siren                                          | No   |
@@ -52,5 +53,9 @@ picture: a sound may come at most 70 ms after a tap.
 - **The same seed is only the same round as long as the dice fall as often.** Whatever happens on the machine,
   every newcomer takes four throws.
 - **A new hammer** is a shape, a feel and a height: `high` has to be how high its head really is, or it hangs
-  in the air above who it hits. A test looks at that.
+  in the air above who it hits. A test looks at that. With a `bit` something of its own flies around besides
+  stars: feathers, crumbs, notes.
+- **A new hat** has the dark `inside` when it is hollow: it flies, and then you see it from below.
+- **Every voice is made at the first tap,** all of them at once. A long one with many tones takes 30 ms there
+  on a fast computer: let every sample follow from the two before it then, as `dong` does.
 - **None of the hammers is better.** Then a record stays a record.

@@ -34,7 +34,7 @@ sound.
 | First round    | An arrow says to wait, then "Now!", and then not to hit the nurse                                          |
 | Round of today | The same throws of the dice for everybody, all day, with a best of its own. Who is still out is up to you  |
 | Goals          | Three at a time, always in the same order. Each adds heads to what you bonked                              |
-| The shelf      | 12 hammers, 10 hats and 4 machines. They come by bonking heads in all, and they only change look and sound |
+| The shelf      | 24 hammers, 22 hats and 8 machines. They come by bonking heads in all, and they only change look and sound |
 | Your game      | Stays in the browser                                                                                       |
 
 Keys: Q W E, A S D and Z X C as the holes lie, or a block of numbers. Space is the big button, Escape rests.

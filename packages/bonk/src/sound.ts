@@ -1,5 +1,5 @@
 /**
- * What it sounds like: twelve hammers on hollow heads, a nurse, a whistle and a siren. All made in code.
+ * What it sounds like: all those hammers on hollow heads, a nurse, a whistle and a siren. All made in code.
  *
  * A hit is heard at the tap and not when the hammer is down: a phone needs that time to bring the sound out.
  */
@@ -195,6 +195,106 @@ export const VOICE = {
     ],
     tick: [0.05, 0.002, 0.3],
   } as Tones,
+  /** Rubber lets go of a bald head. */
+  pop: slide(
+    0.13,
+    (k) => 230 + 900 * k ** 2.4,
+    (k) => Math.min(1, k * 30) * (0.35 + 0.65 * k) * Math.min(1, (1 - k) * 9),
+    (t) => Math.sin(t) + 0.3 * Math.sin(t * 2),
+  ),
+  /** A chicken of rubber is a duck that is in more of a hurry. */
+  squawk: slide(
+    0.3,
+    (k) =>
+      640 +
+      430 * Math.sin(Math.min(1, k * 1.7) * Math.PI * 0.75) -
+      260 * k +
+      26 * Math.sin(k * 150),
+    (k) => Math.min(1, k * 26) * (1 - k) ** 0.7,
+    (t, k) => {
+      let v = 0;
+      for (let n = 1; n < 9; n++) v += Math.sin(t * n) / (1 + ((n - 2.2 + k * 0.8) / 1.1) ** 2);
+      return Math.tanh(v * 1.5);
+    },
+    0.62,
+  ),
+  /** Feathers: only air. */
+  poof: ((rate, seed) => {
+    const out = new Float32Array(Math.ceil(0.26 * rate));
+    const dust = noise(seed * 281);
+    let [low, lower] = [0, 0];
+    for (let i = 0; i < out.length; i++) {
+      const s = i / rate;
+      low += (dust() - low) * (0.09 + 0.3 * Math.exp(-s * 34));
+      lower += (low - lower) * 0.02;
+      out[i] =
+        (low - lower) * Math.min(1, s * 220) * Math.exp(-s * 15) * Math.min(1, (0.26 - s) * 30);
+    }
+    return even(out, 0.8);
+  }) as Made,
+  /** Three strings that nobody tuned. Each is a bit of noise that goes round and gets softer. */
+  twang: ((rate, seed) => {
+    const out = new Float32Array(Math.ceil(0.62 * rate));
+    const dust = noise(seed * 157);
+    for (const [k, hz] of [196, 293, 371].entries()) {
+      const line = Float32Array.from({ length: Math.round(rate / hz) }, dust);
+      const from = Math.round(k * 0.012 * rate);
+      for (let i = from; i < out.length; i++) {
+        const at = (i - from) % line.length;
+        const v = line[at] as number;
+        line[at] = (v + (line[(at + 1) % line.length] as number)) * 0.497;
+        out[i] = (out[i] as number) + v;
+      }
+    }
+    return even(out.map((v, i) => v * Math.min(1, (1 - i / out.length) * 3)));
+  }) as Made,
+  /**
+   * A bell of a church, and it is his head that it hits. As `Tones` it would go on for seconds, and that takes a while to work
+   * out: here every next sample follows from the two before it.
+   */
+  dong: ((rate) => {
+    const out = new Float32Array(Math.ceil(0.78 * rate));
+    for (const [hz, loud, seconds] of [
+      [392, 0.5, 0.34],
+      [466, 0.36, 0.26],
+      [588, 0.24, 0.2],
+      [784, 0.42, 0.24],
+      [1178, 0.2, 0.12],
+      [1960, 0.12, 0.06],
+    ] as const) {
+      const [turn, less] = [(hz * Math.PI * 2) / rate, Math.exp(-1 / (seconds * rate))];
+      const [a, b] = [2 * less * Math.cos(turn), less * less];
+      let last = 0;
+      let before = -(loud * Math.sin(turn)) / less;
+      for (let i = 0; i < out.length; i++) {
+        out[i] = (out[i] as number) + last;
+        const next = a * last - b * before;
+        before = last;
+        last = next;
+      }
+    }
+    return even(out.map((v, i) => v * Math.min(1, (1 - i / out.length) * 2.5)));
+  }) as Made,
+  /** It breaks, and all of it was water. */
+  splash: ((rate, seed) => {
+    const out = new Float32Array(Math.ceil(0.34 * rate));
+    const dust = noise(seed * 739);
+    let [low, lower, turn] = [0, 0, 0];
+    for (let i = 0; i < out.length; i++) {
+      const s = i / rate;
+      low += (dust() - low) * (0.62 * Math.exp(-s * 9) + 0.04);
+      lower += (low - lower) * 0.06;
+      // Drops: every one of them goes up at its end.
+      const each = (s * 21) % 1;
+      turn += ((340 + 520 * each ** 2 + 90 * Math.floor(s * 21)) * Math.PI * 2) / rate;
+      const wet = Math.sin(each * Math.PI) ** 2 * Math.exp(-s * 8) * 0.4 * Math.min(1, s * 14);
+      const crack = Math.sin(s * Math.PI * 2 * 250) * Math.exp(-s * 45);
+      out[i] =
+        ((low - lower) * 1.5 * Math.exp(-s * 13) + Math.sin(turn) * wet + 0.5 * crack) *
+        Math.min(1, (0.34 - s) * 30);
+    }
+    return even(out);
+  }) as Made,
   /** He looks out of his hole. */
   peek: slide(
     0.09,
