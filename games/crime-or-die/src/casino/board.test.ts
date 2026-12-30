@@ -1,4 +1,6 @@
 /** Roulette and the tables like it: that they pay what they say, and that no dollar comes or goes. */
+import { findSpin } from "@games/wheels";
+import { PACE } from "@games/wheels/table";
 import { describe, expect, test, vi } from "vitest";
 import { Rng } from "../map/index";
 import {
@@ -17,7 +19,6 @@ import {
   BOARDS,
   type BoardName,
   boardOf,
-  colourOf,
   digit,
   luckOf,
   NUMBERS,
@@ -25,7 +26,6 @@ import {
   RIM,
   sides,
   thrown,
-  WHEEL,
   WITH,
 } from "./boards";
 import { FREE, House } from "./house";
@@ -38,7 +38,7 @@ describe("the boards", () => {
   test("every field gives back what the books say, and never more than it takes", () => {
     /** What the house keeps of a dollar on this field, in percent: research 50. */
     const keeps: Record<BoardName, (field: number) => number> = {
-      roulette: () => 2.7,
+      roulette: () => 0,
       moneywheel: () => 4,
       dice: (f) => (f < 2 ? 2.78 : f < 8 ? 7.87 : 13.89),
       baccarat: (f) => [1.24, 1.06, 14.36][f] ?? 0,
@@ -73,22 +73,25 @@ describe("the boards", () => {
     }
   });
 
-  test("a wheel has every number once, and red and black take turns on it", () => {
-    expect(new Set(WHEEL).size).toBe(NUMBERS);
-    for (let k = 1; k < WHEEL.length - 1; k++) {
-      expect(colourOf(WHEEL[k] as number)).not.toBe(colourOf(WHEEL[k + 1] as number));
+  test("roulette is fair to the last dollar, and pays what it says", () => {
+    const { fields, worth } = BOARDS.roulette;
+    const numbers = Array.from({ length: NUMBERS }, (_, n) => n);
+    for (const [f, { label, pays }] of fields.entries()) {
+      const all = numbers.map((n) => worth(f, [n]) ?? 0);
+      expect(
+        all.reduce((a, b) => a + b, 0),
+        label,
+      ).toBe(NUMBERS);
+      expect(Math.max(...all), label).toBe(pays + 1);
+      // On zero everybody has their bet back.
+      if (f > 0) expect(all[0], label).toBe(1);
     }
-    const { fields } = BOARDS.roulette;
-    // What it says on a field is also what it pays for.
     const wins = (label: string) => {
       const f = fields.findIndex((o) => o.label === label);
-      return Array.from({ length: NUMBERS }, (_, n) => n).filter(
-        (n) => BOARDS.roulette.worth(f, [n]) !== 0,
-      );
+      return numbers.filter((n) => (worth(f, [n]) ?? 0) > 1);
     };
-    expect(wins("19 to 36")).toEqual(Array.from({ length: 18 }, (_, k) => k + 19));
-    expect(wins("13 to 24")).toEqual(Array.from({ length: 12 }, (_, k) => k + 13));
-    expect(wins("Even")).not.toContain(0);
+    expect(wins("19 to 36")).toEqual(numbers.slice(19));
+    expect(wins("The second twelve")).toEqual(numbers.slice(13, 25));
     expect(wins("0")).toEqual([0]);
     expect(wins("Red")).toHaveLength(18);
   });
@@ -199,7 +202,13 @@ function sits(name: BoardName, seats: number, level: 0 | 1 | 2 | 3 = 3, seed = 5
       for (const { seat, much } of table.step(0.05)) cash[seat] = (cash[seat] as number) + much;
     }
   };
-  return { house, table, cash, ask, view, run };
+  /** Until everybody has seen what came out: for how many seconds. A real ball takes as long as it takes. */
+  const ends = () => {
+    let seconds = 0;
+    for (; view().phase === "shows"; seconds += 0.05) run(0.05);
+    return seconds;
+  };
+  return { house, table, cash, ask, view, run, ends };
 }
 
 describe("a round", () => {
@@ -243,14 +252,62 @@ describe("a round", () => {
     expect(t.ask(1, FIELD + 41, 100)).toBe(0);
     // Who won what is only said when everybody saw it.
     expect(t.view(1).won + t.view(0).won).toBe(0);
-    t.run(BOARDS.roulette.shows);
+    t.ends();
     expect(t.view().phase).toBe("paid");
     const last = t.view().result;
-    t.run(4);
+    t.run(5.2);
     expect(t.view()).toMatchObject({ phase: "bet", result: [], again: 50 });
     expect(t.view().before[0]).toEqual(last);
     expect(t.ask(0, AGAIN, 50)).toBe(50);
     expect(t.view().mine).toEqual([[40, 50]]);
+  });
+
+  test("roulette: the money comes when the ball lies still, on every page the same one", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const t = sits("roulette", 1, 2, seed);
+      t.ask(0, FIELD + NUMBERS, 25);
+      t.ask(0, GO);
+      t.run(0.05);
+      // A page only knows this. It finds the ball by itself, and must not see it later than the money comes.
+      const { roll, result } = JSON.parse(JSON.stringify(t.view())) as BoardView;
+      if (!roll) throw new Error("There is no ball");
+      const { thrown, seed: ball, since } = roll;
+      const spin = findSpin(thrown, { number: result[0] as number, seed: ball, closed: 0 });
+      const lies = PACE.lead + spin.lies - since;
+      const seconds = t.ends();
+      expect(seconds).toBeGreaterThan(lies);
+      expect(seconds).toBeLessThan(lies + 0.25);
+      expect(seconds).toBeLessThan(BOARDS.roulette.shows + 0.2);
+    }
+  });
+
+  test("roulette: alone they go on as soon as they have seen it, and with a friend when both have", () => {
+    const t = sits("roulette", 2);
+    const spin = () => {
+      for (const seat of [0, 1]) {
+        t.ask(seat, FIELD + NUMBERS, 50);
+        t.ask(seat, GO);
+      }
+      t.run(0.1);
+      // Not before the ball lies still.
+      t.ask(0, GO);
+      t.run(1);
+      expect(t.view().phase).toBe("shows");
+      t.ends();
+    };
+    spin();
+    t.ask(0, GO);
+    t.run(1);
+    expect(t.view().phase).toBe("paid");
+    t.ask(1, GO);
+    t.run(0.05);
+    expect(t.view()).toMatchObject({ phase: "bet", ready: false });
+    spin();
+    // Nobody asked: then it goes on by itself.
+    t.run(4.5);
+    expect(t.view().phase).toBe("paid");
+    t.run(0.8);
+    expect(t.view().phase).toBe("bet");
   });
 
   test("no dollar comes or goes, on any board, whatever they do", () => {
@@ -348,7 +405,8 @@ describe("a round", () => {
       t.house.gives(1e6);
       for (let n = 1; n <= 10; n++) t.ask(0, FIELD + n, 50);
       t.ask(0, GO);
-      t.run(BOARDS.roulette.shows + 0.2);
+      t.run(0.1);
+      t.ends();
       const { won, result } = t.view();
       if ((result[0] ?? 0) < 1 || (result[0] ?? 0) > 10) continue;
       paid = true;

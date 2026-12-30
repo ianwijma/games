@@ -3,7 +3,7 @@
 Things that turn: a roulette wheel with its ball, the drums of a slot machine, later the money wheel. How
 they look on `@games/stage`, how they move and how they sound. No image files, no sound files.
 
-It knows **no bets, no clock and no wallet**, and it decides nothing about looks: a game passes those in.
+It knows **no clock and no wallet**, and it decides nothing about looks: a game passes those in.
 
 | Part                | What                                                                       | Pure           | Who          |
 | ------------------- | -------------------------------------------------------------------------- | -------------- | ------------ |
@@ -13,6 +13,8 @@ It knows **no bets, no clock and no wallet**, and it decides nothing about looks
 | `roulette/ball.ts`  | A real ball that falls: one ball, round things, 3 KB                       | Yes            | Roulette     |
 | `roulette/spin.ts`  | A whole spin that ends in the number that was drawn                        | Yes            | Roulette     |
 | `roulette/sound.ts` | Five hits and a ball that rolls, after a recording of a real one           | Yes            | Roulette     |
+| `roulette/bets.ts`  | Every field there is, and what it is worth. The house keeps nothing        | Yes            | Roulette     |
+| `table/`            | A whole roulette table: `@games/wheels/table`, see [below](#a-table)       | All but `play` | Roulette     |
 | `slots/`            | Drums, a heavy lever, coins in a tray, their sounds and tunes              | All but `draw` | Slot machine |
 | `slots/card/`       | A machine as data, the rules of a card, the jackpot and the advice         | Yes            | Slot machine |
 
@@ -116,6 +118,37 @@ expect(problemsOf(machine)).toEqual([]); // in a test
   broken. `madeOf` tells drum by drum which sign counts as what, `jokerHelps` which joker to point at.
 - **The jackpot pays by itself,** on top of the card. Its pot is in `Records`, and grows with `grown`.
 - How it looks is up to the game: `games/slot-machine/src/kind.ts`, with two of them in `machines/`.
+
+## A table
+
+`createRoulettePlay` from `@games/wheels/table` shows a whole round: chips go down, the camera goes to the
+wheel, the ball rolls, and the chips go to who won them, with all their sounds. The game on the site and
+the casinos of Crime or Die both use it. Chips move and sound as in `@games/cards`, so only this entry
+needs that package: whoever takes `@games/wheels` alone does not get it.
+
+```ts
+const play = createRoulettePlay(canvas, {
+  own,
+  calm,
+  now,
+  plan: LOW_CLOTH,
+  look,
+  scenery,
+  shots,
+  shapes,
+  dye,
+  pile,
+});
+play.see({ round, phase, bets, roll }, taps); // with every new view
+play.resize(width, height, { cloth: bars, wheel: bars });
+play.hud; // what the screen around it may say by now, and where every field is
+```
+
+- **Two cloths, one table.** `HIGH_CLOTH` is seen from its end, for a screen that is high. `LOW_CLOTH` is the
+  same turned a quarter, seen from the seats, for a panel that is wider than high.
+- **`hud` never says the number too early.** It is `null` until the ball lies still.
+- **Whoever runs the table counts with `PACE`** and the same `seekSpin`. Then the money comes when the ball
+  lies still on every page.
 
 ## Good to know
 
