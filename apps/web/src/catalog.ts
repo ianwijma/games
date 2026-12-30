@@ -52,6 +52,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "money-wheel",
+    title: "The Money Wheel",
+    description: "One wheel, redder with every swing. How long do you stay on? 1 to 20 players.",
+    beta: true,
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",
