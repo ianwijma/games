@@ -17,6 +17,8 @@ export function toastOf(view: View, hud: Hud, seat: number, names: readonly stri
   const { stay, owns, hand, step } = view;
   if (hud.turns) return null;
   if (stay) {
+    // It stands, and the room has not said yet what that brought: what is known now is from before.
+    if (view.phase === "turns") return null;
     const told = stay.said && saidText(stay.said, names, seat);
     if (!told || !stay.said) return null;
     const big = stay.said.what === "prize" && stay.said.each >= 300;

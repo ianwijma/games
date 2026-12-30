@@ -91,6 +91,8 @@ const LAMPS = 48;
 const SHOWS = 1.5;
 /** Milliseconds: over so many the speed of a finger is measured, and so long without a movement it still goes on. */
 const [OVER, IDLE] = [80, 45] as const;
+/** Milliseconds after which the room has not heard of a swing. */
+const UNHEARD = 4000;
 
 /** A finger on the wheel: which way it points, and where it wanted the wheel to be at the moments that it moved. */
 interface Finger {
@@ -171,6 +173,8 @@ export function createPlay(
   let tapped: ((wedge: number) => void) | null = null;
   /** What goes past, counted while it turns, on a copy of the wheel. */
   let counted: (Piece | null)[] = [];
+  /** Where the room said last that it hangs. */
+  let hung = Number.NaN;
   let slip = { at: -9, side: 1 };
   const eye = { zoom: 1, y: 0 };
   const [bars, barsNow] = [
@@ -235,10 +239,10 @@ export function createPlay(
     const before = hud?.view;
     const fresh = !before;
     hud = hud ? { ...hud, view } : { view, turns: false, told: 0, held: false, past: 0, soft: 0 };
-    if (!turning && !finger) {
-      const to = hangsOf(view);
-      if (fresh || abs(to.at - stand.at) > 1e-9) stand = { ...to, speed: 0 };
-    }
+    const to = hangsOf(view);
+    // Only when the room moved it. Where your own hand left it after a push that did not count, it stays.
+    if (!turning && !finger && to.at !== hung) stand = { ...to, speed: 0 };
+    if (!turning) hung = to.at;
     const next = facesOf(view);
     // What it stopped on is seen first, and only then it turns red.
     const shows = view.stay?.said?.what === "prize" && view.phase === "choose" && !fresh;
@@ -298,12 +302,16 @@ export function createPlay(
     }
     may = false;
     const action: Action = { type: "swing", step: view.step, speed, from };
+    /** The room did not want it: then it was only a push. */
+    const only = () => {
+      if (turning !== own || !own || own.roll || own.soft) return;
+      own.soft = true;
+      tell({ turns: false });
+    };
     void options.send(action).then((ok) => {
-      // The room did not want it: then it was only a push.
-      if (ok === false && turning === own && own && !own.roll) {
-        own.soft = true;
-        tell({ turns: false });
-      }
+      if (ok === false) only();
+      // What came too late is not answered at all. Without this the page would wait for it.
+      else setTimeout(only, UNHEARD);
     });
   }
 
@@ -371,6 +379,7 @@ export function createPlay(
         // After a swing it hangs where the room says that it hangs.
         const to = hangsOf(latest);
         if (abs(to.at - stand.at) < 2) stand = { ...to, speed: 0 };
+        hung = to.at;
         offer();
       }
     }

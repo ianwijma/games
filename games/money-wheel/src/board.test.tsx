@@ -228,6 +228,25 @@ describe("stay on", () => {
     expect(wheel.tunes.at(-1)).toBe("bad");
   });
 
+  test("what was said before the swing does not come back when the wheel stands", async () => {
+    const { state, does, late, show } = await evening(2);
+    if (state.stay) Object.assign(state.stay, { swings: 1, pots: [90, 90] });
+    if (state.stay) state.stay.said = { what: "left", seats: [1], took: [90] };
+    await show();
+    expect(text(".mw-said")).toBe("Mo takes $90");
+    wheel.tunes = [];
+    does(0, { type: "swing", step: state.step, speed: 1, from: state.hangs });
+    await show();
+    // The wheel of this page is a moment earlier than the room.
+    await stops();
+    expect(state.phase).toBe("turns");
+    expect(text(".mw-said")).toBe("");
+    expect(wheel.tunes).toEqual([]);
+    await late(good(state));
+    expect(text(".mw-said")).toContain("each");
+    expect(wheel.tunes).toEqual(["good"]);
+  });
+
   test("at the end it says who won", async () => {
     const { state, show } = await evening(2);
     Object.assign(state, { phase: "over", money: [300, 900] });
