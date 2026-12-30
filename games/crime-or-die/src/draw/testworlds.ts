@@ -11,7 +11,7 @@ import { type City, type Settings, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../ma
 import { ARMS, numberOfArm } from "../play/arms";
 import { bitesAt } from "../play/bites";
 import { noGarage } from "../play/garage";
-import { NO_SIGHT } from "../play/jobs";
+import { NO_SIGHT } from "../play/jobconsts";
 import { Patrol } from "../play/patrol";
 import { testShore } from "../play/testshore";
 import { testSpot } from "../play/testspot";

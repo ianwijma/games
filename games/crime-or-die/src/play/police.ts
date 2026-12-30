@@ -74,7 +74,8 @@ import {
   WORSE,
 } from "./law";
 import type { End } from "./lives";
-import { Patrol, type PatrolName, type Place, TICK } from "./patrol";
+import { Patrol, type PatrolName, type Place } from "./patrol";
+import { TICK } from "./patroltick";
 import { boxAhead } from "./shots";
 import { StationFloor } from "./stationfloor";
 import { planOf } from "./stationplan";
