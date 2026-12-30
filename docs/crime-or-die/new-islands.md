@@ -85,16 +85,16 @@ From research [56](research/56-where-the-ultra-rich-live.md), [57](research/57-m
 
 From research [59](research/59-inside-a-prison.md). The setting is "Prison island", generator 18. Small and round, with rocks at the sea.
 
-| What            | How                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| **The prison**  | "Second Thoughts", 78 x 61 m, 68 rooms on one floor: two wings with cells round a yard, and every door open   |
-| **Round it**    | A wall of 112 x 122 m, 6 m high, with four towers, a fence inside it, a sports field and a yard for goods     |
-| **The way in**  | Only through the lodge in the wall: the front hall for people, and a gate on both sides for a van             |
-| **By day**      | About 45 people: they press number plates, cook, wash, learn, lift weights, dig in the garden, and are bored  |
-| **At night**    | Everybody sleeps in a cell, and an officer walks past and counts                                              |
-| **You wake up** | In a free cell, in orange, when you went down at heat 5 or 6 (row 541). Your bag still lies where you fell     |
-| **"Outside"**   | Puts you before the lodge. From there you walk to the ferry                                                   |
-| **To take**     | The armoury, the property store, the tool cage and the clothes store, as in a police station (row 312)         |
+| What            | How                                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| **The prison**  | "Second Thoughts", 78 x 61 m, 68 rooms on one floor: two wings with cells round a yard, and every door open  |
+| **Round it**    | A wall of 112 x 122 m, 6 m high, with four towers, a fence inside it, a sports field and a yard for goods    |
+| **The way in**  | Only through the lodge in the wall: the front hall for people, and a gate on both sides for a van            |
+| **By day**      | About 45 people: they press number plates, cook, wash, learn, lift weights, dig in the garden, and are bored |
+| **At night**    | Everybody sleeps in a cell, and an officer walks past and counts                                             |
+| **You wake up** | In a free cell, in orange, when you went down at heat 5 or 6 (row 541). Your bag still lies where you fell   |
+| **"Outside"**   | Puts you before the lodge. From there you walk to the ferry                                                  |
+| **To take**     | The armoury, the property store, the tool cage and the clothes store, as in a police station (row 312)       |
 
 - **It is a public building** like a station or a hospital: see [stations](stations.md#how-it-is-made). `site.what` is `prison`, and the lodge
   is a second one with the id `prison-gate`.
