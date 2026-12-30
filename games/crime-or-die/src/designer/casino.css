@@ -2,7 +2,6 @@
 .cod-designer .cod-casino {
   --gold: #ffc76a;
   --edge: #5d5a78;
-  --reel: clamp(64px, 27vw, 112px);
   position: absolute;
   right: 0;
   bottom: 0;
@@ -82,114 +81,8 @@
   font-weight: 700;
 }
 
-/* --- The slot machine --- */
-.cod-slots {
-  display: grid;
-  gap: 10px;
-}
-.cod-reels {
-  /* How much of a reel can be seen: one sign, and half of what is above and below it. */
-  --rows: 2;
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, var(--reel));
-  /* Also when the paper lies there. */
-  grid-template-rows: calc(var(--reel) * var(--rows));
-  gap: 8px;
-  justify-content: center;
-  padding: 10px 0;
-  border: 4px solid #b98a3a;
-  border-radius: 10px;
-  background: #6b1f2c;
-}
-.cod-reels[data-won] {
-  border-color: #ffe08a;
-  background: #a32c33;
-}
-.cod-reel {
-  overflow: hidden;
-  border: 3px solid #160f22;
-  border-radius: 6px;
-  background: #fbf4e4;
-}
-.cod-reel > div {
-  --sign: calc(var(--reel) - 6px);
-  /* The second sign of the strip lies in the middle. */
-  margin-top: calc(var(--reel) * (var(--rows) - 1) / 2 - var(--sign));
-}
-/* Round, as a real reel is. And a line through the middle: only what lies on it counts. */
-.cod-reels::before {
-  position: absolute;
-  inset: 13px 0;
-  z-index: 1;
-  background: linear-gradient(rgb(22 15 34 / 0.62), transparent 27% 73%, rgb(22 15 34 / 0.62));
-  pointer-events: none;
-  content: "";
-}
-.cod-reels::after {
-  position: absolute;
-  top: calc(50% - 11px);
-  right: -2px;
-  left: -2px;
-  z-index: 1;
-  height: 22px;
-  background:
-    linear-gradient(to bottom left, transparent 50%, #ffc76a 0) left top / 13px 50% no-repeat,
-    linear-gradient(to top left, transparent 50%, #ffc76a 0) left bottom / 13px 50% no-repeat,
-    linear-gradient(to bottom right, transparent 50%, #ffc76a 0) right top / 13px 50% no-repeat,
-    linear-gradient(to top right, transparent 50%, #ffc76a 0) right bottom / 13px 50% no-repeat;
-  pointer-events: none;
-  content: "";
-}
-.cod-reels:has(.cod-paper)::before,
-.cod-reels:has(.cod-paper)::after {
-  display: none;
-}
-/* The three that won jump. */
-@keyframes cod-cheers {
-  50% {
-    scale: 1.16;
-  }
-}
-.cod-reels[data-won] .cod-reel [data-line] {
-  display: block;
-  animation: cod-cheers 0.42s ease-in-out 5;
-}
-.cod-reel svg {
-  display: block;
-  box-sizing: border-box;
-  width: var(--sign);
-  height: var(--sign);
-  padding: 9%;
-}
-@keyframes cod-reel {
-  from {
-    translate: 0 calc(var(--steps) * var(--sign) * -1);
-  }
-  93% {
-    translate: 0 calc(var(--sign) * 0.09);
-  }
-  to {
-    translate: 0 0;
-  }
-}
-@keyframes cod-reel-fade {
-  from {
-    opacity: 0;
-  }
-}
-.cod-reel > div[data-turns] {
-  animation: cod-reel var(--lasts) cubic-bezier(0.16, 0.6, 0.35, 1) both;
-}
 @media (prefers-reduced-motion: reduce) {
   .cod-designer .cod-casino {
-    animation: none;
-  }
-  /* It turns nothing: the sign is there when the reel would stand still. */
-  .cod-reel > div[data-turns] {
-    animation: cod-reel-fade 0.25s calc(var(--lasts) - 0.25s) both;
-  }
-  .cod-reels[data-won] .cod-reel [data-line] {
     animation: none;
   }
 }
@@ -330,39 +223,6 @@
 }
 .cod-casino footer kbd {
   margin: 0 4px 0 0;
-}
-/* What pays, on paper, where the reels were. */
-.cod-paper {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  gap: 2px;
-  align-content: center;
-  padding: 4px 10px;
-  color: #2b211a;
-  background: #f7f0e1;
-}
-.cod-paper ul {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px 8px;
-}
-.cod-paper li {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  font-size: 15px;
-  white-space: nowrap;
-}
-.cod-paper svg {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-}
-.cod-paper p {
-  font-size: 14px;
-  text-align: center;
 }
 
 /* --- Cards on paper: of baccarat, and the one that a friend sees. Blackjack and poker have a real table, see `cardtable.css` --- */
@@ -920,7 +780,6 @@
     --beside: calc(min(388px, 54vw) + env(safe-area-inset-right));
   }
   .cod-designer .cod-casino {
-    --reel: clamp(56px, 21vh, 104px);
     top: 0;
     left: auto;
     align-content: center;
@@ -1009,28 +868,13 @@
     white-space: nowrap;
   }
 }
-/* On a small phone the city has to stay on the screen too. */
-@media (max-height: 720px) and (max-aspect-ratio: 1 / 1) {
-  .cod-reels {
-    --rows: 1.5;
-  }
-}
 @media (min-aspect-ratio: 1 / 1) and (max-height: 400px) {
   .cod-designer .cod-casino,
-  .cod-blackjack,
-  .cod-slots {
+  .cod-blackjack {
     gap: 6px;
   }
   .cod-designer .cod-casino {
-    --reel: 21vh;
     padding-block: 8px;
-  }
-  .cod-reels {
-    --rows: 1.4;
-    padding-block: 5px;
-  }
-  .cod-reels::before {
-    inset-block: 8px;
   }
   .cod-designer .cod-play .cod-casino .cod-casino-go {
     min-height: 48px;

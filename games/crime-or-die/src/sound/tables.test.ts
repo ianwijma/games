@@ -7,7 +7,7 @@ import { BOARDS, type BoardName, RIM } from "../casino/boards";
 import { FREE, House } from "../casino/house";
 import { bigOf, lies, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
 import { entryOf, IN, Poker, STAY } from "../casino/poker";
-import { STANDS, TURNS } from "../casino/slots";
+import { BUY, PULL, Slots } from "../casino/slots";
 import type { TableView } from "../casino/table";
 import { Rng } from "../map/index";
 import type { Hear, Speaker } from "./mixer";
@@ -15,10 +15,6 @@ import { Tables } from "./tables";
 
 const sits = { sum: 0, mates: [] };
 type Of<G> = Extract<TableView, { game: G }>;
-const machine = (more: Partial<Of<"slots">>): TableView => ({
-  ...{ game: "slots", ...sits, bets: [1, 5], safe: 100, round: 0, reels: [0, 0, 0] },
-  ...{ bet: 5, won: 0, ...more },
-});
 /** One of blackjack in which somebody won 10 with a bet of 10. */
 function won(): TableView {
   const table = new Blackjack(new House(1, FREE), new Rng(3, 3));
@@ -72,20 +68,17 @@ function shows(game: BoardName) {
 
 describe("in a casino", () => {
   test("sitting down is no sound, whatever lies there already", () => {
-    expect(hears(1, [0, machine({ round: 7, won: 50 })])).toEqual([]);
     expect(hears(1, [0, board("roulette", { phase: "shows", result: [3] })])).toEqual([]);
   });
-  test("a pull: the reels stop one by one, and only then they hear what they won", () => {
-    const all = hears(5, [0, machine({})], [0.5, machine({ round: 1, won: 50 })]);
-    expect(names(all).filter((n) => n === "reel").length).toBeGreaterThan(20);
-    const stops = all.filter((p) => p.name === "stops").map((p) => p.at - 0.5);
-    expect(stops).toHaveLength(3);
-    for (const [k, part] of STANDS.entries()) expect(stops[k]).toBeCloseTo(part * TURNS, 1);
-    expect(all.find((p) => p.name === "jackpot")?.at).toBeGreaterThan(0.5 + TURNS);
-    expect(all.filter((p) => p.name === "reel").every((p) => p.at < 0.5 + TURNS)).toBe(true);
-    // Their own bet back is no reason for a party.
-    const less = names(hears(5, [0, machine({})], [0.5, machine({ round: 1, won: 5 })]));
-    expect(less.filter((n) => ["pays", "win", "jackpot"].includes(n))).toEqual([]);
+  test("a slot machine is heard itself, so nothing here tells what its drums will show", () => {
+    const table = new Slots(new House(1, FREE), new Rng(3, 3), 1);
+    table.sit(0);
+    const view = () => ({ ...sits, ...table.view(0) }) as TableView;
+    const steps: [number, TableView][] = [[0, view()]];
+    table.ask(0, BUY, 50, 1000);
+    steps.push([0.5, view()]);
+    table.ask(0, PULL, 0, 1000);
+    expect(hears(5, ...steps, [1, view()])).toEqual([]);
   });
   test("at blackjack the table itself is heard, so nothing here tells how it ends", () => {
     const table = new Blackjack(new House(1, FREE), new Rng(3, 3));
@@ -112,8 +105,6 @@ describe("in a casino", () => {
     expect(hears(9, [0, board("roulette")], [0.5, shown], [6, paid])).toEqual([]);
   });
   test("who gets up hears no more of it", () => {
-    const all = hears(5, [0, machine({})], [0.5, machine({ round: 1, won: 50 })], [1, null]);
-    expect(names(all)).not.toContain("jackpot");
     const wheel = board("moneywheel", { phase: "shows", result: RESULTS.moneywheel });
     const last = hears(9, [0, board("moneywheel")], [0.5, wheel], [1, null]).at(-1);
     expect(last?.at).toBeLessThan(1.1);

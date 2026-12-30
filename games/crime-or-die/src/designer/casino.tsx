@@ -19,12 +19,13 @@ import { Party } from "./party";
 import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
 import { Roulette } from "./roulette/Roulette";
-import { Slots } from "./slots";
+import { Slots } from "./slots/Slots";
 import "./casino.css";
 import "./arcade.css";
 
-/** Tables that show how it ends in their own time. */
-const REAL: ReadonlySet<TableView["game"]> = new Set(["blackjack", "poker", "roulette"]);
+/** These show how it ends in their own time. */
+const REAL: ReadonlySet<TableView["game"]> = new Set(["blackjack", "poker", "roulette", "slots"]);
+
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
 function Game(props: CasinoProps) {
   const { table } = props;
@@ -68,21 +69,19 @@ export function Casino(props: CasinoProps) {
   }, [covers]);
   return (
     <section className="cod-casino" ref={panel} aria-label={name}>
-      <header>
-        <h2>{name}</h2>
-        {table?.game === "slots" && (
-          <p>
-            In the safe <b>{dollars(table.safe)}</b>
-          </p>
-        )}
-        {table?.game === "pusher" && table.machine === "chips" && (
-          <p>
-            Jackpot <b>{dollars(table.pot)}</b>
-          </p>
-        )}
-      </header>
+      {/* A slot machine has more to say there: see `slots/Slots.tsx`. */}
+      {table?.game !== "slots" && (
+        <header>
+          <h2>{name}</h2>
+          {table?.game === "pusher" && table.machine === "chips" && (
+            <p>
+              Jackpot <b>{dollars(table.pot)}</b>
+            </p>
+          )}
+        </header>
+      )}
       <Game {...props} />
-      {/* At a real table the cards or the ball have to say it first: those have a party of their own. */}
+      {/* The cards, the ball or the drums have to say it first: those have a party of their own. */}
       {!(table && REAL.has(table.game)) && <Party table={table} />}
       <footer>
         <button type="button" onClick={leave}>
