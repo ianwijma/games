@@ -85,6 +85,17 @@ const lineOf = (points: Point[], tag: number): CutLine => ({
 });
 const biggest = (all: Poly[]): Poly => all.reduce((a, b) => (area(b) > area(a) ? b : a));
 
+/** At which points of the coast a road runs along the edge of the city, with a promenade. On wild land that is only at the ferry. */
+export function coastRoadAt(coast: Coast): (i: number) => boolean {
+  if (!coast.far?.parts.includes("nature")) return () => true;
+  const { city } = coast;
+  const { x, y, ax, ay, nx, ny } = new Dock(coast);
+  return (i) => {
+    const [dx, dy] = [(city[i * 2] as number) - x, (city[i * 2 + 1] as number) - y];
+    return Math.abs(dx * ax + dy * ay) <= STREET.half && Math.abs(dx * nx + dy * ny) < 60;
+  };
+}
+
 /** The land without the street along the wall. */
 function landOf(coast: Coast, dock: Dock): Poly {
   const town = outline(coast.city);

@@ -5,9 +5,11 @@ import { drivable } from "./farislands";
 import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { holds, polyAt } from "./poly";
+import { coastRoadAt } from "./reserve";
 import { defaults, type Settings } from "./settings";
 import { outline } from "./taken";
 import { heightAt } from "./terrain";
+import { measure, thingsOnBlock } from "./things";
 import { type City, type Island, PARK, PATH, SPOT, SPOT_STRIDE } from "./types";
 
 vi.setConfig({ testTimeout: 90_000 });
@@ -17,6 +19,14 @@ const cityOf = (seed: string, more: Settings = {}): City =>
   makeCity({ ...defaults(), seed, ...more });
 const natureOf = ({ islands }: City): Island | undefined =>
   islands.find((i) => i.far?.parts.includes("nature"));
+/** Everything small along the edge of one block: what it is, where, and which way it faces. */
+function onBlock(city: City, island: number, block: number): number[][] {
+  const out: number[][] = [];
+  thingsOnBlock(city, measure(city.islands), island, block, (...one) => {
+    out.push(one);
+  });
+  return out;
+}
 /** Metres of water between two islands, about. */
 function water(a: Island, b: Island): number {
   let least = Infinity;
@@ -61,6 +71,31 @@ describe.each(SEEDS)("the nature island of city %s", (seed) => {
     for (const { x, y } of without.islands.flatMap((i) => i.districts)) {
       expect(heightAt(city.terrain, x, y)).toBeCloseTo(heightAt(without.terrain, x, y), 9);
     }
+    // The small things on the street too. Those of the last block have all the others before them.
+    const last = without.islands.length - 1;
+    const block = (without.islands[last] as Island).blocks.kind.length - 1;
+    const there = onBlock(without, last, block);
+    expect(there.length).toBeGreaterThan(0);
+    expect(onBlock(city, last, block)).toEqual(there);
+  });
+
+  test("lamps, bins and the promenade are only at the street by the ferry", () => {
+    const n = city.islands.indexOf(isle);
+    const dock = (isle.far?.dock ?? 0) * 2;
+    const [x, y] = [isle.city[dock] as number, isle.city[dock + 1] as number];
+    const off = (px: number, py: number) => Math.sqrt((px - x) ** 2 + (py - y) ** 2);
+    const things = onBlock(city, n, 0);
+    expect(things.length).toBeGreaterThan(0);
+    for (const [, px, py] of things) expect(off(px as number, py as number)).toBeLessThan(150);
+    const hasRoad = coastRoadAt(isle);
+    const points = [...isle.shoreKind.keys()].filter(hasRoad);
+    expect(points.length).toBeGreaterThan(10);
+    for (const i of points) {
+      expect(off(isle.city[i * 2] as number, isle.city[i * 2 + 1] as number)).toBeLessThan(110);
+    }
+    // An island with a bridge has its road all the way round.
+    const other = city.islands[0] as Island;
+    expect([...other.shoreKind.keys()].every(coastRoadAt(other))).toBe(true);
   });
 
   test("it is wild land with paths, and a car park where the cars stay", () => {
