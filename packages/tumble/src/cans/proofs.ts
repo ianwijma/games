@@ -2,7 +2,7 @@
  * For every shelf throws that give three stars with the ball that everybody begins with. A computer that throws at
  * random found them. Only the tests use this: change a shelf, and find a new proof (`docs/uncanny/shelves.md`).
  */
-import type { Three } from "@games/tumble";
+import type { Three } from "../turn";
 
 export const PROOFS: readonly (readonly Three[])[] = [
   // The table

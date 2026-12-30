@@ -1,6 +1,6 @@
 /**
  * What a machine or a table in a casino sounds like for who sits at it: every game its own wheel, dice, cards or tin feet, and
- * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cabinet.tsx`.
+ * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cans/play.ts`.
  */
 import type { BoardView } from "../casino/board";
 import { BOARDS, luckOf, type PanelName, RIM, sides } from "../casino/boards";
@@ -39,11 +39,11 @@ export function heardOf(t: TableView): Heard {
   const own = takingsOf(t);
   const none = { ...own, chips: 0, rolls: false, over: false };
   switch (t.game) {
-    case "cabinet":
     // What moves in these makes its own sound, where it falls: see the folders with their names in `designer/`.
     case "slots":
     case "brakes":
     case "bonk":
+    case "cans":
     case "pusher":
     case "claw":
     case "blackjack":
