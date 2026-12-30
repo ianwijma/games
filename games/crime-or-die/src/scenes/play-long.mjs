@@ -156,8 +156,8 @@ function readKept(file) {
 /** What came in after that commit: when runs in between were skipped it is more than one, and any of them can be to blame. */
 function mergesSince(commit) {
   try {
-    const all = git("log", "--first-parent", "--format=  %h %s", `${commit}..HEAD`);
-    return all ? ["What came in since then:", ...all.split("\n")] : [];
+    const all = git("log", "--first-parent", "--format=%h %s", `${commit}..HEAD`);
+    return all ? ["What came in since then:", ...all.split("\n").map((line) => `  ${line}`)] : [];
   } catch {
     return [`What came in since ${commit.slice(0, 8)} is not known: this checkout has no history.`];
   }
