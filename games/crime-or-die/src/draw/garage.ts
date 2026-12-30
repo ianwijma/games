@@ -27,11 +27,11 @@ export function nextFloor(g: Garage, x: number, y: number, h: number): number {
 }
 
 /** What stays dry below its roof. */
-export function roofOf(g: Garage | undefined) {
-  if (!g) return null;
-  const [x, y] = g.toMap(0, 0);
-  const { ux, uy, width, depth } = g.house;
-  return { x, y, ux, uy, wide: width, deep: depth };
+export const roofOf = (g: Garage | undefined) => (g ? roofOver(g.house) : null);
+/** The same for any building, from the corner on the left of its front. */
+export function roofOver({ x, y, ux, uy, width: wide, depth: deep }: Garage["house"]) {
+  const [a, b] = [-wide / 2, -deep / 2];
+  return { x: x + a * ux - b * uy, y: y + a * uy + b * ux, ux, uy, wide, deep };
 }
 
 /** The ramp up from a floor, or on the roof the one that leads down: one lane each way. */

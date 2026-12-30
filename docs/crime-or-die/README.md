@@ -142,6 +142,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Row 569: [the police follow you into a station](police.md#in-a-metro-station-row-569), over the stairs. They arrest and shoot there. A train gets you away.   |
 | Built                      | [Three dice](casino.md#three-dice) as on the site (row 545), under a dome: Liar in back rooms, Streak in slot halls, Open up in casinos.                      |
 | Built                      | [The money wheel](casino.md#the-money-wheel) as on the site (row 595): five colours in back rooms and slot halls, Stay on in casinos.                         |
+| Built                      | Playtest points, part 48 (feedback 359 to 361): [explosions take walls](driving-in.md#what-an-explosion-takes), and a car gets from shop to shop.             |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey

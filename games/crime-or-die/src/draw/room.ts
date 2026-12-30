@@ -2,6 +2,7 @@
 import { DESIGNS } from "../map/index";
 import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
+import { STRIP } from "../play/nearby";
 import type { Square } from "../play/squares";
 import { type Belt, onBelt } from "../shops/belt";
 import type { Lock } from "../shops/hotel";
@@ -34,10 +35,9 @@ const by = (c: readonly [number, number, number], k: number): Colour => [
 ];
 
 /** Everything that never moves. Made once when somebody comes near the door, and again when something in there broke. */
-export function roomSolids(inside: Inside, design: number, ground: number): Solids {
+export function roomSolids(inside: Inside, ground: number): Solids {
   const { unit, room } = inside;
   const s = new Solids(() => ground);
-  rest(inside, design, s);
   const lost = lostIn(inside);
   if (room.halls) {
     hall(s, unit, room, room.halls, lost(unit));
@@ -538,42 +538,65 @@ const grow = (r: Rect, by_: number): Rect => ({
   b1: r.b1 + by_,
 });
 
-/** The rest of the building, as dark blocks: other shops, stairs, whatever is not for you. */
-function rest(inside: Inside, design: number, s: Solids) {
-  const { unit, room } = inside;
-  const { house, mall } = unit;
+/**
+ * The rest of the building, as dark blocks: other shops, stairs, whatever is not for you. `beside`: the shops next door that you
+ * look into, so there it is not dark.
+ */
+export function restSolids(
+  inside: Inside,
+  beside: readonly Inside[],
+  design: number,
+  ground: number,
+): Solids {
+  const s = new Solids(() => ground);
+  const { house, mall } = inside.unit;
   // A safehouse is not in its building, but below it.
-  if (mall?.den) return;
+  if (mall?.den) return s;
   s.at(house.x, house.y, house.ux, house.uy);
-  // Two corners of the shop, from the middle of the building. It can be on any side of it.
-  const spot = (a: number, b: number) => {
-    const [x, y] = onMapOf(unit, a, b);
-    const [dx, dy] = [x - house.x, y - house.y];
-    return [dx * house.ux + dy * house.uy, dy * house.ux - dx * house.uy] as const;
-  };
-  const [p0, p1] = [spot(0, 0), spot(room.wide, room.deep)];
-  const [u0, u1] = [Math.min(p0[0], p1[0]), Math.max(p0[0], p1[0])];
-  const [v0, v1] = [Math.min(p0[1], p1[1]), Math.max(p0[1], p1[1])];
-  const block = (a0: number, a1: number, b0: number, b1: number) => {
-    if (a1 - a0 < 0.25 || b1 - b0 < 0.25) return;
+  // Two corners of a shop, from the middle of the building. It can be on any side of it.
+  const floors = [inside, ...beside].map(({ unit, room }): Rect => {
+    const spot = (a: number, b: number) => {
+      const [x, y] = onMapOf(unit, a, b);
+      const [dx, dy] = [x - house.x, y - house.y];
+      return [dx * house.ux + dy * house.uy, dy * house.ux - dx * house.uy] as const;
+    };
+    const [p, q] = [spot(0, 0), spot(room.wide, room.deep)];
+    return {
+      ...{ a0: Math.min(p[0], q[0]), a1: Math.max(p[0], q[0]) },
+      ...{ b0: Math.min(p[1], q[1]), b1: Math.max(p[1], q[1]) },
+    };
+  });
+  // Between two shops without a wall between them nothing is left either: see `Stands.hollow`.
+  const least = beside.length > 0 ? STRIP : 0.25;
+  let blocks = (DESIGNS[design]?.parts ?? [])
+    .filter((p) => p.z0 <= 0 && !p.low && !(p.from && house.height < p.from))
+    .map(
+      (p): Rect => ({
+        ...{ a0: (p.x0 - 0.5) * house.width, a1: (p.x1 - 0.5) * house.width },
+        ...{ b0: (p.y0 - 0.5) * house.depth, b1: (p.y1 - 0.5) * house.depth },
+      }),
+    );
+  for (const f of floors) {
+    blocks = blocks.flatMap((r) => {
+      const { a0, a1, b0, b1 } = r;
+      if (a1 <= f.a0 + 0.05 || a0 >= f.a1 - 0.05) return [r];
+      if (b1 <= f.b0 + 0.05 || b0 >= f.b1 - 0.05) return [r];
+      // What is left of it on the four sides of the shop.
+      const mid = { a0: Math.max(a0, f.a0), a1: Math.min(a1, f.a1) };
+      return [
+        { a0, a1: f.a0, b0, b1 },
+        { a0: f.a1, a1, b0, b1 },
+        { ...mid, b0: f.b1, b1 },
+        { ...mid, b0, b1: f.b0 },
+      ];
+    });
+  }
+  for (const { a0, a1, b0, b1 } of blocks) {
+    if (a1 - a0 < least || b1 - b0 < least) continue;
     s.box([a0, a1], [b0, b1], [0, REST], DARK);
     s.box([a0 + 0.2, a1 - 0.2], [b0 + 0.2, b1 - 0.2], [REST, REST + 0.05], [42, 38, 54]);
-  };
-  for (const p of DESIGNS[design]?.parts ?? []) {
-    if (p.z0 > 0 || p.low || (p.from && house.height < p.from)) continue;
-    const [a0, a1] = [(p.x0 - 0.5) * house.width, (p.x1 - 0.5) * house.width];
-    const [b0, b1] = [(p.y0 - 0.5) * house.depth, (p.y1 - 0.5) * house.depth];
-    const over = a1 > u0 + 0.05 && a0 < u1 - 0.05 && b1 > v0 + 0.05 && b0 < v1 - 0.05;
-    if (!over) {
-      block(a0, a1, b0, b1);
-      continue;
-    }
-    // What is left of it on the four sides of the shop.
-    block(a0, u0, b0, b1);
-    block(u1, a1, b0, b1);
-    block(Math.max(a0, u0), Math.min(a1, u1), v1, b1);
-    block(Math.max(a0, u0), Math.min(a1, u1), b0, v0);
   }
+  return s;
 }
 
 const TURNS = [

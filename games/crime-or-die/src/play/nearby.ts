@@ -204,6 +204,8 @@ const BREAKS = new Set([
 /** Metres round a spot where walls and parked cars are looked at. */
 export const CLOSE = 34;
 const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
+/** Metres: what of a building is thinner than this is a part of the wall beside it. */
+export const STRIP = 1.3;
 /** Shops whose furniture is kept ready. */
 const MOST_ROOMS = 48;
 
@@ -720,7 +722,9 @@ export class Stands {
       }),
     );
     const dir = Math.atan2(h.uy, h.ux);
-    const rest = minus(whole, floors).map(({ a0, a1, b0, b1 }): Wall => {
+    // A strip between a shop and the next one, or the side of the building, is as thick as the wall: that is a piece of its own.
+    const thick = minus(whole, floors).filter((r) => Math.min(r.a1 - r.a0, r.b1 - r.b0) > STRIP);
+    const rest = thick.map(({ a0, a1, b0, b1 }): Wall => {
       const [a, b] = [(a0 + a1) / 2, (b0 + b1) / 2];
       const at = { x: h.x + a * h.ux - b * h.uy, y: h.y + a * h.uy + b * h.ux };
       return { ...at, dir, long: a1 - a0, wide: b1 - b0, ...STILL };

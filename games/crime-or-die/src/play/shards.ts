@@ -186,7 +186,7 @@ export class Shards {
    * Who is in that shop. When no page here knows, they are where everybody finds them who comes in first: people in a shop only
    * begin to walk when somebody is there.
    */
-  private placeOf(u: Unit, id: number): Company {
+  placeOf(u: Unit, id: number): Company {
     const { town } = this;
     for (const g of town.guests) {
       const own = g.knows?.(id);
