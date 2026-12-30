@@ -55,16 +55,26 @@ export const ARMY: Scene = {
     const tank = () => door.squadsIn(on.town).find((u) => u.tank)?.car;
     until("the tank of the army is there", 5, () => tank() !== undefined && tank() !== null);
     until("it fires", 3, () => shells.has(true));
+    const cash = [0, 1].map((n) => on.guest(n).money);
     until("the medic helped them up", 6, () => down?.hurt === false);
     const goal = tank();
     if (goal) on.wish(1, fires(own, goal));
     until("a shell of the guest", 3, () => shells.has(false));
     on.wish(1);
-    const cash = [0, 1].map((n) => on.guest(n).money);
-    until("the helicopter fires", 5, () => flyingOver(on.town)?.gun === "fires");
-    // From here on it counts what hits them.
+    until("the helicopter aims", 5, () => flyingOver(on.town)?.gun === "aims");
+    // The last shell threw them far away from where its bullets come down.
+    const it = flyingOver(on.town);
+    if (it) on.put(0, it.gx + 2, it.gy);
+    until("it fires", 2, () => it?.gun === "fires");
+    // From here on it counts what hits them. They burn too, but that is half a point each time.
     neverHurt(on.me(0), false);
-    until("that hurts", 1.5, () => on.me(0).vitals.health < 100);
+    let most = 0;
+    for (let k = 0; k < 8; k++) {
+      const before = on.me(0).vitals.health;
+      on.run(0.1);
+      most = Math.max(most, before - on.me(0).vitals.health);
+    }
+    on.sure("its bullets hit them", most > 2);
     on.sure(
       "ten seconds of six stars pay both of them",
       cash.every((had, n) => on.guest(n).money > had),
