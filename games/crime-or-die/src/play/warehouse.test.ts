@@ -1,6 +1,5 @@
 /** Warehouses you walk into, and their big door: see docs/crime-or-die/warehouses.md. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
@@ -12,6 +11,7 @@ import { piecesOf } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { actionsOf, wanted } from "./actions";
 import { PLAIN } from "./testspot";
 import { type Wish, World } from "./world";

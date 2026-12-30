@@ -1,10 +1,10 @@
 /** Transit on the phone: whoever does what it says gets there, and whoever does not gets another plan. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity, onMap, titleOf } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { Guide } from "./guide";
 import type { Friend } from "./health";
 import { testSpot } from "./testspot";

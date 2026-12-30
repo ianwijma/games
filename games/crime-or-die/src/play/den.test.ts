@@ -1,6 +1,5 @@
 /** Safehouses you walk into: see docs/crime-or-die/safehouses.md. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
@@ -24,6 +23,7 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { actionsOf, wanted } from "./actions";
 import { ARMS, mostFor } from "./arms";
 import { chopsOf } from "./chops";

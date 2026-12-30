@@ -45,7 +45,9 @@ import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
 import { animalsAt } from "../traffic/herds";
+import { lineColour } from "../traffic/linecolours";
 import { planesAt } from "../traffic/planes";
+import type { RideId, Rides } from "../traffic/rides";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { fieldsOf } from "./bays";
@@ -106,7 +108,7 @@ import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { railwaySolids } from "./railway";
-import { type RideId, Rides } from "./rides";
+import { DrawnRides } from "./rides";
 import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
 import {
   BUILDING_FRAGMENT,
@@ -136,7 +138,7 @@ import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
 import { drawOil, drawOilFire, oilLight } from "./spill";
 import { drawSprites } from "./sprites";
 import { trailTiles } from "./trails";
-import { lineColour, trackMesh, transitGlows, transitSolids } from "./transit";
+import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
 import { Spray, Waves, wakesOf } from "./water";
@@ -381,7 +383,7 @@ export class CityView {
   private waiting: Stacked[] = [];
   /** Of how many islands the metro is in those. */
   private dug = 0;
-  private readonly rides = new Rides();
+  private readonly rides = new DrawnRides();
   /** Where they go over the water. */
   private spans: readonly Bridge[] = [];
   /** The tram, train or bus the camera stays with. */

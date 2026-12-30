@@ -148,7 +148,7 @@
   "src/room/dome.test.ts": 6,
   "src/shops/fronts.test.ts": 6,
   "src/traffic/bites.test.ts": 6,
-  "src/draw/rides.test.ts": 5,
+  "src/traffic/rides.test.ts": 5,
   "src/map/stations.test.ts": 5,
   "src/play/bites.test.ts": 5,
   "src/play/fire.test.ts": 5,

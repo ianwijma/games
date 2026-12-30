@@ -1,6 +1,5 @@
 /** The job "Snow Day" on the town alone: the van, the guards, the big door, the sacks and the friends of the owner. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity } from "../map/index";
@@ -9,6 +8,7 @@ import { stuffKey } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import type { JobSight } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";

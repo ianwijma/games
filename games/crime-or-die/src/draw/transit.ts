@@ -9,57 +9,19 @@ import {
   onMap,
   PART_STRIDE,
   type Station,
-  type System,
   type Terrain,
   TRAM_HALF,
   type Transit,
   type TransitLine,
 } from "../map/index";
+import { lineColour } from "../traffic/linecolours";
+import { overSwitch } from "../traffic/routes";
+import { beside, type Spot, Track } from "../traffic/track";
 import { Packer } from "./gl";
 import { CONCRETE, GLASS, PAPER, STEEL, WARM } from "./palette";
-import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { overStation, tramStop } from "./stopworks";
-import { bar, beside, type Spot, Track } from "./track";
-
-/** The colours of the lines, in the order of their numbers. */
-const LINES: Record<System, Colour[]> = {
-  tram: [
-    [246, 178, 62],
-    [124, 206, 106],
-    [240, 120, 78],
-    [226, 214, 110],
-    [92, 196, 168],
-  ],
-  express: [
-    [94, 190, 255],
-    [150, 150, 255],
-    [84, 224, 214],
-  ],
-  metro: [
-    [255, 92, 160],
-    [188, 116, 255],
-    [255, 128, 96],
-    [116, 226, 150],
-    [250, 214, 90],
-  ],
-  bus: [
-    [214, 72, 66],
-    [232, 168, 78],
-    [104, 148, 206],
-    [120, 176, 120],
-  ],
-  train: [[226, 58, 78]],
-};
-/** The line to the next island has a colour of its own, the same on both sides of the water. */
-const STRAIT: Colour = [240, 240, 250];
-
-export function lineColour(line: TransitLine, lines: TransitLine[]): Colour {
-  if (line.name === "X") return STRAIT;
-  const own = lines.filter((l) => l.system === line.system && l.name !== "X").indexOf(line);
-  const list = LINES[line.system];
-  return list[own % list.length] as Colour;
-}
+import { bar } from "./track";
 
 /** In the shader of the roads: a strip of tram track, and the place of a bus on the road. */
 const [TRACK, BAY] = [5, 6];

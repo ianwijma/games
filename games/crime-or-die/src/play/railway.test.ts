@@ -1,6 +1,5 @@
 /** The railway as a place to be: into a station and out, over the tracks, on the bridge over the sea, and before a train. */
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import {
@@ -17,6 +16,7 @@ import {
 } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { Overpasses } from "../traffic/overpasses";
+import { Rides } from "../traffic/rides";
 import type { Loose } from "./town";
 import { isStanding, takesAlong, trainAt } from "./tracks";
 import { type Wish, World } from "./world";

@@ -55,7 +55,6 @@
     "wrongWay": {
       "designer/worker.ts": { "room/levels.ts": ["keepCity"] },
       "room/cities.ts": { "designer/surprise.ts": ["newSeed"] },
-      "room/city.ts": { "draw/rides.ts": ["Rides"] },
       "room/config.ts": { "designer/shelf.ts": ["mapPart", "sameMap"] },
       "shops/chains.ts": { "play/law.ts": ["RESPRAY"] },
       "shops/entrances.ts": { "play/garages.ts": ["garagesOf"] },
