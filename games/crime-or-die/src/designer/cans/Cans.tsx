@@ -6,7 +6,7 @@ import { soundStore } from "@games/react";
 import { canPlay, loadEngine } from "@games/tumble";
 import { type Aim, createAim, KINDS, type Tool } from "@games/tumble/cans";
 import { type ReactElement, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { type CansView, endsWith, GOAL, MACHINES, PLAY, RECORD } from "../../casino/cans";
+import { BOOTH_AT, type CansView, endsWith, GOAL, MACHINES, PLAY, RECORD } from "../../casino/cans";
 import { detailOf } from "../../draw/detail";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useComfort } from "../comfort";
@@ -277,6 +277,13 @@ export function Cans(props: CasinoProps & { table: CansView }) {
           </div>
         )}
         <div className="cod-canwords" ref={words} aria-live="off" />
+        {!on && guns && state === "plays" && (
+          <p className="cod-canrumour">
+            Rather throw balls?
+            <br />
+            Look in <b>{BOOTH_AT}</b> arcades
+          </p>
+        )}
         {!on && (
           <button type="button" className="cod-casino-go" data-first disabled={off} onClick={start}>
             {poor ? "Not enough cash" : `${done ? "Again" : "Play"} for ${dollars(price)}`}
