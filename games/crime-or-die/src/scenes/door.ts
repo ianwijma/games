@@ -384,7 +384,32 @@ export { CREW, FOLK, lookOf } from "../traffic/folk";
 
 // --- On the water (`water/`) ---
 
+export { baysOf, type Flotsam, flotsamOf, quaysOf, withQuays } from "../map/index";
+export { type Course, courseOf } from "../play/course";
+export type { RaceSight } from "../play/races";
+export { ROCKET } from "../play/shells";
 export { fromShore, testShore } from "../play/testshore";
+export { HELM, isShip, LADDER, SHIP, type Vessel } from "../play/vessel";
+export { CRAFT, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
+export { onLanding } from "../traffic/ferrylanes";
+export type { Plank } from "../traffic/planks";
+export type { Rounder } from "../traffic/rounds";
+export type { Machine } from "../traffic/works";
+
+/** The parts of a town that are about the water. When one of them moves, only this line changes, and no scene. */
+export const waterOf = (town: Town) => ({
+  ...{ buyers: town.dealers.all, ferries: town.flow.ferries, ferryCars: town.passengers },
+  ...{ moored: town.stands.moored, taken: town.stands.taken, wet: town.ground.wet },
+  ...{ oil: town.spills.oil, planks: town.ground.planks, rafts: town.rafts, ships: town.ships },
+  ...{ rounds: town.flow.rounds, works: town.flow.works },
+});
+/** What the page of somebody shows of a boat race. */
+export const raceOf = (me: World) => me.race;
+/** As if they had walked to where they are: who is suddenly somewhere else does not go along with a deck. */
+export function walkedThere(me: World) {
+  me["was"] = { x: me.hero.x, y: me.hero.y };
+  me["stood"] = null;
+}
 
 // --- Crime and police (`law/`) ---
 
