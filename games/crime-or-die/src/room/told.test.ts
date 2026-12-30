@@ -335,6 +335,8 @@ describe("what a player says", () => {
     live.town.events.length = 0;
     const reports: Report[] = [
       ["launch", 5, SEA.x + 1, SEA.y, 1.2, 0.123456, 9.87654],
+      // Nobody throws that far.
+      ["launch", 5, SEA.x + 1, SEA.y, 1.2, 0.123456, 99],
       ["strike", "bo", 12, 1.5, -2.5],
       ["scald", "bo", 7],
       ["end", 6],
