@@ -22,7 +22,7 @@ There are two trips, each on a big screen and on a phone:
 | Trip   | What it sees                                                                                                                       |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `city` | The page of the map maker: the map from ten spots and in all sorts of light, its panels, and playing there. Then every casino game |
-| `room` | A real room: the lobby, the first morning, the safehouse, every app on the phone, a street, and the end of the run                 |
+| `room` | A real room: the lobby, the first morning, the safehouse, seven apps on the phone, a street, and the end of the run                |
 
 **A big screen has only four of the casino games,** those with CSS of their own for it, and a phone only three of the spots. Every
 picture is made twice, so each one more costs time.
@@ -31,10 +31,7 @@ picture is made twice, so each one more costs time.
 
 - **The picture is in the files of the run**, `pictures-that-differ`: the base, the pull request and the difference in red, next to
   each other. The summary says which picture it is and how many pixels.
-- **What is forgiven is very little:** at most 40 pixels in a picture, each at most one of 255 steps of a colour off. The browser
-  rounds a few pixels the other way now and then where a see-through card lies over the city, also with the very same build. More than
-  14 were never seen. The report says it every time. A picture has over a million pixels, and the smallest real change so far was
-  2,058 of them.
+- **A few pixels are forgiven:** see [below](#what-is-forgiven).
 - Everything that differs is taken once more. **Red is only what differs both times.**
 - **"It does not stand still"** is a warning: it differed one time and not the other. That is not about the pull request. Something in
   that picture has to be frozen, so tell whoever looks after this.
@@ -49,6 +46,32 @@ picture is made twice, so each one more costs time.
 
 It only runs for a pull request that can change a picture. The rules for that are at the top of the workflow, and
 `pictures.test.mjs` checks them. A folder that nobody knows yet counts, so a new one is safe.
+
+## What is forgiven
+
+|                                                  | Pixels in one picture | Steps of a colour, of 255 |
+| ------------------------------------------------ | --------------------- | ------------------------- |
+| **Forgiven,** and named in the report every time | At most 40            | At most 1                 |
+| The most between two builds of the same commit   | 14                    | 1                         |
+| The smallest real change so far                  | 2,058                 | 48                        |
+
+A picture has over a million pixels. Now and then the browser rounds a few of them the other way where a see-through card lies over the
+city, also with the very same build. **The cause was not found.** It is somewhere in how Chromium puts the page together, and these were
+tried:
+
+- Its shaders that are made in the background: with that slowed down or switched off nothing changes.
+- A card that is halfway a fade: it also happens to one that stands still.
+- `--disable-gpu-compositing`: then the city is **white** as soon as there is a second canvas, such as a machine in the casino. Do
+  not use it.
+
+**When a job is red by a few pixels over it,** do not make the limit bigger to get it green. The report says how many steps:
+
+1. **More than 1 step** is a real change, also when it is only one pixel. Look for it in the image.
+2. **1 step, in a whole area** such as the sea, a wall or a shadow, is a real change too: something is calculated in another way.
+3. **1 step, in loose pixels on and round a card or a panel:** play that build against itself, without `--base`, a few times.
+   - It is the same every time: then it is the pull request.
+   - It happens there too: then it is the browser. Run the job again, and tell whoever looks after this, with the numbers. Another
+     limit (`FORGIVEN` in `compare.mjs`) goes in a pull request of its own, with a new row in the table above.
 
 ## How a game stands still
 

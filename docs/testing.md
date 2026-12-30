@@ -11,11 +11,12 @@ took 8 of them for tests and up to 4 for the preview. On busy days about 30 jobs
 as long as the tests. So another machine is not free speed: somebody else waits for it. First make the work
 less.
 
-| Workflow           | Machines | On a pull request                                                                                                              | After a merge, before a release |
-| ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| `ci.yml`           | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
-| `crime-or-die.yml` | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
-| `engines.yml`      | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
+| Workflow                    | Machines | On a pull request                                                                                                              | After a merge, before a release |
+| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
+| `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
+| `crime-or-die.yml`          | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
+| `crime-or-die-pictures.yml` | 1        | Pictures of the pull request and of its base. When it cannot change what that game looks like, it stops after a few seconds    | Never                           |
+| `engines.yml`               | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
 - A new push to a pull request cancels its older run.
@@ -69,6 +70,16 @@ to run it yourself.
 - **Three minutes is the most it may take.** Measured with 34 made-up scenes of 11 seconds, for the whole job: 1:28 to 1:58,
   and 2:32 to 2:51 when it has to play the base too. When something differs it plays once more, and takes over a minute
   longer. Measure again when the real scenes are in.
+
+### The pictures: what it looks like against its base
+
+The lock does not draw. The job `the same pictures as its base` in `crime-or-die-pictures.yml` builds the site of the pull request
+and of its base, takes 91 pictures of each and compares them pixel by pixel. What is in them, what is forgiven and what to do when it is
+red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/README.md).
+
+- Red on a branch with `refactor` in its name, and a report on any other, as the lock.
+- **About 5 and a half minutes,** and 7 when something differs, because it looks twice. Nearly all of that is the processor: every
+  picture more costs time.
 
 ### When you write a test there
 
