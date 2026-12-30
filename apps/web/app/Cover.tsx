@@ -134,6 +134,49 @@ function BlackjackCover() {
   );
 }
 
+/** A piece of a ring, from one angle to another, for the pockets of the wheel. */
+function piece(from: number, to: number, inner: number, outer: number): string {
+  const at = (a: number, r: number) =>
+    `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`;
+  return `M${at(from, inner)}L${at(from, outer)}A${outer} ${outer} 0 0 1 ${at(to, outer)}L${at(to, inner)}A${inner} ${inner} 0 0 0 ${at(from, inner)}z`;
+}
+
+/** The wheel from above, with the ball in a pocket. */
+function RouletteCover() {
+  const many = 19;
+  const pocket = (k: number) => ((k - 0.5) / many) * Math.PI * 2 - Math.PI / 2;
+  const colour = (k: number) => (k === 0 ? "#1d7a4b" : k % 2 === 1 ? "#b8332b" : "#1f1712");
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <g transform="translate(80 60)">
+        <ellipse cy="5" rx="53" ry="52" fill={INK} opacity="0.35" />
+        <circle r="52" fill="#a06a3e" />
+        <circle r="46" fill="#7d4f2c" stroke="#f0c56a" strokeWidth="1.500" />
+        {Array.from({ length: many }, (_, k) => (
+          <path
+            // biome-ignore lint/suspicious/noArrayIndexKey: a pocket in a drawing
+            key={k}
+            d={piece(pocket(k), pocket(k + 1), 19, 37)}
+            fill={colour(k)}
+            stroke="#f0c56a"
+            strokeWidth="0.8"
+          />
+        ))}
+        <circle r="19" fill="#94623a" stroke="#f0c56a" strokeWidth="1.500" />
+        <path
+          d="M-11 -11 11 11M11 -11 -11 11"
+          stroke="#f0c56a"
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <circle r="6" fill="#f0c56a" />
+        <circle cx="19.500" cy="-15.500" r="4.600" fill={INK} opacity="0.4" />
+        <circle cx="18.500" cy="-17" r="4.600" fill="#fffaf0" />
+      </g>
+    </svg>
+  );
+}
+
 /** A brass cup, seen from the side, with its foot at 0, 0. */
 const CUP = {
   side: "M-23 0C-23-3-21-4-20.500-6C-19.500-20-18-31-9-34.500C-6-35.500-4-36-3.500-38.500H3.500C4-36 6-35.500 9-34.500C18-31 19.500-20 20.500-6C21-4 23-3 23 0Z",
@@ -470,6 +513,91 @@ function ClawMachineCover() {
   );
 }
 
+/** A street at dusk from behind the car, with the police right behind it. */
+function NoBrakesCover() {
+  /** The back of a car in blocks, with the middle of its bumper at `x`, `y`. */
+  const car = (x: number, y: number, size: number, paint: string, more?: ReactNode) => (
+    <g transform={`translate(${x} ${y}) scale(${size})`}>
+      <path d="M-11 0h22v3h-22z" fill="#120b20" />
+      <path d="M-10 0h5v3.500h-5zM5 0h5v3.500h-5z" fill="#0c0716" />
+      <path d="M-7-15H7l3 7h-20z" fill={paint} />
+      <path d="M-6-13.500H6l2.200 5.500H-8.200z" fill="#231a35" />
+      <path d="M-11-8h22V0h-22z" fill={paint} />
+      <path d="M-10-5.500h5v3h-5zM5-5.500h5v3H5z" fill="#ff3b30" />
+      {more}
+    </g>
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <defs>
+        <clipPath id="nb-frame">
+          <rect x="6" y="6" width="148" height="108" rx="8" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#nb-frame)">
+        <rect x="6" y="6" width="148" height="108" fill="#2c1d4e" />
+        <rect x="6" y="22" width="148" height="12" fill="#5b2d68" />
+        <rect x="6" y="34" width="148" height="18" fill="#a34a78" />
+        <rect x="67" y="28" width="26" height="24" fill="#ffe9a0" />
+        <path d="M6 6h20v46H6zM134 6h20v46h-20z" fill="#1f1438" />
+        <path d="M26 14h16v38H26zM118 12h16v40h-16z" fill="#3a2360" />
+        <path d="M42 28h12v24H42zM106 26h12v26h-12z" fill="#4a2a78" />
+        <path
+          d="M12 14h5v6h-5zM12 34h5v6h-5zM31 22h4v6h-4zM31 38h4v6h-4zM45 34h4v5h-4zM143 18h5v6h-5zM143 38h5v6h-5zM123 20h4v6h-4zM128 34h4v6h-4zM110 32h4v5h-4z"
+          fill="#ffd98a"
+        />
+        <rect x="6" y="52" width="148" height="62" fill="#574a78" />
+        <path d="M70 52h20l78 62H-8z" fill="#43385f" />
+        <path d="M70 52h2L2 114h-10zM88 52h2l78 62h-10z" fill="#ffb45e" />
+        <path
+          d="M79 55h2v3h-2zM78.500 63h3v5h-3zM78 74h4v7h-4zM74.500 55h1.500l-1.500 3h-1.600zM71 63h2.400l-3 5h-2.600zM64.500 74h3.400L63 81h-3.700zM84 55h1.500l1.600 3h-1.600zM86.600 63h2.400l3.200 5h-2.600zM92.100 74h3.400l5.200 7H97z"
+          fill="#f3e6ff"
+        />
+        {car(66, 65, 0.42, "#4b83d6")}
+        {car(98, 71, 0.6, "#f2c53d")}
+        {car(
+          62,
+          92,
+          1.25,
+          "#ff8a2b",
+          <>
+            <path d="M-13-9.500h26v2.500h-26z" fill="#d96a16" />
+            <path d="M-1.500-15h3v1.500h-3z" fill="#f4f1ea" />
+          </>,
+        )}
+        <circle cx="116" cy="88" r="24" fill="#ff3b30" opacity="0.28" />
+        <circle cx="126" cy="88" r="20" fill="#3f7bff" opacity="0.3" />
+        {car(
+          118,
+          113,
+          1.6,
+          "#f4f1ea",
+          <>
+            <path d="M-5-17.500h5v2.500h-5z" fill="#ff3b30" />
+            <path d="M0-17.500h5v2.500H0z" fill="#3f7bff" />
+          </>,
+        )}
+      </g>
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /** The machine from the front: a half moon of lamps, a full table, and a card that tips over the edge. */
 function CoinPusherCover() {
   const chip = (x: number, y: number, clay: string, blocks = "#fffaf0", flat = 1) => (
@@ -664,10 +792,12 @@ function CrimeOrDieCover() {
 const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> = {
   "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
   "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
+  "no-brakes": { color: "#6a3568", art: NoBrakesCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "fast-poker": { color: "#23567a", art: FastPokerCover },
+  roulette: { color: "#1f5f4a", art: RouletteCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },

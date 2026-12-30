@@ -258,6 +258,45 @@ fn plays() -> Said {
         ),
     )
 }
+/// What a player can set: toys in the box, how hard the claw grabs, how fast it goes. These two are hard and easy in the claw machine
+/// game: easy wins more, and nothing breaks. `SETS="30,0.5,1.5 45,1,1" GAMES=48` measures others: toys, grab, pace.
+fn sets() -> Said {
+    const PLAYS: u32 = 8;
+    let asked = std::env::var("SETS").unwrap_or("20,0.35,1.5 40,2.2,0.7".into());
+    let games = std::env::var("GAMES").ok().and_then(|n| n.parse().ok()).unwrap_or(12);
+    let mut said = vec![];
+    let mut wins = vec![];
+    let mut good = true;
+    for one in asked.split_whitespace() {
+        let v: Vec<f32> = one.split(',').map(|v| v.parse().expect("toys,grab,pace")).collect();
+        let all = each(games, |seed| {
+            let mut m = Machine::new(steps(), toys(), seed);
+            (m.grab, m.pace) = (v[1], v[2]);
+            m.pour(&mix(v[0] as usize));
+            m.settle(180);
+            let high = boxed(&m).iter().map(|&i| m.world.pose(i).0.y).fold(0.0, f32::max);
+            let mut dice = Dice(seed * 31 + 5);
+            let (mut won, mut lost) = (0, 0);
+            for _ in 0..PLAYS {
+                won += play_one(&mut m, &mut dice, |m| {
+                    lost += boxed(m).iter().filter(|&&i| m.world.pose(i).0.x.abs() > HALF_W || m.world.pose(i).0.z.abs() > HALF_D).count();
+                })
+                .1;
+            }
+            m.settle(120);
+            (won, lost, high, overlap(&m).worst())
+        });
+        let won = 100.0 * all.iter().map(|a| a.0).sum::<u32>() as f32 / (games * PLAYS) as f32;
+        let bad: usize = all.iter().map(|a| a.1).sum();
+        let high = all.iter().map(|a| a.2).fold(0.0, f32::max);
+        let deep = all.iter().map(|a| a.3).fold(0.0, f64::max);
+        // What the claw pressed down stays a bit in what is below it: 3 mm, also with the claw as it always was.
+        good &= bad == 0 && deep < 0.5;
+        wins.push(won);
+        said.push(format!("{one}: wins {won:.0}%, out of the box {bad}, highest {high:.0} cm, {:.1} mm deep after it", deep * 10.0));
+    }
+    (good && wins.is_sorted(), said.join(" | "))
+}
 /// The same twice, and a saved machine goes on where it was.
 fn same() -> Said {
     let run = || {
@@ -446,13 +485,14 @@ fn speed() -> Said {
 }
 
 fn main() {
-    let all: [(&str, fn() -> Said); 11] = [
+    let all: [(&str, fn() -> Said); 12] = [
         ("grey", grey),
         ("slides", slides),
         ("claw", claw),
         ("still", still),
         ("sinks", sinks),
         ("plays", plays),
+        ("sets", sets),
         ("same", same),
         ("hears", hears),
         ("flats", flats),

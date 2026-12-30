@@ -8,8 +8,8 @@ gives each a number of its own. It hears which one fell in the hole, and decides
 is worth. The machine itself, its light and the sound come from
 [`@games/stage`](../stage/README.md).
 
-**The claw never cheats.** It always grabs as hard as it can. Whether it holds is only up
-to how the toy lies in it.
+**The claw never cheats.** A game says once how strong it is, and then it grabs as hard at
+every play. Whether it holds is only up to how the toy lies in it.
 
 ## Use it
 
@@ -44,7 +44,9 @@ drawer.draw({ ...motion.between(part), lamps, lean });
 | A machine from a list of what is left | The same: the list is all it needs                                             |
 | The claw down                         | `box.drop()`: false when it is busy, or toys still fall in                     |
 | What the claw does now                | `box.phase`: steer, down, shut, up, home, open                                 |
+| Another claw                          | `claw: { grab, pace }` in `open` and `load`: how strong and fast. 1 is normal  |
 | More toys                             | `box.pour(toys)`. One that rolls in the hole by itself is poured in once more  |
+| A box that can get empty              | `box.nudge(3)` after a play: fewer within reach, and the others hop closer     |
 | Keep it                               | `box.save()`, about 32 bytes a toy, and `engine.load(bytes, { seed, shapes })` |
 | The same, but some toys went since    | `engine.load(bytes, { seed, shapes, only: (toy) => stillThere(toy.tag) })`     |
 | A stick under a thumb                 | `pushStick(x, y, most)`: where the knob goes, and how fast the claw            |

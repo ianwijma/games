@@ -92,6 +92,12 @@ pub extern "C" fn pour(n: usize) {
 pub extern "C" fn step() {
     m().frame();
 }
+/// How hard the claw grabs and how fast it goes, for as long as this machine is open. Both are 1 without this.
+#[no_mangle]
+pub extern "C" fn claw(grab: f32, pace: f32) {
+    m().grab = grab;
+    m().pace = pace;
+}
 #[no_mangle]
 pub extern "C" fn stick(x: f32, z: f32) {
     m().stick = (x, z);
@@ -100,6 +106,12 @@ pub extern "C" fn stick(x: f32, z: f32) {
 #[no_mangle]
 pub extern "C" fn drop_claw() -> u32 {
     m().drop() as u32
+}
+
+/// Blows what the claw cannot reach to the middle, when fewer than `least` toys lie within reach.
+#[no_mangle]
+pub extern "C" fn nudge(least: usize) {
+    m().nudge(least);
 }
 
 /// Where the claw is in its round (`Phase`), pictures since that began, whether toys still come in, and how many there are.

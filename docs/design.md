@@ -153,6 +153,8 @@ The vocabulary every game shares. Names match the classes in `table.css`.
 | `box` (overview only)                  | A game box seen from above                  | One game in the catalogue                                                      |
 | `chat` and `chat-fab`                  | A notepad, and a round cream piece          | The room's chat. Brass only on its unread count. The shell places it.          |
 | `toast` and `update-notice`            | A dark slip, brass edge, at the top         | "A new version is out": time left in a room, or **Reload** on a page in use.   |
+| `one-of` (`OneOf`)                     | Up to four words in a row, one on felt      | A choice of a few in a form. `switch` is for on and off.                       |
+| `fold`                                 | A line with an arrow, on paper              | What not everybody needs, on a `details`                                       |
 
 Before inventing a new component, check whether one of these is the right
 physical object.

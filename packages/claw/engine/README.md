@@ -5,8 +5,9 @@ rope. The owner played it beside Box3D and Rapier and chose this one
 (`docs/claw-machine/grey-test.md`).
 
 ```sh
-cargo run --profile checks --bin check                # every check, about twenty seconds
+cargo run --profile checks --bin check                # every check, about a minute
 cargo run --profile checks --bin check still plays    # some of them
+SETS="30,0.5,1" cargo run --profile checks --bin check sets   # how often wins: toys, grab, pace
 FINE=1 cargo run --profile checks --bin check plays   # with very fine steps: the truth. Slow
 sh build.sh                                           # writes ../src/engine.wasm: commit it
 ```

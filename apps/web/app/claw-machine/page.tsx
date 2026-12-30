@@ -17,7 +17,7 @@ export default function ClawMachinePage() {
     <FeedbackProvider url={feedbackUrl} game={{ id: slug, title }} version={siteVersion}>
       <NoZoom />
       <StayAwake />
-      <ClawMachine />
+      <ClawMachine title={title} />
     </FeedbackProvider>
   );
 }
