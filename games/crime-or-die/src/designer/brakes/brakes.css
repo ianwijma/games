@@ -106,6 +106,26 @@
   border-radius: 0;
   background: #fff;
 }
+/* Which car this machine has, and where it drives. */
+.cod-play .cod-casino .cod-brakesname {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  color: #fff;
+  background: rgb(18 12 30 / 0.78);
+  font-size: 15px;
+  text-align: center;
+  text-shadow: none;
+  translate: -50% 0;
+}
+.cod-brakesview .cod-brakesname b {
+  color: #ffe08a;
+}
 /* What just happened, at the side where it did. */
 .cod-brakesview em {
   position: absolute;
