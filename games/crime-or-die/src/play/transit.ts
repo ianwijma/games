@@ -5,13 +5,16 @@
  */
 import {
   type Journey,
+  type Leg,
   leavingAt,
+  type TripPlace as Place,
   type Ride,
   type TransitLine,
   type TransitStop,
   titleOf,
   type Walk,
 } from "../map/index";
+import type { Sailing } from "../traffic/ferries";
 import { follow, type Goal, type Guide, type News } from "./guide";
 import { getOn, type Travel } from "./travel";
 import type { World } from "./world";
@@ -29,6 +32,10 @@ export type Step =
   | { do: "platform"; ride: Ride; towards: string }
   /** On board. `stops`: how many until they get off. 0: this one. */
   | { do: "ride"; ride: Ride; stops: number }
+  /** At the landing of the ferry. `seconds`: until it leaves when it is `here`, and until it comes in otherwise. */
+  | { do: "board"; ride: Ride; here: boolean; seconds: number }
+  /** On its deck. `seconds`: until it is there, 0 when it is. */
+  | { do: "sail"; ride: Ride; seconds: number }
   /** On board of something that does not go there. */
   | { do: "off"; at: string }
   /** The last bit, to where they want to be. */
@@ -44,7 +51,7 @@ const MOVED = 450;
 
 type Knows = Pick<
   World,
-  "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices" | "town" | "job"
+  "hero" | "friends" | "travels" | "flow" | "time" | "board" | "choices" | "town" | "job" | "ferry"
 >;
 type Aboard = Extract<Travel, { kind: "ride" }>;
 interface Spot {
@@ -52,6 +59,7 @@ interface Spot {
   y: number;
 }
 const apart = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
+const isFerry = (leg: Leg) => leg.kind === "ride" && leg.system === "ferry";
 
 export class Transit {
   goal: Goal | null = null;
@@ -99,6 +107,8 @@ export class Transit {
     const over = follow(goal, world);
     if (over) return this.end(over);
     if (travels.now?.kind === "ride") return this.aboard(travels.now, now);
+    const ferry = travels.now ? null : world.ferry();
+    if (ferry && this.sails(ferry, now)) return;
     this.from = "";
     const leg = this.journey?.legs[this.at];
     if (leg?.kind === "ride") {
@@ -201,6 +211,13 @@ export class Transit {
       return;
     }
     const { to } = walk;
+    if (ride.system === "ferry") {
+      const there = this.leadTo({ name: to.name, x: to.x, y: to.y });
+      const { flow, time } = this.world;
+      const { here, seconds } = flow.ferries.next(this.endOf(to), time);
+      this.step = there ? { do: "board", ride, here, seconds } : { do: "walk", to: to.name };
+      return;
+    }
     const [towards, seconds] = [this.frontOf(ride), this.waitFor(ride)];
     const line = this.lineOf(ride);
     const spot = line?.system === "tram" ? this.platformOf(ride, line, towards) : null;
@@ -273,6 +290,48 @@ export class Transit {
   }
 
   // --- On board ---
+
+  /** Which landing of the ferry a place is. */
+  private endOf({ island }: Pick<Place, "island">): 0 | 1 {
+    return this.world.flow.ferries.ends[0]?.island === island ? 0 : 1;
+  }
+  /**
+   * On the deck of the ferry. Nobody pressed anything to get on, and as long as it lies there they can walk off again. False: it is
+   * not in the plan, and they are not at sea yet.
+   */
+  private sails({ at: lies, to, left }: Sailing, now: number): boolean {
+    const { world } = this;
+    const { ferries } = world.flow;
+    if (this.hasMoved(now)) this.journey = null;
+    const { journey, at } = this;
+    const k = journey?.legs.findIndex((l, i) => i >= at && isFerry(l)) ?? -1;
+    const ride = journey?.legs[k];
+    if (ride?.kind === "ride" && (lies ?? to) === this.endOf(ride.to)) {
+      // There, or on its way there.
+      this.on(k, ride, lies === null ? left : 0);
+      return true;
+    }
+    if (ride?.kind === "ride" && lies !== null && to === this.endOf(ride.to)) {
+      this.on(k, ride, left + ferries.takes);
+      return true;
+    }
+    if (lies !== null) return false;
+    // It takes them to the other side whatever they want: what is best from there?
+    const end = ferries.ends[to];
+    this.guide.stop();
+    this.lead = null;
+    if (end && (this.from !== end.name || !journey)) {
+      this.from = end.name;
+      this.take(this.best(end, world.time + left), now);
+    }
+    this.step = { do: "off", at: end?.name ?? "" };
+    return true;
+  }
+  private on(k: number, ride: Ride, seconds: number) {
+    this.guide.stop();
+    [this.at, this.lead] = [k, null];
+    this.step = { do: "sail", ride, seconds };
+  }
 
   private aboard(on: Aboard, now: number) {
     const { guide, world } = this;

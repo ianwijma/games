@@ -2,6 +2,7 @@
 import { hash, hashText, numberOf, type Settings } from "../map/index";
 import { type Light, lightAt, type Rgb } from "../sky/day";
 import { flashAt, fogOf, type Weather, weatherAt } from "../sky/weather";
+import { withWind } from "../sky/wind";
 import type { Mesh, Program } from "./gl";
 
 /** Where the camera hangs, and who plays. */
@@ -74,12 +75,9 @@ export class Sky {
     if (day > 0) this.hour = (this.hour + (passed * 24) / (day * 60)) % 24;
 
     const seed = hash(hashText(String(look.seed)), 9, 0, 0);
-    this.weather = weatherAt(
-      String(look.weather),
-      seed,
-      now,
-      numberOf(look, "weather-strength") / 100,
-    );
+    const strength = numberOf(look, "weather-strength") / 100;
+    const plain = weatherAt(String(look.weather), seed, now, strength);
+    this.weather = withWind(plain, this.hour, seed, now);
     this.indoors = indoors;
     const w = this.weather;
     this.light = lightAt(this.hour, w.clouds);

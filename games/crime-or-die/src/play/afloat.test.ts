@@ -449,7 +449,10 @@ describe("getting out", () => {
     run(4);
     expect(carOf(hero)).toBeNull();
     expect(town.loose).toContain(own);
+    // Slowly (feedback 329).
     run(6);
+    expect(town.loose).toContain(own);
+    run(7);
     expect(town.loose).not.toContain(own);
   });
 

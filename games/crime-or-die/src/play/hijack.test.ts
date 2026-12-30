@@ -6,6 +6,7 @@ import { HANDS_OFF, STEP, type Steering, speedOf } from "../drive/car";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
 import type { JobSight } from "./jobs";
+import { JUMPS } from "./shipwreck";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";
 import { HELM, leftOf, SHIP, stacksOf, type Vessel } from "./vessel";
@@ -251,6 +252,36 @@ describe("the end", () => {
     // And the ship is still theirs to steer.
     expect(t.a.hero.car).toBe(t.ship.car);
     expect(speedOf(t.ship.car)).toBeLessThan(2);
+  });
+
+  test("a ship that explodes ends it, and what they brought before still counts (row 486)", () => {
+    const t = steers();
+    const [, x, y] = t.mark("drop") ?? ["", 0, 0];
+    const car = t.ship.car as Loose;
+    Object.assign(car, { x, y, vx: 0, vy: 0 });
+    t.run(0.9);
+    const brought = t.jobs.now?.brought ?? 0;
+    expect(brought).toBeGreaterThan(0);
+    expect(brought).toBeLessThan(8);
+    // It lies with holes in it in oil that burns.
+    car.damage = 60;
+    t.town.spills.oil.spill(car.x, car.y, 9, { lit: 0 });
+    t.run(0.2);
+    expect(t.sight().step).toBe("jump");
+    expect(car.fuse).toBeGreaterThan(JUMPS - 1);
+    const more = t.jobs.now?.brought ?? 0;
+    expect(more).toBeLessThan(8);
+    // The cranes go on until the bang, so that comes a bit sooner here.
+    car.fuse = 0.1;
+    t.run(0.3);
+    expect(car.damage).toBe(100);
+    const now = t.jobs.now;
+    expect(now?.phase).toBe("over");
+    expect(now?.brought ?? 0).toBeGreaterThanOrEqual(more);
+    expect(now?.brought ?? 8).toBeLessThan(8);
+    expect(now?.lost).toBe(8 - (now?.brought ?? 0));
+    expect(now?.each ?? 0).toBeGreaterThan(0);
+    expect(t.guards()).toHaveLength(0);
   });
 
   test("when everybody leaves the ship behind, that was it", () => {

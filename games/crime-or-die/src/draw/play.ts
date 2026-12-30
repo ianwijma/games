@@ -1,7 +1,7 @@
 /** What somebody who plays brings into the picture: themselves, loose cars, smoke and explosions. */
 import type { Float } from "../drive/boat";
 import { seatOf } from "../drive/boatseats";
-import { forwards, speedOf } from "../drive/car";
+import { forwards, inBox, speedOf } from "../drive/car";
 import { buildOf, turned, upOf } from "../drive/heft";
 import { isBoat, type Rgb } from "../drive/vehicles";
 import { hashText, heightAt } from "../map/index";
@@ -11,13 +11,17 @@ import type { Concourse } from "../play/concourse";
 import { APART } from "../play/height";
 import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { mateOf } from "../play/riders";
+import { isBroken, LEAKS, timeOf } from "../play/shipwreck";
 import { windowOf } from "../play/shots";
+import { goesDown, isSinking } from "../play/sinking";
+import { bobs, type Spills } from "../play/spills";
 import { carOf, STARS, SWIMS, SWIMS_FOR } from "../play/town";
 import { HELM, isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
 import type { Effect, Loose, World } from "../play/world";
 import { GOWN, lookFor, SUIT } from "../shops/jobs";
 import { OWN } from "../shops/wear";
 import type { Jet } from "../traffic/brigade";
+import { CRAFT } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CREW, FOLK, type Look, lookOf } from "../traffic/folk";
 import {
@@ -32,10 +36,12 @@ import {
 } from "./arms";
 import { drawBlast, FIRE, flames } from "./blast";
 import { wake } from "./boats";
+import { drawFlag, smokeGoes } from "./breeze";
 import { drawHoses } from "./burning";
 import { drawCrew, STOOL } from "./crews";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
+import { drawFerry } from "./ferry";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted, sackOn } from "./jobs";
 import { drawChopper, drawLasers, drawRims, drawSiren, drawStrip } from "./law";
@@ -47,6 +53,7 @@ import { stateIn } from "./room";
 import { drawOffRound } from "./rounds";
 import { drawShip, LAMPS } from "./ship";
 import { type Colour, PATTERN, type Solids } from "./solids";
+import { bobbing, drawDeckFires, drawHalves, drawHoles, sootOf } from "./spill";
 import { drawTrailer, drawVehicle, type Sitter } from "./vehicles";
 import { lay, seatOn } from "./water";
 import { drawWaterDoors } from "./waterdoor";
@@ -65,6 +72,7 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
+const FOAM: Colour = [150, 176, 208];
 /** The blanket of a cell. */
 const BUNK: Colour = [104, 108, 122];
 /** Who patches them up. */
@@ -79,17 +87,65 @@ const lying = (c: Loose): Float | null => (c.float && c.h >= -APART && !isShip(c
 /** Where a boat is drawn: below a bridge you see through that bridge. */
 const waterOf = (life: Life, flow: Flow, { x, y, h }: Loose): Solids =>
   h < -APART && flow.decks.over(x, y) ? life.ghost : life.solids;
+/** White water round something that goes down: more and more of it, and at the end only where its middle was. */
+function bubbles(s: Solids, c: Loose, clock: number) {
+  const { sunk = 0 } = c;
+  const o = s.at(c.x, c.y, Math.cos(c.dir), Math.sin(c.dir));
+  const many = Math.min(70, Math.round(16 + c.long * 2.4));
+  const reach = 1.1 - Math.max(0, sunk - 0.6) * 1.9;
+  for (let k = 0; k < many; k++) {
+    // Each comes up somewhere else every time.
+    const turn = clock * (0.55 + (k % 7) * 0.09) + k * 0.618;
+    const [t, n] = [turn % 1, Math.floor(turn)];
+    const dice = (((k * 0.7549 + n * 0.5698) % 1) + 1) % 1;
+    if (dice > 0.3 + sunk) continue;
+    const way = (k + n * 3) * 2.39996;
+    // First beside its hull, and in the end right over it.
+    const off = reach * (sunk < 0.6 ? 0.96 + dice * 0.25 : Math.sqrt(dice));
+    const [a, b] = [Math.cos(way) * (c.long / 2) * off, Math.sin(way) * (c.wide / 2 + 0.3) * off];
+    const r = (0.04 + 0.07 * dice) * Math.sin(t * Math.PI) + 0.02;
+    o.box([a - r, a + r], [b - r, b + r], [0.02, 0.04], FOAM);
+  }
+}
+
 /** A boat somebody took, and the water behind it. `gone`: how many containers a ship does not have any more. */
 function boat(
   life: Life,
   flow: Flow,
   c: Loose,
   clock: number,
-  { colour, mine, gone }: { colour: Rgb; mine: boolean; gone: number },
+  {
+    colour,
+    mine,
+    gone,
+    spills,
+    down = [0, 0],
+  }: { colour: Rgb; mine: boolean } & Pick<Crew, "gone" | "spills" | "down">,
 ) {
   const s = waterOf(life, flow, c);
   const { long, wide } = c.vehicle;
+  if (isBroken(c)) {
+    drawHalves(life, s, c, { colour, gone, clock }, (half) => bubbles(s, half, clock));
+    return;
+  }
+  if (isSinking(c) && !isShip(c)) {
+    [s.drowns, s.soot] = [true, 0.7];
+    const { dice, steer, damage } = c;
+    drawVehicle(lay(s, c.x, c.y, c.dir, goesDown(c)), c.vehicle, { colour, dice, steer, damage });
+    s.straight();
+    [s.drowns, s.soot] = [false, 0];
+    bubbles(s, c, clock);
+    return;
+  }
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
+  if (c.vehicle.name === CRAFT.name) {
+    // As those on their timetable: it is too big to roll.
+    const o = s.at(c.x, c.y, dx, dy);
+    o.soot = c.damage >= 100 ? 0.7 : 0;
+    drawFerry(o, down, clock);
+    o.soot = 0;
+    return;
+  }
   const under = c.h < -APART && s === life.solids;
   const floats = lying(c);
   // Its bow is under the bridge already.
@@ -100,9 +156,13 @@ function boat(
   const v = speedOf(c);
   if (v > 1.2 && !life.sea) wake(o, long, wide, v * 0.7, clock);
   if (isShip(c)) {
-    drawShip(o, { colour, dice: c.dice, left: leftOf(stacksOf(c.dice), gone) });
-    o.covered = null;
-    if (life.dark < 0.2 || c.dim) return;
+    const open = spills.burnsFor(c) >= 0;
+    o.soot = sootOf(c);
+    drawShip(o, { colour, dice: c.dice, left: leftOf(stacksOf(c.dice), gone), open });
+    [o.soot, o.covered] = [0, null];
+    if (open) drawDeckFires(life, spills, c, clock);
+    else if (c.damage >= LEAKS) drawHoles(life, c, clock);
+    if (life.dark < 0.2 || c.dim || open) return;
     for (const [a, b, size] of LAMPS) {
       const [x, y] = [c.x + dx * a - dy * b, c.y + dy * a + dx * b];
       life.glow(x, y, size, [255, 226, 176, 150 * life.dark], SHIP.deck);
@@ -115,6 +175,7 @@ function boat(
     drawVehicle(o, c.vehicle, { colour, dice, steer, damage, ...(mine && !c.dim && { clock }) });
   }
   o.straight();
+  if (damage < 100) drawFlag(s, { ...c, name: c.vehicle.name }, clock);
   o.covered = null;
   if (!mine || c.dim || life.dark < 0.2) return;
   // Over its own deck, so you see who sits there, and two lamps on the bow that look ahead.
@@ -124,6 +185,18 @@ function boat(
 /** How a boat lies on the water, also one that nothing moves yet. */
 const liesNow = (c: Loose, clock: number) =>
   lying(c) ?? { z: c.float?.z ?? swell(c, clock), pitch: 0, roll: 0 };
+/**
+ * Metres that the deck somebody stands on is drawn higher than it counts: a big boat goes up and down on the waves, and a helipad lies
+ * on top of it.
+ */
+function liftAt({ town }: World, x: number, y: number, h: number, clock: number): number {
+  const on = town.ships.under(x, y, h);
+  if (!on || isShip(on.car)) return 0;
+  const [a, b] = on.toShip(x, y);
+  const { deck, bump } = on.plan;
+  const { z } = seatOn(on.car, liesNow(on.car as Loose, clock), [a, b, deck]);
+  return z - deck + bump(a, b);
+}
 /** Where the floor below a seat of a boat is now. On the big ship that is the deck at the wheel. */
 function floorOf(c: Loose, n: number, clock: number) {
   const { a, b, high } = isShip(c) ? { ...HELM, high: SHIP.deck + STOOL } : seatOf(c.vehicle, n);
@@ -175,6 +248,9 @@ interface Crew {
   law: boolean;
   /** See `boat`. */
   gone: number;
+  spills: Spills;
+  /** Of a ferry that somebody took: how far its ramps are down. */
+  down?: readonly [number, number];
 }
 /** Which players sit on this bike: they look the same there as on foot. */
 function sittersOf(
@@ -200,14 +276,25 @@ function vehicle(
   flow: Flow,
   c: Loose,
   clock: number,
-  { mine, rider, pillion, law, gone }: Crew,
+  { mine, rider, pillion, law, gone, spills, down }: Crew,
 ) {
+  if (bobs(c)) {
+    // A container of a ship that is lost.
+    const s = waterOf(life, flow, c);
+    s.drowns = true;
+    const lies = lay(s, c.x, c.y, c.dir, bobbing(c, clock));
+    drawVehicle(lies, c.vehicle, { colour: c.colour, dice: c.dice });
+    s.straight();
+    s.drowns = false;
+    return;
+  }
   const floats = isBoat(c);
   const h = floats ? 0 : c.h;
   const s = floats ? waterOf(life, flow, c) : life.layerOf(flow, c);
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
   const dress = {
-    colour: c.damage >= 100 ? ([44, 38, 40] as const) : c.colour,
+    // A ship is too big to be black all at once.
+    colour: c.damage >= 100 && !isShip(c) ? ([44, 38, 40] as const) : c.colour,
     dice: c.dice,
     braking: mine && c.braking,
     dim: c.dim === true,
@@ -223,7 +310,7 @@ function vehicle(
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir), h), t.kind, dress);
   }
   const { heft } = c;
-  if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone });
+  if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone, spills, down });
   else if (heft) {
     const own = s.tilt(c.x, c.y, heft.z, buildOf(c).weight, (x, y, z) => turned(heft.q, [x, y, z]));
     drawVehicle(own, c.vehicle, dress);
@@ -234,18 +321,19 @@ function vehicle(
   if (law) drawSiren(life, c, clock);
   if (c.flat && !floats) drawRims(s, c, clock);
   if (c.burst) drawNitro(life, s.at(c.x, c.y, dx, dy, h), c, clock);
-  if (c.damage < 60) return;
+  if (c.damage < 60 || isShip(c)) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;
   const front = c.long * 0.32;
+  const [wx, wy] = smokeGoes();
   for (let k = 0; k < 5; k++) {
     const t = (clock * 0.9 + k / 5) % 1;
     // Over a wreck it starts thin and drifts off, or it would hide the fire below it.
     const wreck = c.damage >= 100 && !burning;
     const wide = (wreck ? 0.1 : 0.3) + t * 0.9;
     const grey = burning ? 40 : wreck ? 70 + t * 40 : 110 + t * 40;
-    const [ox, oy] = wreck ? [0.5 + t * 2.6, 0.3 + t * 1.2] : [t * 1.6, t * 0.7];
-    const o = s.at(c.x + dx * front + ox, c.y + dy * front + oy, 1, 0, h);
+    const goes = wreck ? 0.5 + t * 2.4 : t * 1.45;
+    const o = s.at(c.x + dx * front + wx * goes, c.y + dy * front + wy * goes, 1, 0, h);
     o.round(0, 0, wide, [1.2 + t * 4, 1.5 + t * 4.4], [grey, grey, grey + 6]);
   }
   if (!burning) {
@@ -390,7 +478,9 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number, deep: numbe
   for (const b of mess.bits) {
     if (b.place !== here) continue;
     s = b.kind === "spark" ? life.roomAt(flow, b.x, b.y, b.h) : life.layer(flow, b.x, b.y, b.h);
-    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), b.h + life.floor(b.x, b.y));
+    const down = b.wet === undefined ? 0 : (mess.now - b.wet) * 0.9;
+    const under = b.h + life.floor(b.x, b.y) - down;
+    const o = s.at(b.x, b.y, Math.cos(b.turn), Math.sin(b.turn), under);
     const r = b.size;
     if (b.kind === "blood") {
       o.box([-r, r], [-r / 2, r / 2], [b.z, b.z + r], BLOOD);
@@ -410,11 +500,13 @@ function drawMess(life: Life, flow: Flow, mess: Mess, clock: number, deep: numbe
       continue;
     }
     const dark = 26 + b.dice * 40;
+    o.drowns = down > 0;
     if (b.dice < 0.25) o.round(0, 0, r, [b.z, b.z + 0.22], [30, 28, 34]);
     else
       o.box([-r, r], [-r * 0.6, r * 0.6], [b.z, b.z + 0.12 + b.dice * 0.2], [dark, dark, dark + 8]);
+    o.drowns = false;
     const left = 1 - (mess.now - b.since) / WRECK_BURNS;
-    if (left <= 0) continue;
+    if (left <= 0 || down > 0) continue;
     flames(o, b.z + 0.1, r * (0.6 + left * 0.8), clock + b.dice * 9);
     if (b.dice > 0.5) life.glow(b.x, b.y, 4, [255, 150, 60, 110 * left]);
   }
@@ -559,7 +651,8 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
     const gone = UNLOADED.get(c) ?? 0;
     const plain = { rider: mine, pillion: town.hasPassenger(c) };
     const sits = c.vehicle.family === "bike" ? sittersOf(world, others, c) : plain;
-    vehicle(life, flow, c, clock, { mine, law, gone, ...sits });
+    const own = { mine, law, gone, spills: town.spills, down: town.ships.rampsOf(c) };
+    vehicle(life, flow, c, clock, { ...own, ...sits });
   }
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
@@ -617,6 +710,17 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   if (metroOf(world) === null) drawMyself(life, world, clock);
 }
 
+/** Metres up that a blast is drawn, because it began on the deck of a ship: that covers what is below it. */
+const LIFTED = new WeakMap<Effect, number>();
+function liftOf(e: Effect, { loose }: World): number {
+  let up = LIFTED.get(e);
+  if (up === undefined) {
+    const on = (e.h ?? 0) < 1 && loose.some((c) => isShip(c) && inBox(c, e.x, e.y));
+    up = on ? SHIP.deck : 0;
+    LIFTED.set(e, up);
+  }
+  return up;
+}
 /** Bangs and small things that happen, in the picture they belong to. */
 function drawEffects(life: Life, world: World) {
   const { effects, now, hero, flow } = world;
@@ -626,8 +730,11 @@ function drawEffects(life: Life, world: World) {
   const share = Math.min(1, 7 / Math.max(1, young));
   for (const e of effects) {
     if ((e.place ?? 0) !== here || (e.kind === "blast" && e.size < STARS)) continue;
-    if (e.kind === "blast") drawBlast(life, flow, e, now, share, hero);
-    else if (e.kind === "party") drawParty(life, flow, e, now, share);
+    const wet = (e.h ?? 0) < 1 && world.mess.isSea(e.x, e.y);
+    if (e.kind === "blast") {
+      const up = liftOf(e, world);
+      drawBlast(life, flow, up > 0 ? { ...e, h: up } : e, now, share, hero, wet);
+    } else if (e.kind === "party") drawParty(life, flow, e, now, share);
     else small(life.below || life.shop?.covers(e.x, e.y) ? life.inner : life.solids, e, now);
   }
 }
@@ -735,7 +842,7 @@ function drawMyself(life: Life, world: World, clock: number) {
     }
     return;
   }
-  const { h } = hero;
+  const h = hero.h + liftAt(world, hero.x, hero.y, hero.h, clock);
   const z = h + (hero.swims ? 0 : hero.z + world.above);
   const part = world.climbPart;
   const hands = { arm: hero.swims ? 0 : armed, blow: hits, flinch };
@@ -973,20 +1080,21 @@ export function drawOthers(life: Life, others: readonly Other[], world: World, c
     }
     const swims = o.state === "swim";
     if (swims && flow.decks.over(o.x, o.y)) continue;
-    const layer = life.layer(flow, o.x, o.y, o.h);
+    const h = o.h + liftAt(world, o.x, o.y, o.h, clock);
+    const layer = life.layer(flow, o.x, o.y, h);
     const doll = world.town.dolls.of(o);
     if (doll) drawDoll(layer, look, doll, false, null);
-    else drawPerson(layer, look, { ...pose, z: o.h + (swims ? 0 : o.z), state, part: 0.5 });
+    else drawPerson(layer, look, { ...pose, z: h + (swims ? 0 : o.z), state, part: 0.5 });
     const hauls = o.state === "hauls" && !doll;
-    if (hauls) sackOn(layer.at(o.x, o.y, dx, dy), o.h, world.job?.looks);
-    else if (o.flashy && !doll && !swims) bagOn(layer.at(o.x, o.y, dx, dy), o.h + o.z, clock);
-    if (o.blow) drawFlame(life, flow, world, o, o.arm, clock);
+    if (hauls) sackOn(layer.at(o.x, o.y, dx, dy), h, world.job?.looks);
+    else if (o.flashy && !doll && !swims) bagOn(layer.at(o.x, o.y, dx, dy), h + o.z, clock);
+    if (o.blow) drawFlame(life, flow, world, { ...o, h }, o.arm, clock);
     if (o.state === "down") {
-      cross(layer.at(o.x, o.y, 1, 0, o.h), over);
-      life.glow(o.x, o.y, 9, [255, 60, 56, 110 + 50 * Math.sin(clock * 3)], o.h);
+      cross(layer.at(o.x, o.y, 1, 0, h), over);
+      life.glow(o.x, o.y, 9, [255, 60, 56, 110 + 50 * Math.sin(clock * 3)], h);
     }
-    if (o.burns) flames(layer.at(o.x, o.y, 1, 0, o.h), o.z + 0.5, 0.75, clock);
-    if (!swims) ringOf(layer.at(o.x, o.y, 1, 0, o.h), o.colour, 0);
+    if (o.burns) flames(layer.at(o.x, o.y, 1, 0, h), o.z + 0.5, 0.75, clock);
+    if (!swims) ringOf(layer.at(o.x, o.y, 1, 0, h), o.colour, 0);
   }
 }
 
@@ -997,8 +1105,30 @@ function stateOf({ z, vz, down, v, vx, vy, flails }: World["hero"]) {
   return v > 5.5 ? "run" : v > 0.2 ? "walk" : "stand";
 }
 
+/**
+ * Metres on the short side of the screen while you drive: standing still, and how many more at full speed. That is 200 km/h, and
+ * with nitro it goes a bit further still (feedback 324). In between it goes up evenly: at 100 km/h you see one and a half times as far.
+ */
+const [STANDS, FASTER, FAST, FASTEST] = [44, 44, 200 / 3.6, 1.25] as const;
+export const reachAt = (speed: number) => STANDS + Math.min(FASTEST, speed / FAST) * FASTER;
+/** Something long starts further out already, and further than this a phone has too much to draw. */
+const FURTHEST = 104;
+
+/**
+ * A ship that burns or explodes close by: then you see all of it, and which way to swim (feedback 318). On its own deck a bit less, or
+ * you would not find the way between the fires. How far that is, how close it has to be, and seconds after the bang.
+ */
+const [WHOLE, ON_DECK, CLOSE_BY, AFTER] = [78, 46, 125, 22] as const;
+function showOf({ hero, loose, town, away }: World): number {
+  if (away) return 0;
+  const near = (c: Loose) => Math.hypot(c.x - hero.x, c.y - hero.y) < CLOSE_BY;
+  const lost = (c: Loose) => isShip(c) && town.spills.burnsFor(c) >= 0 && timeOf(c) < AFTER;
+  if (!loose.some((c) => lost(c) && near(c))) return 0;
+  return hero.h > SHIP.deck - 1.5 && !carOf(hero) ? ON_DECK : WHOLE;
+}
 /** How many metres belong on the short side of the screen: closer on foot, further when you go fast. */
-export function reachOf(world: World): number {
+export const reachOf = (world: World): number => Math.max(usualReach(world), showOf(world));
+function usualReach(world: World): number {
   const car = carOf(world.hero);
   const going = world.travels?.now;
   if (going) return going.kind === "ride" ? 46 : 22;
@@ -1019,7 +1149,7 @@ export function reachOf(world: World): number {
   if (isShip(car)) return 96;
   const long = car.long > 30 ? 1.5 : car.long > 12 ? 1.25 : car.long > 6.9 ? 1.15 : 1;
   const big = car.trailer ? 1.35 : isBoat(car) || long < 1.2 ? long : 1.15;
-  return (44 + Math.min(1, speedOf(car) / 38) * 14) * big;
+  return Math.min(FURTHEST, reachAt(speedOf(car)) * big);
 }
 export const isBack = (world: World): boolean => {
   const { car } = world.hero;

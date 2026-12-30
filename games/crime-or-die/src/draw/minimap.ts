@@ -97,6 +97,36 @@ export function areaOn(c: CanvasRenderingContext2D, x: number, y: number, r: num
   c.stroke();
 }
 
+/** Where the wind goes to, in a corner of the small map: a longer arrow for a harder wind (row 482). */
+export function windOn(
+  c: CanvasRenderingContext2D,
+  [, high]: readonly [number, number],
+  [wx, wy]: readonly [number, number],
+) {
+  const v = Math.hypot(wx, wy);
+  if (v < 0.3) return;
+  const [dx, dy] = [wx / v, wy / v];
+  const long = 5 + Math.min(1, v / 9) * 6;
+  const [x, y] = [15, high - 15];
+  c.beginPath();
+  c.arc(x, y, 12, 0, 7);
+  c.fillStyle = "rgb(23 16 31 / 0.72)";
+  c.fill();
+  const [tx, ty] = [x + dx * long * 0.9, y + dy * long * 0.9];
+  c.beginPath();
+  c.moveTo(x - dx * long * 0.8, y - dy * long * 0.8);
+  c.lineTo(tx - dx * 3, ty - dy * 3);
+  [c.strokeStyle, c.lineWidth, c.lineCap] = ["#dff3ff", 2.4, "round"];
+  c.stroke();
+  c.beginPath();
+  c.moveTo(tx + dx * 1.5, ty + dy * 1.5);
+  c.lineTo(tx - dx * 4.5 - dy * 4, ty - dy * 4.5 + dx * 4);
+  c.lineTo(tx - dx * 4.5 + dy * 4, ty - dy * 4.5 - dx * 4);
+  c.closePath();
+  c.fillStyle = "#dff3ff";
+  c.fill();
+}
+
 /** The way to go, `thick` pixels wide, with a dark edge. */
 export function wayOn(
   c: CanvasRenderingContext2D,

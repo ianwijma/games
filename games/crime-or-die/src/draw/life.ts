@@ -10,6 +10,7 @@ import type { Sea } from "../play/sea";
 import type { Strays } from "../play/strays";
 import type { Inside } from "../shops/inside";
 import { alleysOf } from "../traffic/alleys";
+import { rampsOf } from "../traffic/ferries";
 import type { Body, Flow } from "../traffic/flow";
 import { lightOf } from "../traffic/junctions";
 import type { Walker } from "../traffic/people";
@@ -18,6 +19,7 @@ import { toolOf } from "../traffic/temper";
 import { drawAlleyLife } from "./alleys";
 import { drawCart } from "./carts";
 import { drawDoll } from "./doll";
+import { drawFerry } from "./ferry";
 import { drawPerson, drawStray, fleeOf, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawCall } from "./law";
@@ -125,6 +127,8 @@ export class Life {
   }
   /** The shop or the floor whoever plays is in: what happens there has its light and its height. */
   shop: Pick<Inside, "covers" | "open" | "unit"> | null = null;
+  /** The moment at which the ferries are drawn, when somebody plays: see `clock` in `play/ships.ts`. */
+  sails: number | null = null;
   /**
    * A safehouse goes on below the street, so what drives and walks up there is not in it (feedback 236). And an officer in
    * the hall of a mall is not on the floor above it.
@@ -216,6 +220,11 @@ export class Life {
       drawRound(this, r, now, height > PLAIN_CARS, under);
     }
     for (const r of flow.rounds.left) if (on(r.x, r.y, 12)) drawLeft(this, r);
+    for (const s of flow.ferries.all(this.sails ?? now)) {
+      if (!on(s.x, s.y, 45)) continue;
+      const [dx, dy] = [Math.cos(s.dir), Math.sin(s.dir)];
+      drawFerry(this.solids.at(s.x, s.y, dx, dy), rampsOf(s), now);
+    }
     const { works } = flow;
     for (const h of works.haulers(now, view.x0 - 20, view.y0 - 20, view.x1 + 20, view.y1 + 20)) {
       drawHauler(this, h, now, height > PLAIN_FOLK * 1.6);

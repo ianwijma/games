@@ -1,0 +1,55 @@
+name: Crime or Die
+
+# The tests of Crime or Die build whole cities, and take longer than all others together. So they have machines of
+# their own, and a pull request that cannot change them does not take any: the account gets 20 at once, for all of
+# its repositories. After a merge and before a release ci.yml runs them always. See docs/testing.md.
+
+on:
+  pull_request:
+    # Everything, but for what these tests do not use. A new package counts until it is on this list, and
+    # scripts/ci-paths.test.mjs fails when something is on it that Crime or Die does use.
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "!docs/**"
+      - "!deploy/**"
+      - "!scripts/**"
+      - "!.github/**"
+      - ".github/workflows/crime-or-die.yml"
+      - "!apps/**"
+      - "!games/**"
+      - "games/crime-or-die/**"
+      - "!packages/bonk/**"
+      - "!packages/race/**"
+      # Changes with every new game. Who uses another version of something says so in its package.json too.
+      - "!package-lock.json"
+  workflow_call:
+
+concurrency:
+  # As in ci.yml. The name in front keeps it apart from the workflow that calls it.
+  group: crime-or-die-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: crime-or-die (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Split by how long the files take (games/crime-or-die/test-times.json), so all are ready at about the same
+        # moment. More parts are not faster for everybody: each of them is a machine that others wait for.
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Newer than what the servers run on: this game only ever runs in a browser, and here it is faster.
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -w @games/crime-or-die -- --shard=${{ matrix.part }}/2

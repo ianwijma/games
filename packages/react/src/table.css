@@ -185,6 +185,8 @@ select {
   width: 100%;
   min-height: 46px;
   font: inherit;
+  /* Below 16 px an iPhone zooms in on it. */
+  font-size: max(1rem, 1em);
   color: var(--ink);
   background: #fff;
   border: 2px solid var(--paper-edge);
@@ -2171,8 +2173,9 @@ fieldset.paper {
   border-radius: 10px;
   background: var(--fb-field);
   color: inherit;
-  /* From 16 px on an iPhone does not zoom in on it. */
+  /* From 16 px on an iPhone does not zoom in on it. It stands in a label, and the letters of those are smaller. */
   font: inherit;
+  font-size: max(1rem, 1em);
   font-weight: 400;
   line-height: 1.4;
   resize: none;
@@ -2289,4 +2292,121 @@ fieldset.paper {
   color: var(--ink);
   background: linear-gradient(180deg, #f3c768, var(--brass));
   border-color: transparent;
+}
+
+/* ---- a tutorial points at something (`Pointer`) ---- */
+/* It gets darker around what the words are about. */
+.point-spot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s;
+}
+.point-spot[data-on] {
+  opacity: 1;
+}
+.point-dark {
+  fill: rgb(6 12 20 / 0.4);
+}
+.point-ring {
+  fill: none;
+  stroke: #ffd56e;
+  stroke-width: 9;
+  stroke-linejoin: round;
+  animation: point-ring 1.5s ease-in-out infinite alternate;
+}
+.point-arrow {
+  fill: none;
+  stroke: #fffaf0;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.55));
+}
+.point-arrow [data-part="line"] {
+  stroke-dasharray: 1;
+  animation: point-line 0.26s 0.12s ease-out both;
+}
+.point-arrow [data-part="head"] {
+  animation: point-head 0.12s 0.34s ease-out both;
+}
+.point-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(318px, calc(100vw - 20px));
+  visibility: hidden;
+  pointer-events: none;
+}
+.point-bubble[data-placed] {
+  visibility: visible;
+}
+.point-bubble .paper {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-radius: 16px;
+  color: var(--ink);
+  box-shadow: var(--lift-2);
+  animation: point-said 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.point-bubble [aria-live] > b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.15;
+}
+.point-bubble p {
+  margin: 3px 0 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.point-bubble .btn {
+  justify-self: end;
+  min-height: 44px;
+  padding: 6px 18px;
+  font-size: 1.0625rem;
+  pointer-events: auto;
+}
+@keyframes point-ring {
+  to {
+    stroke-width: 13;
+  }
+}
+@keyframes point-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes point-head {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes point-said {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (max-height: 690px) {
+  .point-bubble .paper {
+    gap: 4px;
+    padding: 8px 12px 10px;
+  }
+  .point-bubble p {
+    font-size: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .point-bubble .paper,
+  .point-ring,
+  .point-arrow path {
+    animation: none;
+  }
 }
