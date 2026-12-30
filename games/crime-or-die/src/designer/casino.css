@@ -462,27 +462,6 @@
   stroke: #17101f;
   stroke-width: 1;
 }
-[data-board="dice"] .cod-betspots {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-[data-board="dice"] .cod-betspot:nth-child(-n + 2) {
-  grid-column: span 3;
-}
-[data-board="dice"] .cod-betspot:last-child {
-  grid-column: 1 / -1;
-}
-[data-board="dice"] .cod-betspot small {
-  font-size: 12px;
-}
-.cod-die {
-  width: 28px;
-  height: 28px;
-  fill: #17101f;
-}
-.cod-die rect {
-  fill: #fdf8ec;
-  stroke: #17101f;
-}
 /* While the result comes, it lies over all there is to bet with. That stays where it is below it, so nothing jumps. */
 .cod-bets {
   position: relative;
@@ -588,66 +567,6 @@
 .cod-whirl {
   animation: cod-spins var(--lasts) var(--whirl) both;
 }
-.cod-throw {
-  display: flex;
-  gap: 4cqw;
-  margin-bottom: 30px;
-}
-.cod-throw .cod-die {
-  --die: min(29cqw, 62cqh);
-  display: block;
-  width: var(--die);
-  height: var(--die);
-}
-.cod-throw[data-many="2"] .cod-die {
-  --die: min(40cqw, 66cqh);
-}
-/* They jump about in the cup, each in a way of its own, and then every one of them lands. */
-@keyframes cod-tumbles {
-  from {
-    translate: -7% 9%;
-    rotate: -14deg;
-  }
-  35% {
-    translate: 6% -13%;
-    rotate: 11deg;
-  }
-  70% {
-    translate: 9% 7%;
-    rotate: 24deg;
-  }
-  to {
-    translate: -7% 9%;
-    rotate: -14deg;
-  }
-}
-@keyframes cod-lands {
-  from {
-    translate: 0 -26%;
-    scale: 1.22;
-  }
-  55% {
-    translate: 0 0;
-    scale: 0.94;
-  }
-}
-.cod-throw > span {
-  animation: cod-tumbles 0.24s linear infinite;
-}
-.cod-throw > :nth-child(2) {
-  animation-duration: 0.29s;
-  animation-direction: reverse;
-}
-.cod-throw > :nth-child(3) {
-  animation-duration: 0.21s;
-}
-.cod-throw > span[data-lies] {
-  rotate: -5deg;
-  animation: cod-lands 0.3s ease-out both;
-}
-.cod-throw > span[data-lies]:nth-child(2) {
-  rotate: 4deg;
-}
 .cod-sides {
   display: grid;
   align-content: space-evenly;
@@ -687,13 +606,6 @@
   .cod-whirl {
     rotate: var(--to);
     animation: cod-appears 0.3s calc(var(--lasts) - 0.3s) both;
-  }
-  .cod-throw {
-    animation: cod-appears 0.3s calc(var(--lasts) - 0.3s) both;
-  }
-  .cod-throw > span,
-  .cod-throw > span[data-lies] {
-    animation: none;
   }
 }
 

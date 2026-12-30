@@ -49,17 +49,6 @@ export const GAMES = {
       .tone({ lasts: 0.055, loud: 1, from: 330, to: 170, bends: 2, falls: 4 })
       .finish(),
   ),
-  /** Dice in a cup. */
-  shake: once(0.26, () => rattle(0.24, 7, 980, 727).finish()),
-  /** One die lands on the cloth, and rolls over once more. */
-  lands: once(0.4, () =>
-    new Tape(0.26, 733)
-      .tone({ lasts: 0.07, loud: 1, from: 240, to: 120, bends: 2, falls: 4 })
-      .ring({ lasts: 0.04, loud: 0.8, notes: [1080, 1740, 2510], falls: 6 })
-      .ring({ at: 0.09, lasts: 0.035, loud: 0.5, notes: [1240, 1980], falls: 6 })
-      .ring({ at: 0.15, lasts: 0.03, loud: 0.25, notes: [1160, 1850], falls: 6 })
-      .finish(),
-  ),
   /** The dealer takes the chips away. */
   rake: once(0.18, () =>
     rattle(0.3, 11, 2700, 761)

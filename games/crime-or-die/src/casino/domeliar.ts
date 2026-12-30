@@ -131,11 +131,7 @@ export class Liar extends DomeTable<Gambler> {
     const { house, players, rng } = this;
     const plays = this.seats.filter((s) => (this.at(s)?.put ?? 0) > 0);
     this.chairs = plays.map((seat) => ({ seat, guest: null, hearts: HEARTS }));
-    for (const seat of plays) {
-      const p = players.get(seat) as Gambler;
-      Object.assign(p, { ready: false, missed: 0, won: 0, bet: 0, gain: 0 });
-      house.gets(this.stake);
-    }
+    for (const p of players.values()) Object.assign(p, { missed: 0, won: 0, bet: 0, gain: 0 });
     for (let seat = 0; seat < STOOLS && this.chairs.length < TABLE; seat++) {
       if (players.has(seat)) continue;
       const there = this.chairs.flatMap(({ guest }) => (guest === null ? [] : [guest]));
@@ -216,8 +212,9 @@ export class Liar extends DomeTable<Gambler> {
     if (alive.length > 1 && people.length > 0) return;
     const [seat = -1] = people;
     const own = this.at(seat);
+    // The crooks have their money from the house, and it pays who takes it from them.
+    this.house.gets(this.pot);
     if (own) this.pays(seat, own, this.pot, this.stake, this.until(seat));
-    else this.house.gets(this.pot);
     this.winner = own || alive.length === 1 ? (alive[0] ?? -1) : -1;
     this.pot = 0;
   }

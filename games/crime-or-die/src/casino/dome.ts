@@ -82,7 +82,7 @@ export interface DomeBase extends View {
   /** The totals, the newest first. */
   before: number[];
   /** How often they got money here, the last time how much, and what they had put in for it. 0 as soon as they bet again. */
-  paid: number;
+  round: number;
   won: number;
   bet: number;
   /** How much richer or poorer the last one made them. */
@@ -175,7 +175,10 @@ export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
   sit(seat: number) {
     if (this.players.has(seat)) return;
     if (this.players.size === 0) this.turn = seat;
+    const calm = !this.hurries;
     this.players.set(seat, this.joins());
+    // Until now nobody was in a hurry, so they have all the time from here on.
+    if (calm) this.clock(SHAKES);
   }
   /** The next one round the table who may. */
   protected after(seat: number, all: readonly number[] = this.seats): number {
@@ -345,7 +348,7 @@ export abstract class DomeTable<P extends Sitter = Sitter> implements Game {
       next: shown === "open" && holds && opener === seat ? this.hidden.slice(0, opens) : null,
       ...{ left: this.hurries ? Math.max(0, this.left) : null, of: this.of },
       ...{ chips: house.chips, most: house.most, cap: capOf(house), before: [...this.before] },
-      ...{ paid: own.paid, won: own.won, bet: own.bet, gain: own.gain },
+      ...{ round: own.paid, won: own.won, bet: own.bet, gain: own.gain },
     };
   }
 }
