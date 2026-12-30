@@ -16,24 +16,24 @@ One process, Node 24, with fingerprints. The lowest, the **middle** and the high
 
 Milliseconds for one second of the game:
 
-| Street                | 1 page          | 3 pages             |
-| --------------------- | --------------- | ------------------- |
-| Empty                 | 22, **35**, 44  | 48, **66**, 75      |
-| Traffic and people    | 58, **76**, 82  | 114, **157**, 172   |
-| Three cars, 3 stars   |                 | 148, **198**, 240   |
+| Street              | 1 page         | 3 pages           |
+| ------------------- | -------------- | ----------------- |
+| Empty               | 22, **35**, 44 | 48, **66**, 75    |
+| Traffic and people  | 58, **76**, 82 | 114, **157**, 172 |
+| Three cars, 3 stars |                | 148, **198**, 240 |
 
 Fingerprints are half of that in traffic, and 40% in an empty street.
 
 Seconds before anything happens:
 
-| What                                     | Seconds             |
-| ---------------------------------------- | ------------------- |
-| A process starts                         | 2.3, **2.8**, 2.9   |
-| Making the map, once for each world      | 1.6, **2.2**, 2.2   |
-| A cold scene                             | 2.0, **3.2**, 3.8   |
-| A warm scene, 1 page                     | 0.5, **0.6**, 0.7   |
-| A warm scene, 3 pages                    | 0.9, **1.2**, 1.9   |
-| The first warm scene of a city, 1 page   | 2.6, **3.5**, 3.6   |
+| What                                   | Seconds           |
+| -------------------------------------- | ----------------- |
+| A process starts                       | 2.3, **2.8**, 2.9 |
+| Making the map, once for each world    | 1.6, **2.2**, 2.2 |
+| A cold scene                           | 2.0, **3.2**, 3.8 |
+| A warm scene, 1 page                   | 0.5, **0.6**, 0.7 |
+| A warm scene, 3 pages                  | 0.9, **1.2**, 1.9 |
+| The first warm scene of a city, 1 page | 2.6, **3.5**, 3.6 |
 
 Megabytes for one second of the game:
 
@@ -71,12 +71,12 @@ The prediction is about a quarter too low. Two reasons:
 
 On a desktop the 37 scenes take 174 seconds: **121 before they begin, and 53 to play.** That decides the order:
 
-| Way                                          | The middle run of 4:05 becomes      | Costs                                    |
-| -------------------------------------------- | ----------------------------------- | ---------------------------------------- |
-| **Films of `develop` reused**                | About 2:15                          | One machine for 2:40 after every merge   |
-| More processes on the same machine           | No gain: four already share 2 cores | Memory                                   |
-| A machine for each side                      | About 2:15 too                      | A second machine for every pull request  |
-| Shorter `day`, `night` and `jobs`            | 4:00 at best                        | They say less                            |
+| Way                                | The middle run of 4:05 becomes      | Costs                                   |
+| ---------------------------------- | ----------------------------------- | --------------------------------------- |
+| **Films of `develop` reused**      | About 2:15                          | One machine for 2:40 after every merge  |
+| More processes on the same machine | No gain: four already share 2 cores | Memory                                  |
+| A machine for each side            | About 2:15 too                      | A second machine for every pull request |
+| Shorter `day`, `night` and `jobs`  | 4:00 at best                        | They say less                           |
 
 - **First: films of `develop`.** Today a pull request nearly always plays its base: 22 of 23 runs. GitHub only gives the films
   that one pull request keeps to that same pull request, and every merge makes another base. Films that a run on `develop` keeps
