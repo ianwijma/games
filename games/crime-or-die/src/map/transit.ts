@@ -5,13 +5,13 @@
 import { along } from "./along";
 import { type Drive, drivable, tooTight } from "./bends";
 import type { Point } from "./extras";
-import { cityRadiusAt, type Plan } from "./islands";
 import { Kerbs } from "./kerbs";
 import { layEnds, toPath } from "./lineends";
 import { digStation, type Site } from "./metrostation";
 import { closest, Ways } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
 import { EXPRESS_HIGH, raiseStation } from "./overstation";
+import { cityRadiusAt, type Plan } from "./plan";
 import type { PolySet } from "./poly";
 import { numberOf, type Settings, ZONES } from "./settings";
 import { depthOf, inStation, railsOf, STATION_LOOKS, stationAt } from "./stations";

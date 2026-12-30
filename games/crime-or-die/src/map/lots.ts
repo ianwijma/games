@@ -9,7 +9,6 @@ import { band, Extras, type Point } from "./extras";
 import { farmRules, layFarm, styleOf } from "./farms";
 import { layHarbour } from "./harbour";
 import { layPeak, wildLot } from "./hilltop";
-import { cityRadiusAt, type Plan } from "./islands";
 import { layLandmark } from "./landmarks";
 import { chooseMalls, choosePlots, layMall, mallSize } from "./malls";
 import { chooseNature, layNature, NATURE_PARK } from "./nature";
@@ -17,6 +16,7 @@ import { atan2, clamp, Rng } from "./num";
 import { overheadOf } from "./overhead";
 import { layPark, parkRules } from "./parks";
 import { type Candidate, choosePlaces, JOBS } from "./places";
+import { cityRadiusAt, type Plan } from "./plan";
 import {
   area,
   centroid,

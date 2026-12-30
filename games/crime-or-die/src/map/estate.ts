@@ -6,8 +6,8 @@
  */
 import { AT_FERRY, QUARTER } from "./coastroad";
 import type { Point } from "./extras";
-import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
+import { cityRadiusAt, type Plan, type Warp } from "./plan";
 import { area, clip, holds, inset, oriented, type Poly, split } from "./poly";
 import { type Coast, type Network, ROAD, type Widths } from "./types";
 

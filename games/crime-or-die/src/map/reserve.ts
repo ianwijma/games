@@ -7,9 +7,9 @@ import type { Raise } from "./airport";
 import { FERRY_STREET } from "./coastroad";
 import { DESIGNS } from "./designs";
 import { circle, Extras, type Point, smooth } from "./extras";
-import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { layNature, NATURE_PARK, type Nature } from "./nature";
 import { cos, Rng, sin, TAU } from "./num";
+import { cityRadiusAt, type Plan, type Warp } from "./plan";
 import {
   area,
   type CutLine,

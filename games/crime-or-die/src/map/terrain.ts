@@ -3,9 +3,8 @@
  * part of it. They rise gently and stay away from downtown, the port, rivers, bridges and airports,
  * so all of that lies on flat ground. The heights are kept in one grid for the whole map.
  */
-import type { Plan, Warp } from "./islands";
-import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
+import { edgeOf, type Plan, type Warp } from "./plan";
 import { numberOf, type Settings } from "./settings";
 import type { Terrain } from "./types";
 

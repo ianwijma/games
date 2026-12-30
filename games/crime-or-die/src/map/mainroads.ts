@@ -1,6 +1,6 @@
 /** Step 3: the highways and boulevards of one island. They cut it into a few big shapes. */
-import { cityRadiusAt, type Plan } from "./islands";
 import { clamp, cos, Rng, sin, TAU, turn } from "./num";
+import { edgeOf, type Plan } from "./plan";
 import { type CutLine, cut, emptyPoly, oriented, type Poly, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { ROAD } from "./types";
@@ -51,13 +51,6 @@ export function planKind(settings: Settings, seed: number, index: number): strin
 
 export const round = (angle: number) => angle - TAU * Math.floor(angle / TAU);
 const byAngle = (a: Ray, b: Ray) => a.angle - b.angle;
-
-/** Distance from the centre to the coast road. */
-export function edgeOf(plan: Plan): (angle: number) => number {
-  // The blocks take a point every 30 m or so. On an islet a dent can lie between two of them.
-  const near = plan.theme < 0 ? [0] : [-12, -6, 0, 6, 12].map((m) => m / plan.mean);
-  return (angle) => Math.min(...near.map((a) => cityRadiusAt(plan, angle + a)));
-}
 
 /** Four roads that cross in the centre. They go straight on into a bridge where there is one. */
 function fourArms(anchors: Ray[], road: number, rng: Rng): Ray[] {
