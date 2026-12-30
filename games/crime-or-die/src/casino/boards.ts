@@ -3,6 +3,7 @@
  * tin crooks. Which fields there are, what each pays, and how the result is drawn. How a round goes is the same for all of
  * them: see `board.ts`. Pure.
  */
+import { FIELDS, POCKETS, type Throw, worth as worthOf } from "@games/wheels";
 import type { Rng } from "../map/index";
 import { NAMES, ODDS } from "./race";
 
@@ -11,8 +12,6 @@ export interface Field {
   label: string;
   /** Dollars for every dollar on it, besides that dollar itself. */
   pays: number;
-  /** For somebody who cannot see the colours: what else tells it apart. */
-  sign?: "red" | "black" | "green";
 }
 /** What everybody knows before they bet, when it is not always the same: the odds of a race, or the number of the dice. */
 export type State = readonly number[];
@@ -37,50 +36,43 @@ export interface Board {
   worth: (field: number, result: readonly number[]) => number | null;
   /** One of them throws, and with this result somebody else gets the dice. Without it nobody does. */
   passes?: (result: readonly number[]) => boolean;
-  /** Seconds from "no more bets" until everybody has seen it. */
+  /** How the ball is thrown, for a real one: then it says itself when it lies still, and every page sees the same. */
+  throws?: (rng: Rng) => Thrown;
+  /** Seconds from "no more bets" until everybody has seen it. With a real ball: the longest that takes. */
   shows: number;
+}
+export interface Thrown {
+  thrown: Throw;
+  /** Which ball it is of all that fall in the number that was drawn. */
+  seed: number;
 }
 
 // --- Roulette ---
 
-const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-export const colourOf = (n: number): "red" | "black" | "green" =>
-  n === 0 ? "green" : REDS.has(n) ? "red" : "black";
-/** The order on the wheel, so the ball lies where it really would. */
-export const WHEEL = [
-  ...[0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10],
-  ...[5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26],
-] as const;
-/** Behind the 37 numbers: what else there is, and which numbers win it. */
-const GROUPS: readonly (Field & { has: (n: number) => boolean })[] = [
-  { label: "Red", pays: 1, sign: "red", has: (n) => colourOf(n) === "red" },
-  { label: "Black", pays: 1, sign: "black", has: (n) => colourOf(n) === "black" },
-  { label: "Odd", pays: 1, has: (n) => n % 2 === 1 },
-  { label: "Even", pays: 1, has: (n) => n > 0 && n % 2 === 0 },
-  { label: "1 to 18", pays: 1, has: (n) => n >= 1 && n <= 18 },
-  { label: "19 to 36", pays: 1, has: (n) => n >= 19 },
-  { label: "1 to 12", pays: 2, has: (n) => n >= 1 && n <= 12 },
-  { label: "13 to 24", pays: 2, has: (n) => n >= 13 && n <= 24 },
-  { label: "25 to 36", pays: 2, has: (n) => n >= 25 },
-];
-export const NUMBERS = 37;
+export const NUMBERS = POCKETS;
+/** How hard the ball is thrown, in radians a second. Softer than on the site: here the city goes on while it rolls. */
+const [SOFT, HARD] = [4.6, 5.2] as const;
+/** How fast the numbers go the other way. */
+const TURN = -1.7;
+/** The game on the site: its wheel, its fields and what they pay, so the house keeps nothing. */
 const ROULETTE: Board = {
   name: "Roulette",
-  fields: [
-    ...Array.from({ length: NUMBERS }, (_, n): Field => {
-      return { label: `${n}`, pays: 35, sign: colourOf(n) };
-    }),
-    ...GROUPS.map(({ label, pays, sign }) => ({ label, pays, ...(sign && { sign }) })),
-  ],
+  fields: FIELDS.map(({ says, many }, n) => ({
+    label: n < NUMBERS ? `${n}` : says,
+    pays: n === 0 ? 36 : 36 / many - 1,
+  })),
   // A number wins so much that only a small bet fits on it.
   part: (f) => (f < NUMBERS ? 0.1 : 1),
   draw: (rng) => [rng.int(NUMBERS)],
-  worth: (f, [n = 0]) => {
-    if (f < NUMBERS) return f === n ? 36 : 0;
-    const group = GROUPS[f - NUMBERS];
-    return group?.has(n) ? group.pays + 1 : 0;
-  },
-  shows: 6,
+  worth: (f, [n = 0]) => worthOf(f, n),
+  throws: (rng) => ({
+    seed: rng.int(2 ** 31),
+    thrown: {
+      ...{ angle: rng.next() * 2 * Math.PI, speed: SOFT + rng.next() * (HARD - SOFT) },
+      ...{ wheel: rng.next() * 2 * Math.PI, turn: TURN },
+    },
+  }),
+  shows: 12.5,
 };
 
 // --- The money wheel ---
@@ -291,5 +283,7 @@ export const BOARDS = {
   race: RACE,
 } as const satisfies Record<string, Board>;
 export type BoardName = keyof typeof BOARDS;
+/** Those that share one panel. Roulette has a real table. */
+export type PanelName = Exclude<BoardName, "roulette">;
 /** As a board of any kind, with everything that only some of them have. */
 export const boardOf = (name: BoardName): Board => BOARDS[name];

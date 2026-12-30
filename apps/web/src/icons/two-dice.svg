@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Two Dice</title>
+  <rect width="100" height="100" fill="#1f6b4a"/>
+  <g transform="translate(35 40) rotate(-13)">
+    <rect x="-21" y="-17" width="42" height="42" rx="6" fill="#000" opacity="0.3"/>
+    <rect x="-21" y="-21" width="42" height="42" rx="6" fill="#d1242c" stroke="#ff8d84" stroke-width="1.500"/>
+    <g fill="#fff8ea"><circle cx="-10" cy="-10" r="4.500"/><circle cx="10" cy="10" r="4.500"/><circle cx="10" cy="-10" r="4.500"/><circle cx="-10" cy="10" r="4.500"/></g>
+  </g>
+  <g transform="translate(66 65) rotate(17)">
+    <rect x="-21" y="-17" width="42" height="42" rx="6" fill="#000" opacity="0.3"/>
+    <rect x="-21" y="-21" width="42" height="42" rx="6" fill="#d1242c" stroke="#ff8d84" stroke-width="1.500"/>
+    <g fill="#fff8ea"><circle cx="-10" cy="-10" r="4.500"/><circle cx="0" cy="0" r="4.500"/><circle cx="10" cy="10" r="4.500"/></g>
+  </g>
+</svg>

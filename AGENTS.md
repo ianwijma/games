@@ -34,10 +34,11 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/chip-pusher` | A coin pusher: physics (Rust), drawing, sound  | stage                |
 | `packages/claw`        | A claw machine: physics (Rust), toys, sound    | stage                |
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
-| `packages/wheels`      | Things that turn: ball, drums, drawing, sound  | stage                |
+| `packages/wheels`      | Things that turn: ball, drums, drawing, sound  | stage, cards         |
 | `packages/road`        | A road with traffic: rules, drawing, sound     | stage                |
 | `packages/bonk`        | A hammer game: rules, movement, drawing, sound | stage                |
 | `packages/race`        | A race of tin toys: chances, drawing, sound    | stage                |
+| `packages/tumble`      | Loose things: physics (Rust), dice, tin cans   | stage                |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |
@@ -49,7 +50,8 @@ real-time game may also import `@games/realtime`, a game that draws a machine or
 in 3D `@games/stage`, a game with a coin pusher in it `@games/chip-pusher`, one with a
 claw machine `@games/claw`, one with playing cards `@games/cards`, one with a wheel or
 drums `@games/wheels`, one with a road full of traffic `@games/road`, one with heads
-under a hammer `@games/bonk`, and one with a race of tin toys `@games/race`.
+under a hammer `@games/bonk`, one with a race of tin toys `@games/race`, and one with
+dice or other things that tumble `@games/tumble`.
 
 ## Commands
 
@@ -83,7 +85,7 @@ npm test && npm run typecheck && npm run build   # everything; slow, run once be
   package's docs instead of relying on memory.
 - Binary assets: SVG, WebP, Opus, WOFF2 only, 500 KB per file, 20 MB per game.
   `node scripts/check-assets.mjs` enforces it in CI. One exception: the compiled engines of
-  `packages/chip-pusher` and `packages/claw`. CI builds them again from their source and compares;
-  after a change in `engine/`, run `engine/build.sh` and commit the file.
+  `packages/chip-pusher`, `packages/claw` and `packages/tumble`. CI builds them again from their
+  source and compares; after a change in `engine/`, run `engine/build.sh` and commit the file.
 - Do not recreate an existing commercial game's name, artwork or exact content.
   Games in the same genre with their own identity are fine.

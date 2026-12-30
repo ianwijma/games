@@ -254,25 +254,11 @@
 .cod-holes .cod-struck,
 .cod-holes .cod-burst {
   position: absolute;
-  animation: cod-struck 0.32s ease-in both;
-}
-.cod-holes .cod-struck[data-game="cans"] {
-  animation-name: cod-flies;
+  animation: cod-flies 0.32s ease-in both;
 }
 .cod-holes .cod-burst {
   height: 96%;
   animation: cod-burst 0.28s ease-out both;
-}
-@keyframes cod-struck {
-  35% {
-    translate: 0 16%;
-    scale: 1.2 0.55;
-  }
-  to {
-    opacity: 0;
-    translate: 0 75%;
-    scale: 1 0.7;
-  }
 }
 @keyframes cod-flies {
   to {

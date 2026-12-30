@@ -20,7 +20,7 @@ test("every machine works out the same, in whatever order it finds the files", (
 });
 
 test("the machines are ready at about the same moment", () => {
-  const seconds = splitByTime(all, times, 2).map((part) =>
+  const seconds = splitByTime(all, times, 3).map((part) =>
     part.reduce((sum, name) => sum + timeOf(name, times), 0),
   );
   expect(Math.max(...seconds) - Math.min(...seconds)).toBeLessThan(10);

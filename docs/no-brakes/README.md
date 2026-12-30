@@ -39,7 +39,7 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 | Dusk street    | 0         | Wedge                                                            |
 | Night motorway | 8         | Bubble (0.75), Taxi, Pizza car, Farm pickup, Beach day           |
 | Desert road    | 17.5      | Muscle, Ladybird, Grandpa, Rally                                 |
-| Hill road      | 30        | Dune buggy, Borrowed, Bathtub, Fire engine                       |
+| Hill road      | 30        | Dune buggy, Stolen police car, Bathtub, Fire engine              |
 | Snow pass      | 45.5      | Hot rod, Cheese, Go-kart, Tractor, Racer                         |
 | The table      | 75        | Sleigh, Shark, Wind-up, Living room, Monster, Little train       |
 |                |           | After it: Lucky dice, UFO, Cat, Rocket, and the Gold wedge (100) |

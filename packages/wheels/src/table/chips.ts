@@ -3,27 +3,31 @@
  * time, from `@games/cards`. Pure.
  */
 import { lie, type Move, type Noise, type Pose, pushChip, type Spot, tossChip } from "@games/cards";
-import { BIG, PLACES, type Places, SMALL } from "./cloth";
-import type { Stake } from "./crew";
-import { chipsOf } from "./money";
+import type { ClothPlan, Places } from "./cloth";
 
 /** Thicker than real ones, or a small stack does not look like one from above. */
 export const CHIP = { radius: 1.95, thick: 0.44 } as const;
-/** Your stack is at most so many chips high, and that of somebody else. With more it becomes bigger chips. */
-const [HIGH, LOW] = [8, 4] as const;
 /** Seconds between two chips of your hand, and of that of somebody else. */
 const [EACH, THEIRS] = [0.045, 0.06] as const;
 /** The others do not all begin at once: twenty of them take about two seconds. */
 const startsAt = (seat: number) => ((seat * 7) % 20) * 0.1;
 
+/** So much on a field. */
+export type Stake = readonly [field: number, much: number];
 /** What lies on the table. */
 export interface Cloth {
   /** Of everybody, by their seat. */
   bets: readonly (readonly Stake[])[];
-  /** The smallest chip at this table. */
-  least: number;
   /** What you put down yourself, one tap after the other, so your stack is made of the chips that you chose. */
   taps?: readonly Stake[];
+}
+/** Which chips an amount is, from the cloth up. `taps`: your own on this field, one after the other. */
+export type Pile = (much: number, own: boolean, taps: readonly number[]) => readonly number[];
+/** Whose page this is, by their seat, or -1. And how the table is made. */
+export interface TableOf {
+  me: number;
+  plan: ClothPlan;
+  pile: Pile;
 }
 export interface Chip {
   id: string;
@@ -39,34 +43,28 @@ interface Lies {
   spot: Spot;
 }
 
-/** The chips of your stack, from the cloth up. */
-export function pileOf(much: number, least: number, taps: readonly number[] = []): number[] {
-  const tapped = taps.flatMap((one) => chipsOf(one, least));
-  const right = tapped.reduce((a, b) => a + b, 0) === much;
-  return right && tapped.length <= HIGH ? tapped : chipsOf(much, least, HIGH);
-}
-
-/** Every chip of everybody, at its place. `me`: your seat, or -1. */
-export function layChips({ bets, least, taps = [] }: Cloth, me: number): Lies[] {
+/** Every chip of everybody, at its place. */
+export function layChips({ bets, taps = [] }: Cloth, { me, plan, pile }: TableOf): Lies[] {
   const all: Lies[] = [];
   /** How high every place of a field is by now: a crowd stands on each other. */
   const high = new Map<string, number>();
   const taken = new Map<number, number>();
   for (const [seat, stakes] of bets.entries()) {
-    for (const [field, much] of stakes) {
-      const places = PLACES[field] as Places;
+    // A stool where nobody sits.
+    for (const [field, much] of stakes ?? []) {
+      const places = plan.places[field] as Places;
       const own = seat === me;
       const mine = own ? taps.flatMap(([f, one]) => (f === field ? [one] : [])) : [];
-      const pile = own ? pileOf(much, least, mine) : chipsOf(much, least, LOW);
       const nth = taken.get(field) ?? 0;
       if (!own) taken.set(field, nth + 1);
       const which = own ? -1 : nth % places.others.length;
       const at = own ? places.own : (places.others[which] as { x: number; z: number });
-      const size = own ? BIG : SMALL;
+      const size = own ? plan.sizes.own : plan.sizes.others;
       const key = `${field}.${which}`;
       const from = high.get(key) ?? 0;
-      high.set(key, from + pile.length * CHIP.thick * size);
-      for (const [k, worth] of pile.entries()) {
+      const chips = pile(much, own, mine);
+      high.set(key, from + chips.length * CHIP.thick * size);
+      for (const [k, worth] of chips.entries()) {
         // No two lie exactly on each other.
         const off = Math.sin(k * 2.4 + seat + field) * 0.09;
         all.push({
@@ -83,15 +81,6 @@ export function layChips({ bets, least, taps = [] }: Cloth, me: number): Lies[] 
   return all;
 }
 
-/** Where the chips of somebody come from and go to: yours from the chip in your bar, theirs from all around. */
-export function handOf(seat: number, me: number): Spot {
-  if (seat === me) return { x: -22, z: 66, y: 4, size: BIG };
-  const side = seat % 2 === 0 ? -1 : 1;
-  return { x: side * 46, z: -40 + ((seat * 17) % 84), y: 5, size: SMALL };
-}
-/** Where the chips go that are lost: to the wheel. */
-const AWAY = { x: 0, z: -72 } as const;
-
 interface Goes {
   seat: number;
   worth: number;
@@ -101,8 +90,14 @@ interface Goes {
   leaves: boolean;
 }
 
-export function createChips(me: number) {
+export function createChips(table: TableOf) {
+  const { me, plan } = table;
   const all = new Map<string, Goes>();
+  /** Where the chips of somebody come from and go to. */
+  const handOf = (seat: number): Spot =>
+    seat === me
+      ? { ...plan.hand, y: 4, size: plan.sizes.own }
+      : { ...plan.handOf(seat), y: 5, size: plan.sizes.others };
   const same = (a: Spot, b: Spot) =>
     Math.abs(a.x - b.x) + Math.abs(a.z - b.z) + Math.abs((a.y ?? 0) - (b.y ?? 0)) < 0.01;
   const poseOf = ({ move, from }: Goes, now: number): Pose =>
@@ -118,17 +113,17 @@ export function createChips(me: number) {
     /** They lie there: after a reload, or for who wants no movement. */
     rest(cloth: Cloth, now: number) {
       all.clear();
-      for (const { id, seat, worth, spot } of layChips(cloth, me)) {
+      for (const { id, seat, worth, spot } of layChips(cloth, table)) {
         all.set(id, { seat, worth, move: still(spot), from: now, leaves: false });
       }
     },
     /** What is new comes out of a hand, and what is gone goes back into it. */
     next(cloth: Cloth, now: number) {
-      const want = new Map(layChips(cloth, me).map((chip) => [chip.id, chip]));
+      const want = new Map(layChips(cloth, table).map((chip) => [chip.id, chip]));
       for (const [id, goes] of all) {
         if (want.has(id) || goes.leaves) continue;
         const from = spotAt(goes, now);
-        const move = tossChip({ from, to: { ...handOf(goes.seat, me) }, seconds: 0.26 });
+        const move = tossChip({ from, to: handOf(goes.seat), seconds: 0.26 });
         all.set(id, { ...goes, move: { ...move, hits: [] }, from: now, leaves: true });
       }
       const fresh = [...want.values()].filter(({ id }) => all.get(id)?.leaves !== false);
@@ -137,9 +132,9 @@ export function createChips(me: number) {
         const n = late.get(seat) ?? 0;
         late.set(seat, n + 1);
         const own = seat === me;
-        const from = handOf(seat, me);
+        const from = handOf(seat);
         const wait = own ? n * EACH : startsAt(seat) + n * THEIRS;
-        const row = own ? (spot.y ?? 0) / (CHIP.thick * BIG) : 0;
+        const row = own ? (spot.y ?? 0) / (CHIP.thick * plan.sizes.own) : 0;
         const move = tossChip({ from, to: spot, row });
         all.set(id, { seat, worth, move, from: now + wait, leaves: false });
       }
@@ -157,12 +152,11 @@ export function createChips(me: number) {
         const [seat = 0, field = 0, k = 0] = id.split(".").map(Number);
         const from = spotAt(goes, now);
         if (won(field)) {
-          const to = { ...handOf(seat, me), y: k * CHIP.thick };
+          const to = { ...handOf(seat), y: k * CHIP.thick };
           const move = pushChip(from, to, k, 0.55);
           all.set(id, { ...goes, move, from: now + 1.5, leaves: true });
         } else {
-          const to = { ...from, ...AWAY, x: from.x * 0.3 };
-          const move = pushChip(from, to, k, 0.7);
+          const move = pushChip(from, { ...from, ...plan.away(from) }, k, 0.7);
           // One slide is heard for all of them together.
           const hits = lost++ === 0 ? move.hits : [];
           all.set(id, { ...goes, move: { ...move, hits }, from: now + 0.25, leaves: true });
@@ -188,9 +182,7 @@ export function createChips(me: number) {
           if (at <= before || at > now) continue;
           const much = goes.seat === me ? loud : loud * 0.4;
           out.push({
-            what,
-            loud: much,
-            x: goes.move.ends.x,
+            ...{ what, loud: much, x: goes.move.ends.x },
             ...(pitch !== undefined && { pitch }),
           });
         }
