@@ -1,5 +1,7 @@
 /** For tests of the wire: messages made by hand, without a town. Every value is another one, so two that change places show. */
 import { FLEET, type Rgb } from "../drive/vehicles";
+import { testCity } from "../level/testcity";
+import { type City, codeOf, type Island, PATH } from "../map/index";
 import { noLaw } from "../play/law";
 import type { Look } from "../traffic/folk";
 import type { Near, NearBody, NearCar, NearWalker, Seen } from "./wire";
@@ -56,6 +58,23 @@ export const seen = (more: Partial<Seen> = {}): Seen => ({
   ...{ arm: 13, blows: 201, sound: 9, car: 40_001, cash: false, flashy: false },
   ...more,
 });
+
+/**
+ * The city of `level/testcity.ts` with a pier far out at sea: four pieces in a row, 12 metres long, from this spot to the east. They
+ * are called `pier:0:0:0:0` to `pier:0:0:3:0`.
+ */
+export function pierCity(x: number, y: number): City {
+  const city = testCity();
+  const [hub, ...others] = city.islands as [Island, ...Island[]];
+  const paths = {
+    start: Uint32Array.from([0, 4]),
+    xy: Float32Array.from([x, y, x + 12, y, x + 12, y + 3, x, y + 3]),
+    tag: new Uint8Array(4),
+    kind: Uint8Array.from([PATH.planks]),
+  };
+  const own = { ...city, islands: [{ ...hub, paths, lotPaths: new Uint32Array(4) }, ...others] };
+  return { ...own, code: codeOf(own) };
+}
 
 /** The bytes of a message. */
 export const bytesOf = (text: string): number[] => [...atob(text)].map((c) => c.charCodeAt(0));
