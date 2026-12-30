@@ -1,5 +1,6 @@
 /** A few simple shapes, as points with a normal and triangles. Everything that is no box is turned around a line. */
-import type { Point } from "@games/stage";
+import { boxShape, type Point } from "@games/stage";
+import { type Turned, turn } from "./turns";
 
 export interface Shape {
   /** Six numbers a point: its place and its normal. */
@@ -188,6 +189,34 @@ export function moved({ points, triangles }: Shape, [x, y, z]: Point): Shape {
     ),
     triangles,
   };
+}
+
+/** Turned around 0, 0, 0. */
+export function tilted({ points, triangles }: Shape, way: Turned): Shape {
+  const out: number[] = [];
+  for (let i = 0; i < points.length; i += 3)
+    out.push(...turn(way, points.slice(i, i + 3) as unknown as Point));
+  return { points: out, triangles };
+}
+
+/** A block with round edges, between two corners. */
+export function block(from: Point, to: Point, round = 0.4): Shape {
+  const points: number[] = [];
+  const triangles = boxShape(from, to, round, 0, (at, normal) => points.push(...at, ...normal));
+  return outside({ points, triangles });
+}
+
+/** Its sides go up, as the brim of a hat: so much for a centimetre further from the middle, squared. */
+export function curled({ points, triangles }: Shape, much: number): Shape {
+  const out = [...points];
+  for (let i = 0; i < out.length; i += 6) {
+    const [x, nx, ny] = [out[i], out[i + 3], out[i + 4]] as [number, number, number];
+    out[i + 1] = (out[i + 1] as number) + much * x * x;
+    // It slopes there, so it catches the light in another way.
+    const n = unit([nx - 2 * much * x * ny, ny, out[i + 5] as number]);
+    [out[i + 3], out[i + 4], out[i + 5]] = n;
+  }
+  return { points: out, triangles };
 }
 
 /** Stretched over the width, the height and the depth. */

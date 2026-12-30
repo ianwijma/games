@@ -1,19 +1,11 @@
 /**
  * What an ordinary policeman has on his head. 0 is where it stands. Whoever you have to know at once keeps his own: the helmet,
- * the gold cap and the cap of the nurse.
+ * the gold cap and the cap of the nurse. These came first, and `odd-hats.ts` has the rest.
  */
 import type { Colour, Point } from "@games/stage";
-import { balls, INK, type Piece, WHITE } from "./pieces";
+import { ODD_HATS } from "./odd-hats";
+import { balls, INK, inside, type Piece, WHITE } from "./pieces";
 import { ball, joined, lathe, moved, ring, rod, type Shape, sized, star } from "./shapes";
-
-/** The dark inside: a hat flies, and then you see it from below. */
-export const inside = (r: number, y: number): Piece => ({
-  colour: "#241d1a",
-  shape: lathe([
-    [0, y],
-    [r, y],
-  ]),
-});
 
 /** A cap with a peak. It stands a bit to the back, so his eyes stay free. */
 export const cap = (cloth: Colour, band: Colour, gold: Colour): Piece[] => [
@@ -315,6 +307,7 @@ export const HATS = {
   icecream: { name: "Ice cream", pieces: icecream },
   duckling: { name: "Duckling", pieces: duckling },
   crown: { name: "Crown", pieces: crown },
+  ...ODD_HATS,
 } as const satisfies Record<string, { name: string; pieces: () => Piece[] }>;
 export type HatId = keyof typeof HATS;
 /** How far it sticks out above a head. */

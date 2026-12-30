@@ -68,11 +68,13 @@ describe("the panel", () => {
     expect(text).toContain("60 heads in 71 seconds, 1 of them for 100");
     expect(goals()[0]).toBe("Hit somebody for 100Done! +10 heads");
     expect([...place.querySelectorAll(".solo-won b")].map((b) => b.textContent)).toEqual([
-      "Party hat",
       "Squeaky toy",
+      "Woolly hat",
     ]);
+    // The party hat came with it, and waits on the shelf.
+    expect(text).toContain("And 1 more on your shelf");
     act(() => button("Take it")?.click());
-    expect(play.choose).toHaveBeenCalledWith("hat", "party");
+    expect(play.choose).toHaveBeenCalledWith("hammer", "squeaky");
     act(() => button("Again")?.click());
     expect(play.play).toHaveBeenCalledWith("own");
   });

@@ -1,6 +1,6 @@
 /** What every toy is made of. */
 import type { Colour, Point } from "@games/stage";
-import { ball, joined, moved, rod, type Shape } from "./shapes";
+import { ball, joined, lathe, rod, type Shape } from "./shapes";
 
 /** `skin` takes the colour of whoever it is. `glow` is as bright as its colour, whatever the light, and takes a colour too. */
 export type Cloth = "plush" | "rubber" | "gold" | "skin" | "ink" | "glow";
@@ -21,5 +21,16 @@ export const bent = (points: readonly Point[], r: number, around = 8): Shape =>
 export const balls = (list: readonly (readonly [at: Point, size: number | Point])[], around = 14) =>
   joined(list.map(([at, size]) => ball(at, size, around)));
 
-/** What lies at the far end of a hammer instead of at its grip. */
-export const away = (shape: Shape, long: number): Shape => moved(shape, [0, 0, -long]);
+/** The dark inside of a hat: it flies, and then you see it from below. */
+export const inside = (r: number, y: number): Piece => ({
+  colour: "#241d1a",
+  shape: lathe([
+    [0, y],
+    [r, y],
+  ]),
+});
+
+/** A drop of whatever it was. */
+export const drop = (colour: Colour): Piece[] => [
+  { colour, cloth: "rubber", shape: ball([0, 0, 0], [0.75, 1.1, 0.75], 10) },
+];

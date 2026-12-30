@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { HAMMERS, type HammerId, hammerOf } from "./draw/hammers";
 import { HATS, type HatId, hatHigh } from "./draw/hats";
 import { DEEP, GAP, HOLE, showOf, spotOf } from "./draw/machine";
-import { holed, type Shape } from "./draw/shapes";
-import { type Dress, type Name, PAINT, toys } from "./draw/toys";
+import { holed, joined, type Shape } from "./draw/shapes";
+import { TOPPINGS } from "./draw/toppings";
+import { type Dress, type Extra, type Name, PAINT, toys } from "./draw/toys";
 import { aimedAt, createMotion } from "./motion";
 import { FULL, hit, newRound, type Round, slam, type Who } from "./round";
 import { heardOf, VOICE } from "./sound";
@@ -52,8 +53,25 @@ describe("shapes", () => {
   };
   it("every toy, hammer and hat has points with a direction, and no more than fit", () => {
     for (const [name, pieces] of Object.entries(toys(PAINT, DRESS))) sound(name, pieces);
-    for (const id of Object.keys(HAMMERS) as HammerId[]) sound(id, hammerOf(id).pieces);
+    for (const id of Object.keys(HAMMERS) as HammerId[]) {
+      const { pieces, bit } = hammerOf(id);
+      sound(id, pieces);
+      if (bit) sound(`bit of ${id}`, bit);
+    }
     for (const id of Object.keys(HATS) as HatId[]) sound(id, HATS[id].pieces());
+  });
+
+  it("what stands on a machine is as high as it says, or the top of the picture would cut it off", () => {
+    for (const [id, { high, made }] of Object.entries(TOPPINGS)) {
+      const pieces = made(12);
+      sound(id, pieces);
+      const { points } = joined(pieces.map(({ shape }) => shape));
+      const top = Math.max(...points.filter((_, i) => i % 6 === 1));
+      expect(high - top, id).toBeGreaterThanOrEqual(-0.05);
+      expect(high - top, id).toBeLessThan(0.6);
+      // And not wider than the board.
+      expect(Math.max(...points.filter((_, i) => i % 6 === 0)), id).toBeLessThan(GAP * 1.5 + 5);
+    }
   });
 
   it("a hammer is as high as it says, or its head would hang above who it hits", () => {
@@ -101,12 +119,18 @@ describe("a finger", () => {
 });
 
 /** All that is on the stage so many seconds after it. */
-const seenAfter = (round: Round, does: (round: Round) => void, seconds: number, calm = false) => {
-  const motion = createMotion({ dress: DRESS, calm });
+const seenAfter = (
+  round: Round,
+  does: (round: Round) => void,
+  seconds: number,
+  calm = false,
+  dress = DRESS,
+) => {
+  const motion = createMotion({ dress, calm });
   does(round);
   motion.hear(round.told);
   motion.next(seconds);
-  const seen: { what: Name; size: readonly number[]; full: number }[] = [];
+  const seen: { what: Name | Extra; size: readonly number[]; full: number }[] = [];
   const scene = motion.scene(round);
   scene.fill((what, _, __, size, ___, full = 1) => seen.push({ what, size, full }));
   return { seen, scene, has: (name: Name) => seen.some((s) => s.what === name) };
@@ -124,6 +148,17 @@ describe("a bonk", () => {
     expect(high(swing + stop - 0.01)).toBeCloseTo(squash);
     expect(looksAt(swing + stop - 0.01).has("out")).toBe(true);
     expect(high(swing + stop + 0.9)).toBeUndefined();
+  });
+
+  it("lets stars fly, and feathers too when it was a pillow", () => {
+    const flies = (id: HammerId) => {
+      const dress: Dress = { hammer: hammerOf(id), hat: "cap" };
+      const after = dress.hammer.feel.swing + 0.06;
+      const { has } = seenAfter(there([4, "cop", 0.6]), (r) => hit(r, 4), after, false, dress);
+      return [has("star"), has("bit")];
+    };
+    expect(flies("rubber")).toEqual([true, false]);
+    expect(flies("pillow")).toEqual([true, true]);
   });
 
   it("does not shake before the hammer is down, and not at all for who wants it calm", () => {
