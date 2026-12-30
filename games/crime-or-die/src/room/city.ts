@@ -1091,6 +1091,9 @@ export class LiveCity {
       case "bet":
         town.casinos.ask(v, r[1], r[2]);
         return;
+      case "dice":
+        town.casinos.throws(v, r[1], r[2]);
+        return;
       case "cough":
         town.cough(v);
         return;

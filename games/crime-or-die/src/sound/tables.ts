@@ -44,12 +44,14 @@ export function heardOf(t: TableView): Heard {
   switch (t.game) {
     case "slots":
     case "cabinet":
-    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `claw/`, `blackjack/`, `poker/` and `brakes/`.
+    // What moves in these makes its own sound, where it falls: see `designer/pusher/`, `claw/`, `blackjack/`, `poker/`, `dice/` and
+    // `brakes/`.
     case "brakes":
     case "pusher":
     case "claw":
     case "blackjack":
     case "poker":
+    case "craps":
       return none;
     default: {
       const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
@@ -60,7 +62,9 @@ export function heardOf(t: TableView): Heard {
 }
 
 /** These have a desk of their own for all that is heard. */
-const OWN: ReadonlySet<TableView["game"]> = new Set(["pusher", "claw", "blackjack", "poker"]);
+const OWN: ReadonlySet<TableView["game"]> = new Set([
+  ...(["pusher", "claw", "blackjack", "poker", "craps"] as const),
+]);
 /** Seconds between two ticks of a reel. */
 const TICKS = 0.085;
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
@@ -91,12 +95,12 @@ function moneywheel(lasts: number, [stop = 0]: readonly number[]): Due[] {
   });
 }
 /** In the cup, and then one by one on the cloth. */
-function dice(lasts: number, many: number): Due[] {
+function dice(lasts: number): Due[] {
   const out: Due[] = [];
   for (let t = 0, k = 0; t < lasts * lies(0) - 0.2; t += 0.21, k++) {
     out.push([t, "shake", { rate: 0.95 + (k % 3) * 0.06, loud: 0.8 + (k % 2) * 0.2 }]);
   }
-  for (let k = 0; k < many; k++) out.push([lasts * lies(k), "lands", { rate: 1 + k * 0.08 }]);
+  for (let k = 0; k < 3; k++) out.push([lasts * lies(k), "lands", { rate: 1 + k * 0.08 }]);
   return out;
 }
 /** Feet of tin, who falls on their nose, and the first one at the car. */
@@ -120,9 +124,7 @@ function boardSounds({ game, result }: BoardView): Due[] {
     case "moneywheel":
       return moneywheel(shows - RESTS.moneywheel, result);
     case "dice":
-      return dice(shows - RESTS.dice, 3);
-    case "craps":
-      return dice(shows - RESTS.craps, 2);
+      return dice(shows - RESTS.dice);
     case "race":
       return race(shows - RESTS.race, result);
     default:

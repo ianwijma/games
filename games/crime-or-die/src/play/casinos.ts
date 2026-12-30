@@ -8,6 +8,7 @@ import { BoardGame, LATE } from "../casino/board";
 import { Brakes, machineOf } from "../casino/brakes";
 import { Cabinet } from "../casino/cabinet";
 import { Claw, type ClawName } from "../casino/claw";
+import { DiceGame, type Way as DiceWay } from "../casino/dice";
 import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
@@ -33,6 +34,9 @@ function clawOf({ kind }: Unit, { thing }: Placed): ClawName {
   if (thing === "evidence") return "evidence";
   return DARK.includes(kind.id) ? "shady" : "bright";
 }
+/** Every kind of house has its own way to play with two dice: a real cloth in a real casino, and only your nerves in the others. */
+export const diceIn = (shop: Pick<Unit, "kind" | "mall">): DiceWay =>
+  (levelOf(shop) ?? 0) >= 2 ? "number" : "jump";
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
   pusher: (house, rng, shop) => {
@@ -53,7 +57,7 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
   moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
   dice: (house, rng) => new BoardGame("dice", house, rng),
   baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
-  craps: (house, rng) => new BoardGame("craps", house, rng),
+  craps: (house, rng, shop) => new DiceGame(diceIn(shop), house, rng),
   race: (house, rng) => new BoardGame("race", house, rng),
   poker: (house, rng, shop) => new Poker(house, rng, levelOf(shop) ?? 0),
 };
@@ -178,8 +182,14 @@ export class Casinos {
     s.sum -= costs;
     // Less than nothing when they take their chips back.
     if (costs !== 0) by.spends?.(costs);
-    const cheats = what === LATE && s.game instanceof BoardGame && costs > 0;
+    const bets = s.game instanceof BoardGame || s.game instanceof DiceGame;
+    const cheats = what === LATE && bets && costs > 0;
     if (cheats && this.eyesOf(s.shop).does(nameOf(by), "late")) this.throwOut(by, s.unit, s.shop);
+  }
+  /** They let go of the dice. */
+  throws(by: Guest, n: number, hand: readonly number[]) {
+    const s = this.seated.get(by);
+    s?.game.throws?.(s.stool, n, hand);
   }
   step() {
     for (const e of this.eyes.values()) e.step(STEP);

@@ -895,6 +895,10 @@ export class Town {
   bets(by: Guest, what: number, much: number) {
     this.casinos.ask(by, what, much);
   }
+  /** They let go of the dice: throw `n` of the table they sit at. */
+  throwsDice(by: Guest, n: number, hand: readonly number[]) {
+    this.casinos.throws(by, n, hand);
+  }
   /** How it stands there. Null: they do not sit anywhere, or nobody heard of it yet. */
   tableOf(by: Guest): TableView | null {
     return this.casinos.view(by);

@@ -1,10 +1,10 @@
 /**
- * The tables where one result decides for everybody: roulette, the money wheel, three dice, baccarat, two dice and the race of
- * the tin crooks. The rules are in `casino/board.ts`, and what comes out is shown by `betshow.tsx`.
+ * The tables where one result decides for everybody: roulette, the money wheel, three dice, baccarat and the race of the tin
+ * crooks. The rules are in `casino/board.ts`, and what comes out is shown by `betshow.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
-import { AGAINST, type BoardName, boardOf, NUMBERS, ONCE, WITH } from "../casino/boards";
+import { type BoardName, boardOf, NUMBERS } from "../casino/boards";
 import { Before, Mark, resultText, Show } from "./betshow";
 import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "./casinoparts";
 
@@ -14,7 +14,6 @@ const GOES: Record<BoardName, string> = {
   moneywheel: "Spin",
   dice: "Roll",
   baccarat: "Deal",
-  craps: "Throw",
   race: "Run",
 };
 /** The fields in the order they lie on the cloth. Of roulette without the numbers: those have a cloth of their own. */
@@ -23,7 +22,6 @@ const CLOTHS: Record<BoardName, readonly number[]> = {
   moneywheel: [0, 1, 2, 3, 4],
   dice: [0, 1, 2, 3, 4, 5, 6, 7, 8],
   baccarat: [0, 2, 1],
-  craps: [WITH, AGAINST, ONCE],
   race: [0, 1, 2, 3, 4, 5],
 };
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);
@@ -38,11 +36,9 @@ const mateAt = (table: BoardView, mates: readonly Mate[], seat: number | null) =
 };
 /** What they can do now, or what they wait for, while the chips go down. */
 function betText(table: BoardView, mates: readonly Mate[]): string {
-  const { game, ready, mine, state, thrower, seat } = table;
+  const { ready, mine, thrower, seat } = table;
   const sum = total(mine);
   if (ready) return "Waiting for the others";
-  const [point = 0] = game === "craps" ? state : [];
-  if (point > 0) return `The number is ${point}`;
   if (sum > 0) return `${dollars(sum)} on the table`;
   if (thrower !== null && thrower !== seat && table.mates.length > 0) {
     return `${mateAt(table, mates, thrower)?.name ?? "Somebody"} has the dice`;
@@ -191,12 +187,6 @@ export function BetBoard({
 
 /** "2 to 1", for on the field itself. */
 const paysText = (pays: number) => (pays === 0.95 ? "19 to 20" : `${pays} to 1`);
-/** With two dice every field says what it wants: that is another thing when there is a number. */
-function hopesText(field: number, point: number): string {
-  if (field === ONCE) return "wins on 2 to 4, or 9 to 12";
-  if (field === WITH) return point > 0 ? `${point} before a 7` : "wins on 7 or 11";
-  return point > 0 ? `a 7 before ${point}` : "wins on 2 or 3";
-}
 const colourOfMate = (mate: Mate | undefined) =>
   ({ "--own": `rgb(${(mate?.colour ?? [196, 184, 212]).join(" ")})` }) as CSSProperties;
 
@@ -225,9 +215,8 @@ function FieldButton({
   });
   const small = game === "roulette" && n < NUMBERS;
   const pays = paysText(board.pays?.(n, state) ?? field.pays);
-  const hopes = game === "craps" ? hopesText(n, state[0] ?? 0) : null;
   const said = [
-    `${field.label}, ${hopes ? `${hopes}, ` : ""}pays ${pays}`,
+    `${field.label}, pays ${pays}`,
     ...(own > 0 ? [`you have ${dollars(own)} on it`] : []),
     ...others.map((o) => `${o.mate?.name ?? "somebody"} has ${dollars(o.much)}`),
   ];
@@ -242,7 +231,7 @@ function FieldButton({
       onClick={() => put(n)}
     >
       <Mark game={game} field={n} />
-      {!small && <small>{hopes ?? pays}</small>}
+      {!small && <small>{pays}</small>}
       {own > 0 && <b>{dollars(own)}</b>}
       {others.length > 0 && (
         <span className="cod-tokens">

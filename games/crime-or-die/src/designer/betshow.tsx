@@ -10,7 +10,6 @@ import {
   NUMBERS,
   RIM,
   sides,
-  thrown,
   WHEEL,
 } from "../casino/boards";
 import { dealtAt, lies, RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
@@ -24,16 +23,6 @@ export function resultText(game: BoardName, r: readonly number[]): string {
   if (game === "moneywheel") return BOARDS.moneywheel.fields[RIM[a] ?? 0]?.label ?? "";
   if (game === "dice") return a === b && b === c ? `Three times ${a}` : `${a + b + c}`;
   if (game === "race") return `${NAMES[a] ?? ""} gets away`;
-  if (game === "craps") {
-    const { sum, point } = thrown(r);
-    if (point > 0) {
-      if (sum === point) return `${sum} again, so "With" wins`;
-      return sum === 7 ? `7, so "Against" wins` : `${sum}. Still ${point} or 7`;
-    }
-    if (sum === 7 || sum === 11) return `${sum}, so "With" wins`;
-    if (sum === 12) return `12, so "With" loses`;
-    return sum < 4 ? `${sum}, so "Against" wins` : `The number is ${sum}`;
-  }
   const [player = 0, banker = 0] = sides(r).map(digit);
   return player === banker ? `A tie at ${player}` : `Player ${player}, Banker ${banker}`;
 }
@@ -168,7 +157,7 @@ function Small({ game, r }: { game: BoardName; r: readonly number[] }) {
   if (game === "race") return <Bib who={a} />;
   const [player = 0, banker = 0] = game === "baccarat" ? sides(r).map(digit) : [];
   const side = player === banker ? "T" : player > banker ? "P" : "B";
-  const words = { roulette: `${a}`, dice: `${a + b + c}`, craps: `${a + b}`, baccarat: side };
+  const words = { roulette: `${a}`, dice: `${a + b + c}`, baccarat: side };
   return <b aria-hidden="true">{words[game]}</b>;
 }
 
@@ -469,9 +458,8 @@ export function Show({ table, bets }: { table: BoardView; bets: readonly Stake[]
   const lasts = shows - RESTS[game];
   return (
     <div className="cod-show">
-      {game === "dice" || game === "craps" ? (
-        // The third number of two dice is the one they have to throw again.
-        <Dice dice={game === "craps" ? result.slice(0, 2) : result} lasts={lasts} />
+      {game === "dice" ? (
+        <Dice dice={result} lasts={lasts} />
       ) : (
         <Wheel game={game} stop={first} lasts={lasts} />
       )}
