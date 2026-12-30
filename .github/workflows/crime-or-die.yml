@@ -120,19 +120,19 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/base" 'HEAD^1'
           key="$(node scripts/scenes-compare.mjs --base "$RUNNER_TEMP/base" --key)"
           echo "key=$key-${{ matrix.run }}" >> "$GITHUB_OUTPUT"
-      # Only to be faster: GitHub throws these away when it has too many. Then the base is played again.
+      # Only to be faster: GitHub throws these away when it has too many. Then the base is played again. It can also give
+      # films back whose key only begins the same, so the script looks itself whether they are right.
       - uses: actions/cache/restore@v4
-        id: films
         with:
           path: ${{ runner.temp }}/films/base
           key: ${{ steps.base.outputs.key }}
       - name: Install both sides
-        env:
-          KEPT: ${{ steps.films.outputs.cache-hit }}
         run: |
           npm ci &
           own=$!
-          if [[ "$KEPT" != true ]]; then (cd "$RUNNER_TEMP/base" && npm ci); fi
+          if ! node scripts/scenes-compare.mjs --base "$RUNNER_TEMP/base" --films "$RUNNER_TEMP/films" --kept; then
+            (cd "$RUNNER_TEMP/base" && npm ci)
+          fi
           wait "$own"
       - name: Play and compare
         id: compare

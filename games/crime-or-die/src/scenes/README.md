@@ -23,6 +23,7 @@ In `games/crime-or-die`:
 node --max-semi-space-size=64 src/scenes/play.mjs --twice        # all, and again from the last to the first
 node --max-semi-space-size=64 src/scenes/play.mjs --twice road   # only names that begin with this
 node --max-semi-space-size=64 src/scenes/play.mjs --out films    # keeps each film as a file in that folder
+node --max-semi-space-size=64 src/scenes/play.mjs --part 1/2     # half of them, for two processes side by side
 ```
 
 The flag gives short-lived memory more room, so less time goes to cleaning up. `scenes.test.ts` plays only the example, so
@@ -187,20 +188,33 @@ it may go in. `fromLines` reads the file of a film.
 | `broken`  | It stops halfway, on the base or on the pull request                                                 | No   |
 | `missing` | One side did not play it                                                                             | No   |
 
-### What the job on CI has to do (part L2)
+### What the job on CI does
+
+`scripts/scenes-compare.mjs` does it, in the job `the same as its base` of `crime-or-die.yml`. Its first lines say how to run it on
+your own machine. When it runs and when it is red: [docs/testing.md](../../../../docs/testing.md).
 
 - **The base plays the scenes of the pull request through its own door:** its own `door.ts`, and everything else in this
-  folder from the pull request.
-- **A base without a door** (from before this folder was there) has to get one on purpose. Do not let it look like "new".
-  Try the job once with a real older door, and not only with one that is the same.
-- **Play the two orders in two fresh processes:** `play.mjs --out a` and `play.mjs --reverse --out b`. `--twice` and `twice()`
-  play A B and then B A in one process. When A sets something that B reads, both times B runs after A, so they say "the same".
-- **Keep the films compressed, and compare one scene at a time.** A second in traffic is about 1 MB, and gzip makes that 7
-  times less. There is one file for each scene, so never have all of them in memory.
-- With `--out` a scene that stops is no error of `play.mjs`: the verdict says it. A rule of `MOVED` that found nothing is one.
-  On the base that says nothing, so there only the films count.
-- Both sides need the same version of Node.
-- Count two to three seconds for every scene before it begins. Making the map comes on top, once for each world.
-- When only such a number of the harbour or a station differs, the log does not say which machine or spot it is. If that turns out
-  to be a problem, write those out in full for the one scene that differs, on both sides.
-- Decide what "new" means on a branch that only moves code: that scene was not compared.
+  folder from the pull request. A base without a door gets the one of the pull request, and the log says so.
+- **Each side plays in two fresh processes** that share the scenes (`--part 1/2`), both with the same version of Node.
+- **The base plays from the first scene to the last, the pull request from the last to the first.** When A sets something that B
+  reads, B differs. `--twice` and `twice()` can miss that: in one process B runs after A both times.
+- **When something differs, or is new, the pull request plays once more in the order of the base.** That counts for every scene, also
+  for one that was the same the first time. Then the log says which it is:
+  - `DIFFERENT`: the code changed the game. With the second and the field.
+  - `DEPENDS ON THE SCENES BEFORE IT`: a scene leaves something behind for another one. Look for what they share.
+- **Only scenes in the same process are checked against each other.** The two processes take turns: the first scene of `ALL` goes to
+  one, the second to the other. So two scenes next to each other are never in the same one, and a leak between them does not show.
+- **"New" is not red,** also not on a branch that only moves code. It is a warning, because that scene was not compared.
+- **A scene that the base has and the pull request does not is red:** `REMOVED`. Another name is that too.
+- No scenes at all on a side is red, and so is a process that does not come to a good end, on both sides.
+- **Two scenes may not have the same file:** `road/a-b` and `road/a/b` would. Then nothing is played.
+- Films of the base that were kept only count when they are of the same commit, scenes, version of Node and number of processes.
+- When only a number of the harbour or a station differs, the log does not say which machine or spot it is.
+
+### A pull request that changes the lock itself
+
+A pull request brings its own scenes, kit and script. So it could change what "the same" means, and the job cannot judge that. It
+says **`THE LOCK ITSELF CHANGED`** as the first thing, with the files: the workflow, `scripts/scenes-compare*`, and all in this
+folder but the scenes in the four lists. So `door.ts` and every `index.ts` count too.
+
+**Then a green job is not enough. Whoever reviews it reads the changes in those files by hand,** and is told so.
