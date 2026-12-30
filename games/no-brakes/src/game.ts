@@ -1,6 +1,7 @@
 /** What stays between two drives: how far you came, what you did, and the road of today. Pure. */
-import { doneBy, GOALS, type Tally } from "./goals";
-import { between, type Prize, STREETS } from "./prizes";
+import { doneGoals, seedOf, wonBetween } from "@games/react/solo";
+import { GOALS, type Tally } from "./goals";
+import { PRIZES, type Prize, STREETS } from "./prizes";
 
 export const id = "no-brakes";
 
@@ -26,19 +27,12 @@ export const newGame = (): Game => ({
   ...{ metres: 0, done: [], best: {}, today: null, car: "wedge", street: "dusk", drives: 0 },
 });
 
-/** The date as the clock of the device has it: 2026-12-30. */
-export function dayOf(date: Date): string {
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
-}
 /** The road of a day: the same for everybody, also in a street that is not yours yet. */
 export function roadOf(day: string): { seed: number; street: string } {
-  let seed = 2166136261;
-  for (const c of `no brakes ${day}`) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
   // Every day another street, in their order.
   const days = Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
   const street = STREETS[((days % STREETS.length) + STREETS.length) % STREETS.length];
-  return { seed, street: street?.id ?? "dusk" };
+  return { seed: seedOf("no brakes", day), street: street?.id ?? "dusk" };
 }
 
 /** Where you drive. `day` is null on a road that is different every time. */
@@ -71,13 +65,13 @@ export function finish(game: Game, trip: Trip, tally: Tally, why: News["why"]): 
   };
   if (trip.day === null) game.best[trip.street] = best;
   else game.today = { day: trip.day, best };
-  const goals = doneBy(tally, game.done);
+  const goals = doneGoals(GOALS, tally, game.done);
   const from = game.metres;
   game.done.push(...goals);
   game.metres += tally.metres + goals.reduce((sum, i) => sum + (GOALS[i]?.gives ?? 0), 0);
   game.drives++;
   return {
-    ...{ tally, why, goals, prizes: between(from, game.metres) },
+    ...{ tally, why, goals, prizes: wonBetween(PRIZES, from, game.metres) },
     record: was !== null && tally.points > was.points,
     further: was !== null && tally.metres > was.metres,
   };

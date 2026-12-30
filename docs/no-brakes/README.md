@@ -6,16 +6,17 @@ own first, and later the cabinets in Crime or Die. Both use the same rules, move
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
 - The shared part: [`packages/road`](../../packages/road/README.md). The game: `games/no-brakes`.
+- Records, goals, the garage and the menu: `packages/react/src/solo`, the same as in Bonk a Cop.
 
 ## Where it stands
 
-| Step               | State                                                                           |
-| ------------------ | ------------------------------------------------------------------------------- |
-| 1. Research        | [Done](https://artifact.wijma.cloud/page/ks0mpuc5)                              |
-| 2. Rules, shared   | Built: `packages/road`                                                          |
-| 3. Grey test       | [Played](https://artifact.wijma.cloud/page/tr28zc4c)                            |
-| 4. Standalone game | Built, played and good. A beta on the homepage                                  |
-| 5. Crime or Die    | Built, see [arcade.md](../crime-or-die/arcade.md#no-brakes). The owner plays it |
+| Step               | State                                                                        |
+| ------------------ | ---------------------------------------------------------------------------- |
+| 1. Research        | [Done](https://artifact.wijma.cloud/page/ks0mpuc5)                           |
+| 2. Rules, shared   | Built: `packages/road`                                                       |
+| 3. Grey test       | [Played](https://artifact.wijma.cloud/page/tr28zc4c)                         |
+| 4. Standalone game | Built, played and good. A beta on the homepage                               |
+| 5. Crime or Die    | Built, played and good. See [arcade.md](../crime-or-die/arcade.md#no-brakes) |
 
 ## The game
 
