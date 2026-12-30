@@ -1,0 +1,752 @@
+/* The slot machine takes the whole screen (`rt-board`): the card, the machine below it, and what you press. */
+.slot {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  justify-items: center;
+}
+.slot > * {
+  width: 100%;
+  max-width: 560px;
+}
+
+/* The way out, your book, the menu and the sound. */
+.slot-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 6px
+    max(8px, env(safe-area-inset-left));
+}
+.slot-round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--paper);
+  background: rgb(0 0 0 / 0.35);
+  cursor: pointer;
+}
+.slot-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0 auto;
+  border: 0;
+  color: var(--paper);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.slot-count b {
+  font-size: 1.125rem;
+}
+
+/* The card: nine slips of paper on felt, in a wooden edge. */
+.slot-card {
+  /* Its height is there before the card is: the machine takes what is left, and is measured only once. */
+  --row: 56px;
+  min-height: calc(3 * var(--row) + 22px);
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+}
+.slot-squares {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--felt);
+  box-shadow:
+    0 0 0 3px var(--wood-light),
+    inset 0 2px 6px rgb(0 0 0 / 0.35);
+}
+.slot-square {
+  --pays: #7d560c;
+  --shows: 1;
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-height: var(--row);
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffaf0, var(--paper));
+  box-shadow: 0 1px 0 var(--paper-edge);
+  cursor: default;
+}
+.slot-square i,
+.slot-book li i {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  opacity: var(--shows, 1);
+}
+.slot-square img,
+.slot-book img {
+  width: 18px;
+  height: 18px;
+}
+/* Any sign. */
+.slot-square em,
+.slot-book em {
+  width: 6px;
+  height: 6px;
+  margin: 0 6px;
+  border-radius: 50%;
+  background: rgb(43 33 26 / 0.3);
+}
+.slot-square span {
+  display: grid;
+  align-content: center;
+  min-height: 28px;
+  padding-right: 20px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.slot-square b {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  font-size: 0.9375rem;
+  color: var(--pays);
+}
+.slot-square.gold {
+  --pays: #5e3f06;
+  background: linear-gradient(180deg, #ffe9a8, #f0c862);
+}
+/* It is on the line: tap it. */
+.slot-square.ready {
+  --pays: var(--ink);
+  background: linear-gradient(180deg, #f7cf74, var(--brass));
+  box-shadow:
+    0 0 0 3px #fffdf6,
+    0 3px 8px rgb(0 0 0 / 0.4);
+  cursor: pointer;
+}
+.slot-square.ready:active {
+  transform: translateY(2px);
+}
+.slot-square.done {
+  --pays: #9fe0bf;
+  --shows: 0.55;
+  color: var(--paper);
+  background: var(--felt-dark);
+  box-shadow: inset 0 0 0 2px var(--felt-light);
+}
+.slot-square.asked:not(.ready) {
+  box-shadow: 0 0 0 3px var(--brass);
+}
+.slot-square.line {
+  animation: slot-line 0.3s 5 alternate;
+}
+/* Its words stay readable all the way. */
+@keyframes slot-line {
+  to {
+    background: var(--felt);
+    box-shadow: inset 0 0 0 4px var(--brass);
+    transform: scale(1.04);
+  }
+}
+
+/* The machine, and what lies on it. */
+.slot-view {
+  position: relative;
+  min-height: 0;
+}
+.slot-view canvas,
+.slot-touch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.slot-touch {
+  touch-action: none;
+  cursor: grab;
+}
+.slot-touch:active {
+  cursor: grabbing;
+}
+.slot-turn,
+.slot-coins {
+  position: absolute;
+  top: 5px;
+  margin: 0;
+  pointer-events: none;
+  font-weight: 700;
+}
+.slot-turn {
+  left: 14px;
+  padding-top: 4px;
+  color: #d8cab6;
+}
+.slot-coins {
+  right: 14px;
+}
+.slot-coins b {
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--brass);
+}
+/* What is in the jackpot: a small brass plate above the drums. */
+.slot-pot {
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  min-height: 30px;
+  padding: 1px 12px 2px;
+  border: 0;
+  border-radius: 9px;
+  color: #3a2a10;
+  background: linear-gradient(180deg, #f8d98d, var(--brass));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.4),
+    0 2px 0 var(--brass-dark);
+  font: 700 0.875rem / 1 var(--font-ui);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+/* A finger needs more than you see. */
+.slot-pot::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.slot-pot b {
+  display: inline-block;
+  font-size: 1.1875rem;
+  font-variant-numeric: tabular-nums;
+  animation: slot-pot 0.25s;
+}
+@keyframes slot-pot {
+  40% {
+    transform: scale(1.18);
+  }
+}
+.slot-pot.asked {
+  box-shadow:
+    0 0 0 3px #fffdf6,
+    0 2px 0 3px var(--brass-dark);
+}
+.slot-view > .slot-pot-why {
+  position: absolute;
+  left: 50%;
+  top: 44px;
+  z-index: 3;
+  width: min(270px, calc(100% - 24px));
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.5);
+  line-height: 1.3;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.slot-pot-why i {
+  display: flex;
+  margin-bottom: 4px;
+}
+.slot-pot-why img {
+  width: 26px;
+  height: 26px;
+}
+.slot-arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink);
+  background: linear-gradient(180deg, #f3c768, var(--brass));
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.45);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+.slot-shout {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  margin: 0;
+  padding: 10px 22px 12px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffaf0, var(--paper));
+  box-shadow:
+    0 0 0 4px var(--brass),
+    var(--lift-2);
+  font: 800 2.25rem / 1 var(--font-display);
+  text-align: center;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.6);
+  transition:
+    opacity 0.16s,
+    transform 0.28s cubic-bezier(0.2, 1.7, 0.4, 1);
+  pointer-events: none;
+}
+.slot-shout[data-on="true"] {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+.slot-shout small {
+  display: block;
+  margin-top: 6px;
+  font: 700 1.0625rem / 1 var(--font-ui);
+}
+/* Over the card, and never over the drums: what lies there is what it is all about. */
+.slot-shout.jackpot {
+  --up: -122%;
+  z-index: 3;
+  top: 0;
+  padding: 16px 26px 18px;
+  color: #3a2406;
+  background: linear-gradient(180deg, #fff1b8, #f4c04a);
+  box-shadow:
+    0 0 0 5px #fffdf6,
+    0 0 60px 12px rgb(255 205 90 / 0.65);
+  font-size: clamp(2.5rem, 13vw, 3.75rem);
+}
+.slot-shout.jackpot[data-on="true"] {
+  transform: translate(-50%, var(--up));
+  animation: slot-jackpot 0.5s 0.3s infinite alternate ease-in-out;
+}
+.slot-shout.jackpot small {
+  font-size: 1.5rem;
+}
+@keyframes slot-jackpot {
+  to {
+    transform: translate(-50%, var(--up)) scale(1.06) rotate(-1.5deg);
+  }
+}
+.slot-wait {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  width: min(360px, calc(100% - 32px));
+  transform: translate(-50%, -50%);
+}
+
+/* What you press: under every drum, and under your thumb. */
+.slot-bar {
+  --key: 60px;
+  min-height: calc(var(--key) + 52px + max(10px, env(safe-area-inset-bottom)));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.slot-holds {
+  position: relative;
+  height: 48px;
+}
+.slot-hold {
+  position: absolute;
+  top: 1px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fffdf6, var(--paper));
+  box-shadow: 0 2px 0 var(--paper-edge);
+  font: 800 0.875rem / 1 var(--font-ui);
+  transform: translateX(-50%);
+  cursor: pointer;
+}
+.slot-hold:active {
+  margin-top: 2px;
+}
+.slot-hold:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.slot-hold[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ffd173, #ffb93d);
+  box-shadow: 0 2px 0 var(--brass-dark);
+}
+.slot-hold.asked {
+  box-shadow: 0 0 0 4px var(--brass);
+  animation: slot-asked 0.7s infinite alternate ease-in-out;
+}
+@keyframes slot-asked {
+  to {
+    transform: translateX(-50%) translateY(-4px);
+  }
+}
+.slot-keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  gap: 10px;
+  padding: 4px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+}
+.slot-keys .btn {
+  flex-direction: column;
+  gap: 1px;
+  min-height: var(--key);
+  line-height: 1.1;
+}
+.slot-keys small {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.slot-go {
+  font-size: 1.375rem;
+}
+.slot-nudge {
+  padding: 4px;
+}
+.slot-nudge:disabled {
+  opacity: 0.45;
+}
+.slot-nudge[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ffd173, #ffb93d);
+}
+
+/* For somebody new: a slip of paper that points at what it is about. */
+.slot > .slot-hint {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: 276px;
+  margin: 0;
+  padding: 8px 13px;
+  border-radius: 10px;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.5);
+  font-weight: 700;
+  line-height: 1.25;
+  pointer-events: none;
+  animation: slot-hint 0.25s both cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+/* The sign that a joker is now. */
+.slot-as {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.slot-as img {
+  width: 32px;
+  height: 32px;
+}
+.slot-hint::after {
+  content: "";
+  position: absolute;
+  left: var(--tip, 50%);
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  transform: translateX(-50%) rotate(45deg);
+}
+.slot-hint[data-below="true"]::after {
+  top: -6px;
+  bottom: auto;
+}
+@keyframes slot-hint {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* The menu, the book, and the end of a card. */
+.slot-menu,
+.slot-book,
+.slot-end {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.slot-menu,
+.slot-end {
+  width: min(380px, calc(100% - 32px));
+}
+.slot-book {
+  width: min(520px, calc(100% - 16px));
+}
+.slot-menu::backdrop,
+.slot-book::backdrop,
+.slot-end::backdrop {
+  background: rgb(10 6 4 / 0.6);
+}
+.slot-menu > div,
+.slot-end > div {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+.slot-menu h2,
+.slot-menu p,
+.slot-end h2,
+.slot-end p {
+  margin: 0;
+}
+.slot-facts,
+.slot-signs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slot-facts {
+  display: grid;
+  gap: 6px;
+}
+.slot-facts img {
+  display: inline;
+  vertical-align: -6px;
+}
+.slot-odds {
+  color: var(--ink-soft);
+}
+.slot-signs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  font-weight: 800;
+  text-align: center;
+}
+.slot-signs img {
+  display: block;
+  margin: 0 auto;
+}
+.slot-end > div {
+  justify-items: center;
+  text-align: center;
+}
+.slot-end h2 {
+  font-size: 1.625rem;
+}
+.slot-stamps {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  grid-auto-rows: 22px;
+  gap: 5px;
+}
+.slot-stamp {
+  border-radius: 6px;
+  background: var(--paper-edge);
+}
+.slot-stamp.done {
+  background: var(--felt);
+}
+.slot-total b {
+  display: block;
+  font: 800 3.25rem / 1 var(--font-display);
+}
+.slot-fresh {
+  font-weight: 700;
+  color: var(--felt);
+}
+.slot-won {
+  padding: 6px 14px;
+  border-radius: 8px;
+  color: #3a2406;
+  background: linear-gradient(180deg, #ffe9a8, #f0c862);
+  font-weight: 800;
+}
+.slot-tests {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 2px dashed var(--brass-dark);
+  border-radius: 10px;
+}
+.slot-book > div {
+  padding: 0 14px 16px;
+}
+.slot-book header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  background: #fffaf0;
+}
+.slot-book .slot-round {
+  color: var(--ink);
+  background: var(--paper-edge);
+}
+.slot-book dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 6px;
+  text-align: center;
+}
+.slot-book dt {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.slot-book dd {
+  margin: 0;
+  font: 800 1.75rem / 1.1 var(--font-display);
+}
+.slot-book h3 {
+  margin: 14px 0 6px;
+  font-size: 1.125rem;
+}
+.slot-book h3 small {
+  color: var(--ink-soft);
+  font: 600 0.9375rem / 1 var(--font-ui);
+}
+.slot-book ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slot-book li {
+  display: grid;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  color: var(--paper);
+  background: var(--felt);
+  line-height: 1.15;
+}
+.slot-book li span {
+  font-weight: 700;
+}
+.slot-book li b {
+  font-size: 0.875rem;
+}
+.slot-book li.missing {
+  color: var(--ink-soft);
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--paper-edge);
+}
+.slot-book li.missing i {
+  opacity: 0.4;
+  filter: grayscale(1);
+}
+.slot-book li.missing b {
+  font-weight: 600;
+}
+.slot-book li.gold {
+  color: #3b2a08;
+  background: linear-gradient(180deg, #ffe9a8, #f0c862);
+}
+
+/* A low phone: the machine needs every pixel. */
+@media (max-height: 640px) and (orientation: portrait) {
+  .slot-card {
+    --row: 50px;
+  }
+  .slot-square {
+    padding-block: 2px;
+  }
+  .slot-bar {
+    --key: 52px;
+  }
+}
+/* Wide: the card and what you press beside the machine. */
+@media (min-width: 860px) and (min-height: 521px) {
+  .slot {
+    grid-template:
+      "top top" auto
+      "card view" minmax(0, 1fr)
+      "card bar" auto / minmax(0, 420px) minmax(0, 560px);
+    justify-content: center;
+    column-gap: 28px;
+  }
+  .slot-top {
+    grid-area: top;
+    justify-self: center;
+  }
+  .slot-card {
+    --row: 92px;
+    grid-area: card;
+    align-self: center;
+  }
+  .slot-view {
+    grid-area: view;
+  }
+  .slot-bar {
+    grid-area: bar;
+  }
+  .slot-square {
+    padding: 8px 10px;
+  }
+  .slot-square span {
+    font-size: 1rem;
+  }
+  .slot-square i {
+    height: 22px;
+  }
+  .slot-square img {
+    width: 20px;
+    height: 20px;
+  }
+  /* The middle of the card: half of it, and the gap. */
+  .slot-shout.jackpot {
+    --up: -50%;
+    left: -238px;
+    top: 50%;
+  }
+}
+/* A phone on its side: three columns, and nothing above the machine. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .slot {
+    grid-template:
+      "top view" auto
+      "card view" minmax(0, 1fr)
+      "card bar" auto / minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+  .slot > * {
+    max-width: none;
+  }
+  .slot-top {
+    grid-area: top;
+  }
+  .slot-card {
+    grid-area: card;
+    align-self: start;
+    overflow: auto;
+    max-height: 100%;
+  }
+  .slot-view {
+    grid-area: view;
+  }
+  .slot-bar {
+    --key: 48px;
+    grid-area: bar;
+  }
+  .slot-shout.jackpot {
+    --up: -50%;
+    left: -45%;
+    top: 50%;
+    font-size: 2.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot-shout {
+    transition: none;
+  }
+  .slot-hold.asked,
+  .slot-square.line,
+  .slot-pot b,
+  .slot-shout.jackpot[data-on="true"],
+  .slot > .slot-hint {
+    animation: none;
+  }
+}
