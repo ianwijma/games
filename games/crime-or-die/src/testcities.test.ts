@@ -3,9 +3,13 @@ import { expect, test, vi } from "vitest";
 import * as map from "./map/index";
 import {
   defaults,
+  ferriesOf,
   LOOK_SETTINGS,
   makeCity,
+  mooringsOf,
   PRESETS,
+  piersOf,
+  quaysOf,
   type Setting,
   type Settings,
   type Value,
@@ -77,7 +81,16 @@ test("nor the same city with its harbours", () => {
   expect(() => cityOf(defaults())).toThrow("A test changed a city");
   spots[last] = was;
   expect(cityOf(defaults())).toBe(city);
-  expect(() => withQuays(city).islands[0]?.places.pop()).toThrow(TypeError);
+  const whole = withQuays(city);
+  expect(() => whole.islands[0]?.places.pop()).toThrow(TypeError);
+  // What is known of the harbours is no part of the city, but is kept for it.
+  const known = [quaysOf(whole), piersOf(whole), ferriesOf(whole), mooringsOf(whole)];
+  for (const [one] of known) {
+    expect(one).toBeDefined();
+    expect(() => Object.assign(one ?? {}, { x: 1 })).toThrow(TypeError);
+  }
+  const [berth] = quaysOf(whole)[0]?.berths ?? [];
+  expect(() => Object.assign(berth ?? {}, { x: 1 })).toThrow(TypeError);
 });
 
 test("settings that cannot be written down are never taken for others", () => {

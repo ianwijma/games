@@ -1,11 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaults, Finder } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, Finder, makeCity } from "../map/index";
 import { Hollows } from "./hollows";
 import { CYCLE, digging, type Machine, Works } from "./works";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = cityOf({ ...defaults(), "downtown-place": "centre", "more-centres": "none" });
+const city = makeCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none" });
 const finder = new Finder(city);
 const make = (of = city) => new Works(of, finder, new Hollows(of));
 const works = make();

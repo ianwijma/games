@@ -8,13 +8,13 @@ import {
   type City,
   defaults,
   inCutting,
+  makeCity,
   onMap,
   pointAt,
   RAIL_STRIDE,
   type Station,
   type TransitLine,
 } from "../map/index";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Overpasses } from "../traffic/overpasses";
 import type { Loose } from "./town";
@@ -23,7 +23,7 @@ import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 const main = city.islands[0] as City["islands"][0];
 const line = main.transit.lines.find((l) => l.system === "train") as TransitLine;
@@ -226,7 +226,7 @@ describe("the bridge over the sea", () => {
  * another way. In each of these something was wrong once: no way in, a hole beside the deck, a platform in a bend.
  */
 describe.each(["side-1", "side-9", "side-13", "side-26", "side-27"])("in the city %s", (seed) => {
-  const other = cityOf({ ...defaults(), seed });
+  const other = makeCity({ ...defaults(), seed });
   const trains = Rides.of(other);
   const flow = new Flow(other);
   Object.assign(flow, EMPTY);

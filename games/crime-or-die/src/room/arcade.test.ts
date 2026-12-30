@@ -7,7 +7,7 @@ import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/cla
 import { PRIZES, prizeOf } from "../casino/prizes";
 import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
 import { type GameName, type Place, placesOf } from "../casino/seats";
-import { type City, defaults, Finder } from "../map/index";
+import { type City, defaults, Finder, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { NONE, numberOfArm } from "../play/arms";
 import { GROUPS, groupOf, ownIn } from "../play/groups";
@@ -17,7 +17,6 @@ import type { Room, Stand } from "../shops/layout";
 import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
-import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -25,7 +24,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 const has = (u: Unit, game: GameName) => placesOf(roomOf(u)).some((p) => p.game === game);
 const arcades = [...new Finder(city).everyHouse()]
   .flatMap((h) => unitsOf(city, h))

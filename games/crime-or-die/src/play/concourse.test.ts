@@ -3,8 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
-import { type City, defaults, type System } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, type System } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { isHall } from "./company";
 import type { Commuter, Concourse } from "./concourse";
@@ -12,7 +11,7 @@ import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
 
-const city: City = cityOf({
+const city: City = makeCity({
   ...defaults(),
   "transit-mix": "tram-and-express-and-metro",
   "downtown-place": "centre",

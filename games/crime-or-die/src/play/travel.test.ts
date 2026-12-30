@@ -3,9 +3,8 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, onMap, type System, titleOf } from "../map/index";
+import { type City, defaults, makeCity, onMap, type System, titleOf } from "../map/index";
 import { inStation } from "../map/stations";
-import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { actionsOf, wanted } from "./actions";
 import { getOn } from "./travel";
@@ -13,7 +12,7 @@ import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000 });
 
-const city: City = cityOf({
+const city: City = makeCity({
   ...defaults(),
   "transit-mix": "tram-and-express-and-metro",
   "downtown-place": "centre",

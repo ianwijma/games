@@ -3,8 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { Life } from "../draw/life";
 import { drawBelow, drawOthers, type Other, rowOf, sees } from "../draw/play";
 import { SOLID_BYTES, type Solids } from "../draw/solids";
-import { type City, defaults, heightAt, type System } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, heightAt, makeCity, type System } from "../map/index";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -16,7 +15,7 @@ const settings = {
   "more-centres": "none",
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = cityOf(settings);
+const city: City = makeCity(settings);
 
 function open(players: number) {
   const room = new TestRoom(city, settings, players);

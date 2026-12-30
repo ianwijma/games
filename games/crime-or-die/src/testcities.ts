@@ -6,12 +6,15 @@
  * **Never change a city from here.** Its objects are frozen, so writing in them throws. Its lists of numbers cannot be
  * frozen: those are checked every time a city is handed out.
  *
- * These tests make their own with `makeCity`:
+ * **A shared city is warm: it is not what a fresh session starts with.** The game works out some things only when somebody
+ * comes near. Here the yards are done already, so their workers, forklifts and dump trucks are there before anybody came.
+ * And other files may have begun with the boats, the tractors and the stations.
+ *
+ * These tests make their own city with `makeCity`:
  * - One that writes in a city.
  * - One that has to see that the same settings give the same city.
- * - One that looks at `rounds.at`: the boats and tractors are worked out island by island, when somebody comes near. Here
- *   another file may have begun with that. What comes out is the same, but the order of the list is not, so "the first
- *   tug" would be another one from run to run.
+ * - One about the first time that somebody comes near: yards, quarries, rounds of boats and tractors (`rounds.at`), and
+ *   stations that get ready. In a shared city "the first tug" would be another one from run to run too.
  */
 import { expect, vi } from "vitest";
 import * as map from "./map/index";
@@ -20,6 +23,7 @@ import * as map from "./map/index";
 import "./play/chops";
 import { PLAIN } from "./play/testspot";
 import { settingsOf, tidyConfig } from "./room/config";
+import { homesOf } from "./room/homes";
 import { Flow } from "./traffic/flow";
 
 const { defaults, LOOK_SETTINGS, withQuays } = map;
@@ -76,13 +80,19 @@ function printOf(lists: ReadonlySet<ArrayBufferView>): number {
   return h;
 }
 
-/** The city with its harbours is another one, and just as shared. */
-function both(city: map.City): readonly map.City[] {
-  const all = [city, withQuays(city)];
-  // Who works in the yards is worked out when somebody comes near, and then stands in line in that order. Now that is the
-  // same whichever test file comes first.
-  for (const of of all) for (const _ of new Flow(of, []).works.work());
-  return all;
+/**
+ * It, the same city with its harbours, and what the game keeps of both in lists of its own: those are shared as well. Not
+ * all of them: the rest takes too long to work out for who does not need it.
+ */
+function withAll(city: map.City): readonly unknown[] {
+  return [city, withQuays(city)].flatMap((of) => {
+    // Who works in the yards is worked out when somebody comes near, and then stands in line in that order. Now that is
+    // the same whichever test file comes first.
+    const { works } = new Flow(of, []);
+    for (const _ of works.work());
+    const harbours = [map.quaysOf(of), map.piersOf(of), map.ferriesOf(of), map.mooringsOf(of)];
+    return [of, ...harbours, map.baysOf(of), homesOf(of), works.machines, works.crew];
+  });
 }
 
 /** The city of these settings: the same one for every test that asks for it. */
@@ -99,7 +109,7 @@ export function cityOf(settings: map.Settings): map.City {
     throw new Error("A test changed a city that it shares with others: let it use `makeCity`");
   }
   const city = makeCity(settings);
-  const lists = freeze(kept === common ? both(city) : city);
+  const lists = freeze(kept === common ? withAll(city) : city);
   kept.set(key, { city, lists, print: printOf(lists) });
   return city;
 }

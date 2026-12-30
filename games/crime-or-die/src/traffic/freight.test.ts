@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaults } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, makeCity } from "../map/index";
 import { Flow } from "./flow";
 
 vi.setConfig({ testTimeout: 110_000 });
-const city = cityOf({ ...defaults(), "more-centres": "none", railway: false });
+const city = makeCity({ ...defaults(), "more-centres": "none", railway: false });
 
 /** Two and a half minutes at every gate. How often a lorry came out again, and who stood still longest. */
 function watch(lorries: boolean) {

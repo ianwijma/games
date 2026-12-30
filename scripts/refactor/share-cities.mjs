@@ -44,6 +44,17 @@ const KEEPS = {
   "play/afloat.test.ts": [{ all: true }],
   "room/boats.test.ts": [{ all: true }],
   "room/decks.test.ts": [{ all: true }],
+  // They are about the yards, the quarry and what drives there. In a shared city that is worked out before anybody comes.
+  "traffic/works.test.ts": [{ all: true }],
+  "traffic/freight.test.ts": [{ all: true }],
+  // They come near a station, which then gets ready a bit at a time. In a city that others were in it can be ready at once.
+  "play/concourse.test.ts": [{ all: true }],
+  "play/railway.test.ts": [{ all: true }],
+  "play/stationraid.test.ts": [{ all: true }],
+  "play/transit.test.ts": [{ all: true }],
+  "play/travel.test.ts": [{ all: true }],
+  "room/arcade.test.ts": [{ all: true }],
+  "room/travellers.test.ts": [{ all: true }],
   // It writes in the city that comes out of a level file, and compares that with this one.
   "level/level.test.ts": [{ all: true }],
   // It runs in a process of its own (`ALONE` in `vitest.config.ts`), so there is nobody to share with.
