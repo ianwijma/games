@@ -1,7 +1,7 @@
 /**
- * The tables where one result decides for everybody: the money wheel, three dice, baccarat, two dice and the race of the tin
- * crooks. The rules are in `casino/board.ts`, and what comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but
- * has a real table: see `roulette/Roulette.tsx`.
+ * The tables where one result decides for everybody: the money wheel, three dice, baccarat and two dice. The rules are in
+ * `casino/board.ts`, and what comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see
+ * `roulette/Roulette.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
@@ -15,7 +15,6 @@ const GOES: Record<PanelName, string> = {
   dice: "Roll",
   baccarat: "Deal",
   craps: "Throw",
-  race: "Run",
 };
 /** The fields in the order they lie on the cloth. */
 const CLOTHS: Record<PanelName, readonly number[]> = {
@@ -23,7 +22,6 @@ const CLOTHS: Record<PanelName, readonly number[]> = {
   dice: [0, 1, 2, 3, 4, 5, 6, 7, 8],
   baccarat: [0, 2, 1],
   craps: [WITH, AGAINST, ONCE],
-  race: [0, 1, 2, 3, 4, 5],
 };
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);
 /** What it brought them, without their own bets. */
@@ -190,7 +188,7 @@ function FieldButton({
     const much = bets.find(([f]) => f === n)?.[1];
     return much === undefined ? [] : [{ seat, much, mate: mateAt(table, mates, seat) }];
   });
-  const pays = paysText(board.pays?.(n, state) ?? field.pays);
+  const pays = paysText(field.pays);
   const hopes = game === "craps" ? hopesText(n, state[0] ?? 0) : null;
   const said = [
     `${field.label}, ${hopes ? `${hopes}, ` : ""}pays ${pays}`,
