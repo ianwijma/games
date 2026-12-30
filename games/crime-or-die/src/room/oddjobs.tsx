@@ -9,6 +9,7 @@ import { BOX_PAINT } from "../drive/vehicles";
 import type { Clue } from "../play/boxyards";
 import { GIVERS } from "../play/givers";
 import type { Goal } from "../play/guide";
+import { TWO_STARS } from "../play/jobconsts";
 import {
   A_DAY,
   type Asked,
@@ -22,7 +23,6 @@ import {
   type JobStep,
   listOf,
   shutOf,
-  TWO_STARS,
 } from "../play/jobs";
 import { farText } from "../play/places";
 import { raised } from "../play/upgrades";

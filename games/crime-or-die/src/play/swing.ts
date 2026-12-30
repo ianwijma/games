@@ -19,15 +19,8 @@ import {
 } from "./boxyards";
 import { between, isFree, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
-import {
-  type Does,
-  type JobSight,
-  type JobStep,
-  type Jobs,
-  NO_SIGHT,
-  type Running,
-  TICK,
-} from "./jobs";
+import { NO_SIGHT, TICK } from "./jobconsts";
+import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
 import type { Kerb } from "./nearby";
 import { fellIn } from "./sinking";
 import { beforeDealer, beforeShop, leastOf } from "./stage";

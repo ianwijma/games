@@ -20,7 +20,7 @@ import {
   noLaw,
   QUIET_BEAT,
 } from "./law";
-import { TICK } from "./patrol";
+import { TICK } from "./patroltick";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
 import type { Guest, Loose } from "./town";
