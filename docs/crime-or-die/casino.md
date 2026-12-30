@@ -18,7 +18,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
 [blackjack](#blackjack), [fast poker](#fast-poker) and the [slot machines](#the-slot-machine): those are fair games (rows 487, 490 and
-512). The others become fair too, each when it gets its own turn (row 488).
+513). The others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -65,7 +65,7 @@ A quick round over all games of a casino and an arcade (feedback 288, row 464), 
 
 ## The slot machine
 
-The [game on the site](../slot-machine/README.md), in big pixels and for your own money (row 512). You buy a card with nine tasks, and
+The [game on the site](../slot-machine/README.md), in big pixels and for your own money (row 513). You buy a card with nine tasks, and
 have nine turns for it. In every turn you pull three times and hold what you like, and then you tick one task that lies on the line.
 
 Every kind of house has a machine of its own, with its own signs, drums and tasks:
