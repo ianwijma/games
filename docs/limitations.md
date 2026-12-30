@@ -52,11 +52,11 @@ Policy:
 
 1. **In git, with a budget.** SVG, WebP, Opus, WOFF2 only. No file over 500 KB.
    No game over 20 MB of assets. `scripts/check-assets.mjs` enforces this in CI.
-   Two compiled files are allowed as well, by their full names: the engines of
-   `packages/chip-pusher` (200 KB) and `packages/claw` (137 KB). CI builds them
-   again from the Rust source beside them and fails when the bytes differ, so
-   nobody has to trust a file they cannot read. Another one needs a place in that
-   job first.
+   Three compiled files are allowed as well, by their full names: the engines of
+   `packages/chip-pusher` (200 KB), `packages/claw` (137 KB) and `packages/tumble`
+   (66 KB). CI builds them again from the Rust source beside them and fails when
+   the bytes differ, so nobody has to trust a file they cannot read. Another one
+   needs a place in that job first.
 2. **Outside git, with a manifest**, once a game outgrows the budget. Files go
    to object storage under a content hash; the repo commits a small manifest of
    path to hash. Cloudflare R2's free tier is 10 GB with free egress
