@@ -3,10 +3,11 @@ import { describe, expect, test, vi } from "vitest";
 import { parkedIn } from "../draw/props";
 import { HANDS_OFF } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS, numberOfArm, START } from "../play/arms";
 import { PLAIN, testSpot } from "../play/testspot";
 import { World } from "../play/world";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { CREW, lookOf } from "../traffic/folk";
 import { VENDORS } from "./carts";
@@ -62,7 +63,7 @@ describe("the words", () => {
 });
 
 describe("what happens", () => {
-  const city: City = makeCity({ ...defaults(), ...PLAIN });
+  const city: City = cityOf({ ...defaults(), ...PLAIN });
   const spot = testSpot(city);
   /** At a till that sells just this. */
   const buys = (g: Goods) => {

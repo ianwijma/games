@@ -3,14 +3,15 @@ import { describe, expect, test, vi } from "vitest";
 import { afloat } from "../drive/boat";
 import { type Car, HANDS_OFF, parked, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { WEATHERS } from "../sky/weather";
+import { cityOf } from "../testcities";
 import { sail } from "./afloat";
 import { type Crest, fades, heightsOf, LASTS, Sea, Shelter, sizeOf } from "./sea";
 import type { Loose } from "./town";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 /** An island of a hundred metres square, and nothing else. */
 const ISLAND = {
   islands: [{ shore: new Float32Array([0, 0, 100, 0, 100, 100, 0, 100]) }],

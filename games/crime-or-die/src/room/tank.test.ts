@@ -1,12 +1,13 @@
 /** A tank over the wire (feedback 230): everybody sees its turret turn, its shells, and the ones of the army hurt anybody. */
 import { beforeEach, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { CANNON } from "../play/arms";
 import { TANK } from "../play/army";
 import { Patrol } from "../play/patrol";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/town";
+import { cityOf } from "../testcities";
 import { CREW, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
 
@@ -16,7 +17,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 let room: TestRoom;
 let [one, two]: [Page, Page] = [] as never;

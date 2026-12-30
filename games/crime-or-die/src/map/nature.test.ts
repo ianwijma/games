@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { makeCity } from "./generate";
+import { cityOf } from "../testcities";
 import { chooseNature, type Land, type Nature, settle, touch } from "./nature";
 import { Rng } from "./num";
 import { defaults } from "./settings";
@@ -73,18 +73,18 @@ describe("wild land", () => {
       "nature-island": false,
       "boat-islands": "none",
     };
-    expect(wildLots(makeCity({ ...base, "wild-share": 0 }))).toHaveLength(0);
-    const all = wildLots(makeCity({ ...base, "wild-share": 100 }));
+    expect(wildLots(cityOf({ ...base, "wild-share": 0 }))).toHaveLength(0);
+    const all = wildLots(cityOf({ ...base, "wild-share": 100 }));
     expect(new Set(all).size).toBeGreaterThan(4);
     const less = wildLots(
-      makeCity({ ...base, "wild-share": 100, "wild-desert": 0, "wild-wetland": 0 }),
+      cityOf({ ...base, "wild-share": 100, "wild-desert": 0, "wild-wetland": 0 }),
     );
     expect(less.length).toBeGreaterThan(5);
     for (const k of [PARK.sandy, PARK.red, PARK.wetland]) expect(less).not.toContain(k);
   });
 
   test("the main city stays green round its edge, whatever grows on the other islands", () => {
-    const [main] = makeCity(defaults()).islands;
+    const [main] = cityOf(defaults()).islands;
     const kinds = [...(main?.lotPark ?? [])].filter((k) => k >= PARK.grassland);
     expect(kinds.length).toBeGreaterThan(0);
     for (const k of [PARK.sandy, PARK.red]) expect(kinds).not.toContain(k);

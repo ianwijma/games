@@ -1,9 +1,10 @@
 /** The big door of a warehouse in a room: who opens it, who sees it, and what a save knows (feedback 213). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { roomOf } from "../shops/floors";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
+import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -11,7 +12,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 0 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HALL = warehousesOf(city)[0] as Unit;
 const DEPOT = roomOf(HALL).halls?.depot as Depot;
 const { chain } = DEPOT;

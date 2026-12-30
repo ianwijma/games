@@ -1,7 +1,7 @@
 /** The railway between two islands (row 183): where it lies, how high, and that nothing is in its way. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf as sharedCity } from "../testcities";
 import { along } from "./along";
-import { makeCity } from "./generate";
 import { toPath } from "./lineends";
 import { polyAt } from "./poly";
 import { defaults, type Settings } from "./settings";
@@ -20,7 +20,7 @@ import {
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const cityOf = (settings: Settings) => makeCity({ ...defaults(), ...settings });
+const cityOf = (settings: Settings) => sharedCity({ ...defaults(), ...settings });
 const SEEDS = [undefined, "rail-1", "rail-3", "a", "b"];
 const cities = SEEDS.map((seed) => ({
   name: seed ?? "the default city",
