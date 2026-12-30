@@ -78,11 +78,11 @@ function Points({ run: { round, points, quota } }: { run: NonNullable<Hud["run"]
 export function Over({
   run: { round, points, quota, best, record },
   onAgain,
-  onEndless,
+  onLobby,
 }: {
   run: NonNullable<Hud["run"]>;
   onAgain(): void;
-  onEndless(): void;
+  onLobby(): void;
 }) {
   const again = useRef<HTMLButtonElement>(null);
   useEffect(() => again.current?.focus({ preventScroll: true }), []);
@@ -101,8 +101,8 @@ export function Over({
       <button ref={again} type="button" className="btn primary block" onClick={onAgain}>
         Play again
       </button>
-      <button type="button" className="btn block" onClick={onEndless}>
-        To the endless game
+      <button type="button" className="btn block" onClick={onLobby}>
+        To the lobby
       </button>
     </div>
   );

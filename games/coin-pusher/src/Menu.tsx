@@ -1,38 +1,24 @@
 "use client";
 import { useFeedback } from "@games/react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { RACK_SIZE } from "./game";
-import { OneOf } from "./OneOf";
-import { WAYS, type Way } from "./quota";
-
-const NAMES: Record<Way, string> = { endless: "Endless", quota: "Quota" };
-const ABOUT: Record<Way, string> = {
-  endless: "Your table stays for days.",
-  quota: "Reach the points of every round before your chips are gone. Big pushes count more.",
-};
+import { useRef, useState } from "react";
+import type { Way } from "./quota";
+import { Sure } from "./Sure";
 
 /**
- * What you do not need while you play: how you play, a new game, and feedback. `children`: more of it, below
- * those. Both ways keep a game of their own, so going from one to the other loses nothing.
+ * What you do not need while you play: the way back to the lobby, a new game on the same machine, and
+ * feedback. Everything that can be set is in the lobby.
  */
 export function Menu({
   way,
-  onWay,
+  onLobby,
   onNewGame,
-  children,
 }: {
   way: Way;
-  onWay(way: Way): void;
+  onLobby(): void;
   onNewGame(): void;
-  children?: ReactNode;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
-  // Your table stays for days, so nobody may throw it away by accident.
   const [sure, setSure] = useState(false);
-  const keep = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (sure) keep.current?.focus();
-  }, [sure]);
   // Null as long as no feedback can be sent.
   const feedback = useFeedback();
   const close = () => sheet.current?.close();
@@ -59,45 +45,30 @@ export function Menu({
       <dialog
         ref={sheet}
         className="paper slip pusher-menu"
-        aria-labelledby="pusher-menu-title"
+        aria-label="Menu"
         // A tap beside it closes it as well.
         onClick={(e) => e.target === e.currentTarget && close()}
         onClose={() => setSure(false)}
       >
         <div>
-          <h2 id="pusher-menu-title">{sure ? "Start a new game?" : "Menu"}</h2>
-          {sure && (
-            <p>
-              This table goes, with your chips, your cards and the jackpot. You begin again with{" "}
-              {RACK_SIZE} chips{way === "quota" && ", in round 1"}.
-            </p>
-          )}
-          <button ref={keep} type="button" className="btn primary block" onClick={close}>
-            Keep playing
-          </button>
           {sure ? (
-            <button
-              key="sure"
-              type="button"
-              className="btn danger block"
-              onClick={() => {
+            <Sure
+              way={way}
+              onKeep={close}
+              onNew={() => {
                 close();
                 onNewGame();
               }}
-            >
-              Yes, start a new game
-            </button>
+            />
           ) : (
             <>
-              <div>
-                <OneOf
-                  title="How you play"
-                  all={WAYS.map((one) => [one, NAMES[one]])}
-                  now={way}
-                  onChange={onWay}
-                />
-                <p className="pusher-about">{ABOUT[way]}</p>
-              </div>
+              <h2>Menu</h2>
+              <button type="button" className="btn primary block" onClick={close}>
+                Keep playing
+              </button>
+              <button type="button" className="btn block" onClick={onLobby}>
+                To the lobby
+              </button>
               <button type="button" className="btn block" onClick={() => setSure(true)}>
                 New game
               </button>
@@ -113,7 +84,6 @@ export function Menu({
                   Feedback
                 </button>
               )}
-              {children}
             </>
           )}
         </div>

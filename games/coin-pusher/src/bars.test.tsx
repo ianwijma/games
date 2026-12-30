@@ -6,8 +6,6 @@ import { Bar, Over, TopBar } from "./Bars";
 import { RACK_SIZE } from "./game";
 import { Menu } from "./Menu";
 import type { Hud, Play } from "./play";
-import { Switches } from "./Switches";
-import { SETUP, SWITCHES } from "./setup";
 import { addNotice, big, Touch } from "./Touch";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -214,11 +212,9 @@ describe("a quota game", () => {
   });
 
   it("ends with how far you came, and lets you play again", () => {
-    const [again, endless] = [vi.fn(), vi.fn()];
+    const [again, lobby] = [vi.fn(), vi.fn()];
     const over = (more: object) =>
-      act(() =>
-        root.render(<Over run={{ ...run, ...more }} onAgain={again} onEndless={endless} />),
-      );
+      act(() => root.render(<Over run={{ ...run, ...more }} onAgain={again} onLobby={lobby} />));
     over({ best });
     expect(box.textContent).toContain("Over in round 3");
     expect(box.textContent).toContain("Your best: round 4");
@@ -232,7 +228,7 @@ describe("a quota game", () => {
 
 describe("the menu", () => {
   const start = vi.fn();
-  const goTo = vi.fn();
+  const lobby = vi.fn();
   const sheet = () => box.querySelector("dialog") as HTMLDialogElement;
   const named = (text: string) =>
     [...sheet().querySelectorAll("button")].find((b) => b.textContent === text);
@@ -246,19 +242,14 @@ describe("the menu", () => {
       this.open = false;
       this.dispatchEvent(new Event("close"));
     };
-    act(() => root.render(<Menu way="endless" onWay={goTo} onNewGame={start} />));
+    act(() => root.render(<Menu way="endless" onLobby={lobby} onNewGame={start} />));
     act(() => button().click());
   });
 
-  it("lets you choose how you play, and says what that is", () => {
-    const [endless, quota] = [...sheet().querySelectorAll<HTMLInputElement>("input[type=radio]")];
-    expect([endless?.checked, quota?.checked]).toEqual([true, false]);
-    act(() => quota?.click());
-    expect(goTo).toHaveBeenCalledWith("quota");
-    act(() => root.render(<Menu way="quota" onWay={goTo} onNewGame={start} />));
-    expect(sheet().textContent).toContain("Big pushes count more");
-    tap("New game");
-    expect(sheet().textContent).toContain("in round 1");
+  it("goes back to the lobby, and has no settings of its own", () => {
+    expect(sheet().querySelector("input")).toBeNull();
+    tap("To the lobby");
+    expect(lobby).toHaveBeenCalledTimes(1);
   });
 
   it("starts a new game only after it asked", () => {
@@ -267,7 +258,7 @@ describe("the menu", () => {
     expect(start).not.toHaveBeenCalled();
     expect(sheet().textContent).toContain(`${RACK_SIZE} chips`);
     // Whoever presses Enter without looking keeps the table.
-    expect(document.activeElement).toBe(named("Keep playing"));
+    expect(document.activeElement).toBe(named("Keep my table"));
     tap("Yes, start a new game");
     expect(start).toHaveBeenCalledTimes(1);
     expect(sheet().open).toBe(false);
@@ -275,7 +266,7 @@ describe("the menu", () => {
 
   it("forgets the question when it closes", () => {
     tap("New game");
-    tap("Keep playing");
+    tap("Keep my table");
     expect(sheet().open).toBe(false);
     expect(start).not.toHaveBeenCalled();
     act(() => button().click());
@@ -283,40 +274,6 @@ describe("the menu", () => {
     expect(named("Yes, start a new game")).toBeUndefined();
     // Nobody takes feedback here, so there is no button for it.
     expect(named("Feedback")).toBeUndefined();
-  });
-});
-
-describe("the switches", () => {
-  it("put a part on and off, and those that need another one too", () => {
-    const change = vi.fn();
-    const all = { ...SETUP, pins: false };
-    act(() => root.render(<Switches setup={all} onChange={change} />));
-    const switches = [...box.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
-    expect(switches).toHaveLength(SWITCHES.length);
-    const of = (key: string) => switches[SWITCHES.findIndex((s) => s.key === key)];
-    expect(of("pins")?.checked).toBe(false);
-    // Without pins there is no lane to light.
-    expect(of("lane")?.checked).toBe(false);
-    expect(of("lane")?.disabled).toBe(true);
-    act(() => of("pins")?.click());
-    expect(change).toHaveBeenCalledWith({ ...SETUP, pins: true });
-  });
-
-  it("choose how hard it is, and how a new game begins", () => {
-    const change = vi.fn();
-    act(() => root.render(<Switches setup={SETUP} onChange={change} />));
-    const of = (group: number) => [
-      ...(box.querySelectorAll("fieldset")[group]?.querySelectorAll("input") ?? []),
-    ];
-    expect(of(0).map(({ checked }) => checked)).toEqual([false, true, false]);
-    act(() => of(0)[2]?.click());
-    expect(change).toHaveBeenLastCalledWith({ ...SETUP, level: "hard" });
-    expect(of(1).map(({ checked }) => checked)).toEqual([true, false, false, false]);
-    act(() => of(1)[1]?.click());
-    expect(change).toHaveBeenLastCalledWith({ ...SETUP, begin: "tower" });
-    // Without towers there is nothing to begin with.
-    act(() => root.render(<Switches setup={{ ...SETUP, towers: false }} onChange={change} />));
-    expect(of(1)).toHaveLength(0);
   });
 });
 

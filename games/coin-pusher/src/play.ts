@@ -162,7 +162,7 @@ export function startPlay(
   const kit = kitOf(setup);
   const rules = rulesOf(setup);
   const saved = readSave(way);
-  // What is saved lies on the machine as it is now, also when it got other parts since.
+  // `setup` is the one of the save. What lies there also loads on a machine that got other parts since.
   const kept = saved && engine.load(saved.table, { kit });
   const begin = beginOf(setup);
   const fresh = newGame(dice, rules, begin);
@@ -457,7 +457,7 @@ export function startPlay(
   let [last, owed, frame, savedAt] = [0, 0, 0, 0];
   let discarded = false;
   const save = () => {
-    if (!discarded) writeSave(way, game, table.save());
+    if (!discarded) writeSave(way, { game, table: table.save(), setup });
   };
   let size: Parameters<Play["resize"]> | null = null;
   const sharpness = createSharpness(Math.min(devicePixelRatio || 1, SHARP));

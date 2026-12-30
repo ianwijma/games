@@ -75,21 +75,74 @@
 .pusher-menu p {
   margin: 0;
 }
-/* The parts of the machine, on or off. */
-.pusher-parts {
-  display: grid;
-  gap: 4px;
-  margin-top: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--paper-edge);
+/* Before you play. The lobby lies on the felt of the site, as that of every other game. */
+.pusher-lobby {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
 }
-.pusher-parts h3 {
-  margin: 0 0 6px;
-  font-size: 1.125rem;
+.pusher-lobby h1 {
+  align-self: center;
+}
+.pusher-lobby .actions {
+  margin-top: auto;
+}
+.pusher-slips {
+  display: grid;
+  gap: clamp(12px, 3vw, 24px);
+  align-items: start;
+}
+.pusher-slips > section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.pusher-slips :is(h2, p) {
+  margin: 0;
+}
+.pusher-slips .btn {
+  justify-self: start;
+}
+/* The settings are the longest: they get a side of their own. */
+@media (min-width: 820px) {
+  .pusher-slips {
+    grid-template: auto 1fr / repeat(2, minmax(0, 1fr));
+  }
+  .pusher-slips > :nth-child(2) {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+/* The parts of the machine, on or off. */
+.pusher-parts summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pusher-parts summary::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin: 0 3px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(-45deg);
+}
+.pusher-parts[open] summary::before {
+  transform: rotate(45deg);
+}
+.pusher-parts summary::-webkit-details-marker {
+  display: none;
+}
+.pusher-off {
+  margin-left: auto;
 }
 /* One of a few, next to each other. */
 .pusher-levels {
-  margin: 0 0 10px;
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -184,10 +237,6 @@
 .pusher-over h2,
 .pusher-over p {
   margin: 0;
-}
-.pusher-menu .pusher-about {
-  font-size: 0.9375rem;
-  line-height: 1.35;
 }
 
 /* Your chips on the left, your cards on the right, and in the middle the one thing to do. */
