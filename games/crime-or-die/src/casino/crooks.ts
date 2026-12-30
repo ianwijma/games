@@ -33,10 +33,11 @@ const AHEAD = 4;
 /** After the first one is home the others run on for so many ticks, and after so many everybody has seen it. */
 const [ON, SEEN] = [7, 8] as const;
 /**
- * What somebody does is about the tick that they saw, and that may be so long ago: the news takes a while to come and to go. No
- * longer, or a page that lies could pick the best price of the last seconds. Only at the end, because there a page goes slower.
+ * What somebody does goes for the price of the tick that they saw, as long as that is no more than so many ticks ago: the news takes
+ * a while to come and to go. With more a page that lies could pick the best price of the last seconds. Only at the end it is more,
+ * because there a page goes slower.
  */
-const [LATE, LATE_END, EARLY] = [2, 5, 1] as const;
+const [LATE, LATE_END, EARLY] = [3, 5, 1] as const;
 /** How often somebody can do something in a race with tricks: with many at the machine less often. */
 export const tricksFor = (riders: number): number => (riders > 4 ? 2 : 3);
 /** The safe has no more than so many of the biggest bets, so a ticket never pays more than that. */
@@ -281,10 +282,11 @@ export class Crooks implements Game {
   /** Something they do while the crooks run, at what they saw. */
   private acts(seat: number, r: Rider, what: number, bits: number, much: number, cash: number) {
     const newest = this.tick + EARLY;
-    const at = newest - ((((newest - bits) % 32) + 32) % 32);
+    const saw = newest - ((((newest - bits) % 32) + 32) % 32);
     const { ticket } = r;
-    const least = this.tick - (this.race.first ? LATE_END : LATE);
-    if (!ticket || ticket.who === null || at < Math.max(0, least, r.at)) return 0;
+    if (!ticket || ticket.who === null) return 0;
+    // A page that is further behind counts too, or their finger does nothing. Then it goes for the oldest price that still counts.
+    const at = Math.max(0, r.at, saw, this.tick - (this.race.first ? LATE_END : LATE));
     // What they saw is exactly what it goes for, also when more is drawn already.
     const seen = asSeen(this.race, Math.min(at, this.luck.length));
     if (seen.first) return 0;

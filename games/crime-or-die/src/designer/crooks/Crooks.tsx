@@ -35,7 +35,7 @@ import "./crooks.css";
 
 const NOTHING = () => () => {};
 /** Milliseconds that a tile waits for an answer, and that a reason stays there. */
-const [ANSWERS, READ] = [900, 2200] as const;
+const [ANSWERS, READ] = [1800, 2200] as const;
 /** For on a tile: a big amount in thousands. */
 const short = (n: number): string => (n < 9999.5 ? dollars(n) : `$${Math.round(n / 1000)}K`);
 
@@ -66,7 +66,11 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
   useEffect(() => setAsked(null), [answer]);
   useEffect(() => {
     if (asked === null) return;
-    const timer = setTimeout(() => setAsked(null), ANSWERS);
+    // It does not count, such as a trick that costs more by now. Never without a word: it is about money.
+    const timer = setTimeout(() => {
+      setAsked(null);
+      setReason({ text: "Too late. Tap again" });
+    }, ANSWERS);
     return () => clearTimeout(timer);
   }, [asked]);
 
@@ -110,7 +114,11 @@ export function Crooks(props: CasinoProps & { table: CrooksView }) {
   const goes = bets && (put > 0 || again !== null);
   const next = stage === "home" && table.phase === "paid" && !table.ready;
   const go = () => {
-    if (takes && hud) bet(taps(hud.tick, TAKE), 0);
+    if (takes && hud) {
+      setReason(null);
+      setAsked(TAKE);
+      bet(taps(hud.tick, TAKE), 0);
+    }
     if (next) bet(says(GO), 0);
     if (!goes) return;
     if (again) bet(says(AGAIN), again.much);

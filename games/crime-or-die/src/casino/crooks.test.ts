@@ -148,18 +148,21 @@ describe("while they run", () => {
     });
     expect(jumped).toBeGreaterThan(1);
   });
-  test("a page that claims to see a moment of long ago gets nothing for it", () => {
-    const m = machine("jump", 12);
-    const own = pick(m, 0);
-    race(m, own, m.see().chips[0] as number, (tick) => {
-      const { ticket } = m.see();
-      if (tick < 6 || raceOf(m.see()).first) return;
-      for (const at of [tick - 3, tick - 5, tick + 2]) {
-        m.ask(0, taps(at, (own + 1) % everybody.length));
-        m.ask(0, taps(at, TAKE));
-        expect(m.see().ticket).toEqual(ticket);
-      }
-    });
+  test("a tap that comes very late still counts, but only for a price of a moment ago", () => {
+    // A page that is behind, one that lies about long ago, and one that claims to know what comes.
+    for (const [k, claims] of [-3, -4, -9, 2, 5].entries()) {
+      const m = machine("jump", 12 + k);
+      race(m, pick(m, 0), m.see().chips[0] as number, (tick) => {
+        const { view } = m.now();
+        if (tick !== 12 || !view.ticket || raceOf(view).first) return;
+        const then = chancesNow(asSeen(raceOf(view), tick - 3));
+        m.ask(0, taps(tick + claims, TAKE));
+        expect(m.see()).toMatchObject({
+          over: true,
+          won: Math.round(worthOf(view.ticket, then)),
+        });
+      });
+    }
   });
   test("who takes their money has it at once, and only once", () => {
     const m = machine("jump", 21);
