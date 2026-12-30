@@ -1,6 +1,7 @@
 /** Where the rules say that there is water: from bank to bank, also halfway between two points of the line of a river. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity, Stream } from "../map/index";
+import { type City, defaults, Stream } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { Ground } from "./ground";
 
@@ -9,7 +10,7 @@ vi.setConfig({ testTimeout: 60_000 });
 describe("a river", () => {
   test("is water from bank to bank, apart from what is built in it, and ends at its banks", () => {
     for (const seed of ["dusk-4821", "a"]) {
-      const city: City = makeCity({ ...defaults(), seed });
+      const city: City = cityOf({ ...defaults(), seed });
       const ground = new Ground(new Flow(city));
       let [all, dry, beside] = [0, 0, 0];
       for (const water of city.islands.flatMap((i) => i.waters)) {

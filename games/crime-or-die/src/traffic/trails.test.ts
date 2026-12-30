@@ -5,7 +5,6 @@ import {
   DIRT_ROAD,
   defaults,
   type Island,
-  makeCity,
   measure,
   PARK,
   PRESETS,
@@ -17,12 +16,13 @@ import {
   trailsIn,
 } from "../map/index";
 import { Ground } from "../play/ground";
+import { cityOf } from "../testcities";
 import { Flow, SPEED } from "./flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 const preset = PRESETS.find((p) => p.name === "Safari coast");
 if (!preset) throw new Error("No safari");
-const city = makeCity({ ...defaults(), ...preset.settings });
+const city = cityOf({ ...defaults(), ...preset.settings });
 const isles = city.islands.map((island) => ({ island, ...trailsIn(city, island) }));
 const all = isles.flatMap(({ all: own, island }) => own.map((trail) => ({ trail, island })));
 const flow = new Flow(city);

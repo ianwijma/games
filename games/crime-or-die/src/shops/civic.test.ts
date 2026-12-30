@@ -3,15 +3,8 @@
  * work.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
-  type City,
-  DESIGNS,
-  defaults,
-  finderOf,
-  type House,
-  makeCity,
-  PRESETS,
-} from "../map/index";
+import { type City, DESIGNS, defaults, finderOf, type House, PRESETS } from "../map/index";
+import { cityOf } from "../testcities";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { type CivicPlan, civicPlanOf, civicSiteOf, DOORS, levelsIn } from "./civicsite";
 import { LIES } from "./duty";
@@ -41,8 +34,8 @@ const special = (["Twelve islands", "Smoke and river"] as const).map((name) => (
 // With its railway this one has a police station that is much wider than it is deep.
 const wide = { ...defaults(), seed: "station-3" };
 const cities = [
-  ...[defaults(), ...others, ...special].map((s) => makeCity({ ...s, railway: false })),
-  makeCity(wide),
+  ...[defaults(), ...others, ...special].map((s) => cityOf({ ...s, railway: false })),
+  cityOf(wide),
 ];
 const PLANS = [...STATION_PLANS, ...HOSPITAL_PLANS];
 const IDS = PLANS.map((p) => p.id);

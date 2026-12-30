@@ -1,11 +1,12 @@
 /** The revolver, the assault rifle and the sniper rifle (feedback 229, 233 and 241), and bullets that two weapons share. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS, armOf, mostFor, NONE, numberOfArm } from "../play/arms";
 import { GROUPS } from "../play/groups";
 import { CLOSE } from "../play/nearby";
 import { trace } from "../play/shots";
 import { testSpot } from "../play/testspot";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import { type Page, TestRoom } from "./testroom";
 
@@ -15,7 +16,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const [PISTOL, REVOLVER, RIFLE, SNIPER] = [
   ...[numberOfArm("pistol"), numberOfArm("revolver"), numberOfArm("rifle"), numberOfArm("sniper")],

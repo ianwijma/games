@@ -2,12 +2,13 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type Box, turnTo } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS, armOf, CARRIES, mostFor, NONE, numberOfArm } from "../play/arms";
 import { FULL } from "../play/health";
 import { boxAhead, roundAhead, trace } from "../play/shots";
 import { type Drop, FIRST_AID, Supplies } from "../play/supplies";
 import { testSpot } from "../play/testspot";
+import { cityOf } from "../testcities";
 import { CREW, FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
@@ -21,7 +22,7 @@ const settings = {
   // On this map more than one thing lies close to where they begin.
   ...{ railway: false, "grand-casino": false },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const [PISTOL, SMG, SHOTGUN] = [numberOfArm("pistol"), numberOfArm("smg"), numberOfArm("shotgun")];
 const boxOf = (number: number) => armOf(number).gun?.box ?? 0;

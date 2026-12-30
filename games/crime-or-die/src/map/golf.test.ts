@@ -1,7 +1,7 @@
 /** The golf course of the rich island (rows 502 and 505): the holes fit on their land, whatever shape that has. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import type { Point } from "./extras";
-import { makeCity } from "./generate";
 import { type Course, depthOf, far, lengthOf, planCourse } from "./golfplan";
 import { cos, Rng, sin, TAU } from "./num";
 import { area, holds, type Poly, polyAt } from "./poly";
@@ -90,7 +90,7 @@ test("the same dice always make the same course", () => {
 });
 
 test.each(["b", "g", "7", "z", "e", "dusk-4821"])("the course of city %s", (seed) => {
-  const { islands } = makeCity({ ...defaults(), seed });
+  const { islands } = cityOf({ ...defaults(), seed });
   const isle = islands.find((i) => i.far?.parts.includes("mansions")) as Island;
   const lot = isle.lotPark.indexOf(PARK.golf);
   const land = polyAt(isle.lots, lot);

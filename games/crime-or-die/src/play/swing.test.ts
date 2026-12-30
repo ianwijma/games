@@ -5,8 +5,9 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, hang, STEP } from "../drive/car";
 import { BOX_PAINT, diceForLoad, EMPTY, loadOf, paintOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { homesOf } from "../room/homes";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import {
   besideBox,
@@ -28,7 +29,7 @@ import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = makeCity({ ...defaults(), railway: false });
+const city: City = cityOf({ ...defaults(), railway: false });
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 

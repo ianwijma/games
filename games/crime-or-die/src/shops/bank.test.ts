@@ -1,6 +1,7 @@
 /** Every bank of several cities: you get in, you find a teller, and you get out again. */
 import { describe, expect, it, vi } from "vitest";
-import { type City, defaults, finderOf, type House, heightAt, makeCity } from "../map/index";
+import { type City, defaults, finderOf, type House, heightAt } from "../map/index";
+import { cityOf } from "../testcities";
 import { bankFloor, bankOf, bankRoom } from "./bank";
 import { BANK_PLANS } from "./bankplans";
 import { doorsOf, roomOf } from "./floors";
@@ -13,7 +14,7 @@ import { onMapOf } from "./units";
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const others = ["bank-1", "bank-2"].map((seed) => ({ ...defaults(), seed }));
-const cities = [defaults(), ...others].map((s) => makeCity(s));
+const cities = [defaults(), ...others].map((s) => cityOf(s));
 const housesOf = (city: City): House[] => {
   const homes = [...finderOf(city).everyHouse()];
   return city.islands.flatMap((i, n) =>

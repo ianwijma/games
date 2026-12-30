@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
-import { type City, defaults, makeCity, PRESETS } from "../map/index";
+import { type City, defaults, PRESETS } from "../map/index";
 import { holds, type Poly, polyAt } from "../map/poly";
+import { cityOf } from "../testcities";
 import type { Dot, Line } from "./line";
 import { type Lane, Roads, type Turn } from "./roads";
 
@@ -45,7 +46,7 @@ test.each(["The default map", ...PRESETS.slice(1, 6).map((p) => p.name)])(
   "every lane and every turn lies on the road: %s",
   (name) => {
     const preset = PRESETS.find((p) => p.name === name);
-    const city = makeCity({ ...defaults(), ...preset?.settings });
+    const city = cityOf({ ...defaults(), ...preset?.settings });
     const land = landOf(city);
     const roads = new Roads(city);
     const lanes: Lane[] = roads.stretches.flatMap((s) => [

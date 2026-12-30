@@ -17,12 +17,13 @@ import {
   SPINS,
   TICK,
 } from "../casino/slots";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/layout";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -30,7 +31,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 1, railway: false },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 /** A slot hall, with rows of machines and a table for roulette. */
 const HALL = [...new Finder(city).everyHouse()]
   .flatMap((h) => unitsOf(city, h))

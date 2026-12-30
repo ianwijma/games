@@ -3,10 +3,11 @@ import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
 import { collide, hang, speedOf } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
-import { type City, defaults, hashText, makeCity } from "../map/index";
+import { type City, defaults, hashText } from "../map/index";
 import { FULL } from "../play/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
+import { cityOf } from "../testcities";
 import { Body } from "../traffic/flow";
 import type { SavedCar } from "./saved";
 import { type Page, TestRoom } from "./testroom";
@@ -15,7 +16,7 @@ import { packSeats, parseControls, readNear } from "./wire";
 vi.setConfig({ testTimeout: 60_000 });
 
 const settings = { ...defaults(), ...PLAIN, "time-of-day": 14, "day-length": 0, weather: "clear" };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 
 /** Everybody on the road where the other tests begin, a few metres apart. `quiet`: no cars but the buses. */

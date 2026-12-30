@@ -1,10 +1,11 @@
 /** Fists and a bat: what they do to people on the street, to cars, to things, and to each other. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { ARMS } from "../play/arms";
 import { FULL } from "../play/health";
 import { testSpot } from "../play/testspot";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
@@ -16,7 +17,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 1, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const [FISTS, BAT] = [0, ARMS.findIndex((a) => a.id === "bat")];
 let room: TestRoom;
