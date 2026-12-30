@@ -1,8 +1,8 @@
 /** Container ships: their round, the deck that carries people, the ladder, the wheel, and what stands in the way there. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";

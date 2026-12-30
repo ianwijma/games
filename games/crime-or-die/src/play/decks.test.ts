@@ -1,8 +1,8 @@
 /** Walking on the Tax Haven, the ferry and the barge (feedback 330): the plan of each, getting on and off, and the wheel. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, withQuays } from "../map/index";
 import { Flow } from "../traffic/flow";

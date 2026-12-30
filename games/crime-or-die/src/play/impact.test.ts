@@ -1,7 +1,7 @@
 /** Flying hurts nobody. The street, a wall and somebody else do, at the moment they are hit. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, inBox, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";

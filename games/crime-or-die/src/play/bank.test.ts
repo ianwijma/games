@@ -1,7 +1,7 @@
 /** In at the front, cash to a teller, and out again. Unless the police want you: then no teller takes it. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity } from "../map/index";
 import { TestRoom } from "../room/testroom";
 import type { Inside } from "../shops/inside";

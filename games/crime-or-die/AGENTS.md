@@ -63,14 +63,14 @@ A folder imports from the rows above it, never from a row below.
 - `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.
-- **Tests and test helpers are not in this table.** They build a whole town, so tests in low folders take `parkedIn` and
-  `Rides` from `draw`, as `play/testpolice.ts` and `play/testshops.ts` do. Code of the game never copies that.
+- **Tests and test helpers are not in this table.** They build a whole town, so tests in low folders take `Rides` from
+  `draw`, as `play/testpolice.ts` and `play/testshops.ts` do. Code of the game never copies that.
 
 These imports go the wrong way today. Do not add to them, and do not copy them:
 
 | Wrong way                                                                         | Goes away in            |
 | --------------------------------------------------------------------------------- | ----------------------- |
-| `room/city.ts` (the host) takes `diceOf`, `parkedIn` and `Rides` from `draw`      | Stage 2                 |
+| `room/city.ts` (the host) takes `Rides` from `draw`                               | Stage 2                 |
 | `shops` takes from `play`: `chains`, `entrances`, `inside`, `kinds`, `uses`       | Stage 2                 |
 | `shops` takes people, tempers and fences from `traffic`: eight files              | Stage 2                 |
 | `room/config.ts` and `room/cities.ts` take `shelf` and `surprise` from `designer` | Stage 2                 |

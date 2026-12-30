@@ -1,7 +1,7 @@
 /** Music in clubs, bars and shops: what plays where, how much of it comes outside, and when their own radio goes first. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, finderOf, makeCity } from "../map/index";
 import { type Wish, World } from "../play/world";
 import { doorOf } from "../shops/layout";

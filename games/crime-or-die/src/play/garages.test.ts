@@ -1,7 +1,7 @@
 /** Car park buildings: in from the street, up from floor to floor, and through the wall of the roof. */
 import { describe, expect, it, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";

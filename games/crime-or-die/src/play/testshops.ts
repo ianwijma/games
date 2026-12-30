@@ -1,7 +1,7 @@
 /** Shops with room for a car before them, for the tests of driving in. */
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { inBox } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import type { City } from "../map/index";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";

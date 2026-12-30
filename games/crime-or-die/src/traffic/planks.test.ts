@@ -1,8 +1,8 @@
 /** Piers in pieces (row 469): how they are cut, what hangs on what, and which boat breaks which pier. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, type Poly } from "../map/index";
 import { testSpot } from "../play/testspot";

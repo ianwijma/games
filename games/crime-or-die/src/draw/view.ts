@@ -4,6 +4,7 @@
  * camera, call `draw` every frame.
  */
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import {
   Assembly,
   type Bridge,
@@ -32,6 +33,7 @@ import {
   type Widths,
   withQuays,
 } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import type { Bite } from "../play/bites";
 import type { Garage } from "../play/garages";
 import { carOf } from "../play/town";
@@ -94,7 +96,6 @@ import {
   bigSolids,
   boxShape,
   buildingTiles,
-  diceOf,
   indexPatches,
   layPatch,
   type PatchEntry,
@@ -104,7 +105,6 @@ import {
 import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
-import { parkedIn } from "./props";
 import { railwaySolids } from "./railway";
 import { type RideId, Rides } from "./rides";
 import { drawHoles, drawInside, restSolids, roomSolids } from "./room";

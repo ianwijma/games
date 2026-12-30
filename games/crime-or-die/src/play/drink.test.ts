@@ -1,7 +1,7 @@
 /** What a drink does (L2): you sway, you feel less, and with one too many you fall over. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import type { Goods } from "../shops/kinds";
