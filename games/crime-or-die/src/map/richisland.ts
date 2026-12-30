@@ -12,7 +12,7 @@ import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { layMansion, type Neighbour } from "./mansions";
 import { Rng, TAU } from "./num";
 import { centroid, holds, type Poly, PolyList } from "./poly";
-import { layClub, layRichPark } from "./richplaces";
+import { layClub, layQuarter, layRichPark } from "./richplaces";
 import { PARKS, type Settings, ULTRA } from "./settings";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
@@ -98,7 +98,8 @@ export function layRich(
   golf();
   club();
   park();
-  for (const p of [...shape.quarter, ...shape.seaside]) green(p, PARK.green);
+  quarter();
+  for (const p of shape.seaside) green(p, PARK.green);
   const built: Neighbour[] = [];
   shape.plots.forEach((plot, k) => {
     const from = out.pathCount;
@@ -139,6 +140,24 @@ export function layRich(
     const [mx, my] = warp(plan.x, plan.y);
     const long = Math.sqrt((mx - x) * (mx - x) + (my - y) * (my - y)) || 1;
     return [(mx - x) / long, (my - y) / long];
+  }
+  /** The casino on the one side of the avenue and the hotel on the other: which one is where is up to the dice. */
+  function quarter() {
+    const [[sx, sy], [ex, ey]] = [shape.avenue[0], shape.avenue[1]] as [Point, Point];
+    const long = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy)) || 1;
+    const inland: Point = [(ex - sx) / long, (ey - sy) / long];
+    const own = new Rng(seed, 110, plan.index);
+    const names = ["casino", "grand-hotel"] as const;
+    const first = own.int(2);
+    shape.quarter.forEach((lot, k) => {
+      const [cx, cy] = centroid(lot);
+      // To which side of the avenue it lies, square to that.
+      const turns = inland[0] * (cy - sy) - inland[1] * (cx - sx) > 0 ? 1 : -1;
+      const away: Point = [-inland[1] * turns, inland[0] * turns];
+      const [from, building] = [out.pathCount, kinds.length];
+      layQuarter(out, lot, inland, away, names[(first + k) % 2] ?? "casino", raise, own);
+      add(lot, RICH, PARK.none, from, building);
+    });
   }
   function club() {
     const end = shape.avenue[shape.avenue.length - 1] as Point;

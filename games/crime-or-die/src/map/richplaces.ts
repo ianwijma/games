@@ -196,6 +196,116 @@ export function layRichPark(out: Extras, lot: Poly, way: Point, raise: Raise, rn
   for (let k = 0; k < size / 520; k++) y.drop(names[rng.int(4)] ?? "tree", 3.4, y.whole);
 }
 
+/** Metres of the buildings at the ferry, and how high they are. A row of shops is as deep as its first number. */
+const CASINO = { wide: 66, deep: 46, high: 13 } as const;
+const HOTEL = { wide: 62, deep: 38, high: 27 } as const;
+const SHOPS = { wide: 34, deep: 19, high: 8.5, apart: 5 } as const;
+/** Metres from the avenue to the front of the shops, and from the quay to that of the casino and the hotel. */
+const [STROLL, SQUARE] = [6, 34] as const;
+
+/**
+ * One half of the ferry quarter: the casino or the hotel looks at the sea over a square with a fountain, and a row of shops looks at the
+ * avenue. `inland`: from the sea into the island. `away`: from the avenue into this half.
+ */
+export function layQuarter(
+  out: Extras,
+  lot: Poly,
+  inland: Point,
+  away: Point,
+  main: "casino" | "grand-hotel",
+  raise: Raise,
+  rng: Rng,
+) {
+  const { y, at } = placeOf(out, lot, inland, raise, rng);
+  const { e } = y;
+  // `side` counts from the avenue, whichever side of it this half lies on.
+  const side = away[0] * y.ux + away[1] * y.uy > 0 ? 1 : -1;
+  const own = main === "casino" ? CASINO : HOTEL;
+  // The avenue runs straight inland, so its kerb is the same line all along it.
+  const kerb = side > 0 ? e.u0 : e.u1;
+  const row = STROLL + SHOPS.deep;
+  const mid = kerb + side * (row + 13 + own.wide / 2);
+  // The quay can run at a slant: the square begins where it is furthest inland.
+  const quay = (us: number[]) => Math.max(...us.map((u) => startOf(y, u)));
+  const front = quay([mid - own.wide / 2, mid, mid + own.wide / 2]) + SQUARE;
+  const v = front + own.deep / 2;
+  raise(...at(mid, v), y.ux, y.uy, own.wide, own.deep, own.high, main);
+  y.keep(mid, v, own.wide / 2 + 4);
+
+  // The square before it: light stone, water, palms, and the best cars of the island in a half circle.
+  y.ground([mid - own.wide / 2 - 9, mid + own.wide / 2 + 9, e.v0, front + 1], PATH.paved);
+  const [fu, fv] = [mid, front - SQUARE * 0.52];
+  out.path(circle(...at(fu, fv), 9.5, 26), PATH.lot);
+  out.path(circle(...at(fu, fv), 4.6, 18), PATH.flowers);
+  y.put("fountain", fu, fv);
+  for (let k = 0; k < 5; k++) {
+    const t = 0.5 + (k - 2) * 0.13;
+    const [c, s] = [cos(t * TAU * 0.5), sin(t * TAU * 0.5)];
+    y.put("dearcar", fu + c * 13.4, fv + s * 11.6, 1);
+  }
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) y.put("palm", mid + s * (22 + k * 7), front - 5);
+    for (let k = 0; k < 3; k++) y.put("palm", mid + s * (22 + k * 7), front - SQUARE + 9);
+    y.put("lamp", mid + s * 17, front - 4);
+    y.put("lamp", mid + s * 34, front - SQUARE + 6);
+    y.put("bench", mid + s * 15, fv + 2, s > 0 ? 2 : 0);
+  }
+
+  // The row of shops, turned a quarter: their fronts look at the avenue.
+  const [ax, ay] = [y.ux * side, y.uy * side];
+  const [tx, ty] = [ay, -ax];
+  const u = kerb + side * (STROLL + SHOPS.deep / 2);
+  const isOn = (b: number) =>
+    [b - 1, b + SHOPS.wide + 1].every((q) =>
+      [kerb + side * 1.5, kerb + side * (row + 2)].every((p) => holds(lot, ...at(p, q))),
+    );
+  let b = quay([kerb + side * 2, kerb + side * row]) + 9;
+  for (; b + SHOPS.wide < e.v1; b += SHOPS.wide + SHOPS.apart) {
+    if (!isOn(b)) continue;
+    const [from, to] = [b - 3, b + SHOPS.wide + 3];
+    const [door, street] = [kerb + side * STROLL, kerb - side];
+    raise(...at(u, b + SHOPS.wide / 2), tx, ty, SHOPS.wide, SHOPS.deep, SHOPS.high, "boutiques");
+    for (const q of [b + 8, b + SHOPS.wide - 8]) {
+      y.keep(u, q, 11);
+      y.keep(door - side * 3, q, 9);
+    }
+    y.ground([Math.min(street, door), Math.max(street, door), from, to], PATH.paved);
+    for (const q of [b + 1, b + SHOPS.wide - 1]) y.put("planter", kerb + side * 3.4, q);
+    y.put("lamp", kerb + side * 1.6, b - 2.4, side > 0 ? 2 : 0);
+  }
+
+  // Behind it a garden with a pool for the guests, or places for who came by car.
+  const rear = front + own.deep;
+  const room = e.v1 - rear;
+  if (main === "grand-hotel" && y.inside(mid, rear + 17, 15)) {
+    y.ground([mid - 26, mid + 26, rear - 1, rear + 28], PATH.paved);
+    out.path(blob(...at(mid, rear + 15), 11, rng), PATH.water);
+    for (let k = 0; k < 8; k++) {
+      const s = k < 4 ? -1 : 1;
+      y.put("lounger", mid + s * 17, rear + 5 + (k % 4) * 6, s > 0 ? 2 : 0);
+      if (k % 2 === 0) y.put("parasol", mid + s * 17, rear + 8 + (k % 4) * 6);
+    }
+    y.put("roofbar", mid, rear + 29.5, 1);
+    y.keep(mid, rear + 15, 27);
+  } else if (room > PARKING.row + 8) {
+    const places = Math.floor((own.wide + 6) / PARKING.wide);
+    const [long, c] = [places * PARKING.wide, rear + 5 + PARKING.row / 2];
+    y.ground(around(mid, c, long + 6, PARKING.row + 3), PATH.lot);
+    y.ground([mid + side * (long / 2) - 3.4, mid + side * (long / 2) + 3.4, c, e.v1 + 2], PATH.lot);
+    out.field(...at(mid, c), y.ux, y.uy, long, PARKING.row, SPORT.parking);
+    for (let k = 0; k < places; k++) {
+      for (const s of [-1, 1]) {
+        if (rng.next() > 0.6) continue;
+        const a = mid + (k + 0.5 - places / 2) * PARKING.wide;
+        y.put("dearcar", a, c + s * (PARKING.row / 2 - PARKING.place / 2), s > 0 ? 1 : 3);
+      }
+    }
+    y.keep(mid, c, long / 2 + 3);
+  }
+  for (let k = 0; k < 40; k++) y.drop("palm", 2.6, y.whole);
+  for (let k = 0; k < 16; k++) y.drop("bush", 1.6, y.whole);
+}
+
 /** The middle of the land across the road, that far in. */
 function middleOf({ e, lot, at: _, ...rest }: Yard, v: number): number {
   let [lo, hi] = [Infinity, -Infinity];
