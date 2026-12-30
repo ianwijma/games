@@ -55,6 +55,8 @@ export interface DiceShow {
   /** Lets go. `eyes` null: they are not drawn yet, then `tell` has to follow. Until then the dice never come to rest. */
   go(thrown: Thrown, eyes: readonly number[] | null): void;
   tell(eyes: readonly number[]): void;
+  /** This throw does not count: the dice go back to the front, and no number was ever seen. */
+  stop(): void;
   /** On to the next picture, `dt` seconds later. Gives what is hit in it. */
   step(dt: number): readonly Hit[];
   /** How long it takes on the screen, in seconds, from letting go until all lie still. */
@@ -294,6 +296,10 @@ export function createDiceShow(engine: Engine, options: ShowOptions = {}): DiceS
       if (!flies || flies.told) return;
       number(flies, eyes);
       flies.told = true;
+    },
+    stop() {
+      flies = hand = null;
+      show.fetch();
     },
     step(dt) {
       slides(dt);
