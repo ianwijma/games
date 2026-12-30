@@ -27,6 +27,7 @@
     "@games/react": "*",
     "@games/realtime": "*",
     "@games/stage": "*",
+    "@games/wheels": "*",
     "react": "19.3.1",
     "uqr": "0.1.3"
   },

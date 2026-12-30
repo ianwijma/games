@@ -5,13 +5,15 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./table": "./src/table/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --testTimeout=20000"
   },
   "dependencies": {
+    "@games/cards": "*",
     "@games/stage": "*"
   },
   "devDependencies": {

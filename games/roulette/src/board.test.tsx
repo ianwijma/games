@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 /** The buttons over the cloth: when they work, and what they ask for. The picture and the sound are left out. */
 import { createRandom } from "@games/game";
-import { RED } from "@games/wheels";
+import { FIELDS, RED } from "@games/wheels";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Board } from "./Board";
-import { BOXES } from "./cloth";
 import {
   type Action,
   type Config,
@@ -40,7 +39,7 @@ vi.mock("./play", () => ({
         Object.assign(table, { seen: view, taps });
         const stage = view.phase === "spin" ? "up" : "table";
         const cell = { left: 0, top: 0, width: 9, height: 9, stack: { x: 0, y: 0 } };
-        hud = { view, stage, number: null, cells: BOXES.map(() => cell), ...table.hud };
+        hud = { view, stage, number: null, cells: FIELDS.map(() => cell), ...table.hud };
         for (const each of listeners) each();
       },
       ...{ resize() {}, dispose() {}, picture: () => null, sound: { on: true, tap() {} } },

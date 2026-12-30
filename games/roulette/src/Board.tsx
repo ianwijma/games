@@ -16,7 +16,7 @@ import {
 } from "./game";
 import { colourOf, inkOn } from "./look";
 import { Menu } from "./Menu";
-import { chipsAt, costs, LAST } from "./money";
+import { chipsAt, costs, LAST, smallest } from "./money";
 import { createPlay, type Hud, type Play } from "./play";
 import "./roulette.css";
 import { useBets } from "./useBets";
@@ -82,6 +82,7 @@ export function Board(props: GameProps<Action, View, Config>) {
       made = createPlay(canvas, {
         ...{ own: seat, names: lettersFor(latest.current.names) },
         calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        least: () => smallest(latest.current.view.config),
         serverNow: () => latest.current.serverNow(),
       });
       made.sound.on = soundStore.get();
