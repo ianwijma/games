@@ -30,7 +30,7 @@ Only who is close enough notices it, and not everybody runs (rows 560 and 561). 
 | Something breaks, or somebody is hit | Who sees it within 7 metres. The others go on       |
 | You point a gun at who works there   | Who sees it within 11 metres                        |
 | Somebody dies                        | Who sees it within 12 metres                        |
-| A shot                               | Who sees it within 36 metres, or hears it within 16 |
+| A shot, or a car that drives in      | Who sees it within 36 metres, or hears it within 16 |
 | An explosion, and a fire             | Everybody                                           |
 
 | What they do             | How                                                                                              |
