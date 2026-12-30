@@ -513,6 +513,108 @@ function ClawMachineCover() {
   );
 }
 
+/** Three drums with cherries on the line, a lever that somebody just pulled, and coins in the tray. */
+function SlotMachineCover() {
+  const cherry = (x: number, y: number) => (
+    <g key={`cherry ${x} ${y}`} transform={`translate(${x} ${y})`} stroke="#2b211a">
+      <path d="M-5 3Q-3-6 3-9Q3-2 6 2" fill="none" strokeWidth="1.6" />
+      <circle cx="-5" cy="5" r="5.2" fill="#d23b3b" strokeWidth="1.4" />
+      <circle cx="6" cy="4" r="5.2" fill="#d23b3b" strokeWidth="1.4" />
+    </g>
+  );
+  const lemon = (x: number, y: number) => (
+    <path
+      key={`lemon ${x} ${y}`}
+      d="M-11 0C-8-2-7-7 0-7S8-2 11 0C8 2 7 7 0 7S-8 2-11 0z"
+      transform={`translate(${x} ${y}) rotate(-28)`}
+      fill="#f0c22e"
+      stroke="#2b211a"
+      strokeWidth="1.4"
+    />
+  );
+  const plum = (x: number, y: number) => (
+    <ellipse
+      key={`plum ${x} ${y}`}
+      cx={x}
+      cy={y}
+      rx="7.6"
+      ry="8.4"
+      fill="#7d4fb0"
+      stroke="#2b211a"
+      strokeWidth="1.4"
+    />
+  );
+  const drums = [35, 69, 103];
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <defs>
+        <linearGradient id="slot-drum" x2="0" y2="1">
+          <stop offset="0" stopColor="#2b211a" stopOpacity="0.5" />
+          <stop offset="0.3" stopColor="#2b211a" stopOpacity="0" />
+          <stop offset="0.7" stopColor="#2b211a" stopOpacity="0" />
+          <stop offset="1" stopColor="#2b211a" stopOpacity="0.5" />
+        </linearGradient>
+        <clipPath id="slot-window">
+          <rect x="18" y="26" width="102" height="54" rx="3" />
+        </clipPath>
+      </defs>
+      <rect x="6" y="6" width="126" height="108" rx="9" fill="#94623a" />
+      {Array.from({ length: 9 }, (_, i) => 17 + i * 13).map((x) => (
+        <circle key={x} cx={x} cy="16" r="3" fill={x % 2 === 1 ? "#fff0b8" : "#c08a2e"} />
+      ))}
+      <rect x="14" y="22" width="110" height="62" rx="5" fill="#e9b550" />
+      <rect x="18" y="26" width="102" height="54" rx="3" fill="#241610" />
+      <g clipPath="url(#slot-window)">
+        {drums.map((x) => (
+          <rect key={x} x={x - 15.5} y="24" width="31" height="58" fill="#f7f0e1" />
+        ))}
+        {[lemon(35, 31), plum(69, 30), lemon(103, 30)]}
+        {[plum(35, 77), lemon(69, 77), plum(103, 77)]}
+        {drums.map((x) => (
+          <rect key={x} x={x - 15.5} y="24" width="31" height="58" fill="url(#slot-drum)" />
+        ))}
+        <rect x="18" y="41" width="102" height="25" fill="#fff6cf" opacity="0.75" />
+        {drums.map((x) => cherry(x, 54))}
+      </g>
+      {/* the lever, all the way down */}
+      <rect x="131" y="48" width="8" height="16" rx="3" fill="#a87619" />
+      <path d="M137 56l10 30" stroke="#e9b550" strokeWidth="4.5" strokeLinecap="round" />
+      <circle cx="148" cy="89" r="7.5" fill="#b8322a" stroke="#120c1c" strokeWidth="1.5" />
+      {/* the tray */}
+      <rect x="14" y="92" width="110" height="16" rx="4" fill="#154a34" />
+      {[40, 54, 66, 80, 93].map((x, i) => (
+        <ellipse
+          key={x}
+          cx={x}
+          cy={99 - (i % 2) * 4}
+          rx="9"
+          ry="4"
+          fill="#f2c55c"
+          stroke="#8a5a14"
+          strokeWidth="1.2"
+        />
+      ))}
+      <rect x="10" y="102" width="118" height="8" rx="3" fill="#e9b550" />
+      <rect
+        x="6"
+        y="6"
+        width="126"
+        height="108"
+        rx="9"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /** A street at dusk from behind the car, with the police right behind it. */
 function NoBrakesCover() {
   /** The back of a car in blocks, with the middle of its bumper at `x`, `y`. */
@@ -869,6 +971,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
   "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
   "no-brakes": { color: "#6a3568", art: NoBrakesCover },
+  "slot-machine": { color: "#a5642a", art: SlotMachineCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
