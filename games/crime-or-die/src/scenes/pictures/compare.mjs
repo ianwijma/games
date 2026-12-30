@@ -33,7 +33,7 @@ export function compareRules(was, is) {
  *
  * Where a see-through card lies over the city, the browser itself rounds a few pixels the other way now and then, with the very same
  * page. Of two builds of one commit at most 14 pixels were off, always by one step. The smallest real change so far, a button that is a
- * bit less round, was 2,939 pixels and up to 232 steps.
+ * bit less round, was 2,058 pixels and up to 232 steps.
  */
 const FORGIVEN = { pixels: 40, steps: 1 };
 export const isRounding = ({ count, steps }) => count <= FORGIVEN.pixels && steps <= FORGIVEN.steps;

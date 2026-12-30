@@ -34,7 +34,7 @@ picture is made twice, so each one more costs time.
 - **What is forgiven is very little:** at most 40 pixels in a picture, each at most one of 255 steps of a colour off. The browser
   rounds a few pixels the other way now and then where a see-through card lies over the city, also with the very same build. More than
   14 were never seen. The report says it every time. A picture has 330,000 to 1.3 million pixels, and the smallest real change so far was
-  2,939 of them.
+  2,058 of them.
 - Everything that differs is taken once more. **Red is only what differs both times.**
 - **"It does not stand still"** is a warning: it differed one time and not the other. That is not about the pull request. Something in
   that picture has to be frozen, so tell whoever looks after this.
