@@ -1,7 +1,7 @@
 // Run with `npm run check` (or `node --test scripts/test-times.test.mjs`).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { listOf, middle, timesIn } from "./test-times.mjs";
+import { greenJobs, listOf, middle, timesIn } from "./test-times.mjs";
 
 test("reads the seconds of every file from the line that the tests print", () => {
   const log = [
@@ -13,17 +13,25 @@ test("reads the seconds of every file from the line that the tests print", () =>
   assert.equal(timesIn("2026-12-30T04:04:14.123Z  Test Files  2 passed (2)"), null);
 });
 
-test("reads an older log, without that line, from what Vitest prints", () => {
-  const ESC = String.fromCharCode(27);
-  const log = [
-    `2026-12-30T04:04:12.123Z  ${ESC}[32m✓${ESC}[39m ${ESC}[30m together ${ESC}[39m src/room/room.test.ts (24 tests | 1 skipped) 90400ms`,
-    "2026-12-30T04:04:12.123Z    ✓ behind every bridge the road goes straight on into the city 8689ms",
-    "2026-12-30T04:04:13.123Z  ✓ src/designer/flick.test.ts (3 tests) 5ms",
-  ].join("\n");
-  assert.deepEqual(timesIn(log), {
-    "src/room/room.test.ts": 90.4,
-    "src/designer/flick.test.ts": 0.005,
-  });
+const job = (part, conclusion = "success", started_at = "1") => ({
+  name: `crime-or-die / crime-or-die (${part})`,
+  status: conclusion ? "completed" : "in_progress",
+  conclusion,
+  started_at,
+});
+
+test("takes a run only when every machine was green, and none is still busy", () => {
+  const three = [job(1), job(2), job(3)];
+  assert.equal(greenJobs([...three, { name: "what to run", conclusion: "success" }]).length, 3);
+  assert.equal(greenJobs([job(1), job(2)]).length, 0);
+  assert.equal(greenJobs([job(1), job(2), job(3, "failure")]).length, 0);
+  assert.equal(greenJobs([...three, job(1, null, "2")]).length, 0);
+});
+
+test("takes a machine of a second attempt only when it really ran again", () => {
+  const first = [job(1), job(2), job(3, "failure")];
+  const second = [job(1), job(2), job(3, "success", "2")];
+  assert.equal(greenJobs([...first, ...second]).length, 3);
 });
 
 test("takes the middle, so one slow machine changes little", () => {
