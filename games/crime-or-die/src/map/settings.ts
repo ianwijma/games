@@ -425,6 +425,28 @@ export const MAP_SETTINGS: Setting[] = [
   },
 
   {
+    kind: "choice",
+    group: "Islands without a bridge",
+    name: "boat-islands",
+    label: "Ultra rich side",
+    value: "two",
+    hint: "Mansions, a golf course and a casino. The ferry is the only way in",
+    options: [
+      { value: "two", label: "On an island of its own" },
+      { value: "none", label: "None" },
+    ],
+  },
+  num(
+    "Islands without a bridge",
+    "rich-island-size",
+    "Size of that island",
+    2.2,
+    [1.2, 4],
+    [0.9, 12],
+    0.1,
+    { unit: "km", hint: "About. It differs a bit from city to city" },
+  ),
+  {
     kind: "toggle",
     group: "Islands without a bridge",
     name: "nature-island",
@@ -445,7 +467,7 @@ export const MAP_SETTINGS: Setting[] = [
   num(
     "Islands without a bridge",
     "boat-islands-water",
-    "Water round it",
+    "Water round them",
     700,
     [300, 3000],
     [200, 50_000],

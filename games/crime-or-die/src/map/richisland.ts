@@ -1,0 +1,178 @@
+/**
+ * The rich island (rows 498 and 502 to 507), put together: the shape of `estate.ts`, a mansion on every plot, and what lies in between.
+ * See docs/crime-or-die/new-islands.md.
+ */
+import type { Raise } from "./airport";
+import { DESIGNS } from "./designs";
+import { CIRCLE, layShape, type Shape } from "./estate";
+import { circle, Extras, type Point } from "./extras";
+import { cityRadiusAt, type Plan, type Warp } from "./islands";
+import { layMansion } from "./mansions";
+import { Rng, TAU } from "./num";
+import { centroid, holds, type Poly, PolyList } from "./poly";
+import { PARKS, type Settings, ZONES } from "./settings";
+import { dressShore } from "./shore";
+import { Land } from "./taken";
+import { noTransit } from "./transit";
+import {
+  type Built,
+  type Coast,
+  type Ground,
+  PARK,
+  PATH,
+  ROAD,
+  SPOT,
+  type Widths,
+} from "./types";
+
+const RICH = ZONES.indexOf("rich-side");
+
+const shapes = new WeakMap<Coast, Shape>();
+function shapeOf(plan: Plan, coast: Coast, warp: Warp, widths: Widths, seed: number): Shape {
+  const old = shapes.get(coast);
+  if (old) return old;
+  const made = layShape(plan, coast, warp, widths, seed);
+  shapes.set(coast, made);
+  return made;
+}
+
+export function richGround(
+  settings: Settings,
+  plan: Plan,
+  coast: Coast,
+  warp: Warp,
+  widths: Widths,
+  seed: number,
+): Ground {
+  const { blocks, roads } = shapeOf(plan, coast, warp, widths, seed);
+  const list = new PolyList();
+  for (const b of blocks) list.push(b, RICH);
+  const [x, y] = warp(plan.x, plan.y);
+  const [nx, ny] = warp(plan.x, plan.y - cityRadiusAt(plan, TAU * 0.75));
+  return {
+    index: plan.index,
+    blocks: list.pack(),
+    waters: [],
+    crossings: [],
+    districts: [{ name: "Ultra rich side", zone: RICH, theme: -1, landmark: -1, x, y }],
+    blockDistrict: new Int16Array(blocks.length),
+    roads,
+    streets: roads,
+    transit: noTransit(settings),
+    viaducts: [],
+    station: -1,
+    labels: [
+      { text: plan.name, x: nx, y: ny, big: true },
+      { text: "Ultra rich side", sub: "Only by ferry", x, y, big: false },
+    ],
+  };
+}
+
+export function layRich(
+  settings: Settings,
+  plan: Plan,
+  coasts: Coast[],
+  warp: Warp,
+  widths: Widths,
+  seed: number,
+): Built {
+  const coast = coasts[plan.index] as Coast;
+  const shape = shapeOf(plan, coast, warp, widths, seed);
+  const out = new Extras();
+  const lots = new PolyList();
+  const [lotPark, lotPaths, lotBuilding]: [number[], number[], number[]] = [[], [], []];
+  const buildings: number[] = [];
+  const kinds: number[] = [];
+  const sea = new Land(coasts, plan.index);
+  dressShore(out, settings, coast, [], [], sea, null, new Rng(seed, 43, plan.index));
+  const shorePaths = out.pathCount;
+  const dice = new Rng(seed, 104, plan.index);
+  const raise: Raise = (x, y, ux, uy, width, depth, height, design) => {
+    buildings.push(x, y, ux, uy, width, depth, height, dice.next(), 0);
+    kinds.push(DESIGNS.findIndex((d) => d.name === design));
+  };
+  const add = (p: Poly, zone: number, park: number, from: number, building = -1) => {
+    lots.push(p, zone);
+    lotPark.push(park);
+    lotPaths.push(from, out.pathCount);
+    lotBuilding.push(building);
+  };
+  const green = (p: Poly, park: number) => add(p, PARKS, park, out.pathCount);
+
+  green(shape.golf, PARK.green);
+  green(shape.club, PARK.green);
+  green(shape.park, PARK.walking);
+  for (const p of [...shape.quarter, ...shape.seaside]) green(p, PARK.green);
+  shape.plots.forEach((plot, k) => {
+    const from = out.pathCount;
+    const isBuilt = layMansion(out, plot, raise, new Rng(seed, 105, plan.index * 1000 + k));
+    add(plot.lot, RICH, isBuilt ? PARK.none : PARK.green, from, isBuilt ? kinds.length - 1 : -1);
+  });
+  // The circle at the end of a dead end, with one big tree in the middle.
+  for (const { line } of shape.closes) {
+    const [x, y] = line[line.length - 1] as Point;
+    out.path(circle(x, y, CIRCLE, 24), PATH.lot);
+    out.path(circle(x, y, 4, 14), PATH.clearing);
+    out.spot(SPOT.tree, x, y);
+  }
+  trees();
+
+  return {
+    index: plan.index,
+    lots: lots.pack(),
+    lotBuilding: Int32Array.from(lotBuilding),
+    buildings: Float32Array.from(buildings),
+    buildingKind: Uint8Array.from(kinds),
+    buildingZone: Uint8Array.from(kinds, () => RICH),
+    lotPark: Uint8Array.from(lotPark),
+    paths: out.paths.pack(),
+    lotPaths: Uint32Array.from(lotPaths),
+    shorePaths,
+    fields: out.fields.take(),
+    spots: out.spots.take(),
+    spotKind: out.spotKind.take(),
+    airfields: [],
+    places: [],
+  };
+
+  /** One kind of tree along every road, by which you know it. Nowhere in a gate or on another road. */
+  function trees() {
+    const names = ["palm", "tree", "pine", "palm", "tree"] as const;
+    const roads = shape.lines.map(({ points, road }) => ({ points, half: (widths[road] ?? 11) / 2 }));
+    const isFree = (x: number, y: number, own: number) =>
+      roads.every(({ points, half }, k) => k === own || offLine(x, y, points) > half + 1.5);
+    shape.lines.forEach(({ points, road, closed }, k) => {
+      const name = road === ROAD.avenue ? "palm" : (names[k % names.length] as (typeof names)[0]);
+      const step = road === ROAD.avenue ? 9 : 17;
+      const off = (widths[road] ?? 11) / 2 + 2.1;
+      const all = closed ? [...points, points[0] as Point] : points;
+      let next = step / 2;
+      for (let i = 1; i < all.length; i++) {
+        const [[ax, ay], [bx, by]] = [all[i - 1] as Point, all[i] as Point];
+        const long = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+        for (; next < long; next += step) {
+          const [ux, uy] = [(bx - ax) / long, (by - ay) / long];
+          for (const s of [-1, 1]) {
+            const [x, y] = [ax + ux * next - uy * off * s, ay + uy * next + ux * off * s];
+            const isLand = shape.blocks.some((b) => holds(b, x, y));
+            if (isLand && isFree(x, y, k)) out.spot(SPOT[name], x, y);
+          }
+        }
+        next -= long;
+      }
+    });
+    void centroid;
+  }
+}
+
+function offLine(x: number, y: number, points: readonly Point[]): number {
+  let least = Infinity;
+  for (let k = 1; k < points.length; k++) {
+    const [[ax, ay], [bx, by]] = [points[k - 1] as Point, points[k] as Point];
+    const [ex, ey] = [bx - ax, by - ay];
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)));
+    const [dx, dy] = [ax + ex * t - x, ay + ey * t - y];
+    least = Math.min(least, dx * dx + dy * dy);
+  }
+  return Math.sqrt(least);
+}
