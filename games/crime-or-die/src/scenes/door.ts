@@ -11,7 +11,10 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { Rides } from "../draw/rides";
 import { Sky } from "../draw/weather";
-import { type City, Finder, onMap, type Station } from "../map/index";
+import { inBox } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, Finder, onMap, SPOT, SPOT_STRIDE, type Station } from "../map/index";
+import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { Blocks } from "../play/blocks";
 import { Burglaries } from "../play/burglary";
 import { Callers } from "../play/callers";
@@ -30,6 +33,7 @@ import { beforeDoor } from "../play/indoors";
 import { type JobId, Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
+import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
 import { Races } from "../play/races";
 import { Sailing } from "../play/sailing";
@@ -67,15 +71,17 @@ import { Decks } from "../traffic/decks";
 import { Fences } from "../traffic/fences";
 import { Ferries, FerryLine } from "../traffic/ferries";
 import { Flow } from "../traffic/flow";
+import { CREW, FOLK, lookOf } from "../traffic/folk";
 import { Freight } from "../traffic/freight";
 import { Hollows } from "../traffic/hollows";
 import { Junctions } from "../traffic/junctions";
 import { Line } from "../traffic/line";
 import { Overpasses } from "../traffic/overpasses";
-import { People } from "../traffic/people";
+import { People, type Walker } from "../traffic/people";
 import { Piers } from "../traffic/piers";
 import { Roads } from "../traffic/roads";
 import { Rounds } from "../traffic/rounds";
+import { aheadOf } from "../traffic/ways";
 import { Works } from "../traffic/works";
 import { digest, type Shape } from "./snap";
 
@@ -545,7 +551,156 @@ export function walkedThere(me: World) {
 
 // --- Crime and police (`law/`) ---
 
-export { Patrol } from "../play/patrol";
+export { SQUAD } from "../play/army";
+export { Patrol, type Walker };
+
+/** There is police in this world. The town and every page have to know it. */
+export function policed({ live, pages }: TestRoom) {
+  live.police = "normal";
+  // The town asks for it in its next step, and a scene wants somebody right now.
+  live.town.police.strength = "normal";
+  for (const { mirror } of pages) mirror.strength = "normal";
+}
+/** No buses either. One that drives into the middle of it decides everything. */
+export function withoutBuses({ flow }: Town) {
+  Object.assign(flow, { services: [], bodies: flow.bodies.filter((b) => !b.service) });
+}
+/** The police want somebody this much, and know where they are. */
+export const accuse = ({ police }: Town, who: Visitor, heat: number) => police.accuse(who, heat);
+/** What the police know about somebody. */
+export const fileOn = ({ police }: Town, who: Visitor) => police.fileOf(who);
+/** Every car of the police and the army, with who came in it. */
+export const squadsIn = ({ police }: Town): readonly Patrol[] => police.units;
+/** A car of theirs with its crew in it, that stands there and has nothing to do yet. */
+export function squad(
+  town: Town,
+  name: string,
+  crew: readonly (keyof typeof CREW)[],
+  [x, y, dir]: readonly [x: number, y: number, dir: number],
+): Patrol {
+  const car = town.free(vehicleOf(name), [240, 240, 240], 0.4, x, y, dir);
+  car.aboard = crew.map((kind, k) => lookOf(CREW[kind], k + 1));
+  const unit = new Patrol(town.police);
+  unit.adopt(car);
+  town.police.units.push(unit);
+  return unit;
+}
+/** So many metres from there, about that way, with room on both sides of a car and no building in between. */
+export function openSpot(town: Town, at: { x: number; y: number }, far: number, to: number) {
+  const walls = town.around(at.x, at.y)?.wallsAt(0) ?? [];
+  for (let k = 0; k < 24; k++) {
+    // A bit further to the left and to the right every time.
+    const way = to + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * (Math.PI / 12);
+    const spot = { x: at.x + Math.cos(way) * far, y: at.y + Math.sin(way) * far };
+    const isFree = walls.every((w) => !inBox(w, spot.x, spot.y, 2.5));
+    if (isFree && town.police.clear(spot, at)) return spot;
+  }
+  throw new Error("No open spot there");
+}
+/** They go after somebody. `out`: on foot, so they get out first. */
+export function chases(town: Town, unit: Patrol, who: Visitor, out = false) {
+  if (out) unit.leaveCar();
+  unit.chase(fileOn(town, who));
+}
+/** Everybody who came in that car: what they are, and themselves when they are on the street. */
+export const crewOf = ({ officers }: Patrol) =>
+  officers.map(({ look, w }) => ({ kind: look.kind.name, w }));
+/** The helicopter over the town, or null. */
+export const flyingOver = ({ flying }: Town) => flying;
+/** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
+export const burning = ({ shells, spread }: Town) => ({
+  ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
+});
+/** Every building that burns does so for so many seconds more already. How long it takes until somebody calls stays as it is. */
+export function burnsLonger({ spread }: Town, seconds: number) {
+  for (const b of spread.blazes) b.since -= seconds;
+}
+/** Somebody on the street is on fire. */
+export const isOnFire = ({ mess }: Town, w: Walker): boolean => mess.burns(w);
+/** How often somebody pulled the trigger, or wanted to throw, and had nothing left. */
+export const clicksOf = ({ fight }: World): number => fight.clicks;
+/** The firefighters, also those who are in the building with their hose. */
+export const firefightersIn = ({ flow }: Town) =>
+  flow.people.walkers.filter((w) => w.kind.name === "firefighter");
+/** What flies now and did not come down yet. */
+export const inTheAir = ({ shells }: Town) => shells.all;
+/** The bodies that a page works out. */
+export const dollsOn = ({ town }: World) => town.dolls;
+/** Everything that is broken or gone, by its name. */
+export const goneIn = ({ stands }: Town): ReadonlySet<string> => stands.taken;
+/** Somebody gets this weapon with a box of bullets, has nothing else, and holds it. */
+export function arm({ fight }: World, id: (typeof ARMS)[number]["id"]) {
+  fight.wear(ARMS.map((a) => (a.gun ? (a.id === id ? a.gun.box : NONE) : 0)));
+  fight.take(numberOfArm(id));
+}
+/** How often somebody hit or shot. */
+export const blowsOf = ({ fight }: World): number => fight.blows;
+/** Nothing hurts them, or it does again. */
+export function neverHurt({ vitals }: World, on: boolean) {
+  vitals.endless.health = on;
+}
+/** Whether they stand at a bin that they can climb into. */
+export const isAtBin = ({ hideout }: World): boolean => hideout.here() !== null;
+/** The spikes on the road, and the bridges that are closed. */
+export const spikesIn = ({ strips, closed }: Town) => ({ strips, closed });
+/** The middle of the road so many metres further on, for who drives straight on. Null: it ends before that. */
+export const roadAhead = (
+  { flow }: Town,
+  from: { x: number; y: number; dir: number },
+  far: number,
+) => aheadOf(flow, from, far);
+/**
+ * On a road that leads to a bridge, nearly straight on: so many metres before the spot where the police close it, and which way they
+ * drive there.
+ */
+export function beforeBridge({ flow, police }: Town, far: number) {
+  for (const { x, y, dx, dy } of police.blocks.ends) {
+    const at = aheadOf(flow, { x, y, dir: Math.atan2(-dy, -dx) }, far);
+    if (!at || Math.hypot(at.x - x, at.y - y) < far * 0.97) continue;
+    return { x: at.x, y: at.y, dir: Math.atan2(-at.dy, -at.dx) };
+  }
+  throw new Error("No straight road to a bridge");
+}
+/** On a road that runs east, so many metres from a police station, with room for a patrol car behind it. */
+export function nearStation(city: City, far: number): { x: number; y: number } {
+  const finder = new Finder(city);
+  const isOpen = (x: number, y: number) =>
+    [-13, -9, -5, 0, 5, 8].every((d) => [-2, 0, 2].every((s) => !finder.blockAt(x + d, y + s)));
+  for (const { places } of city.islands) {
+    for (const p of places) {
+      if (p.kind !== "police") continue;
+      const round = (r: number) =>
+        Array.from({ length: 72 }, (_, k) => (k / 72) * Math.PI * 2).map((way) => ({
+          ...{ x: p.x + Math.cos(way) * r, y: p.y + Math.sin(way) * r },
+        }));
+      // Of some stations the road is so far away that a patrol only drives past it.
+      if (!round(19).some(({ x, y }) => !finder.blockAt(x, y))) continue;
+      const spot = [0, 4, 8, 12].flatMap((d) => round(far + d)).find(({ x, y }) => isOpen(x, y));
+      if (spot) return spot;
+    }
+  }
+  throw new Error("No open road close to a police station");
+}
+/** Metres to the closest police station. */
+export function farFromStation({ police }: Town, at: { x: number; y: number }): number {
+  const to = police.stationNear(at);
+  return to ? Math.hypot(to.x - at.x, to.y - at.y) : Number.POSITIVE_INFINITY;
+}
+/** Right before every big bin on the ground, on the open side of its lid. */
+export const binsOf = ({ islands }: City): readonly { x: number; y: number }[] =>
+  islands.flatMap(({ spots, spotKind }) =>
+    Array.from(spotKind).flatMap((kind, s) => {
+      const [x = 0, y = 0, dx = 0, dy = 0, h = 0] = spots.subarray(s * SPOT_STRIDE);
+      return kind === SPOT.dumpster && h < 0.5 ? [{ x: x + dy * 1.3, y: y - dx * 1.3 }] : [];
+    }),
+  );
+/** Somebody who only stands there. */
+export function bystander({ flow }: Town, x: number, y: number, kind = "walker"): Walker {
+  const look = FOLK.find((k) => k.name === kind);
+  const w = look && flow.people.join(x, y, lookOf(look, 7919));
+  if (!w) throw new Error("No room for anybody there");
+  return Object.assign(w, { state: "stand" as const, left: 60, x, y });
+}
 
 // --- Indoors and money (`indoors/`) ---
 
