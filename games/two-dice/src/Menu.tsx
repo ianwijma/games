@@ -12,6 +12,7 @@ export function Menu({
   letters,
   own,
   onStop,
+  onLearn,
   onLeave,
 }: {
   view: View;
@@ -19,6 +20,7 @@ export function Menu({
   letters: readonly string[];
   own: number;
   onStop(stop: boolean): void;
+  onLearn(): void;
   onLeave(): void;
 }) {
   const sheet = useRef<HTMLDialogElement>(null);
@@ -98,6 +100,16 @@ export function Menu({
                   )}
                 </button>
               )}
+              <button
+                type="button"
+                className="btn block"
+                onClick={() => {
+                  close();
+                  onLearn();
+                }}
+              >
+                Show me how it works
+              </button>
               <SoundToggle />
               {feedback && (
                 <button

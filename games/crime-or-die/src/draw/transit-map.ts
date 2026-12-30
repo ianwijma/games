@@ -3,6 +3,7 @@
  * stop. Always as thick on the screen, however far away you are.
  */
 import { floorOfLine, type Leg, onMap, type Transit, type TransitLine } from "../map/index";
+import { FOAM, LIVERY } from "../traffic/ferries";
 import type { Colour } from "./solids";
 import { lineColour } from "./transit";
 
@@ -20,6 +21,29 @@ const PEN = {
 const goesOn = ({ name, system }: TransitLine): boolean => name === "X" || system === "train";
 const INK = "rgba(20, 13, 32, 0.9)";
 const css = (c: Colour, alpha = 1) => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha})`;
+
+/** The way of the ferry over the water, in dashes: nothing lies there. */
+export function drawCrossing(
+  c: CanvasRenderingContext2D,
+  path: readonly (readonly [number, number])[],
+  to: ToScreen,
+) {
+  c.beginPath();
+  for (const [i, [x, y]] of path.entries()) {
+    if (i === 0) c.moveTo(...to(x, y));
+    else c.lineTo(...to(x, y));
+  }
+  [c.lineJoin, c.lineCap] = ["round", "round"];
+  c.setLineDash([7, 9]);
+  for (const [colour, wide] of [
+    [INK, 6],
+    [css(FOAM), 3],
+  ] as const) {
+    [c.strokeStyle, c.lineWidth] = [colour, wide];
+    c.stroke();
+  }
+  c.setLineDash([]);
+}
 
 export function drawTransit(
   c: CanvasRenderingContext2D,
@@ -127,7 +151,7 @@ export function drawJourney(
       follow(path);
       stroke(INK, 11);
       stroke("#fff", 9);
-      stroke(line ? css(lineColour(line, lines)) : "#fff", 6);
+      stroke(css(line ? lineColour(line, lines) : LIVERY), 6);
     }
   }
   const dot = (x: number, y: number, r: number, colour: string) => {

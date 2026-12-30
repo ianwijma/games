@@ -29,7 +29,7 @@ export type JobId = (typeof JOB_IDS)[number];
 export type JobStep =
   | ("find" | "stop" | "open" | "load" | "bring" | "fetch" | "drive" | "gate")
   | ("camera" | "film" | "act" | "solo" | "studio" | "yard" | "press")
-  | ("boat" | "sea" | "climb" | "deck" | "bridge" | "wheel" | "steer" | "watch" | "park")
+  | ("boat" | "sea" | "climb" | "deck" | "bridge" | "wheel" | "steer" | "watch" | "park" | "jump")
   | ("seek" | "lift" | "stack" | "haul");
 export interface JobCard {
   name: string;
@@ -134,6 +134,7 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
       steer: "Steer it to the quay. Hit nothing",
       watch: "Keep the rivals off the deck",
       park: "Slow down. Stop in the circle",
+      jump: "It burns and will explode. Jump off!",
     },
   },
   "swing-shift": {
@@ -153,7 +154,9 @@ export const JOBS: Readonly<Record<JobId, JobCard>> = {
   },
 };
 /** Steps of one of them, while the rest is at another one. */
-const ASIDE: Partial<Record<JobStep, JobStep>> = { act: "film", solo: "film", watch: "steer" };
+const ASIDE: Partial<Record<JobStep, JobStep>> = {
+  ...{ act: "film", solo: "film", watch: "steer", jump: "steer" },
+};
 export interface Todo {
   step: JobStep;
   is: "done" | "now" | "next";

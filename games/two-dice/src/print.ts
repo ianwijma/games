@@ -152,16 +152,26 @@ function boardCloth(ctx: Ctx, { frame, text }: Pen, { lit, kept, turns }: Cloth)
     frame(own, CREAM, is ? "#e9b44c" : stays ? "#f6efdc" : "rgb(0 0 0 / 0.16)");
     const ink = is || stays ? "#2b1c05" : GOLD;
     const word = WORDS[n] ?? `${n}`;
-    text(word, x, z - (is || stays ? 0.7 : 0), word.length > 2 ? 2.2 : 3.6, ink);
+    text(word, x, z - (is ? 0.7 : stays ? 1 : 0), word.length > 2 ? 2.2 : 3.6, ink);
     if (is) text("LIT", x, z + 2.3, 1.05, "#7a4a08");
     if (!stays) continue;
     // Locked: a little padlock, so it is not only another colour.
     ctx.strokeStyle = ctx.fillStyle = "#1d7a4b";
-    ctx.lineWidth = 0.3;
+    ctx.lineWidth = 0.32;
     ctx.beginPath();
-    ctx.arc(x, z + 1.9, 0.55, Math.PI, 0);
+    ctx.moveTo(x - 0.52, z + 2.1);
+    ctx.arc(x, z + 1.5, 0.52, Math.PI, 0);
+    ctx.lineTo(x + 0.52, z + 2.1);
     ctx.stroke();
-    ctx.fillRect(x - 0.85, z + 1.9, 1.7, 1.3);
+    ctx.beginPath();
+    ctx.roundRect(x - 0.95, z + 2, 1.9, 1.45, 0.22);
+    ctx.fill();
+    // The hole for the key.
+    ctx.fillStyle = CREAM;
+    ctx.beginPath();
+    ctx.arc(x, z + 2.6, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(x - 0.09, z + 2.65, 0.18, 0.45);
   }
   text("TURNS", 0, ringAt(0, BOARD_TURNS).z - 2.5, 1.05);
   for (let k = 0; k < BOARD_TURNS; k++) {

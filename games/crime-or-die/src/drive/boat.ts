@@ -113,6 +113,7 @@ const HULLS: Record<string, Hull> = {
     ...{ skeg: 0.3, sail: 42, wake: 0.62, tight: 0.42, soon: 0.36, cuts: 0.6 },
   },
   "tax-haven": deep(780000, 50, 2.8, 1.25, [200, 0.7, 0.15, 0.17]),
+  godmother: deep(620000, 56, 2.2, 4.4, [260, 0.62, 0.2, 0.24]),
   // Those that sail their round until somebody takes them: see `traffic/rounds.ts`. From small and slow to as long as a street.
   "knot-guilty": deep(5200, 8.6, 0.8, 1.7, [40, 0.16, 0.42, 0.5]),
   pushover: deep(42000, 11.6, 1.6, 2.6, [20, 0.6, 0.5, 0.45]),

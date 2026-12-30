@@ -4,7 +4,8 @@
  */
 import type { CSSProperties } from "react";
 import { lineColour } from "../draw/transit";
-import type { Island, Journey, Leg, Ride, TransitLine, Walk } from "../map/index";
+import type { Island, Journey, Leg, Ride, Walk } from "../map/index";
+import { LIVERY } from "../traffic/ferries";
 
 export interface Spot {
   x: number;
@@ -36,6 +37,7 @@ const WORDS = {
   tram: "the tram",
   bus: "the bus",
   train: "the train",
+  ferry: "the ferry",
 };
 /** You go down or up to these. */
 const STATIONS = new Set(["metro", "express", "train"]);
@@ -79,7 +81,7 @@ function OnFoot({
   end: string;
 }) {
   const { from, to } = leg;
-  const system = islands[to.island]?.transit.stops[to.stop]?.system;
+  const system = next?.system ?? islands[to.island]?.transit.stops[to.stop]?.system;
   const bridge = from.island !== to.island;
   const change = from.stop >= 0 && to.stop >= 0 && !bridge;
   const stay = leg.metres < THERE;
@@ -124,7 +126,8 @@ function OnBoard({ leg }: { leg: Ride }) {
         On at <b>{leg.from.name}</b>
       </span>
       <span>
-        Off at <b>{leg.to.name}</b>, {leg.stops} {leg.stops === 1 ? "stop" : "stops"}
+        Off at <b>{leg.to.name}</b>
+        {leg.system === "ferry" ? "" : `, ${leg.stops} ${leg.stops === 1 ? "stop" : "stops"}`}
       </span>
     </>
   );
@@ -151,7 +154,9 @@ export function Legs({
     <ol className="cod-legs">
       {journey.legs.map((leg, i) => {
         const lines = leg.kind === "ride" ? (islands[leg.island]?.transit.lines ?? []) : [];
-        const line = leg.kind === "ride" ? (lines[leg.line] as TransitLine) : null;
+        // The ferry is no line of an island, and has its own colour.
+        const line = leg.kind === "ride" ? lines[leg.line] : undefined;
+        const colour = line ? lineColour(line, lines) : leg.kind === "ride" ? LIVERY : null;
         const after = journey.legs[i + 1];
         const next = after?.kind === "ride" ? after : undefined;
         return (
@@ -165,7 +170,7 @@ export function Legs({
               <i
                 aria-hidden="true"
                 data-kind={leg.kind}
-                style={line ? { background: css(lineColour(line, lines)) } : undefined}
+                style={colour ? { background: css(colour) } : undefined}
               />
               <div>
                 {leg.kind === "walk" ? (

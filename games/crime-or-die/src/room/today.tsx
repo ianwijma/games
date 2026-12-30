@@ -5,6 +5,7 @@ import { clockOf, countdown } from "../designer/clock";
 import type { DayNow } from "../designer/top";
 import { newsOf } from "../play/hitlist";
 import { labelOf } from "../play/wanted";
+import { blowText, windText } from "../sky/wind";
 import type { RoomPage } from "./page";
 import { EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "./run";
 
@@ -58,6 +59,7 @@ export function Today({
   const mine = me !== null && run.yes.includes(me);
   const yes = run.yes.filter((id) => here.includes(id)).length;
   const crew = run.crew === 1 ? "1 player" : `${run.crew} players`;
+  const air = page?.world?.town.sea.air;
   return (
     <div className="cod-today">
       <h3>Day {run.day}</h3>
@@ -78,6 +80,14 @@ export function Today({
           <dt>{made ? "More than you need" : "Still to bring"}</dt>
           <dd>{dollars(Math.abs(run.quota - run.banked))}</dd>
         </div>
+        {air && (
+          <div>
+            <dt>Wind</dt>
+            <dd>
+              {blowText(air)}, from the {windText(air)}
+            </dd>
+          </div>
+        )}
       </dl>
       {!night && (
         <button type="button" disabled={!made} aria-pressed={mine} onClick={() => say(!mine)}>

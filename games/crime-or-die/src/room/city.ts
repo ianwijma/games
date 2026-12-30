@@ -11,6 +11,7 @@ import { diceOf } from "../draw/meshes";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
+import { type Moor, ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
 import {
@@ -51,6 +52,7 @@ import { type Law, noLaw, type Strength } from "../play/law";
 import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
 import type { Nearby } from "../play/nearby";
 import { RACE_ASKS } from "../play/races";
+import type { Raft } from "../play/rafts";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -72,6 +74,8 @@ import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import { gripOf, weatherAt } from "../sky/weather";
+import { withWind } from "../sky/wind";
+import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Aims } from "./aims";
@@ -88,6 +92,8 @@ import {
   type NearBody,
   type NearCar,
   type NearCrane,
+  type NearOil,
+  type NearRaft,
   type NearWalker,
   type PlayerLook,
   type Pose,
@@ -111,7 +117,11 @@ const SHIPS = 260;
 /** How often something new comes with its looks, and after how many seconds again. */
 const [TELL, AGAIN] = [3, 3];
 /** The most of each that come with their looks in one message. */
-const LOOKS = { cars: 10, bodies: 14, walkers: 20 };
+const LOOKS = { cars: 10, bodies: 14, walkers: 20, rafts: 3, oil: 12 };
+/** Metres in which they hear of parts of piers that float, the most of them, and in every how many messages. */
+const [ADRIFT, MOST_ADRIFT, SLOWLY] = [260, 12, 4] as const;
+/** From here on down their numbers are among those of everything else that has looks. */
+const [RAFTED, OILED] = [-100_000, -200_000] as const;
 /** Metres from a player to what they can say they did something to. */
 const REACH = 110;
 /** Seconds before somebody whose page does not play any more has left the table. */
@@ -164,13 +174,12 @@ export function momentAt(settings: Settings, hour: number): number {
  * The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). `sky`: the kind
  * that a cheat asked for.
  */
-export const weatherIn = (settings: Settings, time: number, sky: string | null = null) =>
-  weatherAt(
-    sky ?? String(settings.weather),
-    hash(hashText(String(settings.seed)), 9, 0, 0),
-    time,
-    numberOf(settings, "weather-strength") / 100,
-  );
+export function weatherIn(settings: Settings, time: number, sky: string | null = null, later = 0) {
+  const seed = hash(hashText(String(settings.seed)), 9, 0, 0);
+  const strength = numberOf(settings, "weather-strength") / 100;
+  const plain = weatherAt(sky ?? String(settings.weather), seed, time, strength);
+  return withWind(plain, hourAt(settings, time, later), seed, time);
+}
 
 /** One player, as the town knows them. */
 export class Visitor implements Guest {
@@ -180,6 +189,9 @@ export class Visitor implements Guest {
   away = false;
   money: number;
   pose: Pose | null = null;
+  /** The car they drive, as they last said, and on a ferry the moment that this and `pose` are about. */
+  wheels: Wheels | null = null;
+  at: number | null = null;
   see: [number, number] = [60, 40];
   /** The last of their reports that was handled. */
   done = 0;
@@ -187,6 +199,8 @@ export class Visitor implements Guest {
   readonly told = new Map<number, { times: number; at: number }>();
   /** Whose looks are in the message that is made now, and at which place in its lists. */
   readonly shown: { list: keyof typeof LOOKS; index: number; key: number }[] = [];
+  /** Messages since the last one about what floats, and how many of those had come loose by then. */
+  adrift = { quiet: 0, stamps: 0 };
   /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
   sent = -1;
   /** How many bytes of the file of an old city went to them. */
@@ -374,6 +388,14 @@ class OpenTown extends Town {
   }
   protected override fallsIn(car: Loose, hard: number) {
     super.fallsIn(car, hard);
+    this.changed.push(car.id);
+  }
+  override moors(who: Guest, car: Loose, moor: Moor | null) {
+    super.moors(who, car, moor);
+    this.changed.push(car.id);
+  }
+  protected override slips(car: Loose) {
+    super.slips(car);
     this.changed.push(car.id);
   }
   /** The shop they are in, or 0. */
@@ -753,14 +775,18 @@ export class LiveCity {
   save(): SavedWorld {
     const { time, log, gone, guests, town } = this;
     const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
-    // A ship is on its round again after a load. Who stood on it swims beside it.
-    const ships = new Set(town.loose.filter(isShip).map((c) => c.from));
+    // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
+    const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
+    const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
     return {
       time,
       log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
       kept: Object.fromEntries([...gone, ...here]),
       // What a buyer is busy with is paid already.
-      cars: town.loose.filter((c) => !town.dealers.has(c) && !isShip(c)).map(savedCar),
+      // And those of the game on a ferry are there again by themselves.
+      cars: town.loose
+        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c))
+        .map(savedCar),
       trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
         return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
       }),
@@ -770,16 +796,23 @@ export class LiveCity {
         return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
       }),
       found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
+      rafts: town.rafts.all.map(({ planks, x, y, dir }) => {
+        return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
+      }),
     };
   }
   /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards, cash, found }: SavedWorld) {
+  load({ log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld) {
     const { town, flow } = this;
     town.supplies.keepAway(found);
     for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
     for (const [name, x, y] of log) {
       town.stands.gone(name, x, y);
       town.holdups.wasShut(name, x, y);
+    }
+    for (const { keys, ...at } of rafts) {
+      const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);
+      if (part.length > 0) town.rafts.launch(part, at);
     }
     // Now they count as taken at this moment. When it really was says when a new one comes.
     for (const [name, when] of yards) flow.works.taken.set(name, when);
@@ -820,7 +853,7 @@ export class LiveCity {
       else if (v.hero.car) Object.assign(v.hero.car, { vx: 0, vy: 0, spin: 0 });
     }
     const hour = hourAt(settings, this.time, this.mood.later);
-    const weather = weatherIn(settings, this.time, this.mood.sky);
+    const weather = weatherIn(settings, this.time, this.mood.sky, this.mood.later);
     const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
     flow.cars = numberOf(settings, "traffic") * day;
     flow.walkers = numberOf(settings, "walkers");
@@ -850,7 +883,10 @@ export class LiveCity {
         flow.people.bump(hero.x, hero.y, 0.35, hero.v > 5.5);
       }
     }
-    for (let k = 0; k < Math.round(TICK / STEP); k++) {
+    const steps = Math.round(TICK / STEP);
+    for (let k = 0; k < steps; k++) {
+      town.ships.clock = this.time - (steps - 1 - k) * STEP;
+      for (const v of all) this.sailsAlong(v, town.ships.clock);
       town.begin();
       for (const { hero, pose } of all) {
         if (pose?.sprays && hero.car?.vehicle.name === "fire-engine") {
@@ -867,6 +903,20 @@ export class LiveCity {
 
   // --- What a player says ---
 
+  /**
+   * Whoever is on a ferry goes along with it until their page says something again. That was about a moment that is gone already, and
+   * at 90 km/h they would stand metres behind their own spot on the deck.
+   */
+  private sailsAlong(v: Visitor, now: number) {
+    const { hero, pose, wheels: own, at: t } = v;
+    if (t === null || !pose) return;
+    const { ferries } = this.flow;
+    const { x, y, dir } = ferries.sailed({ ...pose, t }, now);
+    Object.assign(hero, { x, y, dx: Math.cos(dir), dy: Math.sin(dir) });
+    if (!own || !hero.car) return;
+    const w = ferries.sailed({ ...own, t }, now);
+    Object.assign(hero.car, { x: w.x, y: w.y, dir: w.dir, vx: w.vx, vy: w.vy });
+  }
   private take(v: Visitor, c: Controls) {
     v.see = [Math.min(260, Math.max(20, c.see[0])), Math.min(260, Math.max(20, c.see[1]))];
     c.r.forEach((r, i) => {
@@ -893,6 +943,7 @@ export class LiveCity {
       v.stats.now.bullets += (p.blows - v.pose.blows) & 255;
     }
     v.pose = p;
+    [v.wheels, v.at] = [w, c.at ?? null];
     v.away = p.shop !== 0 || p.state === "ride" || p.state === "station";
     if (p.health <= 0 && v.health > 0) v.tally.downs++;
     // They woke up in the hospital. Who was helped up by a friend is not that well (row 84).
@@ -978,6 +1029,10 @@ export class LiveCity {
       const boat = town.floaters(x, y).find((o) => o.id === name);
       return boat ? town.offRound(boat) : null;
     }
+    if (kind === "ferry") {
+      const n = Number(name);
+      return town.ships.ferryUnder(v.hero)?.n === n ? town.offLine(n) : null;
+    }
     if (kind === "yard") {
       const h = town.haulers(x, y).find((o) => o.id === name);
       return h ? town.outOfYard(h) : null;
@@ -1047,6 +1102,17 @@ export class LiveCity {
       case "race": {
         const what = RACE_ASKS[r[1]];
         if (what) town.asksRace(v, what);
+        return;
+      }
+      case "moor": {
+        const boat = this.find(v, r[1]);
+        const [, , rope, x, y] = r;
+        // Where it lay on their page. Somebody else can sail it by now.
+        const mine = boat && (town.driverOf(boat) ?? v) === v;
+        if (!boat || !mine || !isBoat(boat) || isShip(boat)) return;
+        if (Math.hypot(boat.x - x, boat.y - y) > BELIEVED) return;
+        if (rope >= 0) Object.assign(boat, { x, y, vx: 0, vy: 0, spin: 0 });
+        town.moors(v, boat, rope < 0 ? null : { x, y, rope: Math.min(rope, ROPE) });
         return;
       }
       case "gate": {
@@ -1168,6 +1234,22 @@ export class LiveCity {
       case "pull":
         this.find(v, r[1]);
         return;
+      case "boards": {
+        const [, key] = r;
+        // Only when nobody was first: by then it can be at sea.
+        const k = v.near.kerbs.find((o) => o.key === key && o.what === "car");
+        if (k && !town.stands.taken.has(key) && Math.hypot(k.x - hero.x, k.y - hero.y) < REACH) {
+          town.boards(k);
+        }
+        return;
+      }
+      case "unbox": {
+        const box = this.find(v, r[1]);
+        const boat = hero.car ?? hero.rides;
+        const near = box && boat && Math.hypot(box.x - boat.x, box.y - boat.y) < boat.long + 20;
+        if (near) town.unboxes(v, box);
+        return;
+      }
       case "shove": {
         const target = this.find(v, r[1]);
         if (target && !town.driverOf(target)) town.shove(target, r[2], r[3], v);
@@ -1204,7 +1286,9 @@ export class LiveCity {
           const plank = town.ground.planks.of(r[1]);
           const { car } = hero;
           if (!plank || !car) return;
-          const far = Math.hypot(plank.x - car.x, plank.y - car.y);
+          // It can have floated away from its pier.
+          const [x, y] = town.rafts.of(r[1])?.toMap(plank.x, plank.y) ?? [plank.x, plank.y];
+          const far = Math.hypot(x - car.x, y - car.y);
           if (far < car.long + 25) town.splinter(plank, r[2], r[3], v);
           return;
         }
@@ -1448,7 +1532,10 @@ export class LiveCity {
     // Which way they look stays: they can shoot out of the window.
     const at = rides && { x: rides.x, y: rides.y, h: rides.h };
     const has = { cash: v.money > 0, flashy: v.flashy };
-    return { ...v.pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
+    // On a ferry: where that is by now.
+    const pose =
+      v.at === null ? v.pose : this.flow.ferries.sailed({ ...v.pose, t: v.at }, this.time);
+    return { ...pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
   }
 
   /** The message for one player, packed. Null: they do not play. */
@@ -1544,6 +1631,13 @@ export class LiveCity {
       ...own,
       ...closest(town.loose, MORE_CARS + 12, MOST_CARS).filter((c) => !own.includes(c)),
     ].map((c, i) => this.carFor(v, c, looks("cars", i, -c.id)));
+    const rafts = this.raftsFor(v, x, y, looks);
+    // Every patch counts on by itself on their page, so only what is new about it has to go there.
+    const oil: NearOil[] = [];
+    for (const p of town.spills.oil.all) {
+      if (Math.hypot(p.x - x, p.y - y) > ADRIFT) continue;
+      if (looks("oil", oil.length, OILED - p.stamp)) oil.push(p);
+    }
     if (v.told.size > 600) {
       for (const key of v.told.keys()) if (!heard.has(key)) v.told.delete(key);
     }
@@ -1588,6 +1682,8 @@ export class LiveCity {
       walkers,
       cars,
       trailers: closest(town.trailers, MORE_CARS + 12, 20),
+      rafts,
+      oil,
       fires: trees.map((f) => ({ x: f.x, y: f.y, h: f.h, left: f.left, water: f.water })),
       jets: [...this.jets, ...flow.brigade.jets].filter((j) => inside(j, 20)),
       cranes: [...this.guests.values()].flatMap(({ rig }): NearCrane[] => {
@@ -1620,6 +1716,29 @@ export class LiveCity {
     };
   }
 
+  /** The parts of piers that float round a spot, the closest first. Null: they do not have to hear of those now. */
+  private raftsFor(
+    v: Visitor,
+    x: number,
+    y: number,
+    looks: (list: "rafts", index: number, key: number) => boolean,
+  ): NearRaft[] | null {
+    const { all, stamps } = this.town.rafts;
+    const { adrift } = v;
+    if (++adrift.quiet < SLOWLY && adrift.stamps === stamps) return null;
+    v.adrift = { quiet: 0, stamps };
+    const far = (r: Raft) => Math.hypot(r.x - x, r.y - y) - r.far;
+    return all
+      .filter((r) => far(r) < ADRIFT)
+      .sort((a, b) => far(a) - far(b))
+      .slice(0, MOST_ADRIFT)
+      .map((r, i) => {
+        const { id, stamp, dir, vx, vy, spin } = r;
+        const tells = looks("rafts", i, RAFTED - stamp);
+        const look = tells ? { stamp, keys: [...r.planks.keys()] } : null;
+        return { id, x: r.x, y: r.y, dir, vx, vy, spin, look };
+      });
+  }
   private carFor(v: Visitor, c: Loose, looks: boolean): NearCar {
     const driver = this.town.driverOf(c) as Visitor | null;
     // Whoever sits beside a driver whose connection is gone hears that the wheel is free.
@@ -1644,6 +1763,7 @@ export class LiveCity {
       was: c.from ? hashText(c.from) >>> 0 : 0,
       aboard: c.aboard.length,
       mates: c.mates ?? 0,
+      moor: !c.moor ? null : c.moor.rope === 0 ? ("tie" as const) : ("anchor" as const),
     };
     const trailer = t && { x: t.x, y: t.y, dir: t.dir };
     const now = { damage, braking, mends: c.mends & 255, tilt: tiltOf(c) };

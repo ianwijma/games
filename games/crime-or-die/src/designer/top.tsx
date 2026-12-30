@@ -5,7 +5,7 @@
 import { type CSSProperties, memo, type ReactNode, useEffect, useRef } from "react";
 import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
 import { lawMarks, shutMarks } from "../draw/law";
-import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
+import { CHOP, DEN, drawMinimap, type Mark, SACK, SAIL, VAULT, WAY, windOn } from "../draw/minimap";
 import type { Other } from "../draw/play";
 import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
@@ -17,6 +17,7 @@ import { carOf } from "../play/town";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { denDoor } from "../shops/den";
+import { FOAM } from "../traffic/ferries";
 import { clockOf, countdown } from "./clock";
 import { Knows } from "./knows";
 import type { Going } from "./navigate";
@@ -64,6 +65,9 @@ const Minimap = memo(function Minimap({
     const marinas = world.town.marinas.map(({ x, y }): Mark => {
       return { x, y, colour: SAIL, kind: "sail" };
     });
+    const landings = world.landings.map(({ x, y }): Mark => {
+      return { x, y, colour: FOAM, kind: "ship" };
+    });
     const draw = () => {
       const { hero } = world;
       const { x, y } = world.focus();
@@ -93,11 +97,12 @@ const Minimap = memo(function Minimap({
         point(vaults, { colour: VAULT, kind: "bank" });
         point(world.ownCars, { colour: DEN, kind: "chop" });
         // Only when it is close: along the edge it would be in the way all day.
-        marks.push(...marinas.filter(on));
+        marks.push(...marinas.filter(on), ...landings.filter(on));
         // Whoever has a job you run into: only the big map says where all of them are.
         marks.push(...giverMarks(world).filter(on), ...hitMarks(world).filter(on));
         marks.push(...startMark(world).filter(on));
       }
+      if (world.ownBoat) marks.push({ ...world.ownBoat, colour: DEN, kind: "ship" });
       // On the water it says where they can go in from there.
       point(afloat ? waterDoors : fronts, { colour: DEN, kind: "den" });
       point(world.town.bags, { colour: SACK, kind: "bag" });
@@ -109,6 +114,8 @@ const Minimap = memo(function Minimap({
       // Friends on top: one of them can be the goal.
       marks.push(...(world.friends as Other[]).map(markOf));
       drawMinimap(c, squares, SIZE, { x, y, dir }, metres, marks, guide?.way, hunt);
+      // Only while they sail (row 482).
+      if (car && isBoat(car)) windOn(c, SIZE, world.town.sea.wind);
     };
     draw();
     const timer = setInterval(draw, EVERY);

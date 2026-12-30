@@ -228,12 +228,8 @@ export const CITY = {
     solids: (s) => s.box([-0.3, 0.3], [-0.3, 0.3], [0, 0.4], [255, 240, 200], PATTERN.light),
     glow: [255, 226, 160, 90, 7, 0],
   },
-  windsock: {
-    solids: (s) => {
-      s.box([-0.15, 0.15], [-0.15, 0.15], [0, 7], PAPER);
-      s.beam([0, 0, 6.8], [4.6, 1.2, 6.2], 1, [232, 112, 46], PATTERN.stripes);
-    },
-  },
+  /** The sock itself turns with the wind: see `breeze.ts`. */
+  windsock: { solids: (s) => s.box([-0.15, 0.15], [-0.15, 0.15], [0, 7], PAPER) },
   /** A dish that turns, on a steel tower. */
   radar: {
     big: true,

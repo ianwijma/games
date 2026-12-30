@@ -58,7 +58,8 @@ describe("a pier in pieces", () => {
     const own = jetty();
     const p = own.at(10, 1) as Plank;
     own.tell(p.key, true);
-    const loose = own.loosenedBy(p);
+    const [loose = [], ...more] = own.loosenedBy(p);
+    expect(more).toHaveLength(0);
     expect(loose.length).toBe(4);
     for (const o of loose) expect(o.x).toBeGreaterThan(p.x);
     // The closest first.
@@ -71,7 +72,7 @@ describe("a pier in pieces", () => {
     own.tell(left.key, true);
     expect(own.loosenedBy(left)).toHaveLength(0);
     own.tell(right.key, true);
-    expect(own.loosenedBy(right).length).toBeGreaterThan(8);
+    expect(own.loosenedBy(right)[0]?.length).toBeGreaterThan(8);
   });
 
   test("two decks that touch hang together", () => {
@@ -84,7 +85,7 @@ describe("a pier in pieces", () => {
     const own = new Planks(EMPTY, wet, decks);
     const p = own.at(4, 10) as Plank;
     own.tell(p.key, true);
-    const loose = own.loosenedBy(p);
+    const loose = own.loosenedBy(p).flat();
     expect(loose.length).toBeGreaterThan(4);
     for (const o of loose) expect(Math.abs(o.y - 10)).toBeLessThan(1.5);
     // Nowhere does one lie on the middle of another one.
@@ -169,10 +170,10 @@ describe("a boat and a pier", () => {
   test("the heavier and the faster, the more it breaks (feedback 293)", () => {
     /** How many pieces go in the first moment, at so many kilometres per hour. */
     const breaks = (name: string, holds: number, kmh: number) => {
-      const { planks, run, hit } = start(name, holds);
+      const { town, planks, run, hit } = start(name, holds);
       hit(kmh / 3.6);
       run(0.45);
-      return planks.holes.size;
+      return planks.holes.size - town.rafts.floated.size;
     };
     // A small one bumps against a jetty, until it goes fast.
     expect(breaks("bobber", 10, 15)).toBe(0);
@@ -186,8 +187,8 @@ describe("a boat and a pier", () => {
     expect(breaks("pushover", 10, 6)).toBe(0);
   });
 
-  test("it costs speed and a dent, and what is loose falls after it", () => {
-    const { planks, run, hit, car, p, ground } = start("splashback", 10);
+  test("it costs speed and a dent, and what is loose floats away in one piece (feedback 305)", () => {
+    const { town, planks, run, hit, car, p, ground } = start("splashback", 10);
     hit(20);
     run(0.3, { gas: 1 });
     expect(planks.holes.has(p.key)).toBe(true);
@@ -196,10 +197,20 @@ describe("a boat and a pier", () => {
     expect(speedOf(car)).toBeGreaterThan(12);
     expect(car.damage).toBeGreaterThan(1);
     expect(car.damage).toBeLessThan(40);
-    const first = planks.holes.size;
-    const waits = planks.loosenedBy(p).length;
-    run(9);
-    expect(planks.holes.size).toBeGreaterThanOrEqual(first + waits);
+    town.sea.wind = [6, 3];
+    car.x += 400;
+    run(20);
+    // Every piece of what came loose is still there, and somewhere else than it was.
+    const { all, floated } = town.rafts;
+    expect(floated.size).toBeGreaterThan(0);
+    expect(all.reduce((n, r) => n + r.planks.size, 0)).toBe(floated.size);
+    for (const raft of all) {
+      const [o] = raft.planks.values();
+      if (!o) throw new Error("an empty one");
+      const [x, y] = raft.toMap(o.x, o.y);
+      expect(Math.hypot(x - o.x, y - o.y)).toBeGreaterThan(0.1);
+      expect(Math.hypot(x - o.x, y - o.y)).toBeLessThan(20);
+    }
     // Nothing that is left hangs in the air.
     for (const o of planks.near(p.x, p.y, 40)) {
       if (planks.holes.has(o.key)) continue;
