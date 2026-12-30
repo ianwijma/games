@@ -47,17 +47,17 @@ draw/drawers.ts   the HUD list
 
 The stages on a line of 20 working days:
 
-| Stage                    | Agents                             | Days     |
-| ------------------------ | ---------------------------------- | -------- |
-| 1 · The safety net       | 8 agents                           | 1 to 4   |
-| 2 · Untangle             | 4 agents, then one codemod at a time | 3 to 5 |
-| 3 · Contracts and the pilot | 6 agents                        | 5 to 7   |
-| 4 · Cut the hubs         | 8 agents                           | 7 to 10  |
-| 5 · Families             | whoever is free, then 4 agents     | 8 to 12  |
-| 6 · Feature folders      | 8 agents, 33 features              | 11 to 16 |
-| 7 · The quiet giants     | whoever is free                    | 8 to 17  |
-| 8 · The close            | 2 agents                           | 17 to 18 |
-| 9 · Later                | its own go                         | 19 to 20 |
+| Stage                       | Agents                               | Days     |
+| --------------------------- | ------------------------------------ | -------- |
+| 1 · The safety net          | 8 agents                             | 1 to 4   |
+| 2 · Untangle                | 4 agents, then one codemod at a time | 3 to 5   |
+| 3 · Contracts and the pilot | 6 agents                             | 5 to 7   |
+| 4 · Cut the hubs            | 8 agents                             | 7 to 10  |
+| 5 · Families                | whoever is free, then 4 agents       | 8 to 12  |
+| 6 · Feature folders         | 8 agents, 33 features                | 11 to 16 |
+| 7 · The quiet giants        | whoever is free                      | 8 to 17  |
+| 8 · The close               | 2 agents                             | 17 to 18 |
+| 9 · Later                   | its own go                           | 19 to 20 |
 
 No fixes on days 7 to 10. You play a preview on about day 10 and day 18. The work goes on while you do.
 
@@ -92,7 +92,7 @@ Nothing starts before it. The release goes out first, and the other threads are 
 
 #### A1 · Go
 
-*Needs you.*
+_Needs you._
 
 - Say go. That opens the window: no features from here, until the lead says the refactor is done.
 - Before it: the release is out, the other threads are settled, and this PC has more than read-only access to `ubuntu-devbox`.
@@ -125,29 +125,29 @@ Done when: The numbers at the top of this page are from the day of go.
 
 A lock on behaviour, a guard on structure, a faster CI. Almost all new files.
 
-| Part | Name                        | Size | Who       | Level      | Waits for                                                        |
-| ---- | --------------------------- | ---- | --------- | ---------- | ---------------------------------------------------------------- |
-| L1   | The scene kit               | M    | architect | extra high | A1                                                               |
-| L0   | What a game-second costs    | S    | coder     | medium     | L1                                                               |
-| L2   | PR against develop, in CI   | M    | shipper   | extra high | L1                                                               |
-| L3a  | Scenes: on the road         | L    | coder     | high       | L0                                                               |
-| L3b  | Scenes: on the water        | L    | coder     | high       | L0                                                               |
-| L3c  | Scenes: crime and police    | L    | coder     | high       | L0                                                               |
-| L3d  | Scenes: indoors and money   | L    | coder     | high       | L0                                                               |
-| L4   | The long evening, and bots  | M    | coder     | high       | L0                                                               |
-| L5   | Pins for what travels       | M    | coder     | high       | A1                                                               |
-| L6   | Pins for the screen         | M    | designer  | high       | L1                                                               |
-| L7   | Pictures, PR against develop | M   | designer  | high       | L2                                                               |
-| L8   | The speed, measured         | S    | coder     | medium     | L4                                                               |
-| G1   | The guard                   | M    | coder     | high       | A1                                                               |
-| G2   | The page for agents         | S    | lead      | —          | A1                                                               |
-| C2   | The two slowest test files, cut | M | coder   | medium     | A1                                                               |
-| C3   | Cities shared between test files | M | coder  | high       | C2                                                               |
-| C1   | Even parts                  | S    | shipper   | medium     | C2, C3                                                           |
-| C4a  | The shared check job        | M    | shipper   | high       | A1                                                               |
-| C4b  | Runs on develop are not cancelled | S | shipper | medium    | L2                                                               |
-| C5   | Measure: ten runs           | S    | lead      | —          | C1, C4a, C4b, L2, L3a, L3b, L3c, L3d, L4, L7                     |
-| L9   | The lock is complete        | S    | lead      | —          | A2, A3, G1, G2, L2, L3a, L3b, L3c, L3d, L4, L5, L6, L7, L8, C5   |
+| Part | Name                              | Size | Who       | Level      | Waits for                                                      |
+| ---- | --------------------------------- | ---- | --------- | ---------- | -------------------------------------------------------------- |
+| L1   | The scene kit                     | M    | architect | extra high | A1                                                             |
+| L0   | What a game-second costs          | S    | coder     | medium     | L1                                                             |
+| L2   | PR against develop, in CI         | M    | shipper   | extra high | L1                                                             |
+| L3a  | Scenes: on the road               | L    | coder     | high       | L0                                                             |
+| L3b  | Scenes: on the water              | L    | coder     | high       | L0                                                             |
+| L3c  | Scenes: crime and police          | L    | coder     | high       | L0                                                             |
+| L3d  | Scenes: indoors and money         | L    | coder     | high       | L0                                                             |
+| L4   | The long evening, and bots        | M    | coder     | high       | L0                                                             |
+| L5   | Pins for what travels             | M    | coder     | high       | A1                                                             |
+| L6   | Pins for the screen               | M    | designer  | high       | L1                                                             |
+| L7   | Pictures, PR against develop      | M    | designer  | high       | L2                                                             |
+| L8   | The speed, measured               | S    | coder     | medium     | L4                                                             |
+| G1   | The guard                         | M    | coder     | high       | A1                                                             |
+| G2   | The page for agents               | S    | lead      | —          | A1                                                             |
+| C2   | The two slowest test files, cut   | M    | coder     | medium     | A1                                                             |
+| C3   | Cities shared between test files  | M    | coder     | high       | C2                                                             |
+| C1   | Even parts                        | S    | shipper   | medium     | C2, C3                                                         |
+| C4a  | The shared check job              | M    | shipper   | high       | A1                                                             |
+| C4b  | Runs on develop are not cancelled | S    | shipper   | medium     | L2                                                             |
+| C5   | Measure: ten runs                 | S    | lead      | —          | C1, C4a, C4b, L2, L3a, L3b, L3c, L3d, L4, L7                   |
+| L9   | The lock is complete              | S    | lead      | —          | A2, A3, G1, G2, L2, L3a, L3b, L3c, L3d, L4, L5, L6, L7, L8, C5 |
 
 #### L1 · The scene kit
 
@@ -363,19 +363,19 @@ Done when: Every part it waits for is done.
 
 Small moves and three codemods that break the import circles.
 
-| Part | Name                                  | Size | Who      | Level      | Waits for          |
-| ---- | ------------------------------------- | ---- | -------- | ---------- | ------------------ |
-| U2   | The map circle                        | S    | coder    | medium     | G1                 |
-| U3   | The traffic and shops circles         | S    | coder    | medium     | G1, L2, L4, L5     |
-| U4   | Rules out of the drawing folder       | M    | coder    | medium     | G1, L2, L4         |
-| U5   | Small imports the wrong way           | S    | coder    | medium     | G1, L2, L4, U3     |
-| U6   | Nothing happens on import             | S    | coder    | medium     | L2, L4             |
-| U10  | The constants of jobs and patrols     | S    | coder    | medium     | G1, L2, L4         |
-| U0   | The three codemods, written and tried | L    | coder    | extra high | G1, U2, U3, U5, U10 |
-| U7   | Codemod 1: weapons, health and people move down | S | coder | medium  | L9, U0, U4, U6     |
-| U8   | Codemod 2: imports from the file itself | S  | coder    | medium     | U7                 |
-| U1   | Codemod 3: values and types out of town.ts | S | coder  | medium     | U8                 |
-| U9   | Types to small files, by folder       | M    | 4 coders | high       | U1                 |
+| Part | Name                                            | Size | Who      | Level      | Waits for           |
+| ---- | ----------------------------------------------- | ---- | -------- | ---------- | ------------------- |
+| U2   | The map circle                                  | S    | coder    | medium     | G1                  |
+| U3   | The traffic and shops circles                   | S    | coder    | medium     | G1, L2, L4, L5      |
+| U4   | Rules out of the drawing folder                 | M    | coder    | medium     | G1, L2, L4          |
+| U5   | Small imports the wrong way                     | S    | coder    | medium     | G1, L2, L4, U3      |
+| U6   | Nothing happens on import                       | S    | coder    | medium     | L2, L4              |
+| U10  | The constants of jobs and patrols               | S    | coder    | medium     | G1, L2, L4          |
+| U0   | The three codemods, written and tried           | L    | coder    | extra high | G1, U2, U3, U5, U10 |
+| U7   | Codemod 1: weapons, health and people move down | S    | coder    | medium     | L9, U0, U4, U6      |
+| U8   | Codemod 2: imports from the file itself         | S    | coder    | medium     | U7                  |
+| U1   | Codemod 3: values and types out of town.ts      | S    | coder    | medium     | U8                  |
+| U9   | Types to small files, by folder                 | M    | 4 coders | high       | U1                  |
 
 #### U2 · The map circle
 
@@ -489,16 +489,16 @@ Done when: No circle with types is left in shops, map, traffic or draw. The guar
 
 Each hub gets its lists. One feature, boat races, goes through all of them before the others follow.
 
-| Part | Name                                  | Size | Who       | Level      | Waits for              |
-| ---- | ------------------------------------- | ---- | --------- | ---------- | ---------------------- |
-| K0   | Visible first                         | S    | architect | high       | U1                     |
-| K1   | The rules contract                    | L    | architect | extra high | K0                     |
-| K2   | The network contract                  | M    | architect | extra high | K0                     |
-| K3   | The screen contract                   | M    | architect | extra high | U1, L6                 |
-| K4   | The player contract                   | M    | architect | extra high | U1                     |
-| K5   | A step and a part for the page        | M    | architect | extra high | K1, K2                 |
-| G3   | The guard learns the feature folder   | S    | coder     | high       | K1, K2, K3             |
-| X0   | The pilot: boat races through every list | L | architect | extra high | K1, K2, K3, K4, K5, G3 |
+| Part | Name                                     | Size | Who       | Level      | Waits for              |
+| ---- | ---------------------------------------- | ---- | --------- | ---------- | ---------------------- |
+| K0   | Visible first                            | S    | architect | high       | U1                     |
+| K1   | The rules contract                       | L    | architect | extra high | K0                     |
+| K2   | The network contract                     | M    | architect | extra high | K0                     |
+| K3   | The screen contract                      | M    | architect | extra high | U1, L6                 |
+| K4   | The player contract                      | M    | architect | extra high | U1                     |
+| K5   | A step and a part for the page           | M    | architect | extra high | K1, K2                 |
+| G3   | The guard learns the feature folder      | S    | coder     | high       | K1, K2, K3             |
+| X0   | The pilot: boat races through every list | L    | architect | extra high | K1, K2, K3, K4, K5, G3 |
 
 #### K0 · Visible first
 
@@ -586,33 +586,33 @@ Done when: Races go through every list, and every scene is the same. Their lines
 
 Moves only. Each hub file has one owner who makes the edits in it. No fixes merge here. Then you play preview 1.
 
-| Part | Name                                       | Size | Who       | Level      | Waits for |
-| ---- | ------------------------------------------ | ---- | --------- | ---------- | --------- |
-| H1   | town.ts: loose cars and trailers           | M    | coder     | high       | K1        |
-| H2   | town.ts: who sits in a car, police on the road | M | coder    | high       | K1        |
-| H3   | town.ts: crashing and rolling              | M    | coder     | high       | K1        |
-| H4   | town.ts: blows and shots at people         | M    | coder     | high       | K1        |
-| H5   | town.ts: walls and glass                   | M    | coder     | high       | H1        |
-| H6   | town.ts: piers and boats                   | M    | coder     | high       | H2        |
-| H7   | town.ts: blasts and fire                   | M    | coder     | high       | H3        |
-| H8   | town.ts: who is here, shops and selling    | M    | coder     | high       | H4        |
-| H9   | world.ts: the easy parts                   | M    | coder     | high       | K4        |
-| H10  | world.ts: the rest                         | M    | coder     | high       | H9        |
-| H11  | indoors.ts                                 | M    | coder     | high       | K4        |
-| N1   | wire.ts in parts                           | L    | coder     | extra high | K2        |
-| N2   | hear() as a table                          | M    | coder     | high       | K2        |
-| N3   | mirror.ts: the pieces of features          | M    | coder     | high       | K5        |
-| N4   | What a page gets and hears, by part        | M    | coder     | extra high | N1, N2, N3 |
-| N6   | page.ts and game.ts: what each feature wires | M  | coder     | extra high | N3        |
-| S1   | play.tsx and top.tsx in parts              | L    | designer  | high       | K3        |
-| S2   | draw/play.ts as a list of drawers          | M    | coder     | high       | K3        |
-| S3   | view.ts: build, camera, rooms, patches     | M    | coder     | high       | K3        |
-| S4   | designer.css in ten slices                 | S    | designer  | high       | L9        |
-| S5   | The passes of one frame                    | L    | architect | extra high | S2, S3    |
-| S6   | Sound as lists                             | S    | coder     | high       | K3        |
-| S7   | enliven joins the drawers                  | S    | coder     | high       | S2, S3    |
-| W1   | The hubs are cut                           | S    | lead      | —          | H5, H6, H7, H8, H10, H11, N4, N6, S1, S4, S5, S6, S7, U9, X0, L8 |
-| P1   | You play preview 1                         | S    | you       | —          | W1        |
+| Part | Name                                           | Size | Who       | Level      | Waits for                                                        |
+| ---- | ---------------------------------------------- | ---- | --------- | ---------- | ---------------------------------------------------------------- |
+| H1   | town.ts: loose cars and trailers               | M    | coder     | high       | K1                                                               |
+| H2   | town.ts: who sits in a car, police on the road | M    | coder     | high       | K1                                                               |
+| H3   | town.ts: crashing and rolling                  | M    | coder     | high       | K1                                                               |
+| H4   | town.ts: blows and shots at people             | M    | coder     | high       | K1                                                               |
+| H5   | town.ts: walls and glass                       | M    | coder     | high       | H1                                                               |
+| H6   | town.ts: piers and boats                       | M    | coder     | high       | H2                                                               |
+| H7   | town.ts: blasts and fire                       | M    | coder     | high       | H3                                                               |
+| H8   | town.ts: who is here, shops and selling        | M    | coder     | high       | H4                                                               |
+| H9   | world.ts: the easy parts                       | M    | coder     | high       | K4                                                               |
+| H10  | world.ts: the rest                             | M    | coder     | high       | H9                                                               |
+| H11  | indoors.ts                                     | M    | coder     | high       | K4                                                               |
+| N1   | wire.ts in parts                               | L    | coder     | extra high | K2                                                               |
+| N2   | hear() as a table                              | M    | coder     | high       | K2                                                               |
+| N3   | mirror.ts: the pieces of features              | M    | coder     | high       | K5                                                               |
+| N4   | What a page gets and hears, by part            | M    | coder     | extra high | N1, N2, N3                                                       |
+| N6   | page.ts and game.ts: what each feature wires   | M    | coder     | extra high | N3                                                               |
+| S1   | play.tsx and top.tsx in parts                  | L    | designer  | high       | K3                                                               |
+| S2   | draw/play.ts as a list of drawers              | M    | coder     | high       | K3                                                               |
+| S3   | view.ts: build, camera, rooms, patches         | M    | coder     | high       | K3                                                               |
+| S4   | designer.css in ten slices                     | S    | designer  | high       | L9                                                               |
+| S5   | The passes of one frame                        | L    | architect | extra high | S2, S3                                                           |
+| S6   | Sound as lists                                 | S    | coder     | high       | K3                                                               |
+| S7   | enliven joins the drawers                      | S    | coder     | high       | S2, S3                                                           |
+| W1   | The hubs are cut                               | S    | lead      | —          | H5, H6, H7, H8, H10, H11, N4, N6, S1, S4, S5, S6, S7, U9, X0, L8 |
+| P1   | You play preview 1                             | S    | you       | —          | W1                                                               |
 
 #### H1 · town.ts: loose cars and trailers
 
@@ -800,7 +800,7 @@ Done when: The slices joined are the old file, byte for byte. The pictures of L7
 
 #### S5 · The passes of one frame
 
-*High risk.*
+_High risk._
 
 - `draw()` is 655 lines and changes shared state halfway.
 - One `Frame` object. The ground is painted in order, without depth: that order stays in one list.
@@ -839,7 +839,7 @@ Done when: Preview 1 is ready, and you have the link.
 
 #### P1 · You play preview 1
 
-*Needs you.*
+_Needs you._
 
 - 15 minutes, with a guest: drive, shoot, a shop, a casino game, a boat. Is anything plainly broken?
 - Nothing waits for you: the refactor goes on.
@@ -853,17 +853,17 @@ Done when: You played, and each thing you found has a PR.
 
 A list for things of one kind, so two agents can add two of them.
 
-| Part | Name                                 | Size | Who      | Level      | Waits for    |
-| ---- | ------------------------------------ | ---- | -------- | ---------- | ------------ |
-| F1a  | Casino games as a list: the rules    | L    | coder    | extra high | U1, L3d, L5  |
-| F1b  | Casino games as a list: screen and sound | M | designer | high      | F1a, L7      |
-| F2   | Shop kinds, one file per group       | M    | coder    | high       | U1, U5, L3d  |
-| F3   | Jobs as a list                       | M    | coder    | high       | U1, U10, L3d, L5 |
-| F4   | Police units and police cars         | M    | coder    | high       | U1, U10, L3c, L5 |
-| F5   | Actions and places                   | M    | coder    | extra high | U1, K4       |
-| F6   | Phone apps, boards and map marks     | M    | designer | high       | S1           |
-| F7   | Weapons and vehicles                 | L    | coder    | extra high | W1, F2       |
-| F8   | Map pins by island                   | M    | coder    | high       | U1, C2, L5   |
+| Part | Name                                     | Size | Who      | Level      | Waits for        |
+| ---- | ---------------------------------------- | ---- | -------- | ---------- | ---------------- |
+| F1a  | Casino games as a list: the rules        | L    | coder    | extra high | U1, L3d, L5      |
+| F1b  | Casino games as a list: screen and sound | M    | designer | high       | F1a, L7          |
+| F2   | Shop kinds, one file per group           | M    | coder    | high       | U1, U5, L3d      |
+| F3   | Jobs as a list                           | M    | coder    | high       | U1, U10, L3d, L5 |
+| F4   | Police units and police cars             | M    | coder    | high       | U1, U10, L3c, L5 |
+| F5   | Actions and places                       | M    | coder    | extra high | U1, K4           |
+| F6   | Phone apps, boards and map marks         | M    | designer | high       | S1               |
+| F7   | Weapons and vehicles                     | L    | coder    | extra high | W1, F2           |
+| F8   | Map pins by island                       | M    | coder    | high       | U1, C2, L5       |
 
 #### F1a · Casino games as a list: the rules
 
@@ -967,41 +967,41 @@ Done when: No hub file names it, but for one line in each list. Every scene is t
 
 Each one waits for W1, X0, F5, F6 and F7, and for what the table adds.
 
-| Part | Folder     | Name                      | Also waits for | Note    |
-| ---- | ---------- | ------------------------- | -------------- | ------- |
-| X01  | holdups    | Hold-ups                  | —              | —       |
-| X02  | burglary   | Burglary                  | —              | —       |
-| X03  | jobs       | Jobs                      | F3             | —       |
-| X04  | callers    | Phone callers             | —              | —       |
-| X05  | casino     | The casino house          | F1b            | —       |
-| X06  | warehouses | Warehouses                | —              | —       |
-| X07  | ships      | Container ships           | —              | —       |
-| X08  | oil        | Oil                       | —              | X08 (1) |
-| X09  | ferrycars  | Ferry cars                | —              | —       |
-| X10  | boats      | Boats and mooring         | —              | —       |
-| X11  | rafts      | Rafts and beaches         | —              | —       |
-| X12  | docks      | Docks and cranes          | —              | —       |
-| X13  | police     | Police                    | F4             | X13 (2) |
-| X14  | helicopters | Helicopters              | F4             | —       |
-| X15  | army       | Army and tanks            | F4             | —       |
-| X16  | bins       | Hiding in bins            | —              | —       |
-| X17  | prison     | The prison                | —              | —       |
-| X18  | fire       | Fire and hoses            | —              | —       |
-| X19  | shells     | Shells and weapons        | —              | X19 (3) |
-| X20  | glass      | Glass and wreckage        | —              | —       |
-| X21  | ragdolls   | Ragdolls                  | —              | —       |
-| X22  | shoppers   | People in shops           | —              | X22 (4) |
-| X23  | drivein    | Driving into buildings    | —              | —       |
-| X24  | health     | Health and hospitals      | —              | —       |
-| X25  | safehouses | Safehouses                | —              | —       |
-| X26  | banks      | Banks                     | —              | —       |
-| X27  | hotels     | Hotels                    | —              | —       |
-| X28  | transit    | Trams, metro and stations | —              | —       |
-| X29  | railway    | The railway               | —              | —       |
-| X30  | garages    | Garages and tuning        | —              | —       |
-| X31  | dealers    | Buyers and wanted cars    | —              | —       |
-| X32  | day        | The day, quota and saves  | —              | X32 (5) |
-| X33  | snow       | Snow and cash bags        | —              | —       |
+| Part | Folder      | Name                      | Also waits for | Note    |
+| ---- | ----------- | ------------------------- | -------------- | ------- |
+| X01  | holdups     | Hold-ups                  | —              | —       |
+| X02  | burglary    | Burglary                  | —              | —       |
+| X03  | jobs        | Jobs                      | F3             | —       |
+| X04  | callers     | Phone callers             | —              | —       |
+| X05  | casino      | The casino house          | F1b            | —       |
+| X06  | warehouses  | Warehouses                | —              | —       |
+| X07  | ships       | Container ships           | —              | —       |
+| X08  | oil         | Oil                       | —              | X08 (1) |
+| X09  | ferrycars   | Ferry cars                | —              | —       |
+| X10  | boats       | Boats and mooring         | —              | —       |
+| X11  | rafts       | Rafts and beaches         | —              | —       |
+| X12  | docks       | Docks and cranes          | —              | —       |
+| X13  | police      | Police                    | F4             | X13 (2) |
+| X14  | helicopters | Helicopters               | F4             | —       |
+| X15  | army        | Army and tanks            | F4             | —       |
+| X16  | bins        | Hiding in bins            | —              | —       |
+| X17  | prison      | The prison                | —              | —       |
+| X18  | fire        | Fire and hoses            | —              | —       |
+| X19  | shells      | Shells and weapons        | —              | X19 (3) |
+| X20  | glass       | Glass and wreckage        | —              | —       |
+| X21  | ragdolls    | Ragdolls                  | —              | —       |
+| X22  | shoppers    | People in shops           | —              | X22 (4) |
+| X23  | drivein     | Driving into buildings    | —              | —       |
+| X24  | health      | Health and hospitals      | —              | —       |
+| X25  | safehouses  | Safehouses                | —              | —       |
+| X26  | banks       | Banks                     | —              | —       |
+| X27  | hotels      | Hotels                    | —              | —       |
+| X28  | transit     | Trams, metro and stations | —              | —       |
+| X29  | railway     | The railway               | —              | —       |
+| X30  | garages     | Garages and tuning        | —              | —       |
+| X31  | dealers     | Buyers and wanted cars    | —              | —       |
+| X32  | day         | The day, quota and saves  | —              | X32 (5) |
+| X33  | snow        | Snow and cash bags        | —              | —       |
 
 The notes:
 
@@ -1119,11 +1119,11 @@ Done when: A list of six checks, all passed.
 
 The last measure, your last preview, and the word that nothing is open.
 
-| Part | Name                  | Size | Who  | Level | Waits for |
-| ---- | --------------------- | ---- | ---- | ----- | --------- |
-| C7   | The final measure     | S    | lead | —     | X7, Q9    |
-| P2   | You play the last preview | S | you | —     | C7        |
-| D1   | Done: nothing is open | S    | lead | —     | P1, P2    |
+| Part | Name                      | Size | Who  | Level | Waits for |
+| ---- | ------------------------- | ---- | ---- | ----- | --------- |
+| C7   | The final measure         | S    | lead | —     | X7, Q9    |
+| P2   | You play the last preview | S    | you  | —     | C7        |
+| D1   | Done: nothing is open     | S    | lead | —     | P1, P2    |
 
 #### C7 · The final measure
 
@@ -1137,7 +1137,7 @@ Done when: Four of the five goals show a measured number.
 
 #### P2 · You play the last preview
 
-*Needs you.*
+_Needs you._
 
 - A preview of the last commit, with the label `preview`.
 - A problem you find gets a follow-up PR.
@@ -1171,7 +1171,7 @@ Not in this go. Each of these gets its own go.
 
 #### R1 · Refactor standards
 
-*Needs you. Not in this go.*
+_Needs you. Not in this go._
 
 - You want no limit on file size, but sensible standards, set after the refactor.
 - The lead reminds you when all is done.
@@ -1182,7 +1182,7 @@ Done when: You set them.
 
 #### M1 · The map version follows the release
 
-*Not in this go.*
+_Not in this go._
 
 - Your decision: the map version is the release version. A preview gets the release version and its PR number, like `0.7.0-pr-123`.
 - It changes map links and level files. So it is a feature of its own, not part of the refactor.
@@ -1193,7 +1193,7 @@ Done when: Two map PRs no longer clash on one number.
 
 #### V1 · Host against guest
 
-*Not in this go.*
+_Not in this go._
 
 - Scenes that compare what a guest's page shows with what the host knows, with a small margin.
 - Needed first: the next part changes the page on purpose.
@@ -1204,7 +1204,7 @@ Done when: The margin is known for each scene.
 
 #### V2 · The page as a view
 
-*Needs you. Not in this go. High risk.*
+_Needs you. Not in this go. High risk._
 
 - One interface, two versions: the host's rules, and a page that sends. `Mirror` no longer extends `Town`.
 - The thin methods go. `town.ts` comes to about 500 lines.
@@ -1216,7 +1216,7 @@ Done when: No `override` is left in `mirror.ts`. You see no difference.
 
 #### V3 · Features name the interface
 
-*Not in this go.*
+_Not in this go._
 
 - Features import the interface, not the class.
 - The last circle, around `Town`, goes.
@@ -1310,12 +1310,12 @@ The decision log. Nothing waits for it.
 - **Even parts are not enough.** With perfect parts the tests still take 6.4 to 9.4 minutes (eight runs).
 - **Honest:** under 5 is not in reach with three machines and all tests on every PR. About 6 is. A fourth machine comes only if the slowest run stays over 7.5. Both are your choices.
 
-| Minutes                         | Today, measured | After stage 1          |
-| ------------------------------- | --------------- | ---------------------- |
-| The shared check job            | 5.7 to 9.5      | about 2.5 est.         |
-| The tests, slowest of 3 machines | 7.7 to 10.9    | about 6, bad day 7 est. |
-| The lock: PR against develop    | does not exist  | 2 to 3 est.            |
-| **A PR waits**                  | 8.8 to 10.9     | about 6, bad day 7 est. |
+| Minutes                          | Today, measured | After stage 1           |
+| -------------------------------- | --------------- | ----------------------- |
+| The shared check job             | 5.7 to 9.5      | about 2.5 est.          |
+| The tests, slowest of 3 machines | 7.7 to 10.9     | about 6, bad day 7 est. |
+| The lock: PR against develop     | does not exist  | 2 to 3 est.             |
+| **A PR waits**                   | 8.8 to 10.9     | about 6, bad day 7 est. |
 
 ### How
 
