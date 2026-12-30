@@ -62,11 +62,11 @@ The page always shows the same: the default city, on a rainy evening, 1280x800, 
 
 ## What it can see
 
-- **A whole new measurement gave the same within 1.2% for the host, 1% for a guest and 1.6% for the frame,** right after the first one,
-  while other threads were at work. A step of the host that was made 7% slower on purpose came out as +7.6%, and the end code was 1.
+- **A whole new measurement gave the same within 0.7%,** right after the first one, while other threads were at work. Two earlier pairs
+  were within 1.6%. A step of the host that was made 7% slower on purpose came out as +7.6%, and the end code was 1.
 - **So 5% shows. Less than 2% does not:** that can be chance.
-- **"Not steady"** is a spread over 2% between the runs. The slow end nearly always has that, up to 4%, and the page now and then, up to
-  3.2%. The middle of the five runs counts, and that is steadier.
+- **"Not steady"** is a spread over 2% between the runs. One run in a busy moment is enough for that: up to 6% was seen, for the messages.
+  The middle of the five runs counts, and that hardly moves then.
 - Plays are chosen by how long they took, so the spread in the table looks a bit better than it is. That is why it was measured twice.
 - The guest is the page of `room/testroom.ts`, with the real mirror and the real wire. It does not see `room/page.ts` itself, the drawing
   of a guest's page, the relay, a phone, or places other than that street.
