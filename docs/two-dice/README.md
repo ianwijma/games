@@ -32,6 +32,22 @@ The owner of the room chooses one, and when the evening is over.
 
 "Never" means: when all friends press "This was the evening".
 
+## The lessons
+
+One for every way to play, of about a minute (`school.ts`, `Lesson.tsx`). They are in the lobby ("New here?
+Learn it in a minute") and in the menu. Who is alone and new is asked once, before the first throw.
+
+- **You do it yourself,** at the real table with the real rules (`Table.tsx` is the same one). An arrow points
+  at what the words are about, and time stands still as long as you read.
+- **Whatever else you tap says why it is not that one,** and also when it is just as good.
+- **Only the dice and what the computer players do are chosen,** so that the story happens. The last words of
+  every lesson say so.
+- **Every number in the words is worked out,** and `school.test.ts` checks what they claim.
+- **The arrow and the bubble are shared:** `Pointer` in `@games/react`.
+
+When to lock in Fill up, from every board that there can be: mostly throw once more. Lock when only one box
+is dark and two or more turns come after this one. Never lock in the last turn.
+
 ## Every bet is fair
 
 A dollar on any field brings back a dollar on average. `odds.test.ts` works that out exactly, and

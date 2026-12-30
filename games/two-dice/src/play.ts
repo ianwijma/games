@@ -52,6 +52,12 @@ export interface Play {
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
   /** An element with a child for every chip that says something: `data-x` and `data-z` say where on the cloth. */
   marks(el: HTMLElement | null): void;
+  /** Where these places are in the picture that was drawn last, in CSS pixels. For who points at them. */
+  where(places: readonly Point[]): (readonly [x: number, y: number])[];
+  /** The middle of each die. */
+  readonly dice: readonly Point[];
+  /** The camera is about where it wants to be. */
+  readonly rests: boolean;
   /** Your hand, in CSS pixels. False: the dice are not yours now. */
   take(x: number, y: number): boolean;
   move(x: number, y: number, time: number): void;
@@ -96,6 +102,8 @@ const LEVEL: Partial<Record<Noise, number>> = { chip: 0.5, felt: 0.5, slide: 0.3
 const SHARP = 2;
 /** So high is the big number with its words, in CSS pixels. */
 const NUMBER = 122;
+/** So many seconds after it began to move the camera is nearly there. */
+const SETTLES = 0.65;
 /** A finger that hardly moves, or that goes to you, throws like this. */
 const SOFTLY = 190;
 
@@ -148,6 +156,9 @@ export function createPlay(
   /** How much it looks at the print, and how far that lies up then: so the dice that wait are free of your buttons. */
   let flat = 0;
   let lift = 0;
+  /** What the camera goes to, and since when. It only begins when the table has a size. */
+  let wanted = WHOLE;
+  let turned = Number.POSITIVE_INFINITY;
   let puck: { at: Point; from: Point } | null = null;
   let puckTime = 0;
   let close = closeTo([[0, 0, 0]]);
@@ -351,6 +362,7 @@ export function createPlay(
   }
   function paint(dt: number) {
     const { shot, fast } = goal();
+    if (shot !== wanted) [wanted, turned] = [shot, clock];
     if (calm) eye.jump(shot);
     else eye.go(shot, fast, dt);
     if (barsNow.top < 0 || calm) Object.assign(barsNow, bars);
@@ -452,6 +464,7 @@ export function createPlay(
     resize(width, height, next) {
       screen = { width, height };
       bars = next;
+      turned = clock;
       drawer.resize(screen, Math.min(SHARP, devicePixelRatio || 1));
       const free = drawer.look(PRINT, bars);
       const back = free.onScreen([0, 0, BETS[3]?.z0 ?? 0]).y - bars.top - 6;
@@ -469,6 +482,18 @@ export function createPlay(
     },
     marks(el) {
       marks = el;
+    },
+    where: (places) =>
+      places.map((place) => {
+        const { x, y } = drawer.onScreen(place);
+        return [x, y] as const;
+      }),
+    get dice() {
+      return show.dice.map((die) => die.at);
+    },
+    get rests() {
+      // It can have a new goal already that no picture was drawn of.
+      return calm || (goal().shot === wanted && clock - turned > SETTLES);
     },
     take(x, y) {
       if (!isMine(latest) || alone) return false;

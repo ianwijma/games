@@ -28,3 +28,5 @@ Easy to change. The owner has not played the standalone game with this in it yet
 | 30  | How much is a chip?                      | $10, $20, $50, $100, or all that is left                  | A tap is a tenth of the new money, so everything that is paid is a whole number of dollars     |
 | 31  | What do the chips of others show?        | Whose they are, not how much                              | With twenty of you there is no room for amounts                                                |
 | 32  | What is the game called?                 | "Two Dice"                                                | As Blackjack and Roulette: a working title                                                     |
+| 33  | Is there a tutorial?                     | A lesson of a minute for each of the three ways to play   | The owner loves the one of Fast Poker, and did not understand Tin Crooks without one           |
+| 34  | How do you find it?                      | A button in the lobby and in the menu                     | Who is alone and new is asked once, before the first throw. With friends others have to wait   |

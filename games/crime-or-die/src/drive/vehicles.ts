@@ -109,6 +109,8 @@ export const DRIVES = {
   jetski: floats(390, 26),
   motoryacht: floats(28000, 14),
   superyacht: floats(780000, 11),
+  /** Two hulls and a lot of engine, so it is as fast as the old speedboats (row 494). */
+  fastferry: floats(620000, 25),
   /**
    * A hundred metres long: it answers after seconds, and needs half a minute to stop. For `paddle` in `play/afloat.ts`. There
    * `steer` is how far it turns in a second, `bite` how many seconds that takes, and `gripRear` which part of going sideways
@@ -909,6 +911,10 @@ export const YACHTS: Vehicle[] = [
     "high",
   ),
 ];
+/** The ferry that sails by a timetable (row 495): see `traffic/ferries.ts`. Nobody finds one at a pier. */
+export const FERRIES: Vehicle[] = [
+  make("godmother", "Ferry Godmother", "boat", [62, 17, 9], "fastferry", { white: 1 }, 0, "high"),
+];
 /** On this one you sit as on a motorbike, so you fall off it as easily. */
 export const isSki = ({ drive: how }: Pick<Vehicle, "drive">): boolean => how === "jetski";
 /** What somebody has in their hands who takes one that sails its round. The big one with containers is there already. */
@@ -927,6 +933,8 @@ export function seatsIn(v: Vehicle): number {
   if (v.family === "bike") return 2;
   if (v.name === "bobber") return 3;
   if (["aquaholic", "ferrywell", "liquid-asset", "tax-haven"].includes(v.name)) return 6;
+  // One at the wheel. The others walk about on deck, or sit in their car.
+  if (v.drive === "fastferry") return 1;
   if (v.drive === "tunnel") return 1;
   if (v.drive === "sprint" || isSki(v)) return 2;
   // One at the wheel. The others walk about on deck.
@@ -937,7 +945,7 @@ export function seatsIn(v: Vehicle): number {
 /** Everything there is. Both sides of a room count in it, so new ones go at the end. */
 export const FLEET: readonly Vehicle[] = [
   ...VEHICLES,
-  ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS],
+  ...[...CARGO, ...FLOATS, ...SHIPS, ...RACERS, ...YACHTS, ...FERRIES],
 ];
 const BY_NAME = new Map(FLEET.map((v) => [v.name, v]));
 export function vehicleOf(name: string): Vehicle {

@@ -6,6 +6,8 @@ import { speedOf } from "../drive/car";
 import { DRIVES } from "../drive/vehicles";
 import type { ZoneName } from "../map/index";
 import { armOf } from "../play/arms";
+import { reachOf } from "../play/oil";
+import { isDoomed } from "../play/shipwreck";
 import { carOf, type Loose } from "../play/town";
 import type { World } from "../play/world";
 import { sortOf } from "../shops/sorts";
@@ -37,6 +39,23 @@ export function hornOf({ vehicle: { family, drive }, mass, dice }: Loose): {
   if (family === "boat") return { name: drive === "dinghy" ? "hornSmall" : "hornShip", rate };
   if (family === "bike") return { name: "hornSmall", rate };
   return { name: mass > 4000 ? "hornBig" : "horn", rate };
+}
+/**
+ * The alarm on a ship that everybody has to leave, as it is at sea: seven short blasts and a long one, again and again. `t`: seconds
+ * since it began.
+ */
+export function abandons(t: number): boolean {
+  if (t < 0) return false;
+  const now = t % (SHORTS + LONG + 1);
+  return now < SHORTS ? now % 0.9 < 0.5 : now < SHORTS + LONG;
+}
+const [SHORTS, LONG] = [7 * 0.9, 2.6] as const;
+/** The part of a car that is closest to who hears it. Of a ship that can be fifty metres from its middle. */
+function onHull(c: Loose, { x, y }: { x: number; y: number }): { x: number; y: number } {
+  const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
+  const half = Math.max(0, (c.long - c.wide) / 2);
+  const a = Math.max(-half, Math.min(half, (x - c.x) * dx + (y - c.y) * dy));
+  return { x: c.x + dx * a, y: c.y + dy * a };
 }
 /** Metres from where they can be heard. */
 const REACH = {
@@ -230,6 +249,12 @@ export class Hums {
       const own = car ? hornOf(car) : { name: "horn" as const };
       if (how) all.set(`horn:${m.id}`, { ...how, ...own });
     }
+    // A ship that burns tells everybody to leave it.
+    for (const c of loose) {
+      if (!isDoomed(c) || !abandons(world.town.spills.burnsFor(c))) continue;
+      const how = hearFrom(here, onHull(c, here), REACH.horn * 2.5, 1, true);
+      if (how) all.set(`horn:${this.idOf(c)}`, { ...how, ...hornOf(c) });
+    }
   }
   /** Somebody drives behind them who has seen enough of them. */
   private honk(world: World, here: Here, dt: number, all: Map<string, Keeps>) {
@@ -312,7 +337,14 @@ export class Hums {
     };
     if (shop === 0) for (const f of town.fires) burns(f, 1);
     for (const p of town.flames) if (p.shop === shop) burns(p, 0.9, true);
-    for (const c of loose) if (c.damage >= 85 && c.fuse > -1.5) burns(c, 1);
+    for (const c of loose) if (c.damage >= 85 && c.fuse > -1.5) burns(onHull(c, here), 1);
+    // And oil on the sea, from its edge.
+    for (const p of town.spills.oil.all) {
+      if (p.lit < 0.4 || shop !== 0) continue;
+      const far = Math.max(0.1, Math.hypot(here.x - p.x, here.y - p.y));
+      const part = Math.min(1, reachOf(p) / far);
+      burns({ x: p.x + (here.x - p.x) * part, y: p.y + (here.y - p.y) * part }, 1);
+    }
     if (mess.burns(hero)) burns(hero, 1, true);
     if (near) all.set("burning", { ...(near as Hear), name: "burning" });
     // Water out of the closest hose of the fire brigade.

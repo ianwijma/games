@@ -13,6 +13,7 @@ const loaders: Record<Slug, () => Promise<AnyModule>> = {
   blackjack: () => import("@games/blackjack").then((m) => m.blackjack),
   "fast-poker": () => import("@games/fast-poker").then((m) => m.fastPoker),
   roulette: () => import("@games/roulette").then((m) => m.roulette),
+  "tin-crooks": () => import("@games/tin-crooks").then((m) => m.tinCrooks),
   "two-dice": () => import("@games/two-dice").then((m) => m.twoDice),
   "boxed-in": () => import("@games/boxed-in").then((m) => m.boxedIn),
   ohno: () => import("@games/ohno").then((m) => m.ohno),

@@ -84,6 +84,7 @@ export function dares(look: Pick<Look, "dice" | "kind">, threat: number): boolea
 const ISSUED: Readonly<Record<string, Tool>> = {
   ...({ officer: "pistol", agent: "pistol", courier: "pistol", warmedic: "pistol" } as const),
   ...({ soldier: "rifle", sharpshooter: "sniper", rocketeer: "rocket" } as const),
+  ...({ deckguard: "pistol", sailor: "fists" } as const),
 };
 /** What they fight with. */
 export function toolOf(look: Pick<Look, "dice" | "kind">): Tool {

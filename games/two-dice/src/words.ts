@@ -63,6 +63,7 @@ export const MODE_NAMES: Record<Mode, string> = {
   jump: "Jump off: leave before the 7",
   board: "Fill up: light the board together",
 };
+export const nameOf = (mode: Mode): string => MODE_NAMES[mode].split(":")[0] ?? "";
 /** When the evening is over, for who chooses it. */
 export function endName({ mode, end, sevens, boards, times }: Config): string {
   if (end === "never") return "When you all want to stop";
@@ -90,6 +91,7 @@ export function howItGoes(config: Config): string[] {
     number: [
       "One of you throws. A 4, 5, 6, 8, 9 or 10 is the number",
       `Then you all get ${fresh} to bet: what comes first, that number or a 7?`,
+      "What comes back is your score. What you do not bet is gone",
       "A box pays every time that its number comes, until it is over",
       "This throw is only for the next one: 2, 3, 4, 9, 10, 11 or 12",
       "A 7 gives the dice to the next one",

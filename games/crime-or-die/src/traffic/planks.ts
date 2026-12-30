@@ -1,6 +1,7 @@
 /**
  * Wooden piers in pieces of about 3 by 3 metres (row 469). A boat that is heavy and fast enough breaks those it hits, and what is
- * fully loose from the land after that falls apart too. The numbers come from docs/crime-or-die/research/53-piers-that-break.md.
+ * fully loose from the land after that floats away: see `play/rafts.ts`. The numbers come from
+ * docs/crime-or-die/research/53-piers-that-break.md.
  * Which pieces are gone is a list of names that everybody gets, as with fences. No screen.
  */
 import { type City, isShorePath, PATH, type Poly, polyAt } from "../map/index";
@@ -208,16 +209,16 @@ export class Planks {
     }
     return { part, lands };
   }
-  /** What is fully loose from the land now that this one is gone, the closest to it first. */
-  loosenedBy(p: Plank): Plank[] {
+  /** The parts that are fully loose from the land now that this one is gone, each with the closest to it first. */
+  loosenedBy(p: Plank): Plank[][] {
     const isGone = (o: Plank) => this.holes.has(o.key);
-    const out: Plank[] = [];
+    const out: Plank[][] = [];
     const seen = new Set<Plank>();
     for (const first of p.joins) {
       if (isGone(first) || seen.has(first)) continue;
       const { part, lands } = this.hangsOn(first, isGone);
       for (const o of part) seen.add(o);
-      if (!lands) out.push(...part);
+      if (!lands) out.push([...part]);
     }
     // One that never stood on land, on posts of its own, only loses what is hit.
     return out.length > 0 && this.hangsOn(p, () => false).lands ? out : [];

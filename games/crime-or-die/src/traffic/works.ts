@@ -160,6 +160,12 @@ interface Convoy {
   gives: number;
 }
 
+/**
+ * The first one of every city. What stands where follows from the city alone, and working it out takes a good part of a
+ * second, so all others of that city look at the same lists. What happened to them each one keeps for itself.
+ */
+const known = new WeakMap<City, Works>();
+
 export class Works {
   readonly machines: Machine[] = [];
   readonly crew: CrewMember[] = [];
@@ -168,12 +174,28 @@ export class Works {
   private readonly spots = new Map<string, Spot[]>();
   /** Vehicles somebody drove off with or hit, and when. */
   readonly taken = new Map<string, number>();
+  /** Which way the wind goes, in radians: at night a crane hangs loose in it. Whoever draws it says so. */
+  vane = 0.7;
 
   constructor(
     readonly city: City,
     private readonly finder: Finder,
-    private readonly hollows: Hollows | null = null,
+    private readonly hollows: Hollows,
   ) {
+    const first = known.get(city);
+    if (first) {
+      this.machines = first.machines;
+      this.crew = first.crew;
+      this.hauls = first.hauls;
+      this.cells = first.cells;
+      this.spots = first.spots;
+      this.later = first.later;
+      this.lands = first.lands;
+      this.coasts = first.coasts;
+      this.grounds = first.grounds;
+      return;
+    }
+    known.set(city, this);
     this.coasts = city.islands.map(({ shore }) => {
       const shape: Poly = { x: [], y: [], tag: [] };
       const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -280,7 +302,6 @@ export class Works {
    */
   private pit(m: Spot, seed: number, island: City["islands"][0]) {
     const ground = this.hollows;
-    if (!ground) return;
     const ramps: { top: [number, number]; foot: [number, number]; from: number; to: number }[] = [];
     const { paths } = island;
     for (let i = 0; i < paths.kind.length; i++) {
@@ -534,7 +555,7 @@ export class Works {
         const r = near + roll(2) * (far - near);
         const [x, y] = [s.x + (c / len) * r, s.y + (d / len) * r];
         if (!this.isClear(x, y, 0.7)) continue;
-        if (Math.abs((this.hollows?.at(x, y)?.z ?? 0) - s.floor) > 0.5) continue;
+        if (Math.abs((this.hollows.at(x, y)?.z ?? 0) - s.floor) > 0.5) continue;
         this.person(x, y, -c / len, -d / len, name, hash(seed, k, n, 884), s.floor, day);
         return;
       }
@@ -699,7 +720,7 @@ export class Works {
         if (x < x0 || x > x1 || y < y0 || y > y1) continue;
         const dice = turnBy(convoy?.seed ?? haul.seed, k + 300);
         // Over a ramp it goes down with the ground.
-        const h = vehicle === "earthmaw" ? (this.hollows?.at(x, y)?.z ?? 0) : haul.floor;
+        const h = vehicle === "earthmaw" ? (this.hollows.at(x, y)?.z ?? 0) : haul.floor;
         const own = { id, vehicle, x, y, dx, dy, v, dice, load, h, trailer: null };
         if (!convoy) out.push(own);
         else {
@@ -758,7 +779,8 @@ export class Works {
       const sway = 0.06 * Math.sin(now * 0.13 + m.phase);
       // Counted from where it begins, or it could suddenly be shorter the other way round.
       const from = m.dice * Math.PI * 2;
-      const wind = from + modulo(0.7 - from + Math.PI, Math.PI * 2) - Math.PI;
+      const way = this.vane - Math.atan2(m.dy, m.dx);
+      const wind = from + modulo(way - from + Math.PI, Math.PI * 2) - Math.PI;
       const far = wind + sway - works.turn;
       return {
         turn: works.turn + far * rest,

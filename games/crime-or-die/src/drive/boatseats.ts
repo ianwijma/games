@@ -112,6 +112,8 @@ const SEATS: Seats = {
       [-8, 1.6],
     ],
   },
+  // At the door of the wheelhouse, where you see them: `helm` in `play/decks.ts`.
+  godmother: { high: 1.2, at: [[0, 6]] },
   // Those that race.
   "tunnel-vision": { high: 0.66, at: [[-0.15, 0]] },
   "sea-ya": {

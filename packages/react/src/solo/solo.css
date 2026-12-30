@@ -1,0 +1,422 @@
+/*
+ * What lies over the picture of a solo game that takes the whole screen: the way out, a panel between two
+ * rounds, and a shelf. A game sets `solo` on its board and keeps what is its own in its own stylesheet.
+ */
+.solo {
+  --edge-l: max(14px, env(safe-area-inset-left));
+  --edge-r: max(14px, env(safe-area-inset-right));
+  --edge-t: max(8px, env(safe-area-inset-top));
+}
+.solo-view,
+.solo-view canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.solo-wait {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+.solo-wait.paper {
+  width: min(360px, calc(100% - 32px));
+}
+
+/* The way out, the menu and the sound. */
+.solo-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 10px;
+  padding: var(--edge-t) var(--edge-r) 6px var(--edge-l);
+  pointer-events: none;
+}
+.solo-top.plays {
+  grid-template-columns: auto;
+  justify-content: center;
+}
+.solo-round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--paper);
+  background: rgb(0 0 0 / 0.42);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* You were away. */
+.solo-rest {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  font: inherit;
+  font-size: 1.4rem;
+  background: rgb(12 8 6 / 0.6);
+  cursor: pointer;
+}
+.solo-rest .btn {
+  min-width: 190px;
+  min-height: 64px;
+}
+
+/* How far something is. */
+.solo-bar {
+  grid-column: 1 / -1;
+  display: block;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.12);
+}
+.solo-bar span {
+  display: block;
+  height: 100%;
+  background: var(--brass-dark);
+  transform-origin: left;
+}
+
+/* Before a round, and after it. */
+.solo-panel {
+  position: absolute;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 10px;
+  width: min(420px, calc(100% - 20px));
+  max-height: calc(100% - 72px);
+  margin: 0;
+  padding: 14px 16px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border-radius: 18px;
+  transform: translateX(-50%);
+  animation: solo-panel 0.22s ease-out;
+}
+@keyframes solo-panel {
+  from {
+    transform: translate(-50%, 40px);
+    opacity: 0;
+  }
+}
+.solo-panel h1,
+.solo-panel p {
+  margin: 0;
+}
+.solo-panel h1 {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  line-height: 1.05;
+}
+.solo-panel h1 span {
+  font-size: 1.1rem;
+}
+.solo-soft {
+  color: var(--ink-soft);
+}
+.solo-result {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.solo-result .solo-soft {
+  grid-column: 1 / -1;
+}
+.solo-result mark {
+  padding: 2px 10px;
+  border-radius: 99px;
+  color: #3b2a08;
+  background: var(--brass);
+  font-weight: 800;
+}
+.solo-goals {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.solo-goals li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  min-height: 38px;
+  padding: 4px 12px 7px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.06);
+  line-height: 1.2;
+}
+.solo-goals em {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-style: normal;
+  font-weight: 700;
+}
+.solo-goals .solo-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border-radius: 0;
+}
+.solo-goals .done {
+  background: #d9ecd4;
+  font-weight: 700;
+}
+.solo-goals .done em {
+  color: #1c5a34;
+}
+.solo-goals .done .solo-bar span {
+  background: #2f8a53;
+}
+.solo-next {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+}
+.solo-won {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 12px;
+  color: #3b2a08;
+  background: #f6d588;
+}
+.solo-go {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 10px;
+}
+.solo-go .btn {
+  flex-direction: column;
+  gap: 0;
+  min-height: 60px;
+  padding: 6px 8px;
+  line-height: 1.15;
+}
+.solo-go .primary {
+  font-size: 1.45rem;
+}
+.solo-go small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.solo-own {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 2px 4px;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.solo-own span:last-child {
+  color: #7a540b;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+/* The menu and the shelf. */
+.solo-sheet {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  pointer-events: auto;
+}
+.solo-sheet::backdrop {
+  background: rgb(12 8 6 / 0.65);
+}
+.solo-sheet h2,
+.solo-sheet p {
+  margin: 0;
+}
+.solo-menu {
+  width: min(400px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.solo-menu > div {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+}
+.solo-menu ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.1em;
+}
+.solo-shelf {
+  width: min(560px, calc(100% - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+}
+/* The top and the button stay where they are, and what is between them scrolls. */
+.solo-shelf > div {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 10px;
+  height: min(720px, calc(100dvh - 16px));
+  padding-top: 14px;
+}
+.solo-shelf header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 16px;
+  color: var(--ink-soft);
+}
+.solo-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0 16px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.09);
+}
+.solo-tabs button {
+  min-height: 44px;
+  padding: 2px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--ink-soft);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+}
+.solo-tabs button[aria-pressed="true"] {
+  color: var(--ink);
+  background: #fff8e8;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.solo-tabs small {
+  display: inline-block;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.solo-shelf footer {
+  display: grid;
+  gap: 8px;
+  margin: 0 16px 14px;
+}
+.solo-shelf footer label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.solo-shelf footer input {
+  width: 22px;
+  height: 22px;
+}
+.solo-shelf ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  align-content: start;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 16px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.solo-shelf ul.wide {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.solo-shelf li button {
+  display: grid;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: 0 0 7px;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  color: var(--ink);
+  background: rgb(0 0 0 / 0.07);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.solo-shelf li button[aria-pressed="true"] {
+  border-color: var(--brass-dark);
+  background: #f6d588;
+}
+.solo-shelf li button.locked {
+  cursor: default;
+}
+.solo-shelf img,
+.solo-shelf .blank {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 5px;
+  background: var(--shelf, #2b211a);
+}
+.solo-shelf .locked img {
+  filter: grayscale(1) brightness(0.45);
+}
+.solo-shelf .togo {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+/* Low and wide, such as a phone on its side: the panel stands beside the picture. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .solo-panel {
+    left: auto;
+    right: var(--edge-r);
+    transform: none;
+    animation: none;
+  }
+  /* Not everything fits, so what you need stands on top. */
+  .solo-panel h1,
+  .solo-result {
+    order: -2;
+  }
+  .solo-go {
+    order: -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .solo-panel {
+    animation: none;
+  }
+}
