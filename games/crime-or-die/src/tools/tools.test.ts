@@ -25,13 +25,17 @@ const { makeCity } = map;
 const cities = new Map<string, map.City>();
 // The next test file runs in the same process.
 afterAll(() => cities.clear());
-/** The game makes its city by itself. Here it gets the one that an earlier test had on the same map. */
+/**
+ * The game makes its city by itself, and that takes long. Here the same map is made once for this file, and nobody gets that
+ * one: every test gets a copy of all of it. So no test sees what another one did to its city, or what the game worked out
+ * from it.
+ */
 function inKnownCity<T>(run: () => T): T {
   const spy = vi.spyOn(map, "makeCity").mockImplementation((settings) => {
     const key = JSON.stringify(settings);
     const known = cities.get(key) ?? makeCity(settings);
     cities.set(key, known);
-    return known;
+    return structuredClone(known);
   });
   try {
     return run();

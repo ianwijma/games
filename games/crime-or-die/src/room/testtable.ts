@@ -37,13 +37,17 @@ const { makeCity } = map;
 const cities = new Map<string, City>();
 /** Every file that opens tables calls this at its end (`afterAll`): the next file runs in the same process. */
 export const forgetCities = () => cities.clear();
-/** The game makes its city by itself. Here it gets the one that an earlier test of the same file had on the same map. */
+/**
+ * The game makes its city by itself, and that takes long. Here the same map is made once for a file, and nobody gets that
+ * one: every table gets a copy of all of it. So no test sees what another one did to its city, or what the game worked out
+ * from it.
+ */
 function inKnownCity<T>(run: () => T): T {
   const spy = vi.spyOn(map, "makeCity").mockImplementation((settings) => {
     const key = JSON.stringify(settings);
     const city = cities.get(key) ?? makeCity(settings);
     cities.set(key, city);
-    return city;
+    return structuredClone(city);
   });
   try {
     return run();
