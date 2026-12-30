@@ -159,6 +159,12 @@ const TOOLS: Partial<Record<number, readonly Implement[]>> = {
   [PATH.tulips]: ["cart"],
 };
 
+/**
+ * The first one of every city. Who goes round where follows from the city alone, and working that out takes a good part of
+ * a second, so all others of that city go on with the same rounds. What was taken each one keeps for itself.
+ */
+const first = new WeakMap<City, Rounds>();
+
 export class Rounds {
   private readonly actors: Actor[] = [];
   /** Tractors somebody drove off with. */
@@ -174,6 +180,15 @@ export class Rounds {
     private readonly finder: Finder,
     private readonly decks: Decks,
   ) {
+    const old = first.get(city);
+    if (old) {
+      this.actors = old.actors;
+      this.later = old.later;
+      this.known = old.known;
+      this.lane = old.lane;
+      return;
+    }
+    first.set(city, this);
     const shores = city.islands.map((i) => shoreOf(i.shore));
     city.islands.forEach((_, n) => {
       // A runway in the sea can push the boats a good way out.
