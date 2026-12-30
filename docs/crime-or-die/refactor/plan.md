@@ -441,6 +441,7 @@ Done when: The only circle of values left in `play/` runs through `town.ts`.
 
 - The codemods of U7, U8 and U1 are written and tried first. A codemod reads the code as a tree, with TypeScript itself. No search and replace on text.
 - Each codemod goes into its PR.
+- There are five to copy from in `scripts/refactor/` (parts U2, U3, U4, U5 and U10), each with a `--verify` that compares every statement, what every name means and the order of loading. The one of U3 works on all of `src/` and `cli/`, tests too. `jobconsts.ts` takes the type `JobSight` from `jobs.ts`.
 
 Owns: `scripts/refactor/` (new)
 
@@ -449,7 +450,8 @@ Done when: A draft PR with the result of all three is green. It is not merged.
 #### U7 · Codemod 1: weapons, health and people move down
 
 - `arms.ts` and `health.ts` to a low folder: 101 importers.
-- `folk.ts` and `temper.ts` to a new `people/`: 76 importers. The types `UpId` and `FenceKind` move too.
+- `folk.ts` and `temper.ts` to a new `people/`: 76 importers. The type `FenceKind` moves too. `UpId` is done: part U5 moved it to `shops/upids.ts`.
+- Left for this part by U4 and U5: `traffic/rides.ts` takes four types from `play/travel.ts` (`Departure`, `Passing`, `Standing`, `Vehicles`), and `shops/company.ts` takes the type `Trouble` from `traffic/temper.ts`.
 - Nothing else merges while it runs.
 
 Owns: Import lines in about 180 files
@@ -459,7 +461,7 @@ Done when: Shops import nothing from `play/` or `traffic/`.
 #### U8 · Codemod 2: imports from the file itself
 
 - 355 files take values through `map/index.ts`. Who wants a file of 124 lines gets 30,000.
-- It rewrites 387 import lines. It follows the barrel, never the name: 16 names exist twice.
+- It rewrites 387 import lines. It follows the barrel, never the name: 16 names exist twice. One pair is in `map/` itself: `diceOf` of a spot (`spotdice.ts`, part U4, not in the barrel) and `diceOf` of a city (`code.ts`, in the barrel).
 - The barrel stays for the package and the CLI.
 
 Owns: Import lines in 355 files
