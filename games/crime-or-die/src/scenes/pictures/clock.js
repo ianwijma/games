@@ -153,12 +153,13 @@
   // Packing goes through streams. Only those count: Next.js has one that stays open for as long as the page is there.
   const packs = new WeakSet();
   for (const name of ["CompressionStream", "DecompressionStream"]) {
-    const Own = globalThis[name];
-    globalThis[name] = (...given) => {
-      const pack = new Own(...given);
-      packs.add(pack.readable);
-      return pack;
-    };
+    globalThis[name] = new Proxy(globalThis[name], {
+      construct(Own, given) {
+        const pack = new Own(...given);
+        packs.add(pack.readable);
+        return pack;
+      },
+    });
   }
   const { getReader } = ReadableStream.prototype;
   ReadableStream.prototype.getReader = function (...given) {
@@ -278,10 +279,12 @@
 
   /**
    * A processor needs up to half a second to paint a frame that a graphics card does in a millisecond. So of all frames before a
-   * picture the game does everything but the painting itself. Each frame begins on an empty screen, so nobody can see that. What
-   * goes into a texture first is always painted: that can be needed later.
+   * picture the game does everything but the painting itself: what was painted last stays. Each frame begins on an empty screen, so
+   * nobody can see that. What goes into a texture first is always painted: that can be needed later.
+   *
+   * "all", or "rest": everything but the city, for a picture that is about what lies over it.
    */
-  let paints = false;
+  let paints = null;
   const targets = new WeakMap();
   const card = WebGL2RenderingContext.prototype;
   const { bindFramebuffer } = card;
@@ -289,13 +292,17 @@
     targets.set(this, buffer);
     bindFramebuffer.call(this, target, buffer);
   };
+  const isPainted = (gl) =>
+    paints === "all" ||
+    targets.get(gl) ||
+    (paints === "rest" && gl.canvas !== document.querySelector(".cod-map > canvas"));
   for (const name of [
     ...["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"],
-    "drawRangeElements",
+    ...["drawRangeElements", "clear"],
   ]) {
     const own = card[name];
     card[name] = function (...given) {
-      if (paints || targets.get(this)) own.apply(this, given);
+      if (isPainted(this)) own.apply(this, given);
     };
   }
 
@@ -358,11 +365,11 @@
       pose();
     },
     /** One more frame, and this one is painted. It shows until time passes again. */
-    async paint(ms) {
+    async paint(ms, what = "all") {
       await quiet();
-      paints = true;
+      paints = what;
       pass(now + ms);
-      paints = false;
+      paints = null;
       await quiet();
       pose();
       shows(true);

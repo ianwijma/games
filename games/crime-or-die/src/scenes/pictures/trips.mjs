@@ -8,6 +8,9 @@
 
 // --- Ways that more trips take ---
 
+/** For a picture that is about what lies over the city: the phone or a panel. Not in a casino: there the city gets another size. */
+const OVER = { over: true };
+
 /** The page of the map maker, in bright day under a clear sky, with a clock that stands still. */
 const DAY = { "day-length": 0, "time-of-day": 14, weather: "clear" };
 /** A spot on the map, and how many metres of it are on the screen from top to bottom. */
@@ -26,7 +29,7 @@ async function look(eye, how) {
     dispatchEvent(new PopStateEvent("popstate"));
   }, linkOf(how));
   // Everything that rises or fades in is there after this.
-  await eye.run(3);
+  await eye.run(2);
 }
 
 async function walkAround(eye) {
@@ -122,7 +125,8 @@ async function playAll(eye, hall, games) {
     await goToGame(eye, game);
     await (eye.isPhone ? eye.tap(".cod-play-act") : eye.press("KeyE"));
     await eye.until(".cod-casino");
-    await eye.run(1.5);
+    // Until the panel is up, and what is on the table lies still.
+    await eye.run(1);
     await eye.shoot(`${hall}-${game.toLowerCase().replaceAll(" ", "-")}`);
     await eye.tap(".cod-casino > footer button");
     await eye.run(0.3);
@@ -180,22 +184,22 @@ export const TRIPS = [
         ]) {
           await eye.tap(button);
           await eye.run(1);
-          await eye.shoot(`map/${name}`);
+          await eye.shoot(`map/${name}`, OVER);
         }
       }
       await eye.tap("button:text-is('QR code')");
       await eye.tap("button[aria-label='Preset options']");
       await eye.run(1);
-      await eye.shoot("map/menu");
+      await eye.shoot("map/menu", OVER);
       await eye.tap("[role=menuitem]:has-text('Save…'), button:has-text('Save…')");
       await eye.run(1);
-      await eye.shoot("map/popup");
+      await eye.shoot("map/popup", OVER);
       await eye.press("Escape");
       await eye.tap("button:text-is('QR code')");
       if (eye.isPhone) await eye.tap(".cod-middle");
       await eye.tap(".cod-zoom button:text-is('Trip')");
       await eye.run(1);
-      await eye.shoot("map/trip");
+      await eye.shoot("map/trip", OVER);
       await eye.tap(".cod-zoom button:text-is('Trip')");
       await eye.tap(".cod-zoom button:text-is('Buildings')");
       await eye.run(2);
@@ -211,10 +215,10 @@ export const TRIPS = [
       await eye.run(1);
       await eye.shoot("play/street");
       await phone(eye);
-      await eye.shoot("play/phone");
+      await eye.shoot("play/phone", OVER);
       for (const name of ["Map", "Navigate", "Transit", "Radio"]) {
         await app(eye, name);
-        await eye.shoot(`play/app-${name.toLowerCase()}`);
+        await eye.shoot(`play/app-${name.toLowerCase()}`, OVER);
         await eye.tap(".cod-phone-bar button >> nth=0");
         await eye.run(0.3);
       }
@@ -226,7 +230,7 @@ export const TRIPS = [
         // A tap on the key leaves the wheel with weapons open, and another one closes it.
         await eye.press("KeyQ");
         await eye.run(0.5);
-        await eye.shoot("play/weapons");
+        await eye.shoot("play/weapons", OVER);
         await eye.press("KeyQ");
         await eye.run(0.5);
       }
@@ -269,10 +273,10 @@ export const TRIPS = [
       await eye.run(2);
       await eye.shoot("room/home");
       await phone(eye);
-      await eye.shoot("room/phone");
+      await eye.shoot("room/phone", OVER);
       for (const name of ["Today", "Odd Jobs", "Hit List", "Wanted", "Stats", "Team", "Settings"]) {
         await app(eye, name);
-        await eye.shoot(`room/app-${name.toLowerCase().replaceAll(" ", "-")}`);
+        await eye.shoot(`room/app-${name.toLowerCase().replaceAll(" ", "-")}`, OVER);
         await eye.tap(".cod-phone-bar button >> nth=0");
         await eye.run(0.3);
       }

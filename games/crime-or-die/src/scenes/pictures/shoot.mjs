@@ -36,6 +36,9 @@ export const SCREENS = {
   },
 };
 
+/** Milliseconds from one frame to the next, when nobody looks. The game never takes a bigger step than this. */
+const FRAME = 100;
+
 /** What a trip can do: look at a page, let time pass, tap, type and take a picture. */
 export class Eye {
   constructor(page, screen, keep) {
@@ -52,12 +55,12 @@ export class Eye {
     await this.page.evaluate(() => theClock.rest());
   }
   /** Lets time pass, `ms` milliseconds a frame. The game takes steps of its own in there. */
-  async run(seconds, ms = 50) {
+  async run(seconds, ms = FRAME) {
     const count = Math.round((seconds * 1000) / ms);
     await this.page.evaluate(([n, long]) => theClock.run(n, long), [count, ms]);
   }
   /** Lets time pass until this is on the screen, or until it is gone. */
-  async until(selector, { gone = false, seconds = 20, ms = 50 } = {}) {
+  async until(selector, { gone = false, seconds = 20, ms = FRAME } = {}) {
     const there = await this.page.evaluate(
       ([css, wanted, n, long]) =>
         theClock.run(n, long, () => (document.querySelector(css) !== null) === wanted),
@@ -84,10 +87,11 @@ export class Eye {
     await this.page.keyboard.press(key);
     await this.rest();
   }
-  async shoot(name) {
+  /** `over`: it is about what lies over the city, such as the phone. The city stays as it was in the picture before, which saves time. */
+  async shoot(name, { over = false } = {}) {
     // Off the page. What lies under a pointer that does not move the browser works out when it likes, also after the tap of a finger.
     await this.page.mouse.move(-1, -1);
-    await this.page.evaluate(() => theClock.paint(50));
+    await this.page.evaluate((what) => theClock.paint(50, what), over ? "rest" : "all");
     const image = await this.page.screenshot({ animations: "allow", caret: "hide" });
     await this.rest();
     this.keep(`${this.screen}/${name}`, image);
