@@ -11,7 +11,6 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
-import { asksSide } from "../shops/den";
 import { entrancesOf, onWay } from "../shops/entrances";
 import { unitsOf } from "../shops/units";
 import { alleysOf } from "../traffic/alleys";
@@ -84,14 +83,14 @@ export function chopsOf(city: City, works: Works): readonly Chop[] {
   return own;
 }
 
-// Who builds a safehouse wants to know on which side its garage door is: see `shops/den.ts`.
-asksSide((city, house) => {
+/** Whether the garage door of this safehouse is on its right. Who builds one wants to know: see `asksSide` in `shops/den.ts`. */
+export function garageOnRight(city: City, house: House): boolean {
   // The doors of all houses are looked at to find that out, and a door is on the same spot either way.
   if (busy === city) return false;
   const works = () => new Works(city, finderOf(city), new Hollows(city));
   const own = (known.get(city) ?? chopsOf(city, works())).find((c) => c.of === nameOf(house));
   return own !== undefined && (own.x - house.x) * house.ux + (own.y - house.y) * house.uy > 0;
-});
+}
 
 /** How far from a safehouse its garage door can be, in metres, and from a chop shop at least. Most are in its own wall. */
 const [AROUND, ELBOW] = [220, 14];
