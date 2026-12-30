@@ -221,10 +221,7 @@ const jump: Lesson = {
     },
     {
       ...{ when: [2, "choose"], at: ["jump"], lit: ["mine"], goes: "jump" },
-      words: [
-        `${dollars(POT)}! Tap Jump off`,
-        "1 of 6 times the next throw takes all of it.",
-      ],
+      words: [`${dollars(POT)}! Tap Jump off`, "1 of 6 times the next throw takes all of it."],
       not: (tap) =>
         tap === "stay"
           ? [

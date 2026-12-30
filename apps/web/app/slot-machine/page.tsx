@@ -2,10 +2,10 @@ import { FeedbackProvider } from "@games/react";
 import { SlotMachine } from "@games/slot-machine";
 import { feedbackUrl } from "../../src/feedback";
 import { homeScreen } from "../../src/home-screen";
-import { solo } from "../../src/solo";
+import { soloOf } from "../../src/solo";
 import { siteVersion } from "../../src/version";
 
-const [, , { slug, title, description }] = solo;
+const { slug, title, description } = soloOf("slot-machine");
 export const metadata = { title, description, ...homeScreen(slug) };
 
 export default function SlotMachinePage() {
