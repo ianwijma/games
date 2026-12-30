@@ -1,7 +1,7 @@
 /** The guards of a hospital, for whoever makes trouble in there (feedback 268). */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity, PRESETS } from "../map/index";
 import { civicDoor } from "../shops/civic";
 import { HOSPITAL_PLANS } from "../shops/hospitalplans";

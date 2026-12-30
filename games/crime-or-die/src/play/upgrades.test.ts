@@ -1,17 +1,16 @@
 /** What gets better for good: how much, what it costs, and that a save with nonsense in it does not open. */
 import { describe, expect, test } from "vitest";
+import { OWN, SHARED } from "../shops/upids";
 import { Health } from "./health";
 import {
   aidOf,
   holdsOf,
   noOwn,
   noShared,
-  OWN,
   packOwn,
   priceOf,
   raised,
   readSteps,
-  SHARED,
   STEPS,
   showsFrom,
   UPS,

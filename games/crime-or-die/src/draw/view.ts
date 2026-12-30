@@ -4,6 +4,7 @@
  * camera, call `draw` every frame.
  */
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import {
   Assembly,
   type Bridge,
@@ -32,18 +33,23 @@ import {
   type Widths,
   withQuays,
 } from "../map/index";
+import { diceOf } from "../map/spotdice";
 import type { Bite } from "../play/bites";
-import type { Garage } from "../play/garages";
+import { garageOnRight } from "../play/chops";
 import { carOf } from "../play/town";
 import { type Wish, World } from "../play/world";
+import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";
+import type { Garage } from "../shops/garages";
 import { Inside } from "../shops/inside";
 import { nextDoor } from "../shops/nextdoor";
 import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
 import { animalsAt } from "../traffic/herds";
+import { lineColour } from "../traffic/linecolours";
 import { planesAt } from "../traffic/planes";
+import type { RideId, Rides } from "../traffic/rides";
 import { drawAnimal } from "./animals";
 import { LOOK_COLUMNS, looksTexture } from "./art";
 import { fieldsOf } from "./bays";
@@ -94,7 +100,6 @@ import {
   bigSolids,
   boxShape,
   buildingTiles,
-  diceOf,
   indexPatches,
   layPatch,
   type PatchEntry,
@@ -104,9 +109,8 @@ import {
 import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
-import { parkedIn } from "./props";
 import { railwaySolids } from "./railway";
-import { type RideId, Rides } from "./rides";
+import { DrawnRides } from "./rides";
 import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
 import {
   BUILDING_FRAGMENT,
@@ -136,7 +140,7 @@ import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
 import { drawOil, drawOilFire, oilLight } from "./spill";
 import { drawSprites } from "./sprites";
 import { trailTiles } from "./trails";
-import { lineColour, trackMesh, transitGlows, transitSolids } from "./transit";
+import { trackMesh, transitGlows, transitSolids } from "./transit";
 import { undergroundSolids, waiting } from "./underground";
 import { viaductSolids } from "./viaducts";
 import { Spray, Waves, wakesOf } from "./water";
@@ -381,7 +385,7 @@ export class CityView {
   private waiting: Stacked[] = [];
   /** Of how many islands the metro is in those. */
   private dug = 0;
-  private readonly rides = new Rides();
+  private readonly rides = new DrawnRides();
   /** Where they go over the water. */
   private spans: readonly Bridge[] = [];
   /** The tram, train or bus the camera stays with. */
@@ -652,6 +656,8 @@ export class CityView {
       case "done": {
         const { city } = this;
         if (!city) return;
+        // The page of the map maker draws safehouses without a town.
+        asksSide(garageOnRight);
         this.totals = measure(city.islands);
         this.index = indexPatches(city);
         this.flow = this.trafficOf(city, this.rides);

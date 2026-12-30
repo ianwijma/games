@@ -13,6 +13,7 @@ import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { type Bed, civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicsite";
+import type { Company } from "../shops/company";
 import {
   arrivesAt,
   bayAt,
@@ -25,10 +26,11 @@ import {
   isAtPig,
   UPGRADES_TILL,
 } from "../shops/den";
+import type { Find } from "../shops/finds";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { type Lock, lootKey } from "../shops/hotel";
 import { Inside, type Opened } from "../shops/inside";
-import type { Effect, Goods } from "../shops/kinds";
+import type { Effect, Goods } from "../shops/kind";
 import { type Stall, stallAt } from "../shops/kiosks";
 import { doorOf, type Stand } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";
@@ -37,12 +39,12 @@ import { withUse } from "../shops/odds";
 import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
 import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
 import { armOf, type Gear, numberOfArm } from "./arms";
 import { AT_LOCK, AT_ROOM, type Haul, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
-import type { Company } from "./company";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
 import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
@@ -58,10 +60,10 @@ import type { Nearby } from "./nearby";
 import { Samples } from "./samples";
 import { boxAhead, entryOf, type Muzzle } from "./shots";
 import type { Whereabouts } from "./signpost";
-import { type Find, isWeapon } from "./supplies";
+import { isWeapon } from "./supplies";
 import { carOf, type Guest, type Hero, type Loose, type Town } from "./town";
 import type { Travels } from "./travel";
-import { holdsOf, isShared, noOwn, type OwnSteps, type UpId, upgradesFor } from "./upgrades";
+import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
 
 /** From how far a shop is furnished, and how many stay so. */

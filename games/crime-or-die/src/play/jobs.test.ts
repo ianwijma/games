@@ -1,11 +1,11 @@
 /** Jobs for the whole group, on the town alone: who is in one, and the cash van from the first look to the chop shop. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { A_DAY, ASKS, JOB_IDS, JOBS, type Jobs } from "./jobs";
 import { testSpot } from "./testspot";
 import type { Loose } from "./town";

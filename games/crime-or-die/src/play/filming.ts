@@ -6,16 +6,8 @@
 import { HANDS_OFF, type Steering, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { between, type Spot } from "./cargo";
-import {
-  type Does,
-  type JobSight,
-  type JobStep,
-  type Jobs,
-  NO_SIGHT,
-  type Running,
-  TICK,
-  TWO_STARS,
-} from "./jobs";
+import { NO_SIGHT, TICK, TWO_STARS } from "./jobconsts";
+import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
 import { beforeDealer, beforeShop, parks, parksNear } from "./stage";
 import { carOf, type Guest, type Loose, type Town } from "./town";
 

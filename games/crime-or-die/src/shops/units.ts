@@ -19,7 +19,8 @@ import {
 } from "../map/index";
 import { backWish } from "./back";
 import { siteOf } from "./hotelsite";
-import { SHOP_KINDS, type ShopKind } from "./kinds";
+import type { ShopKind } from "./kind";
+import { SHOP_KINDS } from "./kinds";
 import { doorOf } from "./layout";
 import type { Mall } from "./mall";
 import { type Title, titleFor } from "./names";

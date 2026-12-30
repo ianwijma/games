@@ -11,8 +11,8 @@ import {
   priceOf,
   readSteps,
   type SharedSteps,
-  type UpId,
 } from "../play/upgrades";
+import type { UpId } from "../shops/upids";
 import { count, isBag, list, num, oneOf, text } from "./checks";
 
 export const DIFFICULTIES = ["easy", "normal", "hard"] as const;

@@ -1,14 +1,14 @@
 /** People in and out of cars, the ambulance, and how busy it is. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
 import { type Body, Flow } from "../traffic/flow";
 import { CREW } from "../traffic/folk";
 import { outside } from "../traffic/people";
 import { planesAt } from "../traffic/planes";
+import { Rides } from "../traffic/rides";
 import { ridersOf } from "./riders";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";

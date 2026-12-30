@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import times from "../test-times.json";
-import { splitByTime, timeOf } from "./split";
+import { secondsOf, splitByTime, timeOf, warningsOf } from "./split";
 
 const files = import.meta.glob(["../src/**/*.test.{ts,tsx}", "../cli/**/*.test.ts"], {});
 const all = Object.keys(files).map((f) => (f.startsWith("./") ? `cli/${f.slice(2)}` : f.slice(3)));
@@ -24,6 +24,25 @@ test("the machines are ready at about the same moment", () => {
     part.reduce((sum, name) => sum + timeOf(name, times), 0),
   );
   expect(Math.max(...seconds) - Math.min(...seconds)).toBeLessThan(10);
+});
+
+test("a machine is never ready before its slowest file", () => {
+  expect(secondsOf(["a", "b"], { a: 90, b: 30 })).toBe(90);
+  expect(secondsOf(["a", "b", "c"], { a: 90, b: 90, c: 90 })).toBe(90);
+  expect(secondsOf(["a", "b", "c", "d"], { a: 60, b: 60, c: 60, d: 60 })).toBe(80);
+});
+
+test("says nothing about a list that is right", () => {
+  expect(warningsOf(["a", "b", "c"], { a: 60, b: 60, c: 0 }, 2)).toEqual([]);
+});
+
+test("names the files that are new, gone or slow, and says when the parts are uneven", () => {
+  const found = warningsOf(["a", "new", "b"], { a: 200, b: 5, old: 9 }, 2);
+  expect(found).toHaveLength(4);
+  expect(found[0]).toMatch(/^Not in .*: new$/);
+  expect(found[1]).toMatch(/no such file: old$/);
+  expect(found[2]).toMatch(/a \(200 s\)$/);
+  expect(found[3]).toMatch(/200, 5 s$/);
 });
 
 test("a new file, that nobody timed yet, runs as well", () => {

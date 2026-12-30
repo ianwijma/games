@@ -15,7 +15,6 @@ import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
-import { type Company, shopId } from "../play/company";
 import type { Pad } from "../play/dealers";
 import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
 import { aimOf, MOST_AIMS } from "../play/hitlist";
@@ -43,17 +42,20 @@ import {
   standing,
   Town,
 } from "../play/town";
-import { UPS, type UpId } from "../play/upgrades";
+import { UPS } from "../play/upgrades";
 import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
+import { type Company, shopId } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/units";
+import type { UpId } from "../shops/upids";
+import { type Area, wider } from "../traffic/areas";
 import type { Jet } from "../traffic/brigade";
 import { CRAFT, type Told } from "../traffic/ferries";
-import { type Area, Body, Flow, type Service, wider } from "../traffic/flow";
+import { Body, Flow, type Service } from "../traffic/flow";
 import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
 import type { Plank } from "../traffic/planks";

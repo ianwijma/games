@@ -9,15 +9,8 @@ import { onMapOf, type Unit } from "../shops/units";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
 import { between, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
-import {
-  type Does,
-  type JobSight,
-  type JobStep,
-  type Jobs,
-  NO_SIGHT,
-  type Running,
-  TICK,
-} from "./jobs";
+import { NO_SIGHT, TICK } from "./jobconsts";
+import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
 import type { Kerb } from "./nearby";
 import { beforeDealer, isParked, leastOf, parks } from "./stage";
 import { carOf, type Guest, type Loose, type Town } from "./town";

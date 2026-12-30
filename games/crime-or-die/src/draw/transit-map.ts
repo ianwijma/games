@@ -4,8 +4,8 @@
  */
 import { floorOfLine, type Leg, onMap, type Transit, type TransitLine } from "../map/index";
 import { FOAM, LIVERY } from "../traffic/ferries";
+import { lineColour } from "../traffic/linecolours";
 import type { Colour } from "./solids";
-import { lineColour } from "./transit";
 
 type ToScreen = (x: number, y: number) => [number, number];
 

@@ -1,6 +1,7 @@
 /** What there is to do in a day on the whole runtime, and what a save keeps. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import { seedFrom } from "../level/seeds";
 import { fromQuery } from "../map/index";
 import { NONE, numberOfArm, START } from "../play/arms";
 import { DEALS, STOCK } from "../play/garage";
@@ -26,6 +27,24 @@ import {
 import type { Report } from "./wire";
 
 vi.setConfig({ testTimeout: 60_000 });
+
+// With another seed a saved world with Random goes on in other cities, and nothing else would tell.
+test("the seeds of a world with Random never change", () => {
+  const next = [2, 3, 4].map((nr) => seedOf({ seed: "dusk-4821", nr }));
+  expect(next).toEqual(["saddle-6923", "thunder-6840", "thunder-9547"]);
+  let calls = 0;
+  const seeds = Array.from({ length: 18 }, (_, k) =>
+    seedFrom(() => {
+      calls++;
+      return (k + 0.5) / 18;
+    }),
+  );
+  expect(seeds.join(" ")).toBe(
+    "dusk-1250 neon-1750 brick-2250 harbour-2750 copper-3250 velvet-3750 static-4250 thunder-4750 paper-5250 " +
+      "cobalt-5750 cherry-6250 gravel-6750 lantern-7250 magnet-7750 pepper-8250 rocket-8750 saddle-9250 tunnel-9750",
+  );
+  expect(calls).toBe(2 * seeds.length);
+});
 
 describe("the days and the quota", () => {
   test("a friend who is new on a later day has a pistol, and on the first day nobody has (row 135)", async () => {

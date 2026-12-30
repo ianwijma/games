@@ -18,7 +18,7 @@ import {
   unit,
   type ZoneName,
 } from "../map/index";
-import type { Goods, Rgb } from "./kinds";
+import type { Goods, Rgb } from "./kind";
 import { doorOf } from "./layout";
 import { type Unit, unitsOf } from "./units";
 import { bag, drink, snack } from "./variant";

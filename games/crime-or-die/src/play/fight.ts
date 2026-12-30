@@ -5,6 +5,7 @@
  */
 import { inBox, STEP, turnTo } from "../drive/car";
 import { hash, unit } from "../map/index";
+import type { Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import type { Piece } from "../shops/pieces";
 import type { Walker } from "../traffic/people";
@@ -30,7 +31,6 @@ import {
 } from "./arms";
 import { isTank, paddingOf, trains } from "./army";
 import { BROAD } from "./chopper";
-import type { Company } from "./company";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
 import type { Friend } from "./health";
 import { APART } from "./height";

@@ -11,6 +11,7 @@ import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import { speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
+import type { DayNow } from "../play/daynow";
 import type { Guide, Waypoint } from "../play/guide";
 import { ARMY, type Law, MOST_HEAT } from "../play/law";
 import { carOf } from "../play/town";
@@ -123,17 +124,6 @@ const Minimap = memo(function Minimap({
   }, [world, squares, guide, waypoint, banks]);
   return <canvas ref={canvas} width={SIZE[0]} height={SIZE[1]} />;
 });
-
-/** How the day stands, for a game with a quota. Without one there is only the time in the city. */
-export interface DayNow {
-  day: number;
-  /** Seconds left. Null: it did not begin yet. */
-  left: number | null;
-  /** The clock stands still until the first one goes out of the safehouse. */
-  waits?: boolean;
-  banked: number;
-  quota: number;
-}
 /** Seconds left from which on the clock warns. */
 const LATE = 120;
 

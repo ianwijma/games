@@ -6,12 +6,12 @@
  */
 import { hash, hashText, unit } from "../map/index";
 import { type Caller, isOnStreet, type Leaver } from "../shops/comings";
+import { isHall, shopId } from "../shops/company";
 import { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
 import { busyAt, isPlain, lookAt, nextAt, type Visit, visitAt } from "../shops/visits";
 import type { Look } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
-import { isHall, shopId } from "./company";
 import type { Guest, Town } from "./town";
 
 /** Metres from somebody who plays to a door that people walk in and out of. Further off nobody sees it. */

@@ -4,9 +4,9 @@
  * That second one runs on the owner's device, so everybody agrees on which side of a wall they end up.
  */
 import { type Box, inBox } from "../drive/car";
+import type { Company } from "../shops/company";
 import { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
-import type { Company } from "./company";
 import { Concourse } from "./concourse";
 import { APART } from "./height";
 import { boxOfKerb, type Nearby } from "./nearby";

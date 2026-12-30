@@ -95,6 +95,83 @@ describe("a scene", () => {
   });
 });
 
+describe("the weather of a page", () => {
+  type Feels = typeof door.feels;
+  /** Two players in this weather, and how the road holds for each of them in every picture: 1 is a dry road. `step`: which picture. */
+  function under(weather: string) {
+    const felt: { who: object; step: number; grip: number }[] = [];
+    let step = 0;
+    const feels: Feels = (world, sky) => {
+      door.feels(world, sky);
+      felt.push({ who: world, step, grip: world.town.grip });
+    };
+    const world = { ...WALK.world, weather };
+    const on = new Stage({ ...WALK, players: 2, world }, { ...door, feels });
+    /** After every step: how the road holds in the town. */
+    const town: number[] = [];
+    /** The step in which a page heard of another weather. */
+    const heard: Record<string, number> = {};
+    for (const page of on.room.pages) {
+      const hears = page.hears;
+      page.hears = (...given) => {
+        if (given[4].some((e) => e.k === "mood")) heard[page.id] = step;
+        hears(...given);
+      };
+    }
+    const begin = felt.splice(0);
+    const runs = (steps: number) =>
+      on.run(steps * door.STEP, () => {
+        town.push(on.town.grip);
+        step++;
+      });
+    const gripsOf = (n: number, all = felt) => all.filter(({ who }) => who === on.me(n));
+    return { on, begin, town, heard, runs, gripsOf };
+  }
+  const SNOW = 0.65;
+
+  test("is clear in the first picture, and that of the picture before in every other one", () => {
+    const { begin, gripsOf } = under("snow");
+    for (const n of [0, 1]) {
+      const [first, ...others] = gripsOf(n, begin);
+      expect(first?.grip, `player ${n}`).toBe(1);
+      expect(others.length).toBeGreaterThan(30);
+      for (const { grip } of others) expect(grip).toBeCloseTo(SNOW, 5);
+    }
+  });
+
+  test("changes one picture after the page heard of it, and for a guest later than in the town", () => {
+    const { on, town, heard, runs, gripsOf } = under("clear");
+    runs(5);
+    on.weather("snow");
+    runs(30);
+    const snows = town.findIndex((grip) => grip < 1);
+    const [host, guest] = [0, 1].map((n) => {
+      const own = gripsOf(n);
+      const first = own.find(({ grip }) => grip < 1);
+      const at = heard[`p${n}`] as number;
+      // Still dry in the picture in which they hear of it, and in no other one after that.
+      expect(own.find(({ step }) => step === at)?.grip, `player ${n}`).toBe(1);
+      expect(first?.step, `player ${n}`).toBe(at + 1);
+      return first?.step as number;
+    }) as [number, number];
+    expect(snows).toBeGreaterThanOrEqual(5);
+    expect(host).toBeGreaterThan(snows);
+    expect(guest).toBeGreaterThan(host);
+    // It ends in the same way.
+    on.weather(null);
+    runs(30);
+    expect([0, 1].map((n) => gripsOf(n).at(-1)?.grip)).toEqual([1, 1]);
+  });
+
+  test("is that of the town again after a break, also when the page heard nothing of the change", () => {
+    const { on, runs, gripsOf } = under("clear");
+    on.room.lose(on.page(1), 0.5, () => on.weather("snow"));
+    expect(gripsOf(1).at(-1)?.grip).toBe(1);
+    runs(3);
+    expect(gripsOf(1).at(-1)?.grip).toBeCloseTo(SNOW, 5);
+  });
+});
+
 describe("a fingerprint", () => {
   /** A street with traffic, a wreck that burns, and somebody the police look for. */
   function busy() {

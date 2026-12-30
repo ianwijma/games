@@ -1,7 +1,7 @@
 /** Buses, trams and the metro, and a second city. */
 import { afterAll, describe, expect, test, vi } from "vitest";
-import { Track } from "../draw/track";
 import { undergroundSolids } from "../draw/underground";
+import { Track } from "../traffic/track";
 import { along } from "./along";
 import { boardOf, titleOf } from "./board";
 import { makeCity } from "./generate";

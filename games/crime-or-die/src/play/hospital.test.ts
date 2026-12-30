@@ -1,7 +1,7 @@
 /** Waking up in a hospital, walking out in a gown, and being patched up there. */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { type City, defaults, makeCity, PRESETS } from "../map/index";
 import { poseOf } from "../room/mirror";
 import { civicDoor } from "../shops/civic";

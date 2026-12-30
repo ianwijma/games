@@ -4,6 +4,7 @@
  * fire goes on is in `spread.ts`, and how the engine gets there in `traffic/brigade.ts`. No screen, and no dice.
  */
 import { type House, hashText } from "../map/index";
+import { shopId } from "../shops/company";
 import { floorAt } from "../shops/floors";
 import type { Lift } from "../shops/mall";
 import { around } from "../shops/sides";
@@ -11,7 +12,6 @@ import { onMapOf, type Unit } from "../shops/units";
 import type { Hosing, Run } from "../traffic/brigade";
 import type { Walker } from "../traffic/people";
 import { between, type Spot } from "./cargo";
-import { shopId } from "./company";
 import { type Door, Floor } from "./floor";
 import { free } from "./patrol";
 import type { Flame } from "./spread";
