@@ -113,7 +113,10 @@ export function judge(kit, { base, head, again }) {
   const [orders, sameOrder] = all.some(isOpen) ? [by(again, head), by(base, again)] : [];
   return all.map((v) => {
     const other = isOpen(v) ? orders.get(v.file) : undefined;
-    if (!other || other.says === "same") return { ...v, fine: isFine(v), text: tell(v) };
+    // Missing: the extra play went wrong, and says nothing.
+    if (!other || other.says === "same" || other.says === "missing") {
+      return { ...v, fine: isFine(v), text: tell(v) };
+    }
     const so =
       sameOrder.get(v.file)?.says === "same"
         ? "In the order of the base it is the same as there, so the game did not change here."

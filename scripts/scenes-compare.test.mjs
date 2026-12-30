@@ -55,6 +55,12 @@ test("a scene that depends on another one is told apart from a change", () => {
   assert.match(both.text, /DEPENDS ON THE SCENES BEFORE IT.*says nothing about the game yet/);
 });
 
+test("without the extra play a difference stays a difference", () => {
+  const [v] = judged({ "road/a": film(1) }, { "road/a": film(2) }, {});
+  assert.equal(v.fine, false);
+  assert.match(v.text, /^road\/a: DIFFERENT after 1 seconds, at money/);
+});
+
 test("a new scene is fine, but not when it depends on another one", () => {
   const lacks = { failed: "The door has no ship", lacks: "ship" };
   const [v] = judged({ "water/a": lacks }, { "water/a": film(1) });
