@@ -133,6 +133,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [Tin Crooks](casino.md#tin-crooks-a-race) as on the site (rows 520 and 521): jump over in the casinos, bananas in the shady halls, and a fair price.          |
 | Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507): a nature island with its own ferry is built. A rich one and a rough one come after it.          |
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
+| Built                      | [Free samples](people-in-shops.md#free-samples-row-562) (feedback 358, row 562) in the two warehouse clubs, from somebody behind a table.                     |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey
