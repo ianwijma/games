@@ -127,11 +127,11 @@ export function streakText(t: StreakView, { nameAt, ready }: Around): string {
     // What is not shaken yet is only a bet.
     if (pot > 0 && t.laid === 0) return `You have ${money(pot)}. Once more?`;
     if (pot > 0) return `${dollars(put)} on it. Shake!`;
-    return "Bet. Every right guess adds to it";
+    return "How much do you bet?";
   }
   if (phase === "shake") return mine ? "Shake!" : `${nameAt(turn)} shakes`;
   if (pot === 0) return `The last one was ${than}`;
-  if (guess) return `${guessText(guess.up, than)}? Then you have ${money(guess.to)}`;
+  if (guess) return `${guessText(guess.up, than)}? Then ${money(guess.to)}`;
   if (waits) return "First another die";
   return opened.length > 0
     ? `${total} so far. ${than} or more, or less?`

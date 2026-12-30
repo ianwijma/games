@@ -32,7 +32,7 @@ export function Open(props: CasinoProps & { table: OpenView & View }) {
   const { seen, still, play, hud } = dome;
   const { phase, opened, field, pot, put, laid, most, cap, chips, again } = seen;
   const step = opened.length;
-  const others = table.mates.flatMap(([at, id]) => {
+  const others = seen.mates.flatMap(([at, id]) => {
     const mate = mates.find((m) => m.id === id);
     return mate ? [{ seat: at, name: mate.name, colour: hexOf(mate.colour) }] : [];
   });

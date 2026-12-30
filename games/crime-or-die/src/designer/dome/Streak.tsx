@@ -23,7 +23,7 @@ export function Streak(props: CasinoProps & { table: StreakView & View }) {
   const { phase, opened, pot, laid, put, most, chips, again, guess, than, waits } = seen;
   const step = opened.length;
   const alone = seen.mates.length === 0;
-  const others = table.mates.flatMap(([at, id]) => {
+  const others = seen.mates.flatMap(([at, id]) => {
     const mate = mates.find((m) => m.id === id);
     return mate ? [{ seat: at, name: mate.name, colour: hexOf(mate.colour) }] : [];
   });
@@ -198,7 +198,7 @@ export function Streak(props: CasinoProps & { table: StreakView & View }) {
         <ul className="cod-dome-others">
           {seen.others.map((o) => {
             const friend = others.find((f) => f.seat === o.seat);
-            const word = o.up === null ? "" : ` ${guessText(o.up, than)}`;
+            const word = o.up === null ? "" : `: ${guessText(o.up, than)}`;
             return o.pot > 0 ? (
               <li key={o.seat} style={{ "--own": friend?.colour } as CSSProperties}>
                 <b>{friend?.name ?? "Somebody"}</b> {`${dollars(Math.floor(o.pot))}${word}`}

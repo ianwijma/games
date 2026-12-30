@@ -21,7 +21,7 @@ export function Liar(props: CasinoProps & { table: LiarView & View }) {
   const dome = useDome(table, bet);
   const { seen, still, play, hud } = dome;
   const { phase, turn, judge, seat, stake, bar, said, out, chips, mine, chairs, ready } = seen;
-  const others = table.mates.flatMap(([at, id]) => {
+  const others = seen.mates.flatMap(([at, id]) => {
     const mate = mates.find((m) => m.id === id);
     return mate ? [{ seat: at, name: mate.name, colour: hexOf(mate.colour) }] : [];
   });

@@ -335,6 +335,15 @@
   background: #245a37;
   opacity: 1;
 }
+/* Beside two guesses it is not wide. */
+.cod-designer
+  .cod-play
+  .cod-casino
+  .cod-dome
+  .cod-bettable-bar:has(> .cod-dome-guess)
+  .cod-casino-go {
+  font-size: 17px;
+}
 .cod-dome-guess small {
   font-size: 15px;
   font-variant-numeric: tabular-nums;

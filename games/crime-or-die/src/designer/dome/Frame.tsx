@@ -141,7 +141,8 @@ export function Go({
     <button type="button" className="cod-casino-go" disabled={!does} onClick={does}>
       {text}
       {small && <small>{small}</small>}
-      {keys && does && !small && <kbd>Space</kbd>}
+      {/* Beside a long word there is no room for it. */}
+      {keys && does && !small && text.length < 7 && <kbd>Space</kbd>}
     </button>
   );
 }
