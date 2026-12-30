@@ -5,8 +5,8 @@
  * is made in `layout.ts`: the cage at the back, slots along the walls, and the way to all of it.
  */
 import type { Rng } from "../map/index";
-import type { Fixture, Rgb, ThingName } from "./kinds";
-import { THING_SIZE } from "./kinds";
+import type { Fixture, Rgb, ThingName } from "./kind";
+import { THING_SIZE } from "./kind";
 import type { Grid, Rect, Stand, Turn } from "./layout";
 
 export interface CasinoFloor {

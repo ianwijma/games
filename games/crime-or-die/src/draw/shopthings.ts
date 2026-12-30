@@ -2,7 +2,7 @@
  * What stands in the shops, as boxes. You look straight down, so the tops have to tell what it is: goods
  * in colours on a shelf, the drum of a washing machine, a table with chairs round it.
  */
-import type { Rgb, ThingName } from "../shops/kinds";
+import type { Rgb, ThingName } from "../shops/kind";
 import { isFree } from "../shops/layout";
 import { BANK } from "./bankthings";
 import { type Ask, GAMES, GAMES_STILL } from "./gamethings";

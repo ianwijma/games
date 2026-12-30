@@ -4,7 +4,7 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import type { Goods } from "../shops/kinds";
+import type { Goods } from "../shops/kind";
 import { withUse } from "../shops/odds";
 import { doesFor } from "../shops/uses";
 import { Flow } from "../traffic/flow";

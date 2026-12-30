@@ -5,7 +5,7 @@
  * Everybody in a club is an adult and wears clothes.
  */
 import type { CasinoFloor } from "./casino";
-import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kinds";
+import type { Fixture, Goods, Rgb, Rule, ShopKind, ThingName } from "./kind";
 import { bag, drink, snack, type Variant } from "./variant";
 
 type Zones = ShopKind["zones"];

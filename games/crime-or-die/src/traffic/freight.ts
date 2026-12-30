@@ -3,7 +3,8 @@
  * round behind the gate, stands there while it is loaded, and joins the traffic again. All the while it is
  * an ordinary one of the traffic, so it can be hit and stolen like the others.
  */
-import { type Body, type Flow, together } from "./flow";
+import { together } from "./areas";
+import type { Body, Flow } from "./flow";
 import { type Line, rounded } from "./line";
 import type { Lane } from "./roads";
 import type { Machine } from "./works";

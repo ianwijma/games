@@ -15,8 +15,8 @@ import {
   ZONES,
   type ZoneName,
 } from "../map/index";
-import type { Goods, Rgb, ShopKind, ThingName } from "./kinds";
-import { THING_SIZE } from "./kinds";
+import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
+import { THING_SIZE } from "./kind";
 import {
   Grid,
   type Placed,

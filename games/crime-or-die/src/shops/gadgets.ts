@@ -3,7 +3,7 @@
  * Netherlands and America. What they share is the same furniture, such as a table full of laptops. What
  * tells them apart is their colour, how they are laid out, and what they are proud of. Never a real name.
  */
-import type { Fixture, Rgb } from "./kinds";
+import type { Fixture, Rgb } from "./kind";
 import { bag, snack, type Variant, WHITE } from "./variant";
 
 const BLACK: Rgb = [16, 16, 20];

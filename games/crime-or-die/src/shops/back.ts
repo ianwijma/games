@@ -2,7 +2,7 @@
  * What you only find through a back door in an alley, and which ordinary shops have one there. These never
  * open on a street, so whoever keeps to the pavement does not know them.
  */
-import type { Fixture, ShopKind } from "./kinds";
+import type { Fixture, ShopKind } from "./kind";
 import { bag, cure, drink, snack, type Variant, WHITE } from "./variant";
 
 export const BACK: Variant[] = [
