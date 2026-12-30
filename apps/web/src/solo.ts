@@ -25,6 +25,12 @@ export const solo = [
     beta: true,
   },
   {
+    slug: "slot-machine",
+    title: "Slot machine",
+    description: "Pull the lever, hold the right drums and fill your card. 1 player.",
+    beta: true,
+  },
+  {
     slug: "bonk-a-cop",
     title: "Bonk a Cop",
     description: "They climb out of nine holes. Wait as long as you dare, then bonk. 1 player.",

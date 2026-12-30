@@ -75,117 +75,9 @@
 .pusher-menu p {
   margin: 0;
 }
-/* Before you play. The lobby lies on the felt of the site, as that of every other game. */
-.pusher-lobby {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-}
-.pusher-lobby h1 {
-  align-self: center;
-}
-.pusher-lobby .actions {
-  margin-top: auto;
-}
-.pusher-slips {
-  display: grid;
-  gap: clamp(12px, 3vw, 24px);
-  align-items: start;
-}
-.pusher-slips > section {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-.pusher-slips :is(h2, p) {
-  margin: 0;
-}
-.pusher-slips .btn {
-  justify-self: start;
-}
-/* The settings are the longest: they get a side of their own. */
-@media (min-width: 820px) {
-  .pusher-slips {
-    grid-template: auto 1fr / repeat(2, minmax(0, 1fr));
-  }
-  .pusher-slips > :nth-child(2) {
-    grid-area: 1 / 2 / span 2;
-  }
-}
-/* The parts of the machine, on or off. */
-.pusher-parts summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.pusher-parts summary::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  margin: 0 3px;
-  border: solid currentColor;
-  border-width: 0 2.5px 2.5px 0;
-  transform: rotate(-45deg);
-}
-.pusher-parts[open] summary::before {
-  transform: rotate(45deg);
-}
-.pusher-parts summary::-webkit-details-marker {
-  display: none;
-}
+/* How many parts of the machine are off, in the lobby. */
 .pusher-off {
   margin-left: auto;
-}
-/* One of a few, next to each other. */
-.pusher-levels {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.pusher-levels legend {
-  margin: 0;
-  padding: 0 0 6px;
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 700;
-}
-.pusher-levels div {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: rgb(43 33 26 / 0.12);
-}
-.pusher-levels label {
-  position: relative;
-  cursor: pointer;
-}
-.pusher-levels input {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.pusher-levels span {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  border-radius: 9px;
-  font-weight: 700;
-}
-.pusher-levels input:checked + span {
-  color: #fffaf0;
-  background: var(--felt);
-}
-.pusher-levels input:focus-visible + span {
-  outline: 3px solid var(--brass);
-  outline-offset: 2px;
 }
 .pusher-worth {
   margin: 0 auto;
@@ -386,6 +278,40 @@
   box-shadow: 0 0 6px #ffc93c;
 }
 
+/* The wheel of a gift card: over the pins, so the table stays in sight. */
+.pusher-wheel {
+  position: absolute;
+  left: 50%;
+  top: 9%;
+  width: min(64vw, 34vh, 340px);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: pusher-wheel 0.25s ease-out both;
+}
+.pusher-wheel svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.55));
+}
+.pusher-turns {
+  /* As fast as the clicks in `play.ts`: ease-out, to the third power. */
+  animation: pusher-turns var(--turns) cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+@keyframes pusher-wheel {
+  from {
+    transform: translateX(-50%) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes pusher-turns {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(var(--to));
+  }
+}
+
 /* What you won, where it fell. */
 .pusher-plus {
   position: absolute;
@@ -405,7 +331,13 @@
   top: 45%;
   z-index: 1;
   padding: 6px 18px;
+  /* Two lines when one is too long for the screen. */
+  width: max-content;
   max-width: calc(100% - 24px);
+  border-radius: 24px;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
   color: #3b2a08;
   background: linear-gradient(180deg, #f6d588, var(--brass));
   font-size: clamp(1.0625rem, 5vw, 1.5rem);
@@ -440,5 +372,12 @@
 @media (prefers-reduced-motion: reduce) {
   .pusher-plus {
     animation-name: pusher-plus-still;
+  }
+  /* It stands where it will stop. */
+  .pusher-wheel {
+    animation: none;
+  }
+  .pusher-turns {
+    animation-duration: 1ms;
   }
 }

@@ -10,6 +10,7 @@ import type { Setup } from "./setup";
 import { clearSave } from "./store";
 import { svgPaint } from "./svg-paint";
 import { Touch } from "./Touch";
+import { Wheel } from "./Wheel";
 
 type State = { at: "loading" | "old" | "failed" } | { at: "play"; play: Play };
 
@@ -117,6 +118,7 @@ export function Table({
       {state.at === "play" && hud && (
         <>
           <Touch play={state.play} />
+          {hud.wheel && <Wheel wheel={hud.wheel} />}
           <Bar play={state.play} hud={hud} />
         </>
       )}

@@ -1,9 +1,8 @@
 "use client";
 import { loadEngine } from "@games/chip-pusher";
-import { Facts, FeedbackButton, SoundToggle, useFeedbackSource } from "@games/react";
+import { Facts, FeedbackButton, OneOf, SoundToggle, useFeedbackSource } from "@games/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { worth } from "./game";
-import { OneOf } from "./OneOf";
 import { isBetter, quotaOf, WAYS, type Way } from "./quota";
 import { Settings } from "./Settings";
 import { Sure } from "./Sure";
@@ -68,11 +67,11 @@ export function Lobby({ title, onPlay }: { title: string; onPlay(way: Way, setup
     onPlay(way, setup);
   };
   return (
-    <div className="pusher-lobby">
+    <div className="solo-lobby">
       <h1 className="felt-label nowrap">{title} · lobby</h1>
       {way && (
         <>
-          <div className="pusher-slips">
+          <div className="solo-slips">
             <section className="paper slip">
               <OneOf
                 title="How you play"

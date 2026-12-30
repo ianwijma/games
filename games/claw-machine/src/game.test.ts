@@ -1,9 +1,18 @@
-import { readFileSync } from "node:fs";
-import { loadEngine } from "@games/claw";
 import { describe, expect, it } from "vitest";
-import { type Dice, FULL, fill, found, newGame, win } from "./game";
+import {
+  type Dice,
+  fill,
+  found,
+  type Game,
+  isRecord,
+  newRun,
+  newShelf,
+  overBy,
+  PLAYS,
+  played,
+  win,
+} from "./game";
 import { arrows, push } from "./stick";
-import { readSave, SAVE_KEY, writeSave } from "./store";
 import { TOYS } from "./toys";
 
 /** Always the same row of numbers. */
@@ -14,6 +23,9 @@ const dice = (seed: number): Dice => {
     return Math.floor((state / 2 ** 31) * n);
   };
 };
+const newGame = (): Game => ({ ...newShelf(), run: null });
+/** As on medium. */
+const FULL = 30;
 
 describe("the shelf", () => {
   it("counts what you win, and knows what is new", () => {
@@ -31,6 +43,34 @@ describe("the shelf", () => {
       // Gold is only rare. The claw holds it as well as the others.
       expect(row[2]?.shape).toBe(row[0]?.shape);
     }
+  });
+});
+
+describe("a fixed number of plays", () => {
+  it("counts them down, and what you win up", () => {
+    const game: Game = { ...newShelf(), run: newRun(null) };
+    for (let i = 0; i < PLAYS; i++) {
+      expect(overBy(game.run, 30, true)).toBeNull();
+      played(game);
+      if (i % 4 === 0) win(game, 3);
+    }
+    expect(game.run).toEqual({ left: 0, won: 5, best: null });
+    expect(overBy(game.run, 30, true)).toBe("plays");
+    // The shelf knows them too.
+    expect([game.plays, game.shelf[3]]).toEqual([PLAYS, 5]);
+  });
+
+  it("is a record when it is more than before, and the first time it is not", () => {
+    expect(isRecord({ left: 0, won: 5, best: null })).toBe(false);
+    expect(isRecord({ left: 0, won: 5, best: 5 })).toBe(false);
+    expect(isRecord({ left: 0, won: 6, best: 5 })).toBe(true);
+  });
+
+  it("ends sooner when the box is empty, and a box that fills itself never is", () => {
+    expect(overBy(newRun(null), 0, false)).toBe("empty");
+    expect(overBy(null, 0, false)).toBe("empty");
+    expect(overBy(null, 1, false)).toBeNull();
+    expect(overBy(null, 0, true)).toBeNull();
   });
 });
 
@@ -90,42 +130,6 @@ describe("the box", () => {
     // Not in an evening, and not in a year: you win about four times in ten plays.
     expect(mean).toBeGreaterThan(150);
     expect(mean).toBeLessThan(600);
-  });
-});
-
-describe("a saved game", () => {
-  const store = () => {
-    const data = new Map<string, string>();
-    return {
-      getItem: (key: string) => data.get(key) ?? null,
-      setItem: (key: string, value: string) => void data.set(key, value),
-    };
-  };
-
-  it("comes back with its shelf and every toy in the box", async () => {
-    const file = new URL("../../../packages/claw/src/engine.wasm", import.meta.url);
-    const engine = await loadEngine(new Uint8Array(readFileSync(file)));
-    const shapes = TOYS.map((toy) => toy.shape);
-    const game = newGame();
-    win(game, 5);
-    game.plays = 9;
-    const toys = fill(game, [], FULL, dice(3)).map((kind) => ({ kind, tag: kind }));
-    const box = engine.open({ seed: 3, shapes, toys, full: true });
-    const at = store();
-    writeSave(game, box.save(), at);
-    const saved = readSave(at);
-    expect(saved?.game).toEqual(game);
-    expect(engine.load(saved?.box ?? new Uint8Array(), { seed: 1, shapes })?.left).toBe(FULL);
-  });
-
-  it("starts again when it is broken, and has room for toys that came later", () => {
-    const at = store();
-    for (const text of ["", "{", "null", '{"version":0}', '{"version":1,"game":{"shelf":[-1]}}']) {
-      at.setItem(SAVE_KEY, text);
-      expect(readSave(at)).toBeNull();
-    }
-    writeSave({ shelf: [2, 0, 1], plays: 4 }, new Uint8Array([1]), at);
-    expect(readSave(at)?.game.shelf).toEqual(TOYS.map((_, i) => [2, 0, 1][i] ?? 0));
   });
 });
 

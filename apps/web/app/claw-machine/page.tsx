@@ -11,7 +11,7 @@ export const metadata = { title, description, ...homeScreen(slug) };
 export default function ClawMachinePage() {
   return (
     <FeedbackProvider url={feedbackUrl} game={{ id: slug, title }} version={siteVersion}>
-      <ClawMachine />
+      <ClawMachine title={title} />
     </FeedbackProvider>
   );
 }
