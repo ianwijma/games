@@ -1,21 +1,20 @@
 /**
  * A machine with a game of skill in it: what it costs, the record that stands on it, and what somebody wins. The game itself runs
- * on the page of who plays (`lanes.ts`, `popups.ts`), because nobody can steer a car over the wire. This looks whether the score
- * that comes back can be true. Pure.
+ * on the page of who plays (`popups.ts`), because nobody can hit a head over the wire. This looks whether the score that comes back
+ * can be true. Pure.
  */
 import { Rng } from "../map/index";
-import { mostAfter } from "./lanes";
 import { allOf, PLAYS, popsOf } from "./popups";
 import { type BagName, drawPrize } from "./prizes";
 import type { Game, Own, Paid, View } from "./table";
 
-export type Kind = "lanes" | "hammer" | "cans";
+export type Kind = "hammer" | "cans";
 /** What they ask for: to begin. And from `SCORE` on what they had, in steps of so many points. */
 export const [PLAY, SCORE] = [0, 1] as const;
 export const POINTS = 10;
 const MOST = 254;
 export const PRICE = 2;
-/** What a record pays, once for every machine, and the points for which something falls out of the others. */
+/** What a record pays, once for every machine, and the points for which something falls out. */
 export const RECORD = 75;
 export const GOAL = 250;
 /** Seconds after which nobody comes back any more. */
@@ -59,8 +58,7 @@ export class Cabinet implements Game {
     private readonly bag: BagName,
     private readonly rng: Rng,
   ) {
-    const part = rng.next();
-    this.best = Math.round((what === "lanes" ? 650 + part * 700 : 280 + part * 120) / 10) * 10;
+    this.best = Math.round((280 + rng.next() * 120) / 10) * 10;
   }
 
   private at(seat: number): Seat {
@@ -89,7 +87,6 @@ export class Cabinet implements Game {
     return 0;
   }
   private ends(seat: number, s: Seat, said: number) {
-    const { what, rng } = this;
     const score = Math.min(said, this.most(s));
     Object.assign(s, { phase: "idle", score });
     if (score > this.best) {
@@ -98,13 +95,12 @@ export class Cabinet implements Game {
       [this.best, this.beaten] = [score, true];
       if (s.paid > 0) this.due.push({ seat, much: s.paid, bet: PRICE });
     }
-    if (what === "lanes" || score < GOAL) return;
-    s.got = drawPrize(rng, this.bag);
+    if (score < GOAL) return;
+    s.got = drawPrize(this.rng, this.bag);
     this.due.push({ seat, much: 0, bet: PRICE, prize: s.got });
   }
   /** The most that they can have by now. */
   private most({ time, seed }: Seat): number {
-    if (this.what === "lanes") return Math.floor(mostAfter(time) / POINTS) * POINTS;
     // Nobody is ready before it is over.
     return time < PLAYS - 1.5 ? 0 : allOf(popsOf(gameDice(seed)));
   }

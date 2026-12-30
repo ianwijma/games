@@ -24,6 +24,12 @@ export const solo = [
     description: "It only goes faster. Dodge the traffic, and wait as long as you dare. 1 player.",
     beta: true,
   },
+  {
+    slug: "slot-machine",
+    title: "Slot machine",
+    description: "Pull the lever, hold the right drums and fill your card. 1 player.",
+    beta: true,
+  },
 ] as const;
 
 export type SoloSlug = (typeof solo)[number]["slug"];
