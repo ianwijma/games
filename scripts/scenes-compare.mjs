@@ -67,8 +67,8 @@ function prepare(base) {
 }
 
 /**
- * How many processes share the scenes of one side. Each needs up to 3 GB, and a machine of GitHub has 16 for both sides and two real
- * cores: with four for each side it went down.
+ * How many processes share the scenes of one side. A machine of GitHub has two real cores, so a third one hardly helps. Each needs
+ * about 2 GB, of the 16 there are for both sides.
  */
 const PARTS = 2;
 /** Plays all scenes in fresh processes. Whether those went well: a scene that stops is no error, its film says so. */
