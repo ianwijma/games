@@ -33,6 +33,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/claw`        | A claw machine: physics (Rust), toys, sound    | stage                |
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
 | `packages/wheels`      | Things that turn: a real ball, drawing, sound  | stage                |
+| `packages/bonk`        | A hammer game: rules, movement, drawing, sound | stage                |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |
