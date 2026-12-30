@@ -12,6 +12,7 @@ import {
   type City,
   DESIGNS,
   FENCE,
+  type Finder,
   type Flotsam,
   flotsamOf,
   type House,
@@ -232,6 +233,18 @@ export function pushOut(b: Box, x: number, y: number, r: number): [number, numbe
   return [x + ma * c - md * s, y + ma * s + md * c];
 }
 
+/** All that has a place of its own in a city. */
+interface Places {
+  totals: Totals;
+  spots: ReadonlyMap<string, readonly Kerb[]>;
+  slats: ReadonlyMap<string, readonly Panel[]>;
+  moored: readonly Kerb[];
+  heaps: readonly Ramp[];
+}
+/** By the dice it was made with. It follows from the city alone, so every town of that city begins with the same. */
+const places = new WeakMap<City, Map<(spot: number) => number, Places>>();
+const HALF = () => 0.5;
+
 export class Stands {
   /** Small things that are gone: the drawer leaves them out. Grows with every hit. */
   readonly taken = new Set<string>();
@@ -244,13 +257,13 @@ export class Stands {
   readonly garages: Garages;
   readonly fences: Fences;
   /** Heaps of earth to jump off. */
-  readonly heaps: Ramp[] = [];
+  readonly heaps: readonly Ramp[];
   /** The boats at the piers, also those that somebody took. */
-  readonly moored: Kerb[] = [];
+  readonly moored: readonly Kerb[];
   /** What stands on the deck of ships. It moves along with them: see `ships.ts`. */
   floating: readonly Wall[] = [];
   /** What has a place of its own, by the square of 60 metres it stands in. */
-  readonly spots = new Map<string, Kerb[]>();
+  readonly spots: Map<string, readonly Kerb[]>;
   private readonly city: City;
   private readonly totals: Totals;
   /** By the name of the building: see `idOf`. */
@@ -268,13 +281,21 @@ export class Stands {
     readonly flow: Flow,
     readonly look: ParkedLook,
     /** The dice of a thing with a place of its own, by its number. */
-    private readonly diceOf: (spot: number) => number = () => 0.5,
+    diceOf: (spot: number) => number = HALF,
   ) {
     this.city = flow.city;
     this.garages = garagesOf(flow.city, flow.finder);
     this.fences = fencesOf(flow.city);
-    this.totals = measure(this.city.islands);
-    this.findVehicles();
+    const known = places.get(this.city) ?? new Map<(spot: number) => number, Places>();
+    places.set(this.city, known);
+    const own = known.get(diceOf) ?? Stands.findPlaces(this.city, flow.finder, diceOf);
+    known.set(diceOf, own);
+    this.totals = own.totals;
+    this.heaps = own.heaps;
+    this.moored = own.moored;
+    this.slats = own.slats;
+    // Squares are sorted out one by one when somebody comes close: see `kerbsNear`.
+    this.spots = new Map(own.spots);
     this.clearWays();
   }
 
@@ -370,8 +391,12 @@ export class Stands {
     return k.name ? vehicleOf(k.name) : this.look(k.zone, k.dice).vehicle;
   }
 
-  /** Trucks, tractors and buses that stand on places of their own. */
-  private findVehicles() {
+  /** Trucks, tractors and buses that stand on places of their own, and all else that does. */
+  private static findPlaces(city: City, finder: Finder, diceOf: (spot: number) => number): Places {
+    const spots = new Map<string, Kerb[]>();
+    const slats = new Map<string, Panel[]>();
+    const moored: Kerb[] = [];
+    const heaps: Ramp[] = [];
     /** The same throw as in `draw/props.ts`. */
     const truck = (dice: number) => TRUCKS[Math.floor(((dice * 613 * 5) % 1) * TRUCKS.length)];
     const names: Partial<Record<number, (dice: number) => string | undefined>> = {
@@ -387,7 +412,7 @@ export class Stands {
       [SPOT.car]: () => undefined,
       [SPOT.boat]: (dice) => mooredBy((dice * 613 * 5) % 1),
     };
-    this.city.islands.forEach((island, n) => {
+    city.islands.forEach((island, n) => {
       for (let s = 0; s < island.spotKind.length; s++) {
         const kind = island.spotKind[s] as number;
         const name = names[kind];
@@ -395,16 +420,16 @@ export class Stands {
         const trunk = TRUNK_SPOT[kind];
         const round = trunk ?? ROUND_SPOT[kind];
         const at = (k: number) => island.spots[s * SPOT_STRIDE + k] as number;
-        if ((block || round) && isOffBeach(this.city, kind, at(0), at(1))) continue;
-        if ((name || block || round) && isBuiltOver(this.city, n, s)) continue;
+        if ((block || round) && isOffBeach(city, kind, at(0), at(1))) continue;
+        if ((name || block || round) && isBuiltOver(city, n, s)) continue;
         if (kind === SPOT.dirtramp) {
-          this.heaps.push({ x: at(0), y: at(1), dx: at(2), dy: at(3), ...EARTH_RAMP });
+          heaps.push({ x: at(0), y: at(1), dx: at(2), dy: at(3), ...EARTH_RAMP });
         }
         // What stands on a roof is out of reach.
         if ((!name && !block && !round) || at(4) > 0.5) continue;
         // One on a pond in a park has nowhere to go: that is only there to look at.
-        if (kind === SPOT.boat && this.flow.finder.blockAt(at(0), at(1))) continue;
-        const dice = kind === SPOT.boat ? berthDice(0, s) : this.diceOf(s);
+        if (kind === SPOT.boat && finder.blockAt(at(0), at(1))) continue;
+        const dice = kind === SPOT.boat ? berthDice(0, s) : diceOf(s);
         const own: Kerb = {
           key: `spot:${n}:${s}`,
           x: at(0),
@@ -424,34 +449,35 @@ export class Stands {
           // As many on top of each other as in `draw/props.ts`.
           box: kind === SPOT.container ? (dice < 0.5 ? 1 : dice < 0.86 ? 2 : 3) : undefined,
         };
-        intoCell(this.spots, own);
-        if (kind === SPOT.boat) this.moored.push(own);
+        intoCell(spots, own);
+        if (kind === SPOT.boat) moored.push(own);
       }
     });
-    for (const bay of baysOf(this.city)) {
-      for (const f of flotsamOf(this.city, bay)) this.washUp(f);
+    for (const bay of baysOf(city)) {
+      for (const f of flotsamOf(city, bay)) Stands.washUp(f, spots, slats);
     }
-    for (const m of mooringsOf(this.city)) {
+    for (const m of mooringsOf(city)) {
       const own: Kerb = { ...m, zone: "suburbs", what: "car", h: AFLOAT };
-      intoCell(this.spots, own);
-      this.moored.push(own);
+      intoCell(spots, own);
+      moored.push(own);
     }
+    return { totals: measure(city.islands), spots, slats, moored, heaps };
   }
   /** Fences in the dunes and nets between posts, by the square of 60 metres they stand in. */
-  private readonly slats = new Map<string, Panel[]>();
+  private readonly slats: Places["slats"];
   /** What lies on a beach without towels: a hut stops everything, a fence breaks, and grass is only there to look at. */
-  private washUp(f: Flotsam) {
+  private static washUp(f: Flotsam, spots: Map<string, Kerb[]>, slats: Map<string, Panel[]>) {
     const { key, x, y, dx, dy, dice, what } = f;
     if (what === "fence" || what === "net") {
       const kind = what === "net" ? NET : FENCES.picket;
       const size = { long: FENCE, wide: kind.half * 2 };
-      intoCell(this.slats, { key, kind, x, y, dir: Math.atan2(dy, dx), ...size, ...STILL });
+      intoCell(slats, { key, kind, x, y, dir: Math.atan2(dy, dx), ...size, ...STILL });
       return;
     }
     const size = bulkOf(f);
     if (!size && what !== "pots") return;
     const more = size ? { what: "block" as const, size } : { what: "loose" as const, round: 0.8 };
-    intoCell(this.spots, { key, x, y, dx, dy, dice, zone: "suburbs", h: 0, made: "wood", ...more });
+    intoCell(spots, { key, x, y, dx, dy, dice, zone: "suburbs", h: 0, made: "wood", ...more });
   }
 
   /** The way into every car park building: nothing may stand on it, or nobody gets in. */

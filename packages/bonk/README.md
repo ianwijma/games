@@ -12,32 +12,38 @@ It knows **no records, no goals and no wallet.** A game adds those, and it says 
 | `bot.ts`                          | Somebody who plays with the eyes and thumbs of a person, to measure with | Yes  |
 | `feel.ts`                         | How a bonk feels, in numbers                                             | Yes  |
 | `motion.ts`                       | From the rules to where everything is, and which hole a finger means     | Yes  |
-| `draw/hammers.ts`, `draw/hats.ts` | Twelve hammers with their own feel and sound, and ten hats               | Yes  |
+| `draw/hammers.ts`, `draw/hats.ts` | 24 hammers with their own feel and sound, and 22 hats: half in `odd-*`   | Yes  |
+| `draw/toppings.ts`                | What can stand on top of a machine: a siren, a crown                     | Yes  |
 | `draw/machine.ts`, `draw/toys.ts` | The machine out of boxes and rings, and who stands in it                 | Yes  |
 | `draw/drawer.ts`                  | Puts it on the stage                                                     | No   |
 | `sound.ts`                        | Every hit, the nurse, the siren                                          | No   |
+| `words.ts`                        | What it says about what happened, and how that feels in your hand        | Yes  |
+| `run.ts`                          | A machine that runs: the steps, the pictures, the sound and the taps     | No   |
+| `page.ts`                         | Points, hearts, an arrow and words over it, straight into the page       | No   |
 
 ## Use it
 
 ```ts
-const dress = { hammer: hammerOf("rubber"), hat: "cap" };
-const drawer = createDrawer(canvas, look, dress); // another look or dress is another canvas
-const motion = createMotion({ dress });
-const round = newRound(seed);
-// In every picture:
-step(round); // as often as `STEP` fits in the time
-motion.hear(round.told);
-sound.play(round.told, dress.hammer.feel, round.row);
-round.told = [];
-motion.next(seconds);
-drawer.draw(motion.scene(round, points / best));
-// At a tap:
-hit(round, aimedAt(round, x, y, drawer.onScreen));
-slam(round); // the big one: false as long as it is not loaded
+const bonk = createBonk(box, {
+  look, // paint and light: see `BonkLook`
+  dress: { hammer: hammerOf("rubber"), hat: "cap" },
+  bulbs: (round) => round.points / best,
+  happened: (round, told) => {}, // after every step and every tap: count goals, look for a record
+  over: (round) => {},
+  pictured: meters.moment, // `createMeters`, or something of your own
+  said: meters.word,
+});
+bonk.resize({ width, height, top: 40 });
+bonk.begins(seed); // until then the computer plays, to have something to look at
+bonk.tap(x, y); // a finger. Or `bonk(hole)` and `slam()` for keys
+bonk.dispose();
 ```
 
-**Go on to now before `hit`,** and tell the picture and the sound right after it. Do not wait for the next
-picture: a sound may come at most 70 ms after a tap.
+Both games do it like this: `games/bonk-a-cop/src/play.ts`, and `designer/bonk/Bonk.tsx` in Crime or Die. It
+throws without WebGL 2.
+
+**A tap counts from when it came.** `run.ts` first goes on to that very moment, then hits, and tells the picture
+and the sound at once: a sound may come at most 70 ms after a tap.
 
 ## Good to know
 
@@ -52,5 +58,9 @@ picture: a sound may come at most 70 ms after a tap.
 - **The same seed is only the same round as long as the dice fall as often.** Whatever happens on the machine,
   every newcomer takes four throws.
 - **A new hammer** is a shape, a feel and a height: `high` has to be how high its head really is, or it hangs
-  in the air above who it hits. A test looks at that.
+  in the air above who it hits. A test looks at that. With a `bit` something of its own flies around besides
+  stars: feathers, crumbs, notes.
+- **A new hat** has the dark `inside` when it is hollow: it flies, and then you see it from below.
+- **Every voice is made at the first tap,** all of them at once. A long one with many tones takes 30 ms there
+  on a fast computer: let every sample follow from the two before it then, as `dong` does.
 - **None of the hammers is better.** Then a record stays a record.

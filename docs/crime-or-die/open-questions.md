@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 283. Design draft: [README.md](README.md).
+The next new question is number 307. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -371,6 +371,12 @@ About [the army](army.md). Built like this so that it can be played.
   is in the safe. Why: without it you could jump to somebody with a chance of 1 in 2,000, and one race could be a whole week.
 - 298 GAME: What if you throw a banana at the crook of a friend? **Proposed:** it costs them, and it hardly costs you. That money is for the
   house. Why: nobody knew who they bet on, and that is what dirty tricks are for.
+- 305 GAME: What is different at [Bonk a Cop](arcade.md#bonk-a-cop) from the game on the site (row 525)? **Proposed:** no goals, no shelf
+  and no round of today. Every machine has paint, a hammer and hats of its own. The first time on a phone one policeman waits for you.
+  Why: here you walk from machine to machine, and each of them is something new. The owner played it like this, and it is great.
+- 306 GAME: What does a machine with [Bonk a Cop](arcade.md#bonk-a-cop) pay (row 525)? **Proposed:** something falls out from 2,500 points,
+  and the record is 7,000 to 12,000. It still pays $75 once a morning, and a play is still $2. Why: measured with players by the computer,
+  somebody new wins a prize in 41 of 100 plays. Whoever knows it always does, but a round takes them more than a minute.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 
