@@ -19,7 +19,7 @@ on:
       - "!apps/**"
       - "!games/**"
       - "games/crime-or-die/**"
-      - "!packages/wheels/**"
+      - "!packages/tumble/**"
       # Changes with every new game. Who uses another version of something says so in its package.json too.
       - "!package-lock.json"
   workflow_call:
@@ -41,8 +41,9 @@ jobs:
       fail-fast: false
       matrix:
         # Split by how long the files take (games/crime-or-die/test-times.json), so all are ready at about the same
-        # moment. More parts are not faster for everybody: each of them is a machine that others wait for.
-        part: [1, 2]
+        # moment. More parts are not faster for everybody: each of them is a machine that others wait for. Two were not
+        # enough: 8 minutes, but 10 when GitHub gives a slow machine.
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,4 +52,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test -w @games/crime-or-die -- --shard=${{ matrix.part }}/2
+      - run: npm test -w @games/crime-or-die -- --shard=${{ matrix.part }}/3

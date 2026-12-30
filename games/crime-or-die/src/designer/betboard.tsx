@@ -1,24 +1,23 @@
 /**
- * The tables where one result decides for everybody: roulette, the money wheel, three dice, baccarat and two dice. The rules are
- * in `casino/board.ts`, and what comes out is shown by `betshow.tsx`.
+ * The tables where one result decides for everybody: the money wheel, three dice, baccarat and two dice. The rules are in
+ * `casino/board.ts`, and what comes out is shown by `betshow.tsx`. Roulette goes by the same rules, but has a real table: see
+ * `roulette/Roulette.tsx`.
  */
 import { type CSSProperties, useImperativeHandle, useState } from "react";
 import { AGAIN, type BoardView, FIELD, GO, LATE, mostOn, type Stake, UNDO } from "../casino/board";
-import { AGAINST, type BoardName, boardOf, NUMBERS, ONCE, WITH } from "../casino/boards";
+import { AGAINST, boardOf, ONCE, type PanelName, WITH } from "../casino/boards";
 import { Before, Mark, resultText, Show } from "./betshow";
 import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "./casinoparts";
 
 /** What the main button says. */
-const GOES: Record<BoardName, string> = {
-  roulette: "Spin",
+const GOES: Record<PanelName, string> = {
   moneywheel: "Spin",
   dice: "Roll",
   baccarat: "Deal",
   craps: "Throw",
 };
-/** The fields in the order they lie on the cloth. Of roulette without the numbers: those have a cloth of their own. */
-const CLOTHS: Record<BoardName, readonly number[]> = {
-  roulette: [0, 1, 6, 2, 3, 7, 4, 5, 8].map((k) => k + NUMBERS),
+/** The fields in the order they lie on the cloth. */
+const CLOTHS: Record<PanelName, readonly number[]> = {
   moneywheel: [0, 1, 2, 3, 4],
   dice: [0, 1, 2, 3, 4, 5, 6, 7, 8],
   baccarat: [0, 2, 1],
@@ -55,13 +54,11 @@ export function BetBoard({
   bet,
   mates,
   handle,
-}: CasinoProps & { table: BoardView }) {
+}: CasinoProps & { table: BoardView<PanelName> }) {
   const { game, phase, left, of, chips, most, mine, ready, again, won, decided, result } = table;
   const { round, state, stays, thrower, seat } = table;
   const board = boardOf(game);
   const [choice, setChoice] = useState(0);
-  /** The cloth with all numbers is open. */
-  const [numbers, setNumbers] = useState(false);
   const chip = chips[choice] ?? 1;
   const open = phase === "bet" && !ready;
   const sum = total(mine);
@@ -70,7 +67,7 @@ export function BetBoard({
   const put = (field: number) => {
     if (!open || chip > cash) return;
     const there = mine.find(([f]) => f === field)?.[1] ?? 0;
-    // On a number only small chips fit: then the biggest that does.
+    // On what pays a lot only small chips fit: then the biggest that does.
     const fits = mostOn(board, field, most, chips, state) - there;
     const real = [...chips].reverse().find((c) => c <= chip && c <= fits);
     if (real !== undefined) bet(FIELD + field, real);
@@ -83,7 +80,6 @@ export function BetBoard({
     if (!open) return;
     if (repeats) bet(AGAIN, again);
     if (sum > 0 || repeats) bet(GO, 0);
-    setNumbers(false);
   };
   useImperativeHandle(handle, () => (code: string) => {
     const number = /^(?:Digit|Numpad)([1-4])$/.exec(code)?.[1];
@@ -101,15 +97,13 @@ export function BetBoard({
       : phase === "paid"
         ? `${resultText(game, result)}${decided > 0 ? `. ${endText(net, decided)}` : ""}`
         : betText(table, mates);
-  const cloth = { table, mates, open, put };
-  const all = numbers && phase === "bet";
   // Where one of them throws, the others only say that they are ready.
   const goes = thrower === null || thrower === seat ? GOES[game] : "Ready";
   const wins = (decided > 0 && net > 0) || undefined;
   const slip = late && `Slip ${dollars(late)} on ${board.fields[lateField]?.label.split(",")[0]}`;
   return (
     <div className="cod-bets" data-board={game} data-shows={phase !== "bet" || undefined}>
-      {!all && <Before table={table} />}
+      <Before table={table} />
       {phase !== "bet" && (
         // Over everything there is to bet with: nobody needs that now, and so the picture can be big.
         <div className="cod-stage">
@@ -126,63 +120,36 @@ export function BetBoard({
         </div>
       )}
       <div className="cod-cloth">
-        {all ? (
-          <div className="cod-betspots cod-numbers">
-            {Array.from({ length: NUMBERS }, (_, n) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a field is its number.
-              <FieldButton key={n} n={n} {...cloth} />
-            ))}
-          </div>
-        ) : (
-          <div className="cod-betspots">
-            {CLOTHS[game].map((n) => (
-              <FieldButton key={n} n={n} {...cloth} />
-            ))}
-          </div>
-        )}
-      </div>
-      {!all && (
-        <>
-          <Clock left={left} of={of} />
-          <p className="cod-casino-says" role="status" data-won={wins}>
-            {says}
-          </p>
-        </>
-      )}
-      <Chips all={chips} on={choice} room={cash} keys={false} off={!open} choose={setChoice}>
-        {game === "roulette" && (
-          <button
-            type="button"
-            className="cod-casino-paper"
-            aria-pressed={all}
-            disabled={phase !== "bet"}
-            onClick={() => setNumbers(!numbers)}
-          >
-            {all ? "Done" : "Numbers"}
-          </button>
-        )}
-      </Chips>
-      {!all && (
-        <div className="cod-bets-go">
-          <button
-            type="button"
-            className="cod-casino-paper"
-            disabled={phase !== "bet" || sum === stays}
-            onClick={() => bet(UNDO, 0)}
-          >
-            Undo
-          </button>
-          <button
-            type="button"
-            className="cod-casino-go"
-            disabled={!open || (sum === 0 && !repeats)}
-            onClick={go}
-          >
-            {repeats ? `Again ${dollars(again)}` : goes}
-            {keys && open && (sum > 0 || repeats) && <kbd>Space</kbd>}
-          </button>
+        <div className="cod-betspots">
+          {CLOTHS[game].map((n) => (
+            <FieldButton key={n} {...{ n, table, mates, open, put }} />
+          ))}
         </div>
-      )}
+      </div>
+      <Clock left={left} of={of} />
+      <p className="cod-casino-says" role="status" data-won={wins}>
+        {says}
+      </p>
+      <Chips all={chips} on={choice} room={cash} keys={false} off={!open} choose={setChoice} />
+      <div className="cod-bets-go">
+        <button
+          type="button"
+          className="cod-casino-paper"
+          disabled={phase !== "bet" || sum === stays}
+          onClick={() => bet(UNDO, 0)}
+        >
+          Undo
+        </button>
+        <button
+          type="button"
+          className="cod-casino-go"
+          disabled={!open || (sum === 0 && !repeats)}
+          onClick={go}
+        >
+          {repeats ? `Again ${dollars(again)}` : goes}
+          {keys && open && (sum > 0 || repeats) && <kbd>Space</kbd>}
+        </button>
+      </div>
     </div>
   );
 }
@@ -207,7 +174,7 @@ function FieldButton({
   put,
 }: {
   n: number;
-  table: BoardView;
+  table: BoardView<PanelName>;
   mates: readonly Mate[];
   open: boolean;
   put: (field: number) => void;
@@ -221,7 +188,6 @@ function FieldButton({
     const much = bets.find(([f]) => f === n)?.[1];
     return much === undefined ? [] : [{ seat, much, mate: mateAt(table, mates, seat) }];
   });
-  const small = game === "roulette" && n < NUMBERS;
   const pays = paysText(field.pays);
   const hopes = game === "craps" ? hopesText(n, state[0] ?? 0) : null;
   const said = [
@@ -233,14 +199,13 @@ function FieldButton({
     <button
       type="button"
       className="cod-betspot"
-      data-sign={field.sign}
       data-own={own > 0 || undefined}
       disabled={!open || board.open?.(n, state) === false}
       aria-label={said.join(", ")}
       onClick={() => put(n)}
     >
       <Mark game={game} field={n} />
-      {!small && <small>{hopes ?? pays}</small>}
+      <small>{hopes ?? pays}</small>
       {own > 0 && <b>{dollars(own)}</b>}
       {others.length > 0 && (
         <span className="cod-tokens">

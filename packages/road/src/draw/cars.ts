@@ -11,6 +11,8 @@ const MUD = c("#7d5b3c");
 const HAY = c("#e3bb4d");
 const SKIN = c("#f0b78c");
 const JEANS = c("#3f62a8");
+/** The sign on a sack of money, and a banknote. */
+const [MONEY, CASH] = [c("#2c7a48"), c("#86d694")];
 
 const bumper = ({ put }: Tools) => put(0, 0.27, back - 0.02, [wide - 0.3, 0.17, 0.1], DARK);
 /** A low car with a cabin. Many others begin with it. */
@@ -189,18 +191,65 @@ export const MODELS = {
     t.wheels(0.46, [-1.3, 1.3], second);
     t.lights([0.62, 0.52, 1.6], [0.22, 0.16]);
   },
-  /** It has to be back before they notice. */
+  /**
+   * A stolen police car. From behind you have to see at once that this is not the police: its roof is sawn off, a robber drives it,
+   * the loot sits beside them, and only one of its lights still works.
+   */
   borrowed(t: Tools) {
-    const { put, pair, second, time } = t;
-    shell(t);
-    put(0, 0.715, -1.55, [1.64, 0.03, 1.1], second, { round: 0 });
-    put(0, 0.715, 1.72, [1.64, 0.03, 0.72], second, { round: 0 });
-    pair(half - 0.01, 0.4, 0.15, [0.05, 0.24, 1.5], second, { round: 0 });
-    const first = Math.floor(time * 4) % 2 === 0;
-    put(0, 1.22, 0.15, [1.24, 0.05, 0.3], STEEL);
-    put(-0.34, 1.26, 0.15, [0.52, 0.16, 0.26], RED, { glow: first ? 2.4 : 0.15 });
-    put(0.34, 1.26, 0.15, [0.52, 0.16, 0.26], BLUE, { glow: first ? 0.15 : 2.4 });
-    t.shine(first ? -0.34 : 0.34, 1.35, 0.15, 2.4, first ? RED : BLUE, 0.4);
+    const { put, pair, paint, second, glass, time } = t;
+    put(0, 0.24, 0, [wide, 0.46, long], paint, { round: 0.2, narrow: [0.95, 0.97] });
+    put(0, 0.69, -1.5, [1.62, 0.03, 1.1], second, { round: 0 });
+    put(0, 0.69, 1.74, [1.62, 0.03, 0.66], second, { round: 0 });
+    pair(half - 0.01, 0.36, 0.15, [0.05, 0.24, 1.5], second, { round: 0 });
+    put(0, 0.69, 0.3, [1.44, 0.03, 1.9], DARK, { round: 0 });
+    put(0, 0.66, -0.9, [1.5, 0.42, 0.07], glass, { turn: [0, 0.5, 0] });
+    // What is left of the lights: blue still turns, and red hangs down.
+    const on = Math.floor(time * 3) % 2 === 0;
+    put(0, 1.02, -0.68, [1.3, 0.06, 0.2], STEEL);
+    put(0.36, 1.08, -0.68, [0.5, 0.16, 0.22], BLUE, { glow: on ? 2.4 : 0.15 });
+    put(-0.52, 1.0, -0.62, [0.4, 0.13, 0.2], c("#6b2320"), { turn: [0, 0, 0.5] });
+    if (on) t.shine(0.36, 1.16, -0.68, 2.2, BLUE, 0.4);
+    // The robber: stripes, a mask with a knot behind it, and a hat.
+    const x = -0.38;
+    for (let k = 0; k < 5; k++) {
+      const stripe = k % 2 ? DARK : WHITE;
+      put(x, 0.7 + k * 0.09, 0.2, [0.62 - k * 0.03, 0.09, 0.4], stripe, { round: 0 });
+      for (const side of [-1, 1]) {
+        put(x + side * 0.34, 0.84, 0.14 - k * 0.12, [0.15, 0.15, 0.12], stripe, { round: 0 });
+      }
+    }
+    put(x, 1.14, 0.16, [0.34, 0.2, 0.34], SKIN, { round: 0.04 });
+    put(x, 1.19, 0.16, [0.37, 0.09, 0.37], DARK, { round: 0 });
+    const wave = Math.sin(time * 15) * 0.25;
+    put(x + 0.06, 1.18, 0.48, [0.07, 0.05, 0.34], DARK, { turn: [wave, -0.15, 0] });
+    put(x, 1.3, 0.16, [0.4, 0.07, 0.4], RED, { round: 0.02 });
+    put(x, 1.36, 0.16, [0.34, 0.12, 0.34], RED, { round: 0.05, narrow: [0.7, 0.7] });
+    // The loot, and what flies out of it.
+    const sack = c("#c9a66b");
+    put(0.4, 0.7, 0.36, [0.78, 0.6, 0.7], sack, { round: 0.16, soft: true, narrow: [0.74, 0.74] });
+    put(0.4, 1.27, 0.36, [0.3, 0.05, 0.3], WOOD);
+    put(0.4, 1.31, 0.36, [0.24, 0.13, 0.24], sack, { narrow: [1.5, 1.5] });
+    for (const [dx, y, w, h] of [
+      [0, 0.75, 0.05, 0.46],
+      [0, 0.8, 0.3, 0.06],
+      [0, 0.94, 0.3, 0.06],
+      [0, 1.08, 0.3, 0.06],
+      [-0.12, 0.98, 0.06, 0.12],
+      [0.12, 0.84, 0.06, 0.12],
+    ] as const) {
+      put(0.4 + dx, y, 0.72, [w, h, 0.05], MONEY, { round: 0, glow: 0.2 });
+    }
+    for (let k = 0; k < 4; k++) {
+      const old = (time * 0.9 + k / 4) % 1;
+      // More to the side, or they cover the sign.
+      const at = 0.72 + Math.sin(k * 5 + old * 6) * 0.16;
+      put(at, 1.2 - old * old * 0.5, 0.8 + old * 1.6, [0.24, 0.03, 0.14], CASH, {
+        ...{ round: 0, glow: 0.35, turn: [k + old * 5, old * 4, 0] },
+      });
+    }
+    bumper(t);
+    t.wheels(0.33, [-1.35, 1.35]);
+    t.lights([half, 0.46, back - 0.03], [0.4, 0.17]);
   },
   /** A ladder, a hose, and always in a hurry. */
   fire(t: Tools) {

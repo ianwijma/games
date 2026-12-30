@@ -506,18 +506,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.cod-bets [data-sign="red"] {
-  --pocket: #a3241d;
-}
-.cod-bets [data-sign="black"] {
-  --pocket: #1b1724;
-}
-.cod-bets [data-sign="green"] {
-  --pocket: #1f8a55;
-}
-.cod-before li[data-sign] {
-  background: var(--pocket);
-}
 /* The last chip back, beside the main button. */
 .cod-bets-go {
   display: grid;
@@ -549,7 +537,7 @@
   border: 2px solid #bfe3cd;
   border-radius: 6px;
   color: #fff;
-  background: var(--pocket, #175a3d);
+  background: #175a3d;
   line-height: 1.15;
 }
 .cod-designer .cod-play .cod-casino .cod-betspot:disabled {
@@ -649,20 +637,6 @@
 [data-board="craps"] .cod-betspot small {
   white-space: normal;
 }
-/* All the numbers: then there is room for nothing else. */
-.cod-numbers {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
-}
-.cod-numbers .cod-betspot:first-child {
-  grid-column: 1 / -1;
-}
-.cod-designer .cod-play .cod-casino .cod-numbers .cod-betspot {
-  min-height: 44px;
-}
-.cod-casino:has(.cod-numbers) > :is(header, footer) {
-  display: none;
-}
 /* While the result comes, it lies over all there is to bet with. That stays where it is below it, so nothing jumps. */
 .cod-bets {
   position: relative;
@@ -752,48 +726,12 @@
   width: 100%;
   height: 100%;
 }
-.cod-number {
-  fill: #fff;
-  font-size: 4.6px;
-  font-weight: 800;
-}
 @keyframes cod-spins {
   from {
     rotate: 0deg;
   }
   to {
     rotate: var(--to);
-  }
-}
-@keyframes cod-ball {
-  from {
-    rotate: 0deg;
-  }
-  to {
-    rotate: -2160deg;
-  }
-}
-/* Along the rim, and then it drops into its place. When it hits something is in `casino/moments.ts` too, for the sound. */
-@keyframes cod-ball-drops {
-  0%,
-  72% {
-    translate: 0 -15px;
-  }
-  80% {
-    translate: 0 1.5px;
-  }
-  85% {
-    translate: 0 -5px;
-  }
-  90% {
-    translate: 0 1px;
-  }
-  94% {
-    translate: 0 -2px;
-  }
-  97%,
-  100% {
-    translate: 0 0;
   }
 }
 @keyframes cod-appears {
@@ -803,12 +741,6 @@
 }
 .cod-whirl {
   animation: cod-spins var(--lasts) var(--whirl) both;
-}
-.cod-ball {
-  animation: cod-ball var(--lasts) cubic-bezier(0.2, 0.5, 0.3, 1) both;
-}
-.cod-ball circle {
-  animation: cod-ball-drops var(--lasts) both;
 }
 .cod-throw {
   display: flex;
@@ -909,10 +841,6 @@
   .cod-whirl {
     rotate: var(--to);
     animation: cod-appears 0.3s calc(var(--lasts) - 0.3s) both;
-  }
-  .cod-ball,
-  .cod-ball circle {
-    animation: none;
   }
   .cod-throw {
     animation: cod-appears 0.3s calc(var(--lasts) - 0.3s) both;
@@ -1200,9 +1128,6 @@
   }
   .cod-bets:is([data-board="baccarat"], [data-board="craps"]) .cod-betspots {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .cod-bets .cod-numbers {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
   .cod-stage {
     border-width: 3px;

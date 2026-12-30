@@ -4,6 +4,7 @@
  * docs/crime-or-die/casino.md.
  */
 import { useEffect, useLayoutEffect, useRef } from "react";
+import type { TableView } from "../casino/table";
 import { mixer } from "../sound/mixer";
 import { BetBoard } from "./betboard";
 import { Blackjack } from "./blackjack/Blackjack";
@@ -17,10 +18,13 @@ import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
 import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
+import { Roulette } from "./roulette/Roulette";
 import { Slots } from "./slots";
 import "./casino.css";
 import "./arcade.css";
 
+/** Tables that show how it ends in their own time. */
+const REAL: ReadonlySet<TableView["game"]> = new Set(["blackjack", "poker", "roulette"]);
 /** The game itself. Without a table the owner's device did not say yet how it stands. */
 function Game(props: CasinoProps) {
   const { table } = props;
@@ -28,6 +32,7 @@ function Game(props: CasinoProps) {
   if (table.game === "slots") return <Slots {...props} table={table} />;
   if (table.game === "blackjack") return <Blackjack {...props} table={table} />;
   if (table.game === "poker") return <Poker {...props} table={table} />;
+  if (table.game === "roulette") return <Roulette {...props} table={table} />;
   if (table.game === "claw") return <Claw {...props} table={table} />;
   if (table.game === "pusher") return <Pusher {...props} table={table} />;
   if (table.game === "cabinet") return <Cabinet {...props} table={table} />;
@@ -77,8 +82,8 @@ export function Casino(props: CasinoProps) {
         )}
       </header>
       <Game {...props} />
-      {/* At a card table the cards have to say it first: see `blackjack/Blackjack.tsx` and `poker/Poker.tsx`. */}
-      {table?.game !== "blackjack" && table?.game !== "poker" && <Party table={table} />}
+      {/* At a real table the cards or the ball have to say it first: those have a party of their own. */}
+      {!(table && REAL.has(table.game)) && <Party table={table} />}
       <footer>
         <button type="button" onClick={leave}>
           {(keys || pad) && <Key does={pad ? "leave" : "use"} />} Stand up

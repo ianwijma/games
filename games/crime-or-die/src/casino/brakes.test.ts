@@ -129,7 +129,7 @@ describe("how it looks", () => {
   });
   test("on a motorbike you ride a motorbike, and it is as wide as anything else", () => {
     expect(machineOf("moto")).toBe("bike");
-    expect(CARS.bike.every(({ body }) => body === "sidecar")).toBe(true);
+    expect(CARS.bike.every(([, { body }]) => body === "sidecar")).toBe(true);
     expect(MINE.wide).toBe(1.8);
     expect([machineOf("arcadegame"), machineOf("racer"), machineOf("racers")]).toEqual([
       ...["cabinet", "seat", "seats"],

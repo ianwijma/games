@@ -2,7 +2,7 @@
 import { priceOf } from "@games/cards/poker";
 import { describe, expect, test } from "vitest";
 import { BET, Blackjack, DEAL, STAND } from "../casino/blackjack";
-import type { BoardView } from "../casino/board";
+import type { AnyBoardView, BoardView } from "../casino/board";
 import { BOARDS, type BoardName, RIM } from "../casino/boards";
 import { FREE, House } from "../casino/house";
 import { bigOf, lies, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
@@ -32,11 +32,14 @@ function won(): TableView {
   }
   throw new Error("Nobody ever wins");
 }
-const board = (game: BoardName, more: Partial<BoardView> = {}): BoardView => ({
-  ...{ game, ...sits, round: 1, phase: "bet", left: null, of: 12, chips: [5], most: 100 },
-  ...{ state: [], mine: [[0, 5]], stays: 0, others: [], result: [], before: [], ready: false },
-  ...{ again: 0, won: 0, decided: 0, thrower: null, seat: 1, ...more },
-});
+const board = (game: BoardName, more: Partial<BoardView> = {}): AnyBoardView => {
+  const view: BoardView = {
+    ...{ game, ...sits, round: 1, phase: "bet", left: null, of: 12, chips: [5], most: 100 },
+    ...{ state: [], mine: [[0, 5]], stays: 0, others: [], result: [], before: [], ready: false },
+    ...{ again: 0, won: 0, decided: 0, thrower: null, seat: 1, ...more },
+  };
+  return view as AnyBoardView;
+};
 /** One result of every table, as `draw` gives them. */
 const RESULTS: Record<BoardName, number[]> = {
   ...{ roulette: [17], moneywheel: [23], dice: [2, 5, 6], craps: [3, 4, 0] },
@@ -103,6 +106,11 @@ describe("in a casino", () => {
     expect(steps.length).toBeGreaterThan(2);
     expect(hears(12, ...steps, [10, view()])).toEqual([]);
   });
+  test("and so at roulette, where the ball itself is heard", () => {
+    const shown = board("roulette", { phase: "shows", result: RESULTS.roulette });
+    const paid = board("roulette", { phase: "paid", result: [17], won: 180, decided: 5 });
+    expect(hears(9, [0, board("roulette")], [0.5, shown], [6, paid])).toEqual([]);
+  });
   test("who gets up hears no more of it", () => {
     const all = hears(5, [0, machine({})], [0.5, machine({ round: 1, won: 50 })], [1, null]);
     expect(names(all)).not.toContain("jackpot");
@@ -113,7 +121,7 @@ describe("in a casino", () => {
 });
 
 describe("the tables where one result decides", () => {
-  const every = Object.keys(BOARDS) as BoardName[];
+  const every = (Object.keys(BOARDS) as BoardName[]).filter((game) => game !== "roulette");
   test("each of them has a sound of its own, and none is silent for long", () => {
     const own = new Map(every.map((game) => [game, new Set(names(shows(game)))]));
     // Two dice sound like three: they are dice.
@@ -178,10 +186,11 @@ describe("the tables where one result decides", () => {
   });
   test("a lost bet: the chips go away. And who had nothing on it hears nothing", () => {
     const shown = board("dice", { phase: "shows", result: RESULTS.dice });
-    const paid = (more: Partial<BoardView>) =>
-      names(
-        hears(9, [0, board("dice")], [0.1, shown], [6, { ...shown, phase: "paid", ...more }]),
-      ).filter((n) => !["shake", "lands"].includes(n));
+    const paid = (more: Partial<BoardView>) => {
+      const over = board("dice", { phase: "paid", result: RESULTS.dice, ...more });
+      const all = names(hears(9, [0, board("dice")], [0.1, shown], [6, over]));
+      return all.filter((n) => !["shake", "lands"].includes(n));
+    };
     expect(paid({ decided: 5 })).toEqual(["rake"]);
     expect(paid({ decided: 0 })).toEqual([]);
     expect(paid({ decided: 5, won: 10 })).toEqual(["pays"]);

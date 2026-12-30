@@ -96,7 +96,7 @@ export function Brakes(props: CasinoProps & { table: BrakesView }) {
     let own: Road;
     try {
       own = createRoad(place, {
-        ...{ street: streetOf(table)[1], car: carOf(table), volume: 0.8 * loudNow().all },
+        ...{ street: streetOf(table)[1], car: carOf(table)[1], volume: 0.8 * loudNow().all },
         calm: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         stepped: (drive) => stepped(drive),
         pictured: (moment) => write(meters.current, moment),
@@ -223,6 +223,11 @@ export function Brakes(props: CasinoProps & { table: BrakesView }) {
             <i data-is="stays" />
           </strong>
         </div>
+        {!on && state === "plays" && (
+          <p className="cod-brakesname">
+            <b>{carOf(table)[0]}</b> on {streetOf(table)[0]}
+          </p>
+        )}
         {words.map(({ key, text, side }) => (
           <em key={key} data-side={side < 0 ? "left" : side > 0 ? "right" : "middle"}>
             {text}
