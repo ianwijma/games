@@ -38,6 +38,7 @@ import { carOf } from "../play/town";
 import { type Wish, World } from "../play/world";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
+import { nextDoor } from "../shops/nextdoor";
 import type { Unit } from "../shops/units";
 import { gripOf } from "../sky/weather";
 import { Flow } from "../traffic/flow";
@@ -55,7 +56,7 @@ import { firelight } from "./burning";
 import { drawGarage } from "./den";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
 import { fringeTiles, mouthTiles } from "./fringes";
-import { garageSolids, nextFloor, rampSolids, roofOf, shownFloor } from "./garage";
+import { garageSolids, nextFloor, rampSolids, roofOf, roofOver, shownFloor } from "./garage";
 import {
   type Bounds,
   boxSide,
@@ -106,7 +107,7 @@ import { drawBelow, drawOthers, drawPlay, type Other, reachOf } from "./play";
 import { parkedIn } from "./props";
 import { railwaySolids } from "./railway";
 import { type RideId, Rides } from "./rides";
-import { drawHoles, drawInside, roomSolids } from "./room";
+import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
 import {
   BUILDING_FRAGMENT,
   BUILDING_VERTEX,
@@ -410,6 +411,8 @@ export class CityView {
     string,
     { mesh: Mesh; broken: number; since: number; waits: number }
   >();
+  /** The rest of the building round it, and for which shops. */
+  private rest: { of: string; mesh: Mesh } | null = null;
   private inner!: Mesh;
   /** What hangs in the air: see `Life.above`. */
   private above!: Mesh;
@@ -466,7 +469,7 @@ export class CityView {
     // What these point at is gone already.
     for (const list of this.layers()) list.length = 0;
     for (const kept of [this.things, this.stale, this.rooms, this.parkParts]) kept.clear();
-    [this.bridges, this.parking, this.dug, this.half] = [null, null, 0, null];
+    [this.bridges, this.parking, this.dug, this.half, this.rest] = [null, null, 0, null, null];
     this.setUp();
     for (const step of this.steps) this.build(step);
     this.settle();
@@ -1490,8 +1493,7 @@ export class CityView {
       }
       // It has light of its own, and no weather.
       const p = begin(this.programs.solid);
-      const { light } = shop.unit.kind;
-      gl.uniform3f(p.at("uTint"), light[0], light[1], light[2]);
+      const lit = ({ unit }: Inside) => gl.uniform3f(p.at("uTint"), ...unit.kind.light);
       gl.uniform1f(p.at("uDark"), 0.7);
       gl.uniform1f(p.at("uSat"), 1);
       // On an escalator it gets dark between two floors.
@@ -1501,6 +1503,14 @@ export class CityView {
       gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
       gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
       gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
+      for (const s of this.beside) {
+        const mesh = this.rooms.get(s.unit.key)?.mesh;
+        if (!mesh) continue;
+        lit(s);
+        copies(mesh, this.box.count);
+      }
+      lit(shop);
+      if (this.rest) copies(this.rest.mesh, this.box.count);
       copies(room, this.box.count);
       copies(this.inner, this.box.count);
       // A car in there leans and jumps as on the street.
@@ -1536,7 +1546,8 @@ export class CityView {
       copies(this.tipped.inner, this.wholeBox.count);
     }
     const covered = this.parking && this.parking.floor < this.parking.garage.floors;
-    const dry = shop && this.gone > 0 ? shop.unit : covered ? roofOf(this.parking?.garage) : null;
+    const roof = shop && (this.beside.length > 0 ? roofOver(shop.unit.house) : shop.unit);
+    const dry = roof && this.gone > 0 ? roof : covered ? roofOf(this.parking?.garage) : null;
     // No rain below the street, in the dark round a safehouse.
     const sunk = this.gone > 0 && shop?.unit.mall?.den;
     const drops = sunk
@@ -1824,6 +1835,20 @@ export class CityView {
     [this.gone, this.within] = [0, 0];
     for (const { mesh } of this.rooms.values()) dropMesh(this.gl, mesh);
     this.rooms.clear();
+    this.surround();
+  }
+  /** Has the dark blocks round the shop they are in ready, without the shops next door that they look into. */
+  private surround() {
+    const { shop, beside } = this;
+    const of = shop ? [shop, ...beside].map((s) => s.unit.key).join(" ") : null;
+    if (of === (this.rest?.of ?? null)) return;
+    if (this.rest) dropMesh(this.gl, this.rest.mesh);
+    this.rest = null;
+    if (!shop || of === null) return;
+    const { house } = shop.unit;
+    const design = this.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
+    const data = restSolids(shop, beside, design, this.levelOf(shop)).out.done();
+    this.rest = { of, mesh: makeMesh(this.gl, data, SOLID_FIELDS, this.box) };
   }
 
   /**
@@ -1908,6 +1933,8 @@ export class CityView {
     this.gone = Math.min(1, Math.max(0, this.gone + (here ? passed : -passed) / 0.25));
     this.within = Math.min(1, Math.max(0, this.within + (play.inside ? passed : -passed) / 0.25));
     if (this.gone === 0 && !here) this.shop = null;
+    this.beside = this.shop ? nextDoor(this.shop, play.shops.values()) : [];
+    this.surround();
     for (const [key, { mesh }] of this.rooms) {
       if (play.shops.has(key)) continue;
       dropMesh(this.gl, mesh);
@@ -1916,13 +1943,12 @@ export class CityView {
     for (const shop of here ? [here, ...play.shops.values()] : play.shops.values()) {
       // One in every picture, and the one they stand in before all others. Where something broke it is made again, but not
       // ten times a second.
-      const { house, key } = shop.unit;
+      const { key } = shop.unit;
       const old = this.rooms.get(key);
       const broken = shop.broken.length + shop.scorched.length;
       if (old && (old.broken === broken || this.moment - old.since < old.waits)) continue;
-      const design = this.city?.islands[house.island]?.buildingKind[house.index] ?? 0;
       const began = performance.now();
-      const data = roomSolids(shop, design, this.levelOf(shop)).out.done();
+      const data = roomSolids(shop, this.levelOf(shop)).out.done();
       if (old) dropMesh(this.gl, old.mesh);
       const mesh = makeMesh(this.gl, data, SOLID_FIELDS, this.box);
       const waits = Math.max(AGAIN, ((performance.now() - began) / 1000) * SPARES);
@@ -1930,6 +1956,8 @@ export class CityView {
       break;
     }
   }
+  /** The shops next door that you look into from `shop`: the wall between them is gone. */
+  private beside: readonly Inside[] = [];
   private bites: Bite[] = [];
   /** How much they are in a shop themselves, from 0 to 1: then the street gets darker. */
   private within = 0;
@@ -1972,11 +2000,14 @@ export class CityView {
     if (this.play || this.peeked) {
       const { shop } = this;
       if (shop) {
-        alive.level = this.levelOf(shop);
         const seen = (x: number, y: number) =>
           x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
-        if (this.gone > 0)
-          drawInside(alive.inner, shop, this.moment, seen, alive.mess, alive.dolls);
+        // Their own one last, because the floor there is the one that all the rest stands on.
+        for (const s of [...this.beside, shop]) {
+          alive.level = this.levelOf(s);
+          if (this.gone <= 0) continue;
+          drawInside(alive.inner, s, this.moment, seen, alive.mess, alive.dolls);
+        }
         const { play } = this;
         if (this.gone > 0 && play && shop.unit.mall?.den) {
           const { garage } = play.town;
