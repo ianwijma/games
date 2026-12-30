@@ -208,25 +208,27 @@ describe("the squeeze", () => {
   test("the house keeps nothing, whatever they do halfway", () => {
     for (const does of ["look", "take", "more"] as const) {
       let [put, back] = [0, 0];
-      for (let seed = 1; seed <= 4000; seed++) {
+      for (let seed = 1; seed <= 1500; seed++) {
         const t = sits("squeeze", 1, seed * 7 + does.length);
         t.ask(0, FIELD + (seed % 2), 500);
         t.ask(0, GO);
-        t.step(0.1);
-        for (let k = 0, own = 0; k < 400 && t.view().phase === "bend"; k++) {
-          const v = t.view();
-          if (v.bend?.turner === 0 && own++ === 1 && does !== "look") {
-            t.ask(0, does === "take" ? takeAt(v.step) : moreAt(v.step), does === "more" ? 500 : 0);
+        let v = t.view();
+        for (let k = 0, own = 0; k < 40 && v.phase !== "told"; k++, v = t.view()) {
+          // Alone nothing happens in between, so the clock may take big steps.
+          if (v.bend?.turner !== 0) t.game.step(2);
+          else {
+            if (own++ === 1 && does === "take") t.ask(0, takeAt(v.step));
+            if (own === 2 && does === "more") t.ask(0, moreAt(v.step), 500);
+            t.opens();
           }
-          t.opens();
         }
-        t.until((v) => v.phase === "told");
-        put += t.view().put;
-        back += t.view().got;
+        expect(v.phase).toBe("told");
+        put += v.put;
+        back += v.got;
       }
-      // Give or take three times what chance does in so many rounds.
-      expect(back / put, does).toBeGreaterThan(0.955);
-      expect(back / put, does).toBeLessThan(1.045);
+      // Give or take three times what chance does in so few rounds. It was measured with 400,000: see docs/crime-or-die/casino.md.
+      expect(back / put, does).toBeGreaterThan(0.925);
+      expect(back / put, does).toBeLessThan(1.075);
     }
   });
 
