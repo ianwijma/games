@@ -13,7 +13,7 @@ const nameOf = (file: { moduleId: string }) =>
   relative(import.meta.dirname, file.moduleId).replaceAll("\\", "/");
 
 const onCI = process.env.GITHUB_ACTIONS === "true";
-/** GitHub shows such a line on the pull request and in the summary of the run. */
+/** GitHub shows such a line under Annotations in the summary of the run, and in the Checks tab of the pull request. */
 const warn = (text: string) => console.log(`::warning title=Test times of Crime or Die::${text}`);
 
 /** `--shard` gives every machine as much work, and not as many files. The slowest files go first. */
@@ -21,7 +21,7 @@ class ByTime extends BaseSequencer {
   override async shard(files: TestSpecification[]) {
     const { index, count } = this.ctx.config.shard ?? { index: 1, count: 1 };
     const names = files.map(nameOf);
-    // One machine says it for all.
+    // Every machine knows the whole list, so the first says it for all and it is there once.
     if (onCI && index === 1) for (const text of warningsOf(names, times, count)) warn(text);
     const mine = new Set(splitByTime(names, times, count)[index - 1]);
     return files.filter((f) => mine.has(nameOf(f)));

@@ -9,7 +9,7 @@
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { promisify, stripVTControlCharacters } from "node:util";
+import { promisify } from "node:util";
 
 /** Runs to take the middle of. */
 const RUNS = 6;
@@ -17,17 +17,10 @@ const RUNS = 6;
 const PARTS = 3;
 const GAME = fileURLToPath(new URL("../games/crime-or-die/", import.meta.url));
 
-/**
- * Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. A log from
- * before that only has the times of Vitest, without loading the file: a bit too low, but far better than none.
- */
+/** Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. */
 export function timesIn(log) {
   const found = log.match(/Seconds per file: (\{.*\})/);
-  if (found) return JSON.parse(found[1]);
-  const times = {};
-  const line = /✓\s+(?:\S+\s+)?(\S+\.test\.tsx?) \(\d+ tests?[^)]*\)\s*(\d+)\s?ms/g;
-  for (const [, name, ms] of stripVTControlCharacters(log).matchAll(line)) times[name] = ms / 1000;
-  return Object.keys(times).length ? times : null;
+  return found && JSON.parse(found[1]);
 }
 
 export function middle(numbers) {
@@ -72,20 +65,33 @@ async function newestRuns() {
   return ids.sort((a, b) => b - a);
 }
 
-/** One for every machine that was green in this run, of every time that it ran. */
+const partOf = (job) => job.name.match(/crime-or-die \((\d+)\)$/)?.[1];
+
+/**
+ * The green jobs with tests of a run, of every time that it ran. None when it is not complete: while a machine is still
+ * busy, or when one was never green, the files of that machine would get their times from fewer runs than the others.
+ */
+export function greenJobs(jobs) {
+  // Such as `crime-or-die / crime-or-die (1)`.
+  const own = jobs.filter(partOf);
+  const green = own.filter(
+    // A second attempt lists the machines that did not run again too, with the times of the first.
+    (j, i) =>
+      j.conclusion === "success" &&
+      own.findIndex((k) => k.name === j.name && k.started_at === j.started_at) === i,
+  );
+  const complete =
+    own.every((j) => j.status === "completed") && new Set(green.map(partOf)).size === PARTS;
+  return complete ? green : [];
+}
+
+/** One for every machine that was green in this run. None when the run is not complete, or has no seconds in its log. */
 async function machinesOf(run) {
   const path = `repos/{owner}/{repo}/actions/runs/${run}/jobs?filter=all&per_page=100`;
-  // Such as `crime-or-die / crime-or-die (1)`.
-  const jobs = JSON.parse(await gh("api", path)).jobs.filter(
-    // A second attempt lists the machines that did not run again too, with the times of the first.
-    (j, i, all) =>
-      /crime-or-die \(\d+\)$/.test(j.name) &&
-      j.conclusion === "success" &&
-      all.findIndex((k) => k.name === j.name && k.started_at === j.started_at) === i,
-  );
+  const jobs = greenJobs(JSON.parse(await gh("api", path)).jobs);
   const machines = await Promise.all(
     jobs.map(async (job) => ({
-      name: `${job.run_attempt}, ${job.name.match(/\d+/)[0]}`,
+      name: `${job.run_attempt}, ${partOf(job)}`,
       seconds: (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000,
       times: timesIn(
         await gh(
@@ -96,7 +102,8 @@ async function machinesOf(run) {
       ),
     })),
   );
-  return machines.filter((m) => m.times).sort((a, b) => (a.name < b.name ? -1 : 1));
+  if (!machines.every((m) => m.times)) return [];
+  return machines.sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 async function main(asked) {
@@ -108,6 +115,8 @@ async function main(asked) {
   for (let i = 0; i < ids.length && (asked.length || runs < RUNS); i += RUNS) {
     const some = await Promise.all(ids.slice(i, i + RUNS).map(machinesOf));
     for (const [k, machines] of some.entries()) {
+      if (!machines.length && asked.length)
+        throw new Error(`Run ${ids[i + k]} is not complete, or has no seconds per file in its log`);
       if (!machines.length || (!asked.length && runs === RUNS)) continue;
       runs++;
       logs.push(...machines.map((m) => m.times));
@@ -118,11 +127,14 @@ async function main(asked) {
   if (!runs) throw new Error("No green run has the seconds per file in its log");
   if (runs < 3) console.log(`Only ${runs} run(s): the middle of so few says little.`);
 
-  const names = ["src", "cli"].flatMap((folder) =>
-    readdirSync(GAME + folder, { recursive: true })
-      .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
-      .filter((file) => /\.test\.tsx?$/.test(file)),
-  );
+  // Everywhere in the game, as Vitest looks for them.
+  const names = readdirSync(GAME, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== "node_modules")
+    .flatMap(({ name: folder }) =>
+      readdirSync(GAME + folder, { recursive: true })
+        .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
+        .filter((file) => /\.test\.tsx?$/.test(file)),
+    );
   const list = listOf(logs, names);
   writeFileSync(`${GAME}test-times.json`, `${JSON.stringify(list, null, 2)}\n`);
   const parts = splitByTime(names, list, PARTS).map((part) => `${secondsOf(part, list)} s`);
