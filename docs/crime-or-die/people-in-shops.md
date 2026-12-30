@@ -20,6 +20,17 @@ It works everywhere with a door on the street: shops, malls, casinos, arcades, b
 
 - Who works there stays. Who sits at a table stays about twice as long as who only looks round.
 
+## Free samples (row 581)
+
+In the two warehouse clubs, **Costcon** and **Pallet Cleanser**, stand two to five tables with somebody in a white hat behind them
+(feedback 358). You see FREE in yellow light on the floor before each.
+
+- **Walk up to one** and press "Take", as at a till. It costs nothing.
+- **It helps a little:** 8 health, as the cheapest snack. Every table has something else.
+- **One each.** At the same table there is another one after a minute. The next table does not know that.
+- **Customers like it too:** a few of them stand there more often than anywhere else.
+- **Nobody calm behind it, nothing to take:** they ran, froze, hit back or lie on the floor. The same when the table broke.
+
 ## When something happens
 
 Only who is close enough notices it, and not everybody runs (rows 560 and 561). Who does what follows from who they are, as
@@ -85,6 +96,8 @@ Where they run to:
 - `shops/nerves.ts`: who notices something, and who keeps still, looks, or fights. Also the guards of a casino and a bank.
 - `play/scuffles.ts`: what a blow or a shot of theirs costs you.
 - `play/callers.ts`: the street. Only the owner's device lets people walk in and out there.
+- `shops/samples.ts`: where the tables with free samples stand: beside the way from the door to the back, before the racks take that
+  room. `play/samples.ts` is taking one, and only the page of who plays knows of it.
 
 | What goes over the wire             | From               | Why                                                      |
 | ----------------------------------- | ------------------ | -------------------------------------------------------- |

@@ -48,8 +48,8 @@ export interface Job {
   clock?: number;
   item?: Item;
   pace?: number;
-  /** Where they come from when their hours begin. The stairs, when it is left out. */
-  from?: "front";
+  /** Where they come from when their hours begin: a spot of the drawing, too. The stairs, when it is left out. */
+  from?: "front" | readonly [line: number, column: number];
   /** Whoever walks in on them gets a long look first, hands in the air (row 319). */
   stares?: true;
 }
@@ -459,12 +459,13 @@ export function civicRoom(unit: Unit): Room {
     // Whoever plays a scene is in time for it. The others each begin at a moment of their own.
     const late = job.clock ? 0 : own % 97;
     const passes = job.stops.some((s) => s[3] === "gone");
+    const home = typeof job.from === "object" ? walk.spot(job.from[0], job.from[1], "v") : null;
     crew.push({
       who: job.who,
       works: works(job.who),
       round: new Round(stops, walk.way, late, job.clock ?? null, job.pace),
       when: job.when,
-      from: job.from === "front" || !works(job.who) ? outside : base,
+      from: home ?? (job.from === "front" || !works(job.who) ? outside : base),
       look: (turn) => lookFor(job.who, hash(own, passes ? turn : 0, 5, 344), job.item),
       // Whoever washes their hands first, or gets something, ends there.
       stares: job.stares ? names.at(...walk.cellOf(stops[stops.length - 1] as Stop)) : null,

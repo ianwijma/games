@@ -4,6 +4,7 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { FLOATS, isBoat, mooredBy, ON_ROUND, vehicleOf } from "../drive/vehicles";
+import { isWild } from "../map/farislands";
 import { type City, defaults, makeCity, mooringsOf, SPOT as SPOTS } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { BOATS, type BoatName } from "../traffic/rounds";
@@ -79,9 +80,9 @@ describe("boats at the piers", () => {
     const near = moored.filter((k) => town.berth(k));
     expect(stuck).toHaveLength(0);
     expect(near.length / moored.length).toBeGreaterThan(0.9);
-    // Every island has some, but not the nature island: there you come with the ferry, or in a boat of your own.
+    // Every island has some, but not the nature island and the prison: there you come with the ferry, or in a boat of your own.
     const islands = new Set(near.map((k) => Number(k.key.split(":")[1])));
-    const wild = (n: number) => city.islands[n]?.far?.parts.includes("nature");
+    const wild = (n: number) => isWild(city.islands[n]?.far);
     expect([...islands].filter((n) => !wild(n)).length).toBe(
       city.islands.filter((_, n) => !wild(n)).length,
     );
@@ -465,8 +466,10 @@ describe("getting out", () => {
     const car = town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, x + 20, y, 0);
     Object.assign(hero, { car, x: x + 20, y });
     run(0.2);
-    expect(hero.car).toBeNull();
-    expect(town.loose).not.toContain(car);
-    expect(town.loose.filter(isBoat)).toHaveLength(1);
+    // Slowly, and with them in it: see `depths.test.ts`. A boat beside it does not.
+    expect(car.sunk).toBeGreaterThan(0);
+    const [boat] = town.loose.filter(isBoat);
+    expect(boat).toBeDefined();
+    expect(boat?.sunk).toBeUndefined();
   });
 });

@@ -97,6 +97,7 @@ import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
 import { type Company, isHall, shopId } from "./company";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
+import { Depths } from "./depths";
 import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
@@ -140,7 +141,7 @@ import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
-import { isSinking, isUnder, sinks } from "./sinking";
+import { fellIn, isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { bobs, Spills } from "./spills";
 import { Spread } from "./spread";
@@ -198,8 +199,10 @@ export interface Loose extends Car {
   float?: Float;
   /** A boat that is tied up or at anchor (row 479). Without it the wind takes it along. */
   moor?: Moor | null;
-  /** How far a wreck of a boat went down, from 0 to 1: see `sinking.ts`. */
+  /** How far it went down in the water, from 0 to 1: the wreck of a boat, or a car that fell in. See `sinking.ts` and `depths.ts`. */
   sunk?: number;
+  /** A car that fell in before it ever exploded: it keeps its colour. */
+  whole?: boolean;
   /** Whoever drives it turned its lamps off (feedback 311). */
   dim?: boolean;
   /** Its nitro burns now. */
@@ -213,6 +216,8 @@ export interface Dropped extends Trailer {
   dice: number;
   /** The lorry that dropped it is still close by, so it does not click on again at once. */
   near: boolean;
+  /** As `Loose.sunk`. */
+  sunk?: number;
 }
 /** All you have to know of a trailer that stands somewhere. */
 export type Standing = Pick<Dropped, "id" | "kind" | "x" | "y" | "dir"> & { dice?: number };
@@ -591,6 +596,8 @@ export class Town {
   readonly rafts = new Rafts();
   /** The oil of a container ship, and how one is lost. */
   readonly spills = new Spills(this);
+  /** Cars that fell in the water. */
+  readonly depths = new Depths(this);
   /** Loose cars by what they were before. */
   readonly known = new Map<string, Loose>();
   private made = 0;
@@ -1131,10 +1138,6 @@ export class Town {
     if (this.known.get(car.from) === car) this.known.delete(car.from);
     this.putOut(car);
   }
-  /** The car of a player goes under in the water. */
-  sink(car: Loose) {
-    this.remove(car);
-  }
 
   /** A parked car that is hit or taken. */
   unpark(k: Kerb): Loose {
@@ -1248,14 +1251,15 @@ export class Town {
   offLine(n: number): Loose {
     return this.ships.offLine(n);
   }
-  /** Whoever steers a boat steps onto the closest pier, or dives off it. */
+  /** Whoever steers a boat steps onto the closest pier, or dives off it. And so does everybody in a car that fell in the water. */
   private overboard(car: Loose): Walker | null {
     const look = car.aboard.shift();
     car.driven = false;
     if (!look) return null;
     const { x, y, dry } = ashore(car, this.ground, () => true);
     if (dry) return this.flow.people.join(x, y, look);
-    this.flash("plunge", x, y, SWIMS + car.dice);
+    // Out of a car they come one after the other, and each swims another way.
+    this.flash("plunge", x, y, SWIMS + (isBoat(car) ? car.dice : look.dice));
     return null;
   }
   /** Somebody takes a boat with people on deck: they all jump. */
@@ -1331,7 +1335,7 @@ export class Town {
 
   /** The next one gets out and runs off: the driver on the left, everybody else on the right. */
   letOut(car: Loose, danger: boolean): Walker | null {
-    if (isBoat(car)) return this.overboard(car);
+    if (isBoat(car) || fellIn(car)) return this.overboard(car);
     const { x: hx, y: hy } = this.closest(car.x, car.y)?.guest.hero ?? car;
     const driver = car.driven;
     const look = car.aboard.shift();
@@ -1429,8 +1433,8 @@ export class Town {
     if (speedOf(car) > (burns ? 3 : 1.4)) return;
     car.next -= STEP;
     if (car.next > 0) return;
-    // Some are too scared to move.
-    if (burns && car.aboard.length === 1 && car.dice < 0.3) return;
+    // Some are too scared to move. But nobody stays in the water.
+    if (burns && !fellIn(car) && car.aboard.length === 1 && car.dice < 0.3) return;
     this.letOut(car, burns);
     car.next = burns ? 0.3 : car.long > 9 ? 0.5 : 0.7;
   }
@@ -1717,8 +1721,11 @@ export class Town {
     this.jobs.step();
     this.races.step();
     for (const c of [...this.loose]) {
-      // On a hook it hangs straight.
-      if (this.isHeld(c)) c.heft = null;
+      // On a hook it hangs straight, and out of the water.
+      if (this.isHeld(c)) {
+        c.heft = null;
+        this.depths.lifts(c);
+      } else if (this.depths.step(c)) continue;
       else if (this.police.has(c)) this.manned(c, this.police.unitOf(c)?.wish ?? HANDS_OFF);
       else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
       else if (this.jobs.has(c)) this.manned(c, this.jobs.wishOf(c));
@@ -1729,7 +1736,8 @@ export class Town {
     this.ships.step(STEP);
     this.spikes();
     this.police.fly(STEP);
-    for (const t of this.trailers) this.slide(t, 5);
+    for (const t of this.trailers) if (t.sunk === undefined) this.slide(t, 5);
+    this.depths.drags();
     for (const c of [...this.loose]) {
       this.burn(c);
       const has = this.police.has(c) || this.drivers.has(c) || this.jobs.has(c);
@@ -1757,10 +1765,6 @@ export class Town {
       return;
     }
     const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);
-    if (under.water) {
-      this.sink(car);
-      return;
-    }
     car.idle = 0;
     const from = { x: car.x, y: car.y };
     const go = () => drive(car, wish, under.grip * this.grip, under.drag);
@@ -3111,6 +3115,10 @@ export class Town {
       this.drifts(car);
       return;
     }
+    if (fellIn(car)) {
+      this.depths.floats(car);
+      return;
+    }
     if (isBoat(car)) {
       // A wreck explodes first, and then it goes under.
       if (isSinking(car)) this.goesUnder(car);
@@ -3151,7 +3159,6 @@ export class Town {
         if (Math.abs(o.h - car.h) < APART) collide(car, o);
       }
     }
-    if (this.ground.at(car.x, car.y, car.h < -APART, car.h).water) this.remove(car);
   }
 
   /** One step of a wreck that goes down. */

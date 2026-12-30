@@ -4,6 +4,7 @@
  */
 import { speedOf } from "../drive/car";
 import type { Does } from "./keys";
+import { fellIn } from "./sinking";
 import { carOf } from "./town";
 import { isShip } from "./vessel";
 import { JUMP, type World } from "./world";
@@ -167,7 +168,7 @@ export function actionsOf(world: World): Action[] {
   if (car) {
     // Out of a car that drives it hurts. From the wheel of a ship they only step on its deck.
     const ship = isShip(car);
-    const rare = speedOf(car) > JUMP && !ship;
+    const rare = speedOf(car) > JUMP && !ship && !fellIn(car);
     const label = ship ? "Let go" : rare ? "Jump out" : "Get out";
     const own = { label, short: label, rare };
     all.push({ place: "vehicle", sign: "out", ...own, key: "use", act: () => world.leave() });

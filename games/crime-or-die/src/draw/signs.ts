@@ -8,6 +8,7 @@ import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import { HOTEL_SIGNS } from "../shops/hotel";
 import { SHOP_KINDS } from "../shops/kinds";
 import { ownSign } from "../shops/names";
+import { PRISON } from "../shops/prisonplans";
 import { STATION_PLANS } from "../shops/stationplans";
 import { WAREHOUSE_SIGNS } from "../shops/warehouse";
 import type { Packer } from "./gl";
@@ -133,7 +134,7 @@ function rowsOf(word: string): string[] {
     x += w + 1;
   };
   const shops = SHOP_KINDS.flatMap((k) => [k.sign, ...(k.family?.owners ?? []).map(ownSign)]);
-  const civic = [...STATION_PLANS, ...HOSPITAL_PLANS].map((p) => p.sign);
+  const civic = [...STATION_PLANS, ...HOSPITAL_PLANS, PRISON].map((p) => p.sign);
   const doors = [...HOTEL_SIGNS, ...BANK_SIGNS, ...civic, ...WAREHOUSE_SIGNS, ...DEN_SIGNS];
   for (const word of new Set([...shops, ...doors, ...WORDS])) put(word, rowsOf(word));
   for (const [name, rows] of Object.entries(ICONS)) put(`:${name}`, rows.split(" "));

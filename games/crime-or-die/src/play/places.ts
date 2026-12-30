@@ -114,6 +114,7 @@ export function placesOf(
   world: Pick<
     World,
     | ("malls" | "hotels" | "banks" | "dens" | "stations" | "hospitals" | "warehouses" | "boats")
+    | "prisons"
     | ("ownCars" | "givers" | "wanted" | "hits" | "marinas")
   > & {
     ownBoat?: World["ownBoat"];
@@ -190,6 +191,11 @@ export function placesOf(
     ]),
     list("Hospitals", world.hospitals.map(by(civicDoor))),
     list("Police stations", world.stations.map(by(civicDoor))),
+    // By its lodge: that is where you get in.
+    list(
+      "Prison",
+      world.prisons.filter((u) => u.mall?.civic?.site.id === "prison-gate").map(by(civicDoor)),
+    ),
     list(
       "Malls",
       malls.map((u) => ({ id: u.key, name: u.title.name, sort: floors(u.mall?.levels) })),

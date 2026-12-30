@@ -63,11 +63,11 @@ car and by weapons, and that is what earns you money.
 
 Feedback 359 and 361. Measured in the middle of 60 small shops, and right before their fronts:
 
-| What explodes       | Reaches | Of a shop | Of its walls | Next door               | On the street: of a shop |
-| ------------------- | ------- | --------- | ------------ | ----------------------- | ------------------------ |
-| A rocket, a grenade | 5 m     | 27%       | 3%           | Nothing                 | 8%                       |
-| A car               | 6 m     | 40%       | 16%          | Hardly ever             | 8%                       |
-| A bus               | 11 m    | 78%       | 65%          | Hardly ever             | 12%                      |
+| What explodes       | Reaches | Of a shop | Of its walls | Next door                | On the street: of a shop |
+| ------------------- | ------- | --------- | ------------ | ------------------------ | ------------------------ |
+| A rocket, a grenade | 5 m     | 27%       | 3%           | Nothing                  | 8%                       |
+| A car               | 6 m     | 40%       | 16%          | Hardly ever              | 8%                       |
+| A bus               | 11 m    | 78%       | 65%          | Hardly ever              | 12%                      |
 | A fuel truck        | 20 m    | 98%       | 96%          | One or two, up to a half | 33%, and what is beside  |
 
 - **Walls** break within four fifths of that. So a rocket in the middle of a shop leaves them, and one right at a wall makes a hole.

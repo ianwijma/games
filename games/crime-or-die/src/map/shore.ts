@@ -6,6 +6,7 @@
 import { clearSea, type Site } from "./airport";
 import { coastRoadAt } from "./coastroad";
 import { type Extras, type Point, smooth } from "./extras";
+import { isWild } from "./farislands";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { layFunfairPier, layMarina, layPier } from "./piers";
 import { holds } from "./poly";
@@ -102,7 +103,7 @@ export function dressShore(
   if (airport) clearSea(airport, taken);
   const town = outline(coast.city);
   /** Nobody lives here: no lamps, no kiosks, no road for a car park. Of the beaches only the sand is left, with driftwood on it. */
-  const wild = coast.far?.parts.includes("nature") === true;
+  const wild = isWild(coast.far);
   /** Without a road there are no lamps and no places for cars. */
   const hasRoad = coastRoadAt(coast);
   /** The beaches of the rich island belong to somebody. */

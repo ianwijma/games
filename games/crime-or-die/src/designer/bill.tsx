@@ -11,12 +11,15 @@ export function Bill({
   bill,
   left,
   lost,
+  prison = false,
 }: {
   bill: Past;
   /** Seconds until they wake up. */
   left: number;
   /** What became of the cash they had on them. */
   lost: string;
+  /** They wake up in the prison. */
+  prison?: boolean;
 }) {
   const { how, seconds, people, police, fbi, army, bullets, damage } = bill;
   const caught = how === "arrest";
@@ -67,7 +70,7 @@ export function Bill({
         </dl>
       </div>
       <footer>
-        <span>{caught ? "Off to the cell" : "Off to the hospital"}</span>
+        <span>{caught ? "Off to the cell" : prison ? "Off to prison" : "Off to the hospital"}</span>
         <i>
           <i style={{ scale: `${Math.min(1, Math.max(0, 1 - left / BLACK))} 1` }} />
         </i>

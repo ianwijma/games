@@ -540,7 +540,7 @@ export function* layPatch(
         depth: at(BUILDING.depth),
         height: at(BUILDING.height),
       };
-      if (design?.name === "police-station" || design?.name.startsWith("hospital")) {
+      if (/^(police-station|hospital|prison)/.test(design?.name ?? "")) {
         const civic = civicOf(city, house);
         if (civic) civicDoorways(civic, solids, glows, signs);
         continue;

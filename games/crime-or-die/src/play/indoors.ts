@@ -55,6 +55,7 @@ import { isShut } from "./holdups";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
 import type { Nearby } from "./nearby";
+import { Samples } from "./samples";
 import { boxAhead, entryOf, type Muzzle } from "./shots";
 import type { Whereabouts } from "./signpost";
 import { type Find, isWeapon } from "./supplies";
@@ -622,6 +623,8 @@ export abstract class Indoors {
     const car = this.theirs?.vehicle.label ?? null;
     return { health, armour, gear: this.gear, carry: town.carry, car, shoes: style.shoes > 1 };
   }
+  /** The free bites they had. */
+  private readonly samples = new Samples();
   /** Every weapon they have, with its bullets. */
   abstract readonly gear: Gear;
   /** What they can buy from here. */
@@ -640,6 +643,9 @@ export abstract class Indoors {
       return { shop: name, slogan: `Lie still for ${PATCH_TIME} seconds`, goods: [PATCHED] };
     }
     const at = inside?.toRoom(hero.x, hero.y);
+    const { stands, now } = this.town;
+    const bite = inside && at && this.samples.offer(inside, at, stands.taken, now);
+    if (bite) return { shop: "Free samples", slogan: "One each, please", goods: [bite] };
     const shop = at && (inside?.tillAt(at) ?? inside?.rackAt(at));
     const bay = this.bay();
     if (!shop && bay >= 0 && this.town.garage) {
@@ -797,8 +803,13 @@ export abstract class Indoors {
     if ((wanted.does === "paint" || wanted.does === "plates") && !car) return false;
     // Nobody pays for bullets they cannot carry.
     if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
-    // What costs nothing was not for sale: they take it out of a rack.
     const { inside } = this;
+    const at = inside?.toRoom(this.hero.x, this.hero.y);
+    if (inside && at && this.samples.takes(inside, at, this.town.stands.taken, this.town.now)) {
+      this.vitals.heal(mealOf(0));
+      return true;
+    }
+    // What costs nothing was not for sale: they take it out of a rack.
     if (inside?.rackAt(inside.toRoom(this.hero.x, this.hero.y))) this.offends(inside, null);
     if (this.team !== null) this.town.spends(wanted.price);
     else {
@@ -1121,7 +1132,8 @@ export abstract class Indoors {
     const bed = mends
       ? free.sort((s, t) => far(s) - far(t))[0]
       : free[Math.floor(roll * free.length * 0.999)];
-    const jail = shop.unit.mall?.civic?.site.what === "police";
+    const what = shop.unit.mall?.civic?.site.what;
+    const jail = what === "police" || what === "prison";
     if (!bed) {
       // A full cell: then they stand in there, beside somebody else's bed.
       const [other] = shop.room.halls?.care?.beds.filter((b) => b.wakes) ?? [];
@@ -1177,8 +1189,12 @@ export abstract class Indoors {
   discharge(): boolean {
     const unit = this.gown ? this.inside?.unit : null;
     if (!unit) return false;
-    const [x, y] = civicDoor(unit);
-    this.send({ x, y, dx: unit.uy, dy: -unit.ux });
+    // Out of the prison is out of the lodge in its wall. From there they walk to the ferry.
+    const isPrison = unit.mall?.civic?.site.id === "prison";
+    const gate = this.prisons.find((u) => u.mall?.civic?.site.id === "prison-gate");
+    const by = (isPrison && gate) || unit;
+    const [x, y] = civicDoor(by);
+    this.send({ x, y, dx: by.uy, dy: -by.ux });
     this.gown = null;
     return true;
   }
@@ -1202,6 +1218,9 @@ export abstract class Indoors {
   }
   get stations(): Unit[] {
     return this.civics("police");
+  }
+  get prisons(): Unit[] {
+    return this.civics("prison");
   }
 
   // --- To try things: straight to a door ---

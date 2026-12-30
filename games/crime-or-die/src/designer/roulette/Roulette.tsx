@@ -36,7 +36,7 @@ import {
   type Stake,
   UNDO,
 } from "../../casino/board";
-import { boardOf, NUMBERS } from "../../casino/boards";
+import { NUMBERS, ROULETTE } from "../../casino/boards";
 import { detailOf } from "../../draw/detail";
 import { chipText, clayOf } from "../cardlook";
 import { type CasinoProps, Clock, dollars, type Mate } from "../casinoparts";
@@ -50,11 +50,10 @@ import "../cardtable.css";
 import "./table.css";
 import { endText, nameOf, on, pileOf, total, whoText } from "./words";
 
-type Table = BoardView<"roulette">;
+type Table = BoardView;
 /** A table, as the picture wants it. */
 type Seen = RouletteView & { table: Table };
 const NOTHING = () => () => {};
-const BOARD = boardOf("roulette");
 /** Milliseconds that a reason stays there why a chip did not go down. */
 const SAYS = 2200;
 /** So many pixels stay free around what there is to see. */
@@ -211,7 +210,7 @@ export function Roulette(props: CasinoProps & { table: Table }) {
 
   const put = (field: number) => {
     if (!bets) return;
-    const [there, limit] = [on(shown, field), mostOn(BOARD, field, most, chips)];
+    const [there, limit] = [on(shown, field), mostOn(field, most, chips)];
     if (there === 0 && shown.length >= SPREAD) {
       return setReason({ text: `${SPREAD} places at once is the most` });
     }
@@ -283,7 +282,7 @@ export function Roulette(props: CasinoProps & { table: Table }) {
     if (hud.number !== null) return endText(hud.view.bets[seat] as Stake[], hud.number);
     if (stage === "up") return "No more bets";
     if (reason) return reason.text;
-    if (over !== null) return `${nameOf(over)} pays ${BOARD.fields[over]?.pays} to 1`;
+    if (over !== null) return `${nameOf(over)} pays ${ROULETTE.fields[over]?.pays} to 1`;
     if (ready || went) return slow.length > 0 ? `Waiting for ${whoText(slow)}` : "No more bets";
     return sum > 0 ? `${dollars(sum)} on the table` : "Tap a field to bet";
   };

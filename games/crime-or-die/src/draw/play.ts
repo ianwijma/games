@@ -13,7 +13,7 @@ import { type Mess, POLE, STAIN_LIFE, WRECK_BURNS } from "../play/mess";
 import { mateOf } from "../play/riders";
 import { isBroken, LEAKS, timeOf } from "../play/shipwreck";
 import { windowOf } from "../play/shots";
-import { goesDown, isSinking } from "../play/sinking";
+import { fellIn, goesDown, isSinking } from "../play/sinking";
 import { bobs, type Spills } from "../play/spills";
 import { carOf, STARS, SWIMS, SWIMS_FOR } from "../play/town";
 import { HELM, isShip, leftOf, SHIP, stacksOf } from "../play/vessel";
@@ -52,6 +52,7 @@ import { drawRace } from "./races";
 import { stateIn } from "./room";
 import { drawOffRound } from "./rounds";
 import { drawShip, LAMPS } from "./ship";
+import { bubbles, drawSunk, drawSunkTrailer } from "./sinks";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { bobbing, drawDeckFires, drawHalves, drawHoles, sootOf } from "./spill";
 import { drawTrailer, drawVehicle, type Sitter } from "./vehicles";
@@ -72,7 +73,6 @@ const HERO: Look = {
 };
 
 const YELLOW: Colour = [255, 224, 80];
-const FOAM: Colour = [150, 176, 208];
 /** The blanket of a cell. */
 const BUNK: Colour = [104, 108, 122];
 /** Who patches them up. */
@@ -87,26 +87,6 @@ const lying = (c: Loose): Float | null => (c.float && c.h >= -APART && !isShip(c
 /** Where a boat is drawn: below a bridge you see through that bridge. */
 const waterOf = (life: Life, flow: Flow, { x, y, h }: Loose): Solids =>
   h < -APART && flow.decks.over(x, y) ? life.ghost : life.solids;
-/** White water round something that goes down: more and more of it, and at the end only where its middle was. */
-function bubbles(s: Solids, c: Loose, clock: number) {
-  const { sunk = 0 } = c;
-  const o = s.at(c.x, c.y, Math.cos(c.dir), Math.sin(c.dir));
-  const many = Math.min(70, Math.round(16 + c.long * 2.4));
-  const reach = 1.1 - Math.max(0, sunk - 0.6) * 1.9;
-  for (let k = 0; k < many; k++) {
-    // Each comes up somewhere else every time.
-    const turn = clock * (0.55 + (k % 7) * 0.09) + k * 0.618;
-    const [t, n] = [turn % 1, Math.floor(turn)];
-    const dice = (((k * 0.7549 + n * 0.5698) % 1) + 1) % 1;
-    if (dice > 0.3 + sunk) continue;
-    const way = (k + n * 3) * 2.39996;
-    // First beside its hull, and in the end right over it.
-    const off = reach * (sunk < 0.6 ? 0.96 + dice * 0.25 : Math.sqrt(dice));
-    const [a, b] = [Math.cos(way) * (c.long / 2) * off, Math.sin(way) * (c.wide / 2 + 0.3) * off];
-    const r = (0.04 + 0.07 * dice) * Math.sin(t * Math.PI) + 0.02;
-    o.box([a - r, a + r], [b - r, b + r], [0.02, 0.04], FOAM);
-  }
-}
 
 /** A boat somebody took, and the water behind it. `gone`: how many containers a ship does not have any more. */
 function boat(
@@ -294,7 +274,7 @@ function vehicle(
   const [dx, dy] = [Math.cos(c.dir), Math.sin(c.dir)];
   const dress = {
     // A ship is too big to be black all at once.
-    colour: c.damage >= 100 && !isShip(c) ? ([44, 38, 40] as const) : c.colour,
+    colour: c.damage >= 100 && !isShip(c) && !c.whole ? ([44, 38, 40] as const) : c.colour,
     dice: c.dice,
     braking: mine && c.braking,
     dim: c.dim === true,
@@ -309,6 +289,10 @@ function vehicle(
     const t = c.trailer;
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir), h), t.kind, dress);
   }
+  if (fellIn(c)) {
+    drawSunk(waterOf(life, flow, c), c, clock);
+    return;
+  }
   const { heft } = c;
   if (floats) boat(life, flow, c, clock, { colour: dress.colour, mine, gone, spills, down });
   else if (heft) {
@@ -321,7 +305,8 @@ function vehicle(
   if (law) drawSiren(life, c, clock);
   if (c.flat && !floats) drawRims(s, c, clock);
   if (c.burst) drawNitro(life, s.at(c.x, c.y, dx, dy, h), c, clock);
-  if (c.damage < 60 || isShip(c)) return;
+  // Nothing smokes that somebody lifted out of the water.
+  if (c.damage < 60 || isShip(c) || c.whole) return;
   // It smokes, first grey and then black, and burns before it goes.
   const burning = c.damage >= 85 && c.fuse > -1.5;
   const front = c.long * 0.32;
@@ -657,6 +642,10 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   for (const f of world.fires) if (f.tree) burningTree(life, f, clock);
   for (const j of [...flow.brigade.jets, ...(world.jet ? [world.jet] : [])]) water(life, j, clock);
   for (const t of world.trailers) {
+    if (t.sunk !== undefined) {
+      drawSunkTrailer(s, t, clock);
+      continue;
+    }
     drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, {
       colour: [0, 0, 0],
       dice: t.dice,

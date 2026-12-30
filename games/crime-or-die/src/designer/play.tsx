@@ -53,6 +53,7 @@ import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { NOTE, RadioApp, RadioButton, showsRadio } from "./radio";
 import { Shades } from "./shades";
+import { SinkLine } from "./sinks";
 import { pointedAt, steersNow, wheelOf } from "./steering";
 import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
@@ -105,6 +106,8 @@ interface Seen {
   nitro: number | null;
   /** It is a boat. */
   floats: boolean;
+  /** It fell in the water, and they still sit in it. */
+  sinking: World["sinking"];
   /** It drove over spikes. */
   flat: boolean;
   speed: number;
@@ -225,6 +228,7 @@ function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["li
     return { title, about, whole, nitro: s?.nitro ?? null };
   };
   if (!s || s.vitals.condition !== "up") return null;
+  if (s.sinking) return says("In the water", `The ${s.car} is lost`);
   if (s.car !== null && s.lies) {
     const keys = `${wordFor("left") ?? "Left"} or ${wordFor("right") ?? "right"} rolls it back`;
     const how = fingers ? "Drag to a side to roll it back, or get out" : keys;
@@ -459,6 +463,7 @@ export function Play({
         actions,
         lies: car !== null && lies(car),
         floats: car !== null && isBoat(car),
+        sinking: world.sinking,
         flat: car?.flat === true && !isBoat(car),
         nitro: world.nitro?.full ?? null,
         speed: car ? Math.round(speedOf(car) * 3.6) : 0,
@@ -904,7 +909,9 @@ export function Play({
             ) : null
           }
           hint={
-            seen?.hint && (
+            seen?.hint &&
+            // Not how to drive a car that goes down.
+            !seen.sinking && (
               // Another one is another box, so it comes in again.
               <HintLine
                 key={seen.hint}
@@ -936,7 +943,9 @@ export function Play({
         />
       )}
       {vitals && <Eyes v={vitals} />}
-      {seen && <LawLine law={seen.law} />}
+      {/* Nothing the police do matters more than this. */}
+      {seen?.sinking && <SinkLine sinking={seen.sinking} />}
+      {seen && !seen.sinking && <LawLine law={seen.law} />}
       {seen && <Cuffed law={seen.law} keys={!fingers} yields={() => world?.giveUp()} />}
       {vitals && <Down v={vitals} keys={!fingers} giveUp={() => world?.giveUp()} />}
       {vitals && (
@@ -947,7 +956,7 @@ export function Play({
           goOutside={() => world?.discharge()}
         />
       )}
-      {seen?.sign && !speaks(seen.law) && !minded(seen.casino) && (
+      {seen?.sign && !seen.sinking && !speaks(seen.law) && !minded(seen.casino) && (
         // Another place is another label, so it comes up again.
         <p
           className={seen.sign.small ? "cod-play-enter cod-play-room" : "cod-play-enter"}
@@ -1087,7 +1096,7 @@ export function Play({
         )}
         {/* These stay together, so whatever comes up beside them never moves them from under a thumb. */}
         <div className="cod-play-thumb">
-          {seen && awake && !seen.law.cuffs && (
+          {seen && awake && !seen.law.cuffs && !(fingers && seen.sinking) && (
             <div className="cod-play-hands">
               {armed && (!fingers || seen.left !== null || seen.loads !== null) && (
                 <Ammo
@@ -1118,7 +1127,19 @@ export function Play({
               small={leans && !seen.along}
             />
           )}
-          {other && (
+          {fingers && seen?.sinking && (
+            // Right under the thumb that was on the brake, also for who sits beside the driver.
+            <button
+              type="button"
+              key="out"
+              className="cod-play-main"
+              data-help
+              onPointerDown={() => world?.leave()}
+            >
+              <span>Get out</span>
+            </button>
+          )}
+          {other && !seen?.sinking && (
             // Another job is another button, so a thumb that is still down does not run on.
             <button
               type="button"
