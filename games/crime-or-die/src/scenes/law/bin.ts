@@ -3,7 +3,7 @@
  * them out.
  */
 import type { Scene } from "../kit";
-import { QUIET } from "./street";
+import { between, QUIET } from "./street";
 
 const IN = "Hide in the bin";
 
@@ -16,7 +16,7 @@ export const BIN: Scene = {
     if (!first) throw new Error("No bin in this city");
     return first;
   },
-  play(on, { accuse, binsOf, chases, fileOn, isAtBin, policed, squad }) {
+  play(on, { accuse, actionsOf, binsOf, chases, fileOn, isAtBin, policed, squad }) {
     policed(on.room);
     // The first one that somebody can get at.
     const free = binsOf(on.city).find((b) => {
@@ -26,8 +26,11 @@ export const BIN: Scene = {
     });
     on.sure("a bin with room before it", free !== undefined);
     const { x, y } = on.me(1).hero;
+    on.put(0, x + 3, y);
+    on.run(0.1);
+    on.sure("not from three metres away", !actionsOf(on.me(0)).some((a) => a.label === IN));
     on.put(0, x, y);
-    on.run(0.4);
+    on.run(0.3);
     accuse(on.town, on.guest(1), 1);
     on.run(0.3);
     on.does(1, IN);
@@ -40,6 +43,8 @@ export const BIN: Scene = {
     chases(on.town, unit, on.guest(1), true);
     on.until("they gave up", 5, () => on.me(1).heat === 0);
     on.does(1, "Climb out of the bin");
+    on.run(0.1);
+    on.sure("they stand where they climbed in", between(on.me(1).hero, { x, y }) < 0.6);
     on.put(1, x + 40, y);
 
     accuse(on.town, on.guest(0), 1);

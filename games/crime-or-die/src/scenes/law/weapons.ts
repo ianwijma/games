@@ -1,73 +1,95 @@
 /**
- * Every weapon that somebody can carry. The guest hits and shoots at people and a car, and at the same time the owner throws and
- * fires what flies or burns the other way. At the end the guest shoots the owner.
+ * Every weapon that somebody can carry but the bear, which is in `law/fall`. The guest hits and shoots at people and a car, and at the
+ * same time the owner throws and fires what flies or burns the other way. Each weapon has to do something to its own target before
+ * the next one comes. At the end the guest shoots the owner.
  */
+import type { Loose, Walker } from "../door";
 import type { Scene } from "../kit";
-import { fires, QUIET } from "./street";
+import { fires, QUIET, type Spot } from "./street";
 
-/** In every round one of the first and one of the second. The bear lies there for a while, so it is not one of the last. */
-const ROUNDS = [
-  ["bat", "fists"],
-  ["pistol", "molotov"],
-  ["smg", "flamer"],
-  ["shotgun", "fireworks"],
-  ["revolver", "teddy"],
-  ["rifle", "launcher"],
-  ["sniper", "grenade"],
-  ["minigun", "rocket"],
-] as const;
+/** Whom or what somebody aims at, and whether it had its effect on that. */
+interface Target {
+  at: Spot;
+  done: () => boolean;
+}
+/** A weapon, where they stand with it, and its target. That one only comes when it is its turn. */
+type Turn = readonly [weapon: string, from: Spot, target: () => Target];
+
+const ONCE = new Set(["molotov", "fireworks", "launcher", "grenade", "rocket"]);
+const lies =(w: Walker) => w.state === "fly" || w.state === "lie";
 
 export const WEAPONS: Scene = {
   name: "law/weapons",
   players: 2,
   world: QUIET,
-  play(on, { arm, blowsOf, burning, bystander, inTheAir, withoutBuses }) {
+  play(on, { arm, blowsOf, burning, bystander, isOnFire, withoutBuses }) {
     const { x, y } = on.spot;
     withoutBuses(on.town);
-    on.put(0, x - 4, y);
-    on.put(1, x + 4, y);
     const [east, west] = [on.car("mulligan", x + 16, y, 1.2), on.car("mulligan", x - 18, y, 1.2)];
-    const seen = new Set<string>();
-    let pools = 0;
-    const looks = () => {
-      for (const s of inTheAir(on.town)) seen.add(s.what);
-      pools = Math.max(pools, burning(on.town).pools.length);
+    const burns = (w: Walker) => isOnFire(on.town, w);
+    const person = (far: number, done: (w: Walker) => boolean, off = 0) => {
+      return (): Target => {
+        const w = bystander(on.town, x + far, y + off);
+        return { at: w, done: () => done(w) };
+      };
     };
-    ROUNDS.forEach(([one, other], k) => {
-      arm(on.me(1), one);
-      arm(on.me(0), other);
-      // Somebody new to hit in every other round. In between they shoot at the car.
-      const people = k % 2 === 0;
-      const there = people ? { x: x + (one === "bat" ? 5.4 : 11), y } : east;
-      if (people) bystander(on.town, there.x, there.y);
-      // A fist and a flame do not reach far.
-      const far = other === "fists" ? 1.7 : other === "flamer" ? 6 : null;
-      on.put(0, far === null ? x - 4 : west.x + far, y);
-      const aim = far === null ? { x: west.x + 1.5, y: west.y } : west;
-      if (k % 3 === 1) bystander(on.town, aim.x + 2, aim.y + 1);
-      on.run(0.3);
-      const before = [0, 1].map((n) => blowsOf(on.me(n)));
-      on.wish(1, fires(on.me(1).hero, there));
-      on.wish(0, fires(on.me(0).hero, aim));
-      // The barrels of the last one have to turn first.
-      on.run(one === "minigun" ? 1 : 0.4, looks);
-      on.wish(1);
-      on.wish(0);
-      on.run(0.4, looks);
-      for (const n of [0, 1]) {
-        on.sure(`player ${n} used the ${n ? one : other}`, blowsOf(on.me(n)) !== before[n]);
-      }
-    });
-    on.sure(`all kinds of them in the air, not only ${[...seen].join(", ")}`, seen.size === 6);
-    on.sure("fire on the street", pools > 0);
-    on.sure("both cars hit", east.damage > 0 && west.damage > 0);
+    const dents = (car: Loose) => (): Target => {
+      const before = car.damage;
+      return { at: car, done: () => car.damage > before };
+    };
+    const [guest, owner] = [
+      { x: x + 4, y },
+      { x: x - 5, y },
+    ];
+    const lists: Turn[][] = [
+      [
+        ["fists", { x: west.x + 1.7, y }, dents(west)],
+        // Somebody a bit aside of the way to the car, so both of them get it.
+        ["flamer", { x: west.x + 6, y }, person(-15.5, (w) => burns(w) && west.damage > 1, 0.8)],
+        ["molotov", owner, person(-15, (w) => burns(w) && burning(on.town).pools.length > 0)],
+        ["fireworks", owner, person(-15, lies)],
+        ["launcher", owner, person(-15, lies)],
+        ["grenade", owner, person(-15, lies)],
+        ["rocket", owner, dents(west)],
+      ],
+      [
+        ["bat", guest, person(5.4, lies)],
+        ["pistol", guest, dents(east)],
+        ["smg", guest, person(12, (w) => w.bruises > 0)],
+        ["shotgun", guest, dents(east)],
+        ["revolver", guest, person(12, lies)],
+        ["rifle", guest, dents(east)],
+        ["sniper", guest, person(12, lies)],
+        ["minigun", guest, dents(east)],
+      ],
+    ];
+    /** Goes through a list, and stops for a moment wherever time has to pass. */
+    function* uses(n: number, list: readonly Turn[]) {
+      for (const [weapon, from, target] of list) {
+        on.put(n, from.x, from.y);
+        arm(on.me(n), weapon as Parameters<typeof arm>[1]);
+        // Nobody shoots sooner by changing.
+        for (let k = 0; k < 13; k++) yield;
+        const { at, done } = target();
+        const [before, begun] = [blowsOf(on.me(n)), on.town.now];
+        while (!done()) {
+          on.sure(`the ${weapon} does something`, on.town.now - begun < 4);
+          // Of what flies one is enough, and what they throw goes when they let go of the button.
+          const holds = blowsOf(on.me(n)) === before && on.town.now - begun < 0.1;
+          on.wish(n, holds || !ONCE.has(weapon) ? fires(on.me(n).hero, at) : {});
+          yield;
+        }
+        on.wish(n);      }
+    }
+    const both = lists.map((list, n) => uses(n, list));
+    while (both.map((one) => one.next().done).some((done) => !done)) on.run(1 / 60);
 
+    on.put(0, owner.x, owner.y);
     const { health } = on.me(0).vitals;
     arm(on.me(1), "shotgun");
-    on.run(0.3);
+    on.run(0.25);
     on.wish(1, fires(on.me(1).hero, on.me(0).hero));
-    on.run(0.3);
-    on.wish(1);
     on.until("a friend is hit", 1, () => on.me(0).vitals.health < health);
+    on.wish(1);
   },
 };

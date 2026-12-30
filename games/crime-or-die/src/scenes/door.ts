@@ -396,7 +396,7 @@ export { fromShore, testShore } from "../play/testshore";
 // --- Crime and police (`law/`) ---
 
 export { SQUAD } from "../play/army";
-export { Patrol };
+export { Patrol, type Walker };
 
 /** There is police in this world. The town and every page have to know it. */
 export function policed({ live, pages }: TestRoom) {
@@ -443,11 +443,14 @@ export const flyingOver = ({ flying }: Town) => flying;
 export const burning = ({ shells, spread }: Town) => ({
   ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
 });
-/** The floor of a shop burns there, and somebody called the fire brigade already. That takes a minute otherwise. */
-export function setsAlight({ spread }: Town, unit: Unit, x: number, y: number) {
-  spread.catches(x, y, 0, shopId(hashText(unit.key)), 9, null);
-  for (const b of spread.blazes) b.calls = 0;
+/** Every building that burns does so for so many seconds more already. How long it takes until somebody calls stays as it is. */
+export function burnsLonger({ spread }: Town, seconds: number) {
+  for (const b of spread.blazes) b.since -= seconds;
 }
+/** Somebody on the street is on fire. */
+export const isOnFire = ({ mess }: Town, w: Walker): boolean => mess.burns(w);
+/** How often somebody pulled the trigger, or wanted to throw, and had nothing left. */
+export const clicksOf = ({ fight }: World): number => fight.clicks;
 /** The firefighters, also those who are in the building with their hose. */
 export const firefightersIn = ({ flow }: Town) =>
   flow.people.walkers.filter((w) => w.kind.name === "firefighter");
@@ -489,6 +492,31 @@ export function beforeBridge({ flow, police }: Town, far: number) {
     return { x: at.x, y: at.y, dir: Math.atan2(-at.dy, -at.dx) };
   }
   throw new Error("No straight road to a bridge");
+}
+/** On a road that runs east, so many metres from a police station, with room for a patrol car behind it. */
+export function nearStation(city: City, far: number): { x: number; y: number } {
+  const finder = new Finder(city);
+  const isOpen = (x: number, y: number) =>
+    [-13, -9, -5, 0, 5, 8].every((d) => [-2, 0, 2].every((s) => !finder.blockAt(x + d, y + s)));
+  for (const { places } of city.islands) {
+    for (const p of places) {
+      if (p.kind !== "police") continue;
+      const round = (r: number) =>
+        Array.from({ length: 72 }, (_, k) => (k / 72) * Math.PI * 2).map((way) => ({
+          ...{ x: p.x + Math.cos(way) * r, y: p.y + Math.sin(way) * r },
+        }));
+      // Of some stations the road is so far away that a patrol only drives past it.
+      if (!round(19).some(({ x, y }) => !finder.blockAt(x, y))) continue;
+      const spot = [0, 4, 8, 12].flatMap((d) => round(far + d)).find(({ x, y }) => isOpen(x, y));
+      if (spot) return spot;
+    }
+  }
+  throw new Error("No open road close to a police station");
+}
+/** Metres to the closest police station. */
+export function farFromStation({ police }: Town, at: { x: number; y: number }): number {
+  const to = police.stationNear(at);
+  return to ? Math.hypot(to.x - at.x, to.y - at.y) : Number.POSITIVE_INFINITY;
 }
 /** Right before every big bin on the ground, on the open side of its lid. */
 export const binsOf = ({ islands }: City): readonly { x: number; y: number }[] =>
