@@ -97,7 +97,7 @@ export interface State {
   /** Which of `eyes` lies outside, for all to see. */
   out: number | null;
   /** That one stayed there, and only the other two were shaken. */
-  left: boolean;
+  stays: boolean;
   hearts: number[];
   /** What the others think: is it a lie? And how often they were right about that. */
   smells: (boolean | null)[];
@@ -195,11 +195,11 @@ function asks(state: State, random: Random, now: number): void {
 function shaken(state: State, leave: boolean, random: Random, now: number): void {
   const draw = () => 1 + random.int(6);
   const { eyes, out } = state;
-  const stays = leave && out !== null ? eyes[out] : undefined;
+  const left = leave && out !== null ? eyes[out] : undefined;
   state.n++;
-  state.left = stays !== undefined;
-  state.eyes = stays === undefined ? [draw(), draw(), draw()] : [stays, draw(), draw()];
-  state.out = stays === undefined ? null : 0;
+  state.stays = left !== undefined;
+  state.eyes = left === undefined ? [draw(), draw(), draw()] : [left, draw(), draw()];
+  state.out = left === undefined ? null : 0;
   const { mode } = state.config;
   if (mode === "open") betsOn(state, random, now + SHOWS);
   else if (mode === "liar") looks(state, now + SHOWS);
@@ -352,7 +352,7 @@ function freshLiar(state: State): void {
   state.said = null;
   state.judge = null;
   state.out = null;
-  state.left = false;
+  state.stays = false;
   state.verdict = null;
   state.smells = state.chairs.map(() => null);
 }
@@ -551,7 +551,7 @@ export const game = defineGame<State, Action, View, Config>({
       ...{ eyes: [], opened: [], opens: 1, holds: false },
       ...{ sums: Array.from({ length: 19 }, () => 0), last: [] },
       ...{ piles: chairs.map(() => ({ on: null, money: 0 })), picks: nothing() },
-      ...{ bar: FLOOR, said: null, out: null, left: false, hearts: none() },
+      ...{ bar: FLOOR, said: null, out: null, stays: false, hearts: none() },
       ...{ smells: nothing(), noses: none(), verdict: null },
       ...{ still: nobody(), runs: none(), calls: nothing(), waits: nobody(), row: [] },
       ...{ ready: nobody(), shouts: nobody(), money: none(), gains: none() },
