@@ -180,6 +180,66 @@ describe("which folder may use which", () => {
   });
 });
 
+describe("who takes things through a barrel", () => {
+  const folders = { ...RULES.folders, cli: ["*"] };
+  const rules = { ...RULES, folders, barrels: { "map/index.ts": ["map", "cli"] } };
+  const BARREL = {
+    "room/worker.ts": "",
+    "map/index.ts": 'export { a } from "./a";',
+    "map/a.ts": "",
+  };
+  const manifest = JSON.stringify({
+    name: "@games/it",
+    exports: { "./map": "./src/map/index.ts" },
+  });
+  const problems = (files, tests = {}) => {
+    const all = new Map(Object.entries({ ...BARREL, ...files }));
+    return judge(look(all, rules, manifest, new Map(Object.entries(tests))), rules).problems;
+  };
+
+  test("a file of the game is red, for a value, a type and `import()`, however it is written", () => {
+    for (const line of [
+      'import { a } from "../map/index";',
+      'import { a } from "../map";',
+      'import { a } from "@games/it/map";',
+      'import type { A } from "../map/index";',
+      'import * as map from "../map/index";',
+      'export { a } from "../map/index";',
+      'export const later = () => import("../map/index");',
+      'export type A = import("../map/index").A;',
+    ]) {
+      const found = problems({ "play/b.ts": `\n${line}` });
+      assert.equal(found.length, 1, line);
+      assert.match(
+        found[0],
+        /play\/b\.ts:2 takes .+ through map\/index\.ts, and gets all of map\//,
+      );
+    }
+  });
+
+  test("a test and a helper are red too", () => {
+    const line = '// One.\nimport { a } from "../map/index";';
+    for (const name of ["play/b.test.ts", "play/testspot.ts"]) {
+      const found = problems({}, { [name]: line });
+      assert.equal(found.length, 1, name);
+      assert.ok(found[0].startsWith(`${name}:2 takes through map/index.ts`), found[0]);
+    }
+    assert.deepEqual(problems({}, { "play/b.test.ts": 'import { a } from "../map/a";' }), []);
+  });
+
+  test("the file itself is fine, and so are the folders that are named", () => {
+    assert.deepEqual(problems({ "play/b.ts": 'import { a } from "../map/a";' }), []);
+    assert.deepEqual(problems({ "cli/b.ts": 'import { a } from "../src/map/index";' }), []);
+    assert.deepEqual(problems({}, { "map/b.test.ts": 'import { a } from "./index";' }), []);
+  });
+
+  test("a barrel that is gone is red, or that rule would stop without a word", () => {
+    const files = new Map([["room/worker.ts", ""]]);
+    const [found] = judge(look(files, rules), rules).problems;
+    assert.match(found, /map\/index\.ts is gone.*under "barrels"/);
+  });
+});
+
 describe("circles", () => {
   const A_B = {
     "play/a.ts": 'import { b } from "./b";',
@@ -408,10 +468,12 @@ describe("the game itself", () => {
   const manifest = readFileSync(path.join(game, "package.json"), "utf8");
   const rules = JSON.parse(text);
   const files = read(game);
-  const seen = look(files, rules, manifest);
+  const tests = read(game, true);
+  const seen = look(files, rules, manifest, tests);
 
   test("nothing is new today, and its files are found", () => {
     assert.ok(files.size > 500);
+    assert.ok(tests.size > 200);
     assert.deepEqual(judge(seen, rules, text).problems, []);
   });
 

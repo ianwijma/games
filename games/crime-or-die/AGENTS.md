@@ -62,6 +62,9 @@ A folder imports from the rows above it, never from a row below.
 | 6   | `designer`              |                                                          |
 | 7   | `room`                  | On top. Its screens use those of `designer`              |
 
+- **Import from the file where a thing is made**, never through `map/index.ts`: the guard is red then, for a test too. That
+  one is for the package and `../cli/`: who takes one thing there gets all of `map/`. Mind that `diceOf` exists twice: of a
+  city in `map/code.ts`, of a spot in `map/spotdice.ts`.
 - `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
   `designer`, though the rest of `room` may.

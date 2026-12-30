@@ -49,6 +49,7 @@
     "scenes": ["*"],
     "cli": ["*"]
   },
+  "barrels": { "map/index.ts": ["map", "cli"] },
   "later": { "room": ["tools"] },
   "host": { "start": "room/worker.ts", "never": ["draw", "sound", "designer", "maker"] },
   "allowed": {
