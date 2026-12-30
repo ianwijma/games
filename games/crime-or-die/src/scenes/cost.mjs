@@ -1,6 +1,8 @@
 // Measures what a scene costs: before it begins, for each second of the game, and in bytes. What came out: cost.md.
 //
-//   node --max-semi-space-size=64 src/scenes/cost.mjs [--rounds 2] [--seconds 10] [--json]
+//   node --max-semi-space-size=64 src/scenes/cost.mjs [--rounds 2] [--seconds 6] [--json]
+//
+// No test runs this, and `chase` reaches into the police of the town: a move there can break it, and nobody notices until it is run.
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -10,7 +12,8 @@ import { createServer } from "vite";
 const { values } = parseArgs({
   options: {
     rounds: { type: "string", default: "2" },
-    seconds: { type: "string", default: "10" },
+    // As in cost.md. A town fills up while it plays, so with more seconds each of them is bigger.
+    seconds: { type: "string", default: "6" },
     json: { type: "boolean", default: false },
   },
 });
