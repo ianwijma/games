@@ -148,6 +148,8 @@
   transform: translateX(-50%);
 }
 .cod-cantip::before {
+  /* The site counts a border as part of the width, and then nothing of the light part is left. */
+  box-sizing: content-box;
   width: 6px;
   height: var(--long);
   border: solid #17101f;
