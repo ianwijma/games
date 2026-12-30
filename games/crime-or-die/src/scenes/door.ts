@@ -9,6 +9,7 @@ import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { Rides } from "../draw/rides";
+import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, Finder, SPOT, SPOT_STRIDE } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
@@ -482,6 +483,18 @@ export function squad(
   unit.adopt(car);
   town.police.units.push(unit);
   return unit;
+}
+/** So many metres from there, about that way, with room on both sides of a car and no building in between. */
+export function openSpot(town: Town, at: { x: number; y: number }, far: number, to: number) {
+  const walls = town.around(at.x, at.y)?.wallsAt(0) ?? [];
+  for (let k = 0; k < 24; k++) {
+    // A bit further to the left and to the right every time.
+    const way = to + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * (Math.PI / 12);
+    const spot = { x: at.x + Math.cos(way) * far, y: at.y + Math.sin(way) * far };
+    const isFree = walls.every((w) => !inBox(w, spot.x, spot.y, 2.5));
+    if (isFree && town.police.clear(spot, at)) return spot;
+  }
+  throw new Error("No open spot there");
 }
 /** They go after somebody. `out`: on foot, so they get out first. */
 export function chases(town: Town, unit: Patrol, who: Visitor, out = false) {
