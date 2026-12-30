@@ -58,8 +58,9 @@ import {
 } from "../drive/vehicles";
 import { type House, hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
+import type { Caller, Leaver } from "../shops/comings";
 import { denDoor, densOf } from "../shops/den";
-import { HURT, type Inside } from "../shops/inside";
+import { HURT, Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
 import {
   type Breaks,
@@ -86,6 +87,7 @@ import { isSoldier, isTank, OFFICER, paddingOf, type Shooter } from "./army";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Burglaries, type Haul } from "./burglary";
+import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf } from "./chops";
@@ -263,6 +265,8 @@ export interface Guest {
   shares?(w: Walker): Company | null;
   /** Everybody in the shop with this number, when it is ready on their page. */
   knows?(shop: number): Company | null;
+  /** Everybody runs out of this shop, because of somebody there. */
+  hearsOf?(shop: number, x: number, y: number): void;
   /** Breaks the shop windows round a spot, with a weapon or a car. Of an explosion see `shards.ts`. */
   cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
   /** How much their picture shakes. */
@@ -544,6 +548,8 @@ export class Town {
   readonly crews = new Crews(this);
   /** Who plays in a casino, and what those have to lose. */
   readonly casinos = new Casinos(this);
+  /** Who walks into a shop, and who comes out of it. */
+  readonly callers = new Callers(this);
   readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
@@ -1689,6 +1695,7 @@ export class Town {
     this.paysOut();
     this.drivers.step(STEP);
     this.casinos.step();
+    this.callers.step();
     this.holdups.step(STEP);
     this.burglaries.step(STEP);
     this.jobs.step();
@@ -2222,6 +2229,7 @@ export class Town {
   /** Somebody shoots here. Whoever hears it runs. `by`: who plays and did that. */
   bang(x: number, y: number, by: Guest | null = null) {
     this.police.crime(by, "shots", x, y);
+    if (by) this.callers.loud(by, 0, x, y);
     this.lastBang = { x, y, at: this.now };
     // A whole burst is one fright.
     if (this.now - this.banged < 0.25) return;
@@ -2294,9 +2302,28 @@ export class Town {
   }
   /** Somebody is about to see this shop for the first time. */
   opens(place: Inside) {
+    this.callers.opens(place);
     for (const { n, until } of this.fallen.get(place.id) ?? []) {
       if (until > this.now) place.lay(n, until - this.now);
     }
+  }
+
+  // --- In and out of a shop: see `callers.ts` ---
+
+  /** On the page of `by` somebody went out of a door of this shop. */
+  leaves(by: Guest, place: Inside, who: Leaver) {
+    this.callers.leaves(by, place.unit, who);
+  }
+  /** Somebody from the street is in the door of this shop. */
+  welcomes(shop: number, caller: Caller, door: number) {
+    for (const g of this.guests) {
+      const own = g.knows?.(shop);
+      if (own instanceof Inside) own.comings.welcomes(caller, door);
+    }
+  }
+  /** Everybody runs out of this shop, because of what happened there. `x, y`: who did that. */
+  runsDry(shop: number, x: number, y: number) {
+    for (const g of this.guests) g.hearsOf?.(shop, x, y);
   }
   /** Glass flies into somebody in a shop: see `shards.ts`. */
   cut(place: Company, n: number, much: number, blow: Shove, by: Guest | null) {

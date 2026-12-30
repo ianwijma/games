@@ -29,6 +29,7 @@ import { type BagMark, type Drop, FINDS, type Find } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
 import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import type { Wanted } from "../play/wanted";
+import { HASTES } from "../shops/comings";
 import {
   ALLEY_FOLK,
   CREW,
@@ -271,6 +272,8 @@ export type Report =
       /** `who`: what kind of person that is, because only the pages know who is in there. See `CREW`. */
       ...[vx: number, vy: number, hurts: boolean, burns: boolean, who: string],
     ]
+  /** Somebody went out of a door of this shop, as this page saw it: see `Leaver`. */
+  | ["leaves", shop: number, door: number, who: number, trip: number, haste: number]
   /** This life is over, by its place in `ENDS`. */
   | ["end", how: number]
   /** They opened the app with what they did in all their lives. */
@@ -496,6 +499,12 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
     (v) => Array.isArray(v) && v.length === 7 && v.every((n) => num(n, 2 ** 31)),
   ],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
+  leaves: [
+    ...[(v: unknown) => num(v, 0xffffffff), (v: unknown) => handle(v) && Number(v) < 64],
+    ...[(v: unknown) => num(v, 500) && Number.isInteger(v)],
+    ...[(v: unknown) => num(v, 1e7) && Number.isInteger(v)],
+    (v) => handle(v) && HASTES[v as number] !== undefined,
+  ],
   end: [(v) => handle(v) && ENDS[v as number] !== undefined],
   stats: [],
 };
@@ -1386,6 +1395,17 @@ export interface PlayerLook {
   hair: Rgb | null;
   legs: Rgb | null;
 }
+/** How somebody looks, with the name of what kind of person that is. */
+export interface Dressed {
+  kind: string;
+  look: Omit<Look, "kind">;
+}
+export const dressedAs = ({ kind, ...look }: Look): Dressed => ({ kind: kind.name, look });
+/** And back again. Null: this page knows nobody like that. */
+export function lookFrom({ kind, look }: Dressed): Look | null {
+  const own = KINDS.find((k) => k.name === kind);
+  return own ? { ...look, kind: own } : null;
+}
 /**
  * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.
  * - took: small things that are gone. `at`: how many went before the first of these.
@@ -1436,6 +1456,10 @@ export type TownEvent =
   | { k: "holdup"; by: string; shop: number; stall: number }
   /** And has so much out of its till. `name`: of that shop. */
   | { k: "till"; by: string; name: string; much: number }
+  /** Somebody walks into a shop, by this door. `kind`: what kind of person, and the rest of how they look. */
+  | ({ k: "caller"; shop: number; door: number; slot: number; trip: number } & Dressed)
+  /** Everybody runs out of a shop, because of who is there. */
+  | { k: "fled"; shop: number; x: number; y: number }
   /** What somebody found in a room of a hotel. */
   | ({ k: "haul"; to: string } & Haul)
   /** What damage just brought somebody, there, and how their combo stands. */
