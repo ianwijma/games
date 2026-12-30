@@ -1,13 +1,14 @@
 /** The ferry quarter of the rich island (rows 498 and 502): a casino and a hotel that open, and only shops for who has too much money. */
 import { describe, expect, test, vi } from "vitest";
-import { DESIGNS, defaults, finderOf, type House, makeCity } from "../map/index";
+import { DESIGNS, defaults, finderOf, type House } from "../map/index";
+import { cityOf } from "../testcities";
 import { siteOf } from "./hotelsite";
 import { unitsOf } from "./units";
 
 vi.setConfig({ testTimeout: 90_000 });
 
 describe.each(["b", "dusk-4821", "g", "z", "7", "e"])("the ferry quarter of city %s", (seed) => {
-  const city = makeCity({ ...defaults(), seed });
+  const city = cityOf({ ...defaults(), seed });
   const n = city.islands.findIndex((i) => i.far?.parts.includes("mansions"));
   const houses = [...finderOf(city).everyHouse()].filter((h) => h.island === n);
   const named = (name: string): House[] =>

@@ -1,10 +1,10 @@
 /** The islands without a bridge (rows 498 and 499): where they lie, that nothing else moves for them, and what is on the nature island. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf as sharedCity } from "../testcities";
 import { baysOf } from "./beaches";
 import { coastRoadAt } from "./coastroad";
 import { diceOf } from "./code";
 import { drivable } from "./farislands";
-import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { holds, polyAt } from "./poly";
 import { defaults, type Settings } from "./settings";
@@ -17,7 +17,7 @@ vi.setConfig({ testTimeout: 90_000 });
 
 const SEEDS = ["b", "dusk-4821", "g", "z", "7", "e"];
 const cityOf = (seed: string, more: Settings = {}): City =>
-  makeCity({ ...defaults(), seed, ...more });
+  sharedCity({ ...defaults(), seed, ...more });
 const natureOf = ({ islands }: City): Island | undefined =>
   islands.find((i) => i.far?.parts.includes("nature"));
 /** Everything small along the edge of one block: what it is, where, and which way it faces. */

@@ -3,7 +3,8 @@ import { describe, expect, test, vi } from "vitest";
 import { clockOf } from "../designer/clock";
 import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
-import { defaults, makeCity } from "../map/index";
+import { defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "../traffic/flow";
 import { farText, friendsOf, placesOf, search, spotOf, teleport } from "./places";
 import { Streets } from "./streets";
@@ -49,7 +50,7 @@ describe("the search in the list of places", () => {
 });
 
 describe("where they are", () => {
-  const city = makeCity(defaults());
+  const city = cityOf(defaults());
   const begin = testSpot(city);
   const flow = new Flow(city);
   const newcomer = () => new World(flow, begin.x, begin.y, parkedIn, undefined, Rides.of(city));

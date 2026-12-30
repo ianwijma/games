@@ -1,14 +1,15 @@
 import { expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { drivable } from "./bends";
 import type { Point } from "./extras";
-import { BUILDING, BUILDING_STRIDE, defaults, makeCity } from "./index";
+import { BUILDING, BUILDING_STRIDE, defaults } from "./index";
 import { toPath } from "./lineends";
 import { holds, polyAt } from "./poly";
 
 vi.setConfig({ testTimeout: 60_000 });
 
 const cities = ["dusk-4821", "a", "c"].map((seed) =>
-  makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro", seed }),
+  cityOf({ ...defaults(), "transit-mix": "tram-and-express-and-metro", seed }),
 );
 const islands = cities.flatMap((c) => c.islands);
 

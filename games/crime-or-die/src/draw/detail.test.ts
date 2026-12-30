@@ -1,8 +1,9 @@
 /** How good the picture is (feedback 276): parked cars in full, and nothing else in the streets changes. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { measure } from "../map/things";
 import { garagesOf } from "../play/garages";
+import { cityOf } from "../testcities";
 import { DETAILS, detailOf, USUAL_DETAIL } from "./detail";
 import { garageSolids } from "./garage";
 import { indexPatches, thingPatch } from "./meshes";
@@ -11,7 +12,7 @@ import { SOLID_BYTES, Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const boxes = (data: Uint8Array) => data.byteLength / SOLID_BYTES;
 
 describe("parked cars", () => {

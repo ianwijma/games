@@ -1,12 +1,13 @@
 /** What somebody hears of what happens round them, with two players on the real wire. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { numberOfArm } from "../play/arms";
 import { testSpot } from "../play/testspot";
 import { type Page, TestRoom } from "../room/testroom";
 import { soundsOf } from "../room/wire";
 import { weatherAt } from "../sky/weather";
+import { cityOf } from "../testcities";
 import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { SkyNow } from "./around";
 import { Dial } from "./dial";
@@ -21,7 +22,7 @@ const settings = {
   ...defaults(),
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const HERE = testSpot(city);
 const NOON: SkyNow = { hour: 14, weather: weatherAt("clear", 0, 0), flash: 0 };
 

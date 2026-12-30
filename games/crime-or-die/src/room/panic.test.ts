@@ -1,12 +1,13 @@
 /** Between the street and the shops in a room (feedback 342): who walks in, who runs out, and who calls the police. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
 import { ARMS, NONE, numberOfArm } from "../play/arms";
 import { freeShops, outside } from "../play/testshops";
 import { PLAIN } from "../play/testspot";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
+import { cityOf } from "../testcities";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 import type { TownEvent } from "./wire";
@@ -16,7 +17,7 @@ const settings = {
   ...{ ...defaults(), ...PLAIN, traffic: 0 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 const finder = new Finder(city);
 /** With a room behind it, enough customers, and the road right before it. */
 const SHOP = freeShops(city, 200).find((u) => {

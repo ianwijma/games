@@ -1,5 +1,6 @@
 /** Where the ferry goes (rows 493 and 494): that every city has a line, that it is quicker than driving, and that nothing is in its way. */
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import { defaults, ferryOf, holds, makeCity, piersOf, quaysOf, withQuays } from "./index";
 import { SAILS, sharpest } from "./landings";
 import type { City } from "./types";
@@ -30,7 +31,7 @@ const isLand = (city: City, x: number, y: number) =>
   });
 
 describe.each(["", "a", "b", "e", "k"])("the ferry of city %s", (seed) => {
-  const bare = makeCity(seed ? { ...defaults(), seed } : defaults());
+  const bare = cityOf(seed ? { ...defaults(), seed } : defaults());
   const city = withQuays(bare);
   const ferry = ferryOf(city);
   if (!ferry) throw new Error("no ferry");
@@ -87,5 +88,5 @@ describe.each(["", "a", "b", "e", "k"])("the ferry of city %s", (seed) => {
 });
 
 test("a city without harbours has no ferry", () => {
-  expect(ferryOf(makeCity(defaults()))).toBeNull();
+  expect(ferryOf(cityOf(defaults()))).toBeNull();
 });

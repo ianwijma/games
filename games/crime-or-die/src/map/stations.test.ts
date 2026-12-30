@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
+import { cityOf } from "../testcities";
 import {
   along,
   defaults,
   inStation,
-  makeCity,
   onMap,
   PLATFORM,
   RAIL_STRIDE,
@@ -24,7 +24,7 @@ import { OFF_CROSSING, STOP_LONG } from "./transit";
 vi.setConfig({ testTimeout: 60_000 });
 
 const city = (settings: Settings) =>
-  makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro", ...settings });
+  cityOf({ ...defaults(), "transit-mix": "tram-and-express-and-metro", ...settings });
 const cities = ["dusk-4821", "a", "b", "c", "d"].map((seed) => ({ seed, map: city({ seed }) }));
 
 interface Case {
