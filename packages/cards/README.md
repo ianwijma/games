@@ -142,7 +142,17 @@ held.know({ may: [kindOf(card)], card }); // and it does
 
 const show = createTableShow();
 show.next(scene, now); // what lies where now, and every card and chip goes there
+
+// All of it together on one page, for any game with such a card
+const play = createBendPlay(canvases, { view, look, scenery, back, hand, lay, keyOf, asks, calm });
+play.see(view); // the newest one. Cards and chips go there in their own time
+play.watch(() => play.hud); // only this may be read around the table
+play.press(x, y); // and `move`, `release`, `tap`
 ```
+
+- **A game gives `lay`:** out of a view, what lies where and which card is in a hand. The site and the casinos of Crime or Die
+  have their own (`games/baccarat/src/lay.ts`, `games/crime-or-die/src/designer/baccarat/lay.ts`).
+- **A game hears `asks`:** somebody looks at an edge, wants to open, or has seen all their own cards.
 
 - **A page is told what a card can be, never which one it is,** until it opens. `farthest` stops the bend before
   anything shows that is not known yet.

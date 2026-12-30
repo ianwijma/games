@@ -406,6 +406,14 @@ About [the army](army.md). Built like this so that it can be played.
   the smallest chip. Why: more is not in the safe, and the smallest chip has to fit on every field.
 - 328 GAME: What do you put in at [Liar](casino.md#three-dice) (row 545)? **Proposed:** one chip, and whoever is first says which one.
   Whoever gets up in the middle leaves it there. Why: as at fast poker, or you would leave as soon as it goes wrong.
+- 380 GAME: Which way to play [baccarat](casino.md#baccarat) is in which house (row 590)? **Proposed:** hold the bank in a back room and a
+  slot hall, and the squeeze in a casino and a grand casino. Why: double or nothing against somebody of the house fits where nobody asks,
+  and bending a card slowly for a price is what people do in a chic casino.
+- 381 GAME: May holding the bank at [baccarat](casino.md#baccarat) be a bit good for you (row 590)? **Proposed:** yes. A good player gets
+  back 101.4 of every 100 dollars, because the bank sees the third card of the other side before it chooses. Why: that is the only choice
+  in it, the best slot machine gives as much, and bets there are small. Without that choice it is exactly 100.
+- 382 GAME: What of [baccarat](casino.md#baccarat) on the site is not in the casinos (row 590)? **Proposed:** nine cards. Why: a square of
+  nine cards and the big card do not fit in a panel that is wider than it is high, and it takes a minute before anybody wins something.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

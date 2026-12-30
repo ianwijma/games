@@ -43,6 +43,7 @@ export {
   worth,
 } from "./count";
 export { bentFace, type Known } from "./face";
+export { backFor, type Halfway, isUndecided, moreWins, worthNow } from "./halfway";
 export {
   createHeld,
   type Grip,
@@ -62,6 +63,14 @@ export {
   type Square,
   winsOf,
 } from "./nines";
+export {
+  type BendHud,
+  type BendPlay,
+  type BendPlayOptions,
+  createBendPlay,
+  type InHand,
+  type Lay,
+} from "./play";
 export {
   type CardLies,
   createTableShow,

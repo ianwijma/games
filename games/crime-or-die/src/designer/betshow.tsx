@@ -1,17 +1,13 @@
-/** What comes out at a table where everybody bets on one result: a wheel, or cards. */
+/** What comes out at a table where everybody bets on one result: a wheel. */
 import type { CSSProperties, ReactElement } from "react";
 import type { BoardView, Stake } from "../casino/board";
-import { BOARDS, digit, type PanelName, RIM, sides } from "../casino/boards";
-import { dealtAt, RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
-import { Card, dollars } from "./casinoparts";
+import { BOARDS, type PanelName, RIM } from "../casino/boards";
+import { RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
+import { dollars } from "./casinoparts";
 
 /** A result in words. */
-export function resultText(game: PanelName, r: readonly number[]): string {
-  const [a = 0] = r;
-  if (game === "moneywheel") return BOARDS.moneywheel.fields[RIM[a] ?? 0]?.label ?? "";
-  const [player = 0, banker = 0] = sides(r).map(digit);
-  return player === banker ? `A tie at ${player}` : `Player ${player}, Banker ${banker}`;
-}
+export const resultText = (game: PanelName, [stop = 0]: readonly number[]): string =>
+  BOARDS[game].fields[RIM[stop] ?? 0]?.label ?? "";
 
 const STOPS = ["#c9a13b", "#3f9a5a", "#4b83d6", "#a65bd0", "#d2433a"] as const;
 /** The signs of the money wheel, so its colours are never the only thing that tells them apart. */
@@ -32,26 +28,15 @@ const SIGNS: readonly ReactElement[] = [
   <path key="crown" d="M2 7l5 4 5-8 5 8 5-4-2 12H4z" />,
 ];
 
-/** What stands on a field: a word, a number or a sign. */
+/** What stands on a field: a sign and its name. */
 export function Mark({ game, field }: { game: PanelName; field: number }) {
-  const label = BOARDS[game].fields[field]?.label ?? "";
-  if (game === "moneywheel") {
-    return (
-      <>
-        <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[field]}>
-          {SIGNS[field]}
-        </svg>
-        <strong>{label}</strong>
-      </>
-    );
-  }
-  // On a low screen only the first word fits: see the styles.
-  const [word, more] = label.split(",");
   return (
-    <strong>
-      {word}
-      {more && <span>,{more}</span>}
-    </strong>
+    <>
+      <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[field]}>
+        {SIGNS[field]}
+      </svg>
+      <strong>{BOARDS[game].fields[field]?.label}</strong>
+    </>
   );
 }
 
@@ -64,23 +49,19 @@ export function Before({ table }: { table: BoardView<PanelName> }) {
         // biome-ignore lint/suspicious/noArrayIndexKey: they only move on.
         <li key={k}>
           <span className="cod-hidden">{resultText(game, r)}</span>
-          <Small game={game} r={r} />
+          <Small r={r} />
         </li>
       ))}
     </ol>
   );
 }
-function Small({ game, r }: { game: PanelName; r: readonly number[] }) {
-  if (game === "moneywheel") {
-    const stop = RIM[r[0] ?? 0] ?? 0;
-    return (
-      <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[stop]}>
-        {SIGNS[stop]}
-      </svg>
-    );
-  }
-  const [player = 0, banker = 0] = sides(r).map(digit);
-  return <b aria-hidden="true">{player === banker ? "T" : player > banker ? "P" : "B"}</b>;
+function Small({ r }: { r: readonly number[] }) {
+  const field = RIM[r[0] ?? 0] ?? 0;
+  return (
+    <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[field]}>
+      {SIGNS[field]}
+    </svg>
+  );
 }
 
 /** One part of a ring, number `k` of `n`, beginning at the top. */
@@ -141,46 +122,11 @@ function Wheel({ stop, lasts }: { stop: number; lasts: number }) {
   );
 }
 
-/** Player and Banker, card by card. */
-function Sides({ result, over }: { result: readonly number[]; over: boolean }) {
-  const [player = 0, banker = 0] = sides(result).map(digit);
-  const best = player === banker ? -1 : player > banker ? 0 : 1;
-  return (
-    <div className="cod-sides">
-      {sides(result).map((cards, side) => (
-        <div
-          className="cod-hand"
-          key={side === 0 ? "Player" : "Banker"}
-          data-best={(over && side === best) || undefined}
-        >
-          <span>
-            {side === 0 ? "Player" : "Banker"}
-            {over && <b>{digit(cards)}</b>}
-          </span>
-          <div>
-            {cards.map((c, k) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: a card stays where it was dealt.
-                key={k}
-                className="cod-dealt"
-                style={{ "--wait": `${dealtAt(side, k)}s` } as CSSProperties}
-              >
-                <Card card={c} />
-              </span>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The result on its way, and what they have on it themselves. */
 export function Show({ table, bets }: { table: BoardView<PanelName>; bets: readonly Stake[] }) {
   const { game, result, phase } = table;
   const { shows, fields } = BOARDS[game];
   const [first = 0] = result;
-  if (game === "baccarat") return <Sides result={result} over={phase === "paid"} />;
   return (
     <div className="cod-show">
       <Wheel stop={first} lasts={shows - RESTS[game]} />
@@ -189,7 +135,7 @@ export function Show({ table, bets }: { table: BoardView<PanelName>; bets: reado
           const wins = phase === "paid" && BOARDS[game].worth(f, result) > 0;
           return (
             <li key={f} data-won={wins || undefined}>
-              {fields[f]?.label.split(",")[0]} <b>{dollars(much)}</b>
+              {fields[f]?.label} <b>{dollars(much)}</b>
             </li>
           );
         })}

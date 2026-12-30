@@ -3,17 +3,8 @@
  * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cans/play.ts`.
  */
 import type { BoardView } from "../casino/board";
-import { BOARDS, type PanelName, RIM, sides } from "../casino/boards";
-import {
-  type Big,
-  bigOf,
-  dealtAt,
-  pegsAt,
-  RESTS,
-  TURNS_ROUND,
-  takingsOf,
-  whirlAt,
-} from "../casino/moments";
+import { BOARDS, type PanelName, RIM } from "../casino/boards";
+import { type Big, bigOf, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
 import type { TableView } from "../casino/table";
 import type { SoundName } from "./bank";
 import type { Hear, Speaker } from "./mixer";
@@ -48,6 +39,7 @@ export function heardOf(t: TableView): Heard {
     case "poker":
     case "craps":
     case "dice":
+    case "baccarat":
     case "roulette":
       return none;
     // The race itself is heard in `designer/crooks/`. Here are only the chips, and what it brought.
@@ -64,6 +56,7 @@ export function heardOf(t: TableView): Heard {
 /** These have a desk of their own for all that is heard. */
 const OWN: ReadonlySet<TableView["game"]> = new Set([
   ...(["pusher", "claw", "blackjack", "poker", "roulette", "slots", "craps", "dice"] as const),
+  "baccarat",
 ]);
 /** What a win sounds like, by how big it is. Only their own bet back is a chip on the table. */
 const WINS: Readonly<Record<Big, SoundName>> = { 0: "chip", 1: "pays", 2: "win", 3: "jackpot" };
@@ -79,17 +72,8 @@ function moneywheel(lasts: number, [stop = 0]: readonly number[]): Due[] {
     return [t, "flap", { loud: 0.55 + slow * 0.45, rate: 1.25 - slow * 0.3 }];
   });
 }
-function boardSounds({ game, result }: BoardView<PanelName>): Due[] {
-  const { shows } = BOARDS[game];
-  switch (game) {
-    case "moneywheel":
-      return moneywheel(shows - RESTS.moneywheel, result);
-    default:
-      return sides(result).flatMap((cards, side) =>
-        cards.map((_, k): Due => [dealtAt(side, k), "card", { rate: 0.94 + k * 0.06 }]),
-      );
-  }
-}
+const boardSounds = ({ game, result }: BoardView<PanelName>): Due[] =>
+  moneywheel(BOARDS[game].shows - RESTS[game], result);
 
 export class Tables {
   private was: Heard | null = null;
