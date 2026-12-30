@@ -44,7 +44,7 @@ export const lies = (k: number): number => 0.6 + k * 0.17;
 /** Seconds until this card of Player (side 0) or Banker lies there. */
 export const dealtAt = (side: number, k: number): number => 0.3 + (k * 2 + side) * 0.95;
 /** Seconds of what a board shows in which nothing moves any more. */
-export const RESTS = { dice: 0.6, craps: 0.6, roulette: 0.5, moneywheel: 0.5, race: 0.5 } as const;
+export const RESTS = { dice: 0.6, craps: 0.6, roulette: 0.5, moneywheel: 0.5 } as const;
 
 /** What a round at a game brought them. */
 export interface Takings {
@@ -81,6 +81,9 @@ export function takingsOf(t: TableView): Takings {
       return { round, won: t.paid + (t.got === null ? 0 : prizeOf(t.got).pays), bet: t.price };
     case "brakes":
       return { round, won: t.paid, bet: t.price };
+    // Also while the others still run: whoever takes their money has it.
+    case "race":
+      return t.over ? { round, won: t.won, bet: t.put } : none;
     // Its coins fall where they fall: see `designer/pusher`.
     case "pusher":
       return none;

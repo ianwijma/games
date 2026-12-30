@@ -11,6 +11,7 @@ import { Brakes } from "./brakes/Brakes";
 import { Cabinet } from "./cabinet";
 import { type CasinoProps, dollars, sumText } from "./casinoparts";
 import { Claw } from "./claw/Claw";
+import { Crooks } from "./crooks/Crooks";
 import { Key, usePad } from "./ownkeys";
 import { Party } from "./party";
 import { Poker } from "./poker/Poker";
@@ -30,6 +31,7 @@ function Game(props: CasinoProps) {
   if (table.game === "pusher") return <Pusher {...props} table={table} />;
   if (table.game === "cabinet") return <Cabinet {...props} table={table} />;
   if (table.game === "brakes") return <Brakes {...props} table={table} />;
+  if (table.game === "race") return <Crooks {...props} table={table} />;
   return <BetBoard {...props} table={table} />;
 }
 

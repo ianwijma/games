@@ -17,8 +17,8 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 ## Four kinds of house
 
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
-[blackjack](#blackjack) and [fast poker](#fast-poker): those are fair games (rows 487 and 490). The others become fair too, each when it
-gets its own turn (row 488).
+[blackjack](#blackjack), [fast poker](#fast-poker) and [Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490 and 520). The
+others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -54,7 +54,7 @@ gets its own turn (row 488).
 
 A quick round over all games of a casino and an arcade (feedback 288, row 464), until each of them gets its own turn (row 463).
 
-- **While the result comes** the wheel, the dice, the cards or the race fill the whole panel. You can read the numbers on a wheel.
+- **While the result comes** the wheel, the dice or the cards fill the whole panel. You can read the numbers on a wheel.
 - **A win:** coins fly over the panel, and how much it is jumps out. There are three sizes: more than your bet, from three times your
   bet, and from ten times (question 254). From the second size on the lamps round the panel run too. A coin pusher has real coins, so it
   has none of this.
@@ -146,11 +146,31 @@ throws, and a bet can stay on the table for more than one throw.
 
 ## Tin Crooks, a race
 
-- **Six tin figures run to a car, and a tin cop comes after them.** You bet on who gets there first.
-- **Every race has other odds,** from 1 to 1 up to 39 to 1. The house always keeps 8.4%.
-- **Who wins is drawn first,** and then they run for ten seconds in a way that fits. The winner comes from behind, some of them
-  trip, and everybody at the machine sees the same race. How they run is in `casino/race.ts`.
-- **Where:** a cabinet for two against the wall of every house, and the long table for six in the bigger ones.
+The [game on the site](../tin-crooks/README.md) for the money of your run (row 520), in big pixels. Six wind-up crooks run to a car, a tin
+cop comes after them, and you bet on who gets there first. Every kind of house has its own way to play (row 521):
+
+| Where                                    | Way to play      | While they run                                                  | The machine      |
+| ---------------------------------------- | ---------------- | --------------------------------------------------------------- | ---------------- |
+| Casino, grand casino, and bright arcades | **Jump over**    | Tap another crook, and your bet goes along. Or take your money  | Red and gold     |
+| Back room, slot hall, and shady arcades  | **Dirty tricks** | A banana for another one, or an extra turn of the key for yours | Green and purple |
+
+- **Nobody knows who wins, also the game does not.** Every step is drawn while they run, a second and a half before you see it. A race
+  takes about 20 seconds.
+- **The house keeps nothing** (row 488). What a ticket is worth is what it pays times the chance of that, exactly, at every moment. So
+  jumping over costs nothing, and "Take $73" is just what it is worth now.
+- **A trick costs just what it brings.** When your bet gets $12 better by an extra turn, that turn costs $12. When a friend has money on
+  the same crook, you pay for what they gain too: otherwise two of you could milk it. So a price that is higher than you expect says that
+  somebody else is on it.
+- **Measured:** 6,800 tricks with a friend who has a big bet cost 0.999 of what they really added. A trick has to work from the very
+  moment that its price is made for: with one tick in between, two friends made 3% out of every race.
+- **In Dirty tricks nobody sees who you bet on,** until the race is over. You have three tricks in a race, and two each with more than four
+  of you.
+- **A ticket pays at most ten times the biggest bet:** that is all there is in the safe. On somebody with a small chance only a small bet
+  fits.
+- **Whoever gets up halfway** takes what their ticket is worth at that moment.
+- **Where it stands:** a cabinet for two against the wall of every house, and the long table for six in the bigger ones.
+- **In the code:** the rules and the prices are in `casino/crooks.ts`, the screen in `designer/crooks/`, and the race itself in
+  `packages/race`. A page only gets the luck of what it shows next, and what somebody did, and makes the same race of it.
 
 ## Fast poker
 

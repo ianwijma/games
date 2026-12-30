@@ -5,7 +5,8 @@ its own first, and later the race machines in the casinos and slot halls of Crim
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md).
-- The shared part: `packages/race`. The game: `games/tin-crooks`.
+- The shared part: `packages/race`. The game: `games/tin-crooks`. The machines in Crime or Die:
+  [casino.md](../crime-or-die/casino.md#tin-crooks-a-race).
 
 ## Where it stands
 
@@ -14,7 +15,7 @@ its own first, and later the race machines in the casinos and slot halls of Crim
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/tbg0le0h)   |
 | 2. Grey race       | [Played](https://artifact.wijma.cloud/page/a6js48k3) |
 | 3. Standalone game | Built, played, and the owner loves it                |
-| 4. Crime or Die    | Next                                                 |
+| 4. Crime or Die    | Built, and waits for the owner to play it            |
 
 ## An evening
 

@@ -8,6 +8,7 @@ import { BoardGame, LATE } from "../casino/board";
 import { Brakes, machineOf } from "../casino/brakes";
 import { Cabinet } from "../casino/cabinet";
 import { Claw, type ClawName } from "../casino/claw";
+import { Crooks, type Way } from "../casino/crooks";
 import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
@@ -33,6 +34,12 @@ function clawOf({ kind }: Unit, { thing }: Placed): ClawName {
   if (thing === "evidence") return "evidence";
   return DARK.includes(kind.id) ? "shady" : "bright";
 }
+/** Every kind of house has its own way to race. In a real casino you jump over, and where nobody asks you throw bananas. */
+export function wayIn(shop: Pick<Unit, "kind" | "mall">): Way {
+  const level = levelOf(shop);
+  if (level === null) return DARK.includes(shop.kind.id) ? "tricks" : "jump";
+  return level >= 2 ? "jump" : "tricks";
+}
 const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed) => Game> = {
   claw: (_, rng, shop, thing) => new Claw(clawOf(shop, thing), rng),
   pusher: (house, rng, shop) => {
@@ -54,7 +61,7 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
   dice: (house, rng) => new BoardGame("dice", house, rng),
   baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
   craps: (house, rng) => new BoardGame("craps", house, rng),
-  race: (house, rng) => new BoardGame("race", house, rng),
+  race: (house, rng, shop) => new Crooks(wayIn(shop), house, rng),
   poker: (house, rng, shop) => new Poker(house, rng, levelOf(shop) ?? 0),
 };
 /** Metres to a stool from which somebody can sit down on it. A bit more than on their page: that can be ahead. */

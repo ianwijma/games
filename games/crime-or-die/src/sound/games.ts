@@ -86,29 +86,6 @@ export const GAMES = {
       .hiss({ lasts: 0.012, loud: 0.6, pass: "band", from: 2300 })
       .finish(),
   ),
-  /** The race of the tin crooks begins. */
-  starts: once(0.26, () =>
-    new Tape(0.62, 743)
-      .tone({ lasts: 0.55, loud: 1, from: 2380, hold: 0.42, attack: 0.02, wobble: [31, 0.035] })
-      .tone({ lasts: 0.55, loud: 0.6, from: 2790, hold: 0.42, attack: 0.02, wobble: [31, 0.035] })
-      .finish(),
-  ),
-  /** One small foot of tin. */
-  tin: once(0.16, () =>
-    new Tape(0.09, 751)
-      .ring({ lasts: 0.06, loud: 1, notes: [1490, 2360, 3720], spread: 0.03, falls: 7 })
-      .hiss({ lasts: 0.008, loud: 0.5, pass: "band", from: 2600 })
-      .finish(),
-  ),
-  /** One of them falls on their nose. */
-  tumbles: once(0.3, () =>
-    new Tape(0.5, 757)
-      .tone({ lasts: 0.14, loud: 0.7, from: 880, to: 340, bends: 1.5, falls: 2 })
-      .ring({ at: 0.13, lasts: 0.14, loud: 1, notes: [740, 1260, 2080], spread: 0.03 })
-      .ring({ at: 0.25, lasts: 0.1, loud: 0.6, notes: [910, 1510, 2390], spread: 0.03 })
-      .ring({ at: 0.33, lasts: 0.08, loud: 0.35, notes: [830, 1420], spread: 0.03 })
-      .finish(),
-  ),
   /** The dealer takes the chips away. */
   rake: once(0.18, () =>
     rattle(0.3, 11, 2700, 761)

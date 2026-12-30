@@ -3,7 +3,7 @@
  * what they win. The games that ask for quick hands make their own noise where it happens: see `designer/cabinet.tsx`.
  */
 import type { BoardView } from "../casino/board";
-import { BOARDS, luckOf, RIM, sides } from "../casino/boards";
+import { BOARDS, RIM, sides } from "../casino/boards";
 import {
   BALL_HITS,
   BALL_LEAVES,
@@ -17,7 +17,6 @@ import {
   takingsOf,
   whirlAt,
 } from "../casino/moments";
-import { tripsAt } from "../casino/race";
 import { STANDS, TURNS } from "../casino/slots";
 import type { TableView } from "../casino/table";
 import type { SoundName } from "./bank";
@@ -51,6 +50,9 @@ export function heardOf(t: TableView): Heard {
     case "blackjack":
     case "poker":
       return none;
+    // The race itself is heard in `designer/crooks/`. Here are only the chips, and what it brought.
+    case "race":
+      return { ...none, chips: t.put, over: t.over && own.bet > 0 };
     default: {
       const chips = sum([...t.mine, ...t.others.flatMap((o) => o.bets)].map(([, much]) => much));
       const over = t.phase === "paid" && own.bet > 0;
@@ -99,19 +101,6 @@ function dice(lasts: number, many: number): Due[] {
   for (let k = 0; k < many; k++) out.push([lasts * lies(k), "lands", { rate: 1 + k * 0.08 }]);
   return out;
 }
-/** Feet of tin, who falls on their nose, and the first one at the car. */
-function race(lasts: number, result: readonly number[]): Due[] {
-  const out: Due[] = [[0, "starts"]];
-  for (let t = 0.35, k = 0; t < lasts; k++) {
-    const part = t / lasts;
-    out.push([t, "tin", { rate: 0.9 + (k % 4) * 0.07, loud: 0.6 + part * 0.4 }]);
-    // They run faster when they see the car.
-    t += 0.15 - part * 0.055;
-  }
-  for (const part of tripsAt(luckOf(result))) out.push([part * lasts, "tumbles"]);
-  out.push([lasts, "bell"]);
-  return out;
-}
 function boardSounds({ game, result }: BoardView): Due[] {
   const { shows } = BOARDS[game];
   switch (game) {
@@ -123,8 +112,6 @@ function boardSounds({ game, result }: BoardView): Due[] {
       return dice(shows - RESTS.dice, 3);
     case "craps":
       return dice(shows - RESTS.craps, 2);
-    case "race":
-      return race(shows - RESTS.race, result);
     default:
       return sides(result).flatMap((cards, side) =>
         cards.map((_, k): Due => [dealtAt(side, k), "card", { rate: 0.94 + k * 0.06 }]),
