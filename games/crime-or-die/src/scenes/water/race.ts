@@ -48,25 +48,33 @@ function rounds(on: Stage, door: Door, course: Course, from: number) {
   on.sure("the guest is there", !!seen().end);
 }
 
+/** What the second day asks of two players, and how many seconds the first one took. */
+const [QUOTA, TOOK] = [7500, 20] as const;
 /**
  * The team waits for the second day, as a first one leaves everything behind on which the guest brought in what it asked for. What a
  * race pays follows from the quota, and on the first day that is as much as without any days.
  */
-function afterOneDay({ run, seats }: Round) {
+function afterOneDay(on: Stage, { run, seats }: Round) {
   const { quota } = run;
   const none = { lost: 0, downs: 0, crashes: 0, arrests: 0, jump: 0, combo: 0, hits: 0 };
   const rows = seats.map((id, n) => {
     const much = n === 1 ? quota : 0;
-    return { id, name: `Player ${id}`, earned: much, banked: much, haul: much, ...none };
+    const tally = { earned: much, banked: much, haul: much, ...none };
+    // Everybody keeps theirs until the day begins, and the seconds of their life for as long as it lasts.
+    const guest = on.guest(n);
+    guest.tally = { ...tally };
+    guest.stats.now.seconds += TOOK;
+    return { id, name: `Player ${id}`, ...tally };
   });
   run.report = { day: 1, quota, banked: quota, line: [quota], heats: [0], rows };
   run.sums = rows.map((row) => ({ ...row }));
-  [run.day, run.total, run.wallet] = [2, quota, quota];
+  [run.day, run.quota, run.total, run.wallet] = [2, QUOTA, quota, quota];
 }
 /** The day begins, the guest brings in the quota at once, and they go out. That starts the clock of the day. */
 function begins(on: Stage, round: Round) {
   const { run } = round;
   round.begins(0);
+  on.sure("the quota that they saw during the vote", run.quota === QUOTA);
   on.guest(1).earned(run.quota);
   // The pig in the safehouse.
   round.goes(1, 18, 2.6);
@@ -90,7 +98,7 @@ export const RACE: Scene = {
     // The game itself runs the city: it says what a race pays, and at the end of the day no race goes on.
     const round = new Round(on, door, "quota");
     const { run } = round;
-    afterOneDay(round);
+    afterOneDay(on, round);
     begins(on, round);
     // One that sails a single lap: fast ones have two.
     const boats = [-4, 4].map((b) => boatAt(on, "aquaholic", inRing(course, 0, b), dir));
