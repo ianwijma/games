@@ -317,10 +317,13 @@ export function createTrack(holder: HTMLElement, options: TrackOptions): Track {
   const loop = (now: number) => {
     if (gone) return;
     frame = requestAnimationFrame(loop);
-    const dt = min(0.05, (now - last) / 1000);
+    // The race keeps up with the real time, also with few pictures a second: somebody bets on what they see. Only what moves by
+    // itself, such as a foot or the camera, never makes a big jump.
+    const real = min(0.5, (now - last) / 1000);
+    const dt = min(0.05, real);
     last = now;
     time += dt;
-    if (stage === "race" && !still) runs(dt);
+    if (stage === "race" && !still) runs(real);
     if (said && time > saidUntil + 0.4 && stage !== "home") {
       said = null;
       told();
