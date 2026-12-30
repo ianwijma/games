@@ -59,6 +59,7 @@ import { Thumb } from "./thumb";
 import { type DayNow, Top } from "./top";
 import { TransitApp } from "./transit";
 import { Down, Eyes, HealthBar, Hurt, InBed, type Vitals, vitalsOf } from "./vitals";
+import { waitText } from "./waittext";
 import { Ammo } from "./wheel";
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
@@ -213,14 +214,6 @@ function lampsOf({ hero, flow }: World): Seen["lamps"] {
   if (car.dim) return "off";
   return lightAt(flow.hour).lamps > DUSK ? "on" : null;
 }
-
-/** "now", "40 s", "3 min". */
-const waitText = (seconds: number) =>
-  seconds < 1
-    ? "now"
-    : seconds < 60
-      ? `${Math.ceil(seconds)} s`
-      : `${Math.round(seconds / 60)} min`;
 
 /** What it says under the health: what they are in, and something about it. On foot there is nothing to say. */
 function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["line"] {
