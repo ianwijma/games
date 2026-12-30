@@ -6,7 +6,10 @@ import { Bar, Over, TopBar } from "./Bars";
 import { RACK_SIZE } from "./game";
 import { Menu } from "./Menu";
 import type { Hud, Play } from "./play";
+import { rulesOf, SETUP } from "./setup";
 import { addNotice, big, Touch } from "./Touch";
+import { Wheel } from "./Wheel";
+import { PARTS, wheelOf } from "./wheel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -17,6 +20,7 @@ const hud = (chips: number, stops: Hud["stops"] = null): Hud => ({
   jackpot: 25,
   lamps: { lit: 3, all: 25 },
   tower: null,
+  ...{ hand: null, flaps: false, wheel: null },
   stops,
   empty: chips === 0,
   run: null,
@@ -295,6 +299,25 @@ describe("what you read when something big happens", () => {
     expect(big({ what: "tower", why: "cards", chips: 84 })).toBe("A tower of 84 chips");
     expect(big({ what: "present", name: "An old sock" })).toBe("In the present: an old sock");
     expect(big({ what: "lost", value: 5 })).toBeNull();
+    expect(big({ what: "wheel", part: { what: "chips", chips: 40 } })).toBe("40 chips");
+    expect(big({ what: "wheel", part: { what: "flaps" } })).toBe("No side gaps for 20 seconds");
+    // The wheel itself says it.
+    expect(big({ what: "gift" })).toBeNull();
+  });
+
+  it("tells who cannot see the board which cards you have, and what you still need", () => {
+    act(() => root.render(<Bar play={play} hud={{ ...hud(5), hand: [12, 25, 38, 8] }} />));
+    expect(box.textContent).toContain("K of spades, K of hearts, K of diamonds, 9 of spades");
+    expect(box.textContent).toContain("9 to come");
+  });
+
+  it("turns the wheel until the part that you get is at the top", () => {
+    const parts = wheelOf(rulesOf(SETUP));
+    act(() => root.render(<Wheel wheel={{ parts, to: 7, turn: 1 }} />));
+    const wheel = box.querySelector(".pusher-wheel") as HTMLElement;
+    // Part 7 stands an eighth to the left, so it stops an eighth before the last full turn.
+    expect(wheel.style.getPropertyValue("--to")).toBe(`${4 * 360 - 7 * 45}deg`);
+    expect(wheel.querySelectorAll(".pusher-turns > g")).toHaveLength(PARTS);
   });
 });
 
