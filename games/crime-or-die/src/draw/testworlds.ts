@@ -2,7 +2,8 @@
  * For tests: fixed moments of the game, each with as much in it as fits, so that everything that draws something has something
  * to draw. Most of it is put there by hand: this is about how it looks, and not about how it came about.
  *
- * Something new that is drawn while somebody plays belongs in one of these. Then `frames.test.ts` guards its place.
+ * Something new that is drawn while somebody plays belongs in one of these. Then `frames.test.ts` guards its place. A new world goes
+ * at the end of its list: the traffic of all of them throws the same dice, so one in the middle changes those behind it.
  */
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
@@ -36,15 +37,17 @@ const GEAR = ARMS.map(() => 50);
 const CLOSE = 3;
 
 /** Another player, who does nothing yet. */
-const friend = (n: number, x: number, y: number, more: Partial<Other> = {}): Other => ({
+export const friend = (n: number, x: number, y: number, more: Partial<Other> = {}): Other => ({
   ...{ id: `p${n}`, name: `Friend ${n}`, colour: [240, 80 + n * 10, 200], top: null, hair: null },
   ...{ legs: null, x, y, z: 0, h: 0, dir: 0, v: 0, steps: 0, state: "stand", burns: false },
   ...{ health: 100, left: 0, arm: 0, blow: null, shop: 0, car: 0 },
   ...more,
 });
-/** Says what a player sees, whatever the game would work out for it. */
+/** Says what a player sees, whatever the game works out for it or puts there later. */
 function shows(me: World, sees: Partial<Record<keyof World, unknown>>) {
-  for (const [name, value] of Object.entries(sees)) Object.defineProperty(me, name, { value });
+  for (const [name, value] of Object.entries(sees)) {
+    Object.defineProperty(me, name, { get: () => value, set: () => {} });
+  }
 }
 /** Puts cars somewhere, counted from a spot. */
 const parking =
@@ -98,7 +101,7 @@ function crash(s: Studio, city: City): Picture {
 
   const burns = { x: x + 5, y: y + 6, h: 0, high: 2, size: 2, since: town.now, left: 9, water: 9 };
   town.fires.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
-  me.jet = { x: x + 9, y: y + 6, tx: x + 5, ty: y + 6 };
+  shows(me, { jet: { x: x + 9, y: y + 6, tx: x + 5, ty: y + 6 } });
   const now = (kind: Effect["kind"], dx: number, dy: number, ago: number, size = 1) =>
     town.effects.push({ kind, x: x + dx, y: y + dy, since: town.now - ago, size });
   now("blast", 1, 5, 0.3, 5);
@@ -186,6 +189,7 @@ function job(s: Studio): Picture {
   s.run(1);
   const car = parking(set, pad);
   town.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
+  town.mess.splash(x + 2, y + 2, 3, 0);
   const wanted = car("merrow", 0, 6, 0, { from: "wanted:1" });
   car("tamsin", -5, 6, 0, { from: "aimed" });
   const hit = { text: 0, pays: 9, until: 0, state: "open", x, y: y - 6 };
@@ -248,9 +252,12 @@ function race(s: Studio): Picture {
   s.run(0.3);
   lit.lit = 1;
   s.pretend(town.police, "has", (c) => c === law);
+  const hit = { text: 0, pays: 9, until: 0, state: "open", kind: "parcel", x: x + 5, y: y - 2 };
+  const raids = [[mate.id, 2]];
+  shows(set.me, { hits: [hit], job: { ...NO_SIGHT, marks: [], raids } });
   return s.shoot();
 }
-/** Along in a boat at night, with a friend at the wheel and one who shoots. The big ship beside them is broken. */
+/** Along in a boat at night, with a friend at the wheel and one who shoots. */
 function along(s: Studio): Picture {
   const { course } = s.known.town.races;
   if (!course) throw new Error("no race");
@@ -259,7 +266,6 @@ function along(s: Studio): Picture {
   const car = parking(set, course.start);
   const h = -1.1;
   const boat = car("sea-ya", 0, 0, 0.4, { h });
-  car("tax-haven", 0, 60, 0, { h, damage: 100, fuse: -9, sunk: 0.4 });
   set.hero.rides = boat;
   s.run(0.1);
   const blow = { part: 0.4, side: 1 as const };
@@ -279,7 +285,7 @@ function opens({ town: { stands } }: Stage, u: Unit, many: number) {
 }
 /** In a shop, at a till they hold up, with friends. Outside other shops are open, and there are bites out of houses. */
 function shop(s: Studio): Picture {
-  const unit = s.known.visit("burger");
+  const unit = s.known.open.find((u) => u.kind.id === "burger" && !u.mall);
   if (!unit) throw new Error("no shop");
   const set = s.play(unit.x, unit.y, { ...NOBODY, "time-of-day": 20, weather: "rain" });
   const { me, hero, town, flow } = set;
@@ -329,6 +335,14 @@ function shop(s: Studio): Picture {
   town.supplies.drop("cash", { x: x + 1, y: y + 1, h: 0 }, { much: 50, shop: id });
   town.mess.splash(x, y, 3, 0);
   s.run(0.05);
+  const line = [
+    { x: x - 2, y },
+    { x: x + 2, y: y + 1 },
+  ];
+  s.pretend(town, "hosesFor", () => [{ line, spray: null }]);
+  // It lights up the street, and not the shop.
+  const [ox, oy] = onMapOf(unit, unit.wide / 2, -6);
+  town.effects.push({ kind: "blast", x: ox, y: oy, since: town.now - 0.1, size: 6 });
   return s.shoot(5);
 }
 /** In a shop that somebody drove into: it is open to the street, and so is the wall to the one next door. */
@@ -342,7 +356,7 @@ function through(s: Studio): Picture {
   const unit = open.find((u) => !u.mall && u.wide < 9 && open.some((o) => isBeside(u, o)));
   if (!unit) throw new Error("no two shops in one house");
   const set = s.play(unit.x, unit.y, { ...NOBODY, "time-of-day": 20 });
-  const { hero, me, town } = set;
+  const { hero, me } = set;
   for (const u of open.filter((o) => o.house === unit.house)) opens(set, u, 99);
   s.run(0.1);
   [hero.x, hero.y] = onMapOf(unit, unit.wide / 2, 3);
@@ -415,13 +429,14 @@ function pier(s: Studio): Picture {
   const loose = own.loosenedBy(found)[0] ?? [];
   town.rafts.launch(loose);
   for (const p of loose) own.tell(p.key, true);
+  town.spills.oil.spill(found.x + 5, found.y, 3).lit = 1;
   return s.shoot();
 }
 
 /** The deck of a container ship that burns, with rivals on their way there. */
 function ship(s: Studio): Picture {
-  const { flow } = s.known;
-  const [r] = flow.rounds.ships(s.now + 10);
+  const { flow } = s.play(0, 0);
+  const [r] = flow.rounds.ships(s.now);
   if (!r) throw new Error("no ship sails here");
   const set = s.play(r.x, r.y, { ...NOBODY, "time-of-day": 22 });
   const { me, town, hero } = set;
@@ -437,6 +452,15 @@ function ship(s: Studio): Picture {
   big.damage = 92;
   s.run(3);
   return s.shoot(8);
+}
+/** The same ship later: in two halves that go down. */
+function halves(s: Studio): Picture {
+  ship(s);
+  const [own] = s.known.town.ships.all;
+  if (!own) throw new Error("no ship");
+  Object.assign(own.car, { damage: 100, fuse: -9, sunk: 0.5 });
+  Object.assign(s.known.hero, { h: -1.1, swims: true });
+  return s.shoot(6);
 }
 
 /** In a safehouse at the water, with what they keep in the garage. */
@@ -455,8 +479,10 @@ function den(s: Studio): Picture {
 function hatch(s: Studio): Picture {
   const [door] = s.known.town.waterDoors;
   if (!door) throw new Error("no safehouse by the water");
-  s.play(door.x - door.dx * 3, door.y - door.dy * 3, NOBODY);
+  const { x, y } = door;
+  const { me } = s.play(x - door.dx * 3, y - door.dy * 3, NOBODY);
   s.run(0.1);
+  shows(me, { job: { ...NO_SIGHT, marks: [], lies: [[x, y]] } });
   return s.shoot(5);
 }
 /** In a car park building, between two floors. */
@@ -588,27 +614,42 @@ function square(s: Studio, city: City): Picture {
   flow.people.phones(calls, { x, y });
   return s.shoot(6);
 }
-/** Under a bridge: whoever swims there, and a boat that somebody sees through the deck. */
-function bridge(s: Studio): Picture {
+/**
+ * Under a bridge between two islands: whoever swims there, and a boat that somebody sees through the deck. Beside it lie the wake of
+ * another boat and a hole in a pier: all that is painted over the sea in one picture, because there only the order says what is on top.
+ */
+function bridge(s: Studio, city: City): Picture {
   const { flow, town } = s.known;
   const { ground } = town;
-  const deck = flow.decks.all.find((d) => d.long > 20 && ground.wet(d.x, d.y));
-  if (!deck) throw new Error("no bridge over water");
-  const { x, y, dx, dy, half } = deck;
+  const lines = city.bridges.map(({ line }) => line);
+  const middles = lines.flatMap((l) =>
+    Array.from({ length: l.length / 3 - 1 }, (_, k) => {
+      const at = (n: number) => ((l[k * 3 + n] ?? 0) + (l[k * 3 + 3 + n] ?? 0)) / 2;
+      return { x: at(0), y: at(1) };
+    }),
+  );
+  const spot = middles.find(({ x, y }) => ground.wet(x, y) && flow.decks.over(x, y));
+  const deck = spot && flow.decks.over(spot.x, spot.y);
+  if (!spot || !deck) throw new Error("no bridge over water");
+  const { x, y } = spot;
+  const { dx, dy, half } = deck;
   const set = s.play(x, y, { ...NOBODY, "time-of-day": 22 });
-  const h = -1.1;
-  Object.assign(set.hero, { x, y, h, swims: true });
-  s.run(0.2);
-  const car = parking(set, deck);
+  const swims = { x, y, h: -1.1, swims: true };
+  Object.assign(set.hero, swims);
+  const car = parking(set, spot);
+  const { h } = swims;
+  const away = half + 4;
+  // One sails along the bridge, and one has its bow under it.
+  car("tunnel-vision", -dy * away, dx * away, Math.atan2(dy, dx), { h, vx: dx * 14, vy: dy * 14 });
+  s.run(0.8);
   car("bobber", dx * 4, dy * 4, 0, { h });
-  // With its bow under it.
-  car("sea-ya", -dy * (half + 3), dx * (half + 3), Math.atan2(-dx, dy), {
-    h,
-    float: null as never,
-  });
+  car("sea-ya", dy * (half + 3), -dx * (half + 3), Math.atan2(dx, -dy), { h });
+  const [plank] = ground.planks.all;
+  const gone = { ...plank, x: x + dy * away, y: y - dx * away, joins: [] };
+  const torn = Object.create(ground.planks, { holes: { value: new Map([["here", gone]]) } });
+  s.pretend(set.town.ground, "torn", torn);
   s.view.others = [friend(1, x + dx * 2, y + dy * 2, { state: "swim", h })];
-  s.run(0.05);
-  Object.assign(set.hero, { x, y, h, swims: true });
+  Object.assign(set.hero, swims);
   return s.shoot(8);
 }
 /** Down in a storm drain, beside a car on its side. */
@@ -679,10 +720,11 @@ function quarter(s: Studio, city: City): Picture {
   s.over(x, y, 1100, { "time-of-day": 19 });
   return s.shoot(0);
 }
-/** From where small things are not drawn any more, but the fences are painted on the ground. */
+/** From where small things are not drawn any more, but fences are painted on the ground, over the lines of an airfield. */
 function painted(s: Studio, city: City): Picture {
-  const { x, y } = testSpot(city);
-  s.over(x, y, 710);
+  const [field] = city.islands.flatMap((i) => i.airfields ?? []);
+  if (!field) throw new Error("no airport");
+  s.over((field.ax + field.bx) / 2, (field.ay + field.by) / 2, 710);
   return s.shoot(0);
 }
 /** A few streets at night in the rain, with everything that lives there, and no player. */
@@ -699,18 +741,39 @@ function bare(s: Studio, city: City): Picture {
   s.over(x, y, 140, Object.fromEntries(off.map((what) => [`show-${what}`, false])));
   return s.shoot();
 }
+/** Halfway along the railway. */
+function onRails(city: City): Spot {
+  const lines = city.islands.flatMap((i) => i.transit.lines);
+  const line = lines.find((l) => l.system === "train");
+  if (!line) throw new Error("no railway");
+  const mid = Math.floor(line.path.length / 4) * 2;
+  return { x: line.path[mid] ?? 0, y: line.path[mid + 1] ?? 0 };
+}
 /** The railway in its cutting, in the snow. */
 function railway(s: Studio, city: City): Picture {
-  for (const { transit, crossings } of city.islands) {
-    const line = transit.lines.find((l) => l.system === "train");
-    const at = line && crossings.find((c) => c.below !== undefined || c.water >= 0);
-    if (!line || !at) continue;
-    const mid = Math.floor(line.path.length / 4) * 2;
-    s.over(line.path[mid] ?? 0, line.path[mid + 1] ?? 0, 160, { weather: "snow" });
-    s.run(0.2);
-    return s.shoot();
-  }
-  throw new Error("no railway");
+  const { x, y } = onRails(city);
+  s.over(x, y, 160, { weather: "snow" });
+  s.run(0.2);
+  return s.shoot();
+}
+/** Beside it, for who plays: what hangs over them fades, but not what lies down there. */
+function cutting(s: Studio, city: City): Picture {
+  const { x, y } = onRails(city);
+  s.play(x + 6, y, { weather: "snow" });
+  s.run(0.2);
+  return s.shoot(CLOSE);
+}
+/** On the street before a shop that is shut, with a window out. */
+function pane(s: Studio): Picture {
+  const unit = s.known.open.find((u) => u.kind.id === "burger" && !u.mall);
+  if (!unit) throw new Error("no shop");
+  const [x, y] = onMapOf(unit, unit.wide / 2, -3);
+  const { town } = s.play(x, y, NOBODY);
+  s.run(0.5);
+  const panes = town.stands.roomIn(unit).pieces.filter((p) => p.outer && p.pane);
+  for (const p of panes) town.stands.take(p.key, x, y);
+  s.run(0.1);
+  return s.shoot(5);
 }
 /** The metro as the map maker's page shows it: one line, and in the halls. */
 function line(s: Studio, city: City): Picture {
@@ -736,8 +799,6 @@ function airport(s: Studio, city: City): Picture {
   );
   if (!at) throw new Error("no plane");
   s.over(at.x, at.y, 250);
-  // As late as it was when the plane stood there.
-  s.now -= 10;
   return s.shoot(0);
 }
 /** A windsock in a storm. */
@@ -777,6 +838,7 @@ export const VIEWS = {
 export const WORLDS = {
   ...{ crash, fight, job, race, shop, metro },
   // Smaller ones, for what only happens in one place.
-  ...{ through, express, stairs, escalator, tram, pier, along, bridge, drain, ship },
+  ...{ through, express, stairs, escalator, tram, pier, along, bridge, drain, ship, halves },
   ...{ den, hatch, garage, wheel, crane, bin, bed, traffic, square, shore },
+  ...{ cutting, pane },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;

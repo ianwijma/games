@@ -11,14 +11,15 @@ import { parkedIn } from "./props";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { Card, canvasOn, type Drawn, plainCanvas } from "./testcard";
 import { CityView } from "./view";
+import { Sky } from "./weather";
 
 /** What is about the moment: an empty street on a clear afternoon, where the clock stands still. */
-export const STILL: Settings = {
+const STILL: Settings = {
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0 },
   ...{ weather: "clear", "weather-strength": 100, lightning: false },
 };
-/** Seconds between two pictures. */
-const EVERY = 0.05;
+/** When every world begins, in seconds, and how long it is from one picture to the next. */
+const [BEGINS, EVERY] = [110, 0.05];
 
 /** One picture: what the card was told, and all boxes and pools of light that are made again for every picture. */
 export interface Picture {
@@ -26,17 +27,44 @@ export interface Picture {
   boxes: string[];
 }
 
+/** Numbers, texts and so on, and objects with nothing else in them. */
+const isPlain = (v: unknown): boolean => {
+  if (typeof v !== "object" || v === null) return typeof v !== "function";
+  return Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(isPlain);
+};
+/**
+ * Remembers what something keeps in plain fields, and how long its lists are. Gives what puts all that back. So it does not matter how
+ * those fields are called, or in which small object somebody puts them later.
+ */
+function memoryOf(of: object): () => void {
+  const all = Object.entries(of);
+  const plain = structuredClone(Object.fromEntries(all.filter(([, v]) => isPlain(v))));
+  const lists = all.flatMap(([k, v]) => (Array.isArray(v) ? [[k, v, v.length] as const] : []));
+  return () => {
+    Object.assign(of, structuredClone(plain));
+    for (const [name, list, many] of lists) {
+      list.length = Math.min(list.length, many);
+      Object.assign(of, { [name]: list });
+    }
+  };
+}
+
 export class Studio {
   readonly card = new Card();
   readonly view: CityView;
   /** Seconds on the only clock there is. */
-  now = 100;
+  now = BEGINS;
 
   /** Take it down again with `close`: other files run in the same process. */
   constructor(city: City) {
     if (typeof document === "undefined") {
       vi.stubGlobal("window", { devicePixelRatio: 1 });
       vi.stubGlobal("document", { createElement: plainCanvas });
+    } else {
+      const { getContext } = plainCanvas();
+      this.back = vi
+        .spyOn(HTMLCanvasElement.prototype, "getContext")
+        .mockImplementation(getContext as never);
     }
     vi.spyOn(performance, "now").mockImplementation(() => this.now * 1000);
     this.view = new CityView(canvasOn(this.card, 640, 360));
@@ -44,8 +72,13 @@ export class Studio {
     this.view.spare = Number.POSITIVE_INFINITY;
     this.view.addCity(city);
     this.view.settle();
+    this.fresh = memoryOf(this.view);
   }
+  /** Has the view as it was when it just got its city. */
+  private readonly fresh: () => void;
+  private readonly back: { mockRestore: () => void } | null = null;
   close() {
+    this.back?.mockRestore();
     vi.mocked(performance.now).mockRestore();
     vi.unstubAllGlobals();
   }
@@ -56,9 +89,12 @@ export class Studio {
     this.wish();
     for (const back of this.pretended.splice(0)) back();
     view.stopPlay();
+    // Always the same moment, under a new sky, and nothing of the last one still fades or zooms.
+    this.now = BEGINS;
+    this.fresh();
+    Object.assign(view, { sky: new Sky() });
     view.look = { ...defaults(), ...STILL, ...look };
     view.flow?.restart();
-    this.now += 10;
     Object.assign(view.camera, { x, y, height });
   }
   /** Somebody new walks around there, in a town where nothing happened yet. */
@@ -94,11 +130,10 @@ export class Studio {
     this.view.wish = () => ({ ...HANDS_OFF, run: false, ...wish });
   }
   /** Time passes, with a picture every twentieth of a second. */
-  run(seconds: number, each?: () => void) {
+  run(seconds: number) {
     for (let t = 0; t < seconds - 1e-9; t += EVERY) {
       this.now += EVERY;
       this.view.draw(this.now * 1000);
-      each?.();
     }
   }
   /** One step further, and what it looks like then. `reach`: metres round whoever plays in which every box is written down. */
