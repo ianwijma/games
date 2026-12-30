@@ -53,7 +53,7 @@ Policy:
 1. **In git, with a budget.** SVG, WebP, Opus, WOFF2 only. No file over 500 KB.
    No game over 20 MB of assets. `scripts/check-assets.mjs` enforces this in CI.
    Two compiled files are allowed as well, by their full names: the engines of
-   `packages/chip-pusher` (200 KB) and `packages/claw` (135 KB). CI builds them
+   `packages/chip-pusher` (200 KB) and `packages/claw` (137 KB). CI builds them
    again from the Rust source beside them and fails when the bytes differ, so
    nobody has to trust a file they cannot read. Another one needs a place in that
    job first.

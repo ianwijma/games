@@ -9,10 +9,25 @@ import {
   type Toy,
 } from "@games/claw";
 import { copyOf, soundStore } from "@games/react";
-import { type Dice, FULL, fill, found, type Game, LOW, newGame, type Win, win } from "./game";
+import {
+  type Dice,
+  fill,
+  found,
+  type Game,
+  isRecord,
+  newRun,
+  type Over,
+  overBy,
+  played,
+  type Run,
+  type Way,
+  type Win,
+  win,
+} from "./game";
 import { createLights } from "./lights";
 import { siteLook } from "./look";
-import { readSave, writeSave } from "./store";
+import { clawOf, lowOf, type Setup } from "./setup";
+import { readBest, readSave, readShelf, writeBest, writeSave, writeShelf } from "./store";
 import { TOYS } from "./toys";
 
 /** More steps than this in one picture, and the machine goes slower instead of the phone. */
@@ -22,6 +37,12 @@ const SAVE_EVERY = 10_000;
 const SHARP = 2;
 /** So far you can lean over to look from the side, in radians. */
 const LEAN = 0.42;
+/** Steps after the last play before it says that it is over: first you see what you won. */
+const REST = 100;
+/** So many toys always lie within reach in a box that you play empty: else those in the corners come closer. */
+const CLOSE = 3;
+/** The last seconds to aim are heard, and seen. */
+export const HURRY = 5;
 
 /** What the screen around the machine shows. */
 export interface Hud {
@@ -33,6 +54,14 @@ export interface Hud {
   ready: boolean;
   /** Toys still fall in. */
   filling: boolean;
+  /** Null when you play as long as you like. */
+  run: Run | null;
+  /** Toys in the box, when you play it empty. Else null: new ones keep coming. */
+  toys: number | null;
+  /** Seconds that you still have to aim. Null without a clock. */
+  seconds: number | null;
+  /** It is over, and why. */
+  over: Over | null;
 }
 
 export interface Play {
@@ -47,15 +76,15 @@ export interface Play {
   lean(by: number): void;
   /** Looks straight from the front again. */
   straight(): void;
-  /** Takes out all toys and fills the box again. Your shelf stays. */
-  refill(): void;
+  /** A new game on the same machine: a new box, and all plays again. Your shelf stays. */
+  again(): void;
+  /** Takes everything from your shelf, and starts again. */
+  emptyShelf(): void;
   /** `bars`: how much of the top and the bottom lies under something else. */
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
   /** For somebody who tells us what is wrong: the machine as it looks now, and what the game knows. */
   picture(): HTMLCanvasElement | null;
   state(): Record<string, string | number | boolean>;
-  /** From now on this game is not kept: somebody starts a new one. */
-  discard(): void;
   dispose(): void;
 }
 
@@ -69,15 +98,26 @@ const tune = (notes: readonly number[], apart: number, seconds: number, loud: nu
 const AGAIN = tune([659, 880], 0.1, 0.22, 0.2);
 const NEW = tune([523, 659, 784, 1047], 0.09, 0.3, 0.24);
 const GOLD = tune([523, 659, 784, 1047, 1319, 1568, 2093], 0.085, 0.42, 0.26);
+const END = tune([784, 659, 523], 0.14, 0.34, 0.2);
+const TICK = tune([1175], 0, 0.05, 0.12);
 
-/** One player at one machine: runs the physics, the rules, the picture and the sound. */
-export function startPlay(canvas: HTMLCanvasElement, engine: Engine): Play {
-  const saved = readSave();
-  const game: Game = saved?.game ?? newGame();
-  const fresh = () =>
-    engine.open({ seed: dice(2 ** 32), shapes, toys: toysOf(fill(game, [], FULL, dice)) });
-  /** What lies in the box, as places in `TOYS`. Kept here: the box only tells what falls out. */
-  let box = (saved && engine.load(saved.box, { seed: dice(2 ** 32), shapes })) ?? fresh();
+/** A sheet lies over the machine, such as your shelf. Then nobody aims. */
+const isCovered = () => document.querySelector("dialog[open]") !== null;
+
+/**
+ * One player at one machine: runs the physics, the rules, the picture and the sound. It goes on with what was
+ * saved, or begins when there is nothing.
+ */
+export function startPlay(canvas: HTMLCanvasElement, engine: Engine, setup: Setup, way: Way): Play {
+  const saved = readSave(way);
+  const runs = () => (way === "plays" ? newRun(readBest(setup.level)) : null);
+  const game: Game = { ...readShelf(), run: saved ? saved.run : runs() };
+  const [claw, low] = [clawOf(setup), lowOf(setup)];
+  const fresh = () => {
+    const toys = toysOf(fill(game, [], setup.toys, dice));
+    return engine.open({ seed: dice(2 ** 32), shapes, toys, claw });
+  };
+  let box = (saved && engine.load(saved.box, { seed: dice(2 ** 32), shapes, claw })) ?? fresh();
   const drawer = createDrawer(canvas, siteLook(), box.facts);
   let motion = createMotion();
   motion.keep(box);
@@ -99,12 +139,24 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine): Play {
   // ---- what the page knows
   const watchers = new Set<() => void>();
   const winners = new Set<(win: Win) => void>();
+  /** Steps that you aim now. They count from when you first move the claw: who only looks loses nothing. */
+  let [aimed, aiming] = [0, false];
+  const waits = () => box.phase === "steer" && !box.pouring;
+  const ended = () => (waits() ? overBy(game.run, box.left, setup.refill) : null);
+  /** What can change at any step. */
+  const now = () => ({
+    ready: waits() && !ended(),
+    filling: box.pouring,
+    seconds: setup.clock > 0 ? setup.clock - Math.floor(aimed / STEPS) : null,
+    over: box.since > REST ? ended() : null,
+  });
   const read = (): Hud => ({
+    ...now(),
     found: found(game),
     shelf: [...game.shelf],
     plays: game.plays,
-    ready: box.phase === "steer" && !box.pouring,
-    filling: box.pouring,
+    run: game.run && { ...game.run },
+    toys: setup.refill ? null : box.left,
   });
   let hud = read();
   const changed = () => {
@@ -139,25 +191,58 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine): Play {
     sound.step(box, { rail: poses[6] as number, rope: poses[7] as number });
     for (const { kind } of box.fallen) {
       const news = win(game, kind);
+      // At once: who closes the page after a record has it.
+      if (game.run) writeBest(setup.level, game.run.won);
       lights.win();
       const gold = TOYS[kind]?.rarity === "gold";
       sound.notes(gold ? GOLD : news.fresh ? NEW : AGAIN);
       for (const listener of winners) listener(news);
       changed();
     }
-    const ready = box.phase === "steer" && !box.pouring;
-    // Only between two plays: nobody wants a toy on the claw.
-    if (ready && box.left <= LOW) box.pour(toysOf(fill(game, inBox(), FULL - box.left, dice)));
-    if (ready !== hud.ready || box.pouring !== hud.filling) changed();
+    const { ready } = now();
+    if (ready) {
+      // Only between two plays: nobody wants a toy on the claw.
+      if (setup.refill && box.left <= low)
+        box.pour(toysOf(fill(game, inBox(), setup.toys - box.left, dice)));
+      if (!setup.refill && !hud.ready) box.nudge(CLOSE);
+      if (setup.clock > 0) tickOn();
+    }
+    const next = now();
+    if ((Object.keys(next) as (keyof typeof next)[]).some((key) => next[key] !== hud[key])) {
+      if (next.over && !hud.over) sound.notes(game.run && isRecord(game.run) ? GOLD : END);
+      changed();
+    }
     lights.step(!ready);
+  };
+  const drop = () => {
+    if (ended() || !box.drop()) return;
+    played(game);
+    [aimed, aiming] = [0, false];
+    changed();
+  };
+  const tickOn = () => {
+    aiming ||= stickX !== 0 || stickY !== 0;
+    if (!aiming || isCovered()) return;
+    aimed++;
+    const left = setup.clock - aimed / STEPS;
+    if (left <= 0) return drop();
+    if (left <= HURRY && aimed % STEPS === 0) sound.notes(TICK);
   };
 
   // ---- pictures
   const FRAME = 1000 / STEPS;
   let [last, owed, frame, savedAt] = [0, 0, 0, 0];
-  let discarded = false;
   const save = () => {
-    if (!discarded) writeSave(game, box.save());
+    writeShelf(game);
+    writeSave(way, { box: box.save(), toys: box.left, setup, run: game.run });
+  };
+  const again = () => {
+    box = fresh();
+    motion = createMotion();
+    motion.keep(box);
+    game.run = runs();
+    [aimed, aiming] = [0, false];
+    changed();
   };
   let size: Parameters<Play["resize"]> | null = null;
   const sharpness = createSharpness(Math.min(devicePixelRatio || 1, SHARP));
@@ -217,22 +302,18 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine): Play {
     steer(x, y) {
       [stickX, stickY] = [x, y];
     },
-    drop() {
-      if (!box.drop()) return;
-      game.plays++;
-      changed();
-    },
+    drop,
     lean(by) {
       lean = Math.max(-LEAN, Math.min(LEAN, lean + by));
     },
     straight() {
       lean = 0;
     },
-    refill() {
-      box = fresh();
-      motion = createMotion();
-      motion.keep(box);
-      changed();
+    again,
+    emptyShelf() {
+      game.shelf.fill(0);
+      game.plays = 0;
+      again();
     },
     resize(...next) {
       size = next;
@@ -246,10 +327,8 @@ export function startPlay(canvas: HTMLCanvasElement, engine: Engine): Play {
     state: () => ({
       ...{ found: hud.found, plays: game.plays, won: game.shelf.reduce((a, b) => a + b, 0) },
       ...{ inBox: box.left, phase: box.phase, pouring: box.pouring },
+      ...{ ...setup, way, playsLeft: game.run?.left ?? -1 },
     }),
-    discard() {
-      discarded = true;
-    },
     dispose() {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", hidden);
