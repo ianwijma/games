@@ -29,6 +29,10 @@ export interface Vitals {
   gown: World["gown"];
   /** An officer has them, and it is not an ambulance that they wait for. */
   arrested: boolean;
+  /** They went down with so much heat that they wake up in the prison. */
+  sentenced: boolean;
+  /** The police kept their cash. In the prison they are somebody who was shot down, so then it still lies there. */
+  kept: boolean;
   /** How often they woke up in a hospital or a cell. */
   woke: number;
   /** What they did in the life that just ended. */
@@ -90,6 +94,8 @@ export function vitalsOf(world: World): Vitals {
     },
     gown,
     arrested,
+    sentenced: world.sentenced,
+    kept: arrested || (gown === "suit" && world.inside?.unit.mall?.civic?.site.what === "police"),
     woke,
     bill,
   };
@@ -153,11 +159,9 @@ export function Eyes({ v }: { v: Vitals }) {
 }
 
 /** The police keep it. Otherwise the bag still lies where they fell, and they can go back for it (row 342). */
-const lostText = ({ lost, arrested, gown }: Vitals): string => {
+const lostText = ({ lost, kept }: Vitals): string => {
   const much = `$${lost.toLocaleString("en")}`;
-  return arrested || gown === "suit"
-    ? `You lost ${much}`
-    : `Your bag with ${much} is where you fell`;
+  return kept ? `You lost ${much}` : `Your bag with ${much} is where you fell`;
 };
 
 /** What they see in a bed of a hospital: they woke up there, or they are patched up. */
@@ -206,9 +210,10 @@ export function Down({ v, keys, giveUp }: { v: Vitals; keys: boolean; giveUp: ()
   const gone = v.condition === "gone";
   if (gone && v.bill && v.left <= BLACK) {
     const lost = v.lost > 0 ? lostText(v) : "You had no cash on you";
-    return <Bill {...{ bill: v.bill, left: v.left, lost }} />;
+    return <Bill {...{ bill: v.bill, left: v.left, lost, prison: v.sentenced }} />;
   }
-  const title = v.arrested ? "Arrested" : gone ? "Off to the hospital" : "You are down";
+  const off = v.sentenced ? "Off to prison" : "Off to the hospital";
+  const title = v.arrested ? "Arrested" : gone ? off : "You are down";
   return (
     <section className={v.arrested ? "cod-down cod-cuffed" : "cod-down"} aria-label={title}>
       <time aria-hidden="true">{Math.ceil(v.left)}</time>

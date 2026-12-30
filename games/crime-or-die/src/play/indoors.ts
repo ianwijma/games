@@ -1132,7 +1132,8 @@ export abstract class Indoors {
     const bed = mends
       ? free.sort((s, t) => far(s) - far(t))[0]
       : free[Math.floor(roll * free.length * 0.999)];
-    const jail = shop.unit.mall?.civic?.site.what === "police";
+    const what = shop.unit.mall?.civic?.site.what;
+    const jail = what === "police" || what === "prison";
     if (!bed) {
       // A full cell: then they stand in there, beside somebody else's bed.
       const [other] = shop.room.halls?.care?.beds.filter((b) => b.wakes) ?? [];
@@ -1188,8 +1189,12 @@ export abstract class Indoors {
   discharge(): boolean {
     const unit = this.gown ? this.inside?.unit : null;
     if (!unit) return false;
-    const [x, y] = civicDoor(unit);
-    this.send({ x, y, dx: unit.uy, dy: -unit.ux });
+    // Out of the prison is out of the lodge in its wall. From there they walk to the ferry.
+    const isPrison = unit.mall?.civic?.site.id === "prison";
+    const gate = this.prisons.find((u) => u.mall?.civic?.site.id === "prison-gate");
+    const by = (isPrison && gate) || unit;
+    const [x, y] = civicDoor(by);
+    this.send({ x, y, dx: by.uy, dy: -by.ux });
     this.gown = null;
     return true;
   }
@@ -1213,6 +1218,9 @@ export abstract class Indoors {
   }
   get stations(): Unit[] {
     return this.civics("police");
+  }
+  get prisons(): Unit[] {
+    return this.civics("prison");
   }
 
   // --- To try things: straight to a door ---

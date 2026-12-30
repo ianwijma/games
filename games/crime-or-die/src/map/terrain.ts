@@ -117,6 +117,8 @@ function shapeAt(hill: Hill, x: number, y: number): number {
 export function planHill(settings: Settings, plan: Plan, seed: number): Hill | null {
   const top = numberOf(settings, "hill-height");
   if ((plan.theme >= 0 && !plan.far) || top <= 0) return null;
+  // The prison needs a floor.
+  if (plan.far?.parts.includes("prison")) return null;
   const rng = new Rng(seed, 80, plan.index);
   const level =
     plan.far && settings.hilliness !== "none" ? "one-hill" : levelOf(settings, plan, rng);

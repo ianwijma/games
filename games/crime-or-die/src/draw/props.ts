@@ -562,6 +562,16 @@ export const SPOT_PROPS: Record<SpotName, Prop> = {
   // On a street, and on the avenue, which is twice as wide. The bars move: see `draw/guardpost.ts`.
   guardpost: guardpost(6.3),
   widepost: guardpost(12.6),
+  // Concrete, with yellow stripes: people walk between two of them, and a car stays where it is.
+  carstop: {
+    solids: (s) => {
+      s.box([-0.8, 0.8], [-0.4, 0.4], [0, 0.5], [150, 150, 158]);
+      s.box([-0.72, 0.72], [-0.26, 0.26], [0.5, 0.86], [172, 172, 180]);
+      for (const a of [-0.54, 0, 0.54]) {
+        s.box([a - 0.12, a + 0.12], [-0.27, 0.27], [0.86, 0.88], [250, 206, 60]);
+      }
+    },
+  },
   teemarker: {
     solids: (s) => {
       for (const a of [-2.2, 2.2]) s.round(a, 0, 0.26, [0, 0.42], RED);

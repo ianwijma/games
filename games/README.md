@@ -29,7 +29,9 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
 5. `src/index.ts` exports a `GameModule` (definition, title, description, Board, Settings). Keep the
    `exports["./game"]` entry in `package.json`: it lets logic be imported without React.
 6. Register it in the web app, in four places: `apps/web/src/catalog.ts` (slug, title,
-   description; plain strings), `apps/web/src/games.ts` (a dynamic `import()`),
+   a short description without the number of players, `players` and the `group` it stands in on the
+   home page; `shelf.test.ts` compares `players` with the game, so add the game there too),
+   `apps/web/src/games.ts` (a dynamic `import()`),
    `apps/web/app/Cover.tsx` (the picture on its box; the type checker fails until it is there) and
    `apps/web/src/icons/<slug>.svg` (its icon on the Home Screen of a phone: 100 by 100, filled to
    the edges, without text; the build fails until it is there). Add

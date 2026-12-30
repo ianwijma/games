@@ -227,7 +227,7 @@ describe("the sign at a landing", () => {
     expect(names).toContain(`Ferry to ${islandOf(1)}`);
     // And of those to the islands without a bridge: from the city, and back.
     const far = city.islands.filter((i) => i.far);
-    expect(far).toHaveLength(2);
+    expect(far).toHaveLength(3);
     expect(names).toHaveLength(2 + far.length * 2);
     for (const { name } of far) expect(names).toContain(`Ferry to ${name}`);
     const [id = ""] = own?.places.map((p) => p.id) ?? [];
