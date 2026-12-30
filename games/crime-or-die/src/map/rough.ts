@@ -172,16 +172,19 @@ export function layRough(settings: Settings, plan: Plan, coasts: Coast[], seed: 
     // --- The buildings. The first one is the prison itself ---
     raise([0, m0 + main.deep / 2], main.wide, main.deep, main.high, "prison");
     raise([0, lodge.deep / 2 - 0.6], lodge.wide, lodge.deep, lodge.high, "prison-gate");
+    // A tower is the corner, and the wall goes from one tower to the next. Nothing of it stands in something else.
     const { thick, high } = wall;
-    const piece = half - lodge.wide / 2;
+    const [corner, back] = [half - thick / 2, deep - thick / 2];
+    const [end, begin] = [corner - tower.wide / 2, lodge.wide / 2];
     for (const way of [-1, 1]) {
-      raise([way * (half - piece / 2), thick / 2], piece, thick, high, "prison-wall");
-      raise([way * (half - thick / 2), deep / 2], deep, thick, high, "prison-wall", true);
-      for (const d of [-1, deep + 1]) {
-        raise([way * (half + 1), d], tower.wide, tower.wide, tower.high, "prison-tower");
+      raise([(way * (begin + end)) / 2, thick / 2], end - begin, thick, high, "prison-wall");
+      const long = deep - thick - tower.wide;
+      raise([way * corner, deep / 2], long, thick, high, "prison-wall", true);
+      for (const d of [thick / 2, back]) {
+        raise([way * corner, d], tower.wide, tower.wide, tower.high, "prison-tower");
       }
     }
-    raise([0, deep - thick / 2], wide, thick, high, "prison-wall");
+    raise([0, back], end * 2, thick, high, "prison-wall");
 
     // --- The fence inside it, open before the lodge and at the back door for goods ---
     const [f, g] = [half - STRIP, deep - STRIP];

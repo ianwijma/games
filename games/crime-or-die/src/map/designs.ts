@@ -1152,7 +1152,8 @@ DESIGNS.push(
   {
     name: "prison-tower",
     zones: {},
-    parts: [box(0.18, 0.82, 0.18, 0.82, { z1: 0.72 }), box(0, 1, 0, 1, { z0: 0.72, skin: 4 })],
+    // As wide as its place all the way down, so there is no gap beside the wall. The room of glass sticks out.
+    parts: [box(0, 1, 0, 1, { z1: 0.72 }), box(-0.1, 1.1, -0.1, 1.1, { z0: 0.72, skin: 4 })],
   },
 );
 
