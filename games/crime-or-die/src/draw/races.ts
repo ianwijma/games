@@ -1,6 +1,6 @@
 /** A boat race on the water: the ring and the line where it begins, the way round the next buoy, and an arrow to it. */
 import { type Mark as Buoy, type Course, RING } from "../play/course";
-import { carOf } from "../play/town";
+import { carOf } from "../play/guest";
 import type { World } from "../play/world";
 import type { Life } from "./life";
 import type { Mark } from "./minimap";

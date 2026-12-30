@@ -6,7 +6,7 @@
 import { inBox, STEP } from "../drive/car";
 import { isCargo } from "../drive/vehicles";
 import type { Hook, Machine, Works } from "../traffic/works";
-import type { Guest } from "./town";
+import type { Guest } from "./guest";
 import type { Loose, Wish } from "./world";
 
 /** What the world lends to who works a machine. */

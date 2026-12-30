@@ -5,7 +5,7 @@
 import { describe, expect, test } from "vitest";
 import { withQuays } from "../map/quays";
 import { DEALS } from "../play/garage";
-import { DOES } from "../play/jobs";
+import { DOES } from "../play/jobsight";
 import { ENDS } from "../play/lives";
 import { RACE_ASKS } from "../play/races";
 import { UPS } from "../play/upgrades";

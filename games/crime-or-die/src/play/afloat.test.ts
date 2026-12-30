@@ -12,10 +12,11 @@ import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { BOATS, type BoatName } from "../traffic/rounds";
 import { AFLOAT, BELOW, hullsBy, levelOf, seaward } from "./afloat";
+import { carOf } from "./guest";
+import type { Loose } from "./loose";
 import { boxOfKerb } from "./nearby";
 import { placesOf, spotOf, teleport } from "./places";
 import { testSpot } from "./testspot";
-import { carOf, type Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

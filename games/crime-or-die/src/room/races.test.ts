@@ -7,7 +7,7 @@ import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { type Course, courseOf } from "../play/course";
-import type { Loose } from "../play/town";
+import type { Loose } from "../play/loose";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

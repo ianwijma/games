@@ -4,9 +4,9 @@ import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
+import type { Loose } from "../play/loose";
 import { fellIn, floatsFor } from "../play/sinking";
 import { fromShore, testShore } from "../play/testshore";
-import type { Loose } from "../play/town";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

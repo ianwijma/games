@@ -2,7 +2,7 @@
 import { CAMERA } from "../play/filming";
 import { APART } from "../play/height";
 import { DOCKS, goalOf } from "../play/hitlist";
-import type { JobSight, SPOTS } from "../play/jobs";
+import type { JobSight, SPOTS } from "../play/jobsight";
 import { HELM, SHIP } from "../play/vessel";
 import { whichOf } from "../play/wanted";
 import type { World } from "../play/world";

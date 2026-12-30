@@ -9,6 +9,10 @@ import { hash, unit } from "../map/num";
 import type { Find } from "../shops/finds";
 import { isOn, type Plank } from "../traffic/planks";
 import { AFLOAT, boxOfRound, LEAPS } from "./afloat";
+import type { Bang } from "./bang";
+import { SWIMS } from "./effects";
+import { carOf, type Guest } from "./guest";
+import type { Loose } from "./loose";
 import { Oil, type Patch, REMAINS, reachOf } from "./oil";
 import {
   BLASTS,
@@ -22,7 +26,7 @@ import {
   timeOf,
 } from "./shipwreck";
 import { isSinking } from "./sinking";
-import { type Bang, carOf, type Guest, type Loose, SWIMS, type Town } from "./town";
+import type { Town } from "./town";
 import { isShip, SHIP } from "./vessel";
 
 const { abs, cos, hypot, max, min, PI, sin } = Math;

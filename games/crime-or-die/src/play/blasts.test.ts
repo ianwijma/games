@@ -8,8 +8,8 @@ import { defaults } from "../map/settings";
 import { type City, SPOT } from "../map/types";
 import { type Body, Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
+import { bangOf } from "./bang";
 import { PLAIN, testSpot } from "./testspot";
-import { bangOf } from "./town";
 import { type Loose, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });

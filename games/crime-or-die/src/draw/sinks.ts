@@ -3,8 +3,8 @@
  * below the water fades away: see `Solids.drowns`.
  */
 import { TRAILERS } from "../drive/vehicles";
+import type { Dropped, Loose } from "../play/loose";
 import { floatsFor, goesDown } from "../play/sinking";
-import type { Dropped, Loose } from "../play/town";
 import type { Colour, Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
 import { lay } from "./water";

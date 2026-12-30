@@ -8,8 +8,8 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { WEATHERS } from "../sky/weather";
 import { sail } from "./afloat";
+import type { Loose } from "./loose";
 import { type Crest, fades, heightsOf, LASTS, Sea, Shelter, sizeOf } from "./sea";
-import type { Loose } from "./town";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const city: City = makeCity(defaults());

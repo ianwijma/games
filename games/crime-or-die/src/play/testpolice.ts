@@ -8,9 +8,9 @@ import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { QUIET_BEAT } from "./law";
+import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
 export function policeTown(

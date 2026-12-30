@@ -9,9 +9,10 @@ import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { ARMED, isClear, PLAIN, toSide, wayTo } from "./crew";
+import type { Effect } from "./effects";
+import type { Loose } from "./loose";
 import { shipsOf, teleport } from "./places";
 import { testSpot } from "./testspot";
-import type { Effect, Loose } from "./town";
 import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "./vessel";
 import { World } from "./world";
 

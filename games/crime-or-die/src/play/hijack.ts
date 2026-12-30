@@ -10,11 +10,14 @@ import { hullsBy } from "./afloat";
 import { between, Hold, isFree, type Spot } from "./cargo";
 import { isAboard, isClear } from "./crew";
 import { type Guard, guardAt, type Minds } from "./guards";
+import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
+import type { Jobs, Running } from "./jobs";
+import type { Does, JobSight, JobStep } from "./jobsight";
+import type { Loose } from "./loose";
 import { isDoomed } from "./shipwreck";
 import { leastOf } from "./stage";
-import { carOf, type Guest, type Loose, type Town } from "./town";
+import type { Town } from "./town";
 import { HELM, HOUSE, LADDER, POSTS, SHIP, STEERS, type Vessel } from "./vessel";
 
 /** Seconds to force the door of the bridge. */

@@ -1,6 +1,6 @@
 /** Explosions: they grow with their size, end in time, differ from each other, and stay light to draw. */
 import { describe, expect, test } from "vitest";
-import { type Effect, lastsFor } from "../play/town";
+import { type Effect, lastsFor } from "../play/effects";
 import type { Flow } from "../traffic/flow";
 import { drawBlast, flaresOf, MOST_FLARES } from "./blast";
 import type { Life } from "./life";

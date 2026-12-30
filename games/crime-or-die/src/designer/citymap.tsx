@@ -11,9 +11,9 @@ import { CHOP, DEN, HULL, PRICE, SACK, SAIL, VAULT, WAY } from "../draw/minimap"
 import type { Other } from "../draw/play";
 import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
+import { carOf } from "../play/guest";
 import type { Goal } from "../play/guide";
 import { bagName, farText } from "../play/places";
-import { carOf } from "../play/town";
 import { AROUND, labelOf } from "../play/wanted";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
