@@ -50,6 +50,20 @@ pub extern "C" fn block(
     let shape = Shape::Block { size: v3(wide, high, deep), r };
     w().thing(&Thing { shape, mass, grip, bounce, rolls }, v3(x, y, z), turn(qx, qy, qz, qw))
 }
+/// `r`: how round its rim is.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn can(
+    wide: f32, high: f32, r: f32, hollow: u32, mass: f32, grip: f32, bounce: f32, rolls: f32, x: f32, y: f32, z: f32, qx: f32, qy: f32, qz: f32, qw: f32,
+) -> usize {
+    let shape = Shape::Can { high, wide, r, hollow: hollow > 0 };
+    w().thing(&Thing { shape, mass, grip, bounce, rolls }, v3(x, y, z), turn(qx, qy, qz, qw))
+}
+/// How far along `way` (a unit vector) a straight line first hits this thing. Below 0: it does not.
+#[no_mangle]
+pub extern "C" fn line(i: usize, x: f32, y: f32, z: f32, wx: f32, wy: f32, wz: f32) -> f32 {
+    w().line(i, v3(x, y, z), v3(wx, wy, wz)).unwrap_or(-1.0)
+}
 #[no_mangle]
 pub extern "C" fn kick(i: usize, x: f32, y: f32, z: f32, wx: f32, wy: f32, wz: f32) {
     w().kick(i, v3(x, y, z), v3(wx, wy, wz));

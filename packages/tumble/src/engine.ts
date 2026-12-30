@@ -30,6 +30,14 @@ export interface LooseBall extends Loose {
   /** Half its width. */
   radius: number;
 }
+/** Whole sizes. Its own y goes from the bottom to the top. `round`: how round its rim is. */
+export interface LooseCan extends Loose {
+  wide: number;
+  high: number;
+  round: number;
+  /** All of its weight is in its skin. Default false: it is full. */
+  hollow?: boolean;
+}
 /** A block that never moves. It may be turned. */
 export interface StillBlock extends Stuff {
   at: Three;
@@ -57,6 +65,12 @@ export interface World {
   /** Returns its number. It may not begin inside another thing: two blocks deep in each other stay like that. */
   block(block: LooseBlock): number;
   ball(ball: LooseBall): number;
+  can(can: LooseCan): number;
+  /**
+   * How far a straight line first comes against this thing: from here, `way` (one centimetre long). null: it does
+   * not. For what is under a finger, or before a gun.
+   */
+  line(thing: number, from: Three, way: Three): number | null;
   /** Sets how fast it goes, and how fast it turns (radians a second). */
   kick(thing: number, go: Three, turn: Three): void;
   /** A push at a point in the world: gram times centimetres a second. */
@@ -72,7 +86,8 @@ export interface World {
 export interface Engine {
   /**
    * An empty world. The one before it is gone then: an engine has one at a time. `parts`: pictures in 1/60 of a
-   * second. It is the same work and the same end, but you can look more often.
+   * second. It is the same work and the same end, but you can look more often. Only with a fast ball or can the
+   * end is another one.
    */
   open(parts?: 1 | 2 | 4): World;
 }
@@ -84,6 +99,8 @@ interface Exports {
   still(...n: number[]): void;
   ball(...n: number[]): number;
   block(...n: number[]): number;
+  can(...n: number[]): number;
+  line(...n: number[]): number;
   kick(...n: number[]): void;
   push(...n: number[]): void;
   remove(thing: number): void;
@@ -109,7 +126,7 @@ export function canPlay(): boolean {
 
 let file: Promise<WebAssembly.Module> | null = null;
 /**
- * Gets the physics (about 30 KB) the first time, and only then. It fails when the file cannot be fetched, and
+ * Gets the physics (about 44 KB) the first time, and only then. It fails when the file cannot be fetched, and
  * tries again the next time.
  */
 export async function loadEngine(from?: Uint8Array<ArrayBuffer>): Promise<Engine> {
@@ -154,6 +171,15 @@ function engine(module: WebAssembly.Module): Engine {
         ball({ at, radius, weight, grip, bounce, rolls = 0 }) {
           own().ball(radius, weight, grip, bounce, rolls, ...at);
           return things++;
+        },
+        can({ at, turn = STRAIGHT, wide, high, round, hollow, weight, grip, bounce, rolls = 0 }) {
+          const skin = hollow ? 1 : 0;
+          own().can(wide, high, round, skin, weight, grip, bounce, rolls, ...at, ...turn);
+          return things++;
+        },
+        line(thing, from, way) {
+          const far = own().line(thing, ...from, ...way);
+          return far < 0 ? null : far;
         },
         kick: (thing, go, turn) => own().kick(thing, ...go, ...turn),
         push: (thing, at, push) => own().push(thing, ...at, ...push),
