@@ -3,7 +3,7 @@
  * speed and the friend takes the wheel. Then the guest takes a car that is parked.
  */
 import type { Scene } from "../kit";
-import { cannot, wheelOf } from "./moves";
+import { cannot, must, wheelOf } from "./moves";
 
 export const STEAL: Scene = {
   name: "road/steal",
@@ -16,13 +16,12 @@ export const STEAL: Scene = {
     room.live.police = "normal";
     for (const { mirror } of room.pages) mirror.strength = "normal";
     const far = (o: { x: number; y: number }) => Math.hypot(o.x - spot.x, o.y - spot.y);
-    const [body] = me.flow.bodies
+    const [near] = me.flow.bodies
       .filter((b) => b.vehicle && b.service === undefined && !b.trailer && b.v > 4)
       .filter((b) => b.vehicle?.family !== "bike" && b.vehicle?.family !== "emergency")
       .sort((a, b) => far(a) - far(b));
-    on.sure("a car that drives close by", body !== undefined);
-    if (!body?.vehicle) return;
-    const { label, wide, long } = body.vehicle;
+    const body = must("car that drives close by", near);
+    const { label, wide, long } = must("vehicle", body.vehicle);
     // It brakes for who stands on the road.
     const ahead = long / 2 + 12;
     on.put(0, body.x + body.dx * ahead, body.y + body.dy * ahead);
@@ -55,9 +54,10 @@ export const STEAL: Scene = {
     on.wish(0);
     // Back on their feet, beside one that is parked.
     on.until("the guest is up again", 3, () => me.hero.down <= 0 && me.hero.z <= 0);
-    const parked = me.near.kerbs.find((k) => k.what === "car" && !me.taken.has(k.key));
-    on.sure("a parked car close by", parked !== undefined);
-    if (!parked) return;
+    const parked = must(
+      "parked car close by",
+      me.near.kerbs.find((k) => k.what === "car" && !me.taken.has(k.key)),
+    );
     on.put(1, parked.x + parked.dy * 1.6, parked.y - parked.dx * 1.6);
     on.run(0.2);
     on.does(1, `Steal ${me.within()?.label}`);

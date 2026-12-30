@@ -4,7 +4,7 @@
  */
 import type { TeamGarage } from "../door";
 import { type Door, EMPTY, PLAIN, type Scene, type Stage } from "../kit";
-import { goes, wheelOf } from "./moves";
+import { goes, must, wheelOf } from "./moves";
 
 const COLOUR = [40, 40, 200] as const;
 
@@ -44,8 +44,7 @@ export const GARAGE: Scene = {
   },
   play(on, door) {
     const { badgeOf, beforeBay, carParks, densOf, noGarage, speedOf } = door;
-    const [den] = densOf(on.city);
-    if (!den) return;
+    const den = must("safehouse", densOf(on.city)[0]);
     const me = on.me(1);
     const { pages, live } = on.room;
     for (const { mirror } of pages) mirror.wallet = 500;
@@ -74,9 +73,10 @@ export const GARAGE: Scene = {
     }
     on.sure("both parts are in it", garage[1]?.tune?.nitro === 1 && garage[1]?.tune?.tyres === 1);
     on.sure("the team paid", (on.page(1).mirror.wallet ?? 0) < 20_000);
-    const own = on.town.loose.find((c) => c.from === badgeOf(1));
-    on.sure("it waits on the street", own !== undefined);
-    if (!own) return;
+    const own = must(
+      "car of the team on the street",
+      on.town.loose.find((c) => c.from === badgeOf(1)),
+    );
     const [c, s] = [Math.cos(own.dir), Math.sin(own.dir)];
     me.arrive(own.x + s * (own.wide / 2 + 0.6), own.y - c * (own.wide / 2 + 0.6));
     on.put(0, own.x - s * (own.wide / 2 + 0.6), own.y + c * (own.wide / 2 + 0.6));

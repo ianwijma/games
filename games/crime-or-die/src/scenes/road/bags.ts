@@ -3,7 +3,7 @@
  * and leaves all of it behind when nobody helps them.
  */
 import { EMPTY, PLAIN, type Scene } from "../kit";
-import { cannot, quietRoad, takes } from "./moves";
+import { cannot, must, quietRoad, takes } from "./moves";
 
 export const BAGS: Scene = {
   name: "road/bags",
@@ -24,13 +24,12 @@ export const BAGS: Scene = {
     on.does(1, "Drop your bag");
     on.run(0.3);
     on.sure("the guest has nothing left", moneyOf(1) === 0 && me.score === 0);
-    const [bag] = bagsIn(on.town);
-    on.sure("a bag with all of it", bag?.much === own);
+    const bag = must("bag on the street", bagsIn(on.town)[0]);
+    on.sure("a bag with all of it", bag.much === own);
     on.sure(
       "both pages have it",
       [me, friend].every((w) => w.town.bags.length === 1),
     );
-    if (!bag) return;
     // A few steps away nobody can reach it.
     on.put(0, bag.x - 2.6, bag.y);
     on.run(0.2);

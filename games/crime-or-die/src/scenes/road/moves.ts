@@ -48,6 +48,11 @@ export function quietRoad(city: City, { Finder }: Door): { x: number; y: number 
   throw new Error("No quiet road in this city");
 }
 
+/** What a scene cannot do without. When it is not there the scene stops: one that ends early would say that all is well. */
+export function must<T>(what: string, one: T | null | undefined): T {
+  if (one === null || one === undefined) throw new Error(`There is no ${what}`);
+  return one;
+}
 /** Beside the left door of a car, so many metres from its side. */
 export function doorOf(car: Loose, off = 0.6): { x: number; y: number } {
   const far = car.wide / 2 + off;

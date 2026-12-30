@@ -176,7 +176,8 @@ One thing is not as in a session: there every device has a city of its own, and 
 together (`TestRoom`). So when one of them works something out, it is there for all.
 
 And one thing the kit adds: before every picture the live page (`draw/view.ts`) tells its player how the road holds and how high the
-waves are in this weather. A test page does not, so the kit does it (`weathers` in the door).
+waves are. A test page does not, so the kit does it (`skyOf`), in the order of the live page: a player moves in the weather of the
+picture before, and a page has another weather once it heard of that. `on.weather("snow")` changes it halfway through a scene.
 
 Lanes have a number that depends on which one was asked for first. In the fingerprint they are called by their road.
 

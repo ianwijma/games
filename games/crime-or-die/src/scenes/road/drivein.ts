@@ -3,7 +3,7 @@
  * back in. A friend looks in from the street, and then comes through what is left of the front with a lorry, into the guest.
  */
 import { EMPTY, PLAIN, type Scene } from "../kit";
-import { goes, takes } from "./moves";
+import { goes, must, takes } from "./moves";
 
 export const DRIVEIN: Scene = {
   name: "road/drivein",
@@ -15,8 +15,7 @@ export const DRIVEIN: Scene = {
     return outside(shop, 7);
   },
   play(on, { freeShops, inUnit, outside, speedOf }) {
-    const [shop] = freeShops(on.city, 1);
-    if (!shop) return;
+    const shop = must("shop with room before it", freeShops(on.city, 1)[0]);
     const { town } = on;
     const [me, friend] = [on.me(1), on.me(0)];
     const { x, y, dir } = outside(shop, 7);

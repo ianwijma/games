@@ -4,7 +4,7 @@
  */
 import type { Dealer, Pad, Wanted } from "../door";
 import { EMPTY, PLAIN, type Scene } from "../kit";
-import { cannot, goes, takes } from "./moves";
+import { cannot, goes, must, takes } from "./moves";
 
 /** What the scene asks for, and what somebody pays for it without a scratch. */
 const [MODEL, PRICE] = ["skarn", 2000] as const;
@@ -68,8 +68,8 @@ export const BUYERS: Scene = {
 
     // The press takes a wreck. The harbour had one of this model already, so it brings less than usual.
     // Another chop shop does not want it, and says why.
-    const [, picky] = buyers.all.filter((p) => p.what === "chop");
-    if (!picky) return;
+    const chops = buyers.all.filter((p) => p.what === "chop");
+    const picky = must("second chop shop", chops[1]);
     const press = padOf("press");
     const wreck = on.car("merrow", picky.x, picky.y, wayOf(picky));
     wreck.damage = 70;

@@ -14,6 +14,7 @@ import {
   STEP,
   TestRoom,
   type Town,
+  type TownEvent,
   testSpot,
   vehicleOf,
   type Wish,
@@ -103,7 +104,6 @@ export class Stage {
   private readonly lines = new Map<string, Line>();
   private readonly listens = new WeakSet<Page>();
   private steps = 0;
-
   /** What the kit itself asks of it is "not there" on an older base too, instead of an error. */
   private readonly door: Door;
 
@@ -151,9 +151,11 @@ export class Stage {
       const own = this.lines.get(page.id) ?? new Line();
       this.lines.set(page.id, own);
       const [hears, controls] = [page.hears.bind(page), page.controls.bind(page)];
+      const sky = this.skyOf(page);
       // Not a call more than there is without this: the host counts what it told, and a page what it sent.
       page.hears = (moment, local, near, seats, events) => {
         own.hears([this.steps, moment, local], near, seats, events);
+        sky.hears(events);
         hears(moment, local, near, seats, events);
       };
       page.controls = () => {
@@ -161,16 +163,43 @@ export class Stage {
         own.says(this.steps, out);
         return out;
       };
-      const draw = page.draw.bind(page);
-      page.draw = (local) => {
-        // As the live page before every picture. A test page leaves it out, and then its player drives on a dry road in the snow.
-        const moment = page.tempo.now(local);
-        if (page.world && !Number.isNaN(moment)) {
-          this.door.weathers(this.room.live, page.world, moment);
-        }
-        draw(local);
-      };
     }
+  }
+  /**
+   * The sky over one page, in the order of the live one. A test page has none, and then its player drives on a dry road in the snow.
+   *
+   * 1. It hears that the weather or the clock is another one (`hear` in `room/page.ts`).
+   * 2. Its player moves, in the weather of the picture before this one. Before the first picture that is a clear sky (`runPlay` in
+   *    `draw/view.ts`).
+   * 3. The sky moves on to this moment, with what the page heard so far (`sky.move` there, after that).
+   */
+  private skyOf(page: Page): { hears(events: readonly TownEvent[]): void } {
+    const { room, door } = this;
+    let weather = door.clearSky();
+    let mood = { later: 0, sky: null as string | null };
+    // Whoever comes in, and after a break or a load, gets the whole game with the next message. After that they get what changes.
+    let whole = true;
+    const [draw, forget] = [page.draw.bind(page), page.forget.bind(page)];
+    page.forget = () => {
+      whole = true;
+      forget();
+    };
+    page.draw = (local) => {
+      const { world } = page;
+      const moment = page.tempo.now(local);
+      // Until they are in the city there is no picture.
+      if (!world || Number.isNaN(moment)) return draw(local);
+      door.feels(world, weather);
+      draw(local);
+      weather = door.skyAt(room.live, moment, mood);
+    };
+    return {
+      hears(events) {
+        if (whole) mood = { later: room.live.mood.later, sky: room.live.mood.sky };
+        whole = false;
+        for (const e of events) if (e.k === "mood") mood = { later: e.later, sky: e.sky };
+      },
+    };
   }
   private beside(n: number) {
     return { x: this.spot.x + n * 3, y: this.spot.y };
@@ -225,6 +254,16 @@ export class Stage {
     const car = this.town.free(vehicleOf(name), [200, 60, 60], 0.4, x, y, dir);
     car.driven = false;
     return car;
+  }
+  /**
+   * From now on the weather is like this, whatever the map says, as after a cheat. The town has it at once, and the pages when they
+   * hear of it. Null: that of the map again.
+   */
+  weather(sky: string | null) {
+    const { live } = this.room;
+    const { later } = live.mood;
+    live.mood = { later, sky };
+    live.town.events.push({ k: "mood", later, sky });
   }
   /** Somebody presses the button that says this. */
   does(n: number, label: string) {

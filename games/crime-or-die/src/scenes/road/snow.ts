@@ -4,7 +4,7 @@
  * to the launderette, where both are paid for each of them.
  */
 import { EMPTY, PLAIN, type Scene } from "../kit";
-import { goes, quietRoad, wheelOf } from "./moves";
+import { goes, must, quietRoad, wheelOf } from "./moves";
 
 export const SNOW: Scene = {
   name: "road/snow",
@@ -19,8 +19,7 @@ export const SNOW: Scene = {
     // Not from the street. Whoever begins it has to be at the table, and a friend can say yes from anywhere.
     on.sure("nobody gets it on the street", asksJob(room.live, "p1", "snow-day") !== null);
     on.sure("so there is no job", jobIn(town) === null);
-    const [den] = densOf(on.city);
-    if (!den) return;
+    const den = must("safehouse", densOf(on.city)[0]);
     me.comeHome(den, 1, false);
     on.run(0.2);
     const [tx, ty] = beforeBoard(den);
@@ -42,9 +41,11 @@ export const SNOW: Scene = {
     const markOf = (what: string) => me.job?.marks.find(([k]) => k === what);
     const [, hx, hy] = markOf("place") ?? ["", 0, 0];
     const { hall, depot } = depotOf(on.city, hx, hy);
-    const real = town.loose.find((c) => c.vehicle.name === "breadbox");
-    on.sure("the van of the bakery waits", real !== undefined && markOf("goal") !== undefined);
-    if (!real) return;
+    const real = must(
+      "van of the bakery",
+      town.loose.find((c) => c.vehicle.name === "breadbox"),
+    );
+    on.sure("the crew sees where the van waits", markOf("goal") !== undefined);
 
     // On the snow the van slides through the bend.
     const side = real.wide / 2 + 0.6;
