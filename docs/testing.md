@@ -14,15 +14,15 @@ less.
 | Workflow           | Machines | On a pull request                                                                                                              | After a merge, before a release |
 | ------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
 | `ci.yml`           | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
-| `crime-or-die.yml` | 3        | When it changes something that game is built from                                                                              | Always, called by `ci.yml`      |
+| `crime-or-die.yml` | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
 | `engines.yml`      | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
-- The path filter in `crime-or-die.yml` lists what does **not** count. A new package counts by itself.
+- The job `what to run` in `crime-or-die.yml` asks git what a pull request changes. It has no path filter, because
+  GitHub only looks at the first 300 files for that.
+- Its rule lists what does **not** count. A new package counts by itself, and so does `package-lock.json`.
   `scripts/ci-paths.test.mjs` fails when Crime or Die starts to use a package on that list: take it off.
-- `package-lock.json` alone does not start those tests on a pull request. After the merge they run.
-- GitHub only looks at the first 300 files of a pull request for a path filter. A bigger one can miss them, and
-  then they run after the merge.
+- When it cannot tell what changed, everything runs.
 
 ## Crime or Die
 
@@ -40,6 +40,28 @@ five machines until December 2026, and about 15 since what is below.
 - A fourth process on the same machine does not help: it has 2 real cores.
 - **The same tests can take 25% longer from one run to the next**, all files alike. So leave room: on two machines they
   took 8 minutes in one run and 10 in another, on three a bit over 5.
+
+### The lock: a pull request against its base
+
+The job `the same as its base` in `crime-or-die.yml` plays [the scenes](../games/crime-or-die/src/scenes/README.md) on the
+pull request and on its base, and compares every second. `scripts/scenes-compare.mjs` does it, and its first lines say how
+to run it yourself.
+
+| Branch                      | When it runs                         | When something differs             |
+| --------------------------- | ------------------------------------ | ---------------------------------- |
+| With `refactor` in its name | Always, whatever files it changes    | Red, with the second and the field |
+| Any other                   | Together with the tests of this game | A report. It never stops anything  |
+
+- **"New" means: not compared.** The scene needs something that the door of the base does not have yet. It is not red, but
+  there is a warning.
+- **`THE LOCK ITSELF CHANGED`** is the first thing it says when a pull request changes the job, its script or the kit. Then green
+  is not enough: those files need a review by hand.
+- **The two sides play in opposite orders.** So a scene that changes because of one before it shows too. The log then says
+  that it depends on other scenes, and not that the game changed.
+- The films of a base are kept for the next push. Without them the job plays the base again.
+- **Three minutes is the most it may take.** Measured with 34 made-up scenes of 11 seconds, for the whole job: 1:28 to 1:58,
+  and 2:32 to 2:51 when it has to play the base too. When something differs it plays once more, and takes over a minute
+  longer. Measure again when the real scenes are in.
 
 ### When you write a test there
 

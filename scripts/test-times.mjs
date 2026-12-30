@@ -37,7 +37,8 @@ function main([id]) {
   const run = id ?? JSON.parse(newest())[0]?.databaseId;
   if (!run) throw new Error("No green run found");
   const { jobs } = JSON.parse(gh("run", "view", String(run), "--json", "jobs"));
-  const own = jobs.filter((j) => j.name.includes("crime-or-die"));
+  // Only those with tests, such as `crime-or-die / crime-or-die (1)`. A job of that workflow that was skipped has no log.
+  const own = jobs.filter((j) => /crime-or-die \(\d+\)$/.test(j.name));
   if (own.length === 0) throw new Error(`Run ${run} has no tests of Crime or Die`);
   const path = (job) => `repos/{owner}/{repo}/actions/jobs/${job.databaseId}/logs`;
   const logs = own.map((job) => timesIn(gh("api", "--allow-escape-sequences", path(job))));
