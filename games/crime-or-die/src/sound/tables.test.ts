@@ -1,12 +1,13 @@
 /** What a machine and a table in a casino sound like, that it happens when they see it, and how big a win is. */
 import { priceOf } from "@games/cards/poker";
 import { describe, expect, test } from "vitest";
+import { BaccaratGame, bendAt } from "../casino/baccarat";
 import { BET, Blackjack, DEAL, STAND } from "../casino/blackjack";
 import { type AnyBoardView, type BoardView, FIELD, GO } from "../casino/board";
 import { BOARDS, type BoardName, RIM } from "../casino/boards";
 import { DiceGame } from "../casino/dice";
 import { FREE, House } from "../casino/house";
-import { bigOf, lies, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
+import { bigOf, pegsAt, RESTS, TURNS_ROUND, takingsOf, whirlAt } from "../casino/moments";
 import { entryOf, IN, Poker, STAY } from "../casino/poker";
 import { BUY, PULL, Slots } from "../casino/slots";
 import type { TableView } from "../casino/table";
@@ -38,10 +39,7 @@ const board = (game: BoardName, more: Partial<BoardView> = {}): AnyBoardView => 
   return view as AnyBoardView;
 };
 /** One result of every table, as `draw` gives them. */
-const RESULTS: Record<BoardName, number[]> = {
-  ...{ roulette: [17], moneywheel: [23], dice: [2, 5, 6] },
-  ...{ baccarat: [3, 9, 20, 8, 30, -1] },
-};
+const RESULTS: Record<BoardName, number[]> = { roulette: [17], moneywheel: [23] };
 
 /** What they hear in so many seconds. `steps`: what lies on the table from when on. */
 function hears(until: number, ...steps: (readonly [at: number, table: TableView | null])[]) {
@@ -121,6 +119,22 @@ describe("in a casino", () => {
     expect(view().thrown).toBeGreaterThan(0);
     expect(hears(7, ...steps)).toEqual([]);
   });
+  test("and so at baccarat, where a sound could tell which card it is before it is bent open", () => {
+    const table = new BaccaratGame("squeeze", new House(2, FREE), new Rng(3, 3));
+    table.sit(0);
+    const view = () => ({ ...sits, ...table.view(0) }) as Of<"baccarat">;
+    const steps: [number, TableView][] = [[0, view()]];
+    table.ask(0, FIELD, 25, 5000);
+    table.ask(0, GO, 0, 5000);
+    for (let at = 0.1; at < 30; at += 0.1) {
+      const { bend } = view();
+      if (bend?.turner === 0) table.ask(0, bendAt(bend.id, 0), 0, 5000);
+      table.step(0.1);
+      steps.push([at, view()]);
+    }
+    expect(view().round).toBeGreaterThan(1);
+    expect(hears(31, ...steps)).toEqual([]);
+  });
   test("who gets up hears no more of it", () => {
     const wheel = board("moneywheel", { phase: "shows", result: RESULTS.moneywheel });
     const last = hears(9, [0, board("moneywheel")], [0.5, wheel], [1, null]).at(-1);
@@ -156,15 +170,6 @@ describe("the tables where one result decides", () => {
     expect(whirlAt(1)).toBeCloseTo(1, 3);
     expect(names(shows("moneywheel")).filter((n) => n === "flap")).toHaveLength(at.length);
   });
-  test("a die is heard when it lies still", () => {
-    const dice = shows("dice").filter((p) => p.name === "lands");
-    const lasts = BOARDS.dice.shows - RESTS.dice;
-    expect(dice).toHaveLength(3);
-    for (const [k, p] of dice.entries()) expect(p.at).toBeCloseTo(lasts * lies(k), 1);
-  });
-  test("as many cards as Player and Banker get", () => {
-    expect(names(shows("baccarat"))).toEqual(Array.from({ length: 5 }, () => "card"));
-  });
   test("at the race machine: the chips, and what it brought. The race itself makes its own sound", () => {
     const race = (more: Partial<Of<"race">>): TableView => ({
       ...{ game: "race", ...sits, way: "jump", round: 0, phase: "bet", left: null, of: 12 },
@@ -189,11 +194,12 @@ describe("the tables where one result decides", () => {
     expect(all({ over: true, won: 0, phase: "paid" })).toContain("rake");
   });
   test("a lost bet: the chips go away. And who had nothing on it hears nothing", () => {
-    const shown = board("dice", { phase: "shows", result: RESULTS.dice });
+    const result = RESULTS.moneywheel;
+    const shown = board("moneywheel", { phase: "shows", result });
     const paid = (more: Partial<BoardView>) => {
-      const over = board("dice", { phase: "paid", result: RESULTS.dice, ...more });
-      const all = names(hears(9, [0, board("dice")], [0.1, shown], [6, over]));
-      return all.filter((n) => !["shake", "lands"].includes(n));
+      const over = board("moneywheel", { phase: "paid", result, ...more });
+      const all = names(hears(9, [0, board("moneywheel")], [0.1, shown], [6, over]));
+      return all.filter((n) => n !== "flap");
     };
     expect(paid({ decided: 5 })).toEqual(["rake"]);
     expect(paid({ decided: 0 })).toEqual([]);

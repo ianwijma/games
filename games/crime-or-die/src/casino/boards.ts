@@ -1,7 +1,7 @@
 /**
- * The tables where everybody bets on one result: roulette, the money wheel, three dice and baccarat. Which fields there are, what
- * each pays, and how the result is drawn. How a round goes is the same for all of them: see `board.ts`. Two dice and the race of
- * the tin crooks have rules of their own: see `dice.ts` and `crooks.ts`. Pure.
+ * The tables where everybody bets on one result: roulette and the money wheel. Which fields there are, what each pays, and how the
+ * result is drawn. How a round goes is the same for both: see `board.ts`. Dice, baccarat and the race of the tin crooks have rules
+ * of their own: see `dice.ts`, `dome.ts`, `baccarat.ts` and `crooks.ts`. Pure.
  */
 import { FIELDS, POCKETS, type Throw, worth as worthOf } from "@games/wheels";
 import type { Rng } from "../map/index";
@@ -94,89 +94,9 @@ const MONEY: Board = {
   shows: 6,
 };
 
-// --- Three dice ---
-
-/** Small and big lose when all three are the same. */
-const DICE: Board = {
-  name: "Three dice",
-  fields: [
-    { label: "Small, 4 to 10", pays: 1 },
-    { label: "Big, 11 to 17", pays: 1 },
-    ...Array.from({ length: 6 }, (_, n) => ({ label: `${n + 1}`, pays: 1 })),
-    { label: "Triple, all the same", pays: 30 },
-  ],
-  part: (f) => (f < 2 ? 1 : f < 8 ? 0.4 : 0.1),
-  draw: (rng) => [rng.int(6) + 1, rng.int(6) + 1, rng.int(6) + 1],
-  worth: (f, dice) => {
-    const [a = 1, b = 1, c = 1] = dice;
-    const same = a === b && b === c;
-    const sum = a + b + c;
-    if (f === 0) return !same && sum <= 10 ? 2 : 0;
-    if (f === 1) return !same && sum >= 11 ? 2 : 0;
-    if (f === 8) return same ? 31 : 0;
-    // One, two or three dollars for every die that shows it.
-    const many = dice.filter((d) => d === f - 1).length;
-    return many > 0 ? many + 1 : 0;
-  },
-  shows: 4,
-};
-
-// --- Baccarat ---
-
-/** Only the last digit counts, and pictures and tens are nothing. */
-export const digit = (cards: readonly number[]): number =>
-  cards.reduce((sum, c) => sum + (c % 13 >= 9 ? 0 : (c % 13) + 1), 0) % 10;
-/** Three numbers for each side, below zero for a card that was not drawn: first Player, then Banker. */
-function deal(rng: Rng): number[] {
-  const card = () => rng.int(52);
-  const [player, banker] = [
-    [card(), card()],
-    [card(), card()],
-  ];
-  if (digit(player) < 8 && digit(banker) < 8) {
-    const third = digit(player) <= 5 ? card() : null;
-    if (third !== null) player.push(third);
-    const b = digit(banker);
-    const t = third === null ? null : digit([third]);
-    const draws =
-      t === null
-        ? b <= 5
-        : b <= 2 ||
-          (b === 3 && t !== 8) ||
-          (b === 4 && t >= 2 && t <= 7) ||
-          (b === 5 && t >= 4 && t <= 7) ||
-          (b === 6 && (t === 6 || t === 7));
-    if (draws) banker.push(card());
-  }
-  const three = (cards: number[]) => [...cards, -1].slice(0, 3);
-  return [...three(player), ...three(banker)];
-}
-/** The cards of Player and of Banker. */
-export const sides = (r: readonly number[]): number[][] =>
-  [r.slice(0, 3), r.slice(3)].map((side) => side.filter((c) => c >= 0));
-const BACCARAT: Board = {
-  name: "Baccarat",
-  fields: [
-    { label: "Player", pays: 1 },
-    { label: "Banker", pays: 0.95 },
-    { label: "Tie", pays: 8 },
-  ],
-  part: (f) => (f < 2 ? 1 : 0.2),
-  draw: deal,
-  worth: (f, result) => {
-    const [player = 0, banker = 0] = sides(result).map(digit);
-    if (player === banker) return f === 2 ? 9 : 1;
-    if (f === 2) return 0;
-    return (f === 0) === player > banker ? (f === 0 ? 2 : 1.95) : 0;
-  },
-  shows: 6,
-};
-
 export const BOARDS = {
   roulette: ROULETTE,
   moneywheel: MONEY,
-  dice: DICE,
-  baccarat: BACCARAT,
 } as const satisfies Record<string, Board>;
 export type BoardName = keyof typeof BOARDS;
 /** Those that share one panel. Roulette has a real table. */

@@ -77,7 +77,7 @@ export class Chopper {
   /** Whether somebody is in its light, with nothing over their head. */
   sees(who: Guest): boolean {
     const { flying } = this;
-    if (!flying || flying.falls || who.away || who.gone) return false;
+    if (!flying || flying.falls || who.away || who.gone || this.police.hides(who)) return false;
     const { x, y, h } = who.hero;
     if (Math.hypot(x - flying.lx, y - flying.ly) > LIGHT) return false;
     // From up there it is only another car, or somebody else.

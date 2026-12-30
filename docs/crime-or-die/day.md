@@ -135,8 +135,8 @@ plans come from [research 46](research/46-banks-and-police-stations.md).
 - **Nearly every bank has a second way out**, at the side or the back. The vault and the offices stay shut: you may look.
 - **A few stay shut** (2 of the 57 in three cities): they stand on a hillside, where a flat floor would stick out. They
   have no door and no sign, and no list or map shows them.
-- **With heat the door stays shut**, and it says why (row 295). Who is inside already can always get out, but no teller
-  helps them. How you get heat and lose it again is in [the police](police.md).
+- **With heat you walk in as always, but no teller takes your cash** (row 519), and it says so when you stand there. How you
+  get heat and lose it again is in [the police](police.md).
 - **In Free roam** you can walk in and look round. Nobody there asks for your cash.
 - **To find one:** green on both maps, and "Closest banks" is the first group of "Go to".
 - **The drawings are text**, one character for every metre (`shops/bankplans.ts`), and they stretch to the building.
@@ -236,7 +236,8 @@ your bag fills for as long as you hold it.
 
 - **The clerk calls the police** after 3 seconds. They come to the door and look for you for a minute, within 90 metres. Whoever
   they see there has heat 2. Whoever is gone by then has nothing (row 324).
-- **Everybody else in the shop runs.** Without anybody behind the till there is nothing to hold up.
+- **Of the others in the shop some run,** and [some do not dare to move](people-in-shops.md#when-something-happens). Without
+  anybody behind the till there is nothing to hold up.
 - **You stand still** while you do it, and cannot shoot. Going down or being arrested ends it, and then you get nothing.
 - **It is cash on you,** as everything else you earn, and it counts for you in the report of the day.
 - **How it works:** `play/holdups.ts`. The page counts the seconds and shows what is in the bag. The owner's device checks that

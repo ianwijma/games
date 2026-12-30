@@ -1,0 +1,269 @@
+/* What only the baccarat table has. All the rest is as at roulette and at the dice: see `roulette/table.css`. */
+.cod-bac .cod-table {
+  overflow: hidden;
+}
+/* The table, and the big card over it. */
+.cod-bac .cod-table-view canvas {
+  position: absolute;
+  inset: 0;
+}
+.cod-bac .cod-table-sign li {
+  --pocket: #2b2140;
+}
+.cod-bac .cod-table-sign [data-won="0"] {
+  --pocket: #2b6cb8;
+}
+.cod-bac .cod-table-sign [data-won="1"] {
+  --pocket: #b8332b;
+}
+.cod-bac .cod-table-sign [data-won="2"] {
+  --pocket: #1f8a55;
+}
+/* What the bank becomes with every win: the step where it is now. */
+.cod-bac[data-way="bank"] .cod-table-sign li,
+.cod-bac[data-way="bank"] .cod-table-sign li:first-child {
+  flex: 1;
+  color: #c4b8d4;
+  font-size: 13px;
+}
+.cod-bac[data-way="bank"] .cod-table-sign li[data-past] {
+  color: #ffe08a;
+}
+.cod-bac[data-way="bank"] .cod-table-sign li[data-now] {
+  border-color: #ffe08a;
+  color: #17101f;
+  background: #ffe08a;
+  font-size: 15px;
+}
+
+/* --- On the cloth --- */
+.cod-play .cod-casino .cod-bac-name {
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow:
+    1px 1px 0 #17101f,
+    -1px 1px 0 #17101f,
+    1px -1px 0 #17101f,
+    -1px -1px 0 #17101f;
+}
+.cod-play .cod-casino .cod-bac-name[data-own] {
+  color: #ffe08a;
+}
+.cod-play .cod-casino .cod-bac-total {
+  color: #17101f;
+  font-size: 19px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.cod-bac-total span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #17101f;
+  border-radius: 8px;
+  background: #fff6e2;
+}
+.cod-bac-total[data-own] span {
+  background: #ffe08a;
+}
+.cod-bac-total[data-best] span {
+  box-shadow: 0 0 0 3px #ffe08a;
+}
+.cod-play .cod-casino .cod-bac-much {
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow:
+    1px 1px 0 #17101f,
+    -1px 1px 0 #17101f,
+    1px -1px 0 #17101f,
+    -1px -1px 0 #17101f,
+    0 0 3px #17101f;
+}
+.cod-play .cod-casino .cod-bac-much[data-own] {
+  color: #ffe08a;
+  font-size: 16px;
+}
+.cod-play .cod-casino .cod-bac-boxes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.cod-designer .cod-play .cod-casino .cod-bac-boxes button {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  opacity: 1;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.cod-designer .cod-play .cod-casino .cod-bac-boxes button:disabled {
+  pointer-events: none;
+}
+.cod-designer .cod-play .cod-casino .cod-bac-boxes button:active {
+  background: rgb(255 224 138 / 0.3);
+}
+/* Nothing lies there yet: here a chip can go. */
+.cod-designer .cod-play .cod-casino .cod-bac-boxes button[data-asks] {
+  animation: cod-bac-asks 1s ease-in-out infinite alternate;
+}
+@keyframes cod-bac-asks {
+  to {
+    box-shadow: inset 0 0 0 3px #ffe08a;
+  }
+}
+
+/* --- The card in your hand. The picture is drawn: this is where a finger goes --- */
+.cod-designer .cod-play .cod-casino .cod-bac-card {
+  position: absolute;
+  z-index: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.cod-bac-card:active {
+  cursor: grabbing;
+}
+/* What it can still be. */
+.cod-play .cod-casino .cod-bac-tiles {
+  position: absolute;
+  inset: auto 4px 4px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  pointer-events: none;
+}
+.cod-bac-tiles li {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border: 2px solid #17101f;
+  border-radius: 6px;
+  color: #fff;
+  background: #4a3b66;
+  font-size: 15px;
+  font-weight: 800;
+}
+.cod-bac-tiles [data-good="win"] {
+  color: #10240f;
+  background: #8fe388;
+}
+.cod-bac-tiles [data-good="tie"] {
+  color: #17101f;
+  background: #ffe08a;
+}
+.cod-bac-tiles [data-good="lose"] {
+  background: #7d3038;
+}
+.cod-bac-tiles [data-no] {
+  opacity: 0.28;
+}
+/* How it ended, in the middle where the big card was. */
+.cod-play .cod-casino .cod-bac-plate {
+  position: absolute;
+  top: 47%;
+  left: 50%;
+  z-index: 2;
+  color: #fff6e2;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  text-shadow:
+    2px 2px 0 #17101f,
+    -2px 2px 0 #17101f,
+    2px -2px 0 #17101f,
+    -2px -2px 0 #17101f,
+    0 4px 0 #17101f;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: cod-party 0.3s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.cod-play .cod-casino .cod-bac-plate[data-good="true"] {
+  color: #ffe08a;
+}
+.cod-play .cod-casino .cod-bac-plate[data-good="false"] {
+  color: #ff9c8b;
+}
+
+/* --- What you do --- */
+.cod-bac .cod-bettable-bar[data-keys] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cod-bac .cod-bettable-bar[data-keys="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cod-bac-rest {
+  height: 56px;
+}
+.cod-designer .cod-play .cod-casino .cod-bettable-bar .cod-bac-key {
+  display: grid;
+  place-content: center;
+  padding: 0 4px;
+  color: #f3ecf7;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.cod-designer .cod-play .cod-casino .cod-bettable-bar .cod-bac-key:disabled {
+  color: #a7a1bb;
+}
+.cod-bettable-bar .cod-bac-key small {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* It stays down until the table has heard it. */
+.cod-bac .cod-bettable-bar button[data-sent] {
+  filter: brightness(0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cod-play .cod-casino .cod-bac-plate {
+    animation: none;
+  }
+  .cod-designer .cod-play .cod-casino .cod-bac-boxes button[data-asks] {
+    box-shadow: inset 0 0 0 3px #ffe08a;
+    animation: none;
+  }
+}
+@media (min-width: 1100px) and (min-height: 640px) {
+  .cod-play .cod-casino .cod-bac-name {
+    font-size: 17px;
+  }
+  .cod-play .cod-casino .cod-bac-much {
+    font-size: 15px;
+  }
+  .cod-play .cod-casino .cod-bac-much[data-own] {
+    font-size: 20px;
+  }
+  .cod-play .cod-casino .cod-bac-plate {
+    font-size: 40px;
+  }
+}
+/* A phone on its side: the buttons stand below each other beside the table. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 430px) {
+  .cod-bac {
+    grid-template-columns: minmax(0, 1fr) 132px;
+  }
+  .cod-bac .cod-bettable-bar[data-keys="2"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cod-dice-hint:is([data-news="price"], [data-news="card"], [data-news="on"])::after {
+    display: none;
+  }
+}

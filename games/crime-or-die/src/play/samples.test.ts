@@ -138,6 +138,22 @@ describe("whoever plays", () => {
     expect(world.buy(0)).toBe(true);
   });
 
+  test("gets nothing from somebody who is scared, until they are calm again", () => {
+    const { world, inside, first } = start();
+    const works = inside.people.find((p) => p.post === first.serve);
+    if (!works) throw new Error("nobody stands there");
+    // They do not walk off to look when something breaks elsewhere.
+    expect(works.stays).toBe(true);
+    const idle = { tool: "fists", rests: 0, swung: 9, again: 0, side: 1 } as const;
+    works.nerve = { does: "freezes", left: 5, at: null, foe: null, ...idle };
+    expect(world.offer()?.shop).not.toBe("Free samples");
+    works.nerve = undefined;
+    works.up = 3;
+    expect(world.offer()?.shop).not.toBe("Free samples");
+    works.up = 0;
+    expect(world.offer()?.shop).toBe("Free samples");
+  });
+
   test("gets nothing when nobody stands behind it, when it is broken, or from the other side of the shop", () => {
     const { world, inside, first, to } = start();
     const works = inside.people.findIndex((p) => p.post === first.serve);

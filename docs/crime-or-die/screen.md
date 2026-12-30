@@ -85,7 +85,9 @@ At a till, a counter or a stall every button says three things: what it is, what
 | Feedback | Tell us about a bug or an idea: see [feedback](../feedback.md)          | When it can be sent         |
 | Cheats   | See below                                                               | Previews and `next dev`     |
 
-- **To open it:** tap the clock, or Tab on a keyboard. Escape goes one step back.
+- **To open it:** tap the clock, or Tab on a keyboard. Tab also puts it away again, whatever is open, and Escape goes one step
+  back (feedback 353). M, N and T do the same for the map, Navigate and Transit, and from one of those they go to the other.
+  With Shift, Tab goes from button to button, for who has no mouse.
 - **In Settings** are also [your own keys, two ways to steer, and what a controller does](controls.md) (rows 21, 52, 438 and
   439), and on a computer [how good the picture is](#graphics). The owner says there how long the others wait when their
   connection is gone.

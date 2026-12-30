@@ -143,19 +143,21 @@ describe("a shot in a shop", () => {
 });
 
 describe("a shot from the street", () => {
-  test("into the shop makes people run out or hide in there", () => {
+  test("into the shop makes some people run out or hide, and others keep still or look", () => {
     puts(0, 6);
     arm(0);
     const s = shopOn(0);
     shoots(0, INWARDS, 0.4);
-    const all = guests(s);
-    expect(all.length).toBeGreaterThan(1);
-    room.run(8);
-    const calm = all.filter((p) => !p.gone && !p.exit && p.hides === undefined && p.down <= 0);
-    expect(calm.map((p) => p.place?.slot)).toEqual([]);
-    // Who works there is in the back room.
-    const crew = s.people.filter((p) => p.staff && p.down <= 0);
-    expect(crew.every((p) => p.b > s.room.split || p.hides !== undefined)).toBe(true);
+    const all = [...guests(s), ...s.people.filter((p) => p.staff)].filter((p) => p.down <= 0);
+    expect(all.length).toBeGreaterThan(2);
+    room.run(1);
+    const runs = (p: (typeof all)[number]) =>
+      p.gone === true || p.exit !== undefined || p.hides !== undefined || p.rush > 0;
+    // Nobody goes on as if nothing happened, but not everybody runs (decision 560).
+    expect(all.filter((p) => p.down <= 0 && !runs(p) && !p.nerve)).toEqual([]);
+    const ran = all.filter(runs).length;
+    expect(ran).toBeGreaterThan(0);
+    expect(ran).toBeLessThan(all.length);
   });
 
   test("far away from it does nothing", () => {

@@ -80,6 +80,37 @@ export function dares(look: Pick<Look, "dice" | "kind">, threat: number): boolea
   const less = Math.max(0, Math.min(NERVE.length - 1, threat - WORTH[tool]));
   return roll(look, 3) < (NERVE[less] as number);
 }
+/**
+ * What happens near somebody that is not done to them.
+ * - blow: somebody is hit or falls down, or something breaks. gun: somebody holds one before the nose of somebody else.
+ * - shot: it bangs. kill: somebody goes down for good. blast: something explodes.
+ */
+export type Trouble = "blow" | "gun" | "shot" | "kill" | "blast";
+/** - looks: they stop and look at it, and go on with their day. freezes: they do not dare to move. */
+export type Reaction = "runs" | "freezes" | "looks" | "fights";
+/** Which part of those who would run keeps still instead, right beside it and further away. */
+const STILL = [0.3, 0.6] as const;
+/**
+ * What they do then (decisions 560 and 561): not everybody runs, and the same person always does the same. `near`: it happens
+ * right beside them. `threat`: what whoever did it has in their hands. Null: nobody can tell who that was.
+ */
+export function reactionTo(
+  look: Pick<Look, "dice" | "kind">,
+  what: Trouble,
+  near: boolean,
+  threat: number | null,
+): Reaction {
+  if (what === "blast") return "runs";
+  const temper = temperOf(look);
+  const still = what === "blow" || !near ? "looks" : "freezes";
+  if (temper === "stares") return still;
+  if (temper === "fights") {
+    // Nobody gets into the fight of somebody else. But who hears shots, and has something good enough, does.
+    if (what === "blow") return "looks";
+    if (near && threat !== null && toolOf(look) !== "cane" && dares(look, threat)) return "fights";
+  }
+  return roll(look, 4) < STILL[near ? 0 : 1] ? still : "runs";
+}
 /** What somebody has because of their work. */
 const ISSUED: Readonly<Record<string, Tool>> = {
   ...({ officer: "pistol", agent: "pistol", courier: "pistol", warmedic: "pistol" } as const),

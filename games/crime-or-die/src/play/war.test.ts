@@ -1,4 +1,4 @@
-/** The police at heat 3: how you get there, shots, ramming, closed bridges, spikes, and trams that refuse you. */
+/** The police at heat 3: how you get there, shots, ramming, closed bridges, spikes, and trams that still take you. */
 import { describe, expect, test, vi } from "vitest";
 import { drive, HANDS_OFF, parked, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
@@ -430,18 +430,14 @@ describe("a closed bridge", () => {
 });
 
 describe("trams and stations", () => {
-  test("they refuse who has heat 3, and nobody with less", () => {
+  test("they take everybody, also with heat 3 or more (row 564)", () => {
     const { me } = start();
     const travels = { now: null as object | null, choices: () => [{ label: "Get on", act() {} }] };
     Object.assign(me, { travels });
-    Object.assign(me.law, { heat: 2 });
-    expect(me.choices()).toHaveLength(1);
-    expect(me.unwanted).toBeNull();
-    Object.assign(me.law, { heat: WAR });
-    expect(me.choices()).toHaveLength(0);
-    expect(me.unwanted).toBe("heat");
-    // Whoever rides already can always get off.
-    travels.now = { kind: "ride" };
-    expect(me.choices()).toHaveLength(1);
+    for (const heat of [0, 2, WAR, 5]) {
+      Object.assign(me.law, { heat });
+      expect(me.choices(), `heat ${heat}`).toHaveLength(1);
+      expect(me.unwanted).toBeNull();
+    }
   });
 });

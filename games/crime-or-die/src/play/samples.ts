@@ -28,6 +28,9 @@ export class Samples {
         !o.gone &&
         o.down <= 0 &&
         o.rush <= 0 &&
+        // Not while they stand there frozen, hit somebody or have their hands up.
+        !o.nerve &&
+        !o.up &&
         Math.hypot(o.a - stand.serve.a, o.b - stand.serve.b) < THERE,
     );
     return works ? stand : null;

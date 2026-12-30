@@ -1,18 +1,13 @@
-/** What comes out at a table where everybody bets on one result: a wheel, dice, or cards. */
-import { type CSSProperties, type ReactElement, useEffect, useState } from "react";
+/** What comes out at a table where everybody bets on one result: a wheel. */
+import type { CSSProperties, ReactElement } from "react";
 import type { BoardView, Stake } from "../casino/board";
-import { BOARDS, digit, type PanelName, RIM, sides } from "../casino/boards";
-import { dealtAt, lies, RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
-import { Card, dollars } from "./casinoparts";
+import { BOARDS, type PanelName, RIM } from "../casino/boards";
+import { RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
+import { dollars } from "./casinoparts";
 
 /** A result in words. */
-export function resultText(game: PanelName, r: readonly number[]): string {
-  const [a = 0, b = 0, c = 0] = r;
-  if (game === "moneywheel") return BOARDS.moneywheel.fields[RIM[a] ?? 0]?.label ?? "";
-  if (game === "dice") return a === b && b === c ? `Three times ${a}` : `${a + b + c}`;
-  const [player = 0, banker = 0] = sides(r).map(digit);
-  return player === banker ? `A tie at ${player}` : `Player ${player}, Banker ${banker}`;
-}
+export const resultText = (game: PanelName, [stop = 0]: readonly number[]): string =>
+  BOARDS[game].fields[RIM[stop] ?? 0]?.label ?? "";
 
 const STOPS = ["#c9a13b", "#3f9a5a", "#4b83d6", "#a65bd0", "#d2433a"] as const;
 /** The signs of the money wheel, so its colours are never the only thing that tells them apart. */
@@ -32,70 +27,16 @@ const SIGNS: readonly ReactElement[] = [
   />,
   <path key="crown" d="M2 7l5 4 5-8 5 8 5-4-2 12H4z" />,
 ];
-/** Which eyes of a die there are for every number, on a square of 24. */
-const EYES: Record<number, readonly (readonly [number, number])[]> = {
-  1: [[12, 12]],
-  2: [
-    [7, 7],
-    [17, 17],
-  ],
-  3: [
-    [7, 7],
-    [12, 12],
-    [17, 17],
-  ],
-  4: [
-    [7, 7],
-    [17, 7],
-    [7, 17],
-    [17, 17],
-  ],
-  5: [
-    [7, 7],
-    [17, 7],
-    [12, 12],
-    [7, 17],
-    [17, 17],
-  ],
-  6: [
-    [7, 6],
-    [17, 6],
-    [7, 12],
-    [17, 12],
-    [7, 18],
-    [17, 18],
-  ],
-};
-const Die = ({ n }: { n: number }) => (
-  <svg className="cod-die" viewBox="0 0 24 24" role="img" aria-label={`${n}`}>
-    <rect x="1.500" y="1.500" width="21" height="21" rx="4" />
-    {(EYES[n] ?? []).map(([x, y]) => (
-      <circle key={`${x} ${y}`} cx={x} cy={y} r="2.300" />
-    ))}
-  </svg>
-);
 
-/** What stands on a field: a word, a number, a sign or a die. */
+/** What stands on a field: a sign and its name. */
 export function Mark({ game, field }: { game: PanelName; field: number }) {
-  const label = BOARDS[game].fields[field]?.label ?? "";
-  if (game === "dice" && field >= 2 && field < 8) return <Die n={field - 1} />;
-  if (game === "moneywheel") {
-    return (
-      <>
-        <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[field]}>
-          {SIGNS[field]}
-        </svg>
-        <strong>{label}</strong>
-      </>
-    );
-  }
-  // On a low screen only the first word fits: see the styles.
-  const [word, more] = label.split(",");
   return (
-    <strong>
-      {word}
-      {more && <span>,{more}</span>}
-    </strong>
+    <>
+      <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[field]}>
+        {SIGNS[field]}
+      </svg>
+      <strong>{BOARDS[game].fields[field]?.label}</strong>
+    </>
   );
 }
 
@@ -108,26 +49,19 @@ export function Before({ table }: { table: BoardView<PanelName> }) {
         // biome-ignore lint/suspicious/noArrayIndexKey: they only move on.
         <li key={k}>
           <span className="cod-hidden">{resultText(game, r)}</span>
-          <Small game={game} r={r} />
+          <Small r={r} />
         </li>
       ))}
     </ol>
   );
 }
-function Small({ game, r }: { game: PanelName; r: readonly number[] }) {
-  const [a = 0, b = 0, c = 0] = r;
-  if (game === "moneywheel") {
-    const stop = RIM[a] ?? 0;
-    return (
-      <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[stop]}>
-        {SIGNS[stop]}
-      </svg>
-    );
-  }
-  const [player = 0, banker = 0] = game === "baccarat" ? sides(r).map(digit) : [];
-  const side = player === banker ? "T" : player > banker ? "P" : "B";
-  const words = { dice: `${a + b + c}`, baccarat: side };
-  return <b aria-hidden="true">{words[game]}</b>;
+function Small({ r }: { r: readonly number[] }) {
+  const field = RIM[r[0] ?? 0] ?? 0;
+  return (
+    <svg className="cod-stop" viewBox="0 0 24 24" aria-hidden="true" fill={STOPS[field]}>
+      {SIGNS[field]}
+    </svg>
+  );
 }
 
 /** One part of a ring, number `k` of `n`, beginning at the top. */
@@ -188,93 +122,20 @@ function Wheel({ stop, lasts }: { stop: number; lasts: number }) {
   );
 }
 
-/** They tumble for a while, and then they lie there. */
-function Dice({ dice, lasts }: { dice: readonly number[]; lasts: number }) {
-  const [beat, setBeat] = useState(0);
-  const most = Math.round((lasts * 1000) / 110);
-  useEffect(() => {
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // Who does not want to see them tumble only sees them lie there.
-    if (calm) setBeat(most);
-    else {
-      const timer = setInterval(() => setBeat((n) => n + 1), 110);
-      return () => clearInterval(timer);
-    }
-  }, [most]);
-  return (
-    <div
-      className="cod-throw"
-      data-many={dice.length}
-      style={{ "--lasts": `${lasts}s` } as CSSProperties}
-    >
-      {dice.map((n, k) => {
-        // The first one lies still first.
-        const still = beat >= most * lies(k);
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: three dice, always the same three.
-          <span key={k} data-lies={still || undefined}>
-            <Die n={still ? n : ((beat * 5 + k * 2) % 6) + 1} />
-          </span>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Player and Banker, card by card. */
-function Sides({ result, over }: { result: readonly number[]; over: boolean }) {
-  const [player = 0, banker = 0] = sides(result).map(digit);
-  const best = player === banker ? -1 : player > banker ? 0 : 1;
-  return (
-    <div className="cod-sides">
-      {sides(result).map((cards, side) => (
-        <div
-          className="cod-hand"
-          key={side === 0 ? "Player" : "Banker"}
-          data-best={(over && side === best) || undefined}
-        >
-          <span>
-            {side === 0 ? "Player" : "Banker"}
-            {over && <b>{digit(cards)}</b>}
-          </span>
-          <div>
-            {cards.map((c, k) => (
-              <span
-                // biome-ignore lint/suspicious/noArrayIndexKey: a card stays where it was dealt.
-                key={k}
-                className="cod-dealt"
-                style={{ "--wait": `${dealtAt(side, k)}s` } as CSSProperties}
-              >
-                <Card card={c} />
-              </span>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The result on its way, and what they have on it themselves. */
 export function Show({ table, bets }: { table: BoardView<PanelName>; bets: readonly Stake[] }) {
   const { game, result, phase } = table;
   const { shows, fields } = BOARDS[game];
   const [first = 0] = result;
-  if (game === "baccarat") return <Sides result={result} over={phase === "paid"} />;
-  const lasts = shows - RESTS[game];
   return (
     <div className="cod-show">
-      {game === "dice" ? (
-        <Dice dice={result} lasts={lasts} />
-      ) : (
-        <Wheel stop={first} lasts={lasts} />
-      )}
+      <Wheel stop={first} lasts={shows - RESTS[game]} />
       <ul>
         {bets.slice(0, 6).map(([f, much]) => {
           const wins = phase === "paid" && BOARDS[game].worth(f, result) > 0;
           return (
             <li key={f} data-won={wins || undefined}>
-              {fields[f]?.label.split(",")[0]} <b>{dollars(much)}</b>
+              {fields[f]?.label} <b>{dollars(much)}</b>
             </li>
           );
         })}

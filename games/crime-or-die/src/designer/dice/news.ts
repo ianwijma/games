@@ -6,18 +6,8 @@ import type { Way } from "../../casino/dice";
  * - throw: how to throw. first, seven, box: what a chip there does.
  * - bet: where your one bet goes, at jump off. take: that they can stop now.
  */
-const ALL = ["throw", "first", "seven", "box", "bet", "take"] as const;
-export type News = (typeof ALL)[number];
-
-export function newsFrom(text: string | null): News[] {
-  try {
-    const kept: unknown = JSON.parse(text ?? "[]");
-    return Array.isArray(kept) ? ALL.filter((one) => kept.includes(one)) : [];
-  } catch {
-    // Somebody else wrote there.
-    return [];
-  }
-}
+export const NEWS = ["throw", "first", "seven", "box", "bet", "take"] as const;
+export type News = (typeof NEWS)[number];
 
 /** What they can do at this moment. */
 export interface Now {

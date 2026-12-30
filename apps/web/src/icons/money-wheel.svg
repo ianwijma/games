@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>The Money Wheel</title>
+  <rect width="100" height="100" fill="#1f6b4a"/>
+  <g transform="translate(50 57)">
+    <circle r="39.500" fill="#4e2f1a"/>
+    <circle r="38.500" fill="#94623a"/>
+    <circle r="33" fill="#8a5f10"/>
+    <g stroke="#8a5f10" stroke-width="1.200">
+      <path d="M0 0L-12.200-29.600A32 32 0 0 1 12.200-29.600Z" fill="#e2b04c"/>
+      <path d="M0 0L12.200-29.600A32 32 0 0 1 29.600-12.200Z" fill="#a8261c"/>
+      <path d="M0 0L29.600-12.200A32 32 0 0 1 29.600 12.200Z" fill="#f1e4c8"/>
+      <path d="M0 0L29.600 12.200A32 32 0 0 1 12.200 29.600Z" fill="#24405e"/>
+      <path d="M0 0L12.200 29.600A32 32 0 0 1-12.200 29.600Z" fill="#a8261c"/>
+      <path d="M0 0L-12.200 29.600A32 32 0 0 1-29.600 12.200Z" fill="#f1e4c8"/>
+      <path d="M0 0L-29.600 12.200A32 32 0 0 1-29.600-12.200Z" fill="#6b2f4a"/>
+      <path d="M0 0L-29.600-12.200A32 32 0 0 1-12.200-29.600Z" fill="#f1e4c8"/>
+    </g>
+    <g fill="#f0c56a">
+      <circle cx="13.700" cy="-33" r="2.300"/>
+      <circle cx="33" cy="-13.700" r="2.300"/>
+      <circle cx="33" cy="13.700" r="2.300"/>
+      <circle cx="13.700" cy="33" r="2.300"/>
+      <circle cx="-13.700" cy="33" r="2.300"/>
+      <circle cx="-33" cy="13.700" r="2.300"/>
+      <circle cx="-33" cy="-13.700" r="2.300"/>
+      <circle cx="-13.700" cy="-33" r="2.300"/>
+    </g>
+    <circle r="9" fill="#6e4527" stroke="#f0c56a" stroke-width="1.600"/>
+    <circle r="3.500" fill="#f0c56a"/>
+  </g>
+  <path d="M41 0H59V9H41Z" fill="#6e4527"/>
+  <path d="M45 8H55V13H45Z" fill="#f0c56a"/>
+  <path d="M50 12V27" stroke="#3a2010" stroke-width="5"/>
+</svg>

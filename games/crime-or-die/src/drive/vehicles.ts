@@ -982,7 +982,7 @@ export function vehicleOf(name: string): Vehicle {
  * whatever lies beside it: a lorry may pass downtown there.
  */
 const MIX: Record<ZoneName | "highway", number[]> = {
-  // Downtown there is more police than anywhere (L4), so also more that has a siren: see `ON_THE_BEAT`.
+  // Downtown there is more police than anywhere (L4), so also more that has a siren: see `ON_PATROL`.
   downtown: [16, 28, 14, 5, 6, 1, 14, 2, 3, 0, 7, 1, 2, 1, 0, 4],
   waterfront: [15, 30, 6, 5, 4, 2, 14, 5, 6, 2, 6, 2, 2, 1, 0, 1],
   "rich-side": [12, 34, 4, 12, 16, 5, 8, 2, 1, 0, 4, 0, 2, 0, 0, 1],
@@ -1025,8 +1025,14 @@ const HOURS: Partial<Record<Family, [number, number, number, number]>> = {
 const partOf = (hour: number) =>
   hour < 5 ? 3 : hour < 10 ? 0 : hour < 17 ? 1 : hour < 21.5 ? 2 : 3;
 
-/** So many times as many of all that has a siren downtown is a patrol car. */
-const ON_THE_BEAT = 2;
+/**
+ * There are twice as many patrol cars as the mix says (decision 567), and no more ambulances: so many times as many of all that has
+ * a siren, and of those a patrol car so many times as often. The second ones are for downtown.
+ */
+const [SIRENS, ON_PATROL] = [
+  [1.63, 1.77],
+  [2, 4],
+] as const;
 
 /** What drives here. `most`: the longest that fits on this road. Always the same for the same rolls. */
 export function trafficIn(
@@ -1037,17 +1043,19 @@ export function trafficIn(
 ): Vehicle {
   const mix = MIX[zone];
   const part = partOf(hour);
+  const center = zone === "downtown" ? 1 : 0;
   const fits = (v: Vehicle) =>
     v.often > 0 &&
     (v.trailers ? 16.5 : v.long) <= most &&
     (!v.only || zone === "highway" || v.only.includes(zone))
-      ? v.often * (zone === "downtown" && v.name === "patrol" ? ON_THE_BEAT : 1)
+      ? v.often * (v.name === "patrol" ? ON_PATROL[center] : 1)
       : 0;
   const family = pick(
     FAMILIES,
     (f) => {
       if (!VEHICLES.some((v) => v.family === f && fits(v) > 0)) return 0;
-      return (mix[FAMILIES.indexOf(f)] as number) * (HOURS[f]?.[part] ?? 1);
+      const more = f === "emergency" ? SIRENS[center] : 1;
+      return (mix[FAMILIES.indexOf(f)] as number) * (HOURS[f]?.[part] ?? 1) * more;
     },
     rolls[0],
   );

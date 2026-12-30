@@ -4,7 +4,7 @@ import { PACE } from "@games/wheels/table";
 import { describe, expect, test, vi } from "vitest";
 import { Rng } from "../map/index";
 import { AGAIN, BOARD_BETS, BoardGame, type BoardView, FIELD, GO, mostOn, UNDO } from "./board";
-import { BOARDS, type BoardName, boardOf, digit, NUMBERS, RIM, sides } from "./boards";
+import { BOARDS, type BoardName, boardOf, NUMBERS, RIM } from "./boards";
 import { FREE, House } from "./house";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -16,8 +16,6 @@ describe("the boards", () => {
     const keeps: Record<BoardName, (field: number) => number> = {
       roulette: () => 0,
       moneywheel: () => 4,
-      dice: (f) => (f < 2 ? 2.78 : f < 8 ? 7.87 : 13.89),
-      baccarat: (f) => [1.24, 1.06, 14.36][f] ?? 0,
     };
     for (const name of NAMES) {
       const board = boardOf(name);
@@ -69,31 +67,6 @@ describe("the boards", () => {
     expect(many.map((_, f) => RIM.filter((o) => o === f).length)).toEqual(many);
     const crowns = RIM.flatMap((f, k) => (f === 4 ? [k] : []));
     expect(Math.abs((crowns[0] as number) - (crowns[1] as number))).toBeGreaterThan(15);
-  });
-
-  test("three dice of the same lose for small and big, and pay three times on their number", () => {
-    const { worth } = BOARDS.dice;
-    expect([0, 1, 8].map((f) => worth(f, [2, 2, 2]))).toEqual([0, 0, 31]);
-    expect(worth(3, [2, 2, 2])).toBe(4);
-    expect([worth(3, [2, 2, 5]), worth(3, [2, 4, 5]), worth(3, [1, 4, 5])]).toEqual([3, 2, 0]);
-    expect([worth(0, [1, 2, 7 - 1]), worth(1, [4, 4, 3])]).toEqual([2, 2]);
-  });
-
-  test("baccarat draws a third card by its own rules", () => {
-    const rng = new Rng(8, 8);
-    let third = 0;
-    for (let k = 0; k < 20_000; k++) {
-      const [player, banker] = sides(BOARDS.baccarat.draw(rng)) as [number[], number[]];
-      const [p, b] = [digit(player.slice(0, 2)), digit(banker.slice(0, 2))];
-      if (p >= 8 || b >= 8) expect([player.length, banker.length]).toEqual([2, 2]);
-      else {
-        expect(player.length).toBe(p <= 5 ? 3 : 2);
-        if (b <= 2) expect(banker.length).toBe(3);
-        if (b === 7) expect(banker.length).toBe(2);
-      }
-      if (player.length === 3) third++;
-    }
-    expect(third).toBeGreaterThan(5000);
   });
 });
 

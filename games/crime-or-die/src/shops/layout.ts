@@ -5,7 +5,7 @@
  */
 import { Rng } from "../map/index";
 import { type Belt, beltIn } from "./belt";
-import { casinoFloor, type Tables } from "./casino";
+import { casinoFloor, guardPosts, type Tables } from "./casino";
 import { DINING_TABLES, dine, diningOf, KITCHEN } from "./dining";
 import type { Fixture, Rgb, ShopKind } from "./kinds";
 import { THING_SIZE, type ThingName } from "./kinds";
@@ -569,6 +569,10 @@ function attempt(
   }
   // The tables of a place where you eat take the floor that is left.
   if (plan) room.tables = { rugs: [], dealers: [], players: dine(f, plan, sales.j1) };
+  // Its guards stand where nothing else does.
+  if (kind.casino && room.tables) {
+    room.tables.guards = guardPosts(grid, door, half, sales.j1);
+  }
   // Whoever comes for the belt sits down at it.
   room.spots = room.belt ? room.belt.stools : lookSpots(room);
   // With nothing to look at everybody stands in line.
