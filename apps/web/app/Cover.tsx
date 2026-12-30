@@ -700,6 +700,97 @@ function NoBrakesCover() {
   );
 }
 
+/** A policeman halfway out of his hole, who sees the hammer coming, and two others who are not that far yet. */
+function BonkACopCover() {
+  const hole = (x: number, y: number) => (
+    <>
+      <ellipse cx={x} cy={y} rx="25" ry="10.5" fill="#8f6418" />
+      <ellipse cx={x} cy={y - 1} rx="25" ry="10.5" fill="#e9b550" />
+      <ellipse cx={x} cy={y - 0.5} rx="21" ry="8" fill="#0d0a08" />
+    </>
+  );
+  /** Only what sticks out of the hole: his cap and his eyes. */
+  const peeks = (x: number, y: number, skin: string) => (
+    <g transform={`translate(${x} ${y})`}>
+      <path d="M-15 1C-15-9-9-13 0-13S15-9 15 1C10 5-10 5-15 1z" fill={skin} />
+      <circle cx="-5.5" cy="-3" r="4.200" fill="#f6f2ea" />
+      <circle cx="5.5" cy="-3" r="4.200" fill="#f6f2ea" />
+      <circle cx="-5" cy="-2.500" r="1.900" fill="#17130f" />
+      <circle cx="5" cy="-2.500" r="1.900" fill="#17130f" />
+      <path d="M-13-10h26l3-10c-8-6-24-6-32 0z" fill="#33508c" />
+      <path d="M-13-10h26v3.500c-8 2.500-18 2.500-26 0z" fill="#17130f" />
+      <circle cy="-14" r="2.500" fill="#e9b03c" />
+    </g>
+  );
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <defs>
+        <clipPath id="bk-frame">
+          <rect x="6" y="6" width="148" height="108" rx="8" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#bk-frame)">
+        <rect x="6" y="6" width="148" height="108" fill="#5c391f" />
+        <rect x="6" y="34" width="148" height="80" fill="#1d6644" />
+        <rect x="6" y="31" width="148" height="3.500" fill="#e9b550" />
+        <path d="M6 14h148M6 23h148" stroke="#6e4527" strokeWidth="2" />
+        {hole(34, 62)}
+        {peeks(34, 58, "#a8714a")}
+        <path d="M9 61.500a25 10.500 0 0 0 50 0h-4a21 8 0 0 1-42 0z" fill="#e9b550" />
+        {hole(126, 62)}
+        {hole(80, 100)}
+        {/* His uniform and his hands on the edge. */}
+        <path d="M61 101c0-20 6-27 19-27s19 7 19 27c-10 6-28 6-38 0z" fill="#33508c" />
+        <circle cx="80" cy="88" r="1.800" fill="#e9b03c" />
+        <circle cx="80" cy="95" r="1.800" fill="#e9b03c" />
+        <path d="M55 99.500a25 10.500 0 0 0 50 0h-4a21 8 0 0 1-42 0z" fill="#e9b550" />
+        <ellipse cx="60" cy="101" rx="7.500" ry="5.500" fill="#f6f2ea" />
+        <ellipse cx="100" cy="101" rx="7.500" ry="5.500" fill="#f6f2ea" />
+        <ellipse cx="58.500" cy="62" rx="4" ry="6" fill="#d9a07c" />
+        <ellipse cx="101.500" cy="62" rx="4" ry="6" fill="#d9a07c" />
+        <ellipse cx="80" cy="61" rx="21.500" ry="20" fill="#e8b48f" />
+        <ellipse cx="72" cy="58" rx="7.200" ry="8.500" fill="#fffaf0" />
+        <ellipse cx="88" cy="58" rx="7.200" ry="8.500" fill="#fffaf0" />
+        <circle cx="73.500" cy="52.500" r="2.300" fill="#17130f" />
+        <circle cx="89.500" cy="52.500" r="2.300" fill="#17130f" />
+        <circle cx="80" cy="67" r="5.200" fill="#e07f6a" />
+        <ellipse cx="80" cy="76" rx="4.500" ry="3.500" fill="#5d1f1d" />
+        <path d="M59 46h42l5-13c-12-9-40-9-52 0z" fill="#3b5ba0" />
+        <path d="M59 46h42v4.500c-12 3.500-30 3.500-42 0z" fill="#17130f" />
+        <path
+          d="M80 35l1.800 3.600 4 .6-2.900 2.800.7 4L80 44.100l-3.600 1.900.7-4-2.900-2.800 4-.6z"
+          fill="#ffc94d"
+        />
+        {/* The hammer, on its way. */}
+        <g transform="translate(112 22) rotate(-24)">
+          <rect x="17" y="-4.500" width="46" height="9" rx="4.500" fill="#e2c08a" />
+          <rect x="44" y="-5.500" width="24" height="11" rx="5.500" fill="#c43d30" />
+          <rect x="-17" y="-21" width="36" height="42" rx="6" fill="#d8483a" />
+          <rect x="-17" y="-15" width="36" height="6" fill="#f3ead8" />
+          <rect x="-17" y="9" width="36" height="6" fill="#f3ead8" />
+          <rect x="-13" y="-21" width="6" height="42" fill="#fff" opacity="0.18" />
+        </g>
+      </g>
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#2b1a0e"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /** The machine from the front: a half moon of lamps, a full table, and a card that tips over the edge. */
 function CoinPusherCover() {
   const chip = (x: number, y: number, clay: string, blocks = "#fffaf0", flat = 1) => (
@@ -896,6 +987,7 @@ const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> =
   "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
   "no-brakes": { color: "#6a3568", art: NoBrakesCover },
   "slot-machine": { color: "#a5642a", art: SlotMachineCover },
+  "bonk-a-cop": { color: "#2f4a80", art: BonkACopCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
