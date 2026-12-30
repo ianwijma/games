@@ -3,48 +3,50 @@
  * comes down, waits and springs back is here.
  */
 import type { Point } from "@games/stage";
-import type { BonkScene, Put, Turned } from "./draw/drawer";
-import { GAP, STAIR, spotOf } from "./draw/machine";
-import { CAP_AT, HAMMER, HEAD_HIGH, type Name } from "./draw/toys";
-import type { Feel } from "./feel";
-import { type Head, HOLES, type Round, smooth, type Told, type Who } from "./round";
+import type { BonkScene, Put, Tint } from "./draw/drawer";
+import { LONG } from "./draw/hammers";
+import { hatHigh } from "./draw/hats";
+import { BULBS, BUTTON, BUTTON_LEANS, DEEP, GAP, HOLE, STAIR, spotOf } from "./draw/machine";
+import { CAP_AT, type Dress, HEAD_HIGH, type Name, type Worth } from "./draw/toys";
+import { about, both, ONE, type Turned, turn } from "./draw/turns";
+import {
+  BANDS,
+  bandOf,
+  FULL,
+  type Grade,
+  type Head,
+  HOLES,
+  type Round,
+  smooth,
+  type Told,
+  type Who,
+} from "./round";
 
 /** Where the neck is when he is not out at all, and how far it comes up when all of him is. */
 const DOWN = -17.5;
 const RISE = 30;
 export const neckAt = (up: number) => DOWN + RISE * up;
 
-const ONE: Turned = [1, 0, 0, 0];
-const about = (axis: 0 | 1 | 2, a: number): Turned => {
-  const s = Math.sin(a / 2);
-  return [Math.cos(a / 2), axis === 0 ? s : 0, axis === 1 ? s : 0, axis === 2 ? s : 0];
-};
-const then = (a: Turned, b: Turned): Turned => [
-  a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3],
-  a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
-  a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1],
-  a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0],
-];
-const turn = ([w, x, y, z]: Turned, [px, py, pz]: Point): Point => {
-  const c: Point = [y * pz - z * py + w * px, z * px - x * pz + w * py, x * py - y * px + w * pz];
-  return [
-    px + 2 * (y * c[2] - z * c[1]),
-    py + 2 * (z * c[0] - x * c[2]),
-    pz + 2 * (x * c[1] - y * c[0]),
-  ];
-};
 const plus = (a: Point, b: Point): Point => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** Skins, as light. */
-const SKINS = [
+const SKINS: readonly Tint[] = [
   [0.86, 0.6, 0.44],
   [0.72, 0.44, 0.28],
   [0.4, 0.21, 0.12],
   [0.92, 0.69, 0.55],
   [0.56, 0.32, 0.19],
-] as const;
-const skinOf = (id: number) => SKINS[(id * 7) % SKINS.length] as (typeof SKINS)[number];
+];
+const skinOf = (id: number) => SKINS[(id * 7) % SKINS.length] as Tint;
+/** What somebody is worth, as a colour. The number beside it says the same. */
+const WORTH_TINTS: readonly Tint[] = [
+  [0.62, 0.55, 0.38],
+  [1, 0.7, 0.1],
+  [1, 0.3, 0.02],
+  [1, 0.05, 0.02],
+];
+const HERS: Tint = [1, 0.2, 0.36];
 const CAPS: Record<Who, Name> = { cop: "cap", riot: "helmet", chief: "goldcap", nurse: "nursecap" };
 
 /** Somebody who is no longer in the rules: he was hit, or he got out. */
@@ -55,8 +57,6 @@ interface Ghost {
   id: number;
   up: number;
   t: number;
-  grade: number;
-  cap: boolean;
 }
 /** Something that flies and falls. */
 interface Loose {
@@ -69,9 +69,8 @@ interface Loose {
   t: number;
   lasts: number;
   heavy: number;
-  tint?: (typeof SKINS)[number];
 }
-interface Hammer {
+interface Swing {
   side: -1 | 1;
   t: number;
   hole: number;
@@ -86,25 +85,35 @@ const BACK = 0.55;
 const LIFT = 1.05;
 /** You stand over them, so they look up at you. Under the hammer a head lies flatter. */
 const LOOKS_UP = 0.44;
+/** The big one: how much bigger, how long everybody sees it coming, and how long it lies there. */
+const BIG = { size: 3, swing: 0.3, stop: 0.22 } as const;
 
 export interface MotionOptions {
-  feel: Feel;
+  dress: Dress;
   /** No shaking, and nothing that bounces around. */
   calm?: boolean;
 }
 
 export function createMotion(options: MotionOptions) {
-  let { feel, calm = false } = options;
+  let { calm = false } = options;
+  let tool = options.dress.hammer;
+  let feel = tool.feel;
+  /** How far the hat of an ordinary policeman sticks out above his head. */
+  let hat = hatHigh(options.dress.hat);
   let ghosts: Ghost[] = [];
   let loose: Loose[] = [];
   /** Heads that are hit and stay, such as one with a helmet: seconds since. */
   const dents = new Map<number, number>();
+  /** How lit a ring still is after a hit. */
   const flash = new Array<number>(HOLES).fill(0);
-  const hammers: [Hammer, Hammer] = [-1, 1].map((side) => ({
+  /** What it said in front of every hole, and for how long. */
+  const said = Array.from({ length: HOLES }, () => ({ worth: 0, t: 9 }));
+  const swings: [Swing, Swing] = [-1, 1].map((side) => ({
     ...{ side, t: 9, hole: 4, from: 0, to: 0 },
-  })) as [Hammer, Hammer];
+  })) as [Swing, Swing];
+  let big = 9;
   let last = 1;
-  let shake = { size: 0, t: 9 };
+  let shake = { size: 0, t: 9, slow: 13 };
   let now = 0;
   /** Another turn for every star. It is only for the eye. */
   let nth = 0;
@@ -121,19 +130,19 @@ export function createMotion(options: MotionOptions) {
     return mix(low, 1.12, smooth(k / 0.09));
   };
 
-  const swing = (hole: number, from: number, to: number) => {
+  const strike = (hole: number, from: number, to: number) => {
     const column = hole % 3;
     const wanted = column === 0 ? 0 : column === 2 ? 1 : 1 - last;
-    const busy = (k: number) => (hammers[k as 0] as Hammer).t < feel.swing + feel.stop + 0.03;
+    const busy = (k: number) => (swings[k as 0] as Swing).t < feel.swing + feel.stop + 0.03;
     const k = busy(wanted) ? 1 - wanted : wanted;
     last = k;
-    Object.assign(hammers[k as 0], { t: 0, hole, from, to });
+    Object.assign(swings[k as 0], { t: 0, hole, from, to });
   };
-  const jump = (size: number) => {
+  const jump = (size: number, after = feel.swing, slow = 13) => {
     if (calm) return;
-    if (size > shake.size * Math.exp(-shake.t * 11)) shake = { size, t: -feel.swing };
+    if (size > shake.size * Math.exp(-shake.t * 11)) shake = { size, t: -after, slow };
   };
-  const stars = (at: Point, count: number, fast: number, size = 1) => {
+  const stars = (at: Point, count: number, fast: number, size = 1, after = feel.swing) => {
     for (let k = 0; k < count; k++) {
       const a = ((k + (nth % 3) / 3) / count) * Math.PI * 2;
       loose.push({
@@ -143,67 +152,90 @@ export function createMotion(options: MotionOptions) {
           (34 + 22 * ((k * 7 + nth) % 3)) * fast,
           Math.sin(a) * 46 * fast,
         ],
-        ...{ turn: about(2, a), spin: [2, 9], size, t: -feel.swing, lasts: 0.55, heavy: 170 },
+        ...{ turn: about(2, a), spin: [2, 9], size, t: -after, lasts: 0.55, heavy: 170 },
       });
     }
     nth++;
   };
-
-  const fly = (what: Name, hole: number, up: number, how: Partial<Loose>) => {
+  const fly = (what: Name, hole: number, up: number, how: Partial<Loose>, later = 0) => {
     const spot = spotOf(hole);
     loose.push({
       ...{ what, at: [spot[0], spot[1] + neckAt(up) + CAP_AT * feel.squash + 1, spot[2]] },
       ...{ speed: [(nth++ % 2 ? 1 : -1) * 7, 118, 6], turn: ONE, spin: [0, -7], size: 1 },
-      ...{ t: -(feel.swing + feel.stop * 0.6), lasts: 0.75, heavy: 380 },
+      ...{ t: -(later + feel.swing + feel.stop * 0.6), lasts: 0.75, heavy: 380 },
       ...how,
     });
   };
+  /** The helmet goes over the side of the machine. */
+  const helmetFlies = (hole: number, up: number, later = 0) => {
+    const [x, y, z] = spotOf(hole);
+    const side = hole % 3 === 0 ? -1 : hole % 3 === 2 ? 1 : nth % 2 ? 1 : -1;
+    const how: Partial<Loose> = {
+      ...{ at: [x, y + neckAt(up) + 8, z], speed: [side * 62, 128, 34], spin: [2, -side * 9] },
+      ...{ lasts: 1.3, heavy: 300 },
+    };
+    fly("helmet", hole, up, how, later);
+  };
+
+  const goes = (
+    hit: { hole: number; who: Who; id: number; up: number; grade: Grade },
+    later = 0,
+  ) => {
+    const { hole, who, id, up, grade } = hit;
+    const [x, y, z] = spotOf(hole);
+    ghosts.push({ what: "hit", hole, who, id, up, t: -later });
+    if (who !== "riot") fly(CAPS[who], hole, up, {}, later);
+    else if (later > 0) helmetFlies(hole, up, later);
+    flash[hole] = 1;
+    if (who === "nurse" || feel.stars === 0) return;
+    const low = Math.max(0.6, neckAt(up) + HEAD_HIGH * feel.squash);
+    const many = feel.stars + grade * 3;
+    stars([x, y + low + 2, z], many, 1 + grade * 0.16, 1 + grade * 0.12, feel.swing + later);
+  };
 
   const hear = (told: Told) => {
-    if (told.what === "peek" || told.what === "over") return;
-    if (told.what === "shock") {
-      for (let k = 0; k < HOLES; k++) if (k !== told.hole) dents.set(k, 0.02);
-      return jump(Math.max(1.4, feel.shake * 2));
+    switch (told.what) {
+      case "shock":
+        for (let k = 0; k < HOLES; k++) if (k !== told.hole) dents.set(k, 0.02);
+        return jump(Math.max(1.4, feel.shake * 2));
+      case "whiff":
+        strike(told.hole, 3, 0.4);
+        return jump(feel.shake * 0.35);
+      case "out":
+      case "cured": {
+        const { hole, id } = told;
+        const who = told.what === "cured" ? "nurse" : told.who;
+        ghosts.push({ what: told.what, hole, who, id, up: 1, t: 0 });
+        flash[hole] = 1;
+        if (told.what === "out") jump(1.2, 0);
+        return;
+      }
+      case "slam": {
+        big = 0;
+        const later = BIG.swing - feel.swing;
+        for (const hit of told.hits) goes(hit, later);
+        return jump(3.4, BIG.swing, 7);
+      }
+      case "bonk":
+      case "ouch":
+      case "helmet": {
+        const { hole, up } = told;
+        const neck = neckAt(up);
+        const low = Math.max(0.6, neck + HEAD_HIGH * feel.squash);
+        strike(hole, Math.max(1, neck + HEAD_HIGH), low);
+        if (told.what === "helmet") {
+          dents.set(hole, 0);
+          flash[hole] = 1;
+          helmetFlies(hole, up);
+          const [x, y, z] = spotOf(hole);
+          stars([x, y + low + 2, z], 3, 0.8, 0.8);
+          return jump(feel.shake * 0.8);
+        }
+        const hit = told.what === "bonk" ? told : { ...told, who: "nurse", grade: 0 };
+        goes(hit as Parameters<typeof goes>[0]);
+        return jump(feel.shake * (1 + (told.what === "bonk" ? told.grade : 0) * 0.45));
+      }
     }
-    const { hole } = told;
-    const [x, y, z] = spotOf(hole);
-    if (told.what === "gone") return;
-    if (told.what === "whiff") {
-      swing(hole, 3, 0.4);
-      return jump(feel.shake * 0.35);
-    }
-    if (told.what === "out" || told.what === "cured") {
-      const who = told.what === "cured" ? "nurse" : told.who;
-      ghosts.push({ what: told.what, hole, who, id: told.id, up: 1, t: 0, grade: 0, cap: true });
-      flash[hole] = 1;
-      if (told.what === "out") jump(1.2);
-      return;
-    }
-    const { up, id } = told;
-    const neck = neckAt(up);
-    const top = Math.max(1, neck + HEAD_HIGH);
-    const low = Math.max(0.6, neck + HEAD_HIGH * feel.squash);
-    swing(hole, top, low);
-    flash[hole] = 1;
-    if (told.what === "helmet") {
-      dents.set(hole, 0);
-      const side = hole % 3 === 0 ? -1 : hole % 3 === 2 ? 1 : nth % 2 ? 1 : -1;
-      fly("helmet", hole, up, {
-        ...{ at: [x, y + neck + 8, z], speed: [side * 62, 128, 34], spin: [2, -side * 9] },
-        ...{ lasts: 1.3, heavy: 300 },
-      });
-      stars([x, y + low + 2, z], 3, 0.8, 0.8);
-      return jump(feel.shake * 0.8);
-    }
-    const grade = told.what === "bonk" ? told.grade : 0;
-    const who = told.what === "bonk" ? told.who : "nurse";
-    const cap = feel.cap && who !== "riot";
-    ghosts.push({ what: "hit", hole, who, id, up, t: 0, grade, cap: !cap && who !== "riot" });
-    if (cap) fly(CAPS[who], hole, up, {});
-    const many = feel.stars === 0 ? 0 : feel.stars + grade * 3;
-    if (told.what === "bonk" && many > 0)
-      stars([x, y + low + 2, z], many, 1 + grade * 0.16, 1 + grade * 0.12);
-    jump(feel.shake * (1 + grade * 0.45));
   };
 
   const head = (
@@ -221,7 +253,7 @@ export function createMotion(options: MotionOptions) {
     // What it loses in height goes to the sides.
     const wide = high < 1 ? 1 / Math.sqrt(high) : 1 - (high - 1) * 0.6;
     const size: Point = [wide, high, wide];
-    const way = then(lean, about(0, -looks));
+    const way = both(lean, about(0, -looks));
     put(`${who}body`, at, lean, size);
     put(who, at, way, size, skinOf(id));
     put(face === "awake" && who === "nurse" ? "kind" : face, at, way, size);
@@ -231,48 +263,71 @@ export function createMotion(options: MotionOptions) {
     }
   };
 
-  const alive = (put: Put, round: Round, hole: number, it: Head) => {
+  const alive = (put: Put, hole: number, it: Head) => {
     const { who, up, age, id } = it;
     const [x, y, z] = spotOf(hole);
     const dent = dents.get(hole);
-    const high = dent === undefined ? 1 : squashAt(dent, true, it.who === "riot" ? 0.7 : 0.8);
-    const climbs = round.way === "climb";
+    const high = dent === undefined ? 1 : squashAt(dent, true, who === "riot" ? 0.7 : 0.8);
     // He climbs with one arm and then the other, and at the end he can hardly wait.
-    const pull = climbs ? Math.sin(age * (5 + it.speed * 14)) : Math.sin(age * 9 + id);
-    const near = climbs ? smooth((up - 0.8) / 0.12) : 0;
+    const pull = Math.sin(age * (5 + it.speed * 14));
+    const near = smooth((up - 0.8) / 0.12);
     const restless = near * Math.sin(age * 38) * 0.05;
-    const lean = calm
-      ? ONE
-      : then(
-          about(2, pull * (climbs ? 0.07 : 0.045) + restless),
-          about(0, climbs ? 0.03 * pull : -0.03),
-        );
-    const neck = y + neckAt(up) + (climbs && !calm ? Math.abs(pull) * 0.5 : 0);
-    head(
-      put,
-      [x, neck, z],
-      who,
-      id,
-      high,
-      lean,
-      "awake",
-      who !== "riot" || it.helmet ? CAPS[who] : null,
-    );
-    if (climbs && up > 0.42) {
-      const grip = smooth((up - 0.42) / 0.06);
-      for (const s of [-1, 1]) {
-        // The nurse waves: she only wants to get out.
-        const waves = who === "nurse" && s > 0;
-        const lift = waves ? 11 + Math.max(0, neckAt(up)) * 0.6 : 0;
-        const beat = waves && !calm ? Math.sin(now * 13) * 0.5 : 0;
-        put(
-          "hand",
-          [x + s * (waves ? 7.8 : 5.4), y + mix(-2.5, 1.1, grip) + lift, z + 5.4],
-          then(about(2, waves ? 0.4 + beat : -s * 0.25), about(1, -s * 0.5)),
-          [1, waves ? 1.3 : 1, 1],
-        );
-      }
+    const lean = calm ? ONE : both(about(2, pull * 0.07 + restless), about(0, 0.03 * pull));
+    const neck = y + neckAt(up) + (calm ? 0 : Math.abs(pull) * 0.5);
+    // Who sees the big one come down looks up at it. It takes everybody but the nurse.
+    const cap = who !== "riot" || it.helmet ? CAPS[who] : null;
+    head(put, [x, neck, z], who, id, high, lean, "awake", cap);
+    if (up <= 0.42) return;
+    const grip = smooth((up - 0.42) / 0.06);
+    for (const s of [-1, 1]) {
+      // The nurse waves: she only wants to get out.
+      const waves = who === "nurse" && s > 0;
+      const lift = waves ? 11 + Math.max(0, neckAt(up)) * 0.6 : 0;
+      const beat = waves && !calm ? Math.sin(now * 13) * 0.5 : 0;
+      put(
+        "hand",
+        [x + s * (waves ? 7.8 : 5.4), y + mix(-2.5, 1.1, grip) + lift, z + 5.4],
+        both(about(2, waves ? 0.4 + beat : -s * 0.25), about(1, -s * 0.5)),
+        [1, waves ? 1.3 : 1, 1],
+      );
     }
+  };
+
+  /** What he is worth: the ring around his hole fills up, and a number beside him says it. */
+  const tells = (put: Put, hole: number, it: Head | null) => {
+    const [x, y, z] = spotOf(hole);
+    const at: Point = [x, y + 0.42, z];
+    const size: Point = [HOLE + 0.35, HOLE + 0.35, HOLE + 0.35];
+    const lit = flash[hole] as number;
+    const tag = said[hole] as { worth: number; t: number };
+    if (lit > 0.04) put("gauge", at, ONE, size, [1, 0.86, 0.5], Math.min(1, lit * 1.4));
+    if (!it) {
+      tag.worth = 0;
+      return;
+    }
+    const hers = it.who === "nurse";
+    const grade = bandOf(it.up);
+    const worth = hers ? 1 : BANDS[grade].worth * (it.who === "chief" ? 2 : 1);
+    if (worth !== tag.worth) Object.assign(tag, { worth, t: 0 });
+    const pops = 1 + (tag.worth > 20 && !calm ? 0.55 : 0.25) * Math.exp(-tag.t * 9);
+    // At the very end it blinks: he is about to jump.
+    const blinks = grade === 3 && !hers && !calm ? 0.72 + 0.28 * Math.sin(now * 30) : 1;
+    const tint = (hers ? HERS : (WORTH_TINTS[grade] as Tint)).map(
+      (v) => v * blinks,
+    ) as unknown as Tint;
+    if (lit <= 0.04) put("gauge", at, ONE, size, tint, Math.min(1, it.up));
+    // Above whatever he has on his head, turned to you. She has a heart there: she is worth something in another way.
+    const over = CAP_AT + (it.who === "cop" ? hat : 5) + 2.6;
+    const tagAt: Point = [
+      x,
+      y + Math.max(2, neckAt(it.up) + Math.cos(LOOKS_UP) * over),
+      z - Math.sin(LOOKS_UP) * over,
+    ];
+    const leans = about(0, -0.8);
+    if (hers) {
+      const beats = 0.72 * (1 + (calm ? 0 : 0.14 * Math.sin(now * 9)));
+      put("heart", tagAt, leans, [beats, beats, beats * 0.7]);
+    } else put(`n${worth as Worth}`, tagAt, leans, [pops * 0.95, pops * 0.95, 1], tint);
   };
 
   const ghost = (put: Put, it: Ghost) => {
@@ -284,10 +339,10 @@ export function createMotion(options: MotionOptions) {
       const neck = neckAt(it.up);
       const falls = k <= 0 ? 0 : smooth(k / 0.17) ** 1.3;
       const at: Point = [x, y + mix(neck, Math.min(neck, DOWN) - 3, falls), z];
-      const face = it.t < swing ? "scared" : "out";
-      const cap = it.cap || it.t < swing ? CAPS[it.who] : null;
+      const before = it.t < swing;
+      const cap = before && (it.who !== "riot" || it.t < -0.01) ? CAPS[it.who] : null;
       // While both stand still he shivers a bit: you see the hit, not a picture that hangs.
-      const shivers = !calm && k < 0 && it.t > swing ? Math.sin(it.t * 260) * 0.28 : 0;
+      const shivers = !calm && k < 0 && !before ? Math.sin(it.t * 260) * 0.28 : 0;
       head(
         put,
         [at[0] + shivers, at[1], at[2]],
@@ -295,9 +350,9 @@ export function createMotion(options: MotionOptions) {
         it.id,
         high,
         ONE,
-        face,
-        it.who === "riot" ? null : cap,
-        it.t < swing ? LOOKS_UP : LOOKS_UP * 0.6,
+        before ? "scared" : "out",
+        cap,
+        before ? LOOKS_UP : LOOKS_UP * 0.6,
       );
       // Stars turn around over the hole that he went into.
       if (k > 0.1 && k < 0.75 && feel.stars > 0 && !calm) {
@@ -316,14 +371,14 @@ export function createMotion(options: MotionOptions) {
     }
     // Out he jumps, over the side of the machine.
     const side = it.hole % 3 === 0 ? -1 : it.hole % 3 === 2 ? 1 : it.id % 2 ? 1 : -1;
-    const t = it.t;
+    const { t } = it;
     const slow = it.what === "cured" ? 0.8 : 1;
     const at: Point = [
       x + side * t * 62 * slow,
       y + neckAt(1) + t * 96 * slow - t * t * 190 * slow,
       z + t * 16,
     ];
-    const lean = then(about(2, -side * t * 2.6 * slow), about(1, side * 0.5));
+    const lean = both(about(2, -side * t * 2.6 * slow), about(1, side * 0.5));
     head(put, at, it.who, it.id, 1.06, lean, "awake", it.who === "riot" ? null : CAPS[it.who]);
     if (it.what === "cured") {
       const size = smooth(t / 0.12) * 1.5;
@@ -331,30 +386,24 @@ export function createMotion(options: MotionOptions) {
     }
   };
 
-  const hammer = (put: Put, it: Hammer) => {
+  /** Where the grip is for a hammer whose head is at that place, lifted so far. */
+  const held = (at: Point, lift: number, yaw: number, size = 1) => {
+    const way = both(about(1, yaw), about(0, lift));
+    const [gx, gy, gz] = turn(way, [0, 0, -LONG * size]);
+    return { at: [at[0] - gx, at[1] - gy, at[2] - gz] as Point, way };
+  };
+  const hammer = (put: Put, it: Swing) => {
     const { swing, stop, spring } = feel;
     const { side, t } = it;
     const [hx, hy, hz] = spotOf(it.hole);
     const s = t - swing;
-    /** Where the grip is for a hammer whose head is at that place, lifted so far. */
-    const held = (at: Point, lift: number, yaw: number) => {
-      const way = then(about(1, yaw), about(0, lift));
-      const [gx, gy, gz] = turn(way, [0, 0, -HAMMER.long]);
-      return { at: [at[0] - gx, at[1] - gy, at[2] - gz] as Point, way };
-    };
     const yaw = side * 0.62;
     const float = calm ? 0 : Math.sin(now * 2.2 + side) * 0.8;
     // Beside the machine it waits, half out of the picture.
-    const rest = {
-      x: side * (GAP * 1.5 + 6),
-      y: 21 + float,
-      z: GAP * 0.9,
-      lift: LIFT,
-      yaw: side * 0.35,
-    };
+    const rest = { x: side * (GAP * 1.5 + 6), y: 21 + float, z: DEEP * 0.8, yaw: side * 0.35 };
     let flat = 1;
     let [lift, y] = [0, 0];
-    const half = HAMMER.high / 2;
+    const half = tool.high / 2;
     if (s < 0) {
       // It gets faster and faster on its way down.
       const k = (t / swing) ** 2;
@@ -374,13 +423,38 @@ export function createMotion(options: MotionOptions) {
       mix(hy + y + half * flat, rest.y, back),
       mix(hz, rest.z, back),
     ];
-    const { at, way } = held(middle, mix(lift, rest.lift, back), mix(yaw, rest.yaw, back));
+    const { at, way } = held(middle, mix(lift, LIFT, back), mix(yaw, rest.yaw, back));
     put("hammer", at, way, [2 - flat, flat, 1]);
+  };
+  /** Half down as long as it is not loaded. Then it jumps up and gives light. */
+  const button = (put: Put, full: boolean) => {
+    const lies = about(0, Math.PI / 2 - BUTTON_LEANS);
+    if (!full) return put("button", BUTTON, lies, [1, big < 0.35 ? 0.25 : 0.5, 1]);
+    const beats = calm ? 1 : 0.85 + 0.15 * Math.sin(now * 14);
+    put("buttonlit", BUTTON, lies, [1, 1.05, 1], [beats, 0.16 * beats, 0.05 * beats]);
+  };
+  /** The big one comes from behind the machine, and goes there again. In front of it it would be in your face. */
+  const giant = (put: Put) => {
+    const { size: whole, swing, stop } = BIG;
+    const s = big - swing;
+    if (s > stop + 0.4) return;
+    // It hangs for a moment, so everybody sees it, and then it falls.
+    const k = s < 0 ? smooth((big / swing - 0.3) / 0.7) ** 1.6 : 1;
+    const up = s > stop ? smooth((s - stop) / 0.38) : 0;
+    const off = Math.max(1 - k, up);
+    const size = whole * (1 - off * 0.35) * (1 - up * 0.6);
+    const flat = s >= 0 && s < stop ? 0.82 : 1;
+    const y = STAIR + 5 + off * 26 + (tool.high / 2) * size * flat;
+    const { at, way } = held([0, y, 2 - off * 46], off * 0.35, 0.5, size);
+    put("hammer", at, way, [size * (2 - flat), size * flat, size]);
   };
 
   return {
-    set feel(next: Feel) {
-      feel = next;
+    /** Another hammer in your hand. The drawer needs it too. */
+    set dress(next: Dress) {
+      tool = next.hammer;
+      feel = tool.feel;
+      hat = hatHigh(next.hat);
     },
     set calm(next: boolean) {
       calm = next;
@@ -392,9 +466,11 @@ export function createMotion(options: MotionOptions) {
     /** So many seconds further. */
     next(dt: number) {
       now += dt;
+      big += dt;
       shake.t += dt;
-      for (const it of hammers) it.t += dt;
+      for (const it of swings) it.t += dt;
       for (const it of ghosts) it.t += dt;
+      for (const it of said) it.t += dt;
       ghosts = ghosts.filter(
         ({ what, t }) => t < (what === "hit" ? feel.swing + feel.stop + 0.8 : 1),
       );
@@ -408,7 +484,7 @@ export function createMotion(options: MotionOptions) {
         if (it.t < 0) continue;
         it.speed[1] -= it.heavy * dt;
         for (const k of [0, 1, 2] as const) it.at[k] += it.speed[k] * dt;
-        it.turn = then(about(it.spin[0], it.spin[1] * dt), it.turn);
+        it.turn = both(about(it.spin[0], it.spin[1] * dt), it.turn);
       }
       loose = loose.filter(({ t, lasts }) => t < lasts);
     },
@@ -416,19 +492,32 @@ export function createMotion(options: MotionOptions) {
       ghosts = [];
       loose = [];
       dents.clear();
-      for (const it of hammers) it.t = 9;
-      shake = { size: 0, t: 9 };
+      flash.fill(0);
+      big = 9;
+      for (const it of swings) it.t = 9;
+      shake = { size: 0, t: 9, slow: 13 };
     },
-    scene(round: Round): BonkScene {
+    /** `bulbs`: how far you are to your record, from 0 to 1. Above 1 they run around: that is a party. */
+    scene(round: Round, bulbs = 0): BonkScene {
       const s = shake.t;
-      const size = s < 0 ? 0 : shake.size * Math.exp(-s * 13);
+      const size = s < 0 ? 0 : shake.size * Math.exp(-s * shake.slow);
       return {
         shake: size < 0.01 ? [0, 0] : [Math.sin(s * 71) * size * 0.6, -Math.cos(s * 83) * size],
-        lamps: flash.map((lit, hole) => Math.min(1, Math.max(lit, lampOf(round, hole, now)))),
+        lamps: Array.from({ length: BULBS + FULL }, (_, k) => {
+          const runs = (k + Math.floor(calm ? 0 : now * 9)) % 3 === 0 ? 1 : 0.15;
+          if (k < BULBS) return bulbs > 1 ? runs : smooth(bulbs * BULBS - k);
+          if (round.power === FULL) return calm ? 1 : 0.65 + 0.35 * Math.sin(now * 14);
+          return k - BULBS < round.power ? 1 : 0;
+        }),
         fill(put) {
-          for (const [hole, it] of round.heads.entries()) if (it) alive(put, round, hole, it);
+          for (const [hole, it] of round.heads.entries()) {
+            if (it) alive(put, hole, it);
+            tells(put, hole, it);
+          }
           for (const it of ghosts) ghost(put, it);
-          for (const it of hammers) hammer(put, it);
+          for (const it of swings) hammer(put, it);
+          giant(put);
+          button(put, round.power === FULL);
           for (const { what, at, turn, size, t, lasts } of loose) {
             if (t < 0) continue;
             const now = size * smooth((lasts - t) / 0.15);
@@ -441,25 +530,8 @@ export function createMotion(options: MotionOptions) {
 }
 export type Motion = ReturnType<typeof createMotion>;
 
-/** The ring around a hole tells what you have to know: soon out, or now on the beat. */
-function lampOf(round: Round, hole: number, now: number): number {
-  const head = round.heads[hole];
-  if (!head) return 0;
-  if (round.way === "climb") {
-    if (head.who === "nurse") return 0;
-    if (head.up > 0.86) return 0.55 + 0.45 * Math.sin(now * 30);
-    return smooth((head.up - 0.35) / 0.5) * 0.55;
-  }
-  if (round.plan.way === "beat") {
-    if (head.who === "nurse") return 0;
-    const to = head.until - round.time;
-    return to < 0 ? 1 : smooth(1 - to / round.plan.beat) ** 2;
-  }
-  return 0;
-}
-
 /** Points of a hole that a finger may mean: the hole itself, and the face of who looks out. */
-export const aimsOf = (round: Round, hole: number): Point[] => {
+const aimsOf = (round: Round, hole: number): Point[] => {
   const [x, y, z] = spotOf(hole);
   const head = round.heads[hole];
   const top = head ? neckAt(head.up) + 7 : 0;
@@ -471,19 +543,23 @@ export const aimsOf = (round: Round, hole: number): Point[] => {
       ]
     : [[x, y, z]];
 };
-/** The middle of the deck, for words that belong to all of it. */
-export const MIDDLE: Point = [0, STAIR, 0];
+/** Where the face of somebody is, for an arrow that points at him. */
+export const faceOf = (hole: number, up: number): Point => {
+  const [x, y, z] = spotOf(hole);
+  return [x, y + Math.max(0, neckAt(up) + 7), z];
+};
 
+/** So much closer does somebody who looks out count, when a finger lands in between. */
+const PULL = 0.62;
 /**
- * Which hole does this finger mean? The closest one, and somebody who looks out pulls a finger that lands in between. `most`: the
- * share of the way to an empty hole that still counts as his.
+ * Which hole does this finger mean? The closest one, and somebody who looks out pulls a finger that lands in between. Never the
+ * nurse: nobody is helped to hit her.
  */
 export function aimedAt(
   round: Round,
   x: number,
   y: number,
   onScreen: (p: Point) => { x: number; y: number },
-  pull = 0.62,
 ): number {
   let [best, near] = [0, Number.POSITIVE_INFINITY];
   for (let hole = 0; hole < HOLES; hole++) {
@@ -493,8 +569,7 @@ export function aimedAt(
       far = Math.min(far, Math.hypot(at.x - x, at.y - y));
     }
     const head = round.heads[hole];
-    // Nobody is helped to hit the nurse.
-    if (head && head.who !== "nurse") far *= pull;
+    if (head && head.who !== "nurse") far *= PULL;
     if (far < near) [best, near] = [hole, far];
   }
   return best;

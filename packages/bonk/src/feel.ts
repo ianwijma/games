@@ -2,6 +2,8 @@
  * How one bonk feels. All of it is numbers, so it can be compared. The hammer may take about 50 ms: with the time that a screen
  * needs, the picture is then still within the 85 ms in which people call a tap and its answer one moment.
  */
+import type { Voice } from "./sound";
+
 export interface Feel {
   /** Seconds in which the hammer comes down. */
   swing: number;
@@ -15,25 +17,40 @@ export interface Feel {
   shake: number;
   /** Stars for an ordinary bonk. */
   stars: number;
-  /** The cap flies up. */
-  cap: boolean;
-  /** How loud each sound is in it. */
-  sound: { thud: number; bonk: number; squeak: number; boing: number };
+  /** What you hear, and how loud. */
+  sound: Readonly<Partial<Record<Voice, number>>>;
 }
 
-/** A squeaking toy, a rubber mallet and a sledgehammer. */
-export const FEELS = {
-  squeaky: {
-    ...{ swing: 0.045, stop: 0.05, squash: 0.5, spring: 0.6, shake: 0.35, stars: 4, cap: true },
-    sound: { thud: 0.35, bonk: 0.35, squeak: 0.8, boing: 0 },
-  },
-  rubber: {
-    ...{ swing: 0.055, stop: 0.075, squash: 0.42, spring: 1.25, shake: 0.6, stars: 5, cap: true },
-    sound: { thud: 0.5, bonk: 0.9, squeak: 0, boing: 0.55 },
-  },
-  heavy: {
-    ...{ swing: 0.07, stop: 0.125, squash: 0.3, spring: 0.35, shake: 1.5, stars: 8, cap: true },
-    sound: { thud: 1, bonk: 0.7, squeak: 0, boing: 0 },
-  },
-} as const satisfies Record<string, Feel>;
-export type FeelName = keyof typeof FEELS;
+const feel = (
+  [swing, stop, squash, spring, shake, stars]: readonly [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ],
+  sound: Feel["sound"],
+): Feel => ({ swing, stop, squash, spring, shake, stars, sound });
+
+/** The rubber one is in the middle, and the one that the owner chose to begin with. */
+export const RUBBER = feel([0.055, 0.075, 0.42, 1.25, 0.6, 5], {
+  thud: 0.5,
+  bonk: 0.8,
+  boing: 0.24,
+});
+export const SQUEAKY = feel([0.045, 0.05, 0.5, 0.6, 0.35, 4], {
+  thud: 0.32,
+  bonk: 0.3,
+  squeak: 0.42,
+});
+export const HEAVY = feel([0.07, 0.125, 0.3, 0.35, 1.5, 8], { thud: 0.95, bonk: 0.6 });
+/** Metal: it stops at once, and it rings. */
+export const METAL = feel([0.055, 0.09, 0.4, 0.5, 1, 6], { thud: 0.45, clang: 0.6 });
+export const CRUST = feel([0.05, 0.06, 0.5, 0.3, 0.5, 5], { thud: 0.5, crunch: 0.6 });
+export const WET = feel([0.05, 0.07, 0.46, 1.6, 0.5, 5], { thud: 0.35, slap: 0.75 });
+export const WOOD = feel([0.05, 0.07, 0.44, 0.4, 0.7, 5], { thud: 0.4, knock: 0.8 });
+export const DOUGH = feel([0.055, 0.095, 0.36, 1.5, 0.4, 6], { thud: 0.6, bonk: 0.45, boing: 0.3 });
+export const PUNCH = feel([0.045, 0.11, 0.32, 1.9, 1.2, 7], { thud: 0.85, slap: 0.35, boing: 0.3 });
+export const QUACK = feel([0.05, 0.06, 0.48, 1, 0.4, 5], { thud: 0.35, quack: 0.6 });
+export const GOLD = feel([0.06, 0.11, 0.34, 0.6, 1.2, 10], { thud: 0.6, bonk: 0.4, chime: 0.5 });

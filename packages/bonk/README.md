@@ -1,44 +1,43 @@
 # Bonk
 
-Heads that pop up out of nine holes, and a soft hammer that comes down on them. Rules, movement, drawing
+Policemen who climb out of nine holes, and a soft hammer that comes down on them. Rules, movement, drawing
 and sound, for Bonk a Cop as its own game and for the hammer game in Crime or Die. Drawn on
 `@games/stage`. No image files, no sound files and no physics engine: all of it is movement.
 
-It knows **no records, no goals and no wallet.** A game adds those.
+It knows **no records, no goals and no wallet.** A game adds those, and it says how the machine looks.
 
-| File                 | What                                                                     | Pure |
-| -------------------- | ------------------------------------------------------------------------ | ---- |
-| `round.ts`           | One go: who looks out, what a hammer does to them, points                | Yes  |
-| `climb.ts`           | They climb out slowly. Higher is worth more, and who gets out costs you  | Yes  |
-| `quick.ts`           | Half a minute of little scenes, that get faster                          | Yes  |
-| `beat.ts`, `tune.ts` | They jump up on the music, and every bonk is a note                      | Yes  |
-| `bot.ts`             | Somebody who plays with the eyes and thumbs of a person, to measure with | Yes  |
-| `feel.ts`            | How a bonk feels, in numbers. Three hammers                              | Yes  |
-| `motion.ts`          | From the rules to where everything is, and which hole a finger means     | Yes  |
-| `draw/`              | The machine, the toys and the hammer                                     | No   |
-| `sound.ts`           | Every hit, and the small band                                            | No   |
-
-All three ways to play are here for the grey test. What is not chosen goes out again.
+| File                              | What                                                                     | Pure |
+| --------------------------------- | ------------------------------------------------------------------------ | ---- |
+| `round.ts`                        | One round: who comes, what a hammer does, points, the big one, a lesson  | Yes  |
+| `bot.ts`                          | Somebody who plays with the eyes and thumbs of a person, to measure with | Yes  |
+| `feel.ts`                         | How a bonk feels, in numbers                                             | Yes  |
+| `motion.ts`                       | From the rules to where everything is, and which hole a finger means     | Yes  |
+| `draw/hammers.ts`, `draw/hats.ts` | Twelve hammers with their own feel and sound, and ten hats               | Yes  |
+| `draw/machine.ts`, `draw/toys.ts` | The machine out of boxes and rings, and who stands in it                 | Yes  |
+| `draw/drawer.ts`                  | Puts it on the stage                                                     | No   |
+| `sound.ts`                        | Every hit, the nurse, the siren                                          | No   |
 
 ## Use it
 
 ```ts
-const round = newRound("climb", seed, "normal");
-const motion = createMotion({ feel: FEELS.rubber });
+const dress = { hammer: hammerOf("rubber"), hat: "cap" };
+const drawer = createDrawer(canvas, look, dress); // another look or dress is another canvas
+const motion = createMotion({ dress });
+const round = newRound(seed);
 // In every picture:
 step(round); // as often as `STEP` fits in the time
 motion.hear(round.told);
-sound.play(round.told, feel, round.chain);
+sound.play(round.told, dress.hammer.feel, round.row);
 round.told = [];
 motion.next(seconds);
-drawer.draw(motion.scene(round));
+drawer.draw(motion.scene(round, points / best));
 // At a tap:
 hit(round, aimedAt(round, x, y, drawer.onScreen));
+slam(round); // the big one: false as long as it is not loaded
 ```
 
-- **Go on to now before `hit`,** and tell the picture and the sound right after it. Do not wait for the
-  next picture: a sound may come at most 70 ms after a tap.
-- **On the beat** the time of the round is `sound.heard()`: the music as somebody hears it, not the clock.
+**Go on to now before `hit`,** and tell the picture and the sound right after it. Do not wait for the next
+picture: a sound may come at most 70 ms after a tap.
 
 ## Good to know
 
@@ -50,4 +49,8 @@ hit(round, aimedAt(round, x, y, drawer.onScreen));
 - **A phone plays nothing below about 350 hertz.** A deep thud has to have something higher in it.
 - **A head is two things.** He looks up at you, and his uniform hangs straight down, or it comes out through
   the deck.
-- **Under the hammer he gets wide,** and on his way down long and thin: he has to fit through the hole.
+- **The same seed is only the same round as long as the dice fall as often.** Whatever happens on the machine,
+  every newcomer takes four throws.
+- **A new hammer** is a shape, a feel and a height: `high` has to be how high its head really is, or it hangs
+  in the air above who it hits. A test looks at that.
+- **None of the hammers is better.** Then a record stays a record.

@@ -1,23 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { Beat } from "./beat";
 import { newHand, plays, SKILLS } from "./bot";
-import { bandOf } from "./climb";
-import { QUICK, type Quick, quickMost } from "./quick";
 import {
+  BANDS,
+  bandOf,
+  FULL,
+  HER_GRACE,
   type Head,
   HOLES,
   hit,
   newRound,
   type Round,
-  STEP,
+  slam,
   step,
   type Told,
-  timesOf,
-  WAYS,
-  type Way,
   type Who,
 } from "./round";
-import { notesOf, TUNE } from "./tune";
 
 /** Goes on until this time, or until it is over, and gives all that was told. */
 function until(round: Round, time: number, each?: () => void): Told[] {
@@ -30,213 +27,248 @@ function until(round: Round, time: number, each?: () => void): Told[] {
   }
   return told;
 }
-/** Nobody comes by himself, and this one is there. */
-function alone(way: Way, who: Who, up: number, hole = 4): Round {
-  const round = newRound(way, 1);
-  if (round.plan.way === "climb") round.plan.next = 1e9;
-  round.heads[hole] = headOf(who, up);
+const headOf = (who: Who, up: number, more: Partial<Head> = {}): Head => ({
+  ...{ id: 99, who, up, age: 1, helmet: who === "riot", speed: 0, stops: null },
+  ...more,
+});
+/** Nobody comes by himself, and these are there. */
+function there(...heads: [hole: number, who: Who, up: number][]): Round {
+  const round = newRound(1);
+  round.next = 1e9;
+  for (const [hole, who, up] of heads) round.heads[hole] = headOf(who, up);
   return round;
 }
-const headOf = (who: Who, up: number): Head => ({
-  ...{ id: 99, who, up, age: 1, helmet: who === "riot", until: 1e9, speed: 0 },
-});
 const what = (round: Round) => round.told.map((t) => t.what);
 
-describe("every way to play", () => {
-  it("gives the same round for the same seed and the same taps", () => {
-    for (const way of WAYS) {
-      const [a, b] = [1, 2].map(() => {
-        const round = newRound(way, 7);
-        const hand = newHand(SKILLS.used, 3);
-        until(round, 25, () => plays(round, hand));
-        return { ...round, plan: null };
-      });
-      expect(a).toEqual(b);
-      expect(a?.bonks).toBeGreaterThan(10);
-    }
+describe("a round", () => {
+  it("is the same for the same seed and the same taps", () => {
+    const [a, b] = [1, 2].map(() => {
+      const round = newRound(7);
+      const hand = newHand(SKILLS.used, 3);
+      until(round, 40, () => plays(round, hand));
+      return JSON.stringify({ ...round, dice: null });
+    });
+    expect(a).toBe(b);
   });
 
   it("never has two in one hole, and nobody comes where one still goes down", () => {
-    for (const way of WAYS) {
-      const round = newRound(way, 5, "wild");
-      const hand = newHand(SKILLS.used, 5);
-      const down = new Array<number>(HOLES).fill(-9);
-      const there = new Array<boolean>(HOLES).fill(false);
-      while (!round.over && round.time < 60) {
-        plays(round, hand);
-        step(round);
-        for (const told of round.told) {
-          if (!("hole" in told)) continue;
-          if (told.what === "peek") {
-            expect(there[told.hole]).toBe(false);
-            if (way !== "beat")
-              expect(round.time - (down[told.hole] as number)).toBeGreaterThan(0.38);
-            there[told.hole] = true;
-          } else if (["bonk", "ouch", "gone", "out", "cured"].includes(told.what)) {
-            there[told.hole] = false;
-            down[told.hole] = round.time;
-          }
+    const round = newRound(5);
+    const hand = newHand(SKILLS.used, 5);
+    const down = new Array<number>(HOLES).fill(-9);
+    const busy = new Array<boolean>(HOLES).fill(false);
+    until(round, 80, () => {
+      plays(round, hand);
+      for (const told of round.told) {
+        if (told.what === "slam") {
+          for (const { hole } of told.hits) [busy[hole], down[hole]] = [false, round.time];
         }
-        round.told = [];
+        if (!("hole" in told)) continue;
+        const { hole } = told;
+        if (told.what === "peek") {
+          expect(busy[hole]).toBe(false);
+          expect(round.time - (down[hole] as number)).toBeGreaterThan(0.38);
+          busy[hole] = true;
+        } else if (["bonk", "ouch", "out", "cured"].includes(told.what)) {
+          [busy[hole], down[hole]] = [false, round.time];
+        }
       }
-    }
+    });
   });
 
-  it("takes points for the nurse, never below nothing, and ends the row", () => {
-    for (const way of WAYS) {
-      const round = alone(way, "nurse", 0.5);
-      round.points = 30;
-      round.chain = 9;
-      hit(round, 4);
-      expect(round).toMatchObject({ points: 0, chain: 0, ouches: 1 });
-      expect(what(round)).toEqual(["ouch"]);
-    }
-  });
-
-  it("ends the row when nobody is there", () => {
-    const round = alone("quick", "cop", 0.5);
-    round.chain = 9;
-    hit(round, 3);
-    expect(round).toMatchObject({ chain: 0, whiffs: 1, points: 0 });
-    // And a hole that does not exist is nothing at all.
-    hit(round, 9);
-    expect(round.whiffs).toBe(1);
+  it("ends by itself when nobody hits anything, and goes on when somebody does", () => {
+    const idle = newRound(2);
+    until(idle, 60);
+    expect(idle.over).toBe(true);
+    expect(idle.time).toBeLessThan(20);
+    const round = newRound(2);
+    const hand = newHand(SKILLS.used, 2);
+    until(round, 600, () => plays(round, hand));
+    expect(round.time).toBeGreaterThan(40);
+    expect(round.time).toBeLessThan(300);
   });
 
   it("does nothing any more when it is over", () => {
-    const round = newRound("quick", 1);
+    const round = newRound(1);
     until(round, 99);
     const { points } = round;
+    round.power = FULL;
     hit(round, 4);
+    expect(slam(round)).toBe(false);
     step(round);
     expect(round).toMatchObject({ over: true, points, told: [] });
   });
-});
 
-describe("quick hands", () => {
-  it("takes half a minute, and everybody in the list came", () => {
-    const round = newRound("quick", 3);
-    const told = until(round, 99);
-    expect(round.time).toBeCloseTo(QUICK, 1);
-    expect(told.filter((t) => t.what === "peek")).toHaveLength((round.plan as Quick).pops.length);
-    expect(told.at(-1)).toEqual({ what: "over" });
-  });
-
-  it("wants two bonks for a helmet", () => {
-    const round = alone("quick", "riot", 0.5);
-    hit(round, 4);
-    expect(what(round)).toEqual(["helmet"]);
-    expect(round.heads[4]).not.toBeNull();
-    hit(round, 4);
-    expect(what(round)).toEqual(["helmet", "bonk"]);
-    expect(round.heads[4]).toBeNull();
-    // 5 for the helmet, 20 for him.
-    expect(round.points).toBe(25);
-  });
-
-  it("counts a row for more, and five times at most", () => {
-    expect([0, 5, 6, 12, 18, 24, 99].map(timesOf)).toEqual([1, 1, 2, 3, 4, 5, 5]);
-  });
-
-  it("never gives more than the most", () => {
-    for (let seed = 1; seed < 12; seed++) {
-      const round = newRound("quick", seed);
-      const best = { ...SKILLS.good, sees: 0.2, differs: 0, hands: 0.02, fooled: 0, misses: 0 };
-      const hand = newHand(best, seed);
-      until(round, 99, () => plays(round, hand));
-      expect(round.points).toBeLessThanOrEqual(quickMost(seed, "normal"));
-      expect(round.points).toBeGreaterThan(quickMost(seed, "normal") * 0.8);
-    }
+  it("says every twenty seconds that it goes faster", () => {
+    const round = newRound(3);
+    const hand = newHand(SKILLS.good, 3);
+    const waves = until(round, 61, () => plays(round, hand)).filter((t) => t.what === "wave");
+    expect(waves).toEqual([2, 3, 4].map((wave) => ({ what: "wave", wave })));
   });
 });
 
-describe("let them come", () => {
-  it("pays more the higher he is", () => {
-    const points = [0.1, 0.5, 0.75, 0.95].map((up) => {
-      const round = alone("climb", "cop", up);
+describe("a bonk", () => {
+  it("is worth more the higher he is, and twice for the chief", () => {
+    const worth = (who: Who, up: number) => {
+      const round = there([4, who, up]);
       hit(round, 4);
       return round.points;
-    });
-    expect(points).toEqual([10, 20, 50, 100]);
-    expect([0, 0.4, 0.68, 0.88].map(bandOf)).toEqual([0, 1, 2, 3]);
+    };
+    expect([0.2, 0.5, 0.75, 0.95].map((up) => worth("cop", up))).toEqual([10, 20, 50, 100]);
+    expect(worth("chief", 0.95)).toBe(200);
+    expect(BANDS.map(({ from }) => bandOf(from))).toEqual([0, 1, 2, 3]);
   });
 
-  it("makes all others slip when he was nearly out", () => {
-    const round = alone("climb", "cop", 0.95);
-    round.heads[0] = headOf("cop", 0.8);
-    round.heads[1] = headOf("nurse", 0.8);
+  it("wants two for a helmet", () => {
+    const round = there([4, "riot", 0.75]);
+    hit(round, 4);
+    expect(what(round)).toEqual(["helmet"]);
+    expect(round.heads[4]?.up).toBeCloseTo(0.4);
+    hit(round, 4);
+    expect(what(round)).toEqual(["helmet", "bonk"]);
+    expect(round.points).toBe(25 + 10);
+  });
+
+  it("makes all others slip when he was nearly out, but not the nurse", () => {
+    const round = there([4, "cop", 0.95], [0, "cop", 0.8], [1, "nurse", 0.8]);
     hit(round, 4);
     expect(round.heads[0]?.up).toBeCloseTo(0.5);
-    // Not the nurse: you want her to get out.
     expect(round.heads[1]?.up).toBe(0.8);
     expect(what(round)).toEqual(["bonk", "shock"]);
   });
 
-  it("costs a heart when he gets out, and three of them end it", () => {
-    const round = alone("climb", "cop", 0.999);
-    round.heads[0] = headOf("cop", 0.7);
-    for (const left of [2, 1, 0]) {
-      round.heads[4] = { ...headOf("cop", 0.999), speed: 1 };
-      until(round, round.time + 0.02);
-      expect(round.hearts).toBe(left);
-    }
-    // The others fell back: a moment to breathe.
-    expect(round.heads[0]?.up).toBeCloseTo(0.2);
-    expect(round.over).toBe(true);
-  });
-
-  it("gives a heart back when the nurse gets out, and never a fourth", () => {
-    const round = alone("climb", "nurse", 0.999);
-    round.hearts = 2;
-    for (let k = 0; k < 2; k++) {
-      round.heads[4] = { ...headOf("nurse", 0.999), speed: 1 };
-      until(round, round.time + 0.02);
-      expect(round.hearts).toBe(3);
-    }
-    expect(round.points).toBe(200);
-  });
-
-  it("ends by itself when nobody hits anything", () => {
-    const round = newRound("climb", 2);
-    until(round, 60);
-    expect(round.over).toBe(true);
-    expect(round.time).toBeLessThan(25);
+  it("on nobody ends the row and costs nothing else", () => {
+    const round = there([4, "cop", 0.5]);
+    Object.assign(round, { row: 9, points: 70 });
+    hit(round, 3);
+    expect(round).toMatchObject({ row: 0, whiffs: 1, points: 70 });
+    // And a hole that does not exist is nothing at all.
+    hit(round, 9);
+    hit(round, -1);
+    expect(round.whiffs).toBe(1);
   });
 });
 
-describe("on the beat", () => {
-  it("has whole bars, and a hole is never asked for again too soon", () => {
-    const notes = notesOf(TUNE);
-    expect(TUNE.bars).toHaveLength(TUNE.bass.length);
-    const last = new Map<number, number>();
-    for (const { hole, at } of notes) {
-      expect(at - (last.get(hole) ?? -9)).toBeGreaterThanOrEqual(1);
-      last.set(hole, at);
-    }
+describe("the nurse", () => {
+  it("costs points when you hit her, never below nothing", () => {
+    const round = there([4, "nurse", 0.5]);
+    Object.assign(round, { points: 30, row: 9 });
+    hit(round, 4);
+    expect(round).toMatchObject({ points: 0, row: 0, ouches: 1 });
+    expect(what(round)).toEqual(["ouch"]);
   });
 
-  it("brings everybody, also when nobody hits them", () => {
-    for (const pace of ["calm", "normal", "wild"] as const) {
-      const round = newRound("beat", 1, pace);
-      const told = until(round, 200);
-      expect(told.filter((t) => t.what === "peek")).toHaveLength(notesOf(TUNE).length);
-    }
+  it("is safe from a hammer that was on its way before she came", () => {
+    const round = there();
+    round.heads[4] = headOf("nurse", 0.3, { age: HER_GRACE - 0.05 });
+    hit(round, 4);
+    expect(what(round)).toEqual(["whiff"]);
+    expect(round.heads[4]).not.toBeNull();
   });
 
-  it("is up exactly on the beat, and worth the most then", () => {
-    for (const [off, grade, points] of [
-      [0, 2, 30],
-      [0.09, 1, 20],
-      [-0.09, 1, 20],
-      [-0.3, 0, 10],
+  it("shows her whole face at once, and a policeman only his cap", () => {
+    const [her, him] = (["nurse", "cop"] as const).map((who) => {
+      const round = there();
+      round.heads[4] = headOf(who, 0, { age: 0 });
+      until(round, 0.17);
+      return round.heads[4]?.up ?? 0;
+    });
+    expect(her).toBeGreaterThan(0.38);
+    expect(him).toBeLessThan(0.2);
+  });
+
+  it("brings a heart back when she gets out, and never a fourth", () => {
+    const round = there();
+    round.hearts = 2;
+    for (let k = 0; k < 2; k++) {
+      round.heads[4] = headOf("nurse", 0.999, { speed: 1 });
+      until(round, round.time + 0.02);
+      expect(round.hearts).toBe(3);
+    }
+    expect(round).toMatchObject({ points: 100, cured: 2 });
+  });
+});
+
+describe("somebody who gets out", () => {
+  it("costs a heart and gives a moment to breathe, and the third ends it", () => {
+    const round = there([0, "cop", 0.7]);
+    for (const left of [2, 1, 0]) {
+      round.heads[4] = headOf("cop", 0.999, { speed: 1 });
+      until(round, round.time + 0.02);
+      expect(round.hearts).toBe(left);
+    }
+    expect(round.heads[0]?.up).toBeCloseTo(0.2);
+    expect(round.over).toBe(true);
+  });
+});
+
+describe("the big one", () => {
+  it("is loaded by who is worth 50 or more", () => {
+    const round = there();
+    for (const [up, power] of [
+      [0.3, 0],
+      [0.5, 0],
+      [0.7, 1],
+      [0.95, 3],
+      [0.95, 5],
+      [0.95, 7],
+      [0.95, FULL],
+      [0.95, FULL],
     ] as const) {
-      const round = newRound("beat", 1);
-      const [first] = (round.plan as Beat).dues;
-      if (!first) throw new Error("There is no tune");
-      until(round, first.at + off - STEP / 2);
-      if (off === 0) expect(round.heads[first.hole]?.up).toBeGreaterThan(0.58);
-      hit(round, first.hole);
-      expect(round.told.at(-1)).toMatchObject({ what: "bonk", grade, points });
+      round.heads[4] = headOf("cop", up);
+      hit(round, 4);
+      expect(round.power).toBe(power);
     }
+    expect(what(round).filter((w) => w === "full")).toHaveLength(1);
+  });
+
+  it("hits everybody at once, helmet or not, and the nurse ducks", () => {
+    const round = there([0, "cop", 0.2], [1, "riot", 0.75], [2, "nurse", 0.7], [8, "chief", 0.9]);
+    expect(slam(round)).toBe(false);
+    round.power = FULL;
+    expect(slam(round)).toBe(true);
+    expect(round).toMatchObject({ points: 10 + 50 + 200, bonks: 3, power: 0, slams: 1 });
+    expect(round.heads.filter(Boolean).map((h) => h?.who)).toEqual(["nurse"]);
+    const [told] = round.told;
+    expect(told?.what === "slam" && told.hits.map((h) => h.hole)).toEqual([0, 1, 8]);
+  });
+
+  it("does not come down on nobody, so you never lose it", () => {
+    const round = there([2, "nurse", 0.7]);
+    round.power = FULL;
+    expect(slam(round)).toBe(false);
+    expect(round.power).toBe(FULL);
+  });
+});
+
+describe("the lesson", () => {
+  it("has one who waits for you, then the nurse, and then it is real", () => {
+    const round = newRound(4, { lesson: true });
+    const told = until(round, 9);
+    // He never gets out, however long you wait.
+    expect(told).toEqual([{ what: "peek", hole: 4, who: "cop", id: 1 }]);
+    expect(round.heads[4]?.up).toBeCloseTo(0.94);
+    hit(round, 4);
+    expect(round.points).toBe(100);
+    const next = until(round, 20);
+    expect(next.map((t) => t.what)).toEqual(
+      expect.arrayContaining(["bonk", "peek", "cured", "begins"]),
+    );
+    expect(round.lesson).toBeNull();
+    expect(round.begins).toBeGreaterThan(9);
+    const real = next.findIndex((t) => t.what === "begins");
+    expect(next.slice(0, real).filter((t) => t.what === "out")).toEqual([]);
+  });
+
+  it("lets him come again when you hit too early, three times at most", () => {
+    const round = newRound(4, { lesson: true });
+    const told = until(round, 30, () => {
+      const head = round.heads[4];
+      if (head?.who === "cop" && round.lesson && head.up > 0.25) hit(round, 4);
+    });
+    const inLesson = told.slice(
+      0,
+      told.findIndex((t) => t.what === "begins"),
+    );
+    expect(inLesson.filter((t) => t.what === "bonk")).toHaveLength(3);
   });
 });

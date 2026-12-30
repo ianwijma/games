@@ -16,24 +16,28 @@ import {
   TURN,
   times,
 } from "@games/stage";
-import { type BonkLook, DEEP, formsOf, partsOf, STAIR, showOf } from "./machine";
-import { type Cloth, type Name, type Piece, toys } from "./toys";
+import { type BonkLook, DEEP, formsOf, partsOf, STAIR, showOf, signsOf } from "./machine";
+import type { Cloth, Piece } from "./pieces";
+import { type Dress, type Name, toys } from "./toys";
+import type { Turned } from "./turns";
 
-/** A turn as four numbers: the first is the part that is no turn. */
-export type Turned = readonly [w: number, x: number, y: number, z: number];
+/** A colour as light: 1 is all of it, and what glows may have more. */
+export type Tint = readonly [number, number, number];
 export type Put = (
   what: Name,
   at: Point,
   turn: Turned,
   size: Point,
-  /** The colour of a skin. Default: white. */
-  tint?: readonly [number, number, number],
+  /** The colour of a skin and of what glows. Default: white. */
+  tint?: Tint,
+  /** How much of a gauge is on, from 0 to 1: from the front to both sides. Default: all of it. */
+  full?: number,
 ) => void;
 
 export interface BonkScene {
   /** Puts everything that moves where it is now. */
   fill(put: Put): void;
-  /** How much the ring around every hole is on, from 0 to 1. */
+  /** How much every bulb under the name is on, from 0 to 1. */
   lamps: readonly number[];
   /** The picture shakes: so many centimetres aside, up and down. */
   shake: readonly [number, number];
@@ -46,11 +50,11 @@ export interface Drawer {
   dispose(): void;
 }
 
-const CLOTHS: Record<Cloth, number> = { plush: 0, rubber: 1, gold: 2, skin: 3, ink: 4 };
-/** Numbers a point: place, normal, colour, cloth. And for each that is drawn: place and turn, turn, size, tint. */
+const CLOTHS: Record<Cloth, number> = { plush: 0, rubber: 1, gold: 2, skin: 3, ink: 4, glow: 5 };
+/** Numbers a point: place, normal, colour, cloth. And for each that is drawn: place and turn, turn, size, tint and how full. */
 const POINT = [3, 3, 3, 1] as const;
-const PLACE = [4, 3, 3, 3] as const;
-const WIDTH = 13;
+const PLACE = [4, 3, 3, 4] as const;
+const WIDTH = 14;
 
 const VERTEX = `${HEAD}
 layout(location=0) in vec3 aAt;
@@ -60,26 +64,27 @@ layout(location=3) in float aCloth;
 layout(location=4) in vec4 aPlace;
 layout(location=5) in vec3 aTurn;
 layout(location=6) in vec3 aSize;
-layout(location=7) in vec3 aTint;
+layout(location=7) in vec4 aTint;
 uniform mat4 uCamera;
 out vec3 vAt, vNormal, vLocal;
 flat out vec3 vColour;
-flat out float vCloth;
+flat out vec2 vCloth;
 ${TURN}
 void main() {
   vec4 q = vec4(aTurn, aPlace.w);
   vLocal = aAt;
   vAt = aPlace.xyz + turned(q, aAt * aSize);
   vNormal = turned(q, aNormal / aSize);
-  vCloth = aCloth;
-  vColour = aCloth > 2.5 && aCloth < 3.5 ? aColour * aTint : aColour;
+  vCloth = vec2(aCloth, aTint.w);
+  bool own = abs(aCloth - 3.0) < 0.5 || aCloth > 4.5;
+  vColour = own ? aColour * aTint.rgb : aColour;
   gl_Position = uCamera * vec4(vAt, 1.0);
 }`;
 
 const FRAGMENT = `${HEAD}
 in vec3 vAt, vNormal, vLocal;
 flat in vec3 vColour;
-flat in float vCloth;
+flat in vec2 vCloth;
 out vec4 colour;
 ${LIGHT}
 float dice(vec3 p) {
@@ -94,18 +99,22 @@ float fluff(vec3 p) {
              mix(mix(dice(i + vec3(0, 0, 1)), dice(i + vec3(1, 0, 1)), f.x), mix(dice(i + vec3(0, 1, 1)), dice(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 void main() {
+  if (vCloth.y < 0.999 && abs(atan(vLocal.x, vLocal.z)) > vCloth.y * 3.14159) discard;
   vec3 n = normalize(vNormal);
   vec3 see = normalize(uEye - vAt);
   float edge = 1.0 - max(dot(n, see), 0.0);
   float rim = edge * edge * edge;
   vec3 c = vColour;
-  if (vCloth > 3.5) {
+  if (vCloth.x > 4.5) {
+    // It gives light, so the light of the room says nothing. A little darker at its sides, or it would be flat.
+    c *= 1.05 - 0.4 * edge;
+  } else if (vCloth.x > 3.5) {
     c = lit(c, vAt, n, 0.5);
-  } else if (vCloth > 1.5 && vCloth < 2.5) {
+  } else if (vCloth.x > 1.5 && vCloth.x < 2.5) {
     vec3 r = reflect(-see, n);
     float sky = smoothstep(-0.8, 0.9, r.y) * 0.75 + 0.4 * smoothstep(0.2, 0.9, r.z);
     c = lit(mix(c * 0.4, c * 1.25, clamp(sky, 0.0, 1.0)), vAt, n, 0.6);
-  } else if (vCloth > 0.5 && vCloth < 1.5) {
+  } else if (vCloth.x > 0.5 && vCloth.x < 1.5) {
     c = lit(c, vAt, n, 0.4) + uSky * rim * 0.12;
   } else {
     // Felt over foam: a little uneven, and hairs that catch the light at the edge.
@@ -129,8 +138,9 @@ function trianglesOf(pieces: readonly Piece[]): Triangles {
   return { vertices: new Float32Array(vertices), indices: new Uint16Array(indices) };
 }
 
-export function createDrawer(canvas: HTMLCanvasElement, look: BonkLook): Drawer {
-  const made = Object.entries(toys(look.paint)) as [Name, Piece[]][];
+/** Fails when there is no WebGL 2. Another machine, hammer or hat is another drawer on another canvas. */
+export function createDrawer(canvas: HTMLCanvasElement, look: BonkLook, dress: Dress): Drawer {
+  const made = Object.entries(toys(look.paint, dress)) as [Name, Piece[]][];
   const shapes = new Map(made.map(([name, pieces]) => [name, trianglesOf(pieces)]));
   const stage = createStage<BonkScene & { camera: Camera }>(
     canvas,
@@ -138,8 +148,9 @@ export function createDrawer(canvas: HTMLCanvasElement, look: BonkLook): Drawer 
     {
       parts: partsOf(look),
       forms: formsOf(look),
+      signs: signsOf(look),
       show: look.show ?? showOf(),
-      reach: { from: [-34, -10, -DEEP * 1.5 - 6], to: [34, STAIR * 2 + 42, DEEP * 1.5 + 12] },
+      reach: { from: [-34, -10, -DEEP * 1.5 - 10], to: [34, STAIR * 2 + 42, DEEP * 1.5 + 12] },
     },
     (gl) => things(gl, shapes),
   );
@@ -169,10 +180,12 @@ function things(gl: Gl, shapes: ReadonlyMap<Name, Triangles>): Things<BonkScene>
         many: many(gl, shape, { point: POINT, place: PLACE }),
         data: new Float32Array(WIDTH * 12),
         count: 0,
+        // What gives light has no shadow.
+        shades: name !== "gauge" && !/^n\d/.test(name),
       },
     ]),
   );
-  const put: Put = (what, at, [w, x, y, z], size, tint) => {
+  const put: Put = (what, at, [w, x, y, z], size, tint, full = 1) => {
     const own = all.get(what);
     if (!own) return;
     if ((own.count + 1) * WIDTH > own.data.length) {
@@ -190,6 +203,7 @@ function things(gl: Gl, shapes: ReadonlyMap<Name, Triangles>): Things<BonkScene>
     data.set(size, i + 7);
     if (tint) data.set(tint, i + 10);
     else data.fill(1, i + 10, i + 13);
+    data[i + 13] = full;
   };
   return {
     load(scene) {
@@ -199,7 +213,7 @@ function things(gl: Gl, shapes: ReadonlyMap<Name, Triangles>): Things<BonkScene>
     },
     shade(lay) {
       lay(shade);
-      for (const { many } of all.values()) many.draw();
+      for (const { many, shades } of all.values()) if (shades) many.draw();
     },
     draw(lay) {
       lay(own);

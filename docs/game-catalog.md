@@ -31,6 +31,7 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 17  | **Fast poker** (beta, see [fast-poker/README.md](fast-poker/README.md))          | Turn-based without turns: 2-8 friends, everybody chooses at once             | Secret choices of everybody at the same time, computer players in empty seats, statistics of an evening                            |
 | 18  | **Roulette** (beta, see [roulette/README.md](roulette/README.md))                | Turn-based without turns: 1-20 friends around one wheel                      | A real ball that is the same on every page to the last bit, on the clock of the server, and a table of twenty that bets at once    |
 | 19  | **No Brakes** (beta, see [no-brakes/README.md](no-brakes/README.md))             | Solo for good, on the player's own device, no room and no relay              | A road that is proven fair before anybody drives it, the same one for everybody on a day, one road shared with Crime or Die        |
+| 20  | **Bonk a Cop** (beta, see [bonk-a-cop/README.md](bonk-a-cop/README.md))          | Solo, on the player's own device, no room and no relay                       | A hit that is heard and seen within a blink of a tap, one machine shared with Crime or Die, and the parts of a solo game shared    |
 
 ## What that demands from the core
 

@@ -1,23 +1,17 @@
 /**
- * What stands in the holes, and what comes down on it. A head has its neck at 0, 0, 0 and looks to the player; what hangs below
- * is his uniform. A hammer has its grip there, and its head lies 27 cm away from the player.
+ * Who stands in the holes, and what tells you what he is worth. A head has its neck at 0, 0, 0 and looks to the player; what hangs
+ * below is his uniform. Head and uniform are two things: he looks up at you, and his uniform hangs straight down in the hole.
  */
 import type { Colour, Point } from "@games/stage";
-import { ball, joined, lathe, moved, rod, type Shape, sized, star } from "./shapes";
+import type { Hammer } from "./hammers";
+import { cap, HATS, type HatId, inside } from "./hats";
+import { balls, bent, INK, type Piece, WHITE } from "./pieces";
+import { ball, joined, lathe, moved, ring, rod, type Shape, star } from "./shapes";
 
-/** `skin` takes the colour of whoever it is. */
-export type Cloth = "plush" | "rubber" | "gold" | "skin" | "ink";
-export interface Piece {
-  shape: Shape;
-  colour: Colour;
-  cloth?: Cloth;
-}
-
-/** How far the middle of the hammer's head is from the grip, how high it is and how thick. */
-export const HAMMER = { long: 27, high: 12, r: 5.4 } as const;
-/** From the neck to the top of the head, without a cap. */
+/** How far from its middle to its edge the big button is. */
+export const BUTTON_WIDE = 4.7;
+/** From the neck to the top of the head, without a cap, and where a cap stands on it. */
 export const HEAD_HIGH = 12.2;
-/** Where a cap stands on it. */
 export const CAP_AT = 10;
 
 export interface Paint {
@@ -25,24 +19,27 @@ export interface Paint {
   riot: Colour;
   nurse: Colour;
   gold: Colour;
-  hammer: readonly [head: Colour, bands: Colour, handle: Colour];
 }
 export const PAINT: Paint = {
-  uniform: "#33508c",
-  riot: "#2a3038",
-  nurse: "#e7a3b4",
-  gold: "#e9b03c",
-  hammer: ["#d8483a", "#f3ead8", "#e2c08a"],
+  ...{ uniform: "#33508c", riot: "#2a3038", nurse: "#e7a3b4", gold: "#e9b03c" },
 };
+/** What somebody took from their shelf. */
+export interface Dress {
+  hammer: Hammer;
+  hat: HatId;
+}
 
-const WHITE: Colour = "#f6f2ea";
-const INK: Colour = "#17130f";
-const SKIN: Colour = "#ffffff";
-
-const round = (at: Point, size: number | Point, around?: number) => ball(at, size, around);
-/** A bent line of little rods, for a mouth or a moustache. */
-const bent = (points: readonly Point[], r: number) =>
-  joined(points.slice(1).map((p, i) => rod(points[i] as Point, p, r, { around: 8 })));
+/** What a bonk can be worth, as brass numbers in front of a hole. */
+export const WORTHS = [10, 20, 40, 50, 100, 200] as const;
+export type Worth = (typeof WORTHS)[number];
+type Bodies = "copbody" | "riotbody" | "chiefbody" | "nursebody";
+type Faces = "awake" | "kind" | "scared" | "out";
+type Caps = "cap" | "helmet" | "goldcap" | "nursecap";
+export type Name =
+  | ("cop" | "riot" | "chief" | "nurse")
+  | (Bodies | Faces | Caps)
+  | ("hand" | "hammer" | "star" | "heart" | "gauge" | "button" | "buttonlit")
+  | `n${Worth}`;
 
 const torso = (colour: Colour, gold: Colour): Piece[] => [
   {
@@ -60,39 +57,46 @@ const torso = (colour: Colour, gold: Colour): Piece[] => [
   {
     colour: gold,
     cloth: "gold",
-    shape: joined([-6.5, -10, -13.5].map((y) => round([0, y, 5.5], 0.6, 10))),
+    shape: balls(
+      [-6.5, -10, -13.5].map((y) => [[0, y, 5.5], 0.6] as const),
+      10,
+    ),
   },
-];
-const head: Piece[] = [
-  {
-    colour: SKIN,
-    cloth: "skin",
-    shape: joined([
-      round([0, 6.2, 0], [5.7, 6, 5.4], 30),
-      round([-5.6, 6, 0], [1.1, 1.7, 1.3], 14),
-      round([5.6, 6, 0], [1.1, 1.7, 1.3], 14),
-    ]),
-  },
-  // A nose that you can see from far away.
-  { colour: "#e58b76", cloth: "rubber", shape: round([0, 5.2, 5.9], [1.45, 1.3, 1.4], 16) },
 ];
 const badge = (gold: Colour): Piece => ({
   colour: gold,
   cloth: "gold",
   shape: moved(star(1.5, 0.5), [-2.9, -7.4, 4.9]),
 });
+const HEAD: Piece[] = [
+  {
+    colour: "#ffffff",
+    cloth: "skin",
+    shape: joined([
+      ball([0, 6.2, 0], [5.7, 6, 5.4], 30),
+      ball([-5.6, 6, 0], [1.1, 1.7, 1.3], 14),
+      ball([5.6, 6, 0], [1.1, 1.7, 1.3], 14),
+    ]),
+  },
+  // A nose that you can see from far away.
+  { colour: "#e58b76", cloth: "rubber", shape: ball([0, 5.2, 5.9], [1.45, 1.3, 1.4], 16) },
+];
 
 const eyes = (white: Point, black: number, look: number): Piece[] => [
   {
     colour: WHITE,
     cloth: "rubber",
-    shape: joined([-2.15, 2.15].map((x) => round([x, 7.6, 4.4], white, 16))),
+    shape: balls(
+      [-2.15, 2.15].map((x) => [[x, 7.6, 4.4], white] as const),
+      16,
+    ),
   },
   {
     colour: INK,
     cloth: "ink",
-    shape: joined(
-      [-2.05, 2.05].map((x) => round([x, 7.6 + look, 4.4 + white[2] - 0.12], black, 12)),
+    shape: balls(
+      [-2.05, 2.05].map((x) => [[x, 7.6 + look, 4.4 + white[2] - 0.12], black] as const),
+      12,
     ),
   },
 ];
@@ -102,73 +106,84 @@ const brows = (in_: number, out: number): Piece => ({
     [-1, 1].map((s) => rod([s * 1, in_, 5.6], [s * 3.5, out, 4.5], 0.42, { around: 8 })),
   ),
 });
+const heart = (size: number, at: Point, thick = 0.68): Shape =>
+  joined([
+    ball([at[0] - 0.7 * size, at[1] + 0.5 * size, at[2]], [size, size, size * thick], 16),
+    ball([at[0] + 0.7 * size, at[1] + 0.5 * size, at[2]], [size, size, size * thick], 16),
+    moved(
+      lathe([
+        [0, -1.65 * size],
+        [0.62 * size, -0.85 * size],
+        [1.3 * size, 0],
+        [0.9 * size, 0.7 * size],
+        [0, 0.85 * size],
+      ]),
+      at,
+    ),
+  ]);
 
-/** A head and what is below it are two things: he looks up at you, and his uniform hangs straight down in the hole. */
-export type Name =
-  | "cop"
-  | "riot"
-  | "chief"
-  | "nurse"
-  | "copbody"
-  | "riotbody"
-  | "chiefbody"
-  | "nursebody"
-  | "awake"
-  | "kind"
-  | "scared"
-  | "out"
-  | "cap"
-  | "helmet"
-  | "goldcap"
-  | "nursecap"
-  | "hand"
-  | "hammer"
-  | "star"
-  | "heart";
+/** The top of a button, that lies flat. */
+const dome = lathe(
+  Array.from({ length: 10 }, (_, k) => {
+    const a = (k / 9) * (Math.PI / 2);
+    return [Math.cos(a) * BUTTON_WIDE, Math.sin(a) * 3.4] as const;
+  }),
+  40,
+);
 
-/** The dark inside of a cap: it flies, and then you see it from below. */
-const inside = (r: number, y: number): Piece => ({
-  colour: "#241d1a",
-  shape: lathe([
-    [0, y],
-    [r, y],
-  ]),
-});
-/** A cap with a peak: 0 is where it stands on the head. It stands a bit to the back, so his eyes stay free. */
-const cap = (cloth: Colour, band: Colour, gold: Colour): Piece[] => [
-  inside(4.5, -0.55),
-  {
-    colour: cloth,
-    shape: lathe([
-      [4.5, -0.6],
-      [4.6, 1.3],
-      [6.1, 2.5],
-      [6, 3.4],
-      [4, 4.1],
-      [0, 4.3],
-    ]),
-  },
-  {
-    colour: band,
-    cloth: "rubber",
-    shape: lathe([
-      [4.68, -0.5],
-      [4.72, 1.1],
-    ]),
-  },
-  {
-    colour: "#1c1a1c",
-    cloth: "rubber",
-    shape: moved(sized(round([0, 0, 0], 1), [4, 0.5, 2.3]), [0, 0.2, 4]),
-  },
-  { colour: gold, cloth: "gold", shape: moved(star(1.5, 0.6), [0, 1.3, 5.5]) },
-];
+/** Digits of bent brass, 3 cm high, with their middle at 0. */
+const DIGITS: Record<string, readonly (readonly [number, number])[]> = {
+  "0": Array.from({ length: 13 }, (_, k) => {
+    const a = (k / 12) * Math.PI * 2;
+    return [Math.sin(a) * 0.85, Math.cos(a) * 1.5] as const;
+  }),
+  "1": [
+    [-0.55, 0.9],
+    [0.15, 1.5],
+    [0.15, -1.5],
+  ],
+  "2": [
+    [-0.8, 0.8],
+    [-0.45, 1.4],
+    [0.3, 1.5],
+    [0.8, 0.9],
+    [0.6, 0.1],
+    [-0.8, -1.5],
+    [0.85, -1.5],
+  ],
+  "4": [
+    [0.45, -1.5],
+    [0.45, 1.5],
+    [-0.9, -0.55],
+    [0.95, -0.55],
+  ],
+  "5": [
+    [0.75, 1.5],
+    [-0.7, 1.5],
+    [-0.75, 0.2],
+    [0.2, 0.4],
+    [0.8, -0.2],
+    [0.75, -0.95],
+    [0.1, -1.5],
+    [-0.8, -1.2],
+  ],
+};
+const numeral = (n: number): Piece[] => {
+  const text = String(n);
+  const shape = joined(
+    [...text].map((digit, k) => {
+      const x = (k - (text.length - 1) / 2) * 2.45;
+      return bent(
+        (DIGITS[digit] ?? []).map(([dx, dy]): Point => [x + dx, dy, 0]),
+        0.36,
+      );
+    }),
+  );
+  return [{ colour: "#ffffff", cloth: "glow", shape }];
+};
 
-export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
+export function toys(paint: Paint, { hammer, hat }: Dress): Record<Name, Piece[]> {
   const { uniform, riot, nurse, gold } = paint;
-  const [red, bands, wood] = paint.hammer;
-  const { long, high, r } = HAMMER;
-  const half = high / 2;
   return {
     copbody: [...torso(uniform, gold), badge(gold)],
     riotbody: torso(riot, "#59626d"),
@@ -178,13 +193,22 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
       {
         colour: gold,
         cloth: "gold",
-        shape: joined([-4.6, 4.6].map((x) => round([x, -3.2, 0], [1.6, 0.7, 2.4], 12))),
+        shape: balls(
+          [-4.6, 4.6].map(
+            (x) =>
+              [
+                [x, -3.2, 0],
+                [1.6, 0.7, 2.4],
+              ] as const,
+          ),
+          12,
+        ),
       },
     ],
     nursebody: torso(nurse, WHITE),
-    cop: head,
+    cop: HEAD,
     riot: [
-      ...head,
+      ...HEAD,
       // The strap of his helmet.
       {
         colour: riot,
@@ -201,7 +225,7 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
       },
     ],
     chief: [
-      ...head,
+      ...HEAD,
       {
         colour: "#8d8378",
         shape: bent(
@@ -217,19 +241,28 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
       },
     ],
     nurse: [
-      ...head,
+      ...HEAD,
       // Two buns of hair, so you know her from her outline too.
       {
         colour: "#a4502a",
         shape: joined([
-          round([-6.2, 9, -0.8], 2.7, 18),
-          round([6.2, 9, -0.8], 2.7, 18),
-          moved(sized(round([0, 0, 0], 1, 26), [6, 5.1, 5.2]), [0, 7.3, -1.3]),
+          ball([-6.2, 9, -0.8], 2.7, 18),
+          ball([6.2, 9, -0.8], 2.7, 18),
+          ball([0, 7.3, -1.3], [6, 5.1, 5.2], 26),
         ]),
       },
       {
         colour: "#e58b76",
-        shape: joined([-3.7, 3.7].map((x) => round([x, 4.7, 4.1], [1, 0.8, 0.6], 12))),
+        shape: balls(
+          [-3.7, 3.7].map(
+            (x) =>
+              [
+                [x, 4.7, 4.1],
+                [1, 0.8, 0.6],
+              ] as const,
+          ),
+          12,
+        ),
       },
     ],
     awake: [
@@ -254,10 +287,16 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
       {
         colour: "#7a3b1f",
         shape: joined(
-          [-1, 1].flatMap((s) => [
-            rod([s * 1.3, 10.4, 5], [s * 2.4, 10.9, 4.5], 0.28, { around: 8 }),
-            rod([s * 2.4, 10.9, 4.5], [s * 3.6, 10.2, 3.9], 0.28, { around: 8 }),
-          ]),
+          [-1, 1].map((s) =>
+            bent(
+              [
+                [s * 1.3, 10.4, 5],
+                [s * 2.4, 10.9, 4.5],
+                [s * 3.6, 10.2, 3.9],
+              ],
+              0.28,
+            ),
+          ),
         ),
       },
       {
@@ -279,7 +318,7 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
     scared: [
       ...eyes([1.9, 2.2, 1.2], 0.5, 0.9),
       brows(10.6, 9.6),
-      { colour: "#5d1f1d", cloth: "ink", shape: round([0, 2.3, 5], [1.3, 1.1, 0.6], 14) },
+      { colour: "#5d1f1d", cloth: "ink", shape: ball([0, 2.3, 5], [1.3, 1.1, 0.6], 14) },
     ],
     // Two crosses, and his tongue out.
     out: [
@@ -293,10 +332,10 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
           ]),
         ),
       },
-      { colour: "#5d1f1d", cloth: "ink", shape: round([0, 2.5, 5], [1.9, 1.1, 0.6], 14) },
-      { colour: "#e9788a", cloth: "rubber", shape: round([0.5, 1.6, 5.5], [0.9, 1.4, 0.6], 14) },
+      { colour: "#5d1f1d", cloth: "ink", shape: ball([0, 2.5, 5], [1.9, 1.1, 0.6], 14) },
+      { colour: "#e9788a", cloth: "rubber", shape: ball([0.5, 1.6, 5.5], [0.9, 1.4, 0.6], 14) },
     ],
-    cap: cap(uniform, "#1d2c52", gold),
+    cap: HATS[hat].pieces(),
     goldcap: cap(WHITE, gold, gold),
     // The visor is up, or you would not see his face.
     helmet: [
@@ -313,11 +352,7 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
           [0, 5.9],
         ]),
       },
-      {
-        colour: "#8fd0ee",
-        cloth: "rubber",
-        shape: moved(sized(round([0, 0, 0], 1, 24), [5.3, 1.6, 3.6]), [0, 2.3, 3.8]),
-      },
+      { colour: "#8fd0ee", cloth: "rubber", shape: ball([0, 2.3, 3.8], [5.3, 1.6, 3.6], 24) },
       {
         colour: WHITE,
         shape: lathe([
@@ -326,6 +361,7 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
         ]),
       },
     ],
+    // A heart and no cross: that one is a protected sign.
     nursecap: [
       inside(4.6, -0.35),
       {
@@ -337,93 +373,45 @@ export function toys(paint: Paint = PAINT): Record<Name, Piece[]> {
           [0, 3.7],
         ]),
       },
-      {
-        colour: "#d8434e",
-        cloth: "rubber",
-        shape: joined([
-          round([-0.62, 1.9, 4.75], [0.85, 0.8, 0.5], 12),
-          round([0.62, 1.9, 4.75], [0.85, 0.8, 0.5], 12),
-          rod([0, 0.8, 4.65], [0, 1.6, 4.75], 0.62, { around: 10 }),
-        ]),
-      },
+      { colour: "#d8434e", cloth: "rubber", shape: heart(0.85, [0, 1.5, 4.7], 0.55) },
     ],
     hand: [
       {
         colour: WHITE,
-        shape: joined([
-          round([0, 0.3, 0], [2, 1.3, 1.5], 16),
-          ...[-1.3, 0, 1.3].map((x) => round([x, 0, 1.3], [0.72, 0.85, 1], 10)),
-        ]),
-      },
-    ],
-    hammer: [
-      {
-        colour: red,
-        cloth: "rubber",
-        shape: moved(
-          joined([
-            lathe([
-              [0, -half],
-              [r - 0.7, -half],
-              [r - 0.15, -half + 0.25],
-              [r, -half + 0.9],
-            ]),
-            lathe([
-              [r, -half + 0.9],
-              [r * 0.93, 0],
-              [r, half - 0.9],
-            ]),
-            lathe([
-              [r, half - 0.9],
-              [r - 0.15, half - 0.25],
-              [r - 0.7, half],
-              [0, half],
-            ]),
-          ]),
-          [0, 0, -long],
+        shape: balls(
+          [
+            [
+              [0, 0.3, 0],
+              [2, 1.3, 1.5],
+            ],
+            [
+              [-1.3, 0, 1.3],
+              [0.72, 0.85, 1],
+            ],
+            [
+              [0, 0, 1.3],
+              [0.72, 0.85, 1],
+            ],
+            [
+              [1.3, 0, 1.3],
+              [0.72, 0.85, 1],
+            ],
+          ],
+          14,
         ),
       },
-      {
-        colour: bands,
-        cloth: "rubber",
-        shape: moved(
-          joined(
-            [-1, 1].map((s) =>
-              lathe([
-                [r - 0.2, s * 3.4 - 0.8],
-                [r + 0.2, s * 3.4 - 0.6],
-                [r + 0.2, s * 3.4 + 0.6],
-                [r - 0.2, s * 3.4 + 0.8],
-              ]),
-            ),
-          ),
-          [0, 0, -long],
-        ),
-      },
-      {
-        colour: wood,
-        cloth: "rubber",
-        shape: rod([0, 0, 2], [0, 0, -long + 3], 1.15, { around: 16 }),
-      },
-      { colour: red, cloth: "rubber", shape: rod([0, 0, 2.4], [0, 0, -5], 1.45, { around: 16 }) },
     ],
+    hammer: hammer.pieces,
     star: [{ colour: "#ffd23f", cloth: "rubber", shape: star(1.7, 0.6) }],
-    heart: [
-      {
-        colour: "#ef4458",
-        cloth: "rubber",
-        shape: joined([
-          round([-1.25, 0.9, 0], [1.75, 1.75, 1.2], 18),
-          round([1.25, 0.9, 0], [1.75, 1.75, 1.2], 18),
-          lathe([
-            [0, -2.9],
-            [1.1, -1.5],
-            [2.3, 0],
-            [1.6, 1.2],
-            [0, 1.5],
-          ]),
-        ]),
-      },
-    ],
+    heart: [{ colour: "#ef4458", cloth: "rubber", shape: heart(1.75, [0, 0, 0]) }],
+    /** The big one: dull as long as it is not loaded, and then it gives light. */
+    button: [{ colour: "#a3271c", cloth: "rubber", shape: dome }],
+    buttonlit: [{ colour: "#ffffff", cloth: "glow", shape: dome }],
+    /** It fills up around the hole while he climbs. Its size is that of a hole: the drawer sets it. */
+    gauge: [{ colour: "#ffffff", cloth: "glow", shape: ring(1, 0.075, 56) }],
+    ...(Object.fromEntries(WORTHS.map((n) => [`n${n}`, numeral(n)])) as Record<
+      `n${Worth}`,
+      Piece[]
+    >),
   };
 }
