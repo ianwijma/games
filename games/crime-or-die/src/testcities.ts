@@ -1,10 +1,16 @@
 /**
  * The cities that tests share. Making one takes over a second, and what the game works out from it (`WeakMap<City, …>`)
- * takes time too. Test files share a process, so the few maps that most of them use are made once for all of them.
+ * takes even longer. Test files share a process, so the few maps that most of them use are made once for all of them, with
+ * all that was worked out from them.
  *
  * **Never change a city from here.** Its objects are frozen, so writing in them throws. Its lists of numbers cannot be
- * frozen: those are checked every time a city is handed out. A test that writes in a city, or that has to see that the
- * same settings give the same city, makes its own with `makeCity`.
+ * frozen: those are checked every time a city is handed out.
+ *
+ * These tests make their own with `makeCity`:
+ * - One that writes in a city.
+ * - One that has to see that the same settings give the same city.
+ * - One about what is worked out bit by bit, such as the rounds of the boats. Here another file may have begun with that.
+ *   What comes out is the same, but the order of a list can be another one.
  */
 import { expect, vi } from "vitest";
 import * as map from "./map/index";

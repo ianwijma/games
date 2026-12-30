@@ -3,6 +3,7 @@ import {
   defaults,
   Finder,
   holds,
+  makeCity,
   mooringsOf,
   PATH,
   type Poly,
@@ -15,7 +16,7 @@ import { Decks } from "./decks";
 import { BOATS, Rounds as Real, type Rounder } from "./rounds";
 
 vi.setConfig({ testTimeout: 60_000 });
-const city = cityOf(defaults());
+const city = makeCity(defaults());
 const finder = new Finder(city);
 class Rounds extends Real {
   constructor(of: typeof city) {
