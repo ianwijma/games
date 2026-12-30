@@ -34,7 +34,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
 | `packages/wheels`      | Things that turn: a real ball, drawing, sound  | stage                |
 | `packages/road`        | A road with traffic: rules, drawing, sound     | stage                |
-| `packages/tumble`      | Loose things that fall: physics (Rust), dice   | stage                |
+| `packages/tumble`      | Loose things: physics (Rust), dice, tin cans   | stage                |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |
 | `apps/feedback`        | Makes GitHub issues of feedback from players   | feedback             |
