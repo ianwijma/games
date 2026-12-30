@@ -5,8 +5,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
 import { FLOATS, isBoat, mooredBy, ON_ROUND, vehicleOf } from "../drive/vehicles";
 import { isWild } from "../map/farislands";
-import { type City, defaults, mooringsOf, SPOT as SPOTS } from "../map/index";
-import { cityOf } from "../testcities";
+import { type City, defaults, makeCity, mooringsOf, SPOT as SPOTS } from "../map/index";
 import { Flow } from "../traffic/flow";
 import { BOATS, type BoatName } from "../traffic/rounds";
 import { AFLOAT, BELOW, hullsBy, levelOf, seaward } from "./afloat";
@@ -17,7 +16,7 @@ import { carOf, type Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
-const city: City = cityOf(defaults());
+const city: City = makeCity(defaults());
 const rides = Rides.of(city);
 const SPOT = testSpot(city);
 

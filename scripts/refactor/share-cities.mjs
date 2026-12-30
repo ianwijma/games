@@ -39,6 +39,11 @@ const KEEPS = {
   // They look at how the game works out a city bit by bit, and at what is left of that. So nobody may have begun.
   "traffic/rounds.test.ts": [{ as: "city" }],
   "traffic/bites.test.ts": [{ all: true }],
+  // They take the first boat of a kind out of `rounds.at`. Its order depends on the island that was worked out first, so
+  // in a city that others were in already it would be another boat from run to run.
+  "play/afloat.test.ts": [{ all: true }],
+  "room/boats.test.ts": [{ all: true }],
+  "room/decks.test.ts": [{ all: true }],
   // It writes in the city that comes out of a level file, and compares that with this one.
   "level/level.test.ts": [{ all: true }],
   // It runs in a process of its own (`ALONE` in `vitest.config.ts`), so there is nobody to share with.
