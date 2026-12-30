@@ -7,7 +7,7 @@
  */
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/index";
+import { type City, type Settings, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/index";
 import { ARMS, numberOfArm } from "../play/arms";
 import { bitesAt } from "../play/bites";
 import { noGarage } from "../play/garage";
@@ -485,12 +485,12 @@ function hatch(s: Studio): Picture {
   shows(me, { job: { ...NO_SIGHT, marks: [], lies: [[x, y]] } });
   return s.shoot(5);
 }
-/** In a car park building, between two floors. */
+/** In a car park building, between two floors, where the rain outside makes nothing wet. */
 function garage(s: Studio): Picture {
   const [g] = s.known.garages.all;
   if (!g) throw new Error("no car park");
   const [x, y] = g.toMap(g.door[0] + 5, 6);
-  const { hero } = s.play(x, y, NOBODY);
+  const { hero } = s.play(x, y, { ...NOBODY, weather: "rain" });
   s.run(0.3);
   Object.assign(hero, { x, y, h: g.storey });
   s.run(0.1);
@@ -672,11 +672,12 @@ function drain(s: Studio, city: City): Picture {
   }
   throw new Error("no storm drain");
 }
-/** Up the stairs out of the metro: that fades away, and the street comes back. */
+/** Up the stairs out of the metro: that fades away, and the street comes back, where it rains. */
 function stairs(s: Studio, city: City): Picture {
   metro(s, city);
   const { travels, hero } = s.known;
   if (!travels) throw new Error("no trains");
+  s.view.look = { ...s.view.look, weather: "rain" };
   travels.now = null;
   hero.h = 0;
   s.run(0.2);
@@ -782,11 +783,15 @@ function line(s: Studio, city: City): Picture {
 function halls(s: Studio, city: City): Picture {
   return below(s, city, "metro");
 }
-function below(s: Studio, city: City, level: string): Picture {
+/** Who waits there, without small things on the street: those would have the sheet with small pictures ready for them. */
+function waiting(s: Studio, city: City): Picture {
+  return below(s, city, "metro", { "show-things": false });
+}
+function below(s: Studio, city: City, level: string, look: Settings = {}): Picture {
   const { stations, lines } = city.islands[0]?.transit ?? { stations: [], lines: [] };
   const at = stations.find((o) => lines[o.line]?.system === "metro");
   if (!at) throw new Error("no metro");
-  s.over(at.x, at.y, 120, { "show-level": level });
+  s.over(at.x, at.y, 120, { "show-level": level, ...look });
   // The first moment at which a train is in the picture.
   for (let k = 0; k < 100; k++) {
     const own = s.shoot(0);
@@ -837,7 +842,7 @@ function peek(s: Studio): Picture {
 /** Without a player: what the map maker's page shows. */
 export const VIEWS = {
   ...{ map, quarter, painted, streets, bare, railway, line, halls },
-  ...{ airport, windsock, herd, peek },
+  ...{ airport, windsock, herd, peek, waiting },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;
 
 /** With somebody who plays in it. */

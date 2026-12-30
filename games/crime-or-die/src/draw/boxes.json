@@ -2100,7 +2100,7 @@
   ],
   "stairs": [
     "-- list 1: 88 of 44 bytes, colours 1yj53r7",
-    "-- list 2: 8 of 32 bytes, colours 7nib37"
+    "-- list 2: 8 of 32 bytes, colours 7gp4ax"
   ],
   "escalator": ["-- list 1: 621 of 44 bytes, colours 8t49oo"],
   "tram": [
@@ -2752,8 +2752,8 @@
   ],
   "garage": [
     "-- list 1: 78 of 44 bytes, colours 1aubik8",
-    "-- list 2: 7 of 32 bytes, colours 1lp0xap",
-    "o 0,0 1 0 5 5 3.2 #ffd678 20",
+    "-- list 2: 7 of 32 bytes, colours 1b7g2s1",
+    "o 0,0 1 0 5 5 3.2 #ffd678 33",
     "-- list 3: 12 of 44 bytes, colours 1isq1se",
     "-0.12,0.16 0.2,0.16 3.2 4 w0.2 #30344c",
     "-0.12,-0.16 0.2,-0.16 3.2 4 w0.2 #30344c",
