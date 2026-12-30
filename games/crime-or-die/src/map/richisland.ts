@@ -7,16 +7,16 @@ import { DESIGNS } from "./designs";
 import { CIRCLE, layShape, type Shape } from "./estate";
 import { circle, Extras, type Point } from "./extras";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
-import { layMansion } from "./mansions";
+import { layMansion, type Neighbour } from "./mansions";
 import { Rng, TAU } from "./num";
 import { holds, type Poly, PolyList } from "./poly";
-import { PARKS, type Settings, ZONES } from "./settings";
+import { PARKS, type Settings, ULTRA } from "./settings";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
 import { noTransit } from "./transit";
 import { type Built, type Coast, type Ground, PARK, PATH, ROAD, SPOT, type Widths } from "./types";
 
-const RICH = ZONES.indexOf("rich-side");
+const RICH = ULTRA;
 
 const shapes = new WeakMap<Coast, Shape>();
 function shapeOf(plan: Plan, coast: Coast, warp: Warp, widths: Widths, seed: number): Shape {
@@ -94,10 +94,13 @@ export function layRich(
   green(shape.club, PARK.green);
   green(shape.park, PARK.walking);
   for (const p of [...shape.quarter, ...shape.seaside]) green(p, PARK.green);
+  const built: Neighbour[] = [];
   shape.plots.forEach((plot, k) => {
     const from = out.pathCount;
-    const isBuilt = layMansion(out, plot, raise, new Rng(seed, 105, plan.index * 1000 + k));
-    add(plot.lot, RICH, isBuilt ? PARK.none : PARK.green, from, isBuilt ? kinds.length - 1 : -1);
+    const building = kinds.length;
+    const own = layMansion(out, plot, raise, new Rng(seed, 105, plan.index * 1000 + k), built);
+    if (own) built.push(own);
+    add(plot.lot, RICH, own ? PARK.none : PARK.green, from, own ? building : -1);
   });
   // The circle at the end of a dead end, with one big tree in the middle.
   for (const { line } of shape.closes) {

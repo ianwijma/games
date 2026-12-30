@@ -228,7 +228,10 @@ export const HITCH = { behind: 2.1, middle: 4.6, axle: 7.7, wide: 2.55 } as cons
 const TOWN: ZoneName[] = ["downtown", "waterfront", "leisure-coast", "poor-side", "parks"];
 const LAND: ZoneName[] = ["industry", "countryside", "waterfront"];
 
-const RICH: ZoneName[] = ["downtown", "rich-side", "leisure-coast", "waterfront", "airport"];
+const RICH: ZoneName[] = [
+  ...(["downtown", "rich-side", "leisure-coast", "waterfront", "airport"] as const),
+  "ultra-rich",
+];
 
 /** What stands where a map wants a truck. */
 export const TRUCKS = [
@@ -397,7 +400,7 @@ export const VEHICLES: Vehicle[] = [
     { black: 70, white: 30 },
     0.5,
     "high",
-    { only: ["downtown", "leisure-coast", "airport"] },
+    { only: ["downtown", "leisure-coast", "airport", "ultra-rich"] },
   ),
   make(
     "halcyne",
@@ -458,7 +461,7 @@ export const VEHICLES: Vehicle[] = [
     { brown: 40, cream: 40, teal: 20 },
     1.5,
     "mid",
-    { only: ["downtown", "suburbs", "rich-side", "waterfront"] },
+    { only: ["downtown", "suburbs", "rich-side", "waterfront", "ultra-rich"] },
   ),
   make(
     "mulligan",
@@ -581,7 +584,7 @@ export const VEHICLES: Vehicle[] = [
   ),
   make("roadcrew", "Roadcrew", "service", [7, 2.3, 2.8], "truck", { orange: 1 }, 1, "low"),
   make("vaultline", "Vaultline", "service", [6.2, 2.2, 2.7], "truck", { silver: 1 }, 0.8, "mid", {
-    only: ["downtown", "waterfront", "rich-side"],
+    only: ["downtown", "waterfront", "rich-side", "ultra-rich"],
   }),
   // A car transporter that forgot to fold up its ramp. You drive up from behind and fly over the cab.
   make(
@@ -970,6 +973,8 @@ const MIX: Record<ZoneName | "highway", number[]> = {
   countryside: [8, 26, 0, 2, 1, 3, 10, 22, 7, 8, 3, 1, 1, 0, 8, 1],
   parks: [18, 38, 4, 4, 4, 3, 10, 5, 1, 0, 8, 1, 2, 2, 0, 1],
   airport: [10, 28, 20, 2, 8, 0, 14, 3, 5, 3, 1, 5, 1, 0, 0, 1],
+  // More than half is dear, and the rest works there: vans, a pickup with a mower, somebody of the staff in something small.
+  "ultra-rich": [2, 10, 3, 19, 36, 10, 10, 4, 1, 0, 1, 0, 2, 0, 0, 2],
   highway: [10, 40, 2, 5, 4, 1, 15, 5, 5, 10, 2, 1, 0, 0, 0, 1],
 };
 

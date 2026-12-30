@@ -1,11 +1,11 @@
 /** The islands without a bridge (rows 498 and 499): where they lie, that nothing else moves for them, and what is on the nature island. */
 import { describe, expect, test, vi } from "vitest";
+import { coastRoadAt } from "./coastroad";
 import { diceOf } from "./code";
 import { drivable } from "./farislands";
 import { makeCity } from "./generate";
 import { fromQuery, toQuery } from "./link";
 import { holds, polyAt } from "./poly";
-import { coastRoadAt } from "./reserve";
 import { defaults, type Settings } from "./settings";
 import { outline } from "./taken";
 import { heightAt } from "./terrain";
@@ -61,8 +61,8 @@ describe.each(SEEDS)("the nature island of city %s", (seed) => {
   });
 
   test("everything else is exactly the same without it", () => {
-    const without = cityOf(seed, { "nature-island": false });
-    expect(without.islands).toHaveLength(city.islands.length - 1);
+    const without = cityOf(seed, { "nature-island": false, "boat-islands": "none" });
+    expect(without.islands).toHaveLength(drivable(city).length);
     // Every number of the map, also those of the hills. And so all dice for what is inside a building fall the same way.
     expect(city.root).toBe(without.code);
     expect(city.code).not.toBe(without.code);
@@ -173,10 +173,20 @@ describe.each(SEEDS)("the nature island of city %s", (seed) => {
 test("only the islands with a road count for cars and jobs, and they come first", () => {
   const city = cityOf("b");
   const own = drivable(city);
-  expect(own).toHaveLength(city.islands.length - 1);
+  expect(own.length).toBeLessThan(city.islands.length);
+  expect(city.islands.slice(own.length).every((i) => i.far)).toBe(true);
   own.forEach((island, k) => {
     expect(island.index).toBe(k);
   });
+});
+
+test("the nature island is the same one with and without a rich island", () => {
+  const [both, alone] = [cityOf("g"), cityOf("g", { "boat-islands": "none" })];
+  const [a, b] = [natureOf(both) as Island, natureOf(alone) as Island];
+  expect(both.islands.length).toBeGreaterThan(alone.islands.length);
+  expect(a.name).toBe(b.name);
+  expect(a.shore).toEqual(b.shore);
+  expect(a.spots).toEqual(b.spots);
 });
 
 test("a map without room round the city still gets one, further out", () => {

@@ -6,7 +6,7 @@
 import { RAYS } from "./coast";
 import { cityRadiusAt, islandName, type Plan, radiusAt, shape } from "./islands";
 import { clamp, cos, Rng, sin, TAU } from "./num";
-import { numberOf, type Settings, ZONES } from "./settings";
+import { numberOf, type Settings, ULTRA, ZONES } from "./settings";
 import { type City, type Island, SHORE } from "./types";
 
 /** What can be on such an island. One island can have more than one of them. */
@@ -62,9 +62,7 @@ export const drivable = ({ islands }: Pick<City, "islands">): readonly Island[] 
 
 /** The zone that the coast and the crowd of such an island go by. */
 const zoneOf = (parts: readonly FarPart[]): number =>
-  ZONES.indexOf(
-    parts.includes("mansions") || parts.includes("casino") ? "rich-side" : "countryside",
-  );
+  parts.includes("mansions") || parts.includes("casino") ? ULTRA : ZONES.indexOf("countryside");
 
 /** What the coast looks like: a rich island has beaches, a rough one has rocks. */
 function coastFor(settings: Settings, parts: readonly FarPart[]): Settings {

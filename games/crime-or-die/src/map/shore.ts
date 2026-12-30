@@ -4,6 +4,7 @@
  * And the lamps on the bridges.
  */
 import { clearSea, type Site } from "./airport";
+import { coastRoadAt } from "./coastroad";
 import { type Extras, type Point, smooth } from "./extras";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
 import { layFunfairPier, layMarina, layPier } from "./piers";
@@ -102,6 +103,10 @@ export function dressShore(
   const town = outline(coast.city);
   /** Nobody lives here: no lamps, no kiosks, no road for a car park. Of the beaches only the sand is left, with driftwood on it. */
   const wild = coast.far?.parts.includes("nature") === true;
+  /** Without a road there are no lamps and no places for cars. */
+  const hasRoad = coastRoadAt(coast);
+  /** The beaches of the rich island belong to somebody. */
+  const isPrivate = coast.far?.parts.includes("mansions") === true;
   const life = wild ? 0 : at("beach-life") / 100;
   const put = (name: SpotName, p: Point, dx: number, dy: number, r: number): boolean => {
     if (!taken.free(p[0], p[1], r) || (name === "boat" && life === 0)) return false;
@@ -126,7 +131,9 @@ export function dressShore(
     if (kind === SHORE.marsh || kind === SHORE.cliff || (wild && kind !== SHORE.wall)) continue;
     // The arm of a lamp hangs over the road, so it faces the other way along the coast.
     for (const run of runsOf(coast, kind)) {
-      every(run, 32, (p) => put("lamp", p.at(p.deep - 2.4), p.ax, p.ay, 0.5));
+      every(run, 32, (p) => {
+        if (hasRoad(p.i)) put("lamp", p.at(p.deep - 2.4), p.ax, p.ay, 0.5);
+      });
     }
   }
 
@@ -201,8 +208,30 @@ export function dressShore(
     boulders(run, 0.6);
   }
 
+  /** The beach of the mansions behind it: raked sand, a few loungers in a row that nobody lies on, and palms at the back. */
+  function ownBeach(run: number[]) {
+    every(run, 74, (p) => {
+      if (p.sand < 13 || life === 0) return;
+      const many = 2 + rng.int(3);
+      for (let k = 0; k < many; k++) {
+        const spot = p.at(p.sand * 0.55, (k - (many - 1) / 2) * 5);
+        if (!put("lounger", spot, p.ox, p.oy, 1.4)) continue;
+        put("parasol", [spot[0] + p.ax * 1.8, spot[1] + p.ay * 1.8], 1, 0, 0);
+      }
+    });
+    every(run, 11, (p) => {
+      const back = p.deep - p.sand - p.rock;
+      if (back > 5) put("palm", p.at(p.deep - rng.range(2.5, back - 1.5)), 1, 0, 1.6);
+    });
+    every(run, 130, (p) => {
+      if (p.sand > 9) out.stroke([p.at(p.deep), p.at(p.sand - 2)], false, 1.1, PATH.planks);
+    });
+    boulders(run, 0.3);
+  }
+
   function beach(run: number[]) {
     if (wild) return wildBeach(run);
+    if (isPrivate) return ownBeach(run);
     every(run, 300, (p) => {
       if (p.sand < 14) return;
       const spot = p.at(p.sand - 3);
@@ -268,7 +297,7 @@ export function dressShore(
 
   /** A row of places beside the coast road, with the sea in view. */
   function carPark(p: Piece, places: number) {
-    if (wild) return;
+    if (wild || !hasRoad(p.i)) return;
     const long = places * PARKING.wide;
     const middle = p.at(p.deep - 7 - PARKING.row / 2);
     const [ux, uy] = [p.ax, p.ay];

@@ -4,6 +4,7 @@
  * of the island, in directions and distances. What stands on the plots is in `mansions.ts`. The numbers come from
  * docs/crime-or-die/research/56-where-the-ultra-rich-live.md, the plan is in docs/crime-or-die/new-islands.md.
  */
+import { AT_FERRY, QUARTER } from "./coastroad";
 import type { Point } from "./extras";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
@@ -12,10 +13,8 @@ import { type Coast, type Network, ROAD, type Widths } from "./types";
 
 /** Directions in which everything is measured, and every how many of them a road gets a point. */
 const [N, EVERY] = [720, 2] as const;
-/** Metres from the ring road to the end of a plot at the sea, and to the sea at the ferry. */
-const [DEEP, AT_FERRY] = [146, 182] as const;
-/** Metres along the coast of the ferry quarter, to both sides. */
-export const QUARTER = 170;
+/** Metres from the ring road to the end of a plot at the sea. */
+const DEEP = 146;
 /** Metres of land that a plot at the sea needs. With less the road runs along the water. */
 const LEAST = 66;
 /** Depth of a plot that lies back to back with another one, and of one at the golf course. */
