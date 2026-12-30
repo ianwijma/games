@@ -1,16 +1,7 @@
 # The money wheel: open questions
 
 Nobody builds on a proposal here before the owner confirms it. Confirmed answers move to
-[decisions.md](decisions.md).
-
-## For the owner, after playing the grey wheel
-
-| #   | Question                               | Proposal                          | Why                                                                                       |
-| --- | -------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------- |
-| 1   | Which way to play becomes the game?    | Stay on, and the others as modes  | Learned in one swing, loud, and every tick can be red                                     |
-| 2   | How does it look?                      | Wood and brass                    | Like the claw machine and the card table. The other one is a fair at dusk with lamps      |
-| 3   | With whom do you play?                 | 1 to 20, computer players fill up | As roulette, two dice and Tin Crooks                                                      |
-| 4   | How does the wheel feel under a thumb? | As a real heavy one               | Its last ticks take some three seconds. The grey wheel also has a light and a heavier one |
+[decisions.md](decisions.md). Questions 1 to 4 (which way, the look, with whom, the feel) are rows 8 to 11 there.
 
 ## Built like this for now
 

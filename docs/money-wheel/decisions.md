@@ -14,3 +14,7 @@ GAME = about this game. CORE = about code that other games may share.
 | 5   | GAME | The casino keeps nothing, at every game. In Crime or Die the money wheel becomes fair when it gets its own turn. Today it keeps 4%.                       | 2026-12-29 |
 | 6   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                                                  | 2026-12-29 |
 | 7   | GAME | In Crime or Die: big pixels.                                                                                                                              | 2026-12-29 |
+| 8   | GAME | All three ways to play become modes, chosen in the lobby: "Stay on" first, then "Your wheel" and "By hand". From playing the grey wheel.                  | 2026-12-30 |
+| 9   | GAME | As its own game: wood and brass, with green felt behind it, like the claw machine and the card table. Not the fair at dusk.                               | 2026-12-30 |
+| 10  | GAME | 1 to 20 players, and computer players fill up. "Your wheel" stays a game for one.                                                                         | 2026-12-30 |
+| 11  | CORE | The wheel feels good as it is in the grey wheel ("as a real one"): how heavy it is and how it ticks to a stop. The real game keeps it.                    | 2026-12-30 |
