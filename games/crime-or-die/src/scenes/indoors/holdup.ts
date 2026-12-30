@@ -27,7 +27,7 @@ export const HOLDUP: Scene = {
     on.until("the guest in the shop", 2, () => on.guest(1).shop !== 0);
     on.wish(1);
     const [till] = door.roomOf(shop).tills;
-    if (!till) return;
+    if (!till) return on.sure("a till", false);
     const inside = stands(on, door, 1, shop, till.pay);
     const buys =
       on
