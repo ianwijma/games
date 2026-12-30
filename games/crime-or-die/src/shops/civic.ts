@@ -12,8 +12,8 @@ import { Walk } from "./civicwalk";
 import { inWall, wallsOf } from "./civicwalls";
 import { type Hours, type Pose, Round, type Stop } from "./duty";
 import { type JobName, lookFor, works } from "./jobs";
-import type { Goods, Rgb, ShopKind, ThingName } from "./kinds";
-import { THING_SIZE } from "./kinds";
+import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
+import { THING_SIZE } from "./kind";
 import {
   Grid,
   type Placed,

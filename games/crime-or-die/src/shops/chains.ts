@@ -3,7 +3,7 @@
  * `kinds.ts` and says only what is different. Never a real name, and never a real logo.
  */
 import { RESPRAY } from "../play/law";
-import type { Fixture, Rgb } from "./kinds";
+import type { Fixture, Rgb } from "./kind";
 import { bag, cure, snack, type Variant, WHITE } from "./variant";
 
 const RED: Rgb = [206, 28, 36];

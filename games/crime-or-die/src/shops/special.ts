@@ -2,7 +2,7 @@
  * The high-end shops, the bottle shops, and the coffee shops where nobody comes for the coffee. Jokes on
  * real ones, never with a real name or logo.
  */
-import type { Fixture, Rgb, ShopKind } from "./kinds";
+import type { Fixture, Rgb, ShopKind } from "./kind";
 import { BLACK, bag, drink, pants, shoes, snack, type Variant, WHITE, wear } from "./variant";
 
 // --- High end: a lot of floor, very little on it ---

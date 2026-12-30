@@ -15,8 +15,8 @@ import {
   type ZoneName,
 } from "../map/index";
 import { BANK_PLANS, type BankPlan, type BankStyle } from "./bankplans";
-import type { Rgb, ShopKind, ThingName } from "./kinds";
-import { THING_SIZE } from "./kinds";
+import type { Rgb, ShopKind, ThingName } from "./kind";
+import { THING_SIZE } from "./kind";
 import { Grid, type Placed, type Rect, type Room, type Stand, type Turn } from "./layout";
 import type { Exit, Halls, Mall } from "./mall";
 import { FREE, type Patch, patchesOf, reachable, type Scale, spotOf, stretch } from "./plan";

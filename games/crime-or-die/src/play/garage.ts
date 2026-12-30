@@ -4,7 +4,7 @@
  * no town. Where a car stands is in `room/city.ts`.
  */
 import { isBoat, type Rgb, vehicleOf } from "../drive/vehicles";
-import type { Goods } from "../shops/kinds";
+import type { Goods } from "../shops/kind";
 import { TANK } from "./army";
 import {
   PARTS,

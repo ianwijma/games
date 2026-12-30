@@ -6,9 +6,10 @@
 import { Rng } from "../map/index";
 import { type Belt, beltIn } from "./belt";
 import { casinoFloor, guardPosts, type Tables } from "./casino";
+import { CELL, FREE, KEPT, SOLID } from "./cells";
 import { DINING_TABLES, dine, diningOf, KITCHEN } from "./dining";
-import type { Fixture, Rgb, ShopKind } from "./kinds";
-import { THING_SIZE, type ThingName } from "./kinds";
+import type { Fixture, Rgb, ShopKind } from "./kind";
+import { THING_SIZE, type ThingName } from "./kind";
 import type { Halls } from "./mall";
 import { putTastings, tastingsOf } from "./samples";
 import type { Unit } from "./units";
@@ -87,8 +88,6 @@ export interface Room {
 }
 
 export const WALL = 0.3;
-export const CELL = 0.5;
-export const [FREE, SOLID, KEPT] = [0, 1, 2];
 
 /** Half metres of floor: free, taken, or kept free to walk. */
 export class Grid {
