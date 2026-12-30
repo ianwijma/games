@@ -75,6 +75,83 @@ export const TOYS: BonkLook = {
   paint: { ...PAINT, uniform: "#3f6fd0" },
 };
 
+/** Pink sugar and chocolate, with lollipops on top. */
+export const CANDY: BonkLook = {
+  room: "#f6b3cb",
+  light: {
+    ...{ from: FROM, sun: "#fff3e2", strength: 0.82, sky: "#fff0f6", ground: "#d99ab0" },
+    ...{ around: 0.58, soft: 4 },
+  },
+  view: VIEW,
+  top: "candy",
+  deck: { kind: "plain", colour: "#fff1e2" },
+  side: { kind: "plain", colour: "#ee7ba6" },
+  trim: { kind: "plain", colour: "#6b3d28" },
+  plate: { kind: "plain", colour: "#6b3d28" },
+  bulb: ["#fff3b0", "#b0577a"],
+  power: ["#43d1b4", "#8e4663"],
+  name: named("#ffe3ee", "#3f2015"),
+  paint: PAINT,
+};
+
+/** Where they all come from. Its lights go on when you are at your record. */
+export const STATION: BonkLook = {
+  room: "#18223a",
+  light: {
+    ...{ from: FROM, sun: "#fff4e4", strength: 0.92, sky: "#d6e4ff", ground: "#46536e" },
+    ...{ around: 0.5, soft: 4 },
+  },
+  view: VIEW,
+  top: "sirens",
+  deck: { kind: "plain", colour: "#c3ccd8" },
+  side: { kind: "plain", colour: "#1f3a78" },
+  trim: { kind: "plain", colour: "#f1f4f8" },
+  plate: { kind: "plain", colour: "#f1f4f8" },
+  bulb: ["#8fd0ff", "#2b4070"],
+  power: ["#ff4a3d", "#4a2230"],
+  name: named("#1f3a78"),
+  paint: { ...PAINT, uniform: "#4a78d8" },
+};
+
+/** Nobody lives there, but nine of them look out. */
+export const HAUNTED: BonkLook = {
+  room: "#17101f",
+  light: {
+    ...{ from: FROM, sun: "#ffd9b0", strength: 0.95, sky: "#c9b6f2", ground: "#4a3560" },
+    ...{ around: 0.58, soft: 4 },
+  },
+  view: VIEW,
+  top: "pumpkins",
+  deck: { kind: "plain", colour: "#75609a" },
+  side: { kind: "wood", colour: "#4a3a52", dark: "#2a2032" },
+  // Not orange: that is what a ring says for 50.
+  trim: { kind: "plain", colour: "#5d8f45" },
+  plate: { kind: "plain", colour: "#1d1524" },
+  bulb: ["#ffb347", "#54321f"],
+  power: ["#ff8a2e", "#4a2a1a"],
+  name: named("#ff9a3c", "#4f8a3a"),
+  paint: PAINT,
+};
+
+/** For who bonked everybody. Red velvet, marble and a lot of gold. */
+export const PALACE: BonkLook = {
+  room: "#2b0f16",
+  light: {
+    ...{ from: FROM, sun: "#ffefcf", strength: 0.95, sky: "#ffe9cc", ground: "#6b3a34" },
+    ...{ around: 0.5, soft: 4 },
+  },
+  view: VIEW,
+  top: "crown",
+  deck: { kind: "felt", colour: "#a3263a", dark: "#6d1525" },
+  side: { kind: "metal", colour: "#e0ab42", dark: "#8a5c18" },
+  trim: { kind: "plain", colour: "#fbf4e6" },
+  plate: { kind: "plain", colour: "#fbf4e6" },
+  bulb: ["#fff0b0", "#8a5a2a"],
+  power: ["#ff5a4a", "#6a2a1c"],
+  name: named("#8c1f30", "#e0ab42"),
+  paint: PAINT,
+};
+
 /** The street of Crime or Die after dark, in big pixels. */
 export const PIXELS: BonkLook = {
   room: "#251c3a",

@@ -4,7 +4,7 @@
  */
 import type { Point } from "@games/stage";
 import type { BonkScene, Put, Tint } from "./draw/drawer";
-import { LONG } from "./draw/hammers";
+import { LONG } from "./draw/handles";
 import { hatHigh } from "./draw/hats";
 import { BULBS, BUTTON, BUTTON_LEANS, DEEP, GAP, HOLE, STAIR, spotOf } from "./draw/machine";
 import { CAP_AT, type Dress, HEAD_HIGH, type Name, type Worth } from "./draw/toys";
@@ -145,8 +145,10 @@ export function createMotion(options: MotionOptions) {
   const stars = (at: Point, count: number, fast: number, size = 1, after = feel.swing) => {
     for (let k = 0; k < count; k++) {
       const a = ((k + (nth % 3) / 3) / count) * Math.PI * 2;
+      // Every other one is something of the hammer itself.
+      const what = tool.bit && k % 2 === 0 ? "bit" : "star";
       loose.push({
-        ...{ what: "star", at: [at[0] + Math.cos(a) * 4, at[1], at[2] + Math.sin(a) * 4] },
+        ...{ what, at: [at[0] + Math.cos(a) * 4, at[1], at[2] + Math.sin(a) * 4] },
         speed: [
           Math.cos(a) * 46 * fast,
           (34 + 22 * ((k * 7 + nth) % 3)) * fast,
