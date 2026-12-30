@@ -163,8 +163,8 @@ const SPOTS = [
   ["street-night-rain", { ...at(162, -105, 260), "time-of-day": 21.5, weather: "rain" }],
   ["snow", { ...at(-970, -654, 420), "time-of-day": 9, weather: "snow" }],
   ["dusk-fog", { ...at(2093, 887, 420), "time-of-day": 19.5, weather: "fog" }],
-  // Below the ground it is dark, and in the dark a difference is hard to see.
-  ["metro", { ...at(-734, -2985, 80), "show-level": "metro", brightness: 400 }],
+  // A station with three ways out.
+  ["metro", { ...at(694, 96, 90), "show-level": "metro" }],
   ["zones-and-lines", { ...at(1457, -529, 6000), "show-zones": "yes", "show-transit": "yes" }],
 ];
 

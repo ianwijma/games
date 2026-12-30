@@ -1,5 +1,5 @@
-// Holds the pictures of two builds against each other, pixel by pixel. There is no tolerance: see README.md. Of every picture that
-// differs it makes one image with the base, the pull request and the difference next to each other.
+// Holds the pictures of two builds against each other, pixel by pixel. Of every picture that differs it makes one image with the base,
+// the pull request and the difference next to each other.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { chromium } from "playwright";
@@ -28,6 +28,16 @@ export function compareRules(was, is) {
   return { at: k, count: [was.length, is.length], was: short(was[k]), is: short(is[k]) };
 }
 
+/**
+ * All that is forgiven: so many pixels in one picture, each of them so many steps of the 255 off in red, green or blue.
+ *
+ * Where a see-through card lies over the city, the browser itself rounds a few pixels the other way now and then, with the very same
+ * page. Of two builds of one commit at most 14 pixels were off, always by one step. The smallest real change so far, a button that is a
+ * bit less round, was 2,939 pixels and up to 232 steps.
+ */
+const FORGIVEN = { pixels: 40, steps: 1 };
+export const isRounding = ({ count, steps }) => count <= FORGIVEN.pixels && steps <= FORGIVEN.steps;
+
 /** Runs in a page: two pictures in, how they differ out. */
 async function look([base, head]) {
   const open = async (data) => {
@@ -49,10 +59,12 @@ async function look([base, head]) {
     return c.getImageData(0, 0, wide, high).data;
   });
   const out = new ImageData(wide, high);
-  let count = 0;
+  let [count, steps] = [0, 0];
   const box = [wide, high, 0, 0];
   for (let i = 0; i < was.length; i += 4) {
-    const differs = [0, 1, 2, 3].some((k) => was[i + k] !== is[i + k]);
+    const far = Math.max(...[0, 1, 2, 3].map((k) => Math.abs(was[i + k] - is[i + k])));
+    const differs = far > 0;
+    steps = Math.max(steps, far);
     // What is the same is there in grey, very light, so you see where you are.
     const grey = 225 + (was[i] + was[i + 1] + was[i + 2]) / 26;
     out.data.set(differs ? [230, 0, 60, 255] : [grey, grey, grey, 255], i);
@@ -77,12 +89,13 @@ async function look([base, head]) {
     c.drawImage(image, gap + k * (wide + gap), top);
   });
   c.putImageData(out, gap + 2 * (wide + gap), top);
-  return { count, of: wide * high, box, image: c.canvas.toDataURL("image/png").split(",")[1] };
+  const image = c.canvas.toDataURL("image/png").split(",")[1];
+  return { count, steps, of: wide * high, box, image };
 }
 
 /**
- * `says`: same, differs, or missing on one side. Of a picture that differs also how many pixels, of how many, and the box round them:
- * left, top, right, bottom.
+ * `says`: same, differs, or missing on one side. Of a picture that differs also how many pixels, of how many, by how many steps, and the
+ * box round them: left, top, right, bottom. `strays`: it is the same but for so many pixels that are forgiven.
  */
 export async function compareAll({ base, head, out }) {
   const names = [...new Set([...picturesIn(base), ...picturesIn(head)])].sort();
@@ -107,8 +120,8 @@ export async function compareAll({ base, head, out }) {
       look,
       [was, is].map((b) => b.toString("base64")),
     );
-    if (found.count === 0) {
-      verdicts.push({ name, says: "same" });
+    if (isRounding(found)) {
+      verdicts.push({ name, says: "same", ...(found.count > 0 && { strays: found.count }) });
       continue;
     }
     const file = join(out, `${name}.png`);

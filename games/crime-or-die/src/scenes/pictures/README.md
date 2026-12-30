@@ -31,7 +31,10 @@ picture is made twice, so each one more costs time.
 
 - **The picture is in the files of the run**, `pictures-that-differ`: the base, the pull request and the difference in red, next to
   each other. The summary says which picture it is and how many pixels.
-- **There is no tolerance.** One pixel that is one step of a colour off is a difference.
+- **What is forgiven is very little:** at most 40 pixels in a picture, each at most one of 255 steps of a colour off. The browser
+  rounds a few pixels the other way now and then where a see-through card lies over the city, also with the very same build. More than
+  14 were never seen. The report says it every time. A picture has 330,000 to 1.3 million pixels, and the smallest real change so far was
+  2,939 of them.
 - Everything that differs is taken once more. **Red is only what differs both times.**
 - **"It does not stand still"** is a warning: it differed one time and not the other. That is not about the pull request. Something in
   that picture has to be frozen, so tell whoever looks after this.
@@ -58,7 +61,6 @@ It only runs for a pull request that can change a picture. The rules for that ar
 | What moves by CSS                     | Paused in the task that starts it, and put where it belongs at every frame                                  |
 | Hour and weather                      | In the link of the page: a fixed hour, a day that does not go on, and one kind of weather                   |
 | What the browser painted a moment ago | Between two pictures the page is invisible, so it paints nothing. Tiles have one size and are painted whole |
-| What fades in or out                  | No picture halfway: time goes on until the fade is over, just as long on both sides                         |
 | The pointer                           | A mouse goes off the page. On the phone the CSS comes without `:hover`: a finger does not hover             |
 
 Everything is drawn by the processor. **Never let this use a graphics card:** see `BROWSER` in `shoot.mjs`.

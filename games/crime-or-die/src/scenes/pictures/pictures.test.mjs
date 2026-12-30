@@ -2,13 +2,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compareRules } from "./compare.mjs";
+import { compareRules, isRounding } from "./compare.mjs";
 import { judge, report, tell } from "./pictures.mjs";
 import { neverHovers } from "./serve.mjs";
 
 const same = (name) => ({ name, says: "same" });
 const differs = (name, count = 12) => {
-  return { name, says: "differs", count, of: 1000, box: [1, 2, 30, 40] };
+  return { name, says: "differs", count, steps: 9, of: 1000, box: [1, 2, 30, 40] };
 };
 const [A, B] = ["phone/map/whole", "phone/play/street"];
 /** What came of going through all trips once. */
@@ -19,7 +19,7 @@ describe("what is not the same", () => {
   it("is wrong when it differs both times", () => {
     const { wrong, loose, ...all } = judge(round(differs(A), same(B)), round(differs(A), same(B)));
     expect([wrong, loose]).toEqual([[differs(A)], []]);
-    expect(all).toEqual({ same: 1, count: 2 });
+    expect(all).toEqual({ same: 1, count: 2, strays: [] });
   });
   it("only does not stand still when it differs one time, whichever that is", () => {
     const once = judge(round(differs(A)), round(same(A)));
@@ -42,7 +42,21 @@ describe("what is not the same", () => {
     expect(tell(halfway)).toBe("phone/map went wrong on the base: there is no button");
   });
   it("comes with how much and where", () => {
-    expect(tell(differs(A))).toBe(`${A}: 12 pixels differ, 1.2%, from 1,2 to 30,40`);
+    const much = "12 pixels differ, 1.2%, by up to 9 of 255 steps, from 1,2 to 30,40";
+    expect(tell(differs(A))).toBe(`${A}: ${much}`);
+  });
+  it("is not what the browser rounds the other way, but no more than that", () => {
+    expect(isRounding({ count: 14, steps: 1 })).toBe(true);
+    // One pixel that is clearly another colour, or a whole field that is hardly so.
+    expect(isRounding({ count: 1, steps: 2 })).toBe(false);
+    expect(isRounding({ count: 41, steps: 1 })).toBe(false);
+  });
+  it("still says which pictures had such pixels", () => {
+    const { strays, ...rest } = judge(round({ ...same(A), strays: 7 }, same(B)));
+    expect(rest).toEqual({ same: 2, count: 2, wrong: [], loose: [] });
+    const { bad, lines } = report({ ...rest, strays, rules: [] }, true);
+    expect(bad).toBe(false);
+    expect(lines[1]).toContain(`${A} (7)`);
   });
 });
 
@@ -69,7 +83,7 @@ it("on a phone nothing hovers, and all other rules stay as they are", () => {
 });
 
 describe("the report", () => {
-  const fine = { same: 2, count: 2, wrong: [], loose: [], rules: [] };
+  const fine = { same: 2, count: 2, wrong: [], loose: [], strays: [], rules: [] };
   it("is green only when all pictures are there and the same", () => {
     expect(report(fine, true).bad).toBe(false);
     expect(report({ ...fine, count: 0, same: 0 }, true).bad).toBe(true);
