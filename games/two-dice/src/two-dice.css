@@ -409,6 +409,9 @@ button.td-round {
   align-items: center;
   gap: 7px;
 }
+.td-bets .btn {
+  padding-inline: 3px;
+}
 /* The dice lie behind it, and nobody wants to see them through a button. */
 .td-bets .btn:disabled {
   opacity: 1;
@@ -537,6 +540,91 @@ button.td-round {
   transform: translate(-50%, -50%);
 }
 
+.td-welcome {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.td-welcome h2,
+.td-welcome p {
+  margin: 0;
+}
+
+/* ---- the lessons. The arrow and the bubble are in `table.css` ---- */
+.td-lesson {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--paper);
+  background: #1a1411;
+  overflow: hidden;
+}
+/* A tap anywhere goes on. */
+.td-anywhere {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.td-lesson .td-top {
+  /* Who has the dice lies over the others, but not over the dark around what the words are about. */
+  isolation: isolate;
+}
+/* What is meant. */
+.td [data-lit] {
+  animation: td-lit 0.9s ease-in-out infinite alternate;
+}
+@keyframes td-lit {
+  to {
+    outline: 5px solid rgb(255 213 110 / 0.9);
+    outline-offset: 0;
+  }
+}
+/* All the ways to throw a 7, above those to throw the number. */
+.td-ways {
+  display: grid;
+  gap: 5px;
+}
+.td-ways p {
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr) 2.6em;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-weight: 800;
+  text-align: right;
+}
+.td-ways [data-seven] {
+  color: #a3261c;
+}
+.td-rules {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.td-rules > div {
+  display: grid;
+  grid-template-columns: 6.2em minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 10px 6px;
+  border-radius: 9px;
+  background: rgb(43 33 26 / 0.07);
+  line-height: 1.25;
+}
+.td-rules dd {
+  margin: 0;
+}
+.td-rules b {
+  display: block;
+  font-size: 1.0625rem;
+}
+
 /* ---- the menu ---- */
 .td-menu {
   width: min(380px, calc(100% - 32px));
@@ -625,6 +713,10 @@ button.td-round {
   .td-crew em,
   .td-marks b,
   .td-hint {
+    animation: none;
+  }
+  .td [data-lit] {
+    outline: 4px solid rgb(255 213 110 / 0.9);
     animation: none;
   }
 }

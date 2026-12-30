@@ -11,6 +11,7 @@ import { type Action, type Config, DEFAULTS, game, type State, type View } from 
 import { boxField, FIRST, SEVEN } from "./odds";
 import type { Hud } from "./play";
 import { Settings } from "./Settings";
+import { forget } from "./taught";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const THROWN: Thrown = { from: [0, 6, 12], aside: 0.1, speed: 240, seed: 7 };
@@ -52,6 +53,7 @@ vi.mock("./play", () => ({
       throwNow: async () => hand.sent,
       ...{ move: did("move"), refused: did("refused") },
       ...{ marks() {}, resize() {}, dispose() {}, picture: () => null },
+      ...{ where: () => [], dice: [], rests: true },
       sound: { on: true, tap() {}, knock: did("knock") },
     };
   },
@@ -68,8 +70,15 @@ beforeEach(() => {
     disconnect() {}
   };
   localStorage.clear();
-  // There is no real finger here to hold on to.
+  forget();
+  // There is no real finger here to hold on to, and no real dialog.
   Element.prototype.setPointerCapture = () => {};
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
   Object.assign(hand, { hud: {}, seen: null, did: [], sent: { n: 1, thrown: THROWN, takes: 900 } });
   host = document.createElement("div");
   document.body.append(host);
@@ -372,9 +381,36 @@ describe("fill up", () => {
   });
 });
 
+test("who is alone and new is asked once whether they want the lesson", async () => {
+  await evening(1, { mode: "jump" });
+  expect(host.querySelector(".td-welcome")?.textContent).toContain("New to Jump off?");
+  await press("Just play");
+  expect(host.querySelector(".td-welcome")).toBeNull();
+  await act(async () => root.render(null));
+  await evening(1, { mode: "jump" });
+  expect(host.querySelector(".td-welcome")).toBeNull();
+  // Another way to play is another lesson.
+  await act(async () => root.render(null));
+  await evening(1, { mode: "board" });
+  await press("Learn it in a minute");
+  expect(host.querySelector(".td-lesson")).not.toBeNull();
+  await press("Stop the lesson");
+  expect(host.querySelector(".td-lesson")).toBeNull();
+  expect(plate()).toContain("You throw");
+});
+
+test("with friends nobody is asked: they would have to wait. The lesson is in the menu", async () => {
+  await evening(2);
+  expect(host.querySelector(".td-welcome")).toBeNull();
+  await press("Show me how it works");
+  expect(host.querySelector(".td-lesson")).not.toBeNull();
+});
+
 test("the first lines go one by one, and never come back", async () => {
   const hint = () => host.querySelector(".td-hint p b")?.textContent;
   const { goTo } = await evening(1);
+  expect(hint()).toBeUndefined();
+  await press("Just play");
   expect(hint()).toBe("Hold the dice,");
   await press("Throw");
   await goTo(bets(8));
