@@ -13,6 +13,8 @@ const { values, positionals } = parseArgs({
     reverse: { type: "boolean", default: false },
     // `2/3`: every third scene, from the second one. For processes side by side that share the scenes.
     part: { type: "string", default: "1/1" },
+    // Only prints the names of the scenes in this folder next to `scenes`. For scenes-compare.mjs: the list of the base itself.
+    names: { type: "string" },
   },
 });
 const [part, parts] = values.part.split("/").map(Number);
@@ -26,8 +28,15 @@ const server = await createServer({
   server: { middlewareMode: true, hmr: false, watch: null, ws: false },
   optimizeDeps: { noDiscovery: true },
 });
-const { ALL, compareAll, isFine, play, short, tell, toLines, unused } =
+if (values.names) {
+  const other = await server.ssrLoadModule(`/src/${values.names}/all.ts`);
+  await server.close();
+  console.log(JSON.stringify(other.ALL.map((s) => s.name)));
+  process.exit(0);
+}
+const { ALL, compareAll, filesOf, isFine, play, short, tell, toLines, unused } =
   await server.ssrLoadModule("/src/scenes/all.ts");
+const files = filesOf(ALL.map((s) => s.name));
 
 const wanted = ALL.filter(
   ({ name }) => positionals.length === 0 || positionals.some((word) => name.startsWith(word)),
@@ -47,7 +56,7 @@ async function film(scene, out) {
   const own = play(scene);
   const took = (performance.now() - begun) / 1000;
   const text = toLines(own);
-  if (out) writeFileSync(join(out, `${scene.name.replaceAll("/", "-")}.jsonl`), text);
+  if (out) writeFileSync(join(out, files[scene.name]), text);
   const last = own.prints.at(-1);
   const long = last ? JSON.parse(last).step / 60 : 0;
   const size = `${(text.length / 1e6).toFixed(1)} MB`;
@@ -74,12 +83,17 @@ if (values.twice) {
 }
 // Only after all scenes: what moved may be there in one of them only.
 const stale = positionals.length === 0 ? unused() : [];
-// Another part may have it. So then this is no error yet: who puts the parts together finds what is in all of these files.
+// Another part may have it. So then this is no error yet: who puts the parts together sees what none of them found.
 const shared = parts > 1 && values.out !== undefined;
-if (shared) writeFileSync(join(values.out, `unused-${part}.json`), JSON.stringify(stale));
-else if (stale.length > 0) {
+if (!shared && stale.length > 0) {
   console.error(`MOVED in door.ts has rules that found nothing:\n  ${stale.join("\n  ")}`);
 }
 await server.close();
+if (values.out) {
+  // The very last thing. Without it this process did not come to its end, and its films do not count.
+  const scenes = Object.fromEntries(mine.map(({ name }) => [name, files[name]]));
+  const record = JSON.stringify({ parts, scenes, unused: stale });
+  writeFileSync(join(values.out, `part-${part}.json`), record);
+}
 // With `--out` the one who compares says what is wrong with a scene: the base may not know a new one.
 process.exit((good || values.out) && (shared || stale.length === 0) ? 0 : 1);

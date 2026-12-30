@@ -198,8 +198,23 @@ your own machine. When it runs and when it is red: [docs/testing.md](../../../..
 - **Each side plays in two fresh processes** that share the scenes (`--part 1/2`), both with the same version of Node.
 - **The base plays from the first scene to the last, the pull request from the last to the first.** When A sets something that B
   reads, B differs. `--twice` and `twice()` can miss that: in one process B runs after A both times.
-- **When something differs, or is new, the pull request plays once more in the order of the base.** Then the log says which it is:
+- **When something differs, or is new, the pull request plays once more in the order of the base.** That counts for every scene, also
+  for one that was the same the first time. Then the log says which it is:
   - `DIFFERENT`: the code changed the game. With the second and the field.
   - `DEPENDS ON THE SCENES BEFORE IT`: a scene leaves something behind for another one. Look for what they share.
+- **Only scenes in the same process are checked against each other.** The two processes take turns: the first scene of `ALL` goes to
+  one, the second to the other. So two scenes next to each other are never in the same one, and a leak between them does not show.
 - **"New" is not red,** also not on a branch that only moves code. It is a warning, because that scene was not compared.
+- **A scene that the base has and the pull request does not is red:** `REMOVED`. Another name is that too.
+- No scenes at all on a side is red, and so is a process that does not come to a good end, on both sides.
+- **Two scenes may not have the same file:** `road/a-b` and `road/a/b` would. Then nothing is played.
+- Films of the base that were kept only count when they are of the same commit, scenes, version of Node and number of processes.
 - When only a number of the harbour or a station differs, the log does not say which machine or spot it is.
+
+### A pull request that changes the lock itself
+
+A pull request brings its own scenes, kit and script. So it could change what "the same" means, and the job cannot judge that. It
+says **`THE LOCK ITSELF CHANGED`** as the first thing, with the files: the workflow, `scripts/scenes-compare*`, and all in this
+folder but the scenes in the four lists. So `door.ts` and every `index.ts` count too.
+
+**Then a green job is not enough. Whoever reviews it reads the changes in those files by hand,** and is told so.
