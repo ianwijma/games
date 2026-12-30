@@ -45,8 +45,8 @@ The page always shows the same: the default city, on a rainy evening, 1280x800, 
 
 ## What it can see
 
-- **A whole new measurement gave the same within 0.6% for the host and 1.5% for the page,** a quarter of an hour later, while other
-  threads were at work. A step that was made 7% slower on purpose came out as +7.6%, and the end code was 1.
+- **A whole new measurement gave the same within 1.2% for the host, 1% for a guest and 1.6% for the frame,** right after the first one,
+  while other threads were at work. A step of the host that was made 7% slower on purpose came out as +7.6%, and the end code was 1.
 - **So 5% shows. Less than 2% does not:** that can be chance.
 - **"Not steady"** is a spread over 2% between the runs. The slow end nearly always has that, up to 4%, and the page now and then, up to
   3.2%. The middle of the five runs counts, and that is steadier.
