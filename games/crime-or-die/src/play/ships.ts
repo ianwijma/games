@@ -147,25 +147,26 @@ export class Ships {
       this.wakes();
       this.goBack();
     }
-    const { flow, supplies } = this.town;
-    this.drags(flow.people.walkers, supplies.bags);
+    this.drags(this.town.flow.people.walkers);
   }
   /**
-   * What is on a deck goes along with it: people who do not play, bags, and blood. Whoever plays does that by themselves,
-   * on their own page: see `World.carried`.
+   * What is on a deck goes along with it: people who do not play, bodies, fires, what somebody dropped, and blood. Whoever plays does
+   * that by themselves, on their own page: see `World.carried`. `bags`: how a page knows those with cash, without their height.
    */
   drags(
     walkers: readonly (Rider & { low: number })[] = [],
-    bags: readonly (Rider & { h: number })[] = [],
+    bags: readonly (Rider & { h?: number })[] = [],
   ) {
     if (this.vessels.size === 0) return;
-    const { stains } = this.town.mess;
+    const { mess, shells, supplies, dolls } = this.town;
+    const things = [...bags, ...supplies.all, ...shells.pools, ...mess.stains];
     for (const v of this.vessels.values()) {
+      const isOn = (x: number, y: number, h: number) => v.carries(h) && v.held(x, y);
       const own: Rider[] = [
-        ...walkers.filter((w) => v.carries(w.low) && v.held(w.x, w.y)),
-        ...[...bags, ...stains].filter((o) => v.carries(o.h) && v.held(o.x, o.y)),
+        ...walkers.filter((w) => isOn(w.x, w.y, w.low)),
+        ...things.filter((o: Rider & { h?: number }) => isOn(o.x, o.y, o.h ?? v.plan.deck)),
       ];
-      const turned = v.carry(own);
+      const turned = dolls.rides(isOn, (bodies) => v.carry([...own, ...bodies]));
       const [c, s] = [Math.cos(turned), Math.sin(turned)];
       for (const r of own) {
         const { dx, dy } = r;

@@ -128,7 +128,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 40 (row 489, feedback 305, 306, 327 and 328): [floating piers](boats.md#a-part-of-a-pier-that-floats-row-489), and boats that keep off. |
 | Built                      | Playtest points, part 41 (rows 483 to 486, feedback 316 to 318): [sinking a container ship](ships.md#how-one-is-lost-rows-483-to-486).                        |
 | Built                      | Playtest points, part 42 (feedback 330): [walking on the big boats](ships.md#the-other-decks-feedback-330), the Tax Haven, the ferry and the barge.           |
-| Built                      | Playtest points, part 43 (feedback 338 to 340): [a crew on every container ship](ships.md#the-crew-feedback-339-and-340), and a teleport onto its deck.       |
+| Built                      | Playtest points, part 43 (feedback 338 to 341): [a crew on every container ship](ships.md#the-crew-feedback-339-and-340), and a teleport onto its deck.       |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey

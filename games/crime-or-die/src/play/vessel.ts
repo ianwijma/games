@@ -265,6 +265,13 @@ export class Vessel implements Floating {
     const { long, wide } = this.plan;
     return Math.abs(a) < long / 2 + 0.3 && Math.abs(b) < wide / 2 + 0.3;
   }
+  /** Where something lies now that lay there on its deck when the ship was at `then`. Null: it lay beside it. */
+  since(then: Pose, x: number, y: number): [number, number] | null {
+    const [a, b] = planned(then, x, y);
+    const { long, wide } = this.plan;
+    if (Math.abs(a) > long / 2 + 0.3 || Math.abs(b) > wide / 2 + 0.3) return null;
+    return mapped(this.car, a, b);
+  }
   /** The top of the closest ladder, when its foot is close enough to grab. Of a low deck: the spot right inside its railing. */
   ladder(x: number, y: number): { x: number; y: number } | null {
     if (!this.plan.ladder) {

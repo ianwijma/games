@@ -521,15 +521,37 @@ export class Mirror extends Town {
     // It only comes with what is on the street, or in the shop they are in.
     const shop = me?.shop ?? 0;
     for (const [id, when] of this.grabbed) if (near.ack >= when) this.grabbed.delete(id);
-    const drops = near.drops.filter((d) => !this.grabbed.has(d.id));
+    const onDeck = this.deckOf(near);
+    const drops = near.drops.filter((d) => !this.grabbed.has(d.id)).map(onDeck);
     all.splice(0, all.length, ...drops.map((d) => ({ ...d, much: 0, from: "", shop })));
-    this.sacks = near.bags;
+    this.sacks = near.bags.map(onDeck);
     const { pools } = this.shells;
-    const burns = near.pools.map(({ mine, ...p }) => ({ ...p, by: mine ? me : null, shop }));
+    const burns = near.pools.map(({ mine, ...p }) => {
+      return { ...onDeck(p), by: mine ? me : null, shop };
+    });
     pools.splice(0, pools.length, ...burns);
     for (const p of pools) this.shells.over(p.x, p.y, 2);
     this.whose(near);
     this.seated(near);
+  }
+
+  /**
+   * A message says where a fire or a bag was on the map when it left. A ship that sails is somewhere else here: a bit behind the
+   * messages, or ahead of them for who steers it. So on a deck it comes on the same spot of that deck.
+   */
+  private deckOf(near: Near): <T extends { x: number; y: number; h?: number }>(o: T) => T {
+    const decks = this.ships.all.flatMap((v) => {
+      const id = this.cars.get(v.car as Loose)?.id;
+      const then = near.cars.find((c) => c.id === id && c.id !== 0);
+      return then ? [{ v, then }] : [];
+    });
+    return (o) => {
+      for (const { v, then } of decks) {
+        const at = v.carries(o.h ?? v.plan.deck) ? v.since(then, o.x, o.y) : null;
+        if (at) return { ...o, x: at[0], y: at[1] };
+      }
+      return o;
+    };
   }
 
   /** The cranes of the others, and for how many messages the town disagreed about what hangs on theirs. */
@@ -1487,14 +1509,20 @@ export class Mirror extends Town {
     for (const [raft, at] of this.floats) {
       [at.x, at.y, at.dir] = [at.x + at.vx * STEP, at.y + at.vy * STEP, at.dir + at.spin * STEP];
       const was = { x: raft.x, y: raft.y, dir: raft.dir };
-      const on = this.mess.stains.filter((o) => Math.abs(o.h) < 0.6 && raft.at(o.x, o.y));
+      const things = [...this.mess.stains, ...this.shells.pools, ...this.supplies.all];
+      const isOn = (x: number, y: number, h: number) => Math.abs(h) < 0.6 && !!raft.at(x, y);
+      const on = things.filter((o) => isOn(o.x, o.y, o.h));
       const k = 0.06;
-      raft.place({
-        x: raft.x + (at.x - raft.x) * k,
-        y: raft.y + (at.y - raft.y) * k,
-        dir: raft.dir + turnTo(raft.dir, at.dir) * k,
+      // First who lies on it, and only then it moves.
+      this.dolls.rides(isOn, (bodies) => {
+        raft.place({
+          x: raft.x + (at.x - raft.x) * k,
+          y: raft.y + (at.y - raft.y) * k,
+          dir: raft.dir + turnTo(raft.dir, at.dir) * k,
+        });
+        raft.carry(was, [...on, ...bodies]);
+        return raft.dir - was.dir;
       });
-      raft.carry(was, on);
     }
   }
   /** What is below a car that comes down from a crane, the owner's device says. */
@@ -1779,7 +1807,7 @@ export class Mirror extends Town {
     this.floatOn();
     this.spills.oil.step(STEP, false);
     for (const c of this.loose) if (isSinking(c)) sinks(c);
-    this.ships.drags();
+    this.ships.drags([], this.sacks);
     this.dirty();
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];

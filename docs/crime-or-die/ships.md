@@ -105,8 +105,9 @@ You can walk about on three more, wherever they are: at their pier, on their rou
   From 190 metres it is a loose car of the family `boat` that steers itself, and it goes back at 430 metres.
 - **The deck** is a flat ramp at 6 metres in `Floors`, so walking, falling and landing work as everywhere. Containers and railings
   are walls at that height in `Stands.floating`, that move along with every step.
-- **Who goes along:** whoever plays does that on their own page (`World.carried`). Everybody else, bags and blood are moved by
-  `Ships.drags`.
+- **Who goes along:** whoever plays does that on their own page (`World.carried`). Everybody else, bodies, fires, what somebody
+  dropped and blood are moved by `Ships.drags` (feedback 341). Anything new that can lie on a deck has to be in that list. A page puts
+  what a message says on the same spot of the deck (`deckOf` in `room/mirror.ts`), because the ship lies somewhere else there by then.
 - A name such as `back:field:...` in the list of what is gone says that something is not gone any more.
 - **The crew** is in `play/crew.ts`: people in the crowd, moved by the owner's device. Those with a gun are guards (`play/guards.ts`), as in
   the jobs. `wayTo` finds the way between the containers. Who is dead is in the list of what is gone, as `crew:field:...`.
