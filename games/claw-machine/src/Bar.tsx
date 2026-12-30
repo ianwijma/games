@@ -1,6 +1,6 @@
 "use client";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import type { Hud, Play } from "./play";
+import { HURRY, type Hud, type Play } from "./play";
 import { arrows, isArrow, push } from "./stick";
 
 type Hand = Pick<Play, "steer" | "drop">;
@@ -54,9 +54,10 @@ export function Bar({ play, hud }: { play: Hand; hud: Hud }) {
       {hud.plays === 0 && hud.ready && (
         <p className="pill claw-hint">Steer over a toy, then drop</p>
       )}
+      <Tally hud={hud} />
       <button
         type="button"
-        className="btn primary claw-drop"
+        className={`btn primary claw-drop${hud.ready && hud.seconds !== null && hud.seconds <= HURRY ? " hurry" : ""}`}
         aria-keyshortcuts="Space"
         // Not `disabled`: a keyboard would lose its place at every play.
         aria-disabled={!hud.ready}
@@ -69,6 +70,7 @@ export function Bar({ play, hud }: { play: Hand; hud: Hud }) {
         onContextMenu={(e) => e.preventDefault()}
       >
         Drop
+        {hud.seconds !== null && <small>{hud.seconds} s</small>}
       </button>
       <p className="sr-only" role="status">
         {hud.filling
@@ -78,6 +80,22 @@ export function Bar({ play, hud }: { play: Hand; hud: Hud }) {
             : "The claw is busy"}
       </p>
     </div>
+  );
+}
+
+/** What counts in this game: plays that are left and what you won, or how many toys are still in the box. */
+function Tally({ hud: { run, toys } }: { hud: Hud }) {
+  if (!run && toys === null) return null;
+  return (
+    <p className="claw-tally">
+      <b>{run ? run.left : toys}</b>
+      {/* One short word: on a small phone there is no room for more. */}
+      <span>
+        {run ? (run.left === 1 ? "play" : "plays") : toys === 1 ? "toy" : "toys"}
+        <span className="sr-only"> left</span>
+      </span>
+      {run && <span>{run.won} won</span>}
+    </p>
   );
 }
 

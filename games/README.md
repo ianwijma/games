@@ -36,7 +36,9 @@ supplies rooms, lobby, ready/start, host migration, reconnects and timers. Read
 
 A game for one player that needs no room goes another way: no `defineGame`, a place in
 `apps/web/src/solo.ts` instead of the catalog, and a page of its own. `games/coin-pusher`,
-`games/claw-machine` and `games/no-brakes` are three.
+`games/claw-machine` and `games/no-brakes` are three. When you play it for a long while and it has
+something to set, it begins in a lobby of its own (`src/Lobby.tsx` in the first two): `solo-lobby`,
+`solo-slips` and `OneOf` from `@games/react` make it look like the others.
 
 ## Rules
 
