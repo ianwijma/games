@@ -179,7 +179,10 @@ export class Streak extends DomeTable<Runner> {
       const plays = this.all.filter((p) => p.pot > 0 || p.laid.length > 0);
       // Whoever has nothing on it can also just look.
       if (plays.length === 0 || !(late || this.all.every((p) => p.ready))) return;
+      // Who does not say that they go on has their money: nobody loses it while they are away.
+      for (const [seat, p] of this.players) if (p.pot > 0 && !p.ready) this.takes(seat, p);
       this.locks();
+      if (this.on.length === 0) return this.asksToBet();
       this.turn = this.after(this.turn, this.on);
       this.phase = "shake";
       this.clock(SHAKES);

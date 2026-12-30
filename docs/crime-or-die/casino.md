@@ -188,7 +188,8 @@ own way to play:
   one when they take hold, and from then on nothing can change, also not by walking away. The others see it when it is open.
 - **Alone** you never say that you are ready: you can still change everything until you take hold of the dome. Nobody waits for you.
 - **With friends** all choose at the same moment, in 10 to 14 seconds, and the dome goes round. The table shakes and opens it for who does
-  not. At Liar it waits 20 seconds, and after two times nobody waits for them any more.
+  not. At Liar it waits 20 seconds, and after two times nobody waits for them any more. Whoever does not say that they go on at Streak
+  gets their money, so nobody loses it while they are away.
 - **The crooks of Liar** are those of the [poker table](#fast-poker), with the same habits: Lefty lies a lot, and Dolores hardly ever.
   They fill the table up to three. Alone a game takes about a minute and a half, and whoever is honest and doubts what is unlikely wins
   one in three, as often as they do.

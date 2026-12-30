@@ -129,6 +129,48 @@ describe("the dome", () => {
     expect(two.view()).toMatchObject({ phase: "bet", n: 1 });
   });
 
+  test("people come and go in the middle of everything: no dollar is lost, and it goes on", () => {
+    for (const way of ["open", "streak", "liar"] as const) {
+      for (let seed = 0; seed < 25; seed++) {
+        const t = sits(way, 4, 100 + seed);
+        const rng = new Rng(seed, 77);
+        const from = t.all();
+        const there = [true, true, true, true];
+        for (let k = 0; k < 700; k++) {
+          const s = rng.int(4);
+          if (rng.int(12) === 0) {
+            if (there[s]) {
+              // What a save would give them back is never less than what they take along.
+              const owed = t.game.owed(s);
+              const took = t.leaves(s);
+              if (way === "liar") expect(took).toBeLessThanOrEqual(owed);
+              else expect(Math.abs(took - owed)).toBeLessThanOrEqual(1);
+            } else t.game.sit(s);
+            there[s] = !there[s];
+          } else if (there[s]) {
+            const v = t.view(s) as unknown as DomeTableView;
+            const all = [SHAKE, SHAKE, HOLD, LIFT, LIFT, TAKE, KEEP, HIGHER, LOWER, WAIT];
+            all.push(BELIEVE, DOUBT, sayOf(6 + rng.int(13), rng.int(3)));
+            if (rng.int(3)) t.now(s, all[rng.int(all.length)] as number);
+            else if (rng.int(2)) t.ask(s, FIELD + rng.int(FIELDS), v.chips[rng.int(4)] as number);
+            else t.ask(s, [GO, GO, UNDO, IN, OUT][rng.int(5)] as number, 25);
+          }
+          t.step(rng.int(12) / 10);
+        }
+        // Nobody does anything any more, and the clock takes it to the end of what was begun.
+        for (let s = 0; s < 4; s++) if (!there[s]) t.game.sit(s);
+        for (let s = 0; s < 4; s++) t.ask(s, way === "liar" ? IN : FIELD, 25);
+        // At Open up somebody can always shake once more. A game of Liar has an end, however long it takes.
+        const ends = way === "open" ? "shake" : "bet";
+        const phase = () => (t.view() as unknown as DomeTableView).phase;
+        for (let k = 0; k < 900 && phase() !== ends; k++) t.step(1);
+        expect(phase(), `${way} ${seed}`).toBe(ends);
+        for (let s = 0; s < 4; s++) t.leaves(s);
+        expect(t.all(), `${way} ${seed}`).toBeCloseTo(from, 6);
+      }
+    }
+  });
+
   test("throws every number as often", () => {
     const t = sits("open", 1);
     const many = [0, 0, 0, 0, 0, 0, 0];
@@ -480,6 +522,23 @@ describe("streak", () => {
     t.ask(0, GO);
     t.step(0.1);
     expect(t.view()).toMatchObject({ phase: "shake", turn: 1 });
+  });
+
+  test("who says nothing between two shakes has their money, and does not lose it while they are away", () => {
+    const t = goes(2, 10, [1, 2, 3]);
+    for (const s of [0, 1]) t.now(s, LOWER);
+    t.step(0.1);
+    for (let k = 0; k < 3; k++) {
+      t.now(t.view().turn, LIFT);
+      t.step(1.3);
+    }
+    t.step(2);
+    expect(t.view(0)).toMatchObject({ phase: "bet", run: 1 });
+    t.ask(1, GO);
+    t.step(BETS);
+    expect(t.view(0)).toMatchObject({ pot: 0, bet: 50, round: 1 });
+    expect(t.view(0).won).toBeGreaterThanOrEqual(80);
+    expect(t.view(1)).toMatchObject({ phase: "shake", turn: 1, run: 1 });
   });
 
   test("it never grows above what there is, and the likely guess is always open", () => {

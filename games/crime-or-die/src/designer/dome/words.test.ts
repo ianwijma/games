@@ -26,8 +26,8 @@ import { NEWS, type News, newsNow, newsText, placeOf } from "./news";
 import { canBe, fieldName, fieldSays, liarText, openText, paysText, streakText } from "./words";
 
 const nameAt = (seat: number) => ["You", "Samantha", "Jo"][seat] ?? "?";
-/** So many letters fit on a small phone, beside the clock. */
-const FITS = 41;
+/** So many letters fit on a phone, and beside the clock. */
+const [FITS, BESIDE] = [43, 36] as const;
 
 /** Everything that three people hear and see in a long evening, whatever they do. */
 function evening(way: "open" | "streak" | "liar", many: number, seed: number) {
@@ -76,7 +76,7 @@ describe("the line below the dome", () => {
           const text = textOf(view, looked, "ready" in view && view.ready === true);
           said.add(text);
           expect(text).not.toMatch(/NaN|undefined|null|Infinity|\?\?/);
-          expect(text.length, text).toBeLessThanOrEqual(FITS + 3);
+          expect(text.length, text).toBeLessThanOrEqual(view.left === null ? FITS : BESIDE);
         }
       }
       expect(said.size, way).toBeGreaterThan(25);
