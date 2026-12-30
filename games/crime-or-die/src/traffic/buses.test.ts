@@ -1,7 +1,8 @@
 /** Buses to another island, in real traffic: over the bridge and back, and what happens when somebody takes one. */
 import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
+import { cityOf } from "../testcities";
 import { Flow } from "./flow";
 import { type Crossing, Junctions } from "./junctions";
 import { Line } from "./line";
@@ -9,7 +10,7 @@ import type { Arm, Junction } from "./roads";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const plan = Rides.of(city);
 const around = (x: number, y: number, r = 170) => ({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
 type Spot = { x: number; y: number };

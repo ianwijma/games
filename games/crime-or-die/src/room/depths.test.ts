@@ -1,10 +1,11 @@
 /** Two in one car that falls in the water: both see it go down, and each has to get out by themselves (feedback 357). */
 import { expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { fellIn, floatsFor } from "../play/sinking";
 import { fromShore, testShore } from "../play/testshore";
 import type { Loose } from "../play/town";
+import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -13,7 +14,7 @@ const settings = {
   ...{ traffic: 0, walkers: 0, "time-of-day": 14, "day-length": 0, weather: "clear" },
   railway: false,
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 
 /** One drives, the other sits beside them, and they are about to drive into the water. A third one stands on the shore. */
 function start() {

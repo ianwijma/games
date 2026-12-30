@@ -4,7 +4,8 @@ import { parkedIn } from "../draw/props";
 import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
+import { type City, defaults, mooringsOf, SPOT, SPOT_STRIDE } from "../map/index";
+import { cityOf } from "../testcities";
 import { type Body, Flow } from "../traffic/flow";
 import { CREW } from "../traffic/folk";
 import { outside } from "../traffic/people";
@@ -15,7 +16,7 @@ import { type Loose, type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity({ ...defaults(), ...PLAIN });
+const city: City = cityOf({ ...defaults(), ...PLAIN });
 const hub = city.islands[0] as City["islands"][0];
 const HERE = testSpot(city);
 

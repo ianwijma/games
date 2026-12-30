@@ -1,26 +1,13 @@
 name: Crime or Die
 
 # The tests of Crime or Die build whole cities, and take longer than all others together. So they have machines of
-# their own, and a pull request that cannot change them does not take any: the account gets 20 at once, for all of
+# their own, and a pull request that cannot change them does not take those: the account gets 20 at once, for all of
 # its repositories. After a merge and before a release ci.yml runs them always. See docs/testing.md.
+#
+# The job `scenes` holds a pull request against its base: code that only moved plays the same, second by second.
 
 on:
   pull_request:
-    # Everything, but for what these tests do not use. A new package counts until it is on this list, and
-    # scripts/ci-paths.test.mjs fails when something is on it that Crime or Die does use.
-    paths:
-      - "**"
-      - "!**/*.md"
-      - "!docs/**"
-      - "!deploy/**"
-      - "!scripts/**"
-      - "!.github/**"
-      - ".github/workflows/crime-or-die.yml"
-      - "!apps/**"
-      - "!games/**"
-      - "games/crime-or-die/**"
-      # Changes with every new game. Who uses another version of something says so in its package.json too.
-      - "!package-lock.json"
   workflow_call:
 
 concurrency:
@@ -32,8 +19,50 @@ permissions:
   contents: read
 
 jobs:
+  # From git, and not with a path filter: for that GitHub only looks at the first 300 files of a pull request.
+  what:
+    name: what to run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.what.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit and its parents, and hardly any files: only their names count.
+          fetch-depth: 2
+          sparse-checkout: .github
+      - name: What this pull request changes
+        id: what
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          # What these tests do not use. Everything else counts, so a new package does until it is in here, and
+          # scripts/ci-paths.test.mjs fails when something is in here that Crime or Die does use.
+          OTHERS: '^(apps|deploy|docs|games|scripts|\.github)/|\.md$'
+          # Those of them that do count.
+          OWN: '^(games/crime-or-die/|scripts/scenes-compare\.mjs$|\.github/workflows/crime-or-die\.yml$)'
+        run: |
+          # As in ci.yml: the first parent is the base, the second the pull request. When that is not so, or git fails,
+          # everything runs. Both names of a file that moved count.
+          if [[ -z "$PR_HEAD" || "$(git rev-parse -q --verify 'HEAD^2')" != "$PR_HEAD" ]] ||
+            ! files="$(git diff --name-only --no-renames 'HEAD^1' HEAD)" || [[ -z "$files" ]]; then
+            echo "The tests run: could not tell what this pull request changes."
+            exit 0
+          fi
+          count="$(grep -E "$OWN" <<< "$files" || true; grep -vE "$OTHERS" <<< "$files" || true)"
+          if [[ -n "$count" ]]; then
+            printf 'The tests run, because of:\n%s\n' "$count"
+          else
+            echo "Nothing here can change Crime or Die."
+            echo "tests=no" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     name: crime-or-die (${{ matrix.part }})
+    needs: what
+    # Not after a clear no only: also when that job was skipped or went wrong.
+    if: ${{ !cancelled() && needs.what.outputs.tests != 'no' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -52,3 +81,61 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test -w @games/crime-or-die -- --shard=${{ matrix.part }}/3
+
+  # A branch with `refactor` in its name only moves code: there any difference is an error, whatever files it changes.
+  # On another branch the game may change, so there this only says what did.
+  scenes:
+    name: the same as its base
+    needs: what
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
+      (needs.what.outputs.tests != 'no' || contains(github.head_ref, 'refactor')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit and its parents.
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          # The same for both sides: another version can count differently.
+          node-version: 24
+          cache: npm
+      - name: Get the base
+        id: base
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ -z "$PR_HEAD" || "$(git rev-parse -q --verify 'HEAD^2')" != "$PR_HEAD" ]]; then
+            echo "::error::This is not the pull request merged into its base, so there is nothing to compare it with."
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" 'HEAD^1'
+          key="$(node scripts/scenes-compare.mjs --base "$RUNNER_TEMP/base" --key)"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+      # Only to be faster: GitHub throws these away when it has too many. Then the base is played again. It can also give
+      # films back whose key only begins the same, so the script looks itself whether they are right.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/films/base
+          key: ${{ steps.base.outputs.key }}
+      - name: Install both sides
+        run: |
+          npm ci &
+          own=$!
+          if ! node scripts/scenes-compare.mjs --base "$RUNNER_TEMP/base" --films "$RUNNER_TEMP/films" --kept; then
+            (cd "$RUNNER_TEMP/base" && npm ci)
+          fi
+          wait "$own"
+      - name: Play and compare
+        id: compare
+        env:
+          STRICT: ${{ contains(github.head_ref, 'refactor') && '--strict' || '' }}
+        # $STRICT is empty on other branches.
+        run: node scripts/scenes-compare.mjs --base "$RUNNER_TEMP/base" --films "$RUNNER_TEMP/films" $STRICT
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.compare.outputs.keep }}
+        with:
+          path: ${{ runner.temp }}/films/base
+          key: ${{ steps.base.outputs.key }}

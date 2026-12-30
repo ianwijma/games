@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { Rides } from "../draw/rides";
-import { makeCity } from "./generate";
+import { cityOf as sharedCity } from "../testcities";
 import { type Journey, type Leg, leavingAt, type Ride, Trips, type Walk } from "./journey";
 import { defaults, type Settings } from "./settings";
 import type { City, Island } from "./types";
@@ -9,7 +9,7 @@ vi.setConfig({ testTimeout: 60_000 });
 
 const ALL: Settings = { "transit-mix": "tram-and-express-and-metro" };
 const cityOf = (settings: Settings): City =>
-  makeCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none", ...settings });
+  sharedCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none", ...settings });
 const tripsOf = (city: City) => new Trips(city, Rides.of(city));
 const bigOnes = (city: City): Island[] => city.islands.filter((i) => i.theme < 0);
 /** The middle of a district, as somewhere to be. */

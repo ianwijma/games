@@ -1,10 +1,11 @@
 /** "Swing Shift" in a room: everybody has clues of their own, and sees what the other one lifts and drives away with. */
 import { beforeAll, describe, expect, test, vi } from "vitest";
 import { loadOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { type City, defaults } from "../map/index";
 import { freeGround, sideFor } from "../play/boxyards";
 import type { SwingShift } from "../play/swing";
 import type { Loose } from "../play/town";
+import { cityOf } from "../testcities";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
@@ -12,7 +13,7 @@ const settings = {
   ...{ ...defaults(), traffic: 0, walkers: 0 },
   ...{ "time-of-day": 14, "day-length": 0, weather: "clear" },
 };
-const city: City = makeCity(settings);
+const city: City = cityOf(settings);
 
 let room: TestRoom;
 let [a, b, c]: Page[] = [];

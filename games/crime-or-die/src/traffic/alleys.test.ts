@@ -1,11 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { type City, defaults, Finder } from "../map/index";
+import { cityOf } from "../testcities";
 import { ALLEY_ROUND, Alleys, alleysOf } from "./alleys";
 import { Flow } from "./flow";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city: City = makeCity(defaults());
+const city: City = cityOf(defaults());
 const { items, people } = alleysOf(city);
 
 describe("alleys", () => {

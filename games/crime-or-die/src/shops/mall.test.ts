@@ -1,11 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, makeCity } from "../map/index";
+import { defaults, Finder } from "../map/index";
+import { cityOf } from "../testcities";
 import { floorsOf, type Mall, mallOf, mallPlan, mallRoom } from "./mall";
 import { HIGH_END } from "./special";
 
 vi.setConfig({ testTimeout: 60_000 });
 
-const city = makeCity(defaults());
+const city = cityOf(defaults());
 const malls = [...new Finder(city).everyHouse()].flatMap((h) => mallOf(city, h) ?? []);
 const floors = malls.map((m) => floorsOf(m).map((unit) => ({ unit, room: mallRoom(unit) })));
 const each = (check: (f: (typeof floors)[0][0], mall: Mall) => void) =>

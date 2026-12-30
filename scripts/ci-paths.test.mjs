@@ -30,15 +30,19 @@ function madeOf(id, seen = new Set()) {
   return seen;
 }
 
-/** Whether a change of this file starts the tests: the last line that fits decides, as on GitHub. */
-function starts(file) {
-  const lines = workflow.match(/ {4}paths:\n((?: {6}.*\n)+)/)?.[1] ?? "";
-  let on = false;
-  for (const [, not, glob] of lines.matchAll(/- "(!?)([^"]+)"/g)) {
-    if (path.matchesGlob(file, glob)) on = not === "";
-  }
-  return on;
+/** A rule of the job `what`, as it is written there. */
+function rule(name) {
+  const [, text] = workflow.match(new RegExp(`^ +${name}: '(.+)'$`, "m")) ?? [];
+  assert.ok(text, `the rule ${name} was not found`);
+  return new RegExp(text);
 }
+const [OWN, OTHERS] = [rule("OWN"), rule("OTHERS")];
+/** Whether a change of this file starts the tests, as that job decides it. */
+const starts = (file) => OWN.test(file) || !OTHERS.test(file);
+
+test("no path filter decides: GitHub only looks at the first 300 files for that", () => {
+  assert.doesNotMatch(workflow, /^ +paths(-ignore)?:/m);
+});
 
 test("a change in anything Crime or Die is built from runs its tests", () => {
   const dirs = [...madeOf("@games/crime-or-die")];
@@ -53,16 +57,20 @@ test("a change in anything Crime or Die is built from runs its tests", () => {
   }
 });
 
-test("so does what is there for every package, and the workflow itself", () => {
-  for (const file of ["package.json", "tsconfig.base.json", "packages/new/src/a.ts"]) {
+test("so does what is there for every package, and what the workflow runs", () => {
+  for (const file of [
+    ...["package.json", "package-lock.json", "tsconfig.base.json", "packages/new/src/a.ts"],
+    ...[".github/workflows/crime-or-die.yml", "scripts/scenes-compare.mjs"],
+  ]) {
     assert.ok(starts(file), file);
   }
-  assert.ok(starts(".github/workflows/crime-or-die.yml"));
 });
 
 test("another game, a page of the site and the docs do not", () => {
-  for (const file of ["games/roulette/src/game.ts", "apps/web/app/page.tsx", "docs/design.md"]) {
+  for (const file of [
+    ...["games/roulette/src/game.ts", "games/crime-or-die-2/src/a.ts", "apps/web/app/page.tsx"],
+    ...["docs/design.md", "packages/game/README.md", ".github/workflows/ci.yml"],
+  ]) {
     assert.ok(!starts(file), file);
   }
-  assert.ok(!starts("package-lock.json"));
 });
