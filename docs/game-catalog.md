@@ -31,7 +31,8 @@ boundaries already allow it, nothing is built. **later** = needs new design.
 | 17  | **Fast poker** (beta, see [fast-poker/README.md](fast-poker/README.md))          | Turn-based without turns: 2-8 friends, everybody chooses at once             | Secret choices of everybody at the same time, computer players in empty seats, statistics of an evening                            |
 | 18  | **Roulette** (beta, see [roulette/README.md](roulette/README.md))                | Turn-based without turns: 1-20 friends around one wheel                      | A real ball that is the same on every page to the last bit, on the clock of the server, and a table of twenty that bets at once    |
 | 19  | **No Brakes** (beta, see [no-brakes/README.md](no-brakes/README.md))             | Solo for good, on the player's own device, no room and no relay              | A road that is proven fair before anybody drives it, the same one for everybody on a day, one road shared with Crime or Die        |
-| 20  | **Tin Crooks** (beta, see [tin-crooks/README.md](tin-crooks/README.md))          | Turn-based, but it runs: 1-20 friends around one race                        | Luck that is drawn a second before it is seen, a race that every page replays from it, exact prices that change all the time       |
+| 20  | **Slot machine** (beta, see [slot-machine/README.md](slot-machine/README.md))    | Solo, on the player's own device, no room and no relay                       | Advice that is worked out from every way the drums can stop, drums and a lever shared with Crime or Die                            |
+| 21  | **Tin Crooks** (beta, see [tin-crooks/README.md](tin-crooks/README.md))          | Turn-based, but it runs: 1-20 friends around one race                        | Luck that is drawn a second before it is seen, a race that every page replays from it, exact prices that change all the time       |
 
 ## What that demands from the core
 

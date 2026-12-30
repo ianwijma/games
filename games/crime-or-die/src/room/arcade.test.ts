@@ -1,16 +1,17 @@
 /** Playing in an arcade in a real room: what falls out is really yours, for you and not for a friend. */
 import { beforeEach, expect, test, vi } from "vitest";
+import { type BrakesView, PLAY as DRIVE, endsWith, PRICE, RECORD } from "../casino/brakes";
 import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/claw";
 import { PRIZES, prizeOf } from "../casino/prizes";
 import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
-import { type GameName, placesOf } from "../casino/seats";
+import { type GameName, type Place, placesOf } from "../casino/seats";
 import { type City, defaults, Finder, makeCity } from "../map/index";
 import { actionsOf, wanted } from "../play/actions";
 import { NONE, numberOfArm } from "../play/arms";
 import { GROUPS, groupOf, ownIn } from "../play/groups";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
-import type { Stand } from "../shops/layout";
+import type { Room, Stand } from "../shops/layout";
 import { stuffKey } from "../shops/pieces";
 import { sortOf } from "../shops/sorts";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
@@ -23,11 +24,29 @@ const settings = {
 };
 const city: City = makeCity(settings);
 const has = (u: Unit, game: GameName) => placesOf(roomOf(u)).some((p) => p.game === game);
-/** One with a claw machine and a coin pusher. */
-const HALL = [...new Finder(city).everyHouse()]
+const arcades = [...new Finder(city).everyHouse()]
   .flatMap((h) => unitsOf(city, h))
-  .find((u) => sortOf(u) === "Arcade" && has(u, "claw") && has(u, "pusher")) as Unit;
+  .filter((u) => sortOf(u) === "Arcade");
+/** The machine for this game with the most room around it, and how much that is: so nobody means the one beside it. */
+function roomiest(inside: Room, game: GameName): { place: Place | undefined; far: number } {
+  const all = placesOf(inside);
+  let [place, far] = [undefined as Place | undefined, -1];
+  for (const own of all.filter((p) => p.game === game)) {
+    const at = own.stools[0] as Stand;
+    const others = all.filter((p) => p !== own).flatMap((p) => p.stools);
+    const next = Math.min(...others.map((s) => Math.hypot(s.a - at.a, s.b - at.b)));
+    if (next > far) [place, far] = [own, next];
+  }
+  return { place, far };
+}
+/** One with a claw machine and a coin pusher, and one with a road that stands on its own. */
+const TOYS = arcades.find((u) => has(u, "claw") && has(u, "pusher")) as Unit;
+const ROADS = arcades
+  .map((u) => ({ u, far: roomiest(roomOf(u), "brakes").far }))
+  .sort((p, q) => q.far - p.far)[0]?.u as Unit;
 
+/** Where they are now. */
+let HALL: Unit;
 let room: TestRoom;
 let a: Page;
 let b: Page;
@@ -48,8 +67,8 @@ const placeOf = (game: GameName) => {
   if (!place) throw new Error(`No ${game}`);
   return place;
 };
-function sits(p: Page, game: GameName) {
-  const at = placeOf(game).stools[0] as Stand;
+function sits(p: Page, game: GameName, place = placeOf(game)) {
+  const at = place.stools[0] as Stand;
   goes(p, { a: at.a - at.da * 0.6, b: at.b - at.db * 0.6 });
   room.run(0.3);
 }
@@ -74,7 +93,8 @@ function wins(p: Page, many = 1) {
   room.run(0.6);
   expect(claw(p)?.got).toHaveLength(many);
 }
-beforeEach(() => {
+function arrive(hall: Unit) {
+  HALL = hall;
   room = new TestRoom(city, settings, 2, 0.06);
   [a, b] = room.pages as [Page, Page];
   const [x, y] = onMapOf(HALL, HALL.wide / 2, -3);
@@ -85,7 +105,8 @@ beforeEach(() => {
   shop = a.me.shops.get(HALL.key) as Inside;
   for (const p of [a, b]) visitor(p).money = 5000;
   room.run(0.5);
-});
+}
+beforeEach(() => arrive(TOYS));
 
 test("beside a claw machine the button says so, and grenades that fall out are yours", () => {
   sits(a, "claw");
@@ -199,6 +220,37 @@ test("a coin pusher takes a coin, and what falls in the truck is in your pocket"
   a.me.play();
   room.run(0.5);
   expect(pusher(a)).toMatchObject({ seed: first.seed, round: 20, won: 0 });
+});
+
+test("a record at No Brakes pays once, and a friend who comes after you has to beat yours", () => {
+  arrive(ROADS);
+  const { place } = roomiest(shop.room, "brakes");
+  const road = (p: Page) => p.me.table as BrakesView;
+  sits(a, "brakes", place);
+  expect(wanted(actionsOf(a.me))?.label).toBe("Play: no brakes");
+  expect(a.me.play()).toBe(true);
+  room.run(0.5);
+  // Points are no money: also somebody with little on them can have a lot of those.
+  const had = 40;
+  visitor(a).money = had;
+  room.run(0.5);
+  const { best, look } = road(a);
+  expect(a.me.bet(DRIVE, PRICE)).toBe(true);
+  room.run(0.5);
+  expect(road(a)).toMatchObject({ phase: "on", round: 1, score: null });
+  // Half a minute on the road, and more points than there were ever.
+  room.run(30);
+  for (const what of endsWith(best + 12)) expect(a.me.bet(what, 0)).toBe(true);
+  expect(a.me.score).toBe(had - PRICE);
+  room.run(0.5);
+  expect(road(a)).toMatchObject({ phase: "idle", score: best + 12, paid: RECORD, beaten: true });
+  expect(visitor(a).money).toBe(had - PRICE + RECORD);
+  a.me.getUpFromTable();
+  room.run(0.5);
+  sits(b, "brakes", place);
+  expect(b.me.play()).toBe(true);
+  room.run(0.5);
+  expect(road(b)).toMatchObject({ best: best + 12, beaten: true, score: null, look });
 });
 
 test("whoever breaks a machine has all that is in it, once", () => {
