@@ -6,6 +6,7 @@ import {
   type Dice,
   drop,
   fell,
+  GIFT_CARD,
   GIFTS,
   newGame,
   refill,
@@ -16,7 +17,7 @@ import {
   takeTower,
   worth,
 } from "./game";
-import { kitOf, rulesOf, SETUP, writeSetup } from "./setup";
+import { kitOf, laid, rulesOf, SETUP, type Setup, writeSetup } from "./setup";
 import {
   readBest,
   readSave,
@@ -29,7 +30,7 @@ import {
 } from "./store";
 
 /** Usual chips and no towers: a jackpot that you get at once is quick to count. */
-const PLAIN = { ...SETUP, sizes: false, towers: false };
+const PLAIN = { ...SETUP, sizes: false, towers: false, wheel: false };
 const rules = rulesOf(PLAIN);
 
 /** The rules on the real table. */
@@ -103,7 +104,8 @@ function play(seed: number, drops: number) {
       }
     }
   }
-  expect(table.dispense({ from: "right", kind: "card", tag: takeCard(game, roll) })).toBe(true);
+  const card = takeCard(game, roll, rules);
+  expect(table.dispense({ from: "right", kind: "card", tag: card })).toBe(true);
   return { game, got, before, worthBefore, after: all().length, worthAfter: worth(all()) };
 }
 
@@ -149,6 +151,58 @@ describe("a tower on a real table", () => {
   });
 });
 
+describe("a new table", () => {
+  /** The cards on it, from the back to the front. */
+  const cardsOn = (setup: Setup) => {
+    const { chips, cards } = newGame(dice(4), rulesOf(setup)).table;
+    const table = engine.openPlayed({
+      ...{ seed: 4, chips, cards: laid(setup, cards), kit: kitOf(setup) },
+    });
+    const all = Array.from(table.poses());
+    return Array.from({ length: table.places }, (_, i) => all.slice(i * 8, i * 8 + 8))
+      .filter((pose) => pose[7] === KIND.card)
+      .map((pose) => ({ tag: pose[6] as number, z: pose[2] as number }))
+      .sort((a, b) => a.z - b.z);
+  };
+
+  it("has a gift card in front, and the other cards where they were", () => {
+    for (const sizes of [true, false]) {
+      for (const level of ["normal", "hard"] as const) {
+        const setup = { ...SETUP, sizes, level };
+        const [now, before] = [cardsOn(setup), cardsOn({ ...setup, wheel: false })];
+        const own = now.filter(({ tag }) => tag !== GIFT_CARD);
+        expect(now).toHaveLength(before.length + 1);
+        // To a centimetre: two can lie next to each other.
+        const gift = now.find(({ tag }) => tag === GIFT_CARD)?.z as number;
+        for (const { z } of own) expect(gift).toBeGreaterThan(z - 1);
+        for (const [i, { z }] of own.entries()) expect(z).toBeCloseTo(before[i]?.z as number, 0);
+      }
+    }
+  });
+});
+
+describe("the side flaps on a real table", () => {
+  it("let nothing get lost at the sides", () => {
+    const kit = kitOf(SETUP);
+    const table = engine.open({ seed: 5, chips: Array(40).fill(1), kit });
+    const { wallEnd, front, halfWidth } = table.facts;
+    table.flaps = true;
+    for (let i = 0; i < 60; i++) table.step();
+    expect(table.flapsOut).toBe(1);
+    // Cards that would fall into the gap.
+    for (const s of [-1, 1]) {
+      const at = { x: s * (halfWidth - 1.5), z: (wallEnd + front) / 2, turn: 0 };
+      table.deal({ ...at, faceDown: false, tag: 1 });
+    }
+    const fallen: string[] = [];
+    for (let i = 0; i < 240; i++) {
+      table.step();
+      fallen.push(...table.fallen.map(({ what }) => what));
+    }
+    expect(fallen).not.toContain("side");
+  });
+});
+
 describe("the save", () => {
   const storage = (start: Record<string, string> = {}) => {
     const kept = { ...start };
@@ -186,6 +240,32 @@ describe("the save", () => {
     expect(readSave("endless", area)?.setup).toEqual(SETUP);
     writeSetup({ ...SETUP, pins: false }, area);
     expect(readSave("endless", area)?.setup).toEqual({ ...SETUP, pins: false });
+  });
+
+  it("goes on with a game from before the extra parts, on the machine without them", () => {
+    const save = some();
+    const area = storage();
+    writeSave("endless", { ...save, setup: SETUP }, area);
+    const old = JSON.parse(area.kept[SAVE_KEY] as string);
+    for (const key of ["hand", "token", "wheel", "flaps"]) delete old.setup[key];
+    for (const key of ["tokens", "owed", "spins", "flaps"]) delete old.game[key];
+    area.setItem(SAVE_KEY, JSON.stringify(old));
+    const off = { hand: false, token: false, wheel: false, flaps: false };
+    expect(readSave("endless", area)).toEqual({ ...save, setup: { ...SETUP, ...off } });
+  });
+
+  it("keeps a wheel that still turns, a tower that still comes and the flaps", () => {
+    const save = some();
+    const more = { tokens: 2, owed: ["wheel" as const], spins: [7, 0], flaps: 300 };
+    Object.assign(save.game, more);
+    const area = storage();
+    writeSave("endless", save, area);
+    expect(readSave("endless", area)?.game).toMatchObject(more);
+    for (const bad of [{ spins: [8] }, { owed: ["hat"] }, { flaps: -1 }, { tokens: "no" }]) {
+      const data = JSON.parse(area.kept[SAVE_KEY] as string);
+      Object.assign(data.game, bad);
+      expect(readSave("endless", storage({ [SAVE_KEY]: JSON.stringify(data) }))).toBeNull();
+    }
   });
 
   it("goes on with a game from before the half moon", () => {

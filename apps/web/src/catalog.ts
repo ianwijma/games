@@ -34,6 +34,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "two-dice",
+    title: "Two Dice",
+    description: "One of you throws, and the whole table wins or loses. 1 to 20 players.",
+    beta: true,
+  },
+  {
     slug: "boxed-in",
     title: "Boxed In",
     description: "Drop in, loot up and be the last token standing. 2 to 20 players.",

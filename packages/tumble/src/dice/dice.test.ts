@@ -246,6 +246,27 @@ describe("the show", () => {
     expect(hard(5)).toBeGreaterThan(hard(0.1) * 1.8);
   });
 
+  it("takes a throw back that does not count, and the next one goes as always", () => {
+    const show = shaken(12);
+    show.go(show.offer({ aside: 0, speed: 260 }), null);
+    for (let n = 0; n < 20; n++) show.step(dt);
+    show.stop();
+    expect(show.state).toBe("lies");
+    let was = show.dice;
+    for (let n = 0; n < 40; n++) {
+      show.step(dt);
+      for (const [k, die] of show.dice.entries()) {
+        const before = was[k] as (typeof was)[number];
+        expect(Math.hypot(...die.at.map((v, a) => v - (before.at[a] as number)))).toBeLessThan(4.2);
+      }
+      was = show.dice;
+    }
+    expect(show.dice.every((d) => d.at[2] > TABLE.deep - 6 && d.at[1] < 1.2)).toBe(true);
+    show.go(show.offer({ aside: 0, speed: 260 }), [2, 5]);
+    until(show, () => show.state === "lies");
+    expect(eyesOf(show)).toEqual([2, 5]);
+  });
+
   it("lays them down for who comes later, and pushes them to the front for the next one", () => {
     const show = createDiceShow(engine);
     show.lay([5, 2]);
