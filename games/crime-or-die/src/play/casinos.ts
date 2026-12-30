@@ -11,6 +11,10 @@ import { Cans } from "../casino/cans";
 import { Claw, type ClawName } from "../casino/claw";
 import { Crooks, type Way } from "../casino/crooks";
 import { DiceGame, type Way as DiceWay } from "../casino/dice";
+import type { DomeWay } from "../casino/dome";
+import { Liar } from "../casino/domeliar";
+import { OpenUp } from "../casino/domeopen";
+import { Streak } from "../casino/domestreak";
 import { Eyes, type Watched } from "../casino/eyes";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
@@ -40,6 +44,10 @@ function clawOf(shop: Unit, { thing }: Placed): ClawName {
 /** The way to play with two dice there: a real cloth where people come for it, and in a back room only your nerves. */
 export const diceIn = (shop: Pick<Unit, "kind" | "mall">): DiceWay =>
   (levelOf(shop) ?? 0) >= 1 ? "number" : "jump";
+/** The way to play with three dice under a dome there, from a back room to a grand casino. */
+export const domeIn = (shop: Pick<Unit, "kind" | "mall">): DomeWay =>
+  (["liar", "streak", "open", "open"] as const)[levelOf(shop) ?? 0];
+const DOMES = { liar: Liar, streak: Streak, open: OpenUp } as const;
 /** Every kind of house has its own way to race. In a real casino you jump over, and where nobody asks you throw bananas. */
 export function wayIn(shop: Pick<Unit, "kind" | "mall">): Way {
   const level = levelOf(shop);
@@ -63,7 +71,7 @@ const GAMES: Record<GameName, (house: House, rng: Rng, shop: Unit, thing: Placed
   blackjack: (house, rng) => new Blackjack(house, rng),
   roulette: (house, rng) => new BoardGame("roulette", house, rng),
   moneywheel: (house, rng) => new BoardGame("moneywheel", house, rng),
-  dice: (house, rng) => new BoardGame("dice", house, rng),
+  dice: (house, rng, shop) => new DOMES[domeIn(shop)](house, rng),
   baccarat: (house, rng) => new BoardGame("baccarat", house, rng),
   craps: (house, rng, shop) => new DiceGame(diceIn(shop), house, rng),
   race: (house, rng, shop) => new Crooks(wayIn(shop), house, rng),
@@ -188,7 +196,7 @@ export class Casinos {
     s.sum -= costs;
     // Less than nothing when they take their chips back.
     if (costs !== 0) by.spends?.(costs);
-    const bets = s.game instanceof BoardGame || s.game instanceof DiceGame;
+    const bets = [BoardGame, DiceGame, OpenUp].some((kind) => s.game instanceof kind);
     const cheats = what === LATE && bets && costs > 0;
     if (cheats && this.eyesOf(s.shop).does(nameOf(by), "late")) this.throwOut(by, s.unit, s.shop);
   }

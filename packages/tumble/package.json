@@ -9,6 +9,7 @@
     "./cans": "./src/cans/index.ts",
     "./craps": "./src/craps.ts",
     "./dome": "./src/dome/index.ts",
+    "./sicbo": "./src/sicbo.ts",
     "./table": "./src/table/index.ts"
   },
   "scripts": {

@@ -1,7 +1,7 @@
 /**
- * The tables where everybody bets on one result: roulette, the money wheel, three dice and baccarat. Which fields there are, what
- * each pays, and how the result is drawn. How a round goes is the same for all of them: see `board.ts`. Two dice and the race of
- * the tin crooks have rules of their own: see `dice.ts` and `crooks.ts`. Pure.
+ * The tables where everybody bets on one result: roulette, the money wheel and baccarat. Which fields there are, what each pays,
+ * and how the result is drawn. How a round goes is the same for all of them: see `board.ts`. Dice and the race of the tin crooks
+ * have rules of their own: see `dice.ts`, `dome.ts` and `crooks.ts`. Pure.
  */
 import { FIELDS, POCKETS, type Throw, worth as worthOf } from "@games/wheels";
 import type { Rng } from "../map/index";
@@ -94,33 +94,6 @@ const MONEY: Board = {
   shows: 6,
 };
 
-// --- Three dice ---
-
-/** Small and big lose when all three are the same. */
-const DICE: Board = {
-  name: "Three dice",
-  fields: [
-    { label: "Small, 4 to 10", pays: 1 },
-    { label: "Big, 11 to 17", pays: 1 },
-    ...Array.from({ length: 6 }, (_, n) => ({ label: `${n + 1}`, pays: 1 })),
-    { label: "Triple, all the same", pays: 30 },
-  ],
-  part: (f) => (f < 2 ? 1 : f < 8 ? 0.4 : 0.1),
-  draw: (rng) => [rng.int(6) + 1, rng.int(6) + 1, rng.int(6) + 1],
-  worth: (f, dice) => {
-    const [a = 1, b = 1, c = 1] = dice;
-    const same = a === b && b === c;
-    const sum = a + b + c;
-    if (f === 0) return !same && sum <= 10 ? 2 : 0;
-    if (f === 1) return !same && sum >= 11 ? 2 : 0;
-    if (f === 8) return same ? 31 : 0;
-    // One, two or three dollars for every die that shows it.
-    const many = dice.filter((d) => d === f - 1).length;
-    return many > 0 ? many + 1 : 0;
-  },
-  shows: 4,
-};
-
 // --- Baccarat ---
 
 /** Only the last digit counts, and pictures and tens are nothing. */
@@ -175,7 +148,6 @@ const BACCARAT: Board = {
 export const BOARDS = {
   roulette: ROULETTE,
   moneywheel: MONEY,
-  dice: DICE,
   baccarat: BACCARAT,
 } as const satisfies Record<string, Board>;
 export type BoardName = keyof typeof BOARDS;

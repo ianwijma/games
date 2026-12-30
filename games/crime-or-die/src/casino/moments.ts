@@ -37,12 +37,10 @@ export function pegsAt(pegs: number, lasts: number, apart: number): number[] {
   return out;
 }
 
-/** The part of the time after which the first die lies still, the second, and the third. */
-export const lies = (k: number): number => 0.6 + k * 0.17;
 /** Seconds until this card of Player (side 0) or Banker lies there. */
 export const dealtAt = (side: number, k: number): number => 0.3 + (k * 2 + side) * 0.95;
 /** Seconds of what a board shows in which nothing moves any more. */
-export const RESTS = { dice: 0.6, moneywheel: 0.5 } as const;
+export const RESTS = { moneywheel: 0.5 } as const;
 
 /** What a round at a game brought them. */
 export interface Takings {
@@ -94,6 +92,9 @@ export function takingsOf(t: TableView): Takings {
       return t.phase === "told" && t.way === "number"
         ? { round: t.thrown, won: Math.max(0, t.bet + t.gain), bet: t.bet }
         : { ...none, round: t.thrown };
+    // Money that only grows under the dome is not theirs yet. It counts every time that they got some.
+    case "dice":
+      return { round, won: t.won, bet: t.bet };
     default:
       return t.phase === "paid" ? { round, won: t.won, bet: t.decided } : none;
   }

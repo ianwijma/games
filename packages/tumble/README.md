@@ -81,8 +81,33 @@ the chips lie, is for the game to say: `cloth.ts` and `print.ts` in `games/two-d
 
 ## Dice under a dome
 
-`@games/tumble/dome`: a dish with a dome of dull glass or metal. Somebody shakes it, the dice lie there and
-nobody knows what they show, and then it goes up die by die.
+A dish with a dome of dull glass or metal. Somebody shakes it, the dice lie there and nobody knows what they
+show, and then it goes up die by die. The one on the site and those in the casinos of Crime or Die are the same.
+
+| Entry                 | What                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `@games/tumble/sicbo` | What three dice are worth, before and after every die, and how somebody lies about them. Pure                     |
+| `@games/tumble/dome`  | `createDomePlay`: a whole table with a dome on one page, with your thumb, the camera and the sounds. Or its parts |
+
+```ts
+import { createDomePlay } from "@games/tumble/dome";
+
+const play = createDomePlay<View>(canvas, engine, {
+  own: seat,
+  kind,
+  look,
+  shots,
+  below,
+  calm,
+  tune,
+});
+play.see(view); // everything the host says. It is shown one thing after the other
+play.hands({ shake, hold, lift }); // what your thumb did, for the host
+play.grab(x, y, time); // and drag, and release. Or play.itself(), for a button
+play.hud; // what the screen around it may know by now: never more than what you can see
+```
+
+A view needs what is in `DomeView`. For a table of another kind there are the parts:
 
 ```ts
 import { bumpOf, createDome, createDomeShow, DOME_VOICES, rattleOf } from "@games/tumble/dome";
