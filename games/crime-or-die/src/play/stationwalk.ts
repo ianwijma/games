@@ -4,6 +4,8 @@
  * of the map, so whatever the map maker builds can be walked. No screen.
  */
 import {
+  type City,
+  heightAt,
   holesIn,
   inCutting,
   inStation,
@@ -65,6 +67,31 @@ const TRACK = 1.86;
 const OPEN = new Set(["roof", "gates", "shelter"]);
 /** Along a wall you slide: these turns are tried one after the other. */
 const TURNS = [0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3];
+
+const walks = new WeakMap<City, Map<string, StationWalk>>();
+/**
+ * Where you can walk at a stop: all its lines together. Made when somebody comes near, once for everybody on this device.
+ * `below`: metres that the ground lies below the street somewhere, as in the cutting of the railway.
+ */
+export function walkAt(
+  city: City,
+  island: number,
+  stop: number,
+  below: (x: number, y: number) => number,
+): StationWalk {
+  const own = walks.get(city) ?? new Map<string, StationWalk>();
+  walks.set(city, own);
+  const key = `${island}:${stop}`;
+  let walk = own.get(key);
+  if (!walk) {
+    const { terrain, islands } = city;
+    const stations = (islands[island]?.transit.stations ?? []).filter((s) => s.stop === stop);
+    const cut = stations.some(inCutting);
+    walk = new StationWalk(stations, (x, y) => heightAt(terrain, x, y) - (cut ? below(x, y) : 0));
+    own.set(key, walk);
+  }
+  return walk;
+}
 
 export class StationWalk {
   private readonly strips: Strip[] = [];

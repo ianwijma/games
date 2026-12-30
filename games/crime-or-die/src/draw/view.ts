@@ -1937,7 +1937,12 @@ export class CityView {
   /** Lets the streets live up to this moment, and hands them to the graphics card. */
   private enliven(view: Bounds, floor: number): boolean {
     const { flow, alive, camera, look } = this;
-    if (!flow || !alive || camera.height > RIDES || floor < 0) return false;
+    if (!flow || !alive || camera.height > RIDES) return false;
+    if (floor < 0) {
+      // Nobody sees the street from the metro. But officers come down from there, so it has to go on.
+      if (this.play?.hall) flow.advance(this.moment, view);
+      return false;
+    }
     const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
     if (!cars && !people && !this.play && !this.peeked) return false;
     const start = performance.now();
@@ -1957,6 +1962,7 @@ export class CityView {
     alive.strays = this.play?.town.strays ?? null;
     alive.mess = this.play?.mess ?? null;
     alive.shop = this.play?.inside ?? this.play?.hole ?? null;
+    alive.hall = this.play?.hall ?? null;
     alive.sea = this.play?.town.sea ?? null;
     flow.advance(this.moment, view);
     this.park(this.play);

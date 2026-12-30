@@ -761,6 +761,12 @@ export function drawBelow(life: Life, others: readonly Other[], world: World, cl
   drawMess(life, flow, world.mess, clock, hero.h);
   drawEffects(life, world);
   for (const h of world.halls) if (h.deep) drawHall(life, life.inner, h, world, clock);
+  // Officers who came down after them. Those on a deeper floor are in the light of that one.
+  for (const w of hall?.deep ? world.raiders : []) {
+    const up = w.low - hero.h;
+    if (up > 2.4 || Math.hypot(w.x - hero.x, w.y - hero.y) > FAR_FOLK) continue;
+    life.walker(flow, w, clock, flow.part(clock), false, up < -2.4 ? life.low : life.inner);
+  }
   if (hall) {
     drawFinds(life, flow, world, clock);
     drawPools(life, flow, world, clock);

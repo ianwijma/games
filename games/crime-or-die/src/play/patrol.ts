@@ -24,7 +24,7 @@ import {
 } from "./army";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
-import type { Floor } from "./floor";
+import type { Premises, Spot } from "./floor";
 import { APART } from "./height";
 import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
 import { shooterOf } from "./lives";
@@ -59,10 +59,12 @@ const LEASH = 34;
  * looks around where they saw them last. From how close by they begin with that, and how many metres they go for it.
  */
 const [LOST, SEARCHES, FROM, ROUNDS] = [4, 16, 1.8, 13];
-/** In a shop: how many spots an officer looks at before they give up, and seconds at every one of them. */
-const [CORNERS, PEEKS] = [3, 0.9];
+/** In a shop: seconds at every spot they look at. */
+const PEEKS = 0.9;
 /** How much slower they run in there, and seconds before they think about their way again. */
 const [INDOORS, THINKS] = [0.8, 0.5];
+/** Metres they go over stairs before they feel again what is under them, and from where on somebody is across the rails. */
+const [STAIR, ACROSS] = [0.3, 4];
 /** Seconds to look around after a call, metres they walk from the spot, and that they drive when they cannot get out. */
 const [LOOKS, STEPS, ROUND] = [22, 11, 70];
 /** Metres per second of an officer who looks around. */
@@ -118,14 +120,16 @@ interface Officer {
   waits: number;
   /** They got to where they saw somebody last, and look around there. */
   there: boolean;
-  /** The shop they are in, the way they walk in there and where that ends, and when they thought about it. */
-  floor: Floor | null;
+  /** The shop or the station they are in, the way they walk in there and where that ends, and when they thought about it. */
+  floor: Premises | null;
   path: Spot[];
   end: Spot | null;
   thought: number;
   /** How many spots in there they looked at, and whether they are on their way out. */
   looked: number;
   leaves: boolean;
+  /** They see somebody in a station, but these stairs do not lead there. */
+  wrong: boolean;
   /** Seconds they aim already, when they can shoot again, and whether they gave a warning shot. */
   aims: number;
   shot: number;
@@ -143,7 +147,6 @@ export interface Place {
   x: number;
   y: number;
 }
-type Spot = { x: number; y: number };
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class Patrol {
@@ -322,10 +325,9 @@ export class Patrol {
     const waits = this.onStreet.length > 0;
     if (waits || !this.manned || this.post) this.stands();
     else this.wish = this.drives(car);
-    // What they are done with goes when nobody looks.
+    // What they are done with goes when nobody looks, and so does who still looks around in a shop.
     if (!this.file && !this.place && police.now - this.since > 5 && police.alone(car, AWAY)) {
-      police.town.remove(car);
-      this.gone = true;
+      this.vanish();
     }
   }
 
@@ -632,9 +634,9 @@ export class Patrol {
     if (o.tired) this.breathes(o);
   }
 
-  // --- In a shop ---
+  // --- In a shop or a station ---
 
-  private enters(o: Officer, w: Walker, floor: Floor, to: Spot) {
+  private enters(o: Officer, w: Walker, floor: Premises, to: Spot) {
     // Straight through the door, and then they look for a way.
     const fresh = { looked: 0, leaves: false, to: null, waits: 0 };
     Object.assign(o, { floor, path: [to], end: to, thought: this.police.now, ...fresh });
@@ -642,16 +644,18 @@ export class Patrol {
   }
   /** Out on the street again. */
   private steps(o: Officer, w: Walker, { x, y }: Spot) {
-    [w.x, w.y, w.indoors] = [x, y, null];
+    [w.x, w.y, w.low, w.indoors] = [x, y, 0, null];
     Object.assign(o, { to: null, ...OUTSIDE });
   }
   /** After somebody they see in there. Or they look for them, and go out again when they find nobody. */
-  private indoors(o: Officer, w: Walker, floor: Floor) {
+  private indoors(o: Officer, w: Walker, floor: Premises) {
     const { file, police } = this;
     const who = file && file.heat > 0 ? file.who : null;
     const here = who !== null && who.shop === floor.id && !who.gone && !who.helpless;
-    if (here && file?.seen) {
-      Object.assign(o, { looked: 0, leaves: false, to: null, waits: 0 });
+    // Half of the stations have two sides, each with its own stairs. Whoever is on the wrong one goes up again.
+    const crosses = here && o.wrong && between(w, who.hero) > ACROSS;
+    if (here && file?.seen && !crosses) {
+      Object.assign(o, { looked: 0, leaves: false, to: null, waits: 0, wrong: false });
       const { hero } = who;
       // Between four walls nobody stays far away.
       const { keeps } = shooterFor(w.kind.name);
@@ -660,14 +664,15 @@ export class Patrol {
         [w.v, w.dx, w.dy] = [0, ...towards(w, hero)];
         this.breathes(o);
       } else {
-        this.through(o, w, floor, hero, (o.tired ? TIRED : SPRINT) * INDOORS);
+        const goes = this.through(o, w, floor, hero, (o.tired ? TIRED : SPRINT) * INDOORS);
+        o.wrong = !goes && between(w, hero) > ACROSS;
         o.puff -= TICK;
         if (o.puff <= 0) o.tired = true;
       }
       return;
     }
     this.breathes(o);
-    const looks = who !== null && file?.inside === floor && !o.leaves;
+    const looks = who !== null && file?.inside === floor && !o.leaves && !crosses;
     if (looks && file) {
       if (o.waits > 0) {
         // Round and round, so nobody stands behind them for long.
@@ -676,12 +681,13 @@ export class Patrol {
         [w.v, w.dx, w.dy] = [0, Math.cos(dir), Math.sin(dir)];
         if (o.waits <= 0) [o.looked, o.to] = [o.looked + 1, null];
         // This one saw enough, and tells the others.
-        if (o.looked >= CORNERS) file.inside = null;
+        if (o.looked >= floor.corners) file.inside = null;
         return;
       }
       // First where they saw them last.
+      const { x, y, h } = file.last;
       const known = o.looked === 0 && floor.holds(file.last);
-      o.to ??= known ? { x: file.last.x, y: file.last.y } : floor.corner(police.dice());
+      o.to ??= known ? { x, y, h } : floor.corner(police.dice());
       if (!this.through(o, w, floor, o.to, SPRINT * INDOORS)) o.waits = PEEKS;
       return;
     }
@@ -692,20 +698,26 @@ export class Patrol {
     this.steps(o, w, door.out);
   }
   /** One step on the way to a spot in there. False when they are there, or get no closer. */
-  private through(o: Officer, w: Walker, floor: Floor, to: Spot, fast: number): boolean {
+  private through(o: Officer, w: Walker, floor: Premises, to: Spot, fast: number): boolean {
     const { now } = this.police;
-    const moved = !o.end || between(o.end, to) > 0.7;
+    // In a station somebody can go to another floor right below where they were.
+    const moved =
+      !o.end || between(o.end, to) > 0.7 || Math.abs((o.end.h ?? 0) - (to.h ?? 0)) > 0.7;
     if (moved && now - o.thought > THINKS) {
-      Object.assign(o, { path: floor.way(w, to), end: { x: to.x, y: to.y }, thought: now });
+      const end = { x: to.x, y: to.y, h: to.h ?? 0 };
+      Object.assign(o, { path: floor.way(w, to), end, thought: now });
     }
     let left = fast * TICK;
     const [x, y] = [w.x, w.y];
     for (let next = o.path[0]; next && left > 0; next = o.path[0]) {
       const far = between(w, next);
-      const part = far > left ? left / far : 1;
+      // Over stairs a bit at a time, or they would step right over the first one.
+      const most = floor.lands ? Math.min(left, STAIR) : left;
+      const part = far > most ? most / far : 1;
       if (far > 0.01) [w.dx, w.dy] = towards(w, next);
       [w.x, w.y] = [w.x + (next.x - w.x) * part, w.y + (next.y - w.y) * part];
-      left -= far;
+      if (floor.lands) w.low = floor.lands(w);
+      left -= Math.min(far, most);
       if (part === 1) o.path.shift();
     }
     const went = Math.hypot(w.x - x, w.y - y);
@@ -1130,7 +1142,7 @@ export class Patrol {
 /** An officer who is not in a shop. */
 const OUTSIDE = {
   ...{ floor: null, end: null, thought: Number.NEGATIVE_INFINITY },
-  ...{ looked: 0, leaves: false, there: false },
+  ...{ looked: 0, leaves: false, wrong: false, there: false },
 };
 const recruit = (look: Look, w: Walker | null): Officer => {
   const fresh = { puff: PUFF, tired: false, crumb: -1, climbs: 0, to: null, waits: 0, path: [] };

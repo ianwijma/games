@@ -150,6 +150,8 @@ export interface Indoors {
   readonly level: number;
   /** Whether nothing is in the way between two spots. */
   passes(from: { x: number; y: number }, to: { x: number; y: number }): boolean;
+  /** How high above the street the floor is under who stands there. Not given: it is level with the street. */
+  lands?(at: { x: number; y: number; low: number }): number;
 }
 export class Walker implements Mover {
   /** Where on the ring, or on the zebra. */
@@ -726,8 +728,8 @@ export class People {
   private move(w: Walker) {
     [w.px, w.py, w.pz] = [w.x, w.y, w.z];
     w.paid = Math.max(0, w.paid - TICK);
-    // Only who left the pavement can end up in a storm drain.
-    if (w.low !== 0 || OFF_KERB.has(w.state)) {
+    // Only who left the pavement can end up in a storm drain. Inside, the street is not what they stand on.
+    if (!w.indoors && (w.low !== 0 || OFF_KERB.has(w.state))) {
       const under = this.flow.hollows.at(w.x, w.y);
       const over = w.low > -1.5 && this.flow.decks.over(w.x, w.y);
       // Who got out of a car on a highway on legs stays up there.

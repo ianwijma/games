@@ -3,41 +3,24 @@
  * platform, get on a train and off it, and leave by an exit. A blow or a bang does to them what it does to people in a
  * shop. Every page lets its own people walk, from the same dice. No screen.
  */
-import {
-  hash,
-  inStation,
-  onMap,
-  Rng,
-  type Station,
-  type StationThing,
-  type System,
-} from "../map/index";
+import { hash, inStation, onMap, Rng, type Station, type System } from "../map/index";
 import type { Pose } from "../shops/duty";
 import type { Person } from "../shops/inside";
 import type { Point } from "../shops/layout";
 import { FOLK, type Item, lookOf } from "../traffic/folk";
+import type { Walker } from "../traffic/people";
 import { reactionTo, type Trouble } from "../traffic/temper";
 import type { Company } from "./company";
 import { APART } from "./height";
 import { THING } from "./ragdoll";
 import { roundAhead, type Stop } from "./shots";
 import type { Solid } from "./solid";
+import { TALL } from "./stationfloor";
+import { CELL, planOf, type Route, type Spot, type StationPlan } from "./stationplan";
 import type { Stand, StationWalk } from "./stationwalk";
 
-/** Metres between two spots they walk over, and spots worked out in one step: a whole station at once takes too long. */
-const [CELL, MOST] = [0.6, 120];
-/** From one spot to the next the floor never rises more than this. */
-const STAIR = 0.75;
-const WAYS = [
-  [1, 0],
-  [0, 1],
-  [-1, 0],
-  [0, -1],
-  [1, 1],
-  [-1, 1],
-  [-1, -1],
-  [1, -1],
-] as const;
+/** Spots worked out in one step: a whole station at once takes too long. */
+const MOST = 120;
 /** Square metres for one of them when it is busy, and the most there are in one station. */
 const [ROOM, CROWD] = [17, 46];
 /** Metres per second: walking, and running for their life. */
@@ -56,16 +39,8 @@ const BESIDE = 2.6;
 const LOOKS = 0.4;
 /** Metres somebody is wide for who walks into them. */
 const WIDE = 0.55;
-/** What a bullet does not go over. */
-const TALL: ReadonlySet<StationThing["kind"]> = new Set([
-  "column",
-  "pylon",
-  "kiosk",
-  "machine",
-  "board",
-  "coach",
-  "wagon",
-]);
+/** From so many metres above or below the street on somebody is on the stairs, and not beside them. */
+const STAIRS = 0.6;
 /** Metres somebody is wide for a bullet, and how far it goes between two looks at the floor below it. */
 const [BROAD, STRIDE] = [0.45, 0.35];
 /** What people have on them who take a train. */
@@ -81,20 +56,8 @@ const CARRIES: ReadonlySet<Item> = new Set<Item>([
 ]);
 const KINDS = FOLK.filter((k) => CARRIES.has(k.item) && !k.runs && k.group === 1 && !k.rain);
 
-/** A spot somebody can stand on, and where they can go from there. */
-interface Spot {
-  x: number;
-  y: number;
-  at: Stand;
-  next: number[];
-  /** The street begins right behind it. */
-  out: boolean;
-}
-interface Exit {
+interface Exit extends Route {
   spot: number;
-  /** From every spot the next one on the way there, or -1, and how many spots that way has. */
-  way: Int32Array;
-  long: Int32Array;
 }
 /** The side of a platform where a train stops. */
 interface Berth {
@@ -145,11 +108,7 @@ export interface Trains {
 export class Concourse implements Company {
   readonly people: Commuter[] = [];
   private readonly rng: Rng;
-  private readonly spots: Spot[] = [];
-  /** By cell: how high the floors there are, and which spot that is. */
-  private readonly known = new Map<number, { z: number; n: number }[]>();
-  /** How many of the spots had a look round them. */
-  private done = 0;
+  private readonly plan: StationPlan;
   private readonly berths: Berth[] = [];
   private readonly exits: Exit[] = [];
   private looks = 0;
@@ -167,12 +126,10 @@ export class Concourse implements Company {
     private readonly street: (x: number, y: number) => number,
   ) {
     this.rng = new Rng(hash(id, 3, 7, 97), 5);
+    this.plan = planOf(walk);
     for (const s of walk.stations) {
       s.floors.forEach((f, floor) => {
         if (f.kind !== "platform") return;
-        const free = walk.onPlatform(s, floor, s.x, s.y);
-        const { a, b } = this.cellOf(free.x, free.y);
-        for (const [da, db] of [[0, 0], ...WAYS] as const) this.add(a + da, b + db, free.at);
         for (const edge of f.b) {
           if (Math.abs(Math.abs(edge) - s.apart) > BESIDE) continue;
           this.berths.push({ station: s, floor, b: edge, waits: [], doors: [], open: -1 });
@@ -203,69 +160,28 @@ export class Concourse implements Company {
   heightOf(p: Person): number {
     return (p as Commuter).at.z - this.street(p.a, p.b);
   }
+  /** Whether somebody of the street is in here. A page in a room only hears where they are, and how high. */
+  hosts({ x, y, low, indoors }: Walker): boolean {
+    if (indoors) return indoors.id === this.id;
+    // Below an elevated one there is a street with people of its own.
+    return this.covers(x, y) && (this.deep ? low < -STAIRS : low > STAIRS);
+  }
 
   // --- Where they can walk ---
 
-  private get axis(): Station {
-    return this.walk.stations[0] as Station;
+  private get spots(): readonly Spot[] {
+    return this.plan.spots;
   }
-  private cellOf(x: number, y: number): Point {
-    const { x: sx, y: sy, dx, dy } = this.axis;
-    const [ex, ey] = [x - sx, y - sy];
-    return {
-      a: Math.round((ex * dx + ey * dy) / CELL),
-      b: Math.round((ey * dx - ex * dy) / CELL),
-    };
-  }
-  /** The spot in a cell, for who comes from beside it. -1: nobody can stand there. -2: that is the street. */
-  private add(i: number, j: number, from: Stand): number {
-    const { x: sx, y: sy, dx, dy } = this.axis;
-    const [x, y] = [sx + (i * dx - j * dy) * CELL, sy + (i * dy + j * dx) * CELL];
-    // Most of them were found from the other side already, and to look at the floor is what costs time.
-    const key = keyOf(i, j);
-    const cell = this.known.get(key) ?? [];
-    for (const found of cell) if (Math.abs(found.z - from.z) < STAIR) return found.n;
-    const at = this.walk.fits(x, y, from);
-    let n = this.spots.length;
-    if (!at || at.on.kind === "rails") n = -1;
-    else if (at.on.kind === "street") n = -2;
-    else this.spots.push({ x, y, at, next: [], out: false });
-    cell.push({ z: n < 0 ? from.z : (at as Stand).z, n });
-    this.known.set(key, cell);
-    return n;
-  }
-  /** Looks round so many spots more, until the whole station is known. */
+  /** Looks round so many spots more. Then the way to one exit in every step, and after that the rest. */
   private explore(many: number) {
-    for (let k = 0; k < many && this.done < this.spots.length; k++) {
-      const spot = this.spots[this.done++] as Spot;
-      const { a, b } = this.cellOf(spot.x, spot.y);
-      for (const [da, db] of WAYS) {
-        const to = this.add(a + da, b + db, spot.at);
-        if (to >= 0) spot.next.push(to);
-        else if (to === -2) spot.out = true;
-      }
+    const { plan, exits } = this;
+    if (!plan.ready) {
+      plan.explore(many);
+      return;
     }
-    if (this.done < this.spots.length) return;
-    // Then the way to one exit in every step, and after that the rest.
-    this.outs ??= this.doors();
-    const next = this.outs.shift();
+    const next = plan.exits[exits.length];
     if (next === undefined) this.open();
-    else this.exits.push({ spot: next, ...this.wayTo(next) });
-  }
-  /** Exits that still need their ways. Null: nobody looked for them yet. */
-  private outs: number[] | null = null;
-  /** One spot for every exit, not for every step at the top of its stairs. */
-  private doors(): number[] {
-    const out: number[] = [];
-    this.spots.forEach(({ x, y, out: leads }, n) => {
-      if (!leads) return;
-      const again = out.some((k) => {
-        const o = this.spots[k] as Spot;
-        return Math.hypot(o.x - x, o.y - y) < 5;
-      });
-      if (!again) out.push(n);
-    });
-    return out;
+    else exits.push({ spot: next, ...plan.wayOut(next) });
   }
   /** The station is known: where they wait, and who is there now. */
   private open() {
@@ -289,23 +205,6 @@ export class Concourse implements Company {
     const size = this.spots.length * CELL * CELL;
     const many = able ? Math.min(CROWD, Math.max(6, Math.round(size / ROOM))) : 0;
     for (let n = 0; n < many; n++) this.people.push(this.somebody(n));
-  }
-  /** From everywhere the next spot on the shortest way to this one, and how many of them that way has. */
-  private wayTo(goal: number): Omit<Exit, "spot"> {
-    const way = new Int32Array(this.spots.length).fill(-1);
-    const long = new Int32Array(this.spots.length);
-    way[goal] = goal;
-    const queue = [goal];
-    for (let head = 0; head < queue.length; head++) {
-      const n = queue[head] as number;
-      for (const m of (this.spots[n] as Spot).next) {
-        if (way[m] !== -1) continue;
-        way[m] = n;
-        long[m] = (long[n] as number) + 1;
-        queue.push(m);
-      }
-    }
-    return { way, long };
   }
 
   private pick(list: readonly number[]): number {
@@ -408,13 +307,8 @@ export class Concourse implements Company {
   }
   /** The spot they are on. */
   private spotOf(p: Commuter): number {
-    const { a, b } = this.cellOf(p.a, p.b);
-    for (const [da, db] of [[0, 0], ...WAYS] as const) {
-      for (const { z, n } of this.known.get(keyOf(a + da, b + db)) ?? []) {
-        if (n >= 0 && Math.abs(z - p.at.z) < STAIR) return n;
-      }
-    }
-    return p.last;
+    const n = this.plan.at(p.a, p.b, p.at.z);
+    return n < 0 ? p.last : n;
   }
   private leaves(p: Commuter, seconds: number, rides: boolean) {
     Object.assign(p, { job: "gone", pose: "gone", path: [], v: 0, rush: 0, back: seconds, rides });
@@ -576,7 +470,9 @@ export class Concourse implements Company {
         at = this.walk.fits(x, y, at);
         if (at?.on.kind === "street" || at?.on.kind === "rails") at = null;
       }
-      if (!at) continue;
+      // Not up on the stairs over that spot either.
+      const goal = (this.spots[(to as Step).n] as Spot).at.z;
+      if (!at || Math.abs(at.z - goal) > 0.4) continue;
       p.path.splice(0, k);
       return;
     }
@@ -707,6 +603,8 @@ export class Concourse implements Company {
     { x, y, h, dir }: { x: number; y: number; h: number; dir: number },
     reach: number,
     friends: readonly F[],
+    /** Officers who came down after somebody. */
+    officers: readonly Walker[] = [],
   ): Stop<F> {
     const [c, s] = [Math.cos(dir), Math.sin(dir)];
     const z = h + this.street(x, y);
@@ -734,11 +632,14 @@ export class Concourse implements Company {
     for (const friend of friends) {
       meet(friend, friend.h + this.street(friend.x, friend.y), { friend });
     }
+    for (const walker of officers) {
+      if (walker.state === "fly" || walker.state === "lie") continue;
+      meet(walker, walker.low + this.street(walker.x, walker.y), { walker });
+    }
     return best;
   }
 }
 
-const keyOf = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
 interface Step extends Point {
   /** Which spot it is. */
   n: number;

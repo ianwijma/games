@@ -26,8 +26,9 @@ Asked for on 2026-12-26: people there have to walk, and you must be able to figh
   into the air, and hits nobody on the street.
 - **Your cash** falls there too, and stays there until somebody picks it up. Not on the rails.
 - **A friend** can be hit there, helped up, and robbed, as everywhere.
-- **The police** see nothing of it. They never did in a station (decision 58), and nobody calls them from there. The
-  entrance lets you in with any heat (row 564).
+- **The police** see nothing of it, unless they are down there already, and nobody calls them from there (decision 58). The
+  entrance lets you in with any heat (row 564), and officers who see you go in
+  [come after you](police.md#in-a-metro-station-row-569).
 
 ## How it is made
 
@@ -39,8 +40,9 @@ Asked for on 2026-12-26: people there have to walk, and you must be able to figh
 
 - **Every page lets its own people walk,** as in shops. Only blows go over the wire, by the number of the station and the
   number of the person. So on two screens they can stand somewhere else, but the same one is down.
-- **Where they can walk** is found out once per station: spots 60 centimetres apart, 120 in every step. From every exit the
-  shortest way to all of them is kept, and every walk is a piece of that.
+- **Where they can walk** is found out once per station (`play/stationplan.ts`): spots 60 centimetres apart, 120 in every step.
+  From every exit the shortest way to all of them is kept, and every walk is a piece of that. Officers walk over the same
+  spots, but those are people of the street: the device of the owner moves them, and everybody sees the same one.
 - **A height counts from the street** everywhere in the code, so below it is negative. Blood and pieces know in which station
   they lie, or you would see them on the street above.
 - **The map maker** still shows the small pictures of people, because nobody plays there.

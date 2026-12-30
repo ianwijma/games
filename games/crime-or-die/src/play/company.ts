@@ -31,6 +31,11 @@ export interface Company {
 /** Stations have a number below this, and shops one above it. */
 export const HALLS = 100_000;
 export const hallId = (island: number, stop: number): number => 1 + island * 1000 + stop;
+/** Which island and which stop that number stands for. */
+export const stopOf = (id: number): { island: number; stop: number } => ({
+  island: Math.floor((id - 1) / 1000),
+  stop: (id - 1) % 1000,
+});
 /** Whether this is the number of a station. */
 export const isHall = (place: number): boolean => place > 0 && place < HALLS;
 /** The number of a shop, out of a hash of its name. */
