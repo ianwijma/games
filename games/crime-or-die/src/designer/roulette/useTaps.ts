@@ -4,7 +4,7 @@ import type { Stake } from "../../casino/board";
 import { alike, heap } from "./words";
 
 /** Milliseconds that the owner's device has to answer, before the page believes the table again. */
-const ANSWERS = 1800;
+export const ANSWERS = 1800;
 /** And so long it stays as they tapped it when the table says the same: an older answer may still be on its way. */
 const QUIET = 500;
 

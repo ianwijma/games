@@ -45,7 +45,7 @@ import { loudNow } from "../loud";
 import { Party } from "../party";
 import { Fields } from "./Fields";
 import { CLOTH_SHOT, rouletteLook, rouletteScenery, WHEEL_SHOT } from "./look";
-import { useTaps } from "./useTaps";
+import { ANSWERS, useTaps } from "./useTaps";
 import "../cardtable.css";
 import "./table.css";
 import { endText, nameOf, on, pileOf, total, whoText } from "./words";
@@ -185,7 +185,16 @@ export function Roulette(props: CasinoProps & { table: Table }) {
   // --- What they can do ---
   const stage = hud?.stage ?? "table";
   const told = hud !== null && hud.number !== null;
-  const bets = open && stage === "table" && hud !== null && !failed;
+  /** They said that they are ready, and the owner's device did not answer yet. */
+  const [went, setWent] = useState(false);
+  useEffect(() => {
+    if (!went) return;
+    if (!open) return setWent(false);
+    const timer = setTimeout(() => setWent(false), ANSWERS);
+    return () => clearTimeout(timer);
+  }, [went, open]);
+  const lay = phase === "bet" && stage === "table" && hud !== null && !failed;
+  const bets = lay && open && !went;
   const [choice, setChoice] = useState(0);
   const chip = chips[choice] ?? 1;
   const sum = total(shown);
@@ -217,10 +226,13 @@ export function Roulette(props: CasinoProps & { table: Table }) {
     setReason(null);
     if (bet(FIELD + field, fits)) mine.put([field, fits]);
   };
+  /** Also while the others still bet: then they are not ready any more. */
+  const undoes = lay && sum > 0;
   const undo = () => {
-    if (!bets || sum === 0) return;
+    if (!undoes) return;
     bet(UNDO, 0);
     mine.back();
+    setWent(false);
   };
   /** Nobody looks: one more chip on what came out already, the biggest that they have and that fits. */
   const [lateField, lateMost] = (told && table.late) || [0, 0];
@@ -241,7 +253,9 @@ export function Roulette(props: CasinoProps & { table: Table }) {
     }
     if (!bets) return;
     if (repeats) bet(AGAIN, again);
-    if (sum > 0 || repeats) bet(GO, 0);
+    if (sum === 0 && !repeats) return;
+    bet(GO, 0);
+    setWent(true);
   };
   useImperativeHandle(handle, () => (code: string) => {
     const number = /^(?:Digit|Numpad)([1-4])$/.exec(code)?.[1];
@@ -270,7 +284,7 @@ export function Roulette(props: CasinoProps & { table: Table }) {
     if (stage === "up") return "No more bets";
     if (reason) return reason.text;
     if (over !== null) return `${nameOf(over)} pays ${BOARD.fields[over]?.pays} to 1`;
-    if (ready) return slow.length > 0 ? `Waiting for ${whoText(slow)}` : "No more bets";
+    if (ready || went) return slow.length > 0 ? `Waiting for ${whoText(slow)}` : "No more bets";
     return sum > 0 ? `${dollars(sum)} on the table` : "Tap a field to bet";
   };
   const won = told && hud !== null && party.phase === "paid" && party.won > party.decided;
@@ -332,7 +346,7 @@ export function Roulette(props: CasinoProps & { table: Table }) {
             </button>
           ))}
         </fieldset>
-        <button type="button" disabled={!bets || sum === 0} onClick={undo}>
+        <button type="button" disabled={!undoes} onClick={undo}>
           Undo
         </button>
         <button type="button" className="cod-casino-go" disabled={!can} onClick={go}>
