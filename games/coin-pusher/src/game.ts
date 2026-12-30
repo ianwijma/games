@@ -7,6 +7,8 @@
  * tower that you have to push over.
  */
 
+import type { Run } from "./quota";
+
 export const id = "coin-pusher";
 
 /** What the chips are worth. The tag of a chip on the table is its number in this list. */
@@ -81,6 +83,8 @@ export interface Game {
   toTower: number;
   /** The cards you won since the last full house. */
   hand: number[];
+  /** The rounds with a quota (`quota.ts`). Null in the endless game. */
+  run: Run | null;
 }
 
 /** A number from 0 up to (not including) `n`. */
@@ -91,6 +95,9 @@ export const worth = (tags: readonly number[]) =>
 
 const pick = (bag: readonly number[], count: number, dice: Dice) =>
   Array.from({ length: count }, () => bag[dice(bag.length)] as number);
+
+/** Chips as those that you begin with. */
+export const newChips = (count: number, dice: Dice) => pick(RACK_BAG, count, dice);
 
 function shuffled(dice: Dice): number[] {
   const deck = Array.from({ length: CARDS }, (_, i) => i);
@@ -129,6 +136,7 @@ export function newGame(dice: Dice, { start }: Pick<Rules, "start">, begin: Begi
     best: worth(rack),
     toTower: begin === "near" ? TOWER.cards - 1 : 0,
     hand: [],
+    run: null,
   };
   const cards = Array.from({ length: start }, () => nextCard(game, dice));
   return { game, table: { chips: pick(TABLE_BAG, TABLE_TAGS, dice), cards } };

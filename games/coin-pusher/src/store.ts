@@ -1,7 +1,11 @@
 import { CARDS, type Game, id, STOPS, VALUES } from "./game";
+import { type Best, isBetter, type Run, WAYS, type Way } from "./quota";
 
-/** One game per browser. It stays where you left it: the table, your chips and the jackpot. */
+/** One game per browser for each way to play. It stays where you left it: the table, your chips, the jackpot. */
 export const SAVE_KEY = `games:${id}`;
+const KEYS: Record<Way, string> = { endless: SAVE_KEY, quota: `${SAVE_KEY}:quota` };
+const WAY_KEY = `${SAVE_KEY}:way`;
+const BEST_KEY = `${SAVE_KEY}:best`;
 /** Another number, and older games start over. The table has a version of its own. */
 const VERSION = 2;
 
@@ -22,6 +26,12 @@ const isList = (list: unknown, below: number): list is number[] =>
   list.length < MOST &&
   list.every((n) => Number.isInteger(n) && n >= 0 && n < below);
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+const isRun = (run: Partial<Run> | null): run is Run =>
+  run !== null &&
+  isCount(run.round) &&
+  run.round > 0 &&
+  isCount(run.points) &&
+  typeof run.over === "boolean";
 
 /** Bytes as text, for a storage that only takes text. */
 const pack = (bytes: Uint8Array) => {
@@ -33,42 +43,76 @@ const pack = (bytes: Uint8Array) => {
 const unpack = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
 /** Null when there is none, or when it is broken: then a new game starts. */
-export function readSave(from: Area | null = area()): { game: Game; table: Uint8Array } | null {
+export function readSave(
+  way: Way,
+  from: Area | null = area(),
+): { game: Game; table: Uint8Array } | null {
   try {
-    const data = JSON.parse(from?.getItem(SAVE_KEY) ?? "null");
+    const data = JSON.parse(from?.getItem(KEYS[way]) ?? "null");
     if (data?.version !== VERSION) return null;
     // Games from before the half moon have no blue lamps and no stops, and those from before the towers have
     // nothing that counts for one: those begin as in a new game.
     const { rack, pot, deck, lit, gifts = 0, stops = STOPS, cards, best } = data.game as Game;
-    const { toTower = 0, hand = [] } = data.game as Game;
+    const { toTower = 0, hand = [], run = null } = data.game as Game;
     const good =
       isList(rack, VALUES.length) &&
       isList(pot, VALUES.length) &&
       isList(deck, CARDS) &&
       isList(hand, CARDS) &&
-      [lit, gifts, stops, cards, best, toTower].every(isCount);
+      [lit, gifts, stops, cards, best, toTower].every(isCount) &&
+      (way === "quota" ? isRun(run) : run === null);
     if (!good) return null;
     const game = { rack, pot, deck, lit, gifts, stops: Math.min(stops, STOPS), cards, best };
-    return { game: { ...game, toTower, hand }, table: unpack(data.table) };
+    return { game: { ...game, toTower, hand, run }, table: unpack(data.table) };
   } catch {
     return null;
   }
 }
 
 /** The next game is a new one. */
-export function clearSave(from: Pick<Storage, "removeItem"> | null = area()) {
+export function clearSave(way: Way, from: Pick<Storage, "removeItem"> | null = area()) {
   try {
-    from?.removeItem(SAVE_KEY);
+    from?.removeItem(KEYS[way]);
   } catch {
     // There was none.
   }
 }
 
 /** Storage can be full or closed. Then the game goes on, it is only not kept. */
-export function writeSave(game: Game, table: Uint8Array, to: Area | null = area()) {
+const keep = (key: string, text: string, to: Area | null) => {
   try {
-    to?.setItem(SAVE_KEY, JSON.stringify({ version: VERSION, game, table: pack(table) }));
+    to?.setItem(key, text);
   } catch {
     // Not kept.
   }
+};
+export function writeSave(way: Way, game: Game, table: Uint8Array, to: Area | null = area()) {
+  keep(KEYS[way], JSON.stringify({ version: VERSION, game, table: pack(table) }), to);
+}
+
+/** How you played the last time. */
+export function readWay(from: Area | null = area()): Way {
+  try {
+    const kept = from?.getItem(WAY_KEY);
+    return WAYS.find((way) => way === kept) ?? "endless";
+  } catch {
+    return "endless";
+  }
+}
+export const writeWay = (way: Way, to: Area | null = area()) => keep(WAY_KEY, way, to);
+
+/** The furthest you ever came in a quota game. */
+export function readBest(from: Area | null = area()): Best | null {
+  try {
+    const best = JSON.parse(from?.getItem(BEST_KEY) ?? "null");
+    return isRun({ ...best, over: true }) ? { round: best.round, points: best.points } : null;
+  } catch {
+    return null;
+  }
+}
+/** Kept when it is further than before. True when it was. */
+export function writeBest({ round, points }: Best, at: Area | null = area()): boolean {
+  if (!isBetter({ round, points }, readBest(at))) return false;
+  keep(BEST_KEY, JSON.stringify({ round, points }), at);
+  return true;
 }

@@ -36,9 +36,19 @@ import {
 } from "./game";
 import { createLights, FULL, RUN } from "./lights";
 import { siteLook } from "./look";
+import {
+  type Best,
+  endRun,
+  newRun,
+  type Push,
+  pushDone,
+  quotaOf,
+  type Run,
+  type Way,
+} from "./quota";
 import { beginOf, kitOf, lanesOf, rulesOf, type Setup, sweepAt } from "./setup";
 import { createSharpness } from "./sharpness";
-import { readSave, writeSave } from "./store";
+import { readBest, readSave, writeBest, writeSave } from "./store";
 
 /** Steps between two chips while the finger stays down. */
 const STREAM = 10;
@@ -66,14 +76,17 @@ export interface Hud {
   stops: { left: number; all: number; still: boolean } | null;
   /** How many cards count for the next tower already. Null without towers. */
   tower: { cards: number; all: number } | null;
-  /** No chips left: the button gives new ones. */
+  /** No chips left: the button gives new ones. Not in a quota game. */
   empty: boolean;
+  /** The round of a quota game, and the furthest you ever came. Null in the endless one. */
+  run: (Run & { quota: number; best: Best | null; record: boolean }) | null;
 }
 
-/** What is not about one thing that fell: a tower of so many chips comes, or a present is open. */
+/** What is not about one thing that fell: a tower of so many chips, a present that is open, a whole push. */
 export type More =
   | { what: "tower"; why: Why | "begin"; chips: number }
-  | { what: "present"; name: PresentName };
+  | { what: "present"; name: PresentName }
+  | ({ what: "push" } & Push);
 
 /** Something to show where it happened. */
 export interface Notice {
@@ -126,6 +139,10 @@ const CARD_WON = tune([988, 1319, 1568], 0.08, 0.28, 0.26);
 const TOWER_COMES = tune([98, 104, 110, 117, 123, 131, 139, 147], 0.22, 0.3, 0.4);
 const TOWER_STANDS = tune([784, 1047, 1319, 1568], 0.1, 0.4, 0.3);
 const PRESENT_OPENS = tune([1047, 1175, 1319, 1568, 2093], 0.06, 0.3, 0.26);
+/** A big push, a new round, and the end. */
+const COMBO = tune([659, 880, 1319], 0.07, 0.25, 0.26);
+const ROUND = tune([784, 988, 1175, 1568, 1175, 1568], 0.1, 0.35, 0.32);
+const OVER = tune([523, 440, 349, 262], 0.2, 0.45, 0.3);
 /** A duck, more or less. */
 const QUACK = tune([622, 466, 622, 440], 0.13, 0.1, 0.35);
 /** The brake of the shelf, and when it lets go. */
@@ -140,14 +157,16 @@ export function startPlay(
   engine: Engine,
   cardBack: Paint,
   setup: Setup,
+  way: Way = "endless",
 ): Play {
   const kit = kitOf(setup);
   const rules = rulesOf(setup);
-  const saved = readSave();
+  const saved = readSave(way);
   // What is saved lies on the machine as it is now, also when it got other parts since.
   const kept = saved && engine.load(saved.table, { kit });
   const begin = beginOf(setup);
   const fresh = newGame(dice, rules, begin);
+  if (way === "quota") fresh.game.run = newRun();
   const game: Game = saved && kept ? saved.game : fresh.game;
   const table = kept ?? engine.openPlayed({ seed: dice(2 ** 32), ...fresh.table, kit });
   const { facts } = table;
@@ -181,6 +200,8 @@ export function startPlay(
   // ---- what the page knows
   const watchers = new Set<() => void>();
   const noticers = new Set<(notice: Notice) => void>();
+  let best = readBest();
+  let record = false;
   const read = (): Hud => ({
     chips: game.rack.length,
     worth: worth(game.rack),
@@ -190,6 +211,7 @@ export function startPlay(
     stops: setup.stop ? { left: game.stops, all: STOPS, still: still > 0 } : null,
     tower: rules.towers ? { cards: Math.min(TOWER.cards, game.toTower), all: TOWER.cards } : null,
     empty: game.rack.length === 0,
+    run: game.run && { ...game.run, quota: quotaOf(game.run.round), best, record },
   });
   let hud = read();
   const changed = () => {
@@ -268,8 +290,34 @@ export function startPlay(
     due = null;
     changed();
   };
+  // ---- the rounds of a quota game
+  /** The chips of this push: all of them, also what a tower pushed off. And pushes in a row with none. */
+  let combo: number[] = [];
+  let calm = 0;
+  const countPush = () => {
+    const push = pushDone(game, combo, dice);
+    calm = combo.length > 0 ? 0 : calm + 1;
+    combo = [];
+    if (push) {
+      if (push.round !== null) sound.notes(ROUND);
+      else if (push.times > 1) sound.notes(COMBO);
+      tell({ what: "push", ...push }, [0, 0, facts.front]);
+      changed();
+    }
+    // The furthest is kept in every push: whoever leaves in the middle came as far as that.
+    if (game.run && writeBest(game.run)) {
+      record = best !== null;
+      best = { round: game.run.round, points: game.run.points };
+    }
+    if (endRun(game, calm)) {
+      sound.notes(OVER);
+      changed();
+    }
+  };
+
   /** The shelf is all the way back: what fell since the last time fell in one push. */
   const pushEnds = () => {
+    countPush();
     due ??= towerDue(game, pushed, rules);
     pushed = 0;
     tower();
@@ -373,7 +421,7 @@ export function startPlay(
       sound.notes(LIT_LANE);
       nextLane();
     }
-    let best = 0;
+    let loudest = 0;
     for (const { what, kind, tag, x, y, z } of table.fallen) {
       const front = what === "front";
       if (typeof kind === "number") {
@@ -384,8 +432,9 @@ export function startPlay(
       if (news.what === "jackpot") sound.notes(JACKPOT);
       if (news.what === "card") sound.notes(CARD_WON);
       if (news.what === "won") {
-        best = Math.max(best, news.value);
+        loudest = Math.max(loudest, news.value);
         pushed++;
+        combo.push(tag);
       }
       tell(news, [x, y, z]);
     }
@@ -393,7 +442,7 @@ export function startPlay(
     if (shelfWas > back && table.shelfZ <= back) pushEnds();
     towerStep();
     if (table.fallen.length > 0 || game.lit !== before) changed();
-    const hz = VALUE_NOTE.get(best);
+    const hz = VALUE_NOTE.get(loudest);
     if (hz && rest <= 0) {
       const lamp = setup.lamps && game.lit > before ? [lampNote(game.lit / rules.each)] : [];
       sound.notes([{ hz, seconds: 0.16, loud: 0.16 }, ...lamp]);
@@ -408,7 +457,7 @@ export function startPlay(
   let [last, owed, frame, savedAt] = [0, 0, 0, 0];
   let discarded = false;
   const save = () => {
-    if (!discarded) writeSave(game, table.save());
+    if (!discarded) writeSave(way, game, table.save());
   };
   let size: Parameters<Play["resize"]> | null = null;
   const sharpness = createSharpness(Math.min(devicePixelRatio || 1, SHARP));
@@ -479,7 +528,8 @@ export function startPlay(
     },
     stop,
     refill() {
-      if (refill(game)) changed();
+      // In a quota game no chips is the end.
+      if (game.run === null && refill(game)) changed();
     },
     resize(...next) {
       size = next;
@@ -492,6 +542,7 @@ export function startPlay(
     },
     state: () => ({
       ...setup,
+      ...{ way, round: game.run?.round ?? 0, points: game.run?.points ?? 0 },
       ...{ chips: hud.chips, worth: hud.worth, jackpot: hud.jackpot, cards: game.cards },
       // `gifts` is a part of the setup, so the blue lamps that are on have another name.
       ...{ lit: game.lit, blue: game.gifts, stops: game.stops, still: still > 0 },

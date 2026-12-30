@@ -52,6 +52,7 @@ const game = (over: Partial<Game> = {}): Game => ({
   best: 31,
   toTower: 0,
   hand: [],
+  run: null,
   ...over,
 });
 const front = { front: true, card: false };
