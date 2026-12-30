@@ -13,7 +13,7 @@ import {
 } from "../play/arms";
 import { cureOf, FULL, mealOf, PATCH_TIME } from "../play/health";
 import type { UpId } from "../play/upgrades";
-import type { Goods } from "./kinds";
+import type { Goods } from "./kind";
 
 /** The picture before the words. */
 export type UseIcon =

@@ -2,7 +2,7 @@
  * A shop made from another one: it says only what is different. The chains, the family shops, the high-end
  * shops and the bottle shops are all made this way.
  */
-import type { Effect, Goods, Rgb, ShopKind } from "./kinds";
+import type { Effect, Goods, Rgb, ShopKind } from "./kind";
 
 export type Variant = Partial<Omit<ShopKind, "id" | "name" | "slogan" | "sign" | "goods">> &
   Pick<ShopKind, "id" | "name" | "slogan" | "sign" | "goods"> & {

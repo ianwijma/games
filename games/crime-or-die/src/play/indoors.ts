@@ -28,7 +28,7 @@ import {
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { type Lock, lootKey } from "../shops/hotel";
 import { Inside, type Opened } from "../shops/inside";
-import type { Effect, Goods } from "../shops/kinds";
+import type { Effect, Goods } from "../shops/kind";
 import { type Stall, stallAt } from "../shops/kiosks";
 import { doorOf, type Stand } from "../shops/layout";
 import { LIFT, type Lift } from "../shops/mall";

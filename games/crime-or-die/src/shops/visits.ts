@@ -5,7 +5,7 @@
  */
 import { hash, unit } from "../map/index";
 import { FOLK, type Look, lookOf } from "../traffic/folk";
-import type { ShopKind } from "./kinds";
+import type { ShopKind } from "./kind";
 
 /** Somebody at the place of one customer, or nobody. */
 export interface Visit {

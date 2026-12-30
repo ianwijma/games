@@ -5,8 +5,8 @@
  */
 import { type City, diceOf, type House, hash, Rng, ZONES, type ZoneName } from "../map/index";
 import { type HotelStyle, type Site, siteOf } from "./hotelsite";
-import type { Goods, Rgb, ShopKind, ThingName } from "./kinds";
-import { THING_SIZE } from "./kinds";
+import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
+import { THING_SIZE } from "./kind";
 import { Grid, type Placed, type Rect, type Room, type Stand, type Turn, WALL } from "./layout";
 import { type Exit, type Halls, LIFT, type Lift, type Mall, outerWalls } from "./mall";
 import type { Unit } from "./units";
