@@ -13,3 +13,7 @@ GAME = about this game. CORE = about code that other games may share.
 | 4   | CORE | One engine for each group of games, and Bonk a Cop is a group of its own. Its rules, movement, drawing and sound are in one package for both games. | 2026-12-29 |
 | 5   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                                            | 2026-12-29 |
 | 6   | GAME | In Crime or Die it has big pixels.                                                                                                                  | 2026-12-29 |
+| 7   | GAME | You play "Let them come": they climb out slowly, waiting pays more, and who gets out costs a heart. Chosen after the grey test, and only this one.  | 2026-12-30 |
+| 8   | GAME | You begin with the rubber hammer. The squeaky one, the heavy one and more come by playing.                                                          | 2026-12-30 |
+| 9   | GAME | As its own game it looks like the site, the coin pusher and the claw machine: wood, felt and brass.                                                 | 2026-12-30 |
+| 10  | GAME | Alone first: your record, a round of today and goals. Two hammers can come later.                                                                   | 2026-12-30 |
