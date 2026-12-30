@@ -131,7 +131,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 43 (feedback 338 to 341): [a crew on every container ship](ships.md#the-crew-feedback-339-and-340), and a teleport onto its deck.       |
 | Built                      | [The ferry](ferry.md) (rows 493 to 496): a fast line between two islands for cars and people, with other cars on it. You can steal it.                        |
 | Built                      | [Tin Crooks](casino.md#tin-crooks-a-race) as on the site (rows 520 and 521): jump over in the casinos, bananas in the shady halls, and a fair price.          |
-| Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507): a nature island with its own ferry is built. A rich one and a rough one come after it.          |
+| Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507, 541 to 547): a nature island, a rich one and one with a prison. A smugglers' camp is next.       |
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
 | Built                      | Playtest points, part 44 (feedback 344 and 345): [shooting out of a shop](weapons.md#shop-windows-as-built), and at an officer or a friend in one.            |
 | Built                      | Playtest points, part 45 (rows 560 to 563): in a shop [some hit back](people-in-shops.md#when-something-happens), fewer run, and casinos have guards.         |

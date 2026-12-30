@@ -297,6 +297,42 @@ export const POLICE = {
     o.round(0, -0.12, 0.25, [0, 0.42], [150, 156, 170]);
     o.round(0, -0.12, 0.15, [0.42, 0.43], [70, 92, 110]);
   },
+  // --- Only in a prison ---
+  /** A shelf of steel with a stool on an arm. Somebody counts the days on it. */
+  celltable({ o, l, d, dice }) {
+    o.box([-l + 0.08, l - 0.08], [0, d - 0.02], [0.68, 0.74], STEEL);
+    o.box([-0.06, 0.06], [d - 0.2, d - 0.08], [0, 0.68], IRON);
+    o.round(0, -0.24, 0.17, [0.4, 0.46], [150, 156, 170]);
+    o.box([-0.03, 0.03], [-0.24, 0.1], [0.3, 0.36], IRON);
+    for (let k = 0; k < 4; k++) {
+      o.box([-0.24 + k * 0.05, -0.22 + k * 0.05], [0.16, 0.3], [0.74, 0.75], DARK);
+    }
+    if (dice > 0.4) o.round(0.2, 0.2, 0.05, [0.74, 0.84], WHITE);
+  },
+  /** A press as big as a car, a roll of steel on the left, and yellow plates in a pile on the right. */
+  platepress({ o, l, d, dice }) {
+    o.box([-l + 0.1, l - 0.1], [-d + 0.3, d - 0.2], [0, 0.8], IRON);
+    o.round(-l + 0.6, 0.05, 0.45, [0.8, 1.3], STEEL);
+    o.round(-l + 0.6, 0.05, 0.14, [1.3, 1.32], DARK);
+    o.box([-0.7, 0.6], [-0.5, d - 0.25], [0.8, 1.6], [70, 104, 92]);
+    o.box([-0.5, 0.4], [-0.3, 0.3], [1.6, 1.66], [54, 82, 74]);
+    o.box([-0.7, 0.6], [-0.62, -0.5], [0.95, 1.05], [250, 206, 60]);
+    const high = 0.86 + dice * 0.3;
+    o.box([l - 1.2, l - 0.4], [-0.2, 0.2], [0.8, high], [226, 190, 70]);
+    o.box([l - 1.1, l - 0.5], [-0.05, 0.05], [high, high + 0.01], DARK);
+    o.round(0.48, -0.3, 0.06, [1.6, 1.68], RED, PATTERN.light);
+  },
+  /** A table with a white cloth, two candles and an open book: for whoever believes in something. */
+  altar({ o, l, d }) {
+    o.box([-l + 0.1, l - 0.1], [-d + 0.14, d - 0.1], [0, 0.94], WHITE);
+    o.box([-0.2, 0.2], [-d + 0.12, d - 0.08], [0.94, 0.96], [150, 70, 60]);
+    o.box([-0.17, 0.17], [-0.12, 0.12], [0.96, 1.0], PAPER);
+    o.box([-0.01, 0.01], [-0.12, 0.12], [1.0, 1.01], DARK);
+    for (const a of [-l + 0.3, l - 0.3]) {
+      o.round(a, 0, 0.05, [0.94, 1.16], PAPER);
+      o.round(a, 0, 0.03, [1.16, 1.22], [255, 206, 110], PATTERN.light);
+    }
+  },
   /** Bolted to the floor, with a bar for the cuffs. One of the chairs is red, and nobody says why. */
   steeltable({ o, dice }) {
     o.box([-0.5, 0.5], [-0.42, 0.42], [0.7, 0.76], STEEL);
