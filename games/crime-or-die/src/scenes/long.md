@@ -29,7 +29,7 @@ It takes two processes, about 3 GB each.
 
 ## How two commits are compared
 
-- All fingerprints of the evening are over 500 MB. So every second gives **one number of 53 bits**, over the whole fingerprint. The
+- All fingerprints of the evening are about 500 MB. So every second gives **one number of 53 bits**, over the whole fingerprint. The
   names of fields are sorted first, because their order says nothing. That is a few kilobytes for all long scenes.
 - **When a number differs, both sides play that scene once more, until there,** and give that one fingerprint in full. Until then
   every number was the same, so what differs in it is where it began. The log names the second and the field, as the lock does.
