@@ -3,8 +3,11 @@
  * it has, so these bytes may only change on purpose. Every message here is made by hand, in `testnear.ts` and below.
  */
 import { describe, expect, test } from "vitest";
-import { inLines, pinsIn } from "../map/testpins";
+import { asSent, inLines, pinsIn } from "../map/testpins";
+import type { Flying } from "../play/chopper";
+import { type JobSight, NO_SIGHT } from "../play/jobs";
 import { MOST_HEAT, noLaw } from "../play/law";
+import type { RaceSight } from "../play/races";
 import { CREW, FOLK, type Kind } from "../traffic/folk";
 import { body, bytesOf, car, carLook, folkLook, near, quiet, seen, walker } from "./testnear";
 import {
@@ -48,6 +51,29 @@ const patch = (id: number, more: Partial<NearOil> = {}): NearOil => ({
   ...{ id, ...near(-id, id), wide: 9.5, old: 12.3, lit: -1, burns: 50 },
   ...more,
 });
+
+const chopper: Flying = {
+  ...{ ...near(16, 17), lx: near(18, 0).x, ly: near(0, 19).y, h: 9.5, dir: 4.4, whole: 0.8 },
+  ...{ sees: true, falls: false, army: true, gun: "aims", gx: near(24, 0).x, gy: near(0, 25).y },
+};
+/** What somebody in a job sees, with something in every list. */
+const sight: JobSight = {
+  marks: [
+    ["goal", 1.234, 5.678],
+    ["foe", 7.5, 8.25],
+  ],
+  lies: [[9.5, 10.75]],
+  piles: [[11.5, 12.75, 3]],
+  ...{ looks: "powder", part: 0.333, work: "film", can: "load", into: "Goliard", carries: true },
+  ...{ loaded: 4, step: "gate", cone: [13.5, 14.75, 0.55, true], ship: [15, 6], raids: [[16, 5]] },
+  clues: [["pile", 7]],
+  said: 2,
+};
+/** And in a boat race. */
+const race: RaceSight = {
+  ...{ phase: "on", kind: "clock", mine: true, by: "ann", time: 1.23, lap: 2, laps: 3, next: 4 },
+  ...{ place: 5, of: 6, medals: [71.25, 82.5, 93.75], best: 64.125, foes: [17, 18], end: null },
+};
 
 /** Something of everything, and every flag at least once on and once off. */
 const busy = quiet({
@@ -109,18 +135,13 @@ const busy = quiet({
     { id: 42, ...near(1000, -1100), much: 750, mine: true },
     { id: 43, ...near(-1200, 1300), much: 1_000_001, mine: false },
   ],
-  air: {
-    ...{ ...near(16, 17), lx: near(18, 0).x, ly: near(0, 19).y, h: 9.5, dir: 4.4, whole: 0.8 },
-    ...{ sees: true, falls: false, army: true, gun: "aims", gx: near(24, 0).x, gy: near(0, 25).y },
-  },
+  air: chopper,
   // What a game sends belongs to that game. Here it is only text.
   table: { game: "roulette", sum: -5, mates: [[1, "bo"]] } as unknown as Near["table"],
   watched: { nerves: 2, blind: true, card: 31, told: true },
   barred: [3_000_000_001, 42],
-  // Rounded to half a decimetre.
-  job: { marks: [["goal", 1.234, 5.678]], part: 0.333 } as unknown as Near["job"],
+  // A job and a race have a message of their own below: with those there is less room for rafts.
   locked: 504,
-  race: { phase: "race", time: 1.23 } as unknown as Near["race"],
 });
 
 describe("what is close to a player", () => {
@@ -140,7 +161,6 @@ describe("what is close to a player", () => {
     expect(read.gear).toEqual(busy.gear);
     expect(read.ups).toEqual(busy.ups);
     expect(read.watched).toEqual(busy.watched);
-    expect(read.job).toEqual({ marks: [["goal", 1.25, 5.7]], part: 0.35 });
     expect(read.rafts?.map((r) => r.look)).toEqual([{ stamp: 77, keys: PIECES }, null]);
     expect(read.cars.map((c) => c.id)).toEqual([501, 502, 503, 504, 505]);
     expect(read.cars[0]).toMatchObject({ driver: 6, along: 2, dim: true, burst: true, mends: 3 });
@@ -167,6 +187,40 @@ describe("what is close to a player", () => {
         ).toEqual(oil.map((p) => p.id));
       }
     }
+  });
+
+  test("a police helicopter", () => {
+    const { gx, gy, ...body } = chopper;
+    const all: [string, Partial<Flying>][] = [
+      ["aims", { gun: "aims" }],
+      ["fires", { gun: "fires" }],
+      ["off", { gun: "off", army: false }],
+      ["falls", { gun: "off", army: false, sees: false, falls: true, whole: 0 }],
+      ["falls and fires", { gun: "fires", falls: true }],
+    ];
+    for (const [name, more] of all) {
+      const { text } = pinned(`air: ${name}`, quiet({ air: { ...chopper, ...more } }));
+      const { air } = readNear(text);
+      const { sees, falls, army, gun } = { ...chopper, ...more };
+      expect(air, name).toMatchObject({ sees, falls, army, gun });
+      // Without a gun there is no spot for its bullets: that is where its light is.
+      const [x, y] = gun === "off" ? [body.lx, body.ly] : [gx, gy];
+      expect([air?.gx, air?.gy], name).toEqual([expect.closeTo(x, 1), expect.closeTo(y, 1)]);
+    }
+  });
+
+  test("a job and a race, busy and with nothing to say", () => {
+    const both = readNear(pinned("job and race", quiet({ job: sight, race })).text);
+    // Rounded to half a decimetre. A race is not.
+    const [, foe] = sight.marks;
+    expect(both.job).toEqual({ ...sight, marks: [["goal", 1.25, 5.7], foe], part: 0.35 });
+    expect(both.race).toEqual(race);
+    const plain: JobSight = { ...NO_SIGHT, marks: [] };
+    const { job } = readNear(pinned("job: nothing", quiet({ job: plain })).text);
+    expect(job).toEqual(plain);
+    const end = { place: 2, time: 75.5, pay: 1200, medal: "silver" as const, record: true };
+    const over: RaceSight = { ...race, phase: "over", kind: "race", mine: false, end };
+    expect(readNear(pinned("race: over", quiet({ race: over })).text).race).toEqual(over);
   });
 
   test("what the police know", () => {
@@ -374,21 +428,18 @@ describe("what a page says", () => {
       ...{ p: pose, w: wheels, k: rig, g: [0, -1, 48], want: true, n: 9, r: [] },
       ...{ city: 3, at: 4321.00049, see: [60.4, 39.6] },
     };
-    // As text, so the order counts too.
     const packed = packControls(all);
-    holds("controls", inLines(JSON.stringify(packed)));
-    holds("neutral controls", JSON.stringify(packControls(NEUTRAL)));
-    // The city is put in later, by `page.ts`.
+    holds("controls", asSent(packed));
+    holds("neutral controls", asSent(packControls(NEUTRAL)));
+    // The city is put in later, by `page.ts`: see `reports.test.ts`.
     const sent = JSON.parse(JSON.stringify({ ...packed, city: 3 }));
     expect(parseControls(sent)).toEqual(sent);
   });
 
   test("everything they can say that they did", () => {
     expect(reports.map((r) => r[0])).toEqual(Object.keys(REPORTS));
-    holds(
-      "reports",
-      reports.map((r) => JSON.stringify(r)),
-    );
+    // What a page really sends is in `reports.test.ts`. This is what the town accepts.
+    holds("reports", asSent(reports));
     // Only so many go in one message.
     for (let from = 0; from < reports.length; from += MOST_REPORTS) {
       const sent = { ...NEUTRAL, n: 1 + from, r: reports.slice(from, from + MOST_REPORTS) };

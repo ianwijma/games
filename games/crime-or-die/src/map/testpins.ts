@@ -17,6 +17,9 @@ const WIDE = 76;
 export const inLines = (text: string): string[] =>
   text.match(new RegExp(`.{1,${WIDE}}`, "g")) ?? [];
 
+/** What comes out of something that goes as JSON. In there everything has a name, so the order does not matter. */
+export const asSent = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+
 /** The pins in one file, such as `new URL("./packets.json", import.meta.url)`. */
 export function pinsIn(file: URL) {
   const read = (): Record<string, unknown> => {

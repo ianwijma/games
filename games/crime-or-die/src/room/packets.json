@@ -22,18 +22,17 @@
     },
     "bytes": [
       "AAERcf//+y4/Ev4BBAAA//8AMCcPeQH1AfYB9wAB4kD//svL9QciZvx8BdwBBAJYAoqvqwAveyJn",
-      "YW1lIjoicm91bGV0dGUiLCJzdW0iOi01LCJtYXRlcyI6W1sxLCJibyJdXX0AKXsibWFya3MiOltb",
-      "ImdvYWwiLDEuMjUsNS43XV0sInBhcnQiOjAuMzV9ABx7InBoYXNlIjoicmFjZSIsInRpbWUiOjEu",
-      "MjN9AfgCstBeAQAAACoXIQMAAgOFAE1//4AAFF8AH//lAHsCAQEsBAMDhQACAAcAAQEBA4YAAH//",
-      "gAAUXwAf/+UAewACA7eAAH//X3sAAAH0A7iAAH//X3sATgu4AAUB9WECJgAyAAB6O2YDFgTS/ckS",
-      "LhsLFiEzAN6tvu8CAwAB9oMCWABkAAB6OwAAAAPoBBpZoxsLFiEzBN6tvu8CAwAB95QCigCWAPp6",
-      "O+UAAUBAQEAB+AgCvADIAAB6O/8ACgAAADIAAfmhAu4A+gAAejsAAOAs0QwAGwsWITMA3q2+7wID",
-      "AgABAyEG+7QEfuAXAAEAlgDIDCFuAAEA+gEsAV4BkAACgwABEXBFRAhmBZEAAAAADG4CAJYBqQAB",
-      "BgUAAQApBgHCAfTzsgACAiYCWAAyvxwCigK8AcKAgQACgwAyAGQAlgD6AZACigQaBqQBAGQAMgAB",
-      "LP1EAu4kq5kAAf1EAyBAAFUAAgAqA+j7tAAABd0AK/tQBRQAHoSCGwMgA1IDhAO2X7NGzASwBOIA",
-      "AwJZCi4EAwIAAeJAADL/zii+AlohLgBk/5wovjDkGQkIB5kGAlsVLgCW/2oovgJxAwsWITMAAAQC",
-      "vRD75gAyUQ4DAQIDBAUGBwgJCgsMDQ4PgNJmAr6m+7QAZFE+HgACv8X7ggCWUQ4A4ALAGvtQAMhR",
-      "DjUBAgMEBQYHCAkKCwwNDg9H0mYB"
+      "YW1lIjoicm91bGV0dGUiLCJzdW0iOi01LCJtYXRlcyI6W1sxLCJibyJdXX0AAAAAAfgCstBeAQAA",
+      "ACoXIQMAAgOFAE1//4AAFF8AH//lAHsCAQEsBAMDhQACAAcAAQEBA4YAAH//gAAUXwAf/+UAewAC",
+      "A7eAAH//X3sAAAH0A7iAAH//X3sATgu4AAUB9WECJgAyAAB6O2YDFgTS/ckSLhsLFiEzAN6tvu8C",
+      "AwAB9oMCWABkAAB6OwAAAAPoBBpZoxsLFiEzBN6tvu8CAwAB95QCigCWAPp6O+UAAUBAQEAB+AgC",
+      "vADIAAB6O/8ACgAAADIAAfmhAu4A+gAAejsAAOAs0QwAGwsWITMA3q2+7wIDAgABAyEG+7QEfuAX",
+      "AAEAlgDIDCFuAAEA+gEsAV4BkAACgwABEXBFRAhmBZEAAAAADG4CAJYBqQABBgUAAQApBgHCAfTz",
+      "sgACAiYCWAAyvxwCigK8AcKAgQACgwAyAGQAlgD6AZACigQaBqQBAGQAMgABLP1EAu4kq5kAAf1E",
+      "AyBAAFUAAgAqA+j7tAAABd0AK/tQBRQAHoSCGwMgA1IDhAO2X7NGzASwBOIAAwJZCi4EAwIAAeJA",
+      "ADL/zii+AlohLgBk/5wovjDkGQkIB5kGAlsVLgCW/2oovgJxAwsWITMAAAQCvRD75gAyUQ4DAQID",
+      "BAUGBwgJCgsMDQ4PgNJmAr6m+7QAZFE+HgACv8X7ggCWUQ4A4ALAGvtQAMhRDjUBAgMEBQYHCAkK",
+      "CwwNDg9H0mYB"
     ]
   },
   "rafts: untold, oil: 0": {
@@ -112,6 +111,125 @@
     "bytes": [
       "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAAAAAAAAAAAMAAQABAAAAMv/OFF8A",
       "H//lAHsAAQAC/5wAZF97AAAB9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ]
+  },
+  "air: aims": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAbAyADUgOEA7Zfs0bMBLAE4gAAAAA="
+    ]
+  },
+  "air: fires": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAArAyADUgOEA7Zfs0bMBLAE4gAAAAA="
+    ]
+  },
+  "air: off": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAADAyADUgOEA7Zfs0bMAAAAAA=="
+    ]
+  },
+  "air: falls": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAFAyADUgOEA7Zfs0YAAAAAAA=="
+    ]
+  },
+  "air: falls and fires": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAvAyADUgOEA7Zfs0bMBLAE4gAAAAA="
+    ]
+  },
+  "job and race": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAABKHsibWFya3MiOltbImdvYWwiLDEu",
+      "MjUsNS43XSxbImZvZSIsNy41LDguMjVdXSwibGllcyI6W1s5LjUsMTAuNzVdXSwicGlsZXMiOltb",
+      "MTEuNSwxMi43NSwzXV0sImxvb2tzIjoicG93ZGVyIiwicGFydCI6MC4zNSwid29yayI6ImZpbG0i",
+      "LCJjYW4iOiJsb2FkIiwiaW50byI6IkdvbGlhcmQiLCJjYXJyaWVzIjp0cnVlLCJsb2FkZWQiOjQs",
+      "InN0ZXAiOiJnYXRlIiwiY29uZSI6WzEzLjUsMTQuNzUsMC41NSx0cnVlXSwic2hpcCI6WzE1LDZd",
+      "LCJyYWlkcyI6W1sxNiw1XV0sImNsdWVzIjpbWyJwaWxlIiw3XV0sInNhaWQiOjJ9AK97InBoYXNl",
+      "Ijoib24iLCJraW5kIjoiY2xvY2siLCJtaW5lIjp0cnVlLCJieSI6ImFubiIsInRpbWUiOjEuMjMs",
+      "ImxhcCI6MiwibGFwcyI6MywibmV4dCI6NCwicGxhY2UiOjUsIm9mIjo2LCJtZWRhbHMiOls3MS4y",
+      "NSw4Mi41LDkzLjc1XSwiYmVzdCI6NjQuMTI1LCJmb2VzIjpbMTcsMThdLCJlbmQiOm51bGx9AAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    ]
+  },
+  "job: nothing": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAwXsibGllcyI6W10sInBpbGVzIjpb",
+      "XSwibG9va3MiOiJjYW52YXMiLCJwYXJ0IjowLCJ3b3JrIjpudWxsLCJjYW4iOiJub25lIiwiaW50",
+      "byI6bnVsbCwiY2FycmllcyI6ZmFsc2UsImxvYWRlZCI6MCwic3RlcCI6bnVsbCwiY29uZSI6bnVs",
+      "bCwic2hpcCI6bnVsbCwicmFpZHMiOltdLCJjbHVlcyI6W10sInNhaWQiOm51bGwsIm1hcmtzIjpb",
+      "XX0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    ]
+  },
+  "race: over": {
+    "counts": {
+      "cars": 0,
+      "bodies": 0,
+      "walkers": 0,
+      "rafts": 0,
+      "oil": 0
+    },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAAAB4kD//svLAAAAAAAAAADueyJwaGFzZSI6Im92ZXIiLCJr",
+      "aW5kIjoicmFjZSIsIm1pbmUiOmZhbHNlLCJieSI6ImFubiIsInRpbWUiOjEuMjMsImxhcCI6Miwi",
+      "bGFwcyI6MywibmV4dCI6NCwicGxhY2UiOjUsIm9mIjo2LCJtZWRhbHMiOls3MS4yNSw4Mi41LDkz",
+      "Ljc1XSwiYmVzdCI6NjQuMTI1LCJmb2VzIjpbMTcsMThdLCJlbmQiOnsicGxhY2UiOjIsInRpbWUi",
+      "Ojc1LjUsInBheSI6MTIwMCwibWVkYWwiOiJzaWx2ZXIiLCJyZWNvcmQiOnRydWV9fQAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
     ]
   },
   "law: looks": {
@@ -334,83 +452,149 @@
     "yQkPCgAB4kD//svLAH0A+uFxFZxByv66vgAtFQ3JCRkQ/+F7Tv/+y8v7HgD6Ho//nEHK/rq+Vy0V",
     "DckJAA=="
   ],
-  "controls": [
-    "{\"p\":{\"x\":12.346,\"y\":-89.012,\"h\":1.5,\"z\":0.25,\"dir\":3.333,\"v\":4.444,\"state\":",
-    "\"along\",\"shop\":4000000000,\"burns\":true,\"sprays\":false,\"helmet\":true,\"health\"",
-    ":77.778,\"armour\":12,\"left\":3,\"arm\":5,\"blows\":250,\"sound\":15},\"w\":{\"ref\":\"c:1",
-    "2\",\"x\":1,\"y\":2,\"dir\":700.123,\"vx\":3,\"vy\":4,\"spin\":5,\"h\":6,\"vh\":7,\"steer\":-0.",
-    "5,\"braking\":true,\"burst\":false,\"dim\":true,\"damage\":33.333,\"mends\":2,\"tilt\":[",
-    "0,0,0,1],\"arm\":0.7,\"trailer\":{\"x\":8,\"y\":9,\"dir\":10}},\"k\":{\"crane\":\"spot:1:22",
-    "\",\"turn\":1.235,\"out\":20,\"high\":30,\"x\":40,\"y\":50,\"load\":{\"ref\":\"thing:7\",\"x\":",
-    "60,\"y\":61,\"h\":62,\"dir\":63,\"vx\":64,\"vy\":65}},\"g\":[0,-1,48],\"want\":true,\"see\":",
-    "[60,40],\"at\":4321,\"n\":9,\"r\":[]}"
-  ],
-  "neutral controls": "{\"p\":null,\"w\":null,\"k\":null,\"g\":null,\"want\":false,\"see\":[60,40],\"n\":1,\"r\":[]}",
+  "controls": {
+    "p": {
+      "x": 12.346,
+      "y": -89.012,
+      "h": 1.5,
+      "z": 0.25,
+      "dir": 3.333,
+      "v": 4.444,
+      "state": "along",
+      "shop": 4000000000,
+      "burns": true,
+      "sprays": false,
+      "helmet": true,
+      "health": 77.778,
+      "armour": 12,
+      "left": 3,
+      "arm": 5,
+      "blows": 250,
+      "sound": 15
+    },
+    "w": {
+      "ref": "c:12",
+      "x": 1,
+      "y": 2,
+      "dir": 700.123,
+      "vx": 3,
+      "vy": 4,
+      "spin": 5,
+      "h": 6,
+      "vh": 7,
+      "steer": -0.5,
+      "braking": true,
+      "burst": false,
+      "dim": true,
+      "damage": 33.333,
+      "mends": 2,
+      "tilt": [0, 0, 0, 1],
+      "arm": 0.7,
+      "trailer": {
+        "x": 8,
+        "y": 9,
+        "dir": 10
+      }
+    },
+    "k": {
+      "crane": "spot:1:22",
+      "turn": 1.235,
+      "out": 20,
+      "high": 30,
+      "x": 40,
+      "y": 50,
+      "load": {
+        "ref": "thing:7",
+        "x": 60,
+        "y": 61,
+        "h": 62,
+        "dir": 63,
+        "vx": 64,
+        "vy": 65
+      }
+    },
+    "g": [0, -1, 48],
+    "want": true,
+    "see": [60, 40],
+    "at": 4321,
+    "n": 9,
+    "r": []
+  },
+  "neutral controls": {
+    "p": null,
+    "w": null,
+    "k": null,
+    "g": null,
+    "want": false,
+    "see": [60, 40],
+    "n": 1,
+    "r": []
+  },
   "reports": [
-    "[\"in\",\"c:12\"]",
-    "[\"out\",1,2,3,4,5,6,7,8,true]",
-    "[\"along\",\"c:13\"]",
-    "[\"off\"]",
-    "[\"hit\",\"b:14\",1,2,3,4,5,6,700.5,7,8,9,10,11,12]",
-    "[\"ram\",\"c:15\",1,2,3,4]",
-    "[\"pull\",\"thing:16\"]",
-    "[\"shove\",\"c:17\",1,2]",
-    "[\"batter\",\"b:18\",19]",
-    "[\"run\",20,1,2,null]",
-    "[\"push\",21,1,2,false]",
-    "[\"smash\",\"thing:22\",1,2]",
-    "[\"cart\",\"cart:23\",1,2]",
-    "[\"panel\",\"pier:1:2:3:4\",1,2]",
-    "[\"kindle\",1,2]",
-    "[\"glass\",\"front:0:12:3\",1,2,3,4]",
-    "[\"drop\"]",
-    "[\"hook\",24]",
-    "[\"sell\"]",
-    "[\"pay\",25]",
-    "[\"spend\",26]",
-    "[\"lose\",27]",
-    "[\"better\",6,3]",
-    "[\"garage\",2,5,6]",
-    "[\"bank\"]",
-    "[\"bag\",1,2,true]",
-    "[\"grab\",28]",
-    "[\"mend\",\"c:29\"]",
-    "[\"unbox\",\"c:30\"]",
-    "[\"boards\",\"boat:31\"]",
-    "[\"look\",[1,2,3],null,[4,5,6]]",
-    "[\"help\",\"bo\"]",
-    "[\"rob\",\"bo\"]",
-    "[\"punch\",32,1,2,3,true]",
-    "[\"dent\",\"c:33\",1,2,3]",
-    "[\"strike\",\"bo\",1,2,3]",
-    "[\"seat\",\"c:34\",[1,2,3,4,5,6]]",
-    "[\"launch\",6,1,2,3,4,5]",
-    "[\"torch\",35,1,2]",
-    "[\"light\",\"tree:36\"]",
-    "[\"scald\",\"bo\",37]",
-    "[\"yield\"]",
-    "[\"caught\"]",
-    "[\"wanted\",3]",
-    "[\"air\",38]",
-    "[\"paint\",\"c:39\",[7,8,9]]",
-    "[\"sit\",4000000001,2,1]",
-    "[\"rise\"]",
-    "[\"cough\"]",
-    "[\"job\",4,true]",
-    "[\"race\",3]",
-    "[\"moor\",\"c:40\",-1,1,2]",
-    "[\"gate\",4000000002]",
-    "[\"door\",4000000003,412,true]",
-    "[\"search\",4000000004,413]",
-    "[\"stock\",\"thing:41\",\"c:42\"]",
-    "[\"holdup\",4000000005,-1]",
-    "[\"till\",43]",
-    "[\"jump\",44]",
-    "[\"bet\",45,46]",
-    "[\"dice\",47,[1.5,2,3]]",
-    "[\"inside\",4000000006,48,1,2,3,true,false,\"clerk\"]",
-    "[\"leaves\",4000000007,63,-5,900000,2]",
-    "[\"end\",15]",
-    "[\"stats\"]"
+    ["in", "c:12"],
+    ["out", 1, 2, 3, 4, 5, 6, 7, 8, true],
+    ["along", "c:13"],
+    ["off"],
+    ["hit", "b:14", 1, 2, 3, 4, 5, 6, 700.5, 7, 8, 9, 10, 11, 12],
+    ["ram", "c:15", 1, 2, 3, 4],
+    ["pull", "thing:16"],
+    ["shove", "c:17", 1, 2],
+    ["batter", "b:18", 19],
+    ["run", 20, 1, 2, null],
+    ["push", 21, 1, 2, false],
+    ["smash", "thing:22", 1, 2],
+    ["cart", "cart:23", 1, 2],
+    ["panel", "pier:1:2:3:4", 1, 2],
+    ["kindle", 1, 2],
+    ["glass", "front:0:12:3", 1, 2, 3, 4],
+    ["drop"],
+    ["hook", 24],
+    ["sell"],
+    ["pay", 25],
+    ["spend", 26],
+    ["lose", 27],
+    ["better", 6, 3],
+    ["garage", 2, 5, 6],
+    ["bank"],
+    ["bag", 1, 2, true],
+    ["grab", 28],
+    ["mend", "c:29"],
+    ["unbox", "c:30"],
+    ["boards", "boat:31"],
+    ["look", [1, 2, 3], null, [4, 5, 6]],
+    ["help", "bo"],
+    ["rob", "bo"],
+    ["punch", 32, 1, 2, 3, true],
+    ["dent", "c:33", 1, 2, 3],
+    ["strike", "bo", 1, 2, 3],
+    ["seat", "c:34", [1, 2, 3, 4, 5, 6]],
+    ["launch", 6, 1, 2, 3, 4, 5],
+    ["torch", 35, 1, 2],
+    ["light", "tree:36"],
+    ["scald", "bo", 37],
+    ["yield"],
+    ["caught"],
+    ["wanted", 3],
+    ["air", 38],
+    ["paint", "c:39", [7, 8, 9]],
+    ["sit", 4000000001, 2, 1],
+    ["rise"],
+    ["cough"],
+    ["job", 4, true],
+    ["race", 3],
+    ["moor", "c:40", -1, 1, 2],
+    ["gate", 4000000002],
+    ["door", 4000000003, 412, true],
+    ["search", 4000000004, 413],
+    ["stock", "thing:41", "c:42"],
+    ["holdup", 4000000005, -1],
+    ["till", 43],
+    ["jump", 44],
+    ["bet", 45, 46],
+    ["dice", 47, [1.5, 2, 3]],
+    ["inside", 4000000006, 48, 1, 2, 3, true, false, "clerk"],
+    ["leaves", 4000000007, 63, -5, 900000, 2],
+    ["end", 15],
+    ["stats"]
   ]
 }

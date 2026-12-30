@@ -91,12 +91,107 @@
     "BwU="
   ],
   "events": [
-    "{\"k\":\"shell\",\"by\":\"ann\",\"arm\":5,\"far\":9.87654,\"shop\":0,\"car\":0,\"x\":3001,\"y\":2000,\"h\":1.2,\"dir\":0.123456}",
-    "{\"k\":\"shell\",\"by\":\"ann\",\"arm\":5,\"far\":15,\"shop\":0,\"car\":0,\"x\":3001,\"y\":2000,\"h\":1.2,\"dir\":0.123456}",
-    "{\"k\":\"blow\",\"to\":\"bo\",\"by\":\"ann\",\"much\":12,\"vx\":1.5,\"vy\":-2.5,\"how\":\"friend\"}",
-    "{\"k\":\"see\",\"s\":{\"kind\":\"shout\",\"x\":3005,\"y\":2000,\"h\":0,\"size\":1}}",
-    "{\"k\":\"burn\",\"to\":\"bo\",\"by\":\"ann\",\"much\":7}",
-    "{\"k\":\"bill\",\"to\":\"ann\",\"bill\":{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0,\"seconds\":0,\"heat\":0,\"how\":\"car\"}}",
-    "{\"k\":\"stats\",\"to\":\"ann\",\"stats\":{\"lives\":1,\"all\":{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0},\"now\":{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0,\"seconds\":0,\"heat\":0},\"past\":[{\"people\":0,\"police\":0,\"fbi\":0,\"army\":0,\"bullets\":0,\"damage\":0,\"seconds\":0,\"heat\":0,\"how\":\"car\"}]}}"
+    {
+      "k": "shell",
+      "by": "ann",
+      "arm": 5,
+      "far": 9.87654,
+      "shop": 0,
+      "car": 0,
+      "x": 3001,
+      "y": 2000,
+      "h": 1.2,
+      "dir": 0.123456
+    },
+    {
+      "k": "shell",
+      "by": "ann",
+      "arm": 5,
+      "far": 15,
+      "shop": 0,
+      "car": 0,
+      "x": 3001,
+      "y": 2000,
+      "h": 1.2,
+      "dir": 0.123456
+    },
+    {
+      "k": "blow",
+      "to": "bo",
+      "by": "ann",
+      "much": 12,
+      "vx": 1.5,
+      "vy": -2.5,
+      "how": "friend"
+    },
+    {
+      "k": "see",
+      "s": {
+        "kind": "shout",
+        "x": 3005,
+        "y": 2000,
+        "h": 0,
+        "size": 1
+      }
+    },
+    {
+      "k": "burn",
+      "to": "bo",
+      "by": "ann",
+      "much": 7
+    },
+    {
+      "k": "bill",
+      "to": "ann",
+      "bill": {
+        "people": 0,
+        "police": 0,
+        "fbi": 0,
+        "army": 0,
+        "bullets": 0,
+        "damage": 0,
+        "seconds": 0,
+        "heat": 0,
+        "how": "car"
+      }
+    },
+    {
+      "k": "stats",
+      "to": "ann",
+      "stats": {
+        "lives": 1,
+        "all": {
+          "people": 0,
+          "police": 0,
+          "fbi": 0,
+          "army": 0,
+          "bullets": 0,
+          "damage": 0
+        },
+        "now": {
+          "people": 0,
+          "police": 0,
+          "fbi": 0,
+          "army": 0,
+          "bullets": 0,
+          "damage": 0,
+          "seconds": 0,
+          "heat": 0
+        },
+        "past": [
+          {
+            "people": 0,
+            "police": 0,
+            "fbi": 0,
+            "army": 0,
+            "bullets": 0,
+            "damage": 0,
+            "seconds": 0,
+            "heat": 0,
+            "how": "car"
+          }
+        ]
+      }
+    }
   ]
 }

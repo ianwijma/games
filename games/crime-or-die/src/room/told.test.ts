@@ -9,7 +9,7 @@ import { describe, expect, test } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { testCity } from "../level/testcity";
 import { type City, defaults } from "../map/index";
-import { inLines, pinsIn } from "../map/testpins";
+import { asSent, inLines, pinsIn } from "../map/testpins";
 import type { Loose } from "../play/town";
 import { Body, type Service } from "../traffic/flow";
 import { FOLK, type Kind } from "../traffic/folk";
@@ -326,7 +326,7 @@ describe("what a player says", () => {
     expect(money()).toEqual([9, 200]);
   });
 
-  test("what happened goes out as text", () => {
+  test("what happened goes out by name", () => {
     const room = open();
     const { live, ann } = room;
     ann.gear = [0, 0, -1, -1, -1, 3];
@@ -346,10 +346,7 @@ describe("what a player says", () => {
     const { hear } = live as unknown as { hear: (v: typeof ann, r: Report) => void };
     ann.pose = pose();
     for (const r of reports) hear.call(live, ann, r);
-    holds(
-      "events",
-      live.town.events.map((e) => JSON.stringify(e)),
-    );
+    holds("events", asSent(live.town.events));
     expect(live.town.events.map((e) => e.k)).toContain("shell");
   });
 });
