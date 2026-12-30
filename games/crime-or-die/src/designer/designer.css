@@ -2389,6 +2389,19 @@ section.cod-cuffed > p:first-child {
     translate: 5px 0;
   }
 }
+/* With thumbs it does everything, so it is a bit bigger, and always as big. */
+.cod-designer .cod-play .cod-play-act {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 3px solid #5d5a78;
+  border-radius: 50%;
+}
+.cod-play-wheel svg {
+  width: 30px;
+  height: 30px;
+  fill: currentcolor;
+}
 .cod-designer .cod-play .cod-play-wheel {
   position: relative;
   display: grid;
@@ -2400,19 +2413,6 @@ section.cod-cuffed > p:first-child {
   padding: 0 14px;
   border-radius: 30px;
   touch-action: none;
-}
-.cod-play-wheel svg {
-  width: 30px;
-  height: 30px;
-  fill: currentcolor;
-}
-/* With thumbs it does everything, so it is a bit bigger, and always as big. */
-.cod-designer .cod-play .cod-play-act {
-  width: 68px;
-  height: 68px;
-  padding: 0;
-  border: 3px solid #5d5a78;
-  border-radius: 50%;
 }
 /* There is something to do here, and a tap does it. The dots say that there is more. */
 .cod-designer .cod-play .cod-play-act[data-tap] {
