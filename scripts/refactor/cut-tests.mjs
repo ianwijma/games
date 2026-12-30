@@ -4,11 +4,12 @@
 //   npx biome check --write <the files it names>
 //
 // It reads the old file from git and as a tree, with TypeScript itself. Every statement is copied word for word, with
-// the comment above it, and only to where it is used. What more than one new file uses goes to a file next to them.
+// the comment above it, and only to where it is used. What more than one new file uses goes to a file they share.
 // The one thing it changes in a test: `makeCity` becomes `cityOf`, which makes a city with the same settings once for
 // each file. It stops when a test would get lost or would run twice.
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
@@ -30,7 +31,8 @@ const CUTS = [
       "the lowest and the highest slider values",
       "every preset makes a city",
     ],
-    shared: { file: "testmap.ts", doc: "What the tests of the map share." },
+    // In a folder of its own: a test in `map.test.ts` reads all code beside it, and this is no code of the map.
+    shared: { file: "testing/testmap.ts", doc: "What the tests of the map share." },
     into: [
       {
         file: "map.test.ts",
@@ -302,8 +304,14 @@ function cut({ from, memo, builds, shared, into }) {
     if (common.has(node)) put(node.getStart(), 0, "export ");
     return out;
   };
-  /** The imports that these statements use, and those that are asked for by name. */
-  const importsFor = (nodes, extra) => {
+  /** The same import, seen from the folder of a new file. */
+  const seenFrom = (file, to) => {
+    if (!to.startsWith(".")) return to;
+    const path = posix.relative(posix.dirname(file), to);
+    return path.startsWith(".") ? path : `./${path}`;
+  };
+  /** The imports that these statements of a new file use, and those that are asked for by name. */
+  const importsFor = (file, nodes, extra) => {
     const used = new Set(nodes.flatMap((n) => names(n)).map((n) => n.symbol));
     const lines = imports.flatMap((i) => {
       const own = i.importClause.namedBindings.elements.filter(
@@ -314,7 +322,7 @@ function cut({ from, memo, builds, shared, into }) {
       const list = own.map((e) => (type ? e.name.text : e.getText()));
       if (extra.has("cityOf") && i.moduleSpecifier.text === "vitest") list.unshift("afterAll");
       const what = `${type ? "type " : ""}{ ${list.join(", ")} }`;
-      return [`import ${what} from ${i.moduleSpecifier.getText()};`];
+      return [`import ${what} from "${seenFrom(file, i.moduleSpecifier.text)}";`];
     });
     const ours = [...declares].filter(
       ([symbol, s]) => used.has(symbol) && common.has(s) && !nodes.includes(s),
@@ -329,12 +337,14 @@ function cut({ from, memo, builds, shared, into }) {
   };
   const write = (file, doc, lines, body) => {
     const path = from.replace(/[^/]+$/, file);
+    mkdirSync(dirname(`${ROOT}/${path}`), { recursive: true });
     writeFileSync(`${ROOT}/${path}`, `/** ${doc} */\n${lines}\n${body}\n`);
     return path;
   };
 
   const list = [...common].sort((a, b) => a.pos - b.pos);
-  console.log(write(shared.file, shared.doc, importsFor(list, new Set()), list.map(copy).join("")));
+  const used = importsFor(shared.file, list, new Set());
+  console.log(write(shared.file, shared.doc, used, list.map(copy).join("")));
   for (const { file, doc, mine, kept } of plans) {
     const own = [...kept].filter((s) => !common.has(s));
     const once =
@@ -349,7 +359,7 @@ function cut({ from, memo, builds, shared, into }) {
     const extra = new Set(["describe"]);
     if (once) for (const name of ["City", "Settings", "makeCity", "cityOf"]) extra.add(name);
     const body = [...top, once ? CITY_OF : "", ...groups].join("");
-    console.log(`${write(file, doc, importsFor(own, extra), body)}: ${mine.length} tests`);
+    console.log(`${write(file, doc, importsFor(file, own, extra), body)}: ${mine.length} tests`);
   }
   console.log(`${from} had ${tests.length} tests. Each is in one file now.\n`);
 }

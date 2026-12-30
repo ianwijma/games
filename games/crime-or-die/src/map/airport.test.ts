@@ -7,7 +7,7 @@ import { holds } from "./poly";
 import { type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
 import { heightAt } from "./terrain";
-import { withSettings } from "./testmap";
+import { withSettings } from "./testing/testmap";
 import { measure, thingsOnLot } from "./things";
 import {
   BUILDING,

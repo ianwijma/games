@@ -8,7 +8,7 @@ import { Ways } from "./network";
 import { holds, type Poly } from "./poly";
 import { AIRPORT, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
-import { bigOnes, small, withSettings } from "./testmap";
+import { bigOnes, small, withSettings } from "./testing/testmap";
 import { THEMES } from "./themes";
 import {
   BUILDING,

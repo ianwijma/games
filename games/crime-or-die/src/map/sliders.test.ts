@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "./generate";
 import { MAP_SETTINGS, type NumberSetting } from "./settings";
-import { small } from "./testmap";
+import { small } from "./testing/testmap";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

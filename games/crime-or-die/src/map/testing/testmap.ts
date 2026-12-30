@@ -1,6 +1,6 @@
 /** What the tests of the map share. */
-import { defaults, type Settings } from "./settings";
-import type { City, Island } from "./types";
+import { defaults, type Settings } from "../settings";
+import type { City, Island } from "../types";
 
 export const withSettings = (s: Settings): Settings => ({ ...defaults(), ...s });
 export const small = withSettings({

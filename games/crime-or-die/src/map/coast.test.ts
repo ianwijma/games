@@ -5,7 +5,7 @@ import { polyAt } from "./lots";
 import { area, centroid, holds } from "./poly";
 import { defaults, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
-import { joined, withSettings } from "./testmap";
+import { joined, withSettings } from "./testing/testmap";
 import { type City, type Island, PATH, SHORE } from "./types";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.

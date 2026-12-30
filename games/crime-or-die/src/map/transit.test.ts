@@ -9,7 +9,7 @@ import { polyAt } from "./lots";
 import { Ways } from "./network";
 import { centroid, holds } from "./poly";
 import { type Settings, ZONES } from "./settings";
-import { bigOnes, small, withSettings } from "./testmap";
+import { bigOnes, small, withSettings } from "./testing/testmap";
 import { STOP_LONG } from "./transit";
 import { type City, type Island, PART_STRIDE, ROAD, type TransitStop } from "./types";
 

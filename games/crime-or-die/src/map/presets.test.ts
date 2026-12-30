@@ -5,7 +5,7 @@ import { pavementOf, polyAt } from "./lots";
 import { area, holds, inset } from "./poly";
 import { PRESETS } from "./presets";
 import type { Settings } from "./settings";
-import { small, withSettings } from "./testmap";
+import { small, withSettings } from "./testing/testmap";
 import { BUILDING, BUILDING_STRIDE, type City, type Island } from "./types";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.

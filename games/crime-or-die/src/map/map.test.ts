@@ -19,7 +19,7 @@ import {
   type Settings,
   ZONES,
 } from "./settings";
-import { bigOnes, joined, small, withSettings } from "./testmap";
+import { bigOnes, joined, small, withSettings } from "./testing/testmap";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
 import {
   BUILDING,
