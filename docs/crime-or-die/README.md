@@ -136,6 +136,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 44 (feedback 344 and 345): [shooting out of a shop](weapons.md#shop-windows-as-built), and at an officer or a friend in one.            |
 | Built                      | Playtest points, part 45 (rows 560 to 563): in a shop [some hit back](people-in-shops.md#when-something-happens), fewer run, and casinos have guards.         |
 | Built                      | Playtest points, part 46 (feedback 350 and 356): [hiding in a big bin](police.md#losing-them), and [officers on foot](police.md#on-foot-two-by-two-row-567).  |
+| Built                      | Playtest points, part 47 (feedback 354): [soft borders](map-generator.md#how-it-works) between two kinds of ground, and dirt paths with a frayed edge.        |
 | Built                      | [Three dice](casino.md#three-dice) as on the site (row 545), under a dome: Liar in back rooms, Streak in slot halls, Open up in casinos.                      |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 

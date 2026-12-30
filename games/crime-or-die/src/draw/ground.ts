@@ -41,7 +41,7 @@ export const ROW_WAYS = 55;
 /** Width of the pavement along the beach, in metres. */
 export const PROMENADE = 5;
 
-function triangle(
+export function triangle(
   out: Packer,
   ax: number,
   ay: number,
@@ -138,17 +138,23 @@ export function hillMesh(land: Terrain): Uint8Array<ArrayBuffer> {
   return out.done();
 }
 
-/** Fills a polygon. Shapes with dents are cut up ear by ear. */
+/** Fills a polygon. */
 export function fill(out: Packer, p: Poly, surface: number, zone: number, land: Terrain) {
-  const n = p.x.length;
   const at = (k: number): [number, number] => [p.x[k] as number, p.y[k] as number];
-  const tri = (a: number, b: number, c: number) => {
+  for (const [a, b, c] of trianglesOf(p)) {
     if (land.wide > 0) drape(out, land, [at(a), at(b), at(c)], surface, zone);
     else triangle(out, ...at(a), ...at(b), ...at(c), surface, zone);
-  };
+  }
+}
+
+/** The triangles that make up a polygon, as numbers of its corners. Shapes with dents are cut up ear by ear. */
+export function trianglesOf(p: Poly): [number, number, number][] {
+  const n = p.x.length;
+  const out: [number, number, number][] = [];
+  const tri = (a: number, b: number, c: number) => out.push([a, b, c]);
   if (isRound(p)) {
     for (let i = 1; i < n - 1; i++) tri(0, i, i + 1);
-    return;
+    return out;
   }
   const left = Array.from({ length: n }, (_, i) => i);
   const side = (a: number, b: number, c: number) =>
@@ -184,6 +190,7 @@ export function fill(out: Packer, p: Poly, surface: number, zone: number, land: 
   }
   for (let i = 1; i < left.length - 1; i++)
     tri(left[0] as number, left[i] as number, left[i + 1] as number);
+  return out;
 }
 
 export function quad(
@@ -210,7 +217,13 @@ export function quad(
  * Per kind of shore, in the order of `SHORE`: the ground behind the sand and rock, what covers the
  * drop to the water, how far out the water stays shallow, and how clearly you see that.
  */
-const SHORE_LOOK: { back: number; face: number; shallow: number; clear: number; foam: number }[] = [
+export const SHORE_LOOK: {
+  back: number;
+  face: number;
+  shallow: number;
+  clear: number;
+  foam: number;
+}[] = [
   { back: SURFACE.grass, face: SURFACE.rock, shallow: 42, clear: 215, foam: 5 },
   { back: SURFACE.grass, face: SURFACE.rock, shallow: 95, clear: 245, foam: 6 },
   { back: SURFACE.quay, face: SURFACE.wall, shallow: 14, clear: 60, foam: 0 },
