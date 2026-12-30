@@ -48,7 +48,17 @@ export async function loadKit() {
 
 const git = (at, ...args) =>
   execFileSync("git", ["-C", at, ...args], { encoding: "utf8", maxBuffer: 1e8 });
-const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
+/** What play.mjs or this script wrote down. Undefined: it is not there, or it was cut off. */
+function readJson(file) {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+const isTexts = (list) => Array.isArray(list) && list.every((t) => typeof t === "string");
+const filmsIn = (folder) =>
+  existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith(".jsonl")) : [];
 /** Whether the commit of the base has this. It had no scenes and no door before #260. */
 const has = (base, path) => git(base, "ls-tree", "--name-only", "HEAD", "--", path).trim() !== "";
 
@@ -74,28 +84,32 @@ export const keyOf = (made) => `scenes-${Object.values(made).join("-")}`;
 
 /**
  * What the processes of one side wrote down as their very last thing: which scenes there are, and which rules of `MOVED` found nothing
- * in any part. Undefined: one of them did not come to its end, or a film is not there.
+ * in any part. Undefined: one of them did not come to its end, what it wrote cannot be read, or a film is not there.
  */
 export function recordOf(folder) {
-  const files = Array.from({ length: PARTS }, (_, k) => join(folder, `part-${k + 1}.json`));
-  if (!files.every((f) => existsSync(f))) return undefined;
-  const all = files.map(readJson);
+  const all = Array.from({ length: PARTS }, (_, k) => readJson(join(folder, `part-${k + 1}.json`)));
+  const isRecord = (r) =>
+    r?.parts === PARTS && isTexts(r.unused) && !!r.scenes && isTexts(Object.values(r.scenes));
+  if (!all.every(isRecord)) return undefined;
   const scenes = Object.assign({}, ...all.map((r) => r.scenes));
-  if (all.some((r) => r.parts !== PARTS)) return undefined;
   if (!Object.values(scenes).every((f) => existsSync(join(folder, f)))) return undefined;
   const [first, ...others] = all.map((r) => r.unused);
   const unused = first.filter((rule) => others.every((list) => list.includes(rule)));
   return { scenes: Object.keys(scenes), unused };
 }
 
+/** How big every film is. */
+const sizesIn = (folder) =>
+  Object.fromEntries(filmsIn(folder).map((f) => [f, fs.statSync(join(folder, f)).size]));
 /**
- * The record of films that were kept, with the scenes that the base has itself. Undefined: they are of something else, or not whole.
- * This does not trust how they got here: GitHub also gives films back whose name only begins the same.
+ * The record of films that were kept, with the scenes that the base has itself. Undefined: they are of something else, or something
+ * of them is gone or cut off. Then the base is played again. This does not trust how they got here: GitHub also gives films back
+ * whose name only begins the same.
  */
 export function keptIn(folder, made) {
-  const file = join(folder, "made.json");
-  const known = existsSync(file) ? readJson(file) : undefined;
-  if (!known || !isDeepStrictEqual(known.made, made)) return undefined;
+  const known = readJson(join(folder, "made.json"));
+  if (!isDeepStrictEqual(known?.made, made) || !isTexts(known.own)) return undefined;
+  if (!isDeepStrictEqual(known.sizes, sizesIn(folder))) return undefined;
   const record = recordOf(folder);
   return record && { ...record, own: known.own };
 }
@@ -144,7 +158,9 @@ async function namesOf(base, log) {
   try {
     const args = [...NODE, "--names", OLD];
     const { stdout } = await promisify(execFile)(process.execPath, args, { cwd: join(base, GAME) });
-    return JSON.parse(stdout.trim().split("\n").at(-1));
+    const names = JSON.parse(stdout.trim().split("\n").at(-1));
+    if (!isTexts(names)) throw new Error("Those are no names");
+    return names;
   } catch (e) {
     log(`base | Its own list of scenes cannot be read. ${e.message}`);
     return undefined;
@@ -155,14 +171,11 @@ async function playBase(root, base, out, made, log) {
   prepare(root, base);
   const [record, own] = await Promise.all([play("base", base, out, { log }), namesOf(base, log)]);
   if (!record || !own) return undefined;
-  fs.writeFileSync(join(out, "made.json"), JSON.stringify({ made, own }));
+  fs.writeFileSync(join(out, "made.json"), JSON.stringify({ made, own, sizes: sizesIn(out) }));
   return { ...record, own };
 }
 
 // --- Compare ---
-
-const filmsIn = (folder) =>
-  existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith(".jsonl")) : [];
 
 /** Two folders with films against each other. Films are big, so there are never more than two in memory. */
 export function compareFolders({ compareAll, fromLines }, base, head) {
@@ -191,6 +204,10 @@ export function judge(kit, { base, head, again }, first = compareFolders(kit, ba
   const [orders, sameOrder] = [by(again, head), by(base, again)];
   return first.map((v) => {
     const [other, there] = [orders.get(v.file), sameOrder.get(v.file)];
+    if (isOpen(v) && again && (!other || other.says === "missing")) {
+      const why = "The extra play has no film of it, so nobody knows whether it depends on others.";
+      return { ...v, fine: false, text: `${tell(v)}\n  ${why}` };
+    }
     const depends = other?.says === "differs" || (there && stops(v) !== stops(there));
     if (!depends || other?.says === "missing") return { ...v, fine: isFine(v), text: tell(v) };
     const lines = [`${v.scene}: DEPENDS ON THE SCENES BEFORE IT.`];
@@ -255,16 +272,25 @@ export async function onlyPathsChanged(was, is) {
   });
   return a.errors === 0 && isDeepStrictEqual(a, b);
 }
-/** The files of the lock that changed. `quiet`: the door is one of them, but only its paths changed, so it is not in the list. */
-async function lockIn(root, base, changed) {
-  const files = changed.filter(isLock);
+/**
+ * What the pull request changes of the lock and of the scenes. `lock`: files that decide what "the same" means. `quiet`: the door is one
+ * of those, but only its paths changed, so it is not in the list. `edited`: scenes that were there already, by the name of their file.
+ */
+async function changesIn(root, base, commit) {
+  const diff = git(root, "diff", "--name-status", "--no-renames", "-z", commit).split("\0");
+  // By turns how a file changed, and which one.
+  const all = diff.flatMap((how, k) => (k % 2 === 0 && how ? [{ how, file: diff[k + 1] }] : []));
+  const files = all.map(({ file }) => file).filter(isLock);
+  const edited = all
+    .filter(({ how, file }) => how !== "A" && file.startsWith(`${SCENES}/`) && !isLock(file))
+    .map(({ file }) => file.slice(SCENES.length + 1).replace(/\.ts$/, ""));
   const [door, now] = [`${SCENES}/door.ts`, join(root, SCENES, "door.ts")];
   const quiet =
     files.includes(door) &&
     has(base, door) &&
     existsSync(now) &&
     (await onlyPathsChanged(git(base, "show", `HEAD:${door}`), readFileSync(now, "utf8")));
-  return { lock: quiet ? files.filter((f) => f !== door) : files, quiet };
+  return { lock: quiet ? files.filter((f) => f !== door) : files, quiet, edited };
 }
 
 /** Plays and compares both sides, and gives everything that there is to say. */
@@ -287,12 +313,25 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
   const again = first.some(isOpen);
   if (again) {
     log("\nNot everything is the same. Once more, in the order of the base:");
-    if (!(await play("again", root, extra, { log }))) {
-      const why = "So nobody knows whether a scene depends on others.";
+    const third = await play("again", root, extra, { log });
+    const why = "So nobody knows whether a scene depends on others.";
+    const other = (head?.scenes ?? []).filter((name) => !third?.scenes.includes(name));
+    if (!third) {
       wrong.push(["The extra play", `BROKEN: a process of the extra play ${ending} ${why}`]);
+    } else if (other.length > 0 || third.scenes.length !== head?.scenes.length) {
+      const text = `BROKEN: the extra play did not play the same scenes as the first one. ${why}`;
+      wrong.push(["The extra play", [text, ...other.map((n) => `  not played: ${n}`)].join("\n")]);
     }
   }
-  const all = judge(kit, { base: was, head: is, again: again ? extra : undefined }, first);
+  const all = judge(kit, { base: was, head: is, again: again ? extra : undefined }, first).map(
+    (v) => {
+      // The base has this scene itself, so it is not new. Otherwise every scene could be taken out of the comparison like this.
+      if (!v.fine || v.says !== "new" || !old?.own.includes(v.scene)) return v;
+      const why = `The base has this scene, but it now needs ${v.lacks} and the door of the base lacks that.`;
+      const how = "Put that in the door first, in a pull request of its own.";
+      return { ...v, fine: false, text: `${v.scene}: NOT COMPARED. ${why} ${how}` };
+    },
+  );
   wrong.push(...all.filter((v) => !v.fine).map((v) => [v.scene, v.text]));
   const played = { base: filmsIn(was).length, head: filmsIn(is).length };
   if (played.base === 0) wrong.push(["The base", "No scene was played on the base."]);
@@ -317,10 +356,9 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
       "It is from before the scenes. It was played through the door of the pull request.";
     open.push(["The door", `The base has no door.ts. ${text}`]);
   }
-  const changed = git(root, "diff", "--name-only", "--no-renames", "-z", made.base).split("\0");
   const same = all.filter((v) => v.fine && v.says === "same").length;
-  const { lock, quiet } = await lockIn(root, base, changed);
-  return { wrong, open, played, same, fresh, lock, quiet, keep: !kept && !!old };
+  const changes = await changesIn(root, base, made.base);
+  return { wrong, open, played, same, fresh, ...changes, keep: !kept && !!old };
 }
 
 // --- Tell ---
@@ -338,7 +376,7 @@ const append = (file, text) => {
 };
 
 /** What the reader sees, in this order. The first thing is whether the lock itself changed: then the rest needs more than a look. */
-export function tellAll({ wrong, open, played, same, fresh, lock, quiet }, strict) {
+export function tellAll({ wrong, open, played, same, fresh, lock, quiet, edited }, strict) {
   const notice =
     lock.length > 0
       ? `THE LOCK ITSELF CHANGED. Whoever reviews this has to read these files by hand: they decide what "the same" means.\n${lock.map((f) => `  ${f}`).join("\n")}`
@@ -349,6 +387,7 @@ export function tellAll({ wrong, open, played, same, fresh, lock, quiet }, stric
       : `The same as the base: ${same} scenes${fresh > 0 ? `. New, so NOT compared: ${fresh}` : ""}`;
   const lines = [`Played: ${played.base} on the base, ${played.head} on the pull request.`];
   if (quiet) lines.push("door.ts: only import paths changed.");
+  for (const name of edited) lines.push(`scene changed: ${name}`);
   if (wrong.length > 0 && !strict) {
     lines.push("This branch has no `refactor` in its name, so this only reports.");
   }

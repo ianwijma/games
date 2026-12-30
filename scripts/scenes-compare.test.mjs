@@ -93,6 +93,18 @@ test("the extra play counts for every scene, also for one that was the same befo
   assert.equal(stopped.fine, false);
 });
 
+test("a scene that the extra play did not play is not fine when it is open", () => {
+  const lacks = { failed: "The door has no ship", lacks: "ship" };
+  const base = { "road/a": film(1), "water/new": lacks };
+  const head = { "road/a": film(2), "water/new": film(1) };
+  const all = judged(base, head, {});
+  assert.deepEqual(says(all), [
+    ["road/a", "differs", undefined, false],
+    ["water/new", "new", undefined, false],
+  ]);
+  for (const v of all) assert.match(v.text, /The extra play has no film of it/);
+});
+
 test("a scene that stops, or that one side did not play, is not fine", () => {
   const all = judged(
     { "a/gone": film(1), "a/stops": film(1) },
@@ -222,7 +234,8 @@ if (values.names) {
 const [game, all] = [read("game.json"), read("src/scenes/all.ts")];
 const door = JSON.parse(readFileSync("src/scenes/door.ts", "utf8").trim().split("\\n").at(-1));
 const [part, parts] = values.part.split("/").map(Number);
-const mine = all.filter((_, k) => k % parts === part - 1);
+const how = values.reverse ? game.reverse : game.forward;
+const mine = all.filter((_, k) => k % parts === part - 1).slice(how === "fewer" ? 1 : 0);
 const file = (s) => s.name.replaceAll("/", "-") + ".jsonl";
 mkdirSync(values.out, { recursive: true });
 let left = 0;
@@ -232,10 +245,10 @@ for (const s of values.reverse ? mine.toReversed() : mine) {
   if (s.leaves) left = 1;
   writeFileSync(values.out + "/" + file(s), JSON.stringify({ scene: s.name, ...lacks }) + "\\n" + JSON.stringify({ step: 60, money }));
 }
-const how = values.reverse ? game.reverse : game.forward;
 if (how !== "no record") {
   const scenes = Object.fromEntries(mine.map((s) => [s.name, file(s)]));
-  writeFileSync(values.out + "/part-" + part + ".json", JSON.stringify({ parts, scenes, unused: [] }));
+  const record = JSON.stringify({ parts, scenes, unused: [] });
+  writeFileSync(values.out + "/part-" + part + ".json", how === "cut off" ? record.slice(0, 20) : record);
 }
 process.exit(how === "fails" && part === 2 ? 3 : 0);
 `;
@@ -252,14 +265,15 @@ const C = { name: "law/c" };
 /** A repository with a pull request in it, and its base next to it. What a side does not say is the same as in the base. */
 function sides({ base = {}, head = {} } = {}) {
   const root = place();
-  const was = { scenes: [A, B, C], door: ["car"], game: { rule: 1 }, ...base };
+  const was = { scenes: [A, B, C], door: ["car"], game: { rule: 1 }, files: {}, ...base };
   const is = { ...was, ...head };
   fs.mkdirSync(root);
   run(root, "init", "-q", "-b", "develop");
   run(root, "config", "user.name", "a");
   run(root, "config", "user.email", "a@example.com");
-  const commit = ({ scenes, door, game }) => {
+  const commit = ({ scenes, door, game, files }) => {
     put(root, { [`${SCENES}/play.mjs`]: PLAY, [`${GAME}/game.json`]: game });
+    put(join(root, SCENES), files);
     put(root, sceneFiles(scenes, door));
     run(root, "add", "-A");
     run(root, "commit", "-q", "--allow-empty", "-m", "a");
@@ -270,6 +284,9 @@ function sides({ base = {}, head = {} } = {}) {
   commit(is);
   return { root, base: other, films: `${root}-films`, log: () => {} };
 }
+/** These mostly wait for processes, and each has folders of its own. So they run a few at a time, at the end of this file. */
+const cases = [];
+const whole = (name, run) => cases.push([name, run]);
 /** Whether a refactor branch is red with this, and what it says. */
 async function result(at) {
   const all = await own.check(at);
@@ -277,7 +294,7 @@ async function result(at) {
   return { ...all, red: all.wrong.length > 0, notice, title, text: details.join("\n") };
 }
 
-test("as a whole: the same is green, and says how many scenes each side played", async () => {
+whole("the same is green, and says how many scenes each side played", async () => {
   const at = sides();
   const r = await result(at);
   assert.deepEqual([r.red, r.same, r.played, r.keep], [false, 3, { base: 3, head: 3 }, true]);
@@ -285,7 +302,7 @@ test("as a whole: the same is green, and says how many scenes each side played",
   assert.match(own.tellAll(r, true).lines[0], /^Played: 3 on the base, 3 on the pull request/);
 });
 
-test("as a whole: a changed rule is red, and so is a leak, each with its own words", async () => {
+whole("a changed rule is red, and so is a leak, each with its own words", async () => {
   const rule = await result(sides({ head: { game: { rule: 2 } } }));
   assert.ok(rule.red);
   assert.match(rule.text, /road\/a: DIFFERENT after 1 seconds, at money\n {2}was 1\n {2}is {2}2/);
@@ -296,12 +313,14 @@ test("as a whole: a changed rule is red, and so is a leak, each with its own wor
   assert.match(leak.text, /law\/c: DEPENDS ON THE SCENES.*did not change here/);
 });
 
-test("as a whole: a process that fails is red, also when all of its films are the same", async () => {
+whole("a process that fails is red, also when all of its films are the same", async () => {
   for (const [side, how] of [
     ["base", { rule: 1, forward: "fails" }],
     ["base", { rule: 1, forward: "no record" }],
+    ["base", { rule: 1, forward: "cut off" }],
     ["head", { rule: 1, reverse: "fails" }],
     ["head", { rule: 1, reverse: "no record" }],
+    ["head", { rule: 1, reverse: "cut off" }],
   ]) {
     const at = sides({ base: { game: { rule: 1 } }, head: { game: { rule: 1 } } });
     put(side === "base" ? at.base : at.root, { [`${GAME}/game.json`]: how });
@@ -316,9 +335,10 @@ test("as a whole: a process that fails is red, also when all of its films are th
   }
 });
 
-test("as a whole: an extra play that finds something, or that fails, is red", async () => {
-  const scenes = [{ ...A, leaves: true }, B, { ...C, reads: true }, { name: "law/d", asks: "gun" }];
-  const head = { scenes, door: ["car", "gun"] };
+whole("an extra play that finds something, or that fails, is red", async () => {
+  const D = { name: "law/d", asks: "gun" };
+  const scenes = [{ ...A, leaves: true }, B, { ...C, reads: true }];
+  const head = { scenes: [...scenes, D], door: ["car", "gun"] };
   const fine = await result(sides({ base: { scenes }, head }));
   assert.deepEqual([fine.red, fine.fresh, fine.same], [false, 1, 3]);
   // Only the pull request leaks, so from the last to the first scene there is nothing to see.
@@ -330,9 +350,27 @@ test("as a whole: an extra play that finds something, or that fails, is red", as
   const failed = await result(sides({ base: { scenes }, head: fails }));
   assert.ok(failed.red);
   assert.match(failed.text, /a process of the extra play/);
+  // Both processes end well and say what they played, but leave out their first scene. The new one is one of those.
+  const fewer = { ...head, scenes: [D, ...scenes], game: { rule: 1, forward: "fewer" } };
+  const less = await result(sides({ base: { scenes }, head: fewer }));
+  assert.ok(less.red);
+  assert.match(less.text, /did not play the same scenes.*\n {2}not played: law\/d\n/);
+  assert.match(less.text, /law\/d: new[\s\S]*The extra play has no film of it/);
 });
 
-test("as a whole: films that were kept only count for exactly the same", async () => {
+whole("a scene that the base has cannot become new", async () => {
+  const head = { scenes: [{ ...A, asks: "gun" }, B, C, { name: "law/d", asks: "gun" }] };
+  const r = await result(sides({ head: { ...head, door: ["car", "gun"] } }));
+  assert.deepEqual([r.red, r.fresh, r.same], [true, 1, 2]);
+  assert.deepEqual(
+    r.wrong.map(([name]) => name),
+    ["road/a"],
+  );
+  assert.match(r.text, /road\/a: NOT COMPARED\. .*needs gun and the door of the base lacks that/);
+  assert.match(r.text, /law\/d: new\./);
+});
+
+whole("films that were kept only count for exactly the same", async () => {
   const at = sides();
   const kept = join(at.films, "base");
   const now = () => own.madeOf(at.root, at.base);
@@ -369,7 +407,34 @@ test("as a whole: films that were kept only count for exactly the same", async (
   assert.notEqual(now().scenes, before.scenes);
 });
 
-test("as a whole: a scene that the pull request takes away is red, also with kept films", async () => {
+whole("kept films that were cut off are played again", async () => {
+  const at = sides();
+  const kept = join(at.films, "base");
+  await result(at);
+  const cut = (text) => text.slice(0, -5);
+  for (const [file, change] of [
+    ...["made.json", "part-1.json", "part-2.json", "road-a.jsonl"].map((f) => [f, cut]),
+    ["made.json", () => ""],
+    ["made.json", () => "null"],
+    ["made.json", (text) => JSON.stringify({ ...JSON.parse(text), own: undefined })],
+    ["part-1.json", () => "null"],
+    ["part-1.json", () => JSON.stringify({ parts: 2, unused: [] })],
+    ["part-2.json", () => JSON.stringify({ parts: 2, scenes: {} })],
+  ]) {
+    const path = join(kept, file);
+    const text = fs.readFileSync(path, "utf8");
+    fs.writeFileSync(path, change(text));
+    const what = `${file} ${change}`;
+    assert.equal(own.keptIn(kept, own.madeOf(at.root, at.base)), undefined, what);
+    if (change === cut) {
+      const r = await result(at);
+      assert.deepEqual([r.red, r.keep, r.same], [false, true, 3], what);
+    } else fs.writeFileSync(path, text);
+  }
+  assert.ok(own.keptIn(kept, own.madeOf(at.root, at.base)));
+});
+
+whole("a scene that the pull request takes away is red, also with kept films", async () => {
   const at = sides({ head: { scenes: [A, C] } });
   for (const keep of [true, false]) {
     const r = await result(at);
@@ -380,14 +445,14 @@ test("as a whole: a scene that the pull request takes away is red, also with kep
   assert.deepEqual([more.red, more.same], [false, 2]);
 });
 
-test("as a whole: no scenes at all is red", async () => {
+whole("no scenes at all is red", async () => {
   const r = await result(sides({ base: { scenes: [] } }));
   assert.ok(r.red);
   assert.deepEqual(r.played, { base: 0, head: 0 });
   assert.match(r.text, /No scene was played on the base/);
 });
 
-test("as a whole: a change of the lock itself is the first thing it says", async () => {
+whole("a change of the lock itself is the first thing it says", async () => {
   const r = await result(sides({ head: { door: ["car", "gun"] } }));
   assert.equal(r.red, false);
   assert.deepEqual(r.lock, [`${SCENES}/door.ts`]);
@@ -395,7 +460,7 @@ test("as a whole: a change of the lock itself is the first thing it says", async
   assert.ok(!own.tellAll(r, true).lines.some((line) => line.startsWith("door.ts")));
 });
 
-test("as a whole: only paths in the door is one quiet line, next to what else changed", async () => {
+whole("only paths in the door is one quiet line, next to what else changed", async () => {
   const [was, is] = ["../play/town", "../town/town"].map(
     (path) => `import { Town } from "${path}";\n["car"]\n`,
   );
@@ -407,7 +472,22 @@ test("as a whole: only paths in the door is one quiet line, next to what else ch
   assert.match(both.notice, /^THE LOCK ITSELF CHANGED[\s\S]*scenes\/all\.ts$/);
 });
 
-test("as a whole: a base from before the scenes gets the door of the pull request", async () => {
+whole("every scene that was there and changed has a quiet line", async () => {
+  const files = { "road/a.ts": "1", "law/deep/c.ts": "1", "road/index.ts": "1", "road/b.ts": "1" };
+  const now = { ...files, "road/a.ts": "2", "law/deep/c.ts": "2", "road/new.ts": "1" };
+  const r = await result(sides({ base: { files }, head: { files: now } }));
+  assert.deepEqual([r.red, r.lock, r.notice], [false, [], ""]);
+  assert.deepEqual(own.tellAll(r, true).lines.slice(1), [
+    "scene changed: law/deep/c",
+    "scene changed: road/a",
+  ]);
+  const list = await result(
+    sides({ base: { files }, head: { files: { ...files, "road/index.ts": "2" } } }),
+  );
+  assert.deepEqual([list.lock, list.edited], [[`${SCENES}/road/index.ts`], []]);
+});
+
+whole("a base from before the scenes gets the door of the pull request", async () => {
   const at = sides();
   run(at.base, "rm", "-rq", SCENES);
   run(at.base, "commit", "-q", "-m", "a");
@@ -415,3 +495,7 @@ test("as a whole: a base from before the scenes gets the door of the pull reques
   assert.deepEqual([r.red, r.same], [false, 3]);
   assert.match(r.text, /The base has no door\.ts/);
 });
+
+test("as a whole", { concurrency: 4 }, (t) =>
+  Promise.all(cases.map(([name, run]) => t.test(name, run))),
+);

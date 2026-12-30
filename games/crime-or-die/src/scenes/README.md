@@ -71,10 +71,12 @@ What makes a good one:
   then on nobody guards it. A field that does say something about the game is a difference, and that is right.
 - **There is a new map or set in which the game only looks things up:** add it to `UNORDERED`. Without that its order counts too.
 - What is left out on the pull request but not on the base is a difference as well. So nobody can hide something by accident.
-- **A scene needs something new of the game:** add it to the part of your own list in `door.ts`. The base cannot play that
+- **A new scene needs something new of the game:** add it to the part of your own list in `door.ts`. The base cannot play that
   scene, so the comparison calls it "new" once. **New means: not compared.**
-- **A scene reaches into something that moves,** such as `on.town.police.units`: do it in two pull requests. First a
-  function in the door, and the scene uses it. After the merge, the move.
+- **A scene that is there already needs something new,** or reaches into something that moves, such as `on.town.police.units`: do
+  it in two pull requests. First only a function in the door. After the merge the scene uses it, and then the code can move. In
+  one pull request it is red: the door of the base lacks that function, so the scene cannot be compared any more.
+- **A pull request that moves code should not change a scene.** When it must, its text says why.
 - Never take a name off the door while a scene, or the kit, uses it.
 
 ## What is in a fingerprint
@@ -204,11 +206,15 @@ your own machine. When it runs and when it is red: [docs/testing.md](../../../..
   - `DEPENDS ON THE SCENES BEFORE IT`: a scene leaves something behind for another one. Look for what they share.
 - **Only scenes in the same process are checked against each other.** The two processes take turns: the first scene of `ALL` goes to
   one, the second to the other. So two scenes next to each other are never in the same one, and a leak between them does not show.
-- **"New" is not red,** also not on a branch that only moves code. It is a warning, because that scene was not compared.
-- **A scene that the base has and the pull request does not is red:** `REMOVED`. Another name is that too.
-- No scenes at all on a side is red, and so is a process that does not come to a good end, on both sides.
+- **"New" is not red,** also not on a branch that only moves code. It is a warning, because that scene was not compared. It is only
+  for a scene that the base does not have.
+- **A scene that the base has stays in the comparison.** It is red when it is gone or has another name (`REMOVED`), and when it now
+  needs something that the door of the base lacks (`NOT COMPARED`).
+- No scenes at all on a side is red, and so is a process that does not come to a good end, on both sides. The extra play has to
+  play the same scenes as the first one.
 - **Two scenes may not have the same file:** `road/a-b` and `road/a/b` would. Then nothing is played.
-- Films of the base that were kept only count when they are of the same commit, scenes, version of Node and number of processes.
+- Films of the base that were kept only count when they are of the same commit, scenes, version of Node and number of processes, and
+  when nothing of them was cut off.
 - When only a number of the harbour or a station differs, the log does not say which machine or spot it is.
 
 ### A pull request that changes the lock itself
@@ -222,3 +228,6 @@ folder but the scenes in the four lists. So `door.ts` and every `index.ts` count
 Nearly every move changes a path in `door.ts`. For that there is only a quiet line: **`door.ts: only import paths changed`**. It
 says that when all `import … from` and `export … from` together still give exactly the same names, and nothing else in the file
 changed. A new name, `WITHOUT`, `MOVED`, `UNORDERED`, code, or a comment: that is the lock.
+
+**`scene changed: road/crash`** is a quiet line too, one for every file with scenes that was there and changed. A scene plays the same
+on both sides, so when it does less than before, nothing differs. So whoever reviews it looks at those by hand as well.
