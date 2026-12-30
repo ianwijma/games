@@ -42,14 +42,14 @@ const TOYS: Colour[] = [
   [140, 200, 110],
 ];
 
-/** The six who run to the car, in the race machine. */
+/** The six who run to the car, in the race machine: the same colours as `COLOURS` in `@games/race`. */
 const CROOKS: Colour[] = [
-  [224, 80, 63],
-  [242, 197, 61],
-  [75, 131, 214],
-  [95, 181, 107],
-  [192, 123, 224],
-  [243, 233, 214],
+  [207, 68, 54],
+  [154, 79, 158],
+  [239, 228, 203],
+  [47, 98, 184],
+  [168, 90, 38],
+  [230, 185, 47],
 ];
 
 const by = (c: Rgb, k: number): Colour => [
@@ -367,7 +367,7 @@ export const GAMES = {
         (clock * (0.05 + pick([0.012, 0.02, 0.016, 0.008, 0.022, 0.014], k + dice * 6)) + dice) % 1;
       const a = -2.2 + t * 4.4;
       const hop = Math.abs(Math.sin(clock * 9 + k)) * 0.05;
-      // Tin crooks: a head, a coat in their colour, and what they took on their back. See `SUITS` in `designer/betshow.tsx`.
+      // Tin crooks: a head, a coat in their colour, and what they took on their back.
       const [low, high] = [1.05 + hop, 1.2 + hop];
       o.box([a - 0.07, a + 0.07], [b - 0.07, b + 0.07], [low, high], pick(CROOKS, k));
       o.round(a + 0.03, b, 0.045, [high, high + 0.08], [240, 201, 160]);

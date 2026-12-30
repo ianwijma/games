@@ -367,6 +367,15 @@ About [the army](army.md). Built like this so that it can be played.
   513)? **Proposed:** $50 to $200 in a back room, up to $1,000 in a grand casino. Who plays well gets all of it back, and who only holds
   what is alike 55% to 60%. Anybody can turn on what a good player would do. Why: it is a game where you decide something, so it matters
   how you play. A machine that gives a bad player everything would be a gold mine for a good one.
+- 295 GAME: What is different at [Tin Crooks](casino.md#tin-crooks-a-race) from the game on the site (row 520)? **Proposed:** no evenings, only
+  one race after the other, always of 20 seconds, and no computer players who bet. "The key" stays on the site. Why: here you play for the
+  quota and the day goes on. In "The key" there are prizes for the best, and against computers that would be free money.
+- 296 GAME: Where do you find which way to race (row 521)? **Proposed:** an arcade that asks nothing has bananas too, and the bright ones let
+  you jump over. Why: then a machine also tells what kind of place this is.
+- 297 GAME: How much can one ticket pay at [Tin Crooks](casino.md#tin-crooks-a-race)? **Proposed:** ten times the biggest bet, as much as there
+  is in the safe. Why: without it you could jump to somebody with a chance of 1 in 2,000, and one race could be a whole week.
+- 298 GAME: What if you throw a banana at the crook of a friend? **Proposed:** it costs them, and it hardly costs you. That money is for the
+  house. Why: nobody knew who they bet on, and that is what dirty tricks are for.
 - 305 GAME: What is different at [Bonk a Cop](arcade.md#bonk-a-cop) from the game on the site (row 525)? **Proposed:** no goals, no shelf
   and no round of today. Every machine has paint, a hammer and hats of its own. The first time on a phone one policeman waits for you.
   Why: here you walk from machine to machine, and each of them is something new. The owner played it like this, and it is great.
