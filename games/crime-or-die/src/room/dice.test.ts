@@ -21,7 +21,8 @@ const settings = {
 const city: City = makeCity(settings);
 const houses = [...new Finder(city).everyHouse()].flatMap((h) => unitsOf(city, h));
 const dice = (u: Unit) => placesOf(roomOf(u)).findIndex((p) => p.game === "craps");
-const HAND = [0, 6, 7, 0.1, 240, 7, 800] as const;
+/** With the biggest seed that a throw can have: it has to fit in a message. */
+const HAND = [0, 6, 7, 0.1, 240, 2 ** 31, 800] as const;
 
 let room: TestRoom;
 let a: Page;

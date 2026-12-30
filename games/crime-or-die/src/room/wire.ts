@@ -493,7 +493,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   // Whether anybody can throw like that is for the table to say.
   dice: [
     (v) => num(v, 1e9) && Number.isInteger(v) && v >= 1,
-    (v) => Array.isArray(v) && v.length === 7 && v.every((n) => num(n, 1e9)),
+    (v) => Array.isArray(v) && v.length === 7 && v.every((n) => num(n, 2 ** 31)),
   ],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
   end: [(v) => handle(v) && ENDS[v as number] !== undefined],

@@ -480,7 +480,8 @@ export function createDicePlay<V extends DiceView, Cloth>(
     const n = latest.thrown + 1;
     const takes = Math.round(show.lasts(thrown) * 1000) + 60;
     gone = n;
-    if (calm) landed = false;
+    // The numbers of the last throw are not for this one.
+    if (calm) [landed, eyes] = [false, null];
     else flies(thrown, null);
     held = latest;
     return { n, thrown, takes };
