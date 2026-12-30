@@ -524,6 +524,11 @@ button.bc-round {
   outline: 3px solid var(--brass);
   outline-offset: -3px;
 }
+/* It stays down until the table has heard it. */
+.bc-keys .btn[data-sent] {
+  transform: translateY(2px);
+  filter: brightness(0.86);
+}
 /* The cloth lies behind it, and nobody wants to see that through a button. */
 .bc-keys .btn:disabled {
   opacity: 1;

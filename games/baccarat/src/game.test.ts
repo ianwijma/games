@@ -54,14 +54,17 @@ const late = (state: State, ctx: Ctx) => {
 /** A card of this worth. */
 const of = (n: number) => (n === 0 ? 11 : n - 1);
 const see = (state: State, seat = 0) => game.view(state, `p${seat}`);
+/** The card that is bent now falls open. */
+const opening = ({ bend }: State): Action => ({ type: "open", id: bend?.id ?? -1 });
 
 /** What somebody can do now who sees only their own view. Null: nothing. */
 function moves(view: View, seat: number, luck: (n: number) => number): Action | null {
   const { phase, step, round, bend, bank, nines, ready, money } = view;
   if (phase === "bend" && bend?.turner === seat) {
-    if ((bend.edges & SHORT) === 0) return { type: "bend", step, edge: SHORT };
-    if ((bend.edges & LONGSIDE) === 0) return { type: "bend", step, edge: LONGSIDE };
-    return { type: "open", step };
+    const { id, edges } = bend;
+    if ((edges & SHORT) === 0) return { type: "bend", id, edge: SHORT };
+    if ((edges & LONGSIDE) === 0) return { type: "bend", id, edge: LONGSIDE };
+    return { type: "open", id };
   }
   if (phase === "told") return ready[seat] ? null : { type: "ready", round };
   if (phase === "lay" && !ready[seat]) {
@@ -170,7 +173,7 @@ describe("nine cards", () => {
     expect(linesOf(squareOf(state.nines.squares[0] ?? [])).every((l) => l.total === 9)).toBe(true);
     expect(state.phase).toBe("bend");
     for (let k = 0; k < 2; k++) {
-      acts(state, ctx, state.bend?.turner as number, { type: "open", step: state.step });
+      acts(state, ctx, state.bend?.turner as number, opening(state));
     }
     expect(state.phase).toBe("told");
     expect(state.gains).toEqual([ALL, ALL]);
@@ -183,7 +186,7 @@ describe("nine cards", () => {
     if (state.nines.card) state.nines.card.card = of(9);
     cards.shift();
     for (let n = 0; n < CELLS; n++) acts(state, ctx, 0, { type: "lay", step: state.step, cell: n });
-    for (let k = 0; k < 2; k++) acts(state, ctx, 0, { type: "open", step: state.step });
+    for (let k = 0; k < 2; k++) acts(state, ctx, 0, opening(state));
     expect(state.nines.wins).toEqual([2]);
     expect(state.gains).toEqual([2 * LINE * 2]);
   });
@@ -211,7 +214,7 @@ describe("the squeeze", () => {
   const opens = (state: State, ctx: Ctx) => {
     const turner = state.bend?.turner;
     if (turner == null) return late(state, ctx);
-    acts(state, ctx, turner, { type: "open", step: state.step });
+    acts(state, ctx, turner, opening(state));
   };
 
   test("five or less gets one more card, on both sides, and a win pays one to one", () => {
@@ -246,7 +249,7 @@ describe("the squeeze", () => {
     bets(state, ctx, 1, 0, 60);
     bets(state, ctx, 2, 1, 10);
     expect(state.bend?.turner).toBe(2);
-    expect(() => acts(state, ctx, 0, { type: "open", step: state.step })).toThrow(GameError);
+    expect(() => acts(state, ctx, 0, opening(state))).toThrow(GameError);
     opens(state, ctx);
     opens(state, ctx);
     expect(state.bend?.turner).toBe(1);
@@ -380,7 +383,7 @@ describe("hold the bank", () => {
     cards.push(of(3));
     acts(state, ctx, 0, { type: "choose", step: state.step, card: true });
     expect(state.bend?.turner).toBe(0);
-    acts(state, ctx, 0, { type: "open", step: state.step });
+    acts(state, ctx, 0, opening(state));
     expect(state.phase).toBe("show");
     late(state, ctx);
     expect(state.phase).toBe("hold");
@@ -519,7 +522,7 @@ describe("secrets", () => {
     acts(state, ctx, 1, { type: "choose", step: state.step, card: true });
     // Also who gets the card does not know it before it is bent.
     expect(faces(1)[0]).toEqual([2, 3, "?"]);
-    acts(state, ctx, 1, { type: "open", step: state.step });
+    acts(state, ctx, 1, opening(state));
     expect(faces(2)[0]).toEqual(["?", "?", 9]);
   });
   const kindOfMay = (kind: number) => kind;
@@ -550,6 +553,60 @@ describe("the clock", () => {
       cell: state.nines.squares[1]?.indexOf(null) as number,
     });
     expect(see(state).away).toEqual([false, false]);
+  });
+});
+
+describe("a card in your hand", () => {
+  const squeezed = (friends = 2) => {
+    const { setup, ctx, cards } = evening(friends, { mode: "squeeze" });
+    const state = setup();
+    // Both sides have 5 or less, so all of them get a third card.
+    cards.push(...[2, 3, 1, 0].map(of));
+    for (let seat = 0; seat < friends; seat++) {
+      const much = 60 - seat * 10;
+      acts(state, ctx, seat, {
+        type: "bet",
+        round: 1,
+        side: seat === 1 ? 1 : 0,
+        much,
+        ready: true,
+      });
+    }
+    return { state, ctx };
+  };
+  test("a thumb that is faster than the network: it looks and opens before it heard anything", () => {
+    const { state, ctx } = squeezed();
+    const { id, turner } = state.bend ?? { id: -1, turner: null };
+    expect(turner).toBe(1);
+    for (const edge of [SHORT, LONGSIDE] as const) acts(state, ctx, 1, { type: "bend", id, edge });
+    acts(state, ctx, 1, { type: "open", id });
+    expect(state.squeeze.opened).toEqual([0, 1]);
+    // The same thing twice, after a host that went away. It does not open the next card.
+    acts(state, ctx, 1, { type: "open", id });
+    acts(state, ctx, 1, { type: "bend", id, edge: SHORT });
+    expect(state.squeeze.opened).toEqual([0, 1]);
+    expect(state.bend?.edges).toBe(0);
+  });
+  test("you cannot open what is not yours, or what is not there", () => {
+    const { state, ctx } = squeezed();
+    expect(() => acts(state, ctx, 0, opening(state))).toThrow("Somebody else");
+    for (const id of [-1, 1.5, state.dealt, Number.NaN]) {
+      expect(() => acts(state, ctx, 1, { type: "open", id })).toThrow("no such card");
+    }
+  });
+  test("who lets one card lie does not get the next one", () => {
+    const { state, ctx } = squeezed(3);
+    acts(state, ctx, 1, opening(state));
+    acts(state, ctx, 1, opening(state));
+    // Player: the first seat has more on it than the third one.
+    expect(state.bend?.turner).toBe(0);
+    late(state, ctx);
+    expect(state.bend?.turner).toBe(2);
+    late(state, ctx);
+    // Nobody is left there, and nobody has to wait for that.
+    expect(state.phase).toBe("bend");
+    if (state.bend?.turner == null) expect(state.deadline).toBeLessThan(ctx.now + 3000);
+    expect(see(state).away).toEqual([false, false, false]);
   });
 });
 

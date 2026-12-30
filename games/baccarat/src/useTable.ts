@@ -29,7 +29,7 @@ function useBet(view: View, own: number, does: (action: Action) => Promise<boole
   const ready = open && view.ready[own] === true;
   const puts = (next: { side: Side; much: number }, done = false) => {
     setMine({ round, ...next });
-    void does({ type: "bet", round, ...next, ready: done });
+    return does({ type: "bet", round, ...next, ready: done });
   };
   return {
     ...{ open, side, much, ready, left: has - much },
@@ -38,7 +38,7 @@ function useBet(view: View, own: number, does: (action: Action) => Promise<boole
       if (!open) return false;
       const more = Math.min(chip, has - much);
       if (on === side && more <= 0) return false;
-      puts({ side: on, much: much > 0 && on !== side ? much : much + more });
+      void puts({ side: on, much: much > 0 && on !== side ? much : much + more });
       return true;
     },
     back: () => puts({ side, much: 0 }),
@@ -107,6 +107,8 @@ export interface TableNow {
   does(action: Action): Promise<boolean>;
   /** What the page may show: what its cards have shown. */
   seen: View;
+  /** The host is further than what the page shows, so a button is about something that is over. */
+  behind: boolean;
 }
 /** The table on this page: the picture, your money, and what there is to see now. For the game and for its lessons. */
 export function useTable(
@@ -157,5 +159,7 @@ export function useTable(
     return () => watch.disconnect();
   }, [play, place]);
 
-  return { root, box, hand, back, play, hud, failed, bet, does, seen: hud?.view ?? view };
+  const seen = hud?.view ?? view;
+  const behind = seen.step !== real.step;
+  return { root, box, hand, back, play, hud, failed, bet, does, seen, behind };
 }

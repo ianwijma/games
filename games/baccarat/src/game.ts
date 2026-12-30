@@ -16,10 +16,10 @@ import {
   type Banked,
   type Chair,
   friendsOf,
+  holdsCard,
   isAway,
   isHere,
   looks,
-  mayOpen,
   misses,
   type Rules,
   type State,
@@ -101,9 +101,9 @@ export const game = defineGame<State, Action, View, Config>({
         looks(state, seat, action);
         return isHere(state, seat);
       case "open":
-        mayOpen(state, seat, action.step);
         isHere(state, seat);
-        return rulesOf(state).opened(turn);
+        if (holdsCard(state, seat, action.id)) rulesOf(state).opened(turn);
+        return;
       case "ready":
         if (state.phase !== "told" || action.round !== state.round) {
           throw new GameError("The next round has begun");

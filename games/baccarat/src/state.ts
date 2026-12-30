@@ -172,9 +172,9 @@ export interface Turn {
 export type Action =
   /** nines: this card goes there. */
   | { type: "lay"; step: number; cell: number }
-  /** You begin to look at an edge of the card in your hand. */
-  | { type: "bend"; step: number; edge: typeof SHORT | typeof LONGSIDE }
-  | { type: "open"; step: number }
+  /** You begin to look at an edge of the card in your hand. It says which card, so a quick thumb is never too late. */
+  | { type: "bend"; id: number; edge: typeof SHORT | typeof LONGSIDE }
+  | { type: "open"; id: number }
   /** squeeze: all that you have on the table. */
   | { type: "bet"; round: number; side: Side; much: number; ready: boolean }
   | { type: "take"; step: number }
@@ -203,6 +203,9 @@ export const friendsOf = (state: State): number[] =>
 /** Somebody who does it with their own hands. */
 export const isThere = (state: State, seat: number | null): boolean =>
   seat !== null && !guestAt(state, seat) && !isAway(state, seat);
+/** And who did not let the clock run out the last time: the table does not wait for one hand after the other. */
+export const isAwake = (state: State, seat: number | null): boolean =>
+  isThere(state, seat) && state.missed[seat as number] === 0;
 /** They are there, whatever they do. */
 export const isHere = (state: State, seat: number): void => {
   state.missed[seat] = 0;
@@ -268,29 +271,30 @@ export const hidden = ({ id }: Dealt): Dealt => ({ id, card: HIDDEN });
 /** This card is bent open now, by them or by nobody. `first`: cards still fly to the table. */
 export function bends(turn: Turn, { id }: Dealt, turner: number | null, first = false): void {
   const { state, now } = turn;
-  const own = isThere(state, turner) ? (turner as number) : null;
+  const own = isAwake(state, turner) ? (turner as number) : null;
   state.phase = "bend";
   state.step++;
   state.bend = { id, turner: own, edges: 0 };
   state.deadline = own === null ? now + (first ? DEALT : OPENS) : timeFor(turn, own);
 }
+/**
+ * This card is in the hand of this seat. False: it is out of it already, because the clock ran out or the same thing came
+ * twice. Nobody did anything wrong then, and the page sees by itself where it lies.
+ */
+export function holdsCard(state: State, seat: number, id: number): boolean {
+  if (!Number.isInteger(id) || id < 0 || id >= state.dealt)
+    throw new GameError("There is no such card");
+  if (state.phase !== "bend" || state.bend?.id !== id) return false;
+  if (state.bend.turner !== seat) throw new GameError("Somebody else has that card");
+  return true;
+}
 /** Somebody looks at an edge of it. From then on all of you see it. */
 export function looks(state: State, seat: number, action: Extract<Action, { type: "bend" }>): void {
-  const { bend } = state;
-  if (state.phase !== "bend" || !bend || action.step !== state.step) {
-    throw new GameError("That card is not in your hand any more");
-  }
-  if (bend.turner !== seat) throw new GameError("Somebody else has that card");
   if (action.edge !== SHORT && action.edge !== LONGSIDE) throw new GameError("It has no such edge");
-  if ((bend.edges & action.edge) !== 0) return;
+  const { bend } = state;
+  if (!holdsCard(state, seat, action.id) || !bend || (bend.edges & action.edge) !== 0) return;
   bend.edges = (bend.edges | action.edge) as Edges;
   state.step++;
-}
-export function mayOpen(state: State, seat: number, step: number): void {
-  if (state.phase !== "bend" || !state.bend || step !== state.step) {
-    throw new GameError("That card is not in your hand any more");
-  }
-  if (state.bend.turner !== seat) throw new GameError("Somebody else has that card");
 }
 export const peekAt = ({ id, card }: Dealt, edges: Edges): Peek => ({
   ...{ id, may: afterEdges(kindOf(card), edges) },

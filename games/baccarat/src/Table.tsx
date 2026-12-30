@@ -13,7 +13,7 @@ import "./baccarat.css";
 import { Crew, Road } from "./Crew";
 import type { Side, View } from "./game";
 import { type Good, goodFor, placesFor } from "./help";
-import { infoFor, keysFor, useChip } from "./Keys";
+import { infoFor, type Key, keysFor, useChip } from "./Keys";
 import { BANK_AT, BOX, boxAt, CELL, cellAt, layOf, lineAt, nameAt, totalAt } from "./lay";
 import type { Play } from "./play";
 import { facesOf, scoreOf, squareOf } from "./state";
@@ -42,16 +42,22 @@ export interface Guide {
   cells?: readonly number[];
 }
 
-/** Seconds until this moment, or null. */
-function useCountdown(deadline: number | null, serverNow: () => number): number | null {
+/** A computer player is done before this (ms). */
+const SOON = 4000;
+/** Seconds until this moment, or null. `yours`: they wait for you. Else you only see it when somebody can take long. */
+function useCountdown(
+  deadline: number | null,
+  yours: boolean,
+  serverNow: () => number,
+): number | null {
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
-    if (deadline === null) return setLeft(null);
+    if (deadline === null || (!yours && deadline - serverNow() < SOON)) return setLeft(null);
     const look = () => setLeft(Math.max(0, Math.ceil((deadline - serverNow()) / 1000)));
     look();
     const timer = setInterval(look, 250);
     return () => clearInterval(timer);
-  }, [deadline, serverNow]);
+  }, [deadline, yours, serverNow]);
   return deadline === null ? null : left;
 }
 
@@ -80,7 +86,7 @@ export function Table({
   guide?: Guide;
   children?: ReactNode;
 }) {
-  const { root, box, hand, back, play, failed, hud, bet, does, seen } = table;
+  const { root, box, hand, back, play, failed, hud, bet, does, seen, behind } = table;
   const { config, phase } = seen;
   const { mode } = config;
   useFeedbackSource({
@@ -108,18 +114,30 @@ export function Table({
   // A lesson says it in its own words, and needs the room.
   const told = waits || (guide && phase === "hold") ? null : toldOf(seen, own, names);
   const yours = own >= 0 && isYours(seen, own);
-  const left = useCountdown(yours ? seen.deadline : null, serverNow);
+  const left = useCountdown(guide ? null : seen.deadline, yours, serverNow);
   const line = lineOf(seen, own, names);
 
   const lay = (cell: number) => {
     play?.sound.tap();
+    // It is on its way there already, or all of them have chosen.
+    if (behind || (want?.step === seen.step && want.cell === cell)) return;
     if (!lets(`cell ${cell}`)) return;
     setWant({ step: seen.step, cell });
-    void does({ type: "lay", step: seen.step, cell });
+    void does({ type: "lay", step: seen.step, cell }).then((good) => good || setWant(null));
+  };
+  /** The button that the table has not heard of yet. Until then another tap is only impatience. */
+  const [sent, setSent] = useState<Tap | null>(null);
+  const press = ({ tap, act }: Key) => {
+    play?.sound.tap();
+    // A price can change under a finger, and then the table says so. Everything else is simply over.
+    const over = behind && tap !== "take" && tap !== "more";
+    if (sent !== null || over || !lets(tap)) return;
+    setSent(tap);
+    void act().then(() => setSent(null));
   };
   const put = (side: Side): boolean => {
     play?.sound.tap();
-    return lets(`box ${side}`) && bet.put(side, chip);
+    return sent === null && !behind && lets(`box ${side}`) && bet.put(side, chip);
   };
 
   return (
@@ -147,7 +165,9 @@ export function Table({
           <div className="bc-plate" data-mind={(yours && phase !== "told") || undefined}>
             <b>
               {own < 0 ? "Baccarat" : dollars(scoreOf(seen, own) - (bet.open ? bet.much : 0))}
-              {left !== null && <time data-late={left <= 5 || undefined}>{`${left} s`}</time>}
+              {left !== null && (
+                <time data-late={(yours && left <= 5) || undefined}>{`${left} s`}</time>
+              )}
             </b>
             <span role="status">{line}</span>
           </div>
@@ -188,22 +208,20 @@ export function Table({
               <b>{`$${chip}`}</b>
             </button>
           )}
-          {keys.map(({ tap, text, small, primary, off, pressed, act }) => (
+          {keys.map((key) => (
             <button
-              key={tap}
+              key={key.tap}
               type="button"
-              className={primary ? "btn primary" : "btn"}
-              data-key={tap}
-              data-lit={lit(tap)}
-              disabled={off}
-              aria-pressed={pressed}
-              onClick={() => {
-                play?.sound.tap();
-                if (lets(tap)) act();
-              }}
+              className={key.primary ? "btn primary" : "btn"}
+              data-key={key.tap}
+              data-lit={lit(key.tap)}
+              data-sent={sent === key.tap || undefined}
+              disabled={key.off}
+              aria-pressed={key.pressed}
+              onClick={() => press(key)}
             >
-              {text}
-              {small && <small>{small}</small>}
+              {key.text}
+              {key.small && <small>{key.small}</small>}
             </button>
           ))}
         </div>

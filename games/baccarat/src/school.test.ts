@@ -35,9 +35,9 @@ function actionFor(tap: Tap, { step, round, bend, bank }: View): Action[] {
   const [what, n] = tap.split(" ");
   if (what === "cell") return [{ type: "lay", step, cell: Number(n) }];
   if (tap === "open") {
-    return bend ? [{ type: "open", step }] : [{ type: "looked", step }];
+    return bend ? [{ type: "open", id: bend.id }] : [{ type: "looked", step }];
   }
-  if (tap === "bend") return bend ? [{ type: "bend", step, edge: LONGSIDE }] : [];
+  if (tap === "bend") return bend ? [{ type: "bend", id: bend.id, edge: LONGSIDE }] : [];
   if (what === "stake") return [{ type: "stake", step, much: [10, 20, 50, 100][Number(n)] ?? 0 }];
   if (tap === "card" || tap === "stay") return [{ type: "choose", step, card: tap === "card" }];
   if (tap === "on" || tap === "takes") return [{ type: "hold", step, on: tap === "on" }];

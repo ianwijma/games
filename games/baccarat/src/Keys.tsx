@@ -15,7 +15,8 @@ export interface Key {
   primary?: boolean;
   off?: boolean;
   pressed?: boolean;
-  act(): void;
+  /** Settles when the table has heard it. */
+  act(): Promise<boolean>;
 }
 
 /** What you can do now, as buttons. Nothing: then you only look. */
@@ -27,7 +28,7 @@ export function keysFor(
   const { phase, step, round, config, squeeze, bank, money, ready, bend } = view;
   if (own < 0) return [];
   const has = money[own] ?? 0;
-  const send = (action: Action) => () => void does(action);
+  const send = (action: Action) => () => does(action);
   if (phase === "told") {
     const what = { nines: "square", bank: "bank", squeeze: "round" }[config.mode];
     const most = { nines: config.squares, bank: config.times * view.chairs.length };

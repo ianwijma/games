@@ -24,6 +24,7 @@ import {
   GONE,
   guestAt,
   hidden,
+  isAwake,
   isHere,
   mean,
   misses,
@@ -91,7 +92,7 @@ function nextOfBank(turn: Turn, first = false): void {
   }
   const next = bank[opened];
   // One of you bends them for everybody: every round another.
-  const friends = friendsOf(state);
+  const friends = friendsOf(state).filter((s) => isAwake(state, s));
   const turner = friends[(state.round - 1) % Math.max(1, friends.length)] ?? null;
   if (next) {
     bends(turn, next, turner, first);

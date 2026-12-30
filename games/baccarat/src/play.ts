@@ -164,7 +164,7 @@ export function createPlay(
   function looksAt(edge: typeof SHORT | typeof LONGSIDE) {
     if (!hand) return;
     if (!hand.known) {
-      void does({ type: "bend", step: latest.step, edge });
+      void does({ type: "bend", id: idOf(hand.id), edge });
       return;
     }
     bits = (bits | edge) as Edges;
@@ -174,7 +174,7 @@ export function createPlay(
   function wantsOpen() {
     if (!hand) return;
     if (!hand.known) {
-      void does({ type: "open", step: latest.step }).then((good) => good || held.relax());
+      void does({ type: "open", id: idOf(hand.id) }).then((good) => good || held.relax());
       return;
     }
     if (hand.card !== null) held.know({ card: hand.card, may: hand.may });

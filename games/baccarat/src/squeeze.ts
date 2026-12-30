@@ -26,6 +26,7 @@ import {
   friendsOf,
   guestAt,
   hidden,
+  isAwake,
   isHere,
   isThere,
   lends,
@@ -119,7 +120,7 @@ function nextCard(turn: Turn): { side: Side; card: Dealt } | null {
 /** Who bet the most on this side. Friends first: a computer has no fingers. */
 function turnerOf(state: State, side: Side): number | null {
   const all = state.squeeze.bets.flatMap((bet, s) =>
-    bet?.side === side && isThere(state, s) ? [{ s, much: bet.much + (bet.more?.much ?? 0) }] : [],
+    bet?.side === side && isAwake(state, s) ? [{ s, much: bet.much + (bet.more?.much ?? 0) }] : [],
   );
   return all.sort((a, b) => b.much - a.much || a.s - b.s)[0]?.s ?? null;
 }
