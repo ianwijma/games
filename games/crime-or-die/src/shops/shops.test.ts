@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { canWrite, onSheet } from "../draw/signs";
 import { defaults, Finder, makeCity, ZONES } from "../map/index";
-import { cityOf } from "../testcities";
 import { BACK } from "./back";
 import { BANK_SIGNS } from "./bank";
 import { onBelt } from "./belt";
@@ -246,7 +245,7 @@ describe("the shops", () => {
   });
 
   it("open in a good part of the buildings of a city, inside the walls of that building", () => {
-    const city = cityOf(defaults());
+    const city = makeCity(defaults());
     const finder = new Finder(city);
     const kinds = new Map<string, number>();
     let open = 0;

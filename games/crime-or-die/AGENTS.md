@@ -108,7 +108,6 @@ suite on CI.** That goes before the line in the root file that says to run every
 
 | Helper               | Use it for                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------------------- |
-| `testcities.ts`      | A city, shared with all other test files. Never change it                                       |
 | `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |

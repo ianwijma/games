@@ -18,6 +18,13 @@ less.
 | `engines.yml`      | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
 
 - `Images` and releases wait for `CI`, so for all of it.
+- A new push to a pull request cancels its older run.
+- **On `develop` a started run always finishes.** Other runs wait for it, and of those only the last one GitHub queued
+  runs. It tests the code as it is at its own commit, with all merges up to there together. That is nearly always the
+  newest merge, but GitHub does not promise the order.
+- **A merge whose run was replaced has no result of its own**, and no automatic images. GitHub shows its run as cancelled.
+  So a check that compares `develop` with an earlier commit must take the last commit that was really checked, not the
+  push before.
 - The job `what to run` in `crime-or-die.yml` asks git what a pull request changes. It has no path filter, because
   GitHub only looks at the first 300 files for that.
 - Its rule lists what does **not** count. A new package counts by itself, and so does `package-lock.json`.
@@ -70,11 +77,7 @@ to run it yourself.
 - **`vi.mock` needs a process of its own.** Add the file to `ALONE` in `vitest.config.ts`.
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.
-- **Take a city from `cityOf` in `src/testcities.ts`**, never from `makeCity`: test files share it. Never write in it. A
-  test that writes in a city, builds one twice to compare, or looks at work that is done bit by bit makes its own.
-- **A shared city is warm: it is not what a fresh session starts with.** Its yards are worked out already, dump trucks and
-  all, and other files may have begun with its boats, tractors and stations. A test about the first time that somebody
-  comes near something makes its own city.
+- **One city for a file**, made at the top. Making one takes about a second and a half.
 
 ### When something in a town follows from the city alone
 
@@ -84,9 +87,17 @@ is taken, hit or broken belongs to one town.
 ### When the parts are no longer even
 
 ```sh
-node scripts/test-times.mjs          # the newest green run of develop
-node scripts/test-times.mjs <run id>
+node scripts/test-times.mjs                # the newest green runs, of develop and of pull requests
+node scripts/test-times.mjs <run id> ...   # these runs
 ```
 
-It prints the times. Put them in `games/crime-or-die/test-times.json`. Old times only make the parts uneven: every file
-still runs, a new one too.
+It writes `games/crime-or-die/test-times.json`: of every test file the middle of its times in those runs. Commit that. Old
+times only make the parts uneven: every file still runs, a new one too.
+
+Every run looks at the list, and puts a warning on the pull request and in the summary of the run when:
+
+- a test file is not in the list, so it counts as 3 seconds, or the list has a file that is gone;
+- a file takes over 60 seconds;
+- the parts are over a minute apart by the list.
+
+It never stops a pull request. Do it again after many files moved or were cut, not for every new test.

@@ -1,7 +1,6 @@
 /** Car parks stay on their own plot, and everything else is painted as the map has it. */
 import { expect, test, vi } from "vitest";
-import { defaults, FIELD_STRIDE, Finder, PARKING, PRESETS, SPORT } from "../map/index";
-import { cityOf } from "../testcities";
+import { defaults, FIELD_STRIDE, Finder, makeCity, PARKING, PRESETS, SPORT } from "../map/index";
 import { fieldsOf } from "./bays";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -32,7 +31,7 @@ function onStreet(fields: Float32Array, finder: Finder) {
 test("no bay lies on a street, and nearly all of them are still there", () => {
   let [before, after, all, left] = [0, 0, 0, 0];
   for (const preset of [undefined, ...PRESETS.slice(1, 4)]) {
-    const city = cityOf({ ...defaults(), ...preset?.settings });
+    const city = makeCity({ ...defaults(), ...preset?.settings });
     const finder = new Finder(city);
     for (const island of city.islands) {
       const [was, is] = [onStreet(island.fields, finder), onStreet(fieldsOf(island), finder)];
@@ -46,7 +45,7 @@ test("no bay lies on a street, and nearly all of them are still there", () => {
 });
 
 test("whole rows stay as they are, and a cut one still has bays of the same size", () => {
-  const { islands } = cityOf(defaults());
+  const { islands } = makeCity(defaults());
   let cut = 0;
   for (const island of islands) {
     const [was, is] = [listOf(island.fields), listOf(fieldsOf(island))];

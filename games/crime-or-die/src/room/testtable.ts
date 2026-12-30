@@ -8,7 +8,6 @@ import { aimed } from "../play/hitlist";
 import { whichOf } from "../play/wanted";
 import { across, densOf } from "../shops/den";
 import { onMapOf } from "../shops/units";
-import { asShared } from "../testcities";
 import type { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { type Action, game, type Head } from "./game";
@@ -45,7 +44,7 @@ export function tracked() {
     world: {
       ...world,
       create: (input: Parameters<typeof world.create>[0]) => {
-        const city = asShared(() => world.create(input));
+        const city = world.create(input);
         made.push(city);
         return city;
       },
