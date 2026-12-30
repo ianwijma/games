@@ -45,11 +45,12 @@ import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Aims } from "../room/aims";
-import { LiveCity, Visitor } from "../room/city";
+import { LiveCity, Visitor, weatherIn } from "../room/city";
 import { Mirror, MirrorFlow } from "../room/mirror";
 import { Page } from "../room/testroom";
 import { Carts } from "../shops/carts";
 import { Inside } from "../shops/inside";
+import { gripOf } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -85,6 +86,12 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
+/** The weather of this moment on somebody's page: how the road holds, and the waves. The live one does it in `draw/view.ts`. */
+export function weathers({ settings, mood }: LiveCity, world: World, moment: number) {
+  const weather = weatherIn(settings, moment, mood.sky, mood.later);
+  world.grip = gripOf(weather);
+  world.town.sea.blows(weather);
+}
 /** Everybody who plays, as the town knows them. */
 export const playersIn = ({ guests }: LiveCity) =>
   [...guests].map(([id, v]): readonly [object, string] => [v, id]);
