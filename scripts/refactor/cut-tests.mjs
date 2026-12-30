@@ -21,7 +21,8 @@ const BEFORE = "038914f0";
 /**
  * For each old file the new ones, with the first words of every test in it. `whole` takes all tests of a `describe`.
  * `builds` are the tests that keep `makeCity`: they have to make it again, or make many cities that nobody else needs.
- * A `part` is a test that is too slow for one file: each file has all of it, but for the words in `puts`.
+ * A `part` is a test that is too slow for one file: each file has all of it, with a `title` of its own,
+ * and its `for … of` over `loop` only goes over `only`.
  * With `inner`, what a `describe` declares for its tests is shared too. Without it every file has its own.
  */
 const CUTS = [
@@ -71,10 +72,9 @@ const CUTS = [
         tests: [],
         part: {
           of: "the lowest and the highest slider values",
-          puts: [
-            ["the lowest and the highest slider values", "the lowest slider values"],
-            ['["low", "high"]', '["low"]'],
-          ],
+          title: "the lowest slider values work",
+          loop: ["low", "high"],
+          only: "low",
         },
       },
       {
@@ -84,10 +84,9 @@ const CUTS = [
         tests: [],
         part: {
           of: "the lowest and the highest slider values",
-          puts: [
-            ["the lowest and the highest slider values", "the highest slider values"],
-            ['["low", "high"]', '["high"]'],
-          ],
+          title: "the highest slider values work",
+          loop: ["low", "high"],
+          only: "high",
         },
       },
       {
@@ -230,6 +229,20 @@ function titleOf(statement, called) {
 }
 const inside = (describe) => describe.expression.arguments[1].body;
 
+/** The lists of exactly these words that a `for … of` in this code goes over. */
+function loopsOver(node, words, found = []) {
+  if (ts.isForOfStatement(node)) {
+    const list = ts.isAsExpression(node.expression) ? node.expression.expression : node.expression;
+    const same = (e, i) => ts.isStringLiteral(e) && e.text === words[i];
+    if (ts.isArrayLiteralExpression(list) && list.elements.length === words.length)
+      if (list.elements.every(same)) found.push(list);
+  }
+  ts.forEachChild(node, (child) => {
+    loopsOver(child, words, found);
+  });
+  return found;
+}
+
 /** The one in the list, or it stops. */
 function one(list, what) {
   if (list.length !== 1) throw new Error(`${what}: ${list.length} times`);
@@ -327,18 +340,28 @@ function cut({ from, memo, builds, shared, into }) {
 
   const isMakeCity = (symbol) =>
     symbol?.declarations?.some((d) => ts.isImportSpecifier(d) && d.name.text === "makeCity");
-  /** A statement word for word, with the comment above it. */
-  const copy = (node) => {
-    let out = node.getFullText();
-    const put = (start, length, words) => {
-      const at = start - node.getFullStart();
-      out = out.slice(0, at) + words + out.slice(at + length);
-    };
+  /** A statement word for word, with the comment above it. Only the names and values in `edits` are others. */
+  const copy = (node, part) => {
+    const edits = [];
+    const put = (start, end, words) => edits.push({ start, end, words });
     if (memo && !fresh.has(node))
-      for (const { id, symbol } of names(node).reverse())
-        if (isMakeCity(symbol)) put(id.getStart(), id.text.length, "cityOf");
-    if (common.has(node)) put(node.getStart(), 0, "export ");
-    return out;
+      for (const { id, symbol } of names(node))
+        if (isMakeCity(symbol)) put(id.getStart(), id.getEnd(), "cityOf");
+    if (common.has(node)) put(node.getStart(), node.getStart(), "export ");
+    if (part && node === named(tests, part.of).node) {
+      const [title] = node.expression.arguments;
+      put(title.getStart(), title.getEnd(), JSON.stringify(part.title));
+      const list = one(loopsOver(node, part.loop), `A loop over ${part.loop}`);
+      const own = list.elements.filter((e) => e.text === part.only);
+      put(list.getStart(), list.getEnd(), `[${one(own, part.only).getText()}]`);
+    }
+    // From the end to the start, so the places before an edit stay right.
+    edits.sort((a, b) => b.start - a.start);
+    const top = node.getFullStart();
+    return edits.reduce(
+      (out, { start, end, words }) => out.slice(0, start - top) + words + out.slice(end - top),
+      node.getFullText(),
+    );
   };
   /** The same import, seen from the folder of a new file. */
   const seenFrom = (file, to) => {
@@ -380,25 +403,21 @@ function cut({ from, memo, builds, shared, into }) {
 
   const list = [...common].sort((a, b) => a.pos - b.pos);
   const used = importsFor(shared.file, list, new Set());
-  console.log(write(shared.file, shared.doc, used, list.map(copy).join("")));
+  console.log(write(shared.file, shared.doc, used, list.map((s) => copy(s)).join("")));
   for (const { file, doc, part, mine, kept } of plans) {
     const own = [...kept].filter((s) => !common.has(s));
     const once =
       memo && own.some((s) => !fresh.has(s) && names(s).some((n) => isMakeCity(n.symbol)));
-    const top = rest.filter((s) => own.includes(s)).map(copy);
+    const top = rest.filter((s) => own.includes(s)).map((s) => copy(s));
     const groups = describes.flatMap((d) => {
       const statements = inside(d).statements.filter((s) => own.includes(s));
       if (!statements.some((s) => mine.includes(s))) return [];
       const open = text.slice(d.getFullStart(), inside(d).getStart() + 1);
-      return [`${open}${statements.map(copy).join("")}\n});`];
+      return [`${open}${statements.map((s) => copy(s, part)).join("")}\n});`];
     });
     const extra = new Set(["describe"]);
     if (once) for (const name of ["City", "Settings", "makeCity", "cityOf"]) extra.add(name);
-    let body = [...top, once ? CITY_OF : "", ...groups].join("");
-    for (const [words, other] of part?.puts ?? []) {
-      if (body.split(words).length !== 2) throw new Error(`${words}: not once in ${file}`);
-      body = body.replace(words, () => other);
-    }
+    const body = [...top, once ? CITY_OF : "", ...groups].join("");
     console.log(`${write(file, doc, importsFor(file, own, extra), body)}: ${mine.length} tests`);
   }
   console.log(`${from} had ${tests.length} tests. None is lost, and none runs twice.\n`);
