@@ -10,6 +10,7 @@ import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { Rides } from "../draw/rides";
+import { Sky } from "../draw/weather";
 import { type City, Finder, onMap, type Station } from "../map/index";
 import { Blocks } from "../play/blocks";
 import { Burglaries } from "../play/burglary";
@@ -57,7 +58,7 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
-import { gripOf, type Weather, weatherAt } from "../sky/weather";
+import { gripOf, type Weather } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -93,12 +94,20 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
-/** The weather over a page before its first picture, as `Sky` in `draw/weather.ts` begins. */
-export const clearSky = (): Weather => weatherAt("clear", 0, 0);
+/**
+ * The weather over a page before its first picture. No copy: it is what line 40 of `draw/weather.ts` gives every new sky of the live
+ * page. What a page does with it in its first picture has to change together with `draw/view.ts`: see `feels`.
+ */
+export const clearSky = (): Weather => new Sky().weather;
 /** That of a moment. `mood`: what a page knows of who changed the weather or the clock. */
 export const skyAt = ({ settings }: LiveCity, moment: number, { sky, later }: Mood): Weather =>
   weatherIn(settings, moment, sky, later);
-/** What a player on their own page feels of it: how the road holds, and the waves. The live page does it in `draw/view.ts`. */
+/**
+ * What a player on their own page feels of it: how the road holds, and the waves.
+ *
+ * A copy of lines 1755 and 1756 of `draw/view.ts`, the first two of `runPlay`. THE TWO HAVE TO CHANGE TOGETHER: nothing else notices
+ * when they differ. Part K3 of the refactor makes them one function.
+ */
 export function feels(world: World, weather: Weather) {
   world.grip = gripOf(weather);
   world.town.sea.blows(weather);
@@ -538,4 +547,38 @@ export { Patrol } from "../play/patrol";
 
 // --- Indoors and money (`indoors/`) ---
 
-export { denDoor, densOf } from "../shops/den";
+// What `round.ts` needs. Those of the safehouses are below.
+export { createRandom, GameError } from "@games/game";
+export { ready as readySquares } from "@games/wheels/slots";
+export * as blackjack from "../casino/blackjack";
+export * as board from "../casino/board";
+export * as claw from "../casino/claw";
+export * as dice from "../casino/dice";
+export { levelOf } from "../casino/house";
+export * as pusher from "../casino/pusher";
+export { dealersOf, type GameName, placesOf } from "../casino/seats";
+export * as slots from "../casino/slots";
+export { searchSpot } from "../play/burglary";
+export { HELP_TIME, HOSPITAL } from "../play/health";
+export { hasTill, isShut } from "../play/holdups";
+export { JOB_IDS, type JobId } from "../play/jobs";
+export { type Action, game, type Head, type Scratch } from "../room/game";
+export { todayOf } from "../room/homes";
+export { bankDoor, banksOf } from "../shops/bank";
+export { across, denDoor, densOf } from "../shops/den";
+export { levelsOf, towerOf } from "../shops/floors";
+export { warehousesOf } from "../shops/warehouse";
+/** Somebody is in this shop or on this floor now, on their own page. They have to stand close to it already. */
+export function goesIn(me: World, { key, title }: Inside["unit"]): Inside {
+  const shop = me.shops.get(key);
+  if (!shop) throw new Error(`${title.name} is not furnished yet`);
+  me.inside = shop;
+  return shop;
+}
+/** Somebody called the police about them, and told what they look like. They are not there yet. */
+export const isSought = ({ police }: Town, who: Visitor): boolean => police["sought"].has(who);
+/** How it stands at the table where somebody plays, as their own page has it. */
+export const tableOf = <T>({ table }: World): T => {
+  if (!table) throw new Error("They do not play");
+  return table as T;
+};
