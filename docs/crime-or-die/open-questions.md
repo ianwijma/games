@@ -327,9 +327,6 @@ About [the army](army.md). Built like this so that it can be played.
 - 269 GAME: How much do [lamps that are off](police.md#losing-them) help (feedback 311)? **Proposed:** in the middle of the night the police
   see you from less than half as far, by day it does nothing, and the helicopter and whoever knows you from close by see you as before.
   You see less of the road yourself, and that is the price. Why: it should be a choice, and not something that you always do.
-- 246 GAME: Can you hit a friend in a shop [from the street](weapons.md#shop-windows-as-built) (feedback 284), and shoot out of a shop
-  at who is outside? **Proposed:** not yet, both stay as they are. A friend in a shop that somebody drove into is hit already. Why: you
-  asked for the people in there, and whoever stands in a shop could not see a friend who shoots at them from the street.
 - 247 GAME: Is one bullet of any gun enough for [who sits in a car](weapons.md#drivers-as-built) (feedback 283), and does it work on
   everybody? **Proposed:** yes, one bullet, through the door as well as the window, and also officers in their car. Not in a tank, a tram
   or a boat, and not on a friend in a car. Why: you asked for a kill, and a friend who is dead at once behind the wheel is no fun.

@@ -8,7 +8,7 @@ import { FULL } from "../play/health";
 import { boxAhead, roundAhead, trace } from "../play/shots";
 import { type Drop, FIRST_AID, Supplies } from "../play/supplies";
 import { testSpot } from "../play/testspot";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
+import { CREW, FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 
@@ -184,6 +184,31 @@ describe("shooting", () => {
     expect(w.hurt).toBe(true);
     expect(inTown(0).money).toBeGreaterThan(before);
     expect(at(0).fight.left).toBeLessThan(boxOf(PISTOL));
+  });
+
+  test("one shot of a sniper rifle is enough for a soldier, and one of a rifle is not (feedback 349)", () => {
+    const soldier = (x: number, id: number) => {
+      const look = lookOf(CREW.soldier, 7919);
+      const w = room.live.flow.people.join(HERE.x + x, HERE.y, look, id);
+      if (!w) throw new Error("No room for anybody here");
+      Object.assign(w, { state: "stand", left: 60, x: HERE.x + x, y: HERE.y });
+      room.run(0.4);
+      return w;
+    };
+    const falls = (gun: "rifle" | "sniper", w: Walker) => {
+      at(0).fight.wear(ARMS.map((a) => (a.id === gun && a.gun ? a.gun.box : a.gun ? NONE : 0)));
+      at(0).fight.take(numberOfArm(gun));
+      room.run(0.3);
+      shoot(0, 0.05, 0);
+      room.run(0.25);
+      return w.state === "fly" || w.state === "lie";
+    };
+    const w = soldier(9, 78);
+    expect(falls("rifle", w)).toBe(false);
+    Object.assign(w, { state: "stand", left: 60, x: HERE.x + 9, y: HERE.y, bruises: 0 });
+    room.run(0.4);
+    expect(falls("sniper", w)).toBe(true);
+    expect(w.hurt).toBe(true);
   });
 
   test("a thumb that is a little off still hits, and a mouse does not", () => {

@@ -358,10 +358,7 @@ export class Casinos {
   /** Somebody goes down in there, or it bangs, and everybody looks at that. */
   scene(by: Guest) {
     const visit = this.visitOf(by);
-    if (!visit) return;
-    const { unit, shop } = visit;
-    if (this.eyesOf(shop).blind) return;
-    if (this.eyesOf(shop).scene(nameOf(by))) this.throwOut(by, unit, shop);
+    if (visit) this.eyesOf(visit.shop).scene();
   }
   /** Out through the front door. What they had on a table stays there. */
   private throwOut(who: Guest, unit: Unit, shop: Unit) {

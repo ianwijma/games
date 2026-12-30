@@ -37,6 +37,8 @@ export interface Gun {
   eats?: ArmId;
   /** What the gun shop sells to who has it already. Without this a box of bullets does it. */
   again?: { name: string; price: number };
+  /** Nothing that somebody on the street wears stops it, also not what a soldier has on: see `paddingOf`. */
+  pierces?: true;
 }
 export interface Arm {
   id: ArmId;
@@ -199,7 +201,8 @@ export const ARMS: readonly Arm[] = [
     ...{ id: "sniper", label: "Sniper", verb: "Shoot" },
     ...{ every: 1.5, lands: 0, reach: 58, wide: 0.05, most: 1 },
     ...{ people: 100, player: 62, car: 34, push: 6, hurts: true, breaks: true },
-    gun: { shot: "bullets", pellets: 1, spread: 0, box: 10, most: 50 },
+    // One shot is enough for a soldier too (feedback 349).
+    gun: { shot: "bullets", pellets: 1, spread: 0, box: 10, most: 50, pierces: true },
   },
   {
     // The gun of a tank (feedback 230). It goes where the barrel points: see `Fight.trains`.

@@ -156,6 +156,49 @@ describe("officers in a shop", () => {
     expect(me.inside?.holds(inUnit(u, w.x, w.y))).toBe(true);
   });
 
+  test("who shoots out of the window is shot at from the street, for a moment (feedback 344)", () => {
+    /** Straight through the door is as good as a window. */
+    const u = SHOPS.find((o) => {
+      const { grid, door } = roomOf(o);
+      return [1, 2, 3].every((b) => grid.at(grid.col(door), grid.row(b)) !== 1);
+    }) as Unit;
+    const { me, police, town, run, stand, unit, room } = begin(u, WAR);
+    vi.spyOn(police, "hasRoom").mockReturnValue(false);
+    vi.spyOn(me, "hurt").mockImplementation(() => {});
+    const [w] = unit.onStreet as [Walker];
+    // One officer before the door. The others are far away, and nobody comes in.
+    const hold = () => {
+      stand(room.door, 3);
+      for (const o of unit.onStreet) {
+        Object.assign(o, on(u, room.door, o === w ? -5 : -40), { indoors: null });
+      }
+    };
+    for (const o of unit.officers) Object.assign(o, { floor: null });
+    run(2, {}, hold);
+    expect(me.inside?.unit.key).toBe(u.key);
+    expect(police.targetFor(w, null, 12)).toBeNull();
+    const shot = vi.spyOn(town, "shootsAt");
+    const hit = vi.spyOn(me, "mugged");
+    const heard = vi.spyOn(town, "bang");
+    me.fight.give("pistol");
+    me.fight.take(me.fight.gear.findIndex((n, k) => k > 1 && n > 0));
+    const aim = Math.atan2(-u.ux, u.uy);
+    // Past the officer, who has to live for this.
+    const past = { fire: true, aim: aim + 0.2, exact: true };
+    run(0.5, past, hold);
+    expect(heard).toHaveBeenCalled();
+    for (let k = 0; k < 8; k++) {
+      run(0.2, past, hold);
+      run(0.8, {}, hold);
+    }
+    const through = shot.mock.calls.filter(([, , , , how]) => how?.into);
+    expect(through.length).toBeGreaterThan(2);
+    expect(hit).toHaveBeenCalled();
+    // They put the gun away and stay in there: a moment later nobody on the street sees them.
+    run(8, {}, hold);
+    expect(police.targetFor(w, null, 12)).toBeNull();
+  });
+
   test("not into a safehouse", () => {
     const { police, town } = begin(pick(0));
     const [den] = town.guests.flatMap((g) => (g as unknown as { dens: Unit[] }).dens);

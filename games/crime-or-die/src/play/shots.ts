@@ -3,7 +3,7 @@
  * what they see. What it does to that is in `fight.ts`. No screen.
  */
 import { seatOf } from "../drive/boatseats";
-import type { Box } from "../drive/car";
+import { type Box, inBox } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import type { Cart } from "../shops/carts";
 import type { Inside } from "../shops/inside";
@@ -14,7 +14,7 @@ import type { Walker } from "../traffic/people";
 import { isTank } from "./army";
 import type { Friend } from "./health";
 import { APART } from "./height";
-import { boxOfKerb, CLOSE, type Kerb } from "./nearby";
+import { boxOfKerb, CLOSE, type Kerb, type Wall } from "./nearby";
 import { boxesOf, boxOfCart, type Loose } from "./town";
 import { HELM, isShip } from "./vessel";
 import type { World } from "./world";
@@ -41,6 +41,8 @@ export interface Stop<F = Friend> {
   glass?: boolean;
   /** Windows it went through on its way, and after how many metres: they break. */
   panes?: readonly number[];
+  /** It left the shop they are in after so many metres, and all the rest happened on the street (feedback 344). */
+  out?: number;
 }
 
 /** Metres from the middle of somebody that a bullet still hits. A bit more than they are wide. */
@@ -146,8 +148,8 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
   friends: readonly F[],
   /** Who came in from the street. */
   others: readonly Walker[] = [],
-  /** It comes from the street, and glass does not stop it. */
-  through = false,
+  /** Glass that does not stop it: all of it, when it comes from the street, or only that in the outside of the building. */
+  through: "all" | "outer" | null = null,
 ): Stop<F> {
   const { unit, people } = inside;
   const from = inside.toRoom(x, y);
@@ -171,7 +173,7 @@ export function traceInside<F extends Pick<Friend, "x" | "y">>(
     const far = ahead(piece);
     if (far === null) continue;
     if (piece.high < TALL) low.push({ piece, far });
-    else if (piece.pane && through) glass.push(far);
+    else if (piece.pane && (through === "all" || (through && piece.outer))) glass.push(far);
     else if (piece.pane) meet(far, { hard: true, glass: true });
     else meet(far, { hard: true, piece });
   }
@@ -224,6 +226,63 @@ export function entryOf(
   });
   return stops ? null : far;
 }
+/** How far along a line it comes out of a box that it begins in. Null: it does not begin in there. */
+function boxPast(b: Box, x: number, y: number, c: number, s: number): number | null {
+  if (!inBox(b, x, y, 0)) return null;
+  const [bc, bs] = [Math.cos(b.dir), Math.sin(b.dir)];
+  const [dx, dy] = [x - b.x, y - b.y];
+  const side = (p: number, v: number, half: number) =>
+    Math.abs(v) < 1e-9 ? Number.POSITIVE_INFINITY : ((v > 0 ? half : -half) - p) / v;
+  return Math.min(
+    side(dx * bc + dy * bs, c * bc + s * bs, b.long / 2),
+    side(dy * bc - dx * bs, s * bc - c * bs, b.wide / 2),
+  );
+}
+/** Metres that the wall of a building can be thick, at a slant, for what comes out of a shop. */
+const THICK = 3;
+/**
+ * Whether a line from inside of a shop comes out on the street (feedback 344): through a window, whole or broken, through a door,
+ * or through a hole in the wall. Gives back after how many metres it is really outside, or null when it does not get there.
+ * `pieces`: of the whole shop. `walls`: of its building, as the street knows them.
+ */
+export function exitOf(
+  unit: Unit,
+  pieces: readonly Piece[],
+  gone: ReadonlySet<string>,
+  walls: readonly Wall[],
+  { x, y, dir }: Muzzle,
+  reach: number,
+): number | null {
+  const { wide, deep } = unit;
+  const { a, b } = inUnit(unit, x, y);
+  if (a <= 0 || a >= wide || b <= 0 || b >= deep) return null;
+  const [mx, my] = [Math.cos(dir), Math.sin(dir)];
+  const [c, s] = [mx * unit.ux + my * unit.uy, my * unit.ux - mx * unit.uy];
+  const still = { vx: 0, vy: 0, spin: 0, mass: 0 };
+  const room = { x: wide / 2, y: deep / 2, dir: 0, long: wide, wide: deep, ...still };
+  const edge = boxPast(room, a, b, c, s);
+  if (edge === null || edge >= reach) return null;
+  const stops = pieces.some(({ wall, pane, key, a0, a1, b0, b1 }) => {
+    if (!wall || pane || gone.has(key)) return false;
+    const box = { x: (a0 + a1) / 2, y: (b0 + b1) / 2, dir: 0, long: a1 - a0, wide: b1 - b0 };
+    const at = boxAhead({ ...box, ...still }, a, b, c, s);
+    return at !== null && at < edge + 0.05;
+  });
+  if (stops) return null;
+  // The outside of the building can lie a bit before the shop.
+  let far = edge + 0.05;
+  for (let k = 0; k < 4; k++) {
+    const [px, py] = [x + mx * far, y + my * far];
+    const more = walls.reduce((most, w) => {
+      return w.low || w.bar ? most : Math.max(most, boxPast(w, px, py, mx, my) ?? 0);
+    }, 0);
+    if (more === 0) return far < reach ? far : null;
+    far += more + 0.02;
+    if (far > edge + THICK) return null;
+  }
+  return null;
+}
+
 /** Whether what stopped it on the street is the front of the shop that it goes into there. */
 export const atFront = (stop: Pick<Stop, "far" | "glass">, entry: number): boolean =>
   stop.far > entry + FRONT || (stop.glass === true && stop.far > entry - FRONT);
