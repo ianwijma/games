@@ -47,3 +47,24 @@ export function replay(script: Script, ticks = script.luck.length): Played {
 /** Does it now. False: it makes no sense any more, such as a banana for somebody who is home. */
 export const doTrick = (race: Race, [, lane, does]: Deed): boolean =>
   does === 0 ? throwBanana(race, lane) : does === 1 ? windUp(race, lane) : false;
+/**
+ * The race as it stands at this tick, for who may only know what is on the screen. The ticks after it are there already, because
+ * the picture needs them.
+ */
+export const asSeen = (race: Race, tick: number): Race => ({
+  ...race,
+  ticks: race.ticks.slice(0, tick + 1),
+  first: race.first && race.first.at <= tick ? race.first : null,
+});
+/** The same race with this trick in it, to see what it would change. The race itself stays as it is. Null: it makes no sense. */
+export function tried(race: Race, trick: Deed): Race | null {
+  const last = race.ticks.length - 1;
+  const copy: Race = {
+    ...race,
+    plans: [...race.plans],
+    ticks: race.ticks.map((tick, k) => (k === last ? [...tick] : tick)),
+    happened: [],
+    thrown: race.thrown.map((own) => [...own]),
+  };
+  return doTrick(copy, trick) ? copy : null;
+}
