@@ -1,6 +1,6 @@
 import type { Facts, Look, Paint, Sign } from "@games/chip-pusher";
-import { cabinet, heights, outline } from "./cabinet";
-import { cardOf, LANE, type Suit, VALUES } from "./game";
+import { cabinet, heights, outline, towerPlaces } from "./cabinet";
+import { cardOf, LANE, type Suit, TOWER, VALUES } from "./game";
 import { lanesOf, type Setup } from "./setup";
 
 const INK = "#2b211a";
@@ -46,6 +46,47 @@ const laneSign = (f: Facts, { y, z, lean }: NonNullable<Facts["pins"]>): Sign =>
   },
 });
 
+/** The place where a tower comes up: a ring of brass, let into the cloth. */
+const RING = 4.7;
+const towerRing = ({ x, z }: NonNullable<Facts["lift"]>): Sign => ({
+  at: [x, 0.02, z],
+  width: RING * 2 + 0.2,
+  height: RING * 2 + 0.2,
+  faces: "up",
+  sharp: 32,
+  paint: (ctx) => {
+    const wide = 0.32;
+    ctx.beginPath();
+    ctx.arc(0, 0, RING, 0, Math.PI * 2);
+    ctx.arc(0, 0, RING - wide, 0, Math.PI * 2, true);
+    ctx.fillStyle = "#d9a441";
+    ctx.fill();
+    ctx.lineWidth = 0.06;
+    ctx.strokeStyle = "#7c5514";
+    for (const r of [RING, RING - wide]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  },
+});
+
+/** Beside the three cards on the board in front. */
+const towerWord = (f: Facts): Sign => {
+  const { y, z, word } = towerPlaces(f);
+  return {
+    at: [word, y + 0.02, z],
+    width: 6.4,
+    height: 1.8,
+    faces: "up",
+    sharp: 40,
+    paint: (ctx) => {
+      ctx.fillStyle = "#f3dcae";
+      label(ctx, "TOWER", 0.05, 1.25, 0.16);
+    },
+  };
+};
+
 /** What is printed on the machine. `jackpot` says how much is in it. */
 export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<string, Sign> {
   const { plate, line, card, back } = heights(f, setup);
@@ -53,6 +94,7 @@ export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<str
   const s = plate.height / 5.4;
   return {
     ...(f.pins && setup.lane && setup.lamps && { lanes: laneSign(f, f.pins) }),
+    ...(f.lift && { ring: towerRing(f.lift), word: towerWord(f) }),
     ...(setup.lamps && {
       card: {
         at: [0, card.y, back - 0.42],
@@ -84,9 +126,12 @@ export function signs(f: Facts, setup: Setup, jackpot: () => number): Record<str
       faces: "front",
       paint: (ctx) => {
         ctx.fillStyle = "#a9d3bf";
-        if (!setup.lamps) return label(ctx, "PUSH A CARD OVER THE EDGE TO WIN IT", 0, 0.92, 0.12);
+        const win = setup.towers
+          ? `${TOWER.cards} CARDS OVER THE EDGE: A TOWER`
+          : "PUSH A CARD OVER THE EDGE TO WIN IT";
+        if (!setup.lamps) return label(ctx, win, 0, 0.92, 0.12);
         label(ctx, "ALL LAMPS ON: A CARD DROPS", -0.75, 0.98, 0.12);
-        label(ctx, "PUSH IT OFF FOR THE JACKPOT", 0.75, 0.98, 0.12);
+        label(ctx, setup.towers ? win : "PUSH IT OFF FOR THE JACKPOT", 0.75, 0.98, 0.12);
       },
     },
   };
@@ -246,12 +291,49 @@ const paintSmallCard =
     drawSuit(ctx, "hearts", 0, 0, 1.6);
   };
 
+/** The present on a tower: red paper, and a ribbon that goes all around it. In millimetres. */
+const [PAPER_RED, RIBBON] = ["#c8322b", "#ffe2a6"] as const;
+const presentSide: Paint = (ctx) => {
+  ctx.fillStyle = PAPER_RED;
+  ctx.fillRect(-60, -60, 120, 120);
+  ctx.fillStyle = RIBBON;
+  ctx.fillRect(-4, -60, 8, 120);
+};
+const presentTop: Paint = (ctx) => {
+  presentSide(ctx);
+  ctx.fillRect(-60, -4, 120, 8);
+  // The bow.
+  ctx.fillStyle = "#fff4d6";
+  for (const [x, y] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ] as const) {
+    ctx.beginPath();
+    ctx.ellipse(x * 7, y * 7, 8, 4.2, x * y * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "#e0ab45";
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.4, 0, Math.PI * 2);
+  ctx.fill();
+};
+
 export function siteLook(options: { setup: Setup; jackpot: () => number; cardBack: Paint }): Look {
   return {
     parts: (f) => cabinet(f, options.setup),
     signs: (f) => signs(f, options.setup, options.jackpot),
     chips: VALUES.map(paintChip),
     card: { face: paintCard, back: options.cardBack, edge: CREAM },
+    prizes: [
+      {
+        face: () => presentTop,
+        back: presentSide,
+        edge: PAPER_RED,
+        sides: { long: presentSide, short: presentSide },
+      },
+    ],
     room: "#1a1411",
     light: {
       from: [-0.28, 1, 0.42],

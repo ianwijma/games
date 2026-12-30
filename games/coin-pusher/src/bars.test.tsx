@@ -8,7 +8,7 @@ import { Menu } from "./Menu";
 import type { Hud, Play } from "./play";
 import { Switches } from "./Switches";
 import { SETUP, SWITCHES } from "./setup";
-import { Touch } from "./Touch";
+import { addNotice, big, Touch } from "./Touch";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,6 +18,7 @@ const hud = (chips: number, stops: Hud["stops"] = null): Hud => ({
   cards: 0,
   jackpot: 25,
   lamps: { lit: 3, all: 25 },
+  tower: null,
   stops,
   empty: chips === 0,
 });
@@ -256,13 +257,42 @@ describe("the switches", () => {
     expect(change).toHaveBeenCalledWith({ ...SETUP, pins: true });
   });
 
-  it("choose how hard it is", () => {
+  it("choose how hard it is, and how a new game begins", () => {
     const change = vi.fn();
     act(() => root.render(<Switches setup={SETUP} onChange={change} />));
-    const levels = [...box.querySelectorAll<HTMLInputElement>("input[type=radio]")];
-    expect(levels.map(({ checked }) => checked)).toEqual([false, true, false]);
-    act(() => levels[2]?.click());
-    expect(change).toHaveBeenCalledWith({ ...SETUP, level: "hard" });
+    const of = (group: number) => [
+      ...(box.querySelectorAll("fieldset")[group]?.querySelectorAll("input") ?? []),
+    ];
+    expect(of(0).map(({ checked }) => checked)).toEqual([false, true, false]);
+    act(() => of(0)[2]?.click());
+    expect(change).toHaveBeenLastCalledWith({ ...SETUP, level: "hard" });
+    expect(of(1).map(({ checked }) => checked)).toEqual([true, false, false, false]);
+    act(() => of(1)[1]?.click());
+    expect(change).toHaveBeenLastCalledWith({ ...SETUP, begin: "tower" });
+    // Without towers there is nothing to begin with.
+    act(() => root.render(<Switches setup={{ ...SETUP, towers: false }} onChange={change} />));
+    expect(of(1)).toHaveLength(0);
+  });
+});
+
+describe("what you read when something big happens", () => {
+  const at = { x: 0, y: 0 };
+  it("stands alone, and goes before the numbers of the chips", () => {
+    const won = { news: { what: "won", value: 5 }, ...at } as const;
+    const card = { news: { what: "card", left: 1 }, ...at } as const;
+    const first = addNotice([], won, 1, 0);
+    const second = addNotice(first?.all ?? [], card, 2, 10);
+    const third = addNotice(second?.all ?? [], { news: { what: "card", left: 0 }, ...at }, 3, 20);
+    expect(third?.all.map(({ text }) => text)).toEqual([null, "A tower is coming!"]);
+    // A chip beside it is still a number of its own, and two are one number.
+    expect(addNotice(third?.all ?? [], won, 4, 30)?.all[0]?.value).toBe(10);
+  });
+
+  it("says what it is", () => {
+    expect(big({ what: "card", left: 1 })).toBe("1 more card for a tower");
+    expect(big({ what: "tower", why: "cards", chips: 84 })).toBe("A tower of 84 chips");
+    expect(big({ what: "present", name: "An old sock" })).toBe("In the present: an old sock");
+    expect(big({ what: "lost", value: 5 })).toBeNull();
   });
 });
 

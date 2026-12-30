@@ -37,16 +37,19 @@ export function readSave(from: Area | null = area()): { game: Game; table: Uint8
   try {
     const data = JSON.parse(from?.getItem(SAVE_KEY) ?? "null");
     if (data?.version !== VERSION) return null;
-    // Games from before the half moon have no blue lamps and no stops: those begin as in a new one.
+    // Games from before the half moon have no blue lamps and no stops, and those from before the towers have
+    // nothing that counts for one: those begin as in a new game.
     const { rack, pot, deck, lit, gifts = 0, stops = STOPS, cards, best } = data.game as Game;
+    const { toTower = 0, hand = [] } = data.game as Game;
     const good =
       isList(rack, VALUES.length) &&
       isList(pot, VALUES.length) &&
       isList(deck, CARDS) &&
-      [lit, gifts, stops, cards, best].every(isCount);
+      isList(hand, CARDS) &&
+      [lit, gifts, stops, cards, best, toTower].every(isCount);
     if (!good) return null;
     const game = { rack, pot, deck, lit, gifts, stops: Math.min(stops, STOPS), cards, best };
-    return { game, table: unpack(data.table) };
+    return { game: { ...game, toTower, hand }, table: unpack(data.table) };
   } catch {
     return null;
   }
