@@ -991,6 +991,7 @@ export function Play({
           {...{ covers, cash: seen.score, handle: casino, mates: view.others }}
           keys={!fingers && !brand}
           bet={(what, much) => world?.bet(what, much) ?? false}
+          throwDice={(n, hand) => world?.throwDice(n, hand)}
           leave={() => world?.getUpFromTable()}
         />
       )}

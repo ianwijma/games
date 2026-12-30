@@ -250,6 +250,8 @@ const CROWD: Record<ZoneName, number> = {
   suburbs: 0.8,
   industry: 0.4,
   countryside: 0.12,
+  // There are more people at work in the gardens than on the road.
+  "ultra-rich": 0.3,
 };
 /** How busy it is over the day: the hour, and which part of everybody is outside. */
 const DAY: readonly (readonly [hour: number, part: number])[] = [

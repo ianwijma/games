@@ -190,7 +190,7 @@ type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: 
  * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
  *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
  * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
- *   for how many dollars. cough: from behind the dealer they tell the table which card is hidden.
+ *   for how many dollars. dice: they let go of them. cough: from behind the dealer they tell the table which card is hidden.
  * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
  * - gate: they open the big door of the warehouse with this number.
  * - holdup: they point a gun at whoever stands behind the till of this shop. till: and let go of it again.
@@ -264,6 +264,8 @@ export type Report =
   /** Their car landed, after so many tenths of a second in the air. */
   | ["jump", tenths: number]
   | ["bet", what: number, much: number]
+  /** They threw the dice at their table: which throw it is, and how. See `handOf` in `casino/dice.ts`. */
+  | ["dice", n: number, hand: readonly number[]]
   | [
       ...["inside", shop: number, n: number, much: number],
       /** `who`: what kind of person that is, because only the pages know who is in there. See `CREW`. */
@@ -489,6 +491,11 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   till: [part],
   jump: [part],
   bet: [byte, money],
+  // Whether anybody can throw like that is for the table to say.
+  dice: [
+    (v) => num(v, 1e9) && Number.isInteger(v) && v >= 1,
+    (v) => Array.isArray(v) && v.length === 7 && v.every((n) => num(n, 2 ** 31)),
+  ],
   inside: [(v) => num(v, 0xffffffff), handle, part, speed, speed, flag, flag, text],
   leaves: [
     ...[(v: unknown) => num(v, 0xffffffff), (v: unknown) => handle(v) && Number(v) < 64],

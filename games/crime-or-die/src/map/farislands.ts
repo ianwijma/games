@@ -6,7 +6,7 @@
 import { RAYS } from "./coast";
 import { cityRadiusAt, islandName, type Plan, radiusAt, shape } from "./islands";
 import { clamp, cos, Rng, sin, TAU } from "./num";
-import { numberOf, type Settings, ZONES } from "./settings";
+import { numberOf, type Settings, ULTRA, ZONES } from "./settings";
 import { type City, type Island, SHORE } from "./types";
 
 /** What can be on such an island. One island can have more than one of them. */
@@ -30,7 +30,10 @@ const TOGETHER: Readonly<Record<string, readonly (readonly FarPart[])[]>> = {
   none: [],
 };
 
-/** The islands that the settings ask for, the richest one first. */
+/** What the map maker can already make. The rest comes later: see the plan. */
+const BUILT: readonly FarPart[] = ["mansions", "casino", "nature"];
+
+/** The islands that the settings ask for. */
 export function wishesOf(settings: Settings): Wish[] {
   const metres = (name: string) => numberOf(settings, name) * 1000;
   const out: Wish[] = [];
@@ -38,7 +41,9 @@ export function wishesOf(settings: Settings): Wish[] {
   if (settings["nature-island"] === true) {
     out.push({ parts: ["nature"], size: metres("nature-island-size") });
   }
-  for (const parts of TOGETHER[String(settings["boat-islands"])] ?? []) {
+  for (const wanted of TOGETHER[String(settings["boat-islands"])] ?? []) {
+    const parts = wanted.filter((p) => BUILT.includes(p));
+    if (parts.length === 0) continue;
     const isRich = parts.includes("mansions");
     const size = metres(isRich ? "rich-island-size" : "rough-island-size");
     out.push({ parts: [...parts], size });
@@ -48,15 +53,16 @@ export function wishesOf(settings: Settings): Wish[] {
 /** How much the size of an island differs from what the settings say, from city to city. */
 const VARIES = [0.87, 1.15] as const;
 
-/** The islands with roads, where a car can stand and somebody can have a job. Those come first in a city, so their numbers are the same. */
+/**
+ * The islands that you can drive to, where a wanted car can stand and somebody can have a job. Those without a bridge come after all of
+ * these, so the numbers here are those of the city.
+ */
 export const drivable = ({ islands }: Pick<City, "islands">): readonly Island[] =>
-  islands.filter((i) => i.streets.edges.length > 0);
+  islands.filter((i) => !i.far);
 
 /** The zone that the coast and the crowd of such an island go by. */
 const zoneOf = (parts: readonly FarPart[]): number =>
-  ZONES.indexOf(
-    parts.includes("mansions") || parts.includes("casino") ? "rich-side" : "countryside",
-  );
+  parts.includes("mansions") || parts.includes("casino") ? ULTRA : ZONES.indexOf("countryside");
 
 /** What the coast looks like: a rich island has beaches, a rough one has rocks. */
 function coastFor(settings: Settings, parts: readonly FarPart[]): Settings {

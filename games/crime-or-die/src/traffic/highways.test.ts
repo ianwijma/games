@@ -5,9 +5,11 @@ import { feetOf } from "./highways";
 
 vi.setConfig({ testTimeout: 60_000 });
 
+// Without the islands that have no bridge. They have no highways, but with their roads other cars drive on the decks here.
 const city = makeCity({
   ...{ ...defaults(), ...RAISED },
   ...{ seed: "a", "more-centres": "none", railway: false },
+  ...{ "nature-island": false, "boat-islands": "none" },
 });
 const all = city.islands.flatMap((i) => i.viaducts);
 /** One with a full interchange: on and off, both ways. */

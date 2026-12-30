@@ -391,6 +391,15 @@ About [the army](army.md). Built like this so that it can be played.
 - 316 GAME: What does a machine with [Uncanny](arcade.md#uncanny) pay (row 535)? **Proposed:** something falls out from 1,000 points, and
   the record is 1,800 to 2,700. It still pays $75 once a morning, and a play is still $2. Why: measured with players by the computer,
   somebody new has a prize in 30 to 55 of 100 plays, about as at Bonk a Cop.
+- 320 GAME: Which way to play with [two dice](casino.md#two-dice) is in which house (row 540)? **Proposed:** jump off in a back room, and
+  number everywhere else. Why: jump off is quick and needs no words, as dice in an alley. A city has about twice as many back rooms with
+  a dice table as other houses, so you find both.
+- 321 GAME: What is different at [two dice](casino.md#two-dice) from the game on the site (row 540)? **Proposed:** you look from the long
+  side of the table, on a cloth that fits below the city. No "fill up", no shouts and no computer players. Alone at jump off a throw means
+  that you stay on. Why: in "fill up" there is no money, and the rest belongs to an evening with friends.
+- 322 GAME: How much can [two dice](casino.md#two-dice) bring, and what is yours when you walk away in the middle (row 540)? **Proposed:**
+  at jump off it ends at ten times the biggest bet, and you get that. Whoever walks away takes exactly what lies there. Why: every bet
+  there is fair at every moment, so nobody gains by leaving. It was half, when the bets were not fair.
 - 360 GAME: How long do you have in [a car in the water](cars-in-water.md) (row 560)? **Proposed:** 7 seconds until it is under, and then
   10 seconds from full health to none. A vest does not help. Why: time enough to see what happens, and too short to do nothing.
 - 361 GAME: What happens to everybody else in [a car in the water](cars-in-water.md) (row 560)? **Proposed:** people of the game climb out

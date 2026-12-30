@@ -1797,6 +1797,9 @@ export class Mirror extends Town {
     this.me?.spends(much);
     this.paid = this.send(["bet", what, much]);
   }
+  override throwsDice(_by: Guest, n: number, hand: readonly number[]) {
+    this.send(["dice", n, hand]);
+  }
   override tableOf(): TableView | null {
     return this.table;
   }

@@ -29,7 +29,8 @@ Rows 560 and 561, feedback 357. Until then a car that touched the water was gone
 | **One that burns**              | The water puts it out, so it does not explode                                              |
 | **One from high up**            | It falls first, and then it goes in                                                        |
 
-Boats do this in their own way: see [boats.md](boats.md).
+A crane can still lift one out. A container is fine then, but a car stays a wreck. Boats do this in their own way: see
+[boats.md](boats.md).
 
 ## For who builds on it
 

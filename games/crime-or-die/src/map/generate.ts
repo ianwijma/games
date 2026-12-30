@@ -4,6 +4,7 @@ import { layIslands, makeWarp } from "./islands";
 import { buildLots } from "./lots";
 import { hash, hashText } from "./num";
 import { layReserve, reserveGround } from "./reserve";
+import { layRich, richGround } from "./richisland";
 import { numberOf, type Settings } from "./settings";
 import { layStreets } from "./streets";
 import { CAR_WIDTH, THINGS } from "./things";
@@ -69,6 +70,17 @@ export function* generate(settings: Settings): Generator<Step, void> {
       code.ground(ground);
       yield { type: "ground", ground };
       const built = layReserve(settings, plan, coasts, terrain, buildingSeed);
+      code.built(built);
+      yield { type: "built", built };
+      continue;
+    }
+    if (plan.far) {
+      const coast = coasts[plan.index] as Coast;
+      const { warp } = layout;
+      const ground = richGround(settings, plan, coast, warp, widths, buildingSeed);
+      code.ground(ground);
+      yield { type: "ground", ground };
+      const built = layRich(settings, plan, coasts, warp, widths, buildingSeed);
       code.built(built);
       yield { type: "built", built };
       continue;

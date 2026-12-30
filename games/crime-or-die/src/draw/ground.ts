@@ -1,4 +1,6 @@
 /** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
+
+import { coastRoadAt } from "../map/coastroad";
 import {
   type Built,
   type Coast,
@@ -29,7 +31,6 @@ import {
 } from "../map/index";
 import { polyAt } from "../map/lots";
 import type { Poly, PolySet } from "../map/poly";
-import { coastRoadAt } from "../map/reserve";
 import { standsAlong } from "../traffic/fences";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { boundsIn, Packer, type Tile, tilesOf } from "./gl";
