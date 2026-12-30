@@ -130,7 +130,12 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | Playtest points, part 42 (feedback 330): [walking on the big boats](ships.md#the-other-decks-feedback-330), the Tax Haven, the ferry and the barge.           |
 | Built                      | Playtest points, part 43 (feedback 338 to 341): [a crew on every container ship](ships.md#the-crew-feedback-339-and-340), and a teleport onto its deck.       |
 | Built                      | [The ferry](ferry.md) (rows 493 to 496): a fast line between two islands for cars and people, with other cars on it. You can steal it.                        |
+<<<<<<< HEAD
 | Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507, 540 to 545): a nature island and a rich one are built. A rough one with a prison is next.        |
+=======
+| Built                      | [Tin Crooks](casino.md#tin-crooks-a-race) as on the site (rows 520 and 521): jump over in the casinos, bananas in the shady halls, and a fair price.          |
+| Begun                      | [Islands without a bridge](new-islands.md) (rows 498 to 507): a nature island with its own ferry is built. A rich one and a rough one come after it.          |
+>>>>>>> origin/develop
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 

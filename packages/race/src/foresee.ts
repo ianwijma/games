@@ -148,6 +148,19 @@ function arrivals(plan: Plan, course: Course, runner: Runner, tick: number, tick
   return out;
 }
 
+/**
+ * What was worked out last for a runner who stands there. A trick changes only one of them, so for the price of it the other five
+ * are known already.
+ */
+const known = new WeakMap<Runner, { plan: Plan; tick: number; out: Float64Array }>();
+function arrivalsOf(plan: Plan, course: Course, runner: Runner, tick: number, ticks: number) {
+  const old = known.get(runner);
+  if (old && old.plan === plan && old.tick === tick) return old.out;
+  const out = arrivals(plan, course, runner, tick, ticks);
+  known.set(runner, { plan, tick, out });
+  return out;
+}
+
 /** Three moments in a slot are enough to know exactly what happens when some of them share it. */
 const LOOKS = [
   [0.5 - Math.sqrt(0.15), 5 / 18],
@@ -168,7 +181,9 @@ export function foresee(
   const there = runners.findIndex((runner, who) => runner.cell >= (plans[who]?.length ?? 0));
   if (there >= 0) return runners.map((_, who) => (who === there ? 1 : 0));
   const ticks = Math.max(12, Math.ceil((course.length / STEP) * MOST) - tick);
-  const all = plans.map((plan, who) => arrivals(plan, course, runners[who] as Runner, tick, ticks));
+  const all = plans.map((plan, who) =>
+    arrivalsOf(plan, course, runners[who] as Runner, tick, ticks),
+  );
   const left = all.map(() => 1);
   const chance = all.map(() => 0);
   for (let slot = 0; slot < ticks * SLOTS; slot++) {
