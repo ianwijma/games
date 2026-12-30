@@ -38,7 +38,7 @@ vi.mock("./play", () => ({
       see: (view: View, taps: Stake[]) => {
         Object.assign(table, { seen: view, taps });
         const stage = view.phase === "spin" ? "up" : "table";
-        const cell = { left: 0, top: 0, width: 9, height: 9, stack: { x: 0, y: 0 } };
+        const cell = { left: 0, top: 0, width: 9, height: 9, stack: { x: 0, y: 0 }, others: [] };
         hud = { view, stage, number: null, cells: FIELDS.map(() => cell), ...table.hud };
         for (const each of listeners) each();
       },

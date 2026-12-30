@@ -6,7 +6,7 @@ removed from this file.
 
 GAME = about this game. CORE = about the shared libraries.
 
-The next new question is number 280. Design draft: [README.md](README.md).
+The next new question is number 281. Design draft: [README.md](README.md).
 
 ## Open
 
@@ -350,6 +350,10 @@ About [the army](army.md). Built like this so that it can be played.
   hand after the other. Ten guests of the casino, who play badly in a back room and well in a grand casino. With less money than a hand
   costs you are all in. A % on the table turns on how often you win. Why: here you play for the quota, and with your own money. The owner
   played it like this, and nothing has to change (row 491).
+- 280 GAME: What is different at [roulette](casino.md#roulette) from the game on the site (row 508)? **Proposed:** you look from the long
+  side of the table, and a field that is as narrow as a key stands big above your finger. The ball lies still 3 seconds sooner. No names
+  on numbers, no three ways to play and no computer players: those belong to an evening. The most on a number stays small, as it was. Why:
+  it has to fit below the city, and the city goes on while you play.
 
 About [worlds you draw, and worlds from real places](worlds/README.md). Tried on the branch of pull request 53, not in the game.
 

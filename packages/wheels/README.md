@@ -4,10 +4,12 @@ Things that turn: a roulette wheel with its ball, later the drums of the slot ma
 wheel. How they look on `@games/stage`, how they move and how they sound. No image files, no sound
 files.
 
-It knows **no bets, no clock and no wallet**, and it decides nothing about looks: a game passes those in.
+It knows **no clock and no wallet**, and it decides nothing about looks: a game passes those in.
 
 | Part                | What                                                                       | Pure | Who          |
 | ------------------- | -------------------------------------------------------------------------- | ---- | ------------ |
+| `table/`            | A whole roulette table: `@games/wheels/table`, see [below](#a-table)       |      | Roulette     |
+| `roulette/bets.ts`  | Every field there is, and what it is worth. The house keeps nothing        | Yes  | Roulette     |
 | `draw/`             | Shapes that go around an axis, with a picture and lights around them       | No   | Shared       |
 | `turn/`             | A thing that turns and stops exactly on a drawn place. Not there yet       | Yes  | Shared       |
 | `roulette/bowl.ts`  | The order of the numbers, and the sizes. The ball and the drawing use both | Yes  | Roulette     |
@@ -41,6 +43,37 @@ spin.knocks; // what it hits, when, and how hard
   a test keeps one of them.
 - **A ball must not tell its number early.** Draw it after the last bet, show nothing before
   `spin.lies`, and say it only then.
+
+## A table
+
+`createRoulettePlay` from `@games/wheels/table` shows a whole round: chips go down, the camera goes to the
+wheel, the ball rolls, and the chips go to who won them, with all their sounds. The game on the site and
+the casinos of Crime or Die both use it. Chips move and sound as in `@games/cards`, so only this entry
+needs that package: whoever takes `@games/wheels` alone does not get it.
+
+```ts
+const play = createRoulettePlay(canvas, {
+  own,
+  calm,
+  now,
+  plan: LOW_CLOTH,
+  look,
+  scenery,
+  shots,
+  shapes,
+  dye,
+  pile,
+});
+play.see({ round, phase, bets, roll }, taps); // with every new view
+play.resize(width, height, { cloth: bars, wheel: bars });
+play.hud; // what the screen around it may say by now, and where every field is
+```
+
+- **Two cloths, one table.** `HIGH_CLOTH` is seen from its end, for a screen that is high. `LOW_CLOTH` is the
+  same turned a quarter, seen from the seats, for a panel that is wider than high.
+- **`hud` never says the number too early.** It is `null` until the ball lies still.
+- **Whoever runs the table counts with `PACE`** and the same `seekSpin`. Then the money comes when the ball
+  lies still on every page.
 
 ## Good to know
 

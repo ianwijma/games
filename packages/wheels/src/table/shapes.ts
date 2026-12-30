@@ -3,8 +3,11 @@ import type { Colour } from "@games/stage";
 import { createShape, type Skin } from "../draw/shape";
 import { CHIP } from "./chips";
 
-/** A chip of clay in any colour, with six light blocks in its edge. `blocks`: the colour of those, and of its middle. */
-export function chipShape(blocks: Colour = "#fff6e2") {
+/**
+ * A chip of clay in any colour, with six light blocks in its edge. `blocks`: the colour of those. `middle`: whether that is light
+ * too, or of the same clay.
+ */
+export function chipShape(blocks: Colour = "#fff6e2", middle: "light" | "clay" = "light") {
   const { radius, thick } = CHIP;
   const [top, inner, edge] = [thick / 2, radius * 0.6, 0.07];
   const clay: Skin = { kind: "dyed", colour: "#ffffff" };
@@ -15,7 +18,7 @@ export function chipShape(blocks: Colour = "#fff6e2") {
         [0.001, top],
         [inner, top],
       ],
-      light,
+      middle === "light" ? light : clay,
       { parts: 30 },
     )
     .ring(

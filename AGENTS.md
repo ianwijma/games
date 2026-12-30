@@ -32,7 +32,7 @@ multiplayer game quick to build. npm workspaces, Turborepo, TypeScript.
 | `packages/chip-pusher` | A coin pusher: physics (Rust), drawing, sound  | stage                |
 | `packages/claw`        | A claw machine: physics (Rust), toys, sound    | stage                |
 | `packages/cards`       | Card games: rules, movement, drawing, sound    | stage                |
-| `packages/wheels`      | Things that turn: a real ball, drawing, sound  | stage                |
+| `packages/wheels`      | Things that turn: a real ball, drawing, sound  | stage, cards         |
 | `packages/road`        | A road with traffic: rules, drawing, sound     | stage                |
 | `games/*`              | One package per game                           | game, react          |
 | `apps/relay`           | Node WebSocket server around relay-core        | relay-core           |

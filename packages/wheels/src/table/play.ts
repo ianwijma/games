@@ -22,7 +22,7 @@ import { createWheelDrawer, type Plate, type WheelLook } from "../roulette/draw"
 import { KNOCKS, loudOf, rolling, rollingAt } from "../roulette/sound";
 import { onlyRolls, type Spin, seekSpin, type Throw, wheelAt } from "../roulette/spin";
 import { CHIP, type Cloth, createChips, type Pile, type Stake } from "./chips";
-import { BIG, type ClothPlan, type Places } from "./cloth";
+import type { ClothPlan, Places } from "./cloth";
 import { PACE } from "./pace";
 
 /**
@@ -49,13 +49,20 @@ export interface RouletteView {
   roll: Roll | null;
 }
 
-/** Where a field is on the screen, in CSS pixels, and where your stack stands on it. */
+/** Where a field is on the screen, in CSS pixels, where your stack stands on it, and where those of others do. */
 export interface Cell {
   left: number;
   top: number;
   width: number;
   height: number;
   stack: { x: number; y: number };
+  /** The first of them who bet on it stands on the first place, and so on: by seat, and then from the beginning again. */
+  others: readonly { x: number; y: number }[];
+}
+/** What lies over the picture, at the top and the bottom, in CSS pixels. */
+export interface Bars {
+  top: number;
+  bottom: number;
 }
 /** What the screen around the table may know by now. */
 export interface RouletteHud<View> {
@@ -72,8 +79,8 @@ export interface RoulettePlay<View> {
   watch(listener: () => void): () => void;
   /** `taps`: what you put down yourself in this round, one after the other. */
   see(view: View, taps?: readonly Stake[]): void;
-  /** `bars`: what lies over the picture while you bet, at the top and the bottom, in CSS pixels. */
-  resize(width: number, height: number, bars?: { top: number; bottom: number }): void;
+  /** `cloth`: what lies over the picture while you bet, and `wheel`: while the ball rolls. */
+  resize(width: number, height: number, bars: { cloth: Bars; wheel: Bars }): void;
   /** They have seen it: once the ball lies still, all that comes after it goes faster. */
   hurry(): void;
   sound: { on: boolean; tap(): void };
@@ -183,7 +190,10 @@ export function createRoulettePlay<View extends RouletteView>(
   let clock = 1;
   let wheel = 0.4;
   let screen: Screen = { width: 1, height: 1 };
-  let bars = { top: 0, bottom: 0 };
+  let bars: { cloth: Bars; wheel: Bars } = {
+    cloth: { top: 0, bottom: 0 },
+    wheel: { top: 0, bottom: 0 },
+  };
   const eye = { zoom: 1, x: 0, y: 0, z: 0 };
   let mark: { at: Point; from: number } | null = null;
 
@@ -261,6 +271,8 @@ export function createRoulettePlay<View extends RouletteView>(
   function goesOn(now: Showing<View>, view: View) {
     const other = JSON.stringify(view.bets) !== JSON.stringify(now.view.bets);
     now.view = view;
+    // The same ball, but a page may know better by now when it was thrown.
+    now.roll = view.roll ?? now.roll;
     if (!other || now.settled) return;
     if (calm) chips.rest(clothOf(view), clock);
     else chips.next(clothOf(view), clock);
@@ -385,7 +397,10 @@ export function createRoulettePlay<View extends RouletteView>(
     drawer.draw({
       ...{ wheel, ball: calm && spin && ball ? spin.at(t) : ball, lit: lit() },
       shot: shot(dt, part),
-      bars: { top: bars.top, bottom: mix(bars.bottom, Math.min(12, bars.bottom), part) },
+      bars: {
+        top: mix(bars.cloth.top, bars.wheel.top, part),
+        bottom: mix(bars.cloth.bottom, bars.wheel.bottom, part),
+      },
     });
   }
 
@@ -439,20 +454,22 @@ export function createRoulettePlay<View extends RouletteView>(
       return () => listeners.delete(listener);
     },
     see,
-    resize(width, height, next = { top: 0, bottom: 0 }) {
+    resize(width, height, next) {
       screen = { width, height };
       bars = next;
       drawer.resize(screen, Math.min(SHARP, devicePixelRatio || 1));
-      const camera = cameraOf(shots.cloth, look.view.wide, { ...screen, ...bars });
+      const camera = cameraOf(shots.cloth, look.view.wide, { ...screen, ...bars.cloth });
       cells = plan.boxes.map(({ x0, x1, z0, z1 }, field) => {
         const corners = [x0, x1].flatMap((x) => [z0, z1].map((z) => camera.onScreen([x, 0, z])));
         const [xs, ys] = [corners.map((c) => c.x), corners.map((c) => c.y)];
         const [left, top] = [Math.min(...xs), Math.min(...ys)];
-        const { own: at } = plan.places[field] as Places;
+        const { own: at, others } = plan.places[field] as Places;
+        const { sizes } = plan;
         return {
           ...{ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top },
           // On the top chip of a stack of three. A higher one is only a few dots off.
-          stack: camera.onScreen([at.x, 3 * CHIP.thick * BIG, at.z]),
+          stack: camera.onScreen([at.x, 3 * CHIP.thick * sizes.own, at.z]),
+          others: others.map((o) => camera.onScreen([o.x, CHIP.thick * sizes.others, o.z])),
         };
       });
       tell();

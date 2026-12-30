@@ -203,8 +203,15 @@ describe("one table for two", () => {
     a.me.bet(FIELD + 3, 10);
     room.run(0.6);
     expect(a.me.score).toBe(before);
-    room.run(BOARDS.roulette.shows + 1);
-    expect(board(a).phase).toBe("paid");
+    // Until the ball lies still, and then the same for both of them.
+    expect(board(a).roll).toMatchObject({
+      thrown: board(b).roll?.thrown,
+      seed: board(b).roll?.seed,
+    });
+    for (let t = 0; t < BOARDS.roulette.shows && board(a).phase === "shows"; t += 0.2)
+      room.run(0.2);
+    room.run(0.4);
+    expect([board(a).phase, board(b).phase]).toEqual(["paid", "paid"]);
     expect(visitor(a).money + visitor(b).money + house().won).toBe(all);
     expect(a.me.score).toBe(visitor(a).money);
   });

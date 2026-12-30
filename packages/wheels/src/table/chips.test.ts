@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FIELDS, RED } from "../roulette/bets";
 import { luck } from "../roulette/exact";
 import { CHIP, createChips, layChips, type Pile, type Stake, type TableOf } from "./chips";
-import { BIG, type ClothPlan, HIGH_CLOTH, LOW_CLOTH, SMALL } from "./cloth";
+import { type ClothPlan, HIGH_CLOTH, LOW_CLOTH } from "./cloth";
 
 const CLOTHS: [string, ClothPlan][] = [
   ["high", HIGH_CLOTH],
@@ -58,8 +58,8 @@ describe.each(CLOTHS)("the %s cloth", (_, plan) => {
     for (const [field, { own, others }] of places.entries()) {
       const { x0, x1, z0, z1 } = boxes[field] as (typeof boxes)[number];
       const all = [
-        { ...own, r: CHIP.radius * BIG },
-        ...others.map((o) => ({ ...o, r: CHIP.radius * SMALL })),
+        { ...own, r: CHIP.radius * plan.sizes.own },
+        ...others.map((o) => ({ ...o, r: CHIP.radius * plan.sizes.others })),
       ];
       for (const [k, { x, z, r }] of all.entries()) {
         const over = Math.max(x0 - (x - r), x + r - x1, z0 - (z - r), z + r - z1);

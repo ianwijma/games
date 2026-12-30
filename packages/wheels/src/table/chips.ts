@@ -3,7 +3,7 @@
  * time, from `@games/cards`. Pure.
  */
 import { lie, type Move, type Noise, type Pose, pushChip, type Spot, tossChip } from "@games/cards";
-import { BIG, type ClothPlan, type Places, SMALL } from "./cloth";
+import type { ClothPlan, Places } from "./cloth";
 
 /** Thicker than real ones, or a small stack does not look like one from above. */
 export const CHIP = { radius: 1.95, thick: 0.44 } as const;
@@ -59,7 +59,7 @@ export function layChips({ bets, taps = [] }: Cloth, { me, plan, pile }: TableOf
       if (!own) taken.set(field, nth + 1);
       const which = own ? -1 : nth % places.others.length;
       const at = own ? places.own : (places.others[which] as { x: number; z: number });
-      const size = own ? BIG : SMALL;
+      const size = own ? plan.sizes.own : plan.sizes.others;
       const key = `${field}.${which}`;
       const from = high.get(key) ?? 0;
       const chips = pile(much, own, mine);
@@ -95,7 +95,9 @@ export function createChips(table: TableOf) {
   const all = new Map<string, Goes>();
   /** Where the chips of somebody come from and go to. */
   const handOf = (seat: number): Spot =>
-    seat === me ? { ...plan.hand, y: 4, size: BIG } : { ...plan.handOf(seat), y: 5, size: SMALL };
+    seat === me
+      ? { ...plan.hand, y: 4, size: plan.sizes.own }
+      : { ...plan.handOf(seat), y: 5, size: plan.sizes.others };
   const same = (a: Spot, b: Spot) =>
     Math.abs(a.x - b.x) + Math.abs(a.z - b.z) + Math.abs((a.y ?? 0) - (b.y ?? 0)) < 0.01;
   const poseOf = ({ move, from }: Goes, now: number): Pose =>
@@ -132,7 +134,7 @@ export function createChips(table: TableOf) {
         const own = seat === me;
         const from = handOf(seat);
         const wait = own ? n * EACH : startsAt(seat) + n * THEIRS;
-        const row = own ? (spot.y ?? 0) / (CHIP.thick * BIG) : 0;
+        const row = own ? (spot.y ?? 0) / (CHIP.thick * plan.sizes.own) : 0;
         const move = tossChip({ from, to: spot, row });
         all.set(id, { seat, worth, move, from: now + wait, leaves: false });
       }

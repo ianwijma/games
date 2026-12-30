@@ -11,8 +11,6 @@ import { OUT } from "../roulette/bowl";
 const [SIDE, WIDE, ROW] = [8.8, 16, 7] as const;
 /** Between the cloth and the wheel. */
 const GAP = 9;
-/** Your own chips are big, with what they are worth on them. Those of others are small, so they fit beside yours. */
-export const [BIG, SMALL] = [1.5, 0.62] as const;
 /** What is printed on a number of the high cloth stands a bit to the left, so your chips do not lie on it. */
 export const ASIDE = -1.3;
 
@@ -34,6 +32,8 @@ export interface Places {
 export interface ClothPlan {
   boxes: readonly Box[];
   places: readonly Places[];
+  /** How big your own chips are: there is an amount on them. And those of others, so they fit beside yours. */
+  sizes: { own: number; others: number };
   /** How far the cloth goes from its middle. */
   x: number;
   z: number;
@@ -92,6 +92,7 @@ export const HIGH_CLOTH: ClothPlan = (() => {
   const boxes = highBoxes();
   return {
     ...{ boxes, places: boxes.map(highPlaces), x: HALF, z: LONG },
+    sizes: { own: 1.5, others: 0.62 },
     wheel: [0, 0, -(LONG + GAP + OUT)],
     hand: { x: -22, z: 66 },
     handOf: (seat) => ({ x: seat % 2 === 0 ? -46 : 46, z: -40 + ((seat * 17) % 84) }),
@@ -103,24 +104,22 @@ function lowPlaces(own: Box, field: number): Places {
   const { x0, x1, z0, z1 } = own;
   const x = (x0 + x1) / 2;
   if (isTall(own)) {
-    // What is printed is at the far end, yours lie close to you, and theirs in between.
-    const from = field === 0 ? -8.6 : z0 + 6.6;
-    const others = [0, 2.42].flatMap((dz) =>
-      [-1.95, 1.95].map((dx) => ({ x: x + dx, z: from + dz })),
-    );
+    // What is printed is at the far end, yours lie close to you, and theirs side by side in between.
+    const z = field === 0 ? -8 : z0 + 8.1;
+    const others = [-1.74, 1.74].map((dx) => ({ x: x + dx, z }));
     return { own: { x, z: field === 0 ? 7 : z1 - 3.1 }, others };
   }
-  // The word on the left, yours at the right end, and theirs in the corners.
-  const others = [z0 + 1.5, z1 - 1.5].flatMap((z) =>
-    [0, 2.5].map((dx) => ({ x: x0 + 1.5 + dx, z })),
-  );
-  return { own: { x: x1 - 3.2, z: (z0 + z1) / 2 }, others };
+  // The word along the far side, and below it theirs on the left and yours on the right.
+  const others = [x0 + 2, x0 + 5.5].map((left) => ({ x: left, z: z1 - 2 }));
+  return { own: { x: x1 - 3, z: z1 - 2.95 }, others };
 }
 /** The same table from its long side, where the seats are: for a picture that is wider than high. The wheel is on the left. */
 export const LOW_CLOTH: ClothPlan = (() => {
   const boxes = HIGH_CLOTH.boxes.map(({ x0, x1, z0, z1 }) => box(z0, -x1, z1 - z0, x1 - x0));
   return {
     ...{ boxes, places: boxes.map(lowPlaces), x: LONG, z: HALF },
+    // It is a small picture, so theirs are as big as fits.
+    sizes: { own: 1.5, others: 0.88 },
     wheel: [-(LONG + GAP + OUT), 0, 0],
     hand: { x: 0, z: 46 },
     handOf: (seat) => ({ x: -40 + ((seat * 17) % 84), z: seat % 2 === 0 ? -46 : 46 }),
