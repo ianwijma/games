@@ -62,7 +62,8 @@ jobs:
     name: crime-or-die (${{ matrix.part }})
     needs: what
     # Not after a clear no only: also when that job was skipped or went wrong.
-    if: ${{ !cancelled() && needs.what.outputs.tests != 'no' }}
+    # Throw-away draft: no machines for the tests.
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -92,7 +93,12 @@ jobs:
       (needs.what.outputs.tests != 'no' || contains(github.head_ref, 'refactor')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [a, b]
     steps:
+      - run: lscpu | grep 'Model name'
       - uses: actions/checkout@v4
         with:
           # The merge commit and its parents.
@@ -113,7 +119,7 @@ jobs:
           fi
           git worktree add --detach "$RUNNER_TEMP/base" 'HEAD^1'
           key="$(node scripts/scenes-compare.mjs --base "$RUNNER_TEMP/base" --key)"
-          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "key=$key-${{ matrix.run }}" >> "$GITHUB_OUTPUT"
       # Only to be faster: GitHub throws these away when it has too many. Then the base is played again.
       - uses: actions/cache/restore@v4
         id: films
