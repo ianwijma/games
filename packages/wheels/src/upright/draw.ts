@@ -186,7 +186,8 @@ export function createUprightDrawer(
     {
       parts: look.parts,
       show,
-      reach: { from: [-RIM - 12, -RIM - 26, -26], to: [RIM + 12, 70, 12] },
+      // Much wider than the wheel: what is outside of it gets the shade of its edge, and that is a dark patch on the wall.
+      reach: { from: [-RIM * 3, -RIM * 2, -60], to: [RIM * 3, RIM * 2, 12] },
     },
     (gl) => {
       const programs = roundPrograms(gl);

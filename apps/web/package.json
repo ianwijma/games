@@ -19,6 +19,7 @@
     "@games/fast-poker": "*",
     "@games/game": "*",
     "@games/mine-or-die": "*",
+    "@games/money-wheel": "*",
     "@games/net": "*",
     "@games/no-brakes": "*",
     "@games/ohno": "*",

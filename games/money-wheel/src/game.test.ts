@@ -223,7 +223,7 @@ describe("stay on", () => {
     const wedges = freshWheel(6, 1, createRandom(3));
     const often = (nerve: number) =>
       Array.from({ length: 200 }, (_, k) =>
-        stays({ wedges, pot: 300, riders: 2 }, nerve, createRandom(k + 1)),
+        stays({ wedges, pot: 400, riders: 2 }, nerve, createRandom(k + 1)),
       ).filter(Boolean).length;
     expect(often(0.5)).toBeLessThan(often(1));
     expect(often(1)).toBeLessThan(often(2.6));

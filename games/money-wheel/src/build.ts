@@ -8,12 +8,12 @@ export const PLACES = 12;
 export const SWINGS = 4;
 
 /** What an evening asks for: number 1 is the first. */
-const ASKS = [40, 90, 160, 260, 400, 600] as const;
+const ASKS = [30, 80, 150, 250, 380, 550] as const;
 export const asksOf = (evening: number): number => {
   const known = ASKS[evening - 1];
   if (known !== undefined) return known;
   // From there on a third more every evening.
-  return Math.round((600 * 1.33 ** (evening - ASKS.length)) / 10) * 10;
+  return Math.round((550 * 1.33 ** (evening - ASKS.length)) / 10) * 10;
 };
 
 export interface Piece {

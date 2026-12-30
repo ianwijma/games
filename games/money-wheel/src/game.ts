@@ -336,8 +336,8 @@ function nextStop(state: State, owns: readonly Own[]): void {
   const next = owns.flatMap((own) => (own.roll && !own.brought ? [toldAt(own.roll)] : []));
   state.deadline = next.length > 0 ? Math.min(...next) : null;
 }
-export const evenings = ({ build, over }: Pick<Own, "build" | "over">): number =>
-  build.evening - (over ? 1 : 0);
+/** How many of them somebody did. The one that they are in does not count yet, and the one that asked too much never. */
+export const evenings = ({ build }: Pick<Own, "build">): number => build.evening - 1;
 
 // ---- your own words
 

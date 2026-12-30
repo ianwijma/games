@@ -5,12 +5,15 @@
 import type { Random } from "@games/game";
 
 export const WEDGES = 24;
-/** What is on a fresh wheel, for up to about four people. The red ones take the place of the smallest. */
+/**
+ * What is on a fresh wheel, for up to about four people. The red ones take the place of the smallest. Two, three and four of you
+ * can share each of them without a rest.
+ */
 const PRIZES = [
-  ...[100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
-  ...[150, 150, 150, 150, 150, 150, 200, 200, 200, 200, 300, 300, 300, 600],
+  ...[120, 120, 120, 120, 120, 120, 120, 120, 120, 120],
+  ...[180, 180, 180, 180, 180, 180, 240, 240, 240, 240, 360, 360, 360, 960],
 ] as const;
-export const GOLD = 600;
+export const GOLD = 960;
 
 /** Later rounds are worth more, and the last one the most. `round` begins at 1. */
 export const timesIn = (round: number, rounds: number): number =>
