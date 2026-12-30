@@ -135,6 +135,7 @@ a run of days, a rising daily quota, day end, owner leads, save and resume.
 | Built                      | [People in shops](people-in-shops.md) (feedback 342, rows 514 to 517): they come and go, run out from a gun or a fire, and one calls the police.              |
 | Built                      | Playtest points, part 44 (feedback 344 and 345): [shooting out of a shop](weapons.md#shop-windows-as-built), and at an officer or a friend in one.            |
 | Built                      | Playtest points, part 45 (rows 560 to 563): in a shop [some hit back](people-in-shops.md#when-something-happens), fewer run, and casinos have guards.         |
+| Built                      | Playtest points, part 46 (feedback 350 and 356): [hiding in a big bin](police.md#losing-them), and [officers on foot](police.md#on-foot-two-by-two-row-567).  |
 | Next                       | Feedback on the beta goes first. After that the owner picks from the [ideas](ideas.md).                                                                       |
 
 ## Player journey

@@ -549,10 +549,10 @@ export class People {
     return w;
   }
   /**
-   * Two officers on the pavement there, who walk beside each other (decision 567). Null: there is no pavement close enough, or
-   * somebody would see them appear.
+   * Two officers on the pavement there, who walk beside each other (decision 567), the way that leads to `to`. Null: there is no
+   * pavement close enough, or somebody would see them appear.
    */
-  pair(x: number, y: number, looks: readonly [Look, Look]): [Walker, Walker] | null {
+  pair(x: number, y: number, looks: readonly [Look, Look], to: Spot): [Walker, Walker] | null {
     const block = this.blockBy(x, y, 30);
     const ring = block && this.ringOf(block, 1);
     if (!ring || ring.line.long < 60) return null;
@@ -560,10 +560,11 @@ export class People {
     const at = { x: 0, y: 0 };
     ring.line.locate(s, at);
     if (within(this.flow.view, at.x, at.y, 6)) return null;
+    const [tx, ty] = ring.line.way(s);
+    const way = tx * (to.x - at.x) + ty * (to.y - at.y) >= 0 ? 1 : -1;
     const make = (look: Look, leader: Walker | null) => {
       const w = new Walker(-1e12 - ++this.guests, look, block, 1, leader, leader ? 1 : 0, ring);
-      Object.assign(w, { ...at, px: at.x, py: at.y, s, duty: true, state: "walk" });
-      w.way = looks[0].dice < 0.5 ? 1 : -1;
+      Object.assign(w, { ...at, px: at.x, py: at.y, s, way, duty: true, state: "walk" });
       this.walkers.push(w);
       return w;
     };
@@ -705,7 +706,8 @@ export class People {
       this.walkers = this.walkers.filter((w) => {
         const stays =
           w.leader || w.hurt || w.hangs || BUSY.has(w.state) || within(view, w.x, w.y, 4);
-        if (spare <= 0 || stays || w.errand || w.kind.group > 1) return true;
+        // Who walks a beat goes home when the police say so.
+        if (spare <= 0 || stays || w.duty || w.errand || w.kind.group > 1) return true;
         spare--;
         this.drop(w);
         return false;

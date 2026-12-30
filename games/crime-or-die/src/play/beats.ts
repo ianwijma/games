@@ -10,14 +10,14 @@ import type { Police } from "./police";
 
 /** How many pairs there are round somebody who plays, by day. Anywhere else there are none. */
 const PAIRS: Partial<Record<ZoneName, number>> = {
-  ...{ downtown: 3, "leisure-coast": 2, waterfront: 1, airport: 1, "rich-side": 1, "poor-side": 1 },
+  ...{ downtown: 4, "leisure-coast": 2, waterfront: 1, airport: 1, "rich-side": 1, "poor-side": 1 },
 };
 /** By how many police somebody wants in their world. */
 const MORE: Record<Strength, number> = { off: 0, low: 0.5, normal: 1, high: 1.5 };
 /** Late at night only so many of them are left. */
 const NIGHT = 0.5;
 /** Seconds between two looks, metres in which those of somebody count, and from everybody where they go again. */
-const [EVERY, ROUND, AWAY] = [1.5, 95, 105];
+const [EVERY, ROUND, AWAY] = [1.5, 85, 95];
 /** Metres from somebody who plays where a new pair begins, at least, and how many more. */
 const [FROM, SPREAD] = [46, 34];
 /** Spots they try at one time. */
@@ -56,7 +56,7 @@ export class Beats {
       const at = { x: x + Math.cos(way) * far, y: y + Math.sin(way) * far };
       if (!police.alone(at, FROM * 0.8)) continue;
       const look = () => lookOf(CREW.officer, Math.floor(police.dice() * 1e6));
-      const pair = flow.people.pair(at.x, at.y, [look(), look()]);
+      const pair = flow.people.pair(at.x, at.y, [look(), look()], g.hero);
       if (!pair) continue;
       const unit = new Patrol(police);
       unit.foot = true;

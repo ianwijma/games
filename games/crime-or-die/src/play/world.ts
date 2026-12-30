@@ -1556,6 +1556,7 @@ export class World extends Indoors implements Guest {
    */
   use(): boolean {
     if (this.held) return false;
+    if (this.hideout.climbsOut()) return true;
     // On a low deck they get with a key of its own: this one is for its wheel.
     const climbs = this.ladder()?.low === false && this.climbAboard();
     if (this.getUpFromTable() || this.usesWaterDoor() || climbs) return true;
@@ -1567,7 +1568,8 @@ export class World extends Indoors implements Guest {
     if (this.reads() || this.talks()) return true;
     const line = this.boards();
     line?.act();
-    return line !== null || this.getIn() || this.workCrane() || this.play();
+    if (line !== null || this.getIn() || this.workCrane() || this.play()) return true;
+    return this.hideout.climbsIn();
   }
   protected get barrel() {
     return this.fight.barrel;

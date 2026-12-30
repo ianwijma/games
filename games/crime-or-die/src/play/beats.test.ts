@@ -40,8 +40,9 @@ test("of every hundred cars about six are of the police downtown, and one or two
 });
 
 test("most pairs walk downtown, fewer at night, and none in the fields", () => {
-  expect(pairsIn("downtown", 14, "normal")).toBe(3);
-  expect(pairsIn("downtown", 3, "normal")).toBeLessThan(3);
+  expect(pairsIn("downtown", 14, "normal")).toBe(4);
+  expect(pairsIn("downtown", 3, "normal")).toBe(2);
+  expect(pairsIn("poor-side", 14, "normal")).toBe(1);
   expect(pairsIn("countryside", 14, "high")).toBe(0);
   expect(pairsIn("downtown", 14, "off")).toBe(0);
   expect(pairsIn(null, 14, "normal")).toBe(0);

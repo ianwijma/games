@@ -63,6 +63,11 @@ describe("a big bin", () => {
     expect(me.binned).toBe(false);
     expect(Math.hypot(hero.x - spot.x, hero.y - spot.y)).toBeLessThan(0.6);
     expect(label()).toContain("Hide in the bin");
+    // The same with the key itself.
+    expect(me.use()).toBe(true);
+    expect(me.binned).toBe(true);
+    expect(me.use()).toBe(true);
+    expect(me.binned).toBe(false);
   });
 
   test("the police walk past somebody they did not see climb in, and lose them", () => {

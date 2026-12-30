@@ -62,10 +62,28 @@ In the crowd there is the most to earn, so there the police are closest by. `bea
 
 |                                   | Downtown | Anywhere else |
 | --------------------------------- | -------- | ------------- |
-| Patrol cars in every 100 cars     | 3        | About 1       |
+| Patrol cars in every 100 cars     | 6        | 1 to 2        |
 | Somebody calls, on Normal         | 75%      | 50%           |
 | Before the first car leaves       | 1.5 s    | 3 s           |
 | Things they see for one heat more | 2        | 3             |
+
+### On foot, two by two (row 567)
+
+When nobody is wanted two officers walk along the pavement beside each other, as everybody does. By day, and with the usual number
+of police:
+
+| Where                                                | Pairs close to you |
+| ---------------------------------------------------- | ------------------ |
+| Downtown                                             | 4                  |
+| The beach                                            | 2                  |
+| Waterfront, airport, the rich side and the poor side | 1                  |
+| Suburbs, factories, parks and the countryside        | None               |
+
+- At night half of them. With few police half as many, and with many half as many again.
+- **They see what you do** from 32 metres, as every officer, and then they go after you. They come on top of the cars.
+- **When it bangs** within 58 metres and nothing stands in between, they go and look.
+- When they lose you they walk on. Out of sight they go, and others come.
+- **How it works:** `play/beats.ts` says how many there are, and `play/patrol.ts` what they do.
 
 ## The chase
 
@@ -142,6 +160,9 @@ You cannot steal one: they never get out of it.
   change together between red and blue, twice in a second (row 334).
 - **Turn off your lamps** (feedback 311) with L, or the button on a phone that is there as soon as it gets dark. In the middle of the
   night a patrol car sees you from 25 metres then, instead of 55. By day it makes no difference, and the helicopter does not care.
+- **Hide in a big bin** (row 565): the long ones with a lid, in alleys and behind buildings. E, and you climb in. Only your head
+  peeks out, and officers walk past. But when one of them saw you climb in, they arrest you there, and from heat 3 on they shoot.
+  In there you cannot walk or shoot. E again, and you climb out. See `play/bins.ts`.
 - **Do they see you?** Below the lights it says "They see you" in red, or "Hidden" in blue with a crossed-out eye (row 425).
 - **Leave the circle** unseen and your heat is 0 at once (row 58).
 - **Or stay hidden** (row 423). "Hidden" fills up from the left, and when it is full they give up. Being seen for a moment
