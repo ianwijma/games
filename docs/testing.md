@@ -47,10 +47,10 @@ The job `the same as its base` in `crime-or-die.yml` plays [the scenes](../games
 pull request and on its base, and compares every second. `scripts/scenes-compare.mjs` does it, and its first lines say how
 to run it yourself.
 
-| Branch                       | When it runs                         | When something differs                |
-| ---------------------------- | ------------------------------------ | ------------------------------------- |
-| With `refactor` in its name  | Always, whatever files it changes    | Red, with the second and the field    |
-| Any other                    | Together with the tests of this game | A report. It never stops anything     |
+| Branch                      | When it runs                         | When something differs             |
+| --------------------------- | ------------------------------------ | ---------------------------------- |
+| With `refactor` in its name | Always, whatever files it changes    | Red, with the second and the field |
+| Any other                   | Together with the tests of this game | A report. It never stops anything  |
 
 - **"New" means: not compared.** The scene needs something that the door of the base does not have yet. It is not red, but
   there is a warning.
