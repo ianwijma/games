@@ -76,3 +76,4 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `58-golf-courses.md`                    | How a course is laid out, and a recipe that fits 9 or 18 holes into any piece of land             |
 | `59-inside-a-prison.md`                 | How prisons are laid out, every room and who is there, and a plan of ours on one floor            |
 | `60-a-smugglers-camp.md`                | Camps in games and in real life, when neutral people attack, and a plan of ours in a hidden bay   |
+| `61-the-amazon-jungle.md`               | The forest from above, its farms, animals and people, jungles in games, and our own try-out       |
