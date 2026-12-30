@@ -3,14 +3,7 @@
 Nobody builds on a proposal here before the owner confirms it. Confirmed answers move to
 [decisions.md](decisions.md).
 
-## Asked with the grey table
-
-| #   | Question                                   | My proposal                                                                 |
-| --- | ------------------------------------------ | --------------------------------------------------------------------------- |
-| 8   | Which ways to play?                        | All three as game modes: Open up, Liar and Streak                           |
-| 9   | Glass that shows shapes, or a metal lid?   | Dull glass. You see them rattle, and still nothing of what they are         |
-| 10  | How does it look?                          | Wood, brass and green felt, as the other tables of the site                 |
-| 11  | Alone or with friends, and how many?       | 1 to 20, with friends that the computer plays                               |
+Rows 8 to 11 were asked with the grey table and are decided.
 
 ## Built like this in the grey table
 

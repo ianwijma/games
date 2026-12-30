@@ -14,3 +14,8 @@ GAME = about this game. CORE = about code that other games may share.
 | 5   | GAME | The casino keeps nothing. Every bet is exactly fair.                                                                          | 2026-12-29 |
 | 6   | GAME | Play money only, for good. No name, art or exact content of an existing commercial game.                                      | 2026-12-29 |
 | 7   | GAME | In Crime or Die: big pixels.                                                                                                  | 2026-12-29 |
+| 8   | GAME | All three ways to play, as game modes: Open up, Liar and Streak. Chosen with the grey dome.                                   | 2026-12-30 |
+| 9   | GAME | Both domes, and you choose one in the lobby: dull glass that shows shapes without eyes, and a closed metal lid.               | 2026-12-30 |
+| 10  | GAME | It looks like the other tables of the site: wood, brass and green felt.                                                       | 2026-12-30 |
+| 11  | GAME | 1 to 20 players, with friends that the computer plays. Alone there is still a table that shouts.                              | 2026-12-30 |
+| 12  | GAME | A tutorial is in the version that the owner plays first. "With the actual implementation, I want to have a tutorial".         | 2026-12-30 |
