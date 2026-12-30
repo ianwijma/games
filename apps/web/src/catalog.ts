@@ -52,6 +52,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "money-wheel",
+    title: "The Money Wheel",
+    description: "One wheel, redder with every swing. How long do you stay on? 1 to 20 players.",
+    beta: true,
+  },
+  {
     slug: "baccarat",
     title: "Baccarat",
     description: "Bend a card open with your thumb. Closest to 9 wins. 1 to 20 players.",

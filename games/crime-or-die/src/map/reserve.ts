@@ -4,6 +4,7 @@
  * kinds side by side with bent lines between them. See docs/crime-or-die/new-islands.md.
  */
 import type { Raise } from "./airport";
+import { FERRY_STREET } from "./coastroad";
 import { DESIGNS } from "./designs";
 import { circle, Extras, type Point, smooth } from "./extras";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
@@ -41,7 +42,7 @@ import {
 
 const COUNTRY = ZONES.indexOf("countryside");
 /** Metres of the street along the wall, to both sides of the ferry, and how wide it is. */
-const STREET = { half: 84, wide: 11 } as const;
+const STREET = { half: FERRY_STREET, wide: 11 } as const;
 /** The car park: places in a row, rows, and metres between it and the street. */
 const CARS = { places: 18, rows: 2, off: 7 } as const;
 /** Metres from the street to where the wild begins. */
@@ -94,17 +95,6 @@ const lineOf = (points: Point[], tag: number): CutLine => ({
   right: points.map(() => tag),
 });
 const biggest = (all: Poly[]): Poly => all.reduce((a, b) => (area(b) > area(a) ? b : a));
-
-/** At which points of the coast a road runs along the edge of the city, with a promenade. On wild land that is only at the ferry. */
-export function coastRoadAt(coast: Coast): (i: number) => boolean {
-  if (!coast.far?.parts.includes("nature")) return () => true;
-  const { city } = coast;
-  const { x, y, ax, ay, nx, ny } = new Dock(coast);
-  return (i) => {
-    const [dx, dy] = [(city[i * 2] as number) - x, (city[i * 2 + 1] as number) - y];
-    return Math.abs(dx * ax + dy * ay) <= STREET.half && Math.abs(dx * nx + dy * ny) < 60;
-  };
-}
 
 /** The land without the street along the wall. */
 function landOf(coast: Coast, dock: Dock): Poly {

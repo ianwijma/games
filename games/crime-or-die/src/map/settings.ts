@@ -57,11 +57,14 @@ export const ZONES = [
   "countryside",
   "parks",
   "airport",
+  "ultra-rich",
 ] as const;
 export type ZoneName = (typeof ZONES)[number];
 export const PARKS = 8;
 /** Not shared out like the other zones: `airport.ts` picks its place. */
 export const AIRPORT = 9;
+/** Neither is this one: it is the rich island, and only that (row 502). See `richisland.ts`. */
+export const ULTRA = 10;
 export const SUBURBS = 4;
 
 export const ZONE_LABELS: Record<ZoneName, string> = {
@@ -75,6 +78,7 @@ export const ZONE_LABELS: Record<ZoneName, string> = {
   countryside: "Countryside",
   parks: "Parks",
   airport: "Airport",
+  "ultra-rich": "Ultra rich side",
 };
 
 type Extra = Partial<Pick<NumberSetting, "unit" | "hint" | "curve">>;
@@ -93,7 +97,8 @@ function num(
 }
 
 /** Starting values per zone, from docs/crime-or-die/map.md section 1. */
-type Shared = Exclude<ZoneName, "airport">;
+type Shared = Exclude<ZoneName, "airport" | "ultra-rich">;
+const isShared = (zone: ZoneName): zone is Shared => zone !== "airport" && zone !== "ultra-rich";
 const ZONE_START: Record<Shared, number[]> = {
   // share, floors min, floors max, block depth, block length, lot width, lot depth, cover, setback,
   // alleys between lots, empty, alley behind the lots, hidden courts
@@ -425,6 +430,28 @@ export const MAP_SETTINGS: Setting[] = [
   },
 
   {
+    kind: "choice",
+    group: "Islands without a bridge",
+    name: "boat-islands",
+    label: "Ultra rich side",
+    value: "two",
+    hint: "Mansions, a golf course and a casino. The ferry is the only way in",
+    options: [
+      { value: "two", label: "On an island of its own" },
+      { value: "none", label: "None" },
+    ],
+  },
+  num(
+    "Islands without a bridge",
+    "rich-island-size",
+    "Size of that island",
+    2.2,
+    [1.2, 4],
+    [0.9, 12],
+    0.1,
+    { unit: "km", hint: "About. It differs a bit from city to city" },
+  ),
+  {
     kind: "toggle",
     group: "Islands without a bridge",
     name: "nature-island",
@@ -445,7 +472,7 @@ export const MAP_SETTINGS: Setting[] = [
   num(
     "Islands without a bridge",
     "boat-islands-water",
-    "Water round it",
+    "Water round them",
     700,
     [300, 3000],
     [200, 50_000],
@@ -856,7 +883,7 @@ export const MAP_SETTINGS: Setting[] = [
   }),
   num("Airport", "airport-life", "Planes and carts", 100, [0, 140], [0, 400], 5, { unit: "%" }),
 
-  ...ZONES.flatMap((zone) => (zone === "airport" ? [] : zoneSettings(zone))),
+  ...ZONES.flatMap((zone) => (isShared(zone) ? zoneSettings(zone) : [])),
 
   many("street-lamps", "Street lamps", 40_000, 400_000),
   many("fire-hydrants", "Fire hydrants", 8_000, 1_000_000),

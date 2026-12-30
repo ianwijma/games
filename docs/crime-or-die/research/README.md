@@ -71,3 +71,8 @@ For chunk 3 (row 194 of [decisions-2.md](../decisions-2.md)). The lists, names a
 | `53-piers-that-break.md`                | How wooden piers are built, what boats did to real ones, and three ways to let ours break         |
 | `54-harbours-with-many-boats.md`        | Small harbours with all sorts of boats, race boats and their laps, with four plans to scale       |
 | `55-wind-that-turns.md`                 | How real wind turns over a day, how fast loose boats drift, and eight choices for the owner       |
+| `56-where-the-ultra-rich-live.md`       | The shape of rich estates, their parks, shops, cars and people, and a plan for an island of ours  |
+| `57-mansions-and-their-plots.md`        | Kinds of mansion, all that is on the plot, eleven designs, and three floor plans to break into    |
+| `58-golf-courses.md`                    | How a course is laid out, and a recipe that fits 9 or 18 holes into any piece of land             |
+| `59-inside-a-prison.md`                 | How prisons are laid out, every room and who is there, and a plan of ours on one floor            |
+| `60-a-smugglers-camp.md`                | Camps in games and in real life, when neutral people attack, and a plan of ours in a hidden bay   |

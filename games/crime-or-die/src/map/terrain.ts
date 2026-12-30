@@ -62,7 +62,12 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
   const cbd = Math.sqrt(numberOf(settings, "downtown-share") / 100);
   const more = Math.min(numberOf(settings, "big-block-size") * 0.4, plan.mean * 0.16);
   const fade = clamp(plan.mean * 0.17, 90, 400);
-  const { airport } = plan;
+  const { airport, far } = plan;
+  // The ferry quarter of the rich island: the casino, the hotel and the shops there need a floor.
+  const inwards = far ? edge(far.dock) - 90 : 0;
+  const quarter: [number, number] | null = far?.parts.includes("mansions")
+    ? [plan.x + cos(far.dock) * inwards, plan.y + sin(far.dock) * inwards]
+    : null;
   return (x, y) => {
     const [dx, dy] = [x - plan.x, y - plan.y];
     const r = Math.sqrt(dx * dx + dy * dy);
@@ -76,6 +81,10 @@ function roomOn(settings: Settings, plan: Plan): (x: number, y: number) => numbe
       room *= rise(Math.sqrt(ex * ex + ey * ey), flat, flat + fade);
     }
     if (room === 0) return 0;
+    if (quarter) {
+      const [ex, ey] = [x - quarter[0], y - quarter[1]];
+      room *= rise(Math.sqrt(ex * ex + ey * ey), 245, 245 + fade);
+    }
     if (airport) {
       const [ex, ey] = [x - airport.x, y - airport.y];
       const u = Math.abs(ex * airport.ux + ey * airport.uy) - airport.half;

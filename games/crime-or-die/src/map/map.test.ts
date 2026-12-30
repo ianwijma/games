@@ -11,6 +11,7 @@ import { LANDMARK_SPOT } from "./landmarks";
 import { toPath } from "./lineends";
 import { fromQuery, renewed, toQuery } from "./link";
 import { pavementOf, polyAt } from "./lots";
+import { MANSIONS } from "./mansiondesigns";
 import { Ways } from "./network";
 import { atan2, cos, sin } from "./num";
 import { area, centroid, holds, inset, type Poly, split } from "./poly";
@@ -66,7 +67,9 @@ const small = withSettings({
 });
 
 /** The islands with a whole city on them, so not the islets. */
-const bigOnes = (city: City): Island[] => city.islands.filter((i) => i.theme < 0);
+const bigOnes = (city: City): Island[] => joined(city).filter((i) => i.theme < 0);
+/** Those with a bridge. The others are of one kind each, and have tests of their own. */
+const joined = (city: City): Island[] => city.islands.filter((i) => !i.far);
 
 /** How many buildings stick out of the lot they stand on. */
 function strays(city: City): number {
@@ -191,19 +194,21 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
-    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"QEAD8D"`);
+    expect(makeCity(defaults()).code).toMatchInlineSnapshot(`"RF2334"`);
     // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
-    expect(makeCity(withSettings({ "nature-island": false })).code).toBe("BWJPJN");
+    const without = { "nature-island": false, "boat-islands": "none" };
+    expect(makeCity(withSettings(without)).code).toBe("BWJPJN");
   });
 
   test("a link of before the railway still gives the map of then", () => {
     const of = (query: string) => fromQuery(query).settings;
     expect(of("?generator=12")).toMatchObject({ railway: false, "grand-casino": false });
     expect(makeCity(of("?generator=12")).code).toBe("XFTNHD");
-    expect(of("?generator=12")).toMatchObject({ "nature-island": false });
+    expect(of("?generator=12")).toMatchObject({ "nature-island": false, "boat-islands": "none" });
     expect(fromQuery("?generator=12&railway=yes").unknown).toEqual([
       "grand-casino",
       "nature-island",
+      "boat-islands",
     ]);
     expect(of("?generator=13")).toMatchObject({ railway: true, "grand-casino": false });
     expect(of("")).toMatchObject({ railway: true, "grand-casino": true });
@@ -231,8 +236,9 @@ describe("the city", () => {
         total += a;
       }
       ZONES.forEach((zone, z) => {
-        // Only the main island has an airport.
-        if (zone === "airport" && island.index > 0) expect(land[z]).toBe(0);
+        // Only the main island has an airport, and only an island without a bridge is ultra rich.
+        const isElsewhere = zone === "ultra-rich" || (zone === "airport" && island.index > 0);
+        if (isElsewhere) expect(land[z]).toBe(0);
         else expect(land[z], `${zone} on ${island.name}`).toBeGreaterThan(0);
       });
       const industry = (land[ZONES.indexOf("industry")] / total) * 100;
@@ -698,9 +704,9 @@ describe("the coast", () => {
 
   test("islands in a row lie in a row", () => {
     const row = { "island-layout": "row", "island-row-direction": 90, "islet-count": 0 };
-    const city = makeCity(withSettings({ ...row, "island-count": 3 }));
-    const xs = city.islands.map((i) => i.x);
-    const ys = city.islands.map((i) => i.y);
+    const islands = joined(makeCity(withSettings({ ...row, "island-count": 3 })));
+    const xs = islands.map((i) => i.x);
+    const ys = islands.map((i) => i.y);
     const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
     expect(spread(ys)).toBeGreaterThan(spread(xs) * 3);
     // The main island is the one in the middle.
@@ -1609,7 +1615,7 @@ describe("variety", () => {
   test("no design fills a zone, and never three the same in a row", () => {
     const city = makeCity(defaults());
     ZONES.forEach((zone, z) => {
-      const kinds = city.islands.flatMap((i) =>
+      const kinds = joined(city).flatMap((i) =>
         [...i.buildingKind].filter((_, b) => i.buildingZone[b] === z),
       );
       if (kinds.length < 60) return;
@@ -1619,7 +1625,7 @@ describe("variety", () => {
       expect(count.size, zone).toBeGreaterThan(3);
     });
     const rows: string[] = [];
-    for (const { buildingKind: k, buildingZone: zone } of city.islands) {
+    for (const { buildingKind: k, buildingZone: zone } of joined(city)) {
       for (let b = 2; b < k.length; b++) {
         const same = k[b] === k[b - 1] && k[b] === k[b - 2] && zone[b] === zone[b - 2];
         // A row of hangars is meant to be a row, and so are the wings of one round school.
@@ -1636,8 +1642,10 @@ describe("variety", () => {
     const own = { "island-count": 5, farmland: "fruit", "wild-share": 0, railway: false };
     const city = makeCity(withSettings(own));
     const used = new Set(city.islands.flatMap((i) => [...i.buildingKind]));
+    // There are more kinds of mansions than plots of some sort: see `richisland.test.ts`.
+    const mansions = new Set(MANSIONS.map((d) => d.name));
     DESIGNS.forEach((d, k) => {
-      expect(used.has(k), d.name).toBe(true);
+      if (!mansions.has(d.name)) expect(used.has(k), d.name).toBe(true);
     });
     for (const { buildingKind } of bigOnes(city)) {
       expect(buildingKind.filter((k) => k === LANDMARK).length).toBe(1);
@@ -1663,7 +1671,7 @@ describe("variety", () => {
   test("without variety a zone has one design", () => {
     const city = makeCity({ ...small, "building-variety": 0, "district-themes": 0 });
     const kinds = new Map<number, Set<number>>();
-    for (const i of city.islands) {
+    for (const i of joined(city)) {
       // A bank always looks like a bank.
       const jobs = new Set(i.places.map((p) => p.building));
       i.buildingKind.forEach((k, b) => {
