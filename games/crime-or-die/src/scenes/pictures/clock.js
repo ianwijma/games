@@ -329,18 +329,6 @@
     }
   }
 
-  /**
-   * Whether something is halfway a fade now. The browser puts such a thing over the rest as a whole, and one time in many a few of its
-   * pixels come out one step of a colour off. What goes on forever does not count, or there would never be a picture.
-   */
-  const fades = () =>
-    document.getAnimations().some(({ playState, effect }) => {
-      if (playState === "finished" || !effect?.target) return false;
-      if (!Number.isFinite(effect.getComputedTiming().endTime)) return false;
-      const { opacity } = getComputedStyle(effect.target, effect.pseudoElement);
-      return Number(opacity) > 0 && Number(opacity) < 1;
-    });
-
   /** Real milliseconds that something may take. Longer means that it never ends, and then nobody knows what the picture will be. */
   const LONGEST = 30_000;
   // In the same task that starts one, so the browser never shows even one frame of it by its own clock.
@@ -385,32 +373,20 @@
       await quiet();
       pose();
     },
-    /**
-     * One more frame, and this one is painted. It shows until time passes again. When something fades at that moment, time goes on until
-     * that is over.
-     */
+    /** One more frame, and this one is painted. It shows until time passes again. */
     async paint(ms, what = "all") {
       await quiet();
-      for (let k = 0, done = false; !done; k++) {
-        if (k === 100)
-          throw new Error("Something keeps fading, so there is no moment for a picture");
-        done = !fades();
-        if (done) {
-          paints = what;
-          pass(now + ms);
-          // It got another size since it was painted, and then it is empty.
-          if (what === "rest" && sizeOfCity() !== painted) {
-            paints = "all";
-            pass(now + ms);
-          }
-          if (paints === "all") painted = sizeOfCity();
-          paints = null;
-        } else pass(now + 100);
-        await quiet();
-        pose();
-        // It can begin in this very frame.
-        done &&= !fades();
+      paints = what;
+      pass(now + ms);
+      // It got another size since it was painted, and then it is empty.
+      if (what === "rest" && sizeOfCity() !== painted) {
+        paints = "all";
+        pass(now + ms);
       }
+      if (paints === "all") painted = sizeOfCity();
+      paints = null;
+      await quiet();
+      pose();
       shows(true);
       // What lies under the mouse the browser works out in the frames after this. It has to be done with that before the picture: the
       // same a few frames in a row.
