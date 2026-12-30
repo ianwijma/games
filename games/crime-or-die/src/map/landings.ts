@@ -286,12 +286,15 @@ export function routesOf(
   city: City,
   shores: readonly Shore[],
   harbours: readonly { x: number; y: number }[],
+  /** One of the shores: only the routes that begin there. */
+  only: Shore | null = null,
 ): Route[] {
   const roads = new Roads(city);
   const water = new Water(city, harbours);
   const open = shores.filter((s) => water.free(...outOf(s)));
   const found: Route[] = [];
   for (const [n, a] of open.entries()) {
+    if (only && a !== only) continue;
     const others = open.slice(n + 1).filter((b) => b.island !== a.island);
     if (others.length === 0) continue;
     const field = water.from(...outOf(a));

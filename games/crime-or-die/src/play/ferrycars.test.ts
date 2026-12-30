@@ -5,7 +5,7 @@ import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, ferryOf, type Landing, makeCity, withQuays } from "../map/index";
-import { CRAFT, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
+import { CRAFT, type FerryLine, LIES, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { atLanding, onLanding } from "../traffic/ferrylanes";
 import { type Body, Flow } from "../traffic/flow";
 import type { Loose } from "./town";
@@ -24,7 +24,7 @@ function begin(seed: string, e: 0 | 1, before = 40, cars = 25) {
   const city = cityOf(seed);
   const flow = new Flow(city, Rides.of(city).street());
   Object.assign(flow, { cars, walkers: 0, hour: 14 });
-  const { ferries } = flow;
+  const ferries = flow.ferries.lines[0] as FerryLine;
   const l = ferryOf(city)?.landings[e] as Landing;
   let now = ferries.cycle * 4 + (e === 0 ? 0 : LIES + ferries.takes) - before;
   const [x, y] = onLanding(l, -14, 20);

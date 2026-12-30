@@ -22,7 +22,7 @@ function begin(after = 5) {
   Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
   const { ferries } = flow;
   // The first one of the line comes in at 0.
-  let now = ferries.cycle * 4 + after;
+  let now = (ferries.lines[0]?.cycle ?? 0) * 4 + after;
   const look = (x: number, y: number) => ({ x0: x - 80, y0: y - 60, x1: x + 80, y1: y + 60 });
   const [{ x, y, dx, dy }] = landings;
   const spot = { x: x - dx * 20, y: y - dy * 20 };

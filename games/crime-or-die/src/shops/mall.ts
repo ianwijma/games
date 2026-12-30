@@ -6,10 +6,10 @@
 import {
   type City,
   DESIGNS,
+  diceOf,
   FLATS_LEVELS,
   type House,
   hash,
-  hashText,
   MALL_FLOOR,
   Rng,
   ZONES,
@@ -118,7 +118,7 @@ export function mallOf(city: City, house: House): Mall | null {
   if (!island || !design.startsWith("mall-")) return null;
   const zone = ZONES[island.buildingZone[house.index] as number] as ZoneName;
   const levels = design === "mall-flats" ? FLATS_LEVELS : Math.round(house.height / MALL_FLOOR);
-  const seed = hash(hashText(city.code), house.island, house.index, 311);
+  const seed = hash(diceOf(city), house.island, house.index, 311);
   const names = NAMES[zone] ?? NAMES.other;
   const name = names[seed % names.length] as string;
   const title = { name, slogan: "", sign: "MALL" };

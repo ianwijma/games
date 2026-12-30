@@ -46,6 +46,12 @@ export const catalog = [
     beta: true,
   },
   {
+    slug: "three-dice",
+    title: "Three Dice",
+    description: "They lie under the dome, and nobody knows what. 1 to 20 players.",
+    beta: true,
+  },
+  {
     slug: "money-wheel",
     title: "The Money Wheel",
     description: "One wheel, redder with every swing. How long do you stay on? 1 to 20 players.",

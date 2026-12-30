@@ -47,7 +47,9 @@ const all = bays.flatMap((bay) => flotsamOf(city, bay));
 describe("which beach lies where", () => {
   test("a city with five beaches has every kind, and any city with a beach has one with towels", () => {
     for (const { name } of PRESETS) {
-      const own = baysOf(cityOf(name));
+      const made = cityOf(name);
+      // Those of an island without a bridge do not count.
+      const own = baysOf(made).filter((b) => !made.islands[b.island]?.far);
       const kinds = new Set(own.map((b) => b.kind));
       if (own.length > 0) expect(kinds.has("towels"), name).toBe(true);
       if (own.length >= 5) expect(kinds.size, name).toBe(4);
@@ -157,8 +159,11 @@ function facing(f: Flotsam, off: number) {
   return { world, run, past, car, way };
 }
 const some = (what: Flotsam["what"]): Flotsam => {
-  // In the middle of the list, so not on the very edge of a beach.
-  const own = all.filter((f) => f.what === what && (what !== "log" || f.size > 1.2));
+  // In the middle of the list, so not on the very edge of a beach. And of the city itself, where the beaches are long.
+  const own = all.filter((f) => {
+    const isFar = city.islands[Number(f.key.split(":")[1])]?.far;
+    return f.what === what && !isFar && (what !== "log" || f.size > 1.2);
+  });
   return own[own.length >> 1] as Flotsam;
 };
 

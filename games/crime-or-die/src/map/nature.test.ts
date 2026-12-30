@@ -69,6 +69,8 @@ describe("wild land", () => {
       "island-count": 1,
       "countryside-share": 40,
       "wild-climate": "all",
+      // That one is nature all over.
+      "nature-island": false,
     };
     expect(wildLots(makeCity({ ...base, "wild-share": 0 }))).toHaveLength(0);
     const all = wildLots(makeCity({ ...base, "wild-share": 100 }));

@@ -3,7 +3,7 @@
  * street you stand in up to all islands at once. With the lines of trams and trains, names, and everybody who plays.
  */
 import type { City, Label, Leg, Transit } from "../map/index";
-import { Ferries } from "../traffic/ferries";
+import { Ferries, type FerryLine } from "../traffic/ferries";
 import { areaOn, arrowOn, type Hunt, huntOn, type Mark, markOn, wayOn } from "./minimap";
 import type { Squares } from "./squares";
 import { drawCrossing, drawJourney, drawTransit } from "./transit-map";
@@ -32,8 +32,8 @@ export class BigMap {
   /** All lines, and those that are always on the map. */
   private readonly transit: Transit[];
   private readonly lines: Transit[];
-  /** The way of the ferry. Empty: there is none. */
-  private readonly ferry: Ferries["way"];
+  /** The ways of the ferries, one for every line. */
+  private readonly ferries: readonly FerryLine["way"][];
 
   constructor(
     city: City,
@@ -52,7 +52,7 @@ export class BigMap {
     this.labels = city.islands
       .flatMap((i) => i.labels)
       .sort((a, b) => Number(b.big) - Number(a.big));
-    this.ferry = new Ferries(city).way;
+    this.ferries = new Ferries(city).lines.map((l) => l.way);
     this.transit = city.islands.map((i) => i.transit);
     // Buses go nearly everywhere, and would hide the streets.
     this.lines = this.transit.map((t) => ({
@@ -128,7 +128,7 @@ export class BigMap {
     const to = (x: number, y: number) => this.toScreen(x, y);
     for (const a of areas) areaOn(c, ...to(a.x, a.y), a.r * k);
     if (hunt) huntOn(c, ...to(hunt.x, hunt.y), hunt.r * k, 1.5);
-    if (lines) drawCrossing(c, this.ferry, to);
+    for (const own of lines ? this.ferries : []) drawCrossing(c, own, to);
     if (lines) drawTransit(c, this.lines, to, camera.height);
     if (later.length > 0) drawJourney(c, { from: null, to: null }, later, this.transit, to);
     wayOn(c, way, to, 5);
