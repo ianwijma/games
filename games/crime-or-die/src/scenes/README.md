@@ -56,11 +56,12 @@ What makes a good one:
   the old path and the same name.
 - **State moves to another object:** say so in `MOVED`, with where it is now and where it was, such as
   `{ "systems.races": "races" }`. Then the fingerprint, and everything in it that knows this state, has it under its old name.
-  It also goes into maps by their key and into lists by their number. After the merge that line stays: the next pull request
+  It can come out of a map by its key and out of a list by its number. After the merge that line stays: the next pull request
   compares with this one.
-  - It never hides anything: a scene stops when something else is at that place already, or when two rules go to one place.
+  - It never hides anything. A scene stops when something else is at that place already, or on the way to it, and when two rules
+    go to one place. It also stops when the old place is in a map or a list, or in something that is left out.
   - A rule that found nothing in all scenes makes `play.mjs` fail, also with `--out`. Then the path is wrong, or it can go.
-- **There is a new field that is only a cache:** add it to group 3 of `WITHOUT`. That needs a reviewer who agrees, because from
+- **There is a new field that is only a memo:** add it to group 3 of `WITHOUT`. That needs a reviewer who agrees, because from
   then on nobody guards it. A field that does say something about the game is a difference, and that is right.
 - **There is a new map or set in which the game only looks things up:** add it to `UNORDERED`. Without that its order counts too.
 - What is left out on the pull request but not on the base is a difference as well. So nobody can hide something by accident.
@@ -81,7 +82,7 @@ walks through all of it. So nobody has to think of a field, but what is left out
 | `step`    | How many steps it is from the beginning, 60 a second                                                                    |
 | `city`    | The code of the map                                                                                                     |
 | `save`    | `live.save()`                                                                                                           |
-| `town`    | Of the host: cars, trailers, traffic and walkers, and then every part: police and their calls, fires, casinos, jobs, …  |
+| `town`    | Of the host. In `things`: cars, trailers, traffic and walkers. Then every part: police and their calls, fires, jobs, …  |
 | `guests`  | Everybody as the host knows them: money, wounds, timers, what it told them                                              |
 | `host`    | The rest of `LiveCity`: its clock, what is gone, wishes and deals, the numbers it gave to things                        |
 | `players` | Everybody as their own page has them, with the shops around them and who is in there, and what their buttons say        |
@@ -97,6 +98,7 @@ walks through all of it. So nobody has to think of a field, but what is left out
 - What JSON does not know has a sign too: `#NaN`, `#Infinity`, `#-0`. A text that begins with `@`, `#` or `'` gets a `'` in front.
 - **The order of a list, a map or a set counts,** but not where the game only looks things up (`UNORDERED`).
 - Weak maps and weak sets are asked about everything else that is in the fingerprint.
+- More than 64 numbers in a row are one: `#7279 numbers 10grdwxou5d`. It changes with every one of them, but it does not say which.
 - Bytes are in it as numbers. Something else that the walk cannot look into, such as a generator, stops the scene and says so.
   It cannot see JavaScript's own `#private` fields. The game has none, and a test says when it gets one.
 - It only looks. No getter and no method of the game runs but `live.save()`, `actionsOf` and `readNear`, and a test says that
@@ -108,7 +110,7 @@ walks through all of it. So nobody has to think of a field, but what is left out
 | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | The map, and what somebody worked out from it and keeps: roads, walls, rooms, what stands round a player | It follows from `city` and from what is gone (`town.stands.taken`). Other towns of that city share it, so it can grow |
 | Which way the traffic goes on a street, trams' timetables, where the ferries sail                        | The same. Where everything is now is in it                                                                            |
-| The settings of the world                                                                                | A scene gives them. What they do is in it, such as `town.flow.hour` and `town.grip`                                   |
+| Each setting of the world                                                                                | They are one number together, `host.settings`                                                                         |
 | State inside a function: the cards on their way over a table, and how far a search for a throw is        | Nobody can look in there. It lives in `packages/cards` and `packages/wheels`. The result is in it                     |
 | What a weak map knows of something that is nowhere else in the fingerprint                               | Nobody can list a weak map                                                                                            |
 | What happens and is over between two seconds                                                             | Unless it leaves something behind. Events, reports and messages are all in it                                         |
@@ -117,31 +119,51 @@ walks through all of it. So nobody has to think of a field, but what is left out
 What a scene is about can live in a function, or behind a key that nobody else has. Then the scene has to reach what it
 **causes**: play the hand to its end, wait until the ball lies still, let somebody call the police.
 
-### Caches
+### Memos
 
-Moving code may change **when** something is worked out, and that is no difference. So these are left out (group 3 of `WITHOUT`).
-A test runs every getter of everything alive, and then the fingerprint has to be the same.
+Moving code may change **when** something is worked out, and that is no difference. So a memo of a pure calculation is left out
+(group 3 of `WITHOUT`): whoever asks sooner gets the same. A test runs every getter of everything alive, and then the
+fingerprint has to be the same.
 
-| Of            | What it keeps                                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| The town      | Berths, marinas, doors by the water, what never breaks, who has a job to give today                            |
-| What stands   | Walls, things and shops by block, furnished rooms, what is broken in a shop that is open                       |
-| The sea       | `Sea.shelter`: the shores by square, and how much of a wave is left at 20,000 spots                            |
-| Shops         | In `Inside`: the pieces, what is left of them and what burned. In `Callers.free`: which doors have a way in    |
-| Police, hoses | Shops and stations as floors to walk on, safehouses, stations, bridge ends, where a police boat can sail, ways |
-| Fire          | What can burn in a shop, and what is next to what                                                              |
-| Traffic       | Zones, rings of pavement, lanes and yards of the harbour, rounds of boats and tractors, carts, stops, pads     |
-| Supplies      | What lies in a part of the city, before anybody took it                                                        |
-| Dolls         | The ones that wait to be used again                                                                            |
-| Jobs of today | The streets, the coffee shops and the water, to pick a place from                                              |
+| Of            | What it keeps                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| The town      | Marinas, and who has a job to give today                                                          |
+| What stands   | Walls, things and shops by block, furnished rooms, what is broken in a shop that is open          |
+| Each player   | What stands round them (`Nearby`). The spot where they last looked is in it, and that decides it  |
+| The ground    | Where it is wet, by the metre. The holes in the piers are in it                                   |
+| The sea       | `Sea.shelter`: the shores by square, and how much of a wave is left at 20,000 spots               |
+| Shops         | In `Inside`: the pieces, what is left of them and what burned                                     |
+| Police, hoses | Shops as floors to walk on, safehouses, police stations, the ends of bridges                      |
+| Fire          | What can burn in a shop, and what is next to what                                                 |
+| Traffic       | Zones, rings of pavement, the ways of trams and buses, carts, stops, roads to work out ahead      |
+| Supplies      | What lies in a part of the city, before anybody took it                                           |
+| Stations      | Which spot is where, and the way to every exit. How far they are with it, and all of it, is in it |
+| Jobs of today | The streets and the coffee shops, to pick a place from                                            |
 
-Four things look like caches and are not, because when they are filled changes the game:
+**The question for a new line there:** does the game read it to decide something, in an order or at a moment that a scene can see?
+Then it is no memo, whatever it looks like. These are in the fingerprint:
 
-- **`Callers.casts`:** the first time a shop is looked at nobody goes in or out.
-- **What just broke in a shop.** It is kept in two steps, and the first depends on who looked. So the door works it out: `news`.
-- **`FerryCars`:** its lines are made at the first question. They are in it from the moment that there is something in them.
-- **The ways through a station:** worked out a bit in every step, and its people only come when that is done. They are kept for
-  the city, so the next scene in that city has them at once: that is why such a scene needs `fresh: true`.
+- **A station:** how many spots they know, where you can go from each, and every exit with its way, in their order. Its people
+  only come when that is done, and then it says where they go.
+- **What just broke in a shop** and its people did not notice (`news`). It is kept in two steps, and the first depends on who
+  looked, so the door works it out.
+- **`Callers.casts`:** the first time that a shop is looked at nobody goes in or out. And `Callers.free`: which doors have a way
+  in, as it was when somebody asked.
+- **When the next lorry can turn in** at a gate of the harbour (`busy`). The rest of such a yard is a memo.
+- **Which roads and blocks are near,** because the traffic throws dice over those lists. And where everything was when the traffic
+  last looked round: who of two is hit first depends on that.
+- **The ramps and the decks of ships** of this step, the doors for a hose, and the dolls that wait to be used again.
+- **Berths, docks, doors by the water and where boats can sail:** only once a pier has a hole or a piece of it floats around.
+  Until then everybody gets the same answer, and after that it counts who asked already.
+- **The cars of a ferry line,** from the moment that there are some.
+
+**What is kept for a whole city** would depend on the scenes before this one:
+
+- The boats, the tractors and who works where are worked out when somebody comes near. `settle` in `door.ts` does all of it
+  before a scene begins, always in the same order.
+- The ways through a station stay as the game does it, a bit in every step. So such a scene needs `fresh: true`.
+
+Lanes have a number that depends on which one was asked for first. In the fingerprint they are called by their road.
 
 ## Compare two sides
 

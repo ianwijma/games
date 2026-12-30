@@ -4,6 +4,7 @@
  *
  * Every list of scenes has its own part at the end, so that two who add to it do not meet. The rules: README.md.
  */
+// biome-ignore-all lint/complexity/useLiteralKeys: only by `o["name"]` TypeScript lets us look at a private field, and checks its name.
 import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
@@ -28,6 +29,7 @@ import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Police } from "../play/police";
 import { Races } from "../play/races";
+import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
 import { Ships } from "../play/ships";
@@ -64,7 +66,7 @@ import { Piers } from "../traffic/piers";
 import { Roads } from "../traffic/roads";
 import { Rounds } from "../traffic/rounds";
 import { Works } from "../traffic/works";
-import type { Shape } from "./snap";
+import { type Shape, short } from "./snap";
 
 // --- For the kit ---
 
@@ -109,57 +111,72 @@ type Kind = abstract new (...given: never[]) => object;
 type Fields = readonly (readonly [Kind, fields: string])[];
 /**
  * The fields that a fingerprint leaves out. Everything that is not named here is in it. One more line here is something that
- * nobody guards any more, so it needs a reason that a reviewer agrees with.
+ * nobody guards any more, so it needs a reason that a reviewer agrees with. The question to ask: does the game read it to decide
+ * something, in an order or at a moment that a scene can see? Then it may not be here.
  */
 const WITHOUT: Fields = [
-  // 1. It is somewhere else in the fingerprint.
-  [Town, "loose trailers guests"],
+  // 1. It is somewhere else in the fingerprint, or what is in it is: see `also`.
+  [Town, "loose trailers"],
   [Flow, "bodies"],
   [People, "walkers"],
-  [LiveCity, "city town flow guests settings used"],
+  [LiveCity, "city town flow settings"],
   [Page, "city world mirror flow"],
-  // 2. It is the map, or follows from the map and from what is in `taken`.
-  [Town, "far floors ground trains"],
-  [Stands, "city dens fences floating garages heaps look moored slats spots totals watched"],
-  [Nearby, "carts doors houses kerbs panels rails stands walls"],
-  [Flow, "crowd decks finder highways hollows lines near roads services spot"],
-  [Works, "coasts crew hauls hollows machines"],
-  [Rounds, "actors decks"],
+  [Crowd, "h head next r who x y"],
+  [Freight, "yards"],
+  [FerryCars, "known"],
+  [Town, "berths byWater sturdy"],
+  [Dealers, "pads"],
+  [Cutters, "sailing"],
+  [Aims, "known"],
+  [Inside, "taken unit"],
+  // The boxes of a ship are in `Stands.floating`.
+  [Vessel, "inner walls"],
+  // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
+  [LiveCity, "used"],
+  // 2. It is the map. Nothing that happens changes it.
+  [Town, "trains"],
+  [Stands, "city dens fences garages heaps look moored slats totals"],
+  [Flow, "decks finder highways hollows roads services spot"],
+  [Floors, "decks garages highways hollows"],
+  [Ground, "flow piers rivers shores world"],
   [Ferries, "lines"],
   [Dealers, "works"],
   [Travels, "stations vehicles"],
-  [Concourse, "exits plan trains walk"],
-  [Vessel, "inner plan slabs walls"],
-  [Inside, "room taken unit"],
-  // 3. Somebody worked it out once and keeps it. When that happened says nothing: the next one gets the same. See `also` too.
-  [Town, "asking berths byWater havens sturdy"],
-  [Stands, "blocks kerbs rooms shown sorted units walls wounds"],
-  [Flow, "chores due soon ways zones"],
-  [People, "due near rings"],
-  [Works, "cells grounds lands later spots ways"],
-  [Rounds, "known lane later"],
-  [Freight, "yards"],
+  [Concourse, "trains walk"],
+  [StationPlan, "walk"],
+  [Vessel, "plan slabs"],
+  [Inside, "room"],
+  // The same, but worked out bit by bit and kept for the city. `settle` does all of it before a scene begins.
+  [Works, "cells coasts crew grounds hauls hollows lands later machines spots ways"],
+  [Rounds, "actors decks known lane later"],
+  // 3. A memo: worked out once from the map, or from what is in the fingerprint too, and thrown away when that changes. Whoever
+  // asks sooner gets the same.
+  [Town, "asking havens"],
+  [Stands, "blocks kerbs rooms shown sorted spots units walls watched wounds"],
+  [Nearby, "carts doors houses kerbs panels rails stands walls"],
+  [Ground, "known pieces"],
+  [Flow, "chores lines soon ways zones"],
+  [People, "rings"],
   [Carts, "blocks open totals"],
-  [Dealers, "pads"],
   [Travels, "cells planner"],
+  [StationPlan, "known outs spots"],
+  [StationFloor, "platforms"],
   [World, "everyMall everyShop unexplored"],
   [Inside, "all burnt closed fresh gaps known left lost squares"],
   [Sea, "made"],
   [Supplies, "parts"],
   [Spread, "floors known"],
-  [Police, "denIds floors stations stops"],
+  [Police, "denIds floors stations"],
   [Blocks, "mouths"],
-  [Cutters, "sailing"],
-  [Hoses, "floors known"],
-  [Callers, "free"],
-  [Dolls, "spare"],
-  [FerryCars, "known"],
-  [Aims, "known leaves streets"],
+  [Hoses, "floors"],
+  [Aims, "leaves streets"],
   [LiveCity, "streets"],
 ];
 /** Maps and sets in which the game only looks things up. Of all others the order counts, because the game goes through them. */
 const UNORDERED: Fields = [
   [Town, "brawls chains known sailed worn"],
+  [Police, "stops"],
+  [Sailing, "known"],
   [Flow, "known live out"],
   [People, "out"],
   [Junctions, "late on"],
@@ -171,11 +188,11 @@ const UNORDERED: Fields = [
   [Blackjack, "missed"],
   [Pusher, "tables"],
   [Slots, "cards"],
-  [Callers, "looks panics watched"],
+  [Callers, "free looks panics watched"],
   [Combos, "areas models"],
   [Burglaries, "rooms"],
   [Dolls, "causes"],
-  [Hoses, "leaving"],
+  [Hoses, "known leaving"],
   [Jobs, "passed"],
   [Mess, "bled wet winces"],
   [Races, "best medals wins"],
@@ -208,8 +225,8 @@ function fieldsFor(list: Fields) {
 
 /** What only the map decides. It would be the same in every second. */
 const MAP: readonly Kind[] = [
-  ...[Alleys, Crowd, Decks, Fences, FerryLine, Finder, Floors, Ground, Hollows, Line, Overpasses],
-  ...[Piers, Rides, Roads, StationPlan, StationWalk],
+  ...[Alleys, Decks, Fences, FerryLine, Finder, Hollows, Line, Overpasses, Piers, Rides, Roads],
+  StationWalk,
 ];
 type Any = Record<string, unknown>;
 /** Something of the map that has no class, by the fields that only it has. Null: it does not even need a name. */
@@ -223,7 +240,8 @@ const THINGS = (
     ["key house kind", (v) => `shop ${v.key}`],
     ["island index ux uy", (v) => `house ${v.island} ${v.index}`],
     ["island block zone shape", (v) => `block ${v.island} ${v.block}`],
-    ["stretch way index", (v) => `lane ${v.id}`],
+    // Not by its number: that depends on which lane somebody asked for first.
+    ["stretch way index", (v) => `lane ${(v.stretch as Any).id} ${v.way} ${v.index}`],
     ["ends road line", (v) => `road ${v.id}`],
     ["arms reach groups", (v) => `junction ${v.id}`],
     ["stop line floors rails", (v) => `station ${v.line} ${v.stop}`],
@@ -235,25 +253,43 @@ const THINGS = (
   ] as [string, (v: Any) => string | null][]
 ).map(([fields, name]) => [fields.split(" "), name] as const);
 
+const withoutIn = fieldsFor(WITHOUT);
+const OUT: ReadonlySet<string> = new Set(["out"]);
+/** A crossing of a car says which lane is behind it, by the number of that lane. The lane itself is in the pieces of its way. */
+const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).startsWith("lane ");
+
 /** How the fingerprint looks at the things of the game. */
 export const SHAPE: Shape = {
-  without: fieldsFor(WITHOUT),
+  without: (o) => (saysLane(o) ? OUT : withoutIn(o)),
   unordered: fieldsFor(UNORDERED),
   named(o) {
     if (Array.isArray(o) || o instanceof Map || o instanceof Set) return undefined;
     // Nearly every part of a town knows its town again.
     if (o instanceof Town || o instanceof LiveCity || MAP.some((k) => o instanceof k)) return null;
     if (o instanceof Floor) return `floor ${o.unit.key}`;
-    if (o instanceof StationFloor) return `floor ${o.id}`;
     const thing = THINGS.find(([fields]) => fields.every((k) => k in o));
     return thing?.[1](o as Any);
   },
   /** Everybody in there and what they do is written out once. Everything else that knows this shop calls it by its name. */
   titled: (o) => (o instanceof Inside ? `inside ${o.unit.key}` : undefined),
-  // Always by `o["name"]`: only like that TypeScript still checks the names of private fields.
   also(o) {
     if (o instanceof Inside) return { news: newsIn(o) };
     if (o instanceof FerryCars) return { lines: linesWith(o) };
+    if (o instanceof Town) return { piers: aboutPiers(o) };
+    if (o instanceof Cutters)
+      return { sailing: arePiersWhole(o["police"].town) ? undefined : o["sailing"] };
+    if (o instanceof Aims) return { water: arePiersWhole(o["live"].town) ? undefined : o["known"] };
+    if (o instanceof Freight) return { busy: busyYards(o) };
+    if (o instanceof Crowd) return { at: circlesIn(o) };
+    if (o instanceof LiveCity) return { settings: short(JSON.stringify(o.settings)) };
+    // Which pieces of the piers are gone, the first one first.
+    if (o instanceof Ground) return { holes: [...(o["pieces"]?.holes.keys() ?? [])] };
+    // How far they are with a station, and where you can go from every spot. With `exits` and `ready` that says when its people
+    // come and which way they take.
+    if (o instanceof StationPlan) {
+      const all = o.spots.map(({ x, y, at, next, out }) => [x, y, at.z, next, out]);
+      return { spots: all.length, ways: short(JSON.stringify(all)) };
+    }
     return undefined;
   },
 };
@@ -262,22 +298,50 @@ export const SHAPE: Shape = {
  * when the first one happened depends on who looked.
  */
 function newsIn(shop: Inside): readonly object[] {
-  // biome-ignore lint/complexity/useLiteralKeys: see `also`.
   const [known, taken, fresh, lost] = [shop["known"], shop["taken"], shop["fresh"], shop["lost"]];
   // Nobody looked yet. Whatever is broken now they take for how it always was.
   if (known < 0 || known === taken.size) return [...fresh];
-  // biome-ignore lint/complexity/useLiteralKeys: see `also`.
   const since = (shop["all"] ?? []).filter((p) => taken.has(p.key) && !lost.includes(p));
   return [...new Set([...fresh, ...since])];
 }
 /** The ferry lines where something of the game waits or sails. All of them are made at the first question, with nothing in them. */
 function linesWith(cars: FerryCars): readonly object[] {
-  // biome-ignore lint/complexity/useLiteralKeys: see `also`.
   return (cars["known"]?.lines ?? []).filter((line) => {
-    // biome-ignore lint/complexity/useLiteralKeys: see `also`.
     const [sides, ships] = [line["sides"], line["ships"]];
     return ships.size > 0 || sides.some((s) => s.near || s.next > 0 || s.queue.length > 0);
   });
+}
+/** No piece of a pier is gone, and none of them floats around. */
+const arePiersWhole = ({ ground, rafts }: Town): boolean =>
+  (ground["pieces"]?.holes.size ?? 0) === 0 && rafts.all.length === 0;
+/**
+ * Where somebody gets in a boat, comes out of the water and sells one. All of that is worked out at the first question. As long as
+ * the piers are whole everybody gets the same answer. After that it counts who asked already, so from then on it is in here.
+ */
+function aboutPiers(town: Town): object | undefined {
+  if (arePiersWhole(town)) return undefined;
+  const [berths, doors, sturdy] = [town["berths"], town["byWater"], town["sturdy"]];
+  return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.dealers["pads"] };
+}
+/** When the next lorry can turn in at a gate. How a yard lies follows from the map, and is worked out at the first question. */
+function busyYards(freight: Freight): Readonly<Record<string, number>> {
+  const all = [...freight["yards"]].flatMap(([key, yard]) =>
+    yard?.next ? [[key, yard.next]] : [],
+  );
+  return Object.fromEntries(all);
+}
+/** Where everything was when the traffic last looked. Who of two is hit first depends on their order. */
+function circlesIn(crowd: Crowd<unknown>): readonly number[] {
+  const { count } = { count: crowd["count"] };
+  return [crowd["x"], crowd["y"], crowd["r"], crowd["h"]].flatMap((list) => list.slice(0, count));
+}
+
+/**
+ * Works out what the game keeps for a whole city, and otherwise does when somebody comes near: the boats and the tractors of every
+ * island, and who works where. In which order that happens would depend on the scenes before this one.
+ */
+export function settle({ rounds, works }: Flow) {
+  for (const work of [rounds.work(), works.work()]) while (!work.next().done);
 }
 
 // --- For every list ---

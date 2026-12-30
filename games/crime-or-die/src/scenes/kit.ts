@@ -12,6 +12,7 @@ import {
   type SavedWorld,
   type Settings,
   STEP,
+  settle,
   TestRoom,
   type Town,
   testSpot,
@@ -102,6 +103,7 @@ export class Stage {
     this.city = fresh ? { ...cityOf(world) } : cityOf(world);
     const settings = { ...defaults(), ...MOMENT, ...world };
     this.room = new TestRoom(this.city, settings, players);
+    settle(this.town.flow);
     this.spot = from(this.city, own);
     this.watch();
     for (let n = 0; n < players; n++) Object.assign(this.guest(n).hero, this.beside(n));

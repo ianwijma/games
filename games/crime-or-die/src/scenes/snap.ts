@@ -26,8 +26,32 @@ const isEmpty = (v: Plain) => typeof v === "object" && v !== null && Object.keys
 /** A colour, a spot or a stretch: a few numbers together are a value, whoever else has the same ones. */
 const isValue = (v: object): v is number[] =>
   Array.isArray(v) && v.length > 0 && v.length <= 4 && v.every((n) => typeof n === "number");
+/** Not a list, a map or something else that is made of entries. */
+const hasFields = (v: object) => Object.prototype.toString.call(v) === "[object Object]";
 type Weak = WeakMap<object, unknown> | WeakSet<object>;
 type Holder = Record<string, unknown>;
+
+/** Text as a short number, 53 bits of it (cyrb53). */
+export function short(text: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+}
+/** So many numbers in a row nobody reads, such as the way to an exit from every spot in a station: how many, and one for all. */
+const LONG = 64;
+const isNumber = (v: Plain) =>
+  typeof v === "number" || typeof v === "boolean" || (typeof v === "string" && v[0] === "#");
+function brief<T extends Plain[] | Bag>(all: T): T | string {
+  const list = Object.values(all) as Plain[];
+  if (list.length <= LONG || !list.every(isNumber)) return all;
+  return `#${list.length} numbers ${short(JSON.stringify(all))}`;
+}
 
 /** Every bit of a number. JSON makes `null` of the broken ones, and loses that a zero is below zero. */
 const exact = (v: number): Plain =>
@@ -82,17 +106,27 @@ export class Snap {
     for (const { from, to, value } of found) {
       const way = to.split(".");
       const last = way.pop() as string;
+      const taken = (name: string) =>
+        new Error(`MOVED puts ${from} at ${to}, but ${name} is taken by something else`);
       let at = root;
       for (const step of way) {
-        const next = this.held(at, step)?.value;
-        const into = typeof next === "object" && next !== null ? next : {};
-        if (into !== next) this.shows(at, step, into);
+        const next = this.held(at, step);
+        if (next && !this.isOpen(at, step, next.value)) throw taken(step);
+        const into = (next?.value ?? {}) as object;
+        if (!next) this.shows(at, step, into);
         at = into;
       }
-      if (this.held(at, last)) throw new Error(`MOVED puts ${from} at ${to}, but that is taken`);
+      if (this.held(at, last) || last in (this.shape.also(at) ?? {})) throw taken(last);
       this.shows(at, last, value);
     }
     return found.map((f) => f.from);
+  }
+  /** Whether something more can be shown in this: a thing with fields, that is written out at this place. */
+  private isOpen(within: object, as: string, v: unknown): boolean {
+    if (typeof v !== "object" || v === null || !hasFields(v)) return false;
+    if (this.names.has(v) || this.shape.named(v) !== undefined) return false;
+    const shown = this.shown.get(within);
+    return (shown !== undefined && as in shown) || !this.shape.without(within)?.has(as);
   }
   private shows(at: object, name: string, value: unknown) {
     this.shown.set(at, { ...this.shown.get(at), [name]: value });
@@ -169,21 +203,21 @@ export class Snap {
   private fields(o: object, loose = false): Plain {
     const gone = this.hidden.get(o);
     if (Array.isArray(o)) {
-      return o.flatMap((v, k) => (gone?.has(String(k)) ? [] : [this.of(v, o, String(k))]));
+      return brief(o.flatMap((v, k) => (gone?.has(String(k)) ? [] : [this.of(v, o, String(k))])));
     }
     if (ArrayBuffer.isView(o)) {
       const list = o instanceof DataView ? new Uint8Array(o.buffer, o.byteOffset, o.byteLength) : o;
-      return Array.from(list as Uint8Array, exact);
+      return brief(Array.from(list as Uint8Array, exact));
     }
-    if (o instanceof ArrayBuffer) return Array.from(new Uint8Array(o));
+    if (o instanceof ArrayBuffer) return brief(Array.from(new Uint8Array(o)));
     if (o instanceof WeakMap || o instanceof WeakSet) {
       const into: Bag = {};
       this.weak.push({ of: o, into, asked: 0 });
       return into;
     }
     if (o instanceof Map || o instanceof Set) return this.entries(o, loose, gone);
-    const tag = Object.prototype.toString.call(o);
-    if (tag !== "[object Object]") {
+    if (!hasFields(o)) {
+      const tag = Object.prototype.toString.call(o);
       throw new Error(
         `A fingerprint cannot look into ${tag}. Handle it in snap.ts, or name it on the door`,
       );
@@ -218,6 +252,6 @@ export class Snap {
       if (typeof k === "string" && gone?.has(k)) continue;
       out[name] = o instanceof Map ? this.of(o.get(k), o, name) : true;
     }
-    return out;
+    return o instanceof Map ? brief(out) : out;
   }
 }

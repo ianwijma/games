@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { type Shape, Snap } from "./snap";
+import { type Shape, Snap, short } from "./snap";
 
 const nothing = () => undefined;
 const BARE: Shape = {
@@ -165,10 +165,77 @@ describe("what moved in the code", () => {
   test("never hides something else", () => {
     const both = { all: { races: 1 }, races: 2 };
     expect(() => seen(both, { "all.races": "races" })).toThrow(
-      "MOVED puts all.races at races, but that is taken",
+      "MOVED puts all.races at races, but races is taken by something else",
     );
     expect(() => seen(both, { "all.races": "old", races: "old" })).toThrow("MOVED names old twice");
     // The caller hears that a rule found nothing.
     expect(seen({ a: 1 }, { "gone.long": "b" })).toEqual({ found: [], out: { a: 1 } });
   });
+
+  test("only goes into a thing with fields that is written out there", () => {
+    const into = (
+      old: unknown,
+      shape: Partial<Shape> = {},
+      names?: ReadonlyMap<object, string>,
+    ) => {
+      const snap = new Snap({ ...BARE, ...shape }, names);
+      snap.before({ all: { races: 1 }, old }, { "all.races": "old.races" });
+      return snap.whole({}, "it");
+    };
+    // Not over a value, and not into something that is made of entries: that would lose what goes there.
+    const map = new Map([["races", 3]]);
+    for (const old of [
+      2,
+      0,
+      "",
+      false,
+      null,
+      () => 1,
+      [5],
+      [],
+      map,
+      new Set(),
+      new Float32Array(2),
+    ]) {
+      expect(() => into(old), String(old)).toThrow(
+        "MOVED puts all.races at old.races, but old is taken by something else",
+      );
+    }
+    // Nor into something that is left out, or that has only its name there.
+    const old = { n: 1 };
+    const taken = /but old is taken/;
+    expect(() => into(old, { without: () => new Set(["old"]) })).toThrow(taken);
+    expect(() => into(old, { named: (o) => (o === old ? "road 4" : undefined) })).toThrow(taken);
+    expect(() => into(old, {}, new Map([[old, "car 1"]]))).toThrow(taken);
+    // And not over what the door works out.
+    const also = (o: object) => (o === old ? { races: 9 } : undefined);
+    expect(() => into(old, { also })).toThrow(/but races is taken/);
+    expect(() => into(old)).not.toThrow();
+    const { out } = seen({ all: { races: 1 }, old: { n: 1 } }, { "all.races": "old.races" });
+    expect(out).toEqual({ old: { n: 1, races: 1 } });
+  });
+});
+
+test("a long row of numbers is one number, that changes with every one of them", () => {
+  const row = (n: number, last = 0) => [...Array(n).fill(1.5), last];
+  const { a, b, c, d } = look({
+    a: row(80),
+    b: row(80, 1),
+    c: new Float64Array(row(80)),
+    d: row(60),
+  });
+  expect(a).toMatch(/^#81 numbers \w+$/);
+  expect(b).toMatch(/^#81 numbers \w+$/);
+  expect(a).not.toBe(b);
+  expect(c).toBe(a);
+  expect(d).toHaveLength(61);
+  // Names stay readable, however many.
+  expect(look({ all: Array(80).fill("road") }).all).toHaveLength(80);
+  const known = (last: boolean) =>
+    new Map(row(80).map((_, k): [number, boolean] => [k, k < 80 || last]));
+  const unordered = () => new Set(["m"]);
+  const [m, n] = [true, false].map((l) => look({ m: known(l) }, { unordered }).m);
+  expect(m).toMatch(/^#81 numbers/);
+  expect(m).not.toBe(n);
+  expect(short("ab")).not.toBe(short("ba"));
 });

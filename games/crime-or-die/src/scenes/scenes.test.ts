@@ -10,7 +10,7 @@ import { EXAMPLE } from "./example";
 import { INDOORS } from "./indoors";
 import { cityOf, EMPTY, type Film, PLAIN, play, type Scene, Stage, twice } from "./kit";
 import { LAW } from "./law";
-import { Line, printOf, short, unused } from "./print";
+import { Line, printOf, together, unused } from "./print";
 import { ROAD } from "./road";
 import type { Plain } from "./snap";
 import { WATER } from "./water";
@@ -56,9 +56,9 @@ describe("a scene", () => {
       ...["step", "city", "save", "town", "guests", "host"],
       ...["players", "says", "hears", "sees", "pages"],
     ]);
-    for (const town of [last.town, last.sees?.p1] as Record<string, unknown[]>[]) {
+    for (const town of [last.town, last.sees?.p1] as Record<string, Record<string, object[]>>[]) {
       for (const what of ["cars", "traffic", "walkers"]) {
-        expect(town[what]?.length, what).toBeGreaterThan(0);
+        expect(town.things?.[what]?.[0], what).toMatchObject({ x: expect.any(Number) });
       }
     }
     expect(last.players?.p1).toMatchObject({ actions: expect.arrayContaining(["Get out"]) });
@@ -116,8 +116,9 @@ describe("a fingerprint", () => {
     // Neither the save nor a message has any of these, or not all of it.
     const hidden: [field: string, of: object | undefined][] = [
       ["town.fires.0.left", town.fires[0]],
-      ["town.cars.0.idle", town.loose[0]],
-      ["town.walkers.3.rests", town.flow.people.walkers[3]],
+      ["town.things.cars.0.idle", town.loose[0]],
+      ["town.things.walkers.3.rests", town.flow.people.walkers[3]],
+      ["sees.p0.things.cars.0.spin", on.me(0).town.loose[0]],
       ["town.grip", town],
       ["town.flow.hour", town.flow],
       ["town.sea.size", town.sea],
@@ -211,7 +212,106 @@ describe("a fingerprint", () => {
     expect([...fieldsOf(now, look(on))]).toMatchObject([news]);
   });
 
-  test("is the same when somebody asks for something sooner, so a cache is filled already", () => {
+  test("has how far they are with a station, and every way out of it in their order", () => {
+    const on = new Stage({ ...WALK, fresh: true }, door);
+    const me = on.me(0);
+    const [found] = on.city.islands.flatMap(({ transit }, n) =>
+      transit.stations.map((s) => ({ island: n, s })),
+    );
+    if (!found || !me.travels) throw new Error("No station in this city");
+    const { island, s } = found;
+    const walk = me.travels.walkOf(island, s.stop);
+    const floor = s.floors.findIndex((f) => f.kind === "platform");
+    const { x, y, at } = walk.onPlatform(s, floor, s.x, s.y);
+    Object.assign(me.hero, { x, y });
+    me.travels.now = { kind: "station", island, stop: s.stop, walk, at };
+    interface Seen {
+      ready: boolean;
+      exits: { spot: number; way: string }[];
+      plan: { done: number; spots: number; ready: boolean };
+      people: object[];
+    }
+    const hall = () => {
+      const players = look(on).players as unknown as Record<string, { halls: Seen[] }>;
+      return players.p0?.halls[0];
+    };
+    on.run(0.1);
+    const first = hall();
+    expect(first).toMatchObject({ ready: false, exits: [], plan: { ready: false }, people: [] });
+    on.run(0.1);
+    expect(hall()?.plan.done).toBeGreaterThan(first?.plan.done ?? 0);
+    on.until("all of it known", 6, () => hall()?.ready === true);
+    expect(hall()?.exits.length).toBeGreaterThan(1);
+    expect(hall()?.people.length).toBeGreaterThan(0);
+
+    const before = look(on);
+    const changed = () => [...fieldsOf(before, look(on))].map((f) => f.field);
+    type Inner = { exits: { way: Int32Array }[]; plan: { spots: { next: number[] }[] } };
+    const { exits, plan } = me.halls[0] as unknown as Inner;
+    // One spot from where they go another way.
+    const [out] = exits;
+    if (!out) throw new Error("No way out");
+    const was = out.way[5] as number;
+    out.way[5] = was + 1;
+    expect(changed()).toEqual(["players.p0.halls.0.exits.0.way"]);
+    out.way[5] = was;
+    // The same exits, in another order.
+    exits.reverse();
+    expect(changed()).toContain("players.p0.halls.0.exits.0.spot");
+    exits.reverse();
+    plan.spots[9]?.next.reverse();
+    expect(changed()).toEqual(["players.p0.halls.0.plan.ways"]);
+  });
+
+  test("has what only looks like a memo: when a lorry can come, the ramps, the decks and the roads", () => {
+    const on = busy();
+    const { town } = on;
+    const { flow } = town;
+    const before = look(on);
+    const changed = () => [...fieldsOf(before, look(on))].map((f) => f.field);
+    const inner = (o: object) => o as unknown as Record<string, unknown[]>;
+    const { yards } = flow.freight as unknown as { yards: Map<string, { next: number }> };
+    yards.set("a gate", { next: 7 });
+    expect(changed()).toEqual(["town.flow.freight.busy.a gate"]);
+    yards.delete("a gate");
+    for (const [field, of, name] of [
+      ["town.flow.near.0", flow, "near"],
+      ["town.flow.people.near.0", flow.people, "near"],
+    ] as const) {
+      const list = inner(of)[name] as unknown[];
+      list.reverse();
+      expect(changed()).toContain(field);
+      list.reverse();
+    }
+    const { ramps } = town.floors;
+    town.floors.ramps = [
+      ...ramps,
+      { x: 1, y: 2, dx: 1, dy: 0, a0: 0, a1: 1, z0: 0, z1: 1 } as never,
+    ];
+    expect(changed()).toEqual([`town.floors.ramps.${ramps.length}`]);
+    town.floors.ramps = ramps;
+    const { floating } = town.stands;
+    town.stands.floating = [...floating, { x: 1 } as never];
+    expect(changed()).toEqual([`town.stands.floating.${floating.length}`]);
+    town.stands.floating = floating;
+    expect(changed()).toEqual([]);
+    // With a hole in a pier it counts who asked already where the docks and the water are, and before that it does not.
+    const { holes } = town.ground.planks;
+    expect(changed()).toEqual([]);
+    holes.set("pier:0:1", {} as never);
+    expect(changed().sort()).toEqual([
+      ...["host.aims.water", "town.ground.holes.0", "town.piers", "town.police.cutters.sailing"],
+    ]);
+    holes.clear();
+    expect(changed()).toEqual([]);
+  });
+
+  test("does not hide one of two things that have the same name", () => {
+    expect(together({ a: 1 }, { b: 2 })).toEqual({ a: 1, b: 2 });
+    expect(() => together({ cars: [] }, { cars: 2 })).toThrow("two things that are called cars");
+  });
+
+  test("is the same when somebody asks for something sooner, so a memo is filled already", () => {
     const on = busy();
     const met = vi.spyOn(door.SHAPE, "without");
     const before = look(on);
@@ -247,11 +347,6 @@ describe("a fingerprint", () => {
       expect(town?.casinos).not.toHaveProperty("secret");
     }
     expect(unused(own)).toEqual(["town: gone.long"]);
-  });
-
-  test("has another short number for another text", () => {
-    expect(short("ab")).not.toBe(short("ba"));
-    expect(short("ab")).toBe(short("ab"));
   });
 });
 

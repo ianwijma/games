@@ -15,7 +15,7 @@ import {
   type TownEvent,
   thingsIn,
 } from "./door";
-import { type Bag, type Plain, Snap } from "./snap";
+import { type Bag, type Plain, Snap, short } from "./snap";
 
 const nothing = () => undefined;
 const BARE = {
@@ -33,17 +33,11 @@ export function plain(v: unknown): Plain {
   return own;
 }
 
-/** Text as a short number, 53 bits of it (cyrb53). */
-export function short(text: string): string {
-  let [a, b] = [0xdeadbeef, 0x41c6ce57];
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    a = Math.imul(a ^ c, 2654435761);
-    b = Math.imul(b ^ c, 1597334677);
-  }
-  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+/** Two parts of the fingerprint that come together at one place. What moved may not hide what is there already. */
+export function together(a: Bag, b: Bag): Bag {
+  const twice = Object.keys(a).find((k) => k in b);
+  if (twice !== undefined) throw new Error(`A fingerprint has two things that are called ${twice}`);
+  return { ...a, ...b };
 }
 
 type Section = keyof typeof MOVED;
@@ -62,12 +56,12 @@ function whole(snap: Snap, o: object, section: Section, as: string): Bag {
 /** A town with all that is in it: that of the host, or the one that a page shows. */
 function townOf(town: Town, snap: Snap, as: string): Bag {
   const { cars, trailers, traffic, walkers } = thingsIn(town);
-  return {
-    // First what moves, each of them in the order the town has them.
+  // First what moves, each of them in the order the town has them.
+  const things = {
     ...{ cars: snap.all(cars, "cars"), trailers: snap.all(trailers, "trailers") },
     ...{ traffic: snap.all(traffic, "traffic"), walkers: snap.all(walkers, "walkers") },
-    ...whole(snap, town, "town", as),
   };
+  return together({ things }, whole(snap, town, "town", as));
 }
 /** Whoever is in a town goes by their name, and so does everything that moves there. */
 function snapOf(town: Town, more: Iterable<readonly [object, string]>): Snap {
@@ -146,7 +140,7 @@ export function printOf(room: TestRoom, step: number, lines: ReadonlyMap<string,
     const snap = snapOf(me.town, [[me, id]]);
     // As the buttons say it, in their order: the first one is what a tap does.
     const actions = actionsOf(me).map((a) => a.label + (a.off ? " (off)" : ""));
-    const plays = { actions, ...whole(snap, me, "player", `players.${id}`) };
+    const plays = together({ actions }, whole(snap, me, "player", `players.${id}`));
     const sees = townOf(me.town, snap, `sees.${id}`);
     const page = snap.whole(p, `pages.${id}`);
     snap.ends();
