@@ -28,7 +28,7 @@ import {
   sharesWith,
   takesBullets,
 } from "./arms";
-import { isTank, trains } from "./army";
+import { isTank, paddingOf, trains } from "./army";
 import { BROAD } from "./chopper";
 import type { Company } from "./company";
 import { groupOf, nextOf, type Only, pickOf } from "./groups";
@@ -692,7 +692,8 @@ export class Fight {
       const much = (each: number) => Math.min(100, each * n);
       const { hurts } = arm;
       if (stop.walker || stop.person !== undefined) {
-        this.harm(stop, much(arm.people), { vx, vy, hurts, burns: false });
+        const worn = stop.walker && arm.gun?.pierces ? paddingOf(stop.walker.kind.name) : 1;
+        this.harm(stop, much(arm.people) / worn, { vx, vy, hurts, burns: false });
       } else if (stop.friend) {
         town.strike(stop.friend.id, much(arm.player), vx, vy);
         town.flash("shout", stop.friend.x, stop.friend.y);

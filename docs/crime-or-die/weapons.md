@@ -156,6 +156,8 @@ Asked for in feedback 229, 233 and 241. A first guess too (proposed, questions 1
 | A car               | 12 of 100            | 4 of 100 a shot | 34 of 100             |
 
 - **One pocket for all pistols** (row 428): the pistol and the revolver use the same bullets, and a box counts once.
+- **A soldier takes twice as many bullets of every gun, but one of a sniper rifle is enough** (feedback 349): nothing that
+  somebody wears stops it (`pierces` in `play/arms.ts`).
 - **With a sniper rifle you see further:** while you aim the picture goes almost twice as far away. Beyond 34 metres only
   buildings stop its bullet, because nothing else is known that far away.
 

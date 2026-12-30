@@ -1780,7 +1780,7 @@ export class World extends Indoors implements Guest {
     } else if (this.hoist) this.hoisted();
     else if (this.lifting) this.carry(this.along(wish));
     else if (this.inBed) this.rest(this.towards(wish));
-    else if (this.seat) this.playing(this.towards(wish)[2]);
+    else if (this.seat) this.playing();
     else if (this.climbing && hero.down <= 0 && hero.z <= 0) this.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // An officer has them.

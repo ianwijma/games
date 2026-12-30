@@ -102,9 +102,9 @@ const isArms = (does: Effect): does is Arms => does === "bullets" || isWeapon(do
 
 /**
  * Why somebody gets nothing here: the police, what they did in there, it is night and they are in a safehouse, or this shop
- * was held up today.
+ * was held up today. `wary`: they are in a bank, but no teller takes their cash with the police behind them.
  */
-export type Because = "heat" | "cheat" | "night" | "shut";
+export type Because = "heat" | "cheat" | "night" | "shut" | "wary";
 /** A door of a hotel that they can pick, or a room that they can go through. */
 export interface Break {
   shop: Inside;
@@ -832,7 +832,7 @@ export abstract class Indoors {
 
   /** What they know about the police: see `law.ts`. The town writes it down, and in a room the owner's device. */
   readonly law = noLaw();
-  /** How much the police want them, from 0 to 5. A bank does not let anybody in who has any of it (row 295). */
+  /** How much the police want them, from 0 to 5. A bank takes no cash of anybody who has any of it (row 295). */
   get heat(): number {
     return this.law.heat;
   }
@@ -841,13 +841,9 @@ export abstract class Indoors {
   /** This door stays shut for them. Whoever is in there already can always get out. */
   protected refuses(shop: Inside): boolean {
     if (shop === this.inside) return false;
-    if (this.town.barred(this.self).includes(shop.id)) {
-      this.turnsAway("cheat");
-      return true;
-    }
-    // Only a bank minds the police. A casino takes everybody's money (row 408).
-    const minds = this.heat > 0 && Boolean(shop.unit.mall?.bank);
-    if (minds) this.turnsAway();
+    // Nobody minds the police any more: with heat every door is open (feedback 347).
+    const minds = this.town.barred(this.self).includes(shop.id);
+    if (minds) this.turnsAway("cheat");
     return minds;
   }
   private because: Because = "heat";
@@ -858,7 +854,15 @@ export abstract class Indoors {
   /** They were just told that this door stays shut, or they stand at a till that somebody emptied. */
   get unwanted(): Because | null {
     if (this.town.now - this.refused < REFUSED) return this.because;
-    return this.atShutTill() ? "shut" : null;
+    if (this.atShutTill()) return "shut";
+    return this.atWaryTeller() ? "wary" : null;
+  }
+  /** At a teller of a bank with cash on them, while the police want them. */
+  private atWaryTeller(): boolean {
+    const { inside, hero } = this;
+    if (!this.town.tellers || !inside?.unit.mall?.bank || this.heat === 0) return false;
+    if (hero.down > 0 || this.busyAtTill || Math.floor(this.score) === 0) return false;
+    return inside.tillAt(inside.toRoom(hero.x, hero.y)) !== null;
   }
   /** They are the one who empties it. */
   protected abstract readonly busyAtTill: boolean;
@@ -955,7 +959,7 @@ export abstract class Indoors {
     const at = game.place.stools[game.stool] as Stand;
     this.town.sitDown(this.self, { unit: inside.unit, ...game });
     inside.clear(at);
-    this.playing(0);
+    this.playing();
     return true;
   }
   /** How it stands at their machine or their table. */
@@ -1033,8 +1037,8 @@ export abstract class Indoors {
       if (stool) inside.clear(stool);
     }
   }
-  /** One step on the stool. `push`: how hard they push to walk. */
-  protected playing(push: number) {
+  /** One step on the stool. Walking does not get them up, or a key they steer with would (feedback 343). */
+  protected playing() {
     const { seat, hero } = this;
     if (!seat) return;
     const { shop, place, stool } = seat;
@@ -1047,7 +1051,7 @@ export abstract class Indoors {
     // Somebody else was quicker, or the machine is broken now.
     seat.idle = this.table ? 0 : seat.idle + STEP;
     const gone = this.town.stands.taken.has(stuffKey(shop.unit, shop.unit, place.thing));
-    if (gone || seat.idle > NOBODY || (seat.t > DROWSY && push > 0.3)) this.getUpFromTable();
+    if (gone || seat.idle > NOBODY) this.getUpFromTable();
   }
   /** Themselves, as the town knows them. */
   protected abstract readonly self: Guest;

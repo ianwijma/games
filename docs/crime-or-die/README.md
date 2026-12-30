@@ -264,11 +264,11 @@ Multipliers (row 18). Start values from row 80, tuned by play:
 
 The core tension of a day: greed against getting home (row 18).
 
-**"Chased" means heat 2 or more (row 116).** A bank is stricter: it refuses you with any heat at all (row 295).
+**"Chased" means heat 2 or more (row 116).** A bank is stricter: it takes no cash with any heat at all (rows 295 and 519).
 
 | Place     | No heat | With heat                                            | How many                                              |
 | --------- | ------- | ---------------------------------------------------- | ----------------------------------------------------- |
-| Bank      | Yes     | No, you are refused at the door (row 295)            | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
+| Bank      | Yes     | No. You can walk in, but no teller helps (row 519)   | 4 to 6 per island, 8 to 12 on the hub (rows 114, 143) |
 | Safehouse | Yes     | Yes (row 31), as often as you like for now (row 117) | 1 per island, 2 on the hub (row 111)                  |
 
 | Point          | Rule                                                                                                                                                                        |

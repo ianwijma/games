@@ -14,7 +14,7 @@ the ideas for their games come from [research 39](research/39-arcades-casinos-cl
 
 ## How it works
 
-- **Stand before a machine** and the action button says "Play", as in a [casino](casino.md#sitting-down). Walking away stops it.
+- **Stand before a machine** and the action button says "Play", as in a [casino](casino.md#sitting-down). E stops it.
 - **Every arcade has every game, always** (feedback 331, row 492): a claw machine, a coin pusher, a slot machine, Tin Crooks, No Brakes,
   Bonk a Cop and Uncanny. At least one of each, also in the smallest room and in a mall, and up to four where there is room. The rest is
   what that arcade is known for. Tin Crooks is a cabinet for two there, and in a few big arcades the long table for six.
