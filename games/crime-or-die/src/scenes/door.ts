@@ -48,9 +48,10 @@ import { Aims } from "../room/aims";
 import { LiveCity, Visitor, weatherIn } from "../room/city";
 import { Mirror, MirrorFlow } from "../room/mirror";
 import { Page } from "../room/testroom";
+import type { Mood } from "../room/wire";
 import { Carts } from "../shops/carts";
 import { Inside } from "../shops/inside";
-import { gripOf } from "../sky/weather";
+import { gripOf, type Weather, weatherAt } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -86,9 +87,13 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
-/** The weather of this moment on somebody's page: how the road holds, and the waves. The live one does it in `draw/view.ts`. */
-export function weathers({ settings, mood }: LiveCity, world: World, moment: number) {
-  const weather = weatherIn(settings, moment, mood.sky, mood.later);
+/** The weather over a page before its first picture, as `Sky` in `draw/weather.ts` begins. */
+export const clearSky = (): Weather => weatherAt("clear", 0, 0);
+/** That of a moment. `mood`: what a page knows of who changed the weather or the clock. */
+export const skyAt = ({ settings }: LiveCity, moment: number, { sky, later }: Mood): Weather =>
+  weatherIn(settings, moment, sky, later);
+/** What a player on their own page feels of it: how the road holds, and the waves. The live page does it in `draw/view.ts`. */
+export function feels(world: World, weather: Weather) {
   world.grip = gripOf(weather);
   world.town.sea.blows(weather);
 }
