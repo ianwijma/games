@@ -19,8 +19,12 @@ less.
 
 - `Images` and releases wait for `CI`, so for all of it.
 - A new push to a pull request cancels its older run.
-- **On `develop` a started run always finishes.** The next merge waits for it. Of the merges that wait, only the newest
-  runs, and it tests the ones before it too. GitHub shows those as cancelled, and they get no images.
+- **On `develop` a started run always finishes.** Other runs wait for it, and of those only the last one GitHub queued
+  runs. It tests the code as it is at its own commit, with all merges up to there together. That is nearly always the
+  newest merge, but GitHub does not promise the order.
+- **A merge whose run was replaced has no result of its own**, and no automatic images. GitHub shows its run as cancelled.
+  So a check that compares `develop` with an earlier commit must take the last commit that was really checked, not the
+  push before.
 - The job `what to run` in `crime-or-die.yml` asks git what a pull request changes. It has no path filter, because
   GitHub only looks at the first 300 files for that.
 - Its rule lists what does **not** count. A new package counts by itself, and so does `package-lock.json`.

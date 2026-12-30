@@ -12,8 +12,9 @@ concurrency:
   # CI run do not cancel each other or wait for each other.
   group: ci-${{ github.workflow }}-${{ github.ref }}
   # A new push to a pull request cancels the older run. After a merge and before a release a run that has started
-  # always finishes. The next merge waits for it, and GitHub keeps one waiting run: the newest, which has the merges
-  # before it in it too.
+  # always finishes. Other runs wait for it, and GitHub keeps one of those: the last one it queued. A merge whose run
+  # is replaced gets no result of its own, so a check that compares develop with an earlier commit must take the last
+  # commit that was really checked, not the push before.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
