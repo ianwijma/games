@@ -49,21 +49,44 @@
     "scenes": ["*"],
     "cli": ["*"]
   },
+  "later": { "room": ["tools"] },
   "host": { "start": "room/worker.ts", "never": ["draw", "sound", "designer", "maker"] },
   "allowed": {
     "wrongWay": {
-      "designer/worker.ts": ["room/levels.ts"],
-      "room/cities.ts": ["designer/surprise.ts"],
-      "room/city.ts": ["draw/meshes.ts", "draw/props.ts", "draw/rides.ts"],
-      "room/config.ts": ["designer/shelf.ts"],
-      "shops/chains.ts": ["play/law.ts"],
-      "shops/entrances.ts": ["play/garages.ts"],
-      "shops/inside.ts": ["play/company.ts", "play/law.ts", "play/squares.ts", "traffic/folk.ts"],
-      "shops/jobs.ts": ["traffic/folk.ts"],
-      "shops/kinds.ts": ["play/law.ts"],
-      "shops/nerves.ts": ["traffic/temper.ts"],
-      "shops/uses.ts": ["play/arms.ts", "play/health.ts"],
-      "shops/visits.ts": ["traffic/folk.ts"]
+      "designer/worker.ts": { "room/levels.ts": ["keepCity"] },
+      "room/cities.ts": { "designer/surprise.ts": ["newSeed"] },
+      "room/city.ts": {
+        "draw/meshes.ts": ["diceOf"],
+        "draw/props.ts": ["parkedIn"],
+        "draw/rides.ts": ["Rides"]
+      },
+      "room/config.ts": { "designer/shelf.ts": ["mapPart", "sameMap"] },
+      "shops/chains.ts": { "play/law.ts": ["RESPRAY"] },
+      "shops/entrances.ts": { "play/garages.ts": ["garagesOf"] },
+      "shops/inside.ts": {
+        "play/company.ts": ["shopId"],
+        "play/law.ts": ["GUN"],
+        "play/squares.ts": ["squaresOf"],
+        "traffic/folk.ts": ["FOLK", "lookOf"]
+      },
+      "shops/jobs.ts": { "traffic/folk.ts": ["CREW", "FOLK", "lookOf"] },
+      "shops/kinds.ts": { "play/law.ts": ["RESPRAY"] },
+      "shops/nerves.ts": {
+        "traffic/temper.ts": ["BRAWLS", "dares", "reactionTo", "temperOf", "toolOf"]
+      },
+      "shops/uses.ts": {
+        "play/arms.ts": [
+          "ARMS",
+          "armOf",
+          "isThrown",
+          "mostFor",
+          "NONE",
+          "numberOfArm",
+          "takesBullets"
+        ],
+        "play/health.ts": ["cureOf", "FULL", "mealOf", "PATCH_TIME"]
+      },
+      "shops/visits.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] }
     },
     "circles": {
       "map/airport.ts": ["map/islands.ts", "map/mainroads.ts"],
@@ -184,6 +207,6 @@
       "traffic/freight.ts": ["traffic/flow.ts"],
       "traffic/people.ts": ["traffic/flow.ts"]
     },
-    "changesOnLoad": { "play/chops.ts": ["shops/den.ts"] }
+    "changesOnLoad": { "play/chops.ts": { "shops/den.ts": ["asksSide"] } }
   }
 }

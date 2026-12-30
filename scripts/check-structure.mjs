@@ -5,7 +5,7 @@
 //   node scripts/check-structure.mjs --allowed  prints what "allowed" in structure.json should be today
 //
 // The rules are in games/crime-or-die/structure.json. What is wrong today is in there under "allowed". That list may
-// only get shorter: take a line out when its import is gone, and never add one.
+// only get shorter: take a line out when its import is gone, and never add one. Who renames a file changes its name there.
 //
 // Red:     a folder that takes a value from a folder it may not use; the same for what the host loads; a circle of
 //          files that take values from each other; a file that changes another file when it loads.
@@ -17,6 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
+const RULES = "games/crime-or-die/structure.json";
 const CODE = /(?<!\.d)\.tsx?$/;
 const TEST = /(^|\/)test[^/]*$|\.test\.tsx?$/;
 
@@ -36,29 +37,92 @@ export function read(game) {
   return files;
 }
 
+// --- The code as TypeScript sees it
+
+const ROOT = "/game/";
+const pathOf = (name) => ROOT + (name.startsWith("cli/") ? name : `src/${name}`);
+const nameOf = (at) => at.slice(ROOT.length).replace(/^src\//, "");
+const fileOf = (node) => nameOf(node.getSourceFile().fileName);
+const lineOf = (node) => {
+  const source = node.getSourceFile();
+  return source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+};
+
+const OPTIONS = {
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  moduleDetection: ts.ModuleDetectionKind.Force,
+  allowImportingTsExtensions: true,
+  jsx: ts.JsxEmit.Preserve,
+  noLib: true,
+  types: [],
+};
+
+/** These files as one program. No types are worked out: only which name means what, so it is quick. */
+function programOf(files, manifest) {
+  const texts = new Map([...files].map(([name, text]) => [pathOf(name), text]));
+  texts.set(`${ROOT}package.json`, manifest);
+  const dirs = new Set();
+  for (const at of texts.keys()) {
+    for (let dir = path.posix.dirname(at); !dirs.has(dir); dir = path.posix.dirname(dir)) {
+      dirs.add(dir);
+    }
+  }
+  const host = {
+    fileExists: (at) => texts.has(at),
+    readFile: (at) => texts.get(at),
+    directoryExists: (at) => dirs.has(at.replace(/(.)\/$/, "$1")),
+    getSourceFile: (at, target) =>
+      texts.has(at) ? ts.createSourceFile(at, texts.get(at), target, true) : undefined,
+    getCanonicalFileName: (at) => at,
+    useCaseSensitiveFileNames: () => true,
+    getCurrentDirectory: () => "/game",
+    getDefaultLibFileName: () => "lib.d.ts",
+    getNewLine: () => "\n",
+    writeFile: () => {},
+  };
+  const program = ts.createProgram({ rootNames: [...files.keys()].map(pathOf), options: OPTIONS, host });
+  /** Which file an import means, or undefined for a package, a style sheet and what is not code of the game. */
+  const target = (from, to) => {
+    const found = ts.resolveModuleName(to, pathOf(from), OPTIONS, host).resolvedModule;
+    const name = found && nameOf(found.resolvedFileName);
+    return files.has(name) ? name : undefined;
+  };
+  return {
+    checker: program.getTypeChecker(),
+    sources: [...files.keys()].map((name) => program.getSourceFile(pathOf(name))),
+    target,
+  };
+}
+
 // --- What a file imports
 
 /**
- * The imports of one file, as `{ to, line, kind }`:
+ * The imports of one file, as `{ to, line, kind, names }`:
  * - "value": the other file loads first. `import { type A } from` counts too: with `verbatimModuleSyntax` it still loads.
+ *   So does an `import()` that runs while the file loads: those are in `onLoad`.
  * - "type": gone when the game is built.
- * - "lazy": `import()`, so only when somebody asks.
+ * - "lazy": any other `import()`, so only when somebody asks.
  */
-export function importsOf(source) {
+export function importsOf(source, onLoad = new Set()) {
   const found = [];
-  const add = (node, to, kind) => {
-    if (to && ts.isStringLiteralLike(to))
-      found.push({ to: to.text, line: lineOf(source, node), kind });
+  const add = (node, to, kind, names) => {
+    if (to && ts.isStringLiteralLike(to)) {
+      found.push({ to: to.text, line: lineOf(node), kind, names });
+    }
   };
   const visit = (node) => {
     if (ts.isImportDeclaration(node)) {
-      add(node, node.moduleSpecifier, node.importClause?.isTypeOnly ? "type" : "value");
+      const kind = node.importClause?.isTypeOnly ? "type" : "value";
+      add(node, node.moduleSpecifier, kind, takenBy(node.importClause));
     } else if (ts.isExportDeclaration(node)) {
-      add(node, node.moduleSpecifier, node.isTypeOnly ? "type" : "value");
+      const names = node.exportClause ? takenIn(node.exportClause) : ["*"];
+      add(node, node.moduleSpecifier, node.isTypeOnly ? "type" : "value", names);
     } else if (ts.isImportTypeNode(node)) {
-      add(node, node.argument.literal, "type");
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      add(node, node.arguments[0], "lazy");
+      add(node, node.argument.literal, "type", ["import()"]);
+    } else if (isImportCall(node)) {
+      add(node, node.arguments[0], onLoad.has(node) ? "value" : "lazy", ["import()"]);
     }
     ts.forEachChild(node, visit);
   };
@@ -66,18 +130,21 @@ export function importsOf(source) {
   return found;
 }
 
-const lineOf = (source, node) =>
-  source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+const isImportCall = (node) =>
+  ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
 
-/** Which file an import means, or undefined for a package, a style sheet and what is not code of the game. */
-function target(files, from, to) {
-  if (!to.startsWith(".")) return undefined;
-  // `cli` stands next to `src`, so its imports name `src` and those of the game do not.
-  const real = (name) => (name.startsWith("cli/") ? name : `src/${name}`);
-  const at = path.posix.join(path.posix.dirname(real(from)), to).replace(/^src\//, "");
-  return [at, `${at}.ts`, `${at}.tsx`, `${at}/index.ts`, `${at}/index.tsx`].find((f) =>
-    files.has(f),
-  );
+/** The names that are taken, as the other file calls them. `(loads it)` when it is only loaded. */
+function takenBy(clause) {
+  const names = clause?.name ? ["default"] : [];
+  if (clause?.namedBindings) names.push(...takenIn(clause.namedBindings));
+  return names.length > 1 ? names.filter((n) => n !== "(loads it)") : [names[0] ?? "(loads it)"];
+}
+function takenIn(bindings) {
+  if (!bindings.elements) return ["*"];
+  const names = bindings.elements
+    .filter((e) => !e.isTypeOnly)
+    .map((e) => (e.propertyName ?? e.name).text);
+  return names.length > 0 ? names : ["(loads it)"];
 }
 
 // --- Circles
@@ -130,91 +197,238 @@ const LOOPS = new Set(
   "forEach map flatMap filter reduce some every find findIndex from".split(" "),
 );
 const ON_OBJECT = new Set("assign defineProperty defineProperties setPrototypeOf set".split(" "));
+/** What these give is a part of the list itself, not a copy. */
+const GIVES = new Set(["get", "find", "at"]);
 
 /**
- * Where a file changes something of another file of the game while it loads, as `{ to, line, code }`. It sees, in code
- * that runs right away: `theirs.x = 1`, `LIST.push(x)`, `Object.assign(theirs, x)`, and `tell(x)` when nobody uses what
- * that gives. It follows loops, `forEach` and the like, and functions of the file itself that are called there.
+ * Follows the code that runs while a file loads, into the functions it calls, in whichever file of the game they are.
+ * Gives `{ changes, onLoad }`: where a file changes something that belongs to another file, as
+ * `{ from, to, line, name, code }`, and every `import()` that runs.
  *
- * It cannot see: `const x = tell(y)`, a change through another name (`const l = LIST`), a change inside a function of
- * another file whose answer is used, and what is told to a package.
+ * A change is `theirs.x = 1`, `LIST.push(x)`, `Object.assign(theirs, x)`, a call of a function that does one of those to
+ * something at the top of its file, and a call of something of theirs that cannot be looked into when nobody uses the
+ * answer. Names are those of TypeScript, so a local `LIST` is not the imported one, and `const l = LIST` is.
+ *
+ * It cannot see: a name that gets its value later (`let l; l = LIST`), a list that a function hands out
+ * (`listOf().push(x)`), a method that is only known by its type, and what is told to a package.
  */
-export function changesOnLoad(source) {
-  const theirs = new Map();
-  const own = new Map();
-  for (const node of source.statements) {
-    if (ts.isImportDeclaration(node) && node.moduleSpecifier.text.startsWith(".")) {
-      for (const name of namesIn(node)) theirs.set(name, node.moduleSpecifier.text);
-    } else if (ts.isFunctionDeclaration(node) && node.name) {
-      own.set(node.name.text, node);
-    } else if (ts.isVariableStatement(node)) {
-      for (const { name, initializer } of node.declarationList.declarations) {
-        if (initializer && isFunction(initializer)) own.set(name.text, initializer);
+function followLoading({ checker, sources }) {
+  const changes = [];
+  const onLoad = new Set();
+  const busy = new Set();
+
+  const real = (symbol) =>
+    symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+  const symbolOf = (name) => real(checker.getSymbolAtLocation(name));
+
+  /**
+   * What an expression stands for: `at` is where that was made. With `fn` or `cls` it can be called, `value` is what it
+   * was made as, and `local` means that it is gone when its function is done. `env` knows the parameters.
+   */
+  const origin = (expression, env) => {
+    const e = bare(expression);
+    if (e.kind === ts.SyntaxKind.ThisKeyword) return env.get("this");
+    if (isFunction(e)) return { at: e, fn: e, env };
+    if (ts.isClassExpression(e)) return { at: e, cls: e, env };
+    if (ts.isIdentifier(e)) return fromSymbol(symbolOf(e), env);
+    if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
+      const key = ts.isPropertyAccessExpression(e) ? e.name.text : e.argumentExpression.text;
+      const inner = bare(e.expression);
+      const space = ts.isIdentifier(inner) ? symbolOf(inner) : undefined;
+      if (space && space.flags & ts.SymbolFlags.ValueModule) {
+        return fromSymbol(real(checker.tryGetMemberInModuleExports(key, space)), env);
+      }
+      const of = origin(inner, env);
+      return of && memberOf(of, key, env);
+    }
+    if (ts.isCallExpression(e)) {
+      const callee = bare(e.expression);
+      if (ts.isPropertyAccessExpression(callee) && GIVES.has(callee.name.text)) {
+        const of = origin(callee.expression, env);
+        return of && { ...of, value: undefined };
       }
     }
-  }
-  const found = [];
-  const entered = new Set();
+    return undefined;
+  };
 
-  /** `loud`: a call that nobody uses the answer of is there for what it changes. */
-  const walk = (node, known, loud) => {
-    if (ts.isTypeNode(node) || isFunction(node)) return;
-    if (ts.isClassLike(node)) {
-      for (const m of node.members) {
-        if (ts.isClassStaticBlockDeclaration(m)) walk(m.body, known, loud);
-        else if (ts.isPropertyDeclaration(m) && m.initializer && isStatic(m)) {
-          walk(m.initializer, known, loud);
+  const fromSymbol = (symbol, env) => {
+    if (!symbol) return undefined;
+    if (env.has(symbol)) return env.get(symbol);
+    const at = symbol.declarations?.find((d) => ts.isFunctionDeclaration(d) && d.body);
+    if (at) return { at, fn: at, env };
+    const made = symbol.valueDeclaration;
+    if (!made || busy.has(made)) return undefined;
+    if (ts.isClassDeclaration(made)) return { at: made, cls: made, env };
+    const variable = ts.findAncestor(made, (n) => !ts.isBindingElement(n) && !isPattern(n));
+    if (!variable || !ts.isVariableDeclaration(variable)) return undefined;
+    // Another name for something, or a part of it?
+    busy.add(made);
+    const loop = variable.parent.parent;
+    const source = ts.isForOfStatement(loop) ? loop.expression : variable.initializer;
+    const of = source && origin(source, env);
+    busy.delete(made);
+    if (of) return variable === made && source === variable.initializer ? of : { ...of, value: undefined };
+    const value = variable === made && source ? bare(source) : undefined;
+    return { at: made, value, local: isLocal(made) };
+  };
+
+  /** `of.key`: a function when that can be found, and else a part of `of`. */
+  const memberOf = (of, key, env) => {
+    const part = { at: of.at, local: of.local };
+    let members = [];
+    if (of.cls) members = of.cls.members.filter(isStatic);
+    else if (of.value && ts.isObjectLiteralExpression(of.value)) members = of.value.properties;
+    else if (of.value && ts.isNewExpression(of.value)) {
+      members = origin(of.value.expression, env)?.cls?.members.filter((m) => !isStatic(m)) ?? [];
+    }
+    const member = members.find((m) => m.name?.text === key && (m.body || !isFunction(m)));
+    if (!member) return part;
+    if (isFunction(member)) return { ...part, fn: member, env, self: of };
+    if (ts.isShorthandPropertyAssignment(member)) {
+      return fromSymbol(real(checker.getShorthandAssignmentValueSymbol(member)), env) ?? part;
+    }
+    const value = member.initializer && bare(member.initializer);
+    if (!value) return part;
+    if (isFunction(value)) return { ...part, fn: value, env, self: of };
+    return origin(value, env) ?? { ...part, value };
+  };
+
+  for (const source of sources) {
+    const file = fileOf(source);
+    const entered = new Set();
+    const told = new Set();
+
+    const change = (thing, site) => {
+      if (!thing || thing.local) return;
+      const to = fileOf(thing.at);
+      const key = `${site.pos} ${site.end} ${to}`;
+      if (to === file || told.has(key)) return;
+      told.add(key);
+      const what = site.expression ?? site.left ?? site.operand;
+      const code = site.getText().split("\n")[0].slice(0, 60);
+      changes.push({ from: file, to, line: lineOf(site), name: what.getText(), code });
+    };
+
+    /** `x = 1` gives the name itself something else, `x.y = 1` changes what it stands for. */
+    const write = (left, env, site) => {
+      const e = bare(left);
+      if (ts.isIdentifier(e)) {
+        const made = symbolOf(e)?.valueDeclaration;
+        if (made) change({ at: made, local: isLocal(made) }, site);
+      } else if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
+        change(origin(e.expression, env), site);
+      } else if (ts.isArrayLiteralExpression(e)) {
+        for (const one of e.elements) write(ts.isSpreadElement(one) ? one.expression : one, env, site);
+      } else if (ts.isObjectLiteralExpression(e)) {
+        for (const one of e.properties) write(one.initializer ?? one.expression ?? one.name, env, site);
+      } else if (ts.isBinaryExpression(e)) write(e.left, env, site);
+    };
+
+    /** Runs a function with what it is given. `site` is the last place in this file, where the report points. */
+    const enter = ({ fn, env, self }, given, site, unused) => {
+      if (!fn.body) return;
+      const from = fileOf(fn) === file ? "" : `${site.pos} ${site.end}`;
+      const key = [from, unused, fileOf(fn), fn.pos, ...[self, ...given].map(idOf)].join(" ");
+      if (entered.has(key)) return;
+      entered.add(key);
+      const inside = new Map(env).set("unused", unused);
+      if (!ts.isArrowFunction(fn)) inside.set("this", self);
+      fn.parameters.forEach((parameter, i) => {
+        const whole = ts.isIdentifier(parameter.name);
+        for (const name of namesIn(parameter.name)) {
+          const symbol = checker.getSymbolAtLocation(name);
+          const thing = parameter.dotDotDotToken ? undefined : given[i];
+          inside.set(symbol, thing && !whole ? { ...thing, value: undefined } : thing);
+        }
+      });
+      run(fn.body, inside, site);
+    };
+
+    const construct = ({ cls, env }, given, site) => {
+      const base = cls.heritageClauses?.find((h) => h.token === ts.SyntaxKind.ExtendsKeyword);
+      const above = base && origin(base.types[0].expression, env);
+      if (above?.cls && above.cls !== cls) construct(above, [], site);
+      for (const member of cls.members) {
+        if (ts.isConstructorDeclaration(member)) enter({ fn: member, env }, given, site, true);
+        else if (ts.isPropertyDeclaration(member) && member.initializer && !isStatic(member)) {
+          run(member.initializer, env, site);
         }
       }
-      return;
-    }
-    const report = (what) => {
-      const to = known.get(rootOf(what));
-      if (!to) return;
-      const code = node.getText(source).split("\n")[0].slice(0, 60);
-      found.push({ to, line: lineOf(source, node), code });
     };
-    if (ts.isBinaryExpression(node) && isAssignment(node.operatorToken.kind)) report(node.left);
-    else if (ts.isDeleteExpression(node)) report(node.expression);
-    else if (
-      (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
-      (node.operator === ts.SyntaxKind.PlusPlusToken ||
-        node.operator === ts.SyntaxKind.MinusMinusToken)
-    ) {
-      report(node.operand);
-    } else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-      const callee = bare(node.expression);
-      const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined;
-      const args = node.arguments ?? [];
-      const object = method && ts.isIdentifier(callee.expression) ? callee.expression.text : "";
-      if (["Object", "Reflect"].includes(object) && ON_OBJECT.has(method) && args[0]) {
-        report(args[0]);
-      } else if (CHANGES.has(method) || (loud && isUnused(node) && !LOOPS.has(method))) {
-        report(callee);
+
+    const call = (node, env, site) => {
+      if (isImportCall(node)) {
+        onLoad.add(node);
+        return;
       }
-      const enter = (fn) => {
-        const body = isFunction(fn) ? fn : ts.isIdentifier(fn) ? own.get(fn.text) : undefined;
-        if (!body?.body || entered.has(body)) return;
-        entered.add(body);
-        const inside = new Map(known);
-        for (const name of namesIn(body)) inside.delete(name);
-        const keeps = fn === callee ? isUnused(node) : method === "forEach";
-        walk(body.body, inside, loud && keeps);
-        entered.delete(body);
-      };
-      enter(callee);
-      if (LOOPS.has(method)) for (const arg of args) enter(bare(arg));
-    }
-    ts.forEachChild(node, (child) => walk(child, known, loud));
-  };
-  for (const node of source.statements) walk(node, theirs, true);
-  return found;
+      const callee = bare(node.expression);
+      const args = [...(node.arguments ?? [])];
+      const target = origin(callee, env);
+      const given = () => args.map((arg) => origin(arg, env));
+      if (ts.isNewExpression(node)) {
+        if (target?.cls) construct(target, given(), site);
+        return;
+      }
+      const unused = isUnused(node, env.get("unused"));
+      if (target?.fn) {
+        enter(target, given(), site, unused);
+        return;
+      }
+      const on = ts.isPropertyAccessExpression(callee) ? callee.expression : undefined;
+      const method = on && callee.name.text;
+      const isObject = on && ts.isIdentifier(on) && ["Object", "Reflect"].includes(on.text);
+      if (isObject && ON_OBJECT.has(method) && args[0]) change(origin(args[0], env), site);
+      else if (CHANGES.has(method)) change(origin(on, env), site);
+      else if (target && unused && !LOOPS.has(method)) change(target, site);
+      if (!LOOPS.has(method)) return;
+      const list = origin(method === "from" ? args[0] : on, env);
+      const item = list && { ...list, value: undefined };
+      for (const f of given()) {
+        if (!f?.fn) continue;
+        enter(f, method === "reduce" ? [undefined, item] : [item], site, method === "forEach");
+      }
+    };
+
+    const run = (node, env, before) => {
+      if (ts.isTypeNode(node) || isFunction(node)) return;
+      const site = node.getSourceFile() === source ? node : before;
+      if (ts.isClassLike(node)) {
+        for (const m of node.members) {
+          if (ts.isClassStaticBlockDeclaration(m)) run(m.body, env, before);
+          else if (ts.isPropertyDeclaration(m) && m.initializer && isStatic(m)) {
+            run(m.initializer, env, before);
+          }
+        }
+        return;
+      }
+      if (ts.isBinaryExpression(node) && isAssignment(node.operatorToken.kind)) {
+        write(node.left, env, site);
+      } else if (ts.isDeleteExpression(node)) write(node.expression, env, site);
+      else if (
+        (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) &&
+        (node.operator === ts.SyntaxKind.PlusPlusToken ||
+          node.operator === ts.SyntaxKind.MinusMinusToken)
+      ) {
+        write(node.operand, env, site);
+      } else if (ts.isCallExpression(node) || ts.isNewExpression(node)) call(node, env, site);
+      ts.forEachChild(node, (child) => run(child, env, before));
+    };
+    for (const statement of source.statements) run(statement, new Map(), statement);
+  }
+  return { changes, onLoad };
 }
 
+const idOf = (thing) => (thing ? `${fileOf(thing.at)}:${(thing.fn ?? thing.at).pos}` : "-");
 const isFunction = (node) => ts.isFunctionLike(node) && !ts.isTypeNode(node);
+const isPattern = (node) => ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node);
 const isStatic = (node) => node.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword);
 const isAssignment = (kind) =>
   kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment;
+const isLocal = (made) => ts.findAncestor(made.parent, isFunction) !== undefined;
+
+/** The names in `{ a, b: [c] }`, or the one name itself. */
+const namesIn = (name) =>
+  ts.isIdentifier(name) ? [name] : name.elements.flatMap((e) => (e.name ? namesIn(e.name) : []));
 
 /** Without brackets, `!` and `as`. */
 function bare(node) {
@@ -230,90 +444,66 @@ function bare(node) {
   return at;
 }
 
-/** The name in front: `list` of `list.of[2].cars`. */
-function rootOf(node) {
-  let at = bare(node);
-  while (ts.isPropertyAccessExpression(at) || ts.isElementAccessExpression(at)) {
-    at = bare(at.expression);
-  }
-  return ts.isIdentifier(at) ? at.text : undefined;
-}
-
-/** Every name that this import, or this function and what is in it, gives to something. */
-function namesIn(node) {
-  const names = [];
-  const visit = (at) => {
-    const gives =
-      ts.isImportClause(at) ||
-      ts.isImportSpecifier(at) ||
-      ts.isNamespaceImport(at) ||
-      ts.isParameter(at) ||
-      ts.isVariableDeclaration(at) ||
-      ts.isBindingElement(at);
-    if (gives && at.name && ts.isIdentifier(at.name)) names.push(at.name.text);
-    ts.forEachChild(at, visit);
-  };
-  visit(node);
-  return names;
-}
-
-/** Whether what this gives is thrown away. */
-function isUnused(node) {
+/** Whether what this gives is thrown away. `arrow` says so for what the short arrow function around it gives. */
+function isUnused(node, arrow = false) {
   const up = node.parent;
-  if (ts.isExpressionStatement(up)) return true;
-  if (ts.isArrowFunction(up)) return up.body === node;
-  if (ts.isConditionalExpression(up)) return up.condition !== node && isUnused(up);
+  if (ts.isExpressionStatement(up) || ts.isVoidExpression(up)) return true;
+  if (ts.isArrowFunction(up)) return arrow;
+  if (ts.isConditionalExpression(up)) return up.condition !== node && isUnused(up, arrow);
   if (ts.isBinaryExpression(up)) {
     const { kind } = up.operatorToken;
-    if (kind === ts.SyntaxKind.CommaToken) return up.left === node || isUnused(up);
+    if (kind === ts.SyntaxKind.CommaToken) return up.left === node || isUnused(up, arrow);
     const maybe = [
       ts.SyntaxKind.AmpersandAmpersandToken,
       ts.SyntaxKind.BarBarToken,
       ts.SyntaxKind.QuestionQuestionToken,
     ];
-    return maybe.includes(kind) && up.right === node && isUnused(up);
+    return maybe.includes(kind) && up.right === node && isUnused(up, arrow);
   }
-  if (ts.isVoidExpression(up)) return true;
-  return (ts.isParenthesizedExpression(up) || ts.isAwaitExpression(up)) && isUnused(up);
+  return (ts.isParenthesizedExpression(up) || ts.isAwaitExpression(up)) && isUnused(up, arrow);
 }
 
 // --- The rules
 
 const folderOf = (file) => (file.includes("/") ? file.slice(0, file.indexOf("/")) : ".");
 
-/** Everything the guard knows about these files. */
-export function look(files, rules) {
+/** Everything the guard knows about these files. `manifest` is the package.json of the game. */
+export function look(files, rules, manifest = "{}") {
+  const program = programOf(files, manifest);
+  const { changes, onLoad } = followLoading(program);
   const edges = [];
-  const changes = [];
-  for (const [file, text] of files) {
-    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-    const seen = new Set();
-    for (const { to: spec, line, kind } of importsOf(source)) {
-      const to = target(files, file, spec);
-      if (!to || seen.has(`${kind} ${to}`)) continue;
-      seen.add(`${kind} ${to}`);
-      edges.push({ from: file, to, line, kind });
+  for (const source of program.sources) {
+    const from = fileOf(source);
+    const own = new Map();
+    for (const { to: spec, line, kind, names } of importsOf(source, onLoad)) {
+      const to = program.target(from, spec);
+      if (!to) continue;
+      const key = `${kind} ${to}`;
+      if (!own.has(key)) own.set(key, { from, to, line, kind, names: [] });
+      const known = own.get(key).names;
+      for (const name of names) if (!known.some((n) => n.name === name)) known.push({ name, line });
     }
-    for (const { to: spec, line, code } of changesOnLoad(source)) {
-      const to = target(files, file, spec);
-      if (to) changes.push({ from: file, to, line, code });
-    }
+    edges.push(...own.values());
   }
   const values = edges.filter((e) => e.kind === "value");
   const types = edges.filter((e) => e.kind === "type");
+  const loads = edges.filter((e) => e.kind !== "type");
 
-  // A folder that is not in the list is a low one: everybody may use it, and it uses nothing.
-  const mayUse = (from, to) => {
-    const own = rules.folders[from] ?? [];
-    return from === to || own.includes("*") || own.includes(to) || !(to in rules.folders);
+  // A folder without a rule is a low one: who has a rule may use it, and it uses no other folder.
+  const isWrong = ({ from: a, to: b, kind }) => {
+    const [from, to] = [folderOf(a), folderOf(b)];
+    if (from === to) return false;
+    const may = rules.folders[from];
+    if (!may) return true;
+    if (may.includes("*") || may.includes(to) || !(to in rules.folders)) return false;
+    return !(kind === "lazy" && rules.later?.[from]?.includes(to));
   };
-  const isWrong = ({ from, to }) => !mayUse(folderOf(from), folderOf(to));
 
   const { start, never } = rules.host;
   const host = new Set([start]);
   const hostTakes = [];
   for (const file of host) {
-    for (const e of values) {
+    for (const e of loads) {
       if (e.from !== file) continue;
       if (never.includes(folderOf(e.to))) hostTakes.push(e);
       else host.add(e.to);
@@ -332,7 +522,7 @@ export function look(files, rules) {
     inCircles,
     hostStarts: files.has(start),
     hostTakes: hostTakes.filter((e) => !isWrong(e)),
-    wrongWay: values.filter(isWrong),
+    wrongWay: loads.filter(isWrong),
     wrongTypes: types.filter(isWrong),
     withTypes: circlesOf([...values, ...types]),
     sizes: [...files]
@@ -341,89 +531,144 @@ export function look(files, rules) {
   };
 }
 
+/** Every name that is taken, as one thing of its own. */
+const eachName = (edges) => edges.flatMap((e) => e.names.map((n) => ({ ...e, ...n })));
+
 /** What `allowed` in structure.json should be for these files, in its three parts. */
 export function allowedOf(seen) {
-  const list = (edges) => {
+  const sorted = (things) => [...things].sort((a, b) => (a.from < b.from ? -1 : 1));
+  const byName = (things) => {
     const by = {};
-    for (const { from, to } of [...edges].sort((a, b) => (a.from < b.from ? -1 : 1))) {
-      by[from] ??= [];
-      if (!by[from].includes(to)) by[from].push(to);
+    for (const { from, to, name } of sorted(things)) {
+      by[from] ??= {};
+      by[from][to] ??= [];
+      by[from][to].push(name);
     }
-    for (const to of Object.values(by)) to.sort();
     return by;
   };
+  const circles = {};
+  for (const { from, to } of sorted(seen.inCircles.flat())) {
+    circles[from] ??= [];
+    circles[from].push(to);
+    circles[from].sort();
+  }
   return {
-    wrongWay: list([...seen.wrongWay, ...seen.hostTakes]),
-    circles: list(seen.inCircles.flat()),
-    changesOnLoad: list(seen.changes),
+    wrongWay: byName(eachName([...seen.wrongWay, ...seen.hostTakes])),
+    circles,
+    changesOnLoad: byName(seen.changes),
   };
 }
 
-/** What is wrong and was not allowed, and which allowed lines are no longer needed. */
-export function judge(seen, rules) {
+/** The lines of `allowed` one by one. A circle has no names: there it is about the two files. */
+const linesOf = (allowed) =>
+  Object.entries(allowed).flatMap(([part, by]) =>
+    Object.entries(by).flatMap(([from, all]) =>
+      Array.isArray(all)
+        ? all.map((to) => ({ part, from, to, name: "" }))
+        : Object.entries(all).flatMap(([to, names]) =>
+            names.map((name) => ({ part, from, to, name })),
+          ),
+    ),
+  );
+
+/** What is wrong and was not allowed, and which allowed lines are no longer needed. `text` is structure.json itself. */
+export function judge(seen, rules, text = "") {
   const { allowed, folders, host } = rules;
-  const isNew = (part) => (e) => !allowed[part][e.from]?.includes(e.to);
+  const over = linesOf(allowed);
+  const fresh = [];
+  /** Each allowed line is good for one thing: a second call of the same is new. */
+  const isNew = (part, { from, to, name = "" }) => {
+    const i = over.findIndex(
+      (o) => o.part === part && o.from === from && o.to === to && o.name === name,
+    );
+    if (i >= 0) over.splice(i, 1);
+    else fresh.push({ part, from, to, name });
+    return i < 0;
+  };
   const problems = [];
   const at = (e) => `${e.from}:${e.line}`;
 
   if (!seen.hostStarts) {
     problems.push(`${host.start} is gone. Name the file the host starts with, under "host".`);
   }
-  for (const e of seen.wrongWay.filter(isNew("wrongWay"))) {
+  for (const e of eachName(seen.wrongWay)) {
+    if (!isNew("wrongWay", e)) continue;
     const from = folderOf(e.from);
     const may = folders[from];
     problems.push(
-      `${at(e)} takes a value from ${e.to}, the wrong way.\n` +
+      `${at(e)} takes ${e.name} from ${e.to}, the wrong way.\n` +
         (may
           ? `    ${from}/ may use: ${may.join(", ") || "nothing"}.`
-          : `    ${from}/ is not under "folders", so it may use nothing. Say there what it may use.`) +
-        ` Move what it needs to a folder both may use.`,
+          : `    ${from}/ is not under "folders", so it may use no other folder. Say there what it may use.`) +
+        " Move what it needs to a folder both may use.",
     );
   }
-  for (const e of seen.hostTakes.filter(isNew("wrongWay"))) {
+  for (const e of eachName(seen.hostTakes)) {
+    if (!isNew("wrongWay", e)) continue;
     problems.push(
-      `${at(e)} takes a value from ${e.to}, and the host loads that file.\n` +
+      `${at(e)} takes ${e.name} from ${e.to}, and the host loads that file.\n` +
         `    The host runs without a screen: nothing from ${host.never.join(", ")}.` +
-        ` Move what it needs to a lower folder.`,
+        " Move what it needs to a lower folder.",
     );
   }
   for (const inside of seen.inCircles) {
+    const added = new Set(inside.filter((e) => isNew("circles", { from: e.from, to: e.to })));
     const shown = new Set();
-    for (const e of inside.filter(isNew("circles"))) {
+    for (const e of added) {
       const circle = around(e, inside);
-      const name = circle
+      const files = circle
         .map((c) => c.from)
         .sort()
         .join();
       // One import can close many circles. A few are enough to find it.
-      if (shown.has(name) || shown.size === 3) continue;
-      shown.add(name);
+      if (shown.has(files) || shown.size === 3) continue;
+      shown.add(files);
       problems.push(
         `A new circle of ${circle.length} files that take values from each other:\n` +
           circle
-            .map((c) => `    ${at(c)} imports ${c.to}${isNew("circles")(c) ? "" : " (was there)"}`)
+            .map((c) => `    ${at(c)} imports ${c.to}${added.has(c) ? "" : " (was there)"}`)
             .join("\n") +
           "\n    Cut one: move what both need to a small file of its own, or write `import type`.",
       );
     }
   }
-  for (const e of seen.changes.filter(isNew("changesOnLoad"))) {
+  for (const e of seen.changes) {
+    if (!isNew("changesOnLoad", e)) continue;
     problems.push(
       `${at(e)} changes ${e.to} when it loads: ${e.code}\n` +
         "    Then the order of loading counts. Write the list by hand, or call it where the game is put together.",
     );
   }
+  if (problems.length > 0) problems.push(...renames(seen.files, linesOf(allowed), over, fresh, text));
 
-  const now = allowedOf(seen);
-  const over = [];
-  for (const [part, by] of Object.entries(allowed)) {
-    for (const [from, all] of Object.entries(by)) {
-      for (const to of all) {
-        if (!now[part][from]?.includes(to)) over.push(`${part}: ${from} -> ${to}`);
-      }
+  return {
+    problems,
+    over: over.map((o) => `${o.part}: ${o.from} -> ${o.to}${o.name && `: ${o.name}`}`),
+  };
+}
+
+/** A file that is allowed something and is gone may only have a new name. Then its lines have to change with it. */
+function renames(files, lines, over, fresh, text) {
+  const known = new Set(lines.flatMap((l) => [l.from, l.to]));
+  const gone = [...known].filter((file) => !files.has(file));
+  return gone.map((old) => {
+    let now;
+    for (const o of over) {
+      const [side, other] = o.from === old ? ["from", "to"] : ["to", "from"];
+      if (o[side] !== old) continue;
+      const same = (f) => f.part === o.part && f.name === o.name && f[other] === o[other];
+      now ??= fresh.find((f) => same(f) && !known.has(f[side]))?.[side];
     }
-  }
-  return { problems, over };
+    const where = text
+      .split("\n")
+      .flatMap((line, i) => (line.includes(`"${old}"`) ? [i + 1] : []))
+      .join(", ");
+    return (
+      `${old} is gone, and ${RULES} still names it. Did you rename or move it?\n` +
+      `    Then change "${old}" to ${now ? `"${now}"` : "its new name"} there${where && `, on line ${where}`}. ` +
+      "That is not a new line."
+    );
+  });
 }
 
 // --- The report
@@ -452,24 +697,23 @@ function report(seen, all) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const game = path.resolve(import.meta.dirname, "../games/crime-or-die");
-  const rules = JSON.parse(readFileSync(path.join(game, "structure.json"), "utf8"));
-  const seen = look(read(game), rules);
+  const text = readFileSync(path.join(game, "structure.json"), "utf8");
+  const rules = JSON.parse(text);
+  const seen = look(read(game), rules, readFileSync(path.join(game, "package.json"), "utf8"));
   if (process.argv.includes("--allowed")) {
     console.log(JSON.stringify(allowedOf(seen), null, 2));
     process.exit(0);
   }
-  const { problems, over } = judge(seen, rules);
+  const { problems, over } = judge(seen, rules, text);
   if (problems.length > 0) {
     console.error(
       `The structure of Crime or Die got worse (files are in games/crime-or-die/src):\n\n${problems.join("\n\n")}\n\n` +
-        "The rules are in games/crime-or-die/structure.json. Do not add a line under allowed: that list only gets shorter.",
+        `The rules are in ${RULES}. Do not add a line under "allowed": that list only gets shorter.`,
     );
     process.exit(1);
   }
   console.log(report(seen, process.argv.includes("--list")));
   if (over.length > 0) {
-    console.log(
-      `Better than before. Take these lines out of "allowed" in games/crime-or-die/structure.json:\n  ${over.join("\n  ")}`,
-    );
+    console.log(`Better than before. Take these out of "allowed" in ${RULES}:\n  ${over.join("\n  ")}`);
   }
 }
