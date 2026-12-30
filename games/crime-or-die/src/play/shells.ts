@@ -3,8 +3,8 @@
  * leaves on the street. On every page they only fly; what they do is for the town to say. No screen.
  */
 import { inBox, STEP } from "../drive/car";
+import { armOf, type Gun } from "../people/arms";
 import type { Walker } from "../traffic/people";
-import { armOf, type Gun } from "./arms";
 import { isSoldier } from "./army";
 import { BROAD } from "./chopper";
 import type { Nearby } from "./nearby";

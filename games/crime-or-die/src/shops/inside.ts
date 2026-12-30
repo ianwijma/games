@@ -3,8 +3,8 @@
  * something happens is in `comings.ts`. No screen.
  */
 import { hashText, Rng } from "../map/index";
-import { FOLK, type Look, lookOf } from "../traffic/folk";
-import type { Trouble } from "../traffic/temper";
+import { FOLK, type Look, lookOf } from "../people/folk";
+import type { Trouble } from "../people/temper";
 import type { Crew } from "./civic";
 import {
   Comings,

@@ -1,5 +1,5 @@
 /** Guns, what comes out of them, fire on the street, and what lies there to pick up. */
-import { ARMS, type ArmId, armOf, comesDown, numberOfArm } from "../play/arms";
+import { ARMS, type ArmId, armOf, comesDown, numberOfArm } from "../people/arms";
 import { FLASH, MUZZLE } from "../play/fight";
 import { FUSE, fuseOf, highAt, POOL, spotOf, wideOf } from "../play/shells";
 import { type Muzzle, outOf } from "../play/shots";

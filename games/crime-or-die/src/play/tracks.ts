@@ -3,8 +3,8 @@
  * brake for who walks or drives there. In a station `travel.ts` does this. No screen.
  */
 import { speedOf } from "../drive/car";
+import type { Passes, Vehicles } from "../traffic/departures";
 import type { Loose } from "./town";
-import type { Passes, Vehicles } from "./travel";
 
 export type Trains = Pick<Vehicles, "over">;
 

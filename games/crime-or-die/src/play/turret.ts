@@ -4,7 +4,7 @@
  * at all. Where the tank drives is in `patrol.ts`. No screen.
  */
 import { turnTo } from "../drive/car";
-import { CANNON } from "./arms";
+import { CANNON } from "../people/arms";
 import { trains } from "./army";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";

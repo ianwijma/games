@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { FUSE, spotOf } from "../play/shells";
 import { testSpot } from "../play/testspot";
 import type { World } from "../play/world";

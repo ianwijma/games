@@ -12,7 +12,7 @@ import {
   type TrailerName,
   type Vehicle,
 } from "../drive/vehicles";
-import type { Look } from "../traffic/folk";
+import type { Look } from "../people/folk";
 import { drawBoat, hasHull } from "./boats";
 import { astride } from "./folk";
 import { beacon, isBlack, letters } from "./livery";

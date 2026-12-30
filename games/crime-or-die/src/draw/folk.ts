@@ -2,9 +2,9 @@
  * What people look like from above: shoulders, a head with hair or a hat, and what they carry. Boxes, so
  * arms and legs really move and somebody who flies through the air turns over.
  */
-import { ARMS, type ArmId } from "../play/arms";
-import type { Item, Look } from "../traffic/folk";
-import type { Tool } from "../traffic/temper";
+import { ARMS, type ArmId } from "../people/arms";
+import type { Item, Look } from "../people/folk";
+import type { Tool } from "../people/temper";
 import { drawGun, GUNS } from "./arms";
 import { type Colour, PATTERN, type Solids } from "./solids";
 

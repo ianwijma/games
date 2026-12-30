@@ -9,6 +9,16 @@ import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { type House, inStation, ZONE_LABELS } from "../map/index";
+import { armOf, type Gear, numberOfArm } from "../people/arms";
+import {
+  cureOf,
+  type Friend,
+  FULL,
+  Health,
+  mealOf,
+  PATCH_PRICE,
+  PATCH_TIME,
+} from "../people/health";
 import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
 import { type Bed, civicDoor, civicsOf } from "../shops/civic";
@@ -43,14 +53,12 @@ import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
 import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
-import { armOf, type Gear, numberOfArm } from "./arms";
 import { AT_LOCK, AT_ROOM, type Haul, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
 import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
 import { type Giver, TALKS } from "./givers";
 import type { Goal } from "./guide";
-import { cureOf, type Friend, FULL, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "./health";
 import { APART } from "./height";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";

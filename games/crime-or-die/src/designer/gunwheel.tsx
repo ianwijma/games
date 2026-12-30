@@ -4,7 +4,7 @@
  * keys this is the whole wheel: hold Q, or tap it. With a thumb it opens from the action wheel (`actionwheel.tsx`).
  */
 import { type RefObject, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { armOf, type Gear, NONE, numberOfArm } from "../play/arms";
+import { armOf, type Gear, NONE, numberOfArm } from "../people/arms";
 import type { Fight } from "../play/fight";
 import { GROUPS, groupOf, nextOf, nextOfAll, type Only, ownIn, pickOf } from "../play/groups";
 import { MIDDLE, placeAt, SLIDE, wayOf } from "./flick";

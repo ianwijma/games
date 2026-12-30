@@ -3,11 +3,11 @@ import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, Finder, makeCity } from "../map/index";
+import { HOSPITAL } from "../people/health";
 import { KNOWN } from "../shops/lawconsts";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
-import { HOSPITAL } from "./health";
 import {
   ALL_ROUND,
   beatOf,

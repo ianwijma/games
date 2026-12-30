@@ -1,6 +1,6 @@
 /** Keeps an eye on somebody who is new, and says which hint fits (row 78). What there is to say is in `play/hints.ts`. */
+import { armOf } from "../people/arms";
 import type { Action, Sign } from "../play/actions";
-import { armOf } from "../play/arms";
 import { placeOf } from "../play/garage";
 import { Coach, type HintId, type Moment } from "../play/hints";
 import type { World } from "../play/world";

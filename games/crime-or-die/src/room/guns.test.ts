@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type Box, turnTo } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, armOf, CARRIES, mostFor, NONE, numberOfArm } from "../play/arms";
-import { FULL } from "../play/health";
+import { ARMS, armOf, CARRIES, mostFor, NONE, numberOfArm } from "../people/arms";
+import { CREW, FOLK, type Kind, lookOf } from "../people/folk";
+import { FULL } from "../people/health";
 import { boxAhead, roundAhead, trace } from "../play/shots";
 import { type Drop, FIRST_AID, Supplies } from "../play/supplies";
 import { testSpot } from "../play/testspot";
-import { CREW, FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 

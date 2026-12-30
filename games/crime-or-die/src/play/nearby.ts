@@ -4,6 +4,7 @@
  * looked up again when that spot moves on. Everybody who plays has one. No screen.
  */
 import type { Box } from "../drive/car";
+import type { FenceKind } from "../drive/fencekind";
 import { DEAR, mooredBy, type Rgb, TRUCKS, type Vehicle, vehicleOf } from "../drive/vehicles";
 import {
   baysOf,
@@ -38,7 +39,7 @@ import { doorOf, type Rect, type Room } from "../shops/layout";
 import { floorIn, frontKey, homeOf, minus, type Piece, piecesOf } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { ALLEY_ROUND, alleysOf } from "../traffic/alleys";
-import { FENCES, type FenceKind, type Fences, fencesOf, panelKey } from "../traffic/fences";
+import { FENCES, type Fences, fencesOf, panelKey } from "../traffic/fences";
 import type { Flow } from "../traffic/flow";
 import { BODY_OF } from "../traffic/planes";
 import { AFLOAT } from "./afloat";

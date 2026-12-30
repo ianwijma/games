@@ -4,11 +4,11 @@
  */
 import type { Rgb } from "../drive/vehicles";
 import { type City, diceOf, hash, hashText } from "../map/index";
+import { FOLK, type Head, type Item, type Kind, type Look, lookOf } from "../people/folk";
 import { bankDoor, banksOf } from "../shops/bank";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { Unit } from "../shops/units";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
-import { FOLK, type Head, type Item, type Kind, type Look, lookOf } from "../traffic/folk";
 import type { Works } from "../traffic/works";
 import { chopsOf } from "./chops";
 import type { JobId } from "./jobs";

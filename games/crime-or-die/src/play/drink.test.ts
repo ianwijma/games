@@ -4,12 +4,12 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { FULL } from "../people/health";
 import type { Goods } from "../shops/kind";
 import { withUse } from "../shops/odds";
 import { doesFor } from "../shops/uses";
 import { Flow } from "../traffic/flow";
 import { feels, isTooMuch, LASTS, MOST, oneMore, swayAt } from "./drink";
-import { FULL } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { World } from "./world";
 

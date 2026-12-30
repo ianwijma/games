@@ -4,8 +4,8 @@
  */
 import { useTestTools } from "@games/react";
 import { useState } from "react";
-import { ARMS, mostFor } from "../play/arms";
-import { FULL } from "../play/health";
+import { ARMS, mostFor } from "../people/arms";
+import { FULL } from "../people/health";
 import { MOST_HEAT } from "../play/law";
 import { shipsOf, teleport } from "../play/places";
 import type { World } from "../play/world";

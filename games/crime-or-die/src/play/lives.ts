@@ -58,7 +58,7 @@ const sum = (a: Counts, b: Counts): Counts => {
 /** Everything they ever did, with what they do now. */
 export const totalOf = ({ all, now }: Stats): Counts => sum(all, now);
 
-/** They put somebody on the ground who does not get up again. `who`: what kind of person, see `CREW` in `traffic/folk.ts`. */
+/** They put somebody on the ground who does not get up again. `who`: what kind of person, see `CREW` in `people/folk.ts`. */
 export function kills(life: Life, who: string) {
   life.people++;
   const side = shooterOf(who);
