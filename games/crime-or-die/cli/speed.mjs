@@ -8,6 +8,8 @@
 //   --runs <n>    how many times everything is measured, to see the spread. Default 5
 //   --plays <n>   how many times one measurement plays the same. Default: 3 for the host, 4 for the page
 //   --raw <dir>   keeps every time of every play there, and a picture of the page
+//
+// End code 0: compared, and not slower than it may be. 1: slower, or this script broke. 2: the two cannot be compared.
 import { execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import { createServer } from "node:http";
@@ -29,7 +31,7 @@ const { values } = parseArgs({
 });
 
 /** Slower than this share is an error. The slow end is less steady, so there less than this says nothing. */
-const LIMITS = { middle: 0.05, mean: 0.05, p95: 0.1 };
+const LIMITS = { middle: 0.05, mean: 0.05, plain: 0.05, p95: 0.1 };
 /** A spread over this is said: then a small difference means nothing. */
 const STEADY = 0.02;
 /** Physical cores for each of the two, and how many processors others may keep busy in that half of the machine when a play begins. */
@@ -179,11 +181,23 @@ function halfOf() {
 }
 /** Waits until others leave that half alone. After five minutes it goes on: a play that was disturbed does not count. */
 async function quiet({ all }, what) {
+  const [begun, most] = [performance.now(), 300];
   for (let k = 0; ; k++) {
     const busy = await busyFor(1000);
     const load = all.reduce((sum, n) => sum + (busy.get(n) ?? 0), 0);
-    if (load <= BUSY || k >= 100) return;
-    if (k === 0) console.error(`The ${what} waits: others keep ${load.toFixed(1)} processors busy`);
+    if (load <= BUSY) return;
+    const waited = Math.round((performance.now() - begun) / 1000);
+    const why = `others keep ${load.toFixed(1)} of the processors ${all[0]} to ${all.at(-1)} busy`;
+    if (waited >= most) {
+      console.error(`The ${what} waited ${waited} seconds and plays anyway: ${why}`);
+      return;
+    }
+    // About every half minute.
+    if (k % 10 === 0) {
+      console.error(
+        `The ${what} waits until that is at most ${BUSY}, for ${waited} of ${most} seconds: ${why}`,
+      );
+    }
     await sleep(2000);
   }
 }
@@ -212,6 +226,21 @@ async function build(folder) {
     },
   });
 }
+/** The play that is going on. */
+let playing = null;
+/** Whoever stops this leaves nothing behind: not that play, its browser, or the builds. */
+function cleansUp(built) {
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ]) {
+    process.once(signal, () => {
+      playing?.kill("SIGTERM");
+      fs.rmSync(built, { recursive: true, force: true });
+      process.exit(code);
+    });
+  }
+}
 async function playOnce(what, built, half) {
   await quiet(half, what);
   const args = ["--max-semi-space-size=64", fileURLToPath(import.meta.url), "--play", what];
@@ -219,11 +248,13 @@ async function playOnce(what, built, half) {
   const child = spawn("taskset", ["-c", half.cores.join(), process.execPath, ...args], {
     stdio: ["ignore", "pipe", "inherit"],
   });
+  playing = child;
   let text = "";
   child.stdout.on("data", (part) => {
     text += part;
   });
   const code = await new Promise((done, fail) => child.on("error", fail).on("close", done));
+  playing = null;
   if (code !== 0) throw new Error(`Playing the ${what} stopped`);
   return JSON.parse(text);
 }
@@ -264,21 +295,31 @@ async function playEnough(what, built, half, wanted) {
     console.error(`${what}, play ${all.length}: ${ms(pace(one))} ms`);
   }
 }
-/** Step 200 is the same work in every play, so of each step the quickest one counts: what came in between in the others was not the game. */
+/**
+ * Step 200 is the same work in every play, so of each step the quickest one counts: what came in between in the others was not the game.
+ * But when JavaScript cleans up, that is never at the same step twice, so there it does not show. So `plain` is the mean of one whole
+ * play as it was, with all of that in it: that of the middle one of these plays.
+ */
 function numbersOf(plays) {
   const numbers = {};
   for (const [name, list] of Object.entries(plays[0].lists)) {
     const best = list.map((_, k) => Math.min(...plays.map((p) => p.lists[name][k])));
-    numbers[name] = { middle: at(best, 0.5), p95: at(best, 0.95), mean: mean(best) };
+    const plain = at(
+      plays.map((p) => mean(p.lists[name])),
+      0.5,
+    );
+    numbers[name] = { middle: at(best, 0.5), p95: at(best, 0.95), mean: mean(best), plain };
   }
   return numbers;
 }
 
 // --- Tell ---
 
+/** Which numbers come from which play. */
+const FROM = { step: ["step", "sent", "guest", "heard"], frame: ["script", "whole"] };
 const TITLES = {
   step: "One step of the host",
-  packed: "One message that it makes",
+  sent: "One message that it makes",
   guest: "One step of a guest's page",
   heard: "One message that it takes in",
   script: "One frame, its script",
@@ -287,7 +328,8 @@ const TITLES = {
 const git = (...args) => execFileSync("git", ["-C", GAME, ...args], { encoding: "utf8" }).trim();
 const about = () => ({
   commit: git("rev-parse", "HEAD"),
-  changed: git("status", "--porcelain", "--untracked-files=no") !== "",
+  // New files count too: the game can use one that is not in git yet.
+  changed: git("status", "--porcelain") !== "",
   at: new Date().toISOString(),
   node: process.version,
   processor: cpus()[0]?.model.trim(),
@@ -295,7 +337,7 @@ const about = () => ({
   power: `${tryRead(`${CPU}/cpu0/cpufreq/scaling_governor`)}, ${tryRead(`${CPU}/cpu0/cpufreq/energy_performance_preference`)}`,
   screen: `${SCREEN.width}x${SCREEN.height}`,
 });
-const ms = (v) => v.toFixed(3);
+const ms = (v) => v.toFixed(4);
 const percent = (v) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
 
 function table(result, old) {
@@ -321,6 +363,54 @@ function table(result, old) {
   return { text: rows.map((r) => line(r).join("  ")).join("\n"), slower };
 }
 
+/** Which two commits these are, and what makes that less certain. It does not stop anything. */
+function whichTwo(result, old) {
+  const of = ({ commit, at }) => `${commit} at ${at}`;
+  const lines = [`Was ${of(old)}`, `Now ${of(result)}`];
+  for (const [side, { changed }] of [
+    ["Was", old],
+    ["Now", result],
+  ]) {
+    if (changed) lines.push(`WARNING: "${side}" had changes that are in no commit`);
+  }
+  if (result.commit === old.commit) {
+    lines.push(
+      "WARNING: the same commit twice. This says how steady it is, and nothing about a change",
+    );
+  }
+  return lines;
+}
+/** Why these two cannot be compared. Empty: they can. `wanted`: only what was measured now has to be on both sides. */
+function whyNot(result, old, wanted) {
+  const lines = [];
+  const other = Object.keys(FROM).filter((what) => !wanted.includes(what));
+  const left = new Set(other.flatMap((what) => FROM[what]));
+  const kindsOf = ({ numbers }, name) => Object.keys(numbers[name] ?? {});
+  for (const name of new Set([...Object.keys(result.numbers), ...Object.keys(old.numbers)])) {
+    // Somebody asked for only the other half.
+    if (left.has(name)) continue;
+    const [is, was] = [kindsOf(result, name), kindsOf(old, name)];
+    for (const kind of new Set([...is, ...was])) {
+      if (is.includes(kind) && was.includes(kind)) continue;
+      const side = is.includes(kind) ? "now" : "then";
+      lines.push(`NOT COMPARED: ${TITLES[name] ?? name}, ${kind}. It is only there ${side}`);
+    }
+  }
+  const same = ["node", "kernel", "power", "processor", "cores", "screen"];
+  if (wanted.includes("frame")) same.push("browser", "card");
+  for (const what of same) {
+    if (result[what] === old[what]) continue;
+    lines.push(`NOT THE SAME ${what}: it was ${old[what]}, and is ${result[what]}`);
+  }
+  for (const what of wanted) {
+    const [is, was] = [result.plays[what], old.plays[what]];
+    if (is !== was) lines.push(`NOT THE SAME plays of the ${what} in a run: ${was}, and now ${is}`);
+    if (result.work[what] === old.work[what]) continue;
+    lines.push(`NOT THE SAME WORK in the ${what}: the game does something else than it did`);
+  }
+  return lines;
+}
+
 async function main() {
   const runs = Number(values.runs);
   const wanted = values.only ? [values.only] : ["step", "frame"];
@@ -333,6 +423,7 @@ async function main() {
   if (values.raw) fs.mkdirSync(values.raw, { recursive: true });
   const result = { ...about(), runs, plays, thrown: {}, work: {}, numbers: {} };
   const built = fs.mkdtempSync(join(tmpdir(), "speed-"));
+  cleansUp(built);
   try {
     console.error("Building");
     await build(built);
@@ -351,7 +442,8 @@ async function main() {
       );
       for (const name of Object.keys(each[0])) {
         const all = (kind) => each.map((numbers) => Number(ms(numbers[name][kind])));
-        result.numbers[name] = { middle: all("middle"), p95: all("p95"), mean: all("mean") };
+        const kinds = Object.keys(each[0][name]);
+        result.numbers[name] = Object.fromEntries(kinds.map((kind) => [kind, all(kind)]));
       }
     }
   } finally {
@@ -361,30 +453,18 @@ async function main() {
   const count = (of) => wanted.map((what) => `${of[what]} of the ${what}`).join(", ");
   console.log(`\nMilliseconds, ${runs} runs. Plays in each: ${count(plays)}.`);
   console.log(`Plays that were disturbed and thrown away: ${count(result.thrown)}.\n\n${text}\n`);
-  if (old) {
-    for (const what of [
-      "node",
-      "browser",
-      "card",
-      "kernel",
-      "power",
-      "processor",
-      "cores",
-      "screen",
-    ]) {
-      if (result[what] !== old[what] && result[what])
-        console.log(`NOT THE SAME ${what}: it was ${old[what]}, and is ${result[what]}`);
-    }
-    for (const what of wanted) {
-      if (result.work[what] !== old.work[what])
-        console.log(`NOT THE SAME WORK in the ${what}: the game does something else than it did`);
-    }
-  }
+  const not = old ? whyNot(result, old, wanted) : [];
+  if (old) console.error([...whichTwo(result, old), ...not, ""].join("\n"));
   console.log(JSON.stringify(result));
   if (values.out) fs.writeFileSync(resolve(values.out), `${JSON.stringify(result, null, 2)}\n`);
   if (slower.length > 0) {
     console.error(`\nSLOWER THAN IT MAY BE:\n${slower.join("\n")}`);
     process.exitCode = 1;
+  }
+  // Then faster or slower says nothing either, so this one goes first.
+  if (not.length > 0) {
+    console.error(`\nTHESE TWO CANNOT BE COMPARED: ${not.length} reasons, see above`);
+    process.exitCode = 2;
   }
 }
 

@@ -3,6 +3,8 @@
 The refactor may not make the game slower. `speed.mjs` has the numbers for that, on `pop-os` only: the machines of GitHub differ too
 much from each other. The first result is [speed.json](speed.json). It is measured again when the hubs are cut, and at the end.
 
+The commit in `speed.json` is from before the hubs were cut. It came into develop with pull request 301, so it is in the history there.
+
 ## Measure
 
 In `games/crime-or-die`, after `npm ci` in the root:
@@ -12,9 +14,18 @@ node cli/speed.mjs --against cli/speed.json
 ```
 
 - **It takes about ten minutes.** Use the PC as little as you can meanwhile, and start no build or test yourself.
-- The end code is 1 when something is slower than it may be: 5% for the middle and the mean, 10% for the slow end (p95).
+- **Commit first.** It warns when there are changes that are in no commit, because then nobody knows later what was measured.
+
+| End code | What                                                                                                                  |
+| -------- | --------------------------------------------------------------------------------------------------------------------- |
+| 0        | Compared, and not slower than it may be                                                                               |
+| 1        | Slower: over 5% for `middle`, `mean` and `plain`, over 10% for the slow end (`p95`). Or the script itself broke       |
+| 2        | The two cannot be compared: a number is missing on one side, or Node, the browser, the machine or the work is another |
+
+- **Four numbers of each:** `middle`, `p95` and `mean` are over the quickest time of every single step. `plain` is the mean of one whole
+  play as it was. When JavaScript cleans up is never at the same step twice, so a change that leaves more to clean up shows in `plain`.
 - **Why 10% there:** p95 is about the few slowest steps, such as when JavaScript cleans up. By itself it already differs by 2 to 4% from
-  run to run, so with 5% it would be red without a reason. What makes every step slower shows in the middle and the mean anyway.
+  run to run, so with 5% it would be red without a reason. What makes every step slower shows in the other three anyway.
 - It prints a table, and one line of JSON. `--out <file>` keeps that. More options: at the top of `speed.mjs`.
 - No browser? `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install --no-shell chromium`. Without that first word it can throw away
   browsers that other checkouts still use.
@@ -31,6 +42,11 @@ node cli/speed.mjs --against cli/speed.json
 | One frame, until the next    | The same frame as the browser sees it: with layout and painting, on the real graphics card, and without waiting for the screen                                |
 
 The page always shows the same: the default city, on a rainy evening, 1280x800, somebody who stands beside the road at the centre.
+
+- **"Until the next" is the time of the page itself,** with handing the picture over. The graphics card works in another process and need
+  not be done by then. For a refactor of TypeScript that is enough: the script also checks that the card gets as many calls and triangles.
+- **The host does not warm up first.** Four steps, in which the game works something out for the first time, take 130 to 280 ms each.
+  Together they are about 10% of its mean, and nothing of its middle. They stay in, because the game does that work for players too.
 
 ## Why it is steady
 
@@ -57,9 +73,9 @@ The page always shows the same: the default city, on a rainy evening, 1280x800, 
 
 ## When it is slower
 
-1. Look at the lines `NOT THE SAME`. Another Node, browser, driver or kernel is another measurement. Other work means that the game does
-   something else than it did, or that the scene was changed.
-2. Then measure the old commit again on the same day, and compare with that. The commit is in `speed.json`:
+1. With end code 2, look at the lines `NOT THE SAME` and `NOT COMPARED`. Another Node, browser, driver or kernel is another measurement.
+   Other work means that the game does something else than it did, or that the scene was changed.
+2. Then measure the old commit again on the same day, and compare with that. It is the `commit` in `speed.json`:
 
 ```sh
 git worktree add --detach /tmp/speed-was <commit>

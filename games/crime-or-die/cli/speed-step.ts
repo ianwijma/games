@@ -60,13 +60,13 @@ function watchGuests(guest: number[], heard: number[]) {
 }
 
 /** Times how the host makes a message: what is close to one player, packed. It does that after its step. Gives how to stop. */
-function watchHost(packed: number[]) {
+function watchHost(sent: number[]) {
   const own = LiveCity.prototype;
   const { message } = own;
   own.message = function (id) {
     const begun = performance.now();
     const text = message.call(this, id);
-    packed.push(performance.now() - begun);
+    sent.push(performance.now() - begun);
     return text;
   };
   return () => {
@@ -79,7 +79,7 @@ export interface Steps {
    * Milliseconds, in their order: of every step of the host, of every message it made, of every step of both guests, and of every
    * message that those took in.
    */
-  lists: { step: number[]; packed: number[]; guest: number[]; heard: number[] };
+  lists: { step: number[]; sent: number[]; guest: number[]; heard: number[] };
   /** One short number of how the evening ended. The same number: the same work. */
   work: string;
 }
@@ -87,7 +87,7 @@ export interface Steps {
 const pause = () => new Promise<void>((done) => setImmediate(done));
 
 export async function playEvening(): Promise<Steps> {
-  const lists: Steps["lists"] = { step: [], packed: [], guest: [], heard: [] };
+  const lists: Steps["lists"] = { step: [], sent: [], guest: [], heard: [] };
   const tick: typeof door.game.tick = (...given) => {
     const begun = performance.now();
     door.game.tick(...given);
@@ -96,7 +96,7 @@ export async function playEvening(): Promise<Steps> {
   // Everything else of the game stays as it is.
   const own = strict({ ...door, game: Object.assign(Object.create(door.game), { tick }) });
   // Before the kit is there: it takes these from the pages at once.
-  const stops = [watchGuests(lists.guest, lists.heard), watchHost(lists.packed)];
+  const stops = [watchGuests(lists.guest, lists.heard), watchHost(lists.sent)];
   const on = new Stage({ ...EVENING, play() {} }, own);
   // Private in the kit. Only the very last fingerprint is made.
   const quiet = on as unknown as { print?: () => void };
