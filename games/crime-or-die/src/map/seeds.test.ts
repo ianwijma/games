@@ -8,10 +8,20 @@ import { Ways } from "./network";
 import { holds, type Poly } from "./poly";
 import { AIRPORT, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
+import { bigOnes, small, withSettings } from "./testmap";
 import { THEMES } from "./themes";
-import { BUILDING, BUILDING_STRIDE, type City, FIELD_STRIDE, type Island, PATH, type PlaceKind, SPORT, SPOT, SPOT_STRIDE } from "./types";
-import { withSettings, small, bigOnes } from "./testmap";
-
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  FIELD_STRIDE,
+  type Island,
+  PATH,
+  type PlaceKind,
+  SPORT,
+  SPOT,
+  SPOT_STRIDE,
+} from "./types";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

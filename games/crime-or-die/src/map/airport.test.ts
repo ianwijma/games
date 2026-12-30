@@ -7,10 +7,20 @@ import { holds } from "./poly";
 import { type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
 import { heightAt } from "./terrain";
-import { measure, thingsOnLot } from "./things";
-import { BUILDING, BUILDING_STRIDE, type City, FIELD_STRIDE, type Island, PARK, PATH, SPORT, SPOT, SPOT_STRIDE } from "./types";
 import { withSettings } from "./testmap";
-
+import { measure, thingsOnLot } from "./things";
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  FIELD_STRIDE,
+  type Island,
+  PARK,
+  PATH,
+  SPORT,
+  SPOT,
+  SPOT_STRIDE,
+} from "./types";
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

@@ -5,9 +5,8 @@ import { pavementOf, polyAt } from "./lots";
 import { area, holds, inset } from "./poly";
 import { PRESETS } from "./presets";
 import type { Settings } from "./settings";
+import { small, withSettings } from "./testmap";
 import { BUILDING, BUILDING_STRIDE, type City, type Island } from "./types";
-import { withSettings, small } from "./testmap";
-
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -64,7 +63,6 @@ function cityOf(settings: Settings): City {
 afterAll(() => cities.clear());
 
 describe("the city", () => {
-
   test("no building leaves its lot, and lots stay off the pavement", () => {
     const city = cityOf(small);
     expect(strays(city)).toBe(0);

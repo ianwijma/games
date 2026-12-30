@@ -4,12 +4,10 @@ import { makeCity } from "./generate";
 import { MAP_SETTINGS, type NumberSetting } from "./settings";
 import { small } from "./testmap";
 
-
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("the city", () => {
-
   test("the lowest and the highest slider values work", () => {
     const sliders = MAP_SETTINGS.filter((s): s is NumberSetting => s.kind === "number" && !s.curve);
     // Five at a time, taken from all over the list, or this takes very long.

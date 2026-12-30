@@ -10,14 +10,25 @@ import { tidyConfig } from "./config";
 import { type Gone, game, tomorrow } from "./game";
 import { homesOf } from "./homes";
 import type { Run } from "./run";
+import {
+  begun,
+  type Handle,
+  idOf,
+  inDen,
+  looseIn,
+  must,
+  open,
+  pose,
+  runOf,
+  says,
+  votes,
+  wakes,
+} from "./testtable";
 import type { Report } from "./wire";
-import { type Handle, must, looseIn, open, idOf, pose, says, runOf, votes, inDen, wakes, begun } from "./testtable";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("the days and the quota", () => {
-
   test("the day begins when the first one goes out of the safehouse, for everybody (P102)", async () => {
     const { t, city } = await wakes(2, { minutes: 5 });
     const live = city();

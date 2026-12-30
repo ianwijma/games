@@ -11,8 +11,14 @@ import { onMapOf } from "../shops/units";
 import type { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
 import { type Action, game, type Head } from "./game";
-import { type Controls, NEUTRAL, type Pose, type Report, type Snapshot, type TownEvent } from "./wire";
-
+import {
+  type Controls,
+  NEUTRAL,
+  type Pose,
+  type Report,
+  type Snapshot,
+  type TownEvent,
+} from "./wire";
 
 export type Table = RealtimeTable<Head, Controls, Action, Config, Snapshot, TownEvent>;
 export type Handle = RealtimeHandle<Head, Controls, Action, Snapshot, TownEvent>;
@@ -63,37 +69,37 @@ export const pose = (x: number, y: number, more: Partial<Pose> = {}): Pose => {
   return { x, y, state: "walk", ...still, ...vitals, ...more };
 };
 export const says = (p: Pose, n = 1, r: Report[] = []): Controls => ({ ...NEUTRAL, p, n, r });
-  export const runOf = (t: Table, i = 0) => must(must(t.game(i)).game.run);
-  /** They all say where the day has to begin, and it does. */
-  export const votes = async (t: Table, places: number[]) => {
-    for (const [i, place] of places.entries()) {
-      const h = must(t.sessions[i]).attach() as Handle;
-      expect((await t.run(h.act({ type: "pick", place }))).outcome).toBe("accepted");
-    }
-    await t.advance(2600);
-  };
-  /** On their feet in the first safehouse: at the spot where the next day begins, or `a` and `b` metres into it. */
-  export const inDen = (city: City, a = 27, b = 6.4) => {
-    const den = must(densOf(city)[0]);
-    const [x, y] = onMapOf(den, across(den, a), b);
-    return pose(x, y, { shop: shopId(hashText(den.key)), state: "inside" });
-  };
-  /** Everybody's device is in the city, so it is the first day, and they stand in the safehouse. */
-  export const wakes = async (players: number, more: Partial<Config> = {}) => {
-    const own = await open(players, { mode: "quota", ...more });
-    const { x, y } = own.city().home;
-    for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(x + i, y)));
-    await own.t.advance(400);
-    await votes(own.t, Array(players).fill(0));
-    for (let i = 0; i < players; i++) own.t.setControls(i, says(inDen(own.city().city)));
-    await own.t.advance(1500);
-    return own;
-  };
-  /** The same, and then they go out, so the day begins. */
-  export const begun = async (players: number, more: Partial<Config> = {}) => {
-    const own = await wakes(players, more);
-    const { home } = own.city();
-    for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(home.x + i, home.y)));
-    await own.t.advance(600);
-    return own;
-  };
+export const runOf = (t: Table, i = 0) => must(must(t.game(i)).game.run);
+/** They all say where the day has to begin, and it does. */
+export const votes = async (t: Table, places: number[]) => {
+  for (const [i, place] of places.entries()) {
+    const h = must(t.sessions[i]).attach() as Handle;
+    expect((await t.run(h.act({ type: "pick", place }))).outcome).toBe("accepted");
+  }
+  await t.advance(2600);
+};
+/** On their feet in the first safehouse: at the spot where the next day begins, or `a` and `b` metres into it. */
+export const inDen = (city: City, a = 27, b = 6.4) => {
+  const den = must(densOf(city)[0]);
+  const [x, y] = onMapOf(den, across(den, a), b);
+  return pose(x, y, { shop: shopId(hashText(den.key)), state: "inside" });
+};
+/** Everybody's device is in the city, so it is the first day, and they stand in the safehouse. */
+export const wakes = async (players: number, more: Partial<Config> = {}) => {
+  const own = await open(players, { mode: "quota", ...more });
+  const { x, y } = own.city().home;
+  for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(x + i, y)));
+  await own.t.advance(400);
+  await votes(own.t, Array(players).fill(0));
+  for (let i = 0; i < players; i++) own.t.setControls(i, says(inDen(own.city().city)));
+  await own.t.advance(1500);
+  return own;
+};
+/** The same, and then they go out, so the day begins. */
+export const begun = async (players: number, more: Partial<Config> = {}) => {
+  const own = await wakes(players, more);
+  const { home } = own.city();
+  for (let i = 0; i < players; i++) own.t.setControls(i, says(pose(home.x + i, home.y)));
+  await own.t.advance(600);
+  return own;
+};

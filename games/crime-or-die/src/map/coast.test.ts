@@ -5,9 +5,8 @@ import { polyAt } from "./lots";
 import { area, centroid, holds } from "./poly";
 import { defaults, type Settings, ZONES } from "./settings";
 import { Stream } from "./stream";
+import { joined, withSettings } from "./testmap";
 import { type City, type Island, PATH, SHORE } from "./types";
-import { withSettings, joined } from "./testmap";
-
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -24,7 +23,6 @@ function cityOf(settings: Settings): City {
 afterAll(() => cities.clear());
 
 describe("the city", () => {
-
   test("behind every bridge the road goes straight on into the city", () => {
     for (const plan of ["loop-and-spokes", "shore-ring", "cross", "coastal-trunk", "riverside"]) {
       for (const seed of ["a", "b"]) {

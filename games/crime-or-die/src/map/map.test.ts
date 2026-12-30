@@ -11,11 +11,28 @@ import { MANSIONS } from "./mansiondesigns";
 import { atan2, cos, sin } from "./num";
 import { area, centroid, holds, type Poly, split } from "./poly";
 import { PRESETS } from "./presets";
-import { AIRPORT, ALL_SETTINGS, defaults, type NumberSetting, type Settings, ZONES } from "./settings";
+import {
+  AIRPORT,
+  ALL_SETTINGS,
+  defaults,
+  type NumberSetting,
+  type Settings,
+  ZONES,
+} from "./settings";
+import { bigOnes, joined, small, withSettings } from "./testmap";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
-import { BUILDING, BUILDING_STRIDE, type City, FIELD_STRIDE, type Island, PARK, PATH, SPORT, SPOT, SPOT_STRIDE } from "./types";
-import { withSettings, small, bigOnes, joined } from "./testmap";
-
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type City,
+  FIELD_STRIDE,
+  type Island,
+  PARK,
+  PATH,
+  SPORT,
+  SPOT,
+  SPOT_STRIDE,
+} from "./types";
 
 declare global {
   interface ImportMeta {

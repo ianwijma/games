@@ -9,10 +9,9 @@ import { polyAt } from "./lots";
 import { Ways } from "./network";
 import { centroid, holds } from "./poly";
 import { type Settings, ZONES } from "./settings";
+import { bigOnes, small, withSettings } from "./testmap";
 import { STOP_LONG } from "./transit";
 import { type City, type Island, PART_STRIDE, ROAD, type TransitStop } from "./types";
-import { withSettings, small, bigOnes } from "./testmap";
-
 
 // Whole cities take a while on a slow machine, such as the one that runs the checks.
 vi.setConfig({ testTimeout: 60_000 });

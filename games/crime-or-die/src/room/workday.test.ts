@@ -11,14 +11,23 @@ import { seedOf } from "./cities";
 import { tidyConfig } from "./config";
 import { game, type Head, lobbyOf } from "./game";
 import type { Took } from "./saved";
+import {
+  begun,
+  type Handle,
+  idOf,
+  inDen,
+  looseIn,
+  must,
+  open,
+  pose,
+  runOf,
+  says,
+} from "./testtable";
 import type { Report } from "./wire";
-import { type Handle, must, looseIn, open, idOf, pose, says, runOf, inDen, begun } from "./testtable";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 
 describe("the days and the quota", () => {
-
   test("a friend who is new on a later day has a pistol, and on the first day nobody has (row 135)", async () => {
     const { t, city, head } = await begun(1);
     const PISTOL = numberOfArm("pistol");

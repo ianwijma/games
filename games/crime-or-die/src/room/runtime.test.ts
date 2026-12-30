@@ -5,9 +5,8 @@ import { fromQuery, makeCity } from "../map/index";
 import { tidyConfig } from "./config";
 import { type Action, type Gone, game } from "./game";
 import { homesOf } from "./homes";
+import { type Handle, idOf, must, open, pose, says, type Table, tracked } from "./testtable";
 import { parseControls, type Report, readNear, readSeats } from "./wire";
-import { type Table, type Handle, must, tracked, open, idOf, pose, says } from "./testtable";
-
 
 vi.setConfig({ testTimeout: 60_000 });
 
