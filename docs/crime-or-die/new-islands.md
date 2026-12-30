@@ -46,6 +46,8 @@ One line between two islands with bridges, as before, and one to every island th
 
 - **Boulders are solid now,** everywhere. Before, a car drove right through the ones on the hills.
 - **No cars that somebody wants, and no jobs** are hidden there: `drivable` in `map/farislands.ts`.
+- **Only at the ferry it looks like a city.** Every other island has a coast road, a promenade and street lamps all the way round. Here
+  `coastRoadAt` in `map/reserve.ts` says where that is, and nothing stands along the edge of a block without a road.
 - **Animals** live there as in all wild land: herons in the marsh, deer in the woods and so on (`traffic/herds.ts`).
 - **Limits:** a motorbike may still fit through the gap for who walks.
 
