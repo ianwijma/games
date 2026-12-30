@@ -69,7 +69,7 @@ const SHOPS: readonly PlaceGroup[] = GROUPS.map(([name, sorts]) => ({
   ),
 }));
 
-/** "80 m", "1.2 km". */
+/** How far that is: "80 m", "1.2 km". */
 export const farText = (metres: number): string =>
   metres < 995 ? `${Math.round(metres / 10) * 10} m` : `${(metres / 1000).toFixed(1)} km`;
 
