@@ -22,6 +22,8 @@ const NOTHING = () => () => {};
 const EDGE = 4;
 /** Only the upper part of it, or what stands on a wedge is too small to read: as wide as the picture, with the leather at the top. */
 const WHOLE: WheelShot = { zoom: 1.5, y: 66 };
+/** In a picture as low as this one a swipe is short, and it has to count: see `flick` in `createWheelPlay`. */
+const FLICK = 2.2;
 /** The last ticks, from close by. */
 const CLOSE: WheelShot = { zoom: 2.6, y: 57 };
 
@@ -72,7 +74,8 @@ export function useWheel<T extends Table>(
     try {
       made = createWheelPlay<T, Wedge>(place, {
         ...{ seat, calm: window.matchMedia("(prefers-reduced-motion: reduce)").matches },
-        ...{ look: wheelLook(way, values.split(",").map(Number), pixel), feel: () => FEEL },
+        look: wheelLook(way, values.split(",").map(Number), pixel),
+        ...{ feel: () => FEEL, flick: FLICK },
         read: ({ hangs, roll, phase, way: how }) => ({
           ...{ hangs, over: phase !== "turns", shows: how === "stay" && phase === "choose" },
           roll: roll && { ...roll, at: atOf(roll.id, roll.since) },

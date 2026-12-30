@@ -104,6 +104,11 @@ export interface WheelPlayOptions<V, W> {
   paint(ctx: CanvasRenderingContext2D, faces: readonly W[], pegs: readonly number[]): void;
   /** How heavy it is, with so many wedges. */
   feel?(stops: number): Feel;
+  /**
+   * It leaves a hand at least with so many times the speed of the finger. Usually 0: a heavy wheel comes behind it, and leaves with the
+   * speed that it has by then. In a small picture every swipe is short, and a quick flick would never be hard enough.
+   */
+  flick?: number;
   /** The clock of `roll.at`, in ms. */
   now(): number;
   /** Tells everybody that this page swung it. It answers false when that did not count. */
@@ -166,17 +171,22 @@ interface Finger {
   moved: number;
   was: { t: number; to: number }[];
 }
+/** How fast a finger goes at this moment, in turns a second. 0: it stands still. */
+function speedOf({ was }: Finger, now: number): number {
+  const last = was[was.length - 1];
+  const first = last && was.find((w) => last.t - w.t <= OVER);
+  if (!last || !first || first === last || now - last.t > IDLE) return 0;
+  return (last.to - first.to) / max(0.008, (last.t - first.t) / 1000);
+}
 /**
  * A phone says only now and then where a finger is, and often once less just before it lets go. One picture in which it seems to
  * stand still would stop the whole wheel, so for a moment it goes on as it went.
  */
-function fingerNow({ to, was }: Finger): { to: number; speed: number } {
-  const last = was[was.length - 1];
-  const first = last && was.find((w) => last.t - w.t <= OVER);
-  if (!last || !first || first === last) return { to, speed: 0 };
-  const ago = performance.now() - last.t;
-  const speed = (last.to - first.to) / max(0.008, (last.t - first.t) / 1000);
-  return ago > IDLE ? { to, speed: 0 } : { to: to + (speed * max(0, ago)) / 1000, speed };
+function fingerNow(finger: Finger): { to: number; speed: number } {
+  const now = performance.now();
+  const speed = speedOf(finger, now);
+  const ago = max(0, now - (finger.was[finger.was.length - 1]?.t ?? now));
+  return { to: finger.to + (speed * ago) / 1000, speed };
 }
 
 /** A swing that goes on. */
@@ -200,7 +210,8 @@ export function createWheelPlay<V, W>(
   holder: HTMLElement,
   options: WheelPlayOptions<V, W>,
 ): WheelPlay<V> {
-  const { seat, calm, alone = false, look: looks, read, passing, close = CLOSE } = options;
+  const { seat, calm, alone = false, look: looks, read, passing } = options;
+  const { close = CLOSE, flick = 0 } = options;
   const canvas = document.createElement("canvas");
   holder.append(canvas);
   const feelFor = options.feel ?? feelOf;
@@ -537,7 +548,9 @@ export function createWheelPlay<V, W>(
     // On a slow phone much of a swipe comes after the last picture. That counts too.
     goesOn(performance.now());
     const { moved } = finger;
-    const speed = max(-MOST, min(MOST, stand.speed));
+    const flicked = flick * speedOf(finger, e.timeStamp);
+    const leaves = abs(flicked) > abs(stand.speed) ? flicked : stand.speed;
+    const speed = max(-MOST, min(MOST, leaves));
     finger = null;
     if (may && abs(speed) >= LEAST) {
       throws(speed);

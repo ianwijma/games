@@ -28,14 +28,17 @@ export function useFriends(table: Table, mates: CasinoProps["mates"]) {
     colourAt: (seat: number) => others.find((o) => o.seat === seat)?.colour ?? "#c4b8d4",
   };
 }
-/** Why something did not go, for a moment. */
-export function useReason() {
+/** Why something did not go, for a moment. `soft`: so many swipes were too soft to be a swing. */
+export function useReason(soft: number) {
   const [reason, setReason] = useState<{ text: string } | null>(null);
   useEffect(() => {
     if (!reason) return;
     const timer = setTimeout(() => setReason(null), SAYS);
     return () => clearTimeout(timer);
   }, [reason]);
+  useEffect(() => {
+    if (soft > 0) setReason({ text: "Too soft. Swing it harder!" });
+  }, [soft]);
   const says = (text: string | null) => setReason(text ? { text } : null);
   return [reason?.text ?? null, says] as const;
 }

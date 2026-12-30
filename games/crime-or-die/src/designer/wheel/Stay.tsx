@@ -34,7 +34,7 @@ export function Stay(props: CasinoProps & { table: StayView & View }) {
   useEffect(() => {
     if (play) play.may = swings;
   }, [play, swings]);
-  const [reason, setReason] = useReason();
+  const [reason, setReason] = useReason(hud?.soft ?? 0);
   const { knows, learn } = useKnows("crime-or-die:wheel", NEWS);
   const news = still && !took ? newsNow(knows, seen, swings) : null;
 
@@ -104,7 +104,8 @@ export function Stay(props: CasinoProps & { table: StayView & View }) {
   });
 
   const reds = redsOf(wedges);
-  const says = (bets && reason) || stayText(seen, { nameAt, ready, turns: hud?.turns ?? false });
+  const now = stayText(seen, { nameAt, ready, turns: hud?.turns ?? false });
+  const says = bets || swings ? (reason ?? now) : now;
   const lost = phase === "told" && seen.gain < 0;
   return (
     <Frame

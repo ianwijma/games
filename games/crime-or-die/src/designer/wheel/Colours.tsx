@@ -43,7 +43,7 @@ export function Colours(props: CasinoProps & { table: ColoursView & View }) {
   }, [play, swings]);
   const [choice, setChoice] = useState(0);
   const chip = chips[choice] ?? 1;
-  const [reason, setReason] = useReason();
+  const [reason, setReason] = useReason(hud?.soft ?? 0);
   const { knows, learn } = useKnows("crime-or-die:wheel", NEWS);
   const news = still ? newsNow(knows, { ...seen, mine: shown }, swings) : null;
 
@@ -106,8 +106,8 @@ export function Colours(props: CasinoProps & { table: ColoursView & View }) {
   });
 
   const came = still ? cameOf(seen) : null;
-  const says =
-    (bets && reason) || coloursText(seen, { nameAt, ready, turns: hud?.turns ?? false, sum });
+  const now = coloursText(seen, { nameAt, ready, turns: hud?.turns ?? false, sum });
+  const says = bets || swings ? (reason ?? now) : now;
   return (
     <Frame
       {...{ wheel, says, news }}
