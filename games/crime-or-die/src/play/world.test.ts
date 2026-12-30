@@ -594,6 +594,9 @@ describe("playing", () => {
     const car = steal(world, run);
     Object.assign(car, { x, y });
     run(0.1, {});
+    // They stay in it until they get out: see `depths.test.ts`.
+    expect(world.hero.car).toBe(car);
+    expect(world.leave()).toBe(true);
     expect(world.hero.car).toBeNull();
     run(1, { toward: 0, push: 0.9 });
     expect(world.hero.swims).toBe(true);
