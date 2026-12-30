@@ -358,6 +358,7 @@ Done when: The CI table on this page has measured numbers.
 
 - Every feature has a scene. The lock runs on every PR. CI is measured.
 - From here code may move.
+- To judge here, what the lock is known not to see. No scene has a garage on the right (part U6). No scene makes a city through the seed of a Random world; a test pins those seeds (part U5). The drawing half of trains and trams is seen by one test and by the pictures only (part U4). The long evening never reaches days with a quota, nights, the safehouse, the garage, tellers, a job that ends or pays, a race that finishes, a lost connection or a guest who reloads (part L4); the short scenes cover part of that. For each: a scene, a test, or a written "not guarded" in the part that will move it.
 
 Owns: Nothing.
 
