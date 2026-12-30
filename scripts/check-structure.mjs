@@ -8,10 +8,12 @@
 // only get shorter: take a line out when its import is gone, and never add one. Who renames a file changes its name there.
 //
 // Red:     a folder that takes a value from a folder it may not use; the same for what the host loads; a circle of
-//          files that take values from each other; a file that changes another file when it loads.
+//          files that take values from each other; a file that changes another file when it loads; who takes something,
+//          a type too, through a file under "barrels" and is in no folder that is named there.
 // Counted: the same with types only, and the biggest files.
 //
-// Tests are left out, and so are their helpers (`test*.ts`): nothing in the game imports them.
+// Tests are left out, and so are their helpers (`test*.ts`): nothing in the game imports them. Only for the barrels they
+// count: who takes one thing there gets everything behind it.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,8 +23,8 @@ const RULES = "games/crime-or-die/structure.json";
 const CODE = /(?<!\.d)\.tsx?$/;
 const TEST = /(^|\/)test[^/]*$|\.test\.tsx?$/;
 
-/** The code of the game by name: `play/town.ts` for what is in `src`, and `cli/page.ts`. */
-export function read(game) {
+/** The code of the game by name: `play/town.ts` for what is in `src`, and `cli/page.ts`. Or only its tests and helpers. */
+export function read(game, tests = false) {
   const files = new Map();
   for (const [dir, before] of [
     ["src", ""],
@@ -30,7 +32,7 @@ export function read(game) {
   ]) {
     for (const found of readdirSync(path.join(game, dir), { recursive: true }).sort()) {
       const name = before + found.split(path.sep).join("/");
-      if (!CODE.test(name) || TEST.test(name)) continue;
+      if (!CODE.test(name) || TEST.test(name) !== tests) continue;
       files.set(name, readFileSync(path.join(game, dir, found), "utf8"));
     }
   }
@@ -519,8 +521,8 @@ function isUnused(node, arrow = false) {
 
 const folderOf = (file) => (file.includes("/") ? file.slice(0, file.indexOf("/")) : ".");
 
-/** Everything the guard knows about these files. `manifest` is the package.json of the game. */
-export function look(files, rules, manifest = "{}") {
+/** Everything the guard knows about these files. `manifest` is the package.json of the game, `tests` its tests and helpers. */
+export function look(files, rules, manifest = "{}", tests = new Map()) {
   const program = programOf(files, manifest);
   const { changes, onLoad } = followLoading(program);
   const edges = [];
@@ -562,6 +564,18 @@ export function look(files, rules, manifest = "{}") {
     }
   }
 
+  // Of a test only its paths are read, and not what they bring: that is enough here, and quick.
+  const ofTests = [...tests].flatMap(([from, text]) =>
+    ts.preProcessFile(text, true, true).importedFiles.map(({ fileName, pos }) => ({
+      ...{ from, to: program.target(from, fileName), names: [] },
+      line: text.slice(0, pos).split("\n").length,
+    })),
+  );
+  const throughBarrel = [...edges, ...ofTests].filter(({ from, to }) => {
+    const may = rules.barrels?.[to];
+    return may && !may.includes(folderOf(from));
+  });
+
   const circles = circlesOf(values);
   const inCircles = circles.map((circle) => {
     const own = new Set(circle);
@@ -570,6 +584,7 @@ export function look(files, rules, manifest = "{}") {
   return {
     files,
     changes,
+    throughBarrel,
     circles,
     inCircles,
     hostStarts: files.has(start),
@@ -663,6 +678,18 @@ export function judge(seen, rules, text = "") {
         " Move what it needs to a lower folder.",
     );
   }
+  for (const barrel of Object.keys(rules.barrels ?? {})) {
+    if (!seen.files.has(barrel)) {
+      problems.push(`${barrel} is gone. Name the file it is now, under "barrels", or take it out.`);
+    }
+  }
+  for (const e of seen.throughBarrel) {
+    const what = e.names.length > 0 ? `${e.names.map(({ name }) => name).join(", ")} ` : "";
+    problems.push(
+      `${at(e)} takes ${what}through ${e.to}, and gets all of ${folderOf(e.to)}/ with it.\n` +
+        "    Import each thing from the file where it is made.",
+    );
+  }
   for (const inside of seen.inCircles) {
     const added = new Set(inside.filter((e) => isNew("circles", { from: e.from, to: e.to })));
     const shown = new Set();
@@ -752,7 +779,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const game = path.resolve(import.meta.dirname, "../games/crime-or-die");
   const text = readFileSync(path.join(game, "structure.json"), "utf8");
   const rules = JSON.parse(text);
-  const seen = look(read(game), rules, readFileSync(path.join(game, "package.json"), "utf8"));
+  const manifest = readFileSync(path.join(game, "package.json"), "utf8");
+  const seen = look(read(game), rules, manifest, read(game, true));
   if (process.argv.includes("--allowed")) {
     console.log(JSON.stringify(allowedOf(seen), null, 2));
     process.exit(0);
