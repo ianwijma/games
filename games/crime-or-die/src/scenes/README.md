@@ -15,6 +15,7 @@ same fingerprints.
 | `road/` `water/` `law/` `indoors/` | The four lists                                                        |
 | `example.ts`                       | The scene to copy                                                     |
 | `play.mjs`                         | Plays scenes from the command line                                    |
+| [`long.md`](long.md)               | The long evening, the bots, and what is always so in every scene      |
 
 ## Play them
 

@@ -29,6 +29,7 @@ import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
 import { Hoses } from "../play/hoses";
+import { beforeDoor } from "../play/indoors";
 import { type JobId, Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
@@ -54,6 +55,7 @@ import { Aims } from "../room/aims";
 import { LiveCity, Visitor, weatherIn } from "../room/city";
 import { type Action as Asks, game } from "../room/game";
 import { Mirror, MirrorFlow } from "../room/mirror";
+import { readWorld, type SavedWorld } from "../room/saved";
 import { Page, type TestRoom } from "../room/testroom";
 import type { Mood } from "../room/wire";
 import { Carts } from "../shops/carts";
@@ -737,3 +739,99 @@ export const tableOf = <T>({ table }: World): T => {
   if (!table) throw new Error("They do not play");
   return table as T;
 };
+
+// --- The long evening, the bots, and what always holds (`evening.ts`, `bots.ts`, `always.ts`) ---
+
+/** Where the game itself can put somebody, as its cheats do. False: there is no such place in this city. */
+export const SENDS = {
+  airport: (me) => me.visitAirport(),
+  arcade: (me) => sendsToShop(me, "tokeneffort"),
+  backroom: (me) => sendsToShop(me, "foldsons"),
+  bank: (me) => sendsToBuilding(me, me.banks),
+  boats: (me) => me.marinas.slice(0, 1).some((m) => me.visitMarina(m.n)),
+  bus: (me) => me.visitStop("bus"),
+  cart: (me) => me.visitCart("cart-hotdog"),
+  casino: (me) => ["embezzagio", "fulllouse"].some((kind) => sendsToShop(me, kind)),
+  chop: (me) => me.visitDealer("chop"),
+  coffee: (me) => sendsToShop(me, "coffee"),
+  guns: (me) => sendsToShop(me, "guns"),
+  hospital: (me) => sendsToBuilding(me, me.hospitals),
+  hotel: (me) => sendsToBuilding(me, me.hotels),
+  mall: (me) => sendsToBuilding(me, me.malls),
+  metro: (me) => me.visitStop("metro"),
+  police: (me) => sendsToBuilding(me, me.stations),
+  ship: (me) => me.cargoShips.slice(0, 1).some((s) => me.visitShip(s.id)),
+  slots: (me) => sendsToShop(me, "lemons"),
+  street: (me) => me.visitPavement(me.hero.x, me.hero.y),
+  supermarket: (me) => sendsToShop(me, "supermarket"),
+  tram: (me) => me.visitStop("tram"),
+  warehouse: (me) => sendsToBuilding(me, me.warehouses),
+} satisfies Record<string, (me: World) => boolean>;
+export type Place = keyof typeof SENDS;
+/** Before the door, with their face to it. */
+const sendsToShop = (me: World, kind: string) => me.visit(kind) !== null;
+const sendsToBuilding = (me: World, all: readonly Unit[]) =>
+  all.slice(0, 1).some((u) => me.visitMall(u.key));
+/** What somebody could walk or drive to: cars, doors, people on the street, and what lies there. The closest are not first. */
+export function aroundThem({ near, town }: World): { x: number; y: number }[] {
+  return [
+    ...near.kerbs.filter((k) => k.what === "car"),
+    ...town.loose,
+    ...near.doors.map(beforeDoor),
+    ...town.flow.people.walkers,
+    ...town.supplies.all,
+  ];
+}
+type Rect = { a0: number; a1: number; b0: number; b1: number; less?: number };
+/** How many metres a spot is inside a box of a room. Below zero: beside it. */
+const inRect = ({ a0, a1, b0, b1, less = 0 }: Rect, a: number, b: number) =>
+  Math.min(a - a0, a1 - a, b - b0, b1 - b) - less;
+/**
+ * How many metres somebody is in a wall, on their own page. Null: they are in none, or walls do not stop them now, because they sit
+ * somewhere, fly, climb, or stand in a station. It only looks at what the game worked out already.
+ */
+export function deepInWall(me: World): number | null {
+  const { hero, inside } = me;
+  const isBusy = me.seat || me.inBed || me.binned || me.held || me.climbPart !== null;
+  if (isBusy || me["hoist"] || me["lifting"] || me["machines"].run) return null;
+  if (hero.car || hero.rides || hero.down > 0 || hero.z > 0 || hero.vz > 0) return null;
+  const deep = (all: readonly number[]) => all.reduce((most, d) => Math.max(most, d), 0) || null;
+  if (inside) {
+    const { a, b } = inside.toRoom(hero.x, hero.y);
+    const doors = inside["left"].filter((p) => !p.rope && !(p.lock && inside.isOpen(p.lock)));
+    return deep([...(inside["closed"] ?? []), ...doors].map((w) => inRect(w, a, b)));
+  }
+  if (me.away) return null;
+  const walls = me.near.wallsAt(hero.h).filter((w) => !w.bar);
+  const depths = walls.map((w) => {
+    const [dx, dy, c, s] = [hero.x - w.x, hero.y - w.y, Math.cos(w.dir), Math.sin(w.dir)];
+    const [a, b] = [Math.abs(dx * c + dy * s), Math.abs(dy * c - dx * s)];
+    return Math.min(w.long / 2 - a, w.wide / 2 - b);
+  });
+  return deep(depths);
+}
+/** The copy of every city in which saves are tried out, by its code. */
+const copies = new Map<string, City>();
+/**
+ * A save of this room, and the save that the city makes which comes out of it: once before anybody is there, and once with everybody
+ * back. Nothing of the room itself changes, and it is a copy of the city, so nothing is worked out sooner than it would be.
+ */
+export function savedAgain(
+  { live, pages }: TestRoom,
+  /** Without its harbours: that of the room has them, and a copy of that one would get them twice. */
+  raw: City,
+): { was: SavedWorld; empty: SavedWorld; back: SavedWorld } {
+  // As it lies in the browser: text, and checked when it comes back.
+  const kept = (city: LiveCity) => readWorld(JSON.parse(JSON.stringify(city.save())));
+  const was = kept(live);
+  const city = copies.get(raw.code) ?? { ...raw };
+  copies.set(raw.code, city);
+  const again = new LiveCity(city, live.settings, was.time);
+  again.load(was);
+  // Its traffic has no clock yet, and what was taken out of it is only away until a moment on that clock.
+  again.flow.advance(was.time, []);
+  const empty = kept(again);
+  again.seats = pages.map((p) => p.id);
+  for (const { id } of pages) again.join(id);
+  return { was, empty, back: kept(again) };
+}
