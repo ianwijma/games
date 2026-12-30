@@ -13,7 +13,7 @@ less.
 
 | Workflow           | Machines | On a pull request                                                | After a merge, before a release |
 | ------------------ | -------- | ---------------------------------------------------------------- | ------------------------------- |
-| `ci.yml`           | 1        | Always: lint, checks, types, all tests but one game's, and build | Always                          |
+| `ci.yml`           | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
 | `crime-or-die.yml` | 3        | When it changes something that game is built from                | Always, called by `ci.yml`      |
 | `engines.yml`      | 3        | When it changes a Rust engine                                    | Always, called by `ci.yml`      |
 
