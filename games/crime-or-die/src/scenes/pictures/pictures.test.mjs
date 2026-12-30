@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { compareRules } from "./compare.mjs";
 import { judge, report, tell } from "./pictures.mjs";
 
 const same = (name) => ({ name, says: "same" });
@@ -9,49 +10,73 @@ const differs = (name, count = 12) => {
   return { name, says: "differs", count, of: 1000, box: [1, 2, 30, 40] };
 };
 const [A, B] = ["phone/map/whole", "phone/play/street"];
+/** What came of going through all trips once. */
+const round = (...pictures) => ({ pictures, stopped: [] });
+const halfway = { name: "phone/map", side: "the base", why: "there is no button" };
 
 describe("what is not the same", () => {
   it("is wrong when it differs both times", () => {
-    const { wrong, loose, same: count } = judge([differs(A), same(B)], [differs(A, 14)]);
-    expect(wrong).toEqual([differs(A, 14)]);
-    expect(loose).toEqual([]);
-    expect(count).toBe(1);
+    const { wrong, loose, ...all } = judge(round(differs(A), same(B)), round(differs(A), same(B)));
+    expect([wrong, loose]).toEqual([[differs(A)], []]);
+    expect(all).toEqual({ same: 1, count: 2 });
   });
   it("only does not stand still when it differs one time, whichever that is", () => {
-    expect(judge([differs(A)], [same(A)])).toEqual({ same: 0, wrong: [], loose: [differs(A)] });
-    const { wrong, loose } = judge([differs(A), same(B)], [differs(A), differs(B)]);
-    expect([wrong, loose]).toEqual([[differs(A)], [differs(B)]]);
+    const once = judge(round(differs(A)), round(same(A)));
+    expect([once.wrong, once.loose]).toEqual([[], [differs(A)]]);
+    const later = judge(round(differs(A), same(B)), round(differs(A), differs(B)));
+    expect([later.wrong, later.loose]).toEqual([[differs(A)], [differs(B)]]);
   });
-  it("is wrong when it was not taken once more", () => {
-    expect(judge([differs(A)]).wrong).toEqual([differs(A)]);
+  it("is wrong when it was not there once more, or never was", () => {
+    expect(judge(round(differs(A))).wrong).toEqual([differs(A)]);
+    expect(judge(round(differs(A)), round(same(B))).wrong).toEqual([differs(A)]);
     const missing = { name: A, says: "missing", on: "head" };
-    expect(judge([missing], [missing]).wrong).toEqual([missing]);
+    expect(judge(round(missing), round(missing)).wrong).toEqual([missing]);
     expect(tell(missing)).toContain("no picture of the pull request");
+  });
+  it("is a trip that stops halfway both times, also when the pictures are the same", () => {
+    const stopped = { pictures: [same(A)], stopped: [halfway] };
+    expect(judge(stopped, stopped).wrong).toEqual([halfway]);
+    const { wrong, loose } = judge(stopped, round(same(A)));
+    expect([wrong, loose]).toEqual([[], [halfway]]);
+    expect(tell(halfway)).toBe("phone/map went wrong on the base: there is no button");
   });
   it("comes with how much and where", () => {
     expect(tell(differs(A))).toBe(`${A}: 12 pixels differ, 1.2%, from 1,2 to 30,40`);
   });
 });
 
+describe("the CSS rules", () => {
+  const [first, second, third] = ["a { color: red; }", "b { color: blue; }", "a { color: green; }"];
+  it("are the same only in the same order", () => {
+    expect(compareRules([first, second], [first, second])).toBeUndefined();
+    const found = compareRules([first, second, third], [first, third, second]);
+    expect(found).toEqual({ at: 1, count: [3, 3], was: second, is: third });
+  });
+  it("also differ when one is gone or came at the end", () => {
+    expect(compareRules([first, second], [first])).toMatchObject({ at: 1, is: "nothing" });
+    expect(compareRules([first], [first, second])).toMatchObject({ at: 1, was: "nothing" });
+  });
+  it("say nothing when a trip did not get to its end", () => {
+    expect(compareRules(undefined, [first])).toBeUndefined();
+  });
+});
+
 describe("the report", () => {
-  const fine = { same: 2, wrong: [], loose: [], stopped: [], count: 2 };
+  const fine = { same: 2, count: 2, wrong: [], loose: [], rules: [] };
   it("is green only when all pictures are there and the same", () => {
     expect(report(fine, true).bad).toBe(false);
     expect(report({ ...fine, count: 0, same: 0 }, true).bad).toBe(true);
     expect(report({ ...fine, wrong: [differs(A)] }, true).bad).toBe(true);
+    expect(report({ ...fine, wrong: [halfway] }, true).bad).toBe(true);
   });
-  it("is red when a trip stops halfway, also when both sides do and the pictures are the same", () => {
-    const { bad, lines } = report(
-      { ...fine, stopped: ["phone/map went wrong on the base: x"] },
-      true,
-    );
-    expect(bad).toBe(true);
-    expect(lines.join("\n")).toContain("phone/map went wrong on the base");
-  });
-  it("tells of what does not stand still, and is no reason to stop", () => {
-    const { bad, lines } = report({ ...fine, loose: [differs(A)] }, true);
+  it("tells of what does not stand still, and of rules that no picture shows, but stays green", () => {
+    const found = compareRules(["a {}", "b {}"], ["b {}", "a {}"]);
+    const rules = [{ name: "phone/map", found }];
+    const { bad, aside } = report({ ...fine, loose: [differs(A)], rules }, true);
     expect(bad).toBe(false);
-    expect(lines.join("\n")).toContain(A);
+    expect(aside).toHaveLength(2);
+    expect(aside[0]).toContain("no picture shows it");
+    expect(aside[1]).toContain(A);
   });
 });
 

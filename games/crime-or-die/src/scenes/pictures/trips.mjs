@@ -138,6 +138,8 @@ async function openRoom(eye) {
   await eye.type("#games-name", "Robin");
   await eye.tap("button:text-is('Create a room')");
   await eye.until(".cod-lobby-map");
+  // Before the map in the lobby is made. A room makes its city three times, and this is a small one.
+  await eye.page.getByLabel("Made from").selectOption("Old town");
   // The small map is made in the background, and drawn a square at a time.
   await eye.until(".cod-lobby-map figcaption", { gone: true });
   await eye.run(1);
@@ -165,95 +167,111 @@ const SPOTS = [
   ["zones-and-lines", { ...at(1457, -529, 6000), "show-zones": "yes", "show-transit": "yes" }],
 ];
 
+/** The map itself is drawn the same on a phone, with smaller pixels. So a few of them show whether that is right. */
+const ON_A_PHONE = new Set(["whole", "ground-farmland", "street-night-rain"]);
+/** The map itself. */
+async function seeTheMap(eye) {
+  for (const [name, how] of SPOTS) {
+    if (eye.isPhone && !ON_A_PHONE.has(name)) continue;
+    await look(eye, how);
+    await eye.shoot(`city/map-${name}`);
+  }
+}
+/** The page round the map: its panels, menus and boards. On a big screen the panels are always there. */
+async function seeThePage(eye) {
+  await look(eye, CORNER);
+  if (eye.isPhone) {
+    for (const [button, name] of [
+      ["button[aria-label='Map settings']", "panel-map"],
+      ["button[aria-label='Look settings']", "panel-look"],
+      [".cod-middle", "panel-file"],
+    ]) {
+      await eye.tap(button);
+      await eye.run(1);
+      await eye.shoot(`city/${name}`, OVER);
+    }
+  }
+  await eye.tap("button:text-is('QR code')");
+  await eye.tap("button[aria-label='Preset options']");
+  await eye.run(1);
+  await eye.shoot("city/menu", OVER);
+  await eye.tap("[role=menuitem]:has-text('Save…'), button:has-text('Save…')");
+  await eye.run(1);
+  await eye.shoot("city/popup", OVER);
+  await eye.press("Escape");
+  await eye.tap("button:text-is('QR code')");
+  if (eye.isPhone) await eye.tap(".cod-middle");
+  await eye.tap(".cod-zoom button:text-is('Trip')");
+  await eye.run(1);
+  await eye.shoot("city/trip", OVER);
+  await eye.tap(".cod-zoom button:text-is('Trip')");
+  await eye.tap(".cod-zoom button:text-is('Buildings')");
+  await eye.run(2);
+  await eye.shoot("city/buildings");
+  await eye.tap(".cod-zoom button:text-is('Buildings')");
+}
+/** The screen of who plays: on the street, with the phone, in a car and in a shop. */
+async function playOnTheStreet(eye) {
+  await look(eye, CORNER);
+  await walkAround(eye);
+  await eye.run(1);
+  await eye.shoot("city/street");
+  await phone(eye);
+  await eye.shoot("city/phone", OVER);
+  for (const name of ["Map", "Navigate", "Transit", "Radio"]) {
+    await app(eye, name);
+    await eye.shoot(`city/app-${name.toLowerCase()}`, OVER);
+    await eye.tap(".cod-phone-bar button >> nth=0");
+    await eye.run(0.3);
+  }
+  await app(eye, "Cheats");
+  await eye.tap("button:text-is('Every weapon')");
+  for (let k = 0; k < 3; k++) await eye.tap("button:text-is('One more heat')");
+  await putAway(eye);
+  if (!eye.isPhone) {
+    // A tap on the key leaves the wheel with weapons open, and another one closes it.
+    await eye.press("KeyQ");
+    await eye.run(0.5);
+    await eye.shoot("city/weapons", OVER);
+    await eye.press("KeyQ");
+    await eye.run(0.5);
+  }
+  await (eye.isPhone ? eye.tap(".cod-play-act") : eye.press("KeyE"));
+  await eye.run(2);
+  await eye.shoot("city/in-a-car");
+  await phone(eye);
+  await app(eye, "Cheats");
+  await eye.tap("button:text-is('No heat')");
+  await putAway(eye);
+  await goIn(eye, "Kickback & Sons");
+  await eye.shoot("city/in-a-shop");
+}
+/** Every game there is on a phone. A big screen only has those with CSS of their own for that: each one takes seconds to start. */
+async function playTheGames(eye) {
+  await goIn(eye, "The Embezzagio");
+  await eye.shoot("city/casino");
+  await playAll(eye, "city/casino", [
+    ...["Slot machine", "Roulette", "Baccarat", "Two dice"],
+    ...(eye.isPhone ? ["Blackjack", "Three dice", "Money wheel", "Fast poker", "Tin Crooks"] : []),
+  ]);
+  if (!eye.isPhone) return;
+  await goIn(eye, "The Joystick-Up");
+  await eye.shoot("city/arcade");
+  await playAll(eye, "city/arcade", [
+    ...["Uncanny", "No Brakes", "Tin Crooks", "Coin pusher", "Claw machine", "Bonk a Cop"],
+  ]);
+}
+
 export const TRIPS = [
   {
-    name: "map",
+    // All in one city, on the page of the map maker.
+    name: "city",
     async go(eye) {
       await openMap(eye);
-      for (const [name, how] of SPOTS) {
-        await look(eye, how);
-        await eye.shoot(`map/${name}`);
-      }
-      // The page round it: its panels, menus and boards. On a big screen the panels are always there.
-      await look(eye, CORNER);
-      if (eye.isPhone) {
-        for (const [button, name] of [
-          ["button[aria-label='Map settings']", "panel-map"],
-          ["button[aria-label='Look settings']", "panel-look"],
-          [".cod-middle", "panel-file"],
-        ]) {
-          await eye.tap(button);
-          await eye.run(1);
-          await eye.shoot(`map/${name}`, OVER);
-        }
-      }
-      await eye.tap("button:text-is('QR code')");
-      await eye.tap("button[aria-label='Preset options']");
-      await eye.run(1);
-      await eye.shoot("map/menu", OVER);
-      await eye.tap("[role=menuitem]:has-text('Save…'), button:has-text('Save…')");
-      await eye.run(1);
-      await eye.shoot("map/popup", OVER);
-      await eye.press("Escape");
-      await eye.tap("button:text-is('QR code')");
-      if (eye.isPhone) await eye.tap(".cod-middle");
-      await eye.tap(".cod-zoom button:text-is('Trip')");
-      await eye.run(1);
-      await eye.shoot("map/trip", OVER);
-      await eye.tap(".cod-zoom button:text-is('Trip')");
-      await eye.tap(".cod-zoom button:text-is('Buildings')");
-      await eye.run(2);
-      await eye.shoot("map/buildings");
-    },
-  },
-  {
-    // The screen of who plays, from the page of the map maker: on the street, in a car, in a shop, and at every game there is.
-    name: "play",
-    async go(eye) {
-      await openMap(eye, CORNER);
-      await walkAround(eye);
-      await eye.run(1);
-      await eye.shoot("play/street");
-      await phone(eye);
-      await eye.shoot("play/phone", OVER);
-      for (const name of ["Map", "Navigate", "Transit", "Radio"]) {
-        await app(eye, name);
-        await eye.shoot(`play/app-${name.toLowerCase()}`, OVER);
-        await eye.tap(".cod-phone-bar button >> nth=0");
-        await eye.run(0.3);
-      }
-      await app(eye, "Cheats");
-      await eye.tap("button:text-is('Every weapon')");
-      for (let k = 0; k < 3; k++) await eye.tap("button:text-is('One more heat')");
-      await putAway(eye);
-      if (!eye.isPhone) {
-        // A tap on the key leaves the wheel with weapons open, and another one closes it.
-        await eye.press("KeyQ");
-        await eye.run(0.5);
-        await eye.shoot("play/weapons", OVER);
-        await eye.press("KeyQ");
-        await eye.run(0.5);
-      }
-      await (eye.isPhone ? eye.tap(".cod-play-act") : eye.press("KeyE"));
-      await eye.run(2);
-      await eye.shoot("play/in-a-car");
-      await phone(eye);
-      await app(eye, "Cheats");
-      await eye.tap("button:text-is('No heat')");
-      await putAway(eye);
-      await goIn(eye, "Kickback & Sons");
-      await eye.shoot("play/in-a-shop");
-      await goIn(eye, "The Embezzagio");
-      await eye.shoot("play/casino");
-      await playAll(eye, "play/casino", [
-        ...["Slot machine", "Blackjack", "Roulette", "Baccarat", "Two dice", "Three dice"],
-        ...["Money wheel", "Fast poker", "Tin Crooks"],
-      ]);
-      await goIn(eye, "The Joystick-Up");
-      await eye.shoot("play/arcade");
-      await playAll(eye, "play/arcade", [
-        ...["Uncanny", "No Brakes", "Tin Crooks", "Coin pusher", "Claw machine", "Bonk a Cop"],
-      ]);
+      await seeTheMap(eye);
+      await seeThePage(eye);
+      await playOnTheStreet(eye);
+      await playTheGames(eye);
     },
   },
   {

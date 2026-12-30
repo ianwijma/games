@@ -75,7 +75,7 @@ export class Eye {
   async tap(what) {
     const one = this.page.locator(what).first();
     // No time passes meanwhile, so what is not there now will not come.
-    const how = { timeout: 5000 };
+    const how = { timeout: 15_000 };
     await (this.isPhone ? one.tap(how) : one.click(how));
     await this.rest();
   }
@@ -94,9 +94,15 @@ export class Eye {
     await this.page.evaluate((what) => theClock.paint(50, what), over ? "rest" : "all");
     const image = await this.page.screenshot({ animations: "allow", caret: "hide" });
     await this.rest();
-    this.keep(`${this.screen}/${name}`, image);
+    this.keep(`${this.screen}/${name}.png`, image);
   }
 }
+
+/** The file with all CSS rules a page had at the end of its trip. */
+export const RULES = "rules.json";
+/** Runs in the page: every rule in the order the browser has them, which is what decides who wins. */
+const rulesOf = () =>
+  [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText));
 
 /** One page of its own for a trip, that nothing was kept in before. Gives why it stopped halfway, if it did. */
 async function take(browser, relay, { trip, screen }, keep) {
@@ -113,6 +119,7 @@ async function take(browser, relay, { trip, screen }, keep) {
     const eye = new Eye(page, screen, keep);
     try {
       await trip.go(eye);
+      keep(`${screen}/${trip.name}/${RULES}`, JSON.stringify(await page.evaluate(rulesOf)));
     } catch (error) {
       wrong.push(String(error).split("\n").slice(0, 3).join(" "));
       // Where it stood then. Not when the page itself is what went wrong.
@@ -134,12 +141,10 @@ export async function shootAll({ root, out, trips, atOnce = 2, reverse = false, 
   const { port } = new URL(server.url);
   const rules = `MAP ${HOST}:80 127.0.0.1:${port}, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1`;
   const browser = await chromium.launch({ args: [...BROWSER, `--host-resolver-rules=${rules}`] });
-  const names = [];
-  const keep = (name, image) => {
-    const file = join(out, `${name}.png`);
+  const keep = (name, what) => {
+    const file = join(out, name);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, image);
-    names.push(name);
+    writeFileSync(file, what);
   };
   const jobs = trips.flatMap((trip) =>
     (trip.screens ?? Object.keys(SCREENS)).map((screen) => ({ trip, screen })),
@@ -161,5 +166,5 @@ export async function shootAll({ root, out, trips, atOnce = 2, reverse = false, 
     await browser.close();
     server.close();
   }
-  return { names: names.sort(), trips: done };
+  return done;
 }

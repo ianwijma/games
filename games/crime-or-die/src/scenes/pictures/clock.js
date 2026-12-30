@@ -366,6 +366,11 @@
     },
     /** One more frame, and this one is painted. It shows until time passes again. */
     async paint(ms, what = "all") {
+      // After a tap a button lights up, and the browser takes that away when it likes. Nothing may light up twice in a row.
+      for (let calm = 0, k = 0; calm < 2 && k < 200; k++) {
+        calm = document.querySelector("body :hover, body :active") ? 0 : calm + 1;
+        await new Promise((done) => real.setTimeout(done, 15));
+      }
       await quiet();
       paints = what;
       pass(now + ms);

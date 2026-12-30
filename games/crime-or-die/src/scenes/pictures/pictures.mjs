@@ -1,6 +1,6 @@
 // Takes the same pictures of a pull request and of its base, both from a finished build of the site, and says which are not the same.
 // `.github/workflows/crime-or-die-pictures.yml` runs it. What it can and cannot see, and how to add a picture: README.md. By hand,
-// from the root of the repo, with a build made as `BUILD` in that workflow says:
+// from the root of the repo, with a build of both made as the step `Build both sides` in that workflow does it:
 //
 //   node games/crime-or-die/src/scenes/pictures/pictures.mjs --base /tmp/base --out /tmp/pictures
 //
@@ -9,12 +9,12 @@
 //   --only    Only trips whose name begins with this.
 //   --strict  For a branch that only moves code: any difference is an error. Without it this only reports.
 //   --at-once How many pages each side has open at the same moment. Usually 2.
-import { appendFileSync, mkdirSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { compareAll } from "./compare.mjs";
-import { shootAll } from "./shoot.mjs";
+import { compareAll, compareRules } from "./compare.mjs";
+import { RULES, SCREENS, shootAll } from "./shoot.mjs";
 import { TRIPS } from "./trips.mjs";
 
 const ROOT = join(import.meta.dirname, "../../../../..");
@@ -27,35 +27,62 @@ async function shootBoth({ head, base, out, trips, atOnce, log }) {
       log: (line) => log(`${name} | ${line}`),
     });
   const [was, is] = await Promise.all([side("base", base, false), side("head", head, true)]);
-  return { was, is };
+  const pictures = await compareAll({
+    ...{ base: join(out, "base"), head: join(out, "head"), out: join(out, "differs") },
+  });
+  // A trip that stops halfway on both sides, at the same spot, has the same pictures. So this counts by itself.
+  const stopped = [was, is].flatMap((all, k) =>
+    all
+      .filter((t) => t.wrong.length > 0)
+      .map(({ name, wrong }) => {
+        return { name, side: k === 0 ? "the base" : "the pull request", why: wrong.join(" | ") };
+      }),
+  );
+  return { pictures, stopped };
 }
-const compare = (out) =>
-  compareAll({ base: join(out, "base"), head: join(out, "head"), out: join(out, "differs") });
+/** For every trip in which the browser did not have the same CSS rules: the first that differs. */
+function rulesIn(out) {
+  const read = (side, name) => {
+    const file = join(out, side, name, RULES);
+    return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
+  };
+  return TRIPS.flatMap((trip) => Object.keys(SCREENS).map((screen) => `${screen}/${trip.name}`))
+    .map((name) => ({ name, found: compareRules(read("base", name), read("head", name)) }))
+    .filter(({ found }) => found);
+}
 
-/** A picture is called after its screen, its trip and what is on it. */
+/** A picture is called after its screen, its trip and what is on it, and a trip after the first two. */
 const tripOf = (name) => name.split("/")[1];
 const isRight = (v) => v.says === "same";
 
 /**
- * What there is to say. `first`: all pictures. `again`: those of the trips in which something differed, taken once more. Something that
- * really changed differs both times. What differs only once does not stand still: that says nothing about the pull request, and it has
- * to be frozen.
+ * What there is to say. `first`: all pictures, and the trips that stopped halfway. `again`: the same of those trips in which something
+ * was wrong, taken once more. Something that really changed is wrong both times. What is wrong only once does not stand still: that
+ * says nothing about the pull request, and it has to be frozen.
  */
-export function judge(first, again = []) {
-  const second = new Map(again.map((v) => [v.name, v]));
+export function judge(first, again) {
   const wrong = [];
   const loose = [];
-  for (const v of first) {
-    if (isRight(v)) continue;
-    const other = second.get(v.name);
-    (other && isRight(other) ? loose : wrong).push(other && !isRight(other) ? other : v);
-  }
-  const known = new Set(first.filter((v) => !isRight(v)).map((v) => v.name));
-  loose.push(...again.filter((v) => !isRight(v) && !known.has(v.name)));
-  return { same: first.length - wrong.length - loose.length, wrong, loose };
+  const sort = (all, others, isSame, keyOf) => {
+    const second = new Map(others?.map((v) => [keyOf(v), v]));
+    for (const v of all) {
+      const other = second.get(keyOf(v));
+      // Once more it is not there at all: for a picture that is no answer, and a trip that did not stop again is fine.
+      const passed = again && (other ? isSame(other) : v.why !== undefined);
+      (passed ? loose : wrong).push(v);
+    }
+    const known = new Set(all.map(keyOf));
+    loose.push(...(others ?? []).filter((v) => !isSame(v) && !known.has(keyOf(v))));
+  };
+  const open = first.pictures.filter((v) => !isRight(v));
+  sort(open, again?.pictures, isRight, (v) => v.name);
+  sort(...[first.stopped, again?.stopped, () => false], (v) => `${v.side} ${v.name}`);
+  const count = first.pictures.length;
+  return { same: first.pictures.filter(isRight).length, count, wrong, loose };
 }
 
 export function tell(v) {
+  if (v.why !== undefined) return `${v.name} went wrong on ${v.side}: ${v.why}`;
   if (v.says === "missing") {
     const side = v.on === "base" ? "the base" : "the pull request";
     return `${v.name}: there is no picture of ${side}`;
@@ -69,22 +96,16 @@ export async function check({ head = ROOT, base, out, trips = TRIPS, atOnce = 2,
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const sides = { head, base, atOnce, log };
-  const { was, is } = await shootBoth({ ...sides, out, trips });
-  const first = await compare(out);
-  const open = new Set(first.filter((v) => !isRight(v)).map((v) => tripOf(v.name)));
-  let again = [];
-  if (open.size > 0) {
-    log(`Not everything is the same. Once more: ${[...open].join(", ")}`);
-    const other = join(out, "again");
-    await shootBoth({ ...sides, out: other, trips: trips.filter((t) => open.has(t.name)) });
-    again = await compare(other);
+  const first = await shootBoth({ ...sides, out, trips });
+  const open = [...first.pictures.filter((v) => !isRight(v)), ...first.stopped];
+  const names = new Set(open.map((v) => tripOf(v.name)));
+  let again;
+  if (names.size > 0) {
+    log(`Not everything is the same. Once more: ${[...names].join(", ")}`);
+    const own = trips.filter((t) => names.has(t.name));
+    again = await shootBoth({ ...sides, out: join(out, "again"), trips: own });
   }
-  // A trip that stops halfway on both sides, at the same spot, has the same pictures. So this counts by itself.
-  const stopped = [
-    ...was.trips.filter((t) => t.wrong.length > 0).map((t) => ["the base", t]),
-    ...is.trips.filter((t) => t.wrong.length > 0).map((t) => ["the pull request", t]),
-  ].map(([side, t]) => `${t.name} went wrong on ${side}: ${t.wrong.join(" | ")}`);
-  return { ...judge(first, again), stopped, count: first.length };
+  return { ...judge(first, again), rules: rulesIn(out) };
 }
 
 // --- Tell ---
@@ -95,30 +116,37 @@ const note = (kind, title, text) => {
   if (GITHUB_ACTIONS) console.log(`::${kind} title=${title}::${clean(text)}`);
 };
 
-export function report({ same, wrong, loose, stopped, count }, strict) {
-  const bad = wrong.length + stopped.length;
+/** `lines`: what the reader sees, in this order. `aside`: what did not stop anything, but somebody has to look at it. */
+export function report({ same, count, wrong, loose, rules }, strict) {
+  const bad = wrong.length > 0;
   const title =
     count === 0
       ? "No picture was taken"
-      : bad > 0
-        ? `Not the same as the base: ${wrong.length} of ${count} pictures`
-        : `The same as the base, to the pixel: ${same} pictures`;
-  const lines = [title, ...wrong.map(tell), ...stopped];
-  if (wrong.length > 0) {
+      : bad
+        ? `Not the same as the base. ${same} of ${count} pictures are`
+        : `The same as the base, to the pixel: ${same} of ${count} pictures`;
+  const lines = [title, ...wrong.map(tell)];
+  const aside = [];
+  if (rules.length > 0) {
+    const [{ name, found }] = rules;
+    const what = `The CSS rules of ${rules.map((r) => r.name).join(", ")} are not the same`;
+    const seen = bad ? "" : ", and no picture shows it. Does the order still say who wins?";
+    aside.push(
+      `${what}${seen || "."} The first in ${name} is rule ${found.at + 1}: it was ${found.was}, and it is ${found.is}`,
+    );
+  }
+  if (bad) {
     lines.push(
       "Both pictures and the difference are in the files of this run, in the folder `differs`.",
     );
   }
-  if (loose.length > 0) {
-    lines.push(
-      "These differed one time and not the other, so something in them does not stand still:",
-    );
-    lines.push(...loose.map((v) => `  ${tell(v)}`));
+  for (const v of loose) {
+    aside.push(`One time this was wrong and not the other, so it does not stand still. ${tell(v)}`);
   }
-  if (bad > 0 && !strict) {
+  if (bad && !strict) {
     lines.push("This branch has no `refactor` in its name, so this only reports.");
   }
-  return { lines, bad: bad > 0 || count === 0 };
+  return { lines, aside, bad: bad || count === 0 };
 }
 
 async function main() {
@@ -137,15 +165,15 @@ async function main() {
     atOnce: Number(values["at-once"] ?? 2),
     log: console.log,
   });
-  const { lines, bad } = report(result, values.strict);
+  const { lines, aside, bad } = report(result, values.strict);
   const seconds = Math.round((performance.now() - begun) / 1000);
-  console.log(`\n${lines.join("\n")}\n\nIn ${seconds} seconds.`);
-  for (const text of [...result.wrong.map(tell), ...result.stopped]) {
-    note(values.strict ? "error" : "warning", "Not the same as the base", text);
+  console.log(`\n${[...lines, ...aside].join("\n")}\n\nIn ${seconds} seconds.`);
+  for (const v of result.wrong) {
+    note(values.strict ? "error" : "warning", "Not the same as the base", tell(v));
   }
-  for (const v of result.loose) note("warning", "Does not stand still", tell(v));
+  for (const text of aside) note("warning", "Look at this", text);
   if (GITHUB_STEP_SUMMARY) {
-    const [title, ...rest] = lines;
+    const [title, ...rest] = [...lines, ...aside];
     appendFileSync(
       GITHUB_STEP_SUMMARY,
       `### ${title}\n\n${rest.map((l) => `- ${l}\n`).join("")}\n`,

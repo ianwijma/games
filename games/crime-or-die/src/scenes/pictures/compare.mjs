@@ -14,6 +14,20 @@ export const picturesIn = (folder) =>
         .sort()
     : [];
 
+/**
+ * Whether the browser had the same CSS rules in the same order. That says more than the pictures: also what they do not show, such as a
+ * phone on its side. But a rule can also change without anybody ever seeing it. Undefined: they are the same, or a side has none.
+ */
+export function compareRules(was, is) {
+  if (!was || !is) return undefined;
+  const at = was.findIndex((rule, k) => rule !== is[k]);
+  if (at < 0 && was.length === is.length) return undefined;
+  const k = at < 0 ? was.length : at;
+  const short = (rule) =>
+    rule === undefined ? "nothing" : rule.replace(/\s+/g, " ").slice(0, 160);
+  return { at: k, count: [was.length, is.length], was: short(was[k]), is: short(is[k]) };
+}
+
 /** Runs in a page: two pictures in, how they differ out. */
 async function look([base, head]) {
   const open = async (data) => {
