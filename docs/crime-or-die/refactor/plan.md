@@ -347,6 +347,8 @@ Done when: A merge on develop gets its full run.
 - Ten runs after stage 1, with the lock and the pictures in. Cold and warm.
 - The goal: the middle run under 6 minutes, the slowest under 7.5.
 - Over it: first less work. A fourth machine only if the slowest stays over 7.5. Your word.
+- Also judged here: the lock takes 3 to 5 minutes where 3 was planned, and the pictures 4.5 to 7. A refactor PR holds 7 machines for most of its run, and the account runs 20 jobs at once, so three pushes at the same moment fill it. A fourth test machine makes that 8.
+- After each merge one more machine plays the long evening, for 3 to 7 minutes.
 
 Owns: Nothing.
 
