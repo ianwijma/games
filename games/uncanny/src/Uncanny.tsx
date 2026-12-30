@@ -19,6 +19,7 @@ import { Ring } from "./Ring";
 import { AllShelves } from "./ShelfSheet";
 import { type FullShelf, SHELVES } from "./shelves";
 import { readSave, writeSave } from "./store";
+import { BallsTip } from "./Tips";
 import { Tools } from "./Tools";
 import "./uncanny.css";
 
@@ -157,6 +158,9 @@ function Stall({
         top: beside.matches ? 6 : (edge(".solo-top")?.bottom ?? top) - top,
         bottom: beside.matches ? 6 : bottom - (edge(".unc-bar")?.top ?? bottom),
       });
+      const balls = play.counter();
+      el.style.setProperty("--balls-x", `${balls.x}px`);
+      el.style.setProperty("--balls-y", `${balls.y}px`);
     };
     place();
     const watch = new ResizeObserver(place);
@@ -197,17 +201,15 @@ function Stall({
   const mayGo = next < SHELVES.length && (everything.on || isOpen(progress, next));
   const shelf = shelfOf(progress.shelf);
   const active = hud !== null && !hud.over && hud.turns > 0;
+  /** Somebody who never played: told what to do while they do it. */
+  const first = total(progress) === 0 && progress.shelf === 0;
   return (
     <div className="rt-board solo unc" ref={board}>
       <div className="solo-view" ref={view} />
       {play && hud && (
         <>
-          <Ring
-            play={play}
-            shelf={goes}
-            active={active}
-            hint={total(progress) === 0 && progress.shelf === 0 && hud.used === 0}
-          />
+          <Ring play={play} shelf={goes} active={active} hint={first && hud.used === 0} />
+          {first && active && hud.used === 1 && <BallsTip best={shelf.best} />}
           <Tools progress={progress} hud={hud} everything={everything.on} onTake={take} />
         </>
       )}

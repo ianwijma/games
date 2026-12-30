@@ -183,6 +183,18 @@ describe("when it is over", () => {
     expect(does.onNext).toHaveBeenCalled();
   });
 
+  it("says what stars are for until the first ball or gun is yours", () => {
+    const hud = { ...HUD, over: { stars: 2 } };
+    const with_ = (stars: number[]) =>
+      show(
+        <Over {...{ hud, news: null, best: 2, ...does }} progress={{ ...newProgress(), stars }} />,
+      );
+    with_([2]);
+    expect(one(".unc-why").textContent).toContain("Stars open new balls and guns");
+    with_([3, 2]);
+    expect(place.querySelector(".unc-why")).toBeNull();
+  });
+
   it("does not offer a next shelf that is closed", () => {
     const hud = { ...HUD, over: { left: 3 } };
     const nothing = { ...does, onNext: null };

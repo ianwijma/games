@@ -1,7 +1,7 @@
 "use client";
 import { Bar } from "@games/react/solo";
 import { useEffect, useRef } from "react";
-import { type Cleared, nextTool, type Progress, type Tool, total } from "./game";
+import { type Cleared, nextTool, type Progress, TOOLS, type Tool, total } from "./game";
 import type { Hud } from "./play";
 import { Stars } from "./ShelfSheet";
 import { ToolIcon } from "./Tools";
@@ -73,6 +73,10 @@ export function Over({
             A new place is open: <b>{news.place}</b>
           </span>
         </p>
+      )}
+      {next && next === TOOLS[1] && (
+        // Until the first one is theirs nobody knows what stars are for.
+        <p className="unc-why">★ Stars open new balls and guns.</p>
       )}
       {next && (
         <div className="solo-next">

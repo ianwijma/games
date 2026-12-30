@@ -1,6 +1,7 @@
 "use client";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Play } from "./play";
+import { AimTip } from "./Tips";
 
 /** The ring goes a bit further than your thumb, so every corner is in reach. */
 const FURTHER = 1.25;
@@ -138,13 +139,7 @@ export function Ring({
   return (
     <div className="unc-touch" ref={area as RefObject<HTMLDivElement>}>
       <div className={`unc-ring${held ? " held" : ""}`} ref={ring} hidden={!active}>
-        {hint && (
-          <p className="unc-tip">
-            Drag anywhere to aim.
-            <br />
-            Let go to throw.
-          </p>
-        )}
+        {hint && <AimTip />}
       </div>
     </div>
   );

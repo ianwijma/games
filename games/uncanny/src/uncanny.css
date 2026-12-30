@@ -38,11 +38,12 @@
 .unc-ring.held {
   border-color: var(--brass);
 }
-/* What to do, for who never did it: it points at the ring, from above the cans. */
+/* What to do, for who never did it, with an arrow down. `--long`: how long that is. */
 .unc-tip {
+  --long: 74px;
   position: absolute;
   left: 50%;
-  bottom: calc(100% + 92px);
+  bottom: calc(100% + var(--long) + 18px);
   width: max-content;
   margin: 0;
   padding: 10px 16px;
@@ -65,14 +66,46 @@
 }
 .unc-tip::before {
   width: 5px;
-  height: 74px;
+  height: var(--long);
   background: var(--paper);
 }
 .unc-tip::after {
-  top: calc(100% + 72px);
+  top: calc(100% + var(--long) - 2px);
   border: 10px solid transparent;
   border-top: 14px solid var(--paper);
   border-bottom: 0;
+}
+.unc-tip span {
+  font-weight: 500;
+}
+.unc-mouse {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .unc-thumb {
+    display: none;
+  }
+  .unc-mouse {
+    display: inline;
+  }
+}
+/* Above the balls that are left, when the cans that you hit are down. */
+.unc-balls {
+  position: absolute;
+  left: var(--balls-x);
+  top: var(--balls-y);
+  z-index: 1;
+  pointer-events: none;
+  animation: unc-soon 0.3s 1.1s ease-out both;
+}
+.unc-balls .unc-tip {
+  --long: 16px;
+  bottom: 28px;
+}
+@keyframes unc-soon {
+  from {
+    opacity: 0;
+  }
 }
 
 /* The shelf that you play, between the way out and the menu. */
@@ -251,6 +284,10 @@
 .unc-over .solo-won {
   text-align: left;
 }
+.unc-why {
+  margin: 0;
+  font-weight: 700;
+}
 .unc-over .solo-won {
   padding: 8px 10px;
   line-height: 1.25;
@@ -358,6 +395,29 @@
   }
   .unc-tools {
     grid-template-columns: repeat(2, 52px);
+  }
+  /* There is no room between the balls and the shelf: these words go beside the balls. */
+  .unc-balls .unc-tip {
+    left: auto;
+    right: 82px;
+    bottom: -44px;
+    transform: none;
+  }
+  .unc-balls .unc-tip::before,
+  .unc-balls .unc-tip::after {
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .unc-balls .unc-tip::before {
+    width: var(--long);
+    height: 5px;
+  }
+  .unc-balls .unc-tip::after {
+    left: calc(100% + var(--long) - 2px);
+    border: 10px solid transparent;
+    border-left: 14px solid var(--paper);
+    border-right: 0;
   }
   /* The stall is in the middle, so the name goes to its left. */
   .unc-name {

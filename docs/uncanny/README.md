@@ -32,6 +32,7 @@ the shooting booth in Crime or Die. Alone, on your own phone: no room, no relay,
 | Thirty shelves | Ten at the table, ten on the fence, ten at the fair. You may always go past one that you cannot do                                   |
 | The last can   | Slow motion while it wobbles, for less than a second. Not when the phone asks for less movement                                      |
 | Your game      | Stays in the browser: your stars, where you are, and what you throw with                                                             |
+| The first time | Three tips, each when it matters: how to aim, that fewer balls is more stars, and what stars are for. Nothing to click away          |
 
 In a preview the sheet with all shelves has a switch that opens everything.
 

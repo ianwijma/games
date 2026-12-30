@@ -70,6 +70,8 @@ export interface Play {
   take(tool: Tool): void;
   /** Where the middle of what stands there is on the screen: the ring begins there. */
   middle(): { x: number; y: number };
+  /** Where the balls that are left lie on the screen: just above the middle one. */
+  counter(): { x: number; y: number };
   resize(width: number, height: number, bars: { top: number; bottom: number }): void;
   picture(): HTMLCanvasElement | null;
   state(): Record<string, string | number | boolean>;
@@ -376,6 +378,7 @@ export function startPlay(
       const y = high.length > 0 ? (Math.min(...high) + Math.max(...high)) / 2 : 10;
       return stage.camera.onScreen([0, y, 4]);
     },
+    counter: () => stage.camera.onScreen([0, COUNTER.y + 8.5, COUNTER.z]),
     resize(...next) {
       size = next;
       redo();
