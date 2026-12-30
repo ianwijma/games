@@ -23,9 +23,7 @@ Easy to change. The owner judges it while playing.
 | 18  | "By hand" without a thumb             | A tap for a bar that runs, and a tap for how hard         | For a mouse and the keyboard. "One tap is one clear thing"                                |
 | 19  | Can you skip what the others do?      | Yes, once none of you is on the wheel any more            | Then only computer players go on                                                          |
 
-## For Crime or Die, after the standalone game
+## In Crime or Die
 
-| #   | Question                      | Now                                                                                                          |
-| --- | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 11  | Where does it go in the code? | A round goes by `casino/board.ts`, and the panel is still `designer/betboard.tsx` and `designer/betshow.tsx` |
-| 12  | Which way of playing goes in? | Not thought about yet. "Stay on" for real money needs prizes that are exactly fair                           |
+Which way goes in where is row 12 of the decisions. What is still open there are questions 385 to 388 of
+[Crime or Die](../crime-or-die/open-questions.md).

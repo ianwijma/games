@@ -42,13 +42,6 @@ function coins(seconds: number, many: number, seed: number): Tape {
 }
 
 export const GAMES = {
-  /** A strip of leather on the pegs of the money wheel. */
-  flap: once(0.3, () =>
-    new Tape(0.08, 719)
-      .hiss({ lasts: 0.014, loud: 0.8, pass: "band", from: 1350, q: 1 })
-      .tone({ lasts: 0.055, loud: 1, from: 330, to: 170, bends: 2, falls: 4 })
-      .finish(),
-  ),
   /** The dealer takes the chips away. */
   rake: once(0.18, () =>
     rattle(0.3, 11, 2700, 761)

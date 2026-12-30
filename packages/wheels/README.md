@@ -18,7 +18,7 @@ It knows **no clock and no wallet**, and it decides nothing about looks: a game 
 | `slots/`            | Drums, a heavy lever, coins in a tray, their sounds and tunes              | All but `draw` | Slot machine |
 | `slots/card/`       | A machine as data, the rules of a card, the jackpot and the advice         | Yes            | Slot machine |
 | `slots/machines/`   | Four machines: Fruit, Street, Heist and High society, and how they look    | All but `kind` | Slot machine |
-| `upright/`          | A big wheel with pegs and a strip of leather, see [below](#a-big-wheel)    | All but `draw` | Money wheel  |
+| `upright/`          | A big wheel with pegs and a strip of leather, see [below](#a-big-wheel)    | `turn, swung`  | Money wheel  |
 
 The slot machine and the big wheel have an entry of their own, `@games/wheels/slots` and
 `@games/wheels/upright`, so a page with drums or with that wheel loads nothing else.
@@ -179,6 +179,28 @@ swing.sure; // from here on everybody can see where it ends: say nothing before 
   speed from the last 80 ms, or that one moment stops the whole wheel.
 - **`slows` in `Feel` decides how long the last ticks take.** Real wheels: 1.1 and 1.2, and a light one 5.0.
 - `at` is the place on the rim under the leather, in turns since ever. It grows when the wheel turns to the left.
+
+The whole wheel on a page, with a thumb on it, its camera and its sounds:
+
+```ts
+const play = createWheelPlay(holder, {
+  ...{ look, seat, calm },
+  read: (view) => ({ hangs, roll, over }), // what your view says of the wheel. over: it knows how it ended
+  faces: (view) => wedges, // what is on it
+  paint: (ctx, wedges, pegs) => {}, // and how you paint that
+  now: () => clock, // of `roll.at`
+  swings: (speed, from) => send({ speed, from }), // somebody swung it on this page
+});
+play.see(view); // every view that you hear of
+play.may = itIsYours; // only then a thumb can take it. play.swing(null): the same without a thumb
+play.hud; // the newest view that tells nothing too early, for all you show around it
+```
+
+- **Show `hud.view`, and never the view itself.** One that knows where it ends waits until everybody can see it.
+- **What travels is `Swung`:** from where, how hard, which wedge was drawn and a seed. `swingOf` makes the swing of
+  it, the same on every page. What a page says about its hand goes through `hangsFrom` first.
+- **In a small picture a swipe is short.** `flick: 2.2` lets it leave with the speed of the finger, and not only with
+  that of the wheel: without it a quick flick is too soft.
 
 ## Good to know
 
