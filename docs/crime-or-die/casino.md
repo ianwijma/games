@@ -19,7 +19,7 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 **There is no limit on what you can win** (row 407). Only the odds are against you: whoever plays honestly loses slowly. Not at
 [blackjack](#blackjack), [fast poker](#fast-poker), [roulette](#roulette), [two dice](#two-dice), [baccarat](#baccarat), the
 [slot machines](#the-slot-machine) and [Tin Crooks](#tin-crooks-a-race): those are fair games (rows 487, 490, 508, 513, 520, 540 and
-545). The others become fair too, each when it gets its own turn (row 488).
+590). The others become fair too, each when it gets its own turn (row 488).
 
 |                                     | Back room  | Slot hall    | Casino        | Grand casino   |
 | ----------------------------------- | ---------- | ------------ | ------------- | -------------- |
@@ -194,7 +194,7 @@ in big pixels and with your own money. Two of its three ways to play are here, a
 
 ## Baccarat
 
-The [game on the site](../baccarat/README.md), at a table of this casino (row 545): closest to 9 wins, only the last digit counts, and you
+The [game on the site](../baccarat/README.md), at a table of this casino (row 590): closest to 9 wins, only the last digit counts, and you
 bend the cards open with your thumb, pip by pip. In big pixels and with your own money. Two of its three ways to play are here:
 
 |               | Hold the bank                                              | The squeeze                                                      |
