@@ -86,22 +86,16 @@
     "circles": {
       "play/beats.ts": ["play/patrol.ts"],
       "play/blocks.ts": ["play/patrol.ts", "play/town.ts"],
-      "play/cargo.ts": ["play/jobs.ts", "play/town.ts"],
-      "play/cashvan.ts": ["play/cargo.ts", "play/guards.ts", "play/jobs.ts", "play/town.ts"],
+      "play/cargo.ts": ["play/town.ts"],
+      "play/cashvan.ts": ["play/cargo.ts", "play/guards.ts", "play/town.ts"],
       "play/chopper.ts": ["play/gunship.ts", "play/town.ts"],
-      "play/compact.ts": [
-        "play/cargo.ts",
-        "play/guards.ts",
-        "play/jobs.ts",
-        "play/stage.ts",
-        "play/town.ts"
-      ],
+      "play/compact.ts": ["play/cargo.ts", "play/guards.ts", "play/stage.ts", "play/town.ts"],
       "play/concourse.ts": ["play/shots.ts"],
       "play/crew.ts": ["play/guards.ts", "play/stage.ts", "play/town.ts"],
       "play/cutters.ts": ["play/patrol.ts", "play/shots.ts", "play/town.ts"],
       "play/depths.ts": ["play/patrol.ts", "play/spills.ts"],
       "play/dolls.ts": ["play/solid.ts", "play/town.ts"],
-      "play/filming.ts": ["play/cargo.ts", "play/jobs.ts", "play/stage.ts", "play/town.ts"],
+      "play/filming.ts": ["play/cargo.ts", "play/stage.ts", "play/town.ts"],
       "play/floor.ts": ["play/shots.ts"],
       "play/guards.ts": ["play/town.ts"],
       "play/gunship.ts": ["play/town.ts"],
@@ -109,7 +103,6 @@
         "play/cargo.ts",
         "play/crew.ts",
         "play/guards.ts",
-        "play/jobs.ts",
         "play/stage.ts",
         "play/town.ts"
       ],
@@ -136,24 +129,12 @@
       "play/rivals.ts": ["play/cargo.ts", "play/guards.ts"],
       "play/shells.ts": ["play/chopper.ts", "play/shots.ts"],
       "play/shots.ts": ["play/town.ts"],
-      "play/snowday.ts": [
-        "play/cargo.ts",
-        "play/guards.ts",
-        "play/jobs.ts",
-        "play/rivals.ts",
-        "play/stage.ts"
-      ],
+      "play/snowday.ts": ["play/cargo.ts", "play/guards.ts", "play/rivals.ts", "play/stage.ts"],
       "play/solid.ts": ["play/concourse.ts", "play/shots.ts", "play/town.ts"],
       "play/spills.ts": ["play/town.ts"],
       "play/spread.ts": ["play/shells.ts"],
       "play/stage.ts": ["play/cargo.ts"],
-      "play/swing.ts": [
-        "play/cargo.ts",
-        "play/guards.ts",
-        "play/jobs.ts",
-        "play/stage.ts",
-        "play/town.ts"
-      ],
+      "play/swing.ts": ["play/cargo.ts", "play/guards.ts", "play/stage.ts", "play/town.ts"],
       "play/town.ts": [
         "play/crew.ts",
         "play/depths.ts",
@@ -169,7 +150,7 @@
         "play/spills.ts",
         "play/spread.ts"
       ],
-      "play/turret.ts": ["play/patrol.ts", "play/shots.ts"],
+      "play/turret.ts": ["play/shots.ts"],
       "shops/dining.ts": ["shops/kinds.ts"],
       "shops/kinds.ts": ["shops/dining.ts"],
       "shops/layout.ts": ["shops/samples.ts"],
