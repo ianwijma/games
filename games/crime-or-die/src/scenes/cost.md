@@ -73,12 +73,12 @@ That is over 6 seconds. A town fills up while it plays, so over 10 seconds 3 pag
 
 On a desktop the 37 scenes take 174 seconds: **121 before they begin, and 53 to play.** That decides the order:
 
-| Way                                | What it saves                                             | Costs                                        |
-| ---------------------------------- | --------------------------------------------------------- | -------------------------------------------- |
+| Way                                | What it saves                                                | Costs                                        |
+| ---------------------------------- | ------------------------------------------------------------ | -------------------------------------------- |
 | **Films of `develop` reused**      | About 1:50 on a slow machine, well under 1:00 on a quick one | One machine for about 2:40 after every merge |
-| A machine for each side            | The same                                                  | A second machine for every pull request      |
-| More processes on the same machine | Nothing on a slow machine, perhaps a bit on a quick one   | Memory                                       |
-| Shorter `day`, `night` and `jobs`  | 10 seconds at best                                        | They say less                                |
+| A machine for each side            | The same                                                     | A second machine for every pull request      |
+| More processes on the same machine | Nothing on a slow machine, perhaps a bit on a quick one      | Memory                                       |
+| Shorter `day`, `night` and `jobs`  | 10 seconds at best                                           | They say less                                |
 
 All of this is worked out, and none of it was tried.
 
