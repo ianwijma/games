@@ -275,14 +275,15 @@ function tellBreaks(reels) {
 // --- Tell ---
 
 const { GITHUB_ACTIONS, GITHUB_STEP_SUMMARY } = process.env;
-/** `warns`: what is no reason to stop, but should not only be in the log. */
-function ends(title, wrong, others, warns = []) {
+/** `warns` and `notices`: what is no reason to stop, but should not only be in the log. */
+function ends(title, wrong, others, { warns = [], notices = [] } = {}) {
   console.log(`\n${[title, ...wrong, ...others].join("\n")}`);
   if (GITHUB_ACTIONS) {
     const clean = (t) => t.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
     const note = (kind, text) => console.log(`::${kind} title=The long evening::${clean(text)}`);
     for (const text of wrong) note("error", text);
     for (const text of warns) note("warning", text);
+    for (const text of notices) note("notice", text);
   }
   if (GITHUB_STEP_SUMMARY) {
     const block = [...wrong, ...others];
@@ -337,11 +338,14 @@ async function main() {
   const why =
     (isItself && "that is this commit itself") ||
     (values.against && !against && `there is no commit ${values.against}`) ||
-    (file && !against && "nothing was kept, and no --against");
+    (file && !against && "nothing was kept, and no commit is known to be fine (--against)");
   if (why && !values.accept) {
     return ends("NOT COMPARED", [`There is nothing to compare with: ${why}.`], []);
   }
-  const other = against && !values.accept ? otherSide(against) : undefined;
+  // Also for who accepts it: they have to see what.
+  const other = against && !isItself ? otherSide(against) : undefined;
+  const instead = other ? `Compared with ${against} instead.` : "Compared with nothing.";
+  if (file && !kept) console.log(`Nothing was kept of the last commit that was fine. ${instead}`);
 
   const reels = await plays("head", ROOT, names);
   const { fresh, known } = tellBreaks(reels);
@@ -377,23 +381,25 @@ async function main() {
     .map(
       (r) => `${r.scene}: REMOVED. ${kept.commit.slice(0, 8)} has it, and this commit does not.`,
     );
-  const wrong = [
-    ...told(verdicts.filter((v) => !isFine(v))),
-    ...(values.accept ? [] : gone),
-    ...fresh,
-  ];
-  const others = [
-    ...(values.accept ? gone : []),
-    ...(wrong.length > 0 && other ? mergesSince(against) : []),
-    ...told(verdicts.filter(isFine)),
-    ...known,
-  ];
-  const than = values.twice ? "twice" : against && other ? `as in ${against.slice(0, 8)}` : "";
+  // A scene that stops here is no difference, so nobody can accept that.
+  const stops = (v) => v.says === "broken" && v.side === "head";
+  const differs = [...told(verdicts.filter((v) => !isFine(v) && !stops(v))), ...gone];
+  const wrong = [...told(verdicts.filter(stops)), ...(values.accept ? [] : differs), ...fresh];
+  const accepted = values.accept ? differs : [];
+  const since = other && wrong.length + accepted.length > 0 ? mergesSince(against) : [];
+  const others = [...accepted, ...since, ...told(verdicts.filter(isFine)), ...known];
+  const than = values.twice ? "twice" : other ? `as in ${against.slice(0, 8)}` : "";
   const news = told(verdicts.filter((v) => v.says === "new"));
   const open = news.length > 0 ? `. New, so NOT compared: ${news.length}` : "";
-  const played = `${values.accept ? "Accepted as it is" : "Played"}: ${names.length} long scenes`;
-  const good = than ? `The same ${than}: ${names.length - news.length} long scenes${open}` : played;
-  ends(wrong.length > 0 ? `Not right: ${wrong.length} things` : good, wrong, others, news);
+  let title = `Played: ${names.length} long scenes`;
+  if (than) title = `The same ${than}: ${names.length - news.length} long scenes${open}`;
+  if (accepted.length > 0) title = `Accepted, and NOT the same ${than}: ${accepted.length} things`;
+  if (wrong.length > 0) title = `Not right: ${wrong.length} things`;
+  const lost =
+    file && !kept ? [`Nothing was kept of the last commit that was fine. ${instead}`] : [];
+  // Whatever came in while this waited is in there too, so nobody accepts that unseen.
+  const notices = accepted.length > 0 ? [[title, ...accepted, ...since].join("\n")] : [];
+  ends(title, wrong, others, { warns: [...lost, ...news], notices });
   // Only what is fine is something to compare with. After the lead undid a merge it has to be the same as before that.
   if (file && wrong.length === 0) {
     fs.mkdirSync(dirname(file), { recursive: true });

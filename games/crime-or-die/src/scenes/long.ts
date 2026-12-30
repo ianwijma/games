@@ -77,11 +77,17 @@ const pause = () => new Promise<void>((done) => setImmediate(done));
 
 /**
  * `asks`: only until this fingerprint, the first one is 0, and that one in full. `through`: only for tests, that want a door with
- * something missing. `looks`: whether anybody looks at what is always so. The scene has to play the same without that.
+ * something missing. `looks`: whether anybody looks at what is always so. The scene has to play the same without that. `saves`: in how
+ * many fingerprints there is one save, for a test that is shorter than that.
  */
 export async function playLong(
   { play, ...scene }: Long,
-  { asks, looks = true, through = door }: { asks?: number; looks?: boolean; through?: object } = {},
+  {
+    asks,
+    looks = true,
+    saves = SAVES,
+    through = door,
+  }: { asks?: number; looks?: boolean; saves?: number; through?: object } = {},
 ): Promise<Reel> {
   const own = strict(through);
   const reel: Reel = { scene: scene.name, marks: [], breaks: [] };
@@ -99,7 +105,7 @@ export async function playLong(
       // It only wants that one, and the rules were looked at before.
       if (asks !== undefined || !looks) return;
       count.add(wrongIn({ on, door: own, print }), print.step);
-      if (k % SAVES === SAVES - 1) count.add(wrongInSave({ on, door: own }), print.step);
+      if (k % saves === saves - 1) count.add(wrongInSave({ on, door: own }), print.step);
     };
     sees(on, look, false);
     for (const _ of play(on, own)) {

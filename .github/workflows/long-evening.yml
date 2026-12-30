@@ -24,7 +24,7 @@ concurrency:
 
 permissions:
   contents: read
-  # To ask which commits had green checks.
+  # To ask which commits were green.
   actions: read
 
 jobs:
@@ -58,11 +58,19 @@ jobs:
           ACCEPT: ${{ inputs.accept && '--accept' || '' }}
         # $ACCEPT is empty after a merge.
         run: |
-          # Only for when nothing was kept: the last commit before this one whose checks were green, or else the push before.
-          # Never this commit itself: ci.yml can be done with it already.
-          green="$(gh run list --workflow ci.yml --branch develop --event push --status success --limit 10 \
-            --json headSha --jq 'map(.headSha | select(. != env.GITHUB_SHA)) | first // ""')"
-          node src/scenes/play-long.mjs --kept "$RUNNER_TEMP/long" --against "${green:-$BEFORE}" $ACCEPT
+          # Only for when nothing was kept: GitHub throws a cache away that nobody used for a week. Never this commit itself.
+          others='map(select(.headSha != env.GITHUB_SHA))'
+          # The last commit that this workflow was green on. "red": it did run, and never was. Then nothing is known to be fine.
+          fine="$(gh run list --workflow long-evening.yml --branch develop --limit 200 --json headSha,conclusion --jq "$others |
+            (map(select(.conclusion == \"success\")) | first | .headSha) //
+            (if any(.conclusion == \"failure\" or .conclusion == \"timed_out\") then \"red\" else \"\" end)")"
+          # Only before its very first run: the last commit whose checks were green, or else the push before.
+          if [[ -z "$fine" ]]; then
+            fine="$(gh run list --workflow ci.yml --branch develop --event push --status success --limit 10 \
+              --json headSha --jq "$others | first | .headSha // \"\"")"
+          fi
+          fine="${fine:-$BEFORE}"
+          node src/scenes/play-long.mjs --kept "$RUNNER_TEMP/long" --against "${fine#red}" $ACCEPT
       # Only after a green one. So what differs stays red until somebody undoes it, or says that it is meant.
       - uses: actions/cache/save@v4
         with:

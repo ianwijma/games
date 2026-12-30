@@ -42,6 +42,16 @@ skipped is a part of the next comparison.
 
 "New, so NOT compared" is a warning: the other commit could not play that scene, so nobody knows whether it changed.
 
+**With `accept`:**
+
+- It takes the newest commit of `develop` at that moment. So it compares first, and **a notice on the run says what differs and what came
+  in since**. Read that: something else can have been merged in between.
+- A merge can take the place of a run that still waits. Then GitHub shows it as cancelled. **Run it again.**
+
+**When nothing was kept** there is a warning that names the commit it compared with instead. GitHub throws away what nobody used for a
+week. Then it is the last commit that this workflow was green on, and never one that it was red on. When it was never green it stays
+red, until somebody accepts one.
+
 ## How two commits are compared
 
 - All fingerprints of the evening are about 500 MB. So every second gives **one number of 53 bits**, over the whole fingerprint. The
@@ -92,6 +102,9 @@ for each side. That is an estimate, from what the evening costs.
   the other commit.
 - More than 64 numbers in a row are one in a fingerprint, so a broken one in there does not show.
 - **Looking changes nothing:** the second play of `--twice` does not look at the rules and tries no save, and it has to be the same.
+  `long.test.ts` does that for three seconds, with two saves. **For the real scenes it is by hand,** and no workflow does it: whoever
+  changes something in this folder that the long scenes use, or their part of `door.ts`, runs `--twice` before the review and says so in
+  the pull request.
 - **A new break is red.** An old bug stays when it does not block the refactor. Then it gets an issue and a line in `KNOWN`, that fits
   only that field and that value. Whoever fixes it takes the line out.
 
