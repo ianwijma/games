@@ -40,4 +40,8 @@ export const solo = [
 
 export type SoloSlug = (typeof solo)[number]["slug"];
 
+/** The game of a page, by its name. Never by its place in the list: that changes when another game comes in before it. */
+export const soloOf = (slug: SoloSlug) =>
+  solo.find((g) => g.slug === slug) as (typeof solo)[number];
+
 export const findSolo = (slug: string) => solo.find((g) => g.slug === slug);

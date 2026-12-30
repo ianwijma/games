@@ -2,10 +2,10 @@ import { NoBrakes } from "@games/no-brakes";
 import { FeedbackProvider } from "@games/react";
 import { feedbackUrl } from "../../src/feedback";
 import { homeScreen } from "../../src/home-screen";
-import { solo } from "../../src/solo";
+import { soloOf } from "../../src/solo";
 import { siteVersion } from "../../src/version";
 
-const [, , { slug, title, description }] = solo;
+const { slug, title, description } = soloOf("no-brakes");
 export const metadata = { title, description, ...homeScreen(slug) };
 
 /** Taking every car and street without driving for it is only in `next dev` and in PR previews. */

@@ -17,3 +17,5 @@ GAME = about this game. CORE = about code that other games may share.
 | 8   | GAME | You begin with the rubber hammer. The squeaky one, the heavy one and more come by playing.                                                          | 2026-12-30 |
 | 9   | GAME | As its own game it looks like the site, the coin pusher and the claw machine: wood, felt and brass.                                                 | 2026-12-30 |
 | 10  | GAME | Alone first: your record, a round of today and goals. Two hammers can come later.                                                                   | 2026-12-30 |
+| 11  | GAME | The standalone game is good ("I love it") and is merged.                                                                                            | 2026-12-30 |
+| 12  | GAME | After that it gets more hats, more hammers and a couple more machines.                                                                              | 2026-12-30 |

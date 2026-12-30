@@ -16,8 +16,8 @@ sound.
 | ------------------ | ---------------------------------------------------- |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/s59rk1vv)   |
 | 2. Grey test       | [Played](https://artifact.wijma.cloud/page/t5t8rv9x) |
-| 3. Standalone game | Built, and waits for the owner to play it            |
-| 4. Crime or Die    | After the standalone game                            |
+| 3. Standalone game | Built, played and good. A beta on the homepage       |
+| 4. Crime or Die    | Next                                                 |
 
 ## The game
 
