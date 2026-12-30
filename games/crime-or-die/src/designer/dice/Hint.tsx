@@ -1,4 +1,7 @@
-/** A few words for who is new at a table with dice: they point at the thing they are about, and never come back once it was done. */
+/**
+ * A few words for who is new at a table with dice or with cards that bend: they point at the thing they are about, and never come
+ * back once it was done.
+ */
 import { type CSSProperties, type ReactNode, useCallback, useState } from "react";
 
 /** Those of `all` that somebody had written down. */

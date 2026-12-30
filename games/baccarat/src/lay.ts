@@ -4,41 +4,18 @@
  */
 import {
   type CardLies,
-  type Edges,
   HIDDEN,
   HIGHER,
+  type InHand,
   kindOf,
-  type May,
+  type Lay,
   type PileLies,
-  type Scene,
   type Spot,
   suitOf,
 } from "@games/cards/baccarat";
 import { AGAINST, OWN, playerOf } from "./bank";
 import type { Mode } from "./config";
 import type { Dealt, Side, View } from "./state";
-
-/** The card that is in a hand now. */
-export interface InHand {
-  id: string;
-  /** Where it lies on the table before that. */
-  at: Spot;
-  may: May;
-  suit: number;
-  /** Null: this page does not know it. */
-  card: number | null;
-  /** Bent by you, and so far that it opens. */
-  yours: boolean;
-  opens: boolean;
-  /** This page knows all that it may see, so it does not have to ask when you look at an edge. */
-  known: boolean;
-  /** What everybody has seen of it. */
-  edges: Edges;
-}
-export interface Lay {
-  scene: Scene;
-  hand: InHand | null;
-}
 
 // ---------------------------------------------------------------- the places
 
@@ -90,6 +67,8 @@ const FRIENDS: Spot = { x: 0, z: -30 };
 // ---------------------------------------------------------------- what lies there
 
 const idOf = ({ id }: Dealt) => `c${id}`;
+/** Which card that is, for the host. */
+export const cardAt = (id: string): number => Number(id.slice(1));
 /** Its card, unless nobody told us. */
 const faceOf = ({ card }: Dealt): number => card;
 
@@ -178,7 +157,7 @@ function laySqueeze(view: View, own: number): Lay {
 }
 
 /** `looked`: your own cards that you have bent open. Nobody else sees when. */
-function layBank(view: View, own: number, looked: ReadonlySet<number>): Lay {
+function layBank(view: View, own: number, looked: ReadonlySet<string>): Lay {
   const { bank, phase, bend } = view;
   const { hands, holder, pot, bets, end } = bank;
   let hand: InHand | null = null;
@@ -188,7 +167,7 @@ function layBank(view: View, own: number, looked: ReadonlySet<number>): Lay {
     const looks = phase === "look" && mine && !bank.looked[side as Side];
     return cards.map((card, k): CardLies => {
       const at = handAt(side as Side, k);
-      const closed = looks && !looked.has(card.id);
+      const closed = looks && !looked.has(idOf(card));
       if (closed && !hand && card.card !== HIDDEN) {
         hand = {
           ...{ id: idOf(card), at, may: [kindOf(card.card)], suit: suitOf(card.card) },
@@ -225,7 +204,7 @@ function layBank(view: View, own: number, looked: ReadonlySet<number>): Lay {
   return { scene: { cards, piles: all, goes }, hand };
 }
 
-export function layOf(view: View, own: number, looked: ReadonlySet<number>): Lay {
+export function layOf(view: View, own: number, looked: ReadonlySet<string>): Lay {
   if (view.config.mode === "nines") return layNines(view, own);
   return view.config.mode === "bank" ? layBank(view, own, looked) : laySqueeze(view, own);
 }
