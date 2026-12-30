@@ -17,7 +17,7 @@ on:
 concurrency:
   # As in ci.yml. The name in front keeps it apart from the workflow that calls it.
   group: engines-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
