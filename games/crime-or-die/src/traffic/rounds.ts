@@ -3,6 +3,8 @@
  * the same way for ever, so where one is follows from the clock alone: nobody has to keep it up to date,
  * and what nobody sees costs nothing.
  */
+
+import { vehicleOf } from "../drive/vehicles";
 import {
   type City,
   centroid,
@@ -12,6 +14,7 @@ import {
   hash,
   holder,
   holds,
+  mooringsOf,
   PATH,
   type Poly,
   polyAt,
@@ -20,8 +23,9 @@ import {
   spanAt,
   unit,
 } from "../map/index";
-
+import { courseOf, RHYTHM, Shoals, stretchesOf, Timetable } from "./courses";
 import type { Decks } from "./decks";
+import { hullsOf } from "./lying";
 
 export type Implement = "plough" | "drill" | "sprayer" | "mower" | "cart";
 export type BoatName = "speedboat" | "sailboat" | "trawler" | "ferry" | "barge" | "tug" | "boxship";
@@ -77,6 +81,9 @@ export interface Rounder {
 }
 interface Actor {
   id: string;
+  /** Where on its way it is when the clock begins, as a part of that. */
+  start: number;
+  /** For how it looks. */
   dice: number;
   /** Where it can be, so most are skipped without a second look. */
   box: [number, number, number, number];
@@ -93,8 +100,14 @@ export interface Course {
   spot: (s: number) => [x: number, y: number];
 }
 
-/** Paths that are water, so a boat may go there. */
+/** Paths that are water, so a boat may go there. And what somebody built over that, also over a river. */
 const WET = new Set<number>([PATH.water, PATH.basin, PATH.river, PATH.puddle]);
+const JETTY = new Set<number>([PATH.planks, PATH.rock]);
+const BUILT = new Set<number>([...JETTY, PATH.quay, PATH.taxi]);
+interface Built {
+  sea: { poly: Poly; box: Actor["box"] }[];
+  jetties: Poly[];
+}
 /** Metres a boat keeps from what is built in the water, with room for a ship that lies there. */
 const ROOM = 34;
 const AROUND = [
@@ -114,10 +127,27 @@ const REACH = 700;
 const WORKED = 0.34;
 /** How many paths of an island are looked at in one go. */
 const BITE = 100;
-/** Metres of open water between two boats of one round. And between two big ships. */
-const [SEA_GAP, RIVER_GAP, SHIP_GAP] = [420, 380, 2600];
+/** Metres between two big ships. */
+const SHIP_GAP = 2600;
+/** Metres per second of the boats at sea, and of those on a river. */
+const [AT_SEA, ON_RIVER] = [4.6, 3.4] as const;
+/** The rounds about an island: how many metres out, how many seconds between two boats, and which ones sail there. */
+const SEAWAYS: readonly { out: number; every: number; kinds: readonly BoatName[] }[] = [
+  { out: 95, every: RHYTHM, kinds: ["speedboat", "speedboat", "sailboat", "sailboat"] },
+  { out: 210, every: RHYTHM * 2, kinds: ["trawler", "ferry", "tug", "sailboat"] },
+];
+const RIVER_BOATS: readonly BoatName[] = ["speedboat", "barge", "barge", "tug"];
 /** Metres from the outermost shores to where the big ships sail: outside everybody who goes round one island. */
 const OFFSHORE = 340;
+/**
+ * Metres that the middle of a boat keeps from a pier, a wall or a quay, from the shore, from what lies there, and from the way of the
+ * big ships. A ferry of 34 metres swings out a bit in a bend.
+ */
+const KEEPS = { built: 16, shore: 24, hull: 12, ships: 70 } as const;
+/** The same on a river, where nothing is that wide. */
+const NARROW = { built: 7, hull: 5 } as const;
+/** So many metres closer to its own island than to any other one, or two islands would have ways that cross. */
+const OWN = 18;
 
 const TOOLS: Partial<Record<number, readonly Implement[]>> = {
   [PATH.soil]: ["plough", "plough", "drill"],
@@ -151,8 +181,48 @@ export class Rounds {
       const wide: Actor["box"] = [box[0] - REACH, box[1] - REACH, box[2] + REACH, box[3] + REACH];
       this.later.push({ box: wide, work: this.island(n, shores) });
     });
-    const loop = roundAll(shores.flatMap((s) => s.points));
-    this.fleet(loop, hash(city.thingSeed, 0, 3, 409), SHIP_GAP, ["boxship"]);
+    // Also outside of what sticks out into the sea.
+    const piers = city.islands.flatMap(({ paths }) => {
+      const out: [number, number][] = [];
+      paths.kind.forEach((kind, i) => {
+        if (!BUILT.has(kind)) return;
+        const { x, y } = polyAt(paths, i);
+        x.forEach((v, k) => {
+          out.push([v, y[k] as number]);
+        });
+      });
+      return out;
+    });
+    this.lane = roundAll([...shores.flatMap((s) => s.points), ...piers]);
+    this.convoy(this.lane, hash(city.thingSeed, 0, 3, 409));
+  }
+  /** The way of the big ships. */
+  private readonly lane: Loop | null;
+  private readonly known = new Map<number, Built>();
+  /** What people built on one island: quays, piers and runways out in the sea, and jetties that can lie over a river. */
+  private *builtOf(n: number, onLand: (x: number, y: number) => boolean): Generator<void, Built> {
+    const old = this.known.get(n);
+    if (old) return old;
+    const { city, finder } = this;
+    const out: Built = { sea: [], jetties: [] };
+    const { paths } = city.islands[n] as City["islands"][0];
+    for (let i = 0; i < paths.kind.length; i++) {
+      if (i % BITE === 0) yield;
+      if (WET.has(paths.kind[i] as number)) continue;
+      // Most lie on land. A few points are enough to know, and looking at all of them is slow.
+      const poly = polyAt(paths, i);
+      const wet = (k: number) => {
+        const [x, y] = [poly.x[k] as number, poly.y[k] as number];
+        return finder.blockAt(x, y) === null && !onLand(x, y);
+      };
+      const every = Math.max(1, poly.x.length >> 2);
+      let sticks = false;
+      for (let k = 0; k < poly.x.length && !sticks; k += every) sticks = wet(k);
+      if (sticks) out.sea.push({ poly, box: boxOf(poly) });
+      else if (JETTY.has(paths.kind[i] as number)) out.jetties.push(poly);
+    }
+    this.known.set(n, out);
+    return out;
   }
 
   /** All that is left to work out, in small bites for who has a moment to spare. */
@@ -170,21 +240,8 @@ export class Rounds {
     const island = city.islands[n] as City["islands"][0];
     const shore = shores[n] as Shore;
     const onLand = holder(shore.poly);
-    /** What people built out into the sea: quays, piers and runways. */
-    const built: { poly: Poly; box: Actor["box"] }[] = [];
+    const { sea: built, jetties } = yield* this.builtOf(n, onLand);
     const { paths } = island;
-    for (let i = 0; i < paths.kind.length; i++) {
-      if (i % BITE === 0) yield;
-      if (WET.has(paths.kind[i] as number)) continue;
-      // Most lie on land. Two points are enough to know, and looking at all of them is slow.
-      const poly = polyAt(paths, i);
-      const half = poly.x.length >> 1;
-      const wet = (k: number) => {
-        const [x, y] = [poly.x[k] as number, poly.y[k] as number];
-        return finder.blockAt(x, y) === null && !onLand(x, y);
-      };
-      if (wet(0) || wet(half)) built.push({ poly, box: boxOf(poly) });
-    }
     for (let i = 0; i < paths.kind.length; i++) {
       if (i % BITE === 0) yield;
       const tools = TOOLS[paths.kind[i] as number];
@@ -195,7 +252,8 @@ export class Rounds {
       const field = polyAt(paths, i);
       // The same bare earth lies under the heaps of the harbour.
       if (finder.blockAt(...centroid(field))?.zone !== "countryside") continue;
-      this.add(`tractor:${n}:${i}`, rng.next(), boxOf(field), tool, null, WORK[tool][1], () =>
+      const dice = rng.next();
+      this.add(`tractor:${n}:${i}`, dice, dice, boxOf(field), tool, null, WORK[tool][1], () =>
         rowsOver(field, WORK[tool][0]),
       );
     }
@@ -208,34 +266,66 @@ export class Rounds {
           y < box[3] + room &&
           AROUND.some(([dx, dy]) => holds(poly, x + dx * room, y + dy * room)),
       );
+    const others = shores.filter((s) => s !== shore);
+    const { box } = shore;
+    const isNear = (x: number, y: number) =>
+      x > box[0] - REACH && x < box[2] + REACH && y > box[1] - REACH && y < box[3] + REACH;
+    // Everything that lies in the water, whether somebody can take it or not.
+    const lies = [
+      ...hullsOf(city).map(({ x, y, dir, long, wide }) => {
+        return { x, y, dx: Math.cos(dir), dy: Math.sin(dir), long, wide };
+      }),
+      ...mooringsOf(city).map(({ name, ...at }) => {
+        const { long, wide } = vehicleOf(name);
+        return { ...at, long, wide };
+      }),
+    ].filter(({ x, y }) => isNear(x, y));
+    const table = new Timetable();
+    // First those round the island: whoever comes down a river waits for them.
+    const sea = new Shoals(onLand, closerTo(shore, others));
+    sea.block(shore.poly, KEEPS.shore, false);
+    for (const { poly } of built) sea.block(poly, KEEPS.built);
+    // A pier of the island next to it can come this far too.
+    for (const [m, o] of shores.entries()) {
+      if (m === n || o.box[0] > box[2] + REACH * 2 || o.box[2] < box[0] - REACH * 2) continue;
+      if (o.box[1] > box[3] + REACH * 2 || o.box[3] < box[1] - REACH * 2) continue;
+      const theirs = yield* this.builtOf(m, holder(o.poly));
+      for (const b of theirs.sea) if (isNear(b.box[0], b.box[1])) sea.block(b.poly, KEEPS.built);
+    }
+    for (const o of lies) sea.hull(o.x, o.y, o.dx, o.dy, o.long, o.wide, KEEPS.hull);
+    if (this.lane) {
+      const { xy } = this.lane;
+      for (let i = 0; i + 3 < xy.length; i += 2) {
+        const [ax, ay, bx, by] = xy.slice(i, i + 4) as [number, number, number, number];
+        sea.line(ax, ay, bx, by, KEEPS.ships);
+      }
+    }
+    yield;
+    for (const [k, { out, every, kinds }] of SEAWAYS.entries()) {
+      const ring = roundIsland(shore, others, out, solid);
+      yield;
+      if (!ring) continue;
+      const way = yield* courseOf(ring, sea);
+      for (const [p, one] of (way ? [way] : stretchesOf(ring, sea)).entries()) {
+        const seed = hash(city.thingSeed, n, k + 1 + p * 16, 409);
+        this.row(closed(one), seed, AT_SEA, every, table, kinds);
+        yield;
+      }
+    }
+    const river = new Shoals(() => false);
+    for (const poly of [...jetties, ...built.map((o) => o.poly)]) river.block(poly, NARROW.built);
+    for (const o of lies) river.hull(o.x, o.y, o.dx, o.dy, o.long, o.wide, NARROW.hull);
     for (const [w, water] of island.waters.entries()) {
       if (water.kind !== "river") continue;
-      this.fleet(upAndDown(new Stream(water), solid), hash(city.thingSeed, n, w, 408), RIVER_GAP, [
-        "speedboat",
-        "barge",
-        "barge",
-        "tug",
-      ]);
+      const loop = upAndDown(new Stream(water), river);
+      this.row(loop, hash(city.thingSeed, n, w, 408), ON_RIVER, RHYTHM, table, RIVER_BOATS);
       yield;
     }
-    const others = shores.filter((s) => s !== shore);
-    this.fleet(roundIsland(shore, others, 95, solid), hash(city.thingSeed, n, 1, 409), SEA_GAP, [
-      "speedboat",
-      "speedboat",
-      "sailboat",
-      "sailboat",
-    ]);
-    yield;
-    this.fleet(
-      roundIsland(shore, others, 210, solid),
-      hash(city.thingSeed, n, 2, 409),
-      SEA_GAP * 2,
-      ["trawler", "ferry", "tug", "sailboat"],
-    );
   }
 
   private add(
     id: string,
+    start: number,
     dice: number,
     box: Actor["box"],
     tractor: Implement | null,
@@ -248,21 +338,51 @@ export class Rounds {
       made ??= make();
       return made;
     };
-    this.actors.push({ id, dice, box, tractor, boat, speed, loop });
+    this.actors.push({ id, start, dice, box, tractor, boat, speed, loop });
   }
 
-  /** Boats of several kinds on one round. All of them sail as fast, or they would run into each other. */
-  private fleet(loop: Loop | null, seed: number, gap: number, kinds: BoatName[]) {
-    if (!loop || loop.long < gap) return;
+  /** The big ships, all on one way of their own. */
+  private convoy(loop: Loop | null, seed: number) {
+    if (!loop || loop.long < SHIP_GAP) return;
     const rng = new Rng(seed, 2);
-    const count = Math.floor(loop.long / gap);
-    const box: Actor["box"] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < loop.xy.length; i += 2) stretch(box, loop, i);
+    const count = Math.floor(loop.long / SHIP_GAP);
+    const box = around(loop);
     for (let k = 0; k < count; k++) {
-      const boat = kinds[rng.int(kinds.length)] as BoatName;
+      rng.int(1);
       const start = (k + rng.range(0.1, 0.6)) / count;
-      const id = `boat:${seed}:${k}`;
-      this.add(id, start, box, null, boat, kinds.includes("barge") ? 3.4 : 4.6, () => loop);
+      this.add(`boat:${seed}:${k}`, start, start, box, null, "boxship", AT_SEA, () => loop);
+    }
+  }
+  /**
+   * Boats of several kinds on one round. All of them sail as fast, or they would run into each other. And one comes by every so many
+   * seconds, so they never meet those of another round either: see `Timetable`.
+   */
+  private row(
+    loop: Loop | null,
+    seed: number,
+    speed: number,
+    every: number,
+    table: Timetable,
+    kinds: readonly BoatName[],
+  ) {
+    if (!loop || loop.long < speed * every) return;
+    const rng = new Rng(seed, 2);
+    const count = Math.max(1, Math.round(loop.long / (speed * every)));
+    const { long } = loop;
+    // Each of them comes everywhere once, so the biggest one has to fit.
+    const most = (of: "long" | "wide") => Math.max(...kinds.map((k) => BOATS[k][of]));
+    const size = { long: most("long"), wide: most("wide") };
+    const sailors = Array.from({ length: count }, (_, slot) => ({ slot, ...size }));
+    const way = (u: number, hull: number) => poseOn(loop, (u / count) * long, hull / 2);
+    const start = table.add(way, sailors, every, rng.next());
+    // Rather nobody than boats that sail through each other.
+    if (start === null) return;
+    const box = around(loop);
+    for (let slot = 0; slot < count; slot++) {
+      const boat = kinds[rng.int(kinds.length)] as BoatName;
+      const at = (slot + start) / count;
+      const id = `boat:${seed}:${slot}`;
+      this.add(id, at, rng.next(), box, null, boat, long / (count * every), () => loop);
     }
   }
 
@@ -336,19 +456,27 @@ function stretch(b: Actor["box"], { xy }: Loop, i: number) {
   [b[2], b[3]] = [Math.max(b[2], x), Math.max(b[3], y)];
 }
 
+const around = (loop: Loop): Actor["box"] => {
+  const box: Actor["box"] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < loop.xy.length; i += 2) stretch(box, loop, i);
+  return box;
+};
+
 const whereOf = (a: Actor, loop: Loop, now: number): number =>
-  (a.dice * loop.long + now * a.speed) % loop.long;
+  (a.start * loop.long + now * a.speed) % loop.long;
 /** Metres from its middle to its nose. */
 const reachOf = (a: Actor): number => (a.boat ? BOATS[a.boat].long * 0.5 : 2.2);
-/** One of them, at a moment. It looks from its tail to its nose, so it swings round a corner instead of jumping. */
-function rounderOf(a: Actor, loop: Loop, now: number): Rounder {
-  const [s, reach] = [whereOf(a, loop, now), reachOf(a)];
+/** Something on its way. It looks from its tail to its nose, so it swings round a corner instead of jumping. */
+function poseOn(loop: Loop, s: number, reach: number) {
   const [px, py] = spotOn(loop, s - reach);
   const [qx, qy] = spotOn(loop, s + reach);
   const len = Math.hypot(qx - px, qy - py) || 1;
+  return { x: (px + qx) / 2, y: (py + qy) / 2, dx: (qx - px) / len, dy: (qy - py) / len };
+}
+/** One of them, at a moment. */
+function rounderOf(a: Actor, loop: Loop, now: number): Rounder {
   const { id, dice, tractor, boat, speed } = a;
-  const [dx, dy] = [(qx - px) / len, (qy - py) / len];
-  const [x, y] = [(px + qx) / 2, (py + qy) / 2];
+  const { x, y, dx, dy } = poseOn(loop, whereOf(a, loop, now), reachOf(a));
   // In steps of one byte, as on the wire: whoever takes it gets the same boat, with the same people on it.
   const own = Math.floor(((dice * 97) % 1) * 255) / 255;
   return { id, x, y, dx, dy, v: speed, dice: own, tractor, boat };
@@ -448,24 +576,24 @@ function rowsOver(field: Poly, wide: number): Loop | null {
   return points.length < 6 ? null : closed(points);
 }
 
-/** Down a river along one side and back along the other. */
-function upAndDown(
-  stream: Stream,
-  solid: (x: number, y: number, room: number) => boolean,
-): Loop | null {
+/** Down a river along one side and back along the other, for as far as nothing lies in the way: the longest part of it. */
+function upAndDown(stream: Stream, shoals: Shoals): Loop | null {
   const points: [number, number][] = [];
-  let last = Math.floor(stream.count - 1.01);
+  const end = Math.floor(stream.count - 1.01);
   // Close to the source it is too narrow.
-  let first = 0;
-  while (first < last && stream.half(first) < 13) first++;
-  // At the mouth a quay can lie in the way: then they turn round before it.
-  const free = (i: number) => {
-    const off = stream.half(i) * 0.42;
-    return !solid(...stream.spot(i, off), 6) && !solid(...stream.spot(i, -off), 6);
+  let from = 0;
+  while (from < end && stream.half(from) < 13) from++;
+  const side = (i: number, which: number): [number, number] => {
+    const [x, y] = stream.spot(i, stream.half(i) * 0.42 * which);
+    return [x, y];
   };
-  let end = first;
-  while (end < last && free(end + 1)) end++;
-  last = end;
+  const free = (i: number) =>
+    [-1, 1].every((which) => shoals.clear(side(i, which), side(i + 1, which)));
+  let [first, last] = [from, from];
+  for (let i = from, run = from; i <= end; i++) {
+    if (i - run > last - first) [first, last] = [run, i];
+    if (i < end && !free(i)) run = i + 1;
+  }
   if (last - first < 4) return null;
   for (let i = first; i < last; i++) points.push(stream.spot(i, -stream.half(i) * 0.42) as never);
   for (let i = last; i > first; i--) points.push(stream.spot(i, stream.half(i) * 0.42) as never);
@@ -492,13 +620,54 @@ function shoreOf(shore: Float32Array): Shore {
   return { points, poly, box: boxOf(poly) };
 }
 
-/** Round an island, so many metres out, and never too close to the one next to it. */
+/** Whether a spot is closer to this island than to all others, with some water in between. */
+function closerTo(shore: Shore, others: readonly Shore[]): (x: number, y: number) => boolean {
+  // Nobody sails further out than this.
+  const far = REACH;
+  const { box } = shore;
+  const rivals = others.filter(
+    (o) =>
+      o.box[0] < box[2] + far * 2 &&
+      o.box[2] > box[0] - far * 2 &&
+      o.box[1] < box[3] + far * 2 &&
+      o.box[3] > box[1] - far * 2,
+  );
+  if (rivals.length === 0) return () => true;
+  const toOwn = distanceTo(shore.points);
+  const theirs = rivals.map((o) => distanceTo(o.points));
+  return (x, y) => {
+    const own = toOwn(x, y) + OWN;
+    return theirs.every((to) => to(x, y) > own);
+  };
+}
+/** How far the closest of these spots is. Every square remembers which of them that can be for a spot in it: about ten. */
+function distanceTo(points: readonly [number, number][]): (x: number, y: number) => number {
+  const known = new Map<string, readonly [number, number][]>();
+  return (x, y) => {
+    const [i, j] = [Math.floor(x / 128), Math.floor(y / 128)];
+    let near = known.get(`${i},${j}`);
+    if (!near) {
+      const far = points.map(([px, py]) => Math.hypot(px - (i + 0.5) * 128, py - (j + 0.5) * 128));
+      const most = Math.min(...far) + 128 * Math.SQRT2;
+      near = points.filter((_, k) => (far[k] as number) <= most);
+      known.set(`${i},${j}`, near);
+    }
+    let least = Infinity;
+    for (const [px, py] of near) least = Math.min(least, (px - x) ** 2 + (py - y) ** 2);
+    return Math.sqrt(least);
+  };
+}
+
+/**
+ * Round an island, so many metres out, and never too close to the one next to it. It can still run over something that was built in
+ * the water: `courseOf` leads it round that.
+ */
 function roundIsland(
   shore: Shore,
   others: Shore[],
   out: number,
   solid: (x: number, y: number) => boolean,
-): Loop | null {
+): [number, number][] | null {
   const { points, poly } = shore;
   const n = points.length;
   if (n < 12) return null;
@@ -569,5 +738,5 @@ function roundIsland(
       points.every(([px, py]) => (px - x) * (px - x) + (py - y) * (py - y) > least) &&
       !holds(poly, x, y),
   );
-  return safe.length < n * 0.6 ? null : closed(safe);
+  return safe.length < n * 0.6 ? null : safe;
 }

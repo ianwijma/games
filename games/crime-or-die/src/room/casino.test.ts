@@ -37,6 +37,10 @@ const HALL = [...new Finder(city).everyHouse()]
   .find(
     (u) => levelOf(u) === 1 && placesOf(roomOf(u)).some((p) => p.thing.thing === "roulette"),
   ) as Unit;
+/** Two of its slot machines, not next to each other. */
+const [FIRST = 0, , , OTHER = 0] = placesOf(roomOf(HALL)).flatMap((p, k) =>
+  p.game === "slots" ? [k] : [],
+);
 
 let room: TestRoom;
 let a: Page;
@@ -67,9 +71,12 @@ beforeEach(() => {
   for (const p of [a, b]) Object.assign(p.me.hero, { x, y, ...still });
   room.run(1);
   shop = a.me.shops.get(HALL.key) as Inside;
-  stands(a, 0);
-  stands(b, 3);
-  room.run(0.4);
+  // The owner's device does not believe one jump from the street to a machine far from the door. The second time they are inside.
+  for (let k = 0; k < 2; k++) {
+    stands(a, FIRST);
+    stands(b, OTHER);
+    room.run(0.4);
+  }
 });
 
 describe("sitting down", () => {
@@ -80,7 +87,7 @@ describe("sitting down", () => {
     expect(slots(a)).toMatchObject({ game: "slots", level: 1, round: 0, sum: 0, bought: null });
     expect(b.others[0]?.state).toBe("plays");
     // The friend comes to the same machine.
-    stands(b, 0);
+    stands(b, FIRST);
     room.run(0.3);
     const other = b.me.gameHere();
     expect(other?.place.n === a.me.seat?.place.n && other?.stool === a.me.seat?.stool).toBe(false);

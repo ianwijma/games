@@ -26,9 +26,14 @@ Feedback 215 (P46): you can play the games of a casino, some of them with friend
 | On day 1, for one                   | $500       | $1,000       | $2,500        | $5,000         |
 | A card for a slot machine           | 50 100 200 | 50 100 250   | 100 250 500   | 250 500 1,000  |
 | Chips at a table                    | 5 10 25 50 | 10 25 50 100 | 25 50 100 250 | 50 100 250 500 |
-| A chip for the coin pusher          | -          | $5           | $10           | $25            |
+| A chip for the coin pusher          | $5         | $5           | $10           | $25            |
 | The most on something simple, day 1 | $50        | $100         | $250          | $500           |
 
+- **Every game is in every house, always** (row 492): slots, blackjack, roulette, baccarat, fast poker, both dice games, the money wheel,
+  Tin Crooks and the coin pusher. At least one of each, also in the smallest back room, and more than one where there is room. In a small
+  house the race is a cabinet for two.
+- **A back room comes in three sizes,** and every name has its own: The Fruit Cellar is small and narrow, Definitely Not a Casino is in the
+  middle, and Fold & Sons is as big as a slot hall. There are about fifteen in a city.
 - **Every city has a grand casino,** on its main island. Before it was up to the dice, and 4 of 30 cities had none. When no
   building was meant for one, the best one downtown or at the beach becomes it. "Always a grand casino" in the
   [map maker](map-generator.md) turns that off (question 230).
@@ -160,7 +165,7 @@ throws, and a bet can stay on the table for more than one throw.
 - **Every race has other odds,** from 1 to 1 up to 39 to 1. The house always keeps 8.4%.
 - **Who wins is drawn first,** and then they run for ten seconds in a way that fits. The winner comes from behind, some of them
   trip, and everybody at the machine sees the same race. How they run is in `casino/race.ts`.
-- **Where:** one machine in the bigger casinos, beside the tables, and in some slot halls.
+- **Where:** a cabinet for two against the wall of every house, and the long table for six in the bigger ones.
 
 ## Fast poker
 
@@ -204,7 +209,7 @@ The same street as in an [arcade](arcade.md#the-coin-pusher), with chips and pla
 - **A blue lamp** brings three chips, and all lamps together a new card.
 - **It gives back 94 of every 100 dollars,** on average over eight tables of 1,500 chips: 84 the worst, 104 the best. One gold chip is a
   lot, so it goes up and down more than in an arcade.
-- **Where:** a few against the wall of every slot hall, casino and grand casino. Not in a back room.
+- **Where:** a few against the wall of every slot hall, casino and grand casino, and one in a back room.
 
 ## Cheating
 

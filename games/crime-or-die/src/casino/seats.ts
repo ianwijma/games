@@ -78,6 +78,7 @@ const GAMES: Partial<Record<ThingName, Kind>> = {
     ],
   },
   // In an arcade everybody stands.
+  derby: { game: "race", label: "Tin Crooks", stands: true, stools: row([-0.5, 0.5], -0.76) },
   claw: { game: "claw", label: "Claw machine", stands: true, stools: row([0], -0.76) },
   claws: { game: "claw", label: "Claw machine", stands: true, stools: row([-0.5, 0.5], -0.76) },
   evidence: { game: "claw", label: "Evidence locker", stands: true, stools: row([0], -0.76) },
