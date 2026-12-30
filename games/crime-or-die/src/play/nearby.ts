@@ -294,7 +294,8 @@ export class Stands {
     this.taken.add(key);
     if (key.startsWith("pier:")) this.onPier?.(key, true);
     // What burns inside of a building, or closes for the day, changes nothing on the street. And a pier is drawn as it is now.
-    else if (!/^(?:char|ash|blown|shut|lock|loot):/.test(key)) this.changed.push({ x, y });
+    // A sailor who is dead was never on the map.
+    else if (!/^(?:char|ash|blown|shut|lock|loot|crew):/.test(key)) this.changed.push({ x, y });
     this.rebuild(key);
     for (const near of this.watched) near.drop(key);
     this.took?.(key, x, y);
@@ -310,8 +311,12 @@ export class Stands {
   /** Something went on another device: the same, by the name `took` gave it there. */
   gone(name: string, x: number, y: number) {
     const [kind, key] = split(name);
-    const { rounds, works } = this.flow;
-    if (kind === "back") {
+    const { rounds, works, ferries } = this.flow;
+    if (kind === "ferry") {
+      if (ferries.taken.has(Number(key))) return;
+      ferries.taken.add(Number(key));
+      this.took?.(name, x, y);
+    } else if (kind === "back") {
       this.bringBack(key, x, y);
       this.took?.(name, x, y);
     } else if (kind === "cart") this.smashCart(key, x, y);
@@ -328,7 +333,8 @@ export class Stands {
     const [kind, key] = split(name);
     // That something came back is no thing of its own.
     if (kind === "back") return;
-    if (kind === "cart") this.flow.carts.smashed.delete(key);
+    if (kind === "ferry") this.flow.ferries.taken.delete(Number(key));
+    else if (kind === "cart") this.flow.carts.smashed.delete(key);
     else if (kind === "field") this.flow.rounds.taken.delete(key);
     else if (kind === "yard") this.flow.works.taken.delete(key);
     else if (this.taken.delete(name)) {

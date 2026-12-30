@@ -61,12 +61,15 @@ describe("officers in a shop", () => {
       expect(me.inside?.unit.key, u.title.name).toBe(u.key);
       // At a rack in the shop itself.
       const spot = room.spots[Math.floor(room.spots.length / 2)] ?? { a: room.door, b: 4 };
+      // Right beside the door they are out with somebody in the same step, so this counts on the way.
+      let most = 0;
       const took = until(14, () => {
         stand(spot.a, spot.b);
+        most = Math.max(most, inside().length);
         return me.arrested;
       });
       expect(took, u.title.name).toBeLessThan(14);
-      expect(inside().length, u.title.name).toBeGreaterThan(0);
+      expect(most, u.title.name).toBeGreaterThan(0);
     }
   });
 

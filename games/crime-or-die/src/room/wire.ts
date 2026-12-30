@@ -21,6 +21,7 @@ import type { HoseLine } from "../play/hoses";
 import type { JobBoard, JobSight } from "../play/jobs";
 import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
+import type { Patch } from "../play/oil";
 import type { RaceSight } from "../play/races";
 import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
@@ -225,6 +226,10 @@ export type Report =
   | ["bag", x: number, y: number, lost: boolean]
   | ["grab", number]
   | ["mend", string]
+  /** They pull this container open, that floats beside their boat. */
+  | ["unbox", string]
+  /** They step on this boat, that lay at its pier: it stays tied up there. */
+  | ["boards", string]
   | ["look", top: Rgb | null, hair: Rgb | null, legs: Rgb | null]
   | ["help" | "rob", string]
   | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
@@ -245,6 +250,8 @@ export type Report =
   | ["job", what: number, on: boolean]
   /** What they want with a boat race, by its number in `RACE_ASKS`. */
   | ["race", what: number]
+  /** A boat that they let go (-1), tied up (0), or left there at an anchor with so many metres of rope. */
+  | ["moor", string, rope: number, x: number, y: number]
   | ["gate", shop: number]
   | ["door", shop: number, room: number, kicked: boolean]
   | ["search", shop: number, room: number]
@@ -281,6 +288,8 @@ export interface Controls {
   city?: number;
   /** Metres from the middle of their screen to its sides, so the town lives where they look. */
   see: [number, number];
+  /** Only on the deck of a ferry: the moment that `p` and `w` are about, because in the time that a message takes it goes on. */
+  at?: number;
   /** The number of the first of `r`, counted from 1. All that the town has not confirmed yet. */
   n: number;
   r: Report[];
@@ -309,6 +318,7 @@ export function packControls(c: Controls): Controls {
     g: c.g,
     want: c.want,
     see: [Math.round(see[0]), Math.round(see[1])],
+    ...(c.at === undefined ? {} : { at: fine(c.at) }),
     n,
     r: r.map((one) => one.map((v) => (typeof v === "number" ? fine(v) : v)) as Report),
   };
@@ -439,6 +449,8 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
     ...[at, at, speed, speed],
   ],
   mend: [text],
+  unbox: [text],
+  boards: [text],
   look: [paint, paint, paint],
   help: [(v) => word(v, 80)],
   punch: [handle, part, speed, speed, flag],
@@ -467,6 +479,7 @@ const SHAPES: Record<Report[0], readonly ((v: unknown) => boolean)[]> = {
   cough: [],
   job: [byte, flag],
   race: [byte],
+  moor: [word, (v) => num(v, 100), (v) => num(v, FAR), (v) => num(v, FAR)],
   gate: [(v) => num(v, 0xffffffff)],
   door: [(v) => num(v, 0xffffffff), handle, flag],
   search: [(v) => num(v, 0xffffffff), handle],
@@ -504,8 +517,10 @@ export function parseControls(raw: unknown): Controls | null {
   if (g !== null && !isGear(g)) return null;
   const { city } = raw;
   if (city !== undefined && (!num(city, 1e6) || !Number.isInteger(city))) return null;
+  const { at } = raw;
+  if (at !== undefined && !num(at, 1e9)) return null;
   const own = { p: pose, w: wheels, k: rig, g, want: raw.want === true };
-  const where = city === undefined ? {} : { city };
+  const where = { ...(city === undefined ? {} : { city }), ...(at === undefined ? {} : { at }) };
   return { ...own, ...where, see: [see[0] as number, see[1] as number], n, r };
 }
 
@@ -630,6 +645,9 @@ export interface NearWalker {
   burns: boolean;
   look: { look: Look; hangs: boolean } | null;
 }
+/** How a boat is held: not at all, tied up, or at anchor. */
+const HELD = [null, "tie", "anchor"] as const;
+type Held = (typeof HELD)[number];
 export interface NearCar {
   id: number;
   x: number;
@@ -670,7 +688,7 @@ export interface NearCar {
   along: number;
   trailer: { x: number; y: number; dir: number } | null;
   /** `was`: what it came from, as a number, so who hit it knows it again. */
-  look: (CarLook & { was: number; aboard: number; mates: number }) | null;
+  look: (CarLook & { was: number; aboard: number; mates: number; moor: Held }) | null;
 }
 export interface NearTrailer {
   id: number;
@@ -679,6 +697,20 @@ export interface NearTrailer {
   y: number;
   dir: number;
 }
+/** A part of a pier that floats: see `play/rafts.ts`. */
+export interface NearRaft {
+  id: number;
+  x: number;
+  y: number;
+  dir: number;
+  vx: number;
+  vy: number;
+  spin: number;
+  /** What it is made of, only told when that is new: another stamp for everything it ever was, and the names of its pieces. */
+  look: { stamp: number; keys: string[] } | null;
+}
+/** Oil on the sea: see `play/oil.ts`. It only comes when something about it is new, and again every few seconds. */
+export type NearOil = Pick<Patch, "id" | "x" | "y" | "wide" | "old" | "lit" | "burns">;
 /** A crane that somebody works by hand. */
 export interface NearCrane {
   key: string;
@@ -719,6 +751,9 @@ export interface Near {
   walkers: NearWalker[];
   cars: NearCar[];
   trailers: NearTrailer[];
+  /** They go so slowly that not every message says where they are. Null: this one does not. */
+  rafts: NearRaft[] | null;
+  oil: NearOil[];
   /** Trees that burn, and water on its way. */
   fires: { x: number; y: number; h: number; left: number; water: number }[];
   jets: { x: number; y: number; tx: number; ty: number }[];
@@ -765,6 +800,49 @@ export interface Packed {
   cars: number;
   bodies: number;
   walkers: number;
+  rafts: number;
+  oil: number;
+}
+/** The pieces of a raft by the pier they come from: which rows and columns of that, one bit for each. */
+function packPlanks(w: Writer, keys: readonly string[]) {
+  const piers = new Map<string, [row: number, column: number][]>();
+  for (const key of keys) {
+    // `pier:island:path:row:column`: see `traffic/planks.ts`.
+    const [, island, path, row, column] = key.split(":").map(Number);
+    const name = `${island}:${path}`;
+    const all = piers.get(name) ?? [];
+    piers.set(name, all);
+    all.push([row ?? 0, column ?? 0]);
+  }
+  w.u8(piers.size);
+  for (const [name, all] of piers) {
+    const [island = 0, path = 0] = name.split(":").map(Number);
+    const first = Math.min(...all.map(([r]) => r));
+    const rows = Math.max(...all.map(([r]) => r)) - first + 1;
+    const columns = Math.max(...all.map(([, c]) => c)) + 1;
+    w.u8(island);
+    w.u16(path);
+    for (const n of [first, rows, columns]) w.u8(n);
+    const bits = new Uint8Array(Math.ceil((rows * columns) / 8));
+    for (const [r, c] of all) {
+      const at = (r - first) * columns + c;
+      bits[at >> 3] = (bits[at >> 3] ?? 0) | (1 << (at & 7));
+    }
+    for (const b of bits) w.u8(b);
+  }
+}
+function readPlanks(r: Reader): string[] {
+  const out: string[] = [];
+  for (let k = r.u8(); k > 0; k--) {
+    const [island, path, first, rows, columns] = [r.u8(), r.u16(), r.u8(), r.u8(), r.u8()];
+    const bits = Array.from({ length: Math.ceil((rows * columns) / 8) }, () => r.u8());
+    for (let at = 0; at < rows * columns; at++) {
+      if (((bits[at >> 3] ?? 0) & (1 << (at & 7))) === 0) continue;
+      const [row, column] = [first + Math.floor(at / columns), at % columns];
+      out.push(`pier:${island}:${path}:${row}:${column}`);
+    }
+  }
+  return out;
 }
 export function packNear(near: Near, most = NEAR_MOST): Packed {
   const w = new Writer();
@@ -839,6 +917,32 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.patch16(count, n);
     return n;
   };
+  // Whoever stands on one falls in the water without it, so they come first.
+  w.u8((near.rafts ? 1 : 0) | (near.oil.length > 0 ? 2 : 0));
+  const rafts = !near.rafts
+    ? 0
+    : list(near.rafts, most * 0.3, (o) => {
+        w.u16(o.id);
+        w.u16(o.look?.stamp ?? 0);
+        spot(o.x, o.y);
+        w.turn16(o.dir);
+        w.i16(o.vx * 100);
+        w.i16(o.vy * 100);
+        w.i16(o.spin * 1e4);
+        if (o.look) packPlanks(w, o.look.keys);
+      });
+  const oil =
+    near.oil.length === 0
+      ? 0
+      : list(near.oil, most * 0.37, (o) => {
+          w.u16(o.id);
+          spot(o.x, o.y);
+          w.u8(o.wide * 10);
+          w.u8(o.old * 10);
+          // 0 does not burn yet.
+          w.u16(o.lit < 0 ? 0 : 1 + Math.round(o.lit * 10));
+          w.u16(Math.round(o.burns * 10));
+        });
   const cars = list(near.cars, most * 0.45, (c) => {
     const still = c.vx === 0 && c.vy === 0 && c.spin === 0;
     w.u16(c.id);
@@ -880,6 +984,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     w.u32(c.look.was);
     w.u8(c.look.aboard);
     w.u8(c.look.mates);
+    w.u8(HELD.indexOf(c.look.moor));
   });
   list(near.trailers, most * 0.5, (t) => {
     w.u16(t.id);
@@ -1010,7 +1115,7 @@ export function packNear(near: Near, most = NEAR_MOST): Packed {
     }
     if (p.look) folkLook(w, p.look.look, p.look.hangs);
   });
-  return { text: w.text(), cars, bodies, walkers };
+  return { text: w.text(), cars, bodies, walkers, rafts, oil };
 }
 /** Whether a count that starts again at 0 after 255 is newer than another one. */
 export const isNewer = (a: number, b: number): boolean => {
@@ -1109,6 +1214,24 @@ export function readNear(text: string): Near {
     watched = { ...what, card: card === 0 ? null : card - 2 };
   }
   const list = <T>(read: () => T): T[] => Array.from({ length: r.u16() }, read);
+  const float = (): NearRaft => {
+    const [id, stamp] = [r.u16(), r.u16()];
+    const [rx, ry] = spot();
+    const [dir, vx, vy] = [r.turn16(), r.i16() / 100, r.i16() / 100];
+    const spin = r.i16() / 1e4;
+    const look = stamp > 0 ? { stamp, keys: readPlanks(r) } : null;
+    return { id, x: rx, y: ry, dir, vx, vy, spin, look };
+  };
+  const swims = r.u8();
+  const rafts = swims & 1 ? list(float) : null;
+  const oil = !(swims & 2)
+    ? []
+    : list((): NearOil => {
+        const id = r.u16();
+        const [ox, oy] = spot();
+        const [wide, old, lit, burns] = [r.u8() / 10, r.u8() / 10, r.u16(), r.u16() / 10];
+        return { id, x: ox, y: oy, wide, old, lit: lit === 0 ? -1 : (lit - 1) / 10, burns };
+      });
   const cars = list((): NearCar => {
     const [id, bits] = [r.u16(), r.u8()];
     const has = (bit: number) => (bits & bit) > 0;
@@ -1131,7 +1254,8 @@ export function readNear(text: string): Near {
       const [tx, ty] = spot();
       trailer = { x: tx, y: ty, dir: r.turn16() };
     }
-    const look = has(1) ? { ...readCarLook(r), was: r.u32(), aboard: r.u8(), mates: r.u8() } : null;
+    const crew = () => ({ was: r.u32(), aboard: r.u8(), mates: r.u8() });
+    const look = has(1) ? { ...readCarLook(r), ...crew(), moor: HELD[r.u8()] ?? null } : null;
     const own = { mends, fuse: has(4), doused: has(8), held: has(16), braking: has(64) };
     const now = { h, dir, damage, vx, vy, spin, tilt, police, load } as const;
     const wheels = { flat: (more & 8) > 0, burst: (more & 16) > 0 };
@@ -1229,7 +1353,8 @@ export function readNear(text: string): Near {
   });
   const road = { strips, closed, bags, air };
   const burning = { fires, jets, pools, hoses };
-  const things = { bodies, walkers, cars, trailers, ...burning, cranes, missing, drops };
+  const afloat = { rafts, oil };
+  const things = { bodies, walkers, cars, trailers, ...afloat, ...burning, cranes, missing, drops };
   const who = { ack, money: cash, health, armour, helped, asks, gear, ups, law, jails, table };
   const own = { ...who, watched, barred, job, race, locked, car, along, load };
   return { ...own, x, y, ...things, ...road };

@@ -19,6 +19,8 @@ export interface Weather {
   fog: number;
   /** Metres per second, to the right and down. */
   wind: [number, number];
+  /** The same without gusts, for the waves. Not given: they follow the wind itself. See `wind.ts`. */
+  swell?: [number, number];
   thunder: number;
 }
 

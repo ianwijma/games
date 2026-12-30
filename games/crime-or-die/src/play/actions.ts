@@ -25,7 +25,7 @@ export type Place = (typeof PLACES)[number];
 export type Sign =
   | ("tram" | "car" | "seat" | "out" | "sell" | "bank" | "bag" | "put" | "rob")
   | ("crane" | "down" | "trailer" | "wheel" | "play" | "cough" | "sack" | "gate" | "ladder")
-  | ("report" | "talk" | "belt" | "helmet" | "hatch" | "race");
+  | ("report" | "talk" | "belt" | "helmet" | "hatch" | "race" | "anchor");
 
 export interface Action {
   place: Exclude<Place, "weapons">;
@@ -35,7 +35,7 @@ export interface Action {
   short: string;
   act: () => void;
   /** The key that does it, for who has a keyboard: see `keys.ts`. */
-  key?: "use" | "deal" | "arms" | "drop" | "rob" | "wear";
+  key?: "use" | "deal" | "arms" | "drop" | "rob" | "wear" | "moor";
   /** More than one of the same, such as a train on each side of a platform. They open a wheel of their own. */
   more?: { label: string; act: () => void }[];
   /** It is there, but not now: the label says why. */
@@ -75,9 +75,14 @@ export function actionsOf(world: World): Action[] {
     const own = { label: "Put the sack down", short: "Put down", rare: true };
     all.push({ place: "put down", sign: "put", ...own, key: "drop", act: () => world.handles() });
   }
-  if (world.ladder()) {
+  const ladder = world.ladder();
+  if (ladder && !ladder.low) {
     const own = { label: "Climb on board", short: "Climb up", key: "use" } as const;
     all.push({ place: "transit", sign: "ladder", ...own, act: () => world.climbAboard() });
+  }
+  if (world.floating()) {
+    const own = { label: "Pull the container open", short: "Open it", key: "use" } as const;
+    all.push({ place: "pick up", sign: "sack", ...own, act: () => world.pullsOpen() });
   }
   const over = world.alongside();
   if (over) {
@@ -184,6 +189,17 @@ export function actionsOf(world: World): Action[] {
     const sign = door.helm ? "wheel" : door.along ? "seat" : "car";
     all.push({ place: "vehicle", sign, label, short, key: "use", act: () => world.getIn() });
   }
+  // After its wheel: most who come to a boat want to sail it.
+  if (ladder?.low) {
+    const own = { label: `Walk onto the ${ladder.label}`, short: "On deck", key: "deal" } as const;
+    all.push({ place: "transit", sign: "ladder", ...own, act: () => world.climbAboard() });
+  }
+  const off = world.overSide();
+  if (off) {
+    const label = off.dry ? "Step off the boat" : "Jump in the water";
+    const own = { label, short: off.dry ? "Step off" : "Jump in", key: "deal" } as const;
+    all.push({ place: "transit", sign: "out", ...own, act: () => world.stepsOff() });
+  }
   if (!boards) all.push(...rides());
   const crane = world.crane();
   if (crane) {
@@ -209,6 +225,16 @@ export function actionsOf(world: World): Action[] {
   if (hero.car?.trailer && speedOf(hero.car) < 2) {
     const own = { label: "Drop the trailer", short: "Trailer", rare: true };
     all.push({ place: "machine", sign: "trailer", ...own, key: "arms", act: () => world.drop() });
+  }
+  const moor = world.canMoor();
+  if (moor) {
+    const { does, car: boat } = moor;
+    const holds = boat.moor?.rope === 0 ? "Untie the boat" : "Raise the anchor";
+    const label = does === "free" ? holds : does === "tie" ? "Tie the boat up" : "Drop the anchor";
+    const short = does === "free" ? "Let go" : does === "tie" ? "Tie up" : "Anchor";
+    // Never by accident, when all they want is to get off.
+    const own = { label, short, key: "moor", rare: true } as const;
+    all.push({ place: "machine", sign: "anchor", ...own, act: () => world.moors() });
   }
   const friend = world.purse();
   if (friend) {

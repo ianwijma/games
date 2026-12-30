@@ -112,8 +112,8 @@ export function HitButton({
       data-small={small || undefined}
       style={{ background: RED }}
       onPointerDown={(e) => {
-        // A second finger on it changes nothing.
-        if (from.current) return;
+        // A second finger on it changes nothing. But when this is the only one, the other is gone, whatever the browser said.
+        if (from.current && !e.isPrimary) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         from.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         const grip = isThrown(arm.gun) ? "throws" : arm.gun ? "shoots" : "hits";

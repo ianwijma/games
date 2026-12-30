@@ -9,6 +9,11 @@
   color-scheme: dark;
 }
 
+/* The page of a game (NoZoom.tsx): you can scroll it, and nothing zooms it. A part that wants no scrolling either says so itself. */
+.no-zoom {
+  touch-action: pan-x pan-y;
+}
+
 /* The drawn picture on a game box (Cover.tsx). */
 .cover-art {
   width: 78%;

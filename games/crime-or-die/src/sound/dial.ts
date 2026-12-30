@@ -41,7 +41,7 @@ const PHONE = 0.8;
 const NONE: ReadonlySet<string> = new Set([
   ...(["bike", "scooter", "dinghy", "motorboat", "patrolboat", "cruiser", "yacht"] as const),
   ...(["tug", "trawler", "ferry", "barge", "boxship"] as const),
-  ...(["tunnel", "gofast", "sprint", "jetski", "motoryacht", "superyacht"] as const),
+  ...(["tunnel", "gofast", "sprint", "jetski", "motoryacht", "superyacht", "fastferry"] as const),
   ...(["tank", "tracks", "armour", "derailed"] as const),
 ]);
 export const hasRadio = (car: Loose | null): car is Loose =>

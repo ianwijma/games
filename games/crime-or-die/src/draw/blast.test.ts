@@ -13,10 +13,10 @@ const PLACES = Array.from({ length: 30 }, (_, k) => k * 6);
 const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
 
 /** Everything one blast shows at some moment, as numbers: ten for every box. */
-function shown(e: Effect, t: number, share = 1, hero = FAR) {
+function shown(e: Effect, t: number, share = 1, hero = FAR, wet = false) {
   const solids = new Solids();
   const life = { roomAt: () => solids, glow: () => {} } as unknown as Life;
-  drawBlast(life, null as unknown as Flow, e, t, share, hero);
+  drawBlast(life, null as unknown as Flow, e, t, share, hero, wet);
   const bytes = solids.out.done();
   const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4);
   const count = bytes.byteLength / SOLID_BYTES;
@@ -107,6 +107,11 @@ describe("explosions", () => {
         }),
       );
     expect(left(true)).toBeLessThan(left(false) * 0.85);
+  });
+
+  test("on the street it leaves a black spot, and on the sea it does not", () => {
+    const boxes = (wet: boolean) => shown(blast(9), 8, 1, FAR, wet).count;
+    expect(boxes(false)).toBe(boxes(true) + 1);
   });
 });
 

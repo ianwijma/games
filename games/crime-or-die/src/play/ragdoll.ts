@@ -265,6 +265,32 @@ export class Doll {
     [this.x, this.y, this.z] = [this.x + dx, this.y + dy, this.z + dz];
   }
 
+  /**
+   * The deck that it lies on moved on: all of it goes along, also when it lies still, and turns round its own middle. So it does not
+   * notice anything of it, and nothing wakes up.
+   */
+  carried(dx: number, dy: number, turned: number) {
+    const { x, y, bed, boxes } = this;
+    const [c, s] = [Math.cos(turned), Math.sin(turned)];
+    const all = [this.p, this.o, this.from, this.balls];
+    for (const list of all) {
+      for (let k = 0; k < list.length; k += 3) {
+        const [ex, ey] = [(list[k] as number) - x, (list[k + 1] as number) - y];
+        list[k] = x + dx + ex * c - ey * s;
+        list[k + 1] = y + dy + ex * s + ey * c;
+      }
+    }
+    // What stands round it stands on the same deck.
+    for (let k = 0; k < this.count * BOX; k += BOX) {
+      const [ex, ey] = [(boxes[k] as number) - x, (boxes[k + 1] as number) - y];
+      [boxes[k], boxes[k + 1]] = [x + dx + ex * c - ey * s, y + dy + ex * s + ey * c];
+      const [ux, uy] = [boxes[k + 2] as number, boxes[k + 3] as number];
+      [boxes[k + 2], boxes[k + 3]] = [ux * c - uy * s, ux * s + uy * c];
+    }
+    [bed.x, bed.y] = [bed.x + dx, bed.y + dy];
+    [this.x, this.y] = [x + dx, y + dy];
+  }
+
   /** One step of `dt` seconds. */
   step(dt: number) {
     this.age += dt;

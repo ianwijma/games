@@ -44,6 +44,8 @@ export interface LawSeen extends Law {
   arrested: boolean;
   /** Whoever calls is off the screen: where at its edge, in pixels, and which way that is. */
   edge: { x: number; y: number; dir: number } | null;
+  /** A ship close by burns and will explode. That matters more than any police. */
+  ship: { left: number; aboard: boolean } | null;
 }
 
 /** Pixels that stay free at the edges of the screen: the top has the map and the cash, the bottom the buttons. */
@@ -68,15 +70,28 @@ const PHONE =
 
 /** Whether `LawLine` says something now. Then whatever else would stand there has to wait. */
 export const speaks = (law: LawSeen): boolean => {
-  const { grip, caller, heat, lost, cuffs, arrested, news, guards } = law;
+  const { grip, caller, heat, lost, cuffs, arrested, news, guards, ship } = law;
   if (cuffs || arrested) return false;
+  if (ship) return true;
   return grip > 0.05 || caller !== null || guards !== null || (heat > 0 ? news !== null : lost);
 };
 
 /** One line at a time: what matters most comes first. */
 export function LawLine({ law }: { law: LawSeen }) {
-  const { grip, caller, heat, lost, by, cuffs, arrested, edge, news, guards } = law;
+  const { grip, caller, heat, lost, by, cuffs, arrested, edge, news, guards, ship } = law;
   if (cuffs || arrested) return null;
+  if (ship) {
+    const away = by === "swims" ? "Swim away from it" : "Get away from it";
+    return (
+      <p className="cod-law" data-kind="grip" role="alert">
+        <strong>{ship.aboard ? "Jump off the ship!" : away}</strong>
+        <span>It burns, and will explode</span>
+        <i>
+          <i style={{ scale: `${ship.left} 1` }} />
+        </i>
+      </p>
+    );
+  }
   if (grip > 0.05) {
     const [title, more] = HELD[by];
     return (

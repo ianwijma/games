@@ -20,6 +20,7 @@ export { OneOf } from "./OneOf";
 export { formatCountdown, type Joiner, joinTitle, type OwnerTheme } from "./owner";
 export { SoundToggle } from "./SoundToggle";
 export { SOUND_KEY, type SoundStore, soundStore, useSound } from "./sound";
+export { useStayAwake } from "./stay-awake";
 export {
   definePageTools,
   type PageOverlay,
