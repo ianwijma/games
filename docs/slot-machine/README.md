@@ -14,8 +14,8 @@ a card with nine tasks. A game of its own first, and later the slot machines of 
 | ------------------ | ------------------------------------------------------- |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/pyfdfumz)      |
 | 2. Grey machine    | [Played](https://artifact.wijma.cloud/page/8cll0e6n)    |
-| 3. Standalone game | Built, with a preview. The owner plays it and says more |
-| 4. Crime or Die    | When the owner is happy with the standalone game        |
+| 3. Standalone game | Merged, a beta from release 0.6.0 on                    |
+| 4. Crime or Die    | Built, with a preview. The owner plays it and says more |
 
 ## The game
 
@@ -87,10 +87,11 @@ five stars, some 1,400 for the others. 0.39% is the chance for a turn in which y
 
 ## Another machine
 
-A machine is data: its signs, drums, tasks, prizes and jackpot (`packages/wheels/README.md`), and what it
-looks like (`Kind` in `games/slot-machine/src/kind.ts`). The site has one, with fruit. To prove that it can be
-anything there is a second one with things of Crime or Die, on drums with 18 places and seven signs. Only a
-preview of a pull request has a page for it: `/slot-machine/street/`, or "Another kind of machine" in the menu.
+A machine is data: its signs, drums, tasks, prizes and jackpot, and what it looks like. There are four of them,
+in `packages/wheels/src/slots/machines`: Fruit, Street, Heist and High society. The site has the one with fruit,
+and every kind of house in Crime or Die has another one, see
+[the slot machine there](../crime-or-die/casino.md#the-slot-machine). A preview of a pull request also has a page
+for Street: `/slot-machine/street/`, or "Another kind of machine" in the menu.
 
 A preview also has a button for the jackpot at the next pull. A release has none of this:
 `scripts/check-test-tools.mjs` proves it.

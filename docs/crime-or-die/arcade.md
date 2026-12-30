@@ -8,7 +8,7 @@ the ideas for their games come from [research 39](research/39-arcades-casinos-cl
 | #   | Part                                                                  | State |
 | --- | --------------------------------------------------------------------- | ----- |
 | 1   | Claw machines, coin pushers, and the slot machines and the race there | Built |
-| 2   | Cabinets with a game of our own, the hammer game, the light gun       | Built |
+| 2   | No Brakes, Bonk a Cop and Uncanny                                     | Built |
 | 3   | Something you only find in there: the [Boom Bear](#the-boom-bear)     | Built |
 | 4   | Air hockey against a friend. No arcade has a table for it yet         | Idea  |
 
@@ -97,7 +97,7 @@ The [game on the site](../no-brakes/README.md), with the same rules, on every ca
 | Points        | A metre is a point. Get out of the way late, and every metre counts up to five times                          |
 | The police    | A scrape brings it for 8 seconds. Another bump in that time ends it, and so does the back of a car            |
 | The record    | 3,000 to 6,000 points in the morning. Who beats it gets $75, once for every machine                           |
-| Every machine | Has a street and a car of its own, out of six streets. They only change how it looks                          |
+| Every machine | Has a street and a car of its own, out of six streets. Their names stand on the screen before a drive         |
 | Four seats    | One street, four colours of car, a road for everybody and one record                                          |
 | The motorbike | Has a sidecar with a dog in it, so it is as wide as the rules say                                             |
 
@@ -108,18 +108,37 @@ The [game on the site](../no-brakes/README.md), with the same rules, on every ca
 - **It is always fair:** there is a way through every road, and nobody is hidden. See [how that is proven](../no-brakes/README.md#fair).
 - **An old browser** says that it is out of order: it needs WebGL 2.
 
-## Quick hands
+## Bonk a Cop
 
-A play is $2. Every machine has a record on it, set by somebody nobody believes.
+The [game on the site](../bonk-a-cop/README.md), with the same rules, on every hammer game. A play is $2.
 
-| Game       | On                                | What you do                                              | What it pays                                                            |
-| ---------- | --------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Bonk a Cop | The hammer game                   | Police heads pop up out of nine holes, for half a minute | From 250 points something falls out. $75 for the record, once a machine |
-| Uncanny    | The light gun and the black booth | The same with tin cans                                   | The same                                                                |
+| Part           | What it does                                                                                                   |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| Hitting        | Tap who you see. Q W E, A S D and Z X C as the holes lie, or a block of numbers. The space bar is the button   |
+| A controller   | The stick or the arrows point at a hole, with a ring around it. A hits, and X is the button                    |
+| Points         | 10, 20, 50 or 100: the higher he climbed, the more. A number above him says it                                 |
+| It ends        | When three of them got out. So there is no clock                                                               |
+| The big button | Hits everybody at once, when it is loaded                                                                      |
+| A prize        | From 2,500 points something falls out, as at the light gun                                                     |
+| The record     | 7,000 to 12,000 points in the morning. Who beats it gets $75, once for every machine                           |
+| Every machine  | Has paint, a hammer and hats of its own: five paints, all hammers and hats of the site, half of them with caps |
+| First time     | One policeman waits for you, and an arrow says when. Only once on every phone                                  |
 
-- **You see and hear what you hit** (row 464): a head goes flat under the hammer, a can flies away, the nurse shouts and the cat meows.
-  A win looks as [in a casino](casino.md#what-you-see-and-hear).
-- **Leave some alone:** a nurse or a cat costs 25 points. What is worth 30 is gone sooner.
+- **How hard is it?** Somebody new wins a prize in 41 of 100 plays, and whoever knows it always. The record falls in 10 of 100 plays of
+  somebody who knows it, and nearly always for somebody good. Measured with three players by the computer, 120 rounds each.
+- **A round takes** one to two minutes. So a prize takes longer than before, when half a minute was enough.
+- **A record** counts for everybody until the next morning, but it pays only once.
+- **No goals, no shelf and no round of today** here: those belong to the game on the site.
+- **An old browser** says that it is out of order: it needs WebGL 2.
+
+## Uncanny
+
+A play is $2, on the light gun and in the black booth. Tin cans pop up out of nine holes, for half a minute. From 250 points something
+falls out, and the record pays $75, once a machine.
+
+- **You see and hear what you hit** (row 464): a can flies away and the cat meows. A win looks as
+  [in a casino](casino.md#what-you-see-and-hear).
+- **Leave the cat alone:** it costs 25 points. What is worth 30 is gone sooner.
 - **A record** counts for everybody until the next morning, but it pays only once.
 - **Keys:** 1 to 9. On a block of numbers the 7 is the hole at the top left.
 
@@ -133,14 +152,18 @@ A play is $2. Every machine has a record on it, set by somebody nobody believes.
   can have been on the table.
 - **The claw and the things too.** The page says "it goes down" and "number 4 fell". The owner's device takes the money, knows what
   number 4 is, and gives it once: only after somebody paid, and four at most in one play.
-- **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/brakes.ts` and `casino/popups.ts`, what the last one
-  pays in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in `designer/`. The
-  rest goes as in a casino: see `play/casinos.ts`.
+- **In the code:** the rules are in `casino/claw.ts`, `casino/pusher.ts`, `casino/brakes.ts`, `casino/bonk.ts` and `casino/popups.ts`,
+  what the last one pays in `casino/cabinet.ts`, and what can fall out in `casino/prizes.ts`. The screens have the same names in
+  `designer/`. The rest goes as in a casino: see `play/casinos.ts`.
+- **A game for points** against a record, such as No Brakes and Bonk a Cop, is a `ScoreGame` in `casino/score.ts`: it takes the money,
+  keeps the record and looks whether a score can be true. It only needs to hear the most points that somebody can have by then.
 - **The coin pusher** has its physics, its drawer and its sound from `@games/chip-pusher`, which the game of its own uses too. In
   `designer/pusher/`: `push.ts` is the table and what it tells, `street.ts` the boxes, `look.ts` the paint, `play.ts` the loop.
 - **The claw machine** has all of that from `@games/claw`. In `designer/claw/`: `things.ts` is what every prize is made of and how it
   looks, `box.ts` the box and what it tells, `look.ts` the four machines, `play.ts` the loop. A new prize needs a thing in there.
 - **No Brakes** has its road, its traffic, its drawer, its sound and the loop that runs them from `@games/road`. In `designer/brakes/`:
   `look.ts` is which street and car a machine has, and `Brakes.tsx` the panel around it.
+- **Bonk a Cop** has all of that from `@games/bonk`. In `designer/bonk/`: `look.ts` is which paint, hammer and hats a machine has, and
+  `Bonk.tsx` the panel around it.
 - **A new machine** is one class with the functions of `Game` in `casino/table.ts`, a line in `casino/seats.ts`, and one panel. For an
   arcade also a line in `PLAYED` in `shops/games.ts`, with a machine of at most 2 by 1 metres first: then every arcade gets one.

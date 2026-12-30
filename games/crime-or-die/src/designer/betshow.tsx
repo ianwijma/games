@@ -1,26 +1,14 @@
-/** What comes out at a table where everybody bets on one result: a wheel with a ball, three dice, or cards. */
+/** What comes out at a table where everybody bets on one result: a wheel, dice, cards, or a race. */
 import { type CSSProperties, type ReactElement, useEffect, useState } from "react";
 import type { BoardView, Stake } from "../casino/board";
-import {
-  BOARDS,
-  type BoardName,
-  colourOf,
-  digit,
-  luckOf,
-  NUMBERS,
-  RIM,
-  sides,
-  thrown,
-  WHEEL,
-} from "../casino/boards";
+import { BOARDS, digit, luckOf, type PanelName, RIM, sides, thrown } from "../casino/boards";
 import { dealtAt, lies, RESTS, TURNS_ROUND, WHIRL } from "../casino/moments";
 import { copAt, NAMES, placeAt, trips } from "../casino/race";
 import { Card, dollars } from "./casinoparts";
 
 /** A result in words. */
-export function resultText(game: BoardName, r: readonly number[]): string {
+export function resultText(game: PanelName, r: readonly number[]): string {
   const [a = 0, b = 0, c = 0] = r;
-  if (game === "roulette") return a === 0 ? "Zero" : `${a}, ${colourOf(a)}`;
   if (game === "moneywheel") return BOARDS.moneywheel.fields[RIM[a] ?? 0]?.label ?? "";
   if (game === "dice") return a === b && b === c ? `Three times ${a}` : `${a + b + c}`;
   if (game === "race") return `${NAMES[a] ?? ""} gets away`;
@@ -109,7 +97,7 @@ const Bib = ({ who }: { who: number }) => (
 );
 
 /** What stands on a field: a word, a number, a sign or a die. */
-export function Mark({ game, field }: { game: BoardName; field: number }) {
+export function Mark({ game, field }: { game: PanelName; field: number }) {
   const label = BOARDS[game].fields[field]?.label ?? "";
   if (game === "race") {
     return (
@@ -141,13 +129,13 @@ export function Mark({ game, field }: { game: BoardName; field: number }) {
 }
 
 /** The results before this one, the newest first. */
-export function Before({ table }: { table: BoardView }) {
+export function Before({ table }: { table: BoardView<PanelName> }) {
   const { game, before } = table;
   return (
     <ol className="cod-before" aria-label="The last results, the newest first">
       {before.map((r, k) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: they only move on.
-        <li key={k} data-sign={game === "roulette" ? colourOf(r[0] ?? 0) : undefined}>
+        <li key={k}>
           <span className="cod-hidden">{resultText(game, r)}</span>
           <Small game={game} r={r} />
         </li>
@@ -155,7 +143,7 @@ export function Before({ table }: { table: BoardView }) {
     </ol>
   );
 }
-function Small({ game, r }: { game: BoardName; r: readonly number[] }) {
+function Small({ game, r }: { game: PanelName; r: readonly number[] }) {
   const [a = 0, b = 0, c = 0] = r;
   if (game === "moneywheel") {
     const stop = RIM[a] ?? 0;
@@ -168,7 +156,7 @@ function Small({ game, r }: { game: BoardName; r: readonly number[] }) {
   if (game === "race") return <Bib who={a} />;
   const [player = 0, banker = 0] = game === "baccarat" ? sides(r).map(digit) : [];
   const side = player === banker ? "T" : player > banker ? "P" : "B";
-  const words = { roulette: `${a}`, dice: `${a + b + c}`, craps: `${a + b}`, baccarat: side };
+  const words = { dice: `${a + b + c}`, craps: `${a + b}`, baccarat: side };
   return <b aria-hidden="true">{words[game]}</b>;
 }
 
@@ -182,40 +170,18 @@ function part(k: number, n: number, from: number, to: number): string {
   const out = `M${at(a, to)}A${to} ${to} 0 0 1 ${at(b, to)}`;
   return `${out}L${at(b, from)}A${from} ${from} 0 0 0 ${at(a, from)}z`;
 }
-const POCKETS = { red: "#b3261e", black: "#1b1724", green: "#1f8a55" } as const;
 
-interface Spin {
-  game: "roulette" | "moneywheel";
-  /** The number, or the stop, that came out. */
-  stop: number;
-  lasts: number;
-}
-/** What is written at one place of the wheel: its number, or its sign. */
-function Place({ game, k }: { game: Spin["game"]; k: number }) {
-  if (game === "roulette") {
-    return (
-      <text className="cod-number" y="-39.600" textAnchor="middle">
-        {WHEEL[k]}
-      </text>
-    );
-  }
-  return (
-    <g transform="translate(-2.200 -45.500) scale(0.183)" fill="#17101f">
-      {SIGNS[RIM[k] as number]}
-    </g>
-  );
-}
-/** It turns until what came out is at the top. So big that only the upper part of it fits: that is where it happens. */
-function Wheel({ game, stop, lasts }: Spin) {
-  const many = game === "roulette" ? NUMBERS : RIM.length;
-  const at = game === "roulette" ? WHEEL.indexOf(stop as (typeof WHEEL)[number]) : stop;
+/**
+ * The money wheel turns until what came out is at the top. So big that only the upper part of it fits: that is where it happens.
+ * `stop`: which one came out.
+ */
+function Wheel({ stop, lasts }: { stop: number; lasts: number }) {
+  const many = RIM.length;
   const style = {
-    "--to": `${(TURNS_ROUND * 360 - (at * 360) / many).toFixed(2)}deg`,
+    "--to": `${(TURNS_ROUND * 360 - (stop * 360) / many).toFixed(2)}deg`,
     "--lasts": `${lasts}s`,
     "--whirl": `cubic-bezier(${WHIRL.join(",")})`,
   } as CSSProperties;
-  const paint = (k: number) =>
-    game === "roulette" ? POCKETS[colourOf(WHEEL[k] as number)] : STOPS[RIM[k] as number];
   return (
     // Every part that turns is a picture of its own, so the graphics card turns it.
     <div className="cod-bigwheel" style={style}>
@@ -224,17 +190,19 @@ function Wheel({ game, stop, lasts }: Spin) {
         <circle r="50" fill="#8a5a30" />
       </svg>
       <svg className="cod-whirl" viewBox="-52 -52 104 104" aria-hidden="true">
-        {Array.from({ length: many }, (_, k) => (
+        {RIM.map((field, k) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a place on the wheel is its number.
           <g key={k}>
             <path
               d={part(k, many, 25, 46.5)}
-              fill={paint(k)}
+              fill={STOPS[field]}
               stroke="#e9c46a"
               strokeWidth="0.400"
             />
             <g transform={`rotate(${((k * 360) / many).toFixed(2)})`}>
-              <Place game={game} k={k} />
+              <g transform="translate(-2.200 -45.500) scale(0.183)" fill="#17101f">
+                {SIGNS[field]}
+              </g>
             </g>
           </g>
         ))}
@@ -243,15 +211,9 @@ function Wheel({ game, stop, lasts }: Spin) {
         <path d="M-20 0h40M0-20v40" stroke="#e9c46a" strokeWidth="2.500" />
         <circle r="6" fill="#e9c46a" />
       </svg>
-      {game === "roulette" ? (
-        <svg className="cod-ball" viewBox="-52 -52 104 104" aria-hidden="true">
-          <circle cy="-33" r="2.600" fill="#fff" stroke="#17101f" strokeWidth="0.600" />
-        </svg>
-      ) : (
-        <svg viewBox="-52 -52 104 104" aria-hidden="true">
-          <path d="M-3 -51.500h6L0 -45z" fill="#fff" stroke="#17101f" strokeWidth="0.700" />
-        </svg>
-      )}
+      <svg viewBox="-52 -52 104 104" aria-hidden="true">
+        <path d="M-3 -51.500h6L0 -45z" fill="#fff" stroke="#17101f" strokeWidth="0.700" />
+      </svg>
     </div>
   );
 }
@@ -458,7 +420,7 @@ function Sides({ result, over }: { result: readonly number[]; over: boolean }) {
 }
 
 /** The result on its way, and what they have on it themselves. */
-export function Show({ table, bets }: { table: BoardView; bets: readonly Stake[] }) {
+export function Show({ table, bets }: { table: BoardView<PanelName>; bets: readonly Stake[] }) {
   const { game, result, phase } = table;
   const { shows, fields } = BOARDS[game];
   const [first = 0] = result;
@@ -473,7 +435,7 @@ export function Show({ table, bets }: { table: BoardView; bets: readonly Stake[]
         // The third number of two dice is the one they have to throw again.
         <Dice dice={game === "craps" ? result.slice(0, 2) : result} lasts={lasts} />
       ) : (
-        <Wheel game={game} stop={first} lasts={lasts} />
+        <Wheel stop={first} lasts={lasts} />
       )}
       <ul>
         {bets.slice(0, 6).map(([f, much]) => {

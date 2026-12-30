@@ -683,6 +683,70 @@ function SlotMachineCover() {
   );
 }
 
+/** A shelf with tin cans, and a ball that just went into the middle of them. */
+function UncannyCover() {
+  /** A can with its middle at `x`, `y`: tin, a paper label with two bands, and a star. */
+  const can = (x: number, y: number, paper: string, ink: string, turn = 0) => (
+    <g key={`${x} ${y}`} transform={`translate(${x} ${y}) rotate(${turn})`}>
+      <rect x="-9" y="-11.500" width="18" height="23" rx="2" fill="#d5dae0" />
+      <rect x="-9.500" y="-7.500" width="19" height="15" fill={paper} />
+      <path d="M-9.500-5.800h19M-9.500 5.800h19" stroke="#e8b04a" strokeWidth="1.4" />
+      <path
+        d="M0-3.900l1.200 2.500 2.700.4-2 1.900.5 2.700L0 2.300l-2.400 1.300.5-2.700-2-1.900 2.700-.4z"
+        fill={ink}
+      />
+    </g>
+  );
+  const [red, cream, blue] = ["#b3352a", "#efe3c6", "#235f86"];
+  return (
+    <svg
+      className="cover-art"
+      viewBox="0 0 160 120"
+      aria-hidden="true"
+      focusable="false"
+      style={{ width: "90%" }}
+    >
+      <rect x="6" y="6" width="148" height="108" rx="8" fill="#6e4527" />
+      <rect x="16" y="22" width="128" height="80" fill="#1f6b4a" />
+      <rect x="6" y="15" width="148" height="7" rx="2" fill="#e9b550" />
+      <rect x="22" y="88" width="116" height="5" fill="#94623a" />
+      <rect x="21" y="91" width="118" height="4" rx="1.5" fill="#e9b550" />
+      {can(38, 76.5, red, cream)}
+      {can(38, 53.5, blue, cream)}
+      {can(122, 76.5, cream, "#9c2f27")}
+      {can(102, 76.5, red, cream, 0)}
+      {/* what the ball does */}
+      {can(62, 40, cream, "#9c2f27", -28)}
+      {can(92, 36, blue, cream, 34)}
+      {can(118, 45, red, cream, 62)}
+      <g stroke="#fff6da" strokeWidth="2.6" strokeLinecap="round">
+        <path d="M66 58l-5-6M78 53V45M90 58l5-6M61 68h-7" />
+      </g>
+      <circle cx="78" cy="72" r="13" fill="#e04a36" />
+      <path d="M65.300 69.500c6 5.300 14.500 7.700 25 5.300a13 13 0 0 1-25-5.300z" fill="#f3e2b6" />
+      <ellipse
+        cx="73.500"
+        cy="65"
+        rx="4.200"
+        ry="2.700"
+        fill="#fff"
+        opacity="0.45"
+        transform="rotate(-30 73.500 65)"
+      />
+      <rect
+        x="6"
+        y="6"
+        width="148"
+        height="108"
+        rx="8"
+        fill="none"
+        stroke="#120c1c"
+        strokeWidth="2"
+      />
+    </svg>
+  );
+}
+
 /** A street at dusk from behind the car, with the police right behind it. */
 function NoBrakesCover() {
   /** The back of a car in blocks, with the middle of its bumper at `x`, `y`. */
@@ -1050,18 +1114,96 @@ function CrimeOrDieCover() {
   );
 }
 
+/** Two red dice that tumble over the green cloth, before a wall of pyramids. */
+function TwoDiceCover() {
+  /** A die from a corner: three sides, with their eyes. */
+  const die = (x: number, y: number, turn: number, eyes: readonly [number, number, number]) => {
+    const spots: Record<number, readonly (readonly [number, number])[]> = {
+      1: [[0, 0]],
+      2: [
+        [-0.5, -0.5],
+        [0.5, 0.5],
+      ],
+      3: [
+        [-0.5, -0.5],
+        [0, 0],
+        [0.5, 0.5],
+      ],
+      4: [
+        [-0.5, -0.5],
+        [0.5, 0.5],
+        [-0.5, 0.5],
+        [0.5, -0.5],
+      ],
+    };
+    // Each side is a square that leans: where its middle is, and its two directions.
+    const sides = [
+      { fill: "#e2383f", at: [0, -10.5], a: [19, -8], b: [19, 8], n: eyes[0] },
+      { fill: "#b81f27", at: [-9.5, 4], a: [19, 8], b: [0, 21], n: eyes[1] },
+      { fill: "#931820", at: [9.5, 4], a: [19, -8], b: [0, 21], n: eyes[2] },
+    ] as const;
+    return (
+      <g transform={`translate(${x} ${y}) rotate(${turn})`}>
+        {sides.map(({ fill, at: [mx, my], a: [ax, ay], b: [bx, by], n }) => {
+          const point = (u: number, v: number) =>
+            `${mx + (ax * u + bx * v) / 2} ${my + (ay * u + by * v) / 2}`;
+          const matrix = `matrix(${ax / 2} ${ay / 2} ${bx / 2} ${by / 2} ${mx} ${my})`;
+          return (
+            <g key={fill}>
+              <path
+                d={`M${point(-1, -1)}L${point(1, -1)}L${point(1, 1)}L${point(-1, 1)}Z`}
+                fill={fill}
+                stroke="#ff8d84"
+                strokeWidth="0.8"
+                strokeLinejoin="round"
+              />
+              <g transform={matrix} fill="#fff8ea">
+                {spots[n]?.map(([u, v]) => (
+                  <circle key={`${u}${v}`} cx={u * 1.05} cy={v * 1.05} r="0.3" />
+                ))}
+              </g>
+            </g>
+          );
+        })}
+      </g>
+    );
+  };
+  return (
+    <svg className="cover-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+      <rect x="6" y="8" width="148" height="104" rx="8" fill="#7d4f2c" />
+      <rect x="13" y="15" width="134" height="90" rx="4" fill="#1f6b4a" />
+      {Array.from({ length: 13 }, (_, k) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a pyramid in a drawing
+        <g key={k} transform={`translate(${13 + k * 10.3} 15)`}>
+          <path d="M0 0H10.3L5.150 7.500Z" fill="#2b8560" />
+          <path d="M0 0 5.150 7.500 0 15Z" fill="#19553a" />
+          <path d="M10.3 0V15L5.150 7.500Z" fill="#124430" />
+          <path d="M0 15H10.3L5.150 7.500Z" fill="#0e3a28" />
+        </g>
+      ))}
+      <path d="M26 96H134" stroke="#f3cf74" strokeWidth="1.500" opacity="0.8" />
+      <ellipse cx="54" cy="88" rx="24" ry="5" fill={INK} opacity="0.35" />
+      <ellipse cx="112" cy="82" rx="22" ry="5" fill={INK} opacity="0.3" />
+      <g transform="translate(54 64) scale(1.42)">{die(0, 0, -12, [4, 2, 1])}</g>
+      <g transform="translate(111 58) scale(1.3)">{die(0, 0, 16, [3, 1, 2])}</g>
+    </svg>
+  );
+}
+
 const COVERS: Record<Slug | SoloSlug, { color: string; art: () => ReactNode }> = {
   "coin-pusher": { color: "#1c4f45", art: CoinPusherCover },
   "claw-machine": { color: "#8a4a3a", art: ClawMachineCover },
   "no-brakes": { color: "#6a3568", art: NoBrakesCover },
   "slot-machine": { color: "#a5642a", art: SlotMachineCover },
   "bonk-a-cop": { color: "#2f4a80", art: BonkACopCover },
+  uncanny: { color: "#7a3324", art: UncannyCover },
   "crime-or-die": { color: "#4b2f5e", art: CrimeOrDieCover },
   "mine-or-die": { color: "#4a3a30", art: MineOrDieCover },
   blackjack: { color: "#7d2f2a", art: BlackjackCover },
   "fast-poker": { color: "#23567a", art: FastPokerCover },
   roulette: { color: "#1f5f4a", art: RouletteCover },
   "tin-crooks": { color: "#2b7a72", art: TinCrooksCover },
+  "two-dice": { color: "#5c2320", art: TwoDiceCover },
   "boxed-in": { color: "#7a5a3a", art: BoxedInCover },
   ohno: { color: "#c44a32", art: OhnoCover },
   "tic-tac-toe": { color: "#3f8fd9", art: TicTacToeCover },

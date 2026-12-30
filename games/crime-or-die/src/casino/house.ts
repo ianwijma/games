@@ -21,19 +21,22 @@ export const levelAt = (u: Pick<Unit, "kind" | "mall">): Level | null =>
 
 /** What is in the safe, as a part of the quota of today, by level. */
 const SHARE = [0.1, 0.2, 0.5, 1] as const;
-/** The four chips for a table, and the three bets of a slot machine. On the first day, for one player. */
+/** The four chips for a table. On the first day, for one player. */
 const CHIPS = [
   [5, 10, 25, 50],
   [10, 25, 50, 100],
   [25, 50, 100, 250],
   [50, 100, 250, 500],
 ] as const;
-const PULLS = [
-  [1, 5, 10],
-  [1, 5, 20],
-  [5, 25, 50],
-  [10, 50, 100],
+/** What a card for a slot machine costs: nine turns. Always a number of times 50, see `PARTS` in `slots.ts`. */
+const CARDS = [
+  [50, 100, 200],
+  [50, 100, 250],
+  [100, 250, 500],
+  [250, 500, 1000],
 ] as const;
+/** What falls out of a slot machine that breaks. */
+const SPILLS = [40, 80, 200, 400] as const;
 /** What a chip costs for a pusher: a lot of them go in. */
 const PUSHES = [5, 5, 10, 25] as const;
 
@@ -49,11 +52,15 @@ export interface Stakes {
 export const FREE: Stakes = { all: FIRST_DAY, each: FIRST_DAY, free: true };
 
 export class House {
-  /** Dollars for whoever cracks the safe of a slot machine. */
+  /** Dollars in the safe: how much somebody can put on a table follows from it. */
   readonly safe: number;
   readonly chips: readonly number[];
-  readonly pulls: readonly number[];
+  /** What a card for a slot machine costs, and what falls out of one that breaks. */
+  readonly cards: readonly number[];
+  readonly spill: number;
   readonly push: number;
+  /** What is in the jackpot of its slot machines, one for every price: see `slots.ts`. Empty: nobody played yet. */
+  readonly pots: number[] = [];
   /** What it won from everybody so far. Below nothing when it lost more than that. */
   won = 0;
   constructor(level: Level, { all, each }: Stakes) {
@@ -61,7 +68,8 @@ export class House {
     // When a day asks twice as much, everything costs twice as much.
     const times = 2 ** Math.max(0, Math.floor(Math.log2(each / FIRST_DAY)));
     this.chips = CHIPS[level].map((c) => c * times);
-    this.pulls = PULLS[level].map((c) => c * times);
+    this.cards = CARDS[level].map((c) => c * times);
+    this.spill = SPILLS[level] * times;
     this.push = PUSHES[level] * times;
   }
   /** The most that somebody can put on something simple, such as red: a tenth of what is in the safe. */

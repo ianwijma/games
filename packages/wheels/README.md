@@ -3,7 +3,7 @@
 Things that turn: a roulette wheel with its ball, the drums of a slot machine, later the money wheel. How
 they look on `@games/stage`, how they move and how they sound. No image files, no sound files.
 
-It knows **no bets, no clock and no wallet**, and it decides nothing about looks: a game passes those in.
+It knows **no clock and no wallet**, and it decides nothing about looks: a game passes those in.
 
 | Part                | What                                                                       | Pure           | Who          |
 | ------------------- | -------------------------------------------------------------------------- | -------------- | ------------ |
@@ -13,8 +13,11 @@ It knows **no bets, no clock and no wallet**, and it decides nothing about looks
 | `roulette/ball.ts`  | A real ball that falls: one ball, round things, 3 KB                       | Yes            | Roulette     |
 | `roulette/spin.ts`  | A whole spin that ends in the number that was drawn                        | Yes            | Roulette     |
 | `roulette/sound.ts` | Five hits and a ball that rolls, after a recording of a real one           | Yes            | Roulette     |
+| `roulette/bets.ts`  | Every field there is, and what it is worth. The house keeps nothing        | Yes            | Roulette     |
+| `table/`            | A whole roulette table: `@games/wheels/table`, see [below](#a-table)       | All but `play` | Roulette     |
 | `slots/`            | Drums, a heavy lever, coins in a tray, their sounds and tunes              | All but `draw` | Slot machine |
 | `slots/card/`       | A machine as data, the rules of a card, the jackpot and the advice         | Yes            | Slot machine |
+| `slots/machines/`   | Four machines: Fruit, Street, Heist and High society, and how they look    | All but `kind` | Slot machine |
 
 The slot machine has an entry of its own, `@games/wheels/slots`, so a page with drums loads nothing else.
 Roulette does not use `turn/`: its wheel never stops.
@@ -59,29 +62,27 @@ endOf(it); // where it ends
 ## A slot machine
 
 ```ts
-const drawer = createSlotDrawer(canvas, { drums: 5, places: 16, wide, high, gap }, look);
-const drums = createDrums(places, 16);
-const lever = createLever();
-const coins = createCoins(drawer.size.tray, luck);
-
-// For every picture:
-if (lever.step(seconds, mayPull).pulled) drums.turn([4, null, 9, null, 0], now, { luck }); // null: held
-const { locked, ticks, speed, rest } = drums.look(now);
-drawer.draw({ drums: views, dim, lever: lever.at, coins: coins.stands(now), lamps });
+const show = createSlotShow(canvas, heistKind, {
+  open: () => mayPull, // the lever may go over now
+  pulled: () => show.turn([4, null, 9, null, 0]), // it did. null: held
+  rest: () => say(what lies there), // the last drum stands still
+}, { at, held, name: false, calm: () => false });
+const stop = touches(finger, show, 5, (drum) => hold(drum)); // pull down anywhere, or tap a drum
 ```
 
-| You want                               | Call                                                                |
-| -------------------------------------- | ------------------------------------------------------------------- |
-| The lever under a finger               | `lever.hold(pixels)` and `lever.letGo()`                            |
-| A button that pulls it                 | `lever.pull()`                                                      |
-| A drum one place on or back            | `drums.nudge(drum, 1, now)`                                         |
-| Coins                                  | `coins.spit(count, now)`: the seconds until the last one lies still |
-| Coins from above, for a jackpot        | `coins.rain(count, now, height, seconds)`, with `jackpotTune()`     |
-| Something of the page on a drum        | `drawer.onScreen([size.drumX(drum), size.rowY(1), 0])`              |
-| Other signs on the drums while it runs | `drawer.repaintPaper()`                                             |
-| What there is to hear                  | `drumHits`, `leverHits`, `coinHits`, `humOf`, and `createTunes`     |
+| You want                          | Call                                                           |
+| --------------------------------- | -------------------------------------------------------------- |
+| A button that pulls the lever     | `show.pull()`                                                  |
+| A drum one place on or back       | `show.nudge(drum, 1)`                                          |
+| The lamps of what is held         | `show.hold([true, false, false, false, false])`                |
+| Coins, a tune and lamps for a win | `show.pay(coins, size)`: how long it takes until the next turn |
+| The jackpot                       | `show.jackpot(() => say(how much))`                            |
+| Something of the page on a drum   | `show.drum(drum, row)`                                         |
+| Big pixels, or only the drums     | `pixels` and `low` in the options                              |
 
-`games/slot-machine/src/play.ts` is the whole of it.
+`games/slot-machine/src/play.ts` has all of its rules on one page. In Crime or Die another device decides what
+comes, see `games/crime-or-die/src/designer/slots/`. What `show.ts` is made of can be used alone too:
+`createDrums`, `createLever`, `createCoins`, `createSlotDrawer` and `createSlotSound`.
 
 - **Nobody decides here where a drum stops.** The game draws that first.
 - **There is no physics.** Coins know where they will lie before they fall.
@@ -115,7 +116,41 @@ expect(problemsOf(machine)).toEqual([]); // in a test
 - **Say why something is ready.** With a joker nobody sees that by themselves, and then the machine looks
   broken. `madeOf` tells drum by drum which sign counts as what, `jokerHelps` which joker to point at.
 - **The jackpot pays by itself,** on top of the card. Its pot is in `Records`, and grows with `grown`.
-- How it looks is up to the game: `games/slot-machine/src/kind.ts`, with two of them in `machines/`.
+- **How it looks** is a `Kind` (`slots/kind.ts`): colours, and a function that paints a sign. Each of the four in
+  `slots/machines/` has two files, one with its rules and one with its look.
+- **For real money** count in parts of what a card costs, and measure what comes back. A game that changes `pays`
+  or the jackpot changes that too: Crime or Die has its own, in `casino/slots.ts`.
+
+## A table
+
+`createRoulettePlay` from `@games/wheels/table` shows a whole round: chips go down, the camera goes to the
+wheel, the ball rolls, and the chips go to who won them, with all their sounds. The game on the site and
+the casinos of Crime or Die both use it. Chips move and sound as in `@games/cards`, so only this entry
+needs that package: whoever takes `@games/wheels` alone does not get it.
+
+```ts
+const play = createRoulettePlay(canvas, {
+  own,
+  calm,
+  now,
+  plan: LOW_CLOTH,
+  look,
+  scenery,
+  shots,
+  shapes,
+  dye,
+  pile,
+});
+play.see({ round, phase, bets, roll }, taps); // with every new view
+play.resize(width, height, { cloth: bars, wheel: bars });
+play.hud; // what the screen around it may say by now, and where every field is
+```
+
+- **Two cloths, one table.** `HIGH_CLOTH` is seen from its end, for a screen that is high. `LOW_CLOTH` is the
+  same turned a quarter, seen from the seats, for a panel that is wider than high.
+- **`hud` never says the number too early.** It is `null` until the ball lies still.
+- **Whoever runs the table counts with `PACE`** and the same `seekSpin`. Then the money comes when the ball
+  lies still on every page.
 
 ## Good to know
 

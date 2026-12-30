@@ -15,7 +15,7 @@ import { cameraOf, closer, type Shot } from "../draw/camera";
 import { type Around, createRound, type Round, roundPrograms } from "../draw/round";
 import { createShape, type Skin } from "../draw/shape";
 import { PIN_LINES } from "./ball";
-import { BALL, FRETS, PINS, POCKETS, RINGS, type Sign, signOf, WHEEL } from "./bowl";
+import { BALL, FRETS, OUT, PINS, POCKETS, RINGS, type Sign, signOf, WHEEL } from "./bowl";
 import type { Place } from "./spin";
 
 export interface WheelLook extends StageLook {
@@ -69,8 +69,6 @@ export interface WheelDrawer {
   dispose(): void;
 }
 
-/** How far the wood of the bowl goes out. */
-export const OUT = 47;
 /** So high is its edge: a bit lower than the wall that keeps the ball in, or you would not see the rim. */
 const EDGE = 9.4;
 /** Dots for one pocket on the picture: 37 of them fit on what every phone can take. */

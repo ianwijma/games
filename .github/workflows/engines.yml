@@ -1,6 +1,6 @@
 name: Engines
 
-# The physics of the chip pusher and of the claw machine are Rust, and the compiled files are in git, so
+# The physics of the chip pusher, the claw machine and the dice are Rust, and the compiled files are in git, so
 # nobody needs Rust for the site. This builds them again from the source: another file, and somebody
 # forgot build.sh (or put in something else). Then the checks hold the physics against the real world.
 # A pull request that does not touch an engine takes no machine. After a merge and before a release ci.yml
@@ -35,6 +35,8 @@ jobs:
             check: cargo run --release --locked --bin check quick
           - package: claw
             check: cargo run --release --locked --bin check
+          - package: tumble
+            check: cargo run --release --locked --bin check
     defaults:
       run:
         working-directory: packages/${{ matrix.package }}/engine
@@ -47,7 +49,7 @@ jobs:
         with:
           # The merge commit and its parents: the first parent is what the pull request goes into.
           fetch-depth: 2
-      # Perhaps only the other engine did.
+      # Perhaps only another engine did.
       - id: changed
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . ../src/engine.wasm "$GITHUB_WORKSPACE/.github/workflows/engines.yml"; then
