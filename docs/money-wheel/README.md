@@ -20,12 +20,12 @@ own first, and later the money wheels in the casinos of Crime or Die. Both use t
 Guessing where it stops is thin: you choose, you wait, and nobody comes back for it. So you need something to
 do with the wheel itself. Three ways, all in the grey wheel:
 
-| Way        | What you do                                                                                                 | For                 |
-| ---------- | ----------------------------------------------------------------------------------------------------------- | ------------------- |
-| Stay on    | All are on one wheel. What it stops on is shared, and turns red. Red: you lose what you did not take        | An evening together |
-| Your wheel | You put things on it. What goes past the leather pays a little, and where it stops a lot                    | Alone               |
-| By hand    | Nothing is drawn. The same swing always ends the same, and you have to hit the gold                         | Who wants to master |
-| A toy      | Your own words on the wheel, for who does the dishes                                                        | Everybody           |
+| Way        | What you do                                                                                          | For                 |
+| ---------- | ---------------------------------------------------------------------------------------------------- | ------------------- |
+| Stay on    | All are on one wheel. What it stops on is shared, and turns red. Red: you lose what you did not take | An evening together |
+| Your wheel | You put things on it. What goes past the leather pays a little, and where it stops a lot             | Alone               |
+| By hand    | Nothing is drawn. The same swing always ends the same, and you have to hit the gold                  | Who wants to master |
+| A toy      | Your own words on the wheel, for who does the dishes                                                 | Everybody           |
 
 How it is not roulette: there you decide where your money goes, and every spin is as good as the last one. Here
 the wheel changes with every swing, and all of you are on the same one.
@@ -34,12 +34,12 @@ the wheel changes with every swing, and all of you are on the same one.
 
 Measured in three recordings of real wheels, from the time between two pegs:
 
-| Wheel                                                                        | Loses every second | Its last gaps               |
-| ---------------------------------------------------------------------------- | ------------------ | --------------------------- |
-| [Heavy](https://freesound.org/people/hz37/sounds/829494/) (CC0)              | 1.2 pegs a second  | 0.32, 0.34, 0.41 and 0.53 s |
-| [In a shop](https://freesound.org/people/designerschoice/sounds/808132/)     | 1.1                | 0.33, 0.37, 0.44 and 0.56 s |
-| [Light](https://freesound.org/people/tony_bear/sounds/274007/) (CC0)         | 5.0                | 0.16, 0.17, 0.21 and 0.28 s |
-| Ours                                                                         | 1.05               | 0.33, 0.38, 0.47 and 0.67 s |
+| Wheel                                                                    | Loses every second | Its last gaps               |
+| ------------------------------------------------------------------------ | ------------------ | --------------------------- |
+| [Heavy](https://freesound.org/people/hz37/sounds/829494/) (CC0)          | 1.2 pegs a second  | 0.32, 0.34, 0.41 and 0.53 s |
+| [In a shop](https://freesound.org/people/designerschoice/sounds/808132/) | 1.1                | 0.33, 0.37, 0.44 and 0.56 s |
+| [Light](https://freesound.org/people/tony_bear/sounds/274007/) (CC0)     | 5.0                | 0.16, 0.17, 0.21 and 0.28 s |
+| Ours                                                                     | 1.05               | 0.33, 0.38, 0.47 and 0.67 s |
 
 - **It slows down evenly, right to the end.** So one number decides how long the last ticks take.
 - **Every peg is heard twice:** a bright tap when it hits the leather, softer when the wheel is slower, and a

@@ -102,7 +102,7 @@ export function stepOn(
   // The leather: a spring that takes a fixed amount for every peg.
   const next = (it.at - pegAt(pegs, it.peg + 1)) * stops;
   const last = (it.at - pegAt(pegs, it.peg)) * stops;
-  const bent = next > 0 ? next : last < 0 ? last : 0;
+  const bent = next > 0 ? next : Math.min(last, 0);
   const stiff = (2 * leather * slows) / (touch * touch);
   let spring = -stiff * bent;
   // What comes back is less than what went in: leather is no steel.
@@ -111,7 +111,7 @@ export function stepOn(
   // At speed no two swings are the same. In the last ticks they are.
   const quick = fast < 6 ? fast / 6 : 1;
   const own = axle + slows * (loose - 1) * quick;
-  const drag = (own > axle * 0.1 ? own : axle * 0.1) + air * loose * fast * fast;
+  const drag = Math.max(own, axle * 0.1) + air * loose * fast * fast;
   const push = spring + pull * stops;
   const hard = push < 0 ? -push : push;
   if (fast < CREEP && hard <= axle) {
@@ -277,7 +277,7 @@ export function drag(
     const at = to - speed * (steps - n) * STEP;
     const want = GRIP * GRIP * (at - it.at) + 2 * GRIP * (speed * (1 - LAGS) - it.speed);
     // A hand is only so strong. A finger that goes faster slides over the wood.
-    const pull = want > most ? most : want < -most ? -most : want;
+    const pull = Math.min(most, Math.max(-most, want));
     stepOn(it, pegs, feel, { pull }, heard);
   }
 }
