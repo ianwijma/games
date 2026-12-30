@@ -217,6 +217,56 @@ export const isLock = (file) =>
     (!/^(road|water|law|indoors)\//.test(file.slice(SCENES.length + 1)) ||
       file.endsWith("/index.ts")));
 
+/**
+ * Whether only paths changed in a door, in its `import … from` and `export … from`. Nearly every move does that. Those have to give
+ * exactly the same names, and everything else has to be the same to the letter. In doubt this says no.
+ */
+export async function onlyPathsChanged(was, is) {
+  const { default: ts } = await import("typescript");
+  /** The names that a statement takes from another file. Undefined: it is something else, or not clear. */
+  const namesIn = (s) => {
+    const isImport = ts.isImportDeclaration(s);
+    const clause = isImport ? s.importClause : ts.isExportDeclaration(s) && s.exportClause;
+    if (!clause || !s.moduleSpecifier || s.attributes) return undefined;
+    const kind = `${isImport ? "import" : "export"}${(isImport ? clause : s).isTypeOnly ? " type" : ""}`;
+    const all = isImport ? clause.namedBindings : clause;
+    const own = isImport && clause.name ? [`${kind} default as ${clause.name.text}`] : [];
+    if (!all) return own;
+    if (!all.elements) return [...own, `${kind} * as ${all.name.text}`];
+    const each = all.elements.map(
+      (e) =>
+        `${kind}${e.isTypeOnly ? " type" : ""} ${(e.propertyName ?? e.name).text} as ${e.name.text}`,
+    );
+    return [...own, ...each];
+  };
+  const [a, b] = [was, is].map((text) => {
+    const file = ts.createSourceFile("door.ts", text, ts.ScriptTarget.ESNext);
+    const names = [];
+    let [rest, end] = ["", 0];
+    for (const s of file.statements) {
+      const own = namesIn(s);
+      if (!own) continue;
+      names.push(...own);
+      rest += text.slice(end, s.getStart(file));
+      end = s.end;
+    }
+    const lines = (rest + text.slice(end)).split("\n").filter((line) => line.trim() !== "");
+    return { names: names.sort(), lines, errors: file.parseDiagnostics.length };
+  });
+  return a.errors === 0 && isDeepStrictEqual(a, b);
+}
+/** The files of the lock that changed. `quiet`: the door is one of them, but only its paths changed, so it is not in the list. */
+async function lockIn(root, base, changed) {
+  const files = changed.filter(isLock);
+  const [door, now] = [`${SCENES}/door.ts`, join(root, SCENES, "door.ts")];
+  const quiet =
+    files.includes(door) &&
+    has(base, door) &&
+    existsSync(now) &&
+    (await onlyPathsChanged(git(base, "show", `HEAD:${door}`), readFileSync(now, "utf8")));
+  return { lock: quiet ? files.filter((f) => f !== door) : files, quiet };
+}
+
 /** Plays and compares both sides, and gives everything that there is to say. */
 export async function check({ root = ROOT, base, films, log = console.log }) {
   const [was, is, extra] = ["base", "head", "again"].map((side) => join(films, side));
@@ -269,7 +319,8 @@ export async function check({ root = ROOT, base, films, log = console.log }) {
   }
   const changed = git(root, "diff", "--name-only", "--no-renames", "-z", made.base).split("\0");
   const same = all.filter((v) => v.fine && v.says === "same").length;
-  return { wrong, open, played, same, fresh, lock: changed.filter(isLock), keep: !kept && !!old };
+  const { lock, quiet } = await lockIn(root, base, changed);
+  return { wrong, open, played, same, fresh, lock, quiet, keep: !kept && !!old };
 }
 
 // --- Tell ---
@@ -287,7 +338,7 @@ const append = (file, text) => {
 };
 
 /** What the reader sees, in this order. The first thing is whether the lock itself changed: then the rest needs more than a look. */
-export function tellAll({ wrong, open, played, same, fresh, lock }, strict) {
+export function tellAll({ wrong, open, played, same, fresh, lock, quiet }, strict) {
   const notice =
     lock.length > 0
       ? `THE LOCK ITSELF CHANGED. Whoever reviews this has to read these files by hand: they decide what "the same" means.\n${lock.map((f) => `  ${f}`).join("\n")}`
@@ -297,6 +348,7 @@ export function tellAll({ wrong, open, played, same, fresh, lock }, strict) {
       ? `Not the same as the base: ${wrong.map(([name]) => name).join(", ")}`
       : `The same as the base: ${same} scenes${fresh > 0 ? `. New, so NOT compared: ${fresh}` : ""}`;
   const lines = [`Played: ${played.base} on the base, ${played.head} on the pull request.`];
+  if (quiet) lines.push("door.ts: only import paths changed.");
   if (wrong.length > 0 && !strict) {
     lines.push("This branch has no `refactor` in its name, so this only reports.");
   }

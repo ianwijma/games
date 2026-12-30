@@ -218,3 +218,7 @@ says **`THE LOCK ITSELF CHANGED`** as the first thing, with the files: the workf
 folder but the scenes in the four lists. So `door.ts` and every `index.ts` count too.
 
 **Then a green job is not enough. Whoever reviews it reads the changes in those files by hand,** and is told so.
+
+Nearly every move changes a path in `door.ts`. For that there is only a quiet line: **`door.ts: only import paths changed`**. It
+says that when all `import … from` and `export … from` together still give exactly the same names, and nothing else in the file
+changed. A new name, `WITHOUT`, `MOVED`, `UNORDERED`, code, or a comment: that is the lock.

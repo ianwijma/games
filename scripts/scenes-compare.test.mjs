@@ -146,6 +146,60 @@ test("the files of the lock", () => {
   }
 });
 
+const DOOR = `/** The door. */
+import { Pusher } from "../casino/pusher";
+import { Nearby, Stands } from "../play/nearby";
+import { digest, type Shape } from "./snap";
+
+// --- For the kit ---
+
+export { STEP } from "../drive/car";
+export type { Loose, Town } from "../play/town";
+
+const WITHOUT = [
+  [Stands, "blocks kerbs"],
+];
+export const same = (o: Shape) => digest(o) + WITHOUT.length;
+`;
+
+test("a door in which only paths changed is quiet", async () => {
+  const quiet = async (...changes) => {
+    const now = changes.reduce((text, [from, to]) => {
+      assert.ok(text.includes(from), from);
+      return text.replace(from, to);
+    }, DOOR);
+    return own.onlyPathsChanged(DOOR, now);
+  };
+  assert.ok(await quiet());
+  assert.ok(await quiet(['"../casino/pusher"', '"../features/pusher/rules"']));
+  assert.ok(await quiet(['STEP } from "../drive/car"', 'STEP } from "../drive/step"']));
+  // One file that became two, and the formatter puts them somewhere else.
+  assert.ok(
+    await quiet(
+      ['import { Nearby, Stands } from "../play/nearby";\n', ""],
+      ["/** The door. */\n", '/** The door. */\nimport { Stands } from "../a";\n'],
+      ["import { Pusher }", 'import {\n  Nearby,\n} from "../b";\nimport { Pusher }'],
+    ),
+  );
+
+  for (const [what, ...change] of [
+    ["what a fingerprint leaves out", '"blocks kerbs"', '"blocks kerbs taken"'],
+    ["code", "WITHOUT.length", "WITHOUT.length * 0"],
+    ["a comment", "/** The door. */", "/** A door. */"],
+    ["spaces in a text", '"blocks kerbs"', '"blocks  kerbs"'],
+    ["another thing under the same name", "{ Pusher }", "{ Slots as Pusher }"],
+    ["a name that is gone", "Loose, Town", "Town"],
+    ["a new name", "{ STEP }", "{ STEP, speedOf }"],
+    ["a type that was a value", "export { STEP }", "export type { STEP }"],
+    ["everything of a file", "const WITHOUT", 'export * from "../play/arms";\nconst WITHOUT'],
+    ["a file that only runs", "const WITHOUT", 'import "../play/arms";\nconst WITHOUT'],
+    ["something with a path that is no import", "= [\n", '= [\n  [Stands, "../play/town"],\n'],
+    ["a text that is no code", "const WITHOUT = [", "const WITHOUT = = ["],
+  ]) {
+    assert.equal(await quiet(change), false, what);
+  }
+});
+
 // --- As a whole, with a tiny game ---
 
 const GAME = "games/crime-or-die";
@@ -165,7 +219,8 @@ if (values.names) {
   console.log(JSON.stringify(read("src/" + values.names + "/all.ts").map((s) => s.name)));
   process.exit(0);
 }
-const [game, door, all] = [read("game.json"), read("src/scenes/door.ts"), read("src/scenes/all.ts")];
+const [game, all] = [read("game.json"), read("src/scenes/all.ts")];
+const door = JSON.parse(readFileSync("src/scenes/door.ts", "utf8").trim().split("\\n").at(-1));
 const [part, parts] = values.part.split("/").map(Number);
 const mine = all.filter((_, k) => k % parts === part - 1);
 const file = (s) => s.name.replaceAll("/", "-") + ".jsonl";
@@ -337,6 +392,19 @@ test("as a whole: a change of the lock itself is the first thing it says", async
   assert.equal(r.red, false);
   assert.deepEqual(r.lock, [`${SCENES}/door.ts`]);
   assert.match(r.notice, /^THE LOCK ITSELF CHANGED[\s\S]*scenes\/door\.ts$/);
+  assert.ok(!own.tellAll(r, true).lines.some((line) => line.startsWith("door.ts")));
+});
+
+test("as a whole: only paths in the door is one quiet line, next to what else changed", async () => {
+  const [was, is] = ["../play/town", "../town/town"].map(
+    (path) => `import { Town } from "${path}";\n["car"]\n`,
+  );
+  const quiet = await result(sides({ base: { door: was }, head: { door: is } }));
+  assert.deepEqual([quiet.red, quiet.lock, quiet.notice], [false, [], ""]);
+  assert.equal(own.tellAll(quiet, true).lines.at(-1), "door.ts: only import paths changed.");
+  const both = await result(sides({ base: { door: was }, head: { door: is, scenes: [A, B] } }));
+  assert.deepEqual([both.lock, both.quiet], [[`${SCENES}/all.ts`], true]);
+  assert.match(both.notice, /^THE LOCK ITSELF CHANGED[\s\S]*scenes\/all\.ts$/);
 });
 
 test("as a whole: a base from before the scenes gets the door of the pull request", async () => {
