@@ -1,10 +1,14 @@
-/** Which machine of CI runs which test files: see `vitest.config.ts` and docs/testing.md. */
+/** Which machine of CI runs which test files: see `vitest.config.ts` and docs/testing.md. Imports nothing: scripts/test-times.mjs reads it too. */
 
-/** Seconds of a file that is not in `test-times.json`: it is new, or quick. */
-const QUICK = 3;
+/** Seconds of a file that is not in `test-times.json`: nobody timed it yet. */
+const NEW = 3;
+/** Test files at the same time on one machine. */
+const WORKERS = 3;
+/** Seconds: a file that takes longer is worth cutting, and parts further apart than this are worth new times. */
+export const LONG = 60;
 
 export type Times = Readonly<Record<string, number>>;
-export const timeOf = (name: string, times: Times): number => times[name] ?? QUICK;
+export const timeOf = (name: string, times: Times): number => times[name] ?? NEW;
 
 /**
  * Splits files so that every part takes about as long. The slowest file goes first, each to the part with the least to do.
@@ -21,4 +25,30 @@ export function splitByTime(names: readonly string[], times: Times, count: numbe
     part.names.push(name);
   }
   return parts.map((p) => p.names);
+}
+
+/** Seconds that a machine needs for its part, by the list. Never less than its slowest file. */
+export function secondsOf(part: readonly string[], times: Times): number {
+  const all = part.map((name) => timeOf(name, times));
+  return Math.round(Math.max(all.reduce((sum, s) => sum + s, 0) / WORKERS, ...all, 0));
+}
+
+/** What is wrong with the list, for a person to read. `names`: all test files of today. */
+export function warningsOf(names: readonly string[], times: Times, count: number): string[] {
+  const today = new Set(names);
+  const fresh = names.filter((name) => !(name in times)).sort();
+  const gone = Object.keys(times).filter((name) => !today.has(name));
+  const long = names.filter((name) => timeOf(name, times) > LONG).sort();
+  const parts = splitByTime(names, times, count).map((part) => secondsOf(part, times));
+  const found: string[] = [];
+  if (fresh.length)
+    found.push(`Not in test-times.json, so each counts as ${NEW} s: ${fresh.join(", ")}`);
+  if (gone.length) found.push(`In test-times.json, but there is no such file: ${gone.join(", ")}`);
+  if (long.length)
+    found.push(
+      `Over ${LONG} s, so cut them: ${long.map((name) => `${name} (${timeOf(name, times)} s)`).join(", ")}`,
+    );
+  if (Math.max(...parts) - Math.min(...parts) > LONG)
+    found.push(`The parts are over ${LONG} s apart by the list: ${parts.join(", ")} s`);
+  return found;
 }

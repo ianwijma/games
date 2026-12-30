@@ -87,9 +87,17 @@ is taken, hit or broken belongs to one town.
 ### When the parts are no longer even
 
 ```sh
-node scripts/test-times.mjs          # the newest green run of develop
-node scripts/test-times.mjs <run id>
+node scripts/test-times.mjs                # the newest green runs, of develop and of pull requests
+node scripts/test-times.mjs <run id> ...   # these runs
 ```
 
-It prints the times. Put them in `games/crime-or-die/test-times.json`. Old times only make the parts uneven: every file
-still runs, a new one too.
+It writes `games/crime-or-die/test-times.json`: of every test file the middle of its times in those runs. Commit that. Old
+times only make the parts uneven: every file still runs, a new one too.
+
+Every run looks at the list, and puts a warning on the pull request and in the summary of the run when:
+
+- a test file is not in the list, so it counts as 3 seconds, or the list has a file that is gone;
+- a file takes over 60 seconds;
+- the parts are over a minute apart by the list.
+
+It never stops a pull request. Do it again after many files moved or were cut, not for every new test.
