@@ -7,6 +7,7 @@
  */
 import { describe, expect, test } from "vitest";
 import { Rides } from "../draw/rides";
+import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
 import {
   type City,
@@ -20,7 +21,9 @@ import {
   withQuays,
 } from "../map/index";
 import { LiveCity } from "./city";
+import { game } from "./game";
 import { homesOf } from "./homes";
+import { openOld, putOld } from "./levels";
 import { readWorld } from "./saved";
 import { Page } from "./testroom";
 import { readNear } from "./wire";
@@ -170,7 +173,7 @@ describe("the number of a safehouse", () => {
     expect(homesOf(city)).toEqual(HOMES);
   });
 
-  test("a day begins at that one, also after a load", () => {
+  test("a day begins at that one", () => {
     const live = new LiveCity(city, SETTINGS, 100);
     const begins = HOMES.map((home, place) => {
       live.begins(place);
@@ -179,5 +182,30 @@ describe("the number of a safehouse", () => {
       return far.indexOf(Math.min(...far));
     });
     expect(begins).toEqual([0, 1, 2]);
+  });
+
+  test("goes into a save, and the town that is loaded from it begins there", async () => {
+    // The city comes from its file, as one of an older map maker does: there are no settings that make it.
+    const own = townOf();
+    const about = { name: "Crime or Die", settings: SETTINGS, generator: 12 };
+    const file = (await packLevel(own, about)) as Uint8Array<ArrayBuffer>;
+    putOld(await openOld(file));
+    const world = must(game.world);
+    const starts = [0, 1, 2].map((place) => {
+      const live = new LiveCity(own, SETTINGS, 100, { bytes: file, generator: 12 });
+      const config = { ...game.defaultConfig, mode: "quota" as const };
+      const players = [{ id: "ann", name: "Ann" }];
+      const head = game.setup({ players, config, random: { int: () => 0 } } as never);
+      Object.assign(must(head.run), { phase: "day", place, since: 50, until: 900 });
+      const data = JSON.parse(JSON.stringify(world.toSave(head, live)));
+      expect(data.head.run.place).toBe(place);
+      const saved = world.fromSave(data, {} as never);
+      const { state } = must(world.rejoin)(saved, saved.head, { mode: "recover" } as never);
+      const again = world.create({ config, seed: 5, save: state.world });
+      const home = must(HOMES[place]);
+      expect(again.home, `home ${place}`).toEqual(again.town.ground.pavement(home.x, home.y));
+      return [again.place, again.home.x, again.home.y].join(" ");
+    });
+    expect(new Set(starts).size).toBe(3);
   });
 });
