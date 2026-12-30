@@ -30,17 +30,18 @@ test("takes a run only when every machine was green, and none is still busy", ()
   assert.deepEqual(greenJobs([job(1, 1), job(1, 2), job(1, 3, null)]), []);
 });
 
-test("takes nothing of an attempt in which one machine was red", () => {
-  const second = [job(2, 1), job(2, 2), job(2, 3, "failure")];
-  assert.deepEqual(greenJobs([...three, ...second]), three);
-  assert.equal(greenJobs([...three, job(2, 1), job(2, 2), job(2, 3)]).length, 6);
+test("takes only the newest attempt in which every machine was green", () => {
+  const second = [job(2, 1), job(2, 2), job(2, 3)];
+  assert.deepEqual(greenJobs([...three, ...second]), second);
+  const red = [job(2, 1), job(2, 2), job(2, 3, "failure")];
+  assert.deepEqual(greenJobs([...three, ...red]), three);
 });
 
-test("counts a machine once that did not run again in a second attempt", () => {
+test("takes every machine once when only one of them ran again", () => {
   const first = [job(1, 1), job(1, 2), job(1, 3, "failure")];
   const second = [job(2, 1, "success", 1), job(2, 2, "success", 1), job(2, 3)];
   assert.deepEqual(greenJobs([...first, ...second]), second);
-  assert.equal(greenJobs([...three, ...second]).length, 4);
+  assert.deepEqual(greenJobs([...three, ...second]), second);
 });
 
 test("takes the middle, so one slow machine changes little", () => {

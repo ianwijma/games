@@ -73,19 +73,16 @@ async function newestRuns() {
 const partOf = (job) => job.name.match(/crime-or-die \((\d+)\)$/)?.[1];
 
 /**
- * The jobs with tests of a run, of every attempt in which all machines were green. When one was not, or is still busy, the
- * files of that machine would get their times from fewer runs than the others.
+ * The jobs with tests of the newest attempt of a run that has all machines green, or none. So every file gets one time from
+ * each run. When only one machine ran again, GitHub lists the others in that attempt too, as copies of the attempt before:
+ * the same start and the same log. Those count as well.
  */
 export function greenJobs(jobs) {
   // Such as `crime-or-die / crime-or-die (1)`.
   const green = jobs.filter((j) => partOf(j) && j.conclusion === "success");
-  const whole = green.filter(
-    (j) => green.filter((k) => k.run_attempt === j.run_attempt).length === PARTS,
-  );
-  // A second attempt lists the machines that did not run again too, with the times of the first.
-  return whole.filter(
-    (j, i) => whole.findIndex((k) => k.name === j.name && k.started_at === j.started_at) === i,
-  );
+  const of = (attempt) => green.filter((j) => j.run_attempt === attempt);
+  const whole = green.map((j) => j.run_attempt).filter((n) => of(n).length === PARTS);
+  return of(Math.max(...whole));
 }
 
 /** One for every machine that was green in this run. None when the run is not complete, or has no seconds in its log. */
@@ -127,7 +124,10 @@ async function main(asked) {
       console.log(`Run ${ids[i + k]}, seconds of each (attempt, machine): ${each}`);
     }
   }
-  if (!runs) throw new Error("No green run has the seconds per file in its log");
+  if (!runs)
+    throw new Error(
+      `No green run since ${SINCE} has the seconds per file in its log. Move SINCE in this script, or give run ids.`,
+    );
   if (runs < 3) console.log(`Only ${runs} run(s): the middle of so few says little.`);
 
   // Everywhere in the game, as Vitest looks for them.
