@@ -1131,6 +1131,21 @@ DESIGNS.push(
 // The mansions of the rich island, and what stands in their gardens.
 DESIGNS.push(...MANSIONS);
 
+// The prison of the rough island: its yard is a hole in the middle. As in `shops/prisonplans.ts`.
+DESIGNS.push({
+  name: "prison",
+  zones: {},
+  parts: [
+    box(0, 1, 0, 0.28),
+    box(0, 0.3, 0.28, 0.574),
+    box(0.7, 1, 0.28, 0.574),
+    box(0, 1, 0.574, 1),
+    // Glass over the day rooms of both wings.
+    box(0.08, 0.18, 0.3, 0.7, { up: 1.4, skin: 4 }),
+    box(0.82, 0.92, 0.3, 0.7, { up: 1.4, skin: 4 }),
+  ],
+});
+
 export const LANDMARK = DESIGNS.findIndex((d) => d.name === "landmark-tower");
 
 /** The first design of each zone, for a map without variety. */

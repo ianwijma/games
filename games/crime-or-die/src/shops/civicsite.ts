@@ -9,12 +9,13 @@ import { HOSPITAL_PLANS } from "./hospitalplans";
 import type { Rect } from "./layout";
 import type { Exit } from "./mall";
 import { type Fit, FREE, fitFloors, fitted, type Patch, patchesOf, type Scale } from "./plan";
+import { PRISON } from "./prisonplans";
 import { around, onHouse } from "./sides";
 import { STATION_PLANS } from "./stationplans";
 
 export interface CivicPlan {
   id: string;
-  what: "police" | "hospital";
+  what: "police" | "hospital" | "prison";
   /** Which building it is drawn for: see `map/designs.ts`. */
   design: string;
   name: string;
@@ -79,7 +80,7 @@ export interface CivicSite extends Scale {
   outside: readonly (readonly Rect[])[];
 }
 
-const PLANS: readonly CivicPlan[] = [...STATION_PLANS, ...HOSPITAL_PLANS];
+const PLANS: readonly CivicPlan[] = [...STATION_PLANS, ...HOSPITAL_PLANS, PRISON];
 /** That of a police station. */
 const PORCH: Porch = { x0: 0.36, x1: 0.64, deep: 0.1 };
 /**

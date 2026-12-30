@@ -938,6 +938,15 @@ const PAINT: Record<string, Look> = {
     lit: 1.6,
     roof: 0,
   },
+  // Concrete, and a roof that never sees a colour.
+  prison: {
+    ...pale,
+    wall: [0.44, 0.45, 0.48],
+    roofs: one([0.3, 0.31, 0.35]),
+    trim: [0.8, 0.68, 0.36],
+    lit: 1.4,
+    roof: 0,
+  },
   "school-comb": {
     ...brick,
     wall: [0.56, 0.4, 0.3],

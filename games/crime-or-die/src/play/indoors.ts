@@ -1100,7 +1100,8 @@ export abstract class Indoors {
     const bed = mends
       ? free.sort((s, t) => far(s) - far(t))[0]
       : free[Math.floor(roll * free.length * 0.999)];
-    const jail = shop.unit.mall?.civic?.site.what === "police";
+    const what = shop.unit.mall?.civic?.site.what;
+    const jail = what === "police" || what === "prison";
     if (!bed) {
       // A full cell: then they stand in there, beside somebody else's bed.
       const [other] = shop.room.halls?.care?.beds.filter((b) => b.wakes) ?? [];
@@ -1181,6 +1182,9 @@ export abstract class Indoors {
   }
   get stations(): Unit[] {
     return this.civics("police");
+  }
+  get prisons(): Unit[] {
+    return this.civics("prison");
   }
 
   // --- To try things: straight to a door ---
