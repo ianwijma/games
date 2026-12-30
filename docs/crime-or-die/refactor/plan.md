@@ -1255,12 +1255,12 @@ The part ids of each level:
 8. **An old bug stays.** It is fixed only if it blocks the work. Otherwise it becomes an issue on GitHub. Your word.
 9. **Two previews, and nothing waits for them.** A problem you find gets a follow-up PR.
 10. **Tests run on CI.** On the PC only the test files of what changed, with 2 workers, on about 4 cores.
-11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own thread, named `COD Refactor: …`. At most 4 of those run at a time on each machine.
+11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own top level thread, one per agent, named `COD Refactor: <part id> <name>`. At most 4 of those run at a time on each machine. The lead keeps the page and its `status.json` up to date after every step, with the link of each thread (decision 33).
 12. **You hear from the lead three times.** For each preview, and when it is done. And with a small question that the lead could not answer itself, when it fits.
 
 ## The checklist
 
-Every thread that works on a part follows these 16 steps, from top to bottom. It works alone. **→ lead** marks the five moments it talks to the lead.
+Every thread that works on a part follows these 16 steps, from top to bottom. It works alone. **→ lead** marks the moments it talks to the lead: five fixed ones (steps 1, 8, 10, 13 and 15), and step 3 only when a part it waits for is not done.
 
 1. **Start.** Tell the lead which part you take. **→ lead**
 2. Read your part on the board, the page for agents, and the decisions.
@@ -1287,7 +1287,7 @@ The decision log. Nothing waits for it.
 - It tries to answer it itself, from the decisions and the plan. Most can be.
 - It cannot, and the question is small: it asks you in the question window, when it fits. Not at night. The work goes on with the agent's own answer.
 - Your answer is another one: a follow-up PR, at the end or when it fits.
-- A question that touches everything is asked before the start. If one still turns up, only the parts that lean on it wait.
+- A question that touches everything is asked before the start. If one still turns up, the work goes on with the agent's own answer, as for every question (decision 30).
 
 ### When an agent is stuck on the work itself
 
@@ -1330,7 +1330,7 @@ The decision log. Nothing waits for it.
 ## Your part
 
 - **Before go:** The release goes out. The other threads are settled. This PC gets more than read-only access to `ubuntu-devbox`. Done.
-- **Go:** Given on 31 December 2026. The window is open. The thread `COD Refactor: UPDATES` lists every change of a status.
+- **Go:** Given on 31 December 2026. The window is open. The thread `COD Refactor: UPDATES` lists every change of a status, and every part that is active (decision 34).
 - **About day 10:** Play preview 1 for 15 minutes, with a guest: is anything plainly broken? The work goes on meanwhile.
 - **About day 18:** Play the last preview.
 - **After:** The lead says it is done and nothing is open. You start feature threads again. The lead reminds you of the refactor standards you want to set.
