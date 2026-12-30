@@ -96,7 +96,10 @@ describe("which folder may use which", () => {
   });
 
   test("an import is found however it is written", () => {
-    const manifest = JSON.stringify({ name: "@games/it", exports: { "./play": "./src/play/a.ts" } });
+    const manifest = JSON.stringify({
+      name: "@games/it",
+      exports: { "./play": "./src/play/a.ts" },
+    });
     for (const to of ["../play/a", "../play/a.js", "../play/a.ts", "@games/it/play"]) {
       const files = { "map/b.ts": `import { a } from "${to}";`, "play/a.ts": "" };
       assert.equal(guard(files, {}, manifest).problems.length, 1, to);
@@ -372,7 +375,8 @@ describe("what a file changes when it loads", () => {
   test("it is red, unless it is the one call that is known, once", () => {
     const files = (more) => ({
       "play/a.ts": `import { on, off } from "../shops/b";\non(1);${more}`,
-      "shops/b.ts": "let f; export const on = (x) => { f = x; }; export const off = () => { f = 0; };",
+      "shops/b.ts":
+        "let f; export const on = (x) => { f = x; }; export const off = () => { f = 0; };",
     });
     const { problems } = guard(files(""));
     assert.equal(problems.length, 1);

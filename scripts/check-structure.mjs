@@ -82,7 +82,11 @@ function programOf(files, manifest) {
     getNewLine: () => "\n",
     writeFile: () => {},
   };
-  const program = ts.createProgram({ rootNames: [...files.keys()].map(pathOf), options: OPTIONS, host });
+  const program = ts.createProgram({
+    rootNames: [...files.keys()].map(pathOf),
+    options: OPTIONS,
+    host,
+  });
   /** Which file an import means, or undefined for a package, a style sheet and what is not code of the game. */
   const target = (from, to) => {
     const found = ts.resolveModuleName(to, pathOf(from), OPTIONS, host).resolvedModule;
@@ -267,7 +271,10 @@ function followLoading({ checker, sources }) {
     const source = ts.isForOfStatement(loop) ? loop.expression : variable.initializer;
     const of = source && origin(source, env);
     busy.delete(made);
-    if (of) return variable === made && source === variable.initializer ? of : { ...of, value: undefined };
+    if (of)
+      return variable === made && source === variable.initializer
+        ? of
+        : { ...of, value: undefined };
     const value = variable === made && source ? bare(source) : undefined;
     return { at: made, value, local: isLocal(made) };
   };
@@ -318,9 +325,11 @@ function followLoading({ checker, sources }) {
       } else if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
         change(origin(e.expression, env), site);
       } else if (ts.isArrayLiteralExpression(e)) {
-        for (const one of e.elements) write(ts.isSpreadElement(one) ? one.expression : one, env, site);
+        for (const one of e.elements)
+          write(ts.isSpreadElement(one) ? one.expression : one, env, site);
       } else if (ts.isObjectLiteralExpression(e)) {
-        for (const one of e.properties) write(one.initializer ?? one.expression ?? one.name, env, site);
+        for (const one of e.properties)
+          write(one.initializer ?? one.expression ?? one.name, env, site);
       } else if (ts.isBinaryExpression(e)) write(e.left, env, site);
     };
 
@@ -639,7 +648,8 @@ export function judge(seen, rules, text = "") {
         "    Then the order of loading counts. Write the list by hand, or call it where the game is put together.",
     );
   }
-  if (problems.length > 0) problems.push(...renames(seen.files, linesOf(allowed), over, fresh, text));
+  if (problems.length > 0)
+    problems.push(...renames(seen.files, linesOf(allowed), over, fresh, text));
 
   return {
     problems,
@@ -714,6 +724,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   console.log(report(seen, process.argv.includes("--list")));
   if (over.length > 0) {
-    console.log(`Better than before. Take these out of "allowed" in ${RULES}:\n  ${over.join("\n  ")}`);
+    console.log(
+      `Better than before. Take these out of "allowed" in ${RULES}:\n  ${over.join("\n  ")}`,
+    );
   }
 }
