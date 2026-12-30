@@ -2,6 +2,7 @@
 import { useFeedbackSource } from "@games/react";
 import { SoloMenu, SoloTop } from "@games/react/solo";
 import { canPlay, type Engine, loadEngine } from "@games/tumble";
+import { type FullShelf, SHELVES } from "@games/tumble/cans";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type Cleared,
@@ -17,7 +18,6 @@ import { Over } from "./Over";
 import { type Hud, type Play, startPlay } from "./play";
 import { Ring } from "./Ring";
 import { AllShelves } from "./ShelfSheet";
-import { type FullShelf, SHELVES } from "./shelves";
 import { readSave, writeSave } from "./store";
 import { BallsTip } from "./Tips";
 import { Tools } from "./Tools";

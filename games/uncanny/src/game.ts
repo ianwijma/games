@@ -1,10 +1,9 @@
 /** The rules: turns, stars, what is open and what you have. No physics and no pictures. Pure. */
-import type { BallName, GunName } from "@games/tumble/cans";
-import { PLACES, SHELVES } from "./shelves";
+import { PLACES, SHELVES, type Tool as ToolId } from "@games/tumble/cans";
 
 export const id = "uncanny";
 
-export type ToolId = BallName | GunName;
+export type { ToolId };
 export interface Tool {
   id: ToolId;
   kind: "ball" | "gun";

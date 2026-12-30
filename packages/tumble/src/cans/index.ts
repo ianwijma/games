@@ -1,3 +1,4 @@
+export { type Aim, type AimOptions, createAim } from "./aim";
 export {
   createCans,
   DENTS,
@@ -10,6 +11,17 @@ export {
   type ShownStall,
   type ShownWood,
 } from "./draw";
+export { COUNTER, lookOf, type PlaceLook } from "./look";
+export {
+  createGallery,
+  type Gallery,
+  type GalleryOptions,
+  lineOf,
+  type Spot,
+  type Tool,
+  tune,
+} from "./run";
+export { type FullShelf, layoutOf, PLACES, type Place, SHELVES, type ShelfOf } from "./shelves";
 export { CAN_VOICES, type CanVoice, heardOfCans } from "./sound";
 export {
   along,
