@@ -6,19 +6,23 @@
 import type { Raise } from "./airport";
 import type { Plot } from "./estate";
 import { bendy, circle, type Extras, type Point } from "./extras";
-import type { Rng } from "./num";
-import { extent, holds } from "./poly";
+import { clamp, type Rng } from "./num";
+import { area, extent, holds } from "./poly";
 import { PATH, type SpotName } from "./types";
 import { Yard } from "./yards";
 
 /** Metres of a house, and from the road to its front, by where the plot lies. */
 type Range = [least: number, most: number];
-const HOUSES: Record<Plot["kind"], { wide: Range; deep: Range; back: Range }> = {
-  crown: { wide: [50, 62], deep: [32, 40], back: [38, 52] },
-  shore: { wide: [38, 48], deep: [28, 34], back: [24, 34] },
-  row: { wide: [34, 42], deep: [24, 30], back: [19, 25] },
-  fairway: { wide: [36, 44], deep: [24, 30], back: [19, 25] },
+const HOUSES: Record<Plot["kind"], { deep: Range; back: Range }> = {
+  crown: { deep: [36, 46], back: [50, 72] },
+  estate: { deep: [34, 44], back: [52, 84] },
+  shore: { deep: [30, 40], back: [32, 50] },
+  row: { deep: [26, 34], back: [25, 36] },
+  fairway: { deep: [28, 38], back: [27, 42] },
 };
+/** Which part of the width of its plot a house takes, and metres that it is wide at least and at most. */
+const PART: Range = [0.4, 0.6];
+const WIDE: Range = [38, 84];
 
 /** One plot, with everything on it. Gives back whether there is a house on it. */
 export function layMansion(out: Extras, { lot, kind, ux, uy }: Plot, raise: Raise, rng: Rng) {
@@ -26,7 +30,10 @@ export function layMansion(out: Extras, { lot, kind, ux, uy }: Plot, raise: Rais
   const own = HOUSES[kind];
   const at = (u: number, v: number): Point => [u * ux - v * uy, u * uy + v * ux];
   const middle = middleAt(lot, at, e.v0 + (e.v1 - e.v0) * 0.45, e.u0, e.u1);
-  const [w0, d0] = [rng.range(...own.wide), rng.range(...own.deep)];
+  // A bigger plot has a bigger house. So those differ as much as the plots do.
+  const room_ = area(lot) / (e.v1 - e.v0 || 1);
+  const w0 = clamp(room_ * rng.range(...PART), ...WIDE);
+  const d0 = Math.min(rng.range(...own.deep), w0 * 0.72);
   const back = Math.min(rng.range(...own.back), (e.v1 - e.v0) * 0.36);
   const lean = rng.range(-3, 3);
   /** The biggest one that stands free on its plot, a few steps smaller when it does not fit. */
@@ -52,7 +59,8 @@ export function layMansion(out: Extras, { lot, kind, ux, uy }: Plot, raise: Rais
   const yard = front - r - 1;
   const street = streetAt(lot, at, gate, e.v0, front);
   if (r > 4) {
-    out.stroke(bendy([at(gate, street - 1), at(gate, yard), at(u, yard)], 7), false, 2.4, PATH.paved);
+    const drive = bendy([at(gate, street - 1), at(gate, yard), at(u, yard)], 7);
+    out.stroke(drive, false, 2.4, PATH.paved);
     out.path(circle(...at(u, yard), r, 20), PATH.paved);
     out.path(circle(...at(u, yard), r * 0.36, 12), PATH.clearing);
     y.put(pick(rng, ["statue", "planter", "tree"]), u, yard);
@@ -70,7 +78,8 @@ export function layMansion(out: Extras, { lot, kind, ux, uy }: Plot, raise: Rais
     const terrace = Math.min(7, room * 0.25);
     y.ground([u - wide * 0.4, u + wide * 0.4, rear - 0.3, rear + terrace], PATH.paved);
     for (const s of [-1, 1]) y.put("table", u + s * wide * 0.26, rear + terrace * 0.55);
-    const long = Math.min(kind === "crown" ? 11 : 8, wide * 0.22);
+    const isHuge = kind === "crown" || kind === "estate";
+    const long = Math.min(isHuge ? 14 : 10, wide * 0.24);
     const pool = rear + terrace + 7;
     if (y.inside(u, pool, long + 2)) {
       y.ground([u - long - 1.6, u + long + 1.6, pool - 4.4, pool + 4.4], PATH.paved);
@@ -78,11 +87,12 @@ export function layMansion(out: Extras, { lot, kind, ux, uy }: Plot, raise: Rais
       for (let k = -1; k <= 1; k++) y.put("lounger", u + k * 3, pool + 3.7, 1);
       y.keep(u, pool, long + 3);
     }
-    if (kind === "crown") tennis(y, rng, rear + terrace);
+    if (isHuge || rng.next() < 0.22) tennis(y, rng, rear + terrace);
   }
-  const many = kind === "crown" ? 16 : kind === "shore" ? 9 : 7;
+  // About as many trees per hectare on every plot.
+  const many = Math.round((area(lot) / 10_000) * 20);
   for (let k = 0; k < many; k++) y.drop(tree(kind, rng), 3, y.whole);
-  for (let k = 0; k < 5; k++) y.drop("bush", 1.4, y.whole);
+  for (let k = 0; k < many / 2; k++) y.drop("bush", 1.4, y.whole);
   return true;
 }
 

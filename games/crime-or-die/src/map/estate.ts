@@ -13,23 +13,30 @@ import { type Coast, type Network, ROAD, type Widths } from "./types";
 /** Directions in which everything is measured, and every how many of them a road gets a point. */
 const [N, EVERY] = [720, 2] as const;
 /** Metres from the ring road to the end of a plot at the sea, and to the sea at the ferry. */
-const [DEEP, AT_FERRY] = [112, 176] as const;
+const [DEEP, AT_FERRY] = [146, 182] as const;
 /** Metres along the coast of the ferry quarter, to both sides. */
 export const QUARTER = 170;
 /** Metres of land that a plot at the sea needs. With less the road runs along the water. */
 const LEAST = 66;
 /** Depth of a plot that lies back to back with another one, and of one at the golf course. */
-const [ROW, FAIRWAY] = [84, 82] as const;
-/** Metres of road that a plot takes, by where it lies. */
-const FRONTS = { shore: 66, row: 58, fairway: 60 } as const;
+const [ROW, FAIRWAY] = [104, 112] as const;
+/** Metres of road that a plot takes, by where it lies: the least and the most. No two next to each other are the same (row 512). */
+const FRONTS = {
+  shore: [112, 260],
+  row: [98, 200],
+  estate: [128, 260],
+  fairway: [112, 230],
+} as const;
+/** How many in a hundred stretches between the two roads have plots that run from the one to the other. */
+const THROUGH = 62;
 /** Metres between two links from the one ring to the other, and between a side road and the next one. */
-const [LINKS, OFFSET] = [430, 62] as const;
+const [LINKS, OFFSET] = [470, 62] as const;
 /** A headland that sticks out more than this gets a dead end. Metres from its end to the sea. */
-const [HEADLAND, BEHIND] = [152, 78] as const;
+const [HEADLAND, BEHIND] = [196, 100] as const;
 /** The circle at the end of it. */
 export const CIRCLE = 13;
 
-export type PlotKind = "crown" | "shore" | "row" | "fairway";
+export type PlotKind = "crown" | "shore" | "row" | "estate" | "fairway";
 export interface Plot {
   kind: PlotKind;
   lot: Poly;
@@ -226,7 +233,7 @@ export function layShape(
       const wide = ROW * 2 + half * 2 + 9 * (1 + ringNoise(seed, 102, i / N, 7));
       return r - wide * inland(i);
     })
-    .calm(span(52), 3);
+    .calm(span(84), 3);
   /** Too small for a second ring: then the golf course begins behind the first one. */
   const isSmall = inside.least < 190;
   const inner = isSmall ? ring : inside;
@@ -305,6 +312,12 @@ export function layShape(
       const kerb = kerbOf(o);
       if (!isLand(kerb)) return;
       blocks.push(kerb);
+      if (rng.next() * 100 < THROUGH) {
+        // One row of enormous plots, with a gate at the one road or at the other.
+        if (rng.next() < 0.5) cutUp(kerb, a.outer, b.outer, ring, -1, FRONTS.estate, "estate");
+        else cutUp(kerb, a.inner, b.inner, inner, 1, FRONTS.estate, "estate");
+        return;
+      }
       const [low, high] = [Math.min(a.outer, a.inner) - 0.05, Math.max(b.outer, b.inner) + 0.05];
       const middle = between(low, high).map((t) => spot(t, (ring.at(t) + inner.at(t)) / 2));
       const none = middle.map(() => ROAD.none);
@@ -500,7 +513,7 @@ export function layShape(
     to: number,
     front: Around,
     way: 1 | -1,
-    wide: number,
+    [least, most]: readonly [number, number],
     kind: PlotKind,
   ) {
     // Metres along the road, so a plot is as wide where that runs askew.
@@ -520,15 +533,25 @@ export function layShape(
       const [a, b] = [steps[k - 1] as number, steps[k] as number];
       return a + (b - a) * clamp((metres - f0) / (f1 - f0 || 1), 0, 1);
     };
-    const count = Math.max(1, Math.round(all_ / wide));
-    const bounds = Array.from({ length: count + 1 }, (_, k) => {
-      const luck = k > 0 && k < count ? rng.range(-0.14, 0.14) : 0;
-      return (all_ * (k + luck)) / count;
-    });
+    // One after the other, each as wide as the dice say: many ordinary ones, and now and then a huge one. Then stretched to fit.
+    const fronts: number[] = [];
+    let sum = 0;
+    while (sum < all_ - least * 0.5) {
+      const t = rng.next();
+      const next = least + (most - least) * t * t;
+      fronts.push(next);
+      sum += next;
+    }
+    if (fronts.length === 0) fronts.push(all_);
+    // Too much in it: the last one goes, when the others are wide enough without it.
+    if (fronts.length > 1 && sum > all_ * 1.12) sum -= fronts.pop() as number;
+    const count = fronts.length;
+    const bounds = [0];
+    for (const f of fronts) bounds.push((bounds[bounds.length - 1] as number) + (f * all_) / sum);
     for (let k = 0; k < count; k++) {
       const [a, b] = [bounds[k] as number, bounds[k + 1] as number];
       // First roughly, seen from the middle of the island: a strip can bend so far that a straight line meets it twice.
-      const more = 110 / front.at(angleAt(a));
+      const more = 150 / front.at(angleAt(a));
       let lot = clipRound(kerb, angleAt(a) - more, 1);
       lot = clipRound(lot, angleAt(b) + more, -1);
       if (k > 0) lot = clipAt(lot, angleAt(a), front, 1);
@@ -536,7 +559,7 @@ export function layShape(
       const size = lot.x.length < 3 ? 0 : area(lot);
       if (size < 1100) continue;
       const [tx, ty] = wayAt(front, angleAt((a + b) / 2));
-      const own = kind === "shore" && size > 9400 ? "crown" : kind;
+      const own = kind === "shore" && size > 17_500 ? "crown" : kind;
       // From the street to the back is a quarter turn to the right of `u`.
       plots.push({ kind: own, lot, ux: -tx * way, uy: -ty * way });
     }
@@ -593,8 +616,8 @@ export function layShape(
       );
       // Plots from here to the next open part, with a look at the course between two groups of them.
       const long = (till - b) * at_;
-      const groups = Math.max(1, Math.round(long / 520));
-      const view = 42 / at_;
+      const groups = Math.max(1, Math.round(long / 560));
+      const view = 120 / at_;
       const wide = (till - b - view * (groups - 1)) / groups;
       for (let g = 0; g < groups; g++) {
         const from = b + g * (wide + view);

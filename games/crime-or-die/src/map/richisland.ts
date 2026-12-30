@@ -9,21 +9,12 @@ import { circle, Extras, type Point } from "./extras";
 import { cityRadiusAt, type Plan, type Warp } from "./islands";
 import { layMansion } from "./mansions";
 import { Rng, TAU } from "./num";
-import { centroid, holds, type Poly, PolyList } from "./poly";
+import { holds, type Poly, PolyList } from "./poly";
 import { PARKS, type Settings, ZONES } from "./settings";
 import { dressShore } from "./shore";
 import { Land } from "./taken";
 import { noTransit } from "./transit";
-import {
-  type Built,
-  type Coast,
-  type Ground,
-  PARK,
-  PATH,
-  ROAD,
-  SPOT,
-  type Widths,
-} from "./types";
+import { type Built, type Coast, type Ground, PARK, PATH, ROAD, SPOT, type Widths } from "./types";
 
 const RICH = ZONES.indexOf("rich-side");
 
@@ -138,13 +129,14 @@ export function layRich(
   /** One kind of tree along every road, by which you know it. Nowhere in a gate or on another road. */
   function trees() {
     const names = ["palm", "tree", "pine", "palm", "tree"] as const;
-    const roads = shape.lines.map(({ points, road }) => ({ points, half: (widths[road] ?? 11) / 2 }));
+    const halfOf = (road: number) => (widths[road] ?? 11) / 2;
+    const roads = shape.lines.map(({ points, road }) => ({ points, half: halfOf(road) }));
     const isFree = (x: number, y: number, own: number) =>
       roads.every(({ points, half }, k) => k === own || offLine(x, y, points) > half + 1.5);
     shape.lines.forEach(({ points, road, closed }, k) => {
       const name = road === ROAD.avenue ? "palm" : (names[k % names.length] as (typeof names)[0]);
       const step = road === ROAD.avenue ? 9 : 17;
-      const off = (widths[road] ?? 11) / 2 + 2.1;
+      const off = halfOf(road) + 2.1;
       const all = closed ? [...points, points[0] as Point] : points;
       let next = step / 2;
       for (let i = 1; i < all.length; i++) {
@@ -161,7 +153,6 @@ export function layRich(
         next -= long;
       }
     });
-    void centroid;
   }
 }
 
