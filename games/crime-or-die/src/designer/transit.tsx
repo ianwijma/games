@@ -3,13 +3,13 @@
  * Under the minimap it says the one thing to do now.
  */
 import { useState } from "react";
-import { lineColour } from "../draw/transit";
 import { type Ride, titleOf } from "../map/index";
 import type { Guide } from "../play/guide";
 import { farText, spotOf } from "../play/places";
 import type { Transit } from "../play/transit";
 import type { World } from "../play/world";
 import { LIVERY } from "../traffic/ferries";
+import { lineColour } from "../traffic/linecolours";
 import type { Going, Leads } from "./navigate";
 import { PlaceList } from "./placelist";
 import { clock, Legs } from "./trip";

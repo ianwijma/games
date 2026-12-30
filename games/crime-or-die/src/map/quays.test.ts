@@ -1,9 +1,9 @@
 /** The harbours that are added to a finished city (row 468): there is always room for them, and nothing of the old city changes. */
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { colourOf, vehicleOf } from "../drive/vehicles";
 import { Ground } from "../play/ground";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import {
   type City,
   codeOf,

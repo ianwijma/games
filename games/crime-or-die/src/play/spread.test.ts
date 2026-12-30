@@ -1,6 +1,5 @@
 /** Fire that creeps over the floor through a whole building, until nothing is left or the fire brigade comes (feedback 203, 221 to 224). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
@@ -14,6 +13,7 @@ import { around } from "../shops/sides";
 import { type Square, squaresOf } from "../shops/squares";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { HOSPITAL } from "./health";
 import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";

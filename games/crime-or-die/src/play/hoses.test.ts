@@ -1,6 +1,5 @@
 /** Firefighters who go into a building with a hose, and put out every flame in there (feedback 267). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, hashText, makeCity } from "../map/index";
@@ -10,6 +9,7 @@ import { squaresOf } from "../shops/squares";
 import { onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import { Rides } from "../traffic/rides";
 import { PLAIN } from "./testspot";
 import type { Guest } from "./town";
 import { World } from "./world";
