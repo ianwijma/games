@@ -9,6 +9,7 @@ import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { Rides } from "../draw/rides";
+import { Sky } from "../draw/weather";
 import { Finder } from "../map/index";
 import { Blocks } from "../play/blocks";
 import { Burglaries } from "../play/burglary";
@@ -51,7 +52,7 @@ import { Page } from "../room/testroom";
 import type { Mood } from "../room/wire";
 import { Carts } from "../shops/carts";
 import { Inside } from "../shops/inside";
-import { gripOf, type Weather, weatherAt } from "../sky/weather";
+import { gripOf, type Weather } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -87,12 +88,20 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
-/** The weather over a page before its first picture, as `Sky` in `draw/weather.ts` begins. */
-export const clearSky = (): Weather => weatherAt("clear", 0, 0);
+/**
+ * The weather over a page before its first picture. No copy: it is what line 40 of `draw/weather.ts` gives every new sky of the live
+ * page. What a page does with it in its first picture has to change together with `draw/view.ts`: see `feels`.
+ */
+export const clearSky = (): Weather => new Sky().weather;
 /** That of a moment. `mood`: what a page knows of who changed the weather or the clock. */
 export const skyAt = ({ settings }: LiveCity, moment: number, { sky, later }: Mood): Weather =>
   weatherIn(settings, moment, sky, later);
-/** What a player on their own page feels of it: how the road holds, and the waves. The live page does it in `draw/view.ts`. */
+/**
+ * What a player on their own page feels of it: how the road holds, and the waves.
+ *
+ * A copy of lines 1755 and 1756 of `draw/view.ts`, the first two of `runPlay`. THE TWO HAVE TO CHANGE TOGETHER: nothing else notices
+ * when they differ. Part K3 of the refactor makes them one function.
+ */
 export function feels(world: World, weather: Weather) {
   world.grip = gripOf(weather);
   world.town.sea.blows(weather);
