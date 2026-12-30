@@ -1,7 +1,8 @@
 # Two dice
 
-Craps in plain words: one of you throws, and the whole table wins or loses with it. A game of its own
-first, and later the dice tables in the casinos of Crime or Die. Both use the same dice, engine and sound.
+Craps in plain words: one of you throws, and the whole table wins or loses with it. A game of its own,
+and the dice tables in the [casinos of Crime or Die](../crime-or-die/casino.md#two-dice). Both use the same
+dice, bets, engine and sound.
 
 - What was decided: [decisions.md](decisions.md). What is still open:
   [open-questions.md](open-questions.md). Which engine, and how it was measured: [engine.md](engine.md).
@@ -13,8 +14,8 @@ first, and later the dice tables in the casinos of Crime or Die. Both use the sa
 | ------------------ | ------------------------------------------------------------------------------------ |
 | 1. Research        | [Done](https://artifact.wijma.cloud/page/11rc1x5w)                                   |
 | 2. Grey table      | [Played](https://artifact.wijma.cloud/page/v4rluz2e). The owner chose all three ways |
-| 3. Standalone game | Built, waits for the owner's playtest                                                |
-| 4. Crime or Die    | After that                                                                           |
+| 3. Standalone game | Played, and the owner enjoys it                                                      |
+| 4. Crime or Die    | [Built](../crime-or-die/casino.md#two-dice), waits for the owner's playtest          |
 
 ## Three ways to play
 

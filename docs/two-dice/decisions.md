@@ -20,3 +20,4 @@ GAME = about this game. CORE = about code that other games may share.
 | 11  | GAME | The dice feel heavier than real: they roll 1.5 times slower, as if they were twice as big.                                                                | 2026-12-30 |
 | 12  | GAME | 1 to 20 players. Alone you play with friends that the computer plays, so there is always a table that shouts.                                             | 2026-12-30 |
 | 13  | GAME | When an evening ends is a setting of the room. Asked: after ten sevens, when everybody has thrown twice, or never. The owner: "Make it configurable".     | 2026-12-30 |
+| 14  | GAME | The owner played the game on the site, enjoys it, and wants it in the casinos of Crime or Die too.                                                        | 2026-12-30 |
