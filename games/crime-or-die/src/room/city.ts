@@ -7,21 +7,21 @@
  * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
  * place (see `Stands.gone`).
  */
-import { hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
+import { STEP, hang, harm, harmAfloat, speedOf } from "../drive/car";
 import { ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
-import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
+import { isBoat, type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
-import { numberOf, type Settings, ZONES } from "../map/settings";
+import { ZONES, numberOf, type Settings } from "../map/settings";
 import type { City } from "../map/types";
-import { ARMS, ARMS_INSIDE, armOf, isThrown, NONE, START } from "../people/arms";
+import { ARMS, ARMS_INSIDE, NONE, START, armOf, isThrown } from "../people/arms";
 import { BESIDE, FULL } from "../people/health";
 import { AFLOAT } from "../play/afloat";
 import { isTank } from "../play/army";
 import { feels } from "../play/feels";
-import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
+import { DEALS, badgeOf, floats, placeOf, type Deal, type Owned } from "../play/garage";
 import { TALKS } from "../play/givers";
 import { carOf } from "../play/guest";
 import { tillOf } from "../play/holdups";
@@ -35,9 +35,8 @@ import { RACE_ASKS } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
-import { fellIn } from "../play/sinking";
 import { isParked } from "../play/stage";
-import { noOwn, UPS } from "../play/upgrades";
+import { UPS, noOwn } from "../play/upgrades";
 import { isShip } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
@@ -47,40 +46,23 @@ import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { inUnit } from "../shops/units";
 import type { UpId } from "../shops/upids";
-import { CRAFT } from "../traffic/ferries";
-import { type Body, Flow } from "../traffic/flow";
+import { Flow, type Body } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
-import { hourAt, TICK, weatherIn } from "./clock";
+import { TICK, hourAt, weatherIn } from "./clock";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { OpenTown } from "./opentown";
 import { withFeatures } from "./parts";
 import { BELIEVED, PANES, REACH, SILENT } from "./reach";
-import { cm, turned } from "./rounded";
+import { cm } from "./rounded";
 import { noTally } from "./run";
-import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
+import type { Kept, SavedWorld, Took } from "./saved";
 import { LOOKS, Visitor } from "./visitor";
-import {
-  type Controls,
-  FLEET,
-  fleetAt,
-  isNewer,
-  type Mood,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearCrane,
-  type NearOil,
-  type NearRaft,
-  type NearWalker,
-  type PlayerLook,
-  packNear,
-  type Report,
-  type Seen,
-} from "./wire";
+import { fleetAt, isNewer, packNear, type Controls, type Mood, type Near, type NearBody, type NearCar, type NearCrane, type NearOil, type NearRaft, type NearWalker, type PlayerLook, type Report, type Seen } from "./wire";
 import type { Rig, Wheels } from "./wire/controls";
 import type { Pose } from "./wire/pose";
+import { loadInto, saveOf } from "./saving";
 
 /** Metres outside a screen where cars and people are told about: they can come into view in a moment. */
 const [MORE_CARS, MORE_FOLK] = [28, 9];
@@ -119,8 +101,6 @@ const [MOST_FLAMES, MOST_SMOKE, MOST_WALLS] = [40, 12, 18];
 const HEARD = 110;
 /** Somebody like this lies on the ground, or will in a moment. */
 const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
-/** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
-const MOST_GONE = 50_000;
 
 /** About where a car stands that somebody wants. */
 type Hidden = Pick<WantedCar, "colour" | "x" | "y" | "area">;
@@ -156,7 +136,7 @@ export class LiveCity {
    * those who were here already.
    */
   asks = false;
-  private readonly back = new Set<string>();
+  readonly back = new Set<string>();
   /** How strong the police are here: a setting of the world (row 323). */
   police: Strength = "off";
   /** What a cheat did to the clock and the weather: see `Head`. */
@@ -443,65 +423,13 @@ export class LiveCity {
     return { x: cm(x), y: cm(y), ...own, stats, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
-  // --- A save ---
+  // --- A save: see `saving.ts` ---
 
-  /** All that is not the same again when this city is made once more. */
   save(): SavedWorld {
-    const { time, log, gone, guests, town } = this;
-    const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
-    // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
-    const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
-    const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
-    return {
-      time,
-      log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
-      kept: Object.fromEntries([...gone, ...here]),
-      // What a buyer is busy with is paid already.
-      // And those of the game on a ferry are there again by themselves. What sinks is lost already.
-      cars: town.loose
-        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c) && !fellIn(c))
-        .map(savedCar),
-      trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
-        return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
-      }),
-      traffic: this.flow.away(),
-      yards: [...this.flow.works.taken],
-      cash: town.supplies.bags.map(({ x, y, h, much, shop, whose }) => {
-        return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
-      }),
-      found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
-      rafts: town.rafts.all.map(({ planks, x, y, dir }) => {
-        return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
-      }),
-    };
+    return saveOf(this);
   }
-  /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld) {
-    const { town, flow } = this;
-    town.supplies.keepAway(found);
-    for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
-    for (const [name, x, y] of log) {
-      town.stands.gone(name, x, y);
-      town.holdups.wasShut(name, x, y);
-    }
-    for (const { keys, ...at } of rafts) {
-      const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);
-      if (part.length > 0) town.rafts.launch(part, at);
-    }
-    // Now they count as taken at this moment. When it really was says when a new one comes.
-    for (const [name, when] of yards) flow.works.taken.set(name, when);
-    flow.keepAway(traffic);
-    for (const [id, k] of Object.entries(kept)) {
-      this.gone.set(id, k);
-      this.back.add(id);
-    }
-    for (const { id, name, trailer, fuse, ...state } of cars) {
-      const vehicle = FLEET.find((v) => v.name === name);
-      if (!vehicle || town.loose.some((c) => c.id === id)) continue;
-      const car = town.again(id, vehicle, { ...state, fuse: fuse ?? Infinity });
-      if (trailer && isTrailer(trailer.kind)) hang(car, trailer.kind, trailer.dir);
-    }
-    for (const { kind, ...t } of trailers) if (isTrailer(kind)) town.leaveAgain({ ...t, kind });
+  load(world: SavedWorld) {
+    return loadInto(this, world);
   }
 
   /** Lets everything move on by one tick. `inputs`: what every player's device said last. */
@@ -1505,28 +1433,6 @@ export const besideHome = ({ x, y }: { x: number; y: number }, n: number): [numb
   const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
   return [x + beside, y + beside];
 };
-const isTrailer = (kind: string): kind is TrailerName => Object.hasOwn(TRAILERS, kind);
-function savedCar(c: Loose): SavedCar {
-  const { id, colour, dice, x, y, h, damage, mends, fuse, doused, trailer: t } = c;
-  return {
-    id,
-    name: c.vehicle.name,
-    colour,
-    dice,
-    // Numbers of the traffic are given out again after a load, so there this name would be another car.
-    from: c.from.startsWith("b:") ? "" : c.from,
-    x: cm(x),
-    y: cm(y),
-    dir: turned(c.dir),
-    h: cm(h),
-    damage: cm(damage),
-    // One byte on the wire.
-    mends: mends & 255,
-    fuse: fuse === Infinity ? null : cm(fuse),
-    doused,
-    trailer: t && { kind: t.kind, dir: turned(t.dir) },
-  };
-}
 
 /** Their own device knows best where their car is. Only damage counts from both. */
 function wheels(car: Loose, w: Wheels) {
