@@ -5,58 +5,39 @@
 import type { Watched } from "../casino/eyes";
 import type { Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
-import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
-import { civicDoor, civicsOf } from "../shops/civic";
+import { cartSize, type Cart } from "../shops/carts";
+import { civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
-import type { Bed, Lock } from "../shops/roomparts";
+import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
@@ -65,7 +46,7 @@ import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms, hotelKey } from "./indoors/rooms";
 import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -82,6 +63,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { Care } from "./indoors/care";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -92,10 +74,6 @@ const AWAKE = 60;
 /** Seconds that a button waits when something else is for sale on it all of a sudden. */
 const REACH = 1;
 const LATER = { soon: true } as const;
-/** Seconds after which somebody who woke up can get out of bed, so a thumb that is still down does not do that. */
-const DROWSY = 0.8;
-/** How close to a bed or a desk of a hospital they have to be, in metres. */
-const CARE = 1.1;
 /** How close to a stall in a station, in metres. */
 const AT_STALL = 1.8;
 const PATCHED: Goods = { name: "Patched up", price: PATCH_PRICE, does: "patch" };
@@ -187,6 +165,8 @@ export abstract class Indoors {
   readonly welcome = new Welcome(this);
   /** The stool they sit on to play, and whether the house still wants them. */
   readonly plays = new Playing(this);
+  /** The bed they lie in, and what they wear there. */
+  readonly care = new Care(this);
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
@@ -417,7 +397,7 @@ export abstract class Indoors {
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
       return { shop: "Lift", slogan: "Where to?", goods: this.lifts.floorsHere() };
     }
-    if (inside && this.canBePatched(inside)) {
+    if (inside && this.care.canBePatched(inside)) {
       const { name } = inside.unit.title;
       return { shop: name, slogan: `Lie still for ${PATCH_TIME} seconds`, goods: [PATCHED] };
     }
@@ -576,7 +556,7 @@ export abstract class Indoors {
       return deal !== undefined;
     }
     if (wanted.does === "room" && !this.rooms.rent()) return false;
-    if (wanted.does === "patch" && !(this.inside && this.lieDown(this.inside, true))) return false;
+    if (wanted.does === "patch" && !(this.inside && this.care.lieDown(this.inside, true))) return false;
     // Nor for a car that is not there.
     const car = this.theirs;
     if ((wanted.does === "paint" || wanted.does === "plates") && !car) return false;
@@ -737,119 +717,31 @@ export abstract class Indoors {
     this.score -= much;
   }
 
-  // --- Hospitals ---
+  // --- Hospitals: see `indoors/care.ts` ---
 
-  /**
-   * The bed they lie in, and for how many seconds already. `mends`: how much health they had when somebody began to patch
-   * them up. Null: they only woke up there.
-   */
-  inBed: { shop: Inside; bed: Bed; t: number; mends: number | null } | null = null;
-  /** They wear the gown of a hospital or the orange suit of a cell, until they are outside again (rows 308 and 321). */
-  gown: "gown" | "suit" | null = null;
-
-  /** They are hurt, and stand at a bed that is free or at the desk where you ask for one. */
-  canBePatched(shop: Inside): boolean {
-    const { care } = shop.room.halls ?? {};
-    if (!care || this.vitals.health > FULL - 1) return false;
-    const p = shop.toRoom(this.hero.x, this.hero.y);
-    const desk = care.desks.some((r) => {
-      const [a, b] = [Math.max(r.a0, Math.min(r.a1, p.a)), Math.max(r.b0, Math.min(r.b1, p.b))];
-      return Math.hypot(p.a - a, p.b - b) < CARE;
-    });
-    // A bed is two metres long, so its middle is further away than its side.
-    return desk || care.beds.some((b) => b.mends && Math.hypot(p.a - b.a, p.b - b.b) < CARE + 0.5);
+  get inBed(): Care["inBed"] {
+    return this.care.inBed;
   }
-  /**
-   * Into a bed of this hospital that no friend lies in. Who is patched up takes the closest, and who was brought in wakes up
-   * in any of them. False: there is none.
-   */
-  lieDown(shop: Inside, mends: boolean): boolean {
-    const { hero, vitals } = this;
-    const free = (shop.room.halls?.care?.beds ?? []).filter((b) => {
-      const [x, y] = shop.toMap(b.a, b.b);
-      const taken = (f: Friend) => f.shop === shop.id && Math.hypot(f.x - x, f.y - y) < 1;
-      if (!(mends ? b.mends : b.wakes) || this.friends.some(taken)) return false;
-      // Nor where somebody lies who is there all day.
-      return mends || !shop.people.some((q) => Math.hypot(q.a - b.a, q.b - b.b) < 1);
-    });
-    const p = shop.toRoom(hero.x, hero.y);
-    const far = (b: Bed) => Math.hypot(b.a - p.a, b.b - p.b);
-    const roll = Math.sin(this.town.now * 37.1) * 0.5 + 0.5;
-    const bed = mends
-      ? free.sort((s, t) => far(s) - far(t))[0]
-      : free[Math.floor(roll * free.length * 0.999)];
-    const what = shop.unit.mall?.civic?.site.what;
-    const jail = what === "police" || what === "prison";
-    if (!bed) {
-      // A full cell: then they stand in there, beside somebody else's bed.
-      const [other] = shop.room.halls?.care?.beds.filter((b) => b.wakes) ?? [];
-      if (!jail || !other) return false;
-      [this.inside, this.gown] = [shop, "suit"];
-      [hero.x, hero.y] = shop.toMap(other.outs[0].a, other.outs[0].b);
-      return true;
-    }
-    this.inBed = { shop, bed, t: 0, mends: mends ? vitals.health : null };
-    if (!mends) this.gown = jail ? "suit" : "gown";
-    this.rest([0, 0, 0]);
-    return true;
+  set inBed(inBed: Care["inBed"]) {
+    this.care.inBed = inBed;
   }
-  /**
-   * One step in bed. Who woke up there gets up when they want to walk, and who is patched up when that is done. `wish`:
-   * which way they push on the map, and how hard.
-   */
-  protected rest([dx, dy, push]: readonly [dx: number, dy: number, push: number]) {
-    const { inBed: on, hero, vitals } = this;
-    if (!on) return;
-    const { shop, bed } = on;
-    this.inside = shop;
-    [hero.x, hero.y] = shop.toMap(bed.a, bed.b);
-    [hero.dx, hero.dy] = shop.wayOnMap(bed.da, bed.db);
-    hero.v = 0;
-    on.t += STEP;
-    if (on.mends === null) {
-      if (on.t > DROWSY && push > 0.3) this.getOutOfBed(dx, dy);
-      return;
-    }
-    // A bit better every moment, and as good as new at the end.
-    const part = Math.min(1, on.t / PATCH_TIME);
-    vitals.health = on.mends + (FULL - on.mends) * part;
-    if (part === 1) this.getOutOfBed();
+  get gown(): Care["gown"] {
+    return this.care.gown;
   }
-  /**
-   * On their feet beside it, on the side they want to go to: over there on the map. Who does not wait until they are patched
-   * up is only a bit better.
-   */
+  set gown(gown: Care["gown"]) {
+    this.care.gown = gown;
+  }
+  rest(wish: readonly [dx: number, dy: number, push: number]) {
+    return this.care.rest(wish);
+  }
   getOutOfBed(dx = 0, dy = 0): boolean {
-    const { inBed: on, hero } = this;
-    if (!on) return false;
-    const { x, y } = hero;
-    const over = ([px, py]: [number, number]) => (px - x) * dx + (py - y) * dy;
-    const [best] = on.bed.outs
-      .map(({ a, b }) => on.shop.toMap(a, b))
-      .sort((p, q) => over(q) - over(p));
-    if (best) [hero.x, hero.y] = best;
-    this.inBed = null;
-    return true;
+    return this.care.getOutOfBed(dx, dy);
   }
-  /** Out of the front door at once, in their own clothes (row 307). */
   discharge(): boolean {
-    const unit = this.gown ? this.inside?.unit : null;
-    if (!unit) return false;
-    // Out of the prison is out of the lodge in its wall. From there they walk to the ferry.
-    const isPrison = unit.mall?.civic?.site.id === "prison";
-    const gate = this.prisons.find((u) => u.mall?.civic?.site.id === "prison-gate");
-    const by = (isPrison && gate) || unit;
-    const [x, y] = civicDoor(by);
-    this.send({ x, y, dx: by.uy, dy: -by.ux });
-    this.gown = null;
-    return true;
+    return this.care.discharge();
   }
-  /** They were brought in, and wake up in there: on the floor that has beds for it. False: all of them are taken. */
   wakeIn(ward: Unit): boolean {
-    const { mall } = ward;
-    const floors = mall ? levelsOf(mall) : [ward];
-    const unit = floors.find((u) => roomOf(u).halls?.care?.beds.some((b) => b.wakes));
-    return unit ? this.lieDown(this.shops.get(unit.key) ?? this.furnish(unit), false) : false;
+    return this.care.wakeIn(ward);
   }
   /** The buildings where people work that are open, the closest first. */
   private civics(what: CivicPlan["what"]): Unit[] {
