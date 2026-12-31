@@ -26,14 +26,19 @@ in the comment at its top.
 **Why not into the folder first:** as soon as one file stands in there, only a list may take a value from it. The guard is red for every hub that still
 does. And a diff in which files move and code changes cannot be read.
 
-Is the second one big? Cut it in two: first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
+**The reviews are what takes long, not the work.** So make no more of them than you need:
 
-| The pilot          | Look there for                                                                                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------- |
-| #412, #419         | The tests                                                                                                       |
-| **#423, #429**     | **How each layer became a file of its own.** `git show 1050512e:games/crime-or-die/src/play/races.ts` and so on |
-| #441               | The last method on the town, that only a scene still used                                                       |
-| The one after #441 | The run, its proof, and what came after it by hand                                                              |
+- **A step can be empty.** Does every hub reach your feature through a list already, and does a test see every line? Then that pull request is not there. Say so
+  in the next one. Hiding in bins is like that: a `Part` in `world.ts`, and its lines in `play/actions.ts`.
+- **A small feature may put 1 and 2 in one pull request,** as two commits, when the second can be read in ten minutes. The folder is always one of its own.
+- **Is the second one big? Cut it in two:** first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
+
+| The pilot      | Look there for                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| #412, #419     | The tests                                                                                                       |
+| **#423, #429** | **How each layer became a file of its own.** `git show 1050512e:games/crime-or-die/src/play/races.ts` and so on |
+| #441           | The last method on the town, that only a scene still used                                                       |
+| #444           | The run, its proof, and what came after it by hand                                                              |
 
 ## Before you begin: ask the guard what is in your way
 
@@ -61,12 +66,18 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 ## Step 1: tests
 
 ```sh
-P="systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 timeout -k 5 600"
-$P node --max-semi-space-size=64 scripts/refactor/plant.mjs play/<f>.ts <names> --scenes none --tests src/play/<f>.test.ts
+P="systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 timeout -k 5 1800"
+PLANT="node --max-semi-space-size=64 scripts/refactor/plant.mjs play/<f>.ts <names> --scenes none --tests src/play/<f>.test.ts"
+$PLANT --list      # which mistakes there are, and how many
+$P $PLANT --fast   # while you still write the tests
+$P $PLANT          # the list for your pull request
 ```
 
 It plants mistakes in memory and says which ones no test sees. Do that for every layer. What it misses gets a test, or a reason why nobody can see it.
 
+- **`<names>` are the members of the class, and what stands outside of it,** with commas: `here,climbsIn,climbsOut,boxOf`. Not the class itself: with `Hideout` it
+  says "There is no Hideout".
+- **What was missed comes at the very end.** When the time is up before that, you see nothing of it. Give it more, or do it in two halves: `--part 1/2`.
 - **Tests on paper are worth it.** `testrace.ts` is a town with only what a race asks of it. 46 tests take a second, and somebody can stand exactly where
   it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
 - **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
@@ -114,8 +125,9 @@ Three more layers come from part F5: what somebody can do on the action wheel, a
 | `places`  | `play/places/<f>.ts`      | A `PlacePart` for each kind, `play/placepart.ts`        | Its own place in `play/places.ts`  |
 
 - A picture never goes into `hud.tsx`: the wheel would load the style sheet of that one, and then the sheets come in another order.
+- A picture that more buttons share, such as `hatch` and `out`, stays in `wheelsigns.tsx`. When you have no other, there is no `icons.tsx`.
 - Two buttons that want the same answer ask it with `look.once(question)`.
-- **The keys "use" and "deal" have an order of their own,** in `World.use()` and in `press.ts`. That does not follow the list, and stays there.
+- **The keys "use" and "deal" have an order of their own,** in `World.use()` and in `designer/press.ts`. That does not follow the list, and stays there.
 
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
@@ -128,7 +140,11 @@ the code. With the getter left there all six test files pass as they were: the r
 `{ races, systems: { races } }`.
 
 - **`types`** has no file until step 3: the program takes them out of the rules then. When nobody else knows a type of yours, there is none.
-- **What stays where it is:** the shape of a report (`Report`, `SHAPES`), a `TownEvent` and who reads it. Those are no part of a feature.
+- **What stays where it is,** because it is no part of a feature:
+  - the shape of a report (`Report`, `SHAPES`), a `TownEvent` and who reads it;
+  - how a person stands and how they are drawn in it: the pose in `room/wire/pose.ts`, `draw/myself.ts` and `draw/others.ts`. Somebody in a bin is `"bin"` there, and
+    `peeks` in `draw/marks.ts`. That is no drawer, and no list takes it;
+  - a field that many ask for, such as `binned` on `Guest`.
 - **What is one answer on a screen that many share** stays too, such as holding the big button, or a notice at the top. No list takes that yet. Its
   value goes to a small file, and you name it in your report.
 
@@ -209,12 +225,18 @@ the develop that it ran on.
 
 ## How to say that nothing changed
 
-| What                  | How                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| The game              | The lock in CI. Here, for your scenes: `node src/scenes/play.mjs <scenes> --out <folder>` on both sides, and `cmp` |
-| Bytes                 | The pins of the wire. For more: `bytes.mjs` of part N1, ask the lead where it is                                   |
-| Pictures              | `frames.test.ts` and `boxes.json` without an edit. In CI: the pictures of both sides                               |
-| Sounds and the screen | A test that writes down what the mixer is told, and the HTML of every state: `hud.test.tsx`                        |
+The game: the lock in CI plays every scene. Here, for the few that are about your feature, from `games/crime-or-die` in your worktree, and in one of `develop`. `$P` is that of step 1:
+
+```sh
+$P node src/scenes/play.mjs water/race water/clock --out <a folder for this side>
+diff -r <the one folder> <the other> && echo the same
+```
+
+| What                  | How                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| Bytes                 | The pins of the wire. For more: `bytes.mjs` of part N1, ask the lead where it is            |
+| Pictures              | `frames.test.ts` and `boxes.json` without an edit. In CI: the pictures of both sides        |
+| Sounds and the screen | A test that writes down what the mixer is told, and the HTML of every state: `hud.test.tsx` |
 
 ## Traps
 
@@ -235,11 +257,11 @@ the develop that it ran on.
 
 Checked on paper against the code of 1 January 2027. Where a reader would get stuck:
 
-| Feature              | What is different                                  | What to do                                                                                                                                                                                                                                                    |
-| -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Rockets** (X19)    | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                               |
-| **Helicopter** (X14) | State that only a page has, and no town of its own | `Chopper` gets the police and stands in them. First it gets the town. Its tick is inside `Police`: that stays a named call, or the order changes. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
-| **Garage** (X30)     | It is in the save of the round                     | **Stuck.** `room/game.ts` takes nine values from it: to read it, to begin and end a day, to trade. No list takes those. The same for jobs, hits and wanted cars. Part N6 has to make that list first                                                          |
+| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                    |
+| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                               |
+| **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` gets the police and stands in them. First it gets the town. Its tick is inside `Police`: that stays a named call, or the order changes. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
+| **Garage** (X30)             | It is in the save of the round                     | **Stuck.** `room/game.ts` takes nine values from it: to read it, to begin and end a day, to trade. No list takes those. The same for jobs, hits and wanted cars. Part N6 has to make that list first                                                          |
 
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save: `oldsave.test.ts` holds it.
