@@ -1,5 +1,5 @@
-// Run with `node --test scripts/refactor/wire-parts.test.mjs`. In `npm run check` for as long as the cuts of the network lean on it, as
-// `codemods.test.mjs`: part G3 takes both out again.
+// Run with `node --test scripts/refactor/wire-parts.test.mjs`. In `npm run check` for as long as it is here: it goes, with
+// its program, when the cuts of the network are in.
 //
 // A tiny wire goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
 import assert from "node:assert/strict";

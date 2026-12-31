@@ -19,7 +19,8 @@ of their proof is the commit right before the run, so with the codemod and all t
 Part N1 has a program of its own, **`wire-parts.mjs`**. It cuts `room/wire.ts` in parts with the same move and proof, but `wire.ts` hands
 every part on, so whoever takes something from there does not change. Its top says how to run a step and what it proves.
 
-The other scripts in this folder belong to parts that are done. Each says at its top what it did.
+The other scripts in this folder belong to parts that are done. Each says at its top what it did. **A program for one single move goes
+away when the move is in,** with its test: git keeps it. The first was `shop-kinds.mjs` of part F2, in `a0e3a38a` (#355).
 
 ## Cut a section out of the player
 
@@ -264,4 +265,5 @@ DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the l
 - The same for the move itself: 4,500 small games and a move in each, all made by dice. Most moves are refused. Of the others Node
   plays the game before and after, and whenever it is another game, the proof has to be red.
 
-In `npm run check` for as long as the lanes of part U9 lean on these tools. Part G3 takes it out again.
+`npm run check` runs every `*.test.mjs` under `scripts/`, so these too, for as long as they are here. That is until the last cut, as every
+move can use `shared/` for its own `--verify`.

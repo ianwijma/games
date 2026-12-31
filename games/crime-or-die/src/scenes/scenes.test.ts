@@ -671,6 +671,7 @@ describe("what the game works out for a city, where somebody comes", () => {
 describe("the files", () => {
   const root = import.meta.dirname;
   const files = readdirSync(root, { recursive: true, encoding: "utf8" })
+    // The same pattern is in `LOOKS` of scripts/tests-to-run.mjs, or a pull request does not run this test.
     .filter((f) => /\.tsx?$/.test(f))
     .map((file) => ({ file, text: readFileSync(join(root, file), "utf8") }));
   /** What a file takes from others. `type`: only the types, so nothing of it runs. */
