@@ -11,6 +11,8 @@ import {
   BELIEVE,
   BETS,
   DOUBT,
+  type DomeBase,
+  type DomePhase,
   DomeTable,
   IN,
   LIT,
@@ -22,10 +24,8 @@ import {
   type Sitter,
   sitter,
 } from "./dome";
-import type { Chair, LiarView } from "./domeliarview";
-import type { DomePhase } from "./domeview";
-import type { Own } from "./gameview";
 import { liarOf, nextGuest } from "./pokerguests";
+import type { Own } from "./table";
 
 /** What somebody can be wrong about before they are out. */
 export const HEARTS = 2;
@@ -44,6 +44,29 @@ interface Gambler extends Sitter {
   /** What they put in for this game, or for the next one. 0: they look on. */
   put: number;
   missed: number;
+}
+/** Somebody in the game: one who sits there, or which of the crooks it is. */
+export interface Chair {
+  seat: number;
+  guest: number | null;
+  hearts: number;
+}
+export interface LiarView extends DomeBase {
+  way: "liar";
+  /** What everybody puts in, or 0: whoever is first may say it. And what lies in the middle. */
+  stake: number;
+  pot: number;
+  /** Who plays, also when it is just over. And who is in for the next one. */
+  chairs: Chair[];
+  ready: number[];
+  /** They paid for this game. */
+  plays: boolean;
+  /** It has to be more than this. */
+  bar: number;
+  said: { seat: number; many: number } | null;
+  verdict: { lie: boolean; loser: number } | null;
+  /** It is over: who took it, or -1 for the crooks together. */
+  winner: number | null;
 }
 
 /** "At least so many", and which of the three dice they show: 0, 1 or 2. */

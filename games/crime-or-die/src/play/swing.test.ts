@@ -23,8 +23,8 @@ import {
 } from "./boxyards";
 import { between } from "./cargo";
 import type { JobSight } from "./jobsight";
-import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
+import type { Kerb } from "./nearby";
 import type { SwingShift } from "./swing";
 import { testSpot } from "./testspot";
 import { type Wish, World } from "./world";

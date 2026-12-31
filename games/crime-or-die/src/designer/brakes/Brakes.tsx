@@ -12,8 +12,7 @@ import {
   type Road,
 } from "@games/road";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import { endsWith, PLAY, RECORD } from "../../casino/brakes";
-import type { BrakesView } from "../../casino/brakesview";
+import { type BrakesView, endsWith, PLAY, RECORD } from "../../casino/brakes";
 import { detailOf } from "../../draw/detail";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useComfort } from "../comfort";

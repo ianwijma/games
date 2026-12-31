@@ -3,9 +3,8 @@ import { findSpin } from "@games/wheels";
 import { PACE } from "@games/wheels/table";
 import { describe, expect, test, vi } from "vitest";
 import { Rng } from "../map/num";
-import { AGAIN, BOARD_BETS, BoardGame, FIELD, GO, mostOn, UNDO } from "./board";
+import { AGAIN, BOARD_BETS, BoardGame, type BoardView, FIELD, GO, mostOn, UNDO } from "./board";
 import { NUMBERS, ROULETTE } from "./boards";
-import type { BoardView } from "./boardview";
 import { FREE, House } from "./house";
 
 vi.setConfig({ testTimeout: 60_000 });

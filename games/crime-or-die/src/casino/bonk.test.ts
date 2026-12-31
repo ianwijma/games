@@ -3,8 +3,7 @@ import { HAMMERS, HATS, newHand, newRound, plays, SKILLS, STEP, step } from "@ga
 import { describe, expect, test } from "vitest";
 import { dressOf, LOOKS, looksOf } from "../designer/bonk/look";
 import { Rng } from "../map/num";
-import { Bonk, endsWith, GOAL, PLAY, PRICE, RECORD } from "./bonk";
-import type { BonkView } from "./bonkview";
+import { Bonk, type BonkView, endsWith, GOAL, PLAY, PRICE, RECORD } from "./bonk";
 import { prizesIn } from "./prizes";
 
 const RICH = 1000;

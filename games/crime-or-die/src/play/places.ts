@@ -13,7 +13,6 @@ import { GROUPS, sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/units";
 import { beforeGate } from "../shops/warehouse";
 import type { Dealer } from "./dealers";
-import type { Spot } from "./goal";
 import { goalOf } from "./hitlist";
 import { JOBS } from "./jobs";
 import { labelOf } from "./wanted";
@@ -29,6 +28,14 @@ export interface Place {
 export interface PlaceGroup {
   name: string;
   places: Place[];
+}
+export interface Spot {
+  x: number;
+  y: number;
+  /** Who is there, when it is a friend: then it moves. */
+  friend?: string;
+  /** The number of a bag with cash that lies there: somebody else can take it. */
+  bag?: number;
 }
 
 /** Who buys stolen things: around the corner, and in the harbour for more. */

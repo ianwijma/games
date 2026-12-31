@@ -1,9 +1,8 @@
 /** Two friends who cheat in a casino: the hidden card, a cough, a scene, a late chip, and what the house does about it. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { BET, type BlackjackView, DEAL, STAND } from "../casino/blackjack";
-import { FIELD, GO } from "../casino/board";
+import { type BoardView, FIELD, GO } from "../casino/board";
 import { NUMBERS, ROULETTE } from "../casino/boards";
-import type { BoardView } from "../casino/boardview";
 import { Eyes } from "../casino/eyes";
 import { FREE, levelOf } from "../casino/house";
 import { dealersOf, type GameName, placesOf } from "../casino/seats";

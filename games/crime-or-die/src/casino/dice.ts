@@ -19,9 +19,8 @@ import {
 } from "@games/tumble/craps";
 import type { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
-import type { Own, View } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 export type Way = "number" | "jump";
 /** A table that you see from its long side, so it fits below the city. In centimetres, from its middle. */

@@ -2,9 +2,8 @@
 import { priceOf } from "@games/cards/poker";
 import { describe, expect, test } from "vitest";
 import { FREE, House } from "../../casino/house";
-import { entryOf, IN, Poker, STAY } from "../../casino/poker";
+import { entryOf, IN, Poker, type PokerView, STAY } from "../../casino/poker";
 import { GUESTS } from "../../casino/pokerguests";
-import type { PokerView } from "../../casino/pokerview";
 import { Rng } from "../../map/num";
 import {
   costText,

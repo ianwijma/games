@@ -12,8 +12,7 @@ import {
   useState,
 } from "react";
 import { type PrizeId, prizeOf, prizesIn } from "../../casino/prizes";
-import { worthOf } from "../../casino/pusher";
-import type { PusherView } from "../../casino/pusherview";
+import { type PusherView, worthOf } from "../../casino/pusher";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { PrizeArt, prizeText } from "../prizeart";
 import { CLAY, type Pictures } from "./look";

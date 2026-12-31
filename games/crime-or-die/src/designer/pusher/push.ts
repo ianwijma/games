@@ -20,15 +20,17 @@ import {
   DROP,
   EACH,
   LOST,
+  type Machine,
   METER,
   outOf,
+  type PusherView,
   TABLE,
+  type Thing,
   VALUES,
   WAITS,
   WINDOW,
   WON,
 } from "../../casino/pusher";
-import type { Machine, PusherView, Thing } from "../../casino/pusherview";
 
 /** Things that are no card with a picture but a real box, in centimetres and grams. */
 export const BOXES = [

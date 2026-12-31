@@ -5,6 +5,7 @@
  */
 import {
   ANTE,
+  type PokerView as Cards,
   chipsOn,
   clearPoker,
   createPokerShow,
@@ -23,11 +24,9 @@ import {
   sitDown,
 } from "@games/cards/poker";
 import type { Rng } from "../map/num";
-import type { Own } from "./gameview";
 import type { House, Level } from "./house";
 import { habitsOf, nextGuest } from "./pokerguests";
-import type { PokerView } from "./pokerview";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 /**
  * What somebody can ask for. `IN`: deal me in, with the first step in the pot. With `STAY` and `TWICE` comes what that costs.
@@ -48,6 +47,24 @@ const GRACE = 8;
 /** So many play at least, with the guests of the house. */
 const TABLE = 4;
 const STOOLS = 7;
+
+export interface PokerView extends View {
+  game: "poker";
+  round: number;
+  /** All that this one may know. */
+  cards: Cards;
+  /** Whole seconds left. Null: nobody waits for somebody. */
+  left: number | null;
+  /** What a step costs now, or in the next hand. */
+  first: number;
+  chips: readonly number[];
+  /** Which of them is yours. */
+  seat: number;
+  /** Who is of the house, and which one of `GUESTS` that is. */
+  guests: [seat: number, who: number][];
+  /** Those who are in the next hand, and paid for it. */
+  ready: number[];
+}
 
 /** Somebody who plays, and is no guest. */
 interface Player {

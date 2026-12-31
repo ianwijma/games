@@ -2,12 +2,10 @@
 import { HIDDEN, priceOf } from "@games/cards/poker";
 import { isOver, ready } from "@games/wheels/slots";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { FIELD, GO } from "../casino/board";
+import { type BoardView, FIELD, GO } from "../casino/board";
 import { NUMBERS, ROULETTE } from "../casino/boards";
-import type { BoardView } from "../casino/boardview";
 import { levelOf } from "../casino/house";
-import { entryOf, IN, SEEN, STAY } from "../casino/poker";
-import type { PokerView } from "../casino/pokerview";
+import { entryOf, IN, type PokerView, SEEN, STAY } from "../casino/poker";
 import { type Place, placesOf } from "../casino/seats";
 import {
   type Bought,

@@ -25,9 +25,8 @@ import {
   tick,
 } from "@games/wheels/slots";
 import type { Rng } from "../map/num";
-import type { Own, View } from "./gameview";
 import type { House, Level } from "./house";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 /** Everything is counted in parts of what a card costs: so many of them. All prices are a whole number of dollars for each. */
 export const PARTS = 50;

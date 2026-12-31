@@ -1,15 +1,11 @@
 /** Playing in an arcade in a real room: what falls out is really yours, for you and not for a friend. */
 import { beforeEach, expect, test, vi } from "vitest";
-import { GOAL } from "../casino/bonk";
-import type { BonkView } from "../casino/bonkview";
-import { PLAY as DRIVE, endsWith, PRICE, RECORD } from "../casino/brakes";
-import type { BrakesView } from "../casino/brakesview";
-import { GOAL as ENOUGH } from "../casino/cans";
-import type { CansView } from "../casino/cansview";
+import { type BonkView, GOAL } from "../casino/bonk";
+import { type BrakesView, PLAY as DRIVE, endsWith, PRICE, RECORD } from "../casino/brakes";
+import { type CansView, GOAL as ENOUGH } from "../casino/cans";
 import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/claw";
 import { PRIZES, prizeOf } from "../casino/prizes";
-import { DROP, outOf, WON, WORTH } from "../casino/pusher";
-import type { PusherView } from "../casino/pusherview";
+import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
 import { type GameName, type Place, placesOf } from "../casino/seats";
 import { Finder } from "../map/finder";
 import { makeCity } from "../map/generate";

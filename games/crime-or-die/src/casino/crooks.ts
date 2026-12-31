@@ -20,11 +20,10 @@ import {
   tried,
 } from "@games/race";
 import type { Rng } from "../map/num";
-import type { CrooksView, Ticket, Way } from "./crooksview";
-import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
+export type Way = "jump" | "tricks";
 /** How long a race is. On the site it can be chosen; here the day goes on. */
 const LONG: keyof typeof LENGTHS = "short";
 /** Seconds to bet with friends, from "everybody is ready" to the gate, and to look at what it brought. */
@@ -58,6 +57,16 @@ const MORE = 7;
 export const [UNDO, GO, AGAIN, CHIP, MOVE] = [0, 1, 2, 3, 9] as const;
 export const says = (what: number): number => MORE + what * 8;
 export const taps = (tick: number, what: number): number => (tick % 32) * 8 + what;
+
+/** What somebody has on a race. */
+export interface Ticket {
+  /** Whose lane. Null: they took their money. */
+  who: number | null;
+  /** What it brings when that one is first. Or what they took. */
+  pays: number;
+  /** How often they changed it. */
+  jumps: number;
+}
 interface Rider {
   who: number | null;
   /** Every chip by itself, so the last one can come back. */
@@ -73,6 +82,43 @@ interface Rider {
   won: number;
   /** They know how it ended for them. */
   over: boolean;
+}
+export interface CrooksView extends View {
+  game: "race";
+  way: Way;
+  round: number;
+  phase: "bet" | "race" | "paid";
+  /** Seconds left to bet, and how many there were. Null: nobody is in a hurry. */
+  left: number | null;
+  of: number;
+  chips: readonly number[];
+  /** The most on one crook, and the most that a ticket can pay. */
+  most: number;
+  pays: number;
+  /** From these four a page makes the same race: the track, the luck of every tick, what was done, and seconds since the gate. */
+  course: number;
+  luck: string;
+  deeds: readonly Deed[];
+  since: number | null;
+  who: number | null;
+  /** Dollars that they have in it. */
+  put: number;
+  ready: boolean;
+  ticket: Ticket | null;
+  tricks: number;
+  /** The same bet as the last time, or null. */
+  again: { who: number; much: number } | null;
+  won: number;
+  over: boolean;
+  /** `who`: null when nobody may know it. */
+  others: { seat: number; who: number | null; ready: boolean; jumps: number; took: boolean }[];
+  /**
+   * What all tickets together pay, by crook. In a race with tricks the price follows from it: whoever makes a friend richer pays
+   * for that too.
+   */
+  all: readonly number[];
+  /** Who won the last races, the newest first. */
+  before: readonly number[];
 }
 
 const total = (all: readonly number[]) => all.reduce((sum, n) => sum + n, 0);

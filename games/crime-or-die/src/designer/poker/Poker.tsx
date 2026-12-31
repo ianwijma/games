@@ -27,8 +27,17 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { entryOf, IN, OUT, SEEN, SHOW, STAY, TWICE, WAITS } from "../../casino/poker";
-import type { PokerView } from "../../casino/pokerview";
+import {
+  entryOf,
+  IN,
+  OUT,
+  type PokerView,
+  SEEN,
+  SHOW,
+  STAY,
+  TWICE,
+  WAITS,
+} from "../../casino/poker";
 import { detailOf } from "../../draw/detail";
 import { Rng } from "../../map/num";
 import { casinoLook, STRAIGHT, valuesOf } from "../cardlook";

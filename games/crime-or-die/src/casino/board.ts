@@ -6,16 +6,16 @@ import { seekSpin } from "@games/wheels";
 import { PACE } from "@games/wheels/table";
 import type { Rng } from "../map/num";
 import { ROULETTE, type Thrown } from "./boards";
-import type { BoardPhase, BoardView, Stake } from "./boardview";
-import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 /**
  * What somebody can ask for. `LATE`: a chip on what came out already, while nobody looks. From `FIELD` on it is a chip on a
  * field: the first one, the second one, and so on.
  */
 export const [UNDO, GO, AGAIN, LATE, FIELD] = [0, 1, 2, 3, 10] as const;
+/** - bet: chips go on the table. shows: no more bets, everybody sees the result come. paid: who got what. */
+export type BoardPhase = "bet" | "shows" | "paid";
 /** Seconds to bet with friends. */
 export const BOARD_BETS = 12;
 /** So many seconds more to look at what everybody got when the dealer looks away. */
@@ -27,6 +27,9 @@ const SIGN = 8;
 const TRIES = 2;
 /** So many seconds after the ball lies still the money comes. Never before it: a page may be a bit later. */
 const AFTER = 0.1;
+
+/** So many dollars on a field. */
+export type Stake = [field: number, much: number];
 interface Bettor {
   /** Every chip by itself, in the order they went down, so the last one can come back. */
   chips: Stake[];
@@ -40,6 +43,34 @@ interface Bettor {
   won: number;
   /** They put down a chip too late in this round. */
   late: boolean;
+}
+export interface BoardView extends View {
+  game: "roulette";
+  round: number;
+  phase: BoardPhase;
+  /** Seconds left to bet, and how many there were. Null: nobody is in a hurry. */
+  left: number | null;
+  of: number;
+  chips: readonly number[];
+  /** The most on something simple. Of a field: see `mostOn`. */
+  most: number;
+  mine: Stake[];
+  others: { seat: number; bets: Stake[]; won: number; ready: boolean }[];
+  /** What came out. Empty as long as they can still bet. */
+  result: number[];
+  /** The ball that brings it, and how many seconds ago it was "no more bets". */
+  roll?: Thrown & { since: number };
+  /** The results before this one, the newest first. */
+  before: number[][];
+  ready: boolean;
+  /** Dollars of the same bets as the last time, or 0. */
+  again: number;
+  /** What came back for them in this round, and what they had on the table. */
+  won: number;
+  decided: number;
+  seat: number;
+  /** Nobody looks: on this field a chip still fits, of so much at most. */
+  late?: Stake;
 }
 
 const total = (all: readonly Stake[]) => all.reduce((sum, [, much]) => sum + much, 0);

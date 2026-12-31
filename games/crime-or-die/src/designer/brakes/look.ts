@@ -1,6 +1,6 @@
 /** Every machine with "No Brakes" on it has a street and a car of its own. They only change how it looks. Pure. */
 import { type CarLook, DAY, DESERT, DUSK, NIGHT, type RoadLook, SNOW, TABLE } from "@games/road";
-import type { BrakesView, Machine } from "../../casino/brakesview";
+import type { BrakesView, Machine } from "../../casino/brakes";
 
 type Street = readonly [name: string, look: RoadLook];
 type Car = readonly [name: string, look: CarLook];

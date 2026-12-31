@@ -4,10 +4,8 @@
  * and looks whether a score can be true. Pure.
  */
 import type { Rng } from "../map/num";
-import type { Own } from "./gameview";
 import { type BagName, drawPrize } from "./prizes";
-import type { ScoreView } from "./scoreview";
-import type { Game, Paid, TableView } from "./table";
+import type { Game, Own, Paid, TableView } from "./table";
 
 /**
  * What they ask for: to begin, and that it is over. Before that come their points, two digits at a time, from `DIGITS` on. They do
@@ -26,6 +24,21 @@ export const PRICE = 2;
 export const RECORD = 75;
 /** `lasts`, when a game does not say so itself, and the seconds that their clock may be ahead of ours. */
 const [LOST, AHEAD] = [400, 1.5] as const;
+
+/** What a page hears of every machine like this. */
+export interface ScoreView {
+  price: number;
+  /** Goes up with every play, and what this one begins with. */
+  round: number;
+  seed: number;
+  phase: "idle" | "on";
+  /** The record that stands there, and whether somebody who plays set it. */
+  best: number;
+  beaten: boolean;
+  /** Their last score, or null, and what that paid. */
+  score: number | null;
+  paid: number;
+}
 interface Seat {
   round: number;
   seed: number;

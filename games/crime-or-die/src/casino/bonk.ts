@@ -4,10 +4,9 @@
  */
 import { mostPoints } from "@games/bonk";
 import type { Rng } from "../map/num";
-import type { BonkView } from "./bonkview";
-import type { Own } from "./gameview";
 import type { BagName } from "./prizes";
-import { ScoreGame } from "./score";
+import { ScoreGame, type ScoreView } from "./score";
+import type { Own, View } from "./table";
 
 export { DONE, endsWith, PLAY, PRICE, RECORD } from "./score";
 
@@ -17,6 +16,14 @@ export { DONE, endsWith, PLAY, PRICE, RECORD } from "./score";
  */
 const RECORDS = [7000, 5000] as const;
 export const GOAL = 2500;
+
+export interface BonkView extends View, ScoreView {
+  game: "bonk";
+  /** Every machine has a hammer, hats and paint of its own: a number from 0 to 999, see `designer/bonk/look.ts`. */
+  look: number;
+  /** What fell out, by its place in `PRIZES`, or null. */
+  got: number | null;
+}
 
 export class Bonk extends ScoreGame {
   private readonly look: number;

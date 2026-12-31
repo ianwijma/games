@@ -5,11 +5,9 @@
  * that fell, as far as that can be true. Pure.
  */
 import { hash, type Rng, unit } from "../map/num";
-import type { Own } from "./gameview";
 import type { House } from "./house";
 import { type BagName, drawPrize, prizesIn } from "./prizes";
-import type { Machine, PusherView, Thing } from "./pusherview";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 /** Dollars of one coin in an arcade. */
 export const WORTH = 5;
@@ -53,6 +51,10 @@ export const TABLE = 760;
 /** So many more can come out than went in: it does not lie equally full all the time. See `pusher.test.ts`. */
 const SPARE = 110;
 
+export type Machine = "coins" | "chips";
+/** Its place, what it is (in `PRIZES`, or a playing card), a number of its own, and 1 when all lamps were on for it. */
+export type Thing = [place: number, what: number, nr: number, big: 0 | 1];
+
 /** A chip: which of the five. `way`: 0 on the table at the start, 1 dropped, 2 out of the side. The same on every device. */
 export function chipAt(machine: Machine, seed: number, way: 0 | 1 | 2, n: number): number {
   if (machine === "coins") return 0;
@@ -66,6 +68,33 @@ export function chipAt(machine: Machine, seed: number, way: 0 | 1 | 2, n: number
 /** Dollars of one of them. */
 export const worthOf = (machine: Machine, price: number, value: number): number =>
   machine === "coins" ? price : ((VALUES[value] ?? 0) * price) / 5;
+
+export interface PusherView extends View {
+  game: "pusher";
+  machine: Machine;
+  /** Of every one that goes in. */
+  price: number;
+  /** Which table this is. The page keeps it under this number, and all that lies on it follows from it. */
+  seed: number;
+  /** How many went in. */
+  round: number;
+  /** What counted for the lamps, and how often all of them were on. */
+  lit: number;
+  full: number;
+  /** What can come then, as places in `PRIZES`. Nothing in a casino: there it is a card. */
+  big: readonly number[];
+  /** Chips that came out of the side. */
+  gave: number;
+  lies: Thing[];
+  /** The jackpot of a casino. */
+  pot: number;
+  /** Dollars that went over the front since they sat down. */
+  won: number;
+  /** How many things fell over the front, what the last one was, and what a card paid. */
+  things: number;
+  got: number | null;
+  paid: number;
+}
 
 /** The table of one player at one window. Two friends never push the same coins. */
 interface Table {

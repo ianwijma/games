@@ -10,8 +10,7 @@ import type { Rect } from "../shops/layout";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import { Floor } from "./floor";
-import type { Spot } from "./premises";
+import { Floor, type Spot } from "./floor";
 import { Town } from "./town";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

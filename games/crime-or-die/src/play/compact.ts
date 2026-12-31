@@ -13,8 +13,8 @@ import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
 import type { Jobs, Running } from "./jobs";
 import type { Does, JobSight, JobStep } from "./jobsight";
-import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
+import type { Kerb } from "./nearby";
 import { beforeDealer, isParked, leastOf, parks } from "./stage";
 import type { Town } from "./town";
 

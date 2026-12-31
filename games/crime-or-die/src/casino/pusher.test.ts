@@ -14,9 +14,11 @@ import {
   EACH,
   LIT,
   LOST,
+  type Machine,
   METER,
   outOf,
   Pusher,
+  type PusherView,
   TABLE,
   VALUES,
   WAITS,
@@ -25,7 +27,6 @@ import {
   WORTH,
   worthOf,
 } from "./pusher";
-import type { Machine, PusherView } from "./pusherview";
 
 vi.setConfig({ testTimeout: 60_000 });
 const RICH = 1_000_000;

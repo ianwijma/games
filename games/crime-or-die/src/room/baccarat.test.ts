@@ -2,8 +2,16 @@
 import { HIDDEN } from "@games/cards";
 import { LONGSIDE, SHORT } from "@games/cards/baccarat";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { AGAINST, BANK, bendAt, CARD, LOOKED, TAKE, takeAt } from "../casino/baccarat";
-import type { BaccaratView } from "../casino/baccaratview";
+import {
+  AGAINST,
+  BANK,
+  type BaccaratView,
+  bendAt,
+  CARD,
+  LOOKED,
+  TAKE,
+  takeAt,
+} from "../casino/baccarat";
 import { FIELD, GO } from "../casino/board";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";

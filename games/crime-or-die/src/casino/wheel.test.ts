@@ -6,10 +6,8 @@ import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import { capOf, sum } from "./dome";
 import { FREE, House } from "./house";
 import { BETS, CHOOSES, FEEL, handOf, SWINGS, TAKE, WEDGES, type WheelTable } from "./wheel";
-import { COLOURS, FiveColours, mostOn, RING } from "./wheelcolours";
-import type { ColoursView } from "./wheelcoloursview";
-import { freshWheel, redsOf, StayOn, timesOn } from "./wheelstay";
-import type { StayView } from "./wheelstayview";
+import { COLOURS, type ColoursView, FiveColours, mostOn, RING } from "./wheelcolours";
+import { freshWheel, redsOf, StayOn, type StayView, timesOn } from "./wheelstay";
 
 vi.setConfig({ testTimeout: 60_000 });
 const [COIN, CLOVER, , , CROWN] = [0, 1, 2, 3, 4] as const;

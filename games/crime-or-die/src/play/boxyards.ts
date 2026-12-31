@@ -6,7 +6,7 @@ import { paintOf } from "../drive/vehicles";
 import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import { fencesOf } from "../traffic/fences";
 import type { Works } from "../traffic/works";
-import type { Kerb } from "./kerb";
+import type { Kerb } from "./nearby";
 
 /** The map is looked at in squares of so many metres. With so many containers one of those is a yard. */
 const [CELL, LEAST] = [50, 12] as const;

@@ -31,9 +31,8 @@ import {
   viewOf,
 } from "@games/cards";
 import type { Rng } from "../map/num";
-import type { Own, View } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 /**
  * What somebody can ask for. With `BET` come more chips, and with `DOUBLE` and `SPLIT` as much as that costs. `SEEN`: on their

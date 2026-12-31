@@ -3,8 +3,17 @@ import { drives, MINE, newDrive, STEP, step } from "@games/road";
 import { describe, expect, test } from "vitest";
 import { CARS, carOf, STREETS, streetOf } from "../designer/brakes/look";
 import { Rng } from "../map/num";
-import { Brakes, DONE, endsWith, machineOf, PLAY, PRICE, RECORD } from "./brakes";
-import type { BrakesView, Machine } from "./brakesview";
+import {
+  Brakes,
+  type BrakesView,
+  DONE,
+  endsWith,
+  type Machine,
+  machineOf,
+  PLAY,
+  PRICE,
+  RECORD,
+} from "./brakes";
 
 const RICH = 1000;
 const machine = (what: Machine = "cabinet", seed = 1) => {

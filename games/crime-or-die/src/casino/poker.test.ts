@@ -6,9 +6,8 @@ import { DEAREST, HIDDEN, pokerSeat, priceOf } from "@games/cards/poker";
 import { describe, expect, test, vi } from "vitest";
 import { Rng } from "../map/num";
 import { FREE, House, type Level } from "./house";
-import { entryOf, IN, OUT, Poker, SEEN, SHOW, STAY, TWICE, WAITS } from "./poker";
+import { entryOf, IN, OUT, Poker, type PokerView, SEEN, SHOW, STAY, TWICE, WAITS } from "./poker";
 import { GUESTS, habitsOf, nextGuest } from "./pokerguests";
-import type { PokerView } from "./pokerview";
 
 vi.setConfig({ testTimeout: 60_000 });
 const CHOICE = { [OUT]: "out", [STAY]: "stay", [TWICE]: "double" } as const;

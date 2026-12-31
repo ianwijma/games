@@ -9,7 +9,6 @@ import { type Lock, lockKey, lootKey } from "../shops/hotel";
 import type { HotelStyle } from "../shops/hotelsite";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import type { Guest } from "./guest";
-import type { Haul, LootName } from "./loot";
 import type { Town } from "./town";
 
 /** Seconds they have to stand still: before a lock, and to go through a room. */
@@ -35,10 +34,20 @@ const GUNS: readonly Find[] = ["pistol", "bullets", "armour", "revolver", "grena
 const NOTICED = 0.25;
 /** For who roams free there is no next morning: a room is worth something again after so many seconds. */
 const REFILLS = 900;
+
+/** How it is told, by the number that goes over the wire. */
+export const LOOT = ["empty", "suitcase", "mattress", "ring", "gun", "bag"] as const;
+export type LootName = (typeof LOOT)[number];
 export interface Loot {
   what: LootName;
   much: number;
   find: Find | null;
+}
+/** What came of it. `much`: only money. `heard`: somebody calls the police. */
+export interface Haul {
+  what: LootName;
+  much: number;
+  heard: boolean;
 }
 /** What is in this room on this day. */
 export function lootOf(floor: Unit, number: number, day: number): Loot {
