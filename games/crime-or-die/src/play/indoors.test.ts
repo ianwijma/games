@@ -181,9 +181,15 @@ describe("a room of a hotel", () => {
       const where = k === here ? "this floor" : `floor ${here + 1}`;
       expect(s).toBe(`Your room is ${number}, on ${where}`);
     }
-    // In another hotel, or on the street, it is nobody's.
-    goes(sells("snack"), { a: 1, b: 1 });
-    expect(me.place()?.slogan).not.toContain("Your room");
+    // In another hotel or a shop nobody knows about it.
+    const other = must(
+      "other hotel",
+      TOWERS.find((u) => u.mall?.hotel && u.key !== HOTEL.key),
+    );
+    for (const u of [other, sells("snack")]) {
+      goes(u, { a: 1, b: 1 });
+      expect(me.place()?.slogan).toBe(u.title.slogan);
+    }
   });
 
   test("costs nothing when there is none left", () => {
@@ -279,7 +285,7 @@ describe("what is for sale", () => {
   });
 
   test("at every side of a food cart, and a bit further away nothing", () => {
-    const { me, hero } = start();
+    const { me, hero, town } = start();
     const at = must("cart", me.cartSpot("cart-hotdog"));
     Object.assign(hero, { x: at.x, y: at.y });
     me.near.look(hero.x, hero.y);
@@ -306,6 +312,15 @@ describe("what is for sale", () => {
     hero.down = 1;
     expect(me.cart()).toBeNull();
     hero.down = 0;
+    expect(me.cart()).toBe(cart);
+    const { x, y } = hero;
+    hero.car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, x, y, 0);
+    expect(me.cart(), "from a car").toBeNull();
+    hero.car = null;
+    me.goesInto(sells("snack"));
+    Object.assign(hero, { x, y });
+    expect(me.cart(), "from a shop").toBeNull();
+    me.inside = null;
     must("ways to travel", me.travels).now = { kind: "ride" } as Way;
     expect(me.cart(), "from a tram").toBeNull();
   });
