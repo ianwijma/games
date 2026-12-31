@@ -226,7 +226,7 @@ describe("the number of a shop or a station", () => {
 });
 
 describe("in a casino", () => {
-  /** What somebody asks at a machine or a table is one number, and every game has its own. See `bet` in `wire.ts`. */
+  /** What somebody asks at a machine or a table is one number, and every game has its own. See `bet` in `wire/report.ts`. */
   test("what they ask for", () => {
     const { BET, UNDO, DEAL, HIT, STAND, DOUBLE, SPLIT, SEEN } = blackjack;
     expect({ BET, UNDO, DEAL, HIT, STAND, DOUBLE, SPLIT, SEEN }).toEqual({
