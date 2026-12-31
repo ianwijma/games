@@ -4,6 +4,8 @@
 // A tiny player goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 import {
@@ -216,7 +218,10 @@ describe("a section goes out as a part", () => {
     const { left, out } = moved(was, plan);
     assert.match(left, /^ {2}tells\(who/m);
     assert.match(left, /^ {2}private walk\(\)/m);
-    assert.match(verify(was, left, out, plan), /Visible now: tells\.$/);
+    assert.match(
+      verify(was, left, out, plan),
+      /Visible now: tells\. For the class to use: land\.$/,
+    );
     const more = left.replace("private walk()", "walk()");
     assert.throws(() => verify(was, more, out, plan), /walk is not the same/);
   });
@@ -1303,9 +1308,38 @@ export class Town {
     const apart = section({ ...cars, takes: { remove: ["car"] } });
     assert.deepEqual(apart.stays, { free: "", remove: { takes: ["car"] } });
   });
+  test("the proof names what was hidden and is not any more", () => {
+    const says = (from, text) => {
+      const by = section({ ...cars, ...from });
+      const { left, out } = moved(text, by);
+      return verify(text, left, out, by);
+    };
+    // With a line in the class anybody can call it.
+    assert.match(says({ hidden: [] }, was), /hand something on\. Visible now: add, worn\.$/);
+    // Without one, but the class that is left calls it.
+    const used = was.replace("if (car.x > 3) this.remove(car);", "this.add(car.x, 1);");
+    const { left, out } = moved(used, plan);
+    assert.match(out, /export function add\(town: Town/);
+    assert.match(verify(used, left, out, plan), /Visible now: worn\. For the class to use: add\.$/);
+    // What was not hidden is not named.
+    const open = was.replaceAll("private ", "");
+    assert.match(says({}, open), /hand something on\.$/);
+  });
   test("a plan that hides what a test listens to, or what does not move, is none", () => {
     const tries = (more) => () => section({ ...cars, ...more });
-    assert.throws(tries({ names: ["burn"], hidden: ["burn"] }), /burn has to keep its line/);
+    const test = readFileSync(
+      join(import.meta.dirname, "../../games/crime-or-die/src/play/townstep.test.ts"),
+      "utf8",
+    );
+    const heard = ["waves", "rampsNear", "roll", "slide"];
+    for (const name of [...heard, "burn", "empties", "blaze", "dirty", "tell"]) {
+      const says = new RegExp(`${name} has to keep its line`);
+      assert.throws(tries({ names: [name], hidden: [name] }), says);
+      assert.ok(test.includes(`"${name}"`), `the test still listens to ${name}`);
+    }
+    const [, more] = /for \(const name of \[(.*)\]\) hears\(name, name\);/.exec(test);
+    const all = [...test.matchAll(/hears\("(\w+)"/g), ...more.matchAll(/"(\w+)"/g)];
+    assert.equal(new Set(all.map(([, name]) => name)).size, 9, "and to nobody else");
     assert.throws(tries({ hidden: ["gone"] }), /gone does not move/);
     assert.throws(tries({ takes: { gone: ["one"] } }), /gone does not move/);
   });

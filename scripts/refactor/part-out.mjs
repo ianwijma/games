@@ -27,7 +27,8 @@
 //   named      Another name for one of them, when its own is also that of a constant in there: `const sale = this.sale()`.
 //   self       What the functions call it, when that is not `me`: "town".
 //
-// Something hidden that stays, while what moved uses it, loses the word `private` or `protected`. The proof names each of those.
+// Something hidden that stays, while what moved uses it, loses the word `private` or `protected`. So does what moves and keeps its line in
+// the class. The proof names each of those, and what was hidden and is now there for the class to use. They go in the pull request.
 //
 //   node scripts/refactor/part-out.mjs <plan>                 moves it
 //   node scripts/refactor/part-out.mjs <plan> --verify <ref>  checks that since that commit the code only moved, see "The proof"
@@ -1063,7 +1064,17 @@ export function verify(was, left, out, plan) {
   const again = moved(was, plan);
   differs("Moved again, the old file", wholeOf(again.left, plan.from), wholeOf(left, plan.from));
   differs("Moved again, the new file", wholeOf(again.out, plan.to), wholeOf(out, plan.to));
-  const seen = opened.length > 0 ? ` Visible now: ${opened.join(", ")}.` : "";
+  // Whoever was hidden and is not any more. Anybody can call those now, `town.dice()` too, and that shifts the row of dice for all.
+  const wasHidden = plan.names.filter((name) => all.get(name).modifiers?.some(isHiding));
+  const visible = [...opened, ...wasHidden.filter((name) => name in plan.stays)].sort();
+  const isOpenThere = (m) => (isAlone ? isExported(m) : !m.modifiers?.some(isHiding));
+  const taking = wasHidden.filter(
+    (name) => !(name in plan.stays) && isOpenThere(membersNow[plan.names.indexOf(name)]),
+  );
+  const seen = [
+    visible.length > 0 ? ` Visible now: ${visible.join(", ")}.` : "",
+    taking.length > 0 ? ` For the class to use: ${taking.join(", ")}.` : "",
+  ].join("");
   return `The same: ${went.length} members of ${plan.of} are in ${plan.to} now, ${stayed.length} stayed, and ${lines.length} hand something on.${seen}`;
 }
 
