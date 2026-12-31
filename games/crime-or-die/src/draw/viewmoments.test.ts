@@ -112,7 +112,7 @@ describe("a picture", () => {
       return short(card.read());
     };
     const all = { "nothing yet": draws() };
-    for (const [k, step] of stepsOf(whole).entries()) {
+    for (const [k, step] of [...stepsOf(whole)].entries()) {
       view.add(step);
       Object.assign(all, { [`${k} ${step.type}`]: draws() });
     }

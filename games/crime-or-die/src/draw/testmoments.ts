@@ -473,15 +473,17 @@ function busy(s: Studio, city: City): Stage {
   const h = flow.hollows.at(x, y)?.z ?? 0;
   const set = s.play(x, y, { ...NIGHT, traffic: 60, walkers: 60 });
   Object.assign(set.hero, { x, y, h });
-  const car = parking(set, spot);
-  const side = [Math.cos(0.8), Math.sin(0.8), 0, 0] as [number, number, number, number];
-  giveHeft(car("tamsin", 5, 0, 0, { h }), side);
-  giveHeft(car("tamsin", 0, 16, 0), side);
   set.town.police.chopper.flying = {
     ...{ x: x + 3, y: y + 2, lx: x + 3, ly: y + 2, gx: x, gy: y + 4, h: 9, dir: 0.5 },
     ...{ sees: true, whole: 0.5, falls: false, army: true, gun: "off" },
   };
   s.run(0.5);
+  // Only now, or they would be back on their wheels or down in the drain.
+  const car = parking(set, spot);
+  const side = [Math.cos(0.8), Math.sin(0.8), 0, 0] as [number, number, number, number];
+  giveHeft(car("tamsin", 5, 0, 0, { h }), side);
+  giveHeft(car("tamsin", 0, 16, 0), side);
+  s.run(0.05);
   const { above, beams, living, tipped } = s.view.live;
   const all = { above, beams, living, "tipped car": tipped.living, "tipped car below": tipped.low };
   for (const [name, { count }] of Object.entries(all)) {
