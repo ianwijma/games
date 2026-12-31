@@ -143,6 +143,7 @@ import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
 import { type BagMark, type Drop, Supplies } from "./supplies";
+import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS } from "./systems";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
@@ -349,6 +350,7 @@ export class Town {
       this.police.tick();
       this.passengers.tick();
       this.crews.tick();
+      for (const go of TICKS) go(this);
     };
     flow.brigade.hosing = this.hoses;
   }
@@ -1380,6 +1382,7 @@ export class Town {
     this.waves();
     this.spills.begin();
     this.ships.begin();
+    for (const go of BEGINS) go(this);
     const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
     this.floors.ramps = [...ramps, ...this.ships.floors];
   }
@@ -1417,6 +1420,7 @@ export class Town {
     this.burglaries.step(STEP);
     this.jobs.step();
     this.races.step();
+    for (const go of BEFORE) go(this);
     for (const c of [...this.loose]) {
       // On a hook it hangs straight, and out of the water.
       if (this.isHeld(c)) {
@@ -1427,10 +1431,12 @@ export class Town {
       else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
       else if (this.jobs.has(c)) this.manned(c, this.jobs.wishOf(c));
       else if (this.races.has(c)) this.manned(c, this.races.wishOf(c));
+      else if (this.steered(c)) continue;
       else if (this.ships.has(c)) this.manned(c, this.ships.wishOf(c));
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
     this.ships.step(STEP);
+    for (const go of AFTER) go(this);
     this.spikes();
     this.police.fly(STEP);
     for (const t of this.trailers) if (t.sunk === undefined) this.slide(t, 5);
@@ -1438,7 +1444,7 @@ export class Town {
     for (const c of [...this.loose]) {
       this.burn(c);
       const has = this.police.has(c) || this.drivers.has(c) || this.jobs.has(c);
-      if (!has && !this.races.has(c)) this.empties(c);
+      if (!has && !this.races.has(c) && !this.isOf(STAYS, c)) this.empties(c);
       // Whoever plays feels it on their own page.
       if (Math.abs(c.h) > ON_STREET && !this.driverOf(c)) this.rammed(c);
     }
@@ -1451,13 +1457,23 @@ export class Town {
     this.tell();
   }
 
+  /** Whether one of these has this car. */
+  private isOf(all: typeof STAYS, car: Loose): boolean {
+    return all.some((who) => who(this).has(car));
+  }
+  /** One step of a car that one of the systems steers: the first one in the list that has it. False: none does. */
+  private steered(car: Loose): boolean {
+    const own = STEERS.find((who) => who(this).has(car))?.(this);
+    if (own) this.manned(car, own.wishOf(car));
+    return own !== undefined;
+  }
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {
     const { damage } = car;
     if (isBoat(car)) {
       car.idle = 0;
       this.sails(car, wish);
-      const knows = this.police.has(car) || this.races.has(car);
+      const knows = this.police.has(car) || this.races.has(car) || this.isOf(SAILORS, car);
       if (knows) car.damage = damage + (car.damage - damage) * 0.25;
       return;
     }
