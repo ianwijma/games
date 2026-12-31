@@ -34,6 +34,7 @@ One folder for one feature, under `games/crime-or-die/src/features/`. Boat races
 features/races/
   types.ts     the contract: what the others may know of it. Written first
   rules.ts     what happens. Pure: no screen, no chance, no clock
+  player.ts    what one player does
   wire.ts      its bytes on the network
   host.ts      what the host does with a report, and what it tells a page
   page.ts      what a page does with that, and what it sends instead of doing
@@ -41,26 +42,33 @@ features/races/
   sound.ts     what you hear of it
   hud.tsx      its part of the screen
   hud.css
-  scene.ts     5 to 15 seconds of play that must stay the same
 ```
 
-- The name of the file says the layer. A feature only has the files it needs.
+- The name of the file says the layer. A feature only has the files it needs. A second file of a layer is `rules-ring.ts`.
 - A feature **never imports another feature**. What two of them share goes to `play`, `room` or `draw`.
-- Tests stand beside the files.
+- Tests stand beside the files. **Its scene does not:** the lock plays the scenes of a pull request on the base too, and only takes
+  the folder `scenes/` there.
+- What each file may import, and which list gets its line:
+  [A feature folder](../../games/crime-or-die/AGENTS.md#a-feature-folder). The guard holds it to that, since part G3.
 
 ## The lists
 
 A feature adds one line to each list it needs, and changes nothing else outside of its folder. What a line may do, and what it
 costs, is in the comment at the top of the file with the types.
 
-| List                   | What is in it                                                                        | Its types       | Now            |
-| ---------------------- | ------------------------------------------------------------------------------------ | --------------- | -------------- |
-| `play/systems.ts`      | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems`       | The same file   | Full           |
-| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes | `room/part.ts`  | Full           |
-| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on              | `sound/part.ts` | Full           |
-| `draw/drawers.ts`      | What is drawn, in today's order                                                      | The same file   | Empty until S2 |
-| `designer/hudparts.ts` | The parts of the screen while you play                                               | The same file   | Empty until S1 |
-| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | The same file   | Empty until X0 |
+| List                   | What is in it                                                                        | Its types                   | Now            |
+| ---------------------- | ------------------------------------------------------------------------------------ | --------------------------- | -------------- |
+| `play/systems.ts`      | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems`       | The same file               | Full           |
+| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes | `room/part.ts`              | Full           |
+| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on              | `sound/part.ts`             | Full           |
+| `draw/drawers.ts`      | What is drawn, in today's order                                                      | `draw/part.ts`, from S2     | Empty until S2 |
+| `designer/hudparts.ts` | The parts of the screen while you play                                               | `designer/part.ts`, from S1 | Empty until S1 |
+| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | `room/linepart.ts`, from X0 | Empty until X0 |
+
+**The types of a list stand in a file of their own, a contract.** Taken from the list itself, every part would be in one circle with it.
+Whoever makes such a file adds one line under `contracts` in `structure.json`, in the same pull request:
+`"draw/part.ts": ["draw/drawers.ts"]`. From then on it takes only types, and a feature takes nothing from the list. Until then the types
+are in the list. `play/systems.ts` keeps its own.
 
 - They are **written by hand, in the order of today**. The order is part of how the game works.
 - Nothing adds itself when its file loads.
@@ -70,7 +78,7 @@ costs, is in the comment at the top of the file with the types.
 
 **A player has no list.** What one player does is a part (`play/part.ts`), made in a field of `World` or `Indoors` and called by its
 name at its own place in the step. Without state of its own it is no part, but functions that get `me` first. The first one is
-`play/world/climbing.ts`.
+`play/world/climbing.ts`. In a feature it is `player.ts`, and those fields are its list.
 
 ## Families: many things of one kind
 
