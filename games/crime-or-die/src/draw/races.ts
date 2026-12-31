@@ -60,7 +60,7 @@ function round(s: Solids, m: Buoy, turn: number, clock: number) {
 
 export function drawRace(life: Life, world: World, clock: number) {
   const { hero, town, race } = world;
-  const { course } = town.races;
+  const { course } = town.systems.races;
   if (!course || Math.abs(hero.h) > 3) return;
   const s = life.solids;
   const far = (o: { x: number; y: number }) => Math.hypot(o.x - hero.x, o.y - hero.y);
@@ -89,7 +89,7 @@ export function drawRace(life: Life, world: World, clock: number) {
 /** What both maps point out of it: the buoys, the next one, and who they race against. */
 export function raceMarks(world: World): (Mark & { name: string })[] {
   const { race, town } = world;
-  const { course } = town.races;
+  const { course } = town.systems.races;
   if (!course) return [];
   if (!race?.mine || race.phase === "over") {
     const asks = race?.phase === "asks" && !race.mine;
@@ -106,6 +106,6 @@ export function raceMarks(world: World): (Mark & { name: string })[] {
 }
 /** The line where a race begins, for the big map and for who sails close by. */
 export const startMark = (world: World): (Mark & { name: string })[] => {
-  const { course } = world.town.races;
+  const { course } = world.town.systems.races;
   return course ? [{ ...course.start, colour: LIGHT, kind: "ring", name: "Boat races" }] : [];
 };

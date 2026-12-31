@@ -149,6 +149,7 @@
   "contracts": {
     "designer/part.ts": ["designer/hudparts.ts"],
     "play/part.ts": [],
+    "room/pagetown.ts": ["room/pagesystems.ts"],
     "room/part.ts": ["room/parts.ts"],
     "room/handler.ts": ["room/handlers.ts"],
     "sound/part.ts": ["sound/parts.ts"],
@@ -330,8 +331,7 @@
       "casino/table.ts"
     ],
     ["room/aims.ts", "room/city.ts"],
-    ["room/mirror/shells.ts", "room/pagesystems.ts", "room/part.ts"],
-    ["room/parts.ts", "room/wire.ts"],
+    ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/brigade.ts",
       "traffic/flow.ts",

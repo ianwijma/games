@@ -13,16 +13,15 @@ import type { City } from "../map/types";
 import type { Deal } from "../play/garage";
 import type { Loose } from "../play/loose";
 import type { Town } from "../play/town";
-import type { World } from "../play/world";
 import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import type { PageSystems } from "./pagesystems";
+import type { PageTown } from "./pagetown";
 import type { Visitor } from "./visitor";
 import type { PlayerLook, TownEvent } from "./wire/events";
 import type { Near, Packs } from "./wire/near";
-import type { Report } from "./wire/report";
 
 /**
  * The owner's device, as a feature sees it: the town with its rules, who plays, and the questions that a report asks before anybody
@@ -67,17 +66,9 @@ export interface Host {
 }
 
 /** The page of a player, as a feature sees it: the town that this page shows, and the line to the owner's device. `Mirror` is one. */
-export type PageHost = Town & {
+export type PageHost = PageTown & {
   /** Those of the town, but as a page has them: with what it sends instead of doing, and what it knows. See `pagesystems.ts`. */
   readonly systems: PageSystems;
-  /** Who plays on it. Null: they are not in the city yet. */
-  readonly me: World | null;
-  /** Gives the number of the report. */
-  send(r: Report): number;
-  /** What a car is called on the owner's device. */
-  refTo(car: Loose): string;
-  /** The number of the last report about money. News from before the town had that one is old. */
-  paid: number;
 };
 
 /**

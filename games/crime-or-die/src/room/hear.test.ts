@@ -7,7 +7,8 @@
  *
  * **It goes through the table, so it does not change when a handler moves to a feature.** For that these have to stay: `hear` and `take` on
  * `LiveCity`; `denOf`, `dressed`, `bought`, `tellers`, `wishes`, `deals` and `robbed` there too; and a handler that calls `town.x()` on the
- * town itself, and not on what is behind it.
+ * town itself, and not on what is behind it. When `x` moves to a system, and nobody else needs it on the town, the handler calls it there
+ * and its line in `ASKED` goes along. The pins stay as they are.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
@@ -43,11 +44,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** All that a report can ask of the town. */
+/**
+ * All that a report can ask of the town. What moved to a system keeps the name that it has in the pins, behind a `=`: `asks=asksRace` is
+ * the method `asks`, that the town had as `asksRace`.
+ */
 const ASKED: readonly [what: (o: Both) => object, names: string][] = [
+  [({ town }) => town.systems.races, "asks=asksRace"],
   [
     ({ town }) => town,
-    "suspects caught respray cough jobDoes asksRace moors liftGate loadsUp opensRoom searchesRoom jumped board " +
+    "suspects caught respray cough jobDoes moors liftGate loadsUp opensRoom searchesRoom jumped board " +
       "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample splinter tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto hitAir flash launch tally torch light kindles leaveBag",
   ],
@@ -163,8 +168,9 @@ function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): str
   };
   for (const [whose, names] of ASKED) {
     const on = whose(both) as Record<string, (...given: unknown[]) => unknown>;
-    for (const name of names.split(" ")) {
-      vi.spyOn(on, name).mockImplementation((...given) => {
+    for (const one of names.split(" ")) {
+      const [method = "", name = method] = one.split("=");
+      vi.spyOn(on, method).mockImplementation((...given) => {
         happens(`${name}(${given.map(text).join(", ")})`);
         // Where the cars were at that moment, and a crash leaves neither where it was.
         if (name === "meet") {
