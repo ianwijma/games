@@ -13,6 +13,7 @@ import { type Wish, World } from "../play/world";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { Card, canvasOn, type Drawn, plainCanvas } from "./testcard";
 import { CityView } from "./view";
+import * as states from "./viewstate";
 import { Sky } from "./weather";
 
 /** What is about the moment: an empty street on a clear afternoon, where the clock stands still. */
@@ -34,15 +35,20 @@ const isPlain = (v: unknown): boolean => {
   if (typeof v !== "object" || v === null) return typeof v !== "function";
   return Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(isPlain);
 };
+/** One of the small objects in which a view keeps what it knows. */
+const isState = (v: unknown): v is object => Object.values(states).some((K) => v instanceof K);
 /**
  * Remembers what something keeps in plain fields, and how long its lists are. Gives what puts all that back. So it does not matter how
- * those fields are called, or in which small object somebody puts them later.
+ * those fields are called, or in which small object somebody puts them later: what is in an object of `viewstate.ts` counts as if the
+ * view had it itself. Without that a world begins with what the one before it left there, such as its floor.
  */
 function memoryOf(of: object): () => void {
   const all = Object.entries(of);
+  const inside = all.flatMap(([, v]) => (isState(v) ? [memoryOf(v)] : []));
   const plain = structuredClone(Object.fromEntries(all.filter(([, v]) => isPlain(v))));
   const lists = all.flatMap(([k, v]) => (Array.isArray(v) ? [[k, v, v.length] as const] : []));
   return () => {
+    for (const back of inside) back();
     Object.assign(of, structuredClone(plain));
     for (const [name, list, many] of lists) {
       list.length = Math.min(list.length, many);
