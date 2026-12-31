@@ -1,5 +1,5 @@
 {
-  "about": "Which folder may take values from which, and what is wrong today. Read by scripts/check-structure.mjs: the top of that file says how it works. What is under allowed may only get shorter.",
+  "about": "Which folder may take values from which, and what is wrong today. Read by scripts/check-structure.mjs: the top of that file says how it works. What is under allowed and typeCircles may only get shorter.",
   "folders": {
     "map": [],
     "sky": ["map"],
@@ -104,6 +104,222 @@
     ]
   },
   "host": { "start": "room/worker.ts", "never": ["draw", "sound", "designer", "maker"] },
+  "features": {
+    "layers": {
+      "types": { "values": null, "types": "play", "own": [], "pure": true },
+      "rules": { "values": "play", "types": "play", "own": ["types"], "pure": true },
+      "player": { "values": "play", "types": "play", "own": ["types", "rules"], "pure": true },
+      "wire": {
+        "values": "room",
+        "types": "room",
+        "screen": false,
+        "own": ["types", "rules"],
+        "pure": true
+      },
+      "host": {
+        "values": "room",
+        "types": "room",
+        "screen": false,
+        "own": ["types", "rules", "wire"]
+      },
+      "page": { "values": "play", "types": "room", "own": ["types", "rules", "wire"] },
+      "draw": { "values": "draw", "types": "draw", "own": ["types", "rules"] },
+      "sound": { "values": "sound", "types": "sound", "own": ["types", "rules"] },
+      "hud": {
+        "values": "designer",
+        "types": "room",
+        "own": ["types", "rules", "draw", "sound"],
+        "endings": ["tsx", "ts", "css"]
+      }
+    },
+    "lists": {
+      "play/systems.ts": ["rules"],
+      "play/world.ts": ["player"],
+      "play/indoors.ts": ["player"],
+      "room/parts.ts": ["wire"],
+      "room/lines.ts": ["hud"],
+      "draw/drawers.ts": ["draw"],
+      "sound/parts.ts": ["sound"],
+      "designer/hudparts.ts": ["hud"],
+      "scenes/door.ts": "*"
+    }
+  },
+  "contracts": {
+    "play/part.ts": [],
+    "room/part.ts": ["room/parts.ts"],
+    "sound/part.ts": ["sound/parts.ts"]
+  },
+  "pure": ["map", "drive", "sky", "level", "score", "people", "shops", "traffic", "casino", "play"],
+  "reexports": {
+    "scenes/door.ts": "*",
+    "casino/bonk.ts": { "casino/score.ts": ["DONE", "endsWith", "PLAY", "PRICE", "RECORD"] },
+    "casino/brakes.ts": { "casino/score.ts": ["DONE", "endsWith", "PLAY", "PRICE", "RECORD"] },
+    "casino/cans.ts": { "casino/score.ts": ["DONE", "endsWith", "PLAY", "PRICE", "RECORD"] },
+    "cli/node.ts": {
+      "level/index.ts": ["openLevel", "packLevel"],
+      "map/index.ts": ["*"],
+      "score/score.ts": ["scoreMap"],
+      "cli/inspect.ts": ["inspect"],
+      "cli/places.ts": ["allPlaces", "Place", "placesLike", "TOUR"]
+    },
+    "designer/blackjack/look.ts": {
+      "designer/cardlook.ts": ["casinoLook", "chipText", "clayOf", "STRAIGHT", "valuesOf"]
+    },
+    "draw/index.ts": {
+      "draw/gl.ts": ["Bounds"],
+      "draw/view.ts": ["Camera", "CityView", "Stats"]
+    },
+    "level/index.ts": {
+      "level/error.ts": ["LevelError", "Trouble"],
+      "level/level.ts": [
+        "About",
+        "checkStart",
+        "Level",
+        "levelFile",
+        "openLevel",
+        "packLevel",
+        "START"
+      ],
+      "level/names.ts": ["Names"]
+    },
+    "map/lots.ts": { "map/poly.ts": ["polyAt"] },
+    "play/world.ts": {
+      "play/boxes.ts": ["boxesOf"],
+      "play/effects.ts": ["Effect"],
+      "play/guest.ts": ["Hero"],
+      "play/kerb.ts": ["ParkedLook"],
+      "play/loose.ts": ["Dropped", "Loose"],
+      "play/nearby.ts": ["keyOf"]
+    },
+    "room/wire.ts": {
+      "drive/vehicles.ts": ["FLEET"],
+      "room/wire/events.ts": ["Dressed", "Mood", "PlayerLook", "TownEvent", "Whereabouts"],
+      "room/wire/near.ts": [
+        "CarLook",
+        "FolkState",
+        "Near",
+        "NearBody",
+        "NearCar",
+        "NearCrane",
+        "NearOil",
+        "NearRaft",
+        "NearReader",
+        "NearTrailer",
+        "NearWalker",
+        "NearWriter",
+        "Packed"
+      ],
+      "room/wire/report.ts": ["MOST_LINES", "Report"]
+    },
+    "scenes/all.ts": {
+      "scenes/compare.ts": ["compareAll", "filesOf", "isFine", "tell", "toLines"],
+      "scenes/kit.ts": ["play"],
+      "scenes/print.ts": ["unused"],
+      "scenes/snap.ts": ["short"]
+    },
+    "scenes/kit.ts": { "scenes/door.ts": ["PLAIN"] },
+    "sound/hums.ts": { "sound/hums/horns.ts": ["abandons"] },
+    "traffic/flow.ts": { "drive/vehicles.ts": ["TRAILERS"] }
+  },
+  "typeCircles": [
+    [
+      "play/town.ts",
+      "play/town/*",
+      "play/world.ts",
+      "play/world/*",
+      "play/indoors.ts",
+      "play/indoors/*",
+      "play/beats.ts",
+      "play/bins.ts",
+      "play/blocks.ts",
+      "play/blows.ts",
+      "play/burglary.ts",
+      "play/callers.ts",
+      "play/cargo.ts",
+      "play/cashvan.ts",
+      "play/casinos.ts",
+      "play/chopper.ts",
+      "play/compact.ts",
+      "play/concourse.ts",
+      "play/crew.ts",
+      "play/cutters.ts",
+      "play/dealers.ts",
+      "play/depths.ts",
+      "play/dolls.ts",
+      "play/drivers.ts",
+      "play/ferrycars.ts",
+      "play/fight.ts",
+      "play/filming.ts",
+      "play/floor.ts",
+      "play/givers.ts",
+      "play/guards.ts",
+      "play/gunship.ts",
+      "play/hijack.ts",
+      "play/holdups.ts",
+      "play/hoses.ts",
+      "play/jobs.ts",
+      "play/machines.ts",
+      "play/part.ts",
+      "play/patrol.ts",
+      "play/police.ts",
+      "play/races.ts",
+      "play/rivals.ts",
+      "play/scuffles.ts",
+      "play/security.ts",
+      "play/shards.ts",
+      "play/shells.ts",
+      "play/ships.ts",
+      "play/shots.ts",
+      "play/shove.ts",
+      "play/snowday.ts",
+      "play/solid.ts",
+      "play/spills.ts",
+      "play/spread.ts",
+      "play/stage.ts",
+      "play/strays.ts",
+      "play/supplies.ts",
+      "play/swing.ts",
+      "play/systems.ts",
+      "play/travel.ts",
+      "play/turret.ts",
+      "play/ways.ts"
+    ],
+    [
+      "play/afloat.ts",
+      "play/army.ts",
+      "play/drop.ts",
+      "play/guest.ts",
+      "play/lives.ts",
+      "play/loose.ts",
+      "play/nearby.ts"
+    ],
+    [
+      "casino/blackjack.ts",
+      "casino/board.ts",
+      "casino/claw.ts",
+      "casino/dice.ts",
+      "casino/slots.ts",
+      "casino/table.ts"
+    ],
+    [
+      "room/aims.ts",
+      "room/city.ts",
+      "room/part.ts",
+      "room/parts.ts",
+      "room/saved.ts",
+      "room/wire.ts"
+    ],
+    [
+      "traffic/brigade.ts",
+      "traffic/flow.ts",
+      "traffic/freight.ts",
+      "traffic/people.ts",
+      "traffic/rescue.ts"
+    ],
+    ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
+    ["designer/navigate.tsx", "designer/transit.tsx"],
+    ["scenes/compare.ts", "scenes/kit.ts"]
+  ],
   "allowed": {
     "wrongWay": {
       "designer/worker.ts": { "room/levels.ts": ["keepCity"] }

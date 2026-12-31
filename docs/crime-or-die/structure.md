@@ -34,6 +34,7 @@ One folder for one feature, under `games/crime-or-die/src/features/`. Boat races
 features/races/
   types.ts     the contract: what the others may know of it. Written first
   rules.ts     what happens. Pure: no screen, no chance, no clock
+  player.ts    what one player does
   wire.ts      its bytes on the network
   host.ts      what the host does with a report, and what it tells a page
   page.ts      what a page does with that, and what it sends instead of doing
@@ -41,12 +42,14 @@ features/races/
   sound.ts     what you hear of it
   hud.tsx      its part of the screen
   hud.css
-  scene.ts     5 to 15 seconds of play that must stay the same
 ```
 
-- The name of the file says the layer. A feature only has the files it needs.
+- The name of the file says the layer. A feature only has the files it needs. A second file of a layer is `rules-ring.ts`.
 - A feature **never imports another feature**. What two of them share goes to `play`, `room` or `draw`.
-- Tests stand beside the files.
+- Tests stand beside the files. **Its scene does not:** the lock plays the scenes of a pull request on the base too, and only takes
+  the folder `scenes/` there.
+- What each file may import, and which list gets its line:
+  [A feature folder](../../games/crime-or-die/AGENTS.md#a-feature-folder). The guard holds it to that, since part G3.
 
 ## The lists
 
@@ -70,7 +73,7 @@ costs, is in the comment at the top of the file with the types.
 
 **A player has no list.** What one player does is a part (`play/part.ts`), made in a field of `World` or `Indoors` and called by its
 name at its own place in the step. Without state of its own it is no part, but functions that get `me` first. The first one is
-`play/world/climbing.ts`.
+`play/world/climbing.ts`. In a feature it is `player.ts`, and those fields are its list.
 
 ## Families: many things of one kind
 
