@@ -432,7 +432,7 @@ describe("the city of a save", () => {
     world.areaReset(live, "ann");
     expect(area(false, 1).map((p) => "keys" in p)).toEqual([true]);
     expect(area(true, 1)[0]).toMatchObject({ at: 0, of });
-    expect((area(true, 1)[0]?.file as string).length).toBeGreaterThan(7000);
+    expect(String(area(true, 1)[0]?.file).length).toBeGreaterThan(7000);
   });
 });
 

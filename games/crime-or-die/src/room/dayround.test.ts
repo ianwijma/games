@@ -10,7 +10,7 @@ import { noOwn, noShared } from "../play/upgrades";
 import { seedOf } from "./cities";
 import { hourAt, TICK } from "./clock";
 import { todayOf } from "./homes";
-import * as days from "./run";
+import { quotaOf } from "./run";
 import { about, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
 import { NEUTRAL, readSeats, type TownEvent } from "./wire";
 
@@ -180,7 +180,7 @@ describe("what the town hears before its step", () => {
     Object.assign(day.run, { day: 3, quota: 9999 });
     day.goes();
     const { casinos: now } = day.live.town;
-    const each = days.quotaOf(3, 1, day.run.rules);
+    const each = quotaOf(3, 1, day.run.rules);
     expect(now.stakes).toEqual({ all: 9999, each, free: false });
     // It is thrown once.
     now.secret = 42;
@@ -470,14 +470,9 @@ describe("who counts", () => {
   test("whoever has no connection has no say, and their heat does count", () => {
     const day = quota();
     day.begins();
-    const team = vi.spyOn(days, "step");
-    try {
-      day.away.add("bo");
-      day.guest("bo").law.heat = 3;
-      day.goes();
-    } finally {
-      team.mockRestore();
-    }
+    day.away.add("bo");
+    day.guest("bo").law.heat = 3;
+    day.goes();
     expect(day.run.heats).toEqual([3]);
     Object.assign(day.run, { banked: 9000 });
     day.asks("ann", { type: "ready", on: true });

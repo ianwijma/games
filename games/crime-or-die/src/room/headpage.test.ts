@@ -271,11 +271,16 @@ describe("where they wake up", () => {
 
   test("when another day begins, beside the others, in the safehouse of that day", () => {
     const rooms = withRooms();
-    const { dawn, comes, town, me } = mornings({ day: 2 }, { day: 3, place: 1 });
+    const { dawn, comes, town, page, hears } = mornings({ day: 2 }, { day: 3, place: 1 });
     expect(dawn.mock.calls).toEqual([[...besideHome({ x: 50, y: 60 }, 0)]]);
     expect(town).toHaveBeenCalledTimes(1);
     expect(comes.mock.calls).toEqual([[rooms[1], 0, false]]);
-    expect(me).not.toBeNull();
+    // Where the others were yesterday nobody shows any more.
+    const seats = packSeats([null, seen({ x: 9, y: 9 })]);
+    hears({}, { latest: { tick: 9, at: 1000, snapshot: { p: seats } } as never });
+    expect(page.mate("bo")).not.toBeNull();
+    hears({ run: runOf({ day: 4 }) });
+    expect(page.mate("bo")).toBeNull();
   });
 
   test("not while they say where it begins, and not of the same day twice", () => {
@@ -415,6 +420,82 @@ describe("after a break", () => {
     page.asksStats();
     expect([page.stats, asks.mock.calls.length]).toEqual([null, 1]);
   });
+});
+
+describe("another city", () => {
+  test("a page forgets the last one, and what is gone there says nothing about this one", () => {
+    const { page, mirror, view, hears } = opens();
+    const missed = vi.spyOn(mirror, "missed").mockImplementation(() => {});
+    const gone = { list: [], whole: true, file: null };
+    const seats = packSeats([null, seen({ x: 9, y: 9 })]);
+    hears({ run: runOf() }, { latest: { tick: 9, at: 1000, snapshot: { p: seats } } as never });
+    page.missed(gone);
+    Object.assign(page, { asks: true, said: true });
+    const settings = page.use("?seed=other&weather=storm");
+    expect(settings).toMatchObject({ seed: "other", weather: "storm" });
+    // The page says itself how late it is, so on the screen the clock of the map stands still.
+    expect(view.look).toEqual({ ...settings, "day-length": 0, lightning: settings.lightning });
+    expect(page).toMatchObject({ world: null, mirror: null, day: null, asks: false, said: false });
+    expect([page.home, page.choosing, page.code, page.stats]).toEqual([null, false, null, null]);
+    expect(page.mate("bo")).toBeNull();
+    // Nothing of what comes in now does a thing, until that city is there.
+    hears({ friendly: false, run: runOf({ day: 9 }) });
+    page.asksStats();
+    page.begin(0, 0);
+    expect(page.controls().p).toBeNull();
+    Object.assign(page, { mirror });
+    page.missed(gone);
+    expect(missed).toHaveBeenCalledTimes(1);
+  });
+
+  test("whoever does not want to see lightning does not see it there either", () => {
+    const { page, view } = opens();
+    Object.assign(page, { settings: { lightning: true } });
+    page.flashes = true;
+    expect(view.look.lightning).toBe(true);
+    page.flashes = false;
+    expect([view.look.lightning, page.flashes, view.flashes]).toEqual([false, false, false]);
+  });
+
+  test("they come in where the owner's device has them, with the first message about it", () => {
+    const { page, mirror, head, hears } = opens(false);
+    const enters = vi.fn();
+    Object.assign(page, { enter: enters, me: "bo" });
+    const hear = vi.spyOn(mirror, "hear").mockImplementation(() => {});
+    // Nobody is there yet, so nobody wakes up or goes home.
+    hears({ run: runOf(), home: { x: 1, y: 1 } });
+    hears({ run: runOf({ day: 3, phase: "night" }) });
+    expect(enters).not.toHaveBeenCalled();
+    hears({}, { near: [{ d: packNear(quiet({ x: 3, y: 4 })).text, tick: 5 }] as never });
+    expect(enters.mock.calls).toEqual([[3, 4, 1, head]]);
+    expect(hear).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("the clock of a page follows the messages, each of them once", () => {
+  const { page, hears } = opens();
+  const { tempo } = page as unknown as { tempo: Tempo };
+  const heard = vi.spyOn(tempo, "heard");
+  const latest = { tick: 30, at: 2500, snapshot: { p: packSeats([null]) } };
+  hears({}, { latest: latest as never });
+  hears({}, { latest: latest as never });
+  expect(heard.mock.calls.map((call) => call.map((v) => Math.round(v * 1000)))).toEqual([
+    [101_000, 2500],
+  ]);
+  const clears = vi.spyOn(tempo, "clear");
+  hears({}, { restored: true });
+  expect(clears).toHaveBeenCalledTimes(1);
+});
+
+test("the safehouse of a day is the closest one, up and down the map too", () => {
+  const { me, hears } = opens();
+  if (!me) throw new Error("nobody");
+  const [{ x, y }] = HOMES;
+  const rooms = [-y, y + 1].map((at) => ({ house: { x, y: at } }) as unknown as Unit);
+  vi.spyOn(dens, "densOf").mockReturnValue(rooms);
+  const comes = vi.spyOn(me, "comeHome").mockImplementation(() => {});
+  hears({ run: runOf({ phase: "night", place: 0 }) });
+  expect(comes.mock.calls).toEqual([[rooms[1], 0]]);
 });
 
 test("the small city has the two places that this counts on", () => {
