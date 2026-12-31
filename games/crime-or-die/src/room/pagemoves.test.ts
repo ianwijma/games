@@ -202,7 +202,7 @@ describe("a tram or a bus", () => {
 
   test("where the line begins again it does not go all the way back", () => {
     expect(rides(101.5, { at: 0 }, { at: 59 }).p.s).toBe(29.5);
-    expect(rides(101.5, { at: 0 }, { at: 61 }).p.s).toBe(61);
+    for (const at of [60, 61]) expect(rides(101.5, { at: 0 }, { at }).p.s).toBe(at);
     expect(rides(101.5, { at: 495 }, { at: 5 }).p.s).toBe(5);
     expect(rides(101.5, { leg: 0, at: 30 }, { leg: 1, at: 50 }).p).toMatchObject({ s: 50, leg: 1 });
   });

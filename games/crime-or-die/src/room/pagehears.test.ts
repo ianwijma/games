@@ -241,7 +241,7 @@ describe("trailers and trees that burn", () => {
   test("a trailer that is there already only moves", () => {
     const own = open();
     const trailer = (id: number, dx: number) =>
-      ({ id, kind: "tank", ...near(dx, 1), dir: dx }) as const;
+      ({ id, kind: "tank", ...near(dx, dx * 2), dir: dx }) as const;
     const { trailers } = own.mirror;
     own.hears(101, { trailers: [trailer(40, 1), trailer(41, 2)] });
     const [first, second] = trailers;
@@ -590,6 +590,9 @@ describe("a loose car", () => {
       return own.numbered(7).moor?.rope ?? null;
     };
     expect(says("tie")).toBe(0);
+    // About where the boat is.
+    const { x, y, moor } = own.numbered(7);
+    expect(moor).toEqual({ x, y, rope: 0 });
     expect(says(null)).toBeNull();
     expect(says("anchor")).toBeGreaterThan(0);
     own.mirror.now = 50;
@@ -625,6 +628,8 @@ describe("a loose car", () => {
     says({ damage: 60, mends: 3 });
     expect([other.damage, mine.damage]).toEqual([60, 60]);
     // The wire has 255 steps for 100, so it can come out a bit lower.
+    says({ damage: 99, mends: 3 });
+    expect([other.damage, mine.damage]).toEqual([99, 99]);
     says({ damage: 99.6, mends: 3 });
     expect([other.damage, mine.damage]).toEqual([99.6, 100]);
     // Somebody hosed it down, or mended it.
@@ -655,6 +660,13 @@ describe("a loose car", () => {
       ...[false, false, false, false],
     ]);
     expect([other.trailer?.kind, mine.trailer]).toEqual(["box", null]);
+    // And each of them is its own.
+    for (const word of ["braking", "burst", "locks", "dim"] as const) {
+      own.hears(101, { car: 7, cars: cars.map((c) => ({ ...c, [word]: true })) });
+      const { braking, burst, locks, dim } = other;
+      const all = Object.entries({ braking, burst, locks, dim });
+      expect(all.filter(([, on]) => on)).toEqual([[word, true]]);
+    }
     own.hears(102, { car: 7, cars: cars.map((c) => ({ ...c, look: null })) });
     expect(other).toMatchObject({ braking: false, burst: false, locks: false, dim: false });
   });
