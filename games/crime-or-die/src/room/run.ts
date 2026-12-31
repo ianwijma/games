@@ -186,6 +186,8 @@ export interface Terms {
 /** Everybody is still in the safehouse, and the clock of the day waits for the first one who goes out. */
 export const isWaiting = ({ phase, until }: Pick<Run, "phase" | "until">): boolean =>
   phase === "day" && until === 0;
+/** They are out in the city, or can go there. Who roams free always is. */
+export const isDay = (run: Pick<Run, "phase"> | null): boolean => !run || run.phase === "day";
 export const madeIt = ({ banked, quota }: Pick<Run, "banked" | "quota">): boolean =>
   banked >= quota;
 
