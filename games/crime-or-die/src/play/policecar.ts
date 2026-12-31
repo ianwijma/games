@@ -8,7 +8,7 @@ import type { CREW } from "../people/folk";
 /** Whose it is. That also says who shoots out of its window. */
 export type Side = "police" | "fbi" | "army";
 
-export interface PoliceCar {
+interface Theirs {
   /** As in `FLEET`. */
   name: string;
   side: Side;
@@ -16,13 +16,22 @@ export interface PoliceCar {
   armour?: number;
   /** The same for an explosion alone, where that is another part. */
   blast?: number;
-  /** Who sits in it when it comes over the road. The first one drives. */
-  crew?: readonly (keyof typeof CREW)[];
+  /** It goes on driving into somebody, and does not wait for its turn. */
+  rams?: true;
+}
+/** One that comes over the road. */
+interface Sent extends Theirs {
+  /** Who sits in it then. The first one drives. */
+  crew: readonly (keyof typeof CREW)[];
   /**
    * How many of these are after one player at this heat. Of the list the first one is sent that there are not enough of. Without it: it does
    * not come by itself, and something else sends it.
    */
   many?: (heat: number) => number;
-  /** It goes on driving into somebody, and does not wait for its turn. */
-  rams?: true;
 }
+/** One that something else puts there, with its own crew. So it cannot have a `many`: it would come over the road without anybody in it. */
+interface Put extends Theirs {
+  crew?: never;
+  many?: never;
+}
+export type PoliceCar = Sent | Put;

@@ -263,6 +263,8 @@ function evening(side, { place, strength, heat, players, seed }) {
     const own = police.units.filter((u) => u.car);
     if (own.length > 0 && rng.int(80) === 0) town.dent(some(own).car, 60, 3, 0, who);
     if (own.length > 0 && rng.int(120) === 0) police.stolen(some(own).car, who);
+    const boats = police.cutters.all;
+    if (boats.length > 0 && rng.int(50) === 0) town.dent(some(boats).car, 60, 3, 0, who);
     if (gone && rng.int(12) === 0) {
       town.guests.push(gone);
       gone = null;
@@ -421,6 +423,8 @@ function compares(base, head) {
       counts("looks");
       counts("looks with a helicopter", other.air ? 1 : 0);
       counts("looks with a boat", other.boats.length > 0 ? 1 : 0);
+      const isHit = ([name, , , , , , damage]) => `${name}`.startsWith("patrol-boat") && damage > 0;
+      counts("looks with a boat of theirs that was hit", other.cars.some(isHit) ? 1 : 0);
       counts("looks with a closed bridge", other.closed.some(([, units]) => units) ? 1 : 0);
       counts("looks with spikes", other.strips.length > 0 ? 1 : 0);
       counts("looks with two on foot", other.units.some((u) => u.foot) ? 1 : 0);
