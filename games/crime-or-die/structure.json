@@ -110,6 +110,7 @@
       "rules": { "values": "play", "types": "play", "own": ["types"], "pure": true },
       "player": { "values": "play", "types": "play", "own": ["types", "rules"], "pure": true },
       "actions": { "values": "play", "types": "play", "own": ["types", "rules"], "pure": true },
+      "places": { "values": "play", "types": "play", "own": ["types", "rules"], "pure": true },
       "wire": {
         "values": "room",
         "types": "room",
@@ -136,6 +137,7 @@
     },
     "lists": {
       "play/actions.ts": ["actions"],
+      "play/places.ts": ["places"],
       "designer/wheelsigns.tsx": ["icons"],
       "play/systems.ts": ["rules"],
       "play/world.ts": ["player"],
@@ -154,6 +156,7 @@
     "designer/part.ts": ["designer/hudparts.ts"],
     "play/actionpart.ts": ["play/actions.ts"],
     "play/part.ts": [],
+    "play/placepart.ts": ["play/places.ts"],
     "room/part.ts": ["room/parts.ts"],
     "room/handler.ts": ["room/handlers.ts"],
     "sound/part.ts": ["sound/parts.ts"]

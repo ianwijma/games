@@ -11,7 +11,7 @@ import { attachHands } from "../designer/hands";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
 import { ZONE_LABELS } from "../map/settings";
-import { farText } from "../play/places";
+import { farText } from "../play/placewords";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";
 import { homesOf } from "./homes";

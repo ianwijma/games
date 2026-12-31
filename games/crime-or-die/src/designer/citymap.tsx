@@ -13,7 +13,7 @@ import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/goal";
 import { carOf } from "../play/guest";
-import { bagName, farText } from "../play/places";
+import { bagName, farText } from "../play/placewords";
 import { AROUND, labelOf } from "../play/wanted";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";

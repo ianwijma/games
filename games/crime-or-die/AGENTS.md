@@ -43,6 +43,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts` |
+| A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                              |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
@@ -98,6 +99,7 @@ word of the name of a file is its layer,** and it only has the files it needs.
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
 | `actions.ts`         | Its buttons: an `ActionPart` each, `play/actionpart.ts`    | As `play`                 | `play/actions.ts`, where its order says    |
 | `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Nowhere                   | `designer/wheelsigns.tsx`                  |
+| `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says     |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
 | `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
 | `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
@@ -109,8 +111,8 @@ word of the name of a file is its layer,** and it only has the files it needs.
 - **It never uses another feature,** no type either, and a test neither. What two of them need goes to `play`, `room` or `draw`.
 - **Only those lists take a value from it.** Others get types, from `types.ts` alone. A method that stays on `Town` says
   `this.systems.races.sight(by)`: for that `Town` imports nothing from the feature.
-- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `actions`, `draw` and `sound` use types and rules,
-  and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
+- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `actions`, `places`, `draw` and `sound` use types
+  and rules, and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
 - **Not in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Not in `hud.tsx`:** the wheel
   would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.

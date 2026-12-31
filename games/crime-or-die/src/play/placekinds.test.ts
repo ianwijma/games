@@ -8,7 +8,8 @@ import { describe, expect, test } from "vitest";
 import { VENDORS } from "../shops/carts";
 import { SHOP_KINDS } from "../shops/kinds";
 import { GROUPS } from "../shops/sorts";
-import { movingOf, type PlaceGroup, placesOf, shipsOf, spotOf, teleport } from "./places";
+import type { PlaceGroup } from "./placepart";
+import { KINDS, movingOf, placesOf, shipsOf, spotOf, teleport } from "./places";
 import { type Answer, Asked } from "./testasked";
 
 /** A building with its left corner at `x, y`, and its front along the x. */
@@ -286,6 +287,10 @@ const EACH: readonly (readonly [id: string, spot: object, does: string])[] = [
   ],
   ["wanted-merrow", { x: 0, y: 0, by: "shopDoor wanted-merrow" }, "visit(wanted-merrow)"],
   ["ferry-7", { x: 0, y: 0, by: "shopDoor ferry-7" }, "visit(ferry-7)"],
+  ["stop-boat", { x: 0, y: 0, by: "shopDoor stop-boat" }, "visit(stop-boat)"],
+  ["buyer-Ann", { x: 0, y: 0, by: "shopDoor buyer-Ann" }, "visit(buyer-Ann)"],
+  ["airports", { x: 0, y: 0, by: "shopDoor airports" }, "visit(airports)"],
+  ["own-boats", { x: 0, y: 0, by: "shopDoor own-boats" }, "visit(own-boats)"],
 ];
 
 describe("one place of it", () => {
@@ -311,6 +316,25 @@ describe("one place of it", () => {
         known.filter((begin) => id.startsWith(`${begin}-`)),
         id,
       ).toEqual([]);
+    }
+  });
+
+  test("no id is that of two kinds, and no shop, cart or building is taken for something else", () => {
+    const { world } = somebody();
+    /** How many kinds say that this is one of theirs. */
+    const takers = (id: string) =>
+      KINDS.filter(({ own }) => {
+        const begins = own?.begins.some((begin) => id.startsWith(begin));
+        return begins && own?.find(world, id) !== undefined;
+      }).length;
+    for (const { id } of SHOP_KINDS) expect(takers(id), id).toBe(0);
+    for (const { id } of VENDORS) expect(takers(id), id).toBe(1);
+    const groups = [...movingOf(world), ...placesOf(world), shipsOf(world)];
+    const listed = groups.flatMap((g) => g.places.map((p) => p.id));
+    expect(listed).toContain("own-boat");
+    const begins = KINDS.flatMap((kind) => kind.own?.begins ?? []);
+    for (const id of listed) {
+      expect(takers(id), id).toBe(begins.some((begin) => id.startsWith(begin)) ? 1 : 0);
     }
   });
 

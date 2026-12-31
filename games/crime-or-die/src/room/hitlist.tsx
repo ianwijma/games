@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 import { countdown } from "../designer/clock";
 import type { Goal } from "../play/goal";
 import { cargoOf, goalOf, type Hit, type HitKind, saysOf } from "../play/hitlist";
-import { farText } from "../play/places";
+import { farText } from "../play/placewords";
 import type { World } from "../play/world";
 import { useBeat } from "./oddjobs";
 import type { RoomPage } from "./page";
