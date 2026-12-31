@@ -1,0 +1,14 @@
+{
+ "none": {
+  "planted": true,
+  "ran": 95,
+  "failed": []
+ },
+ "in > a pole leans to 60 degrees": {
+  "planted": true,
+  "ran": 95,
+  "failed": [
+   "poles: the same boxes in the same order"
+  ]
+ }
+}

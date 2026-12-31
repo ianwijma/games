@@ -1,0 +1,35 @@
+{
+ "none": {
+  "planted": true,
+  "ran": 99,
+  "failed": []
+ },
+ "in > a car on fire is a tree": {
+  "planted": true,
+  "ran": 99,
+  "failed": [
+   "a car on fire is not a tree on fire"
+  ]
+ },
+ "in > officers a floor lower": {
+  "planted": true,
+  "ran": 99,
+  "failed": [
+   "an officer on a deeper floor is in the light of that floor"
+  ]
+ },
+ "in > no hall, and still a bag": {
+  "planted": true,
+  "ran": 99,
+  "failed": [
+   "in a train under the ground there is nothing that lies on the street above it"
+  ]
+ },
+ "in > the elevated in the metro": {
+  "planted": true,
+  "ran": 99,
+  "failed": [
+   "in the metro there is nobody of an elevated station"
+  ]
+ }
+}

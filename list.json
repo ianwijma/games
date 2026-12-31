@@ -1,0 +1,999 @@
+{
+ "swap > mess": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "none": {
+  "planted": true,
+  "ran": 101,
+  "failed": []
+ },
+ "swap > dealers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "den: the same boxes in the same order",
+   "hatch: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "overhead: the same boxes in the same order"
+  ]
+ },
+ "swap > waterdoors": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "hatch: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > job": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > givers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > wanted": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > hits": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "race: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > race": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "race: the same boxes in the same order",
+   "along: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "ramps: the same boxes in the same order"
+  ]
+ },
+ "swap > loose": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > trees": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > jets": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > trailers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the same boxes in the same order",
+   "race: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > effects": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > halls": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the same boxes in the same order",
+   "escalator: the same boxes in the same order"
+  ]
+ },
+ "swap > raiders": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the same boxes in the same order",
+   "escalator: the same boxes in the same order"
+  ]
+ },
+ "swap > finds": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "swap > pools": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > hoses": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "shop: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > till": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > strips": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > lasers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > chopper": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > shells": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > shots": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "swap > me": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "skip > dealers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the card is told the same",
+   "shop: the card is told the same",
+   "den: the card is told the same",
+   "hatch: the card is told the same",
+   "pane: the card is told the same",
+   "everything: the card is told the same",
+   "pressed: the card is told the same",
+   "overhead: the card is told the same",
+   "job: the same boxes in the same order",
+   "shop: the same boxes in the same order",
+   "den: the same boxes in the same order",
+   "hatch: the same boxes in the same order",
+   "pane: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "pressed: the same boxes in the same order",
+   "overhead: the same boxes in the same order"
+  ]
+ },
+ "skip > mess": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "job: the card is told the same",
+   "shop: the card is told the same",
+   "metro: the card is told the same",
+   "express: the card is told the same",
+   "escalator: the card is told the same",
+   "halves: the card is told the same",
+   "traffic: the card is told the same",
+   "square: the card is told the same",
+   "everything: the card is told the same",
+   "down: the card is told the same",
+   "crash: the same boxes in the same order",
+   "job: the same boxes in the same order",
+   "shop: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "halves: the same boxes in the same order",
+   "traffic: the same boxes in the same order",
+   "square: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "skip > waterdoors": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "den: the card is told the same",
+   "hatch: the card is told the same",
+   "everything: the card is told the same",
+   "overhead: the card is told the same",
+   "den: the same boxes in the same order",
+   "hatch: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "overhead: the same boxes in the same order"
+  ]
+ },
+ "skip > job": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the card is told the same",
+   "ship: the card is told the same",
+   "halves: the card is told the same",
+   "hatch: the card is told the same",
+   "everything: the card is told the same",
+   "job: the same boxes in the same order",
+   "ship: the same boxes in the same order",
+   "halves: the same boxes in the same order",
+   "hatch: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > givers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the card is told the same",
+   "everything: the card is told the same",
+   "job: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > wanted": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the card is told the same",
+   "everything: the card is told the same",
+   "job: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > hits": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "job: the card is told the same",
+   "race: the card is told the same",
+   "everything: the card is told the same",
+   "job: the same boxes in the same order",
+   "race: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > race": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "race: the card is told the same",
+   "along: the card is told the same",
+   "everything: the card is told the same",
+   "lastSeat: the card is told the same",
+   "ramps: the card is told the same",
+   "race: the same boxes in the same order",
+   "along: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "lastSeat: the same boxes in the same order",
+   "ramps: the same boxes in the same order"
+  ]
+ },
+ "skip > loose": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "fight: the card is told the same",
+   "job: the card is told the same",
+   "race: the card is told the same",
+   "through: the card is told the same",
+   "along: the card is told the same",
+   "bridge: the card is told the same",
+   "drain: the card is told the same",
+   "ship: the card is told the same",
+   "halves: the card is told the same",
+   "garage: the card is told the same",
+   "wheel: the card is told the same",
+   "everything: the card is told the same",
+   "turret: the card is told the same",
+   "unready: the card is told the same",
+   "lastSeat: the card is told the same",
+   "hook: the card is told the same",
+   "ramps: the card is told the same",
+   "crash: the same boxes in the same order",
+   "fight: the same boxes in the same order",
+   "job: the same boxes in the same order",
+   "race: the same boxes in the same order",
+   "through: the same boxes in the same order",
+   "along: the same boxes in the same order",
+   "bridge: the same boxes in the same order",
+   "drain: the same boxes in the same order",
+   "ship: the same boxes in the same order",
+   "halves: the same boxes in the same order",
+   "garage: the same boxes in the same order",
+   "wheel: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "turret: the same boxes in the same order",
+   "unready: the same boxes in the same order",
+   "lastSeat: the same boxes in the same order",
+   "hook: the same boxes in the same order",
+   "ramps: the same boxes in the same order"
+  ]
+ },
+ "skip > trees": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "everything: the card is told the same",
+   "crash: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > jets": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "everything: the card is told the same",
+   "crash: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > trailers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "race: the card is told the same",
+   "everything: the card is told the same",
+   "crash: the same boxes in the same order",
+   "race: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > effects": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "race: the card is told the same",
+   "shop: the card is told the same",
+   "metro: the card is told the same",
+   "express: the card is told the same",
+   "escalator: the card is told the same",
+   "halves: the card is told the same",
+   "traffic: the card is told the same",
+   "everything: the card is told the same",
+   "down: the card is told the same",
+   "crash: the same boxes in the same order",
+   "race: the same boxes in the same order",
+   "shop: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "halves: the same boxes in the same order",
+   "traffic: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "skip > halls": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the card is told the same",
+   "express: the card is told the same",
+   "escalator: the card is told the same",
+   "everything: the card is told the same",
+   "down: the card is told the same",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "skip > raiders": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the card is told the same",
+   "escalator: the card is told the same",
+   "metro: the same boxes in the same order",
+   "escalator: the same boxes in the same order"
+  ]
+ },
+ "skip > finds": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "fight: the card is told the same",
+   "job: the card is told the same",
+   "shop: the card is told the same",
+   "metro: the card is told the same",
+   "express: the card is told the same",
+   "stairs: the card is told the same",
+   "escalator: the card is told the same",
+   "tram: the card is told the same",
+   "bridge: the card is told the same",
+   "drain: the card is told the same",
+   "halves: the card is told the same",
+   "hatch: the card is told the same",
+   "garage: the card is told the same",
+   "wheel: the card is told the same",
+   "crane: the card is told the same",
+   "bin: the card is told the same",
+   "traffic: the card is told the same",
+   "square: the card is told the same",
+   "shore: the card is told the same",
+   "cutting: the card is told the same",
+   "pane: the card is told the same",
+   "everything: the card is told the same",
+   "turret: the card is told the same",
+   "unready: the card is told the same",
+   "hook: the card is told the same",
+   "pressed: the card is told the same",
+   "down: the card is told the same",
+   "crash: the same boxes in the same order",
+   "fight: the same boxes in the same order",
+   "job: the same boxes in the same order",
+   "shop: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "stairs: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "tram: the same boxes in the same order",
+   "bridge: the same boxes in the same order",
+   "drain: the same boxes in the same order",
+   "halves: the same boxes in the same order",
+   "hatch: the same boxes in the same order",
+   "garage: the same boxes in the same order",
+   "wheel: the same boxes in the same order",
+   "crane: the same boxes in the same order",
+   "bin: the same boxes in the same order",
+   "traffic: the same boxes in the same order",
+   "square: the same boxes in the same order",
+   "shore: the same boxes in the same order",
+   "cutting: the same boxes in the same order",
+   "pane: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "turret: the same boxes in the same order",
+   "unready: the same boxes in the same order",
+   "hook: the same boxes in the same order",
+   "pressed: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "skip > pools": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the card is told the same",
+   "metro: the card is told the same",
+   "express: the card is told the same",
+   "escalator: the card is told the same",
+   "everything: the card is told the same",
+   "down: the card is told the same",
+   "fight: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "skip > hoses": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the card is told the same",
+   "shop: the card is told the same",
+   "everything: the card is told the same",
+   "fight: the same boxes in the same order",
+   "shop: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > till": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "shop: the card is told the same",
+   "everything: the card is told the same",
+   "shop: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > strips": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the card is told the same",
+   "everything: the card is told the same",
+   "fight: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > lasers": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the card is told the same",
+   "everything: the card is told the same",
+   "fight: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > chopper": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the card is told the same",
+   "everything: the card is told the same",
+   "fight: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > shells": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the card is told the same",
+   "metro: the card is told the same",
+   "express: the card is told the same",
+   "escalator: the card is told the same",
+   "everything: the card is told the same",
+   "fight: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > shots": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "fight: the card is told the same",
+   "metro: the card is told the same",
+   "express: the card is told the same",
+   "everything: the card is told the same",
+   "fight: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "everything: the same boxes in the same order"
+  ]
+ },
+ "skip > me": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "fight: the card is told the same",
+   "job: the card is told the same",
+   "shop: the card is told the same",
+   "metro: the card is told the same",
+   "through: the card is told the same",
+   "express: the card is told the same",
+   "stairs: the card is told the same",
+   "escalator: the card is told the same",
+   "tram: the card is told the same",
+   "pier: the card is told the same",
+   "bridge: the card is told the same",
+   "drain: the card is told the same",
+   "ship: the card is told the same",
+   "halves: the card is told the same",
+   "den: the card is told the same",
+   "hatch: the card is told the same",
+   "garage: the card is told the same",
+   "wheel: the card is told the same",
+   "crane: the card is told the same",
+   "bin: the card is told the same",
+   "bed: the card is told the same",
+   "traffic: the card is told the same",
+   "square: the card is told the same",
+   "shore: the card is told the same",
+   "cutting: the card is told the same",
+   "pane: the card is told the same",
+   "everything: the card is told the same",
+   "turret: the card is told the same",
+   "lastSeat: the card is told the same",
+   "hook: the card is told the same",
+   "pressed: the card is told the same",
+   "ramps: the card is told the same",
+   "overhead: the card is told the same",
+   "down: the card is told the same",
+   "crash: the same boxes in the same order",
+   "fight: the same boxes in the same order",
+   "job: the same boxes in the same order",
+   "shop: the same boxes in the same order",
+   "metro: the same boxes in the same order",
+   "through: the same boxes in the same order",
+   "express: the same boxes in the same order",
+   "stairs: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "tram: the same boxes in the same order",
+   "pier: the same boxes in the same order",
+   "bridge: the same boxes in the same order",
+   "drain: the same boxes in the same order",
+   "ship: the same boxes in the same order",
+   "halves: the same boxes in the same order",
+   "den: the same boxes in the same order",
+   "hatch: the same boxes in the same order",
+   "garage: the same boxes in the same order",
+   "wheel: the same boxes in the same order",
+   "crane: the same boxes in the same order",
+   "bin: the same boxes in the same order",
+   "bed: the same boxes in the same order",
+   "traffic: the same boxes in the same order",
+   "square: the same boxes in the same order",
+   "shore: the same boxes in the same order",
+   "cutting: the same boxes in the same order",
+   "pane: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "turret: the same boxes in the same order",
+   "lastSeat: the same boxes in the same order",
+   "hook: the same boxes in the same order",
+   "pressed: the same boxes in the same order",
+   "ramps: the same boxes in the same order",
+   "overhead: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "skip > others": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the card is told the same",
+   "escalator: the card is told the same",
+   "down: the card is told the same",
+   "metro: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "down: the same boxes in the same order",
+   "two on one platform see each other, and somebody on the street sees neither",
+   "in the same train they have an arrow each, one above the other"
+  ]
+ },
+ "in > aim before the return": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "unready: the card is told the same",
+   "unready: the same boxes in the same order"
+  ]
+ },
+ "in > leans out of a tank": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "turret: the card is told the same",
+   "turret: the same boxes in the same order"
+  ]
+ },
+ "in > always the seat at the wheel": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "lastSeat: the same boxes in the same order"
+  ]
+ },
+ "in > on foot in a car too": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "wheel: the card is told the same",
+   "lastSeat: the card is told the same",
+   "wheel: the same boxes in the same order",
+   "lastSeat: the same boxes in the same order"
+  ]
+ },
+ "in > on foot in the crane too": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crane: the card is told the same",
+   "hook: the card is told the same",
+   "crane: the same boxes in the same order",
+   "hook: the same boxes in the same order"
+  ]
+ },
+ "in > hook that holds is not wider": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "hook: the same boxes in the same order"
+  ]
+ },
+ "in > on the street from the metro": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "down: the card is told the same",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "in > a cube is a car too": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "pressed: the card is told the same",
+   "pressed: the same boxes in the same order"
+  ]
+ },
+ "in > containers forgotten": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "ship: the card is told the same",
+   "halves: the card is told the same",
+   "ship: the same boxes in the same order",
+   "halves: the same boxes in the same order"
+  ]
+ },
+ "in > ramps of a ferry up": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "ramps: the card is told the same",
+   "ramps: the same boxes in the same order"
+  ]
+ },
+ "in > the law without lights": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "crash: the same boxes in the same order"
+  ]
+ },
+ "in > who sits on a bike": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "crash: the same boxes in the same order"
+  ]
+ },
+ "in > nobody drives": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "race: the card is told the same",
+   "wheel: the card is told the same",
+   "turret: the card is told the same",
+   "unready: the card is told the same",
+   "race: the same boxes in the same order",
+   "wheel: the same boxes in the same order",
+   "turret: the same boxes in the same order",
+   "unready: the same boxes in the same order"
+  ]
+ },
+ "in > a sunk trailer is dry": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "race: the card is told the same",
+   "race: the same boxes in the same order"
+  ]
+ },
+ "in > a car on fire is a tree": {
+  "planted": true,
+  "ran": 101,
+  "failed": []
+ },
+ "in > no water of their own": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "crash: the card is told the same",
+   "everything: the card is told the same",
+   "crash: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "street: in the world everything"
+  ]
+ },
+ "in > the metro in the street": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "express: the card is told the same",
+   "stairs: the card is told the same",
+   "everything: the card is told the same",
+   "down: the card is told the same",
+   "express: the same boxes in the same order",
+   "stairs: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "in > the elevated in the metro": {
+  "planted": true,
+  "ran": 101,
+  "failed": []
+ },
+ "in > officers over your head": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "down: the card is told the same",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "in > officers a floor lower": {
+  "planted": true,
+  "ran": 101,
+  "failed": []
+ },
+ "in > helicopter when away too": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "overhead: the card is told the same",
+   "overhead: the same boxes in the same order"
+  ]
+ },
+ "in > no hall, and still a bag": {
+  "planted": true,
+  "ran": 101,
+  "failed": []
+ },
+ "in > not below while below": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the card is told the same",
+   "escalator: the card is told the same",
+   "down: the card is told the same",
+   "metro: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "down: the same boxes in the same order",
+   "below: in the world metro",
+   "two on one platform see each other, and somebody on the street sees neither",
+   "in the same train they have an arrow each, one above the other"
+  ]
+ },
+ "in > below stays on": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "express: the card is told the same",
+   "stairs: the card is told the same",
+   "tram: the card is told the same",
+   "pier: the card is told the same",
+   "along: the card is told the same",
+   "bridge: the card is told the same",
+   "drain: the card is told the same",
+   "ship: the card is told the same",
+   "halves: the card is told the same",
+   "hatch: the card is told the same",
+   "garage: the card is told the same",
+   "wheel: the card is told the same",
+   "crane: the card is told the same",
+   "bin: the card is told the same",
+   "traffic: the card is told the same",
+   "square: the card is told the same",
+   "shore: the card is told the same",
+   "cutting: the card is told the same",
+   "pane: the card is told the same",
+   "everything: the card is told the same",
+   "turret: the card is told the same",
+   "unready: the card is told the same",
+   "lastSeat: the card is told the same",
+   "hook: the card is told the same",
+   "pressed: the card is told the same",
+   "ramps: the card is told the same",
+   "down: the card is told the same",
+   "express: the same boxes in the same order",
+   "stairs: the same boxes in the same order",
+   "tram: the same boxes in the same order",
+   "pier: the same boxes in the same order",
+   "along: the same boxes in the same order",
+   "bridge: the same boxes in the same order",
+   "drain: the same boxes in the same order",
+   "ship: the same boxes in the same order",
+   "halves: the same boxes in the same order",
+   "hatch: the same boxes in the same order",
+   "garage: the same boxes in the same order",
+   "wheel: the same boxes in the same order",
+   "crane: the same boxes in the same order",
+   "bin: the same boxes in the same order",
+   "traffic: the same boxes in the same order",
+   "square: the same boxes in the same order",
+   "shore: the same boxes in the same order",
+   "cutting: the same boxes in the same order",
+   "pane: the same boxes in the same order",
+   "everything: the same boxes in the same order",
+   "turret: the same boxes in the same order",
+   "unready: the same boxes in the same order",
+   "lastSeat: the same boxes in the same order",
+   "hook: the same boxes in the same order",
+   "pressed: the same boxes in the same order",
+   "ramps: the same boxes in the same order",
+   "down: the same boxes in the same order"
+  ]
+ },
+ "in > below is not cleared": {
+  "planted": true,
+  "ran": 101,
+  "failed": [
+   "metro: the card is told the same",
+   "escalator: the card is told the same",
+   "down: the card is told the same",
+   "metro: the same boxes in the same order",
+   "escalator: the same boxes in the same order",
+   "down: the same boxes in the same order",
+   "two on one platform see each other, and somebody on the street sees neither"
+  ]
+ }
+}
