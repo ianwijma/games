@@ -1,7 +1,11 @@
 /** What lies about: things to pick up, and bags with cash. */
 import type { BagMark } from "../../play/drop";
 import { FINDS } from "../../shops/finds";
-import type { Near, NearReader, NearWriter, Packs } from "./near";
+import type { Tells } from "../part";
+import type { Near, NearReader, NearWriter } from "./near";
+
+/** How many things that lie on the street somebody hears of. */
+const MOST_DROPS = 12;
 
 function packDrops(w: NearWriter, near: Pick<Near, "drops">) {
   w.list(near.drops, w.most * 0.65, (d) => {
@@ -34,5 +38,19 @@ function readBags(r: NearReader, near: Pick<Near, "bags">) {
     return { id, x: bx, y: by, much: Math.floor(much / 2), mine: much % 2 === 1 };
   });
 }
-export const DROPS: Packs<"drops"> = { pack: packDrops, read: readDrops };
-export const BAGS: Packs<"bags"> = { pack: packBags, read: readBags };
+export const DROPS: Tells<"drops"> = {
+  near({ town }, v, near, around) {
+    // On the street they hear of the street, and in a shop of that shop.
+    const here = town.supplies.all.filter((o) => o.shop === v.shop);
+    near.drops = around.closest(here, 4, MOST_DROPS);
+  },
+  pack: packDrops,
+  read: readDrops,
+};
+export const BAGS: Tells<"bags"> = {
+  near({ town }, v, near) {
+    near.bags = town.supplies.bagsFor(v);
+  },
+  pack: packBags,
+  read: readBags,
+};

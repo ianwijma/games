@@ -21,9 +21,9 @@ import {
 } from "@games/race";
 import type { Rng } from "../map/num";
 import type { CrooksView, Ticket, Way } from "./crooksview";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
 
 /** How long a race is. On the site it can be chosen; here the day goes on. */
 const LONG: keyof typeof LENGTHS = "short";
@@ -122,7 +122,7 @@ export function priceOf(
 export const leastOf = (chips: readonly number[]): number =>
   Math.max(1, Math.round((chips[0] ?? 5) / 5));
 
-export class Crooks implements Game {
+export class Crooks implements Game<CrooksView> {
   private readonly riders = new Map<number, Rider>();
   private phase: CrooksView["phase"] = "bet";
   private round = 0;

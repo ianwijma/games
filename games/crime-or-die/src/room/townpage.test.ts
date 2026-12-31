@@ -68,6 +68,17 @@ test("a car is sold on a page: it is told once, they get out of it, and nobody t
   ]);
 });
 
+test("when a buyer is done the car is gone on a page, and so is the number that the page knew it by", () => {
+  const { mirror, car } = open();
+  const [sold, next] = [car(1), car(4)];
+  expect(mirror.sell(sold, PAD)).toBe(90);
+  // A minute is longer than any buyer takes.
+  for (let k = 0; k < 3600 && mirror.loose.includes(sold); k++) mirror.trade();
+  expect([mirror.loose.includes(sold), mirror.numbered(1)]).toEqual([false, null]);
+  own.remove.call(mirror, next);
+  expect([mirror.loose.includes(next), mirror.numbered(4)]).toEqual([false, next]);
+});
+
 test("on the owner's device money and a blow in a shop go out to every page", () => {
   const { town, ann } = open();
   const at = near(3, -2);

@@ -126,6 +126,13 @@ test("twice within 45 seconds they stay there, and so they do when the blow was 
     const pays = { what: "person", much: 25, ...(stays ? { who: "clerk" } : {}) };
     expect(harms.mock.calls).toEqual([[bob, pays, ...BOB_AT]]);
   }
+  // It counts from the last fall, and not from the first one.
+  const shop = another();
+  const falls = [0, 40, 80].map((later) => {
+    town.now = NOW + later;
+    return town.tally(shop, 1, 100, bob, SOFT).again;
+  });
+  expect(falls).toEqual([false, true, true]);
 });
 
 test("who does not get up lies there for five minutes", () => {
@@ -141,6 +148,13 @@ test("who does not get up lies there for five minutes", () => {
     town.now = NOW + later;
     expect(town.isFloored(shop, 1)).toBe(lies);
   }
+  // A softer blow a while later helps nobody up.
+  const other = another();
+  town.now = NOW;
+  town.tally(other, 1, 100, bob, HARD);
+  town.now = NOW + 60;
+  expect(town.tally(other, 1, 100, bob, SOFT)).toEqual({ down: true, again: false });
+  expect(town.isFloored(other, 1)).toBe(true);
 });
 
 test("the same one pays again after 20 seconds, whoever it is that hits them", () => {
@@ -177,7 +191,8 @@ test("nobody did it: they go down and it pays nobody, so the next one still gets
   expect(town.tally(shop, 1, 100, null, HARD)).toEqual({ down: true, again: false });
   for (const spy of [harms, scene, fells]) expect(spy).not.toHaveBeenCalled();
   expect(town.isFloored(shop, 1)).toBe(true);
-  town.tally(shop, 1, 100, bob, SOFT);
+  // But it was their first fall.
+  expect(town.tally(shop, 1, 100, bob, SOFT)).toEqual({ down: true, again: true });
   expect(harms).toHaveBeenCalledTimes(1);
 });
 
@@ -682,6 +697,8 @@ test("what is done is gone, and a press shakes who stands close to it", () => {
   ]) {
     at(x, y);
   }
+  // The second one shook more than that already.
+  Object.assign(town.guests[1] ?? {}, { shake: 1 });
   const done = [
     { car: ship, pad: padOf("export", 0, 0) },
     { car: one, pad: near },

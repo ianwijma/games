@@ -5,11 +5,11 @@
  * that fell, as far as that can be true. Pure.
  */
 import { hash, type Rng, unit } from "../map/num";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House } from "./house";
 import { type BagName, drawPrize, prizesIn } from "./prizes";
 import type { Machine, PusherView, Thing } from "./pusherview";
-import type { Game, Paid } from "./table";
 
 /** Dollars of one coin in an arcade. */
 export const WORTH = 5;
@@ -99,7 +99,7 @@ export interface Rules {
   house: House | null;
 }
 
-export class Pusher implements Game {
+export class Pusher implements Game<PusherView> {
   private readonly tables = new Map<string, Table>();
   private readonly seats = new Map<number, Table>();
   private readonly due: Paid[] = [];

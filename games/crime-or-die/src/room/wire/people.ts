@@ -1,6 +1,12 @@
 /** Everybody on the street who does not play. */
+import type { Around } from "../around";
+import type { Host, Tells } from "../part";
+import type { Visitor } from "../visitor";
 import { folkLook, readFolkLook } from "./looks";
-import type { Near, NearReader, NearWalker, NearWriter, Packs } from "./near";
+import type { Near, NearReader, NearWalker, NearWriter } from "./near";
+
+/** Metres outside of a picture where they are told about, and the most that one player hears of. */
+const [MORE, MOST] = [9, 130];
 
 /** A medic who kneels is one that works, but looks different. */
 const STATES = [
@@ -40,4 +46,22 @@ function readWalkers(r: NearReader, near: Pick<Near, "walkers">) {
     return { id, x: wx, y: wy, z, low, dir, v, state, look, hurt: has(32), burns: has(64) };
   });
 }
-export const WALKERS: Packs<"walkers"> = { pack: packWalkers, read: readWalkers };
+function tellWalkers(host: Host, v: Visitor, near: Pick<Near, "walkers">, around: Around) {
+  const { town, flow } = host;
+  const folk = flow.people.walkers.filter((p) => town.isSeen(v, p));
+  near.walkers = around.closest(folk, MORE, MOST).map((p, i): NearWalker => {
+    const id = host.handleOf(p);
+    const state = p.state === "work" && flow.rescue.kneels(p) ? "kneel" : p.state;
+    const look = around.looks("walkers", i, id) ? { look: p.look, hangs: p.hangs } : null;
+    const { x, y, z, low } = p;
+    // For who fights it is another one with every blow, so every page sees them swing.
+    const hurt = p.state === "fight" ? p.swings % 2 === 1 : p.hurt;
+    const [dir, burns] = [Math.atan2(p.dy, p.dx), town.mess.burns(p)];
+    return { id, x, y, z, low, dir, v: p.v, state, hurt, burns, look };
+  });
+}
+export const WALKERS: Tells<"walkers"> = {
+  near: tellWalkers,
+  pack: packWalkers,
+  read: readWalkers,
+};
