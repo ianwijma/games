@@ -24,6 +24,9 @@ const PIECES =
 /** `landed` of the town is about a car that comes down. These two have one of their own. */
 const BLOW = "whether a blow of somebody who fights hit already, and no town";
 const SAVED = "whether a save is on the device: `packages/react` does not know the game";
+/** The names stand below it, in the calls of `touched` and `called`. Of the town itself that is only `free`, that keeps its line. */
+const TAKEN_IN =
+  "says in which order a page takes a message in, and lets every call through to what was there";
 /** Lines that `part-out.mjs` stops at for every section of the town: see the top of `part-others.mjs`. */
 const OTHERS = [
   ...HELPERS,
@@ -81,6 +84,13 @@ const OTHERS = [
     "room/round/hits.ts",
     "own[id] = list;",
     "the list of one player in the head of a round, by who they are, and no town",
+  ],
+  ["?", "room/pagehears.test.ts", "Object.defineProperty(o, name, {", TAKEN_IN],
+  [
+    "?",
+    "room/pagehears.test.ts",
+    "vi.spyOn(o, name as never).mockImplementation(function (this: unknown, ...given: unknown[]) {",
+    TAKEN_IN,
   ],
   [
     "?",
