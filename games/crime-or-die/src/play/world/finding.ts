@@ -4,10 +4,8 @@
  */
 import { FULL } from "../../people/health";
 import type { Find } from "../../shops/finds";
-import { FIRST_AID, isWeapon } from "../supplies";
 import { Part } from "../part";
-
-
+import { FIRST_AID, isWeapon } from "../supplies";
 
 export class Finding extends Part {
   /** What they picked up last, and how often that happened: for who shows it. */
