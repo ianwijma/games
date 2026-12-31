@@ -8,7 +8,7 @@ import { hash, unit } from "../map/num";
 import type { Effect } from "../play/world";
 import type { Flow } from "../traffic/flow";
 import { smokeGoes } from "./breeze";
-import type { Life } from "./life";
+import type { Layers } from "./layers";
 import { type Colour, PATTERN, PUFF_ROOM, type Solids } from "./solids";
 
 /** Light that falls on everything around: streets, walls and roofs. Colours may be stronger than 1. */
@@ -362,7 +362,7 @@ const diceOf = (e: Effect) => {
 };
 
 export function drawBlast(
-  life: Life,
+  life: Layers,
   flow: Flow,
   e: Effect,
   now: number,

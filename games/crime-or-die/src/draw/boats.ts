@@ -1,6 +1,7 @@
 /** Boats: the hull, the water they push aside, and those somebody who plays can take. */
 import { seatsOf } from "../drive/boatseats";
-import type { Rgb, Vehicle } from "../drive/vehicles";
+import type { Vehicle } from "../drive/vehicles";
+import type { Afloat, Shape } from "./boatshape";
 import { drawFerry } from "./ferry";
 import { beacon, isBlack, letters } from "./livery";
 import { RACER_SHAPES } from "./racers";
@@ -107,22 +108,6 @@ function outboard(o: Solids, a: number, steer: number, c: Colour = IRON) {
   o.box([a - 0.12, a + 0.12], [-0.3, 0.3], [0.3, 0.8], CHROME);
   o.beam([a, 0, 0.95], [a - 0.75 * x, 0.75 * y, 0.95], 0.5, c, PATTERN.plain, 0.5);
 }
-
-export interface Afloat {
-  colour: Rgb;
-  /** 0 to 1, for all that differs between two of the same kind. */
-  dice?: number;
-  /** Which way the engine pushes, in radians. */
-  steer?: number;
-  /** Seconds on the clock. Not given: it lies at a pier. */
-  clock?: number;
-  /** 0 is new, 100 is a wreck. */
-  damage?: number;
-  /** Tied up, and nobody took it yet. */
-  moored?: boolean;
-}
-
-export type Shape = (o: Solids, v: Vehicle, c: Colour, steer: number, d: Afloat) => void;
 const SHAPES: Record<string, Shape> = {
   ...RACER_SHAPES,
   ...YACHT_SHAPES,

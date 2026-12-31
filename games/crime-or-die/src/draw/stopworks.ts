@@ -2,11 +2,11 @@
 import { onMap, STATION_LOOKS } from "../map/stations";
 import { heightAt } from "../map/terrain";
 import type { Station, Terrain } from "../map/types";
+import type { Floor } from "./floor";
 import { CONCRETE, STEEL, WARM } from "./palette";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { OVER, type Over, STREET, type Street, shade } from "./stationlooks";
 import { areasOf, edgesOf, plank, rims, slab, stairs, thing, wall, zebra } from "./stationparts";
-import type { Floor } from "./transit";
 
 const YELLOW: Colour = [236, 186, 70];
 /** The pavement, and a road that is raised for a tram: the same as the ground, a bit lighter. */
