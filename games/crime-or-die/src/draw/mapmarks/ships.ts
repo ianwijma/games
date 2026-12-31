@@ -1,0 +1,13 @@
+/** The container ships on the big map: those that sail their round, and those somebody is close to. */
+import type { Pin } from "../bigmap";
+import type { MarkPart } from "../markpart";
+import { HULL } from "../minimap";
+
+export const ships = {
+  id: "container ships",
+  spots: ({ flow, town }) =>
+    [...flow.rounds.ships(flow.time), ...town.ships.all.map((v) => v.car)].map(({ x, y }): Pin => {
+      return { x, y, colour: HULL, kind: "ship", name: "Container ship" };
+    }),
+  big: { shows: "view" },
+} satisfies MarkPart;

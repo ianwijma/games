@@ -1,8 +1,8 @@
 /** A boat race on the water: the ring and the line where it begins, the way round the next buoy, and an arrow to it. */
 import type { Drawer, Drawing } from "../../draw/part";
-import { DARK, LIGHT, NEXT, PALE } from "../../draw/racecolours";
 import { type Colour, PATTERN, type Solids } from "../../draw/solids";
 import { carOf } from "../../play/guest";
+import { DARK, LIGHT, NEXT, PALE } from "./draw-colours";
 import { RING } from "./rules-course";
 import type { Mark as Buoy, Course } from "./types";
 
