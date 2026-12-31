@@ -39,7 +39,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                   |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
-| A kind of shop          | A list in `shops/`, or `shops/kinds/` and `shops/kinds.ts`. Things: `draw/shopthings.ts`   |
+| A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`        |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
