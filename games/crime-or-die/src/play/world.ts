@@ -3,15 +3,15 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
-import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { STEP, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
+import { ON_ROUND, TRAMCAR, isBoat, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, threatOf } from "../people/arms";
-import { type Friend, OWN_BLAST, PAIN, painOf, painOfBlast } from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, threatOf, type Gear } from "../people/arms";
+import { OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -22,10 +22,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -41,9 +41,9 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import { WAR } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import { HELMET, type Safety } from "./safety";
@@ -70,7 +70,7 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
+import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -81,6 +81,7 @@ import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -361,54 +362,23 @@ export class World extends Indoors implements Guest {
   mugged(much: number, vx: number, vy: number, how: End) {
     this.fight.beaten(much, vx, vy, how);
   }
-  /** Who they are for the people of a shop (decision 561). On the ground, or gone from there, nobody goes for them. */
+
+  // --- Who is who in a shop: see `world/strangers.ts` ---
+
   foeIn(place: Company): Foe {
-    const threat = () => this.threat;
-    return {
-      mine: true,
-      spot: () => {
-        const { hero, vitals } = this;
-        const here =
-          this.company === place && vitals.condition === "up" && !this.held && !this.safe;
-        return here ? place.toRoom(hero.x, hero.y) : null;
-      },
-      get threat() {
-        return threat();
-      },
-    };
+    return foeIn(this, place);
   }
-  /** The same for a friend, who plays on another page. Nobody with that name: then nobody knows who it was. */
   rivalIn(place: Company, id: string): Foe | null {
-    const who = () => this.friends.find((f) => f.id === id);
-    if (!who()) return null;
-    return {
-      mine: false,
-      spot: () => {
-        const f = who();
-        return f && f.shop === place.id && f.state !== "down" ? place.toRoom(f.x, f.y) : null;
-      },
-      get threat() {
-        return threatOf(who()?.arm ?? 0);
-      },
-    };
+    return rivalIn(this, place, id);
   }
-  /**
-   * Officers who came into the shop or the station they are in, and are not upstairs or on the street over a safehouse (feedback
-   * 257).
-   */
   get raiders(): Walker[] {
-    const { inside, hall } = this;
-    if (!inside && hall) return this.flow.people.walkers.filter((w) => hall.hosts(w));
-    if (!inside || this.safe || (inside.unit.mall?.level ?? 0) !== 0) return [];
-    return this.visitors(inside);
+    return raiders(this);
   }
-  /** Everybody of the street who is in this shop now. */
   visitors(place: Inside): Walker[] {
-    return this.flow.people.walkers.filter((w) => place.holds(place.toRoom(w.x, w.y)));
+    return visitors(this, place);
   }
-  /** The shop or the station somebody of the street is in, when that is theirs. */
   shares(w: Walker): Company | null {
-    return this.raiders.includes(w) ? this.company : null;
+    return shares(this, w);
   }
   glimpse(from: Muzzle, arm: number, shop = 0) {
     if (shop === 0) this.booms(from.x, from.y);
