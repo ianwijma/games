@@ -1,0 +1,48 @@
+/**
+ * What the owner's device does with each kind of report. A list by hand: nothing adds itself. What a handler is: `handler.ts`.
+ *
+ * **Every kind has one handler.** The compiler says so here when one has none, or has two. Which file comes first does not matter: a report
+ * is found by its name.
+ *
+ * What goes on around it is in `city.ts`. In `take`: each report is heard once, in the order in which it was sent, while the town knows
+ * whose it is and in which shop they are. All of a message are heard before anybody looks at where that same message says they are. In
+ * `hear`: in handcuffs nobody gets in or out of a car.
+ */
+import type { Handlers, Hears } from "./handler";
+import { BOATS } from "./hear/boats";
+import { BREAKING } from "./hear/breaking";
+import { CASINO } from "./hear/casino";
+import { CRIME } from "./hear/crime";
+import { DRIVING } from "./hear/driving";
+import { FIGHT } from "./hear/fight";
+import { LIFE } from "./hear/life";
+import { MONEY } from "./hear/money";
+import { POLICE } from "./hear/police";
+import { RACES } from "./hear/race";
+import type { Host } from "./part";
+import type { Visitor } from "./visitor";
+import type { Report } from "./wire/report";
+
+const LIST = [DRIVING, BOATS, RACES, BREAKING, FIGHT, MONEY, CRIME, POLICE, CASINO, LIFE] as const;
+
+type Some = readonly Partial<Handlers>[];
+/** Every name in any of these. */
+type NamesIn<List extends Some> = { [I in keyof List]: keyof List[I] }[number];
+/** The names that are in more than one of them. */
+type Twice<List extends Some> = List extends readonly [infer First, ...infer Rest extends Some]
+  ? (keyof First & NamesIn<Rest>) | Twice<Rest>
+  : never;
+/** What is wrong with such a list: the kinds that nobody hears, and those that two of them hear. */
+export type Wrong<List extends Some> = Exclude<Report[0], NamesIn<List>> | Twice<List>;
+
+/** The compiler says here which kinds are wrong: as names that are missing in `{}`. */
+const together = <List extends Some>(list: List, _wrong: Record<Wrong<List>, never>): Handlers =>
+  Object.assign({}, ...list);
+export const HANDLERS = together(LIST, {});
+
+/** Does what one report asks for. */
+export function handle(host: Host, v: Visitor, r: Report) {
+  // The one with the name of a report takes that report. TypeScript only knows that when it knows which one it is.
+  const hears = HANDLERS[r[0]] as Hears<Report[0]>;
+  hears(host, v, r);
+}

@@ -926,7 +926,7 @@ export class World extends Indoors implements Guest {
     return canRace(this);
   }
   asksRace(what: RaceAsk): boolean {
-    return this.town.asksRace(this, what);
+    return this.town.systems.races.asks(this, what);
   }
   enters(): boolean {
     return enters(this);

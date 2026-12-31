@@ -14,9 +14,10 @@ import type { Cart } from "../shops/carts";
 import type { Unit } from "../shops/unit";
 import { Body, type Service } from "../traffic/flow";
 import { Walker } from "../traffic/people";
-import { LiveCity, type Visitor } from "./city";
+import { LiveCity } from "./city";
 import { folkLook, pierCity } from "./testnear";
 import { Page } from "./testroom";
+import type { Visitor } from "./visitor";
 import { type Controls, type Pose, packSeats, parseControls, type Report } from "./wire";
 
 export const SETTINGS = {

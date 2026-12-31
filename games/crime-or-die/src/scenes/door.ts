@@ -60,11 +60,13 @@ import { Payouts } from "../play/world/payouts";
 import { Robbing } from "../play/world/robbing";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
-import { LiveCity, Visitor, weatherIn } from "../room/city";
+import { LiveCity } from "../room/city";
+import { weatherIn } from "../room/clock";
 import { type Action as Asks, game } from "../room/game";
 import { Mirror, MirrorFlow } from "../room/mirror";
 import { readWorld, type SavedWorld } from "../room/saved";
 import { Page, type TestRoom } from "../room/testroom";
+import { Visitor } from "../room/visitor";
 import type { Mood } from "../room/wire";
 import { Carts } from "../shops/carts";
 import { across, BAYS, BOARD } from "../shops/den";
@@ -627,6 +629,11 @@ export const waterOf = (town: Town) => ({
 });
 /** What the page of somebody shows of a boat race. */
 export const raceOf = (me: World) => me.race;
+/** For a scene that asks what if: what of the game says another thing when they are in a race or beside one, and what it says then. */
+export const inRace = (me: World, mine: boolean): [of: object, so: object] => [
+  me.town,
+  { raceOf: () => ({ mine, phase: "counts" }) },
+];
 /** As if they had walked to where they are: who is suddenly somewhere else does not go along with a deck. */
 export function walkedThere(me: World) {
   me["was"] = { x: me.hero.x, y: me.hero.y };

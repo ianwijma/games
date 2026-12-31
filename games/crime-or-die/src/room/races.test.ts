@@ -74,7 +74,7 @@ test("one asks, the other sees that and joins, and then it counts down for both"
 
 test("a number that is no wish does nothing", () => {
   const { room } = open(1);
-  const asks = vi.spyOn(room.live.town, "asksRace");
+  const asks = vi.spyOn(room.live.town.systems.races, "asks");
   const says = (what: number) => {
     asks.mockClear();
     const [page] = room.pages as [Page];

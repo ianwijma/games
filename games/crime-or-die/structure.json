@@ -138,6 +138,7 @@
       "play/indoors.ts": ["player"],
       "room/pagesystems.ts": ["rules", "page"],
       "room/parts.ts": ["wire"],
+      "room/handlers.ts": ["host"],
       "room/lines.ts": ["hud"],
       "draw/drawers.ts": ["draw"],
       "sound/parts.ts": ["sound"],
@@ -148,7 +149,9 @@
   "contracts": {
     "designer/part.ts": ["designer/hudparts.ts"],
     "play/part.ts": [],
+    "room/pagetown.ts": ["room/pagesystems.ts"],
     "room/part.ts": ["room/parts.ts"],
+    "room/handler.ts": ["room/handlers.ts"],
     "sound/part.ts": ["sound/parts.ts"]
   },
   "pure": ["map", "drive", "sky", "level", "score", "people", "shops", "traffic", "casino", "play"],
@@ -326,16 +329,8 @@
       "casino/slots.ts",
       "casino/table.ts"
     ],
-    [
-      "room/aims.ts",
-      "room/city.ts",
-      "room/mirror/shells.ts",
-      "room/pagesystems.ts",
-      "room/part.ts",
-      "room/parts.ts",
-      "room/saved.ts",
-      "room/wire.ts"
-    ],
+    ["room/aims.ts", "room/city.ts"],
+    ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/brigade.ts",
       "traffic/flow.ts",

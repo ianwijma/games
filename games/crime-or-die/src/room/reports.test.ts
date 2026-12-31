@@ -321,9 +321,9 @@ const ROWS: Row[] = [
     town: ["jobDoes", "ann", "take", true],
   },
   {
-    does: (m, { me }) => m.asksRace(me, "clock"),
+    does: (m, { me }) => m.systems.races.asks(me, "clock"),
     sends: ["race", 1],
-    town: ["asksRace", "ann", "clock"],
+    town: ["systems.races.asks", "ann", "clock"],
   },
   {
     does: (m, { me }) => m.suspects(me, 4),
@@ -352,8 +352,11 @@ describe("a report", () => {
     expect(r).toEqual([row.sends]);
     if (!row.town) return;
     const [method, ...args] = row.town;
-    const [name = "", part = ""] = method.split(".").reverse();
-    const on = (part ? town[part as "casinos"] : town) as unknown as Record<string, () => unknown>;
+    const [name = "", ...parts] = method.split(".").reverse();
+    const on = parts.reverse().reduce((of: object, part) => Reflect.get(of, part), town) as Record<
+      string,
+      () => unknown
+    >;
     const answer = name === "tally" ? { down: true, again: false } : null;
     const spy = vi.spyOn(on, name).mockReturnValue(answer);
     inner(live).hear(ann, must(r[0]));

@@ -59,11 +59,17 @@ So the work is split.
 | `room/wire/`          | Its parts. Up: `controls.ts`, `report.ts`. Down: `pose.ts`, `near.ts`, `events.ts`                  |
 | `room/parts.ts`       | What is near, in the order of its bytes. Each stretch is in `room/wire/`, and the race in `wire.ts` |
 | `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
+| `room/handlers.ts`    | What the owner's device does with each kind of report. By subject in `room/hear/`                   |
+| `room/visitor.ts`     | One player, as the owner's device knows them                                                        |
+| `room/opentown.ts`    | The town there: what others would see goes out as events                                            |
+| `room/clock.ts`       | How long a tick is, and which hour and weather it is in a city at a moment                          |
+| `room/reach.ts`       | How far away and how late something can be to be believed                                           |
 | `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
 | `room/tempo.ts`       | The clock of the city on a page, and where something is between two messages                        |
 | `room/page.ts`        | One player's screen: messages, clock, mirror and picture. No React                                  |
 | `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
 | `room/saved.ts`       | What a save keeps of the city, and the check of one that comes in                                   |
+| `room/saving.ts`      | Puts a city into a save, and goes on from one                                                       |
 | `room/levels.ts`      | The cities this device keeps, and how a friend gets one from the owner                              |
 | `room/testroom.ts`    | A room for tests without relay and screen: one city, a page for every player, and a delay           |
 | `draw/blast.ts`       | What an explosion looks like, and the light it throws on everything around                          |

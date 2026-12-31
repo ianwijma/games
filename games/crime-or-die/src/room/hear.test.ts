@@ -38,11 +38,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** All that a report can ask of the town. */
+/**
+ * All that a report can ask of the town. What moved to a system keeps the name that it has in the pins, behind a `=`: `asks=asksRace` is
+ * the method `asks`, that the town had as `asksRace`.
+ */
 const ASKED: readonly [what: (o: Both) => object, names: string][] = [
+  [({ town }) => town.systems.races, "asks=asksRace"],
   [
     ({ town }) => town,
-    "suspects caught respray cough jobDoes asksRace moors liftGate loadsUp opensRoom searchesRoom jumped board " +
+    "suspects caught respray cough jobDoes moors liftGate loadsUp opensRoom searchesRoom jumped board " +
       "rideAlong meet catchUp harms boards unboxes shove batter runDown knockDown smash trample splinter tearDown " +
       "uncouple unloads sell mend unknown punch dent shootsInto hitAir flash launch tally torch light kindles leaveBag",
   ],
@@ -110,7 +114,7 @@ function known(both: Both): Record<string, unknown> {
       wild,
       idle,
       damage,
-      trailer: trailer?.kind,
+      trailer: trailer && [trailer.kind, trailer.dir],
       by: by(c.by),
     };
     for (const [k, value] of Object.entries(own)) out[`c:${c.id}.${k}`] = value;
@@ -122,7 +126,10 @@ function known(both: Both): Record<string, unknown> {
   return { ...out, bought, tellers, wishes, deals, robbed };
 }
 
-/** What comes of a report, line by line: what was asked, what was sent to the pages, and what is another thing now. */
+/**
+ * What comes of a report, line by line: what was asked, what was sent to the pages, and what is another thing now. All in the order in which
+ * it happened: what was changed before the town was asked something stands above that, and what was changed after it below.
+ */
 const comesOf = (report: Report, when?: When, cuffs = false) => comesOfAll([report], when, cuffs);
 /** The same for some of them, one after the other. */
 function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): string[] {
@@ -132,6 +139,22 @@ function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): str
   when?.(both, says);
   ann.law.cuffs = cuffs;
   const lines: string[] = [];
+  const holding = () => asSent(known(both)) as Record<string, unknown>;
+  let last = holding();
+  /** Writes down what is another thing than the last time. */
+  const changes = () => {
+    const now = holding();
+    for (const key of new Set([...Object.keys(last), ...Object.keys(now)])) {
+      const [a, b] = [last[key], now[key]].map((v) => JSON.stringify(short(v)));
+      if (a !== b) lines.push(`${key}: ${a} -> ${b}`);
+    }
+    last = now;
+  };
+  /** The same for something that happens now, below what was changed before it. */
+  const happens = (line: string) => {
+    changes();
+    lines.push(line);
+  };
   const text = (v: unknown): string => {
     if (typeof v === "function") return "=>";
     const name = named(both, v);
@@ -139,45 +162,43 @@ function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): str
   };
   for (const [whose, names] of ASKED) {
     const on = whose(both) as Record<string, (...given: unknown[]) => unknown>;
-    for (const name of names.split(" ")) {
-      vi.spyOn(on, name).mockImplementation((...given) => {
-        lines.push(`${name}(${given.map(text).join(", ")})`);
+    for (const one of names.split(" ")) {
+      const [method = "", name = method] = one.split("=");
+      vi.spyOn(on, method).mockImplementation((...given) => {
+        happens(`${name}(${given.map(text).join(", ")})`);
         // Where the cars were at that moment, and a crash leaves neither where it was.
         if (name === "meet") {
           for (const c of given.slice(0, 2) as Loose[]) {
             lines.push(`  ${text(c)} at ${JSON.stringify(moving(c))}`);
             Object.assign(c, { x: 1, y: 2, dir: 3, vx: 4, vy: 5, spin: 6, damage: 99 });
           }
+          // That was the town, and not the report.
+          last = holding();
         }
         return says[name] ?? null;
       });
     }
   }
   vi.mocked(town.stands.unitOf).mockImplementation((shop, x, y) => {
-    lines.push(`unitOf(${shop === SHOP ? "SHOP" : shop}, ${x}, ${y})`);
+    happens(`unitOf(${shop === SHOP ? "SHOP" : shop}, ${x}, ${y})`);
     return (says.unitOf ?? null) as never;
   });
   vi.mocked(town.stands.unitsNear).mockImplementation((x, y, far) => {
-    lines.push(`unitsNear(${x}, ${y}, ${far})`);
+    happens(`unitsNear(${x}, ${y}, ${far})`);
     return (says.unitOf ? [says.unitOf] : []) as never;
   });
   vi.spyOn(town.events, "push").mockImplementation((...all) => {
-    for (const e of all) lines.push(`tells ${JSON.stringify(short(asSent(e)))}`);
+    for (const e of all) happens(`tells ${JSON.stringify(short(asSent(e)))}`);
     return 0;
   });
   live.dressed ??= (id, looks) => {
-    lines.push(`dressed(${id}, ${JSON.stringify(looks)})`);
+    happens(`dressed(${id}, ${JSON.stringify(looks)})`);
   };
 
-  const before = asSent(known(both)) as Record<string, unknown>;
   // Only what the check of the wire lets through.
   const read = must(parseControls(asSent({ ...NEUTRAL, r: reports }))).r;
   for (const one of read) inner(live).hear(ann, one);
-  const now = asSent(known(both)) as Record<string, unknown>;
-  for (const key of new Set([...Object.keys(before), ...Object.keys(now)])) {
-    const [a, b] = [before[key], now[key]].map((v) => JSON.stringify(short(v)));
-    if (a !== b) lines.push(`${key}: ${a} -> ${b}`);
-  }
+  changes();
   return lines;
 }
 
@@ -938,21 +959,27 @@ describe("every report of one message", () => {
     ann.hero.h = h;
     const seen: unknown[] = [];
     vi.spyOn(town, "cough").mockImplementation(() => {
-      seen.push([town.by, town.where, town.depth]);
+      seen.push(["cough", town.by, town.where, town.depth]);
     });
-    inner(live).take(ann, { ...NEUTRAL, n: 1, r: [["cough"], ["cough"]] });
+    vi.spyOn(town.casinos, "stand").mockImplementation(() => {
+      seen.push(["rise", town.by, town.where, town.depth]);
+    });
+    inner(live).take(ann, { ...NEUTRAL, n: 1, r: [["cough"], ["rise"]] });
     return { seen, live, town, ann };
   };
 
   test("the town knows whose it is and where they are, and nobody's any more after it", () => {
     const { seen, town } = saidIn(SHOP, 3);
     expect(seen).toEqual([
-      ["ann", SHOP, 0],
-      ["ann", SHOP, 0],
+      ["cough", "ann", SHOP, 0],
+      ["rise", "ann", SHOP, 0],
     ]);
     expect([town.by, town.where, town.depth]).toEqual([null, 0, 0]);
     // Under the ground it counts how deep they are.
-    expect(saidIn(1, -6).seen[0]).toEqual(["ann", 1, -6]);
+    expect(saidIn(1, -6).seen).toEqual([
+      ["cough", "ann", 1, -6],
+      ["rise", "ann", 1, -6],
+    ]);
   });
 
   test("the second one is judged with what the first one changed", () => {
@@ -1040,7 +1067,9 @@ describe("every report of one message", () => {
   test("each is heard once, however often it comes", () => {
     const { seen, live, ann } = saidIn(0);
     expect([seen.length, ann.done]).toEqual([2, 2]);
-    inner(live).take(ann, { ...NEUTRAL, n: 2, r: [["cough"], ["cough"]] });
-    expect([seen.length, ann.done]).toEqual([3, 3]);
+    // Number 2 comes once more, and number 3 is new.
+    inner(live).take(ann, { ...NEUTRAL, n: 2, r: [["rise"], ["cough"]] });
+    const heard = seen.map((one) => (one as unknown[])[0]);
+    expect([heard, ann.done]).toEqual([["cough", "rise", "cough"], 3]);
   });
 });
