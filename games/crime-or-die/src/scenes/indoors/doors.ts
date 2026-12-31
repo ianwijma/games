@@ -4,7 +4,7 @@
  */
 import type { Unit } from "../door";
 import type { Scene } from "../kit";
-import { QUIET } from "./ways";
+import { QUIET, stallIn } from "./ways";
 
 export const DOORS: Scene = {
   name: "indoors/doors",
@@ -51,9 +51,11 @@ export const DOORS: Scene = {
     on.sure("nobody has a door for what is not there", !me.visitMall("") && !me.visitCart(""));
     on.sure("no such shop", me.visit("") === null && me.shopDoor("") === null);
 
-    // In a car nobody comes along: whoever is sent is on foot, and in no shop and no train any more.
-    on.sure("into a tram stop", me.visitStop("tram"));
+    // Whoever is sent out of a station is not in it any more.
+    const { island, station, at, kind } = stallIn(on.city);
+    door.onPlatform(me, island, station, at.a, at.b, kind);
     on.run(0.1);
+    on.sure("in a station", me.travels?.now?.kind === "station");
     on.sure("and out of it", me.visit("coffee") !== null && me.travels?.now === null);
     on.run(0.2);
     // Once every shop is worked out the closest one is still the same.

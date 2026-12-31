@@ -15,6 +15,26 @@ export function* shopsOf(city: City, { Finder, unitsOf }: Door): Generator<Unit>
   for (const h of new Finder(city).everyHouse()) yield* unitsOf(city, h);
 }
 
+/** In the middle of a floor before a kiosk of a station. */
+export function stallIn(city: City) {
+  for (const [island, { transit }] of city.islands.entries()) {
+    for (const s of transit.stations) {
+      for (const { kind, a, b, z } of s.things) {
+        if (kind !== "kiosk") continue;
+        const at = { a: (a[0] + a[1]) / 2, b: b[1] + 0.8 };
+        const floor = s.floors.find((f) => {
+          const holds = f.a[0] <= at.a && f.a[1] >= at.a && f.b[0] <= at.b && f.b[1] >= at.b;
+          return Math.abs(f.z - z) < 0.4 && holds;
+        });
+        if (floor?.kind === "platform" || floor?.kind === "hall") {
+          return { island, station: s, at, kind: floor.kind };
+        }
+      }
+    }
+  }
+  throw new Error("There is no kiosk");
+}
+
 /** What the dice in all casinos of a town begin with. In a session the game throws it before anybody can play. */
 export function throwsSecret(on: Stage) {
   on.town.casinos.secret = 7919;
