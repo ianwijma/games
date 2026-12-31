@@ -1,0 +1,29 @@
+/**
+ * What they pick up: whether they have a use for it, and what that was last, for who shows it. Money comes by itself: see `earned`. What
+ * lies where: `supplies.ts`. No screen.
+ */
+import { FULL } from "../../people/health";
+import type { Find } from "../../shops/finds";
+import { Part } from "../part";
+import { FIRST_AID, isWeapon } from "../supplies";
+
+export class Finding extends Part {
+  /** What they picked up last, and how often that happened: for who shows it. */
+  found: { what: Find; times: number } | null = null;
+  /** They pick something up. False when they have no use for it. Money comes by itself: see `earned`. */
+  finds(what: Find): boolean {
+    const { vitals, fight } = this.me;
+    const useful = () => {
+      if (what === "cash" || what === "crate") return true;
+      if (what === "health") return vitals.heal(FIRST_AID);
+      if (what === "bullets") return fight.refill();
+      if (isWeapon(what)) return fight.give(what);
+      if (vitals.armour >= FULL || vitals.condition !== "up") return false;
+      vitals.protect();
+      return true;
+    };
+    if (!useful()) return false;
+    this.me.found = { what, times: (this.me.found?.times ?? 0) + 1 };
+    return true;
+  }
+}

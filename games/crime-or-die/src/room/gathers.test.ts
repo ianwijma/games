@@ -795,13 +795,19 @@ describe("what floats", () => {
 
   test("a new one comes at once, and from there they wait again", () => {
     const room = openSea();
-    const { ann } = room;
+    const { ann, bo } = room;
     floats(room);
-    const told = () => room.hears().rafts?.length ?? 0;
+    const told = (id?: string) => room.hears(id).rafts?.length ?? 0;
     expect([told(), told(), told()]).toEqual([1, 0, 0]);
+    // Everybody has turns of their own, however often the others heard something in between.
+    expect([told("bo"), told("bo")]).toEqual([1, 0]);
+    expect([told(), told()]).toEqual([0, 1]);
+    expect([told("bo"), told("bo"), told("bo")]).toEqual([0, 0, 1]);
     floats(room);
     expect([told(), told(), told(), told(), told()]).toEqual([2, 0, 0, 0, 2]);
     expect(ann.adrift).toEqual({ quiet: 0, stamps: 2 });
+    expect(bo.adrift).toEqual({ quiet: 0, stamps: 1 });
+    expect(told("bo")).toBe(2);
   });
 
   test("oil: only what they did not hear of yet, up to twelve patches", () => {
@@ -812,6 +818,8 @@ describe("what floats", () => {
     const ids = () => idsOf(room.hears().oil);
     const [first, last] = [Array.from({ length: 12 }, (_, k) => k + 1), [13, 14]];
     expect([ids(), ids(), ids(), ids()]).toEqual([first, first, first, last]);
+    // Those two went out as well, though there are fourteen of them: three times, as all others.
+    expect([ids(), ids(), ids(), ids()]).toEqual([last, last, [], []]);
     room.ann.told.clear();
     const [cold, burns] = room.hears().oil;
     expect(cold).toEqual({ id: 1, ...at(0, 4), wide: 5, old: 2, lit: -1, burns: 40 });

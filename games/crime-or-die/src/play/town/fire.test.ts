@@ -169,9 +169,10 @@ test("a flamethrower lights a shop, and on the street the oil too", () => {
   town.kindles(3, 4, 0.5, 7, ME);
   expect(spreads.mock.calls).toEqual([[3, 4, 0.5, 7, 1.1, 0.4, ME]]);
   expect(oil).not.toHaveBeenCalled();
-  town.kindles(3, 4, 0.5, 0, null);
-  expect(spreads).toHaveBeenLastCalledWith(3, 4, 0.5, 0, 1.1, 0.4, null);
-  expect(oil.mock.calls).toEqual([[3, 4, 1.1, null]]);
+  town.kindles(3, 4, 0.5, 0, ME);
+  expect(spreads).toHaveBeenLastCalledWith(3, 4, 0.5, 0, 1.1, 0.4, ME);
+  // Who did it pays for that too.
+  expect(oil.mock.calls).toEqual([[3, 4, 1.1, ME]]);
 });
 
 test("the hoses that somebody sees, a container that they open, and a tree that begins to burn", () => {

@@ -735,8 +735,10 @@ Done when: Every scene is the same.
 #### H6 · town.ts: piers and boats
 
 - About 360 lines, in two files. The state of the berths stays on `Town`, like all other state.
-- **Piers:** `isSturdy` `splinter` `hangsLoose` `castsOff` `isAfloat` `slips` `comesOff` `goesAdrift` `liesOn` `ploughs` `trample`. `takes` for `trample`, `outside`: `PLOUGHS` `Spot`.
-- **Boats:** `goesUnder` `berth` `waterDoors` `docks` `mooringNear` `boatsNear` `marinas` `berthAt` `drifts` `moors` `sails`. `named` for `drifts`, `takes` for `berthAt`, `outside`: `TOWERS` `SOFT` `OVER`.
+- **Piers, `piers.ts`:** `isSturdy` `splinter` `hangsLoose` `castsOff` `isAfloat` `slips` `comesOff` `goesAdrift` `liesOn` `ploughs` `trample`. `hidden`: `castsOff` `liesOn`. `takes` for `trample`, `outside`: `PLOUGHS` `Spot`. `SMASHED` and `clamp` come from `rubble.ts`.
+- **Boats, `boats.ts`:** `goesUnder` `berth` `waterDoors` `docks` `mooringNear` `boatsNear` `marinas` `berthAt` `drifts` `moors` `sails`. `named` for `drifts`, `takes` for `berthAt`, `outside`: `TOWERS` `SOFT` `OVER`. It takes the type `Spot` from `piers.ts`.
+- `ploughs` keeps its line, because `sails` stands in the other file, and `docks` because the constructor calls it.
+- State stays: `sturdy`, `rafted`, `byWater` and `havens` are visible now.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
@@ -758,8 +760,10 @@ Done when: Every scene is the same.
 
 - About 350 lines, in two files.
 - The page replaces 23 methods here. So it merges last of the eight.
-- **Who is here:** `closest` to `looseFrom`, `driverOf` to `spends`, and `betters` to `jumped`. `named` and `takes` for `tuneOf`. `isCarOf` stays, because it takes any number of cars, and `shared` stays, because it reads and writes.
-- **Shops and selling:** `isFloored` `tally` `remembers` `opens` `leaves` `welcomes` `runsDry` `cut` `brawl` `brawled` `reaches` `sell` `loadsUp` `unloads` `trade`. `takes` for `tally` and `brawled`, `heads` for the sections that begin at `leaves` and `sell`.
+- **Who is here, `guests.ts`:** `closest` to `looseFrom`, `driverOf` to `isHeld`, `earn` `leaveBag` `grab` `bags` `tuneOf` `harms` `jumped`. `named` and `takes` for `tuneOf`. `isCarOf` stays, because it takes any number of cars, and `shared` stays, because it reads and writes.
+- **Eight stay, together under one line:** `pay` `lose` `ends` `rob` `deposit` `spends` `deals` `betters`. The town does nothing with those: a page or the host does.
+- **Shops and selling, `shops.ts`:** `isFloored` `tally` `remembers` `opens` `leaves` `welcomes` `runsDry` `cut` `brawl` `brawled` `reaches` `sell` `loadsUp` `unloads` `trade`. `takes` for `tally` and `brawled`, `heads` for the sections that begin at `leaves` and `sell`. It takes the seconds of `tally` from `blows.ts` and `PERSON` from `rubble.ts`.
+- State stays: `far`, `steps`, `brawls` and `fallen` are visible now.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 

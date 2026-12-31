@@ -6,37 +6,16 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import {
-  type Boost,
-  type Box,
-  collide,
-  drive,
-  HANDS_OFF,
-  harm,
-  ON_WATER,
-  STEP,
-  type Steering,
-  speedOf,
-} from "../drive/car";
-import { drifts, LEE, type Moor } from "../drive/drift";
+import { type Boost, type Box, drive, STEP, type Steering, speedOf } from "../drive/car";
+import type { Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
-import {
-  DRIVES,
-  isBoat,
-  ON_ROUND,
-  type Rgb,
-  seatsIn,
-  type TrailerName,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
-import type { House } from "../map/finder";
+import { isBoat, type Rgb, type TrailerName, type Vehicle } from "../drive/vehicles";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
 import type { Company } from "../shops/company";
-import { asksSide, denDoor, densOf } from "../shops/den";
-import { HURT, Inside } from "../shops/inside";
+import { asksSide } from "../shops/den";
+import type { Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
 import { type Breaks, frontKey, liftKey } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -45,11 +24,9 @@ import type { UpId } from "../shops/upids";
 import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
-import { isOn, type Plank } from "../traffic/planks";
+import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
-import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { isTank } from "./army";
 import { type Bang, BOOM, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
@@ -58,16 +35,16 @@ import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
-import { Combos, type Hit, jumpOf } from "./combo";
+import { Combos, type Hit } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
-import { type Dock, docksOf } from "./docks";
-import { Dolls, SHOP_FLOOR } from "./dolls";
+import type { Dock } from "./docks";
+import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
+import { type Effect, type Fire, lastsFor, type Sight } from "./effects";
 import { FerryCars } from "./ferrycars";
-import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
+import type { Deal, Garage } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
@@ -81,23 +58,21 @@ import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
-import { type Marina, marinasOf } from "./marinas";
+import type { Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE, type Nearby, Stands } from "./nearby";
+import { type Nearby, Stands } from "./nearby";
 import { Police } from "./police";
-import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
+import { type Pose, type Raft, Rafts } from "./rafts";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import { Ships } from "./ships";
 import type { Shot, Shove } from "./shove";
-import { isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { Spills } from "./spills";
 import { Spread } from "./spread";
-import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
 import { Supplies } from "./supplies";
 import {
@@ -125,12 +100,9 @@ import {
 } from "./town/aboard";
 import { bang, boom, burn, burst, tears } from "./town/blasts";
 import {
-  FORGETS,
-  IN_A_ROW,
   keepOut,
   knockDown,
   mugs,
-  PAYS_AGAIN,
   punch,
   runDown,
   shove,
@@ -138,6 +110,19 @@ import {
   wayRound,
   waysRound,
 } from "./town/blows";
+import {
+  berth,
+  berthAt,
+  boatsNear,
+  docks,
+  driftsOff,
+  goesUnder,
+  marinas,
+  mooringNear,
+  moors,
+  sails,
+  waterDoors,
+} from "./town/boats";
 import {
   again,
   allJump,
@@ -178,47 +163,88 @@ import {
   torch,
   unboxes,
 } from "./town/fire";
+import {
+  around,
+  bags,
+  cameFrom,
+  closest,
+  driverOf,
+  earn,
+  grab,
+  harms,
+  hasPassenger,
+  hasSeat,
+  holdsOthers,
+  isHeld,
+  jumped,
+  leaveBag,
+  looseFrom,
+  nearTo,
+  numbered,
+  putOut,
+  rideAlong,
+  roundOf,
+  spares,
+  tellsWhere,
+  tuned,
+} from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
+import {
+  comesOff,
+  goesAdrift,
+  hangsLoose,
+  isAfloat,
+  isSturdy,
+  ploughs,
+  type Spot,
+  slips,
+  splinter,
+  trample,
+} from "./town/piers";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
 import {
-  clamp,
   fells,
   isOut,
   isSeen,
-  PERSON,
   paysOut,
   rubble,
-  SMASHED,
   smash,
   tearDown,
   throughWindow,
   throwsDown,
   together,
 } from "./town/rubble";
+import {
+  brawl,
+  brawled,
+  cut,
+  isFloored,
+  leaves,
+  loadsUp,
+  opens,
+  reaches,
+  remembers,
+  runsDry,
+  sell,
+  tally,
+  trade,
+  unloads,
+  welcomes,
+} from "./town/shops";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { breakIn, over, ram, wrecks } from "./town/walls";
 import type { Trains } from "./tracks";
-import { PLAIN, type Tune } from "./tuning";
-import { raised, type SharedSteps } from "./upgrades";
-import { type Floating, isShip, type Rider } from "./vessel";
-import { type WaterDoor, waterDoorsOf } from "./waterdoor";
+import type { Tune } from "./tuning";
+import type { SharedSteps } from "./upgrades";
+import type { Floating } from "./vessel";
+import type { WaterDoor } from "./waterdoor";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
-/** So many times as heavy as what bumps into it, and a boat does not feel that. */
-const TOWERS = 15;
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
-/** Metres per second from which a boat breaks a pier: slower it only bumps against it, however heavy it is. */
-const PLOUGHS = 2.2;
-/** How much of a blow is left when a boat hits a quay or a ship. */
-const SOFT = 0.7;
-/** The damage of a race boat that goes over backwards. */
-const OVER = 14;
-
-type Spot = { x: number; y: number };
 
 export class Town {
   readonly loose: Loose[] = [];
@@ -351,139 +377,88 @@ export class Town {
     return this.systems.shells;
   }
 
-  // --- Who is here ---
+  // --- Who is here: see `town/guests.ts` ---
 
-  /** Whoever looks at a spot from the closest by. */
   closest(x: number, y: number): { guest: Guest; far: number } | null {
-    let best: { guest: Guest; far: number } | null = null;
-    for (const guest of this.guests) {
-      const at = guest.focus();
-      const far = Math.hypot(at.x - x, at.y - y);
-      if (!best || far < best.far) best = { guest, far };
-    }
-    return best;
+    return closest(this, x, y);
   }
-  /** What stands round a spot, when somebody is close enough to know. */
   nearTo(x: number, y: number): Nearby | null {
-    return this.closest(x, y)?.guest.near ?? null;
+    return nearTo(this, x, y);
+  }
+  roundOf(x: number, y: number, reach: number): Nearby | null {
+    return roundOf(this, x, y, reach);
+  }
+  around(x: number, y: number): Nearby | null {
+    return around(this, x, y);
+  }
+  looseFrom(b: Body): Loose | null {
+    return looseFrom(this, b);
+  }
+  driverOf(car: Loose): Guest | null {
+    return driverOf(this, car);
+  }
+  cameFrom(car: Loose, name: string): boolean {
+    return cameFrom(this, car, name);
+  }
+  tellsWhere(car: Loose): boolean {
+    return tellsWhere(this, car);
+  }
+  numbered(id: number): Loose | null {
+    return numbered(this, id);
+  }
+  hasPassenger(car: Loose): boolean {
+    return hasPassenger(this, car);
+  }
+  hasSeat(car: Loose): boolean {
+    return hasSeat(this, car);
+  }
+  holdsOthers(car: Loose, than: Guest): boolean {
+    return holdsOthers(this, car, than);
+  }
+  spares(car: Loose, by: Guest | null): boolean {
+    return spares(this, car, by);
+  }
+  rideAlong(who: Guest, car: Loose) {
+    return rideAlong(this, who, car);
+  }
+  putOut(car: Loose) {
+    return putOut(this, car);
+  }
+  isHeld(c: Loose): boolean {
+    return isHeld(this, c);
+  }
+  earn(who: Guest | null, much: number, x: number, y: number, found = false) {
+    return earn(this, who, much, x, y, found);
+  }
+  leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
+    return leaveBag(this, who, much, x, y, _lost);
+  }
+  grab(who: Guest, bag: Drop) {
+    return grab(this, who, bag);
+  }
+  get bags(): readonly BagMark[] {
+    return bags(this);
+  }
+  tuneOf(car: Loose): Tune {
+    return tuned(this, car);
+  }
+  harms(by: Guest | null, hits: Hit | readonly Hit[], x: number, y: number) {
+    return harms(this, by, hits, x, y);
+  }
+  jumped(by: Guest, seconds: number) {
+    return jumped(this, by, seconds);
   }
   /** What stands round something that explodes. */
-  private far: Nearby | null = null;
-  /** The same for an explosion that reaches so far: that can be a street away from whoever caused it (feedback 274). */
-  roundOf(x: number, y: number, reach: number): Nearby | null {
-    const best = this.closest(x, y);
-    if (!best) return null;
-    const { near } = best.guest;
-    if (Math.hypot(near.x - x, near.y - y) + reach < CLOSE) return near;
-    this.far ??= this.stands.watch();
-    this.far.look(x, y);
-    return this.far;
-  }
-  /** The same for the police. */
-  around(x: number, y: number): Nearby | null {
-    return this.nearTo(x, y);
-  }
-  /** The loose car that something in the traffic became. */
-  looseFrom(b: Body): Loose | null {
-    return this.known.get(this.refOf(b)) ?? null;
-  }
+  far: Nearby | null = null;
   /** Whether somebody in the crowd is one of these loose cars. */
   isCarOf(who: Body | Walker, ...cars: (Loose | null)[]): boolean {
     return "loose" in who && who.loose !== null && cars.includes(who.loose as Loose);
   }
-  driverOf(car: Loose): Guest | null {
-    return this.guests.find((g) => g.hero.car === car) ?? null;
-  }
-  /** Whether that is what this car was before it came loose: see `Loose.from`. */
-  cameFrom(car: Loose, name: string): boolean {
-    return car.from === name;
-  }
-  /** Whether its driver says where it is, so a deck does not carry it along. */
-  tellsWhere(car: Loose): boolean {
-    return this.driverOf(car) !== null;
-  }
-  /** The loose car with this number. */
-  numbered(id: number): Loose | null {
-    return this.loose.find((c) => c.id === id) ?? null;
-  }
-  /** Whether somebody who plays sits in it beside or behind the driver. */
-  hasPassenger(car: Loose): boolean {
-    return this.guests.some((g) => g.hero.rides === car);
-  }
-  /** Whether one more player fits in it. */
-  hasSeat(car: Loose): boolean {
-    // Nobody gets in with the police of their own free will, and a cash van is locked. But a tank has a hatch on top.
-    if ((this.police.has(car) && !isTank(car)) || this.jobs.has(car)) return false;
-    if (this.jobs.locked !== 0 && this.jobs.locked === car.id) return false;
-    return this.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
-  }
-  /** Whether other players sit in it, and this one does not. */
-  holdsOthers(car: Loose, than: Guest): boolean {
-    const seats = this.guests.filter((g) => carOf(g.hero) === car);
-    return seats.length > 0 && !seats.includes(than);
-  }
-  /** Friendly fire is off, and this one would break a car with other players in it. */
-  spares(car: Loose, by: Guest | null): boolean {
-    return !this.friendlyFire && by !== null && this.holdsOthers(car, by);
-  }
-  /** They sit down beside whoever drives it. */
-  rideAlong(who: Guest, car: Loose) {
-    who.hero.rides = car;
-  }
-  /** Nobody can sit in it any more. */
-  putOut(car: Loose) {
-    for (const { hero } of this.guests) if (hero.rides === car) hero.rides = null;
-  }
-  /** On a hook, or in the hands of a buyer. */
-  isHeld(c: Loose): boolean {
-    return this.dealers.has(c) || this.guests.some((g) => g.holds(c));
-  }
-  /** Money for who did it. When there is only one, it was them. `found`: somebody else earned it before. */
-  earn(who: Guest | null, much: number, x: number, y: number, found = false) {
-    const to = who ?? (this.guests.length === 1 ? this.guests[0] : null);
-    // Whoever lies there earns nothing, also not from what still explodes because of them (feedback 170).
-    if (!to || to.police || to.helpless) return;
-    to.earned(much, found);
-    this.show({ kind: "money", x, y, h: 0, size: much });
-  }
-
-  /** Somebody bought something, or has other clothes or hair now. For who keeps count for all of them. */
-  pay(_price: number) {}
-  /** The police took all they had on them. */
-  lose(_much: number) {}
-  /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
-  ends(_how: End) {}
-  /**
-   * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
-   * remembers whose it was.
-   */
-  leaveBag(who: Guest, much: number, x: number, y: number, _lost = false) {
-    if (much <= 0) return;
-    const { shop, away, hero } = who;
-    // On a train or a platform nobody could go back for it, so there it ends up on the street.
-    const under = away && shop === 0;
-    const at = under ? { ...this.ground.pavement(x, y), h: 0 } : { x, y, h: hero.h };
-    this.supplies.drop("cash", at, { much, shop, of: who, whose: who.id });
-  }
-  /** They pick up this bag. */
-  grab(who: Guest, bag: Drop) {
-    this.supplies.grab(who, bag.id);
-  }
-  /** What a friend who is down has on them falls beside them, in a bag. */
-  rob(_friend: string) {}
-  /** Where all the bags lie, for the maps and for Navigate: everybody knows of them, however far. */
-  get bags(): readonly BagMark[] {
-    return this.supplies.bagsFor(this.guests[0]);
-  }
   /** The tellers in the banks take cash now. Only by day, in a game with a quota. */
   tellers = false;
-  /** Somebody hands a teller all they have on them. */
-  deposit() {}
   /** Dollars the team has, for what is on sale in a safehouse. Null: there is no team, and everybody pays with their own cash. */
   wallet: number | null = null;
-  /** Somebody buys something with that. */
-  spends(_price: number) {}
-  private steps: SharedSteps | null = null;
+  steps: SharedSteps | null = null;
   /** How far what the team earns got better: see `upgrades.ts`. Null: there is no team. */
   get shared(): SharedSteps | null {
     return this.steps;
@@ -493,41 +468,32 @@ export class Town {
     this.dealers.better = steps?.cars ?? 0;
     this.jobs.better = steps?.jobs ?? 0;
   }
-  /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
-  betters(_id: UpId, _step: number): boolean {
-    return false;
-  }
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
-  /** Somebody wants something with a place in there. For who keeps count for all of them. */
-  deals(_place: number, _deal: Deal) {}
-  /** What was built into a car of the team. Any other car has nothing. */
-  tuneOf({ from }: Loose): Tune {
-    const place = placeOf(from);
-    return place < 0 ? PLAIN : tuneOf(this.garage?.places[place]);
-  }
   /** The jobs of today of whoever looks at this town: see `hitlist.ts`. The device that runs it for everybody has none. */
   hits: readonly Errand[] = [];
   /** What damage pays by now: see `combo.ts`. */
   readonly combos = new Combos<Guest>();
-  /** Money for what somebody broke, or for who they hurt. All of it at once is one amount. */
-  harms(by: Guest | null, hits: Hit | readonly Hit[], x: number, y: number) {
-    const who = by ?? (this.guests.length === 1 ? (this.guests[0] ?? null) : null);
-    if (!who || who.police || who.helpless) return;
-    const area = this.flow.finder.areaAt(x, y);
-    const all = "what" in hits ? [hits] : hits;
-    for (const hit of all) if (hit.who) who.kills?.(hit.who);
-    const name = area ? `${area.island} ${area.name}` : "";
-    const gain = this.combos.pays(who, all, this.now, who.law?.heat ?? 0, name);
-    const much = raised(gain.much, this.steps?.damage ?? 0);
-    if (much <= 0) return;
-    this.earn(who, much, x, y);
-    who.gains?.({ ...gain, much }, x, y);
-  }
-  /** Their car was in the air for so many seconds, and has all its wheels on the ground again. */
-  jumped(by: Guest, seconds: number) {
-    const hit = jumpOf(seconds);
-    if (hit) this.harms(by, hit, by.hero.x, by.hero.y);
+
+  // The town itself does nothing with these eight: they are for whoever keeps count of everybody, and a guest's page reports them.
+
+  /** Somebody bought something, or has other clothes or hair now. */
+  pay(_price: number) {}
+  /** The police took all they had on them. */
+  lose(_much: number) {}
+  /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
+  ends(_how: End) {}
+  /** What a friend who is down has on them falls beside them, in a bag. */
+  rob(_friend: string) {}
+  /** Somebody hands a teller all they have on them. */
+  deposit() {}
+  /** Somebody buys something with the money of the team: see `wallet`. */
+  spends(_price: number) {}
+  /** Somebody wants something with a place in the garage. */
+  deals(_place: number, _deal: Deal) {}
+  /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
+  betters(_id: UpId, _step: number): boolean {
+    return false;
   }
 
   // --- A job for the whole group: see `jobs.ts` ---
@@ -1205,133 +1171,67 @@ export class Town {
   // --- In a shop, on a floor of a mall, in a hotel ---
 
   /** What people in shops took already, and when somebody was paid for them last. By the shop and their number. */
-  private readonly brawls = new Map<
+  readonly brawls = new Map<
     string,
     { bruises: number; struck: number; paid: number; floored: number; until: number }
   >();
-  /** Whether this one in that shop still lies there. */
+
+  // --- People in shops, and selling: see `town/shops.ts` ---
+
   isFloored(shop: number, n: number): boolean {
-    return (this.brawls.get(`${shop}:${n}`)?.until ?? Number.NEGATIVE_INFINITY) > this.now;
+    return isFloored(this, shop, n);
   }
-  /**
-   * Counts a blow on somebody in a shop: whether they go down, and whether that is the second time in a row. The same
-   * one does not pay twice in a row.
-   */
   tally(
     shop: number,
     n: number,
     much: number,
     by: Guest | null,
     /** What kind of person that is, whether nobody gets up from this blow, and whether an explosion did it: see `fells`. */
-    { who, hurts, blast = false }: { who: string; hurts: boolean; blast?: boolean },
+    how: { who: string; hurts: boolean; blast?: boolean },
   ): { down: boolean; again: boolean } {
-    const { now } = this;
-    if (this.brawls.size > 600) this.brawls.clear();
-    const key = `${shop}:${n}`;
-    const never = Number.NEGATIVE_INFINITY;
-    const none = { bruises: 0, struck: never, paid: never, floored: never, until: never };
-    const own = this.brawls.get(key) ?? none;
-    this.brawls.set(key, own);
-    if (now - own.struck > FORGETS) own.bruises = 0;
-    [own.bruises, own.struck] = [own.bruises + much, now];
-    if (own.bruises < 100) return { down: false, again: false };
-    // In a casino everybody looks at that now, and not at the tables.
-    if (by) this.casinos.scene(by);
-    const again = now - own.floored < IN_A_ROW;
-    [own.bruises, own.floored] = [0, now];
-    if (hurts || again) own.until = now + HURT;
-    if (by && now - own.paid > PAYS_AGAIN) {
-      own.paid = now;
-      const dead = hurts || again ? { who } : {};
-      if (blast) this.fells(by, by.hero.x, by.hero.y, dead.who);
-      else this.harms(by, { what: "person", much: PERSON, ...dead }, by.hero.x, by.hero.y);
-    }
-    return { down: true, again };
+    return tally(this, shop, n, much, by, how);
+  }
+  remembers(shop: number, n: number) {
+    return remembers(this, shop, n);
+  }
+  opens(place: Inside) {
+    return opens(this, place);
+  }
+  leaves(by: Guest, place: Inside, who: Leaver) {
+    return leaves(this, by, place, who);
+  }
+  welcomes(shop: number, caller: Caller, door: number) {
+    return welcomes(this, shop, caller, door);
+  }
+  runsDry(shop: number, x: number, y: number) {
+    return runsDry(this, shop, x, y);
+  }
+  cut(place: Company, n: number, much: number, blow: Shove, by: Guest | null) {
+    return cut(this, place, n, much, blow, by);
+  }
+  brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
+    return brawl(this, place, n, much, blow, by);
+  }
+  brawled(place: Company, n: number, down: boolean, shove: Shove, foe: Foe | null = null) {
+    return brawled(this, place, n, down, shove, foe);
+  }
+  reaches(by: Guest | null, to: Guest): boolean {
+    return reaches(this, by, to);
+  }
+  sell(car: Loose, pad: Pad): number | null {
+    return sell(this, car, pad);
+  }
+  loadsUp(by: Guest, k: Kerb, car: Loose): boolean {
+    return loadsUp(this, by, k, car);
+  }
+  unloads(car: Loose, pad: Pad): number | null {
+    return unloads(this, car, pad);
+  }
+  trade() {
+    return trade(this);
   }
   /** Who went down for good in a shop that no page had ready yet: they lie there when somebody comes in. By the shop. */
-  private readonly fallen = new Map<number, { n: number; until: number }[]>();
-  /** So that everybody who comes in finds them. */
-  remembers(shop: number, n: number) {
-    const { now, fallen } = this;
-    for (const [id, all] of fallen) if (all.every((o) => o.until < now)) fallen.delete(id);
-    fallen.set(shop, [...(fallen.get(shop) ?? []), { n, until: now + HURT }]);
-  }
-  /** Somebody is about to see this shop for the first time. */
-  opens(place: Inside) {
-    this.callers.opens(place);
-    for (const { n, until } of this.fallen.get(place.id) ?? []) {
-      if (until > this.now) place.lay(n, until - this.now);
-    }
-  }
-
-  // --- In and out of a shop: see `callers.ts` ---
-
-  /** On the page of `by` somebody went out of a door of this shop. */
-  leaves(by: Guest, place: Inside, who: Leaver) {
-    this.callers.leaves(by, place.unit, who);
-  }
-  /** Somebody from the street is in the door of this shop. */
-  welcomes(shop: number, caller: Caller, door: number) {
-    for (const g of this.guests) {
-      const own = g.knows?.(shop);
-      if (own instanceof Inside) own.comings.welcomes(caller, door);
-    }
-  }
-  /** Everybody runs out of this shop, because of what happened there. `x, y`: who did that. */
-  runsDry(shop: number, x: number, y: number) {
-    for (const g of this.guests) g.hearsOf?.(shop, x, y);
-  }
-  /** Glass flies into somebody in a shop: see `shards.ts`. */
-  cut(place: Company, n: number, much: number, blow: Shove, by: Guest | null) {
-    const who = place.people[n]?.look.kind.name ?? "";
-    const { down, again } = this.tally(place.id, n, much, by, {
-      ...{ who, hurts: blow.hurts, blast: true },
-    });
-    if (down) this.remembers(place.id, n);
-    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again });
-  }
-  /** A blow, a bullet or fire on somebody in a shop or a station. The people there live on every page by themselves. */
-  brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
-    by.offends?.(place, n);
-    const who = place.people[n]?.look.kind.name ?? "";
-    const { down, again } = this.tally(place.id, n, much, by, { who, hurts: blow.hurts });
-    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again }, by.foeIn?.(place));
-  }
-  /** Shows what it did to them. `foe`: who did it, for who hits back. */
-  brawled(
-    place: Company,
-    n: number,
-    down: boolean,
-    { vx, vy, hurts, burns }: Shove,
-    foe: Foe | null = null,
-  ) {
-    const p = place.people[n];
-    if (!p || p.down > 0) return;
-    const { mess } = this;
-    const [x, y] = place.toMap(p.a, p.b);
-    const h = place.heightOf(p);
-    if (down) {
-      place.floor(n, vx, vy, hurts, burns, foe);
-      this.splash(x, y, vx, vy, h);
-      // A pool under them, also when it is not the first time.
-      mess.gotUp(p);
-      if (!hurts) return;
-      const before = mess.floor;
-      mess.floor = h;
-      mess.rests(p, x + vx * 0.2, y + vy * 0.2);
-      mess.floor = before;
-      return;
-    }
-    place.stagger(n, vx, vy, foe);
-    this.nick(x, y, vx, vy, h);
-    mess.flinch(p);
-    const [dx, dy] = place.wayOnMap(p.da, p.db);
-    this.dolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
-  }
-  /** Whether a weapon of this one does something to that one. */
-  reaches(by: Guest | null, to: Guest): boolean {
-    return this.friendlyFire || !by || by === to || by.police === true;
-  }
+  readonly fallen = new Map<number, { n: number; until: number }[]>();
   /** Who runs around on fire, until when, and who did it. */
   readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
 
@@ -1414,197 +1314,39 @@ export class Town {
   throwsDown(x: number, y: number, shop: number, reach: number, by: Guest | null) {
     return throwsDown(this, x, y, shop, reach, by);
   }
-  // --- Piers (row 469): see `traffic/planks.ts`, and `rafts.ts` for what floats away ---
+  /** What of a pier stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
+  sturdy: readonly Spot[] | null = null;
 
-  /** What stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
-  private sturdy: readonly Spot[] | null = null;
+  // --- Piers (row 469): see `town/piers.ts` ---
+
   isSturdy(p: Plank): boolean {
-    this.sturdy ??= [
-      ...this.waterDoors,
-      ...this.dealers.all.flatMap((d) => (d.what === "dock" && d.foot ? [d.foot] : [])),
-    ];
-    return this.sturdy.some((o) => isOn(p, o.x, o.y, 1.4));
+    return isSturdy(this, p);
   }
-  /** A piece of a pier breaks, with what stands on it. Whoever stands there falls in the water. */
   splinter(p: Plank, vx: number, vy: number, by: Guest | null) {
-    const { stands, flow } = this;
-    const { x, y, key } = p;
-    if (stands.taken.has(key)) {
-      const raft = this.rafts.of(key);
-      if (!raft) return;
-      // It floats somewhere else by now.
-      const [mx, my] = raft.toMap(x, y);
-      this.rubble(by, "pier", SMASHED.pier, mx, my);
-      this.show({ kind: "shatter", x: mx, y: my, h: 0, vx, vy, made: "boards" });
-      this.flash("plunge", mx, my);
-      this.comesOff(key);
-      return;
-    }
-    this.rubble(by, "pier", SMASHED.pier, x, y);
-    stands.take(key, x, y);
-    this.show({ kind: "shatter", x, y, h: 0, vx, vy, made: "boards" });
-    this.flash("plunge", x, y);
-    for (const k of stands.kerbsNear(x, y)) {
-      if (k.what !== "car" && !stands.taken.has(k.key) && isOn(p, k.x, k.y)) {
-        stands.take(k.key, k.x, k.y);
-      }
-    }
-    for (const w of [...flow.people.walkers]) {
-      if (Math.abs(w.low) > 1 || !isOn(p, w.x, w.y)) continue;
-      flow.people.leave(w);
-      this.flash("plunge", w.x, w.y, SWIMS + w.look.dice);
-    }
-    this.hangsLoose(p);
+    return splinter(this, p, vx, vy, by);
   }
-  /** What nothing holds to the land any more floats away (feedback 305). Only the device of the owner says so. */
   hangsLoose(p: Plank) {
-    for (const part of this.ground.planks.loosenedBy(p)) {
-      // What stays whatever happens stands on posts that hold the rest too.
-      if (!part.some((o) => this.isSturdy(o))) this.castsOff(part);
-    }
+    return hangsLoose(this, p);
   }
-  private castsOff(part: readonly Plank[]) {
-    const { stands, flow, ground, rafts } = this;
-    rafts.launch(part);
-    for (const { key, x, y } of part) stands.take(key, x, y);
-    for (const p of part) {
-      // The jolt throws over what stands on it.
-      for (const k of stands.kerbsNear(p.x, p.y)) {
-        if (k.what === "car" || stands.taken.has(k.key) || !isOn(p, k.x, k.y)) continue;
-        stands.take(k.key, k.x, k.y);
-        if (k.pole) this.show({ kind: "topple", x: k.x, y: k.y, h: k.h, vx: 1, vy: 1 });
-      }
-    }
-    // And who walks there jumps off.
-    for (const w of [...flow.people.walkers]) {
-      if (Math.abs(w.low) > 1 || w.state === "lie" || !part.some((p) => isOn(p, w.x, w.y)))
-        continue;
-      flow.people.leave(w);
-      this.flash("plunge", w.x, w.y, SWIMS + w.look.dice);
-    }
-    // The boats that were tied to it float freely now (feedback 306).
-    const holds = (x: number, y: number) => !ground.wet(x, y);
-    const isNear = ({ x, y }: Spot) => rafts.near(x, y, 60);
-    for (const k of stands.moored) {
-      if (stands.taken.has(k.key) || !isNear(k)) continue;
-      if (hangsOn(boxOfKerb(k, stands.vehicleAt(k)), part, holds)) this.unpark(k);
-    }
-    for (const c of this.loose) {
-      if (c.moor?.rope === 0 && isNear(c) && hangsOn(c, part, holds)) this.slips(c);
-    }
-    while (rafts.all.length > MOST_RAFTS) {
-      const [least] = [...rafts.all].sort((a, b) => a.planks.size - b.planks.size);
-      if (!least) break;
-      const { x, y } = least;
-      this.show({ kind: "shatter", x, y, h: 0, vx: 0, vy: 0, made: "boards" });
-      rafts.drop(least);
-    }
-  }
-  /** Whether that is still a ship, or a part of a pier, that somebody can stand on. */
   isAfloat(on: Floating): boolean {
-    return (
-      (this.ships.decks as Floating[]).includes(on) || (this.rafts.all as Floating[]).includes(on)
-    );
+    return isAfloat(this, on);
   }
-  /** What a boat was tied to is gone. */
   slips(car: Loose) {
-    for (const [who, own] of this.moored) if (own === car) this.moored.delete(who);
-    car.moor = null;
+    return slips(this, car);
   }
-  /** A piece breaks off one that floats. What is left can be two of them. */
   comesOff(key: string) {
-    this.rafts.loses(key);
+    return comesOff(this, key);
   }
-  private readonly rafted: { raft: Raft; was: Pose }[] = [];
-  /** One step for the parts of piers that float, with all that lies on them. */
   goesAdrift() {
-    const { rafts, rafted, stands, sea, ground } = this;
-    if (rafts.all.length === 0) return;
-    rafted.length = 0;
-    for (const raft of rafts.all) {
-      rafted.push({ raft, was: { x: raft.x, y: raft.y, dir: raft.dir } });
-    }
-    const riders = rafted.map(({ raft }) => this.liesOn(raft));
-    // Those that somebody steers say themselves where they are.
-    const steered: Box[] = this.loose.filter((c) => isBoat(c) && this.driverOf(c));
-    // And those on their round never give way.
-    for (const { x, y, far } of rafts.all) {
-      const reach = far + 20;
-      const { rounds, time } = this.flow;
-      for (const r of rounds.at(time, x - reach, y - reach, x + reach, y + reach)) {
-        if (r.boat) steered.push(boxOfRound(r));
-      }
-    }
-    rafts.step(ground.wet, (x, y) => sea.windAt(x, y, LEE), steered);
-    rafted.forEach(({ raft, was }, k) => {
-      raft.carry(was, riders[k] ?? []);
-    });
-    // About once a second: against a boat at a pier, and then that one is loose too.
-    if (this.now % 1 >= STEP) return;
-    for (const k of stands.moored) {
-      if (stands.taken.has(k.key) || !rafts.near(k.x, k.y, 40)) continue;
-      const box = boxOfKerb(k, stands.vehicleAt(k));
-      if (rafts.all.some((r) => leansOn(box, r))) this.unpark(k);
-    }
+    return goesAdrift(this);
   }
-  /** What goes along with one because it lies there. Whoever plays does that on their own page: see `World.carried`. */
-  private liesOn(raft: Raft): Rider[] {
-    const { mess, supplies, shells, flow } = this;
-    const on = (o: Spot, h: number) => Math.abs(h) < 0.6 && raft.at(o.x, o.y) !== null;
-    const cars = this.loose.filter((c) => !isBoat(c) && !this.driverOf(c) && on(c, c.h));
-    return [
-      ...[...mess.stains, ...shells.pools, ...supplies.all].filter((o) => on(o, o.h)),
-      ...flow.people.walkers.filter((w) => on(w, w.low)),
-      ...cars,
-    ];
+  ploughs(car: Loose, driver: Guest) {
+    return ploughs(this, car, driver);
   }
-  /** A boat goes through the pieces it hits, when it is heavy and fast enough. Those that hold stop it, as a quay does. */
-  private ploughs(car: Loose, driver: Guest) {
-    const { planks } = this.ground;
-    const { rafts } = this;
-    const tonnes = car.mass / 1000;
-    if (speedOf(car) < PLOUGHS) return;
-    const adrift = rafts.near(car.x, car.y, car.long / 2 + 2);
-    if (!adrift && planks.near(car.x, car.y, car.long / 2 + 2).length === 0) return;
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const [rows, cols] = [Math.ceil(car.long / 1.4), Math.ceil(car.wide / 1.2)];
-    for (let i = 0; i <= rows; i++) {
-      const a = 0.5 - i / rows;
-      // Its bow is narrow.
-      const half = a > 0.2 ? 0.5 - (a - 0.2) * 1.3 : 0.5;
-      for (let j = 0; j <= cols; j++) {
-        const [along, side] = [a * car.long, (j / cols - 0.5) * 2 * half * car.wide];
-        // A metre further: what is dry is known by the metre, so the pier would stop it before it hits the pier.
-        const v = speedOf(car);
-        const on = Math.max(1.2 / Math.max(v, 1), STEP * 2);
-        const x = car.x + c * along - s * side + car.vx * on;
-        const y = car.y + s * along + c * side + car.vy * on;
-        const floats = adrift ? rafts.plankAt(x, y) : null;
-        const p = floats?.plank ?? planks.at(x, y);
-        // One that floats gives way, and that takes a part of the blow.
-        const gives = floats ? floats.raft.mass / (floats.raft.mass + car.mass) : 1;
-        const energy = 0.5 * tonnes * v * v * gives;
-        if (!p || p.holds > energy || v < PLOUGHS) continue;
-        if (!floats && (planks.isAshore(p) || this.isSturdy(p))) continue;
-        this.splinter(p, car.vx * 0.5, car.vy * 0.5, driver);
-        const part = p.holds / energy;
-        const keeps = 1 - clamp(0.45 / (tonnes + 3) + part * 0.3, 0.005, 0.4);
-        [car.vx, car.vy] = [car.vx * keeps, car.vy * keeps];
-        car.damage = Math.min(100, car.damage + clamp(part * 10 + 8 / (tonnes + 2), 0.1, 12));
-        driver.shake = Math.min(0.35, driver.shake + 0.1);
-      }
-    }
+  trample(cart: Cart, vx: number, vy: number, by: Guest | null = null) {
+    return trample(this, cart, vx, vy, by);
   }
-
-  /** Somebody drives through a food cart. */
-  trample({ key, x, y }: Cart, vx: number, vy: number, by: Guest | null = null) {
-    if (!this.flow.carts.smashed.has(key)) this.rubble(by, "cart", SMASHED.cart, x, y);
-    this.stands.smashCart(key, x, y);
-    for (const made of ["wood", "metal", "bags"]) {
-      this.show({ kind: "shatter", x, y, h: 0, vx, vy, made });
-    }
-    this.flash("shout", x, y);
-  }
+  readonly rafted: { raft: Raft; was: Pose }[] = [];
 
   // --- Fire in a building: see `spread.ts` ---
 
@@ -1640,217 +1382,47 @@ export class Town {
   readonly chains = new Map<Guest, number>();
   readonly blows = new Blows(this);
 
-  /** One step of a wreck that goes down. */
+  // --- Boats: see `town/boats.ts` ---
+
   goesUnder(car: Loose) {
-    const burnt = isUnder(car);
-    if (sinks(car)) {
-      this.flash("plunge", car.x, car.y);
-      this.remove(car);
-    } else if (!burnt && isUnder(car)) {
-      // The water puts it out.
-      car.doused = true;
-      for (const f of this.fires) if (f.car === car) f.left = 0;
-    }
+    return goesUnder(this, car);
+  }
+  berth(k: Kerb): Spot | null {
+    return berth(this, k);
+  }
+  get waterDoors(): readonly WaterDoor[] {
+    return waterDoors(this);
+  }
+  docks(): Dock[] {
+    return docks(this);
+  }
+  mooringNear(x: number, y: number): Kerb | undefined {
+    return mooringNear(this, x, y);
+  }
+  boatsNear(x: number, y: number, most: number): (Spot & { label: string; key: string })[] {
+    return boatsNear(this, x, y, most);
+  }
+  get marinas(): readonly Marina[] {
+    return marinas(this);
+  }
+  berthAt(marina: Marina, x: number, y: number): (Spot & { key: string }) | null {
+    return berthAt(this, marina, x, y);
+  }
+  drifts(car: Loose) {
+    return driftsOff(this, car);
+  }
+  moors(who: Guest, car: Loose, moor: Moor | null) {
+    return moors(this, who, car, moor);
+  }
+  sails(car: Loose, wish: Steering, boost: Boost | null = null) {
+    return sails(this, car, wish, boost);
   }
 
   readonly berths = new Map<string, Spot | null>();
-  /** Where somebody stands dry who wants to get in a boat at a pier. Null: only from the water. */
-  berth(k: Kerb): Spot | null {
-    let at = this.berths.get(k.key);
-    if (at === undefined) {
-      const box = boxOfKerb(k, this.stands.vehicleAt(k));
-      const { x, y, dry } = ashore(box, this.ground, () => true);
-      at = dry ? { x, y } : null;
-      this.berths.set(k.key, at);
-    }
-    return at;
-  }
-  private byWater: readonly WaterDoor[] | null = null;
-  /** The hatches by the water that go to a safehouse. */
-  get waterDoors(): readonly WaterDoor[] {
-    if (this.byWater) return this.byWater;
-    const { flow, ground, stands } = this;
-    const inHouse = ({ x: hx, y: hy, ux, uy, width, depth }: House, x: number, y: number) => {
-      const [ex, ey] = [x - hx, y - hy];
-      const [along, deep] = [Math.abs(ex * ux + ey * uy), Math.abs(ey * ux - ex * uy)];
-      return along < width / 2 + 0.6 && deep < depth / 2 + 0.6;
-    };
-    const blocked = (x: number, y: number) =>
-      [...flow.finder.housesIn(x, y, x, y)].some((h) => inHouse(h, x, y)) ||
-      stands
-        .kerbsNear(x, y)
-        .some((k) => k.what !== "car" && Math.hypot(k.x - x, k.y - y) < (k.round ?? 0.5) + 0.3) ||
-      flow.roads
-        .stretchesIn(x - 60, y - 60, x + 60, y + 60)
-        .some((s) => s.line.nearest(x, y).off < s.half);
-    const doors = densOf(flow.city).map((unit) => {
-      const [x, y] = denDoor(unit);
-      return [unit, { x, y }] as const;
-    });
-    const { moored } = stands;
-    const shore = { moored, wet: ground.wet, blocked, berth: (k: Kerb) => this.berth(k) };
-    this.byWater = waterDoorsOf(doors, shore);
-    return this.byWater;
-  }
-  /** Where somebody buys boats: see `docks.ts`. */
-  private docks(): Dock[] {
-    const { ground, stands, flow } = this;
-    // Not where a crane or a ship is at work.
-    const blocked = (x: number, y: number) => !flow.works.isClear(x, y, 6);
-    // A boat of the most usual size, along the pier.
-    const boat = { long: 7, wide: 2.4, vx: 0, vy: 0, spin: 0, mass: 1 };
-    return docksOf({
-      ...{ moored: stands.moored, wet: ground.wet, blocked },
-      berth: (k) => this.berth(k),
-      foot: (x, y, dir) => {
-        const at = ashore({ x, y, dir, ...boat }, ground, () => true);
-        return at.dry ? { x: at.x, y: at.y } : null;
-      },
-    });
-  }
-  /** The closest place at a pier with water under it, where somebody can step into a boat. */
-  mooringNear(x: number, y: number): Kerb | undefined {
-    const { moored, taken } = this.stands;
-    const far = (k: Kerb) => Math.hypot(k.x - x, k.y - y);
-    return moored
-      .filter((k) => !taken.has(k.key))
-      .sort((p, q) => far(p) - far(q))
-      .find((k) => this.ground.wet(k.x, k.y) && this.berth(k) !== null);
-  }
-  /** The closest boats at a pier that somebody can step into, and from where. What is easy to miss comes later. */
-  boatsNear(x: number, y: number, most: number): (Spot & { label: string; key: string })[] {
-    const { stands } = this;
-    const far = (k: Kerb) => Math.hypot(k.x - x, k.y - y);
-    const all = stands.moored.filter((k) => !stands.taken.has(k.key));
-    const out: ReturnType<Town["boatsNear"]> = [];
-    for (const k of all.sort((p, q) => far(p) - far(q))) {
-      const at = this.berth(k);
-      if (at) out.push({ key: k.key, label: stands.vehicleAt(k).label, ...at });
-      if (out.length >= most) break;
-    }
-    return out;
-  }
-  private havens: readonly Marina[] | null = null;
-  /** Where many boats lie together, the biggest ones first. */
-  get marinas(): readonly Marina[] {
-    this.havens ??= marinasOf(this.stands.moored);
-    return this.havens;
-  }
-  /** The boat of such a place that somebody can step into from the closest to a spot, and from where. */
-  berthAt({ boats }: Marina, x: number, y: number): (Spot & { key: string }) | null {
-    const { taken } = this.stands;
-    const far = (k: Kerb) => Math.hypot(k.x - x, k.y - y);
-    for (const k of boats.filter((o) => !taken.has(o.key)).sort((p, q) => far(p) - far(q))) {
-      const at = this.berth(k);
-      if (at) return { ...at, key: k.key };
-    }
-    return null;
-  }
-  /** A boat that lies still: it goes with the wind, unless somebody tied it up (row 479). It bumps into nothing hard enough to break. */
-  drifts(car: Loose) {
-    const { ground, sea, flow } = this;
-    drifts(car, sea.windAt(car.x, car.y, LEE), STEP, car.moor ?? null);
-    if (car.moor?.rope === 0) return;
-    car.h = levelOf(car, flow.decks);
-    bank(ground.wet, car);
-    rams(car, flow);
-    for (const raft of this.rafts.all) raft.meets(car);
-    for (const o of this.loose) {
-      if (o === car || !isBoat(o) || this.isHeld(o) || isUnder(o) || isUnder(car)) continue;
-      // What lies there tied up does not give way.
-      if (Math.hypot(o.x - car.x, o.y - car.y) > (o.long + car.long) / 2) continue;
-      collide(car, o.moor?.rope === 0 ? { ...o, vx: 0, vy: 0, spin: 0, mass: 0 } : o, ON_WATER);
-    }
-    for (const k of this.stands.kerbsNear(car.x, car.y)) {
-      if (k.what !== "car" || this.stands.taken.has(k.key)) continue;
-      if (Math.abs(k.h - car.h) > APART) continue;
-      const box = boxOfKerb(k, this.stands.vehicleAt(k));
-      if (Math.hypot(k.x - car.x, k.y - car.y) > (box.long + car.long) / 2) continue;
-      collide(car, { ...box, vx: 0, vy: 0, spin: 0, mass: 0 });
-    }
-  }
+  byWater: readonly WaterDoor[] | null = null;
+  havens: readonly Marina[] | null = null;
   /** The last boat that everybody tied up or left at anchor: that one stays for the day (row 480). */
   readonly moored = new Map<Guest, Loose>();
-  /** Somebody ties a boat up, drops its anchor, or lets it go again: null. */
-  moors(who: Guest, car: Loose, moor: Moor | null) {
-    car.moor = moor;
-    if (moor) this.moored.set(who, car);
-    else if (this.moored.get(who) === car) this.moored.delete(who);
-  }
-  /** One step of a boat: the water, the shore, and everything it runs into. Nobody at the wheel: it glides on. */
-  sails(car: Loose, wish: Steering, boost: Boost | null = null) {
-    const { ground, sea } = this;
-    this.sailed.add(car);
-    const manned = wish !== HANDS_OFF;
-    const at = this.driverOf(car);
-    if (at && manned && !isShip(car)) this.ploughs(car, at);
-    const loops = car.float?.loops ?? 0;
-    const shore = sail(car, wish, { ground, decks: this.flow.decks, sea, manned, boost });
-    // The wind got below it, and it went over backwards. Whoever steers it is strapped in.
-    if ((car.float?.loops ?? 0) > loops) {
-      car.damage = Math.min(100, car.damage + OVER);
-      this.flash("shout", car.x, car.y);
-    }
-    // One on its round that feels a bump comes off it. Much bigger ones do not even notice.
-    for (const r of this.floaters(car.x, car.y)) {
-      const { mass } = DRIVES[vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback").drive];
-      if (mass > car.mass * TOWERS) continue;
-      if (collide({ ...car }, boxOfRound(r)) > 1.5) this.offRound(r);
-    }
-    const adrift = this.rafts.all.map((raft) => raft.meets(car));
-    const hard = Math.max(shore, rams(car, this.flow), ...adrift);
-    this.crash(car);
-    const driver = this.driverOf(car);
-    // Back on the water after a jump.
-    const slam = car.float?.slam ?? 0;
-    if (driver && slam > 1) driver.shake = Math.max(driver.shake, Math.min(0.3, slam * 0.05));
-    if (hard < 2) return;
-    if (isShip(car)) this.ships.bumped(car, hard);
-    // A bump against a quay costs less than one against a wall.
-    driver?.bumped(hard * SOFT);
-    car.damage = Math.min(100, car.damage + harm(hard * SOFT, car.mass, 0));
-    if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.014);
-    if (hard > 7) this.flash("glass", car.x, car.y);
-  }
-
-  // --- Who buys what they stole ---
-
-  /** Hands a car to a buyer. Who still sat in it gets out. Gives back what it pays, or null. */
-  sell(car: Loose, pad: Pad): number | null {
-    const offer = this.dealers.offer(pad, car);
-    if ("no" in offer || this.dealers.on(pad)) return null;
-    while (car.aboard.length > 0) this.letOut(car, true);
-    this.putOut(car);
-    this.dealers.start(pad, car);
-    return offer.price;
-  }
-  /** They put this thing out of a yard on that truck (L7). False: it does not go. */
-  loadsUp(by: Guest, k: Kerb, car: Loose): boolean {
-    const near = Math.hypot(car.x - k.x, car.y - k.y) < TRUCK_NEAR * 1.3;
-    if (!near || !hasRoom(car) || this.stands.taken.has(k.key)) return false;
-    if (!stockOf(this.flow.city, k.key)) return false;
-    this.stands.take(k.key, k.x, k.y);
-    car.load = (car.load ?? 0) + 1;
-    // Nobody calls the police for a pallet. But they mind when they see it.
-    this.police.crime(by, "theft", k.x, k.y);
-    return true;
-  }
-  /** What is on it is sold, and they keep the truck. Gives back what that pays, or null. */
-  unloads(car: Loose, pad: Pad): number | null {
-    const price = this.dealers.loadOf(pad, car);
-    if (price !== null) car.load = 0;
-    return price;
-  }
-  trade() {
-    for (const { car, pad } of this.dealers.step(STEP)) {
-      this.remove(car);
-      if (pad.what !== "press") continue;
-      this.flash("glass", pad.x, pad.y, 2);
-      for (const g of this.guests) {
-        if (Math.hypot(g.hero.x - pad.x, g.hero.y - pad.y) < 25) g.shake = 0.4;
-      }
-    }
-  }
   /** When a car of a tram exploded last. */
   lastTram = -9;
 }
