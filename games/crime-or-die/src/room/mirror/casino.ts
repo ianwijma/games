@@ -4,8 +4,6 @@ import type { TableView } from "../../casino/table";
 import type { Near } from "../wire";
 import { Piece } from "./piece";
 
-
-
 export class CasinoOnPage extends Piece {
   /** How it stands where they play, and the report with which they sat down: what came before that is old. */
   table: TableView | null = null;
