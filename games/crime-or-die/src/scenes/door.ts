@@ -53,6 +53,7 @@ import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
+import { Climbing } from "../play/world/climbing";
 import { Aims } from "../room/aims";
 import { LiveCity, Visitor, weatherIn } from "../room/city";
 import { type Action as Asks, game } from "../room/game";
@@ -138,7 +139,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   /** `LiveCity`. */
   host: {},
   /** `World`: a player on their own page. */
-  player: {},
+  player: {
+    ...{ "climbs.climbing": "climbing", "climbs.above": "above", "climbs.leapt": "leapt" },
+  },
 };
 
 type Kind = abstract new (...given: never[]) => object;
@@ -167,6 +170,9 @@ const WITHOUT: Fields = [
   [Inside, "taken unit"],
   // The boxes of a ship are in `Stands.floating`.
   [Vessel, "inner walls"],
+  // Whose part it is. All parts of a player that came after the first four have a line here: without it the part itself, which was
+  // not there on the base, is left when `MOVED` has taken its state out.
+  [Climbing, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.
@@ -478,6 +484,9 @@ export type { Dealer, Pad } from "../play/dealers";
 export type { Wanted } from "../play/wanted";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
 export const buyersIn = (town: Town) => town.dealers;
+export { temperOf, toolOf } from "../people/temper";
+/** Whoever sits in a car that somebody hit, and what they are up to now. */
+export const driversIn = (town: Town) => town.drivers;
 export { pointAt } from "../map/along";
 export { onMap } from "../map/stations";
 export { RAIL_STRIDE, type Station } from "../map/types";
