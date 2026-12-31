@@ -149,6 +149,15 @@ export const STEPS = {
           why: "It was private, and `parseControls` is in another file now.",
         },
       ],
+      edits: [
+        {
+          file: WIRE,
+          in: "top",
+          was: "Everything that comes in is checked here before anybody uses it.",
+          is: "Everything that comes in is checked before anybody uses it: see `wire/controls.ts`.",
+          why: "The checks went there.",
+        },
+      ],
     }),
   },
 };
