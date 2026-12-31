@@ -1398,6 +1398,10 @@ function main([name, flag, ref, ...more]) {
   const read = (file) => readFileSync(at(file), "utf8");
   const git = (...args) =>
     execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+  // Each reads the whole game, and that is 1.3 GB. In a function of its own, so the first is gone before the second begins: with less
+  // than 8 GB for a process Node keeps to a heap of 2.
+  const looks = (files) => mustMissNothing(plan, wholeGame(files));
+  const types = (files) => mustHaveTypes(wholeGame(files));
   if (flag === "--verify") {
     const was = git("show", `${ref ?? fail("Of which commit?")}:${SRC}/${plan.from}`);
     if (more.some((word, k) => k % 2 === 0 && word !== "--also")) fail("Only --also <file>");
@@ -1408,8 +1412,8 @@ function main([name, flag, ref, ...more]) {
     ];
     const hand = readByHand(plan, changed.filter(Boolean), also);
     const says = verify(was, read(plan.from), read(plan.to), plan);
-    const others = mustMissNothing(plan, wholeGame({ [plan.from]: was }));
-    mustHaveTypes(wholeGame());
+    const others = looks({ [plan.from]: was });
+    types();
     for (const line of [...others, ...hand, says]) console.log(line);
     return;
   }
@@ -1425,8 +1429,8 @@ function main([name, flag, ref, ...more]) {
   }
   if (existsSync(at(plan.to))) fail(`${plan.to} is there already`);
   const { left, out } = moved(read(plan.from), plan);
-  for (const line of mustMissNothing(plan, wholeGame())) console.log(line);
-  mustHaveTypes(wholeGame({ [plan.from]: left, [plan.to]: out }));
+  for (const line of looks()) console.log(line);
+  types({ [plan.from]: left, [plan.to]: out });
   mkdirSync(dirname(at(plan.to)), { recursive: true });
   writeFileSync(at(plan.from), left);
   writeFileSync(at(plan.to), out);
