@@ -37,6 +37,12 @@
 //   - two getters that only read, asked in another order
 //   - a player that goes into something of another package, that looks at all that is in it
 //   - what somebody works out from the text of the code: `me.jump.toString()`, or the name of a class
+//   - a player under another name of which somebody takes the rest: `const { score, ...rest } = me`
+//   - a player inside something else that goes in whole: `structuredClone({ a: this })`, `JSON.stringify([this])`, and one behind a cast
+//     to `object`: `Object.values(this as object)`
+//   - a helper that puts a record over a player, with a type that only has some of the names: `Pick<World, "hits">`. What looks like that
+//     is nearly always a function that only reads them. `Partial<Record<keyof World, unknown>>` it does see
+//   - what changed outside of `games/` and `packages/`: `--verify` does not stop at that
 //
 // After the move: the formatter on the two files, as a commit of its own. The lines in `MOVED` and `WITHOUT` in `scenes/door.ts` are
 // written by hand: the first for every field of the section, the second for its `me`.
@@ -401,9 +407,9 @@ function isMeant(node) {
 }
 /**
  * Every name that a file takes from outside of the functions in it: what it imports, what stands at its top, and what nobody made. A
- * `const unit` of a function is not the `unit` of an import, so TypeScript says which one it is.
+ * `const unit` of a function is not the `unit` of an import, so TypeScript says which one it is. `values`: those that are more than a type.
  */
-function meantIn(text) {
+function usesIn(text) {
   const tree = ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
   const host = {
     getSourceFile: (name) => (name === "it.ts" ? tree : undefined),
@@ -418,7 +424,7 @@ function meantIn(text) {
   };
   const options = { noLib: true, noResolve: true, target: ts.ScriptTarget.ESNext };
   const checker = ts.createProgram(["it.ts"], options, host).getTypeChecker();
-  const all = new Set();
+  const [all, values] = [new Set(), new Set()];
   const visit = (n) => {
     if (ts.isIdentifier(n) && isMeant(n)) {
       const made = ts.isShorthandPropertyAssignment(n.parent)
@@ -426,12 +432,32 @@ function meantIn(text) {
         : checker.getSymbolAtLocation(n);
       const isInside = made?.declarations?.some((d) => !isAtTop(d));
       if (!isInside) all.add(n.text);
+      if (!isInside && !isForType(n)) values.add(n.text);
     }
     ts.forEachChild(n, visit);
   };
   visit(tree);
-  return all;
+  return { all, values };
 }
+const meantIn = (text) => usesIn(text).all;
+/** Whether a name stands there only as a type: `one: Unit`, `typeof UP`, `implements Guest`. What a class extends has to be there. */
+function isForType(name) {
+  let at = name;
+  while (at && !ts.isTypeNode(at)) at = at.parent;
+  if (!at) return false;
+  const { parent: clause } = at;
+  const isExtended = ts.isExpressionWithTypeArguments(at) && ts.isClassLike(clause.parent);
+  return !(isExtended && clause.token === SyntaxKind.ExtendsKeyword);
+}
+/**
+ * What a file brings, as it uses that now: with `type` for a name that it only uses as one. Biome wants that (`useImportType`), and
+ * `Inside` is a value for who makes one, and no more than a type for a part of that.
+ */
+const asUsed = (brought, { all, values }) =>
+  [...brought].map(([as, from]) => {
+    const isOnlyType = all.has(as) && !values.has(as);
+    return [as, isOnlyType ? { ...from, type: true } : from];
+  });
 /** An import, or something at the top of the file. */
 function isAtTop(declaration) {
   let at = declaration;
@@ -685,7 +711,7 @@ export function moved(text, plan) {
   }
   const top = importsFor(
     [...forPart.keys()].filter((n) => uses.has(n)),
-    forPart,
+    new Map(asUsed(forPart, usesIn(code))),
     plan.to,
   );
   // What nobody used before stays as well: this only moves.
@@ -699,7 +725,8 @@ export function moved(text, plan) {
     }
   }
   const lines = treeOf(left).statements.filter(ts.isImportDeclaration);
-  const imports = importsFor([...forLeft.keys()], forLeft, plan.from).join("\n");
+  const nowLeft = new Map(asUsed(forLeft, usesIn(left)));
+  const imports = importsFor([...forLeft.keys()], nowLeft, plan.from).join("\n");
   const [from, to] = [lines[0].getStart(), lines.at(-1).end];
   return {
     left: edited(left, [[from, to, imports]]),
@@ -978,6 +1005,8 @@ export function verify(was, left, out, plan) {
     [after, plan.from],
     [part, plan.to],
   ]) {
+    // A name can be only a type here, that was a value where all of it was in one file. The other way round stops it.
+    const was = new Map(asUsed(brought, usesIn(tree.text)));
     for (const [as, from] of broughtBy(tree, file)) {
       if (from.from === player && !from.type) fail(`${plan.to} takes a value of ${plan.from}`);
       const isPart = !isAlone && as === "Part" && from.from === "play/part";
@@ -986,7 +1015,7 @@ export function verify(was, left, out, plan) {
       if (!isOurs)
         differs(
           `Where ${as} comes from`,
-          JSON.stringify(brought.get(as) ?? "nowhere"),
+          JSON.stringify(was.get(as) ?? "nowhere"),
           JSON.stringify(from),
         );
     }
@@ -1128,6 +1157,7 @@ export function writesIn(tree, names) {
  * - A field that somebody writes has to be in `stays`, and not only to read.
  * - What somebody only reads or calls through a cast has to be in `stays` too.
  * - A function that gets a player together with one of the names can do any of these: `fix(me, "combo", 2)`. In one list too.
+ * - So can who gets a record with one of the names, when its type is about a player: `is({ nitro })`.
  * - A write on a player that does not say its name stops it when its type has one of these, or says nothing.
  * - Nobody may make another player out of one: its parts would go on asking the first.
  * - A player may not go whole into something built in, such as `Object.keys(me)`, `{ ...me }` or `"wild" in me`: less is in it now.
@@ -1219,6 +1249,26 @@ export function missedBy(plan, program) {
     }
   }
   const isSure = (n) => canBePlayer(n, true);
+  const { Private, Protected } = ts.ModifierFlags;
+  const isAsked = ({ valueDeclaration: d }) =>
+    d === undefined || (ts.getCombinedModifierFlags(d) & (Private | Protected)) === 0;
+  /** Everything that somebody may ask a player. */
+  const asked = checker.getTypeAtLocation(own).getProperties().filter(isAsked);
+  const hasAll = (type) => asked.every(({ name }) => type.getProperty(name));
+  /**
+   * Whether `{ … }` can have any name of a player, because of the type that it has to have there: `Partial<Record<keyof World, unknown>>`.
+   * Who gets that puts it over one, by a name that only runs there: `is({ nitro })`.
+   */
+  const isRecord = (literal) => {
+    const type = checker.getContextualType(literal);
+    return type !== undefined && (type.isUnion() ? type.types : [type]).some(hasAll);
+  };
+  /** The same record in a variable: `is(all)`. One that has all names in its type was made elsewhere, and is asked there. */
+  const isRecordLater = (n) =>
+    !ts.isObjectLiteralExpression(insideOf(n)) &&
+    !isSure(n) &&
+    isRecord(n) &&
+    !hasAll(checker.getTypeAtLocation(n));
   for (const file of files) {
     for (const { name, how, at, on, given, isPlain } of writesIn(file, plan.names)) {
       // The class writes its own names: the move changes those along. But not the names in `Object.assign(this, { … })`.
@@ -1252,6 +1302,23 @@ export function missedBy(plan, program) {
             hit(name, `${name} has to be in \`stays\``, file, p.getStart());
           }
         }
+      }
+      const puts = (given, at) => {
+        if (!given) hit("?", "nobody says which name", file, at.getStart());
+        for (const name of given ?? []) {
+          const what = plan.names.includes(name) && needs(name, "replace");
+          if (what) hit(name, what, file, at.getStart());
+        }
+      };
+      if (ts.isObjectLiteralExpression(n) && n.properties.length > 0 && isRecord(n)) {
+        for (const p of n.properties) {
+          const isKey = p.name && ts.isComputedPropertyName(p.name);
+          const from = isKey ? p.name.expression : ts.isSpreadAssignment(p) && p.expression;
+          puts(from ? namesIn(from) : [p.name.text], p);
+        }
+      }
+      if (ts.isCallExpression(n)) {
+        for (const one of n.arguments.filter(isRecordLater)) puts(namesIn(one), one);
       }
       for (const whole of wholesIn(n)) {
         if (isSure(whole)) hit("?", "a player goes in whole", file, whole.getStart());

@@ -42,7 +42,8 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
   then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
-  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not.
+  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not. Also at a record that is
+  about a player, such as `is({ nitro })` in the tests of the screen: no scene can see that one.
 - **A reason in `others` is for one line of code:** `[name, file, the line as it stands there, why]`, with `"?"` for a line that says no
   name, and a number behind it when that line is there more than once. When the line changes or is gone, the tool stops. **Each goes in
   the text of the pull request, with its reason.** The proof prints them. Helpers of the tests that write on anything are in

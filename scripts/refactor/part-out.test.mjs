@@ -277,6 +277,56 @@ Object.assign(me, { [key]: 1 });`;
     const was = WAS.replace("const UP", "export const UP");
     assert.throws(() => moved(was, { ...plan, outside: ["DOWN"] }), /It needs UP, that stays/);
   });
+  test("a class that is made in one of the files is only a type in the other", () => {
+    /** `Crane` in what stays, and in what moves. */
+    const using = (stays, goes) =>
+      WAS.replace('import { Hideout } from "./bins";', 'import { Crane, Hideout } from "./bins";')
+        .replace("hero = {", `${stays}\n  hero = {`)
+        .replace("  private land() {", `  private land() {\n    ${goes}`);
+    const [value, type] = [/^import \{.*\bCrane\b.*\} from/m, /^import .*\btype (\{ )?Crane\b/m];
+    const swaps = (text) =>
+      text.includes("type Crane")
+        ? text.replace("type Crane", "Crane")
+        : text.replace("import type { Crane }", "import { Crane }");
+    for (const [was, isOnlyType] of [
+      [using("crane = new Crane();", "const one: Crane = this.crane;"), "out"],
+      [using("crane: Crane | null = null;", "this.crane = new Crane();"), "left"],
+      // As the type of a type, and as what it promises to be.
+      [using("crane = new Crane();", "const one = this.crane as Map<string, Crane[]>;"), "out"],
+      [using("crane = new Crane();", "const one: typeof Crane = this.crane;"), "out"],
+    ]) {
+      const files = moved(was, plan);
+      const other = isOnlyType === "out" ? "left" : "out";
+      assert.match(files[isOnlyType], type);
+      assert.match(files[other], value);
+      assert.doesNotMatch(files[other], type);
+      assert.match(verify(was, files.left, files.out, plan), /^The same/);
+      // As it was: Biome would change that, and then it is not what the move made.
+      const old = { ...files, [isOnlyType]: swaps(files[isOnlyType]) };
+      assert.throws(() => verify(was, old.left, old.out, plan), /Where Crane comes from/);
+      // And who makes one cannot do with a type.
+      const wrong = { ...files, [other]: files[other].replace(/\bCrane\b/, "type Crane") };
+      assert.throws(() => verify(was, wrong.left, wrong.out, plan), /Where Crane comes from/);
+    }
+    // Who extends it needs it, and who implements it or only another type does not.
+    const above = (line) =>
+      moved(
+        using("crane = 1;", "this.crane = 2;").replace(
+          "export class World",
+          `${line}\n\nexport class World`,
+        ),
+        plan,
+      ).left;
+    assert.match(above("class Tower extends Crane {}"), value);
+    assert.doesNotMatch(above("class Tower extends Crane {}"), type);
+    assert.match(above("class Tower implements Crane {}"), type);
+    assert.match(above("interface Tower extends Crane {}"), type);
+    assert.match(above("class Tower extends Hideout<Crane> {}"), type);
+    assert.match(above("class Tower extends higher(Crane) {}"), value);
+    assert.doesNotMatch(above("class Tower extends higher(Crane) {}"), type);
+    // What nobody used before stays as it is.
+    assert.doesNotMatch(above(""), type);
+  });
   test("the proof names another Part, and something else out of that file", () => {
     const { left, out } = moved(WAS, plan);
     const other = out.replace('"../part"', '"../parts"');
@@ -645,6 +695,9 @@ export class Slot { high = 0; jump() {} }`,
   const HAS = `import { type Guest, Slot, World } from "./play/world";
 declare const vi: { spyOn(o: object, name: string): void };
 const [me, slot] = [new World(), new Slot()];`;
+  /** As the tests of the screen do it: this puts all that is in it over a player. */
+  const OVER =
+    "type Over = { [K in keyof World]?: unknown }; declare function is(all: Over): void;";
 
   const cases = [
     ["nothing", "me.jump();", ""],
@@ -724,6 +777,73 @@ const [me, slot] = [new World(), new Slot()];`;
       'Object.defineProperty(me, "high", {});',
       /high needs to be in `th/,
     ],
+    ["a record over a player", `${OVER} is({ jump: 1 });`, /jump needs to be in `through`: it/],
+    ["a field in a record", `${OVER} is({ high: 1 });`, /high needs to be in `through`: it/],
+    [
+      "the same through the player",
+      `${OVER} is({ high: 1 });`,
+      "",
+      { through: ["high"], stays: usual.stays },
+    ],
+    ["a record without one of them", `${OVER} is({ score: 1 });`, ""],
+    ["a record in a constant", `${OVER} const all: Over = { score: 1, jump: 2 };`, /jump needs to/],
+    [
+      "a record that can be nothing",
+      `${OVER} declare function may(all: Over | null): void; may({ jump: 2 });`,
+      /jump needs to/,
+    ],
+    [
+      "what only reads a few names of somebody",
+      "type Pick<T, K extends keyof T> = { [P in K]: T[P] };\n" +
+        'declare function reads(who: Pick<World, "jump" | "score">): void;\n' +
+        "reads({ score: 1, jump: () => true }); reads(me);",
+      "",
+    ],
+    [
+      "a record that only has the names of all",
+      "type Record<K extends keyof any, T> = { [P in K]: T };\n" +
+        "declare function may(all: Record<keyof World, unknown>): void; may({ jump: 2 } as never);\n" +
+        "const all: Record<keyof World, unknown> = { score: 1, jump: 2, high: 1, low: 2, rests: 3 };",
+      /jump needs to/,
+    ],
+    [
+      "a record with a name that runs there",
+      `${OVER} declare const k: string; is({ [k]: 1 });`,
+      /nobody says which name: it/,
+    ],
+    [
+      "a record with a name that its type says",
+      `${OVER} declare const k: "jump" | "score"; is({ [k]: 1 } as never); is({ [k]: 1 });`,
+      /jump needs to/,
+    ],
+    [
+      "a record with another one in it",
+      `${OVER} declare const more: { jump: 1 }; is({ ...more });`,
+      /jump needs to/,
+    ],
+    [
+      "a record with anything in it",
+      `${OVER} declare const more: { [k: string]: 1 }; is({ ...more });`,
+      /nobody says which name/,
+    ],
+    ["a record in a variable", `${OVER} const all = { jump: 1 }; is(all);`, /jump needs to be/],
+    ["one without any of them", `${OVER} const all = { score: 1 }; is(all);`, ""],
+    [
+      "a record that can be anything",
+      `${OVER} declare const all: { [k: string]: 1 }; is(all as object);`,
+      /nobody says which name/,
+    ],
+    [
+      "who only gives a record on",
+      `${OVER} function gives(all: Over) { is(all); } declare function to(who: World): void; to(me);`,
+      "",
+    ],
+    [
+      "a record of another class",
+      "type Slots = { [K in keyof Slot]?: unknown }; const all: Slots = { jump: 1, high: 2 };",
+      "",
+    ],
+    ["somebody else who is a guest", "const g: Guest = { high: 1, jump: () => true };", ""],
     ["a loop that writes it", "for (me.low of []);", /low needs a line/],
     ["a list of names", "declare const p: { low: number }; Object.assign(me, p);", /low needs a/],
     ["a list without one of them", "declare const p: { x: number }; Object.assign(me, p);", ""],

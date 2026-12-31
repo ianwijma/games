@@ -307,6 +307,7 @@ describe("the real game", async () => {
   test("pins run their own test, and hardly any other", async () => {
     for (const [pins, own] of [
       ["src/designer/hud.json", "src/designer/hud.test.tsx"],
+      ["src/designer/input.json", "src/designer/input.test.tsx"],
       ["src/room/packets.json", "src/room/packets.test.ts"],
       ["src/draw/frames.json", "src/draw/frames.test.ts"],
     ]) {

@@ -56,7 +56,8 @@ So the work is split.
 | `play/shells.ts`      | Rockets and burning bottles on their way, and the fire they leave                                   |
 | `play/supplies.ts`    | What lies on the street to pick up, and who has it                                                  |
 | `room/wire.ts`        | Poses, reports and what is near, as small as possible, and the check of all that comes in           |
-| `room/wire/`          | Its parts: `near.ts` is close to a player, `report.ts` they did, `events.ts` happened to everybody  |
+| `room/wire/`          | Its parts. Up: `controls.ts`, `report.ts`. Down: `pose.ts`, `near.ts`, `events.ts`                  |
+| `room/parts.ts`       | What is near, in the order of its bytes. Each stretch is in `room/wire/`, and the race in `wire.ts` |
 | `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
 | `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
 | `room/tempo.ts`       | The clock of the city on a page, and where something is between two messages                        |
