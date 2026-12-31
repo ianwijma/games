@@ -118,11 +118,13 @@ test("when the day is over, so is what they were doing", () => {
 
 test("which were done today the town hears once, from the save", () => {
   const day = new TestDay({ mode: "quota" });
-  day.head.jobs = { ...NO_JOBS, done: [ID] };
+  const saved = [ID];
+  day.head.jobs = { ...NO_JOBS, done: saved };
   day.goes();
   const { jobs } = day.live.town;
   expect(jobs.done).toEqual([ID]);
-  // A list of its own.
+  // A list of its own: neither that of the save, nor the one that everybody heard of since.
+  expect(jobs.done).not.toBe(saved);
   expect(jobs.done).not.toBe(day.head.jobs.done);
   jobs.done = [];
   day.goes();
