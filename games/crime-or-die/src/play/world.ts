@@ -3,14 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { STEP, inBox, turnTo, type Box, type Help, type Steering } from "../drive/car";
+import { type Box, type Help, inBox, STEP, type Steering, turnTo } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { canRace, enters, nextMark } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, threatOf, type Gear } from "../people/arms";
-import { PAIN, painOf, type Friend } from "../people/health";
+import { ARMS, type Gear, threatOf } from "../people/arms";
+import { type Friend, PAIN, painOf } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -23,7 +23,7 @@ import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
 import { Hideout } from "./bins";
-import { boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
+import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -38,8 +38,8 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { Machines, lowers } from "./machines";
-import { UNDER, type Mess } from "./mess";
+import { lowers, Machines } from "./machines";
+import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import { HELMET, type Safety } from "./safety";
@@ -55,6 +55,19 @@ import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
+import {
+  beside,
+  canTakeWheel,
+  craneHere,
+  type Door,
+  drives,
+  drop,
+  getIn,
+  getOut,
+  takeWheel,
+  within,
+  workCrane,
+} from "./world/boarding";
 import { Caught } from "./world/caught";
 import { Chores } from "./world/chores";
 import { Climbing, LEAP } from "./world/climbing";
@@ -65,7 +78,7 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
+import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -77,7 +90,6 @@ import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
-import { beside, canTakeWheel, craneHere, drives, drop, getIn, getOut, takeWheel, type Door, within, workCrane } from "./world/boarding";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
