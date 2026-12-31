@@ -425,6 +425,8 @@ describe("what would do something else is not moved, and not called the same", (
     ["a generator that is handed on", inPlace("  jump(", "  *jump("), /gives something later/],
     ["a call for what it takes", inPlace("far = 1", "far = next()"), /works out what it takes/],
     ["the player for what it takes", inPlace("far = 1", "far = this.hero.x"), /works out what/],
+    ["something new for what it takes", inPlace("far = 1", "far = +new Date()"), /works out what/],
+    ["a text with a tag for what it takes", inPlace("far = 1", "far = tag`1`"), /works out what/],
     ["bind", inJump("round(this.land.bind(this));"), /land is not only called/],
     ["call, in what stays", inWalk("this.land.call(this);"), /land is not only called/],
     ["a method taken out", inJump("const { canJump } = this;"), /canJump is not only called/],

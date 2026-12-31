@@ -858,10 +858,8 @@ function shapeOf(node) {
       return `${above}<${n.kind} ${JSON.stringify(n.getText())}>${behind}`;
     }
     const last = inside.at(-1);
-    const isLoose =
-      n.kind === SyntaxList &&
-      last.kind === CommaToken &&
-      !ts.isOmittedExpression(inside.at(-2) ?? last);
+    // A place that is left open, as in `[,]`, is something of its own before the comma. So that list is not an empty one.
+    const isLoose = n.kind === SyntaxList && last.kind === CommaToken;
     const kept = isLoose ? inside.slice(0, -1) : inside;
     return `(${n.kind} ${kept.map(visit).join("")}${isLoose ? around(last).join("") : ""})`;
   };
