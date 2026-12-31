@@ -16,7 +16,7 @@ export const WANTED = {
   // Where the last ones were hidden says nothing about another city.
   travels: () => NOTHING_WANTED,
 
-  /** `empty`: when the last car that somebody wanted was sold, on the clock of the city. */
+  /** `empty`: when the last car that somebody wanted was sold, on the clock of the city. The scenes know it by that name. */
   remembers: () => ({ empty: 0 }),
   steps(head, ctx, memory) {
     const { world: city, random } = ctx;

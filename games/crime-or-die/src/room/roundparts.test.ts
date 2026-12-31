@@ -17,6 +17,7 @@ import {
   reseated,
   roundOpens,
   STEPS,
+  type TwiceRemembered,
   travelled,
   type WrongAmong,
   type WrongIn,
@@ -142,14 +143,14 @@ describe("every part", () => {
     expect(new TestDay().head).toEqual(other.head);
   });
 
-  test("gets what it remembers, and only its own. Another round remembers nothing", () => {
+  test("gets what they remember, and writes in that. Another round remembers nothing", () => {
     const [one, other] = [newMemories(), newMemories()];
-    expect(one).toEqual({ wanted: { empty: 0 } });
-    expect(one.wanted).not.toBe(other.wanted);
+    expect([one, other]).toEqual([{ empty: 0 }, { empty: 0 }]);
     const heard: unknown[] = [];
     const spies = STEPS.map((part) =>
       vi.spyOn(part as Required<RoundPart>, "steps").mockImplementation((_head, _ctx, memory) => {
-        heard.push([part.name, memory]);
+        expect(memory).toBe(one);
+        heard.push(part.name);
       }),
     );
     try {
@@ -157,12 +158,24 @@ describe("every part", () => {
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
-    expect(heard).toEqual([
-      ["garage", undefined],
-      ["wanted", one.wanted],
-      ["hits", undefined],
-      ["jobs", undefined],
+    expect(heard).toEqual(names(STEPS));
+  });
+
+  /** A scene has all of it in its fingerprint, by its name in here: another name or another place is another fingerprint. */
+  test("remembers it in the scratch itself, beside what the game has there", () => {
+    const { scratch } = new TestDay();
+    expect(Object.keys(scratch).sort()).toEqual([
+      ...["empty", "forced", "leavers", "next", "ready", "seats", "standers", "told"],
     ]);
+  });
+
+  test("does not compile when two of them remember something under one name", () => {
+    type Empty = { remembers(): { empty: number } };
+    type Full = { remembers(): { full: boolean } };
+    // @ts-expect-error: one would write in what the other one remembers.
+    const twice: Record<TwiceRemembered<[Empty, Full, object, Empty]>, never> = {};
+    const apart: Record<TwiceRemembered<[Empty, object, Full]>, never> = {};
+    expect([twice, apart]).toEqual([{}, {}]);
   });
 });
 
