@@ -345,6 +345,7 @@ export function Board(props: Props) {
       setChoosing(false);
     },
   };
+  const covered = OVER.some(({ covers }) => covers?.(now));
 
   return (
     <div
@@ -365,7 +366,7 @@ export function Board(props: Props) {
           )}
         </div>
         <Gains box={gains} />
-        {page && inside && !busy && !asleep && !picks && !reading && !asking && (
+        {page && inside && !busy && !covered && (
           <>
             <Play view={page.view} apps={apps} quit={quitOf(props)} begin={begin} day={day} />
             {BESIDE.map(({ id, Show }) => (
