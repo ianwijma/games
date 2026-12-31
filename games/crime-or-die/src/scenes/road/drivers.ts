@@ -91,12 +91,14 @@ export const DRIVERS: Scene = {
     on.until("one has a gun too, and gets out", 0.5, () => !armed.driven && !armed.scared);
     arm(owner, "fists");
     rams(pulled);
-    on.sure("two sit there stunned", [stunned, pulled].every((car) => moodOf(car) === "stays"));
+    on.sure("one sits there stunned", moodOf(stunned) === "stays");
+    on.sure("and so does another one", moodOf(pulled) === "stays");
     nudges(nudged);
     on.sure("one looks up", moodOf(nudged) === "stays");
     rams(wreck);
-    // Once more so soon is nothing new, and neither is a fist, though that is somebody else.
+    // Once more so soon is nothing new, and neither is a fist, though that is somebody else. The guest is out of the way first.
     nudges(nudged);
+    goes(own, own.x - 4, own.y, 0);
     on.put(0, nudged.x, nudged.y - nudged.wide / 2 - 0.7);
     hits(nudged, Math.PI / 2);
     on.sure("and only looks up again", moodOf(nudged) === "stays");
