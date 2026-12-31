@@ -1,6 +1,7 @@
 /**
  * What `CityView` knows, in small objects by what it is for. They only hold fields. What happens with those is in `view.ts` and in its
- * pieces, such as `viewbuild.ts`: functions that get the view first. The top of each says which of these it works on.
+ * pieces, such as `viewbuild.ts`: functions that get the view first. The top of each says which of these it works on. What only counts for
+ * one picture is not in here, but in the `Frame` of `frame.ts`.
  */
 import { Assembly } from "../map/generate";
 import type { Settings } from "../map/settings";
