@@ -6,41 +6,19 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import {
-  type Boost,
-  type Box,
-  collide,
-  drive,
-  HANDS_OFF,
-  harm,
-  inBox,
-  ON_WATER,
-  STEP,
-  type Steering,
-  speedOf,
-} from "../drive/car";
-import { drifts, LEE, type Moor } from "../drive/drift";
+import { HANDS_OFF, ON_WATER, STEP, collide, drive, harm, inBox, speedOf, type Boost, type Box, type Steering } from "../drive/car";
+import { LEE, drifts, type Moor } from "../drive/drift";
 import { blast, hasHeft } from "../drive/heft";
-import {
-  DRIVES,
-  isBoat,
-  ON_ROUND,
-  type Rgb,
-  seatsIn,
-  TRAMCAR,
-  type TrailerName,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
+import { DRIVES, ON_ROUND, TRAMCAR, isBoat, seatsIn, type Rgb, type TrailerName, type Vehicle, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
-import { type Carry, LOUD, PANIC } from "../people/arms";
+import { LOUD, PANIC, type Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
 import type { Company } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
-import { type Breaks, frontKey, liftKey } from "../shops/pieces";
+import { frontKey, liftKey, type Breaks } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
@@ -52,7 +30,7 @@ import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
 import { isSoldier, isTank } from "./army";
-import { type Bang, BOOM, bangOf, STARS } from "./bang";
+import { BOOM, STARS, bangOf, type Bang } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { boxesOf } from "./boxes";
@@ -61,36 +39,36 @@ import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
-import { Combos, type Hit, jumpOf, wreckOf } from "./combo";
+import { Combos, jumpOf, type Hit, wreckOf } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
-import { type Dock, docksOf } from "./docks";
+import { docksOf, type Dock } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
+import { SWIMS, lastsFor, type Effect, type Fire, type Sight } from "./effects";
 import { FerryCars } from "./ferrycars";
-import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
-import { type Giver, giversOf, type Today } from "./givers";
+import { placeOf, tuneOf, type Deal, type Garage } from "./garage";
+import { giversOf, type Giver, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
-import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
-import { type HoseLine, Hoses } from "./hoses";
-import { type JobId, Jobs } from "./jobs";
+import { Hoses, type HoseLine } from "./hoses";
+import { Jobs, type JobId } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import { ARMOUR, STEEL, type Strength } from "./law";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import { Machines } from "./machines";
-import { type Marina, marinasOf } from "./marinas";
+import { marinasOf, type Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE, type Nearby, Stands } from "./nearby";
+import { CLOSE, Stands, boxOfKerb, type Nearby } from "./nearby";
 import { Police } from "./police";
-import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
+import { MOST_RAFTS, Rafts, hangsOn, leansOn, type Pose, type Raft } from "./rafts";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
@@ -101,106 +79,32 @@ import { isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { Spills } from "./spills";
 import { Spread } from "./spread";
-import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
-import { dogsOf, Strays } from "./strays";
+import { TRUCK_NEAR, hasRoom, stockOf } from "./stock";
+import { Strays, dogsOf } from "./strays";
 import { Supplies } from "./supplies";
-import {
-  AFTER,
-  BEFORE,
-  BEGINS,
-  SAILORS,
-  STAYS,
-  STEERS,
-  type Systems,
-  systemsOf,
-  TICKS,
-} from "./systems";
-import {
-  board,
-  crewed,
-  empties,
-  flee,
-  hasSiren,
-  heal,
-  letOut,
-  mend,
-  respray,
-  shootsInto,
-} from "./town/aboard";
-import {
-  FORGETS,
-  IN_A_ROW,
-  keepOut,
-  knockDown,
-  mugs,
-  PAYS_AGAIN,
-  punch,
-  runDown,
-  shove,
-  strike,
-  wayRound,
-  waysRound,
-} from "./town/blows";
-import {
-  again,
-  allJump,
-  batter,
-  boards,
-  derail,
-  fallsIn,
-  floaters,
-  free,
-  haulers,
-  leaveAgain,
-  number,
-  offField,
-  offLine,
-  offRound,
-  outOfTraffic,
-  outOfYard,
-  overboard,
-  planes,
-  refOf,
-  remove,
-  stays,
-  tractors,
-  unpark,
-} from "./town/cars";
+import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
+import { board, crewed, empties, flee, hasSiren, heal, letOut, mend, respray, shootsInto } from "./town/aboard";
+import { FORGETS, IN_A_ROW, PAYS_AGAIN, keepOut, knockDown, mugs, punch, runDown, shove, strike, wayRound, waysRound } from "./town/blows";
+import { again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
 import { crash, dent, meet, nick, rammed } from "./town/crashing";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
-import {
-  CHAIN,
-  clamp,
-  fells,
-  isOut,
-  isSeen,
-  PERSON,
-  paysOut,
-  rubble,
-  SMASHED,
-  smash,
-  tearDown,
-  throughWindow,
-  throwsDown,
-  together,
-} from "./town/rubble";
+import { CHAIN, PERSON, SMASHED, clamp, fells, isOut, isSeen, paysOut, rubble, smash, tearDown, throughWindow, throwsDown, together } from "./town/rubble";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { breakIn, over, ram, wrecks } from "./town/walls";
 import type { Trains } from "./tracks";
 import { PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
-import { type Floating, isShip, type Rider, SHIP } from "./vessel";
+import { SHIP, isShip, type Floating, type Rider } from "./vessel";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
+import { blaze, fall, flames, hosesFor, jetOf, kindle, kindles, light, scald, spray, torch, unboxes } from "./town/fire";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
 /** So many times as heavy as what bumps into it, and a boat does not feel that. */
 const TOWERS = 15;
-/** Metres the water of a fire engine reaches. */
-const CANNON = 19;
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
 /** Metres per second from which a boat breaks a pier: slower it only bumps against it, however heavy it is. */
@@ -1327,32 +1231,46 @@ export class Town {
     this.wrecks(x, y, h, shop, size, by);
   }
   /** Who runs around on fire, until when, and who did it. */
-  private readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
-  /** Sets somebody on fire. They run away from it, and fall a moment later. */
+  readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
+
+  // --- Fire and water: see `town/fire.ts` ---
+
   torch(w: Walker, dx: number, dy: number, by: Guest | null) {
-    if (this.torched.has(w) || w.state === "fly" || w.state === "lie") return;
-    this.mess.ignite(w, 5);
-    this.torched.set(w, { until: this.now + 1.1 + w.look.dice * 0.9, by });
-    this.flow.people.panic(w, dx, dy);
+    return torch(this, w, dx, dy, by);
   }
-  /** Whoever burned long enough goes down. */
   fall() {
-    for (const [w, { until, by }] of this.torched) {
-      if (until > this.now) continue;
-      this.torched.delete(w);
-      if (!this.mess.burns(w) || !this.flow.people.walkers.includes(w)) continue;
-      // On the way they were going.
-      const v = Math.hypot(w.vx, w.vy);
-      const [ux, uy] = v > 0.2 ? [w.vx / v, w.vy / v] : [w.dx, w.dy];
-      this.runDown(w, ux * 3, uy * 3, by, true);
-    }
+    return fall(this);
   }
-  /** A tree begins to burn. */
   light(tree: Kerb) {
-    this.kindle(tree, null);
+    return light(this, tree);
   }
-  /** Fire on another player. Their own device knows what that does to them. */
-  scald(_friend: string, _much: number) {}
+  scald(_friend: string, _much: number) {
+    return scald(this, _friend, _much);
+  }
+  hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
+    return hosesFor(this, who);
+  }
+  get flames(): Pool[] {
+    return flames(this);
+  }
+  kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
+    return kindles(this, x, y, h, shop, by);
+  }
+  unboxes(by: Guest, box: Loose) {
+    return unboxes(this, by, box);
+  }
+  kindle(tree: Kerb | null, car: Loose | null) {
+    return kindle(this, tree, car);
+  }
+  blaze() {
+    return blaze(this);
+  }
+  jetOf(car: Loose): Jet {
+    return jetOf(this, car);
+  }
+  spray(car: Loose): Jet {
+    return spray(this, car);
+  }
 
   // --- What breaks, and what that pays: see `town/rubble.ts` ---
 
@@ -1593,25 +1511,6 @@ export class Town {
   readonly shards = new Shards(this);
   /** Firefighters who go in there with a hose: see `hoses.ts`. */
   readonly hoses = new Hoses(this);
-  /** What somebody sees of those hoses. */
-  hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
-    return this.hoses.seenBy(who);
-  }
-  /** All fire on the ground: where bottles broke, and the floors that burn. */
-  get flames(): Pool[] {
-    const { all } = this.spread;
-    if (all.length === 0) return this.shells.pools;
-    return [...this.shells.pools, ...all];
-  }
-  /** The flame of a flamethrower ends there, in a shop or in one that is open to the street. */
-  kindles(x: number, y: number, h: number, shop: number, by: Guest | null) {
-    this.spread.light(x, y, h, shop, 1.1, 0.4, by);
-    if (shop === 0) this.spills.oil.light(x, y, 1.1, by);
-  }
-  /** They pull a container open that floats beside their boat. */
-  unboxes(by: Guest, box: Loose) {
-    this.spills.opens(by, box);
-  }
 
   // --- Through walls and glass: see `town/walls.ts` ---
 
@@ -1882,72 +1781,6 @@ export class Town {
   }
   /** When a car of a tram exploded last. */
   private lastTram = -9;
-
-  /** A tree or a wreck begins to burn. */
-  kindle(tree: Kerb | null, car: Loose | null) {
-    const at = tree ?? car;
-    if (!at || this.fires.some((f) => f.tree === at || f.car === at)) return;
-    const own = tree
-      ? { high: 4.4, size: 2.6, left: 45, water: 4 }
-      : { high: 0.8, size: 1.4, left: 150, water: 3 };
-    this.fires.push({ x: at.x, y: at.y, h: at.h, since: this.flow.now, tree, car, ...own });
-    if (this.fires.length > 30) this.fires.shift();
-  }
-
-  private blaze() {
-    for (let i = this.fires.length - 1; i >= 0; i--) {
-      const f = this.fires[i] as Fire;
-      f.left -= STEP;
-      if (f.car) [f.x, f.y, f.h] = [f.car.x, f.car.y, f.car.h];
-      const gone = f.car !== null && !this.loose.includes(f.car);
-      if (f.water > 0 && f.left > 0 && !gone) continue;
-      if (f.car) f.car.doused = true;
-      // Nobody came in time: only a black spot is left of the tree.
-      else if (f.tree && f.water > 0) this.stands.take(f.tree.key, f.tree.x, f.tree.y);
-      this.fires.splice(i, 1);
-    }
-    this.shards.step(
-      STEP,
-      this.fires
-        .filter((f) => Math.abs(f.h) <= APART)
-        .map((f) => ({ ...f, by: f.car?.by ?? null })),
-    );
-    this.flow.blazes = [...this.fires, ...this.spread.blazes];
-  }
-
-  /** Where the water of a fire engine goes: straight ahead. */
-  jetOf(car: Loose): Jet {
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const from = { x: car.x + c * 1.5, y: car.y + s * 1.5 };
-    return { ...from, tx: from.x + c * CANNON, ty: from.y + s * CANNON };
-  }
-  /** The cannon of a fire engine is on, and everything in the way gets it. */
-  spray(car: Loose): Jet {
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const from = this.jetOf(car);
-    const inJet = (x: number, y: number, more: number) => {
-      const [dx, dy] = [x - from.x, y - from.y];
-      const a = dx * c + dy * s;
-      return a > 2 && a < CANNON + 1 && Math.abs(dy * c - dx * s) < 0.6 + a * 0.05 + more;
-    };
-    for (const w of this.flow.people.walkers) {
-      if (!inJet(w.x, w.y, 0.3)) continue;
-      this.mess.fires.delete(w);
-      // It throws them over, but nobody needs an ambulance for that.
-      this.flow.people.hit(w, c * 11, s * 11, true);
-    }
-    for (const o of this.loose) {
-      if (o === car || Math.abs(o.h - car.h) > APART || !inJet(o.x, o.y, o.wide / 2)) continue;
-      const push = (9000 / o.mass) * STEP;
-      [o.vx, o.vy] = [o.vx + c * push, o.vy + s * push];
-      // In time: it does not explode any more.
-      if (o.damage < 100 && o.fuse !== Infinity) this.heal(o, 80);
-    }
-    for (const f of this.fires) if (inJet(f.x, f.y, f.size / 2)) f.water -= STEP * 2;
-    for (const p of this.shells.pools) if (inJet(p.x, p.y, 1.5)) p.left -= STEP * 5;
-    this.spread.quench((x, y) => inJet(x, y, 1.2));
-    return from;
-  }
 
   /** Bang. How big, that says `bangOf`. Who caused it also gets the money for all that follows from it. */
   private explode(car: Loose) {
