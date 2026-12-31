@@ -863,7 +863,6 @@ export { JOB_IDS, type JobId } from "../play/jobs";
 export { game, type Scratch } from "../room/game";
 export type { Action, Head } from "../room/head";
 export { todayOf } from "../room/homes";
-// What a page makes of the head of a round. `round.ts` can take this in place of its own copy as soon as the base of a pull request has it.
 export { tellsPage } from "../room/tells";
 export { bankDoor, banksOf } from "../shops/bank";
 export { across, denDoor, densOf } from "../shops/den";
