@@ -21,7 +21,6 @@ import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
 import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
 import {
-  BESIDE,
   BURNS,
   DROWNS,
   type Friend,
@@ -43,7 +42,6 @@ import type { Foe, Person } from "../shops/person";
 import type { Point } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
-import type { Jet } from "../traffic/brigade";
 import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
@@ -90,7 +88,7 @@ import { isStanding, trainAt } from "./tracks";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
-import { aidOf, showsFrom } from "./upgrades";
+import { showsFrom } from "./upgrades";
 import {
   type Floating,
   HELM,
@@ -103,11 +101,14 @@ import {
 } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
+import { Chores } from "./world/chores";
 import { Climbing, LEAP } from "./world/climbing";
+import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
+import { Special } from "./world/special";
 import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
@@ -189,10 +190,6 @@ export class World extends Indoors implements Guest {
   time = 0;
   /** Cranes they work themselves, and what a forklift carries. */
   readonly machines: Machines;
-  /** The water of their own cannon, when they shoot with it. */
-  jet: Jet | null = null;
-  /** Whom they help up now, and for how many seconds already. */
-  tending: { id: string; t: number } | null = null;
   /** What they had on them when they went to the hospital. */
   lost = 0;
   // Their parts, in the order they are made: see `part.ts`. Which of them does something, and when, is in `move`.
@@ -215,6 +212,12 @@ export class World extends Indoors implements Guest {
   readonly robbery = new Robbing(this);
   /** What damage and jumps brought them. */
   readonly payouts = new Payouts(this);
+  /** The friend that they help up. */
+  readonly helping = new Helping(this);
+  /** What they do for the job of the group. */
+  readonly chores = new Chores(this);
+  /** What their vehicle does besides driving. */
+  readonly extras = new Special(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -874,48 +877,34 @@ export class World extends Indoors implements Guest {
     this.vitals.armour = armour;
   }
 
-  /** The friend beside them who cannot get up alone. */
+  // --- A friend who cannot get up alone: see `world/helping.ts` ---
+
+  get tending(): Helping["tending"] {
+    return this.helping.tending;
+  }
+  set tending(tending: Helping["tending"]) {
+    this.helping.tending = tending;
+  }
   patient(): Friend | null {
-    const { hero, vitals, shop, machines } = this;
-    if (carOf(hero) || hero.down > 0 || hero.z > 0 || hero.swims || machines.run) return null;
-    if (vitals.condition !== "up" || this.aboard || this.inBed || this.seat) return null;
-    let [best, least] = [null as Friend | null, BESIDE];
-    for (const f of this.friends) {
-      if (f.state !== "down" || f.shop !== shop || Math.abs(f.h - hero.h) > APART) continue;
-      const far = Math.hypot(f.x - hero.x, f.y - hero.y);
-      if (far < least) [best, least] = [f, far];
-    }
-    return best;
+    return this.helping.patient();
   }
-  /** Seconds they need for that. */
   get aids(): number {
-    return aidOf(this.ups.aid);
-  }
-  /** Kneels beside a friend, until they can get up. */
-  private tend(wish: Wish): boolean {
-    const patient = wish.help ? this.patient() : null;
-    if (!patient) {
-      this.tending = null;
-      return false;
-    }
-    const { hero } = this;
-    if (this.tending?.id !== patient.id) this.tending = { id: patient.id, t: 0 };
-    const [dx, dy] = [patient.x - hero.x, patient.y - hero.y];
-    const far = Math.hypot(dx, dy);
-    hero.v = 0;
-    if (far > 0.1) [hero.dx, hero.dy] = [dx / far, dy / far];
-    this.tending.t += STEP;
-    if (this.tending.t < this.aids) return true;
-    this.town.helpUp(patient.id);
-    this.tending = null;
-    return true;
+    return this.helping.aids;
   }
 
-  // --- A job for the whole group: see `jobs.ts` ---
+  // --- A job for the whole group: see `world/chores.ts` ---
 
-  /** What they see of the one they are in. */
   get job(): JobSight | null {
-    return this.town.jobOf(this);
+    return this.chores.job;
+  }
+  get hauls(): boolean {
+    return this.chores.hauls;
+  }
+  get works(): boolean {
+    return this.chores.works;
+  }
+  handles(): boolean {
+    return this.chores.handles();
   }
   // --- A boat race: see `races.ts` ---
 
@@ -940,30 +929,6 @@ export class World extends Indoors implements Guest {
     const { race } = this;
     if (!race?.mine || race.end || race.phase === "over") return null;
     return this.town.races.course?.marks[race.next] ?? null;
-  }
-  /** They carry a sack. */
-  get hauls(): boolean {
-    const { hero } = this;
-    return this.job?.carries === true && !carOf(hero) && hero.down <= 0 && !this.travels?.now;
-  }
-  /** They hold on to something, such as the door of a van. */
-  works = false;
-  /** For as long as they hold the button beside it. */
-  private pries(wish: Wish): boolean {
-    const on = wish.help === true && this.job?.can === "work" && this.hero.down <= 0;
-    if (on !== this.works) {
-      this.works = on;
-      this.town.jobDoes(this, "work", on);
-    }
-    if (on) this.hero.v = 0;
-    return on;
-  }
-  /** Takes a sack, puts it in a car, or puts it down. */
-  handles(): boolean {
-    const can = this.job?.can ?? "none";
-    if (can === "none" || can === "work" || carOf(this.hero)) return false;
-    this.town.jobDoes(this, can);
-    return true;
   }
 
   // --- A hold-up: see `world/robbing.ts` ---
@@ -1241,87 +1206,16 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- What their vehicle does besides driving ---
+  // --- What their vehicle does besides driving: see `world/special.ts` ---
 
-  /** What the vehicle they are in can do besides driving. */
+  get jet(): Special["jet"] {
+    return this.extras.jet;
+  }
+  set jet(jet: Special["jet"]) {
+    this.extras.jet = jet;
+  }
   special(): string | null {
-    const { car } = this.hero;
-    if (this.machines.run) return this.machines.holds ? "Let go" : null;
-    if (!car) return null;
-    const { name } = car.vehicle;
-    // With the cheat everything has it. What the machine itself does still happens too.
-    if (this.bottles.wild) return "Nitro";
-    if (name === "fire-engine") return "Water";
-    const { nitro } = this;
-    if (nitro) return nitro.burns || nitro.wait === 0 ? "Nitro" : `Nitro in ${nitro.wait}`;
-    return name === "moleclaw" ? "Swing" : this.machines.liftOf(car);
-  }
-
-  private wasSpecial = false;
-  /** The button for what a machine does, once for every push. */
-  private act(wish: Wish) {
-    const { machines, hero } = this;
-    const pushed = wish.special === true && !this.wasSpecial;
-    this.wasSpecial = wish.special === true;
-    this.jet = null;
-    if (machines.run) {
-      if (pushed) machines.letGo();
-      return;
-    }
-    if (!hero.car) {
-      machines.letGo();
-      return;
-    }
-    if (pushed) this.bottles.boosts();
-    if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
-    machines.follow(hero.car);
-    if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
-    const cannon = hero.car.vehicle.name === "fire-engine" && hero.car.damage < 100;
-    if (wish.special && cannon) this.jet = this.town.spray(hero.car);
-  }
-
-  /** The arm of a digger goes round once and takes along whatever stands there. */
-  private swing(car: Loose, pushed: boolean) {
-    if (car.arm === undefined) {
-      if (!pushed || car.damage >= 100) return;
-      car.arm = 0;
-    }
-    const before = car.arm;
-    car.arm += 4.6 * STEP;
-    if (car.arm >= Math.PI * 2) {
-      car.arm = undefined;
-      return;
-    }
-    // Every tenth of a turn is close enough for something as wide as a bucket.
-    if (Math.floor(before * 5) === Math.floor(car.arm * 5)) return;
-    const { town } = this;
-    const [c, s] = [Math.cos(car.dir + car.arm), Math.sin(car.dir + car.arm)];
-    const [vx, vy] = [-s * 13, c * 13];
-    for (const out of [3.2, 5]) {
-      const [x, y] = [car.x + c * out, car.y + s * out];
-      for (const w of this.flow.people.walkers) {
-        if (Math.hypot(w.x - x, w.y - y) > 1.3 || Math.abs(w.low - car.h) > APART) continue;
-        town.knockDown(w, vx, vy, false);
-      }
-      for (const k of this.near.kerbs) {
-        const far = Math.hypot(k.x - x, k.y - y);
-        if (far > 3.4 || Math.abs(k.h - car.h) > APART) continue;
-        if (k.what === "car") town.unpark(k);
-        else if (k.what === "loose" && far < 1.5) town.smash(k, vx, vy);
-      }
-      for (const b of [...this.flow.bodies]) {
-        if (Math.abs(b.h - car.h) > APART) continue;
-        if (b.vehicle && b.kind !== "tram" && Math.hypot(b.x - x, b.y - y) < b.long / 2 + 1) {
-          town.outOfTraffic(b);
-        }
-      }
-      for (const o of this.loose) {
-        if (o === car || Math.abs(o.h - car.h) > APART || !inBox(o, x, y, 0.8)) continue;
-        town.shove(o, vx, vy, this);
-        town.flash("glass", x, y);
-        this.shake = Math.max(this.shake, 0.16);
-      }
-    }
+    return this.extras.special();
   }
 
   // --- Getting in and out ---
@@ -1729,7 +1623,7 @@ export class World extends Indoors implements Guest {
     // An officer has them.
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
-    else if (!this.tend(wish) && !this.pries(wish) && !this.robbery.robs(wish)) {
+    else if (!this.helping.tend(wish) && !this.chores.pries(wish) && !this.robbery.robs(wish)) {
       if (!this.breaks(wish.help === true) && !this.travel(wish)) this.walk(wish);
     }
     if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
@@ -1739,13 +1633,13 @@ export class World extends Indoors implements Guest {
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
     // (row 404).
     const still = this.inBed || this.seat || this.held;
-    const calm = still || this.works || this.holdup !== null || this.breaking !== null;
+    const calm = still || this.chores.works || this.holdup !== null || this.breaking !== null;
     const { dx, dy } = hero;
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     // And who lies or sits there does not turn with the mouse (feedback 250).
     if (still) Object.assign(hero, { dx, dy });
     this.smoulder();
-    this.act(wish);
+    this.extras.act(wish);
     this.bleed();
     this.mess.floor = 0;
     this.stands();

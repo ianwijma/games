@@ -44,7 +44,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | A part: `play/part.ts` says how. Its button in `play/actions.ts`                          |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
-| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
+| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `mirror.ts`, `mirror/` |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
@@ -134,8 +134,11 @@ Nearly every change meets these. While they are cut, each has **one owner**: you
 edit in the hub.
 
 - Rules: `play/town.ts`, `play/world.ts`, `play/indoors.ts`
-- Network: `room/city.ts`, `room/mirror.ts`, `room/wire.ts`, `room/page.ts`, `room/game.ts`
-- Screen: `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`, `draw/play.ts`, `draw/view.ts`
+- Network: `room/city.ts`, `room/mirror.ts`, `room/page.ts`, `room/game.ts`
+- Screen: `draw/view.ts`
+
+Cut already, so your edit there is one line or none: `room/wire.ts`, `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`,
+`draw/play.ts`.
 
 **The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
 everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
@@ -158,6 +161,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
+| `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
 | `draw/testworlds.ts` | Fixed moments to draw. Something new that is drawn goes in one. A new one: at the end           |
 | `draw/teststeps.ts`  | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
@@ -209,6 +213,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
   `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
+- **What a page holds of one feature is a piece in `room/mirror/`.** It never takes `Mirror`, but the type `ThisPage` of
+  `room/mirror/piece.ts`. The order of the news stays in `hear` of `room/mirror.ts`.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so

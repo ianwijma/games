@@ -45,6 +45,11 @@ describe("something is so for as long as it takes to ask", () => {
     // What was put on before that is off again.
     expect(me.speed).toBe(3);
   });
+  test("nor what nobody can change", () => {
+    const me = { speed: 3, fixed: Object.freeze({ low: 1 }) };
+    expect(() => holding(me.fixed, { low: 2 }, () => 1)).toThrow("Nobody can change low");
+    expect(holding(me, { fixed: { low: 2 } }, () => me.fixed.low)).toBe(2);
+  });
   test("also when asking goes wrong, and what was not there is gone again", () => {
     const me: { speed: number; sunk?: number } = { speed: 3 };
     expect(() => holding(me, { speed: 9, sunk: 0.2 }, stops("no"))).toThrow("no");

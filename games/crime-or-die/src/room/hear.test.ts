@@ -4,6 +4,10 @@
  * `hear.json`, so whoever moves or changes one of them sees here what is another one now.
  *
  * The town itself does nothing here: it only writes down what it was asked. What it does then is in the tests of the town.
+ *
+ * **It goes through the table, so it does not change when a handler moves to a feature.** For that these have to stay: `hear` and `take` on
+ * `LiveCity`; `denOf`, `dressed`, `bought`, `tellers`, `wishes`, `deals` and `robbed` there too; and a handler that calls `town.x()` on the
+ * town itself, and not on what is behind it.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
@@ -12,6 +16,7 @@ import { asSent, pinsIn } from "../map/testpins";
 import { numberOfArm } from "../people/arms";
 import { TANK } from "../play/army";
 import { tillOf } from "../play/holdups";
+import { endOf } from "../play/lives";
 import type { Loose } from "../play/loose";
 import { SHIP } from "../play/vessel";
 import type { Body } from "../traffic/flow";
@@ -704,6 +709,12 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "too far for their fists": [["scald", "bo", 12], all(unarmed, bo(10))],
     themselves: [["scald", "ann", 12]],
     "nobody there": [["scald", "eve", 12]],
+    "they stand in a shop": [
+      ["scald", "bo", 12],
+      (o) => {
+        Object.assign(must(o.bo.pose), { shop: SHOP });
+      },
+    ],
   },
   launch: {
     "a rocket": [launch(ROCKET, 1, 9)],
@@ -711,6 +722,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "from as far as an arm": [launch(ROCKET, 7.9, 9)],
     "from further away": [launch(ROCKET, 8.1, 9)],
     "one that they do not have": [launch(ROCKET, 1, 9), unarmed],
+    "one that nobody knows": [launch(99, 1, 9)],
     "without rockets left": [
       launch(ROCKET, 1, 9),
       ({ ann }) => {
@@ -765,6 +777,13 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
       },
     ],
     "too far away": [["kindle", 3010, 2000], all(armed("flamer"), unarmed)],
+    "that far, with something that reaches further": [
+      ["kindle", 3010, 2000],
+      all(armed("flamer"), unarmed, ({ ann }) => {
+        const flamer = numberOfArm("flamer");
+        ann.gear = ann.gear.map((many, n) => (n === flamer ? 9 : many));
+      }),
+    ],
   },
   // --- Money, and what they have ---
   pay: { "what they have": [["pay", 12]], "more than that": [["pay", 1000]] },
@@ -778,6 +797,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "too far from the bank": [["bank"], all(homeless, inShop, place(60.1))],
     "in another place": [["bank"], all(homeless, inShop, place(1, "hospital"))],
     "on the street before it": [["bank"], all(homeless, place(1))],
+    "somebody else was at a teller already": [["bank"], ({ live }) => live.tellers.push("bo")],
   },
   bag: {
     "right beside them": [["bag", 3001, 2002, false]],
@@ -857,7 +877,11 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
       },
     ],
   },
-  wanted: { "in a station": [["wanted", 4], inShop], "on the street": [["wanted", 4]] },
+  wanted: {
+    "in a station": [["wanted", 4], inShop],
+    "as much as there is": [["wanted", 6], inShop],
+    "on the street": [["wanted", 4]],
+  },
   caught: { "in a station": [["caught"], inShop], "on the street": [["caught"]] },
   // --- In a casino ---
   sit: {
@@ -880,7 +904,16 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
   dice: { "a throw": [["dice", 3, [1.5, 2.5, 7]]] },
   cough: { "from behind the dealer": [["cough"]] },
   // --- Their life ---
-  end: { "in the water": [["end", 15], lived], "nobody knows how": [["end", 0], lived] },
+  end: {
+    "in the water": [["end", 15], lived],
+    "nobody knows how": [["end", 0], lived],
+    "not their first one": [
+      ["end", 15],
+      ({ ann }) => {
+        ann.stats = endOf({ ...ann.stats, now: { ...ann.stats.now, damage: 7 } }, "fall");
+      },
+    ],
+  },
   stats: { "all their lives": [["stats"], lived] },
   look: {
     "other clothes": [["look", [1, 2, 3], null, [7, 8, 9]]],
@@ -896,6 +929,14 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "who stands": [["help", "bo"], upright],
     "just close enough": [["help", "bo"], bo(3.59)],
     "too far away": [["help", "bo"], bo(3.61)],
+    "too far away the other way": [["help", "bo"], bo(0, -3.61)],
+    // The town does not ask that. No page offers it: `patient` of a player only takes who is in the same place.
+    "in another place": [
+      ["help", "bo"],
+      (o) => {
+        Object.assign(must(o.bo.pose), { shop: SHOP });
+      },
+    ],
     themselves: [
       ["help", "ann"],
       (o) => {
@@ -926,6 +967,8 @@ describe("what the town does with a report", () => {
     );
     expect(other.map(([kind]) => kind).sort()).toEqual(["along", "in", "off", "yield"]);
     expect(comesOf(["in", "c:1"], undefined, true)).toEqual([]);
+    // Nor does one that is parked come loose for them.
+    expect(comesOf(["in", "thing:28"], kerb(BOAT), true)).toEqual([]);
     expect(comesOf(["along", "c:2"], undefined, true)).toEqual([]);
     expect(comesOf(["off"], rides(2), true)).toEqual([]);
     expect(comesOf(["yield"], undefined, true)).toEqual(["ann.givesIn: false -> true"]);

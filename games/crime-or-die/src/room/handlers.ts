@@ -39,8 +39,10 @@ const together = <List extends Some>(list: List, _wrong: Record<Wrong<List>, nev
   Object.assign({}, ...list);
 export const HANDLERS = together(LIST, {});
 
-/** Does what one report asks for. */
+/** Does what one report asks for. Of a kind that nobody knows nothing: an error would take the rest of the message along. */
 export function handle(host: Host, v: Visitor, r: Report) {
+  // The check of the wire lets none of those through. This is for when it does.
+  if (!Object.hasOwn(HANDLERS, r[0])) return;
   // The one with the name of a report takes that report. TypeScript only knows that when it knows which one it is.
   const hears = HANDLERS[r[0]] as Hears<Report[0]>;
   hears(host, v, r);
