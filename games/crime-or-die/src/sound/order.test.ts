@@ -264,6 +264,8 @@ test("everything that happens once, in one picture", () => {
   ]) {
     noise("money", far, much);
   }
+  // Their own, right where they are: that comes with what they have on them.
+  me.mess.noise("money", hero.x, hero.y, 40);
   for (const what of ["shout", "party", "plunge", "nick", "dogs", "scrape", "punch"])
     noise(what, 7);
   for (const what of ["glass", "wood", "leaves", "wall", "pole", "bin"]) noise(what, -8);
@@ -276,6 +278,7 @@ test("everything that happens once, in one picture", () => {
   });
   for (const [k, damage] of [8, 20, 50].entries()) (others[k] as Loose).damage = damage;
   Object.assign(wet, { damage: 30, sunk: 0.1 });
+  // They are not in this one any more, so it is a car like all others.
   own.damage = 30;
   for (const [k, hard] of [1, 4].entries()) {
     const boat = boats[k] as Loose;
@@ -307,7 +310,9 @@ test("everything that happens once, in one picture", () => {
   // The rest of it, that cannot be in the same picture: they go in, get on, climb, fall in, and are caught.
   me.friends = [];
   me.inside = shop;
-  for (const [k, p] of shop.people.entries()) p.rush = k < 2 ? 3 : 0;
+  // Right beside them, so whoever screams in there is heard, after all who run on the street threw their dice.
+  const { a, b } = shop.toRoom(hero.x, hero.y);
+  for (const [k, p] of shop.people.entries()) Object.assign(p, { a, b, rush: k < 2 ? 3 : 0 });
   const line = city.islands[0]?.transit.lines[0] as TransitLine;
   const ride = {
     id: { line: 0, service: 0, number: 0 },
@@ -384,14 +389,15 @@ test("a street with traffic and police", () => {
   ];
   look(0.05, { mates });
   me.foot = 0.2;
-  Object.assign(own, { vx: 24, burst: false });
+  // A blow for their own car makes no sound here: that is a noise of its own.
+  Object.assign(own, { vx: 24, burst: false, damage: 20 });
   look(0.5, { mates });
 
   // They stop, the police are there, and two behind them have seen enough of it. Only one at a time says so.
   Object.assign(own, { vx: 0, marks: false });
   me.horn = false;
-  drives("car", "merrow", -8, 0, {}, 0.1);
-  drives("bus", null, -14, 0.5, {}, 0.3);
+  const first = drives("car", "merrow", -8, 0, {}, 0.1);
+  const bus = drives("bus", null, -14, 0.5, {}, 0.3);
   Object.assign(patrol, on.at(20));
   town.police.chopper.flying = { ...flying, army: true, falls: true };
   town.fires.push({ ...on.at(7), h: 0, since: 0, tree: null, car: null } as never);
@@ -399,6 +405,12 @@ test("a street with traffic and police", () => {
   look(0.2);
   look(2);
   look(1.4);
+  // The first one drives on, so it is up to the bus. And then to a car with an ordinary horn.
+  first.v = 5;
+  look(4);
+  bus.v = 5;
+  drives("car", "merrow", -9, 0, {}, 0.5);
+  look(4);
 
   // On foot, with fire and water round them.
   hero.car = null;
@@ -424,6 +436,9 @@ test("a street with traffic and police", () => {
   // Who runs from it all can be heard together.
   for (const n of [1, 2, 3]) on.walker(n * 6, 4, n, { state: "flee" });
   look(0.6);
+  // They walk away, and do not run.
+  Object.assign(hero, { v: 2, steps: 1 });
+  look(0.1);
   holds("a street with traffic and police", on.lines);
 });
 
@@ -578,6 +593,15 @@ test("indoors: a casino, its till and its tables", () => {
   casino.people.length = Math.min(8, casino.people.length);
   for (const [k, p] of casino.people.entries()) Object.assign(p, { a: a + k, b, rush: 0 });
   look(0.6);
+  // Inside, their own steps are softer, and what the team pays is heard as what they pay themselves.
+  Object.assign(hero, { v: 2, steps: 1 });
+  fix(me, "team", 900);
+  look(0.1);
+  hero.v = 0;
+  fix(me, "team", 400);
+  look(0.1);
+  fix(me, "team", null);
+  look(0.1);
   me.score -= 20;
   sits(me, race());
   on.shot("pistol", 6);
@@ -603,7 +627,8 @@ test("indoors: a casino, its till and its tables", () => {
   holds("indoors", on.lines);
 });
 
-test("a plane over their head", () => {
+test("everything that goes on, in one picture", () => {
+  // Under a plane: that is the only thing in here that has to be there by itself.
   const all = [-1e6, -1e6, 1e6, 1e6] as const;
   let [time, plane] = [0, planesAt(city, 0, all).find((p) => p.what === "climb")];
   for (; !plane && time < 2000; time += 5) {
@@ -611,9 +636,43 @@ test("a plane over their head", () => {
   }
   if (!plane) throw new Error("Nothing flies");
   const on = stage({ x: plane.x + 40, y: plane.y });
-  on.me.time = time;
-  on.look(0.1);
-  on.me.time += 0.6;
-  on.look(0.6);
-  holds("a plane", on.lines);
+  const { me, town, hero, look, at, car, drives } = on;
+  me.time = time;
+  // A plane is heard one look after it is there.
+  look(0.1);
+  me.time += 0.6;
+  look(0.6);
+
+  const own = car("merrow", 0);
+  hero.car = own;
+  Object.assign(own, { burst: true });
+  Object.assign(me, { horn: true, foot: 0.5 });
+  Object.assign(car("merrow", 14, 3, 12), { marks: true, slide: 0.8 });
+  drives("tram", null, 20, 0, { v: 10 });
+  drives("car", "patrol", 70, 3, { v: 14, stop: 40 });
+  drives("car", "ambulance", 50, 3, { v: 12, stop: 40 });
+  drives("car", "merrow", -8, 0, {}, 0.1);
+  town.police.chopper.flying = {
+    ...{ ...at(25, 12), h: 9, dir: 0, lx: 0, ly: 0, sees: false, whole: 1 },
+    ...{ falls: true, army: false, gun: "off", gx: 0, gy: 0 },
+  };
+  on.burns(5, 3);
+  fix(town, "hosesFor", () => [{ line: [at(20), at(12)], spray: at(10) }] as never);
+  me.fight.armed = numberOfArm("flamer");
+  me.fight.blow = { t: 0, dir: 0, side: 1, landed: false };
+  Object.assign(car("debtor", 70), { damage: 60, fuse: 20 });
+  town.spills.begin();
+  const { travels } = me;
+  if (!travels) throw new Error("Nobody can travel here");
+  const passing = { id: { line: 0, service: 0, number: 0 }, ...at(30), v: 20 };
+  fix(travels, "drivesBy", () => passing as never);
+  fix(travels, "comesAt", () => 40);
+  const flamer = { arm: numberOfArm("flamer"), blow: {}, horn: true };
+  const round = { sky: skyOf("storm"), mates: [mateAt("b", at(6), flamer)] };
+  look(5, round);
+  // The same on foot, with the barrels of a minigun instead of their own flame.
+  hero.car = null;
+  Object.assign(me.fight, { armed: numberOfArm("minigun"), spun: 0.3 });
+  look(0.2, round);
+  holds("everything that goes on", on.lines);
 });
