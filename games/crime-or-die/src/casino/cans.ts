@@ -3,29 +3,16 @@
  * balls and guns, out of `@games/tumble/cans`. There somebody plays a shelf for stars. Here they go from one to the next, for points,
  * until they have nothing left to throw. What it costs, and who has the record, is in `score.ts`. Pure.
  */
-import { type FullShelf, SHELVES, type Tool, type Turns } from "@games/tumble/cans";
+import { type FullShelf, SHELVES, type Turns } from "@games/tumble/cans";
 import { Rng } from "../map/num";
+import { type CansName, MACHINES, type Machine } from "./cansmachines";
+import type { CansView } from "./cansview";
+import type { Own } from "./gameview";
 import type { BagName } from "./prizes";
-import { ScoreGame, type ScoreView } from "./score";
-import type { Own, View } from "./table";
+import { ScoreGame } from "./score";
 
 export { DONE, endsWith, PLAY, PRICE, RECORD } from "./score";
 
-interface Machine {
-  tools: readonly [Tool, ...Tool[]];
-  /**
-   * How many turns every shelf brings above what somebody needs who does it well, and what they begin with on top. The further they
-   * are, the fewer, or somebody good would never be done. With a gun a turn does less than a ball, so it brings more of them.
-   */
-  more: readonly number[];
-  first: number;
-}
-/** The light gun shoots, and in the booth they throw. */
-export const MACHINES = {
-  lightgun: { tools: ["cork", "shot"], first: 1, more: [2, 2, 2, 1, 1, 1, 0, 0, 0, -1] },
-  gunbooth: { tools: ["leather", "golf", "iron"], first: 1, more: [1, 1, 0, 0, 0, -1, -1, -2] },
-} as const satisfies Record<string, Machine>;
-export type CansName = keyof typeof MACHINES;
 /** The light gun is everywhere. The booth is a rare find, and only in some of the arcades with this name: the light gun says so. */
 export const BOOTH_AT = "Ticket to Lie";
 
@@ -103,13 +90,6 @@ const RECORDS = [1800, 900] as const;
 export const GOAL = 1000;
 /** Seconds after which nobody comes back any more. There is no clock on this one, so somebody may think for a long while. */
 const LASTS = 1200;
-
-export interface CansView extends View, ScoreView {
-  game: "cans";
-  machine: CansName;
-  /** What fell out, by its place in `PRIZES`, or null. */
-  got: number | null;
-}
 export class Cans extends ScoreGame {
   constructor(
     private readonly machine: CansName,

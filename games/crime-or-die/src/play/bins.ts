@@ -4,7 +4,8 @@
  */
 import { inBox } from "../drive/car";
 import { SPOT } from "../map/types";
-import { type Kerb, pushOut } from "./nearby";
+import type { Kerb } from "./kerb";
+import { pushOut } from "./nearby";
 import { Part } from "./part";
 import { BODY } from "./shove";
 

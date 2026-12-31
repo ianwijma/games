@@ -3,8 +3,9 @@ import { ARMS, type ArmId, armOf, comesDown, numberOfArm } from "../people/arms"
 import { FLASH, MUZZLE } from "../play/fight";
 import { carOf } from "../play/guest";
 import type { Loose } from "../play/loose";
+import type { Muzzle } from "../play/muzzle";
 import { FUSE, fuseOf, highAt, POOL, spotOf, wideOf } from "../play/shells";
-import { type Muzzle, outOf } from "../play/shots";
+import { outOf } from "../play/shots";
 import type { World } from "../play/world";
 import type { Find } from "../shops/finds";
 import type { Flow } from "../traffic/flow";

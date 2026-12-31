@@ -13,9 +13,10 @@ import { onMapOf, type Unit } from "../shops/units";
 import type { Hosing, Run } from "../traffic/brigade";
 import type { Walker } from "../traffic/people";
 import { between, type Spot } from "./cargo";
-import { type Door, Floor } from "./floor";
+import { Floor } from "./floor";
 import type { Guest } from "./guest";
 import { free } from "./patrol";
+import type { Door } from "./premises";
 import type { Flame } from "./spread";
 import type { Town } from "./town";
 

@@ -2,8 +2,9 @@
 import { atLeast, TOP } from "@games/tumble/sicbo";
 import { type CSSProperties, useEffect, useImperativeHandle, useState } from "react";
 import { BELIEVE, DOUBT, IN, OUT, sum, timed } from "../../casino/dome";
-import { HEARTS, type LiarView, sayOf } from "../../casino/domeliar";
-import type { View } from "../../casino/table";
+import { HEARTS, sayOf } from "../../casino/domeliar";
+import type { LiarView } from "../../casino/domeliarview";
+import type { View } from "../../casino/gameview";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useKnows } from "../dice/Hint";
 import { hexOf, useWent } from "../dice/hooks";

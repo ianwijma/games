@@ -29,7 +29,7 @@ import { Beats } from "./beats";
 import { Blocks } from "./blocks";
 import { Chopper } from "./chopper";
 import { type Cutter, Cutters, PULLS } from "./cutters";
-import { Floor, type Premises } from "./floor";
+import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import {
@@ -79,6 +79,7 @@ import type { End } from "./lives";
 import type { Loose } from "./loose";
 import { Patrol, type PatrolName, type Place } from "./patrol";
 import { TICK } from "./patroltick";
+import type { Premises } from "./premises";
 import { boxAhead } from "./shots";
 import type { Shot } from "./shove";
 import { StationFloor } from "./stationfloor";

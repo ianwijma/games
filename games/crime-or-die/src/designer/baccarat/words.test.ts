@@ -5,7 +5,6 @@ import {
   AGAINST,
   BANK,
   BaccaratGame,
-  type BaccaratView,
   bendAt,
   CARD,
   choiceFor,
@@ -13,8 +12,8 @@ import {
   ON,
   STAY,
   TAKE,
-  type Way,
 } from "../../casino/baccarat";
+import type { BaccaratView, Way } from "../../casino/baccaratview";
 import { FIELD, GO } from "../../casino/board";
 import { FREE, House } from "../../casino/house";
 import { Rng } from "../../map/num";

@@ -1,6 +1,6 @@
 /** Your own chips lie on the cloth at once, and the owner's device says a moment later whether they really do. */
 import { useEffect, useState } from "react";
-import type { Stake } from "../../casino/board";
+import type { Stake } from "../../casino/boardview";
 import { alike, heap } from "./words";
 
 /** Milliseconds that the owner's device has to answer, before the page believes the table again. */
