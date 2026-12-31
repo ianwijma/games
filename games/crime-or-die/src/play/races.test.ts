@@ -239,7 +239,7 @@ describe("whoever plays", () => {
   function sees(first: Partial<RaceSight> | null) {
     const own = inRing();
     const { town } = own;
-    const race = vi.spyOn(town, "raceOf");
+    const race = vi.spyOn(town.systems.races, "sight");
     const now = (sight: Partial<RaceSight> | null) =>
       void race.mockReturnValue(sight && { ...SIGHT, ...sight });
     now(first);
