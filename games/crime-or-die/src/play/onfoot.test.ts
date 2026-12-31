@@ -42,7 +42,9 @@ const start = () => {
   }
   vi.spyOn(me as unknown as { openShops(): void }, "openShops").mockImplementation(nothing);
   vi.spyOn(me.fight, "step").mockImplementation(nothing);
-  const floor = vi.spyOn(town.floors, "at").mockImplementation((_x, _y, h) => ({ z: h, gx: 0, gy: 0 }));
+  const floor = vi
+    .spyOn(town.floors, "at")
+    .mockImplementation((_x, _y, h) => ({ z: h, gx: 0, gy: 0 }));
   const ground = vi.spyOn(town.ground, "at");
   const wets = (water: boolean) => {
     ground.mockReturnValue({ water, grip: 1, drag: 0 } as never);
@@ -234,7 +236,10 @@ describe("what stops them", () => {
     // Out of the first one into the second, so it looks once more.
     const { me, hero, walk } = start();
     const tree = { what: "tree", h: 0, round: 0.4, y: HERE.y };
-    me.near.kerbs = [{ ...tree, x: HERE.x - 0.9 }, { ...tree, x: HERE.x + 0.4 }] as Kerb[];
+    me.near.kerbs = [
+      { ...tree, x: HERE.x - 0.9 },
+      { ...tree, x: HERE.x + 0.4 },
+    ] as Kerb[];
     walk();
     expect(hero.x).toBeCloseTo(HERE.x + 0.4 - 0.75, 9);
   });
@@ -469,7 +474,10 @@ describe("every box that they can stand against", () => {
     const all = [boxOfCart(cart as never), trailer, boxOfTractor(tractor as never), plane];
     expect(me.around(1, 2)).toEqual(all);
     expect([field.mock.lastCall, planes.mock.lastCall]).toEqual([
-      ...[[1, 2], [1, 2]],
+      ...[
+        [1, 2],
+        [1, 2],
+      ],
     ]);
     hero.h = APART - 0.1;
     expect(me.around(1, 2).length).toBe(4);
@@ -509,7 +517,11 @@ describe("who drives into them", () => {
       me.meetsCar(car);
       return over.mock.lastCall?.[3];
     };
-    expect([gently(false, {}), gently(false, null), gently(true, {})]).toEqual([true, false, false]);
+    expect([gently(false, {}), gently(false, null), gently(true, {})]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 
   test("a plane, and the traffic when it goes fast enough", () => {
@@ -575,7 +587,10 @@ describe("who drives into them", () => {
     expect(hits(2, 0.5)).toEqual([near(0.6), near(0.8), near(10), near(0.5), false]);
     expect(hits(2, -0.5, 10, true)).toEqual([near(0.6), near(0.8), near(10), near(-0.5), true]);
     expect([hits(1.35, 0) === undefined, hits(1.45, 0) === undefined]).toEqual([true, false]);
-    expect([hits(2, 0, HIT - 0.1), hits(2, 0, HIT + 0.1) === undefined]).toEqual([undefined, false]);
+    expect([hits(2, 0, HIT - 0.1), hits(2, 0, HIT + 0.1) === undefined]).toEqual([
+      undefined,
+      false,
+    ]);
     hero.down = 0.1;
     expect(hits(2, 0)).toBeUndefined();
   });

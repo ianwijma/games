@@ -354,7 +354,10 @@ describe("from heat 3 on they shoot in there", () => {
     Object.assign(hero, { h: 0, v: 2 });
     me.law.heat = WAR;
     // All around them, from right beside them to the other end of the hall.
-    const all = Array.from({ length: 40 }, (_, k) => ({ a: 2 + (k % 7) - 3, b: (k % 9) * 1.7 - 5 }));
+    const all = Array.from({ length: 40 }, (_, k) => ({
+      a: 2 + (k % 7) - 3,
+      b: (k % 9) * 1.7 - 5,
+    }));
     // Two at a time, as they do. The throws go on from one step to the next.
     let n = 0;
     let [hits, misses] = [0, 0];

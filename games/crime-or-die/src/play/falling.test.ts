@@ -168,7 +168,14 @@ describe("in the air", () => {
     const { me, hero, flow, move } = start();
     const fly = vi.fn((..._: unknown[]) => 0.5 as number | null);
     const travels = {
-      ...{ now: { kind: "station" }, fly, high: () => 1.5, hallsNear: none, level: null, hall: null },
+      ...{
+        now: { kind: "station" },
+        fly,
+        high: () => 1.5,
+        hallsNear: none,
+        level: null,
+        hall: null,
+      },
       onRails: false,
     };
     Object.assign(me, { travels });
@@ -176,13 +183,22 @@ describe("in the air", () => {
     move();
     expect(fly.mock.calls).toEqual([[hero, near(4 * STEP), near(-3 * STEP)]]);
     expect(hero).toMatchObject({ z: near(1.5), h: 1.5, vx: 4, vy: -3, x: HERE.x });
+    // As high as the floor where they are now.
+    travels.high = ((x: number) => (x === HERE.x + 1 ? 4 : 1.5)) as never;
+    fly.mockImplementation(() => {
+      hero.x = HERE.x + 1;
+      return 0.5;
+    });
+    move();
+    expect(hero.h).toBe(4);
+    Object.assign(hero, { x: HERE.x });
     // Never below that floor.
-    fly.mockReturnValue(9);
+    fly.mockImplementation(() => 9);
     Object.assign(hero, { vz: 1 });
     move();
     expect(hero.z).toBeCloseTo(STEP, 9);
     // Against the wall of it.
-    fly.mockReturnValue(null);
+    fly.mockImplementation(() => null);
     Object.assign(hero, { z: 2, vz: 0 });
     move();
     expect(hero).toMatchObject({ vx: near(-1.2), vy: near(0.9), z: 2 });
@@ -210,6 +226,7 @@ describe("down again", () => {
     expect(lands({ vx: 6, vy: -8, down: 0 }).aches).not.toHaveBeenCalled();
     const slow = lands({ vx: 3, vy: 2 });
     expect([slow.aches.mock.calls.length, slow.me.shake]).toEqual([0, 0]);
+    expect(lands({ vx: 4.2 }).aches.mock.calls).toEqual([[near(painOf("land", 4.2))]]);
     const hard = lands({ vx: 30, vy: 40 });
     expect(hard.me.shake).toBe(0.7);
     const shaken = lands({ vx: 6, vy: -8 }, ({ me }) => Object.assign(me, { shake: 9 }));
@@ -273,6 +290,8 @@ describe("down again", () => {
       const { me, hero, town, show } = lands({ x, vx: 6, vy: -8 }, (own) => {
         own.me.was = { x, y: HERE.y };
         own.me.helmet = true;
+        // Some moment later than the first.
+        own.town.now = 47.3 + k;
       });
       const at = [Math.round(town.now * 10), Math.round(hero.x * 10)] as const;
       const breaks = unit(hash(...at, 3, 61)) < HELMET.lost;
@@ -288,7 +307,12 @@ describe("down again", () => {
     expect([broken > 3, whole > 3]).toEqual([true, true]);
     // Without one there is nothing to break, and a small bump does nothing to it.
     const lost = start().me.belts.helmetsLost;
-    expect(lands({ vx: 6, vy: -8 }).me.belts.helmetsLost).toBe(lost);
+    for (let k = 0; k < 12; k++) {
+      const bare = lands({ x: HERE.x + k, vx: 6, vy: -8 }, (own) => {
+        own.me.was = { x: HERE.x + k, y: HERE.y };
+      });
+      expect([bare.me.belts.helmetsLost, bare.show.mock.calls.length]).toEqual([lost, 0]);
+    }
     const soft = lands({ vx: 1 }, ({ me }) => Object.assign(me, { helmet: true }));
     expect(soft.me.helmet).toBe(true);
   });
@@ -321,11 +345,18 @@ describe("over the ground", () => {
   test("they slow down, leave a trail, and only then get up", () => {
     const { hero, smear, aches } = slides(3, 4);
     const next = 5 - 7 * STEP;
-    expect(hero).toMatchObject({ vx: near((3 * next) / 5), vy: near((4 * next) / 5), v: 0, down: 1 });
+    expect(hero).toMatchObject({
+      vx: near((3 * next) / 5),
+      vy: near((4 * next) / 5),
+      v: 0,
+      down: 1,
+    });
     expect(smear.mock.calls).toEqual([[hero.x, hero.y, hero.vx, hero.vy]]);
     expect(aches).not.toHaveBeenCalled();
     // Their ragdoll leaves a trail by itself, and slowly there is none.
-    expect(slides(3, 4, ({ doll }) => doll.mockReturnValue({} as never)).smear).not.toHaveBeenCalled();
+    expect(
+      slides(3, 4, ({ doll }) => doll.mockReturnValue({} as never)).smear,
+    ).not.toHaveBeenCalled();
     const [quick, slow] = [2.05, 1.95].map((v) => slides(v + 7 * STEP, 0).smear.mock.calls.length);
     expect([quick, slow]).toEqual([1, 0]);
     const last = slides(0, 6.9 * STEP);
@@ -379,8 +410,7 @@ describe("what they bounce off", () => {
     expect([slow.aches.mock.calls.length, slow.me.shake]).toEqual([0, 0]);
     expect(slow.hero.vx).toBeCloseTo(-0.45 * 3.95, 9);
     // On their way out of it already it takes nothing off that.
-    const out = bounces(-2);
-    expect(out.hero.vx).toBe(-2);
+    for (const v of [-2, -0.7]) expect(bounces(v).hero.vx).toBe(v);
     // Who hardly moves lies there, also in a wall.
     const still = (v: number) => bounces(v, nothing, 0).hero.x - HERE.x;
     expect(still(0.45)).toBeCloseTo(0.45 * STEP, 9);
@@ -441,7 +471,9 @@ describe("what they bounce off", () => {
       };
     const { hero } = bounces(8, pole({}), 0);
     expect(hero.x).toBeCloseTo(HERE.x + 0.6 - 0.4 - BODY, 9);
-    expect(isBack(bounces(8, pole({ round: 0.1 })))).toBe(false);
+    // Past one that they do not touch they fly on, and it does not pull at them.
+    const past = bounces(8, pole({ round: 0.1 }), 0).hero;
+    expect([past.vx, past.x]).toEqual([8, near(HERE.x + 8 * STEP)]);
     expect(isBack(bounces(8, pole({ round: undefined })))).toBe(false);
     expect(isBack(bounces(8, pole({ h: APART - 0.1 })))).toBe(true);
     expect(isBack(bounces(8, pole({ h: APART + 0.1 })))).toBe(false);
@@ -484,7 +516,9 @@ describe("what they bounce off", () => {
     expect(meets(CLASH + 0.1).down.mock.lastCall?.[3]).toBe(false);
     expect(meets(50).me.shake).toBe(0.6);
     // Slowly they roll past everybody, and high in the air over them.
-    expect([meets(2.95).down.mock.calls.length, meets(3.05).down.mock.calls.length]).toEqual([0, 1]);
+    expect([meets(2.95).down.mock.calls.length, meets(3.05).down.mock.calls.length]).toEqual([
+      0, 1,
+    ]);
     const high = (h: number, z: number) => (own: { hero: Own["hero"]; flat: Own["flat"] }) => {
       own.flat.z = h;
       Object.assign(own.hero, { h, z });

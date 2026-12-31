@@ -15,18 +15,18 @@ export function sameStreet(city: City, spot: { x: number; y: number } = testSpot
     const own = policeTown(city, spot);
     own.police.strength = "off";
     own.run(STEP);
-    return { own, hero: { ...own.hero } };
+    return { own, hero: { ...own.hero }, now: own.town.now };
   };
   let made: ReturnType<typeof make> | null = null;
   return () => {
     vi.restoreAllMocks();
     made ??= make();
-    const { own, hero } = made;
+    const { own, hero, now } = made;
     const { me, town, flow } = own;
     for (const car of [...town.loose]) town.remove(car);
     town.trailers.length = 0;
     [flow.people.walkers, flow.bodies] = [[], []];
-    town.grip = 1;
+    [town.grip, town.now] = [1, now];
     // Everything of the player that a test may have changed.
     Object.assign(me.hero, hero);
     me.vitals.wake();
