@@ -1,12 +1,9 @@
 // The sections of `play/world.ts` that `part-out.mjs` moves. What is in a plan: the top of that file. Part H9 owns this one, then H10.
+import { HELPERS } from "./part-others.mjs";
 
 const WORLD = { from: "play/world.ts", of: "World" };
-/** What some tests do with any player. After the move of each section these tests were played, and they do the same. */
-const ANYBODY = {
-  "? draw/testworlds.ts": "it only shows other values, and what draws asks the player for them",
-  "? play/blasts.test.ts": "somebody beside them who only stands there and is hit",
-  "? play/blows.test.ts": "somebody beside them who only stands there and is hit",
-};
+/** What a blow is like, that a player gives somebody: `{ vx, vy, hurts, burns }`. */
+const BLOW = "whether whoever is hit burns";
 
 export const PLANS = {
   nitro: {
@@ -25,9 +22,14 @@ export const PLANS = {
     stays: { wild: "boolean", nitro: "", boosts: "" },
     head: "  // --- Nitro: see `world/nitro.ts` ---",
     others: {
-      ...ANYBODY,
+      ...HELPERS,
       "lit casino/pusher.test.ts": "how far the meter of a coin pusher is",
       "lit sound/ears.test.ts": "since when a pool of oil burns",
+      "burns play/world.ts": BLOW,
+      "burns play/blows.ts": BLOW,
+      "burns play/shards.ts": BLOW,
+      "burns play/station.test.ts": BLOW,
+      "wild scenes/road/nitro.ts": "`when` writes it, and the line that hands it on gives it to the part",
     },
   },
   wearing: {
@@ -52,7 +54,7 @@ export const PLANS = {
       aches: "",
     },
     head: "  // --- A seatbelt and a helmet: see `world/wearing.ts` ---",
-    others: ANYBODY,
+    others: HELPERS,
   },
   mooring: {
     ...WORLD,
@@ -68,7 +70,7 @@ export const PLANS = {
     outside: ["MOORS"],
     stays: { ownBoat: "", canMoor: "", moors: "" },
     head: "  // --- Tied up, and at anchor: see `world/mooring.ts` ---",
-    others: ANYBODY,
+    others: HELPERS,
   },
   climbing: {
     from: "play/world.ts",
