@@ -77,6 +77,8 @@ It plants mistakes in memory and says which ones no test sees. Do that for every
 | It never looked at a room without days                               | Ask that something does **not** happen, with a spy                    |
 | It tried none and four boats                                         | Try none, one and many                                                |
 | It asked a page once                                                 | Ask twice in one picture: the news may not change by being read       |
+| It gave a line of the screen one `world` for good                    | Give a new one every time: in another city it is somebody new         |
+| It faked what `World` says, and not the rule behind it               | Fake the lowest one: `inRing` of the races, and not `canRace`         |
 
 ## Step 2: through the lists
 
@@ -139,7 +141,15 @@ What goes with it, and which test tells you:
 `PageTown` is enough for oil, rafts, the helicopter, the jobs and the casino: part N3 looked. The decks of ships want `cars` of the page too, and
 cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 
-**The day.** What `tick` in `room/game.ts` and `renew` in `room/city.ts` do by name for one feature gets a line in `DAYS` or `HEIRS`. Do not make a third way:
+**You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
+Three parts found that only on CI.
+
+**The day.** What `tick` in `room/game.ts` and `renew` in `room/city.ts` do by name for one feature gets a line in `DAYS` or `HEIRS`. Do not make a third way.
+Both only promise what the races need:
+
+- **`Day` grows.** It has `asks` and `isOn`. Who needs more adds it to `play/theday.ts`.
+- **`HEIRS` is walked after every night,** in the same city and in another one. What may only stay in the same city needs one more argument at the end.
+- **`LineNow` grows too,** the same way: see `room/linepart.ts`.
 
 | Feature                  | Still by name                                                         |
 | ------------------------ | --------------------------------------------------------------------- |
@@ -161,10 +171,22 @@ node scripts/refactor/feature-<f>.mjs --verify HEAD~1    # 25 s. Has to begin wi
 node scripts/check-structure.mjs
 ```
 
-By hand, in a commit after it: the comments, the documents, `test-times.json`, and in `structure.json` the name of the style sheet **at the same place**
-and your old file out of `typeCircles`. Then the formatter, a commit of its own.
+By hand, in a commit after it: all that the run lists, and in `structure.json` the name of the style sheet **at the same place** and your old file out of
+`typeCircles`. Then the formatter, a commit of its own.
 
-**Develop moved?** Do not merge it into the run. Go back to the plan, merge there, and run again.
+**The proof compares the code and what is under `beside`. Look at the rest yourself:**
+
+| What                                                         | What the tool does                                                                       | What you do                                                                                |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Another file that changed: a pin, `vitest.config.ts`, a page | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT`  | Read it. In the commit of the run there should be none                                     |
+| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                              | Take it out of that sheet first, in a pull request of its own                              |
+| A list of tests, such as `ALONE` in `vitest.config.ts`       | The run names every line under "By hand"                                                 | Change them. **Nothing turns red without it:** the test only loses its process of its own  |
+
+**Develop moved?** Do not merge it into the run. Go back to the plan, merge there, and run again. The same for `part-out.mjs`: it only looked at the tests of
+the develop that it ran on.
+
+**Buttons and pictures** (`actions`, `icons`, `places`) can go in the same run once part F5 is on develop. Before that the guard does not know those layers. For
+the races they follow in a small pull request of their own.
 
 ## How to say that nothing changed
 
