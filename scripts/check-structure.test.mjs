@@ -849,7 +849,7 @@ const ofFeatures = (more) => () => {
     });
 
     test("is red for every layer that needs one, and says where it goes", () => {
-      assert.equal(guarded.length, 11);
+      assert.equal(guarded.length, 12);
       for (const layer of guarded) {
         const says = `features/races/${layer}\\.tsx? is in no list[\\s\\S]+goes in ${listsOf(layer).join(" or ")}`;
         isRed(problems(empty(layer)), new RegExp(says));
