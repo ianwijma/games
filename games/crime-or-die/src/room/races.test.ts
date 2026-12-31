@@ -117,10 +117,11 @@ test("the town hears of the day right before its step. So what was won in the la
   const says = (word: string) => {
     if (said.at(-1) !== word) said.push(word);
   };
-  vi.spyOn(town.races, "stop").mockImplementation(() => says("no race"));
+  const { races } = town.systems;
+  vi.spyOn(races, "stop").mockImplementation(() => says("no race"));
   const step = town.step.bind(town);
   vi.spyOn(town, "step").mockImplementation(() => {
-    says(`a step by ${run.phase} for ${town.races.base}`);
+    says(`a step by ${run.phase} for ${races.base}`);
     step();
   });
   run.quota = 8000;
