@@ -123,6 +123,9 @@ export interface Drawn {
 /** So many letters on a line. */
 const WIDE = 96;
 
+/** What the card made is of this class, and no plain object: of those `memoryOf` in `testview.ts` puts a copy back, that no card knows. */
+class Made {}
+
 export class Card {
   /** Everything that decided the picture, since `clear`. */
   private lines: string[] = [];
@@ -174,12 +177,16 @@ export class Card {
     [this.program, this.array, this.buffer] = [null, null, null];
   }
   private makes<T extends object>(one: T): T {
+    if (Object.getPrototypeOf(one) === Object.prototype) Object.setPrototypeOf(one, Made.prototype);
     this.things.add(one);
     return one;
   }
   private there<T extends object | null>(one: T): T {
-    if (one && this.gone.has(one)) throw new Error("The game uses what was lost with the card");
-    return one;
+    if (one === null || this.things.has(one)) return one;
+    const why = this.gone.has(one)
+      ? "was lost with the card"
+      : "the card did not make, or threw away";
+    throw new Error(`The game uses what ${why}`);
   }
 
   /**
