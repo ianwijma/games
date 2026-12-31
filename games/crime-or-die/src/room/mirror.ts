@@ -6,8 +6,8 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import { hang, STEP, turnTo } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
+import { STEP, hang, turnTo } from "../drive/car";
+import { ROPE, type Moor } from "../drive/drift";
 import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -19,15 +19,15 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { lastsFor, SWIMS } from "../play/effects";
-import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { SWIMS, lastsFor } from "../play/effects";
+import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { aimOf, MOST_AIMS } from "../play/hitlist";
+import { MOST_AIMS, aimOf } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
+import { standing, type Loose } from "../play/loose";
 import type { Patch } from "../play/oil";
 import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Raft } from "../play/rafts";
@@ -40,14 +40,13 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { type Company, shopId } from "../shops/company";
+import { shopId, type Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import { type Area, wider } from "../traffic/areas";
 import type { Jet } from "../traffic/brigade";
-import { CRAFT, type Told } from "../traffic/ferries";
 import { Body, Flow, type Service } from "../traffic/flow";
 import { Line } from "../traffic/line";
 import { Walker } from "../traffic/people";
@@ -56,31 +55,12 @@ import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
 import { happened } from "./mirror/events";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
-import {
-  type Controls,
-  FLEET,
-  isNewer,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearCrane,
-  type NearOil,
-  type NearRaft,
-  type NearWalker,
-  type Pose,
-  packControls,
-  type Report,
-  type Rig,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
+import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearCrane, type NearOil, type NearRaft, type NearWalker, type Pose, type Report, type Rig, type TownEvent } from "./wire";
+import { afloat, deckOf } from "./mirror/decks";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
@@ -530,7 +510,7 @@ export class Mirror extends Town {
     // It only comes with what is on the street, or in the shop they are in.
     const shop = me?.shop ?? 0;
     for (const [id, when] of this.grabbed) if (near.ack >= when) this.grabbed.delete(id);
-    const onDeck = this.deckOf(t, near);
+    const onDeck = deckOf(this, t, near);
     const drops = near.drops.filter((d) => !this.grabbed.has(d.id)).map(onDeck);
     all.splice(0, all.length, ...drops.map((d) => ({ ...d, much: 0, from: "", shop })));
     this.sacks = near.bags.map(onDeck);
@@ -545,30 +525,8 @@ export class Mirror extends Town {
     for (const part of FEATURES) part.hear(this, near);
   }
 
-  /**
-   * A message says where a fire or a bag was on the map when it left. A ship that sails is somewhere else here: a bit behind the
-   * messages, or ahead of them for who steers it. So on a deck it comes on the same spot of that deck.
-   */
-  private deckOf(
-    t: number,
-    near: Near,
-  ): <T extends { x: number; y: number; h?: number }>(o: T) => T {
-    const decks = this.ships.all.flatMap((v) => {
-      const id = this.cars.get(v.car as Loose)?.id;
-      const then = near.cars.find((c) => c.id === id && c.id !== 0);
-      return then ? [{ v, then }] : [];
-    });
-    return (o) => {
-      for (const { v, then } of decks) {
-        const at = v.carries(o.h ?? v.plan.deck) ? v.since(then, o.x, o.y) : null;
-        if (at) return { ...o, x: at[0], y: at[1] };
-      }
-      // Of a ferry the clock says where it was, and where it is.
-      const { ferries } = this.flow;
-      const at = ferries.shift(o.x, o.y, o.h ?? CRAFT.deck, t, this.ships.clock ?? this.now);
-      return at ? { ...o, x: at.x, y: at.y } : o;
-    };
-  }
+
+
 
   /** The cranes of the others, and for how many messages the town disagreed about what hangs on theirs. */
   private readonly cranes = new Map<string, CraneTrack>();
@@ -987,17 +945,12 @@ export class Mirror extends Town {
     }
     this.flow.bodies.push(p);
   }
-
-  /** What a message said about something, on the deck of a ferry as it lies now: see `Ferries.sailed`. */
-  private afloat<S extends Told>(s: S, now: number): S {
-    return this.flow.ferries.sailed(s, this.ships.clock ?? now);
-  }
   private walks(w: Shown, now: number, passed: number) {
     const at = w.track.at(now);
     if (!at) return;
     const { part } = at;
     const [a, b] = [at.a, at.b].map((s) => {
-      const { x, y, dir } = this.afloat({ t: s.t, x: s.x, y: s.y, h: s.low, dir: s.dir }, now);
+      const { x, y, dir } = afloat(this, { t: s.t, x: s.x, y: s.y, h: s.low, dir: s.dir }, now);
       return { ...s, x, y, dir };
     }) as [typeof at.a, typeof at.b];
     if (w.own > now && b.state !== "fly" && b.state !== "lie") {
@@ -1041,7 +994,7 @@ export class Mirror extends Town {
     const at = f.track.at(now);
     if (!at) return;
     const { part } = at;
-    const [a, b] = [this.afloat(at.a, now), this.afloat(at.b, now)];
+    const [a, b] = [afloat(this, at.a, now), afloat(this, at.b, now)];
     const t = Math.min(part, 2.5);
     const inside = Math.min(1, t);
     const long = Math.max(0.01, b.t - a.t);
