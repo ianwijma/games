@@ -35,7 +35,8 @@ function start() {
   // The spot lies downtown, and there they are stricter.
   Object.assign(police, { strength: "normal", beat: () => QUIET_BEAT });
   Object.assign(town, { police });
-  Object.assign(me, { freed: undefined });
+  // What a test put in the place of a method of theirs.
+  for (const name of ["freed", "jailed", "cuffed"]) Reflect.deleteProperty(me, name);
   /** A patrol car with two officers, so many metres to the side. */
   const patrol = (x: number) => {
     const car = town.free(vehicleOf("patrol"), RED, 0.4, HERE.x + x, HERE.y, 0);
@@ -859,6 +860,102 @@ describe("what they forget", () => {
     second.offAndOn();
     second.tick(TICK);
     expect(second.me.law.looks).toBe(0);
+  });
+});
+
+describe("who has them, and who sees them", () => {
+  /** Somebody at heat 2 with a patrol car close by, a friend, and a boat of the police that can hold on to them. */
+  function held(heat = 2) {
+    const own = sending("normal");
+    const { me, police, town, patrol, look } = own;
+    friend(own, 5);
+    const boats = [60, 80].map((x) => {
+      const car = town.free(vehicleOf("patrol-boat"), RED, 0.5, HERE.x + x, HERE.y, 0);
+      return new Cutter(police, car, null);
+    });
+    police.cutters.all.push(...boats);
+    vi.spyOn(police.cutters, "tick").mockImplementation(() => {});
+    const holds = vi.spyOn(boats[1] as Cutter, "holds").mockReturnValue(true);
+    vi.spyOn(boats[0] as Cutter, "holds").mockReturnValue(false);
+    const [jailed, cuffed] = [vi.fn(), vi.fn()];
+    Object.assign(me, { jailed, cuffed });
+    const near = patrol(-20);
+    police.accuse(me, heat);
+    look(TICK);
+    return { ...own, holds, jailed, cuffed, near };
+  }
+
+  test("a boat holds on to somebody until they are in its hands, and brings them straight to a cell", () => {
+    const { me, police, look, jailed, cuffed, near } = held();
+    expect(police.fileOf(me).grip).toBeCloseTo(TICK / 2.4, 9);
+    expect(me.law.grip).toBeCloseTo(TICK / 2.4, 9);
+    look(2);
+    expect(jailed).not.toHaveBeenCalled();
+    look(0.5);
+    expect(jailed).toHaveBeenCalledTimes(1);
+    expect([cuffed.mock.calls, near.prisoners]).toEqual([[], []]);
+    expect(police.fileOf(me).heat).toBe(0);
+  });
+
+  test("it lets them go bit by bit, and from heat 3 on nobody is held", () => {
+    const { me, police, look, holds } = held();
+    look(1);
+    const { grip } = police.fileOf(me);
+    holds.mockReturnValue(false);
+    look(TICK);
+    expect(police.fileOf(me).grip).toBeCloseTo(grip - TICK / 0.7, 9);
+    look(2);
+    expect(police.fileOf(me).grip).toBe(0);
+    const war = held(3);
+    war.look(3);
+    expect(war.police.fileOf(war.me).grip).toBe(0);
+    expect(war.jailed).not.toHaveBeenCalled();
+  });
+
+  test("on land an officer does it, and with a friend they go in the back of the car", () => {
+    const { me, police, look, holds, jailed, cuffed, near, hero } = held();
+    holds.mockReturnValue(false);
+    police.fileOf(me).grip = 0;
+    near.leaveCar();
+    const w = near.officers[0]?.w;
+    if (!w) throw new Error("nobody got out");
+    Object.assign(w, { x: hero.x + 1.2, y: hero.y, low: hero.h });
+    look(TICK);
+    expect(police.fileOf(me).grip).toBeCloseTo(TICK / 1.5, 9);
+    look(1.6);
+    expect(near.prisoners).toEqual([me]);
+    expect([cuffed.mock.calls.length, jailed.mock.calls.length]).toEqual([1, 0]);
+  });
+
+  test("who is in the light of the helicopter is seen, and nobody else has to be there", () => {
+    const { me, hero, police, town } = sending("normal");
+    police.accuse(me, 4);
+    const sees = vi.spyOn(police.chopper, "sees").mockReturnValue(false);
+    const file = police.fileOf(me);
+    const look = () => {
+      town.now += TICK;
+      police.tick();
+      return file.seen;
+    };
+    expect(look()).toBe(false);
+    expect(file.hidden).toBeCloseTo(TICK, 9);
+    sees.mockReturnValue(true);
+    Object.assign(hero, { x: hero.x + 3 });
+    expect(look()).toBe(true);
+    expect([file.hidden, file.last.x]).toEqual([0, hero.x]);
+    expect(sees.mock.calls.every(([who]) => who === me)).toBe(true);
+  });
+
+  test("the crew of a boat sees as far as seventy-five metres, also when nobody is on the street", () => {
+    const sees = (x: number) => {
+      const { me, hero, police, town } = sending("normal");
+      const car = town.free(vehicleOf("patrol-boat"), RED, 0.5, hero.x + x, hero.y, Math.PI);
+      vi.spyOn(police, "clear").mockReturnValue(true);
+      police.cutters.all.push(new Cutter(police, car, null));
+      police.crime(me, "theft", hero.x, hero.y);
+      return police.fileOf(me).heat;
+    };
+    expect([sees(74), sees(76)]).toEqual([1, 0]);
   });
 });
 
