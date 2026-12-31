@@ -69,10 +69,8 @@ export default class extends TestRunner {
     planted.on = this.turns[options.repeats] ?? NONE;
     if (!plan) {
       planted.looks = options.retry === 0;
-      if (!planted.looks) {
-        dropsSpies();
-        planted.met = new Set();
-      }
+      // What it met the first time still counts: a file can remember an answer, and then it does not come there again.
+      if (!planted.looks) dropsSpies();
     }
     // Whoever started this can see where it was when it does not end.
     const is = { on: planted.on, id: test.id, name: nameOf(test) };

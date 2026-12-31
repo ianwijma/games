@@ -1,6 +1,6 @@
 /** What they want with a boat race. */
-import { RACE_ASKS } from "../../play/races";
-import type { Handlers } from "../handler";
+import type { Handlers } from "../../room/handler";
+import { RACE_ASKS } from "./types";
 
 export const RACES = {
   race({ town }, v, r) {

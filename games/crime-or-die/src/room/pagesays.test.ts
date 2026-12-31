@@ -3,11 +3,11 @@
  * sends for what somebody does.
  */
 import { describe, expect, test } from "vitest";
+import { RACE_ASKS } from "../features/races/types";
 import { withQuays } from "../map/quays";
 import { DEALS } from "../play/garage";
 import { DOES } from "../play/jobsight";
 import { ENDS } from "../play/lives";
-import { RACE_ASKS } from "../play/races";
 import { UPS } from "../play/upgrades";
 import { HASTES } from "../shops/comings";
 import { car, carLook, HERE, near, pierCity, quiet } from "./testnear";
