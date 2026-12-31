@@ -1,106 +1,41 @@
 {
-  "hill": {
-    "picture": "63 lines, g9rcrv",
-    "boxes": "0 lines, ztntfp"
-  },
-  "zones": {
-    "picture": "68 lines, r9ry6o",
-    "boxes": "1 lines, ayn2vf"
-  },
-  "noPaint": {
-    "picture": "43 lines, 1qy4fa1",
-    "boxes": "0 lines, ztntfp"
-  },
-  "onlyStreet": {
-    "picture": "124 lines, 11sgxel",
-    "boxes": "5 lines, 1m8rswd"
-  },
-  "belowRails": {
-    "picture": "71 lines, 1e39x5y",
-    "boxes": "2 lines, 1m7uef0"
-  },
-  "noTrains": {
-    "picture": "67 lines, 1u1w1fl",
-    "boxes": "2 lines, pon2a1"
-  },
-  "fog": {
-    "picture": "60 lines, adpzdb",
-    "boxes": "3 lines, 3pvrur"
-  },
-  "lamps": {
-    "picture": "95 lines, 1163jev",
-    "boxes": "4 lines, jhj2yk"
-  },
-  "emptyMetro": {
-    "picture": "184 lines, 1lfugck",
-    "boxes": "4 lines, o0yksh"
-  },
-  "animals": {
-    "picture": "352 lines, it6cre",
-    "boxes": "7 lines, fyqgkr"
-  },
-  "planes": {
-    "picture": "431 lines, wy85v7",
-    "boxes": "16 lines, 1534vwk"
-  },
-  "rising": {
-    "picture": "94 lines, 1kjvt9u",
-    "boxes": "2 lines, 1w76ff"
-  },
-  "bang": {
-    "picture": "74 lines, 164g4o5",
-    "boxes": "2 lines, 15bbhpj"
-  },
-  "calmBang": {
-    "picture": "74 lines, 13lsehl",
-    "boxes": "2 lines, 15bbhpj"
-  },
-  "farBangs": {
-    "picture": "74 lines, 1rz9iml",
-    "boxes": "2 lines, hpq94d"
-  },
-  "wake": {
-    "picture": "73 lines, 199dm6o",
-    "boxes": "4 lines, 7pqjx8"
-  },
-  "barrier": {
-    "picture": "71 lines, 5xxwvu",
-    "boxes": "56 lines, lk8j6x"
-  },
-  "shy": {
-    "picture": "65 lines, ot6zx6",
-    "boxes": "16 lines, 6z7zvt"
-  },
-  "door": {
-    "picture": "141 lines, vnt8h4",
-    "boxes": "229 lines, 1m0pib7"
-  },
-  "dryHouse": {
-    "picture": "77 lines, mwc99b",
-    "boxes": "126 lines, q3336f"
-  },
-  "dryDen": {
-    "picture": "69 lines, sk0hem",
-    "boxes": "15 lines, 1jglemz"
-  },
-  "wetRoof": {
-    "picture": "165 lines, 1ird1p2",
-    "boxes": "32 lines, 1rrjv50"
-  },
-  "tall": {
-    "picture": "72 lines, 5dpvyh",
-    "boxes": "2 lines, 1dq2v1q"
-  },
-  "phone": {
-    "picture": "80 lines, 1qw3czh",
-    "boxes": "15 lines, 14cf1g7"
-  },
-  "begins": {
-    "picture": "61 lines, 1tt1y8f",
-    "boxes": "60 lines, xlm1zk"
-  },
-  "leftBehind": {
-    "picture": "58 lines, 8y8771",
-    "boxes": "40 lines, 1lulvgg"
+  "hill": { "picture": "63 lines, g9rcrv", "boxes": "0 lines, ztntfp" },
+  "zones": { "picture": "68 lines, r9ry6o", "boxes": "1 lines, ayn2vf" },
+  "noPaint": { "picture": "43 lines, 1qy4fa1", "boxes": "0 lines, ztntfp" },
+  "onlyStreet": { "picture": "122 lines, 44glu2", "boxes": "4 lines, xmi314" },
+  "noShadows": { "picture": "41 lines, 1isimi4", "boxes": "1 lines, hwdnd0" },
+  "belowRails": { "picture": "71 lines, 1e39x5y", "boxes": "2 lines, 1m7uef0" },
+  "noTrains": { "picture": "67 lines, 1u1w1fl", "boxes": "2 lines, pon2a1" },
+  "fog": { "picture": "60 lines, adpzdb", "boxes": "3 lines, 135o3xz" },
+  "lamps": { "picture": "150 lines, 69hwdz", "boxes": "4 lines, jrrqw6" },
+  "crane": { "picture": "65 lines, 1b5auxx", "boxes": "7 lines, j23a9m" },
+  "emptyMetro": { "picture": "184 lines, 1lfugck", "boxes": "4 lines, o0yksh" },
+  "animals": { "picture": "393 lines, 1uyqa0k", "boxes": "9 lines, sl8nu1" },
+  "planes": { "picture": "431 lines, wy85v7", "boxes": "16 lines, 1534vwk" },
+  "rising": { "picture": "94 lines, 1kjvt9u", "boxes": "2 lines, 1w76ff" },
+  "bang": { "picture": "74 lines, 164g4o5", "boxes": "2 lines, 15bbhpj" },
+  "calmBang": { "picture": "74 lines, 13lsehl", "boxes": "2 lines, 15bbhpj" },
+  "farBangs": { "picture": "74 lines, 1rz9iml", "boxes": "2 lines, hpq94d" },
+  "wake": { "picture": "80 lines, 12hi8g", "boxes": "5 lines, 1w52k9v" },
+  "hole": { "picture": "157 lines, 1cg5typ", "boxes": "60 lines, 1fvvh2z" },
+  "barrier": { "picture": "71 lines, 62zhj7", "boxes": "25 lines, 5ihray" },
+  "shy": { "picture": "65 lines, ot6zx6", "boxes": "16 lines, 6z7zvt" },
+  "door": { "picture": "141 lines, vnt8h4", "boxes": "229 lines, 1m0pib7" },
+  "dryHouse": { "picture": "77 lines, mwc99b", "boxes": "126 lines, q3336f" },
+  "dryDen": { "picture": "69 lines, sk0hem", "boxes": "15 lines, 1jglemz" },
+  "wetRoof": { "picture": "165 lines, 1ird1p2", "boxes": "32 lines, 1rrjv50" },
+  "tall": { "picture": "72 lines, 5dpvyh", "boxes": "2 lines, 1dq2v1q" },
+  "phone": { "picture": "80 lines, 10i9l3w", "boxes": "16 lines, osencj" },
+  "begins": { "picture": "61 lines, sf396h", "boxes": "97 lines, 1ntgyiz" },
+  "leftBehind": { "picture": "138 lines, okxwot", "boxes": "87 lines, uogfs7" },
+  "stops": { "picture": "58 lines, 1km1eb2", "boxes": "1 lines, 1w5w6te" },
+  "part by part": {
+    "nothing yet": "13 lines, 6am450",
+    "0 coast": "28 lines, 1jie8wq",
+    "1 ground": "31 lines, 187r4d0",
+    "2 built": "41 lines, 1w1vy1c",
+    "3 ground": "41 lines, 1w1vy1c",
+    "4 built": "41 lines, 1w1vy1c",
+    "5 done": "64 lines, 1c8p4nr"
   }
 }
