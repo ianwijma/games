@@ -6,14 +6,36 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import { HANDS_OFF, ON_WATER, STEP, collide, drive, harm, inBox, speedOf, type Boost, type Box, type Steering } from "../drive/car";
-import { LEE, drifts, isGliding, type Moor } from "../drive/drift";
+import {
+  type Boost,
+  type Box,
+  collide,
+  drive,
+  HANDS_OFF,
+  harm,
+  inBox,
+  ON_WATER,
+  STEP,
+  type Steering,
+  speedOf,
+} from "../drive/car";
+import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
 import { blast, giveHeft, hasHeft, heave, isSettled } from "../drive/heft";
-import { DRIVES, ON_ROUND, TRAMCAR, isBoat, seatsIn, type Rgb, type TrailerName, type Vehicle, vehicleOf } from "../drive/vehicles";
+import {
+  DRIVES,
+  isBoat,
+  ON_ROUND,
+  type Rgb,
+  seatsIn,
+  TRAMCAR,
+  type TrailerName,
+  type Vehicle,
+  vehicleOf,
+} from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { hash, unit } from "../map/num";
-import { DAZED, LOUD, PANIC, numberOfArm, type Carry } from "../people/arms";
-import { BRAWLS, toolOf, type Tool } from "../people/temper";
+import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
+import { BRAWLS, type Tool, toolOf } from "../people/temper";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
 import type { Company } from "../shops/company";
@@ -21,7 +43,7 @@ import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
 import type { Foe } from "../shops/person";
-import { frontKey, liftKey, type Breaks } from "../shops/pieces";
+import { type Breaks, frontKey, liftKey } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
@@ -32,8 +54,8 @@ import { isOn, type Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { OFFICER, isSoldier, isTank, paddingOf } from "./army";
-import { BOOM, STARS, bangOf, type Bang } from "./bang";
+import { isSoldier, isTank, OFFICER, paddingOf } from "./army";
+import { type Bang, BOOM, bangOf, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { boxesOf } from "./boxes";
@@ -42,38 +64,38 @@ import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
-import { Combos, jumpOf, type Hit, wreckOf } from "./combo";
+import { Combos, type Hit, jumpOf, wreckOf } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import { detour } from "./detour";
-import { docksOf, type Dock } from "./docks";
+import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { SWIMS, lastsFor, type Effect, type Fire, type Sight } from "./effects";
+import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
 import { FerryCars } from "./ferrycars";
-import { placeOf, tuneOf, type Deal, type Garage } from "./garage";
-import { giversOf, type Giver, type Today } from "./givers";
+import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
+import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
-import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
+import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
-import { Hoses, type HoseLine } from "./hoses";
-import { Jobs, type JobId } from "./jobs";
+import { type HoseLine, Hoses } from "./hoses";
+import { type JobId, Jobs } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
-import { ARMOUR, CREEPS, STEEL, chanceOf, type Strength } from "./law";
-import { shooterOf, type End } from "./lives";
+import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
+import { type End, shooterOf } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import { Machines } from "./machines";
-import { marinasOf, type Marina } from "./marinas";
+import { type Marina, marinasOf } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { CLOSE, Stands, boxOfKerb, pushOut, type Nearby } from "./nearby";
+import { boxOfKerb, CLOSE, type Nearby, pushOut, Stands } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
-import { MOST_RAFTS, Rafts, hangsOn, leansOn, type Pose, type Raft } from "./rafts";
+import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
@@ -83,25 +105,85 @@ import { boxAhead, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
 import { fellIn, isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
-import { Spills, bobs } from "./spills";
+import { bobs, Spills } from "./spills";
 import { Spread } from "./spread";
-import { TRUCK_NEAR, hasRoom, stockOf } from "./stock";
-import { Strays, dogsOf } from "./strays";
+import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
+import { dogsOf, Strays } from "./strays";
 import { Supplies } from "./supplies";
-import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
-import { board, crewed, empties, flee, hasSiren, heal, letOut, mend, respray, shootsInto } from "./town/aboard";
-import { again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
+import {
+  AFTER,
+  BEFORE,
+  BEGINS,
+  SAILORS,
+  STAYS,
+  STEERS,
+  type Systems,
+  systemsOf,
+  TICKS,
+} from "./systems";
+import {
+  board,
+  crewed,
+  empties,
+  flee,
+  hasSiren,
+  heal,
+  letOut,
+  mend,
+  respray,
+  shootsInto,
+} from "./town/aboard";
+import {
+  again,
+  allJump,
+  batter,
+  boards,
+  derail,
+  fallsIn,
+  floaters,
+  free,
+  haulers,
+  leaveAgain,
+  number,
+  offField,
+  offLine,
+  offRound,
+  outOfTraffic,
+  outOfYard,
+  overboard,
+  planes,
+  refOf,
+  remove,
+  stays,
+  tractors,
+  unpark,
+} from "./town/cars";
+import { crash, dent, meet, nick, rammed } from "./town/crashing";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
-import { CHAIN, PERSON, SMASHED, clamp, fells, isOut, isSeen, paysOut, rubble, smash, tearDown, throughWindow, throwsDown, together } from "./town/rubble";
+import {
+  CHAIN,
+  clamp,
+  fells,
+  isOut,
+  isSeen,
+  PERSON,
+  paysOut,
+  rubble,
+  SMASHED,
+  smash,
+  tearDown,
+  throughWindow,
+  throwsDown,
+  together,
+} from "./town/rubble";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { breakIn, over, ram, wrecks } from "./town/walls";
 import type { Trains } from "./tracks";
 import { PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
-import { SHIP, isShip, type Floating, type Rider } from "./vessel";
+import { type Floating, isShip, type Rider, SHIP } from "./vessel";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
-import { crash, dent, meet, nick, rammed } from "./town/crashing";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
