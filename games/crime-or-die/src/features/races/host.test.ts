@@ -1,17 +1,18 @@
 /** A boat race with friends: over the wire, with the town on the device of the owner. */
 import { expect, test, vi } from "vitest";
-import { speedOf } from "../drive/car";
-import { vehicleOf } from "../drive/vehicles";
-import { makeCity } from "../map/generate";
-import { withQuays } from "../map/quays";
-import { defaults } from "../map/settings";
-import type { City } from "../map/types";
-import { type Course, courseOf } from "../play/course";
-import type { Loose } from "../play/loose";
-import { tidyConfig } from "./config";
-import { quotaOf } from "./run";
-import { type Page, TestRoom } from "./testroom";
-import { begun, open as table } from "./testtable";
+import { speedOf } from "../../drive/car";
+import { vehicleOf } from "../../drive/vehicles";
+import { makeCity } from "../../map/generate";
+import { withQuays } from "../../map/quays";
+import { defaults } from "../../map/settings";
+import type { City } from "../../map/types";
+import type { Loose } from "../../play/loose";
+import { tidyConfig } from "../../room/config";
+import { quotaOf } from "../../room/run";
+import { type Page, TestRoom } from "../../room/testroom";
+import { begun, open as table } from "../../room/testtable";
+import { courseOf } from "./rules-course";
+import type { Course } from "./types";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const settings = {

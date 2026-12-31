@@ -43,6 +43,7 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
+import type { RaceSight } from "../features/races/types";
 import type { House } from "../map/finder";
 import { hash, hashText, unit } from "../map/num";
 import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
@@ -119,7 +120,6 @@ import type { Muzzle } from "./muzzle";
 import { boxOfKerb, CLOSE, type Nearby, pushOut, STRIP, Stands } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
-import type { RaceSight } from "./races";
 import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
 import { farmer, matesOn, ridersOf, skipper } from "./riders";
 import { Sea } from "./sea";
