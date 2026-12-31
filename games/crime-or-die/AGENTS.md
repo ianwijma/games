@@ -81,7 +81,7 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Tests are not counted.
 
-**With types there are 11 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
+**With types there are 10 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
 part S5. So a type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
 it, and every game needs `table.ts`. Four are still in their game, because the scenes read them there: blackjack, claw, dice and
 slots.
@@ -148,7 +148,7 @@ everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its 
 A test stands beside its file. From `games/crime-or-die`, one file, with two workers:
 
 ```sh
-npx vitest run src/play/races.test.ts --maxWorkers=2
+npx vitest run src/features/races/rules.test.ts --maxWorkers=2
 ```
 
 **During this refactor, work on Crime or Die runs only the test files of what it touched on your own machine, and the full
