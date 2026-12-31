@@ -19,7 +19,7 @@ export const WANTED = {
     town.dealers.wanted = wanted;
   },
 
-  /** `empty`: when the last car that somebody wanted was sold, on the clock of the city. */
+  /** `empty`: when the last car that somebody wanted was sold, on the clock of the city. The scenes know it by that name. */
   remembers: () => ({ empty: 0 }),
   steps(head, ctx, memory) {
     const { world: city, random } = ctx;
