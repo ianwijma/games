@@ -161,10 +161,39 @@ describe("a section goes out as a part", () => {
     assert.throws(() => moved(was, plan), /jump takes something apart/);
     const less = { ...plan, stays: { ...plan.stays, jump: { takes: ["spot"] } } };
     assert.throws(() => moved(was, less), /jump takes 2, and the plan has a name for 1/);
-    for (const what of ["{ x }: Spot = {}, far: number", "{ x = 1 }: Spot, far: number"]) {
-      assert.throws(() => moved(taking(what), by), /with a value of its own/);
-    }
     assert.throws(() => moved(taking("...to: Spot[]"), plan), /takes any number/);
+  });
+  test("what is taken apart can have values for when nothing is given", () => {
+    const taking = (what) => WAS.replace("jump(to: Spot, far = 1)", `jump(${what})`);
+    const by = { ...plan, stays: { ...plan.stays, jump: { takes: ["spot", "far"] } } };
+    const goes = (what) => {
+      const was = taking(what);
+      const { left, out } = moved(was, by);
+      assert.match(verify(was, left, out, by), /^The same/);
+      assert.ok(out.includes(`jump(${what})`), "the part takes it as before");
+      assert.match(left, /return this\.jumps\.jump\(spot, far\);/);
+      return /jump\((.*)\): boolean/.exec(left)[1];
+    };
+    // Inside: only in the part.
+    assert.equal(goes("{ x = 1 }: Spot, far: number"), "spot: Spot, far: number");
+    assert.equal(goes("{ x: [a = UP] = [] }: Spot, far: number"), "spot: Spot, far: number");
+    // For the whole of it, and for another one: in both, and it cannot differ.
+    assert.equal(goes("{ x }: Spot = {}, far = 1"), "spot: Spot = {}, far = 1");
+  });
+  test("such a value cannot come from something that has another name in the class", () => {
+    const tries = (what, takes = ["spot", "far"]) => {
+      const was = WAS.replace("jump(to: Spot, far = 1)", `jump(${what})`);
+      return () => moved(was, { ...plan, stays: { ...plan.stays, jump: { takes } } });
+    };
+    assert.throws(tries("{ x }: Spot, far = x"), /jump works out x from what has another name/);
+    assert.throws(tries("{ x: { a } }: Spot, far = a + 1"), /jump works out a \+ 1 from/);
+    assert.throws(tries("to: Spot, far = to.x"), /jump works out to\.x from/);
+    // The constant UP is hidden behind the name that the plan gives.
+    assert.throws(tries("{ x }: Spot, far = UP", ["UP", "far"]), /jump works out UP from/);
+    // The same name, or only that of a field, is no harm.
+    assert.doesNotThrow(tries("to: Spot, far = to.x", ["to", "far"]));
+    assert.doesNotThrow(tries("{ x }: Spot, far = DOWN.x"));
+    assert.throws(tries("{ x }: Spot = next(), far: number"), /works out what it takes/);
   });
   test("more than one section goes only when the plan says so", () => {
     const was = WAS.replace("  private land()", "\n  // --- Landing ---\n\n  private land()");
