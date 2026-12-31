@@ -300,7 +300,7 @@ where it happened. What it comes to depends on five things:
 - **Grey amounts** are of things you did too often.
 - **The report of the day** has the best combo and the longest jump.
 - **How it works:** the rules are in `play/combo.ts`, and only the owner's device counts. A page hears what every hit came to
-  (`gain` in `room/wire.ts`), and `room/gains.tsx` lets it float.
+  (`gain` in `room/wire/events.ts`), and `room/gains.tsx` lets it float.
 
 ## How it fits in
 
