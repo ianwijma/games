@@ -10,13 +10,10 @@ import { Signpost } from "../play/signpost";
 import type { World } from "../play/world";
 import { clockOf } from "./clock";
 import { Watch } from "./coach";
-import { Departures, NextStops } from "./departures";
 import { Footer } from "./footer";
-import { Eyelids, HospitalBed, OnTheGround } from "./healthparts";
 import { HUD } from "./hudparts";
 import { Input } from "./input";
 import { lawNews } from "./lawnews";
-import { Handcuffs, Police, Sinks } from "./lawparts";
 import { listenTo } from "./listen";
 import { BEAT, lookAt } from "./look";
 import { MapPad, useOwnTouches } from "./mappad";
@@ -27,12 +24,10 @@ import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { usePhoneSounds } from "./phonesounds";
 import { controllerOf, keyboardOf, pressesOf, zoomsOf } from "./press";
 import type { Seen } from "./seen";
-import { CasinoTable, ForSale, WhichColour, WhoStares } from "./shopparts";
-import { EnterSign, FoundThing, RoomHaul, ShutDoor } from "./signs";
 import { Hurt } from "./vitals";
 import { wishOf } from "./wish";
 
-// These load sheets that come behind those of the casino, which is in the parts above. So they stand below them, in this order: the
+// These load sheets that come behind those of the casino, which `hudparts.ts` loads. So they stand below it, in this order: the
 // guard has it under `sheets` in `structure.json`.
 
 import { HudTop } from "./hudtop";
@@ -164,26 +159,6 @@ export function Play({
             putAway();
           }}
         />
-      )}
-      {now && (
-        <>
-          <Eyelids {...now} />
-          <Sinks {...now} />
-          <Police {...now} />
-          <Handcuffs {...now} />
-          <OnTheGround {...now} />
-          <HospitalBed {...now} />
-          <EnterSign {...now} />
-          <ShutDoor {...now} />
-          <WhoStares {...now} />
-          <FoundThing {...now} />
-          <RoomHaul {...now} />
-          <CasinoTable {...now} />
-          <WhichColour {...now} />
-          <ForSale {...now} />
-          <NextStops {...now} />
-          <Departures {...now} />
-        </>
       )}
       {now && HUD.map(({ id, Show }) => <Show key={id} {...now} />)}
       {/* Not in the list: it is on the page before the first look at the game, and what is in the list is not. */}
