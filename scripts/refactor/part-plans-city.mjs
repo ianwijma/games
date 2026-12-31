@@ -16,6 +16,33 @@ export const PLANS = {
     outside: ["MOST_GONE", "isTrailer", "savedCar"],
     stays: { save: "", load: { takes: ["world"] } },
     head: "  // --- A save: see `saving.ts` ---",
-    others: HELPERS,
+    others: [
+      ...HELPERS,
+      [
+        "save",
+        "feedback/context.tsx",
+        "else files.save = save;",
+        "the file with a save in a report of a player, and no city",
+      ],
+      [
+        "load",
+        "room/wire/player.ts",
+        "[near.car, near.along, near.load] = [r.u16(), r.u16(), r.u16()];",
+        "what hangs on somebody's crane, in the message for a page",
+      ],
+      ["load", "room/city.ts", "load: load?.id ?? 0,", "the same, where that message is made"],
+      [
+        "?",
+        "room/hear.test.ts",
+        "Object.assign(all, more);",
+        "what the town of a test answers, by the names in `ASKED` there, and no city",
+      ],
+      [
+        "?",
+        "scenes/kit.ts",
+        'if (!("round" in room.live))',
+        "asks for one name that is not of the city, and both stay there",
+      ],
+    ],
   },
 };
