@@ -5,10 +5,8 @@ import type { Inside } from "../../shops/inside";
 import type { Goods } from "../../shops/kind";
 import { LIFT } from "../../shops/mall";
 import type { Lift } from "../../shops/room";
-import { Part } from "../part";
 import type { Indoors } from "../indoors";
-
-
+import { Part } from "../part";
 
 export class Lifts extends Part<Indoors> {
   /** In the lift: to which floor, and how long the ride takes already. */
@@ -32,7 +30,7 @@ export class Lifts extends Part<Indoors> {
   }
   hoisted() {
     const { hoist: on } = this;
-const { hero } = this.me;
+    const { hero } = this.me;
     if (!on) return;
     on.t += STEP;
     hero.v = 0;
@@ -67,7 +65,7 @@ const { hero } = this.me;
   /** The steps carry them. They can walk along with it, or back: `own` metres per second that way. */
   carry(own: (dx: number, dy: number, stairs: boolean) => number) {
     const { lifting: on } = this;
-const { hero } = this.me;
+    const { hero } = this.me;
     if (!on) return;
     const { lift, from, next } = on;
     const long = Math.abs(lift.out.a - lift.a);
