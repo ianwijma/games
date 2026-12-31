@@ -48,6 +48,8 @@ export interface Host {
   handleOf(o: object): number;
   /** The water out of the cars of players, in this tick. */
   readonly jets: Near["jets"];
+  /** To work a spot out in, so nothing has to be made for that. It means nothing afterwards. */
+  readonly spot: { x: number; y: number };
 
   // What somebody means. Null: there is no such thing, or not close to them.
   /** The loose car with this name. What is still parked or in the traffic comes loose. */

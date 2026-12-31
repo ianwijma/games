@@ -60,15 +60,16 @@ function readBodies(r: NearReader, near: Pick<Near, "bodies">) {
   });
 }
 /** For a lorry with a trailer: the middle of the lorry, and where the trailer behind it looks. */
-function frontOf(b: Body): [number, number] {
-  const spot = b.locate(b.s + b.long / 2 - (b.vehicle?.long ?? b.long) / 2, { x: 0, y: 0 });
+function frontOf({ spot }: Host, b: Body): [number, number] {
+  b.locate(b.s + b.long / 2 - (b.vehicle?.long ?? b.long) / 2, spot);
   return [spot.x, spot.y];
 }
-function tailOf(b: Body): number {
+function tailOf({ spot }: Host, b: Body): number {
   const back = b.s - b.long / 2;
-  const from = b.locate(back + 1.5, { x: 0, y: 0 });
-  const to = b.locate(back + 9, { x: 0, y: 0 });
-  return Math.atan2(to.y - from.y, to.x - from.x);
+  b.locate(back + 1.5, spot);
+  const [px, py] = [spot.x, spot.y];
+  b.locate(back + 9, spot);
+  return Math.atan2(spot.y - py, spot.x - px);
 }
 function tellBodies(host: Host, _v: Visitor, near: Pick<Near, "bodies">, around: Around) {
   // Trams and buses before everything else, however far: there are only a few, and a page that does not hear of one
@@ -88,8 +89,8 @@ function tellBodies(host: Host, _v: Visitor, near: Pick<Near, "bodies">, around:
         ? { vehicle: fleetAt(b.vehicle.name), colour: b.colour, dice: b.dice, trailer: b.trailer }
         : null;
     const { v, braking } = b;
-    const tail = b.trailer ? tailOf(b) : dir;
-    const [x, y] = b.trailer ? frontOf(b) : [b.x, b.y];
+    const tail = b.trailer ? tailOf(host, b) : dir;
+    const [x, y] = b.trailer ? frontOf(host, b) : [b.x, b.y];
     const siren = b.stop !== null;
     return { id, x, y, h: b.h, dir, tail, v, braking, siren, line, look };
   });

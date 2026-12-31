@@ -709,6 +709,7 @@ export class LiveCity {
     return { ...pose, ...at, car: carOf(v.hero)?.id ?? 0, ...has };
   }
 
+  readonly spot = { x: 0, y: 0 };
   /** The message for one player, packed: what is in it is in `parts.ts`. Null: they do not play. */
   message(id: string): string | null {
     const v = this.guests.get(id);
