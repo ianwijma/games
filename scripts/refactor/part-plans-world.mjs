@@ -269,6 +269,62 @@ export const PLANS = {
     head: "  // --- The bag with cash: see `world/bag.ts` ---",
     others: USUAL,
   },
+  visits: {
+    ...WORLD,
+    to: "play/world/visits.ts",
+    part: "Visits",
+    about: `/**
+ * Straight to a place, to try it: which one is the closest, and being put there. A container ship far away is only a picture, so for a
+ * moment they wait for the real one. The list of places: \`places.ts\`. No screen.
+ */`,
+    field: "visits",
+    after: "extras",
+    says: "/** Straight to a place, to try it. */",
+    names: [
+      ...["visitPavement", "visitSpot", "airportSpot", "visitAirport", "visitHighway"],
+      ...["closestDealer", "visitDealer", "boats", "marinas", "marinaAt", "visitMarina", "boatAt"],
+      ...["cargoShips", "visitShip", "sentTo", "getsAboard", "visitBoat", "visitStop"],
+    ],
+    outside: ["ARRIVES"],
+    stays: {
+      ...{ visitPavement: "", visitSpot: "", airportSpot: "", visitAirport: "", visitHighway: "" },
+      ...{ closestDealer: "", visitDealer: "", boats: "", marinas: "", marinaAt: "" },
+      ...{ visitMarina: "", boatAt: "", cargoShips: "", visitShip: "", visitBoat: "" },
+      visitStop: "",
+    },
+    head: "  // --- Straight to a place, to try it: see `world/visits.ts` ---",
+    others: USUAL,
+  },
+  waterdoor: {
+    ...WORLD,
+    to: "play/world/waterdoor.ts",
+    as: "functions",
+    about: `/**
+ * Going through the door of a safehouse at the water (row 135): from where they can, and what that does. Where those doors are:
+ * \`play/waterdoor.ts\`. No screen.
+ */`,
+    names: ["waterDoor", "usesWaterDoor"],
+    outside: [],
+    stays: { waterDoor: "", usesWaterDoor: "" },
+    through: ["waterDoor"],
+    head: "  // --- The door of a safehouse at the water: see `world/waterdoor.ts` ---",
+    others: USUAL,
+  },
+  drowning: {
+    ...WORLD,
+    to: "play/world/drowning.ts",
+    as: "functions",
+    about: `/**
+ * In a car that fell in the water (feedback 357): how long they still have in there, and what it does to them. How the car goes down:
+ * \`depths.ts\` and \`sinking.ts\`. No screen.
+ */`,
+    names: ["drowns", "sinking"],
+    outside: [],
+    stays: { sinking: "" },
+    through: ["sinking"],
+    head: "  // --- In a car that fell in the water: see `world/drowning.ts` ---",
+    others: USUAL,
+  },
   climbing: {
     from: "play/world.ts",
     of: "World",
