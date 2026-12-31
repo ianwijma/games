@@ -179,6 +179,31 @@ describe("a section goes out as a part", () => {
     const without = out.replace("  // --- Landing ---\n", "");
     assert.throws(() => verify(was, left, without, by), /What stands above land/);
   });
+  test("the lines that hand on come where the plan says, also when a field stands far above", () => {
+    // The field at the top of the class, and the section below it.
+    const field = "  /** How high they are. */\n  high = 0;\n";
+    const was = WAS.replace(field, "").replace("  hero = {", `${field}  hero = {`);
+    // In the place of the first the section would lose its own head.
+    assert.throws(() => moved(was, plan), /canJump is the first of a section of its own/);
+    const by = { ...plan, at: "canJump" };
+    const { left, out } = moved(was, by);
+    const at = (text) => {
+      assert.ok(left.includes(text), text);
+      return left.indexOf(text);
+    };
+    const order = ["hero = {", "Jumping: see", "canJump()", "get high()", "// --- Walking ---"];
+    assert.deepEqual(
+      order.map(at),
+      order.map(at).toSorted((a, b) => a - b),
+    );
+    // Its old head made room for that line.
+    assert.doesNotMatch(left + out, /--- Jumping ---/);
+    assert.match(verify(was, left, out, by), /^The same/);
+    assert.throws(() => moved(was, { ...plan, at: "walk" }), /walk does not move/);
+    // The field may not take a head with it that nobody named.
+    const headed = was.replace(field, `  // --- How high ---\n\n${field}`);
+    assert.throws(() => moved(headed, by), /high is the first of a section of its own/);
+  });
   test("what it uses of what stays becomes visible, and nothing else", () => {
     const was = WAS.replace("  tells(who", "  private tells(who").replace(
       "  walk()",
