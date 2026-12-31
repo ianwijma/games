@@ -4,9 +4,10 @@
  * is never thrown away, a camera that comes up too late.
  *
  * Code that only moved gives the same. When a change is meant, store them again as `map/testpins.ts` says, and read the difference:
- * `PINS=write npx vitest run src/draw/viewsteps.test.ts`.
+ * `PINS=write npx vitest run src/draw/viewsteps.test.ts`. Storing never takes a name away. So when a story goes or gets another name, make
+ * `viewsteps.json` an empty `{}` first.
  */
-import { afterAll, beforeAll, describe, test, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
@@ -24,16 +25,24 @@ const SMALL = {
   "transit-mix": "tram-and-express-and-metro",
 };
 let city: City;
-let studio: Studio;
+/** One view for each story, or it begins with what the one before it left there, such as the size of the screen. */
+let studio: Studio | null = null;
 beforeAll(() => {
   city = makeCity({ ...defaults(), ...PLAIN, ...SMALL, seed: "h" });
-  studio = new Studio(city);
 });
-afterAll(() => studio.close());
+// Also after a story that stopped halfway.
+afterEach(() => {
+  studio?.close();
+  studio = null;
+});
 
 describe("a view, picture by picture", () => {
-  // In this order: they are all in the same city.
   test.each(Object.keys(STORIES) as (keyof typeof STORIES)[])("%s", (name) => {
+    studio = new Studio(city);
     holds(name, STORIES[name](studio, city));
+  });
+  test("nothing is stored of a story that is not there any more", async () => {
+    const { default: stored } = await import("./viewsteps.json");
+    expect(Object.keys(stored).sort()).toEqual(Object.keys(STORIES).sort());
   });
 });
