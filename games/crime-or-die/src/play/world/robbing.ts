@@ -25,12 +25,15 @@ export class Robbing extends Part {
   tillHere(): { shop: Inside; till: Unit; clerk: Person } | null {
     const { hero, inside, holdup } = this.me;
     if (holdup) return holdup;
-    if (!inside || this.me.helpless || this.me.held || hero.down > 0 || this.me.threat < 2) return null;
+    if (!inside || this.me.helpless || this.me.held || hero.down > 0 || this.me.threat < 2)
+      return null;
     const p = inside.toRoom(hero.x, hero.y);
     const till = inside.tillAt(p);
     const clerk = till && inside.clerkAt(p);
     if (!till || !clerk || !hasTill(inside.unit, till)) return null;
-    return isShut(this.me.town.stands.taken, inside.unit, till) ? null : { shop: inside, till, clerk };
+    return isShut(this.me.town.stands.taken, inside.unit, till)
+      ? null
+      : { shop: inside, till, clerk };
   }
   /** For as long as they hold the button. What is in the bag by then is theirs. */
   robs(wish: Wish): boolean {

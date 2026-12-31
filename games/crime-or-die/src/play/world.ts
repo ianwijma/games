@@ -3,14 +3,36 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
+import {
+  type Box,
+  drive,
+  driveOf,
+  HANDS_OFF,
+  type Help,
+  inBox,
+  STEP,
+  type Steering,
+  speedOf,
+  turnTo,
+} from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
+import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
-import { BESIDE, BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
-import { isHall, type Company } from "../shops/company";
+import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
+import {
+  BESIDE,
+  BURNS,
+  DROWNS,
+  type Friend,
+  FULL,
+  HELP_WINDOW,
+  OWN_BLAST,
+  PAIN,
+  painOf,
+  painOfBlast,
+} from "../people/health";
+import { type Company, isHall } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -26,10 +48,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { LEAPS, ashore, boxOfRound } from "./afloat";
+import { ashore, boxOfRound, LEAPS } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
+import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
 import { CHAINS, type Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -42,14 +64,14 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { Indoors, type Before } from "./indoors";
+import { type Before, Indoors } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
+import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { Machines, lowers } from "./machines";
-import { UNDER, type Mess } from "./mess";
+import { lowers, Machines } from "./machines";
+import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -60,7 +82,7 @@ import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, TRUCK_NEAR, bedOf, hasRoom, stockOf } from "./stock";
+import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -68,14 +90,23 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
+import {
+  type Floating,
+  HELM,
+  helmOf,
+  isShip,
+  LADDER,
+  lookoutOf,
+  SHIP,
+  type Vessel,
+} from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Climbing, LEAP } from "./world/climbing";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
-import { Wearing } from "./world/wearing";
 import { Robbing } from "./world/robbing";
+import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
