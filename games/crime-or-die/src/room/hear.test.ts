@@ -7,7 +7,8 @@
  *
  * **It goes through the table, so it does not change when a handler moves to a feature.** For that these have to stay: `hear` and `take` on
  * `LiveCity`; `denOf`, `dressed`, `bought`, `tellers`, `wishes`, `deals` and `robbed` there too; and a handler that calls `town.x()` on the
- * town itself, and not on what is behind it.
+ * town itself, and not on what is behind it. When `x` moves to a system, and nobody else needs it on the town, the handler calls it there
+ * and its line in `ASKED` goes along. The pins stay as they are.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
