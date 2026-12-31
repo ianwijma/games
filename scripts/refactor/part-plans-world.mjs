@@ -585,4 +585,67 @@ export const PLANS = {
     head: "  // --- Shots, blasts and fire round them: see `world/bangs.ts` ---",
     others: USUAL,
   },
+  boarding: {
+    ...WORLD,
+    to: "play/world/boarding.ts",
+    as: "functions",
+    about: `/**
+ * Getting in and out: what they could get into from where they stand, the wheel of it, a crane, and where they come out. What the one key
+ * does first when there is more than one thing for it: \`use\` in \`world.ts\`. No screen.
+ */`,
+    names: [
+      ...["crane", "within", "getIn", "workCrane", "drives", "canTakeWheel", "takeWheel", "getOut"],
+      ...["beside", "drop"],
+    ],
+    outside: ["Door"],
+    stays: {
+      ...{ crane: "", within: "", getIn: "", workCrane: "", drives: "", canTakeWheel: "" },
+      ...{ takeWheel: "", getOut: "", beside: "", drop: "" },
+    },
+    // In `workCrane` a constant is called `crane` too.
+    named: { crane: "craneHere" },
+    through: ["within", "getIn", "workCrane", "drives", "getOut", "beside"],
+    head: "  // --- Getting in and out: see `world/boarding.ts` ---",
+    others: USUAL,
+  },
+  falling: {
+    ...WORLD,
+    to: "play/world/falling.ts",
+    as: "functions",
+    about: `/**
+ * Thrown over by a car or a push, in the air, what they bounce off, and down again: how hard that is, and the blood where they lie. What
+ * hurts how much: \`people/health.ts\`. The body that you see: \`dolls.ts\`. No screen.
+ */`,
+    names: [
+      ...["topples", "bleed", "meetsCar", "runOver", "fling", "flies", "knock", "tumble", "lands"],
+      "bounce",
+    ],
+    outside: ["THROWN_OUT"],
+    stays: { topples: "", runOver: "", fling: "", flies: "", knock: "" },
+    through: ["topples", "runOver", "fling", "flies", "knock"],
+    head: "  // --- Thrown, in the air and down again: see `world/falling.ts` ---",
+    others: USUAL,
+  },
+  walking: {
+    ...WORLD,
+    to: "play/world/walking.ts",
+    as: "functions",
+    about: `/**
+ * One step on foot: on the street, in the water and in a shop, and everything that somebody can stand against. Which way they want to go:
+ * \`pace.ts\`. Who drives into them: \`falling.ts\`. No screen.
+ */`,
+    names: ["walk", "around"],
+    outside: [],
+    stays: { around: "" },
+    head: "  // --- On foot: see `world/walking.ts` ---",
+    others: [
+      ...USUAL,
+      [
+        "walk",
+        "play/travel.ts",
+        "const free = now.walk.onPlatform(station, floor, me.x, me.y);",
+        "the ways through a station, and no step of a player",
+      ],
+    ],
+  },
 };

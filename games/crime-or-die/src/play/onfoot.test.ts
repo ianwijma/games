@@ -514,7 +514,7 @@ describe("who drives into them", () => {
     const gently = (friendlyFire: boolean, driver: object | null) => {
       vi.spyOn(town, "friendlyFire", "get").mockReturnValue(friendlyFire);
       vi.spyOn(town, "driverOf").mockReturnValue(driver as never);
-      me.meetsCar(car);
+      at(0.38);
       return over.mock.lastCall?.[3];
     };
     expect([gently(false, {}), gently(false, null), gently(true, {})]).toEqual([

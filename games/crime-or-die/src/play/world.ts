@@ -3,8 +3,8 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
-import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { type Box, type Help, inBox, STEP, type Steering, turnTo } from "../drive/car";
+import { isBoat } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
@@ -19,20 +19,17 @@ import type { Inside } from "../shops/inside";
 import type { Foe, Person } from "../shops/person";
 import type { Unit } from "../shops/unit";
 import type { Vehicles } from "../traffic/departures";
-import { CRAFT, type Sailing } from "../traffic/ferries";
+import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
-import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
 import type { Effect, Fire } from "./effects";
 import { Fight } from "./fight";
-import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
 import { Indoors } from "./indoors";
@@ -40,7 +37,7 @@ import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
+import type { Dropped, Loose } from "./loose";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
@@ -50,7 +47,6 @@ import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
-import { fellIn } from "./sinking";
 import { Town } from "./town";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
@@ -59,6 +55,19 @@ import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
+import {
+  beside,
+  canTakeWheel,
+  craneHere,
+  type Door,
+  drives,
+  drop,
+  getIn,
+  getOut,
+  takeWheel,
+  within,
+  workCrane,
+} from "./world/boarding";
 import { Caught } from "./world/caught";
 import { Chores } from "./world/chores";
 import { Climbing, LEAP } from "./world/climbing";
@@ -110,24 +119,8 @@ export interface Wish extends Steering {
   /** They changed their mind, and do not throw what they hold back. */
   off?: boolean;
 }
-/** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
-export const JUMP = 4;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
-
-/** Something they can get into. */
-interface Door {
-  label: string;
-  get: () => Loose | null;
-  /** Somebody else has the wheel, so they sit down beside them. */
-  along: boolean;
-  /** It is a bus that drives by a timetable. */
-  line: boolean;
-  /** It is the wheel of a ship they stand on. */
-  helm?: boolean;
-  /** The team bought it. */
-  ours?: boolean;
-}
 
 export class World extends Indoors implements Guest {
   readonly hero: Hero;
@@ -708,93 +701,40 @@ export class World extends Indoors implements Guest {
     return this.extras.special();
   }
 
-  // --- Getting in and out ---
+  // --- Getting in and out: see `world/boarding.ts` ---
 
-  /** The crane they can climb into from here. */
   crane(): ReturnType<Machines["near"]> {
-    const { x, y, down, z } = this.hero;
-    if (carOf(this.hero) || down > 0 || z > 0 || this.away || this.held) return null;
-    return this.machines.run ? null : this.machines.near(x, y);
+    return craneHere(this);
   }
-  /** What they could get into from here. */
   within(): Door | null {
-    const { x, y, down, z, h } = this.hero;
-    const { town } = this;
-    // In a shop there only is one when somebody drove in.
-    const drovenIn = this.inside?.open === true;
-    if (carOf(this.hero) || down > 0 || z > 0 || this.machines.run) return null;
-    if (this.held || (this.away && !drovenIn)) return null;
-    let [best, least] = [null as Door | null, 1.9];
-    const try_ = (
-      b: Box,
-      label: string,
-      get: Door["get"],
-      along = false,
-      line = false,
-      leaps = 0,
-      ours = false,
-    ) => {
-      const [dx, dy, c, s] = [x - b.x, y - b.y, Math.cos(b.dir), Math.sin(b.dir)];
-      const far = Math.hypot(
-        Math.max(0, Math.abs(dx * c + dy * s) - b.long / 2),
-        Math.max(0, Math.abs(dy * c - dx * s) - b.wide / 2),
-      );
-      const out = Math.max(0, far - leaps);
-      if (out < least) [best, least] = [{ label, get, along, line, ours }, out];
-    };
-    for (const c of this.loose) {
-      if (Machines.isBox(c) || town.isHeld(c) || c.vehicle.name === TRAMCAR) continue;
-      const own = town.ships.of(c);
-      if (isShip(c) || (own?.carries(h) && own.holds(x, y))) {
-        // On its deck: only at its wheel, and with nobody there yet.
-        const there = own?.carries(h) && own.atHelm(x, y);
-        if (!there || town.driverOf(c) || !town.hasSeat(c)) continue;
-        return { label: c.vehicle.label, get: () => c, along: false, line: false, helm: true };
-      }
-      const floats = isBoat(c);
-      // Out of the water they climb in under a bridge too.
-      const level = (floats && this.hero.swims) || Math.abs(c.h - h) < APART;
-      if (c.damage >= 100 || !level || !town.hasSeat(c)) continue;
-      const along = town.driverOf(c) !== null;
-      // Nobody climbs on top of a tank that drives.
-      if ((along || isTank(c)) && speedOf(c) > SLOW) continue;
-      const ours = placeOf(c.from) >= 0;
-      try_(c, c.vehicle.label, () => c, along, false, floats ? LEAPS : 0, ours);
-    }
-    if (drovenIn) return best;
-    // At the wheel of a ferry that sails by itself.
-    const ferry = this.transit.ferry();
-    if (ferry && town.ships.atWheel(ferry.n, x, y)) {
-      const { label } = vehicleOf(CRAFT.name);
-      const get = () => town.offLine(ferry.n);
-      return { label, get, along: false, line: false, helm: true };
-    }
-    for (const r of town.tractors(x, y)) {
-      try_(boxOfTractor(r), TRACTOR.label, () => town.offField(r));
-    }
-    for (const r of h > -APART || this.hero.swims ? town.floaters(x, y) : []) {
-      const { label } = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
-      try_(boxOfRound(r), label, () => town.offRound(r), false, false, LEAPS);
-    }
-    for (const r of town.haulers(x, y)) {
-      if (Math.abs(r.h - h) > APART) continue;
-      const label = vehicleOf(r.vehicle).label;
-      try_(boxesOfHauler(r)[0] as Box, label, () => town.outOfYard(r));
-    }
-    for (const k of this.near.kerbs) {
-      if (k.what !== "car" || Math.abs(k.h - h) > APART) continue;
-      const v = town.stands.vehicleAt(k);
-      const leaps = v.family === "boat" ? LEAPS : 0;
-      try_(boxOfKerb(k, v), v.label, () => town.unpark(k), false, false, leaps);
-    }
-    for (const b of this.flow.bodies) {
-      if (!b.vehicle || b.v > SLOW || Math.abs(b.x - x) + Math.abs(b.y - y) > 30) continue;
-      if (Math.abs(b.h - h) > APART) continue;
-      const v = b.vehicle;
-      const line = b.service !== undefined;
-      for (const box of boxesOf(b)) try_(box, v.label, () => town.outOfTraffic(b), false, line);
-    }
-    return best;
+    return within(this);
+  }
+  getIn(): boolean {
+    return getIn(this);
+  }
+  workCrane(): boolean {
+    return workCrane(this);
+  }
+  drives(car: Loose) {
+    return drives(this, car);
+  }
+  canTakeWheel(): boolean {
+    return canTakeWheel(this);
+  }
+  takeWheel(): boolean {
+    return takeWheel(this);
+  }
+  getOut(): boolean {
+    return getOut(this);
+  }
+  beside(
+    car: Loose,
+    drove: boolean,
+  ): { x: number; y: number; side: number; swims: boolean; deck?: number } | null {
+    return beside(this, car, drove);
+  }
+  drop(): boolean {
+    return drop(this);
   }
   /**
    * What stands at their stop, when they want that more than what they can get into. On a platform they always do. But a car
@@ -840,101 +780,6 @@ export class World extends Indoors implements Guest {
     if (!machines.run) return carOf(hero) !== null && this.getOut();
     machines.stop();
     return true;
-  }
-  /** Into the car next to them. */
-  getIn(): boolean {
-    const near = this.within();
-    const car = near?.get();
-    if (!car) return false;
-    if (near?.along) this.town.rideAlong(this, car);
-    else this.drives(car);
-    return true;
-  }
-  workCrane(): boolean {
-    const crane = this.crane();
-    if (!crane) return false;
-    this.machines.start(crane.machine);
-    Object.assign(this.hero, { v: 0, dx: crane.machine.dx, dy: crane.machine.dy });
-    return true;
-  }
-  drives(car: Loose) {
-    this.town.board(this, car);
-    Object.assign(this.hero, { car, rides: null, swims: false });
-    this.last = car;
-  }
-
-  /** Whether the car they sit in has nobody at the wheel any more. Then they can drive on. */
-  canTakeWheel(): boolean {
-    const { rides } = this.hero;
-    if (this.held) return false;
-    return rides !== null && rides.damage < 100 && !this.town.driverOf(rides);
-  }
-  takeWheel(): boolean {
-    const { rides } = this.hero;
-    if (!rides || !this.canTakeWheel()) return false;
-    this.drives(rides);
-    return true;
-  }
-
-  getOut(): boolean {
-    const { hero } = this;
-    const car = carOf(hero);
-    if (!car) return false;
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const v = speedOf(car);
-    const drove = car === hero.car;
-    const at = this.beside(car, drove);
-    if (!at) return false;
-    const { x, y, side, swims, deck } = at;
-    const h = deck ?? (isBoat(car) ? 0 : car.h);
-    Object.assign(hero, { x, y, car: null, rides: null, dx: c, dy: s, v: 0, h, swims });
-    // From its middle to its wheel can be many metres, and nobody sent them there.
-    if (deck !== undefined) this.was = { x, y };
-    // Out of a boat they jump in the water, however fast it goes. And from the wheel of a ship they step on its deck.
-    if (v <= JUMP || swims || deck !== undefined) return true;
-    // Out of a car that drives: over the ground beside it, while the car goes on without them.
-    const keep = Math.min(0.85, 15 / v);
-    const [vx, vy] = [car.vx * keep - s * side * 3, car.vy * keep + c * side * 3];
-    Object.assign(hero, { vx, vy, vz: 1.6, z: 0.05, down: 0.5 + Math.min(0.9, v * 0.05) });
-    hero.flails = false;
-    this.shake = Math.max(this.shake, Math.min(0.3, v / 60));
-    if (drove) car.wild = true;
-    return true;
-  }
-  /** Beside their own door, or the one on the other side when there is a wall. */
-  beside(
-    car: Loose,
-    drove: boolean,
-  ): { x: number; y: number; side: number; swims: boolean; deck?: number } | null {
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const walls = this.near.wallsAt(car.h).filter((w) => !w.bar);
-    const ship = this.town.ships.of(car);
-    /** On its own deck, at the wheel. */
-    const stays = () => {
-      if (!ship) return null;
-      const { helm, deck } = ship.plan;
-      const [x, y] = ship.toMap(helm.a, helm.b);
-      return { x, y, side: 1, swims: false, deck };
-    };
-    if (isShip(car)) return stays();
-    if (isBoat(car) || fellIn(car)) {
-      const free = (x: number, y: number) => !walls.some((w) => inBox(w, x, y, BODY));
-      const { x, y, dry } = ashore(car, this.town.ground, free);
-      // At a pier they step off it. At sea they stay on board, if there is room to stand. Out of a car that sinks they swim.
-      return (dry ? null : stays()) ?? { x, y, side: -1, swims: !dry };
-    }
-    for (const side of drove ? [-1, 1] : [1, -1]) {
-      const off = side * (car.wide / 2 + 0.6);
-      const [x, y] = [car.x - s * off, car.y + c * off];
-      if (!walls.some((w) => inBox(w, x, y, BODY))) return { x, y, side, swims: false };
-    }
-    return null;
-  }
-
-  /** Leaves the trailer behind. Only when they stand still. */
-  drop(): boolean {
-    const { car } = this.hero;
-    return car !== null && this.town.uncouple(car);
   }
 
   // --- Who buys what they stole, and supplies out of a yard: see `world/selling.ts` ---
