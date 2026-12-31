@@ -136,8 +136,14 @@ export const SHOPPING: Scene = {
     const table = first("stand", door.roomOf(club).things, (t) => t.thing === "samples");
     const [a, b] = [(table.a0 + table.a1) / 2, (table.b0 + table.b1) / 2];
     const spots = [
-      ...[{ a, b: table.b0 - 0.6 }, { a: table.a1 + 0.6, b }],
-      ...[{ a, b: table.b1 + 0.6 }, { a: table.a0 - 0.6, b }],
+      ...[
+        { a, b: table.b0 - 0.6 },
+        { a: table.a1 + 0.6, b },
+      ],
+      ...[
+        { a, b: table.b1 + 0.6 },
+        { a: table.a0 - 0.6, b },
+      ],
     ];
     const isBite = () => me.offer()?.shop === "Free samples";
     const spot = spots.find((s) => {
