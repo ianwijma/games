@@ -415,7 +415,7 @@ export const PLANS = {
       ...{ stood: 'OnDeck["stood"]', ladder: "", overSide: "", stepsOff: "", overTheSide: "" },
       ...{ alongside: "", jumpsOver: "", climbAboard: "", floating: "", pullsOpen: "" },
     },
-    through: ["overSide"],
+    through: ["ladder", "overSide", "alongside", "jumpsOver", "climbAboard", "pullsOpen"],
     head: "  // --- On a deck, or on a part of a pier that floats: see `world/ondeck.ts` ---",
     others: USUAL,
   },
