@@ -2,9 +2,9 @@
 import { speedOf } from "../../drive/car";
 import type { ActionPart } from "../actionpart";
 import { carOf } from "../guest";
+import { JUMP } from "../loose";
 import { fellIn } from "../sinking";
 import { isShip } from "../vessel";
-import { JUMP } from "../world";
 
 export const takesWheel: ActionPart<"wheel"> = (me) => {
   if (!me.canTakeWheel()) return null;

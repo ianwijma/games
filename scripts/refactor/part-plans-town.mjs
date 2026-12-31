@@ -297,4 +297,41 @@ export const PLANS = {
     heads: ["Fire and water"],
     head: "  // --- Shots and explosions: see `town/blasts.ts` ---",
   }),
+  "town-guests": section({
+    to: "play/town/guests.ts",
+    about: `/**
+ * Who is here: who looks at a spot from the closest by, who sits in which car and whether one more fits, and what a car was before. Also
+ * what somebody earns, for a jump or for all that they broke at once, and the bag with cash that they leave. How a combo pays is in
+ * \`play/combo.ts\`. No screen.
+ */`,
+    names: [
+      ...["closest", "nearTo", "roundOf", "around", "looseFrom", "driverOf", "cameFrom"],
+      ...["tellsWhere", "numbered", "hasPassenger", "hasSeat", "holdsOthers", "spares"],
+      ...["rideAlong", "putOut", "isHeld", "earn", "leaveBag", "grab", "bags", "tuneOf"],
+      ...["harms", "jumped"],
+    ],
+    named: { tuneOf: "tuned" },
+    takes: { tuneOf: ["car"] },
+    outside: [],
+    head: "  // --- Who is here: see `town/guests.ts` ---",
+  }),
+  "town-shops": section({
+    to: "play/town/shops.ts",
+    about: `/**
+ * People in shops, as the town knows them: how many blows somebody took and whether that pays again, who still lies there when somebody
+ * comes in, and who walks in and out. Also who buys what somebody stole: a car, a load, or a thing out of a yard. What they pay is in
+ * \`play/dealers.ts\`, and how people behave in a shop in \`shops/inside.ts\`. No screen.
+ */`,
+    names: [
+      ...["isFloored", "tally", "remembers", "opens", "leaves", "welcomes", "runsDry", "cut"],
+      ...["brawl", "brawled", "reaches", "sell", "loadsUp", "unloads", "trade"],
+    ],
+    takes: {
+      tally: ["shop", "n", "much", "by", "how"],
+      brawled: ["place", "n", "down", "shove", "foe"],
+    },
+    outside: [],
+    heads: ["In and out of a shop: see `callers.ts`", "Who buys what they stole"],
+    head: "  // --- People in shops, and selling: see `town/shops.ts` ---",
+  }),
 };
