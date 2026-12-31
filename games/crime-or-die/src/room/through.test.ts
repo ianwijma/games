@@ -13,7 +13,8 @@ import { denDoor, densOf } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { type Piece, piecesOf } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 90_000 });

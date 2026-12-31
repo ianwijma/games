@@ -46,7 +46,7 @@ import { HASTES, type Leaver } from "../shops/comings";
 import { type Company, shopId } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import { type Area, wider } from "../traffic/areas";
 import type { Jet } from "../traffic/brigade";

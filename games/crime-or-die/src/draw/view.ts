@@ -36,7 +36,7 @@ import { roomOf } from "../shops/floors";
 import type { Garage } from "../shops/garages";
 import { Inside } from "../shops/inside";
 import { nextDoor } from "../shops/nextdoor";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import { Flow } from "../traffic/flow";
 import { animalsAt } from "../traffic/herds";
 import { lineColour } from "../traffic/linecolours";

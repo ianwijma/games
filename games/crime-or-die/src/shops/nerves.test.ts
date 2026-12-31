@@ -8,10 +8,11 @@ import { FOLK, lookOf } from "../people/folk";
 import { reactionTo, temperOf, toolOf } from "../people/temper";
 import { bankOf } from "./bank";
 import { levelsOf, roomOf } from "./floors";
-import { Inside, type Person } from "./inside";
-import type { Point } from "./layout";
-import type { Foe } from "./nerves";
-import { type Unit, unitsOf } from "./units";
+import { Inside } from "./inside";
+import type { Foe, Person } from "./person";
+import type { Point } from "./spots";
+import type { Unit } from "./unit";
+import { unitsOf } from "./units";
 
 vi.setConfig({ testTimeout: 120_000 });
 const city: City = makeCity(defaults());

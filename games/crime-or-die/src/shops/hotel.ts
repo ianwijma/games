@@ -8,24 +8,17 @@ import type { House } from "../map/finder";
 import { hash, Rng } from "../map/num";
 import { ZONES, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
+import { Grid, WALL } from "./grid";
 import { type HotelStyle, type Site, siteOf } from "./hotelsite";
 import type { Goods, Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
-import { Grid, type Placed, type Rect, type Room, type Stand, type Turn, WALL } from "./layout";
-import { type Exit, type Halls, LIFT, type Lift, type Mall, outerWalls } from "./mall";
-import type { Unit } from "./units";
+import { LIFT, outerWalls } from "./mall";
+import type { Exit, Halls, Lift, Room } from "./room";
+import type { Lock } from "./roomparts";
+import type { Placed, Rect, Turn } from "./spots";
+import type { Mall, Unit } from "./unit";
 import { bag, drink, snack, wear } from "./variant";
 
-export interface Hotel {
-  site: Site;
-}
-/** A door of a room. `open`: nobody locked it. */
-export interface Lock extends Rect {
-  number: number;
-  open: boolean;
-  /** The spot before it in the corridor, looking at the door. */
-  before: Stand;
-}
 /** In the list of what is gone: this door is open for everybody, and somebody went through this room. See `play/burglary.ts`. */
 export const lockKey = ({ key }: Pick<Unit, "key">, number: number): string =>
   `lock:${key}#${number}`;

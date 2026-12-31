@@ -9,7 +9,8 @@ import { freeShops, outside } from "../play/testshops";
 import { PLAIN } from "../play/testspot";
 import type { Inside } from "../shops/inside";
 import { frontKey } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

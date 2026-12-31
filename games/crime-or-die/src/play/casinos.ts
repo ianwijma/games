@@ -30,10 +30,11 @@ import { StayOn } from "../casino/wheelstay";
 import { STEP } from "../drive/car";
 import { hashText, Rng } from "../map/num";
 import { isHall } from "../shops/company";
-import type { Placed } from "../shops/layout";
 import { stallAt } from "../shops/mall";
 import { stuffKey } from "../shops/pieces";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Placed } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
 

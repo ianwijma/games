@@ -4,10 +4,10 @@
  */
 import type { Rng } from "../map/num";
 import type { Trouble } from "../people/temper";
-import type { Person } from "./inside";
-import type { Point, Room, Stand } from "./layout";
-import type { Foe } from "./nerves";
-import type { Unit } from "./units";
+import type { Foe, Person } from "./person";
+import type { Room } from "./room";
+import type { Point, Stand } from "./spots";
+import type { Unit } from "./unit";
 
 export interface Company {
   /** This place as a number, the same on every device. Never 0, because that is the street. */

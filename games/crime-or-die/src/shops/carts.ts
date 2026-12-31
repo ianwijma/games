@@ -11,7 +11,8 @@ import { measure, type Totals, thingsOnBlock } from "../map/things";
 import { type City, ROAD, SPOT, SPOT_STRIDE } from "../map/types";
 import type { Goods, Rgb } from "./kind";
 import { doorOf } from "./layout";
-import { type Unit, unitsOf } from "./units";
+import type { Unit } from "./unit";
+import { unitsOf } from "./units";
 import { bag, drink, snack } from "./variant";
 
 /** What lies on the roof of a cart, so you see from above what it sells. */

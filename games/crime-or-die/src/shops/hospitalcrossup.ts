@@ -3,7 +3,7 @@
  * everybody who has to learn, sleep or count money at the front. In the middle you look down on the round desk. What the
  * signs mean is in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job, StopMark } from "./civic";
+import type { FloorPlan, Job, StopMark } from "./civicplan";
 import { inBed, theatre } from "./hospitalscenes";
 import { DAY, NIGHT } from "./stationhours";
 

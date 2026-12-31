@@ -2,7 +2,8 @@
 import { inBox } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import type { City } from "../map/types";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { World } from "./world";

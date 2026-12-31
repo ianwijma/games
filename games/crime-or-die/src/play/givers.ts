@@ -9,7 +9,7 @@ import type { City } from "../map/types";
 import { FOLK, type Head, type Item, type Kind, type Look, lookOf } from "../people/folk";
 import { bankDoor, banksOf } from "../shops/bank";
 import { civicDoor, civicsOf } from "../shops/civic";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
 import type { Works } from "../traffic/works";
 import { chopsOf } from "./chops";

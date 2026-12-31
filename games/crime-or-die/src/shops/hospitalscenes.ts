@@ -1,5 +1,5 @@
 /** What people do in more than one hospital: lie in a bed, or stand round an operation. */
-import type { Job, StopMark, Way } from "./civic";
+import type { Job, StopMark, Way } from "./civicplan";
 import type { Hours, Pose } from "./duty";
 import { DAY } from "./stationhours";
 

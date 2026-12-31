@@ -3,7 +3,7 @@
  * is drawn there lies in there as a whole. In one that is not deep the first twelve lines go. The floor above it is in
  * `hospitalsmallup.ts`, and what the signs mean in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job } from "./civic";
+import type { FloorPlan, Job } from "./civicplan";
 import { inBed } from "./hospitalscenes";
 import { DAY, NIGHT, OUT } from "./stationhours";
 

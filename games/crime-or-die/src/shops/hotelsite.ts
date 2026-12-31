@@ -54,3 +54,7 @@ export function siteOf(city: City, house: House): Site | null {
   const shops = street && deep >= WITH_SHOPS ? Math.min(11, Math.max(6.6, deep * 0.32)) : 0;
   return { style, x, y, wide, deep, x0, y0, shops, way: style === "grand" ? 4 : 2.6 };
 }
+
+export interface Hotel {
+  site: Site;
+}
