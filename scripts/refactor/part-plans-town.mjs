@@ -27,12 +27,6 @@ const OTHERS = [
     "own[name] = (...given) => {",
     "`hears` listens to a method of the town, and `section` lets nobody hide one of those",
   ],
-  [
-    "?",
-    "room/reports.test.ts",
-    "const spy = vi.spyOn(on, name).mockReturnValue(answer);",
-    "what the host calls for a report: it can only call what has a line in the class",
-  ],
 ];
 
 /**
@@ -93,5 +87,31 @@ export const PLANS = {
     names: ["uncouple", "hangs", "couple", "fits"],
     outside: ["TOW"],
     head: "  // --- Trailers: see `town/trailers.ts` ---",
+  }),
+  "town-aboard": section({
+    to: "play/town/aboard.ts",
+    about: `/**
+ * Who sits in a car: they get out, run from it, are pulled out by who takes it, or are shot in their seat and fall out of it. Also what is
+ * done to the car itself: a garage mends it, and it gets another colour. No screen.
+ */`,
+    names: [
+      ...["floorBeside", "joins", "letOut", "shootsInto", "fallsOut", "empties", "flee"],
+      ...["board", "mend", "respray", "hasSiren", "heal", "crewed"],
+    ],
+    hidden: ["floorBeside", "joins", "fallsOut"],
+    outside: [],
+    head: "  // --- Who sits in them: see `town/aboard.ts` ---",
+  }),
+  "town-lawmen": section({
+    to: "play/town/lawmen.ts",
+    about: `/**
+ * The police in the air and on the road, as the town has them: what hides somebody from their helicopter, what hits it and what comes down
+ * from it, a patrol car out of nowhere, and who drives over spikes. What they think is in \`police.ts\`. No screen.
+ */`,
+    names: ["flying", "covered", "hitAir", "rains", "patrolCar", "spikes"],
+    takes: { covered: ["who", "x", "y", "h"] },
+    outside: ["CROWN"],
+    heads: ["What the police put on the road"],
+    head: "  // --- The police in the air and on the road: see `town/lawmen.ts` ---",
   }),
 };

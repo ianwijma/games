@@ -28,7 +28,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `sound/`    | What you hear, and the radio                                                           |
 | `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page |
 | `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby  |
-| `features/` | One folder for each feature, with all of its layers: see below. None is there yet      |
+| `features/` | One folder for each feature, with all of its layers: see below. Boat races are first   |
 | `tools/`    | Cheats. Only loaded in a test build                                                    |
 | `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`        |
 
@@ -43,6 +43,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts` |
+| A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                              |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `mirror.ts`, `mirror/` |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
@@ -81,23 +82,25 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Tests are not counted.
 
-**With types there are 11 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
+**With types there are 10 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
 part S5. So a type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
 it, and every game needs `table.ts`. Four are still in their game, because the scenes read them there: blackjack, claw, dice and
 slots.
 
 ## A feature folder
 
-None is there yet: boat races go first. A feature is one folder, `features/<feature>/`, and one line in each list it needs. **The first
-word of the name of a file is its layer,** and it only has the files it needs.
+A feature is one folder, `features/<feature>/`, and one line in each list it needs. `features/races/` is the first one, and the example.
+How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor/moving-a-feature.md).
+**The first word of the name of a file is its layer,** and it only has the files it needs.
 
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
 | -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |
 | `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
 | `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
-| `actions.ts`         | Its buttons: an `ActionPart` each, `play/actionpart.ts`    | As `play`                 | `play/actions.ts`, where its order says    |
-| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Nowhere                   | `designer/wheelsigns.tsx`                  |
+| `actions.ts`         | Its buttons: `ActionPart`, and `HoldPart` for a held key   | As `play`                 | `play/actions.ts`, where its order says    |
+| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                  |
+| `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says     |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
 | `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
 | `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
@@ -109,12 +112,17 @@ word of the name of a file is its layer,** and it only has the files it needs.
 - **It never uses another feature,** no type either, and a test neither. What two of them need goes to `play`, `room` or `draw`.
 - **Only those lists take a value from it.** Others get types, from `types.ts` alone. A method that stays on `Town` says
   `this.systems.races.sight(by)`: for that `Town` imports nothing from the feature.
-- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `actions`, `draw` and `sound` use types and rules,
-  and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
+- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `actions`, `places`, `draw` and `sound` use types
+  and rules, and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
 - **Not in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Not in `hud.tsx`:** the wheel
   would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
-- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
+- **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places` and `icons` every value has
+  to be in a list. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
+  It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
+  a list imports and does not use is red in the lint: those lists are in `biome.json`.
+- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more
+  than one layer: `sailing.test.ts`. A helper of the tests begins with `test`: `testrace.ts`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
   lists have one is under `contracts` in `structure.json`.
 - `hud.css` is loaded by `hud.tsx` alone, and gets its line under `sheets`.
@@ -154,7 +162,7 @@ everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its 
 A test stands beside its file. From `games/crime-or-die`, one file, with two workers:
 
 ```sh
-npx vitest run src/play/races.test.ts --maxWorkers=2
+npx vitest run src/features/races/rules.test.ts --maxWorkers=2
 ```
 
 **During this refactor, work on Crime or Die runs only the test files of what it touched on your own machine, and the full
@@ -166,6 +174,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
+| `play/teststreet.ts` | The same street for a whole file of short tests, put back after each. One takes 40 MB and 0.5 s |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
 | `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |

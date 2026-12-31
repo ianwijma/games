@@ -26,9 +26,9 @@
  * - It takes nothing from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file, not even a type.
  */
 import { STEP } from "../drive/car";
+import { RacesOnPage } from "../features/races/page";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
-import { RacesOnPage } from "./mirror/races";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -71,10 +71,11 @@ export const pageSystemsOf = (page: PageHost): PageSystems =>
 interface Itself {
   leftWheel(): void;
   leftSeat(): void;
-  letsDown(): void;
   rollsOn(): void;
-  floatOn(): void;
   fades(): void;
+  /** Pieces of it that are no system yet: see `mirror/piece.ts`. */
+  readonly hooks: { letsDown(): void };
+  readonly jetties: { floatOn(): void };
 }
 /** One line of the list: what it does on this page. */
 export type PageStep = (page: PageHost & Itself) => void;
@@ -89,10 +90,10 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.trade(),
   (page) => page.leftWheel(),
   (page) => page.leftSeat(),
-  (page) => page.letsDown(),
+  (page) => page.hooks.letsDown(),
   (page) => page.rollsOn(),
   (page) => page.systems.shells.follows(),
-  (page) => page.floatOn(),
+  (page) => page.jetties.floatOn(),
   // It gets wider and burns on, but where the fire goes the owner's device says.
   (page) => page.spills.oil.step(STEP, false),
   (page) => page.depths.follows(),

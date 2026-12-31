@@ -11,6 +11,7 @@ import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
+import { Races } from "../features/races/rules";
 import { Finder } from "../map/finder";
 import { onMap } from "../map/stations";
 import { type City, SPOT, SPOT_STRIDE, type Station } from "../map/types";
@@ -45,7 +46,6 @@ import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
 import { Patrol } from "../play/patrol";
 import { Police } from "../play/police";
-import { Races } from "../play/races";
 import { Sailing } from "../play/sailing";
 import { Samples } from "../play/samples";
 import { Sea } from "../play/sea";
@@ -63,12 +63,15 @@ import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
 import { Chores } from "../play/world/chores";
 import { Climbing } from "../play/world/climbing";
+import { Harm } from "../play/world/harm";
 import { Helping } from "../play/world/helping";
 import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
 import { Payouts } from "../play/world/payouts";
 import { Robbing } from "../play/world/robbing";
 import { Special } from "../play/world/special";
+import { Visits } from "../play/world/visits";
+import { Waking } from "../play/world/waking";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
 import { LiveCity } from "../room/city";
@@ -155,6 +158,12 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.drivers": "drivers", "systems.shells": "shells", "systems.races": "races" },
     // What only a page has of it was a field of the page itself.
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
+    // The pieces of a page, in `room/mirror/`.
+    ...{ "hooks.cranes": "cranes", "hooks.doubts": "doubts", "hooks.had": "had" },
+    ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
+    ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
+    ...{ "gambling.table": "table", "gambling.sat": "sat" },
+    ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
   },
   /** `Visitor`: a player as the host knows them. */
   guest: {},
@@ -170,6 +179,9 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
     ...{ "helping.tending": "tending", "chores.works": "works" },
     ...{ "extras.jet": "jet", "extras.wasSpecial": "wasSpecial" },
+    ...{ "visits.sentTo": "sentTo" },
+    ...{ "harm.lost": "lost", "harm.how": "how", "harm.bill": "bill", "harm.thrown": "thrown" },
+    ...{ "waking.sentenced": "sentenced", "waking.woke": "woke" },
     // Of `Indoors`, on which a player is made.
     ...{ "holes.hole": "hole", "holes.broken": "broken", "holes.smelled": "smelled" },
     ...{ "holes.aimed": "aimed", "holes.glance": "glance" },
@@ -220,6 +232,9 @@ const WITHOUT: Fields = [
   [Helping, "me"],
   [Chores, "me"],
   [Special, "me"],
+  [Visits, "me"],
+  [Harm, "me"],
+  [Waking, "me"],
   [Holes, "me"],
   [Rooms, "me"],
   [Lifts, "me"],
@@ -609,11 +624,11 @@ export { fencesOf } from "../traffic/fences";
 
 // --- On the water (`water/`) ---
 
+export { courseOf } from "../features/races/rules-course";
+export type { Course, RaceSight } from "../features/races/types";
 export { baysOf } from "../map/beaches";
 export { type Flotsam, flotsamOf } from "../map/flotsam";
 export { quaysOf, withQuays } from "../map/quays";
-export { type Course, courseOf } from "../play/course";
-export type { RaceSight } from "../play/races";
 export { ROCKET } from "../play/shells";
 export { fromShore, testShore } from "../play/testshore";
 export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
@@ -663,13 +678,10 @@ export const waterOf = (town: Town) => ({
 });
 /** What the page of somebody shows of a boat race. */
 export const raceOf = (me: World) => me.race;
-/**
- * For a scene that asks what if: what of the game says another thing when they are in a race or beside one, and what it says then.
- * `water/moor` takes this as soon as it is on develop. The base plays that scene through its own door, so it has to be in there first.
- */
+/** For a scene that asks what if: what of the game says another thing when they are in a race or beside one, and what it says then. */
 export const inRace = (me: World, mine: boolean): [of: object, so: object] => [
-  me.town,
-  { raceOf: () => ({ mine, phase: "counts" }) },
+  me.town.systems.races,
+  { sight: () => ({ mine, phase: "counts" }) },
 ];
 /** As if they had walked to where they are: who is suddenly somewhere else does not go along with a deck. */
 export function walkedThere(me: World) {

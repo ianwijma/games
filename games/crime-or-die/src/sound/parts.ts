@@ -13,7 +13,7 @@
  *
  * What a part is and what it gets is in `part.ts`. The parts take that from there and never from here, or it goes round in a circle.
  *
- * **A boat race has nothing in here.** Its sounds come from its lines on the screen (`room/race.tsx`), which tell the mixer themselves.
+ * **A boat race has nothing in here.** Its line on the screen says when it is heard: see `features/races/sound.ts`.
  */
 import { climbs, door, falls, pain, ride, swims } from "./ears/body";
 import { dents, seat, slams } from "./ears/cars";

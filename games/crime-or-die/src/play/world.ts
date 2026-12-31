@@ -17,22 +17,13 @@ import {
 } from "../drive/car";
 import { hasHeft } from "../drive/heft";
 import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
+import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
 import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
+import { type Friend, FULL, OWN_BLAST, PAIN, painOf, painOfBlast } from "../people/health";
 import { type Company, isHall } from "../shops/company";
-import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -41,7 +32,6 @@ import { GUN } from "../shops/lawconsts";
 import type { Foe, Person } from "../shops/person";
 import type { Point } from "../shops/spots";
 import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
 import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
@@ -52,9 +42,8 @@ import { Hideout } from "./bins";
 import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
-import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
-import { aimsOff, drivesOff, feltOf, swayAt } from "./drink";
+import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
 import type { Effect, Fire } from "./effects";
 import { ferrySign } from "./ferrysign";
@@ -68,20 +57,17 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
 import type { End, Past } from "./lives";
-import type { Dropped, Loose } from "./loose";
+import { type Dropped, type Loose, SLOW } from "./loose";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
-import type { RaceAsk, RaceSight } from "./races";
 import { HELMET, type Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
-import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
-import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
+import { fellIn } from "./sinking";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -89,27 +75,24 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
-import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
+import { type Floating, HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
+import type { WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
+import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { Chores } from "./world/chores";
 import { Climbing, LEAP } from "./world/climbing";
+import { drowns, sinking } from "./world/drowning";
+import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { Payouts } from "./world/payouts";
-import { canRace, enters, nextMark, waitsForStart } from "./world/racing";
 import { Robbing } from "./world/robbing";
+import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
+import { Visits } from "./world/visits";
+import { Waking } from "./world/waking";
+import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
@@ -146,8 +129,6 @@ const [WALK, RUN, SWIM, CRAWL] = [4, 7, 1.7, 3.2];
 const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
 export const JUMP = 4;
-/** Faster than this nobody gets into a car, in the traffic or beside a friend. */
-const SLOW = 5;
 /** Metres from the edge of a low deck that they can step off it. */
 const SIDE = 1.3;
 /** Metres per second between two boats, and nobody jumps from the one to the other. */
@@ -156,14 +137,8 @@ const HOPS = 5;
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
 const FURTHEST = 18;
-/** Seconds that a cheat waits for the container ship it sent them to. */
-const ARRIVES = 6;
-/** Who goes down with this much heat wakes up in the prison (row 541). */
-const SENTENCED = 5;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
-/** Seconds after something threw them in which that is why it hurts to come down. */
-const FLIGHT = 3;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
 /** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
@@ -191,8 +166,6 @@ export class World extends Indoors implements Guest {
   time = 0;
   /** Cranes they work themselves, and what a forklift carries. */
   readonly machines: Machines;
-  /** What they had on them when they went to the hospital. */
-  lost = 0;
   // Their parts, in the order they are made: see `part.ts`. Which of them does something, and when, is in `move`.
   /** What is in their hands, and what they do with it. */
   readonly fight = new Fight(this);
@@ -219,6 +192,12 @@ export class World extends Indoors implements Guest {
   readonly chores = new Chores(this);
   /** What their vehicle does besides driving. */
   readonly extras = new Special(this);
+  /** Straight to a place, to try it. */
+  readonly visits = new Visits(this);
+  /** What hurts them, and how they went down. */
+  readonly harm = new Harm(this);
+  /** Getting better, and waking up. */
+  readonly waking = new Waking(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -535,115 +514,69 @@ export class World extends Indoors implements Guest {
     if (this.inside) hero.down = Math.max(hero.down, 1.4);
     else this.knock((dx / far) * push, (dy / far) * push);
     this.mess.ignite(hero, 5);
-    this.throws("blast");
+    this.harm.throws("blast");
     // Fireworks are the only ones that small.
     this.hurt(own ? OWN_BLAST : painOfBlast(far, reach) * Math.min(1, reach / 6), "blast");
   }
 
-  // --- Health ---
+  // --- Health: see `world/harm.ts` ---
 
-  /** What was the last bit for them, and the bill of the life that just ended. Null: nobody sent one. */
-  how: End = "other";
-  bill: Past | null = null;
-  thrown: { how: End; until: number } | null = null;
-  /** This makes them fly: how they come down is because of that too. */
+  get lost(): number {
+    return this.harm.lost;
+  }
+  set lost(lost: number) {
+    this.harm.lost = lost;
+  }
+  get how(): End {
+    return this.harm.how;
+  }
+  set how(how: End) {
+    this.harm.how = how;
+  }
+  get bill(): Past | null {
+    return this.harm.bill;
+  }
+  set bill(bill: Past | null) {
+    this.harm.bill = bill;
+  }
+  get thrown(): Harm["thrown"] {
+    return this.harm.thrown;
+  }
+  set thrown(thrown: Harm["thrown"]) {
+    this.harm.thrown = thrown;
+  }
   throws(how: End) {
-    this.thrown = { how, until: this.town.now + FLIGHT };
+    return this.harm.throws(how);
   }
-  /** Something hurts them, so much. `how`: what it is called when it is the last bit. */
   hurt(much: number, how: End = "other") {
-    if (!this.vitals.hurt(much * feltOf(this.drinks))) return;
-    this.how = how;
-    this.collapse();
+    return this.harm.hurt(much, how);
   }
-  /** At zero they lie down, wherever they are. */
   collapse() {
-    const { hero, vitals } = this;
-    const car = carOf(hero);
-    if (car && !this.getOut()) {
-      Object.assign(hero, { car: null, rides: null, x: car.x, y: car.y, h: car.h });
-    }
-    this.machines.stop();
-    [this.climbs.climbing, this.climbs.above, this.tending, this.inBed] = [null, 0, null, null];
-    Object.assign(hero, { v: 0, down: Math.max(hero.down, 1) });
-    vitals.drop();
-    // In the water, under a train, or without anybody else in the city, no help can come.
-    const wet = !this.away && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water;
-    const lost = wet || this.aboard || this.travels?.onRails === true;
-    if (this.friends.length === 0 || lost) this.giveUp();
+    return this.harm.collapse();
   }
-  /**
-   * They do not wait for help. All their cash stays there in a bag (row 342), and a moment later they are in the hospital. In
-   * the back of a patrol car they do not wait for that either.
-   */
   giveUp(): boolean {
-    if (this.law.cuffs && !this.givesIn) {
-      this.givesIn = true;
-      this.town.yields();
-      return true;
-    }
-    if (this.vitals.condition !== "down") return false;
-    this.vitals.leave();
-    this.sentenced = this.heat >= SENTENCED && this.cells !== undefined;
-    const { x, y } = this.hero;
-    this.lost = this.score;
-    if (this.score > 0) this.town.leaveBag(this, this.score, x, y, true);
-    this.score = 0;
-    this.bill = null;
-    this.town.ends(this.how);
-    return true;
+    return this.harm.giveUp();
   }
 
-  // --- The bag with cash ---
+  // --- The bag with cash: see `world/bag.ts` ---
 
-  /** The bag beside them that they could pick up. */
   bagHere(): Drop | null {
-    const { vitals, machines, seat } = this;
-    if (vitals.condition !== "up" || this.held || this.inBed || seat || machines.run) return null;
-    return this.town.supplies.bagBy(this);
+    return bagHere(this);
   }
   pickUp(): boolean {
-    const bag = this.bagHere();
-    if (bag) this.town.grab(this, bag);
-    return bag !== null;
+    return pickUp(this);
   }
-  /** Whether they can put down all they have on them. Not where it would drive or float away. */
   canPutDown(): boolean {
-    const { hero, vitals, machines } = this;
-    if (this.score <= 0 || vitals.condition !== "up" || this.held || this.inBed) return false;
-    // Under the next train it would be gone.
-    if (this.aboard || this.travels?.onRails) return false;
-    if (machines.run || this.lifting || this.hoist || this.seat) return false;
-    return hero.down <= 0 && hero.z <= 0 && !hero.swims;
+    return canPutDown(this);
   }
   putDown(): boolean {
-    if (!this.canPutDown()) return false;
-    const { x, y } = this.bagSpot();
-    this.town.leaveBag(this, this.score, x, y);
-    this.score = 0;
-    return true;
+    return putDown(this);
   }
-  /** Right before their feet, or out of the window of the car they sit in. */
-  private bagSpot(): { x: number; y: number } {
-    const { hero, near } = this;
-    const car = carOf(hero);
-    if (car) return this.beside(car, hero.car !== null) ?? hero;
-    // On a platform it could fall off the edge.
-    if (this.hall) return hero;
-    const at = { x: hero.x + hero.dx * 0.7, y: hero.y + hero.dy * 0.7 };
-    const free = !this.inside && !near.wallsAt(hero.h).some((w) => inBox(w, at.x, at.y, BODY));
-    return free ? at : hero;
-  }
-  /** The friend beside them who is down and has cash on them. */
   purse(): Friend | null {
-    const down = this.patient();
-    return down?.cash ? down : null;
+    return purse(this);
   }
-  /** Takes what that friend has on them. It falls beside them, so picking it up is a choice of its own. */
   rob(): boolean {
-    const friend = this.purse();
-    if (friend) this.town.rob(friend.id);
-    return friend !== null;
+    return rob(this);
   }
 
   // --- Caught ---
@@ -769,113 +702,35 @@ export class World extends Indoors implements Guest {
     this.hideout.forgets();
     [this.climbs.climbing, this.climbs.above, this.tending, this.inBed] = [null, 0, null, null];
   }
-  /** A friend helped them up. */
+
+  // --- Getting better, and waking up: see `world/waking.ts` ---
+
   getUp() {
-    if (this.vitals.condition !== "down") return;
-    this.vitals.rise();
-    Object.assign(this.hero, { down: 0, vx: 0, vy: 0 });
-    this.mess.fires.delete(this.hero);
+    return this.waking.getUp();
   }
-  /** They were here before, and this is how they were and what they had. */
   comeBack(health: number, armour: number, gear: Gear) {
-    this.vitals.resume(health, armour);
-    this.fight.wear(gear);
-    if (health <= 0) this.hero.down = 1;
+    return this.waking.comeBack(health, armour, gear);
   }
-  /** What time does to them: they burn, it gets better, or nobody came. */
-  private recover() {
-    const { vitals, hero } = this;
-    if (vitals.condition === "up") {
-      if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP, "fire");
-      const walks = !carOf(hero) && !this.aboard && !this.safe && hero.z < 0.5;
-      const { shells, friendlyFire } = this.town;
-      const whose = friendlyFire ? null : this;
-      if (walks && shells.holds(hero.x, hero.y, hero.h, this.shop, whose)) {
-        this.mess.ignite(hero, 2.5);
-        this.hurt(POOL_HURTS * STEP, "fire");
-      }
-      const inBoat = carOf(hero) !== null;
-      // Oil that burns hurts everybody, whoever lit it (row 485).
-      const heat = this.away || hero.z > 1 ? 0 : this.town.spills.heat(hero, inBoat);
-      if (heat > 0) {
-        if (!inBoat && !hero.swims) this.mess.ignite(hero, 2.5);
-        this.hurt(heat * STEP, "fire");
-      }
-    } else if (!this.arrested) hero.down = Math.max(hero.down, 0.5);
-    // Everybody else left. Who just came in does not know yet who is here.
-    const alone = this.friends.length === 0 && vitals.left < HELP_WINDOW - 2;
-    if (vitals.condition === "down" && alone) this.giveUp();
-    const gone = vitals.condition === "gone";
-    if (!vitals.step(STEP)) return;
-    if (gone) this.wake();
-    else this.giveUp();
+  get sentenced(): boolean {
+    return this.waking.sentenced;
   }
-  /** They went down with so much heat that they wake up in the prison (row 541). Stays true until they do. */
-  sentenced = false;
-  /** The prison with its cells, when this city has one that did not burn down. */
+  set sentenced(sentenced: boolean) {
+    this.waking.sentenced = sentenced;
+  }
   get cells(): Unit | undefined {
-    return this.prisons.find(
-      (u) => u.mall?.civic?.site.id === "prison" && !this.town.stands.isScorched(u.house),
-    );
+    return this.waking.cells;
   }
-  /**
-   * In a bed of the closest hospital that is open (row 307): on an island without one they wake up before the door of the
-   * closest. Or in a cell of the closest station that is open, on whatever island that is (row 321). Or in the prison.
-   */
-  private wake() {
-    const { hero, arrested } = this;
-    const cells = this.sentenced ? this.cells : undefined;
-    this.sentenced = false;
-    [this.arrested, this.helmet] = [false, false];
-    // They are not after who they had already, nor after who was that badly hurt.
-    this.town.police.forgives(this);
-    const what = arrested ? "police" : "hospital";
-    const far = (p: { x: number; y: number }) => Math.hypot(p.x - hero.x, p.y - hero.y);
-    const [near] = this.flow.city.islands
-      .flatMap((i, island) =>
-        i.places.flatMap((p) => (p.kind === what ? [{ x: p.x, y: p.y, island }] : [])),
-      )
-      .sort((a, b) => far(a) - far(b));
-    // Not in one that burns, or that burnt down.
-    const whole = (u: Unit) => !this.town.stands.isScorched(u.house);
-    const open = arrested ? this.stations : this.hospitals;
-    const own = open.find((u) => u.house.island === near?.island && whole(u));
-    // The police drive on until there is a station with a cell.
-    const ward = cells ?? own ?? (arrested ? open.find(whole) : undefined);
-    const { x, y } = ward ?? near ?? hero;
-    this.wakeAt(x, y);
-    if (ward) this.wakeIn(ward);
-    this.woke++;
+  get woke(): number {
+    return this.waking.woke;
   }
-  /** How often they woke up after an ambulance or the police took them: for who shows it. */
-  woke = 0;
-  /** On their feet on the pavement there, as good as new, out of whatever they were in. */
-  private wakeAt(x: number, y: number) {
-    const { hero, mess } = this;
-    const still = { down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0, swims: false, flails: false };
-    this.send({ ...this.town.ground.pavement(x, y), ...still, rides: null });
-    mess.fires.delete(hero);
-    mess.gotUp(hero);
-    this.vitals.wake();
-    this.style.sober = 0;
+  set woke(woke: number) {
+    this.waking.woke = woke;
   }
-  /** Another day begins, in a city that is whole again. What they wear, their armour and their weapons they keep. */
   dawn(x: number, y: number) {
-    const { machines } = this;
-    machines.stop();
-    machines.holds = null;
-    [this.climbs.climbing, this.climbs.above, this.tending, this.last] = [null, 0, null, null];
-    this.shut = null;
-    this.style.sober = 0;
-    this.shops.clear();
-    this.arrive(x, y);
-    this.score = 0;
+    return this.waking.dawn(x, y);
   }
-  /** They come into the city there, with all they had. */
   arrive(x: number, y: number) {
-    const { armour } = this.vitals;
-    this.wakeAt(x, y);
-    this.vitals.armour = armour;
+    return this.waking.arrive(x, y);
   }
 
   // --- A friend who cannot get up alone: see `world/helping.ts` ---
@@ -907,10 +762,11 @@ export class World extends Indoors implements Guest {
   handles(): boolean {
     return this.chores.handles();
   }
-  // --- A boat race: see `world/racing.ts` ---
+  // --- A boat race: see `features/races/player.ts` ---
 
+  /** What they see of the one they are in, or that a friend asks them for. */
   get race(): RaceSight | null {
-    return this.town.raceOf(this);
+    return this.town.systems.races.sight(this);
   }
   get canRace(): boolean {
     return canRace(this);
@@ -984,220 +840,64 @@ export class World extends Indoors implements Guest {
     this.climbs.above = above;
   }
 
-  // --- Straight to a place, to try it ---
+  // --- Straight to a place, to try it: see `world/visits.ts` ---
 
-  /** Puts them on the pavement that is the closest to a spot. */
   visitPavement(x: number, y: number): boolean {
-    this.send({ ...this.town.ground.pavement(x, y), h: 0, z: 0 });
-    return true;
+    return this.visits.visitPavement(x, y);
   }
-  /** On that very spot, also in the water. Only in a building there is no room: then it is the pavement before it. */
   visitSpot(x: number, y: number): boolean {
-    for (const h of this.flow.finder.housesIn(x, y, x, y)) {
-      const [dx, dy] = [x - h.x, y - h.y];
-      const [a, b] = [Math.abs(dx * h.ux + dy * h.uy), Math.abs(dy * h.ux - dx * h.uy)];
-      if (a < h.width / 2 + 0.6 && b < h.depth / 2 + 0.6) return this.visitPavement(x, y);
-    }
-    this.send({ x, y, h: 0, z: 0 });
-    return true;
+    return this.visits.visitSpot(x, y);
   }
-  /** On the closest airport, beside the stand where a plane leaves or lands next. */
   airportSpot(): Before | null {
-    const { x, y } = this.hero;
-    const far = (f: { ax: number; ay: number }) => Math.hypot(f.ax - x, f.ay - y);
-    const { islands } = this.flow.city;
-    const [field] = islands.flatMap((i) => i.airfields).sort((a, b) => far(a) - far(b));
-    const gate = field?.gates[0];
-    if (!field || !gate) return null;
-    const [back, aside] = field.small ? [4, 9] : [16, 25];
-    return {
-      x: gate.x - gate.dx * back - gate.dy * aside,
-      y: gate.y - gate.dy * back + gate.dx * aside,
-      dx: gate.dy,
-      dy: -gate.dx,
-    };
+    return this.visits.airportSpot();
   }
-  /** Puts them there. */
   visitAirport(): boolean {
-    const to = this.airportSpot();
-    if (to) this.send({ ...to, h: 0 });
-    return to !== null;
+    return this.visits.visitAirport();
   }
-  /** Puts them in a car at the foot of the closest way up to a highway on legs. */
   visitHighway(): boolean {
-    const { x, y } = this.hero;
-    const feet = this.flow.city.islands.flatMap(({ viaducts }) =>
-      viaducts.flatMap(({ ramps }) =>
-        ramps.flatMap((r) => {
-          if (r.off) return [];
-          // The path runs along the deck. Who drives the other way begins at its end.
-          const at = (k: number) => {
-            const i = r.way > 0 ? k * 3 : r.path.length - 3 - k * 3;
-            return [r.path[i] as number, r.path[i + 1] as number] as const;
-          };
-          const [[ax, ay], [bx, by]] = [at(0), at(3)];
-          return [{ x: ax, y: ay, dir: Math.atan2(by - ay, bx - ax) }];
-        }),
-      ),
-    );
-    const far = (f: { x: number; y: number }) => Math.hypot(f.x - x, f.y - y);
-    const [foot] = feet.sort((a, b) => far(a) - far(b));
-    if (!foot) return false;
-    const paint = [214, 70, 58] as const;
-    const car = this.town.free(vehicleOf("merrow"), [...paint], 0.4, foot.x, foot.y, foot.dir);
-    car.driven = false;
-    const [dx, dy] = [Math.cos(foot.dir), Math.sin(foot.dir)];
-    this.send({ x: foot.x, y: foot.y, dx, dy, car, h: 0, z: 0 });
-    return true;
+    return this.visits.visitHighway();
   }
-  /** The mat of the closest buyer of a kind, more than `beyond` metres away. */
   closestDealer(what: Dealer, beyond = -1): Pad | null {
-    const { hero } = this;
-    const far = (p: Pad) => Math.hypot(p.x - hero.x, p.y - hero.y);
-    const [pad] = this.dealers.all
-      .filter((p) => p.what === what && far(p) > beyond)
-      .sort((p, q) => far(p) - far(q));
-    return pad ?? null;
+    return this.visits.closestDealer(what, beyond);
   }
-  /** Puts them on foot beside the closest buyer of a kind, with something to sell close by. */
   visitDealer(what: Dealer): boolean {
-    const pad = this.closestDealer(what, 25);
-    if (!pad) return false;
-    if (pad.foot) {
-      this.send({ ...pad.foot, dx: -pad.dx, dy: -pad.dy });
-      return true;
-    }
-    // Further back from a chop shop is the street.
-    const back = what === "chop" ? 3 : 9;
-    this.send({ x: pad.x - pad.dx * back, y: pad.y - pad.dy * back, dx: pad.dx, dy: pad.dy });
-    return true;
+    return this.visits.visitDealer(what);
   }
-  /** The closest boats that still lie at a pier, and from where they can get in. */
   boats(most = 4): ReturnType<Town["boatsNear"]> {
-    return this.town.boatsNear(this.hero.x, this.hero.y, most);
+    return this.visits.boats(most);
   }
-  /** Where many boats lie together, the closest one first, with how many are left there. `n`: its number in the town. */
   get marinas(): { n: number; name: string; x: number; y: number; left: number; far: number }[] {
-    const { hero, town } = this;
-    const { taken } = town.stands;
-    return town.marinas
-      .map(({ name, x, y, boats }, n) => {
-        const left = boats.reduce((sum, k) => sum + (taken.has(k.key) ? 0 : 1), 0);
-        return { n, name, x, y, left, far: Math.hypot(x - hero.x, y - hero.y) };
-      })
-      .filter((m) => m.left > 0)
-      .sort((p, q) => p.far - q.far);
+    return this.visits.marinas;
   }
-  /** Beside the closest boat of one of those. */
   marinaAt(n: number): { x: number; y: number } | null {
-    const one = this.town.marinas[n];
-    return one ? this.town.berthAt(one, this.hero.x, this.hero.y) : null;
+    return this.visits.marinaAt(n);
   }
   visitMarina(n: number): boolean {
-    const at = this.marinaAt(n);
-    if (at) this.send({ x: at.x, y: at.y });
-    return at !== null;
+    return this.visits.visitMarina(n);
   }
   boatAt(key: string): { x: number; y: number } | null {
-    const k = this.town.stands.moored.find((o) => o.key === key);
-    return k ? this.town.berth(k) : null;
+    return this.visits.boatAt(key);
   }
-  /** The container ships, those on their round and the real ones close by, the closest one first. `id`: to find it again. */
   get cargoShips(): { id: string; x: number; y: number; far: number }[] {
-    const { hero, town, flow } = this;
-    const real = town.ships.all.filter((v) => isShip(v.car)).map((v) => v.car as Loose);
-    const known = [
-      ...flow.rounds.ships(flow.time).map(({ id, x, y }) => ({ id: `r${id}`, x, y })),
-      ...real.filter((c) => c.damage < 100).map(({ id, x, y }) => ({ id: `c${id}`, x, y })),
-    ];
-    // One that a friend is on is a real one, and this page hears nothing of it when it is far away. But where they are it knows.
-    const isAt = (f: Friend) => Math.abs(f.h - SHIP.deck) < 1.5 && town.ground.wet(f.x, f.y);
-    for (const f of this.friends.filter(isAt)) {
-      if (known.some((s) => Math.hypot(s.x - f.x, s.y - f.y) < SHIP.long)) continue;
-      known.push({ id: `f${f.id}`, x: f.x, y: f.y });
-    }
-    return known
-      .map((s) => ({ ...s, far: Math.hypot(s.x - hero.x, s.y - hero.y) }))
-      .sort((p, q) => p.far - q.far);
+    return this.visits.cargoShips;
   }
-  /**
-   * Puts them on the deck of one of those, at the top of its ladder. Far away it is only a picture, and the town makes a real one of it
-   * when they are close. So for a moment they swim there: see `getsAboard`.
-   */
   visitShip(id: string): boolean {
-    const to = this.cargoShips.find((s) => s.id === id);
-    if (!to) return false;
-    this.send({ x: to.x, y: to.y, h: 0, z: 0 });
-    this.sentTo = { x: to.x, y: to.y, until: this.town.now + ARRIVES };
-    return true;
+    return this.visits.visitShip(id);
   }
-  private sentTo: { x: number; y: number; until: number } | null = null;
-  private getsAboard() {
-    const { hero, town, sentTo } = this;
-    if (!sentTo) return;
-    const off = (v: Vessel) => Math.hypot(v.car.x - sentTo.x, v.car.y - sentTo.y);
-    const ship = town.ships.all.find((v) => isShip(v.car) && off(v) < SHIP.long);
-    // Somebody who died there, or got into something, does not want to go any more.
-    if (!ship && town.now < sentTo.until && !carOf(hero)) return;
-    this.sentTo = null;
-    if (!ship || carOf(hero)) return;
-    const [x, y] = ship.toMap(LADDER.a, SHIP.wide / 2 - 1.6);
-    Object.assign(hero, { x, y, h: SHIP.deck, v: 0, z: 0, vz: 0, swims: false, down: 0 });
-    this.was = { x, y };
-    this.stood = null;
-  }
-  /** Puts them on the pier beside a boat. */
   visitBoat(key: string): boolean {
-    const at = this.boatAt(key);
-    if (at) this.send({ ...at });
-    return at !== null;
+    return this.visits.visitBoat(key);
   }
-  /** Puts them at the closest stop of a tram, a bus, the metro or the elevated train. */
   visitStop(system: System): boolean {
-    const { hero, travels } = this;
-    const to = travels?.closest(system, hero.x, hero.y);
-    if (!to) return false;
-    this.send(to);
-    return true;
+    return this.visits.visitStop(system);
   }
 
-  // --- The door of a safehouse at the water (row 135) ---
+  // --- The door of a safehouse at the water: see `world/waterdoor.ts` ---
 
-  /**
-   * The one they can go through from here: on foot at the hatch, out of a boat that lies beside it, or at the ladder in the
-   * safehouse. At night nobody goes out.
-   */
   waterDoor(): WaterDoor | null {
-    const { hero, town, inside, machines } = this;
-    if (hero.down > 0 || hero.z > 0 || machines.run) return null;
-    if (this.shut || this.held || this.seat) return null;
-    const car = carOf(hero);
-    const { waterDoors } = town;
-    if (inside) {
-      const { unit } = inside;
-      if (car || !this.safe || !isAtHatch(unit, inside.toRoom(hero.x, hero.y))) return null;
-      return waterDoors.find((d) => d.unit.key === unit.key) ?? null;
-    }
-    if (this.away || Math.abs(hero.h) > APART) return null;
-    if (car && (!isBoat(car) || isShip(car) || speedOf(car) > SLOW)) return null;
-    const far = car ? FROM_BOAT + car.wide / 2 : hero.swims ? FROM_BOAT / 2 : STEPS_ON;
-    const at = car ?? hero;
-    return waterDoors.find((d) => Math.hypot(d.x - at.x, d.y - at.y) < far) ?? null;
+    return waterDoor(this);
   }
-  /** In or out. A boat stays where it is. */
   usesWaterDoor(): boolean {
-    const door = this.waterDoor();
-    if (!door) return false;
-    const { unit, x, y, dx, dy } = door;
-    const still = { rides: null, swims: false, z: 0, vz: 0, vx: 0, vy: 0 };
-    if (this.inside) this.send({ x, y, dx, dy, ...still });
-    else {
-      const { a, b } = upFrom(unit);
-      const [px, py] = onMapOf(unit, a, b);
-      this.send({ x: px, y: py, dx: -unit.uy, dy: unit.ux, ...still });
-      this.goesInto(unit);
-    }
-    return true;
+    return usesWaterDoor(this);
   }
 
   // --- What their vehicle does besides driving: see `world/special.ts` ---
@@ -1441,74 +1141,19 @@ export class World extends Indoors implements Guest {
     return car !== null && this.town.uncouple(car);
   }
 
-  // --- Who buys what they stole ---
+  // --- Who buys what they stole, and supplies out of a yard: see `world/selling.ts` ---
 
-  /** Who would buy the car they sit in, on whose mat they stand still: the price, or why not. */
   sale(): { pad: Pad; price: number | null; label: string; load?: true } | null {
-    const { car } = this.hero;
-    // A boat has no brakes, so it never lies quite still.
-    if (!car || speedOf(car) > (isBoat(car) ? 2.5 : 1)) return null;
-    const pad = this.dealers.at(car);
-    if (!pad || this.dealers.on(pad)) return null;
-    // First what is on it, and then they can still sell the truck.
-    const load = this.dealers.loadOf(pad, car);
-    if (load !== null) {
-      const label = `Sell the ${car.load} on it for $${load.toLocaleString("en")}`;
-      return { pad, price: load, label, load: true };
-    }
-    const offer = this.dealers.offer(pad, car);
-    if ("no" in offer) return { pad, price: null, label: offer.no };
-    const verb = pad.what === "press" ? "Crush it" : pad.what === "export" ? "Ship it" : "Sell it";
-    return { pad, price: offer.price, label: `${verb} for $${offer.price.toLocaleString("en")}` };
+    return saleHere(this);
   }
   sell(): boolean {
-    const { hero } = this;
-    const { car } = hero;
-    const sale = this.sale();
-    if (car && sale?.load) {
-      const paid = this.town.unloads(car, sale.pad);
-      if (paid === null) return false;
-      this.earned(paid);
-      this.town.flash("money", hero.x, hero.y, 2);
-      return true;
-    }
-    if (!car || !sale || sale.price === null || !this.getOut()) return false;
-    const price = this.town.sell(car, sale.pad);
-    if (price === null) return false;
-    // Who buys a boat gives them a hand onto the pier.
-    if (sale.pad.foot) Object.assign(hero, { ...sale.pad.foot, h: 0, z: 0, v: 0, swims: false });
-    this.earned(price);
-    this.town.flash("money", hero.x, hero.y, 2);
-    return true;
+    return sell(this);
   }
-
-  // --- Supplies out of a yard: see `stock.ts` ---
-
-  /** What they can put on a truck that stands close by. Null: there is nothing here, or no truck with room. */
   stockHere(): { k: Kerb; car: Loose; label: string } | null {
-    const { hero, town } = this;
-    if (carOf(hero) || this.away || hero.down > 0 || hero.z > 0 || hero.swims) return null;
-    const { city } = this.flow;
-    let [best, least] = [null as { k: Kerb; name: string } | null, AT_HAND as number];
-    for (const k of this.near.kerbs) {
-      const far = Math.hypot(k.x - hero.x, k.y - hero.y);
-      if (far >= least || !k.key.startsWith("spot:") || Math.abs(k.h - hero.h) > 1) continue;
-      const name = town.stands.taken.has(k.key) ? null : stockOf(city, k.key);
-      if (name) [best, least] = [{ k, name }, far];
-    }
-    if (!best) return null;
-    const { k, name } = best;
-    const away = (c: Loose) => Math.hypot(c.x - k.x, c.y - k.y);
-    const [car] = this.loose
-      .filter((c) => hasRoom(c) && speedOf(c) < 1 && away(c) < TRUCK_NEAR && !town.isHeld(c))
-      .sort((a, b) => away(a) - away(b));
-    if (!car) return null;
-    const { load = 0, vehicle } = car;
-    return { k, car, label: `Load the ${name}: ${load + 1} of ${bedOf(vehicle)}` };
+    return stockHere(this);
   }
   loadsUp(): boolean {
-    const here = this.stockHere();
-    return here !== null && this.town.loadsUp(this, here.k, here.car);
+    return loadsUp(this);
   }
 
   // --- Every step ---
@@ -1519,7 +1164,7 @@ export class World extends Indoors implements Guest {
   step(wish: Wish) {
     this.town.begin();
     this.crosses();
-    this.getsAboard();
+    this.visits.getsAboard();
     this.move(wish);
     this.town.step();
   }
@@ -1576,7 +1221,7 @@ export class World extends Indoors implements Guest {
     const under = this.travels?.level?.value.startsWith("metro") ? UNDER : 0;
     this.mess.place = hall?.deep ? hall.id : under;
     this.town.depth = hall ? hero.h : 0;
-    this.recover();
+    this.waking.recover();
     this.openShops();
     const sits = carOf(hero) !== null;
     if (sits || this.travels?.now) this.inside = null;
@@ -1621,7 +1266,7 @@ export class World extends Indoors implements Guest {
       if (!this.breaks(wish.help === true) && !this.travel(wish)) this.walk(wish);
     }
     if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
-    this.drowns();
+    drowns(this);
     this.onTracks();
     if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.robbery.letsTillGo();
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
@@ -2108,7 +1753,7 @@ export class World extends Indoors implements Guest {
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
     this.town.flash("shout", hero.x, hero.y);
-    this.throws("car");
+    this.harm.throws("car");
     if (!gently) this.hurt(painOf("hit", v), "car");
   }
 
@@ -2116,7 +1761,7 @@ export class World extends Indoors implements Guest {
     this.knock(vx, vy);
     this.shake = Math.max(this.shake, 0.5);
     this.town.flash("shout", this.hero.x, this.hero.y);
-    this.throws("casino");
+    this.harm.throws("casino");
     this.hurt(THROWN_OUT, "casino");
   }
   knock(vx: number, vy: number, most = 14) {
@@ -2377,29 +2022,10 @@ export class World extends Indoors implements Guest {
     if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
   }
 
-  // --- In a car that fell in the water (feedback 357): see `depths.ts` ---
+  // --- In a car that fell in the water: see `world/drowning.ts` ---
 
-  /** Nothing holds them on a bike, so there they swim at once. In a car they have no air as soon as it is below the water. */
-  private drowns() {
-    const { hero, vitals } = this;
-    const car = carOf(hero);
-    if (!car || !fellIn(car)) return;
-    if (car.vehicle.family === "bike") {
-      const { x, y } = car;
-      Object.assign(hero, { car: null, rides: null, x, y, h: 0, v: 1, swims: true });
-      return;
-    }
-    if (!isUnder(car) || !vitals.hurt(DROWNS * STEP, true)) return;
-    this.how = "drown";
-    this.collapse();
-  }
-  /** How they are doing in there. `left`: which part of the time until it is below the water, and after that of their own air. */
   get sinking(): { left: number; under: boolean } | null {
-    const { hero, vitals } = this;
-    const car = carOf(hero);
-    if (!car || !fellIn(car) || vitals.condition !== "up") return null;
-    const under = isUnder(car);
-    return { under, left: under ? vitals.health / FULL : 1 - (car.sunk ?? 0) / DEEP };
+    return sinking(this);
   }
 
   // --- Tied up, and at anchor: see `world/mooring.ts` ---
@@ -2510,7 +2136,7 @@ export class World extends Indoors implements Guest {
     });
     car.wild = speedOf(car) > 3;
     this.shake = Math.max(this.shake, 0.3);
-    this.throws("crash");
+    this.harm.throws("crash");
     this.town.flash("shout", car.x, car.y);
   }
 }

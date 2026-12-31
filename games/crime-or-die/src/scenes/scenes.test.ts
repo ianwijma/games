@@ -287,7 +287,8 @@ describe("a fingerprint", () => {
       ["guests.p0.idle", on.guest(0)],
       ["host.ticks", live],
       ["players.p0.fight.rests", on.me(0).fight],
-      ["sees.p0.doubts", on.me(0).town],
+      // It moved to a piece of the page, and has its old name: see `MOVED` in `door.ts`.
+      ["sees.p0.doubts", on.page(0).mirror.hooks],
       ["pages.p0.played", on.page(0)],
     ];
     for (const [field, of] of hidden) {
@@ -297,6 +298,27 @@ describe("a fingerprint", () => {
       own[name] = was + 1e-9;
       expect([...fieldsOf(before, look(on))].map((f) => f.field)).toEqual([field]);
       own[name] = was;
+    }
+    expect([...fieldsOf(before, look(on))]).toEqual([]);
+  });
+
+  /** What they hold today has its old name there, by `MOVED`. So a piece itself only shows when somebody adds something to it. */
+  test("has whatever somebody adds to a piece of a page", () => {
+    const on = busy();
+    const { mirror } = on.page(0);
+    const isPiece = (v: unknown): v is Record<string, unknown> =>
+      typeof v === "object" && v !== null && "page" in v && v.page === mirror;
+    const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));
+    // In `room/mirror/`. One that becomes a system of the page goes out of this list.
+    expect(pieces.map(([name]) => name).sort()).toEqual([
+      ...["chopper", "gambling", "hooks", "jetties", "oils", "work"],
+    ]);
+    const before = look(on);
+    for (const [name, piece] of pieces) {
+      piece.added = 1;
+      const seen = [...fieldsOf(before, look(on))].map((f) => f.field);
+      expect(seen, name).toEqual([expect.stringMatching(`^sees\\.p0\\.${name}\\b`)]);
+      Reflect.deleteProperty(piece, "added");
     }
     expect([...fieldsOf(before, look(on))]).toEqual([]);
   });

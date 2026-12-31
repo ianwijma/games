@@ -3,7 +3,7 @@
  * What the action wheel makes of the list of what somebody can do: which one its button shows and does, where each of them stands on the
  * wheel, what opens a wheel of its own, and the picture of each. What is in that list: `play/actions.test.ts`.
  */
-import { act } from "react";
+import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { hashText } from "../map/num";
@@ -84,6 +84,15 @@ const wheel = (): string[] =>
         ? `${el.getAttribute("aria-label")} (${el.textContent})${el.disabled ? ", off" : ""}`
         : ".",
     );
+/** How something looks on its own, outside of the wheel. */
+const drawn = (what: ReactElement): string => {
+  const box = document.createElement("div");
+  const alone = createRoot(box);
+  act(() => alone.render(what));
+  const html = box.innerHTML;
+  act(() => alone.unmount());
+  return html;
+};
 const on = (label: string) => the(`.cod-wheel button[aria-label="${label}"]`);
 const isOpen = () => place.querySelector(".cod-wheel") !== null;
 
@@ -151,19 +160,23 @@ describe("the wheel", () => {
     open([
       action("Crane"),
       action("Play"),
-      action("Take cash", { place: "friend" }),
-      action("Bank", { place: "deal", off: true }),
-      action("Sell", { place: "deal" }),
-      action("Get out", { place: "vehicle" }),
-      action("Belt off", { place: "pick up", rare: true }),
-      action("Drop bag", { place: "put down" }),
-      action("Get on", { place: "transit" }),
+      action("Take cash", { place: "friend", sign: "rob" }),
+      action("Bank", { place: "deal", sign: "bank", off: true }),
+      action("Sell", { place: "deal", sign: "sell" }),
+      action("Get out", { place: "vehicle", sign: "out" }),
+      action("Belt off", { place: "pick up", sign: "belt", rare: true }),
+      action("Drop bag", { place: "put down", sign: "put" }),
+      action("Get on", { place: "transit", sign: "tram" }),
     ]);
     expect(wheel()).toEqual([
       ...["Weapons (Weapons)", "Get on it (Get on)", "Get out it (Get out)", "Bank it (Bank), off"],
       ...["Belt off it (Belt off)", "Drop bag it (Drop bag)", "Take cash it (Take cash)"],
       "Crane it (Crane)",
     ]);
+    // Each with its own picture.
+    const signs = ["tram", "out", "bank", "belt", "put", "rob", "crane"] as const;
+    const shown = [...place.querySelectorAll(".cod-wheel .cod-sign")].map((svg) => svg.outerHTML);
+    expect(shown).toEqual(signs.map((sign) => drawn(<SignIcon sign={sign} />)));
     press(on("Crane it"));
     expect([did, isOpen()]).toEqual([["Crane"], false]);
   });
@@ -184,14 +197,24 @@ describe("the wheel", () => {
     expect([did, isOpen()]).toEqual([["off"], false]);
   });
 
+  const RACE = action("Race", {
+    ...{ place: "deal", sign: "race" },
+    more: [{ label: "Against the clock", act: does("clock") }],
+  });
+  test("each opens its own, with its own picture", () => {
+    open([RACE]);
+    press(on("Race it"));
+    expect(wheel()).toEqual(["Against the clock (Against the clock)"]);
+    const [svg] = on("Against the clock").querySelectorAll("svg");
+    expect(svg?.outerHTML).toBe(drawn(<SignIcon sign="race" />));
+    press(on("Against the clock"));
+    expect(did).toEqual(["clock"]);
+  });
+
   // Never in the game today: the trams are for who is on foot, and a race for who has a boat. Whoever makes a second one that can be
   // there together with another has to change that first.
   test("when two of them have more, both open the wheel of the first", () => {
-    const race = action("Race", {
-      ...{ place: "deal", sign: "race" },
-      more: [{ label: "Against the clock", act: does("clock") }],
-    });
-    open([TRAINS, race]);
+    open([TRAINS, RACE]);
     press(on("Race it"));
     expect(wheel()).toEqual(["Get on to Vesper (Vesper)", "Get off (Get off)"]);
   });

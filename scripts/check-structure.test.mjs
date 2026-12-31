@@ -572,6 +572,7 @@ const ofFeatures = (more) => () => {
     "features/races/player.ts":
       'import type { World } from "../../play/world";\nimport { Races } from "./rules";\nexport class Racer {}',
     "features/races/actions.ts": `import type { ActionPart } from "${typesOf("play/actions.ts")}";\nimport { STEP } from "../../drive/car";\nimport { ringOf } from "./rules-ring";\nimport { ASKS } from "./types";\nexport const race = 1;`,
+    "features/races/places.ts": `import type { PlacePart } from "${typesOf("play/places.ts")}";\nimport { STEP } from "../../drive/car";\nimport type { Sight } from "./types";\nexport const rings = 1;`,
     "features/races/icons.tsx":
       'import type { ReactElement } from "react";\nexport const race: ReactElement = <path />;',
     "features/races/wire.ts":
@@ -612,6 +613,10 @@ const ofFeatures = (more) => () => {
     "sound/parts.ts": 'import { RACES } from "../features/races/sound";',
     "sound/mixer.ts": "",
     "designer/icon.tsx": "",
+    // These three take every value of a feature.
+    "play/actions.ts": 'import { race } from "../features/races/actions";',
+    "play/places.ts": 'import { rings } from "../features/races/places";',
+    "designer/wheelsigns.tsx": 'import { race } from "../features/races/icons";',
     "scenes/door.ts":
       'import { Races } from "../features/races/rules";\nexport { ringOf } from "../features/races/rules-ring";',
   };
@@ -691,6 +696,7 @@ const ofFeatures = (more) => () => {
       ["rules", "draw/solids"],
       ["player", "room/names"],
       ["actions", "designer/icon"],
+      ["places", "room/names"],
       // Whatever a picture loads, the wheel would load too: also a style sheet, at another place than now.
       ["icons", "designer/icon"],
       ["wire", "draw/solids"],
@@ -822,6 +828,110 @@ const ofFeatures = (more) => () => {
       from("wire.ts", 'import type { Part } from "../../room/parts";'),
       /is in room\/part\.ts: take that/,
     );
+  });
+
+  describe("a line that somebody forgot", () => {
+    const listsOf = (layer) =>
+      Object.keys(features.lists).filter((list) => features.lists[list].includes(layer));
+    /** The lists of a layer, with nothing in them. */
+    const empty = (layer) => Object.fromEntries(listsOf(layer).map((list) => [list, ""]));
+    const guarded = Object.keys(features.layers).filter((layer) => {
+      return features.layers[layer].taken || features.layers[layer].whole;
+    });
+
+    test("is red for every layer that needs one, and says where it goes", () => {
+      assert.equal(guarded.length, 9);
+      for (const layer of guarded) {
+        const says = `features/races/${layer}\\.tsx? is in no list[\\s\\S]+goes in ${listsOf(layer).join(" or ")}`;
+        isRed(problems(empty(layer)), new RegExp(says));
+      }
+    });
+
+    test("is not asked of the rules, a player and the types: those are guarded elsewhere", () => {
+      for (const layer of ["rules", "player"]) {
+        const { [listsOf("page")[0]]: page, ...others } = empty(layer);
+        assert.deepEqual(problems(others), [], `${layer}, but for ${page}`);
+      }
+      assert.deepEqual(problems({ "play/town.ts": 'import "./systems";', "room/wire.ts": "" }), []);
+    });
+
+    test("is red for one of two buttons as well, and never for a type", () => {
+      const { "features/races/actions.ts": own } = RACES;
+      const two = `${own}\nexport const flag = 2;\nexport function horn() {}`;
+      isRed(
+        problems({ "features/races/actions.ts": two }),
+        /^`flag`, `horn` of features\/races\/actions\.ts is in no list[\s\S]+play\/actions\.ts/,
+      );
+      const type = `${own}\nexport type Flag = 2;\nexport interface Horn {}`;
+      assert.deepEqual(problems({ "features/races/actions.ts": type }), []);
+      // Whatever else is in the file of another layer can be for its own folder.
+      const wire = `${RACES["features/races/wire.ts"]}\nexport const flag = 2;`;
+      assert.deepEqual(problems({ "features/races/wire.ts": wire }), []);
+    });
+
+    test("is no line when a list only loads the file, or takes a type from it", () => {
+      for (const line of [
+        'import "../features/races/sound";',
+        'import { type RACES } from "../features/races/sound";',
+      ]) {
+        isRed(problems({ "sound/parts.ts": line }), /races\/sound\.ts is in no list/);
+      }
+    });
+
+    test("is not there for a sound that its own screen makes, and the message says so", () => {
+      const none = { "sound/parts.ts": "" };
+      const line = 'import { RACES } from "./sound";';
+      assert.deepEqual(problems(none, { "features/races/hud.tsx": line }), []);
+      isRed(problems(none), /races\/sound\.ts is in no list/, /Or its own `hud\.tsx` calls it/);
+      // A second file has no line itself, so it says nothing.
+      isRed(
+        problems({ ...none, "features/races/hud-line.tsx": line }),
+        /races\/sound\.ts is in no list/,
+      );
+    });
+
+    test("is there for every other file, also when its own folder takes something of it", () => {
+      for (const [list, by, layer] of [
+        ["draw/drawers.ts", "hud.tsx", "draw"],
+        ["room/parts.ts", "host.ts", "wire"],
+      ]) {
+        const line = { [`features/races/${by}`]: `import { RACES } from "./${layer}";` };
+        const says = new RegExp(`races/${layer}\\.ts is in no list`);
+        const found = problems({ [list]: "" }, line);
+        isRed(found, says);
+        assert.doesNotMatch(found[0], /calls it/);
+      }
+      // And a button that only its own folder uses is still in no list.
+      const buttons = { "play/actions.ts": "" };
+      const own = { "features/races/actions.ts": 'import { race as r } from "./actions-more";' };
+      const more = { "features/races/actions-more.ts": "export const race = 1;" };
+      isRed(problems({ ...buttons, ...more }, own), /`race` of features\/races\/actions\.ts/);
+    });
+
+    // Most of these are red for something else as well. That does not take the place of the line.
+    test("is there still when somebody takes it who has no line to give", () => {
+      const isIn = (found, says) =>
+        assert.ok(
+          found.some((one) => says.test(one)),
+          `${says}: ${found.join("\n\n") || "nothing is red"}`,
+        );
+      const button = 'import { race } from "./actions";';
+      isIn(
+        problems({ "play/actions.ts": "" }, { "features/races/hud.tsx": button }),
+        /`race` of features\/races\/actions\.ts is in no list/,
+      );
+      const sound = /^features\/races\/sound\.ts is in no list/;
+      const none = { "sound/parts.ts": "" };
+      // A main file, but of another feature.
+      const police = { "features/police/hud.tsx": 'import { RACES } from "../races/sound";' };
+      isIn(problems({ ...none, ...police }), sound);
+      // A list, but of another layer.
+      const drawers = { "draw/drawers.ts": 'import { RACES } from "../features/races/sound";' };
+      isIn(problems(none, drawers), sound);
+      // The door of the scenes takes everything, and is no list of the game.
+      const door = { "scenes/door.ts": 'import { RACES } from "../features/races/draw";' };
+      isRed(problems({ "draw/drawers.ts": "" }, door), /races\/draw\.ts is in no list/);
+    });
   });
 
   test("a contract takes only types", () => {
@@ -1268,6 +1378,21 @@ describe("the game itself", () => {
     assert.equal(new Set(named).size, named.length, "a file is in two circles");
   });
 
+  test("a list that takes a line and does not use it is red in the lint, for each list that needs its lines", () => {
+    const { layers, lists } = rules.features;
+    const needs = (layer) => layers[layer].taken || layers[layer].whole;
+    const asked = Object.keys(lists).filter((l) => lists[l] !== "*" && lists[l].some(needs));
+    const lint = readFileSync(path.resolve(import.meta.dirname, "../biome.json"), "utf8");
+    const strict = JSON.parse(lint).overrides.filter(
+      ({ linter }) => linter?.rules.correctness?.noUnusedImports === "error",
+    );
+    assert.deepEqual(
+      strict.flatMap(({ includes }) => includes).sort(),
+      asked.map((list) => `games/crime-or-die/src/${list}`).sort(),
+      "biome.json: the files under noUnusedImports",
+    );
+  });
+
   test("a part of the town may know the town, and nobody may pull in somebody from outside", () => {
     const withPart = (more) => {
       const all = new Map(files).set("play/town/part.ts", 'import type { Town } from "../town";');
@@ -1277,11 +1402,14 @@ describe("the game itself", () => {
       return judge(look(all, rules, manifest), rules, text).problems;
     };
     assert.deepEqual(withPart({}), []);
+    // One that the town takes, that touches no other circle, and that is of no feature: those go to a folder of their own.
+    const outside = "play/boxes.ts";
+    assert.ok(files.has(outside), `${outside} is gone: take another one`);
     const [found, ...others] = withPart({
-      "play/course.ts": 'import type { P } from "./town/part";\n',
+      [outside]: 'import type { P } from "./town/part";\n',
     });
     assert.deepEqual(others, []);
-    assert.match(found, /^play\/course\.ts: new in a circle of \d+ files/);
+    assert.match(found, /^play\/boxes\.ts: new in a circle of \d+ files/);
   });
 
   test("the hints before the casino is red, on the page of a room and on that of the map maker", () => {
