@@ -8,9 +8,11 @@ import { colourOf, DRIVES, type Vehicle } from "../drive/vehicles";
 import { hash, unit } from "../map/num";
 import { hullsBy } from "./afloat";
 import { type Course, courseOf, type Mark, partOf, passes, RING, type Spot } from "./course";
+import type { Guest } from "./guest";
+import type { Loose } from "./loose";
 import { boxOfKerb, type Kerb } from "./nearby";
 import { skipper } from "./riders";
-import type { Guest, Loose, Town } from "./town";
+import type { Town } from "./town";
 
 /** - race: against boats of the game, and against whoever joins. clock: alone, one lap, as fast as they can. */
 export const RACES = ["race", "clock"] as const;

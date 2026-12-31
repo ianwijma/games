@@ -7,7 +7,8 @@ import { diceOf } from "../map/code";
 import { hash, unit } from "../map/num";
 import { ARMS, type ArmId } from "../people/arms";
 import type { Find } from "../shops/finds";
-import type { Guest, Town } from "./town";
+import type { Guest } from "./guest";
+import type { Town } from "./town";
 
 /** All the others are not something you hold. */
 export type Weapon = Extract<Find, ArmId>;

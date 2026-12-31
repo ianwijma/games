@@ -1,5 +1,5 @@
 /** Fireworks that go off: a ball of coloured stars that slows down and falls, and a second one a moment later. */
-import type { Effect } from "../play/town";
+import type { Effect } from "../play/effects";
 import type { Flow } from "../traffic/flow";
 import { puff } from "./blast";
 import type { Life } from "./life";

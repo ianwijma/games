@@ -6,9 +6,9 @@
 import type { Friend } from "../people/health";
 import type { Inside } from "../shops/inside";
 import type { Unit } from "../shops/units";
+import type { Loose } from "./loose";
 import type { Stands } from "./nearby";
 import { atFront, entryOf, exitOf, type Muzzle, type Stop, trace, traceInside } from "./shots";
-import type { Loose } from "./town";
 import type { World } from "./world";
 
 /** Whether this floor has the street before its door. A safehouse lies below it, and what is upstairs too high. */

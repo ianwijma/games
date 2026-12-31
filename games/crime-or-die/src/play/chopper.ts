@@ -5,10 +5,10 @@
  * (feedback 231): see `gunship.ts`. No screen.
  */
 import { speedOf } from "../drive/car";
+import { carOf, type Guest } from "./guest";
 import { Gunship } from "./gunship";
 import { AIR, ARMY } from "./law";
 import type { File, Police } from "./police";
-import { carOf, type Guest } from "./town";
 
 type Spot = { x: number; y: number };
 /** What a page has to know of it. */

@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { type Goal, Waypoint } from "./guide";
 import { NO_SIGHT } from "./jobconsts";
 import { JobCalls, placeOf } from "./jobplace";
-import type { JobSight } from "./jobs";
+import type { JobSight } from "./jobsight";
 import type { World } from "./world";
 
 type Knows = Pick<World, "hero" | "friends" | "town" | "job">;

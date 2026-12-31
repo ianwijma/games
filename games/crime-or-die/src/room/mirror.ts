@@ -15,14 +15,18 @@ import { heightAt } from "../map/terrain";
 import type { City } from "../map/types";
 import { ashore } from "../play/afloat";
 import { isTank, paddingOf } from "../play/army";
+import { BOOM } from "../play/bang";
 import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
+import { lastsFor, SWIMS } from "../play/effects";
 import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { carOf, type Guest, type Hero } from "../play/guest";
 import { aimOf, MOST_AIMS } from "../play/hitlist";
-import { DOES, type Does, type JobSight } from "../play/jobs";
+import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
+import { type Loose, standing } from "../play/loose";
 import type { Kerb, ParkedLook } from "../play/nearby";
 import type { Patch } from "../play/oil";
 import { PATROL } from "../play/patrol";
@@ -30,20 +34,10 @@ import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line as ShotLine } from "../play/seats";
 import type { Muzzle } from "../play/shots";
+import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
 import type { Drop } from "../play/supplies";
-import {
-  BOOM,
-  carOf,
-  type Guest,
-  type Hero,
-  type Loose,
-  lastsFor,
-  type Shove,
-  SWIMS,
-  standing,
-  Town,
-} from "../play/town";
+import { Town } from "../play/town";
 import { UPS } from "../play/upgrades";
 import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";

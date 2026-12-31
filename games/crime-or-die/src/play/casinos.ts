@@ -34,7 +34,8 @@ import type { Placed } from "../shops/layout";
 import { stallAt } from "../shops/mall";
 import { stuffKey } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import type { Guest, Town } from "./town";
+import type { Guest } from "./guest";
+import type { Town } from "./town";
 
 /** In these arcades nobody asks who filled the machines. */
 const DARK = "joystickup confess tokeneffort evidencecrane".split(" ");

@@ -10,8 +10,8 @@ import type { Flow } from "../traffic/flow";
 import { hullsOf } from "../traffic/lying";
 import { BOATS, type Rounder } from "../traffic/rounds";
 import type { Ground } from "./ground";
+import type { Loose } from "./loose";
 import type { Sea } from "./sea";
-import type { Loose } from "./town";
 import { isShip } from "./vessel";
 
 /**

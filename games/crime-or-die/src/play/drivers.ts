@@ -10,9 +10,11 @@ import type { Look } from "../people/folk";
 import { temperOf, toolOf } from "../people/temper";
 import { strollFrom } from "../traffic/ways";
 import { along, noHands, steer, type Way } from "./chase";
+import type { Guest } from "./guest";
 import { APART } from "./height";
+import type { Loose } from "./loose";
 import { boxOfKerb } from "./nearby";
-import type { Guest, Loose, Town } from "./town";
+import type { Town } from "./town";
 
 /** Seconds between two looks. The same as a step of the people on the street. */
 const TICK = 0.1;

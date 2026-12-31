@@ -52,20 +52,24 @@ import { CLASH, KEEPS, type Walker } from "../traffic/people";
 import { ashore, boxOfRound, LEAPS } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
+import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
 import { CHAINS, type Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, feltOf, swayAt } from "./drink";
+import type { Effect, Fire } from "./effects";
 import { ferrySign } from "./ferrysign";
 import { Fight } from "./fight";
 import { placeOf } from "./garage";
+import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
 import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
 import { type Before, Indoors } from "./indoors";
-import type { JobSight } from "./jobs";
+import type { JobSight } from "./jobsight";
 import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
 import type { End, Past } from "./lives";
+import type { Dropped, Loose } from "./loose";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import { boxOfKerb, type Kerb, type Panel, type ParkedLook, pushOut } from "./nearby";
@@ -76,27 +80,11 @@ import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import type { Muzzle } from "./shots";
+import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
 import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { type Drop, FIRST_AID, isWeapon } from "./supplies";
-import {
-  BODY,
-  boxesOf,
-  boxesOfHauler,
-  boxOfCart,
-  boxOfTractor,
-  carOf,
-  type Dropped,
-  type Effect,
-  type Fire,
-  type Guest,
-  type Hero,
-  HIT,
-  type Loose,
-  onRampOf,
-  Town,
-  TRACTOR,
-} from "./town";
+import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
 import { type Board, type Choice, Travels } from "./travel";
 import { BOOST, gripOf, Tank, WILD } from "./tuning";
@@ -114,8 +102,11 @@ import {
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 
+export { boxesOf } from "./boxes";
+export type { Effect } from "./effects";
+export type { Hero } from "./guest";
+export type { Dropped, Loose } from "./loose";
 export { keyOf, type ParkedLook } from "./nearby";
-export { boxesOf, type Dropped, type Effect, type Hero, type Loose } from "./town";
 
 export interface Wish extends Steering {
   run: boolean;

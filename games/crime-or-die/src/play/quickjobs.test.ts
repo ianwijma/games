@@ -7,9 +7,10 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import { cardsOf, goalOf, JOB_IDS, JOBS, type JobId, type JobSight, listOf } from "./jobs";
+import { cardsOf, goalOf, JOB_IDS, JOBS, type JobId, listOf } from "./jobs";
+import type { JobSight } from "./jobsight";
+import type { Loose } from "./loose";
 import { testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

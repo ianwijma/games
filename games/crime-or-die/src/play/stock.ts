@@ -4,7 +4,7 @@
  */
 import type { Vehicle } from "../drive/vehicles";
 import { type City, SPOT } from "../map/types";
-import type { Loose } from "./town";
+import type { Loose } from "./loose";
 
 /** What is worth taking, and what it is called. */
 const THINGS: Readonly<Partial<Record<number, string>>> = {

@@ -13,9 +13,10 @@ import type { Piece } from "../shops/pieces";
 import { inUnit, type Unit } from "../shops/units";
 import type { Walker } from "../traffic/people";
 import { isTank } from "./army";
+import { boxesOf, boxOfCart } from "./boxes";
 import { APART } from "./height";
+import type { Loose } from "./loose";
 import { boxOfKerb, CLOSE, type Kerb, type Wall } from "./nearby";
-import { boxesOf, boxOfCart, type Loose } from "./town";
 import { HELM, isShip } from "./vessel";
 import type { World } from "./world";
 

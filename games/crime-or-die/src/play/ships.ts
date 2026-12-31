@@ -9,11 +9,12 @@ import { CRAFT, RAMP, rampsOf, type Sailing } from "../traffic/ferries";
 import type { Course, Rounder } from "../traffic/rounds";
 import { gateAt, planOf } from "./decks";
 import type { Ramp } from "./height";
+import type { Loose } from "./loose";
 import type { Wall } from "./nearby";
 import { skipper } from "./riders";
 import { isBroken } from "./shipwreck";
 import { isSinking } from "./sinking";
-import type { Loose, Town } from "./town";
+import type { Town } from "./town";
 import {
   boardsAt,
   deckFor,

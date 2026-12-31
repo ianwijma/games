@@ -8,7 +8,8 @@ import type { Find } from "../shops/finds";
 import { type Lock, lockKey, lootKey } from "../shops/hotel";
 import type { HotelStyle } from "../shops/hotelsite";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import type { Guest, Town } from "./town";
+import type { Guest } from "./guest";
+import type { Town } from "./town";
 
 /** Seconds they have to stand still: before a lock, and to go through a room. */
 export const [PICKS, SEARCHES] = [5, 3] as const;

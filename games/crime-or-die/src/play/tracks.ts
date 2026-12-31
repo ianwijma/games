@@ -4,7 +4,7 @@
  */
 import { speedOf } from "../drive/car";
 import type { Passes, Vehicles } from "../traffic/departures";
-import type { Loose } from "./town";
+import type { Loose } from "./loose";
 
 export type Trains = Pick<Vehicles, "over">;
 

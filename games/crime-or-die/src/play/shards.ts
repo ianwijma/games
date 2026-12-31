@@ -11,7 +11,8 @@ import type { Point, Rect } from "../shops/layout";
 import { BLOWN, blownKey, type Piece, paysFor } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { crosses } from "./detour";
-import type { Guest, Town } from "./town";
+import type { Guest } from "./guest";
+import type { Town } from "./town";
 
 /** Windows break within this part of how far an explosion throws everything. */
 const PANES = 0.75;

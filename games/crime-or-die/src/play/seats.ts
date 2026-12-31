@@ -2,7 +2,7 @@
  * Where somebody sits in a car or on a bike, for a bullet that goes through it (feedback 283): it hits whoever is on its way, and
  * nobody when it goes past them. In the measures of the car: metres from its middle to the front, and to its right. No screen.
  */
-import type { Loose } from "./town";
+import type { Loose } from "./loose";
 
 /** A line through a car: where it comes from, and which way it goes, seen from that car. */
 export interface Line {

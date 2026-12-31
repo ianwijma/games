@@ -5,8 +5,9 @@
  */
 import { CREW, type Kind, lookOf } from "../people/folk";
 import type { Walker } from "../traffic/people";
+import { carOf, type Guest } from "./guest";
 import { APART } from "./height";
-import { carOf, type Guest, type Town } from "./town";
+import type { Town } from "./town";
 import { isShip } from "./vessel";
 
 type Spot = { x: number; y: number };

@@ -9,7 +9,8 @@ import { shopId } from "../shops/company";
 import type { Rect } from "../shops/layout";
 import { frontKey, type Piece, paysFor } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import type { Guest, Town } from "./town";
+import type { Guest } from "./guest";
+import type { Town } from "./town";
 
 /** Metres per second that it runs outwards: slow enough to see it go. */
 const RUNS = 45;

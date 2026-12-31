@@ -12,8 +12,9 @@ import { Rides } from "../traffic/rides";
 import { actionsOf } from "./actions";
 import { AFLOAT } from "./afloat";
 import { garageOnRight } from "./chops";
+import { carOf } from "./guest";
 import { HIDES } from "./law";
-import { carOf, type Loose } from "./town";
+import type { Loose } from "./loose";
 import { STEPS_ON, type WaterDoor, waterDoorsOf } from "./waterdoor";
 import { World } from "./world";
 

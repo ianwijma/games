@@ -3,9 +3,9 @@
  * wheel, always the same one (row 339). No screen: `designer/actionwheel.tsx` has that.
  */
 import { speedOf } from "../drive/car";
+import { carOf } from "./guest";
 import type { Does } from "./keys";
 import { fellIn } from "./sinking";
-import { carOf } from "./town";
 import { isShip } from "./vessel";
 import { JUMP, type World } from "./world";
 

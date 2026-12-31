@@ -10,7 +10,8 @@ import { between, type Spot } from "./cargo";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
 import { type Guard, guardAt } from "./guards";
-import type { Loose, Town } from "./town";
+import type { Loose } from "./loose";
+import type { Town } from "./town";
 
 /** Metres over the road that they come from, and from everybody who plays that nobody sees them appear. */
 const [FROM, UNSEEN] = [230, 75] as const;

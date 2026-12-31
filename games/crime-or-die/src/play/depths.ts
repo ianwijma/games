@@ -10,10 +10,11 @@ import { type Box, STEP, speedOf } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import type { Ground } from "./ground";
 import { APART } from "./height";
+import type { Dropped, Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { fellIn, floatsFor, isSinking, sinks } from "./sinking";
 import { bobs } from "./spills";
-import type { Dropped, Loose, Town } from "./town";
+import type { Town } from "./town";
 
 const { cos, exp, hypot, max, sin } = Math;
 

@@ -5,8 +5,8 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { freeGround, sideFor } from "../play/boxyards";
+import type { Loose } from "../play/loose";
 import type { SwingShift } from "../play/swing";
-import type { Loose } from "../play/town";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

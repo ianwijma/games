@@ -9,8 +9,8 @@ import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { A_DAY, ASKS, JOB_IDS, JOBS, type Jobs } from "./jobs";
+import type { Loose } from "./loose";
 import { testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
