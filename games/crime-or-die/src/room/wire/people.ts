@@ -60,4 +60,8 @@ function tellWalkers(host: Host, v: Visitor, near: Pick<Near, "walkers">, around
     return { id, x, y, z, low, dir, v: p.v, state, hurt, burns, look };
   });
 }
-export const WALKERS: Tells<"walkers"> = { near: tellWalkers, pack: packWalkers, read: readWalkers };
+export const WALKERS: Tells<"walkers"> = {
+  near: tellWalkers,
+  pack: packWalkers,
+  read: readWalkers,
+};

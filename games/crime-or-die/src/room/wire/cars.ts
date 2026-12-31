@@ -157,9 +157,7 @@ function tellCars(host: Host, v: Visitor, near: Pick<Near, "cars">, around: Arou
   const { car, rides } = v.hero;
   const own = [...new Set([car, rides, v.load, ...ships].filter((c) => c !== null))];
   const others = around.closest(loose, MORE, MOST).filter((c) => !own.includes(c));
-  near.cars = [...own, ...others].map((c, i) =>
-    carFor(host, v, c, around.looks("cars", i, c.id)),
-  );
+  near.cars = [...own, ...others].map((c, i) => carFor(host, v, c, around.looks("cars", i, c.id)));
 }
 export const CARS: Tells<"cars"> = { near: tellCars, pack: packCars, read: readCars };
 export const TRAILERS: Tells<"trailers"> = {
