@@ -35,7 +35,8 @@ const PLAN = {
   says: "/** The shops all others are made from. Not sorted by sector, and never to be: every city follows from this order. */",
   shared: {
     to: "shops/kinds/shades.ts",
-    about: "/** The light and the colours that the shops in this folder share, and how one of their goods is written. */",
+    about:
+      "/** The light and the colours that the shops in this folder share, and how one of their goods is written. */",
     names: ["WARM", "WHITE", "COLD", "DIM", "NEON", "MIXED", "item"],
   },
   sectors: [
@@ -272,7 +273,12 @@ export function verify(was, files, plan) {
   const made = new Map();
   for (const { to, about, ids } of plan.sectors) {
     const here = madeIn(to, about);
-    if (here.map((one) => one.name).sort().join() !== ids.map(calledOf).sort().join()) {
+    if (
+      here
+        .map((one) => one.name)
+        .sort()
+        .join() !== ids.map(calledOf).sort().join()
+    ) {
       fail(`${to} does not have the kinds of its sector`);
     }
     for (const { name, s, text } of here) {
@@ -302,7 +308,9 @@ export function verify(was, files, plan) {
     fail(`${plan.list} has another comment`);
   }
   const names = valueOf(list).elements.map((e) => {
-    return ts.isIdentifier(e) ? e.text : fail(`In the list stands more than a name: ${e.getText()}`);
+    return ts.isIdentifier(e)
+      ? e.text
+      : fail(`In the list stands more than a name: ${e.getText()}`);
   });
   const whole = names.map((name) => (made.get(name) ?? fail(`Nobody makes ${name}`)).text);
   const ids = before.kinds.map((kind) => calledOf(idOf(kind)));
@@ -315,7 +323,11 @@ export function verify(was, files, plan) {
   }
   const { name, type } = list.declarationList.declarations[0];
   const old = before.own.declarationList.declarations[0];
-  differs("The list", `${old.name.getText()}: ${old.type?.getText()}`, `${name.getText()}: ${type?.getText()}`);
+  differs(
+    "The list",
+    `${old.name.getText()}: ${old.type?.getText()}`,
+    `${name.getText()}: ${type?.getText()}`,
+  );
   differs("What stands below the list", was.slice(before.own.end), left.slice(list.end));
   return `The same: ${names.length} kinds in the same order, now in ${plan.sectors.length} files, and ${shared.length} things that they share.`;
 }
@@ -331,7 +343,9 @@ function verifyOrder(ref, plan) {
     moves: news.map((to) => ({ from, to })),
   });
   const others = order.entries.filter(({ gone, added }) => {
-    return gone.length > 0 || (added.length > 0 && added.toSorted().join() !== news.toSorted().join());
+    return (
+      gone.length > 0 || (added.length > 0 && added.toSorted().join() !== news.toSorted().join())
+    );
   });
   const wrong = [...order.wrong, ...others.map(({ file }) => `${file} loads other files as well`)];
   if (wrong.length > 0) fail(["The order of loading:", ...wrong.slice(0, 40)].join("\n  "));
@@ -349,7 +363,9 @@ function main([flag, ref]) {
     const show = ["show", `${ref ?? fail("Of which commit?")}:${GAME}/src/${PLAN.from}`];
     const was = execFileSync("git", show, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
     const all = [PLAN.from, PLAN.shared.to, ...PLAN.sectors.map(({ to }) => to)];
-    console.log(verify(was, new Map(all.map((file) => [file, readFileSync(at(file), "utf8")])), PLAN));
+    console.log(
+      verify(was, new Map(all.map((file) => [file, readFileSync(at(file), "utf8")])), PLAN),
+    );
     console.log(verifyOrder(ref, PLAN));
     return;
   }

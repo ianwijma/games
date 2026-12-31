@@ -16,4 +16,8 @@ export const MIXED: Rgb[] = [
   [176, 98, 168],
   [230, 124, 60],
 ];
-export const item = (name: string, price: number, does: Effect = "bag"): Goods => ({ name, price, does });
+export const item = (name: string, price: number, does: Effect = "bag"): Goods => ({
+  name,
+  price,
+  does,
+});

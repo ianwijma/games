@@ -9,7 +9,11 @@ import { moved, verify } from "./shop-kinds.mjs";
 const plan = {
   ...{ from: "shops/kinds.ts", list: "OWN" },
   ...{ top: "/** Every kind. */", says: "/** In this order. */" },
-  shared: { to: "shops/kinds/shades.ts", about: "/** Shared. */", names: ["WARM", "MIXED", "item"] },
+  shared: {
+    to: "shops/kinds/shades.ts",
+    about: "/** Shared. */",
+    names: ["WARM", "MIXED", "item"],
+  },
   sectors: [
     { to: "shops/kinds/food.ts", about: "/** Food. */", ids: ["pizza", "bar"] },
     { to: "shops/kinds/goods.ts", about: "/** Goods. */", ids: ["guns", "toys"] },
@@ -64,7 +68,12 @@ export const SHOP_KINDS: ShopKind[] = [...OWN, ...made(CHAINS, OWN, 1.5)];
 export const shopKind = (id: string): ShopKind =>
   SHOP_KINDS.find((k) => k.id === id) ?? (SHOP_KINDS[0] as ShopKind);
 `;
-const [LIST, FOOD, GOODS, SHADES] = ["kinds.ts", "kinds/food.ts", "kinds/goods.ts", "kinds/shades.ts"];
+const [LIST, FOOD, GOODS, SHADES] = [
+  "kinds.ts",
+  "kinds/food.ts",
+  "kinds/goods.ts",
+  "kinds/shades.ts",
+];
 
 describe("the kinds of shops go to a file for each sector", () => {
   const files = moved(WAS, plan);
@@ -109,7 +118,13 @@ describe("the kinds of shops go to a file for each sector", () => {
     ["a comment above one", GOODS, "// Only for children.\n", "", /TOYS is not the same/],
     ["a copy of what they share", GOODS, "tones: MIXED", "tones: [...MIXED]", /TOYS is not/],
     ["another light", SHADES, "0.95", "0.96", /What the shops share/],
-    ["a light of its own", FOOD, "\n\nexport", "\n\nconst WARM = [1, 1, 1];\nexport", /has more in it/],
+    [
+      "a light of its own",
+      FOOD,
+      "\n\nexport",
+      "\n\nconst WARM = [1, 1, 1];\nexport",
+      /has more in it/,
+    ],
     ["a constant of another file", GOODS, '"../lawconsts"', '"../variant"', /takes RESPRAY from/],
     ["one without its type", FOOD, "BAR: ShopKind", "BAR", /not typed as a kind/],
     ["one in another sector", FOOD, "const BAR", "const CLUB", /the kinds of its sector/],

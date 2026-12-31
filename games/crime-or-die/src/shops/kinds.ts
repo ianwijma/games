@@ -19,7 +19,17 @@ import { AIMLESS, CLUB, DEPARTMENT, FURNITURE } from "./kinds/bigstores";
 import { BAKERY, BAR, BRUNCH, BUBBLETEA, CAFE, COFFEE, DINER, ICECREAM } from "./kinds/cafes";
 import { CORNER, DRUGS, GAS, LIQUOR, SUPERMARKET } from "./kinds/daily";
 import { BURGER, CHICKEN, NOODLES, PIZZA, WRAPS } from "./kinds/fastfood";
-import { CARPARTS, ELECTRONICS, GUNS, HARDWARE, PAWN, PETS, SURPLUS, TOYS, VIDEO } from "./kinds/goods";
+import {
+  CARPARTS,
+  ELECTRONICS,
+  GUNS,
+  HARDWARE,
+  PAWN,
+  PETS,
+  SURPLUS,
+  TOYS,
+  VIDEO,
+} from "./kinds/goods";
 import { BARBER, FASHION, JEWELLER, LAUNDRY, SHOES, TATTOO, THRIFT } from "./kinds/style";
 import { BOTTLES, GREEN, HIGH_END, TRAINS } from "./special";
 import { STREETS } from "./streets";
