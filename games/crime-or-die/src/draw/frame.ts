@@ -243,6 +243,9 @@ export class Frame {
   }
 }
 
+/** One step of making a picture. It draws, or finds what a later one draws. */
+export type Pass = (me: Viewed, f: Frame) => void;
+
 /** A new picture, of this moment: where the camera looks, and the sky and the light there. */
 export function frameOf(me: Viewed, now: number, fading: { from: number; part: number }): Frame {
   const f = new Frame(me, now, fading);
