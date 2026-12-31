@@ -9,6 +9,7 @@
  * too, is no line here. `Town` calls that by its name.
  */
 import { STEP, type Steering } from "../drive/car";
+import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
 
@@ -33,6 +34,27 @@ export interface System {
    */
   wishOf?(car: Loose): Steering;
 }
+
+/**
+ * The systems of a town by their name, each with its class: `town.systems.drivers`. What is not in here yet is still a field of `Town`.
+ *
+ * A town makes each of them once, after everything that it has itself. Then a class only keeps the town, and reads nothing of it yet: so
+ * nobody can see in which order they are made. It takes only the type of `Town` from its file. State that comes here needs a line in
+ * `MOVED` of `scenes/door.ts`.
+ *
+ * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing.
+ */
+export const SYSTEM_CLASSES = {
+  drivers: Drivers,
+} satisfies Readonly<Record<string, new (town: Town) => System>>;
+/** Those of one town. */
+export type Systems = {
+  readonly [Name in keyof typeof SYSTEM_CLASSES]: InstanceType<(typeof SYSTEM_CLASSES)[Name]>;
+};
+export const systemsOf = (town: Town): Systems =>
+  Object.fromEntries(
+    Object.entries(SYSTEM_CLASSES).map(([name, Kind]) => [name, new Kind(town)]),
+  ) as Systems;
 
 /** One line of a list: what it does in this town. A function that gets a town is one already. */
 export type Step = (town: Town) => void;
@@ -66,7 +88,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.spread.step(STEP),
   (town) => town.blows.step(),
   (town) => town.paysOut(),
-  (town) => town.drivers.step(STEP),
+  (town) => town.systems.drivers.step(STEP),
   (town) => town.casinos.step(),
   (town) => town.callers.step(),
   (town) => town.holdups.step(STEP),
@@ -84,7 +106,7 @@ const ships: Driver = (town) => town.ships;
  */
 export const STEERS: readonly Driver[] = [
   (town) => town.police,
-  (town) => town.drivers,
+  (town) => town.systems.drivers,
   (town) => town.jobs,
   (town) => town.races,
   ships,

@@ -5,6 +5,8 @@
  * Up, 30 times a second: where a player is, the car they drive, and what they did (`Controls`).
  * Down: where all players are (`Snapshot`), what is close to one of them (`Near`), and what happened
  * (`TownEvent`). Everything that comes in is checked here before anybody uses it.
+ *
+ * Its parts are in `wire/`, and everybody but those takes them from here.
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
@@ -22,33 +24,55 @@ import {
   YARD_FOLK,
 } from "../people/folk";
 import type { Mouth, Strip } from "../play/blocks";
-import type { Flying } from "../play/chopper";
-import type { Gain } from "../play/combo";
-import type { BagMark, Drop } from "../play/drop";
-import type { Sight } from "../play/effects";
-import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
-import type { Hit, HitList, What } from "../play/hitlist";
+import type { BagMark } from "../play/drop";
+import { DEALS, PLACES, STOCK } from "../play/garage";
 import type { HoseLine } from "../play/hoses";
-import type { JobBoard } from "../play/jobs";
 import type { JobSight } from "../play/jobsight";
 import { type Law, MOST_HEAT, noLaw } from "../play/law";
-import { ENDS, type End, type Past, type Stats } from "../play/lives";
-import type { Haul } from "../play/loot";
-import type { Muzzle } from "../play/muzzle";
-import type { Patch } from "../play/oil";
+import { ENDS } from "../play/lives";
 import type { RaceSight } from "../play/races";
-import { OUTSIDE, type Pool } from "../play/shells";
-import type { Shove } from "../play/shove";
-import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
-import type { Wanted } from "../play/wanted";
+import { OUTSIDE } from "../play/shells";
+import { packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import { HASTES } from "../shops/comings";
-import { FINDS, type Find } from "../shops/finds";
+import { FINDS } from "../shops/finds";
 import { KNOWN } from "../shops/lawconsts";
-import type { State } from "../traffic/people";
 import { Reader, Writer } from "./bytes";
-import type { Dice } from "./cities";
 import { PARTS } from "./parts";
-import type { Run } from "./run";
+import type { Dressed } from "./wire/events";
+import {
+  type CarLook,
+  HELD,
+  type Near,
+  type NearBody,
+  type NearCar,
+  type NearCrane,
+  type NearOil,
+  type NearRaft,
+  NearReader,
+  type NearTrailer,
+  type NearWalker,
+  NearWriter,
+  type Packed,
+} from "./wire/near";
+import { MOST_LINES, type Report } from "./wire/report";
+
+export type { Dressed, Mood, PlayerLook, TownEvent, Whereabouts } from "./wire/events";
+export {
+  type CarLook,
+  type FolkState,
+  type Near,
+  type NearBody,
+  type NearCar,
+  type NearCrane,
+  type NearOil,
+  type NearRaft,
+  NearReader,
+  type NearTrailer,
+  type NearWalker,
+  NearWriter,
+  type Packed,
+} from "./wire/near";
+export { MOST_LINES, type Report } from "./wire/report";
 
 // --- Up: a player's own character ---
 
@@ -171,119 +195,6 @@ export interface Rig {
     vy: number;
   } | null;
 }
-/** A car at the moment it hits something. */
-type Moving = [x: number, y: number, dir: number, vx: number, vy: number, spin: number];
-/**
- * What a player did to the town.
- * - in, out: gets into a car, or is out of it again. `wild`: it drives on without them.
- * - along, off: sits down beside whoever drives it, or is out of there again.
- * - hit: their car runs into this one.
- * - pull: it comes loose, without a blow of their car.
- * - run: their car runs somebody over. push: something else knocks somebody over.
- * - smash, cart, panel: a small thing, a food cart or a piece of fence breaks. glass: a pane of a shop window, or another
- *   piece of a building or of what stands in it.
- * - gone: their car sank. drop, hook: a trailer comes off, or on. sell: to who buys stolen cars.
- * - better: in a safehouse they want the next step of an upgrade. The owner's device says whether they get it.
- * - pay: they bought something. spend: in a safehouse, with the money of the team. lose: the police took it. bank: all they
- *   have on them goes to the bank, at a teller. mend: the garage made their car whole. look: other clothes or hair.
- * - bag: all they have on them lies there now, in a bag. `lost`: they did not choose to. grab: they pick up this one. rob:
- *   what this player has on them falls beside them.
- * - help: they helped this player up.
- * - punch: a blow that does not knock somebody over by itself, dent: one on a car, strike: on another player. seat: bullets go
- *   through a car, and hit whoever sits there.
- * - launch: a rocket or a bottle left their hands. torch, light, scald, kindle: fire on somebody, a tree, another player, a
- *   spot in the shop they are in or shoot into.
- * - inside: a blow, a bullet or fire on somebody in the shop they are in, by their number there.
- * - yield: they do not want to wait until the patrol car is at the station. wanted: an officer in the station they are in
- *   saw what they did, so the police want them this much. caught: and got hold of them. paint: another colour for their car.
- * - sit: they sit down on this stool of a machine or a table, in this shop. rise: they get up. bet: what they want there, and
- *   for how many dollars. dice: they let go of them. cough: from behind the dealer they tell the table which card is hidden.
- * - job: they do something for the job of the group, by its number in `DOES`, or hold on to it for as long as `on`.
- * - gate: they open the big door of the warehouse with this number.
- * - holdup: they point a gun at whoever stands behind the till of this shop. till: and let go of it again.
- * - door: they broke open the door of this room, on this floor of a hotel. search: and went through the room.
- */
-export type Report =
-  | ["in", string]
-  | ["out", ...Moving, h: number, damage: number, wild: boolean]
-  | ["along", string]
-  | ["off"]
-  /** Their own car, when that was on the clock of the city, and the other one as they saw it then. */
-  | ["hit", string, ...Moving, when: number, ...Moving]
-  /** What their car did to the speed of one that another player drives, since the last time. */
-  | ["ram", string, dvx: number, dvy: number, dspin: number, hard: number]
-  | ["pull", string]
-  | ["shove", string, vx: number, vy: number]
-  /** Ran into a tram, and what that did to it. */
-  | ["batter", string, much: number]
-  | ["run", number, vx: number, vy: number, blow: boolean | null]
-  | ["push", number, vx: number, vy: number, soft: boolean]
-  | ["smash" | "cart" | "panel", string, vx: number, vy: number]
-  | ["kindle", x: number, y: number]
-  | ["glass", string, x: number, y: number, vx: number, vy: number]
-  | ["drop"]
-  | ["hook", number]
-  | ["sell"]
-  | ["pay" | "spend" | "lose", number]
-  /** They want this step of an upgrade, by its place in `UPS`. */
-  | ["better", up: number, step: number]
-  /** They want something with a place in the garage, by its place in `DEALS`. `stock`: which car, for who buys. */
-  | ["garage", place: number, deal: number, stock: number]
-  | ["bank"]
-  | ["bag", x: number, y: number, lost: boolean]
-  | ["grab", number]
-  | ["mend", string]
-  /** They pull this container open, that floats beside their boat. */
-  | ["unbox", string]
-  /** They step on this boat, that lay at its pier: it stays tied up there. */
-  | ["boards", string]
-  | ["look", top: Rgb | null, hair: Rgb | null, legs: Rgb | null]
-  | ["help" | "rob", string]
-  | ["punch", number, much: number, vx: number, vy: number, hurts: boolean]
-  | ["dent" | "strike", string, much: number, vx: number, vy: number]
-  /** Three numbers for every bullet that goes through it: see `Line` in `play/seats.ts`. */
-  | ["seat", string, lines: number[]]
-  | ["launch", arm: number, x: number, y: number, h: number, dir: number, far: number]
-  | ["torch", number, dx: number, dy: number]
-  | ["light", string]
-  | ["scald", string, much: number]
-  | ["yield" | "caught"]
-  | ["wanted", heat: number]
-  /** Bullets that went into the police helicopter. */
-  | ["air", much: number]
-  | ["paint", string, Rgb]
-  | ["sit", shop: number, place: number, stool: number]
-  | ["rise" | "cough"]
-  | ["job", what: number, on: boolean]
-  /** What they want with a boat race, by its number in `RACE_ASKS`. */
-  | ["race", what: number]
-  /** A boat that they let go (-1), tied up (0), or left there at an anchor with so many metres of rope. */
-  | ["moor", string, rope: number, x: number, y: number]
-  | ["gate", shop: number]
-  | ["door", shop: number, room: number, kicked: boolean]
-  | ["search", shop: number, room: number]
-  /** They put this thing out of a yard on that truck. */
-  | ["stock", thing: string, car: string]
-  /** `stall`: which shop of that floor of a mall, or -1. */
-  | ["holdup", shop: number, stall: number]
-  /** They let go of the till. Of a hundred: how much of it is in their bag. */
-  | ["till", part: number]
-  /** Their car landed, after so many tenths of a second in the air. */
-  | ["jump", tenths: number]
-  | ["bet", what: number, much: number]
-  /** They threw the dice at their table, or swung the wheel: which time it is, and how. See `handOf` in `casino/dice.ts` and `wheel.ts`. */
-  | ["dice", n: number, hand: readonly number[]]
-  | [
-      ...["inside", shop: number, n: number, much: number],
-      /** `who`: what kind of person that is, because only the pages know who is in there. See `CREW`. */
-      ...[vx: number, vy: number, hurts: boolean, burns: boolean, who: string],
-    ]
-  /** Somebody went out of a door of this shop, as this page saw it: see `Leaver`. */
-  | ["leaves", shop: number, door: number, who: number, trip: number, haste: number]
-  /** This life is over, by its place in `ENDS`. */
-  | ["end", how: number]
-  /** They opened the app with what they did in all their lives. */
-  | ["stats"];
 
 export interface Controls {
   /** Null: this device is not in the city yet. */
@@ -311,8 +222,6 @@ export const NEUTRAL: Controls = {
 };
 /** More than this is never waiting: older ones would be about a town that moved on. */
 export const MOST_REPORTS = 60;
-/** The most bullets of one shot that can go through the same car. */
-export const MOST_LINES = 12;
 
 const fine = (v: number) => Math.round(v * 1000) / 1000;
 /** Three decimals are a millimetre. More only costs bytes. */
@@ -629,201 +538,13 @@ const STATES = [
   ...(["walk", "stand", "wait", "cross", "dodge", "flee", "fly", "lie", "back", "work"] as const),
   ...(["kneel", "fight", "call"] as const),
 ] as const;
-export type FolkState = State | "kneel";
-
-export interface CarLook {
-  vehicle: number;
-  colour: Rgb;
-  dice: number;
-  trailer: TrailerName | null;
-}
-/** Something in the traffic. `line`: a tram or bus of the timetable, which keeps to its own way. */
-export interface NearBody {
-  id: number;
-  x: number;
-  y: number;
-  h: number;
-  dir: number;
-  /** For a lorry with a trailer: where the trailer looks. */
-  tail: number;
-  v: number;
-  braking: boolean;
-  siren: boolean;
-  line: { service: number; number: number; leg: number; at: number } | null;
-  look: CarLook | null;
-}
-export interface NearWalker {
-  id: number;
-  x: number;
-  y: number;
-  z: number;
-  low: number;
-  dir: number;
-  v: number;
-  state: FolkState;
-  /** They stay down. For who fights: another one than before means another blow. */
-  hurt: boolean;
-  burns: boolean;
-  look: { look: Look; hangs: boolean } | null;
-}
-/** How a boat is held: not at all, tied up, or at anchor. */
-const HELD = [null, "tie", "anchor"] as const;
-type Held = (typeof HELD)[number];
-export interface NearCar {
-  id: number;
-  x: number;
-  y: number;
-  h: number;
-  dir: number;
-  vx: number;
-  vy: number;
-  spin: number;
-  damage: number;
-  /** How often it got better, up to 255 and then from 0 again. */
-  mends: number;
-  /** How it is turned in space: on its roof, or in the air. Null: it stands straight. */
-  tilt: Turned | null;
-  braking: boolean;
-  /** It burns, and explodes in a moment. */
-  fuse: boolean;
-  doused: boolean;
-  /** In the hands of somebody else, such as a buyer. */
-  held: boolean;
-  /** It drove over spikes. */
-  flat: boolean;
-  /** Its nitro burns. */
-  burst: boolean;
-  /** Whoever drives it turned its lamps off. */
-  dim: boolean;
-  /** How far its turret or its arm is turned. Null: it has none, or it hangs still. */
-  arm: number | null;
-  /** That turret holds still, because a shell comes. */
-  locks: boolean;
-  /** How many stolen supplies lie on it. */
-  load: number;
-  /** An officer sits in it, and whether its lights are on. */
-  police: "off" | "on" | null;
-  /** Which player drives it, or null. */
-  driver: number | null;
-  /** How many players sit in it beside the driver. Only told when somebody drives it. */
-  along: number;
-  trailer: { x: number; y: number; dir: number } | null;
-  /** `was`: what it came from, as a number, so who hit it knows it again. */
-  look: (CarLook & { was: number; aboard: number; mates: number; moor: Held }) | null;
-}
-export interface NearTrailer {
-  id: number;
-  kind: TrailerName;
-  x: number;
-  y: number;
-  dir: number;
-}
-/** A part of a pier that floats: see `play/rafts.ts`. */
-export interface NearRaft {
-  id: number;
-  x: number;
-  y: number;
-  dir: number;
-  vx: number;
-  vy: number;
-  spin: number;
-  /** What it is made of, only told when that is new: another stamp for everything it ever was, and the names of its pieces. */
-  look: { stamp: number; keys: string[] } | null;
-}
-/** Oil on the sea: see `play/oil.ts`. It only comes when something about it is new, and again every few seconds. */
-export type NearOil = Pick<Patch, "id" | "x" | "y" | "wide" | "old" | "lit" | "burns">;
-/** A crane that somebody works by hand. */
-export interface NearCrane {
-  key: string;
-  /** It is the player who hears this. */
-  mine: boolean;
-  turn: number;
-  out: number;
-  high: number;
-}
-export interface Near {
-  /** The last report of this player that the town handled. */
-  ack: number;
-  money: number;
-  /** How they were when the town last heard. Only a page that just came in needs it. */
-  health: number;
-  armour: number;
-  /** How often somebody helped them up, up to 255 and then from 0 again. */
-  helped: number;
-  /** Who roams free still has to say at which safehouse they come in. */
-  asks: boolean;
-  /** What they had to hit and shoot with. Also only for a page that just came in. */
-  gear: Gear;
-  /** What they had made better about themselves. */
-  ups: OwnSteps;
-  /** What they know about the police, and how often they were brought to a station, up to 255 and then from 0 again. */
-  law: Law;
-  jails: number;
-  /**
-   * The car the town has them in, or 0: at the wheel, or beside who drives. And what the town has on their
-   * hook or their forks.
-   */
-  car: number;
-  along: number;
-  load: number;
-  x: number;
-  y: number;
-  bodies: NearBody[];
-  walkers: NearWalker[];
-  cars: NearCar[];
-  trailers: NearTrailer[];
-  /** They go so slowly that not every message says where they are. Null: this one does not. */
-  rafts: NearRaft[] | null;
-  oil: NearOil[];
-  /** Trees that burn, and water on its way. */
-  fires: { x: number; y: number; h: number; left: number; water: number }[];
-  jets: { x: number; y: number; tx: number; ty: number }[];
-  cranes: NearCrane[];
-  /** Buses somebody drove off with, so their timetable does not count. */
-  missing: { service: number; number: number }[];
-  /** What lies on the street to pick up. */
-  drops: Pick<Drop, "id" | "what" | "x" | "y" | "h">[];
-  /** Fire on the street, or in the shop they are in. `mine`: the player who hears this threw it. */
-  pools: (Pick<Pool, "x" | "y" | "h" | "left" | "wide" | "behind" | "out"> & { mine: boolean })[];
-  /** Hoses of firefighters in a building, as far as they lie on the floor this player looks at. */
-  hoses: readonly HoseLine[];
-  /** Spikes on the road, and the bridges that are closed, wherever those are. */
-  strips: Strip[];
-  closed: Mouth[];
-  /** All bags with cash, wherever they lie: for the maps and for Navigate. `mine`: of the player who hears this. */
-  bags: readonly BagMark[];
-  /** The police helicopter, when it is close enough to see or hear. */
-  air: Flying | null;
-  /** How it stands at the machine or the table they play at. */
-  table: TableView | null;
-  /** In a casino: what they see of who works there, and the shops they were thrown out of. */
-  watched: Watched | null;
-  barred: readonly number[];
-  /** What they see of the job they are in, and the car that is locked because of it, or 0. */
-  job: JobSight | null;
-  locked: number;
-  /** What they see of the boat race they are in, or that a friend asks them for. */
-  race: RaceSight | null;
-}
 
 /** Half a decimetre is close enough for what goes as text. */
 const short = (_: string, v: unknown) => (typeof v === "number" ? Math.round(v * 20) / 20 : v);
-/** Metres to the unit on the wire: 2 centimetres, so 655 metres away still fits. */
-const UNIT = 50;
 /** A hose with more bends than this is only drawn from there on. */
 const MOST_BENDS = 24;
 /** A message is never longer than this, before it becomes text: the closest things come first. */
 export const NEAR_MOST = 2_100;
-
-/** A packed message, and how many of each list were in it: the furthest do not always fit. */
-export interface Packed {
-  text: string;
-  cars: number;
-  bodies: number;
-  walkers: number;
-  rafts: number;
-  oil: number;
-}
 /** The pieces of a raft by the pier they come from: which rows and columns of that, one bit for each. */
 function packPlanks(w: Writer, keys: readonly string[]) {
   const piers = new Map<string, [row: number, column: number][]>();
@@ -864,37 +585,6 @@ function readPlanks(r: Reader): string[] {
     }
   }
   return out;
-}
-/** A message while it is made, with what its pieces share: where this player is, and how much still fits. */
-export class NearWriter extends Writer {
-  /** Everything close to this player is measured from here. */
-  x = 0;
-  y = 0;
-  readonly packed: Packed = { text: "", cars: 0, bodies: 0, walkers: 0, rafts: 0, oil: 0 };
-  constructor(readonly most: number) {
-    super();
-  }
-  spot(x: number, y: number) {
-    this.i16((x - this.x) * UNIT);
-    this.i16((y - this.y) * UNIT);
-  }
-  /** As many as fit below `upTo` bytes. */
-  list<T>(all: readonly T[], upTo: number, write: (one: T) => void): number {
-    const count = this.length;
-    this.u16(0);
-    let n = 0;
-    for (const one of all) {
-      const before = this.length;
-      write(one);
-      if (this.length > upTo) {
-        this.back(before);
-        break;
-      }
-      n++;
-    }
-    this.patch16(count, n);
-    return n;
-  }
 }
 /** How they are and where, by what the town knows. It comes first: all the rest is measured from there. */
 type Player =
@@ -1273,19 +963,6 @@ function readFolkLook(r: Reader): { look: Look; hangs: boolean } {
   };
   return { look, hangs: (bits & 128) > 0 };
 }
-
-/** A message while it is read. The same pieces in the same order, and each fills in what it is about. */
-export class NearReader extends Reader {
-  /** Where this player is. Everything close to them is measured from here. */
-  x = 0;
-  y = 0;
-  spot(): [number, number] {
-    return [this.x + this.i16() / UNIT, this.y + this.i16() / UNIT];
-  }
-  list<T>(read: () => T): T[] {
-    return Array.from({ length: this.u16() }, read);
-  }
-}
 function readPlayer(r: NearReader, near: Pick<Near, Player>) {
   [near.ack, near.money] = [r.u32(), r.i32()];
   [near.health, near.armour, near.helped] = [r.u8(), r.u8(), r.u8()];
@@ -1293,11 +970,12 @@ function readPlayer(r: NearReader, near: Pick<Near, Player>) {
   near.gear = Array.from({ length: r.u8() }, () => r.i16());
   near.ups = unpackOwn(r.u8());
   [near.car, near.along, near.load] = [r.u16(), r.u16(), r.u16()];
-  [r.x, r.y] = [r.i32() / 100, r.i32() / 100];
-  [near.x, near.y] = [r.x, r.y];
+  near.x = r.x = r.i32() / 100;
+  near.y = r.y = r.i32() / 100;
 }
 function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
-  const [bits, jails] = [r.u8(), r.u8()];
+  const bits = r.u8();
+  near.jails = r.u8();
   const law: Law = { ...noLaw(), heat: bits & 7, seen: (bits & 8) > 0, cuffs: (bits & 64) > 0 };
   law.looks = r.u8();
   if (law.heat > 0) law[law.seen ? "grip" : "hides"] = r.u8() / 255;
@@ -1307,7 +985,7 @@ function readLaw(r: NearReader, near: Pick<Near, "law" | "jails">) {
     law.caller = { x: cx, y: cy, left: r.u8() / 50 };
   }
   if (bits & 128) law.known = r.u8();
-  [near.law, near.jails] = [law, jails];
+  near.law = law;
 }
 function readTable(r: NearReader, near: Pick<Near, "table">) {
   const played = r.string();
@@ -1525,121 +1203,19 @@ export function readNear(text: string): Near {
 /** Every name of a message, so none is made while it is read: that is what takes time. */
 const UNREAD: Near = {
   ...{ ack: 0, money: 0, health: 0, armour: 0, helped: 0, asks: false, gear: [] },
-  ...{ ups: unpackOwn(0), car: 0, along: 0, load: 0, x: 0, y: 0, law: noLaw(), jails: 0 },
-  ...{ table: null, job: null, race: null, locked: 0, barred: [], watched: null },
-  ...{ rafts: null, oil: [], cars: [], trailers: [], fires: [], jets: [], cranes: [] },
-  ...{ missing: [], drops: [], pools: [], hoses: [], strips: [], closed: [], bags: [] },
-  ...{ air: null, bodies: [], walkers: [] },
+  ...{ ups: unpackOwn(0), law: noLaw(), jails: 0, table: null, watched: null, barred: [] },
+  ...{ job: null, race: null, locked: 0, car: 0, along: 0, load: 0, x: 0, y: 0 },
+  ...{ bodies: [], walkers: [], cars: [], trailers: [], rafts: null, oil: [] },
+  ...{ fires: [], jets: [], pools: [], hoses: [], cranes: [], missing: [], drops: [] },
+  ...{ strips: [], closed: [], bags: [], air: null },
 };
+// A piece that forgets one of its names leaves it like this. All messages have these together, so nobody may write in them.
+for (const one of Object.values(UNREAD)) Object.freeze(one);
 
 export const fleetAt = (name: string): number => FLEET_AT.get(name) ?? 0;
-
-// --- Down: what happened ---
-
-/**
- * The clock and the weather, when they are not what the map says: hours ahead, and the kind of weather or null. A cheat
- * does that, and every new day of the quota: it begins in the morning.
- */
-export interface Mood {
-  later: number;
-  sky: string | null;
-}
-/** What everybody has to know about one player. */
-export interface PlayerLook {
-  name: string;
-  top: Rgb | null;
-  hair: Rgb | null;
-  legs: Rgb | null;
-}
-/** How somebody looks, with the name of what kind of person that is. */
-export interface Dressed {
-  kind: string;
-  look: Omit<Look, "kind">;
-}
 export const dressedAs = ({ kind, ...look }: Look): Dressed => ({ kind: kind.name, look });
 /** And back again. Null: this page knows nobody like that. */
 export function lookFrom({ kind, look }: Dressed): Look | null {
   const own = KINDS.find((k) => k.name === kind);
   return own ? { ...look, kind: own } : null;
-}
-/**
- * - see: something to look at. `by`: who made it, and saw it already. `of`: whose rocket it was.
- * - took: small things that are gone. `at`: how many went before the first of these.
- * - blow: `by` hit another player, and what that does is for the device of who was hit.
- * - burn: `by` set another player on fire. The same.
- * - shell: a rocket or a bottle is on its way. Every page lets it fly by itself. `car`: the one they shot it
- *   out of, or 0.
- * - inside: what a blow did to somebody in a shop, by their number there. boom: a rocket goes off in a shop.
- * - shot: somebody who does not play shoots. Only to look at.
- * - got: somebody picked something up. What it does is for their own device.
- *
- * `shop`: only for who is in there too.
- * - who: somebody joined, or looks different now. left: somebody is gone.
- * - rules: the owner put friendly fire on or off. mood: the clock or the weather is another one than it would be.
- * - run: how the days and the quota stand, whole, whenever anything about it changes. banked: who brought how much. jobs:
- *   the same for the jobs of the group.
- * - city: the map as the owner's device made it, and when its clock began.
- */
-export type TownEvent =
-  | { k: "see"; s: Sight; by?: string; car?: number; of?: string; shop?: number }
-  | { k: "took"; at: number; keys: string[] }
-  /** `how`: what it is called when it was the last bit for them. */
-  | { k: "blow"; to: string; by: string; much: number; vx: number; vy: number; how: End }
-  | { k: "burn"; to: string; by: string; much: number }
-  | ({ k: "shell"; by: string; arm: number; far: number; shop: number; car: number } & Muzzle)
-  | ({ k: "inside"; by: string; shop: number; n: number; down: boolean } & Shove)
-  /** `size`: only of fireworks, which are smaller. */
-  | { k: "boom"; by: string; shop: number; x: number; y: number; h: number; size?: number }
-  /** Somebody drove into the car that `to` drives: what that did to its speed. `car`: the one that hit it. */
-  | { k: "ram"; to: string; car: number; dvx: number; dvy: number; dspin: number; hard: number }
-  | ({ k: "shot"; arm: number; shop?: number } & Muzzle)
-  | { k: "got"; to: string; what: Find }
-  | { k: "who"; id: string; p: PlayerLook }
-  | { k: "left"; id: string }
-  | { k: "rules"; friendly: boolean; wait: number }
-  | { k: "run"; run: Run }
-  | { k: "banked"; by: string; much: number }
-  | { k: "jobs"; jobs: JobBoard }
-  | { k: "garage"; garage: Garage }
-  | { k: "wanted"; wanted: Wanted }
-  /** The jobs of today of one player, whole, whenever anything about them changes. */
-  | { k: "hits"; id: string; list: HitList }
-  /** What just became of one of them. `hit`: as it was before that. */
-  | { k: "hit"; to: string; hit: Hit; what: What }
-  /** Somebody sold a car that was wanted today, for so much. */
-  | { k: "wish"; by: string; name: string; much: number }
-  /** Somebody begins to hold up a shop, or the one with this number on a floor of a mall. */
-  | { k: "holdup"; by: string; shop: number; stall: number }
-  /** And has so much out of its till. `name`: of that shop. */
-  | { k: "till"; by: string; name: string; much: number }
-  /** Somebody walks into a shop, by this door. `kind`: what kind of person, and the rest of how they look. */
-  | ({ k: "caller"; shop: number; door: number; slot: number; trip: number } & Dressed)
-  /** Everybody runs out of a shop, because of who is there. */
-  | { k: "fled"; shop: number; x: number; y: number }
-  /** What somebody found in a room of a hotel. */
-  | ({ k: "haul"; to: string } & Haul)
-  /** What damage just brought somebody, there, and how their combo stands. */
-  | ({ k: "gain"; to: string; x: number; y: number } & Gain)
-  /** What somebody did in the life that just ended, and what they did in all of them: for who opened that app. */
-  | { k: "bill"; to: string; bill: Past }
-  | { k: "stats"; to: string; stats: Stats }
-  | ({ k: "mood" } & Mood)
-  | ({ k: "city" } & Whereabouts);
-/** Which city it is, as every device has to know it. With Random it is another one after a night. */
-export interface Whereabouts {
-  /**
-   * The map as a link of the map page: all its settings, so every device makes the same one. Empty until the
-   * owner's device made it: only there the seed is thrown.
-   */
-  map: string;
-  /** The code of that map as the owner's device made it. Empty until it is ready. */
-  code: string;
-  /** Seconds on the clock of the city when the round began. */
-  start: number;
-  /** The first tick of the round in this city. What comes in from before it is about another one. */
-  since: number;
-  /** Where everybody begins, also every new day. Null until the city is there. */
-  home: { x: number; y: number } | null;
-  /** With Random: which of its cities this is (row 300). Null: this world has only one. */
-  dice: Dice | null;
 }
