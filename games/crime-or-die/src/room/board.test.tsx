@@ -51,6 +51,8 @@ let makes: "nothing" | "fails" | "all" = "all";
 let enters = true;
 /** They are in a safehouse for the night. Null: this city has none. */
 let home: boolean | null = null;
+/** They play with their fingers. */
+let touches = false;
 
 /** The parts of a page that nobody but the page itself asks for. */
 type Inside = {
@@ -85,7 +87,7 @@ beforeAll(() => {
   });
   vi.stubGlobal("cancelAnimationFrame", (n: number) => frames.delete(n));
   vi.stubGlobal("matchMedia", (media: string) => ({
-    ...{ matches: false, media },
+    ...{ matches: touches && media.includes("coarse"), media },
     ...{ addEventListener() {}, removeEventListener() {} },
   }));
   vi.stubGlobal(
@@ -183,11 +185,13 @@ const NOBODY: never[] = [];
 interface Also extends Partial<Props> {
   /** The site takes reports. */
   feedback?: boolean;
+  /** Who is in the room, in the order of their seats. */
+  seats?: string[];
 }
 const acts = vi.fn(async (_: unknown) => ({ ok: true }));
 let now: { head: Head; also: Also };
-function draws(head: Head, { feedback = false, ...also }: Also = {}) {
-  now = { head, also: { feedback, ...also } };
+function draws(head: Head, { feedback = false, seats = ["ann", "bo"], ...also }: Also = {}) {
+  now = { head, also: { feedback, seats, ...also } };
   const props = {
     handle: {
       act: acts,
@@ -196,7 +200,7 @@ function draws(head: Head, { feedback = false, ...also }: Also = {}) {
         frame: () => ({ game: { game: now.head }, events: [], near: [], now: 0 }),
       },
     },
-    view: { game: { game: head, seats: ["ann", "bo"] } },
+    view: { game: { game: head, seats } },
     ...{ me: "ann", isOwner: true, phase: "playing", config: {}, areaCache: null, areaVersion: 0 },
     players: [
       { id: "ann", connected: true },
@@ -248,7 +252,7 @@ afterEach(() => {
   box.remove();
   frames.clear();
   acts.mockClear();
-  [makes, enters, home] = ["all", true, null];
+  [makes, enters, home, touches] = ["all", true, null, false];
   // The next one is another page, that still has to draw its small pictures.
   page = undefined as never;
 });
@@ -895,5 +899,26 @@ describe("the apps on the phone", () => {
     expect(texts()).not.toContain("End this round");
     expect(texts()).not.toContain("They wait for you");
     expect(box.querySelector(".cod-app-rule")?.textContent).toContain("Friendly fire is on");
+    draws({ ...now.head, friendly: false } as Head, now.also);
+    expect(box.querySelector(".cod-app-rule")?.textContent).toContain("Friendly fire is off");
+  });
+  test("only the map lays the phone on its side, and with fingers nobody picks how good the picture is", async () => {
+    touches = true;
+    await shows(headOf());
+    const wide = () => box.querySelector(".cod-phone")?.getAttribute("data-wide");
+    goes("Map");
+    expect(wide()).toBe("true");
+    const rows = [...goes("Settings").querySelectorAll(".cod-app-next strong")];
+    expect(wide()).toBeNull();
+    expect(rows.map((el) => el.textContent)).toEqual([
+      ...["Easier to play", "Steering", "Your own keys", "Controller"],
+    ]);
+  });
+  test("who is connected goes by who it is, also with three", async () => {
+    const seats = ["ann", "bo", "cy"];
+    const players = seats.map((id) => ({ id, connected: id !== "cy" }));
+    const head = headOf({ run: runOf({ banked: 6000, yes: ["cy"] }) });
+    await shows(head, { seats, players } as unknown as Also);
+    expect(goes("Today").textContent).toContain("0 of 2 want to end the day");
   });
 });
