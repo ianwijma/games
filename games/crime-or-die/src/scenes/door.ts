@@ -9,7 +9,6 @@ import { createRandom, GameError } from "@games/game";
 import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
-import { Sky } from "../draw/weather";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { Finder } from "../map/finder";
@@ -26,6 +25,7 @@ import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
 import { Dealers } from "../play/dealers";
 import { Dolls } from "../play/dolls";
+import { feels as feelsOf } from "../play/feels";
 import { FerryCars } from "../play/ferrycars";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
@@ -66,7 +66,7 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
-import { gripOf, type Weather } from "../sky/weather";
+import type { Weather } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -107,24 +107,16 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
+/** The weather over a page before its first picture. Every new sky of the live page (`draw/weather.ts`) begins with the same one. */
+export { clearSky } from "../sky/weather";
 /**
- * The weather over a page before its first picture. No copy: it is what line 40 of `draw/weather.ts` gives every new sky of the live
- * page. What a page does with it in its first picture has to change together with `draw/view.ts`: see `feels`.
+ * That of a moment. `mood`: what a page knows of who changed the weather or the clock. The live page works it out in `Sky.move`:
+ * `draw/weather.test.ts` holds the two together.
  */
-export const clearSky = (): Weather => new Sky().weather;
-/** That of a moment. `mood`: what a page knows of who changed the weather or the clock. */
 export const skyAt = ({ settings }: LiveCity, moment: number, { sky, later }: Mood): Weather =>
   weatherIn(settings, moment, sky, later);
-/**
- * What a player on their own page feels of it: how the road holds, and the waves.
- *
- * A copy of lines 1755 and 1756 of `draw/view.ts`, the first two of `runPlay`. THE TWO HAVE TO CHANGE TOGETHER: nothing else notices
- * when they differ. Part K3 of the refactor makes them one function.
- */
-export function feels(world: World, weather: Weather) {
-  world.grip = gripOf(weather);
-  world.town.sea.blows(weather);
-}
+/** What a player on their own page feels of it. The live page calls the same function, first of all in `runPlay` of `draw/view.ts`. */
+export const feels = ({ town }: World, weather: Weather) => feelsOf(town, weather);
 /** Everybody who plays, as the town knows them. */
 export const playersIn = ({ guests }: LiveCity) =>
   [...guests].map(([id, v]): readonly [object, string] => [v, id]);
