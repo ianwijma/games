@@ -130,6 +130,8 @@ The counts of the guard should be:
 
 The one that stays is `keepCity`, which `designer/worker.ts` takes from `room/levels.ts`. It goes with part Q6.
 
+- **`$BASE` is always the commit right before the program ran.** And `--verify` is about the commit of the program: after the formatter
+  it can be red, because then a line is cut in another place.
 - **U7 lists every file that still names an old path.** The pages in `docs/crime-or-die/research/` and the plan stay as they are: they
   say how it was then.
 - **Edits in comments are in the codemods themselves,** under `edits`, each with the statement, the old text, the new text and why.
