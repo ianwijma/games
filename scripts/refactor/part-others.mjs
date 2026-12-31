@@ -51,6 +51,12 @@ export const HELPERS = [
     "Object.defineProperty(o, name, {",
     "`changes` listens to a car, a rocket, a raft and oil, and to no player",
   ],
+  [
+    "?",
+    "room/hear.test.ts",
+    "Object.assign(all, more);",
+    "`says` changes what the town answers in that test, a plain record, and no player",
+  ],
   ["?", "scenes/ifs.ts", "Reflect.set(of, k, value);", IFS],
   ["?", "scenes/ifs.ts", "Reflect.set(of, k, was);", IFS],
   [
@@ -74,4 +80,10 @@ export const PLAYERS = [
   ["?", "designer/input.test.tsx", "expect(name in me, name).toBe(true);", KEYS],
   ["?", "designer/hud.test.tsx", "is({ [name]: says });", PRESSED],
   ["?", "designer/input.test.tsx", "is({ [name]: says(name, yes.includes(name)) });", PRESSED],
+  [
+    "?",
+    "designer/input.test.tsx",
+    "shows(() => is({ ...SOLD[name], team: null, score: 40 }));",
+    "puts `fitting` or `offer` over a player, for the shop on the screen: a plan that moves one of those has it in `through`",
+  ],
 ];
