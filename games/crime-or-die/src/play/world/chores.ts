@@ -7,8 +7,6 @@ import type { JobSight } from "../jobsight";
 import { Part } from "../part";
 import type { Wish } from "../world";
 
-
-
 export class Chores extends Part {
   /** What they see of the one they are in. */
   get job(): JobSight | null {
