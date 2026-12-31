@@ -1,10 +1,10 @@
 /**
- * When somebody can empty a till, and what stops it. A guest with a gun begins in two shops, and each time something is in the way
- * before the till is empty: whoever stands there falls, or the gun is away. A friend is on a floor of a mall, where the hands of others
- * go up when that happens beside them.
+ * When somebody can empty a till, and what stops it. A guest with a gun begins in three shops, and each time something is in the way
+ * before the till is empty: whoever stands there falls, the gun is away, or they are somewhere else. A friend is on a floor of a mall,
+ * where the hands of others go up when that happens beside them, and lies on the ground in the third shop.
  */
 import type { City, Unit } from "../door";
-import { ifs, says } from "../ifs";
+import { holding, ifs, leavesNothing, says } from "../ifs";
 import type { Door, Scene } from "../kit";
 import { first, QUIET, stands } from "./ways";
 
@@ -12,6 +12,8 @@ import { first, QUIET, stands } from "./ways";
 const [ALONE, KNOWS] = [8, 6];
 /** The number of what everybody has to hit with: that frightens nobody behind a till. */
 const TO_HIT = 1;
+/** The number of a shop that no mall has. */
+const NOWHERE = 999;
 
 const shopsWith = (city: City, { freeShops, hasTill, roomOf }: Door): Unit[] =>
   freeShops(city, 24).filter((u) => hasTill(u, u) && roomOf(u).tills.length > 0);
@@ -24,8 +26,8 @@ export const TILLS: Scene = {
   play(on, door) {
     const { hasTill, isShut, onMapOf, roomOf } = door;
     const [me, friend] = [on.me(1), on.me(0)];
-    const [shop, second] = shopsWith(on.city, door);
-    if (!shop || !second) throw new Error("No two shops with a till");
+    const [shop, second, third] = shopsWith(on.city, door);
+    if (!shop || !second || !third) throw new Error("No three shops with a till");
     // One floor of a mall with a shop that has a till. The friend waits before the door until it is furnished.
     const ownOf = (u: Unit): number => {
       const { halls, tills } = roomOf(u);
@@ -67,11 +69,11 @@ export const TILLS: Scene = {
     const [cx, cy] = inside.toMap(clerk.a, clerk.b);
     const looks = Math.atan2(hero.dy, hero.dx) - Math.atan2(cy - hero.y, cx - hero.x);
     on.sure("they look at them", Math.abs(Math.sin(looks)) < 0.05 && Math.cos(looks) > 0);
-    // Somebody who lies on the ground there does not help, and nobody who is somewhere else.
     const before = part();
     on.run(1);
     on.sure("the friend is no help from outside", Math.abs(part() - before - 1 / ALONE) < 0.02);
-    inside.floor(inside.people.indexOf(clerk), 0, 0, false, false);
+    // They get up again at once, and that is enough.
+    inside.lay(inside.people.indexOf(clerk), 0.5);
     on.run(1 / 60);
     says(on, "nobody fills it any more", me.holdup, null);
     on.wish(1);
@@ -85,7 +87,8 @@ export const TILLS: Scene = {
     on.run(1);
     says(on, "and not for ever", me.busyAtTill, false);
 
-    // In the next shop they put the gun away, and after that they are not in there any more.
+    // In the next shop they put the gun away.
+    const gun = me.fight.armed;
     const theirs = stands(on, door, 1, second, first("till", roomOf(second).tills).pay);
     on.run(0.4);
     on.wish(1, { help: true });
@@ -110,10 +113,34 @@ export const TILLS: Scene = {
     const there = first("till of that shop", hall.tills, (t) => t.of?.key === theirKey);
     const mall = stands(on, door, 0, floor, there.pay);
     on.run(0.4);
+    // A shop of the mall that is not there, and a till with nobody behind it.
+    friend.seesHoldup(mall.id, NOWHERE);
+    leavesNothing(on, () =>
+      holding(mall, { clerkAt: () => null }, () => friend.seesHoldup(mall.id, own)),
+    );
+    says(on, "nobody there has to do anything", up(mall), 0);
     friend.seesHoldup(mall.id, own);
     says(on, "one of the mall", up(mall), 1);
     const [one] = mall.people.filter((p) => (p.up ?? 0) > 0);
     on.sure("behind that till", one !== undefined && one === mall.clerkAt(there.pay));
+    on.run(0.5);
+
+    // In the third the friend is there too, but on the ground: that is no help. So far away that the button does not help them up. Then
+    // they are out, with the button still down.
+    const place = first("till", roomOf(third).tills).pay;
+    stands(on, door, 0, third, { a: place.a, b: place.b - 6 });
+    stands(on, door, 1, third, place);
+    friend.hurt(1000, "fall");
+    const seen = () => me.friends.find((f) => f.shop === me.inside?.id)?.state;
+    on.until("they see the friend on the ground", 2, () => seen() === "down");
+    on.sure("the gun again", me.fight.take(gun));
+    on.wish(1, { help: true });
+    on.run(1);
+    on.sure(`no faster than alone: ${part()}`, Math.abs(part() - 1 / ALONE) < 0.02);
+    on.put(1, ...onMapOf(third, third.wide / 2, -4));
+    me.inside = null;
+    on.run(0.1);
+    says(on, "it stops when they are gone", [me.inside === null, me.holdup === null], [true, true]);
     on.run(0.5);
   },
 };
