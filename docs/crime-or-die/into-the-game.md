@@ -66,6 +66,7 @@ So the work is split.
 | `room/clock.ts`       | How long a tick is, and which hour and weather it is in a city at a moment                          |
 | `room/reach.ts`       | How far away and how late something can be to be believed                                           |
 | `room/mirror.ts`      | A town on a player's page. It follows the messages, and acts at once on what the player touches     |
+| `room/mirror/`        | Its pieces, by subject. What moves: the traffic, `street.ts` with who walks, and loose `cars.ts`    |
 | `room/tempo.ts`       | The clock of the city on a page, and where something is between two messages                        |
 | `room/page.ts`        | One player's screen: messages, clock, mirror and picture. No React                                  |
 | `room/game.ts`        | The definition for `@games/realtime`: fixed owner, late joiners, a `world`                          |
