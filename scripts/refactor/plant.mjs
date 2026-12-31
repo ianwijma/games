@@ -259,7 +259,7 @@ async function main() {
   const asked = [...all.keys()].filter((k) => k % parts === part - 1);
   // Tests first: they are asked about all mistakes at once, and the scenes one at a time.
   const tests = values.tests?.split(",");
-  const isSeen = tests ? byTests(file, names, tests, asked, all, say) : new Set();
+  const isSeen = tests ? await byTests(file, names, tests, asked, all, say) : new Set();
   const mine = asked.filter((k) => !isSeen.has(k));
   if (values.scenes === "none") {
     for (const k of mine) console.log(`MISSED  ${say(k)}`);
@@ -352,12 +352,17 @@ async function main() {
 }
 
 /** What the tests see: all at once where that can be, and the rest in a process each. */
-function byTests(file, names, tests, asked, all, say) {
-  const { seen, alone, many } = townSees({ file, names, tests, mistakes: asked, root: GAME });
+async function byTests(file, names, tests, asked, all, say) {
+  const how = { file, names, tests, mistakes: asked, root: GAME };
+  const { seen, alone, many, broke } = await townSees(how);
+  if (broke > 0)
+    console.log(`The process broke ${broke} times: those are asked again, one by one.`);
   for (const [k, by] of seen) console.log(`a test  ${say(k)}  (${by})`);
   const atLoad = asked.filter((k) => all[k].atLoad && !seen.has(k));
   const rest = [...new Set([...alone, ...atLoad])];
-  console.log(`${many} tests see ${seen.size} at once. Each in a process of its own: ${rest.length}`);
+  console.log(
+    `${many} tests see ${seen.size} at once. Each in a process of its own: ${rest.length}`,
+  );
   if (rest.length > 0) {
     const isSeenBy = testsWith(file, names, tests);
     for (const k of rest) {

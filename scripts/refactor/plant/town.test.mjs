@@ -11,7 +11,7 @@ import { NONE, readTurns, turnsOf } from "./turns.mjs";
 
 const root = join(import.meta.dirname, "../planted");
 /** What the tests of a tiny file see of all its mistakes. `at`: the number of one. */
-function asks(file, names, tests, more = {}) {
+async function asks(file, names, tests, more = {}) {
   const { all } = planted(readFileSync(join(root, "src", file), "utf8"), names);
   const at = (was, what) => {
     const k = all.findIndex((m) => m.was === was && m.what === what);
@@ -19,7 +19,7 @@ function asks(file, names, tests, more = {}) {
     return k;
   };
   const mistakes = [...all.keys()];
-  return { at, ...townSees({ file, names, tests, mistakes, root, ...more }) };
+  return { at, ...(await townSees({ file, names, tests, mistakes, root, ...more })) };
 }
 
 test("a test is green without a mistake first, last and in between", () => {
@@ -31,7 +31,10 @@ test("a test is green without a mistake first, last and in between", () => {
 test("a red turn is a mistake that is seen, until one without a mistake is red", () => {
   const turns = [NONE, 1, 2, NONE, 3, 4, NONE, 5, NONE];
   const read = (red, many = turns.length) =>
-    readTurns(turns, Array.from({ length: many }, (_, n) => red.includes(n)));
+    readTurns(
+      turns,
+      Array.from({ length: many }, (_, n) => red.includes(n)),
+    );
   assert.deepEqual(read([]), { kills: [], again: [] });
   assert.deepEqual(read([1, 5]), { kills: [1, 4], again: [] });
   assert.deepEqual(read([1, 4, 5, 6]), { kills: [1], again: [3, 4, 5] });
@@ -40,31 +43,34 @@ test("a red turn is a mistake that is seen, until one without a mistake is red",
   // It stopped halfway, so nobody knows whether all was well.
   assert.deepEqual(read([1, 4], 5), { kills: [1], again: [3, 4, 5] });
 });
-test("every mistake is asked at once, by the tests where it matters", () => {
-  const { at, seen, alone, many } = asks("tiny.ts", ["MOST", "most", "least"], ["src/tiny.test.ts"]);
-  assert.equal(many, 2);
+test("every mistake is asked at once, by the tests where it matters", async () => {
+  const names = ["MOST", "most", "least"];
+  const { at, seen, alone, many, broke } = await asks("tiny.ts", names, ["src/tiny.test.ts"]);
+  assert.deepEqual([many, broke], [2, 0]);
   assert.equal(seen.get(at("n > MOST", "false")), "src/tiny.test.ts > it stops at three");
   assert.equal(seen.has(at("n < 0 ? 0 : n", "(n)")), false, "nobody looks at what it says");
   // A constant is there before any test begins.
   assert.equal(seen.has(at("3", "(3 * 1.3)")), false);
   assert.deepEqual(alone, [at("3", "(3 * 1.3)")]);
 });
-test("what a mistake leaves behind does not count, and one that goes on for ever does", () => {
-  const { at, seen, alone } = asks("keeps.ts", ["keeps", "counts", "ends"], ["src/keeps.test.ts"], {
-    minutes: 0.15,
-  });
+test("one that leaves something behind or breaks all has to be asked alone, and one that never ends is seen", async () => {
+  const names = ["keeps", "counts", "breaks", "ends"];
+  const tests = ["src/keeps.test.ts"];
+  const { at, seen, alone, broke } = await asks("keeps.ts", names, tests, { seconds: 4 });
+  // Everything after it is red as well, so it cannot tell which of them it was.
   const forgets = at("kept.length = 0;", "(gone)");
-  // It cannot tell which of these it was.
-  assert.ok(alone.includes(forgets) && !seen.has(forgets));
+  const breaks = at("n > LAST", "true");
+  for (const k of [forgets, breaks]) assert.ok(alone.includes(k) && !seen.has(k));
+  assert.equal(broke, 1);
   assert.match(seen.get(at("k += 1;", "(gone)")), /does not end/);
-  // The tests after that one still play.
+  // The tests after those still play.
   assert.equal(
     seen.get(at("n === LAST", "(n !== LAST)")),
     "src/keeps.test.ts > it knows the last one",
   );
 });
-test("it stops when the tests say nothing", () => {
+test("it stops when the tests say nothing", async () => {
   const names = ["MOST"];
-  assert.throws(() => asks("tiny.ts", names, ["src/red.test.ts"]), /red without a mistake/);
-  assert.throws(() => asks("tiny.ts", names, ["src/none.test.ts"]), /There is no/);
+  await assert.rejects(asks("tiny.ts", names, ["src/red.test.ts"]), /red without a mistake/);
+  await assert.rejects(asks("tiny.ts", names, ["src/none.test.ts"]), /There is no/);
 });

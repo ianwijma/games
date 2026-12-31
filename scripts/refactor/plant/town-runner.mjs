@@ -4,7 +4,7 @@
 // which mistakes made a difference on the spot. What it finds is one line of JSON for each test.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { TestRunner } from "vitest";
+import { TestRunner, vi } from "vitest";
 import { NONE, readTurns, turnsOf } from "./turns.mjs";
 
 const FOLDER = process.env.PLANT_TOWN;
@@ -39,14 +39,15 @@ export default class extends TestRunner {
     await new Promise((done) => setImmediate(done));
     planted.on = this.turns[options.repeats] ?? NONE;
     // Whoever started this can see where it was when it does not end.
-    if (planted.on !== NONE) {
-      writeFileSync(join(FOLDER, `now-${process.pid}`), `${planted.on} ${nameOf(test)}`);
-    }
+    if (plan) writeFileSync(join(FOLDER, "now"), `${planted.on} ${nameOf(test)}`);
     super.onBeforeTryTask(test, options);
   }
   async onAfterRetryTask(test, options) {
     await super.onAfterRetryTask(test, options);
     planted.on = NONE;
+    // Every spy holds on to what it was put on, and with that to a whole town. A test that needs those of the turn before is red then
+    // without a mistake, and goes to a process of its own.
+    if (plan) vi.restoreAllMocks();
   }
   onAfterRunTask(test) {
     super.onAfterRunTask(test);
@@ -60,7 +61,8 @@ export default class extends TestRunner {
       for (const k of kills) seen.add(k);
       tells({ name: nameOf(test), kills, again });
       // A mistake that is seen is what we want. So for Vitest all is well, and it prints and sends nothing.
-      if (test.result) Object.assign(test.result, { state: "pass", errors: undefined, attempts: [] });
+      if (test.result)
+        Object.assign(test.result, { state: "pass", errors: undefined, attempts: [] });
     } else {
       const { met } = planted;
       tells({ id: test.id, name: nameOf(test), isRed: isRed[0] !== false, met: [...met] });

@@ -1,91 +1,105 @@
 // Asks tests about many mistakes at once. Vitest starts twice: first every test says which mistakes make a difference in it, and then each
 // plays with only those, one after the other. So the city is made once, and a mistake costs as long as the test itself.
 //
-// Some cannot be asked like that: what runs while a file loads, and what a mistake left behind for the ones after it. Those are in `alone`,
-// and `testsWith` in `plant.mjs` asks them in a process of their own.
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Some cannot be asked like that: what runs while a file loads, what a mistake left behind for the ones after it, and one that breaks the
+// process. Those are in `alone`, and `testsWith` in `plant.mjs` asks them in a process of their own.
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { NONE } from "./turns.mjs";
 
 const fail = (why) => {
   throw new Error(why);
 };
-/** Stops a process, when it is still there. */
-function stop(pid) {
-  try {
-    process.kill(pid, "SIGKILL");
-  } catch (error) {
-    if (error.code !== "ESRCH") throw error;
-  }
+/** Seconds that one test may take with one mistake. After that it does not end. */
+const SECONDS = 90;
+/** So often may the process break before somebody has to look why. */
+const MOST_BREAKS = 8;
+
+/** Vitest with these tests. `isStuck`: asked every second, and then it stops all that it started. */
+function plays(root, tests, env, isStuck) {
+  const config = join(import.meta.dirname, "../plant-tests.config.mjs");
+  return new Promise((done, fails) => {
+    const ran = spawn(
+      "npx",
+      ["vitest", "run", "--config", config, "--root", root, "--maxWorkers=1", ...tests],
+      // A group of its own: the process with the test in it goes on for ever, also when Vitest is gone.
+      { cwd: root, env: { ...process.env, ...env }, detached: true },
+    );
+    let said = "";
+    for (const pipe of [ran.stdout, ran.stderr]) pipe.on("data", (more) => (said += more));
+    let wasStuck = false;
+    const watch = setInterval(() => {
+      if (wasStuck || !isStuck()) return;
+      wasStuck = true;
+      process.kill(-ran.pid, "SIGKILL");
+    }, 1000);
+    ran.on("error", fails);
+    ran.on("close", (status) => {
+      clearInterval(watch);
+      done({ status, wasStuck, said: said.slice(-3000) });
+    });
+  });
 }
-/** Minutes that all turns together may take, before the mistake that is on counts as one that does not end. */
-const MINUTES = 15;
 
 /**
  * `mistakes`: the numbers to ask about. Gives `seen`, by which test, and `alone`: what has to be asked in a process of its own.
  * What is in neither, none of these tests sees.
  */
-export function townSees({ file, names, tests, mistakes, root, minutes = MINUTES }) {
+export async function townSees({ file, names, tests, mistakes, root, seconds = SECONDS }) {
   for (const one of tests) if (!existsSync(join(root, one))) fail(`There is no ${one}`);
   const folder = mkdtempSync(join(tmpdir(), "plant-"));
-  const found = join(folder, "found.jsonl");
-  const run = () => {
-    const own = {
-      ...{ PLANT: "-1", PLANT_IN: file, PLANT_NAMES: names.join(","), PLANT_ROOT: root },
-      PLANT_TOWN: folder,
-    };
-    const config = join(import.meta.dirname, "../plant-tests.config.mjs");
-    rmSync(found, { force: true });
-    const ran = spawnSync(
-      "npx",
-      ["vitest", "run", "--config", config, "--root", root, "--maxWorkers=1", ...tests],
-      {
-        ...{ cwd: root, env: { ...process.env, ...own }, encoding: "utf8", maxBuffer: 1 << 28 },
-        ...{ timeout: minutes * 60_000, killSignal: "SIGKILL" },
-      },
-    );
-    const text = existsSync(found) ? readFileSync(found, "utf8") : "";
-    const lines = text.split("\n").filter(Boolean);
-    return { ran, lines: lines.map((line) => JSON.parse(line)) };
+  const [found, now] = ["found.jsonl", "now"].map((name) => join(folder, name));
+  const env = {
+    ...{ PLANT: String(NONE), PLANT_IN: file, PLANT_NAMES: names.join(","), PLANT_ROOT: root },
+    PLANT_TOWN: folder,
+  };
+  // Every turn writes that file when it begins.
+  const isStuck = () => existsSync(now) && Date.now() - statSync(now).mtimeMs > seconds * 1000;
+  const run = async () => {
+    for (const one of [found, now]) rmSync(one, { force: true });
+    const ran = await plays(root, tests, env, isStuck);
+    const lines = existsSync(found) ? readFileSync(found, "utf8").split("\n").filter(Boolean) : [];
+    return { ...ran, lines: lines.map((line) => JSON.parse(line)) };
   };
   try {
-    const { ran, lines } = run();
+    const { status, said, lines } = await run();
     const all = lines.filter((line) => line.id !== undefined);
-    if (all.length === 0) fail(`No test ran: ${ran.stdout}${ran.stderr}`.slice(0, 2000));
+    if (all.length === 0) fail(`No test ran: ${said}`);
     const red = all.find((line) => line.isRed);
     if (red) fail(`The tests are red without a mistake: ${red.name}`);
-    if (ran.status !== 0) fail(`The tests stopped: ${ran.stdout}${ran.stderr}`.slice(0, 2000));
+    if (status !== 0) fail(`The tests stopped: ${said}`);
 
     const isAsked = new Set(mistakes);
     const alone = new Set(
       lines.flatMap((line) => line.outside ?? []).filter((k) => isAsked.has(k)),
     );
-    const seen = new Map();
-    const plan = Object.fromEntries(all.map(({ id, met }) => [id, met.filter((k) => isAsked.has(k))]));
+    const [seen, broke] = [new Map(), new Set()];
     for (;;) {
-      const left = Object.fromEntries(
-        Object.entries(plan).map(([id, met]) => [id, met.filter((k) => !seen.has(k))]),
-      );
-      writeFileSync(join(folder, "plan.json"), JSON.stringify(left));
-      const { ran: turns, lines: says } = run();
-      for (const { name, kills = [], again = [] } of says) {
+      const left = all.map(({ id, met }) => [
+        id,
+        met.filter((k) => isAsked.has(k) && !seen.has(k) && !broke.has(k)),
+      ]);
+      writeFileSync(join(folder, "plan.json"), JSON.stringify(Object.fromEntries(left)));
+      const turns = await run();
+      for (const { name, kills = [], again = [] } of turns.lines) {
         for (const k of kills) if (!seen.has(k)) seen.set(k, name);
         for (const k of again) alone.add(k);
       }
       if (turns.status === 0) break;
-      // It did not end, or it broke the process: that is a mistake that somebody sees.
-      const [now] = readdirSync(folder).filter((name) => name.startsWith("now-"));
-      if (now === undefined) fail(`The tests stopped: ${turns.stdout}${turns.stderr}`.slice(0, 2000));
-      // Vitest is gone, but the process with the test in it goes on for ever.
-      stop(Number(now.slice("now-".length)));
-      const [, k, name] = /^(\d+) ([^]*)$/.exec(readFileSync(join(folder, now), "utf8"));
-      if (seen.has(Number(k))) fail(`It stops at ${k} again: ${turns.stdout}${turns.stderr}`);
-      seen.set(Number(k), `${name}: it does not end, or breaks the process`);
-      rmSync(join(folder, now));
+      const [, at, name] = existsSync(now)
+        ? /^(-?\d+) ([^]*)$/.exec(readFileSync(now, "utf8"))
+        : fail(`The tests stopped: ${turns.said}`);
+      const k = Number(at);
+      if (k === NONE) fail(`It stops without a mistake, in ${name}: ${turns.said}`);
+      if (turns.wasStuck) seen.set(k, `${name}: it does not end`);
+      // Out of memory, for one. That can be because of all that went before it, so it says nothing of this one.
+      else if (broke.add(k).size > MOST_BREAKS) fail(`It breaks again and again: ${turns.said}`);
     }
+    for (const k of broke) alone.add(k);
     for (const k of seen.keys()) alone.delete(k);
-    return { seen, alone: [...alone], many: all.length };
+    return { seen, alone: [...alone], many: all.length, broke: broke.size };
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
