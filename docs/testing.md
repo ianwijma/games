@@ -79,6 +79,10 @@ Those that can see what it changes. After a merge all of them run on `develop`. 
   1.3 times as long, that is under 5 minutes.
 - **Red on `develop` after a merge** can be a test that the pull request skipped. The job `what came in since the last green run`
   then names the pull requests.
+- **Red with some of the tests and green with `all tests`?** Look first for a test that only passes because another file in the same
+  process loaded something before it. With fewer files in a process that can show for the first time.
+- **A pull request that changes the script or the workflow is judged by its own version of them.** That is fine for one owner. Of one
+  from a fork, read the diff of those files first.
 - **It is little for the rules.** Nearly every test of `room` and `play` reaches `play/town.ts`, and that uses the casino, the shops
   and the people. So one changed file there runs about 70% of the test time. A change of the screen, a scene or a test runs less than 10%.
 
