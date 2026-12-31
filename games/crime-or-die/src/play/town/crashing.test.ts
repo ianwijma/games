@@ -34,6 +34,9 @@ const TURNS = [0.6, 2.2, -1.9];
 const STILL = { vx: 0, vy: 0, spin: 0, mass: 0 } as const;
 const near6 = (n: number) => expect.closeTo(n, 6);
 
+/** Somebody else who plays, for a car that they pushed before. */
+const OTHER = { id: "other" } as never;
+
 /** On the map: so many metres to the front of something, and to its right. */
 const beside = (o: { x: number; y: number; dir: number }, a: number, b = 0) => ({
   x: o.x + Math.cos(o.dir) * a - Math.sin(o.dir) * b,
@@ -222,6 +225,23 @@ test("into a wall: as hard as it drives, and what stands round the driver counts
       expect((seated ? street : mine).wallsAt).not.toHaveBeenCalled();
       expect(bumped.mock.calls).toEqual(seated ? [[near6(9)]] : []);
     }
+  }
+});
+
+test("two walls in one step both cost it something, and not only the hardest of the two", () => {
+  for (const dir of TURNS) {
+    const { town, drives, mine } = start();
+    // Into a corner: one wall before it and one to its right.
+    const car = drives("merrow", dir, 9);
+    car.vx -= Math.sin(dir) * 8;
+    car.vy += Math.cos(dir) * 8;
+    const side = { ...beside(car, 0, car.wide / 2 + 0.4), dir, long: 30, wide: 1, ...STILL };
+    mine.walls.push(across(car), side);
+    const own = copy(car);
+    const costs = mine.walls.map((w) => harm(collide(own, w as Box), car.mass, 0));
+    expect(Math.min(...costs)).toBeGreaterThan(1);
+    town.crash(car);
+    expect(car.damage).toBeCloseTo((costs[0] as number) + (costs[1] as number), 9);
   }
 });
 
@@ -545,6 +565,23 @@ test("only what is close by and as high as the car is asked, on every side", () 
   expect([-0.55, -0.45, 2.45, 2.55].map((h) => tries(4, 3, h))).toEqual([false, true, true, false]);
 });
 
+test("on a bridge it does not hit a tree or a lamp that stands below it", () => {
+  const { town, drives, mine, smash, bumped } = start();
+  const tries = (what: string, h: number) => {
+    for (const spy of [smash, bumped]) spy.mockClear();
+    town.loose.length = 0;
+    const car = drives("merrow", 0.6, 9);
+    mine.kerbs.splice(0, 9, kerb(beside(car, car.long / 2), { what, h }));
+    town.crash(car);
+    return smash.mock.calls.length + bumped.mock.calls.length > 0;
+  };
+  for (const what of ["tree", "loose"]) {
+    expect([-1.55, -1.45, 1.45, 1.55].map((h) => tries(what, h))).toEqual([
+      ...[false, true, true, false],
+    ]);
+  }
+});
+
 test("a block is one of the walls already, so it does nothing here, and what comes after it does", () => {
   const { town, drives, mine, smash, bumped } = start();
   const car = drives("merrow", 0.6, 9);
@@ -572,6 +609,13 @@ test("every other loose car, but not itself and not one on a hook, also when the
     [true, 1],
     [true, 4],
   ]);
+  // Also one that is gone already, because of the first one.
+  town.loose.splice(0, 9, ...all);
+  meet.mockReset().mockImplementation(() => {
+    town.loose.length = 0;
+  });
+  town.crash(car);
+  expect(meet.mock.calls.map(([, b]) => all.indexOf(b))).toEqual([0, 1, 4]);
 });
 
 test("who drives a car is asked of the town, because a page knows that in another way", () => {
@@ -733,7 +777,8 @@ test("a tram does not give way: every part of it pushes, and the hardest blow is
     // From both ends, so once the first part is the hardest and once the last one.
     for (const way of [dir, dir + Math.PI]) {
       const { town, me, flow, drives, make, batter, bumped, outOfTraffic } = start();
-      const car = drives("merrow", dir + 1.2, 11);
+      // Somebody else pushed it before: now it is who drives it.
+      const car = drives("merrow", dir + 1.2, 11, { by: OTHER });
       const at = beside({ x: car.x, y: car.y, dir }, 5.3, 2.6);
       const tram = traffic(at, way, { kind: "tram", long: 30, wide: 2.4, v: 3 });
       flow.bodies = [tram];
@@ -876,7 +921,8 @@ const stands = (at: object, more: object = {}) => ({ ...at, low: 0, ...more }) a
 test("who stands before the bumper is run over, from three metres per second on, and takes a bit of its speed", () => {
   for (const dir of TURNS) {
     const { town, me, flow, drives, make, runDown } = start();
-    const car = drives("merrow", dir, 0, { h: 1 });
+    // Somebody else pushed it before: now it is who drives it.
+    const car = drives("merrow", dir, 0, { h: 1, by: OTHER });
     const { walkers } = flow.people;
     const tries = (v: number, ...all: never[]) => {
       Object.assign(car, { vx: Math.cos(dir) * v, vy: Math.sin(dir) * v });
@@ -933,6 +979,12 @@ test("a trailer runs over them too, as far back as the lorry looks", () => {
     hang(car, "box", dir);
     town.crash(car);
     expect(runDown.mock.calls.map(([w]) => all.indexOf(w as never))).toEqual([1]);
+    // And the lorry itself still does.
+    const front = stands(beside(car, car.long / 2));
+    flow.people.walkers.splice(0, 99, front);
+    runDown.mockClear();
+    town.crash(car);
+    expect(runDown.mock.calls.map(([w]) => w)).toEqual([front]);
   }
 });
 
@@ -1068,7 +1120,8 @@ test("what it breaks pays when it is more than a scratch, and only who drives", 
     harms.mockClear();
     upset.mockClear();
     me.hero.car = null;
-    const a = (seated ? drives : make)("merrow", 0.6, 20);
+    // Who only pushed it before gets nothing for that.
+    const a = (seated ? drives : make)("merrow", 0.6, 20, { by: OTHER });
     const b = make("merrow", 0.6, 0, { ...beside(a, 4.5), damage });
     town.meet(a, b, () => {});
     expect(b.damage).toBeGreaterThan(damage);
@@ -1098,6 +1151,20 @@ test("a tank rolls over a car, but not over a tank", () => {
     expect(costs).toBeLessThan(90);
     expect(b.damage).toBeCloseTo(costs, 9);
   }
+});
+
+test("a tank that the police drive into still rolls over them, and that costs them a quarter of it", () => {
+  const { town, drives, make, owns, provoked } = start();
+  const tank = drives("army-tank", 0.6, 1);
+  const car = make("merrow", 0.6, -9);
+  Object.assign(car, beside(tank, (tank.long + car.long) / 2 - 0.1));
+  owns.mockImplementation((c) => c === car);
+  let hard = 0;
+  town.meet(tank, car, (much) => {
+    hard = much;
+  });
+  expect(provoked).not.toHaveBeenCalled();
+  expect(car.damage).toBeCloseTo(harm(hard, car.mass, tank.mass) * 0.25 * 2.5, 9);
 });
 
 test("who drives into the police provokes them, and who is hit by them does not", () => {
@@ -1195,6 +1262,13 @@ test("who rides a bike falls off, close by, and slides the way of the blow", () 
     letOut.mockReturnValue(null);
     tries("gravelgrin", 9);
     expect([letOut.mock.calls.length, hit.mock.calls, splash.mock.calls]).toEqual([1, [], []]);
+    // Who rides a bike into a car stays on it: only who is hit falls off.
+    letOut.mockClear();
+    const bike = make("gravelgrin", dir, 9);
+    const hurt = vi.fn();
+    town.meet(bike, make("merrow", dir, 0, beside(bike, 3)), hurt);
+    expect(hurt.mock.calls[0]?.[0]).toBeGreaterThan(2);
+    expect(letOut).not.toHaveBeenCalled();
   }
 });
 
@@ -1341,6 +1415,28 @@ test("a trailer counts too, that of the one and that of the other, and the harde
   }
 });
 
+test("a lorry and its trailer that are both hit are one blow, as hard as the hardest of the two", () => {
+  for (const dir of TURNS) {
+    for (const lorryFirst of [true, false]) {
+      const { town, make } = start();
+      const lorry = make("goliard", dir);
+      // The trailer swings out a bit, and what comes from that side is so long that it slides into both of them.
+      hang(lorry, "box", dir - 0.1);
+      const slides = { vx: Math.sin(dir) * 8, vy: -Math.cos(dir) * 8 };
+      const at = beside(lorry, -4, lorry.wide / 2 + 0.8);
+      const bar = make("merrow", dir, 0, { ...at, long: 16, ...slides });
+      const [a, b] = lorryFirst ? [lorry, bar] : [bar, lorry];
+      const [p, q] = [copy(a), copy(b)];
+      const first = collide(p, q);
+      const second = lorryFirst ? collideTrailer(p, q) : collide(p, q.trailer as Box);
+      expect(Math.min(first, second)).toBeGreaterThan(0.5);
+      const hurt = vi.fn();
+      town.meet(a, b, hurt);
+      expect(hurt.mock.calls).toEqual([[Math.max(first, second), b.mass]]);
+    }
+  }
+});
+
 // --- Boats ---
 
 test("two boats slide away over the water, and a boat against something else does not", () => {
@@ -1462,7 +1558,8 @@ test("somebody beats a car: it rocks, light ones most, and it knows who did it",
     expect(car.damage).toBeCloseTo(10 + 12 * armour, 9);
     expect(car.by).toBe(me);
   }
-  const old = make("merrow", 0.6, 0, { damage: 95 });
+  // Nobody did this one, so the last one who did something is not blamed for it.
+  const old = make("merrow", 0.6, 0, { damage: 95, by: OTHER });
   town.dent(old, 12, 0, 0, null);
   expect([old.damage, old.by]).toEqual([100, null]);
   expect(provoked).not.toHaveBeenCalled();
