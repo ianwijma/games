@@ -1,7 +1,7 @@
 /** Who plays at which table of a casino, on paper: which way it is played there, whose dice, who gets what, and who is thrown out. */
 import { describe, expect, test, vi } from "vitest";
 import { BET, DEAL, HIT, SEEN, STAND } from "../casino/blackjack";
-import { BoardGame, FIELD, GO, LATE } from "../casino/board";
+import { BoardGame, FIELD, GO, LATE, UNDO } from "../casino/board";
 import { NUMBERS } from "../casino/boards";
 import { OUT, PLAY, TAKES } from "../casino/claw";
 import { CHIP, GATE, says, taps } from "../casino/crooks";
@@ -313,6 +313,27 @@ describe("money", () => {
       expect(hall.wins.filter(([id]) => id === who.id)).toEqual([[who.id, won]]);
     }
     expect(cat.cash).toBe(100_000);
+  });
+  test("of two tables that pay at the same moment it is the one where somebody sat down first", () => {
+    const hall = new PaperHouse("casino", ["roulette", "roulette"]);
+    const [ann, bob] = [hall.comes("ann"), hall.comes("bob")];
+    hall.sits(bob, hall.placeOf("roulette", 1));
+    hall.sits(ann, hall.placeOf("roulette", 0));
+    const pays = vi.spyOn(BoardGame.prototype, "step");
+    try {
+      pays.mockReturnValue([{ seat: 0, much: 5, bet: 5 }]);
+      hall.step();
+    } finally {
+      pays.mockRestore();
+    }
+    expect(hall.wins.map(([id]) => id)).toEqual(["bob", "ann"]);
+  });
+  test("a chip that they take back was never lost", () => {
+    const { hall, ann, view } = at("casino", "roulette", "roulette");
+    hall.asks(ann, FIELD, 25);
+    expect(view().sum).toBe(-25);
+    expect(hall.asks(ann, UNDO)).toBe(-25);
+    expect([view().sum, ann.cash]).toEqual([0, 100_000]);
   });
   test("nothing for who does not play, or has no pocket", () => {
     const hall = new PaperHouse("casino", ["roulette"]);
