@@ -24,6 +24,7 @@ import { drawFerry } from "./ferry";
 import { drawPerson, drawStray, fleeOf, type Pose } from "./folk";
 import { type Bounds, Packer } from "./gl";
 import { drawCall } from "./law";
+import type { Layers } from "./layers";
 import { drawLeft, drawRound } from "./rounds";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { drawTrailer, drawVehicle } from "./vehicles";
@@ -89,7 +90,7 @@ const waves = (w: Walker, now: number) =>
   (now * 0.11 + w.look.dice) % 1 < 0.4 &&
   (now * 1.3) % 1 < 0.6;
 
-export class Life {
+export class Life implements Layers {
   readonly solids: Solids;
   readonly glows = new Packer();
   /** Whoever is in a shop. That has light and a floor of its own, `level` metres high. */
