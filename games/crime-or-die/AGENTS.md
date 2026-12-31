@@ -134,8 +134,11 @@ Nearly every change meets these. While they are cut, each has **one owner**: you
 edit in the hub.
 
 - Rules: `play/town.ts`, `play/world.ts`, `play/indoors.ts`
-- Network: `room/city.ts`, `room/mirror.ts`, `room/wire.ts`, `room/page.ts`, `room/game.ts`
-- Screen: `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`, `draw/play.ts`, `draw/view.ts`
+- Network: `room/city.ts`, `room/mirror.ts`, `room/page.ts`, `room/game.ts`
+- Screen: `draw/view.ts`
+
+Cut already, so your edit there is one line or none: `room/wire.ts`, `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`,
+`draw/play.ts`.
 
 **The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
 everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
