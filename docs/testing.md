@@ -11,13 +11,13 @@ took 8 of them for tests and up to 4 for the preview. On busy days about 30 jobs
 as long as the tests. So another machine is not free speed: somebody else waits for it. First make the work
 less.
 
-| Workflow                    | Machines | On a pull request                                                                                                              | After a merge, before a release |
-| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
+| Workflow                    | Machines | On a pull request                                                                                                                       | After a merge, before a release |
+| --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them          | Always                          |
 | `crime-or-die.yml`          | 2 to 6   | One of half a minute or less always, to decide. The lock, and one to four with tests, when it changes something that game is built from | Four, called by `ci.yml`        |
-| `crime-or-die-pictures.yml` | 2        | One of a few seconds always, to decide. The other one when it can change what that game looks like                             | Never                           |
-| `engines.yml`               | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
-| `long-evening.yml`          | 1        | Never: [it plays Crime or Die for too long](../games/crime-or-die/src/scenes/long.md)                                          | After a merge, on its own       |
+| `crime-or-die-pictures.yml` | 2        | One of a few seconds always, to decide. The other one when it can change what that game looks like                                      | Never                           |
+| `engines.yml`               | 3        | When it changes a Rust engine                                                                                                           | Always, called by `ci.yml`      |
+| `long-evening.yml`          | 1        | Never: [it plays Crime or Die for too long](../games/crime-or-die/src/scenes/long.md)                                                   | After a merge, on its own       |
 
 - `Images` and releases wait for `CI`, so for all of it.
 - A new push to a pull request cancels its older run.
@@ -58,14 +58,14 @@ five machines until December 2026, and about 15 since what is below.
 Those that can see what it changes. After a merge all of them run on `develop`. The job `what to run` decides it with
 `scripts/tests-to-run.mjs`. To see it for your own branch, commit and run `node scripts/tests-to-run.mjs`.
 
-| What changed                                                                                   | What runs                                                    |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| A file of the game                                                                             | Every test file that reaches it by imports, in any folder    |
-| Only its comments or types                                                                     | Nothing: what runs is the same. The job `check` does types   |
-| Pins, a style sheet, other data                                                                | The tests that use it                                        |
-| A `.md`, `structure.json`, another game, the site                                              | Nothing                                                      |
-| A package, the lockfile, `vitest.config.ts` and what it uses, the workflow, the script itself  | All                                                          |
-| Something it has no place for, or anything that goes wrong                                     | All                                                          |
+| What changed                                                                                  | What runs                                                  |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| A file of the game                                                                            | Every test file that reaches it by imports, in any folder  |
+| Only its comments or types                                                                    | Nothing: what runs is the same. The job `check` does types |
+| Pins, a style sheet, other data                                                               | The tests that use it                                      |
+| A `.md`, `structure.json`, another game, the site                                             | Nothing                                                    |
+| A package, the lockfile, `vitest.config.ts` and what it uses, the workflow, the script itself | All                                                        |
+| Something it has no place for, or anything that goes wrong                                    | All                                                        |
 
 - **What counts as an import** is what is still there when the game runs: also `import()`, a worker, `vi.mock`,
   `import.meta.glob` and `new URL("./pins.json", import.meta.url)`. An import of types only does not.
