@@ -85,6 +85,8 @@ test("at a hundred they go down and begin again at nothing, and nobody else in t
   expect(harms.mock.calls[0]?.[0]).toBe(bob);
   expect(town.tally(shop, 1, 99, bob, SOFT).down).toBe(false);
   expect(town.tally(shop, 2, 40, bob, SOFT).down).toBe(true);
+  // The very first blow, on somebody who felt nothing yet.
+  expect(town.tally(shop, 3, 99.5, bob, SOFT).down).toBe(false);
 });
 
 test("after six seconds they have forgotten the last blow, and every blow begins that again", () => {
@@ -433,16 +435,18 @@ function shown() {
         v.mock.calls,
       ]),
     );
-  return { ...all, floors, calls };
+  return { ...all, floors, gotUp, rests, calls };
 }
 const QUIET = { splash: [], nick: [], gotUp: [], rests: [], winces: [], flinch: [] };
 
 test("who goes down falls the way they were hit, and bleeds on the floor they lie on", () => {
   const foe = { threat: 3 } as Foe;
   for (const hurts of [true, false]) {
-    const { town, floors, calls } = shown();
+    const { town, floors, gotUp, rests, calls } = shown();
     const { place, people, floor, stagger } = company();
     town.brawled(place, 1, true, { ...BLOW, hurts }, foe);
+    // Or there is no blood under who was down before.
+    if (hurts) inOrder(floor, gotUp, rests);
     expect(floor.mock.calls).toEqual([[1, 5, -10, hurts, true, foe]]);
     expect(stagger).not.toHaveBeenCalled();
     expect(calls()).toEqual({

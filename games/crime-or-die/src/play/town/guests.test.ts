@@ -37,7 +37,8 @@ function inOrder(...spies: { mock: { invocationCallOrder: number[] } }[]) {
 /** The town with nobody in it, and it only writes down what it shows. */
 function start() {
   const { town, police, flow } = street();
-  Object.assign(town, { now: NOW, friendlyFire: true, garage: null, shared: null });
+  // Nobody looked round for an explosion yet.
+  Object.assign(town, { now: NOW, friendlyFire: true, garage: null, shared: null, far: null });
   town.guests.length = 0;
   town.known.clear();
   const show = vi.spyOn(town, "show").mockImplementation(() => {});
