@@ -398,11 +398,11 @@ A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 51
   round, and `designer/roulette/` how it looks and what you can do.
 - **The money wheel** is `@games/wheels/upright`: the wheel, the leather, the swing that ends where it has to, your thumb on it, the camera
   and the sounds (`createWheelPlay`). `casino/wheel.ts` has the swing and the clock, `wheelcolours.ts` and `wheelstay.ts` the two ways to
-  play, and `designer/wheel/` what is on it, how it looks and what you can do. A page sends how hard it swung (`dice` in `room/wire.ts`),
-  and never where it ends.
+  play, and `designer/wheel/` what is on it, how it looks and what you can do. A page sends how hard it swung (`dice` in
+  `room/wire/report.ts`), and never where it ends.
 - **Two dice** is `@games/tumble`: the throw, the bets (`/craps`), and the table with its chips, camera and sounds (`/table`).
   `casino/dice.ts` has the round, the money and the clock, and `designer/dice/` the cloth, how it looks and what you can do. A page sends
-  how it threw (`dice` in `room/wire.ts`), and never a number.
+  how it threw (`dice` in `room/wire/report.ts`), and never a number.
 - **Blackjack and fast poker** are `@games/cards`: the rules, the movement, the drawing and the sound. Here is what a casino adds, in
   `casino/blackjack.ts` and `casino/poker.ts` (money and the clock), `designer/blackjack/` and `designer/poker/` (the table and the
   buttons), and for both of them `designer/cardlook.ts` and `designer/cardtable.css` (cards, chips, wood and brass in big pixels).
