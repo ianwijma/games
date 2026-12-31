@@ -2,9 +2,11 @@
 //
 // The code with all mistakes in it has to do the same as before while none is on, and something else with one.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import ts from "typescript";
-import { planted } from "./plant.mjs";
+import { planted, testsWith } from "./plant.mjs";
 import { describe } from "./suite.mjs";
 
 const WAS = `const MOST = 3;
@@ -171,4 +173,22 @@ describe("one line at a time", () => {
 });
 test("a name that is not there stops it", () => {
   assert.throws(() => planted(WAS, ["fly"]), /There is no fly/);
+});
+test("a real run of Vitest sees the mistake that a test is about, and no other", () => {
+  const root = join(import.meta.dirname, "planted");
+  const names = ["MOST", "most", "least"];
+  const { all } = planted(readFileSync(join(root, "src/tiny.ts"), "utf8"), names);
+  const at = (was, what) => all.findIndex((m) => m.was === was && m.what === what);
+  const [seen, atLoad, missed] = [
+    at("n > MOST", "false"),
+    at("3", "(3 * 1.3)"),
+    at("n < 0 ? 0 : n", "(n)"),
+  ];
+  assert.ok(seen >= 0 && atLoad >= 0 && missed >= 0);
+  const isSeenBy = testsWith("tiny.ts", names, ["src/tiny.test.ts"], root);
+  assert.equal(isSeenBy(seen), "test: it stops at three");
+  assert.equal(isSeenBy(atLoad), "test: it stops at three");
+  assert.equal(isSeenBy(missed), undefined);
+  assert.throws(() => testsWith("tiny.ts", names, ["src/red.test.ts"], root), /red without/);
+  assert.throws(() => testsWith("tiny.ts", names, ["src/none.test.ts"], root), /There is no/);
 });

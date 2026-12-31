@@ -6,7 +6,16 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import ts from "typescript";
-import { missedBy, moved, mustMissNothing, together, verify, writesIn } from "./part-out.mjs";
+import {
+  missedBy,
+  moved,
+  mustHaveTypes,
+  mustMissNothing,
+  readByHand,
+  together,
+  verify,
+  writesIn,
+} from "./part-out.mjs";
 import { describe } from "./suite.mjs";
 
 const plan = {
@@ -338,8 +347,8 @@ Object.assign(me, { [key]: 1 });`;
     by("[,]", "[]");
     by("[,]", "[,,]", /not the same/);
     by('from "../spots";', 'from "../spots" with { type: "json" };', /another kind/);
-    by('import type { Spot }', 'import {} from "./effect";\nimport type { Spot }', /another kind/);
-    by('import type { Spot }', 'import "./effect";\nimport type { Spot }', /another kind/);
+    by("import type { Spot }", 'import {} from "./effect";\nimport type { Spot }', /another kind/);
+    by("import type { Spot }", 'import "./effect";\nimport type { Spot }', /another kind/);
     // With this one the file is loaded, though only for a type.
     by("import type { Spot }", "import { type Spot }");
     const lines = out.split("\n").filter((l) => l.startsWith("import "));
@@ -515,7 +524,10 @@ describe("what would do something else is not moved, and not called the same", (
     ],
     [
       "a list with things in it that never change",
-      inPlace("high = 0", 'high = [{ x: -1, all: ["a", null] }, Number.NEGATIVE_INFINITY, (true)] as X[]'),
+      inPlace(
+        "high = 0",
+        'high = [{ x: -1, all: ["a", null] }, Number.NEGATIVE_INFINITY, (true)] as X[]',
+      ),
       { after: "hero" },
     ],
     [
@@ -600,7 +612,10 @@ export class Slot { high = 0; jump() {} }`,
   });
   test("the types of the whole game are asked too", () => {
     mustHaveTypes(programOf("me.jump();"));
-    assert.throws(() => mustHaveTypes(programOf("me.gone();")), /wrong after the move, 1:\n {2}it\.test\.ts:4 .*gone/);
+    assert.throws(
+      () => mustHaveTypes(programOf("me.gone();")),
+      /wrong after the move, 1:\n {2}it\.test\.ts:4 .*gone/,
+    );
     assert.throws(() => mustHaveTypes(programOf("me.jump(")), /The types are wrong after the move/);
   });
   test("what else changed is named, or it stops", () => {
@@ -608,7 +623,10 @@ export class Slot { high = 0; jump() {} }`,
     const part = "games/crime-or-die/src/play/part.ts";
     const outside = ["scripts/refactor/part-plans-world.mjs", "docs/a.md"];
     assert.deepEqual(readByHand(plan, [...own, ...outside], []), []);
-    assert.throws(() => readByHand(plan, [...own, part], []), /nobody looked at it.*\n.*play\/part\.ts/);
+    assert.throws(
+      () => readByHand(plan, [...own, part], []),
+      /nobody looked at it.*\n.*play\/part\.ts/,
+    );
     assert.throws(() => readByHand(plan, ["packages/stage/src/a.ts"], []), /nobody looked at it/);
     const says = [`NOT LOOKED AT, read it by hand: ${part}`];
     assert.deepEqual(readByHand(plan, [...own, part], [part]), says);

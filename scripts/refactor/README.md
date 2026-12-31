@@ -38,9 +38,15 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
   then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
-  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not. **Each line of `others`
-  goes in the text of the pull request, with its reason.** The proof prints them. Helpers of the tests that write on anything are in
-  `part-others.mjs`: take `...HELPERS` in, and the tool still stops at whoever gives them a player with a name that moves.
+  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not.
+- **A reason in `others` is for one line of code:** `[name, file, the line as it stands there, why]`, with `"?"` for a line that says no
+  name, and a number behind it when that line is there more than once. When the line changes or is gone, the tool stops. **Each goes in
+  the text of the pull request, with its reason.** The proof prints them. Helpers of the tests that write on anything are in
+  `part-others.mjs`. A plan of `World` or `Indoors` takes `...HELPERS, ...PLAYERS`, one of `CityView` only `...HELPERS`. The tool still
+  stops at whoever gives such a helper a player with a name that moves.
+- **The proof looks at the two files of the plan.** When anything else under `games/` or `packages/` changed since that commit, it stops.
+  Name each with `--also <file>`: it prints `NOT LOOKED AT, read it by hand`, and somebody has to.
+- **The move and the proof work out the types of the whole game,** with its tests. That takes most of their time, half a minute.
 - **A field that is only read** (`{ reads: … }`): who writes it gets an error, also through a cast or `Object.assign`. Not with
   `Object.defineProperty` or a getter spy: those change the line that hands it on, and the part keeps its own value. The tool stops on
   both.
@@ -53,7 +59,8 @@ And for `plant.mjs`:
 - **Use `--scenes` on a machine that others use too,** with the few scenes that are about the section. One process, about 3 GB, a minute
   before it begins. With all scenes that is 4 to 5 minutes, and everything after it takes longer.
 - **Then** 3 to 5 seconds for a mistake that a scene sees, and six scenes for one that none sees. `--part 1/2` makes it two processes and
-  twice the memory. With `--tests` Vitest runs with two workers for each mistake that is left.
+  twice the memory. With `--tests` Vitest runs with two workers for each mistake that is left. First and last it runs without any: red
+  there stops it, and so does a run with fewer tests than that.
 - **Every 40 mistakes, and at the end, the scenes play without one again.** When one is not the same any more, it stops.
 - **What it does not plant:** two lines in another order, the head of a loop, and a condition with `await` in it. Whoever moves those looks
   at them by hand.

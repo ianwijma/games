@@ -15,8 +15,9 @@
 // `plant.other(7, () => hero.v > 3, () => hero.v <= 3)`. So the game is loaded once, no cache of a test can keep a mistake, and after one
 // play without any it is known where which of them makes a difference.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -219,8 +220,8 @@ plant.other = (k: number, own: () => any, by: () => any, canLook: boolean): any 
 `;
 
 /** Puts that code in the place of the file, for whoever loads it through Vite. */
-export function planting(file, names) {
-  const path = join(GAME, "src", file);
+export function planting(file, names, root = GAME) {
+  const path = join(root, "src", file);
   return {
     name: "plant",
     enforce: "pre",
@@ -328,31 +329,74 @@ async function main() {
   await server.close();
   console.log(`No scene sees ${missed.length} of them.`);
 
+  const tests = values.tests?.split(",");
+  const isSeenBy = tests && testsWith(file, names, tests);
   const left = missed.filter(([k, reach]) => {
     const tried = Math.min(reach, Number(values.most));
     const how =
       reach === 0
         ? "in no scene it matters"
         : `the same in ${tried} of the ${reach} scenes where it matters`;
-    const by = values.tests && testsSee(file, names, k, values.tests.split(","));
+    const by = isSeenBy?.(k);
     console.log(`${by ? "a test " : "MISSED "} ${say(k)}  (${by || how})`);
     return !by;
   });
+  // Once more without any, or the last ones could be red because of something else.
+  isSeenBy?.(-1);
   console.log(`\n${mine.length - left.length} of ${mine.length} are seen. Missed: ${left.length}`);
 }
 
-/** The first test that fails with this mistake, or nothing. */
-function testsSee(file, names, k, tests) {
-  const env = { ...process.env, PLANT: String(k), PLANT_IN: file, PLANT_NAMES: names.join(",") };
-  const config = join(import.meta.dirname, "plant-tests.config.mjs");
-  const args = ["vitest", "run", "--config", config, "--root", GAME, "--maxWorkers=2", "--bail=1"];
-  const ran = spawnSync("npx", [...args, "--reporter=json", ...tests], {
-    ...{ cwd: GAME, env, encoding: "utf8", maxBuffer: 1 << 28 },
-  });
-  if (ran.status === 0) return undefined;
-  const found = /"status":"failed","title":"((?:[^"\\]|\\.)*)"/.exec(ran.stdout);
-  if (!found) fail(`The tests did not run: ${ran.stdout.slice(-500)}${ran.stderr.slice(-1500)}`);
-  return `test: ${found[1]}`;
+/**
+ * Asks these tests about one mistake after the other: the first test that fails with it, or nothing. They run without any first, and have
+ * to be green then. -1 does that again. `root`: the folder with `src/` in it.
+ */
+export function testsWith(file, names, tests, root = GAME) {
+  for (const one of tests) if (!existsSync(join(root, one))) fail(`There is no ${one}`);
+  const run = (k) => {
+    const own = {
+      PLANT: String(k),
+      PLANT_IN: file,
+      PLANT_NAMES: names.join(","),
+      PLANT_ROOT: root,
+    };
+    const config = join(import.meta.dirname, "plant-tests.config.mjs");
+    // Vitest writes what it found to a file, and not to what it prints.
+    const folder = mkdtempSync(join(tmpdir(), "plant-"));
+    const to = join(folder, "tests.json");
+    try {
+      const ran = spawnSync(
+        "npx",
+        [
+          ...["vitest", "run", "--config", config, "--root", root, "--maxWorkers=2", "--bail=1"],
+          ...["--reporter=json", `--outputFile=${to}`, ...tests],
+        ],
+        { cwd: root, env: { ...process.env, ...own }, encoding: "utf8", maxBuffer: 1 << 28 },
+      );
+      if (!existsSync(to)) fail(`The tests did not run: ${ran.stdout}${ran.stderr}`.slice(0, 2000));
+      const says = JSON.parse(readFileSync(to, "utf8"));
+      const red = says.testResults.filter(({ status }) => status === "failed");
+      const [first] = red.flatMap((f) => f.assertionResults.filter((t) => t.status === "failed"));
+      const why = first ? first.title : red[0] && `a file does not load: ${red[0].message}`;
+      if (!why && ran.status !== 0) fail(`The tests stopped: ${ran.stderr}`.slice(0, 2000));
+      return { why, many: says.numPassedTests };
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  };
+  const clean = () => {
+    const { why, many } = run(-1);
+    if (why) fail(`The tests are red without a mistake: ${why}`);
+    if (many === 0) fail("There is no test in there");
+    return many;
+  };
+  const usual = clean();
+  return (k) => {
+    if (k === -1) return void clean();
+    const { why, many } = run(k);
+    if (why) return `test: ${why}`;
+    if (many !== usual) fail(`${many} tests ran with this mistake, and ${usual} without`);
+    return undefined;
+  };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

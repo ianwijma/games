@@ -9,11 +9,11 @@ const { defineConfig } = await import(
   pathToFileURL(createRequire(join(game, "package.json")).resolve("vitest/config")).href
 );
 
-const { PLANT_IN, PLANT_NAMES } = process.env;
+const { PLANT_IN, PLANT_NAMES, PLANT_ROOT } = process.env;
 
 export default defineConfig({
-  root: game,
-  plugins: [planting(PLANT_IN, PLANT_NAMES.split(","))],
+  root: PLANT_ROOT,
+  plugins: [planting(PLANT_IN, PLANT_NAMES.split(","), PLANT_ROOT)],
   test: {
     fsModuleCache: false,
     isolate: false,

@@ -1216,7 +1216,8 @@ export function missedBy(plan, program) {
       const line = file.getLineAndCharacterOfPosition(m.getStart()).line;
       const what = needs(nameOf(m), "replace");
       // No reason helps here.
-      if (what) why.push(`${what}: ${short(file)}:${line + 1}  ${file.text.split("\n")[line].trim()}`);
+      if (what)
+        why.push(`${what}: ${short(file)}:${line + 1}  ${file.text.split("\n")[line].trim()}`);
     }
   }
   const isSure = (n) => canBePlayer(n, true);
@@ -1370,7 +1371,8 @@ export function mustHaveTypes(program) {
     const text = ts.flattenDiagnosticMessageText(messageText, " ");
     return `${file ? short(file) : ""}:${line}  ${text}`;
   });
-  if (all.length > 0) fail(`The types are wrong after the move, ${all.length}:\n  ${says.join("\n  ")}`);
+  if (all.length > 0)
+    fail(`The types are wrong after the move, ${all.length}:\n  ${says.join("\n  ")}`);
 }
 /**
  * What else changed since the commit from before the move. The proof only looks at the two files of the plan, so anything else stops it,
@@ -1381,7 +1383,9 @@ export function readByHand(plan, changed, also) {
   const more = changed.filter((file) => /^(games|packages)\//.test(file) && !own.includes(file));
   const unnamed = more.filter((file) => !also.includes(file));
   if (unnamed.length > 0) {
-    fail(`This changed too, and nobody looked at it. Name it with --also:\n  ${unnamed.join("\n  ")}`);
+    fail(
+      `This changed too, and nobody looked at it. Name it with --also:\n  ${unnamed.join("\n  ")}`,
+    );
   }
   const extra = also.filter((file) => !more.includes(file));
   if (extra.length > 0) fail(`This did not change: ${extra.join(", ")}`);

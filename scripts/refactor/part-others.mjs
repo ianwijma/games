@@ -1,16 +1,66 @@
-// For `others` in a plan of `World` or `Indoors`: places in the tests that write on anything they get, with a name that only runs there.
-// So `part-out.mjs` stops at them for every section. **This only says that the helper itself is fine.** Who gives it a player together with
-// a name that moves is another line, with the name in it, and the tool stops at that one again: `fix(me, "combo", …)`.
-export const HELPERS = {
-  "? draw/testcard.ts": "what the graphics card made, and no player",
-  "? draw/testview.ts": "the view itself, and with `pretend` things of the city and the town",
-  "? draw/testworlds.ts": "`shows` puts a value over what a player says, for a picture",
-  "? scenes/ifs.ts":
-    "`when` puts something on for a question, and writes through the line that hands it on",
-  "? scenes/long.test.ts": "`when` puts back what it changed itself",
-  "? sound/order.test.ts": "`fix` puts a value over what a player says, for a sound",
+// For `others` in a plan: lines in the tests that write on anything they get, with a name that only runs there. So `part-out.mjs` stops at
+// them for every section. **This only says that the helper itself is fine.** Who gives it a player together with a name that moves is
+// another line, with the name in it, and the tool stops at that one again: `fix(me, "combo", …)`.
+//
+// Each counts for that one line, as it stands there. When somebody changes it, the tool stops, and somebody has to look again.
+
+const TESTCARD = "what the graphics card made, and no player";
+const VIEW = "the view itself, that puts back what it had: a test world begins as new";
+/** In `designer/hud.test.tsx` that is a player, with names that only run there: whoever moves one of those looks at that test. */
+const PRETEND = "`pretend` puts another answer over what something of the city or a player says";
+
+/** For a plan of `CityView`, and with `PLAYERS` for one of `World` or `Indoors`. */
+export const HELPERS = [
+  [
+    "?",
+    "draw/testcard.ts",
+    "if (Object.getPrototypeOf(one) === Object.prototype) Object.setPrototypeOf(one, Made.prototype);",
+    TESTCARD,
+  ],
+  ["?", "draw/testview.ts", "Object.assign(of, structuredClone(plain));", VIEW],
+  ["?", "draw/testview.ts", "Object.assign(of, { [name]: list });", VIEW],
+  [
+    "?",
+    "draw/testview.ts",
+    "Object.defineProperty(of, name, { value, configurable: true, writable: true });",
+    PRETEND,
+  ],
+  ["?", "draw/testview.ts", "if (own) Object.defineProperty(of, name, own);", PRETEND],
+  ["?", "scenes/long.test.ts", "Object.assign(o, was);", "`when` puts back what it changed itself"],
+  [
+    "?",
+    "sound/order.test.ts",
+    "Object.defineProperty(of, key, { value, configurable: true, writable: true });",
+    "`fix` puts a value over what a player says, for a sound",
+  ],
+];
+
+/** For a plan of `World` or `Indoors`, after `HELPERS`. */
+export const PLAYERS = [
+  [
+    "?",
+    "draw/testworlds.ts",
+    "Object.defineProperty(me, name, { get: () => value, set: () => {} });",
+    "`shows` puts a value over what a player says, for a picture",
+  ],
+  [
+    "?",
+    "designer/hud.test.tsx",
+    "expect(name in me, name).toBe(true);",
+    "the test of the keys asks whether a player still has what a key begins, and fails when it has not",
+  ],
   // These two make somebody with `Object.create`: a second player, whose parts are those of the first. So for each section somebody has
   // to look whether that one does what moves. Both tests are played after every move.
-  "? play/blasts.test.ts": "somebody who gets money for a wreck, and does nothing else",
-  "? play/blows.test.ts": "somebody in another shop who is hit there or not, and does nothing else",
-};
+  [
+    "?",
+    "play/blasts.test.ts",
+    "const other = Object.create(world) as World;",
+    "somebody who gets money for a wreck, and does nothing else",
+  ],
+  [
+    "?",
+    "play/blows.test.ts",
+    "const other = Object.create(me) as World;",
+    "somebody in another shop who is hit there or not, and does nothing else",
+  ],
+];
