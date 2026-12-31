@@ -529,6 +529,47 @@ describe("beds", () => {
     expect(me.inside?.unit.key).toBe(floors.find(isWard)?.key);
   });
 
+  test("also when they are upstairs, and not on the ground floor as in every house so far", () => {
+    const { me } = start();
+    const real = must(
+      "house with two floors",
+      [...me.hospitals, ...me.stations].find((u) => u.mall?.civic?.site.plans.length === 2),
+    );
+    const mall = must("floors", real.mall);
+    const { site } = must("site", mall.civic);
+    // The same house with its ground floor on top.
+    const upside = {
+      ...site,
+      plans: [...site.plans].reverse(),
+      fits: [...site.fits].reverse(),
+    };
+    const house = { ...real, mall: { ...mall, civic: { ...mall.civic, site: upside } } } as Unit;
+    const wakes = levelsOf(must("floors", house.mall)).map(
+      (u) => (roomOf(u).halls?.care?.beds ?? []).filter((b) => b.wakes).length,
+    );
+    expect(wakes[0]).toBe(0);
+    expect(wakes[1]).toBeGreaterThan(0);
+    expect(me.wakeIn(house)).toBe(true);
+    expect(me.inBed).not.toBeNull();
+    expect(me.inside?.unit.mall?.level).toBe(1);
+  });
+
+  test("nobody is still in bed when they are put somewhere else, or when a new day begins", () => {
+    const { me, hero } = start();
+    const house = must("hospital", me.hospitals[0]);
+    for (const [how, goes] of [
+      ["sent", () => me.send({ x: HERE.x, y: HERE.y })],
+      ["a new day", () => me.dawn(HERE.x, HERE.y)],
+    ] as const) {
+      expect(me.wakeIn(house), how).toBe(true);
+      expect(me.inBed, how).not.toBeNull();
+      goes();
+      expect(me.inBed, how).toBeNull();
+      expect(me.inside, how).toBeNull();
+      expect(Math.hypot(hero.x - HERE.x, hero.y - HERE.y), how).toBeLessThan(20);
+    }
+  });
+
   test("whoever is patched up lies down in the closest one that is free", () => {
     const { me, goes } = start();
     const { floor, beds } = ward(me);
@@ -889,6 +930,74 @@ describe("a till that changes", () => {
     }
   });
 
+  test("the grenades of the police cost nothing the second time either", () => {
+    const { me, town, goes } = start();
+    vi.spyOn(me, "offends").mockImplementation(() => {});
+    const pays = vi.spyOn(town, "pay");
+    const [floor, rack] = must(
+      "rack with grenades",
+      me.stations
+        .flatMap((s) => levelsOf(must("floors", s.mall)))
+        .flatMap((u) => (roomOf(u).halls?.racks ?? []).map((r) => [u, r] as const))
+        .find(([, r]) => r.unit.kind.goods.some((g) => g.does === "grenade")),
+    );
+    goes(floor, { a: (rack.rect.a0 + rack.rect.a1) / 2, b: rack.rect.b0 - 0.5 });
+    me.score = 1000;
+    const grenades = () => {
+      const { goods } = must("offer", me.offer());
+      const n = goods.findIndex((g) => g.does === "grenade");
+      return { n, good: must("grenades", goods[n]) };
+    };
+    expect(me.has("grenade")).toBe(false);
+    expect(me.buy(grenades().n)).toBe(true);
+    expect(me.has("grenade")).toBe(true);
+    // In a shop these are $150 for who has some already.
+    expect(grenades().good).toMatchObject({ name: "3 grenades", price: 0 });
+    me.buy(grenades().n);
+    expect(me.score).toBe(1000);
+    expect(pays.mock.calls.every(([much]) => much === 0)).toBe(true);
+  });
+
+  test("the next step for a car waits too, when a friend just bought the one before", () => {
+    const { me, town, goes } = start();
+    const deals = vi.spyOn(town, "deals").mockImplementation(() => {});
+    const den = must("safehouse", me.dens[0]);
+    const nitro = (step: number) => {
+      const places = [...noGarage()];
+      places[0] = {
+        name: "mulligan",
+        colour: [1, 2, 3],
+        stands: "in",
+        tune: { nitro: step, tyres: 0 },
+      };
+      town.garage = { places, day: false };
+    };
+    const part = (name: string) => {
+      const { goods } = must("offer", me.offer());
+      const n = goods.findIndex((g) => g.name === name);
+      return { n, good: must(name, goods[n]) };
+    };
+    nitro(0);
+    goes(den, { a: across(den, 10), b: mid(must("place", BAYS[0])).b });
+    me.score = 1_000_000;
+    const first = part("Nitro");
+    expect(first.good.soon, "nothing is new the first time").toBeUndefined();
+    part("Tyres");
+    town.now += 5;
+    // It changes under their thumb.
+    nitro(1);
+    const next = part("Nitro");
+    expect(next.good.price).toBeGreaterThan(first.good.price);
+    expect(next.good.soon).toBe(true);
+    expect(me.buy(next.n)).toBe(false);
+    expect(deals).not.toHaveBeenCalled();
+    expect(me.score).toBe(1_000_000);
+    expect(part("Tyres").good.soon, "the others are as they were").toBeUndefined();
+    town.now += 1.1;
+    expect(me.buy(part("Nitro").n)).toBe(true);
+    expect(deals.mock.calls).toEqual([[0, { what: "nitro", stock: 2 }]]);
+  });
+
   test("the garage is only in a safehouse, and only at a place for a car", () => {
     const { me, town, goes } = start();
     town.garage = { places: noGarage(), day: false };
@@ -1133,6 +1242,32 @@ describe("who pays, and how much", () => {
     goes(shop, payAt(shop));
     expect(me.fitting, "and it is forgotten").toBeNull();
     expect(me.score).toBe(5000);
+  });
+
+  test("a first aid kit does more than a meal of the same price", () => {
+    const t = start();
+    const { me, goes } = t;
+    const kits = SHOPS.filter((u) => roomOf(u).tills.length > 0).flatMap((u) =>
+      u.kind.goods.filter((g) => g.does === "cure").map((g) => ({ u, name: g.name })),
+    );
+    const seen = new Set<number>();
+    for (const { u, name } of kits) {
+      goes(u, payAt(u));
+      const { goods } = must("offer", me.offer());
+      const n = goods.findIndex((g) => g.name === name);
+      const { price } = must(name, goods[n]);
+      if (seen.has(price)) continue;
+      seen.add(price);
+      me.score = 1000;
+      me.vitals.health = 5;
+      expect(me.buy(n), name).toBe(true);
+      expect(me.score, name).toBe(1000 - price);
+      expect(me.vitals.health, `${name} of $${price}`).toBeCloseTo(
+        Math.min(100, 5 + 30 + price * 1.5),
+      );
+    }
+    // From $50 on somebody who nearly died is whole again. A meal stops at 60.
+    expect(Math.max(...seen)).toBeGreaterThan(50);
   });
 
   test("a repair kit without a car mends nothing", () => {
