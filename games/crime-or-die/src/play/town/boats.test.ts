@@ -105,7 +105,8 @@ test("the closest place at a pier with water under it, where somebody can step i
   const sea = start();
   const { town, ground, stands, berths } = sea;
   const { x, y } = at(20, 10);
-  const far = berths(20, 16);
+  // This one lies lower on the map than the closest, and all of them count from where somebody is.
+  const far = berths(20, 4);
   const best = berths(24, 12);
   const [gone, dry, high] = [berths(20, 11), berths(22, 10), berths(20, 13)];
   stands.taken.add(gone.key);
@@ -126,7 +127,7 @@ test("the closest boats that somebody can step into, so many of them", () => {
   const { town, stands, berths } = sea;
   const { x, y } = at(20, 10);
   const [third, first, high, gone, second] = [
-    ...[berths(20, 17), berths(21, 10, { name: "bobber" }), berths(22, 10)],
+    ...[berths(20, 3), berths(21, 10, { name: "bobber" }), berths(22, 10)],
     ...[berths(20, 10), berths(20, 13)],
   ] as [Kerb, Kerb, Kerb, Kerb, Kerb];
   stands.taken.add(gone.key);
@@ -148,7 +149,7 @@ test("the closest boat of one marina, and not of the next one", () => {
   const { town, stands, berths } = sea;
   const { x, y } = at(20, 10);
   const [far, high, gone, best] = [
-    ...[berths(20, 17), berths(22, 10), berths(20, 10), berths(20, 13)],
+    ...[berths(20, 3), berths(22, 10), berths(20, 10), berths(20, 13)],
   ] as [Kerb, Kerb, Kerb, Kerb];
   berths(20, 10.5);
   stands.taken.add(gone.key);
@@ -414,7 +415,10 @@ test("other loose boats give way like two hulls do, and one that is tied up does
     return counts;
   };
   expect(tries(3, 1)).toBe(true);
-  expect(tries(3, 1, { moor: TIED, vx: 1 })).toBe(true);
+  expect(tries(3, 1, { moor: TIED })).toBe(true);
+  // Bow to stern, so their speed counts. That of one that is tied up does not.
+  const speed = { vx: 1, vy: -0.5, spin: 0.3 };
+  expect([tries(6.6, 0.3, speed), tries(6.6, 0.3, { ...speed, moor: TIED })]).toEqual([true, true]);
   expect(tries(3, 1, { moor: { ...TIED, rope: 5 } })).toBe(true);
   expect(tries(3, 1, { sunk: UNDER + 0.01 })).toBe(false);
   expect(tries(3, 1, { sunk: UNDER })).toBe(true);
@@ -588,6 +592,13 @@ test("one that goes over backwards has a dent of fourteen, and whoever is in it 
   const { town, car, log } = sailing();
   town.sails(car, GAS);
   expect([car.float?.loops, car.damage, log.length]).toEqual([0, 0, 2]);
+  // And when it goes over in that one already.
+  const first = sailing();
+  const float = { ...car.float, loops: 1 };
+  let asked = 0;
+  Object.defineProperty(first.car, "float", { get: () => (asked++ > 0 ? float : undefined) });
+  first.town.sails(first.car, GAS);
+  expect(first.car.damage).toBe(14);
 });
 
 test("a boat on its round that feels a bump comes off it, unless it is much bigger. The bump itself comes later", () => {

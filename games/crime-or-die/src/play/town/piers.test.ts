@@ -525,6 +525,7 @@ test("it looks at spots all over the boat, narrow at its bow, and a bit ahead of
   spots("splashback", 2.5, 0.48);
   spots("splashback", 50, STEP * 2);
   spots("bobber", 20, 0.06);
+  spots("jet-lag", 10, 0.12);
 });
 const across = (along: number, half: number) => [-half, 0, half].map((b) => [along, b] as const);
 /** Metres to the bow, and to the right. */
@@ -536,6 +537,11 @@ const SPOTS: Record<string, (readonly [number, number])[]> = {
   bobber: [
     ...[...across(2.4, 0.209), ...across(1.2, 0.8265), ...across(0, 0.95)],
     ...[...across(-1.2, 0.95), ...across(-2.4, 0.95)],
+  ],
+  // So narrow that one row more is close.
+  "jet-lag": [
+    ...[...across(1.65, 0.1375), ...across(0.55, 0.625)],
+    ...[...across(-0.55, 0.625), ...across(-1.65, 0.625)],
   ],
 };
 
