@@ -18,7 +18,7 @@ import type { World } from "../play/world";
 import { frontKey } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
-import { detailOf } from "./detail";
+import { detailOf, USUAL_DETAIL } from "./detail";
 import { makeMesh } from "./gl";
 import { codeOf, type Studio } from "./testview";
 import { Indoors, Known, Laid, type Layer, Lens, Live, Patches } from "./viewstate";
@@ -45,6 +45,8 @@ class Steps {
   readonly keeps: { lens: Lens; indoors: Indoors; patches: Patches; live: Live; known: Known };
   /** How many lists there are on the card that were made since the story began. Thrown away ones do not count. */
   private made = 0;
+  /** How often somebody wrote how wide or how high the picture is. */
+  resized = 0;
   private readonly back: () => void;
   constructor(
     readonly s: Studio,
@@ -70,12 +72,24 @@ class Steps {
       deleteBuffer.call(gl, b);
     };
     let ticks = 0;
-    const { clientWidth, clientHeight } = view.canvas;
+    const { canvas } = view;
+    // A browser throws the whole picture away when somebody writes one of these, also when it stays the same.
+    const sides = (["width", "height"] as const).map((side) => {
+      let long = canvas[side];
+      const set = (now: number) => {
+        long = now;
+        this.resized++;
+      };
+      Object.defineProperty(canvas, side, { get: () => long, set, configurable: true });
+      return () => Object.defineProperty(canvas, side, { value: long, writable: true });
+    });
+    const { clientWidth, clientHeight } = canvas;
     const { spare, covered, detail, flashes } = view;
     const { terrain } = this.keeps.known;
     vi.mocked(performance.now).mockImplementation(() => s.now * 1000 + ticks++ * tick);
     this.back = () => {
       Object.assign(gl, { createBuffer, deleteBuffer });
+      for (const plain of sides) plain();
       this.keeps.known.terrain = terrain;
       Object.assign(view, { spare, covered, detail, flashes });
       this.screen(clientWidth, clientHeight, 1);
@@ -215,10 +229,22 @@ function shops(s: Studio): string[] {
   opens(me, unit);
   goes(-1, 6, "it is open to the street");
   goes(-5, 8, "away from it");
+  goes(3, 6, "in it again");
+  const isIn = (u: Unit, name: string, times: number) => {
+    [hero.x, hero.y] = onMapOf(u, u.wide / 2, 3);
+    own.next(times, name);
+  };
+  // In the same house the roof stays off. In another one it only goes now.
+  const beside = s.known.open.find((u) => u !== unit && u.house === unit.house && !u.mall);
   const far = s.known.open.find((u) => Math.hypot(u.x - unit.x, u.y - unit.y) > 150);
-  if (!far) throw new Error("no shop far from there");
-  [hero.x, hero.y] = onMapOf(far, far.wide / 2, 3);
-  own.next(8, "in one far from there");
+  if (!beside || !far) throw new Error("no shop beside it, or none far from there");
+  isIn(beside, "in the one beside it", 4);
+  isIn(far, "in one far from there", 8);
+  // After a while they do not know the first ones any more.
+  for (const key of [unit.key, beside.key]) {
+    me.shops.delete(key);
+    own.next(1, "one shop less");
+  }
   s.view.stopPlay();
   own.next(1, "nobody plays");
   s.view.peek(far);
@@ -236,11 +262,11 @@ function opens({ town: { stands } }: World, unit: Unit) {
 }
 
 /** Where the camera hangs, how big the picture is, and what it knows of who plays. */
-function saysCamera({ s: { view, now }, keeps: { lens: l } }: Steps): string {
+function saysCamera({ s: { view, now }, keeps: { lens: l }, resized }: Steps): string {
   const { camera: c, canvas, play } = view;
   return [
     `at ${list([c.x, c.y, c.height])}`,
-    `size ${canvas.width}x${canvas.height} of ${l.width}x${l.height}`,
+    `size ${canvas.width}x${canvas.height} of ${l.width}x${l.height} written ${resized}`,
     `pixel ${list([l.pixel.now, l.pixel.wish, l.pixel.since])}`,
     `floor ${l.level ?? "none"} ${list([l.storey.now, l.storey.from, l.storey.since])} climb ${round(l.climb)}`,
     `zoom ${list([l.zoom, l.zoomed])} aimed ${list([l.aimed.times, l.aimed.at])}`,
@@ -266,10 +292,14 @@ function screens(s: Studio, city: City): string[] {
     s.view.detail = detailOf(n);
     own.next(5, `detail ${n}`);
   }
+  // With more detail than usual a pixel up close is as small as one from far away, and then the last border does not show.
+  s.view.detail = detailOf(USUAL_DETAIL);
   for (const [wide, high, sharp] of [
     [390, 844, 3],
     [390, 844, 1.5],
     [391, 845, undefined],
+    // As when the bar of a browser comes: only the height is another one.
+    [391, 700, undefined],
     [1, 1, 1],
   ] as const) {
     own.screen(wide, high, sharp);
@@ -321,14 +351,21 @@ function camera(s: Studio, city: City): string[] {
       s.run(0.25);
     }
   }
+  s.wish({ aim: 0.3 });
+  own.next(3, "aims, and gets in a car");
+  s.wish();
   me.fight.armed = 0;
 
   const car = town.free(vehicleOf("merrow"), [200, 60, 60], 0.4, hero.x, hero.y, 0);
   hero.car = Object.assign(car, { driven: true });
   own.next(4, "in a car");
-  for (const vx of [6, 14, 30]) {
-    Object.assign(car, { vx, vy: vx / 3 });
-    own.next(5, `at ${vx} metres a second`);
+  // From a certain speed they look no further ahead. It is put back every time, or it would hit something.
+  const from = { x: car.x, y: car.y, dir: car.dir };
+  for (const vx of [6, 14, 30, 60]) {
+    for (let k = 0; k < 5; k++) {
+      Object.assign(car, { ...from, vx, vy: vx / 3 });
+      own.next(1, k === 0 ? `at ${vx} metres a second` : "");
+    }
   }
   // Aiming out of a car changes nothing: from there they see far enough.
   me.fight.armed = numberOfArm("pistol");
@@ -349,6 +386,16 @@ function camera(s: Studio, city: City): string[] {
   }
   Object.assign(hero, { h: 0 });
   own.next(4, "on the street");
+  // In a shop the camera hangs right above them, also when they run.
+  const unit = s.known.open.find((u) => !u.mall && u.wide > 5);
+  if (!unit) throw new Error("no shop");
+  [hero.x, hero.y] = onMapOf(unit, unit.wide / 2, 3);
+  own.next(2, "in a shop");
+  s.wish({ toward: 0.4, push: 1, run: true });
+  own.next(4, "runs in there");
+  s.wish();
+  Object.assign(hero, { x, y });
+  own.next(3, "out of it");
   // The device of the owner went on from a save.
   s.now -= 5;
   own.next(4, "the clock goes back");
@@ -365,6 +412,7 @@ function floors(s: Studio, city: City): string[] {
   const { travels } = me;
   if (!travels) throw new Error("no trains");
   const steps = new Steps(s, saysCamera);
+  steps.tilts();
   steps.next(2, "on the street");
   const walk = travels.walkOf(0, own.stop);
   const floor = own.floors.findIndex((f) => f.kind === "platform");
@@ -390,7 +438,9 @@ function saysPatches({ s, keeps: { patches: p } }: Steps): string {
     return `${key}${born}${t.used === p.frame ? "" : ` ${t.used - p.frame}`}`;
   });
   const { waiting, things } = s.view.stats;
+  const [first] = p.things.values();
   return [
+    `first ${list(Object.values(first?.bounds ?? {}))}`,
     `${p.things.size} there: ${all.slice(0, 6).join(", ")}, last ${all.slice(-3).join(", ")}`,
     `stale ${p.stale.size}: ${[...p.stale].slice(0, 4).join(" ")}`,
     `half ${p.half?.key ?? "none"} with ${p.examples}`,
@@ -450,7 +500,12 @@ function patches(s: Studio, city: City): string[] {
     }
   }
   own.next(8);
+  // They stop while some are out of date and one is half done: nothing of that may stay.
+  play.changed.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, { x: x1 + 1, y: y1 + 1 });
+  own.next(1, "something breaks once more");
   view.stopPlay();
+  own.lines.push(`nobody plays: ${saysPatches(own)}`);
+  own.next(2);
   return own.ends();
 }
 /**
@@ -504,7 +559,7 @@ function saysLife({ s: { view }, keeps: { live } }: Steps): string {
     `cars ${round(flow.cars)} walkers ${round(flow.walkers)} hour ${round(flow.hour)} wet ${round(flow.people.wet)}`,
     `dark ${round(alive.dark)} calm ${alive.calm} until ${round(live.until - view.clock * 1000)}`,
     has.join(" "),
-    `bites ${live.bites.length} alive ${stats.alive}`,
+    `bites ${live.bites.length} alive ${stats.alive} in ${round(stats.living)} drawn in ${stats.calls}`,
     `boxes ${live.living.count} low ${live.low.count} inner ${live.inner.count}`,
   ].join(" | ");
 }
