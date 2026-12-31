@@ -1,0 +1,266 @@
+{
+  "bandit": {
+    "game": "slots",
+    "label": "Slot machine",
+    "stands": false,
+    "stools": [[0, -0.42, 0, 1]],
+    "dealer": []
+  },
+  "slot": {
+    "game": "slots",
+    "label": "Slot machine",
+    "stands": false,
+    "stools": [[0, -0.42, 0, 1]],
+    "dealer": []
+  },
+  "slotring": {
+    "game": "slots",
+    "label": "Slot machine",
+    "stands": false,
+    "stools": [
+      [1.68, 0, -1, 0],
+      [0.84, 1.455, -0.5, -0.866],
+      [-0.84, 1.455, 0.5, -0.866],
+      [-1.68, 0, 1, 0],
+      [-0.84, -1.455, 0.5, 0.866],
+      [0.84, -1.455, -0.5, 0.866]
+    ],
+    "dealer": []
+  },
+  "blackjack": {
+    "game": "blackjack",
+    "label": "Blackjack",
+    "stands": false,
+    "stools": [
+      [-0.923, -0.386, 0.803, 0.597],
+      [-0.547, -0.746, 0.463, 0.886],
+      [0, -0.88, 0, 1],
+      [0.547, -0.746, -0.463, 0.886],
+      [0.923, -0.386, -0.803, 0.597]
+    ],
+    "dealer": [[0, 0.85]]
+  },
+  "roulette": {
+    "game": "roulette",
+    "label": "Roulette",
+    "stands": false,
+    "stools": [[-1.05, -0.78, 0, 1], [-0.5, -0.78, 0, 1], [0.05, -0.78, 0, 1], [0.6, -0.78, 0, 1]],
+    "dealer": [[0, 0.85]]
+  },
+  "robotroulette": {
+    "game": "roulette",
+    "label": "Roulette",
+    "stands": false,
+    "stools": [
+      [1.294, 0.262, -0.98, -0.199],
+      [0.729, 1.1, -0.553, -0.833],
+      [-0.262, 1.294, 0.199, -0.98],
+      [-1.1, 0.729, 0.833, -0.553],
+      [-1.294, -0.262, 0.98, 0.199],
+      [-0.729, -1.1, 0.553, 0.833],
+      [0.262, -1.294, -0.199, 0.98],
+      [1.1, -0.729, -0.833, 0.553]
+    ],
+    "dealer": []
+  },
+  "baccarat": {
+    "game": "baccarat",
+    "label": "Baccarat",
+    "stands": false,
+    "stools": [
+      [-1.4, -0.72, 0, 1],
+      [-0.7, -0.72, 0, 1],
+      [0, -0.72, 0, 1],
+      [0.7, -0.72, 0, 1],
+      [1.4, -0.72, 0, 1]
+    ],
+    "dealer": [[0, 0.85]]
+  },
+  "moneywheel": {
+    "game": "moneywheel",
+    "label": "Money wheel",
+    "stands": true,
+    "stools": [
+      [-0.75, -1.05, 0, 1],
+      [-0.25, -1.05, 0, 1],
+      [0.25, -1.05, 0, 1],
+      [0.75, -1.05, 0, 1]
+    ],
+    "dealer": []
+  },
+  "sicbo": {
+    "game": "dice",
+    "label": "Three dice",
+    "stands": true,
+    "stools": [[-0.9, -0.95, 0, 1], [-0.3, -0.95, 0, 1], [0.3, -0.95, 0, 1], [0.9, -0.95, 0, 1]],
+    "dealer": [[0, 0.85]]
+  },
+  "craps": {
+    "game": "craps",
+    "label": "Two dice",
+    "stands": true,
+    "stools": [
+      [-1.5, -1.1, 0, 1],
+      [-0.9, -1.1, 0, 1],
+      [-0.3, -1.1, 0, 1],
+      [0.3, -1.1, 0, 1],
+      [0.9, -1.1, 0, 1],
+      [1.5, -1.1, 0, 1]
+    ],
+    "dealer": [[0, 0.85]]
+  },
+  "horserace": {
+    "game": "race",
+    "label": "Tin Crooks",
+    "stands": false,
+    "stools": [
+      [-2, -1, 0, 1],
+      [-1.2, -1, 0, 1],
+      [-0.4, -1, 0, 1],
+      [0.4, -1, 0, 1],
+      [1.2, -1, 0, 1],
+      [2, -1, 0, 1]
+    ],
+    "dealer": []
+  },
+  "poker": {
+    "game": "poker",
+    "label": "Fast poker",
+    "stands": false,
+    "stools": [
+      [-0.7, -0.78, 0, 1],
+      [0, -0.78, 0, 1],
+      [0.7, -0.78, 0, 1],
+      [-0.7, 0.78, 0, -1],
+      [0.7, 0.78, 0, -1],
+      [-1.35, 0, 1, 0],
+      [1.35, 0, -1, 0]
+    ],
+    "dealer": [[0, 0.45]]
+  },
+  "derby": {
+    "game": "race",
+    "label": "Tin Crooks",
+    "stands": true,
+    "stools": [[-0.5, -0.76, 0, 1], [0.5, -0.76, 0, 1]],
+    "dealer": []
+  },
+  "claw": {
+    "game": "claw",
+    "label": "Claw machine",
+    "stands": true,
+    "stools": [[0, -0.76, 0, 1]],
+    "dealer": []
+  },
+  "claws": {
+    "game": "claw",
+    "label": "Claw machine",
+    "stands": true,
+    "stools": [[-0.5, -0.76, 0, 1], [0.5, -0.76, 0, 1]],
+    "dealer": []
+  },
+  "evidence": {
+    "game": "claw",
+    "label": "Evidence locker",
+    "stands": true,
+    "stools": [[0, -0.76, 0, 1]],
+    "dealer": []
+  },
+  "giantclaw": {
+    "game": "claw",
+    "label": "Giant claw",
+    "stands": true,
+    "stools": [[0, -1.52, 0, 1]],
+    "dealer": []
+  },
+  "pusher": {
+    "game": "pusher",
+    "label": "Coin pusher",
+    "stands": true,
+    "stools": [[0, -0.72, 0, 1]],
+    "dealer": []
+  },
+  "roundpusher": {
+    "game": "pusher",
+    "label": "Coin pusher",
+    "stands": true,
+    "stools": [
+      [1.28, 0, -1, 0],
+      [0.64, 1.109, -0.5, -0.866],
+      [-0.64, 1.109, 0.5, -0.866],
+      [-1.28, 0, 1, 0],
+      [-0.64, -1.109, 0.5, 0.866],
+      [0.64, -1.109, -0.5, 0.866]
+    ],
+    "dealer": []
+  },
+  "pennycarousel": {
+    "game": "pusher",
+    "label": "Coin pusher",
+    "stands": true,
+    "stools": [
+      [2.18, 0, -1, 0],
+      [1.888, 1.09, -0.866, -0.5],
+      [1.09, 1.888, -0.5, -0.866],
+      [0, 2.18, 0, -1],
+      [-1.09, 1.888, 0.5, -0.866],
+      [-1.888, 1.09, 0.866, -0.5],
+      [-2.18, 0, 1, 0],
+      [-1.888, -1.09, 0.866, 0.5],
+      [-1.09, -1.888, 0.5, 0.866],
+      [0, -2.18, 0, 1],
+      [1.09, -1.888, -0.5, 0.866],
+      [1.888, -1.09, -0.866, 0.5]
+    ],
+    "dealer": []
+  },
+  "arcadegame": {
+    "game": "brakes",
+    "label": "No Brakes",
+    "stands": true,
+    "stools": [[0, -0.76, 0, 1]],
+    "dealer": []
+  },
+  "racer": {
+    "game": "brakes",
+    "label": "No Brakes",
+    "stands": false,
+    "stools": [[0, -0.6, 0, 1]],
+    "dealer": []
+  },
+  "racers": {
+    "game": "brakes",
+    "label": "No Brakes",
+    "stands": false,
+    "stools": [[-1.5, -0.55, 0, 1], [-0.5, -0.55, 0, 1], [0.5, -0.55, 0, 1], [1.5, -0.55, 0, 1]],
+    "dealer": []
+  },
+  "moto": {
+    "game": "brakes",
+    "label": "No Brakes",
+    "stands": false,
+    "stools": [[0, -0.5, 0, 1]],
+    "dealer": []
+  },
+  "hammer": {
+    "game": "bonk",
+    "label": "Bonk a Cop",
+    "stands": true,
+    "stools": [[0, -0.72, 0, 1]],
+    "dealer": []
+  },
+  "lightgun": {
+    "game": "cans",
+    "label": "Uncanny",
+    "stands": true,
+    "stools": [[0, -0.78, 0, 1]],
+    "dealer": []
+  },
+  "gunbooth": {
+    "game": "cans",
+    "label": "Uncanny",
+    "stands": true,
+    "stools": [[-0.45, -1.45, 0, 1], [0.45, -1.45, 0, 1]],
+    "dealer": []
+  }
+}
