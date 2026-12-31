@@ -18,7 +18,9 @@ import type { Other } from "./other";
 /**
  * What every drawer gets for one picture. It is one object, so there can be more in it later without a change in any drawer.
  *
- * A drawer only looks at the game. It never changes it: a page draws as often as its screen wants.
+ * **A drawer may not change the game,** because a page draws as often as its screen wants. Nothing stops one that does: it gets the
+ * whole `World` and the whole `Life`, and no type or test sees it. Into the `Life` all of them write, so there the order of the list
+ * counts. Whoever switches something on in there, such as `drowns` of `life.solids`, switches it off again.
  */
 export interface Drawing {
   /** Where everything goes that is drawn: on the street, in a shop, in a storm drain, or as light. */
