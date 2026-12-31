@@ -1,0 +1,658 @@
+/**
+ * What somebody can do in a building, and when they cannot: on the floor, in a car, in a lift, on a stool or in bed. And what the screen
+ * shows of it: how high on an escalator, the name of a shop, the number of their room. Mostly without a single step, so it is quick.
+ */
+import { describe, expect, test, vi } from "vitest";
+import { levelOf } from "../casino/house";
+import { placesOf } from "../casino/seats";
+import { HANDS_OFF, STEP } from "../drive/car";
+import { parkedIn } from "../drive/parked";
+import { FLEET } from "../drive/vehicles";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
+import type { Friend } from "../people/health";
+import { cartSize } from "../shops/carts";
+import { across, BAYS, BOARD, CONTROL, GO } from "../shops/den";
+import { levelsOf, roomOf, towerOf } from "../shops/floors";
+import type { Inside } from "../shops/inside";
+import type { Effect } from "../shops/kind";
+import { LIFT } from "../shops/mall";
+import type { Point, Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
+import { OWN } from "../shops/wear";
+import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
+import { searchSpot } from "./burglary";
+import { noGarage, PLACES } from "./garage";
+import { PLAIN, testSpot } from "./testspot";
+import { World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000 });
+const city: City = makeCity({ ...defaults(), ...PLAIN });
+const HERE = testSpot(city);
+const rides = Rides.of(city);
+
+/** Somebody on the street, with nobody around. */
+function start() {
+  const flow = new Flow(city, rides.street());
+  Object.assign(flow, { cars: 0, walkers: 0, hour: 14 });
+  const me = new World(flow, HERE.x, HERE.y, parkedIn, undefined, rides);
+  me.town.police.strength = "off";
+  /** In this shop at once, on their feet. */
+  const goes = (unit: Unit, { a, b }: Point): Inside => {
+    me.goesInto(unit);
+    const [x, y] = onMapOf(unit, a, b);
+    Object.assign(me.hero, { x, y, v: 0 });
+    return me.inside as Inside;
+  };
+  return { me, hero: me.hero, town: me.town, goes };
+}
+type Me = ReturnType<typeof start>;
+const mid = ({ a0, a1, b0, b1 }: Rect): Point => ({ a: (a0 + a1) / 2, b: (b0 + b1) / 2 });
+function must<T>(what: string, one: T | null | undefined): T {
+  if (one === null || one === undefined) throw new Error(`There is no ${what}`);
+  return one;
+}
+const all = [...new Flow(city).finder.everyHouse()];
+const SHOPS = all.flatMap((h) => unitsOf(city, h)).filter((u) => !u.mall);
+const TOWERS = all.flatMap((h) => {
+  const tower = towerOf(city, h);
+  return tower ? levelsOf(tower).slice(0, 1) : [];
+});
+const sells = (does: Effect) =>
+  must(
+    `shop with ${does}`,
+    SHOPS.find((u) => u.kind.goods.some((g) => g.does === does) && roomOf(u).tills.length > 0),
+  );
+const payAt = (u: Unit) => must("till", roomOf(u).tills[0]).pay;
+/** A hotel with more floors, so with a lift, that has a desk and rooms. */
+const HOTEL = must(
+  "hotel with a lift",
+  TOWERS.find((u) => u.mall?.hotel && roomOf(u).halls?.cabin && roomOf(u).tills.length > 0),
+);
+const FLOORS = levelsOf(must("hotel", HOTEL.mall));
+const FLOOR = must(
+  "floor with rooms",
+  FLOORS.find((u) => (roomOf(u).halls?.locks ?? []).some((l) => !l.open)),
+);
+const LOCK = must(
+  "lock",
+  roomOf(FLOOR).halls?.locks?.find((l) => !l.open),
+);
+const HALL = must(
+  "casino",
+  SHOPS.find((u) => levelOf(u) !== null && placesOf(roomOf(u)).length > 0),
+);
+/** On a stool, before the first machine that is free. */
+function sits({ me, goes }: Me) {
+  const at = must("stool", placesOf(roomOf(HALL))[0]?.stools[0]);
+  goes(HALL, { a: at.a - at.da * 0.4, b: at.b - at.db * 0.4 });
+  expect(me.play()).toBe(true);
+}
+/** What keeps somebody from doing nearly everything. Each gives back how it ends again. */
+const BUSY: Record<string, (t: Me) => () => void> = {
+  "on the floor": ({ hero }) => {
+    hero.down = 1;
+    return () => {
+      hero.down = 0;
+    };
+  },
+  "in the lift": ({ me }) => {
+    const on = must("floor", me.inside);
+    me.hoist = { from: on, next: on, t: 0, long: 2 };
+    return () => {
+      me.hoist = null;
+    };
+  },
+  "in bed": ({ me }) => {
+    const [bed] = ward(me).beds;
+    me.inBed = { shop: must("floor", me.inside), bed: must("bed", bed), t: 0, mends: null };
+    return () => {
+      me.inBed = null;
+    };
+  },
+};
+
+describe("a room of a hotel", () => {
+  test("is broken into by who stands there, and not while they do something else", () => {
+    const t = start();
+    t.goes(FLOOR, LOCK.before);
+    expect(t.me.breakHere()).toMatchObject({ lock: LOCK, what: "lock" });
+    for (const [how, busy] of Object.entries(BUSY)) {
+      const ends = busy(t);
+      expect(t.me.breakHere(), how).toBeNull();
+      ends();
+    }
+    t.hero.z = 1;
+    expect(t.me.breakHere(), "in the air").toBeNull();
+    t.hero.z = 0;
+    const inside = must("floor", t.me.inside);
+    const lift = { a: 0, b: 0, da: 1, db: 0, to: 1, out: { a: 5, b: 0, da: 1, db: 0 } };
+    t.me.lifting = { from: inside, next: inside, lift, d: 1, back: 0, off: 0 };
+    expect(t.me.breakHere(), "on an escalator").toBeNull();
+    t.me.lifting = null;
+    expect(t.me.breakHere()).not.toBeNull();
+    // Whoever still sits somewhere has no hands free.
+    const other = start();
+    sits(other);
+    other.goes(FLOOR, LOCK.before);
+    expect(other.me.breakHere(), "on a stool").toBeNull();
+  });
+
+  test("once it is open they search it in the middle, and not from its door", () => {
+    const { me, goes } = start();
+    const inside = goes(FLOOR, searchSpot(LOCK));
+    inside.opened.set(LOCK.number, "picked");
+    expect(me.breakHere()).toMatchObject({ what: "room" });
+    inside.opened.set(LOCK.number, "key");
+    expect(me.breakHere(), "their own").toBeNull();
+    goes(sells("snack"), { a: 1, b: 1 });
+    expect(me.breakHere()).toBeNull();
+  });
+
+  test("has a number, and every floor says where it is", () => {
+    const { me, goes } = start();
+    me.score = 100_000;
+    goes(HOTEL, payAt(HOTEL));
+    expect(me.place()?.slogan).toBe(HOTEL.title.slogan);
+    const room = must("offer", me.offer()).goods.findIndex((g) => g.does === "room");
+    expect(me.buy(room)).toBe(true);
+    const said = FLOORS.map((u) => {
+      goes(u, { a: 1, b: 1 });
+      return must("name", me.place()).slogan;
+    });
+    const here = said.findIndex((s) => s.endsWith("on this floor"));
+    expect(here).toBeGreaterThanOrEqual(0);
+    const number = must("number", /Your room is (\d+)/.exec(must("words", said[here])))[1];
+    for (const [k, s] of said.entries()) {
+      const where = k === here ? "this floor" : `floor ${here + 1}`;
+      expect(s).toBe(`Your room is ${number}, on ${where}`);
+    }
+    // In another hotel, or on the street, it is nobody's.
+    goes(sells("snack"), { a: 1, b: 1 });
+    expect(me.place()?.slogan).not.toContain("Your room");
+  });
+
+  test("costs nothing when there is none left", () => {
+    const { me, town, goes } = start();
+    me.score = 1_000_000;
+    const inside = goes(HOTEL, payAt(HOTEL));
+    const room = must("offer", me.offer()).goods.findIndex((g) => g.does === "room");
+    const many = FLOORS.flatMap((u) => (roomOf(u).halls?.locks ?? []).filter((l) => !l.open));
+    for (let k = 0; k < many.length; k++) {
+      town.now += 1;
+      expect(me.buy(room), `room ${k + 1} of ${many.length}`).toBe(true);
+    }
+    const { score } = me;
+    expect(me.buy(room)).toBe(false);
+    expect(me.score).toBe(score);
+    expect(inside.unit.key).toBe(HOTEL.key);
+  });
+});
+
+describe("between two floors", () => {
+  test("the screen knows how high they are, and how dark it is halfway", () => {
+    const { me, goes } = start();
+    const mall = must(
+      "mall",
+      TOWERS.find((u) => !u.mall?.hotel && roomOf(u).halls?.lifts.some((l) => l.to === 1)),
+    );
+    const from = goes(mall, { a: 1, b: 1 });
+    const lift = must(
+      "escalator",
+      from.room.halls?.lifts.find((l) => l.to === 1),
+    );
+    expect(me.between).toBeNull();
+    me.ride(from, lift);
+    const on = must("ride", me.lifting);
+    const long = Math.abs(lift.out.a - lift.a);
+    const at = (part: number) => {
+      on.d = part * long;
+      const { up, light } = must("between", me.between);
+      return [up / LIFT.high, light].map((v) => Math.round(v * 100) / 100);
+    };
+    // Up: higher and darker until halfway, and then the other floor is below their feet.
+    expect(at(-0.1)).toEqual([0, 1]);
+    expect(at(0.25)).toEqual([0.25, 0.92]);
+    expect(at(0.5)).toEqual([0, 0.12]);
+    expect(at(0.75)).toEqual([0, 0.92]);
+    // Down it is the other way round.
+    on.lift = { ...lift, to: -1 };
+    expect(at(0.25)).toEqual([0, 0.92]);
+    expect(at(0.5)).toEqual([0.5, 0.12]);
+    expect(at(0.75)).toEqual([0.25, 0.92]);
+    me.hoist = { from, next: from, t: 0, long: 4 };
+    const dark = (t: number) => {
+      must("lift", me.hoist).t = t;
+      return me.between;
+    };
+    expect(dark(0)).toEqual({ up: 0, light: 1 });
+    expect(dark(1)?.light).toBeCloseTo(0.85);
+    expect(dark(2)?.light).toBeCloseTo(0.1);
+  });
+
+  test("they get on where they are, on both sides of its middle", () => {
+    const { me, goes } = start();
+    const mall = must(
+      "mall",
+      TOWERS.find((u) => !u.mall?.hotel && roomOf(u).halls?.lifts.some((l) => l.to === 1)),
+    );
+    const { lifts = [] } = roomOf(mall).halls ?? {};
+    for (const lift of lifts.filter((l) => l.to === 1)) {
+      const from = goes(mall, { a: lift.a + lift.da * 0.3, b: lift.b + 0.2 });
+      me.ride(from, lift);
+      expect(me.lifting?.d).toBeCloseTo(0.3);
+      expect(me.lifting?.back).toBeCloseTo(0.25);
+      expect(me.lifting?.off).toBeCloseTo(0.2);
+    }
+  });
+});
+
+describe("what is for sale", () => {
+  test("nothing, for who is not on their feet", () => {
+    const t = start();
+    const shop = sells("snack");
+    t.goes(shop, payAt(shop));
+    expect(t.me.offer()?.shop).toBe(shop.title.name);
+    for (const [how, busy] of Object.entries(BUSY)) {
+      const ends = busy(t);
+      expect(t.me.offer(), how).toBeNull();
+      ends();
+    }
+    const other = start();
+    sits(other);
+    other.goes(shop, payAt(shop));
+    expect(other.me.offer(), "on a stool").toBeNull();
+  });
+
+  test("at every side of a food cart, and a bit further away nothing", () => {
+    const { me, hero } = start();
+    const at = must("cart", me.cartSpot("cart-hotdog"));
+    Object.assign(hero, { x: at.x, y: at.y });
+    me.near.look(hero.x, hero.y);
+    const cart = must("cart", me.cart());
+    const [long, wide] = cartSize(cart.vendor);
+    const along = (a: number, b: number) => {
+      Object.assign(hero, {
+        x: cart.x + cart.dx * a - cart.dy * b,
+        y: cart.y + cart.dy * a + cart.dx * b,
+      });
+      return me.cart() === cart;
+    };
+    for (const side of [-1, 1]) {
+      expect(along(side * (long / 2 + 1.4), 0)).toBe(true);
+      expect(along(side * (long / 2 + 1.6), 0)).toBe(false);
+      expect(along(0, side * (wide / 2 + 1.4))).toBe(true);
+      expect(along(0, side * (wide / 2 + 1.6))).toBe(false);
+    }
+    along(0, wide / 2 + 1);
+    expect(me.place()?.name).toBe(cart.vendor.name);
+    hero.swims = true;
+    expect(me.cart()).toBeNull();
+    hero.swims = false;
+    hero.down = 1;
+    expect(me.cart()).toBeNull();
+    hero.down = 0;
+    must("ways to travel", me.travels).now = { kind: "ride" } as NonNullable<
+      World["travels"]
+    >["now"];
+    expect(me.cart(), "from a tram").toBeNull();
+  });
+
+  test("at each place of the garage, by its number, and nobody gives back what they just bought", () => {
+    const { me, town, goes } = start();
+    const den = must("safehouse", me.dens[0]);
+    /** `bought`: tonight, so they can still give it back. */
+    const owned = (bought: boolean) => {
+      const places = [...noGarage()];
+      if (bought) places[1] = { name: "mulligan", colour: [1, 2, 3], stands: "in", paid: 2500 };
+      town.garage = { places, day: false };
+    };
+    owned(false);
+    for (const [k, bay] of BAYS.entries()) {
+      goes(den, { a: across(den, 10), b: mid(bay).b });
+      expect(me.offer()).toMatchObject({ shop: "Garage", slogan: `Place ${k + 1} of ${PLACES}` });
+    }
+    const back = () => {
+      goes(den, { a: across(den, 10), b: mid(BAYS[1] as Rect).b });
+      return me.offer()?.goods.find((g) => g.gives);
+    };
+    expect(back()).toBeUndefined();
+    town.now += 10;
+    owned(true);
+    expect(back()?.soon, "right after it came").toBe(true);
+    town.now += 1.1;
+    expect(back()?.soon, "a moment later").toBeUndefined();
+    // Sold, and another one comes: then it waits again.
+    owned(false);
+    expect(back()).toBeUndefined();
+    town.now += 5;
+    owned(true);
+    expect(back()?.soon).toBe(true);
+  });
+
+  test("a till knows what they have on them", () => {
+    const { me, town } = start();
+    me.vitals.health = 61;
+    const { gear } = me;
+    const plain = { health: 61, armour: 0, gear, carry: town.carry, car: null, shoes: false };
+    expect(me.buyer).toEqual(plain);
+    const car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, HERE.x + 5, HERE.y, 0);
+    me.last = car;
+    me.style.shoes = 1.12;
+    expect(me.buyer).toEqual({ ...plain, car: car.vehicle.label, shoes: true });
+    town.remove(car);
+    expect(me.buyer.car, "it is gone").toBeNull();
+  });
+});
+
+describe("buying", () => {
+  test("in the colour they have on in a room, for on top and not for their legs", () => {
+    const { me, goes } = start();
+    me.colour = [9, 8, 7];
+    for (const does of ["clothes", "trousers"] as const) {
+      const shop = sells(does);
+      goes(shop, payAt(shop));
+      const n = must("offer", me.offer()).goods.findIndex((g) => g.does === does);
+      expect(me.wears(3), "nothing picked").toBe(false);
+      me.score = 5000;
+      expect(me.buy(n)).toBe(true);
+      expect(me.fitting?.own).toEqual(does === "clothes" ? [9, 8, 7] : OWN.legs);
+      me.putsBack();
+    }
+  });
+
+  test("another colour for a car, also when it is only sold in one", () => {
+    const { me, town, goes } = start();
+    const shop = sells("paint");
+    const paints = (name: string) => {
+      const vehicle = must(name, FLEET.find((v) => v.name === name));
+      const [first] = must("colour", vehicle.colours[0]);
+      const car = town.free(vehicle, [...first], 0.4, HERE.x + 5, HERE.y, 0);
+      me.last = car;
+      me.score = 5000;
+      goes(shop, payAt(shop));
+      const n = must("offer", me.offer()).goods.findIndex((g) => g.does === "paint");
+      expect(me.buy(n)).toBe(true);
+      const { colour } = car;
+      town.remove(car);
+      return { colour, first, sold: vehicle.colours.map(([c]) => c.join()) };
+    };
+    const many = must("car", FLEET.find((v) => v.colours.length > 2)).name;
+    const { colour, first, sold } = paints(many);
+    expect(sold).toContain(colour.join());
+    expect(colour).not.toEqual(first);
+    const one = must("car", FLEET.find((v) => v.colours.length === 1)).name;
+    for (const now of [3, 40, 77]) {
+      town.now = now;
+      const [r, g, b] = paints(one).colour;
+      const roll = Math.sin(now * 53.3) * 0.5 + 0.5;
+      expect([r, g, b]).toEqual([120, 60 + roll * 120, 200]);
+    }
+  });
+
+  test("a bed costs nothing when all of them are taken", () => {
+    const { me, goes } = start();
+    const { floor, beds } = ward(me);
+    const at = must("bed", beds.find((b) => b.mends));
+    const inside = goes(floor, at.outs[0]);
+    me.vitals.health = 20;
+    me.score = 500;
+    me.friends = beds.map((b, k) => lies(inside, b, k));
+    expect(me.offer()?.goods[0]?.does).toBe("patch");
+    expect(me.buy(0)).toBe(false);
+    expect(me.score).toBe(500);
+    expect(me.inBed).toBeNull();
+    // A friend in another building does not take a bed.
+    me.friends = me.friends.map((f) => ({ ...f, shop: inside.id + 1 }));
+    expect(me.buy(0)).toBe(true);
+    expect(me.score).toBeLessThan(500);
+  });
+});
+
+/** The floor of the closest hospital where somebody is patched up. */
+function ward(me: World) {
+  const floors = levelsOf(must("hospital", me.hospitals[0]?.mall));
+  const floor = must(
+    "ward",
+    floors.find((u) => roomOf(u).halls?.care?.beds.some((b) => b.mends)),
+  );
+  return { floor, beds: roomOf(floor).halls?.care?.beds ?? [] };
+}
+/** A friend who is right there in that shop. */
+const lies = (inside: Inside, { a, b }: Point, k: number, state = "bed"): Friend => {
+  const [x, y] = inside.toMap(a, b);
+  return { id: `f${k}`, name: "Al", x, y, h: 0, z: 0, state, shop: inside.id } as unknown as Friend;
+};
+
+describe("beds", () => {
+  test("a full cell still takes them, on their feet, and a full hospital does not", () => {
+    for (const [what, takes] of [
+      ["police", true],
+      ["hospital", false],
+    ] as const) {
+      const { me } = start();
+      const house = must(what, (takes ? me.stations : me.hospitals)[0]);
+      const floor = must(
+        "floor with beds",
+        levelsOf(must("floors", house.mall)).find((u) =>
+          roomOf(u).halls?.care?.beds.some((b) => b.wakes),
+        ),
+      );
+      me.goesInto(floor);
+      const inside = must("floor", me.inside);
+      me.inside = null;
+      me.friends = (inside.room.halls?.care?.beds ?? []).map((b, k) => lies(inside, b, k));
+      expect(me.wakeIn(house), what).toBe(takes);
+      expect(me.inBed).toBeNull();
+      expect(me.gown).toBe(takes ? "suit" : null);
+      expect(me.inside).toBe(takes ? inside : null);
+      me.friends = [];
+      expect(me.wakeIn(house)).toBe(true);
+      expect(me.inBed).not.toBeNull();
+      expect(me.gown).toBe(takes ? "suit" : "gown");
+    }
+  });
+
+  test("whoever is brought in never wakes up in a bed that is only for being patched up", () => {
+    const { me, town } = start();
+    const house = must("hospital", me.hospitals[0]);
+    for (let k = 0; k < 12; k++) {
+      town.now = k * 1.7;
+      expect(me.wakeIn(house)).toBe(true);
+      expect(me.inBed?.bed.wakes).toBe(true);
+    }
+    expect(me.wakeIn(sells("snack")), "a shop has none").toBe(false);
+  });
+});
+
+describe("a till, a door and a chain", () => {
+  test("only a teller of a bank minds the police", () => {
+    const { me, town, hero, goes } = start();
+    town.tellers = true;
+    me.score = 300;
+    me.law.heat = 2;
+    const bank = must("bank", me.banks[0]);
+    goes(bank, payAt(bank));
+    expect(me.unwanted).toBe("wary");
+    expect(me.teller()).toBeNull();
+    me.law.heat = 0;
+    expect(me.unwanted).toBeNull();
+    expect(me.teller()).toBe(300);
+    hero.down = 1;
+    expect(me.teller(), "from the floor").toBeNull();
+    hero.down = 0;
+    me.law.heat = 2;
+    const shop = sells("snack");
+    goes(shop, payAt(shop));
+    expect(me.unwanted).toBeNull();
+    expect(me.teller()).toBeNull();
+  });
+
+  test("nobody pulls the chain of a big door from a car", () => {
+    const { me, hero, town, goes } = start();
+    const hall = must("warehouse", me.warehouses[0]);
+    const chain = must("chain", roomOf(hall).halls?.depot).chain;
+    goes(hall, chain);
+    expect(me.gateHere()).toBe(hall);
+    hero.down = 1;
+    expect(me.gateHere()).toBeNull();
+    hero.down = 0;
+    hero.car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, hero.x, hero.y, 0);
+    expect(me.gateHere()).toBeNull();
+    hero.car = null;
+    expect(me.openGate()).toBe(true);
+    expect(me.gateHere(), "it is open").toBeNull();
+    expect(me.openGate()).toBe(false);
+  });
+});
+
+describe("a stool", () => {
+  test("is only there for who stands before one, and nobody else plays", () => {
+    const t = start();
+    const { me, town, goes } = t;
+    expect(me.play(), "on the street").toBe(false);
+    goes(sells("snack"), { a: 1, b: 1 });
+    expect(me.play(), "in a shop").toBe(false);
+    const throws = vi.spyOn(town, "throwsDice");
+    const bets = vi.spyOn(town, "bets");
+    me.score = 100;
+    me.throwDice(1, [0]);
+    expect(me.bet(1, 5)).toBe(false);
+    expect(me.cough()).toBe(false);
+    expect(throws).not.toHaveBeenCalled();
+    expect(bets).not.toHaveBeenCalled();
+    sits(t);
+    expect(me.gameHere(), "they sit already").toBeNull();
+    me.throwDice(1, [0]);
+    expect(throws).toHaveBeenCalledTimes(1);
+    expect(me.bet(1, 5)).toBe(true);
+    expect(me.bet(1, 101), "more than they have").toBe(false);
+    expect(bets).toHaveBeenCalledTimes(1);
+    expect(me.getUpFromTable()).toBe(true);
+    expect(me.getUpFromTable()).toBe(false);
+  });
+
+  test("a friend gets theirs for themselves, in this shop and only when they play", () => {
+    const { me, goes } = start();
+    const inside = goes(HALL, { a: 1, b: 1 });
+    const clear = vi.spyOn(inside, "clear");
+    const stool = must("stool", placesOf(inside.room)[0]?.stools[0]);
+    const friend = (state: string, more: object = {}) => {
+      me.friends = [{ ...lies(inside, stool, 1, state), ...more }];
+      me.makesRoom();
+      const { length } = clear.mock.calls;
+      clear.mockClear();
+      return length;
+    };
+    expect(friend("plays")).toBe(1);
+    expect(friend("bets")).toBe(1);
+    expect(friend("stand")).toBe(0);
+    expect(friend("plays", { shop: inside.id + 1 })).toBe(0);
+    const [x, y] = inside.toMap(-50, -50);
+    expect(friend("plays", { x, y }), "at no stool").toBe(0);
+  });
+});
+
+describe("at home", () => {
+  test("they wait for the next day, read the last one and look at the jobs, each at its own place", () => {
+    const { me, hero, goes } = start();
+    const den = must("safehouse", me.dens[0]);
+    const at = (r: Rect): Point => ({ a: across(den, mid(r).a), b: mid(r).b });
+    const read = vi.fn();
+    const talk = vi.fn();
+    Object.assign(me, { report: read, talk });
+    const can = () => [me.waitsAtGo(), me.canRead(), me.offers()];
+    goes(den, at(GO));
+    expect(can()).toEqual([true, false, null]);
+    hero.v = 1;
+    expect(me.waitsAtGo(), "on their way").toBe(false);
+    hero.v = 0;
+    hero.down = 1;
+    expect(me.waitsAtGo()).toBe(false);
+    hero.down = 0;
+    goes(den, { a: across(den, 24), b: 20 });
+    expect(mid(CONTROL).b).toBeCloseTo(20.25);
+    expect(can()).toEqual([false, true, null]);
+    expect(me.reads()).toBe(true);
+    hero.down = 1;
+    expect(me.reads()).toBe(false);
+    hero.down = 0;
+    me.report = null;
+    expect(me.canRead(), "nothing to read").toBe(false);
+    expect(read).toHaveBeenCalledTimes(1);
+    goes(den, { a: across(den, mid(BOARD).a), b: BOARD.b1 + 0.9 });
+    expect(me.offers()).toBe("board");
+    expect(me.talks()).toBe(true);
+    expect(talk).toHaveBeenLastCalledWith("board");
+    hero.down = 1;
+    expect(me.talks()).toBe(false);
+    hero.down = 0;
+    me.talk = null;
+    expect(me.offers()).toBeNull();
+    // The same spot in another shop is nothing.
+    Object.assign(me, { report: read, talk });
+    goes(sells("snack"), { a: 1, b: 1 });
+    expect(can()).toEqual([false, false, null]);
+    expect(me.safe).toBe(false);
+  });
+
+  test("whoever has a job for them talks on the street, to who is on their feet", () => {
+    const { me, hero, town } = start();
+    const giver = { id: "swing-shift", name: "Al", x: hero.x + 2, y: hero.y, dx: 1, dy: 0 };
+    vi.spyOn(town, "givers", "get").mockReturnValue([giver] as never);
+    const talk = vi.fn();
+    expect(me.offers(), "nobody shows it").toBeNull();
+    me.talk = talk;
+    expect(me.givers).toEqual([giver]);
+    expect(me.offers()).toBe(giver);
+    expect(me.talks()).toBe(true);
+    expect(talk).toHaveBeenLastCalledWith("swing-shift");
+    hero.x += 6;
+    expect(me.offers(), "too far").toBeNull();
+    hero.x -= 6;
+    hero.swims = true;
+    expect(me.offers()).toBeNull();
+    hero.swims = false;
+    hero.down = 1;
+    expect(me.offers()).toBeNull();
+    hero.down = 0;
+    hero.car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, hero.x, hero.y, 0);
+    expect(me.offers()).toBeNull();
+    hero.car = null;
+    must("ways to travel", me.travels).now = { kind: "ride" } as NonNullable<
+      World["travels"]
+    >["now"];
+    expect(me.offers(), "from a tram").toBeNull();
+    expect(me.talks()).toBe(false);
+  });
+
+  test("they come in by number, next to each other, and by day the door is open", () => {
+    const { me, hero } = start();
+    const den = must("safehouse", me.dens[0]);
+    const spots = [0, 1, 6].map((n) => {
+      me.comeHome(den, n);
+      expect(me.shut).toBe(den);
+      expect(me.inside?.unit.key).toBe(den.key);
+      return `${hero.x.toFixed(2)} ${hero.y.toFixed(2)}`;
+    });
+    expect(new Set(spots).size).toBe(3);
+    me.comeHome(den, 0, false);
+    expect(me.shut).toBeNull();
+    expect([hero.dx, hero.dy]).toEqual([-den.uy, den.ux]);
+    me.step({ ...HANDS_OFF, run: false });
+    expect(me.inside?.unit.key, `after ${STEP} seconds`).toBe(den.key);
+  });
+});
+
+test("the closest of every kind of hotel, and never the one they are in", () => {
+  const { me } = start();
+  const names = me.hotels.map((u) => u.title.name);
+  expect(new Set(names).size).toBe(names.length);
+  expect([...names].sort((a, b) => a.localeCompare(b))).toEqual(names);
+  const [own] = me.hotels;
+  me.goesInto(must("hotel", own));
+  expect(me.hotels).not.toContain(own);
+});
