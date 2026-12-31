@@ -49,6 +49,19 @@ describe("the button for what a vehicle does", () => {
     ]);
   });
 
+  test("says how long nitro still takes, but not while it burns", () => {
+    const { me, seat } = start();
+    seat("merrow");
+    const nitro = vi.spyOn(me, "nitro", "get");
+    const says = (burns: boolean, wait: number) => {
+      nitro.mockReturnValue({ full: 0.5, burns, wait });
+      return me.special();
+    };
+    expect([says(false, 0), says(false, 3), says(true, 18)]).toEqual([
+      ...["Nitro", "Nitro in 3", "Nitro"],
+    ]);
+  });
+
   test("works once for every push, and a load follows in every step", () => {
     const { me, run, seat } = start();
     const { machines } = me;

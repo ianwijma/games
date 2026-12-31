@@ -369,7 +369,8 @@ describe("container ships", () => {
     const decks = vi.spyOn(small.town.ships, "all", "get");
     small.run(0.3);
     expect(decks.mock.results.some(({ value }) => value[0]?.car === yacht)).toBe(true);
-    expect(small.hero.h).toBeLessThan(1);
+    // The top of its ladder would be fifty metres from here.
+    expect(Math.hypot(small.hero.x - yacht.x, small.hero.y - yacht.y)).toBeLessThan(35);
     // Right when it comes, and before that.
     own = start();
     const busy = goes();
