@@ -1,6 +1,13 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import times from "../test-times.json";
-import { secondsOf, splitByTime, TEST_FILE, timeOf, warningsOf } from "./split";
+import { machinesIn, secondsOf, splitByTime, TEST_FILE, timeOf, warningsOf } from "./split";
+
+const workflow = readFileSync(
+  new URL("../../../.github/workflows/crime-or-die.yml", import.meta.url),
+  "utf8",
+);
+const machines = machinesIn(workflow);
 
 const files = import.meta.glob(["../src/**/*.{test,spec}.*", "../cli/**/*.{test,spec}.*"], {});
 const all = Object.keys(files)
@@ -10,20 +17,27 @@ const all = Object.keys(files)
 test("every test file runs on one machine, and on only one", () => {
   expect(all.length).toBeGreaterThan(200);
   expect(all).toContain("src/scenes/pictures/pictures.test.mjs");
-  for (const count of [1, 2, 3, 5]) {
+  for (const count of [1, 2, 3, machines, machines + 1]) {
     const parts = splitByTime(all, times, count);
     expect(parts).toHaveLength(count);
     expect(parts.flat().sort()).toEqual([...all].sort());
   }
 });
 
+test("the workflow says how many machines there are, and gives each of them its part of that", () => {
+  expect(machinesIn("      matrix:\n        part: [1, 2, 3, 4, 5]\n")).toBe(5);
+  for (const wrong of ["", "        part: []", "        part: [1, 3]", "        part: [0, 1]"])
+    expect(() => machinesIn(wrong)).toThrow("part: [1, 2, …]");
+  expect(workflow).toContain("--shard=${{ matrix.part }}/${{ strategy.job-total }}\n");
+});
+
 test("every machine works out the same, in whatever order it finds the files", () => {
   const other = [...all].reverse();
-  expect(splitByTime(other, times, 3)).toEqual(splitByTime(all, times, 3));
+  expect(splitByTime(other, times, machines)).toEqual(splitByTime(all, times, machines));
 });
 
 test("the machines are ready at about the same moment", () => {
-  const seconds = splitByTime(all, times, 3).map((part) =>
+  const seconds = splitByTime(all, times, machines).map((part) =>
     part.reduce((sum, name) => sum + timeOf(name, times), 0),
   );
   expect(Math.max(...seconds) - Math.min(...seconds)).toBeLessThan(10);

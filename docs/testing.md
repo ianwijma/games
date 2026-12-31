@@ -14,7 +14,7 @@ less.
 | Workflow                    | Machines | On a pull request                                                                                                              | After a merge, before a release |
 | --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
 | `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
-| `crime-or-die.yml`          | 5        | One of a few seconds always, to decide. The other four when it changes something that game is built from                       | Three, called by `ci.yml`       |
+| `crime-or-die.yml`          | 6        | One of a few seconds always, to decide. The other five when it changes something that game is built from                       | Four, called by `ci.yml`        |
 | `crime-or-die-pictures.yml` | 2        | One of a few seconds always, to decide. The other one when it can change what that game looks like                             | Never                           |
 | `engines.yml`               | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
 | `long-evening.yml`          | 1        | Never: [it plays Crime or Die for too long](../games/crime-or-die/src/scenes/long.md)                                          | After a merge, on its own       |
@@ -44,11 +44,14 @@ five machines until December 2026, and about 15 since what is below.
 | Files share a process (`isolate: false`) | `games/crime-or-die/vitest.config.ts` | The game is loaded and warm after the first file                                |
 | More room for short-lived memory         | `execArgv` there                      | About a third of the time went to cleaning up                                   |
 | Node 24                                  | `crime-or-die.yml`                    | Faster. This game only runs in a browser, never on Node.                        |
-| Three parts that take as long            | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
+| Parts that all take as long              | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
 
 - A fourth process on the same machine does not help: it has 2 real cores.
-- **The same tests can take 25% longer from one run to the next**, all files alike. So leave room: on two machines they
-  took 8 minutes in one run and 10 in another, on three a bit over 5.
+- **GitHub gives quick machines and slow ones.** On a slow one all files take longer alike, often 1.7 times as long as on a
+  quick one, and nearly every run has one. So the slowest machine is what you wait for, however even the parts are.
+- **Measured at the end of December 2026:** with three machines the slowest took 7:50 to 13:42, in ten runs. With four it took
+  7:47 to 7:50, in three runs.
+- **How many there are, only the list `part` in `crime-or-die.yml` says.** The rest reads it there.
 
 ### The lock: a pull request against its base
 
@@ -108,9 +111,10 @@ node scripts/test-times.mjs <run id> ...   # these runs
 
 It writes `games/crime-or-die/test-times.json`: of every test file the middle of its times in those runs. Commit that. Old
 times only make the parts uneven: every file still runs, a new one too. Without run ids it skips runs from before `SINCE` in
-the script: move that when something made many tests slower or faster.
+the script: move that when something made many tests slower or faster. Another number of machines is no reason: the time of a
+file does not depend on it, so runs from before count too.
 
-Every run looks at the list. Machine 1 warns for all three, under **Annotations** in the summary of the run and in the
+Every run looks at the list. Machine 1 warns for all of them, under **Annotations** in the summary of the run and in the
 **Checks** tab of the pull request, not in its conversation, when:
 
 - a test file is not in the list, so it counts as 3 seconds, or the list has a file that is gone;

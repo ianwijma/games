@@ -69,9 +69,10 @@ jobs:
       fail-fast: false
       matrix:
         # Split by how long the files take (games/crime-or-die/test-times.json), so all are ready at about the same
-        # moment. More parts are not faster for everybody: each of them is a machine that others wait for. Two were not
-        # enough: 8 minutes, but 10 when GitHub gives a slow machine.
-        part: [1, 2, 3]
+        # moment. More parts are not faster for everybody: each of them is a machine that others wait for. Three were not
+        # enough: GitHub nearly always gives a slow machine among them, and that one took 10 minutes.
+        # This list is the only place that says how many there are: 1 and up, on one line. The rest reads it from here.
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,7 +81,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test -w @games/crime-or-die -- --shard=${{ matrix.part }}/3
+      - run: npm test -w @games/crime-or-die -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
 
   # A branch with `refactor` in its name only moves code: there any difference is an error, whatever files it changes.
   # On another branch the game may change, so there this only says what did.
