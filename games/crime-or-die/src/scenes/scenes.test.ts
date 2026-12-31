@@ -352,7 +352,7 @@ describe("a fingerprint", () => {
     const before = look(on);
     const changed = () => [...fieldsOf(before, look(on))].map((f) => [f.field, f.is]);
     // Whether somebody drove into it before decides if they call the police now.
-    const { broken } = me as unknown as { broken: WeakSet<object> };
+    const { broken } = me.holes as unknown as { broken: WeakSet<object> };
     broken.add(shop);
     expect(changed()).toEqual([[`players.p0.broken.inside ${shop.unit.key}`, true]]);
     broken.delete(shop);
