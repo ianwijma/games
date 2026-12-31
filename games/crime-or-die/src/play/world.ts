@@ -366,16 +366,17 @@ export class World extends Indoors implements Guest {
   }
   /** Who they are for the people of a shop (decision 561). On the ground, or gone from there, nobody goes for them. */
   foeIn(place: Company): Foe {
-    const me = this;
+    const threat = () => this.threat;
     return {
       mine: true,
       spot: () => {
-        const { hero, vitals } = me;
-        const here = me.company === place && vitals.condition === "up" && !me.held && !me.safe;
+        const { hero, vitals } = this;
+        const here =
+          this.company === place && vitals.condition === "up" && !this.held && !this.safe;
         return here ? place.toRoom(hero.x, hero.y) : null;
       },
       get threat() {
-        return me.threat;
+        return threat();
       },
     };
   }
