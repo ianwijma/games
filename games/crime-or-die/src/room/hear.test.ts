@@ -123,7 +123,9 @@ function known(both: Both): Record<string, unknown> {
 }
 
 /** What comes of a report, line by line: what was asked, what was sent to the pages, and what is another thing now. */
-function comesOf(report: Report, when?: When, cuffs = false): string[] {
+const comesOf = (report: Report, when?: When, cuffs = false) => comesOfAll([report], when, cuffs);
+/** The same for some of them, one after the other. */
+function comesOfAll(reports: readonly Report[], when?: When, cuffs = false): string[] {
   const both = open();
   const { live, town, ann } = both;
   const says: Answers = { ...ANSWERS };
@@ -169,8 +171,8 @@ function comesOf(report: Report, when?: When, cuffs = false): string[] {
 
   const before = asSent(known(both)) as Record<string, unknown>;
   // Only what the check of the wire lets through.
-  const read = must(parseControls(asSent({ ...NEUTRAL, r: [report] }))).r;
-  inner(live).hear(ann, must(read[0]));
+  const read = must(parseControls(asSent({ ...NEUTRAL, r: reports }))).r;
+  for (const one of read) inner(live).hear(ann, one);
   const now = asSent(known(both)) as Record<string, unknown>;
   for (const key of new Set([...Object.keys(before), ...Object.keys(now)])) {
     const [a, b] = [before[key], now[key]].map((v) => JSON.stringify(short(v)));
@@ -279,6 +281,13 @@ const kerb =
   ({ ann }) => {
     ann.near.kerbs.push(...some);
   };
+/** The plank of the pier is 60 metres from where it was. */
+const floated: When = ({ town }) => {
+  const toMap = (x: number, y: number) => [x + 60, y];
+  vi.spyOn(town.rafts, "of").mockImplementation(
+    (key) => (key === "pier:0:0:0:0" ? { toMap } : undefined) as never,
+  );
+};
 const lived: When = ({ ann }) => {
   Object.assign(ann.stats.now, { seconds: 61.7, damage: 12, heat: 3 });
 };
@@ -403,9 +412,19 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
   ram: {
     "a hard one": rams(1, 14),
     "a soft one": rams(1, 6),
+    "a soft one, into a car that had some": [
+      ["ram", "c:2", 1, 2, 3, 6],
+      all(drives(1, near(16, 8)), car(2, { damage: 40 })),
+    ],
     "so soft that it does nothing": rams(1, 3),
     "it breaks": [["ram", "c:2", 1, 2, 3, 40], all(drives(1, near(16, 8)), car(2, { damage: 95 }))],
-    "with a boat into a boat": rams(3, 14),
+    "with a boat into a car": rams(3, 14),
+    "with a boat into a boat": [
+      ["ram", "c:6", 1, 2, 3, 14],
+      all(drives(3, near(16, 8)), adds("splashback", 20, 8), (o) => {
+        o.bo.hero.car = last(o);
+      }),
+    ],
     "just close enough": rams(1, 14, { ...near(20, 8 - 14 - vehicleOf("cab").long + 0.1) }),
     "too far away": rams(1, 14, { ...near(20, 8 - 14 - vehicleOf("cab").long - 0.1) }),
     "nobody drives it": [["ram", "c:4", 1, 2, 3, 14], drives(1, near(-18, 9))],
@@ -423,6 +442,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "a car": [["shove", "c:1", 3, 4]],
     "somebody drives it": [["shove", "c:2", 3, 4]],
     "it is gone": [["shove", "c:99", 3, 4]],
+    "it is gone, and everybody drives": [["shove", "c:99", 3, 4], drives(1)],
   },
   batter: {
     "a tram": [["batter", "b:1", 7]],
@@ -514,7 +534,12 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "let go": [["moor", "c:3", -1, 3009, 2021], car(3, { vx: 3, vy: 2, spin: 1 })],
     "it still moved": [["moor", "c:3", 5, 3009, 2021], car(3, { vx: 3, vy: 2, spin: 1 })],
     "their own": [["moor", "c:3", 5, 3009, 2021], drives(3)],
-    "somebody else sails it": [["moor", "c:2", 5, 3020, 2008]],
+    "somebody else sails it": [
+      ["moor", "c:3", 5, 3009, 2021],
+      (o) => {
+        o.bo.hero.car = o.own(3);
+      },
+    ],
     "it is gone": [["moor", "c:99", 5, 3009, 2021]],
     "a car": [["moor", "c:1", 5, 3008, 2008]],
     "a ship": [["moor", "c:6", 5, 3100, 2100], adds(SHIP.name, 100, 100)],
@@ -525,6 +550,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     "a boat at its pier": [["boards", "thing:28"], kerb(BOAT)],
     "it is no boat": [["boards", "thing:22"]],
     "nothing there": [["boards", "thing:99"]],
+    "the second one there": [["boards", "thing:28"], kerb(thing("thing:9", { what: "car" }), BOAT)],
     "somebody was first": [
       ["boards", "thing:28"],
       all(kerb(BOAT), ({ town }) => town.stands.taken.add("thing:28")),
@@ -585,17 +611,11 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
     ],
     "it floated away from there": [
       ["panel", "pier:0:0:0:0", 3, 4],
-      all(drives(3, near(30, 5)), ({ town }) => {
-        const toMap = (x: number, y: number) => [x + 60, y];
-        vi.spyOn(town.rafts, "of").mockReturnValue({ toMap } as never);
-      }),
+      all(drives(3, near(30, 5)), floated),
     ],
     "it floats beside them": [
       ["panel", "pier:0:0:0:0", 3, 4],
-      all(drives(3, near(90, 5)), ({ town }) => {
-        const toMap = (x: number, y: number) => [x + 60, y];
-        vi.spyOn(town.rafts, "of").mockReturnValue({ toMap } as never);
-      }),
+      all(drives(3, near(90, 5)), floated),
     ],
     "a plank, and they are in no boat": [["panel", "pier:0:0:0:0", 3, 4]],
     "a plank that never was": [["panel", "pier:0:0:0:99", 3, 4], drives(3, near(30, 5))],
@@ -633,6 +653,7 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
   },
   seat: {
     "two bullets": [["seat", "c:1", [1.5, 2.5, 3.5, 4.5, 5.5, 6.5]]],
+    "five bullets": [["seat", "c:1", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]]],
     "it is gone": [["seat", "c:99", [1.5, 2.5, 3.5]]],
     "with something that shoots no bullets": [["seat", "c:1", [1.5, 2.5, 3.5]], armed("rocket")],
     "with their hands": [["seat", "c:1", [1.5, 2.5, 3.5]], armed("fists")],
@@ -932,6 +953,88 @@ describe("every report of one message", () => {
     expect([town.by, town.where, town.depth]).toEqual([null, 0, 0]);
     // Under the ground it counts how deep they are.
     expect(saidIn(1, -6).seen[0]).toEqual(["ann", 1, -6]);
+  });
+
+  test("the second one is judged with what the first one changed", () => {
+    const both: Record<string, [readonly Report[], When?, boolean?]> = {
+      "out of one car and into another": [
+        [
+          ["out", 3011, 2012, 0.5, 3, 4, 0.25, 1.5, 37, true],
+          ["in", "c:4"],
+        ],
+        drives(1),
+      ],
+      "into a car, and it lands": [
+        [
+          ["in", "c:1"],
+          ["jump", 20],
+        ],
+      ],
+      "out of the car, and it lands": [
+        [
+          ["out", 3011, 2012, 0.5, 3, 4, 0.25, 1.5, 37, true],
+          ["jump", 20],
+        ],
+        drives(1),
+      ],
+      "it lands twice at once": [
+        [
+          ["jump", 20],
+          ["jump", 30],
+        ],
+        drives(1),
+      ],
+      "out of the seat, and into it as the driver": [
+        [["off"], ["in", "c:2"]],
+        all(rides(2), (o) => {
+          o.bo.silent = 5;
+        }),
+      ],
+      "they give in, and go on spending": [[["yield"], ["spend", 13]], undefined, true],
+      "they pay, and lose the rest": [
+        [
+          ["pay", 12],
+          ["bag", 3001, 2002, true],
+        ],
+      ],
+      "the same car twice to a buyer": [[["sell"], ["sell"]], drives(1)],
+      "two who help": [
+        [
+          ["help", "bo"],
+          ["help", "bo"],
+        ],
+      ],
+      "somebody who has nothing left": [
+        [
+          ["rob", "bo"],
+          ["rob", "bo"],
+        ],
+      ],
+      "a trailer that is gone, and then one that hangs there": [
+        [
+          ["hook", 5],
+          ["hook", 5],
+        ],
+        drives(4),
+      ],
+    };
+    const found = Object.entries(both).map(([name, given]) => [name, comesOfAll(...given)]);
+    holds("two in one message", Object.fromEntries(found));
+  });
+
+  test("they are judged by where somebody was in the message before", () => {
+    const { live, town, ann } = open();
+    const asked = vi.spyOn(town, "suspects").mockReturnValue(undefined);
+    const pose = must(ann.pose);
+    ann.pose = { ...pose, shop: SHOP };
+    const says = (n: number, shop: number) =>
+      inner(live).take(ann, { ...NEUTRAL, n, p: { ...pose, shop }, r: [["wanted", 4]] });
+    says(1, 0);
+    expect(asked).toHaveBeenCalledTimes(1);
+    says(2, SHOP);
+    expect(asked).toHaveBeenCalledTimes(1);
+    says(3, 0);
+    expect(asked).toHaveBeenCalledTimes(2);
   });
 
   test("each is heard once, however often it comes", () => {
