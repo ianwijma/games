@@ -34,7 +34,8 @@ test("takes a run only when every machine was green, and none is still busy", ()
 test("takes a run with as many machines as it had, also when CI uses more or fewer today", () => {
   const four = [...three, job(1, 4)];
   assert.deepEqual(greenJobs(four), four);
-  assert.deepEqual(greenJobs([...three, job(1, 4, "failure")]), []);
+  for (const conclusion of ["failure", "cancelled", "skipped", null])
+    assert.deepEqual(greenJobs([...three, job(1, 4, conclusion)]), []);
   assert.deepEqual(greenJobs([...four, job(2, 1), job(2, 2), job(2, 3)]), four);
 });
 

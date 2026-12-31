@@ -44,11 +44,14 @@ five machines until December 2026, and about 15 since what is below.
 | Files share a process (`isolate: false`) | `games/crime-or-die/vitest.config.ts` | The game is loaded and warm after the first file                                |
 | More room for short-lived memory         | `execArgv` there                      | About a third of the time went to cleaning up                                   |
 | Node 24                                  | `crime-or-die.yml`                    | Faster. This game only runs in a browser, never on Node.                        |
-| Four parts that take as long             | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
+| Parts that all take as long              | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
 
 - A fourth process on the same machine does not help: it has 2 real cores.
-- **The same tests can take 25% longer from one run to the next**, all files alike. So leave room: on two machines they
-  took 8 minutes in one run and 10 in another, on three a bit over 5.
+- **GitHub gives quick machines and slow ones.** On a slow one all files take longer alike, up to 1.7 times as long as on a
+  quick one, and nearly every run has one. So the slowest machine is what you wait for, however even the parts are.
+- **Measured at the end of December 2026:** with three machines the slowest took 7:50 to 13:42, in ten runs. With four it took
+  7:47 to 7:50, in three runs.
+- **How many there are, only the list `part` in `crime-or-die.yml` says.** The rest reads it there.
 
 ### The lock: a pull request against its base
 
