@@ -479,7 +479,15 @@ export const PLANS = {
     stays: { holdOn: "" },
     through: ["holdOn"],
     head: "  // --- At the wheel: see `world/steering.ts` ---",
-    others: USUAL,
+    others: [
+      ...USUAL,
+      [
+        "steer",
+        "drive/drift.ts",
+        "Object.assign(b, { steer: 0, braking: false, marks: false, slide: 0 });",
+        "which way the front wheels of a boat point, and no player",
+      ],
+    ],
   },
   caught: {
     ...WORLD,
