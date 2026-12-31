@@ -198,6 +198,8 @@ test("all fire on the ground: that of bottles, and then the floors", () => {
 test("a tree burns high and not long, and a wreck low and long", () => {
   const { town, flow, make } = start();
   const [oak, car] = [tree("tree:1"), make("merrow", 0.6, { x: 5, y: 6, h: 0.7 })];
+  town.kindle(null, null);
+  expect(town.fires).toEqual([]);
   town.kindle(oak, null);
   town.kindle(null, car);
   const since = flow.now;
@@ -235,7 +237,8 @@ test("a fire burns down by itself, and what is left of the tree is a black spot"
   const [longer, last] = [tree("tree:1"), tree("tree:2", { x: 7, y: 8 })];
   town.fires.push(
     fire({ tree: longer, left: STEP * 1.5 }),
-    fire({ tree: last, left: STEP / 2 }),
+    // Whoever was busy with this one came too late.
+    fire({ tree: last, left: STEP / 2, water: 0.01 }),
     fire({ tree: tree("tree:3") }),
   );
   blazes();

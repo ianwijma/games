@@ -512,6 +512,9 @@ test("close by it is a wreck, and those further off explode later, one after the
   };
   expect(tries(3.99)).toEqual([100, near6(0.4 + 3.99 / 40 + 0.15), me]);
   expect(tries(2)).toEqual([100, near6(0.4 + 0.05 + 0.15), me]);
+  // Right on the spot, and with its end there.
+  expect(tries(0.2)).toEqual([100, near6(0.4 + 0.005 + 0.15), me]);
+  expect(tries(3, { long: 12 })).toEqual([100, near6(0.4 + 0.15), me]);
   expect(tries(4.01)).toEqual([30, Infinity, me]);
   // It was about to go already. Who does it now has done it, whoever broke it before.
   expect(tries(2, { fuse: 0.1, damage: 90, by: OTHER })).toEqual([100, 0.1, me]);
@@ -749,8 +752,8 @@ test("one that is broken for good while it burns has two and a half seconds left
     burns(car);
     return car.fuse;
   };
-  expect([left(100, 5), left(99.9, 5), left(100, 2)]).toEqual([
-    ...[2.5, near6(5 - STEP), near6(2 - STEP)],
+  expect([left(100, 5), left(100, 2.6), left(99.9, 5), left(100, 2)]).toEqual([
+    ...[2.5, 2.5, near6(5 - STEP), near6(2 - STEP)],
   ]);
 });
 
@@ -793,8 +796,8 @@ test("when its time is over it explodes, once: it is a wreck that burns, and who
   spreads.mockClear();
   burns(car);
   expect([burst.mock.calls.length, spreads.mock.calls.length]).toEqual([1, 0]);
-  // One whose time was over a moment ago goes too.
-  burns(make(MERROW, 3, 0.6, { damage: 90, fuse: -0.5 }));
+  // One whose time was over a moment ago goes too, and a second later it counts as one that went.
+  for (const fuse of [-0.9, -1.1]) burns(make(MERROW, 3, 0.6, { damage: 90, fuse }));
   expect(burst).toHaveBeenCalledTimes(2);
 });
 
