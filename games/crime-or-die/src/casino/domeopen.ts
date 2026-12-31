@@ -67,6 +67,10 @@ export class OpenUp extends DomeTable<Bettor> {
     super(house, rng);
     this.cap = capOf(house);
   }
+  /** Only at this one of the three domes a chip still fits when it lies open. */
+  cheats(what: number): boolean {
+    return what === LATE;
+  }
   protected joins(): Bettor {
     return { ...sitter(), field: null, pot: 0, put: 0, laid: [], last: null, late: false };
   }

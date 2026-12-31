@@ -8,6 +8,7 @@ import { nothing } from "../takings";
 export const BLACKJACK: GameDef<BlackjackView> = {
   label: "Blackjack",
   at: { blackjack: { stools: HALF, dealer: 0.35 } },
+  hides: true,
   takings: ({ round, cards, seat }) => {
     const own = seatOf(cards, seat);
     return own ? { round, won: gotOf(own), bet: putOf(own) } : nothing(round);
