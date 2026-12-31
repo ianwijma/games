@@ -33,7 +33,8 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
 
 - **First plant, then move.** What `plant.mjs` lists as missed gets a scene or a test first, in a pull request of its own, or a reason
   why nobody can see it.
-- **A plan for each section:** those of `World` in `part-plans-world.mjs`, those of `Indoors` in `part-plans-indoors.mjs`.
+- **A plan for each section:** those of `World` in `part-plans-world.mjs`, those of `Indoors` in `part-plans-indoors.mjs`. Functions
+  can come out of any class: part S3 has those of `CityView` in `draw/view.ts` in `part-plans-view.mjs`.
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
   then. `through` in the plan keeps such a name on the player. The proof does not see the difference, so **the move stops** when
   somebody replaces, writes or reads a name in a way that would miss it, and says where. TypeScript tells it whose name it is. What it

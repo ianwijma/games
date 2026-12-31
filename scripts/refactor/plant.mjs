@@ -7,6 +7,7 @@
 //   <names>   The members of the class and what stands outside of it, with commas: `nitro,boosts,BOOST`.
 //   --scenes  Only scenes that begin with one of these. Otherwise all of them, and then only those that reach the line.
 //   --tests   Test files, from `games/crime-or-die`. They run only for what no scene saw.
+//   --most    How many scenes it tries for one mistake, those that do the most in this code first. 6 when it is not given.
 //   --part    Half of the mistakes, for two processes side by side.
 //   --list    Only says which mistakes there are.
 //
@@ -226,6 +227,7 @@ async function main() {
     options: {
       scenes: { type: "string" },
       tests: { type: "string" },
+      most: { type: "string", default: "6" },
       part: { type: "string", default: "1/1" },
       list: { type: "boolean", default: false },
     },
@@ -289,7 +291,7 @@ async function main() {
     const reach = atLoad ? order : order.filter((s) => own.get(s).met.has(k));
     const game = atLoad ? await loadWith(k) : usual;
     let seen;
-    for (const scene of reach) {
+    for (const scene of reach.slice(0, Number(values.most))) {
       if ((await filmOf(scene, k, game)).film === own.get(scene).film) continue;
       seen = scene;
       break;
@@ -299,9 +301,14 @@ async function main() {
     if (seen) console.log(`seen    ${say(k)}  (${seen.name})`);
   }
   await server.close();
+  console.log(`No scene sees ${missed.length} of them.`);
 
   const left = missed.filter(([k, reach]) => {
-    const how = reach === 0 ? "in no scene it matters" : `${reach} scene(s) are the same with it`;
+    const tried = Math.min(reach, Number(values.most));
+    const how =
+      reach === 0
+        ? "in no scene it matters"
+        : `the same in ${tried} of the ${reach} scenes where it matters`;
     const by = values.tests && testsSee(file, names, k, values.tests.split(","));
     console.log(`${by ? "a test " : "MISSED "} ${say(k)}  (${by || how})`);
     return !by;

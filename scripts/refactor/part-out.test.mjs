@@ -524,6 +524,22 @@ export class World {
       assert.throws(() => verify(was, files.left, files.out, own), says);
     });
   }
+  test("the class can stand in another folder, and have something that is called Part", () => {
+    const view = { ...own, from: "draw/view.ts", of: "CityView", to: "draw/view/selling.ts" };
+    const drawn = was
+      .replaceAll("World", "CityView")
+      .replace(
+        'import type { Pad } from "./dealers";',
+        'import type { Pad, Part } from "../play/dealers";',
+      )
+      .replace("private counts()", "private counts(what?: Part)");
+    const { left, out } = moved(drawn, view);
+    assert.match(out, /^import type \{ Pad, Part \} from "\.\.\/\.\.\/play\/dealers";$/m);
+    assert.match(out, /^import type \{ CityView \} from "\.\.\/view";$/m);
+    assert.match(out, /export function counts\(me: CityView, what\?: Part\)/);
+    assert.match(left, /from "\.\/view\/selling";$/m);
+    assert.match(verify(drawn, left, out, view), /^The same: 5 members of CityView/);
+  });
   test("a plan that would make other code does not run", () => {
     const tries = (more) => () => moved(was, { ...own, ...more });
     assert.throws(tries({ named: {} }), /sell has a sale of its own/);

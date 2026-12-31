@@ -1,6 +1,7 @@
 // Moves a section of `play/world.ts` or `play/indoors.ts` out as a part of its own: `play/part.ts` in Crime or Die says what that is.
 // Written in part K4 of the refactor, for climbing. Part H9 added what `Indoors` needs, and functions for a section without state. A
-// next section is one more plan, in `part-plans-world.mjs` or `part-plans-indoors.mjs`: each has its own owner.
+// next section is one more plan, in `part-plans-world.mjs` or `part-plans-indoors.mjs`: each has its own owner. Functions can come out of
+// any class: those of `CityView` in `draw/view.ts` are in `part-plans-view.mjs`. There `me` is the view.
 //
 // What is in a plan:
 //   from, of   The file and the class that the section is in. With `of: "Indoors"` it becomes a `Part<Indoors>`, that only takes the
@@ -41,6 +42,7 @@ import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
+import { PLANS as VIEW } from "./part-plans-view.mjs";
 import { PLANS as WORLD } from "./part-plans-world.mjs";
 
 const ROOT = join(import.meta.dirname, "../..");
@@ -60,7 +62,7 @@ export function together(...lists) {
   }
   return all;
 }
-const PLANS = together(WORLD, INDOORS);
+const PLANS = together(WORLD, INDOORS, VIEW);
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
 const classIn = (tree, name) =>
@@ -507,7 +509,8 @@ export function moved(text, plan) {
   const brought = broughtBy(tree, plan.from);
   const module = plan.to.replace(/\.ts$/, "");
   const forPart = new Map(brought);
-  forPart.set("Part", { name: "Part", type: false, from: "play/part" });
+  // Functions do not need it, and something else can be called that where they come from.
+  if (!isAlone) forPart.set("Part", { name: "Part", type: false, from: "play/part" });
   // Only its type: the class makes the part, so its value would be a circle.
   forPart.set(plan.of, { name: plan.of, type: true, from: plan.from.replace(/\.ts$/, "") });
   const uses = meantIn(code);
@@ -724,7 +727,8 @@ export function verify(was, left, out, plan) {
   ]) {
     for (const [as, from] of broughtBy(tree, file)) {
       if (from.from === player && !from.type) fail(`${plan.to} takes a value of ${plan.from}`);
-      const isOurs = from.from === module || from.from === player || as === "Part";
+      const isPart = !isAlone && as === "Part" && from.from === "play/part";
+      const isOurs = from.from === module || from.from === player || isPart;
       if (from.from === module && from.name !== as) fail(`${from.name} is called ${as}`);
       if (!isOurs)
         differs(`Where ${as} comes from`, JSON.stringify(brought.get(as)), JSON.stringify(from));
