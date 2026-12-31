@@ -28,7 +28,7 @@ export const PAIN = {
   /** The street, by how fast they go over it when they come down. */
   land: { from: 4, each: 2.2 },
   /** The same, by how fast they come down: 7 metres per second is two and a half metres high. */
-  fall: { from: 7, each: 11 },
+  fall: { from: 700, each: 11 },
   /** Against a wall, a car or a tree. Worse than the street: there they slide on. */
   wall: { from: 4, each: 4.5 },
   /** Against somebody else, who feels it as well. */
