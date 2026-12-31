@@ -15,6 +15,7 @@ import { lying, swell, waterOf } from "./afloat";
 import { FIRE, flames } from "./blast";
 import { wake } from "./boats";
 import { drawFlag, smokeGoes } from "./breeze";
+import { isCube } from "./dealers";
 import { drawFerry } from "./ferry";
 import { drawRims, drawSiren } from "./law";
 import type { Life } from "./life";
@@ -23,14 +24,14 @@ import type { Other } from "./other";
 import { drawOffRound } from "./rounds";
 import { crewOf } from "./seats";
 import { drawShip, LAMPS } from "./ship";
-import { bubbles, drawSunk } from "./sinks";
+import { bubbles, drawSunk, drawSunkTrailer } from "./sinks";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { bobbing, drawDeckFires, drawHalves, drawHoles, sootOf } from "./spill";
 import { drawTrailer, drawVehicle, type Sitter } from "./vehicles";
 import { lay } from "./water";
 
 /** How many containers a ship does not have any more. They do not come back when the job about it is over. */
-export const UNLOADED = new WeakMap<Loose, number>();
+const UNLOADED = new WeakMap<Loose, number>();
 
 /** A boat somebody took, and the water behind it. `gone`: how many containers a ship does not have any more. */
 function boat(
@@ -150,7 +151,7 @@ interface Crew {
   down?: readonly [number, number];
 }
 /** Which players sit on this bike: they look the same there as on foot. */
-export function sittersOf(
+function sittersOf(
   world: World,
   others: readonly Other[],
   c: Loose,
@@ -168,7 +169,7 @@ export function sittersOf(
   };
 }
 
-export function vehicle(
+function vehicle(
   life: Life,
   flow: Flow,
   c: Loose,
@@ -259,4 +260,38 @@ export function vehicle(
     );
   }
   life.glow(c.x, c.y, 13, [255, 140, 50, 190], h);
+}
+
+/** All of them. Who sits in a boat comes later, with the other players: see `drawCrews`. */
+export function drawLoose(life: Life, others: readonly Other[], world: World, clock: number) {
+  const { flow } = world;
+  const [ship, off] = world.job?.ship ?? [0, 0];
+  const about = ship ? world.town.numbered(ship) : null;
+  if (about) UNLOADED.set(about, off);
+  for (const c of world.loose) {
+    // Whoever drives it, its lamps are on.
+    if (isCube(world, c)) continue;
+    const { town } = world;
+    const law = town.hasSiren(c);
+    const mine = town.driverOf(c) !== null || law;
+    const gone = UNLOADED.get(c) ?? 0;
+    const plain = { rider: mine, pillion: town.hasPassenger(c) };
+    const sits = c.vehicle.family === "bike" ? sittersOf(world, others, c) : plain;
+    const own = { mine, law, gone, spills: town.spills, down: town.ships.rampsOf(c) };
+    vehicle(life, flow, c, clock, { ...own, ...sits });
+  }
+}
+/** The trailers that nobody pulls. */
+export function drawTrailers(life: Life, world: World, clock: number) {
+  const s = life.solids;
+  for (const t of world.trailers) {
+    if (t.sunk !== undefined) {
+      drawSunkTrailer(s, t, clock);
+      continue;
+    }
+    drawTrailer(s.at(t.x, t.y, Math.cos(t.dir), Math.sin(t.dir)), t.kind, {
+      colour: [0, 0, 0],
+      dice: t.dice,
+    });
+  }
 }

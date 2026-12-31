@@ -1,6 +1,6 @@
 /** Boat races (row 471): the lap, the start, the boats of the game, the finish, and what it pays. */
 import { describe, expect, test, vi } from "vitest";
-import { speedOf } from "../drive/car";
+import { STEP, speedOf } from "../drive/car";
 import { DRIVES, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { withQuays } from "../map/quays";
@@ -8,7 +8,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { type Course, courseOf, type Mark, passes, RING } from "./course";
 import type { Loose } from "./loose";
-import { lapsFor, mayRace, timesFor } from "./races";
+import { lapsFor, mayRace, type RaceSight, timesFor } from "./races";
 import { policeTown } from "./testpolice";
 import { PLAIN } from "./testspot";
 import type { Wish } from "./world";
@@ -46,6 +46,27 @@ function inRing(name = "tunnel-vision") {
 }
 
 describe("the lap", () => {
+  test("lies where it lay, with every number of its marks", () => {
+    const round = (v: number) => Math.round(v * 1000) / 1000;
+    const { start, dx, dy, long, turn, marks } = course;
+    expect([start.x, start.y, dx, dy, long, turn].map(round)).toEqual([
+      ...[2966.568, 933.169, -0.183, 0.983, 1321.487, -1],
+    ]);
+    // Where it lies, which way is out, how far on both sides it counts, and how far it is from the one before. The last one is the line.
+    const row = (m: Mark) => [m.x, m.y, m.ux, m.uy, m.inside, m.outside, m.long].map(round);
+    expect(marks.map(row)).toEqual([
+      [2942.17, 1060.875, -0.698, 0.716, 14, 130, 130.015],
+      [2925.407, 1179.766, -0.461, 0.887, 14, 130, 120.067],
+      [2996.2, 1227.697, -0.157, 0.988, 14, 130, 85.493],
+      [3074.883, 1195.794, 0.154, 0.988, 14, 130, 84.906],
+      [3104.468, 957.322, 0.997, -0.074, 14, 130, 240.3],
+      [3157.694, 722.991, 0.446, -0.895, 14, 130, 240.3],
+      [3094.537, 666.244, 0.186, -0.982, 14, 130, 84.906],
+      [3011.668, 687.263, -0.097, -0.995, 14, 130, 85.493],
+      [2966.568, 933.169, -0.927, -0.375, 40, 34, 250.008],
+    ]);
+  });
+
   test("is a round past every buoy and over the line", () => {
     expect(course.marks).toHaveLength(9);
     expect(course.long).toBeGreaterThan(1000);
@@ -206,6 +227,96 @@ describe("a race", () => {
     Object.assign(hero, { car: null, swims: true });
     run(40);
     expect(town.loose.filter((c) => races.has(c))).toHaveLength(0);
+  });
+});
+
+describe("whoever plays", () => {
+  const SIGHT: RaceSight = {
+    ...{ phase: "on", kind: "race", mine: true, by: "", time: 2, lap: 1, laps: 2, next: 3 },
+    ...{ place: 1, of: 5, medals: [40, 45, 50], best: 0, foes: [], end: null },
+  };
+  /** In the ring, and this is what they see of a race. What they ask for is written down, and nothing begins. */
+  function sees(first: Partial<RaceSight> | null) {
+    const own = inRing();
+    const { town } = own;
+    const race = vi.spyOn(town, "raceOf");
+    const now = (sight: Partial<RaceSight> | null) =>
+      void race.mockReturnValue(sight && { ...SIGHT, ...sight });
+    now(first);
+    const asks = vi.spyOn(town, "asksRace").mockReturnValue(true);
+    return { ...own, asks, now };
+  }
+
+  test("begins, joins or starts one with the same key, and hears whether that went", () => {
+    const { me, asks, now, boat } = sees(null);
+    const pressed = () => {
+      asks.mockClear();
+      return [me.enters(), ...asks.mock.calls.map(([, what]) => what)];
+    };
+    expect(pressed()).toEqual([true, "race"]);
+    now({ phase: "asks", mine: false });
+    expect(pressed()).toEqual([true, "race"]);
+    now({ phase: "asks" });
+    expect(pressed()).toEqual([true, "go"]);
+    asks.mockReturnValue(false);
+    expect(pressed()).toEqual([false, "go"]);
+    for (const phase of ["counts", "on", "over"] as const) {
+      now({ phase });
+      expect(pressed(), phase).toEqual([false]);
+    }
+    now(null);
+    expect(pressed()).toEqual([false, "race"]);
+    boat.x += RING;
+    asks.mockReturnValue(true);
+    expect(pressed()).toEqual([false]);
+  });
+
+  test("has a next mark for as long as they sail", () => {
+    const { me, now, races } = sees({});
+    expect(me.nextMark).toBe(course.marks[3]);
+    now({ phase: "asks", next: 0 });
+    expect(me.nextMark).toBe(course.marks[0]);
+    now({ end: { place: 1, time: 9, pay: 0, medal: "none", record: false } });
+    expect(me.nextMark).toBeNull();
+    now({ phase: "over" });
+    expect(me.nextMark).toBeNull();
+    now({ mine: false });
+    expect(me.nextMark).toBeNull();
+    now(null);
+    expect(me.nextMark).toBeNull();
+    now({});
+    vi.spyOn(races, "course", "get").mockReturnValue(null);
+    expect(me.nextMark).toBeNull();
+  });
+
+  test("lies still until the start, whatever they want, and burns no nitro. A friend who races does not hold them", () => {
+    const { me, town, now, run } = sees(null);
+    const sails = vi.spyOn(town, "sails");
+    const burns = vi.spyOn(me.bottles, "burns").mockReturnValue({} as never);
+    const wants = (race: Partial<RaceSight> | null) => {
+      now(race);
+      for (const spy of [sails, burns]) spy.mockClear();
+      run(STEP, { gas: 1 });
+      const [, hands, boost] = sails.mock.calls[0] ?? [];
+      return [hands?.gas, hands?.hand, boost !== null, burns.mock.calls.length > 0];
+    };
+    const [held, free] = [
+      [0, true, false, false],
+      [1, false, true, true],
+    ];
+    expect(wants({ phase: "counts", time: 0.1 })).toEqual(held);
+    expect(wants({ phase: "counts", time: 0 })).toEqual(free);
+    expect(wants({ phase: "counts", mine: false })).toEqual(free);
+    expect(wants({ phase: "asks" })).toEqual(free);
+    expect(wants({ phase: "on" })).toEqual(free);
+    expect(wants(null)).toEqual(free);
+  });
+
+  test("ties up no boat while they are in a race", () => {
+    const { me, now } = sees({ mine: false });
+    expect(me.canMoor()).not.toBeNull();
+    now({});
+    expect(me.canMoor()).toBeNull();
   });
 });
 

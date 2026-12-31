@@ -885,6 +885,18 @@ function down(s: Studio, city: City): Picture {
   return s.shoot(5);
 }
 
+/** Two lamp posts: one lies there, and one is halfway. */
+function poles(s: Studio, city: City): Picture {
+  const { x, y } = testSpot(city);
+  const { town } = s.play(x, y, { ...NOBODY, "time-of-day": 21 });
+  s.run(0.1);
+  town.mess.topple(x - 2, y + 2, 1, 0);
+  s.run(0.5);
+  town.mess.topple(x + 1, y - 2, 0, -1);
+  s.run(0.5);
+  return s.shoot();
+}
+
 /** The whole map, from so high that all of it is on the screen. */
 function map(s: Studio): Picture {
   s.over(0, 0, 1);
@@ -1041,5 +1053,5 @@ export const WORLDS = {
   // One of each drawer, for their order.
   ...{ everything },
   // What one of them does in a rare moment.
-  ...{ turret, unready, lastSeat, hook, pressed, ramps, overhead, down },
+  ...{ turret, unready, lastSeat, hook, pressed, ramps, overhead, down, poles },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;

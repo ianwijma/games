@@ -26,10 +26,12 @@ function put(of: object, k: string, value: unknown): () => void {
   }
   if (own || kind?.set) {
     const was = Reflect.get(of, k);
-    Reflect.set(of, k, value);
-    return () => {
-      Reflect.set(of, k, was);
+    /** Something that is frozen says no, and then the question would be about nothing. */
+    const puts = (one: unknown) => {
+      if (!Reflect.set(of, k, one)) throw new Error(`Nobody can change ${k}`);
     };
+    puts(value);
+    return () => puts(was);
   }
   // What it does not have yet, or a method of its class.
   Object.defineProperty(of, k, { value, writable: true, enumerable: true, configurable: true });
