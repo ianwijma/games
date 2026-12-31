@@ -191,6 +191,24 @@ test("its roof or its side on the street, from three metres per second on: damag
   expect([bumped.mock.calls, me.shake]).toEqual([[], 0.4]);
 });
 
+test("who drives a car is asked of the town, because a page knows that in another way", () => {
+  const all = start();
+  const { town, me, make, settle, crush, bumped } = all;
+  const [car, other] = [make("merrow"), make("merrow", 0.6, 0, beside({ ...HERE, dir: 0.6 }, 4.6))];
+  const driverOf = vi.spyOn(town, "driverOf").mockReturnValue(me);
+  settle.mockReturnValue(7);
+  town.land(car, 0, 0);
+  expect(crush).not.toHaveBeenCalled();
+  expect(me.shake).toBeCloseTo(7 * 0.03, 9);
+  into(all, car, 4);
+  expect(bumped).toHaveBeenCalledTimes(1);
+  driverOf.mockImplementation((c) => (c === other ? me : null));
+  settle.mockReturnValue(0);
+  const before = moves(other);
+  town.roll(Object.assign(car, { ...HERE, vx: 7, vy: 5, heft: null }));
+  expect(moves(other)).toEqual(before);
+});
+
 test("the sparks are asked of the town, because the device of the owner has none", () => {
   const all = start();
   const grinds = vi.spyOn(all.town, "grinds").mockImplementation(() => {});

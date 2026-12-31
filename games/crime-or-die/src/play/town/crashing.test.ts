@@ -499,11 +499,16 @@ test("a parked car only comes loose when it is really touched, and then the two 
     const loose = { id: 77 } as Loose;
     unpark.mockReturnValue(loose);
     const way = { dx: Math.cos(dir), dy: Math.sin(dir), what: "car" };
-    const [far, close] = [4.8, 4.6].map((a) => kerb(beside(car, a), way));
-    mine.kerbs.push(far as object, close as object);
+    const [far, close, next] = [4.8, 4.6, -4.6].map((a) => kerb(beside(car, a), way));
+    // Behind it stands another one, that it slides into as well.
+    Object.assign(next as object, beside(car, 0, 1.8));
+    Object.assign(car, { vx: car.vx - Math.sin(dir), vy: car.vy + Math.cos(dir) });
+    Object.assign(own, { vx: car.vx, vy: car.vy });
+    mine.kerbs.push(far as object, close as object, next as object);
     town.crash(car);
-    expect(unpark.mock.calls).toEqual([[close]]);
-    expect(meet.mock.calls).toEqual([[car, loose, expect.any(Function)]]);
+    expect(unpark.mock.calls).toEqual([[close], [next]]);
+    const met = [car, loose, expect.any(Function)];
+    expect(meet.mock.calls).toEqual([met, met]);
     // To try it does not move the car, and a car is not a thing that breaks.
     expect([moves(car), smash.mock.calls]).toEqual([own, []]);
   }
@@ -517,10 +522,15 @@ test("only what is close by and as high as the car is asked, on every side", () 
   const car = drives("merrow", 0.6, 0, { h: 1 });
   const tries = (dx: number, dy: number, h = 1) => {
     Object.assign(car, { vx: dx, vy: dy });
-    mine.kerbs.splice(0, 9, kerb({ x: car.x + dx, y: car.y + dy }, { what: "car", h }));
+    const asked = kerb({ x: car.x + dx, y: car.y + dy }, { what: "car", h });
+    // Whatever becomes of that one, the next one is asked too.
+    const next = kerb({ x: car.x + dx / 9, y: car.y + dy / 9 }, { what: "car", h: 1 });
+    mine.kerbs.splice(0, 9, asked, next);
     unpark.mockClear();
     town.crash(car);
-    return unpark.mock.calls.length > 0;
+    const all = unpark.mock.calls.map(([k]) => k as object);
+    expect(all.at(-1)).toBe(next);
+    return all[0] === asked;
   };
   const edge = (car.long + 7) / 2;
   for (const [sx, sy] of [
@@ -549,19 +559,43 @@ test("a block is one of the walls already, so it does nothing here, and what com
 
 test("every other loose car, but not itself and not one on a hook, also when the first one disappears", () => {
   const { town, make } = start();
-  const [one, car, held, two] = [0, 1, 2, 3].map(() => make("merrow", 0.6, 5)) as [
-    Loose,
-    ...Loose[],
-  ];
+  // Two in a row, so the second one takes the place of the first.
+  const all = [0, 1, 2, 3, 4].map(() => make("merrow", 0.6, 5));
+  const [, , car, held] = all as [Loose, Loose, Loose, Loose];
   vi.spyOn(town, "isHeld").mockImplementation((c) => c === held);
   const meet = vi.spyOn(town, "meet").mockImplementation((_a, b) => {
     town.loose.splice(town.loose.indexOf(b), 1);
   });
-  town.crash(car as Loose);
-  expect(meet.mock.calls.map(([a, b]) => [a.id, b.id])).toEqual([
-    [car?.id, one.id],
-    [car?.id, two?.id],
+  town.crash(car);
+  expect(meet.mock.calls.map(([a, b]) => [a === car, all.indexOf(b)])).toEqual([
+    [true, 0],
+    [true, 1],
+    [true, 4],
   ]);
+});
+
+test("who drives a car is asked of the town, because a page knows that in another way", () => {
+  const { town, me, make, mine, street, bumped, harms } = start();
+  const drivers = new Map<Loose, typeof me>();
+  vi.spyOn(town, "driverOf").mockImplementation((c) => drivers.get(c) ?? null);
+  const [a, b] = [make("merrow", 0.6, 9), make("merrow", 0.6)];
+  Object.assign(b, beside(a, 4.5));
+  drivers.set(a, me);
+  town.crash(a);
+  expect(mine.wallsAt).toHaveBeenCalled();
+  expect(bumped).toHaveBeenCalled();
+  expect(harms).toHaveBeenCalledWith(me, expect.anything(), b.x, b.y);
+  // One with somebody in it is not held by a wall, and keeps who did something to it before.
+  drivers.clear();
+  drivers.set(b, me);
+  const before = b.by;
+  Object.assign(a, { ...HERE, vx: Math.cos(0.6) * 9, vy: Math.sin(0.6) * 9, by: { id: "other" } });
+  Object.assign(b, beside(a, 4.5), { vx: 0, vy: 0 });
+  street.walls.push(across(b, 0.01));
+  street.wallsAt.mockClear();
+  town.meet(a, b, () => {});
+  expect(street.wallsAt).not.toHaveBeenCalled();
+  expect(b.by).toBe(before);
 });
 
 test("a machine in a yard comes loose when it is touched, or its trailer, at the same height", () => {
@@ -658,12 +692,14 @@ test("only the traffic close by is asked, on every side", () => {
   const car = make("merrow", 0.6, 6);
   const edge = ((4.6 + car.long) * 0.8 + 4) / 2;
   const tries = (dx: number, dy: number) => {
-    flow.bodies = [
-      traffic(beside(car, 4), 0.6, {}, [dx - Math.cos(0.6) * 4, dy - Math.sin(0.6) * 4]),
-    ];
+    const seems = [dx - Math.cos(0.6) * 4, dy - Math.sin(0.6) * 4];
+    const [asked, next] = [traffic(beside(car, 4), 0.6, {}, seems), traffic(beside(car, 4), 0.6)];
+    flow.bodies = [asked, next];
     outOfTraffic.mockClear();
     town.crash(car);
-    return outOfTraffic.mock.calls.length > 0;
+    const all = outOfTraffic.mock.calls.map(([b]) => b);
+    expect(all.at(-1)).toBe(next);
+    return all[0] === asked;
   };
   for (const [sx, sy] of [
     [1, 1],
@@ -729,23 +765,21 @@ test("a tram does not give way: every part of it pushes, and the hardest blow is
 
 test("a nudge against a tram pushes the car away too, and does nothing to the tram", () => {
   for (const dir of TURNS) {
-    const { town, flow, drives, batter } = start();
+    const { town, flow, drives, batter, outOfTraffic } = start();
     const car = drives("merrow", dir, 0.5);
-    const tram = traffic(beside(car, 7.2), dir, { kind: "tram", long: 5, wide: 2.4 });
-    flow.bodies = [tram];
+    const stands = (a: number) =>
+      traffic(beside(car, a), dir, { kind: "tram", long: 5, wide: 2.4 });
+    // The first one does not touch it, and behind the second one comes a car.
+    const [far, tram, next] = [stands(7.2), stands(4.8), traffic(beside(car, 0), dir)];
+    flow.bodies = [far, tram, next];
     const own = copy(car);
-    for (const box of boxesOf(tram)) collide(own, { ...box, mass: 0 });
-    town.crash(car);
-    // Nothing to see from here: the two do not touch.
-    expect(batter).not.toHaveBeenCalled();
-    flow.bodies = [traffic(beside(car, 4.8), dir, { kind: "tram", long: 5, wide: 2.4 })];
-    const [next] = flow.bodies;
-    for (const box of boxesOf(next as never)) collide(own, { ...box, mass: 0 });
     const before = moves(car);
+    for (const box of boxesOf(tram)) collide(own, { ...box, mass: 0 });
     town.crash(car);
     expect(moves(car)).toEqual(moves(own));
     expect(moves(car)).not.toEqual(before);
-    expect(batter.mock.calls).toEqual([[next, 0, town.guests[0], car.x, car.y]]);
+    expect(batter.mock.calls).toEqual([[tram, 0, town.guests[0], car.x, car.y]]);
+    expect(outOfTraffic.mock.calls).toEqual([[next]]);
   }
 });
 
@@ -1166,26 +1200,30 @@ test("who rides a bike falls off, close by, and slides the way of the blow", () 
 test("one that is pushed against a wall cannot give way, so whatever pushed it stops there", () => {
   // Also right along the map: then only one of its two numbers changes.
   for (const dir of [...TURNS, 0, Math.PI / 2]) {
-    for (const [seated, what, stuck] of [
-      [true, {}, true],
-      [false, {}, true],
-      [false, { bar: true }, false],
-      [false, { low: true }, false],
+    for (const [seated, what, stuck, behind] of [
+      [true, {}, true, false],
+      [false, {}, true, false],
+      [false, { bar: true }, false, false],
+      [false, { low: true }, false, false],
+      // Behind the one that does not count there is one that does.
+      [false, { bar: true }, true, true],
+      [false, { low: true }, true, true],
     ] as const) {
       const { town, drives, make, mine, street, nearTo } = start();
       const a = (seated ? drives : make)("cratewell", dir, 9);
       const b = make("merrow", dir, 0, { h: 0.5 });
       Object.assign(b, beside(a, (a.long + b.long) / 2 - 0.1));
-      const wall = { ...across(b, 0.01), ...what };
+      const wall = across(b, 0.01);
+      const next = behind ? wall : { ...wall, x: wall.x + 300 };
       const [p, q] = [copy(a), copy(b)];
       let hard = collide(p, q);
       const pushed = { x: q.x, y: q.y };
       if (stuck) {
-        // The second wall is far away, so the last one says nothing about the first.
+        // The other wall can be far away, so the last one says nothing about the first.
         collide(q, wall);
         hard = Math.max(hard, collide(p, { ...q, ...STILL }));
       }
-      (seated ? mine : street).walls.push(wall, { ...wall, x: wall.x + 300 });
+      (seated ? mine : street).walls.push({ ...wall, ...what }, next);
       const hurt = vi.fn();
       town.meet(a, b, hurt);
       expect([moves(a), moves(b)]).toEqual([moves(p), moves(q)]);
@@ -1372,6 +1410,19 @@ test("a boat that is hit loses its hold on the water, the lightest one most, and
   town.meet(a, b, () => {});
   expect(fallsIn).not.toHaveBeenCalled();
   expect(b.damage).toBeGreaterThan(0);
+});
+
+test("who is on deck feels how hard the two boats hit, and not how hard the quay behind them was", () => {
+  const { town, make, street, fallsIn } = start();
+  // The first one is hardly faster. But the second one cannot go on, so the first stops there as well.
+  const a = make("splashback", 0.6, 9, { mates: 2 });
+  const b = make("splashback", 0.6, 8, { mates: 2 });
+  Object.assign(b, beside(a, a.long - 0.1));
+  street.walls.push(across(b, 0.01));
+  const hurt = vi.fn();
+  town.meet(a, b, hurt);
+  expect(hurt.mock.calls[0]?.[0]).toBeGreaterThan(5);
+  expect(fallsIn).not.toHaveBeenCalled();
 });
 
 // --- A train, a blow with something in the hand, and a scratch ---
