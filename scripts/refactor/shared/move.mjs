@@ -3,10 +3,11 @@
 // A declaration moves as its own piece of text, with the comment above it. Of all other code only two things are written new:
 // imports and `export … from` that name something that moved, and a path in `vi.mock("…")`, `import("…")` or `new URL("…")`.
 // What did not move keeps its own text, letter for letter. What is moved already is left alone, so a second run does nothing.
+import path from "node:path";
 import ts from "typescript";
 import { copyOf, fail, isOurs } from "./files.mjs";
 import { hiddenIn } from "./hidden.mjs";
-import { edited, splitBy } from "./plan.mjs";
+import { edited, exported, isExported, splitBy } from "./plan.mjs";
 import {
   codeOf,
   eachName,
@@ -20,6 +21,7 @@ import {
   targetIn,
   wayTo,
 } from "./tree.mjs";
+import { throughWhole } from "./whole.mjs";
 
 const WIDTH = 100;
 
@@ -116,10 +118,14 @@ export function move(files, plan) {
     };
     const [here, there] = [has(from), has(to)];
     if (here.length === 0 && there.length === names.length) return false;
-    if (there.length > 0 || files.has(to)) fail(`${to} is there already`);
+    if (there.length > 0) fail(`${to} has ${there} already`);
+    if (plan.aboutOf(to) && files.has(to)) fail(`${to} is there already`);
+    if (!plan.aboutOf(to) && !files.has(to)) fail(`Too old: ${to} is gone`);
     if (here.length === names.length) return true;
     return fail(`Too old: ${from} has no ${names.filter((one) => !here.includes(one))}`);
   });
+  const through = throughWhole(code, plan);
+  if (through.length > 0) fail(`No import names what moves:\n  ${through.join("\n  ")}`);
 
   /** Where a name is after the run, and how it is called there. */
   const homeOf = (file, via, name, element) => {
@@ -136,7 +142,7 @@ export function move(files, plan) {
     for (const statement of statements) {
       eachName(statement, (node) => {
         const what = code.meaningOf(node);
-        if (what?.kind !== "own" && what?.kind !== "brought") return;
+        if ((what?.kind !== "own" && what?.kind !== "brought") || what.isPart) return;
         const isOwn = what.kind === "own";
         const as = isOwn ? node.text : what.as;
         if (!used.has(as)) {
@@ -153,27 +159,56 @@ export function move(files, plan) {
     return [...used.values()];
   };
 
+  /** All that comes to a file, in the order of the plan, and what it uses of other files. */
+  const comingTo = (to) => {
+    const used = new Map();
+    let text = "";
+    for (const { from, names } of todo.filter((one) => one.to === to)) {
+      const moved = code.sources
+        .get(from)
+        .statements.filter((node) => splitBy(namesOf(node), names));
+      checkBetween(moved, from);
+      const all = usedBy(moved, from);
+      checkNames(all, names, to);
+      const needs = all.filter(({ place }) => place !== to);
+      const left = needs.filter(({ place, isOwn }) => isOwn && place === from);
+      if (left.length > 0) fail(`${to} would need ${left.map(({ as }) => as)} of ${from}`);
+      const whole = needs.find(({ name }) => name === "*");
+      if (whole) fail(`${to} would need all of ${whole.place}, as ${whole.as}`);
+      together(used, needs, to);
+      const isNear = path.posix.dirname(from) === path.posix.dirname(to);
+      const way = isNear ? undefined : moved.flatMap(pathsIn)[0];
+      if (way) fail(`${to} is in another folder than ${from}, and gets a path: ${way.text}`);
+      const piece = moved.map((node) => node.getFullText()).join("");
+      // What is at the very top of its file has no line break above it, and maybe the comment of the file. Only a new file can
+      // begin with that.
+      if (!piece.startsWith("\n") && (text || !plan.aboutOf(to)))
+        fail(`${names[0]} is the first of ${from}: put that move first`);
+      text += piece;
+    }
+    const names = todo.filter((one) => one.to === to).flatMap((one) => one.names);
+    checkNames([...used.values()], names, to);
+    return { used: [...used.values()], text, names };
+  };
+
   // The new files.
-  for (const { from, to, about, names } of todo) {
-    const moved = code.sources.get(from).statements.filter((node) => splitBy(namesOf(node), names));
-    const used = usedBy(moved, from).filter(({ place }) => place !== to);
-    const left = used.filter(({ place, isOwn }) => isOwn && place === from);
-    if (left.length > 0) fail(`${to} would need ${left.map(({ as }) => as)} of ${from}`);
+  for (const to of new Set(todo.map((one) => one.to))) {
+    const gives = todo.filter((one) => one.to === to);
+    const what = gives.map(({ from, names }) => `${names.join(", ")} of ${from}`).join(", ");
+    notes.push({ file: to, what: `${plan.aboutOf(to) ? "new, with" : "gets"} ${what}` });
+    if (!plan.aboutOf(to)) continue;
+    const { used, text: moved } = comingTo(to);
     const lines = [...new Set(used.map(({ place }) => place))].map((place) => {
       const way = specifierOf(to, place);
       const taken = used.filter((one) => one.place === place);
       return { word: "import", from: way, names: taken, text: printed("import", taken, way) };
     });
-    checkBetween(moved, from);
-    const top = [`/** ${about} */`, rowOf([], lines)].filter(Boolean).join("\n");
+    const top = [`/** ${plan.aboutOf(to)} */`, rowOf([], lines)].filter(Boolean).join("\n");
     // The first statement brings its own line break, and what was right below the imports an empty line too.
-    const text = moved
-      .map((node) => node.getFullText())
-      .join("")
-      .replace(/^\n*/, "\n");
-    const isScreen = files.get(from).file.endsWith("x") && /<\/|\/>/.test(text);
+    const text = moved.replace(/^\n*/, "\n");
+    const isScreen =
+      gives.some(({ from }) => files.get(from).file.endsWith("x")) && /<\/|\/>/.test(text);
     after.set(to, { file: `${to}.ts${isScreen ? "x" : ""}`, text: `${top}\n${text}\n` });
-    notes.push({ file: to, what: `new, with ${names.join(", ")} of ${from}` });
   }
 
   for (const [file, source] of code.sources) {
@@ -182,11 +217,23 @@ export function move(files, plan) {
     const gone = todo.filter(({ from }) => from === file).flatMap(({ names }) => names);
     const { code: all } = partsOf(source);
     const stay = gone.length > 0 ? all.filter((node) => !splitBy(namesOf(node), gone)) : all;
-    const used = gone.length > 0 ? usedBy(stay, file) : undefined;
+    const comes = todo.some(({ to }) => to === file) ? comingTo(file) : undefined;
+    const needs = new Map();
+    if (gone.length > 0 || comes) together(needs, usedBy(stay, file), file);
+    if (comes) {
+      together(needs, comes.used, file);
+      checkNames([...needs.values()], [...stay.flatMap(namesOf), ...comes.names], file);
+    }
+    const used = gone.length > 0 || comes ? [...needs.values()] : undefined;
     if (gone.length > 0) checkBetween(all, file);
 
     /** Pieces of the text that become something else, by where they are. */
     const cuts = [];
+    if (comes) {
+      const end = source.statements.at(-1).end;
+      checkBetween([source.statements.at(-1)], file);
+      cuts.push([end, end, comes.text]);
+    }
     for (const node of all) {
       if (!stay.includes(node)) cuts.push([node.getFullStart(), node.end, ""]);
       else
@@ -195,8 +242,16 @@ export function move(files, plan) {
     }
 
     const rows = rowsOf(source);
-    /** What the code that stays now needs of the new files. */
-    let extra = (used ?? []).filter(({ isOwn, place }) => isOwn && place !== file);
+    const brought = new Set(
+      rows
+        .flat()
+        .filter(ts.isImportDeclaration)
+        .flatMap((node) => (elementsOf(node) ?? []).map(({ name }) => name.text)),
+    );
+    /** What the code of this file now needs of other files, and has no import of. */
+    let extra = (used ?? []).filter(
+      ({ as, isOwn, place }) => place !== file && (isOwn || (comes && !brought.has(as))),
+    );
     if (extra.length > 0 && !rows[0]?.every(ts.isImportDeclaration))
       fail(`${file} has no imports to add to`);
     for (const row of rows) {
@@ -208,8 +263,8 @@ export function move(files, plan) {
         const via = wayTo(files, file, from);
         const elements = elementsOf(node);
         if (!elements) {
-          // `import * as x`, `export *`, `import x`, `import "./x.css"`: only the way can change.
-          if (plan.skips(file, via) || plan.gave(via)) fail(`${file} takes the whole of ${via}`);
+          // `import * as x`, `export *`, `import x`, `import "./x.css"`: only the way can change. `whole.mjs` says when not.
+          if (plan.skips(file, via)) fail(`${file} takes the whole of ${via}`);
           const way =
             home === file && !plan.files.has(via)
               ? from
@@ -226,9 +281,10 @@ export function move(files, plan) {
           const need = used?.find((one) => one.as === as);
           // What a file only needed for the code that leaves it goes out.
           if (used && word === "import" && !need) return [];
-          return [
-            { ...homeOf(file, via, name, element), as, type: need ? need.type : isType, isType },
-          ];
+          const at = homeOf(file, via, name, element);
+          // It came to this file itself.
+          if (comes && word === "import" && at.place === home) return [];
+          return [{ ...at, as, type: need ? need.type : isType, isType }];
         });
         const isSame = (place) => place === via && home === file;
         const kept =
@@ -294,6 +350,33 @@ export function move(files, plan) {
   }
 }
 
+/** Adds what some code uses to what other code of the same file uses. One name can only be one thing there. */
+function together(used, more, file) {
+  for (const one of more) {
+    const known = used.get(one.as);
+    if (!known) {
+      used.set(one.as, one);
+      continue;
+    }
+    if (known.place !== one.place || known.name !== one.name)
+      fail(`${file} would have two things called ${one.as}`);
+    // Only a type when it is one for both. Who has it at the top of its own file does not import it yet.
+    used.set(one.as, { ...known, type: known.type && one.type, isOwn: known.isOwn && one.isOwn });
+  }
+}
+
+/** Whether code that comes together in a file can go on with the names it uses. `own`: what is made there. */
+function checkNames(used, own, file) {
+  for (const { as, name, place } of used) {
+    // It would be made there and imported too.
+    if (place !== file && own.includes(as))
+      fail(`${file} would have two things called ${as}: its own, and ${name} of ${place}`);
+    // It would no longer be imported, so nobody gives it that other name.
+    if (place === file && as !== name)
+      fail(`${file} would have ${name} itself, and its code calls that ${as}`);
+  }
+}
+
 /** A comment on the line of a statement belongs to the next one for TypeScript, and would go the wrong way. */
 function checkBetween(statements, file) {
   for (const node of statements) {
@@ -313,16 +396,27 @@ function withGap(text, rows, source, stay) {
 }
 
 function applyEdits(after, plan, notes) {
-  for (const edit of plan.edits) {
-    const known = after.get(edit.file) ?? fail(`Too old: ${edit.file} is gone`);
+  /** A file as it is by now, and the statement in it that declares this name. */
+  const found = (file, name) => {
+    const known = after.get(file) ?? fail(`Too old: ${file} is gone`);
     const tree = ts.createSourceFile(known.file, known.text, ts.ScriptTarget.ES2022, true);
     const node = tree.statements.find((one) =>
-      edit.in === "top" ? isWay(one) : !isWay(one) && namesOf(one).includes(edit.in),
+      name === "top" ? isWay(one) : !isWay(one) && namesOf(one).includes(name),
     );
-    if (!node) fail(`Too old: ${edit.file} has no ${edit.in}`);
+    return { known, node: node ?? fail(`Too old: ${file} has no ${name}`) };
+  };
+  for (const { file, name } of plan.exports) {
+    const { known, node } = found(file, name);
+    if (isExported(node)) continue;
+    after.set(file, { ...known, text: exported(known.text, node.getStart()) });
+    notes.push({ file, what: `${name} is exported now` });
+  }
+  for (const edit of plan.edits) {
+    const { known, node } = found(edit.file, edit.in);
     const [from, to] = [node.getFullStart(), edit.in === "top" ? node.getStart() : node.end];
     const text = known.text.slice(from, to);
-    if (text.includes(edit.is) && !text.includes(edit.was)) continue;
+    // Made already. The new text can have the old one in it.
+    if (text.includes(edit.is) && !text.replaceAll(edit.is, "").includes(edit.was)) continue;
     const now = known.text.slice(0, from) + edited(text, edit) + known.text.slice(to);
     after.set(edit.file, { ...known, text: now });
     notes.push({ file: edit.file, what: `${edit.in}: "${edit.was}" is now "${edit.is}"` });

@@ -89,7 +89,7 @@ async function verify(plan, ref) {
   const [was, is] = order.circles.map((all) => `${all.length} with ${all.flat().length} files`);
   say([
     `The same: ${code.count} statements in ${code.files[0]} files, now in ${code.files[1]}.`,
-    `Not a move, and exactly as the plan says: ${plan.edits.length} edits.`,
+    `Not a move, and exactly as the plan says: ${plan.edits.length} edits of a comment, ${plan.exports.length} times the word export.`,
     `The order of loading is good with each of ${order.entries.length} files first. ${order.loud} loud files run in the same order.`,
     `No file reads a value of a file that did not run yet: ${order.count.toLocaleString("en")} times held against the order.`,
     `${less} files load fewer others now. Circles of values: ${was}, now ${is}.`,

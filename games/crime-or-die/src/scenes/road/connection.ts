@@ -188,8 +188,9 @@ export const LIES: Scene = {
     on.until("they stand again", 1, () => on.me(1).vitals.condition === "up");
     on.me(1).hurt(200, "fall");
     on.until("they lie there again", 3, down);
-    // And at the beginning of this round they were in a cell once.
+    // And at the beginning of this round they were in a cell once: these two are what is left of that.
     on.guest(1).jails = 1;
+    on.guest(1).tally.arrests = 1;
     door.guestReloads(on.room, 1, 0.6);
     on.until("they are in the city again", 1, () => on.page(1).world !== null);
     // What happened to them before is no news for a page that is new.
