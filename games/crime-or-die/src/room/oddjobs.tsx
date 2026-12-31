@@ -24,7 +24,7 @@ import {
   shutOf,
 } from "../play/jobs";
 import type { JobSight, JobStep } from "../play/jobsight";
-import { farText } from "../play/places";
+import { farText } from "../play/placewords";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";
 import "./oddjobs.css";

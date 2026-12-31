@@ -5,7 +5,7 @@ import { moneyText } from "../designer/moneytext";
 import { carPicture } from "../draw/thumb";
 import { vehicleOf } from "../drive/vehicles";
 import type { Goal } from "../play/goal";
-import { farText } from "../play/places";
+import { farText } from "../play/placewords";
 import { raised } from "../play/upgrades";
 import { labelOf, type Wanted, type WantedCar } from "../play/wanted";
 import type { RoomPage } from "./page";

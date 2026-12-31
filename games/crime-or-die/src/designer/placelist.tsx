@@ -1,6 +1,7 @@
 /** The list of all places, friends and bags with a search over it (row 283), for every app that does something with a place. */
 import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { movingOf, type Place, type PlaceGroup, placesOf, search } from "../play/places";
+import type { Place, PlaceGroup } from "../play/placepart";
+import { movingOf, placesOf, search } from "../play/places";
 import type { World } from "../play/world";
 
 /** Hundreds of buttons, so only drawn again when somebody types. */
