@@ -11,8 +11,10 @@ import { Finder } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
+import type { Machine } from "./atwork";
 import { Hollows } from "./hollows";
-import { boxDice, CYCLE, digging, type Machine, Works } from "./works";
+import { boxDice, CYCLE, digging } from "./hooks";
+import { Works } from "./works";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), "downtown-place": "centre", "more-centres": "none" });

@@ -15,7 +15,7 @@ import type { JobSight } from "../play/jobsight";
 import type { Loose } from "../play/loose";
 import type { Rider } from "../play/vessel";
 import { Vessel } from "../play/vessel";
-import type { Hook, Machine } from "../traffic/works";
+import type { Hook, Machine } from "../traffic/atwork";
 import { car, carLook, folkLook, HERE, near, pierCity, quiet, walker } from "./testnear";
 import { Page } from "./testroom";
 import { type Near, type NearCrane, type NearOil, type NearRaft, packNear } from "./wire";
