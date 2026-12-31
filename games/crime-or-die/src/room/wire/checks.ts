@@ -4,12 +4,14 @@ import type { Rgb } from "../../drive/vehicles";
 import { type Gear, NONE } from "../../people/arms";
 
 type Bag = Record<string, unknown>;
-export const isBag = (v: unknown): v is Bag => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isBag = (v: unknown): v is Bag =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 /** Kilometres from the middle of the map that anything can be, and the fastest anything goes. */
 export const [FAR, FAST] = [100_000, 200];
 export const num = (v: unknown, most: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most;
-export const word = (v: unknown, most = 64): v is string => typeof v === "string" && v.length <= most;
+export const word = (v: unknown, most = 64): v is string =>
+  typeof v === "string" && v.length <= most;
 export const flag = (v: unknown): v is boolean => typeof v === "boolean";
 /** Of a hundred. */
 export const part = (v: unknown): v is number => num(v, 100) && v >= 0;
