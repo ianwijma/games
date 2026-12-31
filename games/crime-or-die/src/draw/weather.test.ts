@@ -7,7 +7,7 @@ import { makeCity } from "../map/generate";
 import { defaults, type Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { PLAIN, testSpot } from "../play/testspot";
-import { hourAt, weatherIn } from "../room/city";
+import { hourAt, weatherIn } from "../room/clock";
 import { clearSky, gripOf, WEATHERS } from "../sky/weather";
 import { Studio } from "./testview";
 import { type Eye, Sky } from "./weather";

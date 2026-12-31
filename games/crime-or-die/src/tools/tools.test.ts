@@ -2,7 +2,8 @@
 import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { hourAt, type LiveCity, weatherIn } from "../room/city";
+import type { LiveCity } from "../room/city";
+import { hourAt, weatherIn } from "../room/clock";
 import { type Config, tidyConfig } from "../room/config";
 import { type Action, game, type Head } from "../room/game";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "../room/wire";

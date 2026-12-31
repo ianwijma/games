@@ -7,85 +7,61 @@
  * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
  * place (see `Stands.gone`).
  */
-import { type Box, hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
+import { hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
+import { ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
-import { parkedIn } from "../drive/parked";
-import { isBoat, type Rgb, TRAILERS, type TrailerName, vehicleOf } from "../drive/vehicles";
+import { isBoat, type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
-import { hash, hashText } from "../map/num";
+import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { numberOf, type Settings, ZONES } from "../map/settings";
-import { diceOf } from "../map/spotdice";
 import type { City } from "../map/types";
-import {
-  ARMS,
-  ARMS_INSIDE,
-  armOf,
-  type Gear,
-  isThrown,
-  mostFor,
-  NONE,
-  numberOfArm,
-  START,
-  threatOf,
-} from "../people/arms";
+import { ARMS, ARMS_INSIDE, armOf, isThrown, NONE, START } from "../people/arms";
 import { BESIDE, FULL } from "../people/health";
 import { AFLOAT } from "../play/afloat";
 import { isTank } from "../play/army";
-import { BOOM } from "../play/bang";
-import type { Sits } from "../play/casinos";
-import type { Gain } from "../play/combo";
-import type { Drop } from "../play/drop";
-import type { Sight } from "../play/effects";
 import { feels } from "../play/feels";
-import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
-import { carOf, type Guest, type Hero } from "../play/guest";
+import { carOf } from "../play/guest";
 import { tillOf } from "../play/holdups";
 import type { JobId } from "../play/jobs";
 import { DOES } from "../play/jobsight";
-import { type Law, noLaw, type Strength } from "../play/law";
-import { ENDS, type End, endOf, kills, noStats, type Stats } from "../play/lives";
+import type { Strength } from "../play/law";
+import { ENDS, endOf, noStats } from "../play/lives";
 import type { Loose } from "../play/loose";
-import type { Haul } from "../play/loot";
 import type { Muzzle } from "../play/muzzle";
-import type { Nearby } from "../play/nearby";
 import { RACE_ASKS } from "../play/races";
 import type { Raft } from "../play/rafts";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
-import type { Shove } from "../play/shove";
-import { fellIn } from "../play/sinking";
 import { isParked } from "../play/stage";
-import { isWeapon } from "../play/supplies";
-import { Town } from "../play/town";
-import { noOwn, type OwnSteps, showsFrom, UPS } from "../play/upgrades";
-import { isShip, lookoutOf } from "../play/vessel";
+import { noOwn, UPS } from "../play/upgrades";
+import { isShip } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
-import { type Caller, HASTES } from "../shops/comings";
-import { type Company, isHall, shopId } from "../shops/company";
+import { HASTES } from "../shops/comings";
+import { isHall, shopId } from "../shops/company";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { inUnit } from "../shops/units";
 import type { UpId } from "../shops/upids";
-import { weatherAt } from "../sky/weather";
-import { withWind } from "../sky/wind";
-import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
+import { hourAt, TICK, weatherIn } from "./clock";
 import { homesOf, middleOf, type Spot } from "./homes";
+import { OpenTown } from "./opentown";
 import { withFeatures } from "./parts";
-import { noTally, type Tally } from "./run";
-import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
+import { BELIEVED, PANES, REACH, SILENT } from "./reach";
+import { cm } from "./rounded";
+import { noTally } from "./run";
+import type { Kept, SavedWorld, Took } from "./saved";
+import { loadInto, saveOf } from "./saving";
+import { LOOKS, Visitor } from "./visitor";
 import {
   type Controls,
-  dressedAs,
-  FLEET,
   fleetAt,
   isNewer,
   type Mood,
@@ -97,18 +73,13 @@ import {
   type NearRaft,
   type NearWalker,
   type PlayerLook,
-  type Pose,
   packNear,
   type Report,
-  type Rig,
   type Seen,
-  soundsOf,
-  type TownEvent,
-  type Wheels,
 } from "./wire";
+import type { Rig, Wheels } from "./wire/controls";
+import type { Pose } from "./wire/pose";
 
-/** Seconds of one step of the runtime. */
-export const TICK = 1 / 30;
 /** Metres outside a screen where cars and people are told about: they can come into view in a moment. */
 const [MORE_CARS, MORE_FOLK] = [28, 9];
 /** The most cars and people one player hears of. */
@@ -117,14 +88,10 @@ const [MOST_BODIES, MOST_FOLK, MOST_CARS] = [90, 130, 40];
 const SHIPS = 260;
 /** How often something new comes with its looks, and after how many seconds again. */
 const [TELL, AGAIN] = [3, 3];
-/** The most of each that come with their looks in one message. */
-const LOOKS = { cars: 10, bodies: 14, walkers: 20, rafts: 3, oil: 12 };
 /** Metres in which they hear of parts of piers that float, the most of them, and in every how many messages. */
 const [ADRIFT, MOST_ADRIFT, SLOWLY] = [260, 12, 4] as const;
 /** From here on down their numbers are among those of everything else that has looks. */
 const [RAFTED, OILED] = [-100_000, -200_000] as const;
-/** Metres from a player to what they can say they did something to. */
-const REACH = 110;
 /** Seconds before somebody whose page does not play any more has left the table. */
 const LEFT_TABLE = 3;
 /** What everybody has in their pocket when they begin to roam free. With a quota that is nothing (row 54). */
@@ -136,14 +103,8 @@ const [CRASH, AGAIN_CRASH] = [3, 1];
 
 /** Metres from a player to the car they sat in, when they come back to it. */
 const SEAT = 6;
-/** Seconds without a word from who drives, before somebody beside them can take the wheel. */
-const SILENT = 1;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
-/** Metres that a car somebody hits can be somewhere else on their page, and the most seconds that takes back. */
-const [BELIEVED, MOST_LATE] = [14, 0.6];
-/** Metres from somebody to a shop window they break: as far as a rocket goes, and the blast after it. */
-const PANES = 55;
 /** What flies around when a piece with a name that begins like this breaks. Everything else is stone. */
 const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boards" };
 /** Seconds that news from a slow phone can be on its way. */
@@ -156,305 +117,6 @@ const [MOST_FLAMES, MOST_SMOKE, MOST_WALLS] = [40, 12, 18];
 const HEARD = 110;
 /** Somebody like this lies on the ground, or will in a moment. */
 const LYING = new Set<Pose["state"]>(["lie", "fly", "flail", "down"]);
-/** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
-const MOST_GONE = 50_000;
-
-/** The hour of the day at a moment, the same on every device. `later`: hours that a cheat put the clock ahead. */
-export function hourAt(settings: Settings, time: number, later = 0): number {
-  const day = numberOf(settings, "day-length");
-  const start = numberOf(settings, "time-of-day") + later;
-  return (day > 0 ? start + (time * 24) / (day * 60) : start) % 24;
-}
-/** Seconds on the clock of a city when it is this late there for the first time. */
-export function momentAt(settings: Settings, hour: number): number {
-  const day = numberOf(settings, "day-length") * 60;
-  const later = (hour - numberOf(settings, "time-of-day") + 48) % 24;
-  return day > 0 ? (later / 24) * day : 0;
-}
-/**
- * The weather at a moment, thrown with the same dice as the sky on the screen (`draw/weather.ts`). `sky`: the kind
- * that a cheat asked for.
- */
-export function weatherIn(settings: Settings, time: number, sky: string | null = null, later = 0) {
-  const seed = hash(hashText(String(settings.seed)), 9, 0, 0);
-  const strength = numberOf(settings, "weather-strength") / 100;
-  const plain = weatherAt(sky ?? String(settings.weather), seed, time, strength);
-  return withWind(plain, hourAt(settings, time, later), seed, time);
-}
-
-/** One player, as the town knows them. */
-export class Visitor implements Guest {
-  readonly hero: Hero;
-  readonly near: Nearby;
-  shake = 0;
-  away = false;
-  binned = false;
-  money: number;
-  pose: Pose | null = null;
-  /** The car they drive, as they last said, and on a ferry the moment that this and `pose` are about. */
-  wheels: Wheels | null = null;
-  at: number | null = null;
-  see: [number, number] = [60, 40];
-  /** The last of their reports that was handled. */
-  done = 0;
-  /** What they heard of, how often its looks came along, and when. */
-  readonly told = new Map<number, { times: number; at: number }>();
-  /** Whose looks are in the message that is made now, and at which place in its lists. */
-  readonly shown: { list: keyof typeof LOOKS; index: number; key: number }[] = [];
-  /** Messages since the last one about what floats, and how many of those had come loose by then. */
-  adrift = { quiet: 0, stamps: 0 };
-  /** How many of the small things that are gone they know of. Below zero: they heard nothing yet. */
-  sent = -1;
-  /** How many bytes of the file of an old city went to them. */
-  file = 0;
-  /** The crane they work or the forklift they drive, and what the town has on it. */
-  rig: Rig | null = null;
-  load: Loose | null = null;
-  /** Seconds since their device said something. */
-  silent = 0;
-  /** How they are, as their device last said, and how often somebody helped them up. */
-  health: number;
-  armour: number;
-  helped = 0;
-  /** What they have to hit and shoot with, as their device last said. */
-  gear: Gear;
-  /** What they had made better about themselves in a safehouse. */
-  ups: OwnSteps;
-  /** They still have to say where they come in. Until then their device does not say where they are. */
-  asks = false;
-  /** What they did today, and when they had their last crash. */
-  tally: Tally;
-  crashed = Number.NEGATIVE_INFINITY;
-  /** What they did in all their lives, for the bill and the app. */
-  stats: Stats;
-  /** What they know about the police, and how often they were brought to a station. */
-  readonly law: Law = noLaw();
-  jails = 0;
-  /** They were brought there since somebody last asked: whatever they had with them is not theirs any more. */
-  fell = false;
-  givesIn = false;
-  /** Seconds that they sit at a table in a casino and their own page says that they do not. */
-  idle = 0;
-  get cash(): number {
-    return this.money;
-  }
-  spends(much: number) {
-    this.money -= much;
-  }
-
-  constructor(
-    readonly id: string,
-    private readonly town: OpenTown,
-    at: Kept,
-  ) {
-    this.near = town.stands.watch();
-    [this.money, this.health, this.armour] = [at.money, at.health, at.armour];
-    [this.gear, this.ups] = [at.gear, at.ups];
-    this.tally = { ...at.tally };
-    this.stats = { ...at.stats, now: { ...at.stats.now } };
-    const still = { v: 0, steps: 0, swims: false, down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0 };
-    const free = { car: null, rides: null, flails: false };
-    this.hero = { x: at.x, y: at.y, dx: 1, dy: 0, ...free, ...still };
-  }
-  /** Who works a crane looks at its hook, and that can hang 40 metres away from them. */
-  focus() {
-    const { rig, hero } = this;
-    if (hero.car && isShip(hero.car)) return lookoutOf(hero.car);
-    return rig?.crane ? { x: rig.x, y: rig.y, vx: 0, vy: 0 } : hero;
-  }
-  holds(car: Loose): boolean {
-    return car === this.load;
-  }
-  // What touches them they find out themselves: their own device knows best where they are.
-  struck(_b: Box, _vx: number, _vy: number) {}
-  bumped(_hard: number) {}
-  blasted(_x: number, _y: number, _reach: number, car: Loose | null) {
-    const { hero } = this;
-    if (car && carOf(hero) === car) Object.assign(hero, { car: null, rides: null });
-  }
-  get shop(): number {
-    return this.pose?.shop ?? 0;
-  }
-  /** Nobody sees what they have in their hands in a car. */
-  get threat(): number {
-    return this.sitsIn ? 0 : threatOf(this.pose?.arm ?? 0);
-  }
-  get sitsIn(): Loose | null {
-    return carOf(this.hero);
-  }
-  /** In a car nobody sees what is in their bag. And without days there is no bank to bring it to. */
-  get flashy(): boolean {
-    const { town, money, ups } = this;
-    return town.shared !== null && !this.sitsIn && money >= showsFrom(ups.bag);
-  }
-  get shoots(): boolean {
-    return armOf(this.pose?.arm ?? 0).gun !== undefined;
-  }
-  get horn(): boolean {
-    return soundsOf(this.pose?.sound ?? 0).horn;
-  }
-  get fair(): boolean {
-    const { hero, away, health, rig, pose } = this;
-    if (!pose || carOf(hero) || away || hero.swims || rig?.crane) return false;
-    return hero.down <= 0 && health > 0;
-  }
-  /** Down for good, until they wake up somewhere. */
-  get gone(): boolean {
-    return this.health <= 0 && this.pose?.state !== "down";
-  }
-  get helpless(): boolean {
-    return this.health <= 0;
-  }
-  cuffed(car: Loose) {
-    [this.givesIn, this.law.cuffs] = [false, true];
-    Object.assign(this.hero, { car: null, rides: car });
-  }
-  freed() {
-    this.law.cuffs = false;
-    this.hero.rides = null;
-  }
-  hauled(haul: Haul) {
-    this.town.events.push({ k: "haul", to: this.id, ...haul });
-  }
-  jailed() {
-    this.freed();
-    Object.assign(this.hero, { car: null });
-    this.jails = (this.jails + 1) & 255;
-    this.fell = true;
-    this.tally.arrests++;
-  }
-  mugged(much: number, vx: number, vy: number, how: End) {
-    const own = { by: "", much, vx: cm(vx), vy: cm(vy), how };
-    this.town.events.push({ k: "blow", to: this.id, ...own });
-  }
-  glimpse(_from: Muzzle, _arm: number) {}
-  // Who stands in a shop only the pages know.
-  quake(_x: number, _y: number, _reach: number) {}
-  earned(much: number, found = false) {
-    this.money += much;
-    // Whoever earned it first has the honour (row 135).
-    if (!found) this.tally.earned += Math.round(much);
-  }
-  /** When their car landed last, on the clock of the ticks. */
-  leapt = Number.NEGATIVE_INFINITY;
-  gains(gain: Gain, x: number, y: number) {
-    const { much, times, left, bored } = gain;
-    this.stats.now.damage += Math.round(much);
-    if (times > 1) this.tally.combo = Math.max(this.tally.combo, Math.round(times * 100));
-    const own = { much, times, left: cm(left), bored, x: cm(x), y: cm(y) };
-    this.town.events.push({ k: "gain", to: this.id, ...own });
-  }
-  kills(who: string) {
-    kills(this.stats.now, who);
-  }
-  /** Two can walk over it at once, so the town says who has it. What it does is for their own device. */
-  takes({ what }: Drop): boolean {
-    const { health, armour, gear, pose, town, id } = this;
-    if (!pose || health <= 0) return false;
-    if (what === "health" && health >= FULL) return false;
-    if (what === "armour" && armour >= FULL) return false;
-    if (what === "bullets" && !needsBullets(gear, town.carry)) return false;
-    if (isWeapon(what)) {
-      const number = numberOfArm(what);
-      if ((gear[number] ?? NONE) >= mostFor(number, town.carry)) return false;
-    }
-    town.events.push({ k: "got", to: id, what });
-    return true;
-  }
-}
-
-/** The town of the owner's device: what others would see goes out as events, instead of into a picture. */
-class OpenTown extends Town {
-  readonly events: TownEvent[] = [];
-  /** Whose report is handled now: they saw it already. */
-  by: string | null = null;
-  constructor(
-    flow: Flow,
-    private readonly handle: (o: object) => number,
-  ) {
-    super(flow, parkedIn, diceOf);
-  }
-  override refOf(b: Body): string {
-    return `b:${this.handle(b)}`;
-  }
-  /** Lets one car move on by itself for the time that the news about it took to get here. */
-  catchUp(car: Loose, seconds: number) {
-    const steps = Math.round(Math.min(MOST_LATE, Math.max(0, seconds)) / STEP);
-    for (let k = 0; k < steps && this.loose.includes(car); k++) this.roll(car);
-  }
-  /** Lorries with something else behind them than a moment ago, by their number. Every page has to hear how they look now. */
-  readonly changed: number[] = [];
-  override hangs(car: Loose, kind: TrailerName, dice?: number) {
-    super.hangs(car, kind, dice);
-    this.changed.push(car.id);
-  }
-  override fallsIn(car: Loose, hard: number) {
-    super.fallsIn(car, hard);
-    this.changed.push(car.id);
-  }
-  override moors(who: Guest, car: Loose, moor: Moor | null) {
-    super.moors(who, car, moor);
-    this.changed.push(car.id);
-  }
-  override slips(car: Loose) {
-    super.slips(car);
-    this.changed.push(car.id);
-  }
-  /** The shop they are in, or 0. */
-  where = 0;
-  override show(s: Sight, car?: Loose, of?: Guest) {
-    const whose = of instanceof Visitor && { of: of.id };
-    const own = { ...(this.by !== null && { by: this.by }), ...(car && { car: car.id }), ...whose };
-    const { where: shop } = this;
-    this.events.push({ k: "see", s: rounded(s), ...own, ...(shop !== 0 && { shop }) });
-  }
-  override crack({ x, y, h, dir }: Muzzle, arm: number, shop = 0) {
-    const from = { x: cm(x), y: cm(y), h: cm(h), dir: turned(dir) };
-    this.events.push({ k: "shot", ...from, arm, ...(shop !== 0 && { shop }) });
-  }
-  override bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
-    super.bombards(at, arm, from, far, own);
-    const way = { x: cm(from.x), y: cm(from.y), h: cm(from.h), dir: turned(from.dir) };
-    this.events.push({ k: "shell", by: "", arm, far: cm(far), shop: 0, car: own?.id ?? 0, ...way });
-  }
-  override boom(x: number, y: number, h: number, shop: number, by: Guest | null, size = BOOM) {
-    const id = by instanceof Visitor ? by.id : "";
-    const other = size !== BOOM && { size };
-    this.events.push({ k: "boom", by: id, shop, x: cm(x), y: cm(y), h: cm(h), ...other });
-    this.tears(x, y, h, shop, size, by);
-  }
-  /** Somebody in a shop is hit by what nobody's page did itself: so every page still has to show it. */
-  override brawled(place: Company, n: number, down: boolean, { vx, vy, hurts, burns }: Shove) {
-    const shove = { vx: cm(vx), vy: cm(vy), hurts, burns };
-    this.events.push({ k: "inside", by: "", shop: place.id, n, down, ...shove });
-  }
-  override welcomes(shop: number, { slot, trip, look }: Caller, door: number) {
-    this.events.push({ k: "caller", shop, door, slot, trip, ...dressedAs(look) });
-  }
-  override runsDry(shop: number, x: number, y: number) {
-    this.events.push({ k: "fled", shop, x: cm(x), y: cm(y) });
-  }
-  override wins(by: Guest, much: number, at: Sits & { x: number; y: number }) {
-    // Only who is in there sees it.
-    const { where } = this;
-    this.where = shopId(hashText(at.unit.key));
-    super.wins(by, much, at);
-    this.where = where;
-  }
-  /** No sparks for nobody. */
-  override grinds() {}
-  /** Nobody looks here. Only who burns counts. */
-  override dirty() {
-    this.mess.now += STEP;
-    for (const [who, until] of this.mess.fires) {
-      if (until < this.mess.now) this.mess.fires.delete(who);
-    }
-  }
-}
-const rounded = (s: Sight): Sight =>
-  Object.fromEntries(
-    Object.entries(s).map(([k, v]) => [k, typeof v === "number" ? Math.round(v * 100) / 100 : v]),
-  ) as Sight;
 
 /** About where a car stands that somebody wants. */
 type Hidden = Pick<WantedCar, "colour" | "x" | "y" | "area">;
@@ -490,7 +152,7 @@ export class LiveCity {
    * those who were here already.
    */
   asks = false;
-  private readonly back = new Set<string>();
+  readonly back = new Set<string>();
   /** How strong the police are here: a setting of the world (row 323). */
   police: Strength = "off";
   /** What a cheat did to the clock and the weather: see `Head`. */
@@ -777,65 +439,13 @@ export class LiveCity {
     return { x: cm(x), y: cm(y), ...own, stats, car: car?.id ?? 0, along: rides?.id ?? 0 };
   }
 
-  // --- A save ---
+  // --- A save: see `saving.ts` ---
 
-  /** All that is not the same again when this city is made once more. */
   save(): SavedWorld {
-    const { time, log, gone, guests, town } = this;
-    const here = [...guests].map(([id, v]) => [id, this.keep(v)] as const);
-    // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
-    const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
-    const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
-    return {
-      time,
-      log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
-      kept: Object.fromEntries([...gone, ...here]),
-      // What a buyer is busy with is paid already.
-      // And those of the game on a ferry are there again by themselves. What sinks is lost already.
-      cars: town.loose
-        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c) && !fellIn(c))
-        .map(savedCar),
-      trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
-        return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
-      }),
-      traffic: this.flow.away(),
-      yards: [...this.flow.works.taken],
-      cash: town.supplies.bags.map(({ x, y, h, much, shop, whose }) => {
-        return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
-      }),
-      found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
-      rafts: town.rafts.all.map(({ planks, x, y, dir }) => {
-        return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
-      }),
-    };
+    return saveOf(this);
   }
-  /** Goes on from a save. Before anybody is here. */
-  load({ log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld) {
-    const { town, flow } = this;
-    town.supplies.keepAway(found);
-    for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
-    for (const [name, x, y] of log) {
-      town.stands.gone(name, x, y);
-      town.holdups.wasShut(name, x, y);
-    }
-    for (const { keys, ...at } of rafts) {
-      const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);
-      if (part.length > 0) town.rafts.launch(part, at);
-    }
-    // Now they count as taken at this moment. When it really was says when a new one comes.
-    for (const [name, when] of yards) flow.works.taken.set(name, when);
-    flow.keepAway(traffic);
-    for (const [id, k] of Object.entries(kept)) {
-      this.gone.set(id, k);
-      this.back.add(id);
-    }
-    for (const { id, name, trailer, fuse, ...state } of cars) {
-      const vehicle = FLEET.find((v) => v.name === name);
-      if (!vehicle || town.loose.some((c) => c.id === id)) continue;
-      const car = town.again(id, vehicle, { ...state, fuse: fuse ?? Infinity });
-      if (trailer && isTrailer(trailer.kind)) hang(car, trailer.kind, trailer.dir);
-    }
-    for (const { kind, ...t } of trailers) if (isTrailer(kind)) town.leaveAgain({ ...t, kind });
+  load(world: SavedWorld) {
+    return loadInto(this, world);
   }
 
   /** Lets everything move on by one tick. `inputs`: what every player's device said last. */
@@ -1839,32 +1449,6 @@ export const besideHome = ({ x, y }: { x: number; y: number }, n: number): [numb
   const beside = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.3;
   return [x + beside, y + beside];
 };
-
-const cm = (v: number) => Math.round(v * 100) / 100;
-/** After a long drive the turns add up. */
-const turned = (dir: number) => cm(dir % (Math.PI * 2));
-const isTrailer = (kind: string): kind is TrailerName => Object.hasOwn(TRAILERS, kind);
-function savedCar(c: Loose): SavedCar {
-  const { id, colour, dice, x, y, h, damage, mends, fuse, doused, trailer: t } = c;
-  return {
-    id,
-    name: c.vehicle.name,
-    colour,
-    dice,
-    // Numbers of the traffic are given out again after a load, so there this name would be another car.
-    from: c.from.startsWith("b:") ? "" : c.from,
-    x: cm(x),
-    y: cm(y),
-    dir: turned(c.dir),
-    h: cm(h),
-    damage: cm(damage),
-    // One byte on the wire.
-    mends: mends & 255,
-    fuse: fuse === Infinity ? null : cm(fuse),
-    doused,
-    trailer: t && { kind: t.kind, dir: turned(t.dir) },
-  };
-}
 
 /** Their own device knows best where their car is. Only damage counts from both. */
 function wheels(car: Loose, w: Wheels) {

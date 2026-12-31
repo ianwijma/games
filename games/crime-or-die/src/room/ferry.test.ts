@@ -7,7 +7,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import type { Loose } from "../play/loose";
 import { CRAFT, onDeckFrom, onMapFrom } from "../traffic/ferries";
-import { TICK } from "./city";
+import { TICK } from "./clock";
 import { Track } from "./tempo";
 import { type Page, TestRoom } from "./testroom";
 import { parseControls, type Seen } from "./wire";
