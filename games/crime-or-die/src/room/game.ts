@@ -15,12 +15,11 @@ import { makeCity } from "../map/generate";
 import { fromQuery, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
-import { CARRIES, type Carry, LATE } from "../people/arms";
+import { CARRIES, LATE } from "../people/arms";
 import {
   costOf,
   dealt,
   evening,
-  type Garage,
   left,
   lost,
   morning,
@@ -28,29 +27,27 @@ import {
   readGarage,
   STOCK,
 } from "../play/garage";
-import { type HitList, isDone, lookAt, readHits } from "../play/hitlist";
-import { ASKED, type Asked, JOB_IDS, type JobBoard, type JobId, NO_JOBS } from "../play/jobs";
-import { STRENGTHS, type Strength } from "../play/law";
+import { isDone, lookAt, readHits } from "../play/hitlist";
+import { ASKED, JOB_IDS, type JobId, NO_JOBS } from "../play/jobs";
+import { STRENGTHS } from "../play/law";
 import { DAYS } from "../play/systems";
-import { NOTHING_WANTED, picksOf, readWanted, type Wanted, type WantedCar } from "../play/wanted";
-import { BREAKS, type Breaks } from "../shops/pieces";
+import { NOTHING_WANTED, picksOf, readWanted, type WantedCar } from "../play/wanted";
+import { BREAKS } from "../shops/pieces";
 import { count, isBag, num, oneOf, text } from "./checks";
 import { type Dice, seedOf, slowly } from "./cities";
 import { LiveCity, POCKET } from "./city";
 import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
+import type { Action, Gone, Head } from "./head";
 import { homesOf, todayOf } from "./homes";
 import { Leavers } from "./leavers";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
-import type { Run } from "./run";
 import * as days from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import { Standers } from "./standers";
 import {
   type Controls,
-  type Mood,
   NEUTRAL,
-  type PlayerLook,
   packSeats,
   parseControls,
   type Snapshot,
@@ -58,58 +55,9 @@ import {
   type Whereabouts,
 } from "./wire";
 
+export type { Action, Gone, Head } from "./head";
 export const MOST_PLAYERS = 8;
 type Json = WorldSave<unknown>["world"];
-
-/** What every device knows, and what the relay keeps: small, because it goes out four times a second. */
-export interface Head extends Mood, Whereabouts {
-  /** Friendly fire: what players do to each other hurts. */
-  friendly: boolean;
-  /** Minutes that the room waits for an owner whose connection is gone (rows 52 and 84). One of `WAITS`. */
-  wait: number;
-  /** How strong the police are. It belongs to the world, so a saved game keeps it (row 323). */
-  police: Strength;
-  /** How many bullets everybody can carry. It belongs to the world too (row 336). */
-  ammo: Carry;
-  /** What of a building a car can go through. The same (row 375). */
-  breaks: Breaks;
-  /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
-  run: Run | null;
-  /** The job that some of them do together. A save only keeps which ones there were: after a reload nobody is in one. */
-  jobs: JobBoard;
-  /** The cars that the team bought. Who roams free has them together too (rows 400 and 401). */
-  garage: Garage;
-  /** The cars that somebody wants today (row 135). */
-  wanted: Wanted;
-  /** Three jobs of today for everybody, by player (row 50). Also of who left, so coming back does not give you others. */
-  hits: Record<string, HitList>;
-  players: Record<string, PlayerLook & { money: number }>;
-}
-/**
- * The small things that are gone, as this device knows them. It begins as a new list when this device was
- * away, or when the owner's device went on from a save.
- */
-export interface Gone {
-  list: readonly Took[];
-  /** Everything that was gone when this list began is in it. */
-  whole: boolean;
-  /** The file of an old city, for a device that does not have it. */
-  file: Incoming | null;
-}
-/**
- * - friendly: the owner puts friendly fire on or off during the round (row 48).
- * - wait: the owner says how many minutes the others wait when their connection is gone (row 52).
- * - ready: somebody wants to end the day, or is ready for the next one (rows 84 and 113). Or takes that back.
- * - go: the owner begins the next day without who is not ready (row 84).
- * - pick: at which safehouse somebody wants the day to begin (row 55).
- * - job: what somebody wants with this job of the group, see `ASKED`.
- */
-export type Action =
-  | { type: "friendly" | "ready"; on: boolean }
-  | { type: "job"; id: JobId; what: Asked }
-  | { type: "go" }
-  | { type: "wait"; minutes: number }
-  | { type: "pick"; place: number };
 
 /** Minutes that the room can wait for its owner, and how many that are as long as nobody said so. */
 export const WAITS = [1, 3, 5, 10] as const;
