@@ -113,7 +113,7 @@ You can walk about on three more, wherever they are: at their pier, on their rou
   the jobs. `wayTo` finds the way between the containers. Who is dead is in the list of what is gone, as `crew:field:...`.
 - **Another boat to walk on** is one more plan in `play/decks.ts`: how high its deck lies, its outline, what stands on it, and where the
   wheel is. A test walks over every plan and says when a lane is too narrow. Its picture has to follow the same numbers.
-- **On the waves** a deck counts as flat. Only the picture lifts whoever stands on it (`liftAt` in `draw/play.ts`).
+- **On the waves** a deck counts as flat. Only the picture lifts whoever stands on it (`liftAt` in `draw/afloat.ts`).
 - **A ship that is lost:** `play/shipwreck.ts` has the numbers, `play/oil.ts` the patches and how fire goes from one to the next, and
   `play/spills.ts` what all of that does to the town. Only the owner's device decides. How far a wreck is goes in `Loose.sunk`, as for
   every boat, and every page counts that by itself.
