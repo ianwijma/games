@@ -13,6 +13,7 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
 import { PLAIN, testSpot } from "../play/testspot";
+import { Rides } from "../traffic/rides";
 import { explores, MOMENTS } from "./testmoments";
 import { Studio } from "./testview";
 
@@ -105,7 +106,9 @@ describe("a picture", () => {
       studio.run(1);
       return { x: view.camera.x, y: view.camera.y };
     });
-    const at = view.timetable.where(view.follow, view.clock);
+    const rides = view.timetable;
+    if (!(rides instanceof Rides)) throw new Error("nobody knows where they are");
+    const at = rides.where(view.follow, view.clock);
     expect(places[1]).toEqual({ x: at?.x, y: at?.y });
     expect(places[1]).not.toEqual(places[0]);
     // There is none with this number: the camera stays.
