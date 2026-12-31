@@ -31,7 +31,6 @@ import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
 import {
-  AIR,
   ALL_OUT,
   ALL_ROUND,
   ARM,
