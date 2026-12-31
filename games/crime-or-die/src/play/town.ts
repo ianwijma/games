@@ -25,7 +25,6 @@ import {
 import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
 import { blast, crashTips, giveHeft, hasHeft, heave, isSettled } from "../drive/heft";
 import {
-  colourOf,
   DRIVES,
   isBoat,
   ON_ROUND,
@@ -39,7 +38,6 @@ import {
 import type { House } from "../map/finder";
 import { hash, hashText, unit } from "../map/num";
 import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
-import type { Look } from "../people/folk";
 import { BRAWLS, type Tool, toolOf } from "../people/temper";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
@@ -93,7 +91,6 @@ import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
-import { DENTS, HURTS, TOUCH } from "./gunship";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
@@ -113,7 +110,7 @@ import { PATROL } from "./patrol";
 import { Police } from "./police";
 import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
 import { Sea } from "./sea";
-import { type Line, seatHit, seatOf } from "./seats";
+import type { Line } from "./seats";
 import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import { Ships } from "./ships";
@@ -137,6 +134,18 @@ import {
   systemsOf,
   TICKS,
 } from "./systems";
+import {
+  board,
+  crewed,
+  empties,
+  flee,
+  hasSiren,
+  heal,
+  letOut,
+  mend,
+  respray,
+  shootsInto,
+} from "./town/aboard";
 import {
   again,
   allJump,
@@ -163,11 +172,11 @@ import {
   tractors,
   unpark,
 } from "./town/cars";
+import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
-import { crosses } from "./town/spikes";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { type Trains, takesAlong } from "./tracks";
-import { holdsSpikes, PLAIN, type Tune } from "./tuning";
+import { PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
 import { type Floating, isShip, type Rider, SHIP } from "./vessel";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
@@ -212,8 +221,6 @@ function within(u: Unit, x: number, y: number, more: number): boolean {
   const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
   return a > -more && a < u.wide + more && b > -more && b < u.deep + more;
 }
-/** Metres from the trunk of a tree that its leaves hide somebody from the air. */
-const CROWN = 2.4;
 /** What a driver who got out does to your car with every blow, and from how much damage on they only shout. */
 const BASHES: Partial<Record<Tool, number>> = { fists: 1.5, cane: 1.5, knife: 1, bat: 6 };
 const BASHED = 70;
@@ -820,246 +827,61 @@ export class Town {
   /** What each tram took so far, by its number in the traffic. */
   readonly worn = new Map<number, number>();
 
-  // --- Who sits in them ---
+  // --- Who sits in them: see `town/aboard.ts` ---
 
-  /** How high the ground is for who gets out there, of a car that is `h` metres up: a highway, the deck of a ferry, or the street. */
-  private floorBeside(x: number, y: number, h: number): number {
-    const { highways } = this.flow;
-    const holds = highways.carries(x, y, h) || this.ships.onFerry(x, y, h) !== null;
-    return holds ? h : Math.min(0, h);
-  }
-  /** Somebody who gets out there, or falls out. On a ferry the closest street can be far away. */
-  private joins(car: Loose, x: number, y: number, look: Look): Walker | null {
-    const far = this.ships.onFerry(car.x, car.y, car.h) ? 4000 : 60;
-    return this.flow.people.join(x, y, look, undefined, far);
-  }
-
-  /** The next one gets out and runs off: the driver on the left, everybody else on the right. */
   letOut(car: Loose, danger: boolean): Walker | null {
-    if (isBoat(car) || fellIn(car)) return this.overboard(car);
-    const { x: hx, y: hy } = this.closest(car.x, car.y)?.guest.hero ?? car;
-    const driver = car.driven;
-    const look = car.aboard.shift();
-    if (!look) return null;
-    car.driven = false;
-    const walls = this.nearTo(car.x, car.y)?.wallsAt(car.h) ?? [];
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const long = car.long > 9 ? car.long * 0.36 : driver ? 0.3 : -0.5;
-    const first = driver ? -1 : car.long > 9 || car.aboard.length % 2 === 0 ? 1 : -1;
-    for (const side of [first, -first]) {
-      const off = side * (car.wide / 2 + 0.55);
-      const [x, y] = [car.x + c * long - s * off, car.y + s * long + c * off];
-      if (walls.some((w) => !w.bar && inBox(w, x, y, BODY))) continue;
-      const w = this.joins(car, x, y, look);
-      if (!w) return null;
-      w.low = this.floorBeside(x, y, car.h);
-      // Away from the door, and a bit away from whoever pulled them out.
-      const far = Math.hypot(x - hx, y - hy) || 1;
-      const [ax, ay] = [-s * side + ((x - hx) / far) * 0.4, c * side + ((y - hy) / far) * 0.4];
-      const back = danger ? 0.5 * Math.sign(long || 1) : 0;
-      const [ux, uy] = [ax + c * back, ay + s * back];
-      const len = Math.hypot(ux, uy) || 1;
-      this.flow.people.away(w, ux / len, uy / len, danger ? 2.6 : 0.7);
-      // Its medics turn round again for whoever lies there.
-      if (car.vehicle.name === "ambulance") this.flow.rescue.enlist(w, car);
-      return w;
-    }
-    return null;
+    return letOut(this, car, danger);
   }
-
-  /**
-   * Bullets go through a car (feedback 283). Whoever sits in their way is dead, and falls out of it. Of one gun every bullet can hit
-   * another one. The steel of a tank stops them, and on a boat nobody sits.
-   */
   shootsInto(car: Loose, lines: readonly Line[], by: Guest | null) {
-    const { name } = car.vehicle;
-    if (STEEL[name] || name === TRAMCAR || isBoat(car) || this.spares(car, by)) return;
-    const own = this.police.unitOf(car);
-    // Not the crew of a boat: see above.
-    const unit = own && "shotAt" in own ? own : null;
-    for (const line of lines) {
-      // Once the driver is gone the first one of those who are left sits beside that seat.
-      const first = car.driven || unit ? 0 : 1;
-      const n = seatHit(car, first, car.aboard.length, line);
-      const look = car.aboard[n];
-      if (n < 0 || !look) continue;
-      if (unit) unit.shotAt(n);
-      else car.aboard.splice(n, 1);
-      this.fallsOut(car, look, seatOf(car, first + n), line.way + car.dir, by, unit !== null);
-      if (n === 0 && car.driven) {
-        // It rolls on into whatever is there.
-        [car.driven, car.wild] = [false, true];
-        if (speedOf(car) > 1) car.by = by ?? car.by;
-      }
-      // The others do not wait for the next one.
-      if (!unit) [car.scared, car.next] = [true, 0.35];
-    }
+    return shootsInto(this, car, lines, by);
   }
-  /** The body of who sat there lands beside the car, on the side where they sat, with some of its speed. */
-  private fallsOut(
-    car: Loose,
-    look: Look,
-    seat: { a: number; b: number },
-    way: number,
-    by: Guest | null,
-    duty: boolean,
-  ) {
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const [px, py] = [Math.cos(way), Math.sin(way)];
-    // Off a bike they go the way of the bullet.
-    const side = Math.sign(seat.b) || Math.sign(py * c - px * s) || 1;
-    const walls = this.nearTo(car.x, car.y)?.wallsAt(car.h) ?? [];
-    const spots = [side, -side].map((k) => {
-      const off = k * (car.wide / 2 + 0.45);
-      return { k, x: car.x + c * seat.a - s * off, y: car.y + s * seat.a + c * off };
-    });
-    const free = spots.find((o) => !walls.some((w) => !w.bar && inBox(w, o.x, o.y, BODY)));
-    const { k, x, y } = free ?? (spots[0] as (typeof spots)[number]);
-    const w = this.joins(car, x, y, look);
-    if (!w) return;
-    w.low = this.floorBeside(x, y, car.h);
-    // An officer still counts as one in this moment.
-    w.duty = duty;
-    this.dolls.because(w, "shot");
-    const [vx, vy] = [car.vx * 0.6 - s * k * 2.4 + px * 1.6, car.vy * 0.6 + c * k * 2.4 + py * 1.6];
-    this.runDown(w, vx, vy, by, true);
-    w.duty = false;
+  empties(car: Loose) {
+    return empties(this, car);
   }
-
-  /** Everybody wants out of a car that was stolen, hit or burns, but nobody jumps while it drives. */
-  private empties(car: Loose) {
-    if (car.aboard.length === 0) return;
-    const burns = car.scared || car.fuse !== Infinity;
-    if (!burns && (this.ships.has(car) || this.passengers.has(car))) return;
-    if (speedOf(car) > (burns ? 3 : 1.4)) return;
-    car.next -= STEP;
-    if (car.next > 0) return;
-    // Some are too scared to move. But nobody stays in the water.
-    if (burns && !fellIn(car) && car.aboard.length === 1 && car.dice < 0.3) return;
-    this.letOut(car, burns);
-    car.next = burns ? 0.3 : car.long > 9 ? 0.5 : 0.7;
-  }
-
-  /** Something here is about to explode. Whoever stands in traffic close by leaves the car and runs. */
   flee(car: Loose) {
-    const { flow } = this;
-    flow.people.alarm(car.x, car.y, 13);
-    car.next = 0.2;
-    for (const b of [...flow.bodies]) {
-      const far = Math.hypot(b.x - car.x, b.y - car.y, b.h - car.h);
-      if (!b.vehicle || b.v > 2.5 || b.stop !== null || far > 12 || b.dice < 0.2) continue;
-      const other = this.outOfTraffic(b);
-      if (!other) continue;
-      other.next = 0.2 + b.dice * 0.8;
-      other.scared = true;
-    }
+    return flee(this, car);
   }
-
-  /** Somebody gets in. Whoever drove it is pulled out, and the others get out when it stands still. */
   board(who: Guest, car: Loose) {
-    const { police } = this;
-    const jacked = car.driven && car.aboard.length > 0;
-    // One that somebody stole before is nobody's any more.
-    const theft = car.from !== "" && car.by === null;
-    if (!police.stolen(car, who)) {
-      const driver = car.driven ? this.letOut(car, false) : null;
-      if (jacked) police.crime(who, "jacking", car.x, car.y, driver);
-      else if (theft) police.crime(who, "theft", car.x, car.y);
-    }
-    car.driven = false;
-    this.allJump(car);
-    this.ships.letGo(car);
-    [car.idle, car.wild, car.by] = [0, false, who];
-    // Who sees that runs off, or stands and looks.
-    this.flow.people.alarm(car.x, car.y, 7, 0, "blow");
+    return board(this, who, car);
   }
-  /** A garage makes it as good as new, unless it is a wreck. */
   mend(car: Loose) {
-    if (car.damage < 100 && this.loose.includes(car)) this.heal(car, 0);
+    return mend(this, car);
   }
-  /** Another colour. The police do not know it any more (row 122). */
   respray(car: Loose, colour: Rgb) {
-    car.colour = colour;
-    this.police.forgets(car);
+    return respray(this, car, colour);
   }
-  /** Whether its lights are on, because the police are on their way to something in it. */
   hasSiren(car: Loose): boolean {
-    return this.police.has(car) && this.police.unitOf(car)?.siren === true;
+    return hasSiren(this, car);
   }
   heal(car: Loose, damage: number) {
-    [car.damage, car.fuse, car.flat] = [damage, Infinity, false];
-    car.mends++;
+    return heal(this, car, damage);
   }
-
-  /** Whether somebody of the police or the army sits in it now. */
   crewed(car: Loose): boolean {
-    return this.police.has(car);
+    return crewed(this, car);
   }
 
-  // --- The police in the air ---
+  // --- The police in the air and on the road: see `town/lawmen.ts` ---
 
-  /** Their helicopter, when there is one. */
   get flying(): Flying | null {
-    return this.police.chopper.flying;
+    return flying(this);
   }
-  /** Whether something hangs over somebody, so nobody sees them from the air: a roof, a bridge or a tree. */
-  covered({ near }: Guest, x: number, y: number, h: number): boolean {
-    if (this.floors.covered(x, y, h)) return true;
-    const under = (k: Kerb) => Math.hypot(k.x - x, k.y - y) < CROWN && Math.abs(k.h - h) < 2;
-    return near.kerbs.some((k) => k.what === "tree" && under(k));
+  covered(who: Guest, x: number, y: number, h: number): boolean {
+    return covered(this, who, x, y, h);
   }
-  /** A bullet or a rocket hits the helicopter. */
   hitAir(much: number, by: Guest | null) {
-    const { flying } = this;
-    if (!flying || flying.falls) return;
-    this.show({ kind: "glass", x: flying.x, y: flying.y, h: flying.h, size: 1 });
-    this.police.chopper.hit(much, by);
+    return hitAir(this, much, by);
   }
-  /** A bullet out of the helicopter of the army comes down here (feedback 231). Whoever is on that spot feels it, player or not. */
   rains(x: number, y: number) {
-    const near = (o: { x: number; y: number }) => Math.hypot(o.x - x, o.y - y) < TOUCH;
-    const cars = new Set<Loose>();
-    for (const g of this.guests) {
-      const { hero } = g;
-      if (g.shop !== 0 || g.away || g.gone || this.covered(g, x, y, hero.h)) continue;
-      const car = carOf(hero);
-      if (!car) {
-        if (near(hero)) g.mugged(HURTS, 0, 0, "army");
-      } else if (inBox(car, x, y, 0.2)) cars.add(car);
-    }
-    for (const car of cars) {
-      car.damage = Math.min(100, car.damage + DENTS * (ARMOUR[car.vehicle.name] ?? 1));
-      this.flash("glass", x, y);
-    }
-    for (const w of this.flow.people.walkers) {
-      if (near(w) && !w.indoors && !isSoldier(w.kind.name)) this.punch(w, 50, 0, 0, null, true);
-    }
+    return rains(this, x, y);
   }
-
-  // --- What the police put on the road ---
-
-  /** A patrol car out of nowhere, where nobody looks. */
   patrolCar(x: number, y: number, dir: number): Loose {
-    const vehicle = vehicleOf("patrol");
-    return this.free(vehicle, colourOf(vehicle, 0.5), 0.5, x, y, dir);
+    return patrolCar(this, x, y, dir);
+  }
+  spikes() {
+    return spikes(this);
   }
   /** Where every car of a player was a moment ago: it can go a few metres between two reports. */
-  private readonly rolled = new WeakMap<Loose, { x: number; y: number }>();
-  /** Whoever drives over spikes has flat tyres. The police know where they lie. */
-  spikes() {
-    for (const { hero } of this.guests) {
-      const { car } = hero;
-      if (!car) continue;
-      const from = this.rolled.get(car) ?? { x: car.x, y: car.y };
-      this.rolled.set(car, { x: car.x, y: car.y });
-      if (car.flat || Math.abs(car.h) > 0.5 || !this.strips.some((o) => crosses(o, from, car))) {
-        continue;
-      }
-      if (isTank(car) || holdsSpikes(this.tuneOf(car))) continue;
-      car.flat = true;
-      this.show({ kind: "shatter", x: car.x, y: car.y, h: 0, vx: 0, vy: 0, made: "metal" });
-    }
-  }
+  readonly rolled = new WeakMap<Loose, { x: number; y: number }>();
 
   // --- What a hook or a fork takes: see `town/lifting.ts` ---
 

@@ -69,6 +69,7 @@ import { Nitro } from "../play/world/nitro";
 import { Payouts } from "../play/world/payouts";
 import { Robbing } from "../play/world/robbing";
 import { Special } from "../play/world/special";
+import { Visits } from "../play/world/visits";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
 import { LiveCity } from "../room/city";
@@ -170,6 +171,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
     ...{ "helping.tending": "tending", "chores.works": "works" },
     ...{ "extras.jet": "jet", "extras.wasSpecial": "wasSpecial" },
+    ...{ "visits.sentTo": "sentTo" },
     // Of `Indoors`, on which a player is made.
     ...{ "holes.hole": "hole", "holes.broken": "broken", "holes.smelled": "smelled" },
     ...{ "holes.aimed": "aimed", "holes.glance": "glance" },
@@ -220,6 +222,7 @@ const WITHOUT: Fields = [
   [Helping, "me"],
   [Chores, "me"],
   [Special, "me"],
+  [Visits, "me"],
   [Holes, "me"],
   [Rooms, "me"],
   [Lifts, "me"],

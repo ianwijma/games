@@ -116,6 +116,14 @@ describe("the door at the water", () => {
     expect(inside()).toBeNull();
   });
 
+  test("who rides along in a boat does not sit in it any more", () => {
+    const { me, hero, boat } = doors();
+    const into = vi.spyOn(me, "goesInto").mockImplementation(() => undefined as never);
+    hero.rides = boat;
+    expect(me.usesWaterDoor()).toBe(true);
+    expect([hero.rides, into.mock.calls.length]).toEqual([null, 1]);
+  });
+
   test("they go in, and out again on dry feet", () => {
     const { me, hero, near, far } = doors();
     const into = vi.spyOn(me, "goesInto").mockImplementation(() => undefined as never);
