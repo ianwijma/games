@@ -27,12 +27,15 @@ jobs:
     timeout-minutes: 5
     outputs:
       tests: ${{ steps.what.outputs.tests }}
+      # These three stay empty when all tests run: `chosen` is `some` or `none`, then the test files and the machines.
+      chosen: ${{ steps.choose.outputs.chosen }}
+      files: ${{ steps.choose.outputs.files }}
+      parts: ${{ steps.choose.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
         with:
-          # The merge commit and its parents, and hardly any files: only their names count.
+          # The merge commit and its parents.
           fetch-depth: 2
-          sparse-checkout: .github
       - name: What this pull request changes
         id: what
         env:
@@ -41,7 +44,7 @@ jobs:
           # scripts/ci-paths.test.mjs fails when something is in here that Crime or Die does use.
           OTHERS: '^(apps|deploy|docs|games|scripts|\.github)/|\.md$'
           # Those of them that do count.
-          OWN: '^(games/crime-or-die/|scripts/scenes-compare\.mjs$|\.github/workflows/crime-or-die\.yml$)'
+          OWN: '^(games/crime-or-die/|scripts/(scenes-compare|tests-to-run|check-structure|test-times)\.mjs$|\.github/workflows/crime-or-die(-pictures)?\.yml$)'
         run: |
           # As in ci.yml: the first parent is the base, the second the pull request. When that is not so, or git fails,
           # everything runs. Both names of a file that moved count.
@@ -57,12 +60,38 @@ jobs:
             echo "Nothing here can change Crime or Die."
             echo "tests=no" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/setup-node@v4
+        if: steps.what.outputs.tests != 'no'
+        with:
+          node-version: 24
+          cache: npm
+      # Whatever goes wrong from here: then all tests run. Only what the root itself asks for: it needs TypeScript, to read the code.
+      - run: npm ci --workspaces=false --ignore-scripts --no-audit --no-fund
+        if: steps.what.outputs.tests != 'no'
+        continue-on-error: true
+      - name: Which tests can see it
+        id: choose
+        if: steps.what.outputs.tests != 'no'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          LABELS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels
+        run: |
+          # Asked now, and not taken from the event: so a label counts too when this workflow runs again.
+          if ! labels="$(gh api "$LABELS" --jq '.[].name')"; then
+            echo "::warning title=Tests of Crime or Die::All test files run: could not read the labels."
+          elif grep -qxF 'all tests' <<< "$labels"; then
+            echo "::notice title=Tests of Crime or Die::All test files run: the label \"all tests\" asks for it."
+            echo "### All test files run: the label \"all tests\" asks for it." >> "$GITHUB_STEP_SUMMARY"
+          elif ! node scripts/tests-to-run.mjs --base 'HEAD^1' --pull "$PR_HEAD"; then
+            echo "::warning title=Tests of Crime or Die::All test files run: could not work out which ones can see this change."
+          fi
 
   test:
     name: crime-or-die (${{ matrix.part }})
     needs: what
-    # Not after a clear no only: also when that job was skipped or went wrong.
-    if: ${{ !cancelled() && needs.what.outputs.tests != 'no' }}
+    # Not after a clear no only: also when that job was skipped or went wrong. With nothing to run GitHub shows this as skipped.
+    if: ${{ !cancelled() && needs.what.outputs.tests != 'no' && needs.what.outputs.chosen != 'none' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -71,8 +100,9 @@ jobs:
         # Split by how long the files take (games/crime-or-die/test-times.json), so all are ready at about the same
         # moment. More parts are not faster for everybody: each of them is a machine that others wait for. Three were not
         # enough: GitHub nearly always gives a slow machine among them, and that one took 10 minutes.
-        # This list is the only place that says how many there are: 1 and up, on one line. The rest reads it from here.
-        part: [1, 2, 3, 4]
+        # This list is the only place that says how many there are: 1 and up, on one line. The rest reads it from here. A pull
+        # request that runs only some of the tests can do with fewer.
+        part: ${{ fromJSON(needs.what.outputs.parts || '[1, 2, 3, 4]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -82,6 +112,40 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test -w @games/crime-or-die -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+        env:
+          # Empty: all of them. vitest.config.ts reads it.
+          TESTS_TO_RUN: ${{ needs.what.outputs.files }}
+
+  # A pull request can skip a test that then turns out red here. So a red run says which pull requests came in.
+  came-in:
+    name: what came in since the last green run
+    needs: test
+    if: ${{ failure() && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: .github
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=push&status=success&per_page=1&branch=${{ github.ref_name }}
+        run: |
+          # Not every merge gets a run of its own, so it can be more than one.
+          green="$(gh api "$RUNS" --jq '.workflow_runs[0].head_sha // empty' || true)"
+          if [[ -n "$green" ]] && git merge-base --is-ancestor "$green" HEAD; then
+            since="since the last green run, of ${green:0:8}"
+            merges="$(git log --first-parent --format=%s "$green..HEAD")"
+          else
+            since="last. The last green run was not found, so it can be an older one"
+            merges="$(git log --first-parent --format=%s -1)"
+          fi
+          merges="$(sed -E 's/^Merge pull request (#[0-9]+) from [^/]+\//\1 /' <<< "$merges")"
+          echo "::error title=The tests of Crime or Die are red on $GITHUB_REF_NAME::Came in $since: ${merges//$'\n'/, }"
+          printf '### Red. Came in %s\n\n%s\n\nIts own run says under "what to run" which tests a pull request skipped.\n' \
+            "$since" "$(sed 's/^/- /' <<< "$merges")" >> "$GITHUB_STEP_SUMMARY"
 
   # A branch with `refactor` in its name only moves code: there any difference is an error, whatever files it changes.
   # On another branch the game may change, so there this only says what did.
