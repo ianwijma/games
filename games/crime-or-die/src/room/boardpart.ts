@@ -6,6 +6,8 @@
  *   it remembers.
  * - **It is drawn again when something of the room changes,** and not when something in the city does. One that shows a clock looks by
  *   itself, with `useBeat`.
+ * - **A line about something that just happened** needs no `Show`, only `says`: the words for an event. The day shows it at its own place,
+ *   the last one that there was.
  */
 import type { PlayerId } from "@games/game";
 import type { ComponentType } from "react";
@@ -13,11 +15,12 @@ import type { JobId } from "../play/jobs";
 import type { World } from "../play/world";
 import type { Props } from "./apppart";
 import type { Buzz } from "./buzz";
-import type { Action, Head } from "./game";
+import type { Action, Head } from "./head";
 import type { JobCall } from "./jobcall";
 import type { Wants } from "./oddjobs";
 import type { RoomPage } from "./page";
 import type { Run } from "./run";
+import type { TownEvent } from "./wire/events";
 
 export interface BoardNow {
   /** The page of whoever plays here. Null before the first picture. */
@@ -65,14 +68,45 @@ export interface BoardNow {
   /** They are done with that. */
   stopsReading: () => void;
   stopsAsking: () => void;
+  /** What all parts together say of an event. */
+  says: Says;
   /** Who roams free comes in at this safehouse. */
   begins: (place: number) => void;
   /** How much of the city of tomorrow is there, from 0 to 1. Null: all of it, or it is the same one. */
   making: number | null;
 }
 
+/** A line that comes up on the screen by itself, and goes again after a few seconds. The next one takes its place. */
+export interface Notice {
+  /** Another one is another line, so it comes up again. The same one stays as it is. */
+  key: string;
+  title: string;
+  about: string;
+}
+/** What there is to know when something happened. */
+export interface NewsNow {
+  /** Their page: how late it is there, and who they are. */
+  page: RoomPage;
+  /** The days and the quota, as they are now. Null: they roam free. */
+  run: Run | null;
+  /** What a player is called, and "You" for whoever plays here. */
+  name: (id: PlayerId) => string;
+}
+/**
+ * What a part says of an event when it happens, by the name of that event. Null: nothing this time. It is asked of every event, also of one
+ * that is about somebody else: `news.to` or `news.by` says of whom. No two parts say something of the same event.
+ */
+export type Says = {
+  readonly [K in TownEvent["k"]]?: (
+    news: Extract<TownEvent, { k: K }>,
+    now: NewsNow,
+  ) => Notice | null;
+};
+
 export interface BoardPart {
   /** Its name in the list, for React. */
   id: string;
-  Show: ComponentType<BoardNow>;
+  /** What it shows. A part that only says something has none. */
+  Show?: ComponentType<BoardNow>;
+  says?: Says;
 }

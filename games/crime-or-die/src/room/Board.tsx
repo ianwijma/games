@@ -26,20 +26,24 @@ import type { Props } from "./apppart";
 import { quitOf, ROOM_APPS } from "./apps";
 import type { BoardNow } from "./boardpart";
 import { useBuzz } from "./buzz";
+import { tomorrow } from "./cities";
 import { floats, Gains } from "./gains";
-import { type Action, tomorrow } from "./game";
+import type { Action } from "./head";
 import { useJobCall } from "./jobcall";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { useUnread } from "./news";
 import type { Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
-import { dayNow } from "./today";
+import { dayNow, saysOf } from "./today";
 import { NEUTRAL } from "./wire";
 
 // It loads sheets that come behind those of the others, so it stands below them. The guard has their order under `sheets` in
 // `structure.json`.
 
 import { BESIDE, NEWS, OVER } from "./boardparts";
+
+/** What all of them say when something happens, whether they are on the screen now or not. */
+const SAYS = saysOf([...BESIDE, ...NEWS, ...OVER]);
 
 /** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
 declare const process: { env: { NEXT_PUBLIC_TEST_TOOLS?: string } };
@@ -339,7 +343,7 @@ export function Board(props: Props) {
     ...{ chat: props.chat, act, wants, buzz, call, making },
     again: () => void props.backToLobby().catch(() => {}),
     over: { asleep, reading, picks, asking },
-    ...{ stopsReading, stopsAsking },
+    ...{ stopsReading, stopsAsking, says: SAYS },
     begins: (place) => {
       page?.begin(place, seats.indexOf(me ?? ""));
       setChoosing(false);
@@ -368,18 +372,12 @@ export function Board(props: Props) {
         {page && inside && !busy && !asleep && !picks && !reading && !asking && (
           <>
             <Play view={page.view} apps={apps} quit={quitOf(props)} begin={begin} day={day} />
-            {BESIDE.map(({ id, Show }) => (
-              <Show key={id} {...now} />
-            ))}
+            {BESIDE.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
           </>
         )}
-        {NEWS.map(({ id, Show }) => (
-          <Show key={id} {...now} />
-        ))}
+        {NEWS.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
       </div>
-      {OVER.map(({ id, Show }) => (
-        <Show key={id} {...now} />
-      ))}
+      {OVER.map(({ id, Show }) => Show && <Show key={id} {...now} />)}
       {(busy || !inside) && !problem && !asleep && (
         <div className="cod-room-wait" role="status">
           <strong>{busy?.text || "Going into the city"}</strong>

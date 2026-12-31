@@ -1,4 +1,4 @@
-/** What a page does when something became of a job on somebody's own list. What the screen says about it: `../today.tsx`. */
+/** What a page does when something became of a job on somebody's own list. What the screen says about it: `../boardparts/hits.ts`. */
 import { goalOf } from "../../play/hitlist";
 import type { Happenings } from "../happening";
 

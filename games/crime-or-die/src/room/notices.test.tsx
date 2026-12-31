@@ -3,13 +3,16 @@
  * What comes up on the screen of a room by itself when something happened: at the bank, with a wanted car, in a shop, or with a job on their
  * own list. That it stands at its place among the rest, and what the day says by itself: `board.test.tsx`.
  */
-import { act } from "react";
+import { act, type ComponentType } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { type Hit, saysOf } from "../play/hitlist";
 import type { BoardNow } from "./boardpart";
+import { BESIDE, NEWS, OVER } from "./boardparts";
 import { notices } from "./boardparts/day";
+import type { RoomPage } from "./page";
 import { newRun, type Run } from "./run";
+import { saysOf as partsSay } from "./today";
 import type { TownEvent } from "./wire";
 
 declare global {
@@ -27,7 +30,7 @@ afterEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
-const { Show } = notices;
+const Show = notices.Show as ComponentType<BoardNow>;
 /** Of a page only what a notice asks for: whose it is, and how late it is there. */
 const page = { me: "ann", now: 100 } as Record<string, unknown> & { me: string; now: number };
 const NAMES: Record<string, string> = { ann: "Ann", bo: "Bo" };
@@ -36,19 +39,16 @@ const quiet = (more: Partial<Run> = {}): Run => ({
   ...newRun({ difficulty: "normal", growth: "step", minutes: 10 }, 0, 2),
   ...{ phase: "night", day: 2, quota: 5000, ...more },
 });
+const ALL = [...BESIDE, ...NEWS, ...OVER];
+const SAYS = partsSay(ALL);
 function shows(run: Run | null, more: Partial<BoardNow> = {}) {
-  const now = { page, world: {}, inside: true, run, nameOf: (id: string) => NAMES[id] ?? "?" };
+  const nameOf = (id: string) => NAMES[id] ?? "?";
+  const now = { page, world: {}, inside: true, run, nameOf, says: SAYS };
   act(() => root.render(<Show {...({ ...now, ...more } as unknown as BoardNow)} />));
 }
 /** The page heard of this. */
 function tells(e: TownEvent) {
-  const hears = page as unknown as Record<string, ((...given: unknown[]) => void) | null>;
-  act(() => {
-    if (e.k === "banked") hears.onBanked?.(e.by, e.much);
-    if (e.k === "wish") hears.onWish?.(e.by, e.name, e.much);
-    if (e.k === "till") hears.onTill?.(e.by, e.name, e.much);
-    if (e.k === "hit" && e.to === page.me) hears.onHit?.(e.hit, e.what);
-  });
+  act(() => (page as unknown as Pick<RoomPage, "onNews">).onNews?.(e));
 }
 const line = () => box.querySelector("p");
 const says = () => [...box.querySelectorAll("p > *")].map((el) => el.textContent);
@@ -128,6 +128,14 @@ test("something changed about a job on their own list, and nothing about that of
   tells({ k: "hit", to: "ann", hit: HIT, what: "lost" });
   expect(line()).not.toBe(lost);
   page.now = 100;
+});
+
+test("no two parts say something of the same event, and each has a name of its own", () => {
+  const names = ALL.flatMap(({ says }) => Object.keys(says ?? {}));
+  expect(names.sort()).toEqual(["banked", "hit", "till", "wish"]);
+  expect(new Set(ALL.map(({ id }) => id)).size).toBe(ALL.length);
+  // A part that shows nothing and says nothing is in there for nothing.
+  expect(ALL.filter(({ Show, says }) => !Show && !says)).toEqual([]);
 });
 
 test("nothing for what everybody only sees in the city", () => {

@@ -57,7 +57,7 @@ function opens(inside = true) {
     ...{ view, mirror: own.mirror, world: own.world, tempo: new Tempo(), mates: new Map() },
     ...{ nr: 1, day: null, asks: false, said: false, lastTick: -1, later: 0, me: "ann" },
     ...{ settings: { ...defaults(), weather: "fog" }, known: null, past: null },
-    ...{ onBanked: null, onWish: null, onTill: null, onHit: null, drawn: Number.NaN },
+    ...{ onNews: null, drawn: Number.NaN },
   });
   const head: Head = game.setup({
     players: [
@@ -154,51 +154,49 @@ describe("what the town on a page hears of the head", () => {
 });
 
 describe("what happened", () => {
-  test("the board hears of the bank, of a wanted car and of a till, and the town does not", () => {
+  test("the board hears of everything, for whoever it is, each time right before the town", () => {
     const { page, mirror, says } = opens();
     const heard: unknown[] = [];
-    const happened = vi.spyOn(mirror, "happened").mockImplementation(() => {});
+    vi.spyOn(mirror, "happened").mockImplementation((e) => {
+      heard.push(["town", e]);
+    });
     const all: TownEvent[] = [
       { k: "banked", by: "bo", much: 5 },
       { k: "wish", by: "bo", name: "merrow", much: 6 },
       { k: "till", by: "bo", name: "Guns", much: 7 },
+      { k: "hit", to: "bo", hit: HIT, what: "on" },
     ];
     // Nobody listens yet.
     for (const e of all) says(e);
-    page.onBanked = (...a) => heard.push(["banked", ...a]);
-    page.onWish = (...a) => heard.push(["wish", ...a]);
-    page.onTill = (...a) => heard.push(["till", ...a]);
+    expect(heard).toEqual(all.map((e) => ["town", e]));
+    heard.length = 0;
+    page.onNews = (e) => heard.push(["board", e]);
     for (const e of all) says(e);
-    expect(heard).toEqual([
-      ["banked", "bo", 5],
-      ["wish", "bo", "merrow", 6],
-      ["till", "bo", "Guns", 7],
-    ]);
-    expect(happened).not.toHaveBeenCalled();
+    expect(heard).toEqual(
+      all.flatMap((e) => [
+        ["board", e],
+        ["town", e],
+      ]),
+    );
   });
 
-  test("of a job on a list only whoever has it, and who has something with them sees where it goes", () => {
-    const { page, mirror, me, says } = opens();
-    const [heard, leads] = [[] as unknown[], [] as unknown[]];
-    const happened = vi.spyOn(mirror, "happened").mockImplementation(() => {});
+  test("of a job on their own list: who has something with them sees where it goes", () => {
+    const { me, says } = opens();
+    const leads: unknown[] = [];
     if (me) me.lead = (goal) => leads.push(goal);
-    page.onHit = (...a) => heard.push(a);
     says({ k: "hit", to: "bo", hit: HIT, what: "on" });
-    expect([heard, leads]).toEqual([[], []]);
     says({ k: "hit", to: "ann", hit: HIT, what: "done" });
-    expect([heard, leads]).toEqual([[[HIT, "done"]], []]);
+    expect(leads).toEqual([]);
     says({ k: "hit", to: "ann", hit: HIT, what: "on" });
     expect(leads).toEqual([{ x: 500, y: 9, name: "Drop it here" }]);
     // Of an escape nobody knows where that ends.
     says({ k: "hit", to: "ann", hit: { ...HIT, kind: "escape", to: undefined }, what: "on" });
-    expect([heard.length, leads.length]).toEqual([3, 1]);
-    page.onHit = null;
+    expect(leads).toHaveLength(1);
     says({ k: "hit", to: "ann", hit: HIT, what: "on" });
     expect(leads).toHaveLength(2);
-    expect(happened).not.toHaveBeenCalled();
   });
 
-  test("the town hears of everything else, with who this is, in the order it came", () => {
+  test("the town hears of everything, with who this is, in the order it came", () => {
     const { mirror, hears } = opens();
     const happened = vi.spyOn(mirror, "happened").mockImplementation(() => {});
     const [one, two] = [
