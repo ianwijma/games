@@ -2,7 +2,7 @@
 
 This is the plan of the refactor of Crime or Die. The decisions are in [`decisions.md`](decisions.md) and the open questions in [`open-questions.md`](open-questions.md). The live status of each part is on the owner's page `whltiu8n`, not in this file. The owner gave the go on 2026-12-31.
 
-127 parts in ten stages. Each part says what it builds, which files it owns, what it waits for and what it unblocks.
+130 parts in ten stages. Each part says what it builds, which files it owns, what it waits for and what it unblocks.
 
 ## Where we go
 
@@ -1067,7 +1067,7 @@ Each one waits for W1, X0, F5, F6 and F7, and for what the table adds.
 | X07  | ships       | Container ships           | —              | —       |
 | X08  | oil         | Oil                       | —              | X08 (1) |
 | X09  | ferrycars   | Ferry cars                | —              | —       |
-| X10  | boats       | Boats and mooring         | —              | —       |
+| X10  | boats       | Boats and mooring         | X07, X09, X11  | —       |
 | X11  | rafts       | Rafts and beaches         | —              | —       |
 | X12  | docks       | Docks and cranes          | —              | —       |
 | X13  | police      | Police                    | F4             | X13 (2) |
@@ -1100,12 +1100,12 @@ The notes:
 3. **X19:** `fight.ts` (966 lines) is cut here.
 4. **X22:** `shops/inside.ts` (937 lines) is cut here.
 5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other.
-6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan.
+6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. Its drawing, `drawHits`, is in `draw/jobs.ts`, and `room/aims.ts` finds the places for it.
 
 The order, from the pilot:
 
 - **First, side by side:** X16, X02, X04 and X01, which are small and hardly touch each other. With them X12 (state that only a page has) and X26 (sounds): the pilot had neither. What they find goes into [the guide](moving-a-feature.md) before the others start.
-- **Not at the same time:** X08 with X11 (one flag byte), X02 with X27 (hotel rooms), X13 with X17, X30 with X31, X17 with X24, and X24, X25 and X27 with each other (indoors).
+- **Not at the same time:** X08 with X11 (one flag byte), X02 with X27 (hotel rooms), X13 with X17, X30 with X31, X03 with X34 (`draw/jobs.ts`), X25 with X26 (`play/indoors/tellers.ts`), X17 with X24, and X24, X25 and X27 with each other (indoors).
 - **X10 after X07, X09 and X11.** Nearly everything on the water asks it.
 
 #### X7 · What is left is the core
@@ -1325,12 +1325,12 @@ Done when: The guard says zero circles, with types too.
 
 ## The levels
 
-Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 73 and 21.
+Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 74 and 21.
 
 | Level      | Parts |
 | ---------- | ----- |
 | Extra high | 19    |
-| High       | 75    |
+| High       | 76    |
 | Medium     | 22    |
 | None       | 13    |
 
@@ -1399,7 +1399,7 @@ The decision log. Nothing waits for it.
 
 - **The changes:** Opus 5.6. Each part has its level on the board.
 - **Extra high:** 18 parts where thinking decides: contracts, the pilot, the lock, the network parts, the frame, writing the codemods.
-- **High:** 73 parts where a codemod and the lock decide: hub cuts, feature folders, families.
+- **High:** 74 parts where a codemod and the lock decide: hub cuts, feature folders, families.
 - **Medium:** 21 parts: measuring, small moves, quiet files, running a codemod.
 - **The review:** GPT Sol on medium. Opus 5.6 on medium stands in.
 - **The lead:** This thread. It merges, keeps the board and the decision log, and talks to you.

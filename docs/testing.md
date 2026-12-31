@@ -129,8 +129,9 @@ red: [the README of the pictures](../games/crime-or-die/src/scenes/pictures/READ
 - **All towns of one city share what is worked out.** To see whether another device gets the same, give it a copy of
   the city: `{ ...city }`.
 - **One city for a file**, made at the top. Making one takes about a second and a half.
-- **Every test has a minute,** by `testTimeout` in `vitest.config.ts`, and not the 5 seconds of Vitest. The first test that makes a
-  street takes 3 to 5 seconds, and more than 10 on a busy machine: such a test was red without a mistake. Do not set it lower.
+- **Every test has a minute,** and so has what runs before and after it, by `testTimeout` and `hookTimeout` in `vitest.config.ts`. It
+  was the 5 seconds of Vitest. The first test that makes a street takes 3 to 5 seconds, and more than 10 on a busy machine: such a test
+  was red without a mistake. A file that needs more says so itself, with `vi.setConfig`.
 
 ### When something in a town follows from the city alone
 
