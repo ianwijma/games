@@ -10,10 +10,10 @@ import { civicSiteOf, DOORS } from "./civicsite";
 import { isDue, LIES } from "./duty";
 import { roomOf } from "./floors";
 import { Inside } from "./inside";
-import type { Point } from "./layout";
 import { FREE, spotOf } from "./plan";
 import { PRISON_KIT } from "./prisonkit";
 import { PRISON } from "./prisonplans";
+import type { Point } from "./spots";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 

@@ -10,7 +10,11 @@ nothing else changed. They were tried in part U0; parts U7, U8 and U1 run them f
 | U1   | `out-of-town.mjs`     | What others take from `play/town.ts` goes to six small files, `JobSight` to one | 143 files |
 
 The four lanes of part U9, types to small files, use the same move and the same proof. How a plan is written is at the top of
-`shared/plan.mjs`, and what is new for them under "What part U9 added". **`shared/` has one owner while they run: lane b.**
+`shared/plan.mjs`, and what is new for them under "What part U9 added". **`shared/` has one owner while they run: lane b.** The `BASE`
+of their proof is the commit right before the run, so with the codemod and all that was made by hand in it.
+
+- **Lane b, `types-of-shops.mjs`:** the types of `shops/` go to nine new small files and two that are there, and with them the four
+  values that they need. It writes 161 files.
 
 The other scripts in this folder belong to parts that are done. Each says at its top what it did.
 

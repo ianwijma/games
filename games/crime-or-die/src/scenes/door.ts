@@ -65,8 +65,10 @@ import { Carts } from "../shops/carts";
 import { across, BAYS, BOARD } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import { onMapOf, type Unit } from "../shops/units";
-import { type Depot, warehousesOf } from "../shops/warehouse";
+import type { Depot } from "../shops/roomparts";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
+import { warehousesOf } from "../shops/warehouse";
 import type { Weather } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
@@ -417,7 +419,8 @@ export { freeShops, outside } from "../play/testshops";
 export { homesOf } from "../room/homes";
 export { roomOf } from "../shops/floors";
 export type { Inside } from "../shops/inside";
-export { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
+export type { Unit } from "../shops/unit";
+export { inUnit, onMapOf, unitsOf } from "../shops/units";
 /**
  * The device of the owner loses its connection for so many seconds, as the runtime has it: nobody takes over, the city waits, and
  * nothing that somebody says gets there. Every page goes on with what it has. Then the same city goes on, and every page gets the whole

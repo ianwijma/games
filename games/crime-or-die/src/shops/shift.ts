@@ -2,11 +2,12 @@
  * People at work in a public building: they follow their round by the clock, wait for whoever is in their way, and catch
  * up afterwards. A blow or a bang only keeps them for a moment. Who does not work there runs. No screen.
  */
-import type { Crew } from "./civic";
 import { isDue, LIES, type Moment, PACE, type Pose } from "./duty";
-import type { Person } from "./inside";
 import type { JobName } from "./jobs";
-import type { Point, Room } from "./layout";
+import type { Duty, Person } from "./person";
+import type { Room } from "./room";
+import type { Crew } from "./roomparts";
+import type { Point } from "./spots";
 
 /** Where they are when nobody sees them. */
 const NOWHERE = -999;
@@ -47,35 +48,6 @@ export const isHunter = ({ who }: Crew): boolean => HUNTERS.has(who);
 /** They go after whoever plays, or go on with it. */
 export function sendAfter(duty: Duty) {
   duty.hunts = KEEN;
-}
-
-export interface Duty {
-  crew: Crew;
-  /** Their own clock. It stops while somebody is in the way. */
-  clock: number;
-  /** They are there now, or on their way home. */
-  here: boolean;
-  leaves: boolean;
-  /** Not on their round: they walk back to it. */
-  away: boolean;
-  /** Seconds they still stand still, and seconds they have been standing in front of somebody. */
-  hold: number;
-  stuck: number;
-  /** Seconds they still go after whoever plays (row 322), and until they look for another way there. */
-  hunts: number;
-  again: number;
-  /** Seconds they already aim a gun at who they go after, and until their next shot. */
-  aims: number;
-  shot: number;
-  /** Seconds since they swung their stick, and somebody called for them outside of their hours. */
-  swung: number;
-  called: boolean;
-  /** They have seen who walked in on them. */
-  met: boolean;
-  /** Which time round it is, for who looks different every time. */
-  turn: number;
-  /** Seconds that they stay away after they ran out. */
-  shy: number;
 }
 export const newDuty = (crew: Crew): Duty => ({
   crew,

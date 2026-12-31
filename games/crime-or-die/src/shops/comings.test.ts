@@ -7,9 +7,11 @@ import type { City } from "../map/types";
 import { bankOf } from "./bank";
 import { doorsOf } from "./comings";
 import { levelsOf, roomOf } from "./floors";
-import { Inside, type Person } from "./inside";
+import { Inside } from "./inside";
 import { mallOf } from "./mall";
-import { type Unit, unitsOf } from "./units";
+import type { Person } from "./person";
+import type { Unit } from "./unit";
+import { unitsOf } from "./units";
 import { busyAt, lookAt, nextAt, visitAt } from "./visits";
 
 vi.setConfig({ testTimeout: 120_000 });

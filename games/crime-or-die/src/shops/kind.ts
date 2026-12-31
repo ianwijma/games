@@ -1,8 +1,5 @@
 /** What a kind of shop is made of, and how big everything is that can stand in one. The kinds are in `kinds.ts`. */
 import type { ZoneName } from "../map/settings";
-import type { CasinoFloor } from "./casino";
-import type { DiningStyle } from "./dining";
-import type { Family } from "./names";
 import type { UpId } from "./upids";
 
 export type Rgb = readonly [number, number, number];
@@ -398,4 +395,57 @@ export interface ShopKind {
   dining?: DiningStyle;
   /** Every one of them has a name of its own, made from this. */
   family?: Family;
+}
+
+export interface CasinoFloor {
+  /** What the pits are filled with. One that is in here twice comes twice as often. */
+  tables: readonly ThingName[];
+  /** Of these there is at least one, when there is room for it (feedback 332). */
+  every?: readonly ThingName[];
+  machine: ThingName;
+  /** What else stands between the pits, when there is room for it. */
+  also: readonly ("bar" | "poker" | "salon" | "ring" | "race")[];
+  /** The carpet below a pit, and below the salon. */
+  rug: Rgb;
+}
+
+export interface Dining {
+  /** In the middle of the room, and along the walls. */
+  table: ThingName;
+  wall?: ThingName;
+  /** Which part of the places for a table has one. */
+  full: number;
+  /** Half metres between two tables: across the room, and from the door to the back. */
+  gap: readonly [number, number];
+  /** A bar at the window for who eats alone. */
+  window?: boolean;
+  /** No more than so many tables. */
+  most?: number;
+}
+export const STYLES = {
+  /** You take it with you. */
+  away: { table: "cafe", full: 0.8, gap: [2, 1], window: true, most: 4 },
+  /** Trays, booths, bright light. */
+  fast: { table: "cafe", wall: "booth", full: 0.9, gap: [2, 1], window: true },
+  /** An ordinary place with a waiter. */
+  casual: { table: "cafe", wall: "cafe", full: 0.88, gap: [2, 1] },
+  /** Linen and candles, close together. */
+  cosy: { table: "linen", wall: "linen", full: 0.85, gap: [2, 1] },
+  /** Room between the tables: that is what you pay for. */
+  fine: { table: "linen", full: 0.92, gap: [4, 3] },
+  /** Long tables you share. */
+  hall: { table: "longtable", full: 1, gap: [2, 2] },
+  /** A fire in every table. */
+  grill: { table: "grilltable", wall: "grilltable", full: 0.88, gap: [2, 1] },
+} as const satisfies Record<string, Dining>;
+export type DiningStyle = keyof typeof STYLES;
+
+export interface Family {
+  /** Whose shop it is. At most eight letters, because it goes on the sign too. */
+  owners: readonly string[];
+  /** The whole name: `{o}` becomes the owner, `{a}` and `{b}` a word from those lists. */
+  names: readonly string[];
+  a?: readonly string[];
+  b?: readonly string[];
+  slogans: readonly string[];
 }

@@ -5,7 +5,8 @@
  */
 import { HANDS_OFF, type Steering } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import { beforeGate, warehousesOf } from "../shops/warehouse";
 import { between, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";

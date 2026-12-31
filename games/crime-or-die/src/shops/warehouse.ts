@@ -11,47 +11,17 @@ import { hash, Rng } from "../map/num";
 import { ZONES } from "../map/settings";
 import { heightAt } from "../map/terrain";
 import type { City } from "../map/types";
+import type { WarehouseSite } from "./buildingsites";
+import { Grid, WALL } from "./grid";
 import type { Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
-import {
-  Grid,
-  type Placed,
-  type Rect,
-  type Room,
-  type Side,
-  type Stand,
-  type Turn,
-  WALL,
-} from "./layout";
-import type { Exit, Halls, Mall } from "./mall";
 import type { Title } from "./names";
+import type { Exit, Halls, Room } from "./room";
+import type { Depot } from "./roomparts";
 import { around, onHouse } from "./sides";
-import { onMapOf, type Unit } from "./units";
-
-/** One big room behind the front, in metres from its left end. */
-export interface WarehouseSite {
-  /** The left end of its front on the map. */
-  x: number;
-  y: number;
-  wide: number;
-  deep: number;
-  /** The middle of the big door and of the small one beside it. */
-  gate: number;
-  door: number;
-  /** Whether there is a way out in the wall on its left too. */
-  side: boolean;
-}
-
-/** What only a warehouse has: see `draw/depot.ts`. */
-export interface Depot {
-  /** The big door, and where you stand to open it. */
-  gate: Rect;
-  chain: Stand;
-  /** Free floor from the big door inwards, and where a van stands to be loaded. */
-  lane: Rect;
-  bay: Rect;
-  office: Rect;
-}
+import type { Placed, Rect, Side, Turn } from "./spots";
+import type { Mall, Unit } from "./unit";
+import { onMapOf } from "./units";
 
 /** The part of a distribution hall that this lies in, and where its front has room for a big door, as parts of its width. */
 const [FRONT, GAP] = [0.08, [0.24, 0.42]] as const;

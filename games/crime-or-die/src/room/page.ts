@@ -18,7 +18,7 @@ import { goalOf, type Hit, type What } from "../play/hitlist";
 import type { Stats } from "../play/lives";
 import { World } from "../play/world";
 import { densOf } from "../shops/den";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import { besideHome, hourAt, TICK } from "./city";
 import type { Gone, Head } from "./game";
 import { homesOf, todayOf } from "./homes";

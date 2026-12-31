@@ -10,11 +10,13 @@ import { HOTEL_SIGNS } from "./hotel";
 import { Inside } from "./inside";
 import { type ShopKind, THING_SIZE } from "./kind";
 import { SHOP_KINDS } from "./kinds";
-import { doorOf, isFree, layoutOf, passes, type Room } from "./layout";
+import { doorOf, isFree, layoutOf, passes } from "./layout";
 import { titleFor } from "./names";
+import type { Room } from "./room";
 import { around } from "./sides";
 import { HIGH_END } from "./special";
-import { floorOf, onMapOf, type Unit, unitsOf } from "./units";
+import type { Unit } from "./unit";
+import { floorOf, onMapOf, unitsOf } from "./units";
 
 const backOnly = (id: string) => BACK.some((k) => k.id === id);
 

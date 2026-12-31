@@ -9,9 +9,9 @@ import { bankFloor, bankOf, bankRoom } from "./bank";
 import { BANK_PLANS } from "./bankplans";
 import { doorsOf, roomOf } from "./floors";
 import { Inside } from "./inside";
-import type { Point } from "./layout";
 import { stretch } from "./plan";
 import { around, onHouse } from "./sides";
+import type { Point } from "./spots";
 import { onMapOf } from "./units";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

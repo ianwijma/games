@@ -4,7 +4,7 @@
  * the game runs. No screen.
  */
 import type { Item } from "../people/folk";
-import type { Point, Stand } from "./layout";
+import type { Point, Stand } from "./spots";
 
 /** Metres per second of who has work to do. */
 export const PACE = 1.25;

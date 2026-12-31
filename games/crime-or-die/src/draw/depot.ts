@@ -1,7 +1,9 @@
 /** What only a warehouse has: its big door with the chain beside it, and the thin walls of the office. */
-import type { Rect, Room } from "../shops/layout";
-import type { Unit } from "../shops/units";
-import { beforeGate, type Depot } from "../shops/warehouse";
+import type { Room } from "../shops/room";
+import type { Depot } from "../shops/roomparts";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { beforeGate } from "../shops/warehouse";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 type Box = (r: Rect, z: [number, number], c: Colour, pattern?: number) => void;

@@ -6,8 +6,11 @@ import { defaults } from "../map/settings";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { SHOP_KINDS } from "../shops/kinds";
-import { doorOf, layoutOf, type Point, type Room } from "../shops/layout";
-import { type Unit, unitsOf } from "../shops/units";
+import { doorOf, layoutOf } from "../shops/layout";
+import type { Room } from "../shops/room";
+import type { Point } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { unitsOf } from "../shops/units";
 import { levelOf } from "./house";
 import { besideStool, dealersOf, type GameName, placesOf } from "./seats";
 

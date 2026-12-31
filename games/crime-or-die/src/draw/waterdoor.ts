@@ -1,7 +1,8 @@
 /** The door of a safehouse at the water (row 135): a hatch in the ground, and the one it comes out of beside the front door inside. */
 import type { World } from "../play/world";
 import { HATCH, mirrored } from "../shops/den";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";
 

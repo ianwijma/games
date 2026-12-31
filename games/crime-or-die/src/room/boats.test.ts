@@ -9,7 +9,7 @@ import { placeOf } from "../play/garage";
 import type { Loose } from "../play/loose";
 import { testSpot } from "../play/testspot";
 import { denDoor, densOf } from "../shops/den";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import type { Plank } from "../traffic/planks";
 import { type Page, TestRoom } from "./testroom";
 

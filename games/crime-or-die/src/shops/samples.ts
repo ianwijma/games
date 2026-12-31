@@ -3,8 +3,10 @@
  * out one small bite. Where they stand is here. Taking one is in `play/samples.ts`. No screen, no dice of its own.
  */
 import { CELL, KEPT, SOLID } from "./cells";
+import type { Furnisher } from "./furnisher";
 import { type Fixture, THING_SIZE } from "./kind";
-import type { Furnisher, Placed, Point, Rect, Room, Stand, Turn } from "./layout";
+import type { Room } from "./room";
+import type { Placed, Point, Rect, Stand, Turn } from "./spots";
 
 export interface Tasting {
   rect: Rect;

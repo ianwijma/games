@@ -17,7 +17,7 @@ import type { Shove } from "../play/shove";
 import type { Drop } from "../play/supplies";
 import { Town } from "../play/town";
 import type { Cart } from "../shops/carts";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import { Body, type Service } from "../traffic/flow";
 import { Walker } from "../traffic/people";
 import type { Plank } from "../traffic/planks";

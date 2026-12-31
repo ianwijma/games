@@ -2,11 +2,12 @@
  * A drawing as something to walk on: where a spot of it is in the building, and the way on foot from one spot to another,
  * over the floor and through the doors. No screen.
  */
-import type { Way } from "./civic";
-import { type CivicSite, DOORS } from "./civicsite";
+import type { CivicSite } from "./buildingsites";
+import type { Way } from "./civicplan";
+import { DOORS } from "./civicsite";
 import type { FindWay } from "./duty";
-import type { Point } from "./layout";
 import { type Fit, FREE, type Plan, spotOf } from "./plan";
+import type { Point } from "./spots";
 
 type Cell = readonly [line: number, column: number];
 /** What nobody walks through. */
