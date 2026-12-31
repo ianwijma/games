@@ -579,6 +579,7 @@ const ofFeatures = (more) => () => {
       'import type { WirePart } from "../../room/part";\nimport type { Near } from "../../room/wire";\nimport type { Sight } from "./types";\nexport const RACES = {};',
     "features/races/host.ts":
       'import type { Host } from "../../room/part";\nimport { ASKS } from "./types";\nexport const hears = {};',
+    "features/races/round.ts": `import type { RoundPart } from "${typesOf("room/roundparts.ts")}";\nimport { ringOf } from "./rules-ring";\nimport type { Sight } from "./types";\nexport const round = {};`,
     "features/races/page.ts":
       'import type { PageHost } from "../../room/part";\nimport { Races } from "./rules";\nexport class RacesOnPage extends Races {}',
     "features/races/draw.ts": `import type { Drawer } from "${typesOf("draw/drawers.ts")}";\nimport { solids } from "../../draw/solids";\nimport { ringOf } from "./rules-ring";\nexport const RACES = {};`,
@@ -706,6 +707,7 @@ const ofFeatures = (more) => () => {
       ["wire", "draw/solids"],
       ["host", "sound/mixer"],
       ["host", "designer/icon"],
+      ["round", "draw/solids"],
       ["page", "room/names"],
       ["draw", "sound/mixer"],
       ["sound", "draw/solids"],
@@ -747,6 +749,9 @@ const ofFeatures = (more) => () => {
       ["rules", "wire"],
       ["rules", "player"],
       ["wire", "host"],
+      ["wire", "round"],
+      ["round", "host"],
+      ["host", "round"],
       ["host", "page"],
       ["page", "host"],
       ["draw", "hud"],
@@ -844,7 +849,7 @@ const ofFeatures = (more) => () => {
     });
 
     test("is red for every layer that needs one, and says where it goes", () => {
-      assert.equal(guarded.length, 11);
+      assert.equal(guarded.length, 12);
       for (const layer of guarded) {
         const says = `features/races/${layer}\\.tsx? is in no list[\\s\\S]+goes in ${listsOf(layer).join(" or ")}`;
         isRed(problems(empty(layer)), new RegExp(says));

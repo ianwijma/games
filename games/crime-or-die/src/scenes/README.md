@@ -80,8 +80,8 @@ round.loads(); // into a save and out of it again, with the head
 - **Use it** for a rule of `room/game.ts` or `room/run.ts`, and for state that only the game sets, such as the quota of a job or what
   a race pays. **Otherwise not:** it also hides cars that somebody wants and gives everybody a list of their own.
 - **State that you set by hand has to be one that a session can reach.** With `Round` the game gets there by itself.
-- What it knows is in the fingerprint under `host.round`. What a page makes of the head is a short copy of `room/page.ts`, and that
-  file nobody guards.
+- What it knows is in the fingerprint under `host.round`. What the town on a page hears of the head goes through the same function as in
+  `room/page.ts`. The rest of that file no scene plays: it has `room/headpage.test.ts`.
 
 ## Keep the door
 

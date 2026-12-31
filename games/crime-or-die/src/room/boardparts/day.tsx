@@ -1,4 +1,5 @@
 /** The day and its quota on the screen of a room, from the morning until the report at night. */
+import { moneyText } from "../../designer/moneytext";
 import type { BoardNow, BoardPart } from "../boardpart";
 import { BuzzCard } from "../buzz";
 import { Morning } from "../morning";
@@ -19,9 +20,9 @@ export const nightLine: BoardPart = {
     ) : null,
 };
 
-/** What everybody has to know at that moment: the day begins, somebody was at the bank, it is almost over. */
-function Notices({ page, world, inside, run, nameOf }: BoardNow) {
-  const notice = useNotices(world ? page : null, run, nameOf);
+/** The last thing that everybody has to know: what the day says by itself, or what a part of the screen says of something that happened. */
+function Notices({ page, world, inside, run, nameOf, says }: BoardNow) {
+  const notice = useNotices(world ? page : null, run, nameOf, says);
   if (!notice || !inside) return null;
   return (
     <p className="cod-room-rule" key={notice.key} role="status">
@@ -31,6 +32,19 @@ function Notices({ page, world, inside, run, nameOf }: BoardNow) {
   );
 }
 export const notices: BoardPart = { id: "notices", Show: Notices };
+/** Somebody was at the bank. Who roams free has none. */
+export const bank: BoardPart = {
+  id: "bank",
+  says: {
+    banked({ by, much }, { run, name }) {
+      if (!run) return null;
+      const rest = run.quota - run.banked;
+      const about = rest > 0 ? `${moneyText(rest)} to go` : "The quota is there";
+      const key = `bank ${run.day} ${run.total} ${by}`;
+      return { key, title: `${name(by)} brought ${moneyText(much)} to the bank`, about };
+    },
+  },
+};
 
 /** Keeps the game after every day. */
 export const saves: BoardPart = {

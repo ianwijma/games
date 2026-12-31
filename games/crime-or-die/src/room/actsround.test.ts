@@ -10,7 +10,8 @@ import { noGarage } from "../play/garage";
 import { ASKED, JOB_IDS, NO_JOBS } from "../play/jobs";
 import { NOTHING_WANTED } from "../play/wanted";
 import { tidyConfig } from "./config";
-import { type Action, game, type Head } from "./game";
+import { game } from "./game";
+import type { Action, Head } from "./head";
 import { newRun } from "./run";
 import { DULL, TestDay } from "./testday";
 import { NEUTRAL, type TownEvent } from "./wire";
@@ -56,7 +57,9 @@ describe("what comes in as an action", () => {
       ...[
         { type: "job", id: "no job", what: "join" },
         { type: "job", id: "slow-money", what: "" },
+        { type: "job", id: "slow-money", what: "dance" },
       ],
+      ...[{ type: "friendly", on: 1 }, { type: "ready" }],
       { type: "wants", on: true },
     ]) {
       expect(() => parse(bad), JSON.stringify(bad)).toThrow(new GameError("Nothing to do"));
@@ -103,7 +106,11 @@ describe("who may ask for what", () => {
     expect(day.asks("ann", { type: "wait", minutes: 10 })).toEqual([
       { k: "rules", friendly: false, wait: 10 },
     ]);
-    expect(day.head).toMatchObject({ friendly: false, wait: 10 });
+    // The one leaves the other as it is, both ways.
+    expect(day.asks("ann", { type: "friendly", on: true })).toEqual([
+      { k: "rules", friendly: true, wait: 10 },
+    ]);
+    expect(day.head).toMatchObject({ friendly: true, wait: 10 });
     expect(() => day.asks("ann", { type: "go" })).toThrow(new GameError("Not yet"));
   });
 });
