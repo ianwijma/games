@@ -372,7 +372,7 @@ export const OIL = { street: drawOil } satisfies Drawer;
 - **What takes long comes after the traffic.** In `enliven` the traffic goes on for so many milliseconds of a picture, so `park` stands behind it. In a test the clock
   stands still, and there that order makes no difference.
 - **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`
-  or `quay`, and in `metro` for a `below`.
+  or `quay`, and in `metro` for a `below`: in one picture with both of its neighbours.
 
 Which line is for whom:
 
@@ -381,10 +381,13 @@ Which line is for whom:
 | `rooms`                | X22 shoppers   | `room.ts`                                                                                    |
 | `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                                      |
 | `wayOut`, `waterDoors` | X25 safehouses |                                                                                              |
-| `fronts`, `bites`      | X23 driving in | `drawHoles` in `room.ts`. Windows that are out are in `fronts` too: ask X20 (glass) about it |
+| `fronts`, `bites`      | X23 driving in | `rubble`, `shards` and `PANE` in `room.ts`: see below                                        |
 | `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                          |
 | `oil`                  | X08 oil        | `oilLight` in `spill.ts`: `frame.ts` takes it                                                |
 | `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground       |
+
+**`drawHoles` of `room.ts` can go along with `fronts`:** nobody else takes it, once those three are exported. It draws windows that are out too, so ask X20 (glass) first. The
+`drawHoles` of `spill.ts` is another one: ships that smoke.
 
 **The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
 the hook of who works one is in `me`, with whoever plays.
