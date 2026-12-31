@@ -3,35 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -46,10 +25,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -62,14 +41,14 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -87,16 +66,7 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
+import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Chores } from "./world/chores";
@@ -109,6 +79,7 @@ import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
 import { Wearing } from "./world/wearing";
+import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -590,56 +561,25 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- The bag with cash ---
+  // --- The bag with cash: see `world/bag.ts` ---
 
-  /** The bag beside them that they could pick up. */
   bagHere(): Drop | null {
-    const { vitals, machines, seat } = this;
-    if (vitals.condition !== "up" || this.held || this.inBed || seat || machines.run) return null;
-    return this.town.supplies.bagBy(this);
+    return bagHere(this);
   }
   pickUp(): boolean {
-    const bag = this.bagHere();
-    if (bag) this.town.grab(this, bag);
-    return bag !== null;
+    return pickUp(this);
   }
-  /** Whether they can put down all they have on them. Not where it would drive or float away. */
   canPutDown(): boolean {
-    const { hero, vitals, machines } = this;
-    if (this.score <= 0 || vitals.condition !== "up" || this.held || this.inBed) return false;
-    // Under the next train it would be gone.
-    if (this.aboard || this.travels?.onRails) return false;
-    if (machines.run || this.lifting || this.hoist || this.seat) return false;
-    return hero.down <= 0 && hero.z <= 0 && !hero.swims;
+    return canPutDown(this);
   }
   putDown(): boolean {
-    if (!this.canPutDown()) return false;
-    const { x, y } = this.bagSpot();
-    this.town.leaveBag(this, this.score, x, y);
-    this.score = 0;
-    return true;
+    return putDown(this);
   }
-  /** Right before their feet, or out of the window of the car they sit in. */
-  private bagSpot(): { x: number; y: number } {
-    const { hero, near } = this;
-    const car = carOf(hero);
-    if (car) return this.beside(car, hero.car !== null) ?? hero;
-    // On a platform it could fall off the edge.
-    if (this.hall) return hero;
-    const at = { x: hero.x + hero.dx * 0.7, y: hero.y + hero.dy * 0.7 };
-    const free = !this.inside && !near.wallsAt(hero.h).some((w) => inBox(w, at.x, at.y, BODY));
-    return free ? at : hero;
-  }
-  /** The friend beside them who is down and has cash on them. */
   purse(): Friend | null {
-    const down = this.patient();
-    return down?.cash ? down : null;
+    return purse(this);
   }
-  /** Takes what that friend has on them. It falls beside them, so picking it up is a choice of its own. */
   rob(): boolean {
-    const friend = this.purse();
-    if (friend) this.town.rob(friend.id);
-    return friend !== null;
+    return rob(this);
   }
 
   // --- Caught ---
