@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { codeOf } from "./code";
+import { codeOf, partCodesOf } from "./code";
 import { makeCity, stepsOf } from "./generate";
 import { PRESETS } from "./presets";
 import { defaults } from "./settings";
@@ -22,11 +22,14 @@ test.each([
   expect(codeOf(city)).toBe(city.code);
 });
 
-test("another number gives another code", () => {
+test("another number gives another code, and only for the part that it is in", () => {
   const city = make("Old town", "code");
-  const [island] = city.islands;
+  const before = partCodesOf(city);
+  const [, island] = city.islands;
   if (island) island.spotKind[0] = (island.spotKind[0] as number) + 1;
   expect(codeOf(city)).not.toBe(city.code);
+  const changed = partCodesOf(city).filter(({ code }, i) => code !== before[i]?.code);
+  expect(changed.map((p) => [p.island?.index, p.layer])).toEqual([[1, "built"]]);
 });
 
 test("a finished map in parts goes in the order in which the map maker hands them out", () => {

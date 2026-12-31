@@ -2,12 +2,14 @@
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { indexPatches, thingPatch } from "../draw/meshes";
 import { finish } from "./bites";
+import { partCodesOf } from "./code";
 import { DESIGNS, LANDMARK } from "./designs";
 import { makeCity } from "./generate";
 import { toPath } from "./lineends";
 import { fromQuery, renewed, toQuery } from "./link";
 import { polyAt } from "./lots";
 import { MANSIONS } from "./mansiondesigns";
+import pins from "./map.json";
 import { atan2, cos, sin } from "./num";
 import { area, centroid, holds, type Poly, split } from "./poly";
 import { PRESETS } from "./presets";
@@ -20,6 +22,7 @@ import {
   ZONES,
 } from "./settings";
 import { bigOnes, joined, small, withSettings } from "./testing/testmap";
+import { pinsIn, WRITES } from "./testpins";
 import { measure, THINGS, thingsOnBlock, thingsOnLot } from "./things";
 import {
   BUILDING,
@@ -129,6 +132,67 @@ describe("settings and link", () => {
   });
 });
 
+/**
+ * The cities whose code is pinned under "the city", in parts, so red says which island it is and which layer of it. Two branches that
+ * change two islands change two lines of `map.json`, and git puts them together.
+ *
+ * Meant to change it? `PINS=write npx vitest run src/map/map.test.ts -t "island by island"`, and then the formatter: see `testpins.ts`.
+ * Read the difference: only the islands that you changed may be in it.
+ */
+describe("island by island", () => {
+  /** By name, and then by layer. */
+  type Codes = Record<string, Record<string, string>>;
+  const known = new WeakMap<City, Codes>();
+  function codesOf(city: City): Codes {
+    const old = known.get(city);
+    if (old) return old;
+    const codes: Codes = {};
+    for (const { island, layer, code } of partCodesOf(city)) {
+      const what = island?.index === 0 ? "main island" : island?.far?.parts.join(" and ");
+      const name = island ? `${island.name}${what ? ` (${what})` : ""}` : "all islands together";
+      codes[name] = { ...codes[name], [layer]: code };
+    }
+    known.set(city, codes);
+    return codes;
+  }
+  /** Only what is not the same in the default city, or one change would be in all of them. */
+  function otherIn(settings: Settings): Codes {
+    const usual = codesOf(cityOf(defaults()));
+    const codes: Codes = {};
+    for (const [name, layers] of Object.entries(codesOf(cityOf(settings)))) {
+      const other = Object.entries(layers).filter(([layer, c]) => usual[name]?.[layer] !== c);
+      if (other.length > 0) codes[name] = Object.fromEntries(other);
+    }
+    return codes;
+  }
+  /** "Vesper Holm (prison), ground" and its code. */
+  const linesOf = (codes: Codes): [what: string, code: string][] =>
+    Object.entries(codes).flatMap(([name, layers]) =>
+      Object.entries(layers).map(([layer, c]): [string, string] => [`${name}, ${layer}`, c]),
+    );
+
+  const without = { "nature-island": false, "boat-islands": "none", "prison-island": false };
+  const store = pinsIn(new URL("./map.json", import.meta.url));
+  describe.each<[keyof typeof pins, () => Codes]>([
+    ["the default city", () => codesOf(cityOf(defaults()))],
+    ["without the prison island", () => otherIn(withSettings({ "prison-island": false }))],
+    ["without any island that has no bridge", () => otherIn(withSettings(without))],
+    ["of generator 12", () => otherIn(fromQuery("?generator=12").settings)],
+  ])("%s", (name, now) => {
+    if (WRITES) {
+      test("store it", () => store(name, now()));
+      return;
+    }
+    const stored = linesOf(pins[name]);
+    test("has a pin for all that is in it, or is not as in the default city", () => {
+      expect(linesOf(now()).map(([what]) => what)).toEqual(stored.map(([what]) => what));
+    });
+    test.each(stored)("%s", (what, code) => {
+      expect(new Map(linesOf(now())).get(what)).toBe(code);
+    });
+  });
+});
+
 describe("the city", () => {
   test("the same settings give the same city, another seed another one", () => {
     expect(makeCity(small).code).toBe(makeCity(small).code);
@@ -138,6 +202,9 @@ describe("the city", () => {
   test("the code of the default city does not change by accident", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
+    //
+    // "island by island" below says where the change is. After a merge, with all of that green and only a code here red: both changes are
+    // in, so store the code here again. Is an island red that you did not touch? Then look first.
     expect(cityOf(defaults()).code).toMatchInlineSnapshot(`"YVH28L"`);
     expect(cityOf(withSettings({ "prison-island": false })).code).toBe("RF2334");
     // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
