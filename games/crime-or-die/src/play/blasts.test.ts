@@ -104,16 +104,15 @@ describe("fire that spreads", () => {
   });
 
   test("whoever began it gets the money for all of it", () => {
-    const { world, run, make, blow } = start();
+    const { world, flow, run, make, blow } = start();
     const bus = make("citybus", HERE.x, HERE.y);
     const cars = [-15, -10, 10, 15].map((d) => make("merrow", HERE.x + d, HERE.y));
-    // Another player pushed these a while ago.
-    const other = Object.create(world) as World;
+    // Another player pushed these a while ago. They stand where the first does.
+    const { x, y } = world.hero;
+    const other = new World(flow, x, y, parkedIn);
+    Object.assign(other.hero, { x, y });
     world.town.guests.push(other);
-    let theirs = 0;
-    other.earned = (much: number) => {
-      theirs += much;
-    };
+    const theirs = other.score;
     for (const c of cars) c.by = other;
     bus.by = world;
     const before = world.score;
@@ -122,7 +121,7 @@ describe("fire that spreads", () => {
     expect(cars.every((c) => c.fuse < 0)).toBe(true);
     // The same model over and over pays less: see `combo.ts`.
     expect(world.score - before).toBeGreaterThan(350 * 3);
-    expect(theirs).toBe(0);
+    expect(other.score).toBe(theirs);
   });
 });
 
