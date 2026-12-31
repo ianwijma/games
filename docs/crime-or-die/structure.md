@@ -59,6 +59,7 @@ costs, is in the comment at the top of the file with the types.
 | List                   | What is in it                                                                        | Its types                   | Now            |
 | ---------------------- | ------------------------------------------------------------------------------------ | --------------------------- | -------------- |
 | `play/systems.ts`      | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems`       | The same file               | Full           |
+| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing           | The same file               | Full           |
 | `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes | `room/part.ts`              | Full           |
 | `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on              | `sound/part.ts`             | Full           |
 | `draw/drawers.ts`      | What is drawn, in today's order                                                      | `draw/part.ts`              | Full           |
@@ -68,7 +69,7 @@ costs, is in the comment at the top of the file with the types.
 **The types of a list stand in a file of their own, a contract.** Taken from the list itself, every part would be in one circle with it.
 Whoever makes such a file adds one line under `contracts` in `structure.json`, in the same pull request:
 `"draw/part.ts": ["draw/drawers.ts"]`. From then on it takes only types, and a feature takes nothing from the list. Until then the types
-are in the list. `play/systems.ts` keeps its own.
+are in the list. `play/systems.ts` and `room/pagesystems.ts` keep their own.
 
 - They are **written by hand, in the order of today**. The order is part of how the game works.
 - Nothing adds itself when its file loads.
