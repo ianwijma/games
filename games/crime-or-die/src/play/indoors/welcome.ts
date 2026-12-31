@@ -1,8 +1,8 @@
 /** Whether a shop wants them: a door that stays shut for them, and a till where they get nothing. No screen. */
 import type { Inside } from "../../shops/inside";
 import { isShut } from "../holdups";
-import { Part } from "../part";
 import type { Because, Indoors } from "../indoors";
+import { Part } from "../part";
 
 /** Seconds they are told that a door stays shut for them. */
 const REFUSED = 2.5;
