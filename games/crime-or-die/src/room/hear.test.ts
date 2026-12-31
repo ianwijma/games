@@ -4,6 +4,10 @@
  * `hear.json`, so whoever moves or changes one of them sees here what is another one now.
  *
  * The town itself does nothing here: it only writes down what it was asked. What it does then is in the tests of the town.
+ *
+ * **It goes through the table, so it does not change when a handler moves to a feature.** For that these have to stay: `hear` and `take` on
+ * `LiveCity`; `denOf`, `dressed`, `bought`, `tellers`, `wishes`, `deals` and `robbed` there too; and a handler that calls `town.x()` on the
+ * town itself, and not on what is behind it.
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { hang } from "../drive/car";
