@@ -64,7 +64,7 @@ export const WALKERS: WirePart<"walkers"> = {
   near: tellWalkers,
   pack: packWalkers,
   read: readWalkers,
-  hear(page, { walkers }, { t }) {
-    page.hearsPeople(walkers, t);
+  hear({ street }, { walkers }, { t }) {
+    street.hears(walkers, t);
   },
 };

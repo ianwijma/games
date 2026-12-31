@@ -112,8 +112,8 @@ interface Itself {
   getsNumber(near: Near): void;
   sits(near: Near): void;
   hearsPlayer(near: Pick<Near, "ack" | "money" | "helped" | "jails" | "car" | "along">): void;
-  hearsTraffic(bodies: Near["bodies"], t: number): void;
-  hearsPeople(walkers: Near["walkers"], t: number): void;
+  readonly traffic: { hears(bodies: Near["bodies"], t: number): void };
+  readonly street: { hears(walkers: Near["walkers"], t: number): void };
   hearsCars(cars: Near["cars"], t: number): void;
 }
 
