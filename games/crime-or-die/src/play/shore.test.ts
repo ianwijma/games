@@ -162,7 +162,7 @@ describe("a car that goes down with them in it", () => {
   });
 
   test("they drown in it, but nobody stays on a bike", () => {
-    const { me, hero, run, seat } = own;
+    const { me, run, seat } = own;
     const car = seat();
     me.vitals.health = 50;
     me.vitals.armour = 40;
@@ -191,6 +191,23 @@ describe("a car that goes down with them in it", () => {
     expect(Math.hypot(own.hero.x - bike.x, own.hero.y - bike.y)).toBeLessThan(0.2);
     expect(own.me.vitals.health).toBe(100);
   });
+});
+
+test("half a second in the air is a jump, but not for a boat", () => {
+  const { town, hero, run, seat } = own;
+  const jumped = vi.spyOn(town, "jumped").mockImplementation(() => {});
+  const flies = vi.spyOn(town.floors, "flies");
+  const jumps = (name: string) => {
+    hero.car = null;
+    seat(name);
+    jumped.mockClear();
+    flies.mockReturnValue(true);
+    run(0.6);
+    flies.mockReturnValue(false);
+    run(STEP / 2);
+    return jumped.mock.calls.length;
+  };
+  expect([jumps("merrow"), jumps("bobber")]).toEqual([1, 0]);
 });
 
 test("the lamps of what they drive go off and on again", () => {
