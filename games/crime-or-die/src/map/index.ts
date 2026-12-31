@@ -14,8 +14,10 @@ export {
 export { finish } from "./bites";
 export { type Board, type BoardLine, boardOf, titleOf } from "./board";
 export { codeOf, diceOf } from "./code";
-export { DESIGNS, type Design, type Part } from "./designs";
-export { drivable, type FarPart } from "./farislands";
+export type { Design, Part } from "./designparts";
+export { DESIGNS } from "./designs";
+export { drivable } from "./farislands";
+export type { FarPart } from "./farparts";
 export { type BlockAt, Finder, finderOf, type House } from "./finder";
 export {
   type Floor,

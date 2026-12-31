@@ -1,6 +1,7 @@
 /** Draws what drives on the lines. Where all of it is comes from `traffic/rides.ts`. */
-import { CARS, Rides, type Service } from "../traffic/rides";
+import { CARS, Rides } from "../traffic/rides";
 import type { Leg } from "../traffic/routes";
+import type { Service } from "../traffic/service";
 import type { Bounds } from "./gl";
 import { DARK } from "./palette";
 import { coach, SUNK } from "./railway";

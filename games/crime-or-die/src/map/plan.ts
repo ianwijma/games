@@ -1,12 +1,8 @@
 /** The plan of one island, that every step adds to, and how far its water and its city reach. */
-import type { Site } from "./airport";
 import { RAYS, type Shoreline, type Sides } from "./coast";
-import type { FarPart } from "./farislands";
-import type { RoadPlan } from "./mainroads";
+import type { FarPart } from "./farparts";
 import { TAU } from "./num";
-import type { Route } from "./rivers";
-import type { Hill } from "./terrain";
-import type { Town } from "./towns";
+import type { Hill, RoadPlan, Route, Site, Town } from "./onplan";
 
 /** A road from the centre to the coast at this angle, because a bridge lands there. */
 export interface Anchor {

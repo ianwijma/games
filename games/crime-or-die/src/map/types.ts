@@ -1,5 +1,5 @@
 /** What the map maker makes. Metres; x runs east and y runs south; (0, 0) is the main island. */
-import type { FarPart } from "./farislands";
+import type { FarPart } from "./farparts";
 import type { PolySet } from "./poly";
 
 /** Road classes, also the tags on the edges of blocks. */

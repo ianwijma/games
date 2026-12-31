@@ -5,9 +5,9 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { Flow } from "./flow";
 import { type Crossing, Junctions } from "./junctions";
+import type { Arm, Junction } from "./lanes";
 import { Line } from "./line";
 import { Rides } from "./rides";
-import type { Arm, Junction } from "./roads";
 
 vi.setConfig({ testTimeout: 60_000 });
 
