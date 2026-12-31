@@ -2,9 +2,10 @@
  * The picture of everything that somebody can do, on the action wheel and on its button. **One list, written by hand.** Which names there
  * are follows from the lines of `play/actions.ts`: a picture that is missing, too many or there twice does not compile.
  *
- * A feature draws its own in `icons.tsx` of its folder, `export const race = <path … />`, and has one line here: `race,`. That is not
- * `hud.tsx`: this file would load the style sheet of that one, and then the sheets come in another order. What more than one of them
- * shows, such as the sack, stays here.
+ * A feature draws its own in `icons.tsx` of its folder, `export const race = <path … />`, and has one line here: `race,`. **By its name,
+ * and never a whole row with `...`:** of those the types do not see one too many, nor one that was there already. It is not `hud.tsx`
+ * that has them: this file would load the style sheet of that one, and then the sheets come in another order. What more than one of
+ * them shows, such as the sack, stays here.
  */
 import type { ReactElement } from "react";
 import type { Sign } from "../play/actions";
