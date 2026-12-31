@@ -38,12 +38,12 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                  |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`       |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                 |
-| A kind of shop          | A list in `shops/` that `shops/kinds.ts` puts together. Its things: `draw/shopthings.ts`  |
+| A kind of shop          | A list in `shops/`, or `shops/kinds/` and `shops/kinds.ts`. Things: `draw/shopthings.ts`  |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | `play/actions.ts` for the button. Add a report only when the host needs to know           |
-| A report                | `Report` and its check in `SHAPES`, both in `room/wire.ts`. Then `hear` in `room/city.ts` |
-| Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                         |
+| A report                | `Report` in `room/wire/report.ts`, and a check in `SHAPES`. Then `hear` in `room/city.ts` |
+| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
 
