@@ -130,6 +130,27 @@ function worldOf(more: Partial<Record<string, unknown>> = {}, town: object = {})
   };
   return { ...own, ...rest } as unknown as World;
 }
+/** The same world, that writes down what a map asks of it. Working some of these out takes a while. */
+function askedOf(world: World) {
+  const asked = new Set<string>();
+  const writes = (of: object, before: string) => {
+    for (const [name, value] of Object.entries(of)) {
+      const get = () => {
+        asked.add(before + name);
+        return value;
+      };
+      Object.defineProperty(of, name, { get, configurable: true });
+    }
+  };
+  writes(world.town, "town.");
+  writes(world, "");
+  const read = () => {
+    const all = [...asked].filter((name) => !/^(?:hero|focus|town|law)$/.test(name)).sort();
+    asked.clear();
+    return all;
+  };
+  return { world, read };
+}
 /** Everything that stands still. */
 const PLACES = () => ({
   banks: [unitAt(bankDoor, "Near Bank", 40), unitAt(bankDoor, "Far Bank", 300)],
@@ -141,9 +162,10 @@ const PLACES = () => ({
   ],
   dealers: {
     all: [
+      // In the order of the game: the harbour, the city, and then the piers.
+      pad("press", "The Press", 60),
       ...[pad("chop", "Near Chop", 50), pad("chop", "Far Chop", 600)],
       ...[pad("dock", "Far Dock", 700), pad("dock", "Further Dock", 800)],
-      pad("press", "The Press", 60),
     ],
   },
 });
@@ -506,6 +528,22 @@ describe("the small map", () => {
       ],
     });
   });
+  test("what it asks when it comes on the screen, and what it asks every time", () => {
+    const own = worldOf({ ...PLACES(), ...THINGS() }, { ...WATER(), bags: BAGS });
+    const { world, read } = askedOf(own);
+    shows(world);
+    const first = read();
+    beat();
+    const every = read();
+    expect(every).toEqual([
+      ...["flow", "friends", "givers", "hits", "job", "loose", "ownBoat", "ownCars", "race"],
+      ...["town.bags", "town.closed", "town.flying", "town.strips"],
+      "town.systems",
+    ]);
+    expect(first.filter((name) => !every.includes(name))).toEqual([
+      ...["banks", "dealers", "dens", "landings", "town.marinas", "town.waterDoors"],
+    ]);
+  });
   test("it stops when it leaves the screen", () => {
     shows(worldOf());
     act(() => root.unmount());
@@ -590,9 +628,9 @@ describe("the big map", () => {
     expect(pins()).toEqual([
       line("ship", FOAM, "30,0", "Ferry to Cove"),
       line("ship", FOAM, "200,0", "Ferry to Hub"),
+      line("chop", BUYER, "60,0", "The Press"),
       line("chop", BUYER, "50,0", "Near Chop"),
       line("chop", BUYER, "600,0", "Far Chop"),
-      line("chop", BUYER, "60,0", "The Press"),
       line("sail", SAIL, "0,60", "Race harbour, 3 boats"),
       line("sail", SAIL, "0,160", "Marina, 1 boats"),
       line("ship", HOME, "90,0", "Far Den, from the water"),
@@ -615,9 +653,9 @@ describe("the big map", () => {
     expect(last().areas).toEqual([{ ...at(91), r: 90 }]);
   });
   test("a pier where somebody buys boats is a ship, and any other buyer a car", () => {
-    const all = [pad("dock", "A dock", 1), pad("press", "A press", 2), pad("chop", "A chop", 3)];
+    const all = [pad("press", "A press", 2), pad("chop", "A chop", 3), pad("dock", "A dock", 1)];
     shows(worldOf({ dealers: { all } }));
-    expect(pins().map((p) => p.split(" ")[0])).toEqual(["ship", "chop", "chop", "ring", "ring"]);
+    expect(pins().map((p) => p.split(" ")[0])).toEqual(["chop", "chop", "ship", "ring", "ring"]);
   });
   test("what stands still is only there from less than 3000 metres, and in view: 700 metres to each side, 350 up and down", () => {
     const all = [
@@ -708,6 +746,20 @@ describe("the big map", () => {
     picture();
     expect(pins()).toHaveLength(13);
     expect(last().areas).toEqual([]);
+  });
+  test("what it asks when it opens, and what it asks every time", () => {
+    const { world, read } = askedOf(everything());
+    shows(world);
+    const first = read();
+    picture();
+    const every = read();
+    expect(every).toEqual([
+      ...["flow", "friends", "givers", "hits", "job", "ownBoat", "ownCars", "race"],
+      ...["town.bags", "town.closed", "town.ships", "town.systems", "wanted"],
+    ]);
+    expect(first.filter((name) => !every.includes(name))).toEqual([
+      ...["banks", "dealers", "dens", "hospitals", "landings", "town.marinas", "town.waterDoors"],
+    ]);
   });
   test("where they go: their waypoint, and what leads them there, also when a friend moves on", () => {
     const friends = [other("a", "drive", 77)];
