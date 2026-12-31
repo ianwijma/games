@@ -58,6 +58,7 @@ import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
+import { FEATURES } from "./parts";
 import type { Took } from "./saved";
 import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
 import {
@@ -299,7 +300,7 @@ export class Mirror extends Town {
   /** The report that put them in their car, the one that got them out, and the last one about money. */
   private boarded = 0;
   private outed = 0;
-  private paid = 0;
+  paid = 0;
   /** The last report about a seat beside somebody who drives. */
   private joined = 0;
   /** How often somebody helped them up, and how often they were brought to a station, as far as this page knows. */
@@ -347,7 +348,7 @@ export class Mirror extends Town {
 
   // --- What goes up ---
 
-  private send(r: Report): number {
+  send(r: Report): number {
     this.reports.push(r);
     // The owner's device is not there. What happened long ago does not matter any more.
     if (this.reports.length > MOST_REPORTS) {
@@ -357,7 +358,7 @@ export class Mirror extends Town {
     return this.first + this.reports.length - 1;
   }
   /** What a car is called on the owner's device. */
-  private refTo(car: Loose): string {
+  refTo(car: Loose): string {
     const id = this.cars.get(car)?.id ?? 0;
     return id > 0 ? `c:${id}` : car.from;
   }
@@ -538,6 +539,7 @@ export class Mirror extends Town {
     for (const p of pools) this.shells.over(p.x, p.y, 2);
     this.whose(near);
     this.seated(near);
+    for (const part of FEATURES) part.hear(this, near);
   }
 
   /**
