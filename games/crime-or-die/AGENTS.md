@@ -78,6 +78,10 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Circles of types only and tests are not counted.
 
+A type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in
+`casino/<game>view.ts`, and not in the file of the game: `table.ts` needs it, and every game needs `table.ts`. Four are still
+in their game, because the scenes read them there: blackjack, claw, dice and slots.
+
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.
 

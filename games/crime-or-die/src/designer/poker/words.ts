@@ -11,8 +11,8 @@ import {
   pokerSeat,
   type SeatSaid,
 } from "@games/cards/poker";
-import type { PokerView } from "../../casino/poker";
 import { GUESTS } from "../../casino/pokerguests";
+import type { PokerView } from "../../casino/pokerview";
 import { dollars, sumText } from "../casinoparts";
 
 type Names = readonly { id: string; name: string }[];

@@ -4,7 +4,7 @@
  */
 import type { TableScenery } from "@games/cards";
 import type { Colour, Material, Paint, Part, Point, Sign } from "@games/stage";
-import type { Side, Way } from "../../casino/baccarat";
+import type { Side, Way } from "../../casino/baccaratview";
 import { BRASS, GOLD, WOOD } from "../cardlook";
 import { BOX, boxAt, SIGHT } from "./lay";
 

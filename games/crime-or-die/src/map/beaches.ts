@@ -3,11 +3,12 @@
  * The map makes them all with towels. This looks at what lies behind them, so it follows from the finished map: nothing of it is
  * stored, and no old map changes. Everything that has to do with a beach asks here. What lies on them: see `flotsam.ts`.
  */
+import type { Piece } from "./coastpiece";
 import { finderOf } from "./finder";
 import { hash, unit } from "./num";
 import { holds, type Poly } from "./poly";
 import type { ZoneName } from "./settings";
-import { type Piece, pieceOf } from "./shore";
+import { pieceOf } from "./shore";
 import { type City, type Island, SHORE, SPORT, SPOT, SPOT_STRIDE } from "./types";
 
 export type BeachKind = "towels" | "dunes" | "wild" | "boats";

@@ -3,7 +3,8 @@
  * alone, so nothing has to be stored and everybody finds the same shop behind the same door.
  */
 import { diceOf } from "../map/code";
-import { DESIGNS, type Design, type Part } from "../map/designs";
+import type { Design, Part } from "../map/designparts";
+import { DESIGNS } from "../map/designs";
 import { finderOf, type House } from "../map/finder";
 import { hash, hashText, Rng } from "../map/num";
 import { ZONES, type ZoneName } from "../map/settings";

@@ -6,7 +6,8 @@ import { inBox, STEP } from "../../drive/car";
 import type { FenceKind } from "../../drive/fencekind";
 import { BARBED } from "../../people/health";
 import { carOf } from "../guest";
-import { type Panel, pushOut } from "../nearby";
+import type { Panel } from "../kerb";
+import { pushOut } from "../nearby";
 import { Part } from "../part";
 import { BODY } from "../shove";
 

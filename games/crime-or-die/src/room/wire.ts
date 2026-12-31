@@ -22,9 +22,9 @@ import {
   YARD_FOLK,
 } from "../people/folk";
 import type { Mouth, Strip } from "../play/blocks";
-import type { Haul } from "../play/burglary";
 import type { Flying } from "../play/chopper";
 import type { Gain } from "../play/combo";
+import type { BagMark, Drop } from "../play/drop";
 import type { Sight } from "../play/effects";
 import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
 import type { Hit, HitList, What } from "../play/hitlist";
@@ -33,12 +33,12 @@ import type { JobBoard } from "../play/jobs";
 import type { JobSight } from "../play/jobsight";
 import { type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
+import type { Haul } from "../play/loot";
+import type { Muzzle } from "../play/muzzle";
 import type { Patch } from "../play/oil";
 import type { RaceSight } from "../play/races";
 import { OUTSIDE, type Pool } from "../play/shells";
-import type { Muzzle } from "../play/shots";
 import type { Shove } from "../play/shove";
-import type { BagMark, Drop } from "../play/supplies";
 import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import type { Wanted } from "../play/wanted";
 import { HASTES } from "../shops/comings";

@@ -11,9 +11,9 @@ import {
   totalOn,
 } from "@games/tumble/sicbo";
 import { sum } from "../../casino/dome";
-import type { LiarView } from "../../casino/domeliar";
-import type { OpenView } from "../../casino/domeopen";
-import type { StreakView } from "../../casino/domestreak";
+import type { LiarView } from "../../casino/domeliarview";
+import type { OpenView } from "../../casino/domeopenview";
+import type { StreakView } from "../../casino/domestreakview";
 import { GUESTS } from "../../casino/pokerguests";
 import { dollars, sumText } from "../casinoparts";
 import { money } from "../dice/words";

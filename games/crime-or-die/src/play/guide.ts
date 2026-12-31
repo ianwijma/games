@@ -3,21 +3,11 @@
  * It is for their own device alone. Whoever shows the world asks it a few times a second where to go: `look`.
  */
 import { isBoat } from "../drive/vehicles";
+import type { Goal, News } from "./goal";
 import { carOf } from "./guest";
-import { type JobPlace, placeOf } from "./jobplace";
-import type { Spot } from "./places";
+import { placeOf } from "./jobplace";
 import { Streets } from "./streets";
 import type { World } from "./world";
-
-export interface Goal extends Spot {
-  name: string;
-  /** They have to go there by boat, so no street leads there. */
-  sea?: boolean;
-  /** It is what the job they are in is about now. It moves along with that, and is over when the job goes on. */
-  job?: JobPlace["what"];
-}
-/** What it says after the last step. "taken": it was a bag, and somebody else has it now. */
-export type News = { name: string; why: "there" | "gone" | "taken" };
 
 /** Metres a bag has to be somewhere else before it moved: on the deck of a ship. Closer the page does not know it. */
 const SHIFTS = 3;

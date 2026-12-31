@@ -1,7 +1,7 @@
 /** Step 1: the name of an island, its coast and its sides. */
 import { layShoreline, RAYS, type Sides } from "./coast";
-import type { RoadPlan } from "./mainroads";
 import { atan2, clamp, cos, Rng, ringNoise, sin, TAU, turn } from "./num";
+import type { RoadPlan } from "./onplan";
 import { type Plan, rayAt } from "./plan";
 import { emptyPoly } from "./poly";
 import { numberOf, type Settings } from "./settings";

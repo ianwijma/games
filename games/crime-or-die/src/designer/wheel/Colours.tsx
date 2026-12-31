@@ -1,8 +1,9 @@
 /** Five colours on the screen: which one does it stop on? The rules are in `casino/wheelcolours.ts`. */
 import { type CSSProperties, useEffect, useImperativeHandle, useState } from "react";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "../../casino/board";
-import type { View } from "../../casino/table";
-import { COLOURS, type ColoursView, mostOn } from "../../casino/wheelcolours";
+import type { View } from "../../casino/gameview";
+import { COLOURS, mostOn } from "../../casino/wheelcolours";
+import type { ColoursView } from "../../casino/wheelcoloursview";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useKnows } from "../dice/Hint";
 import { useWent } from "../dice/hooks";

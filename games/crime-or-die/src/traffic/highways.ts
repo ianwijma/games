@@ -5,8 +5,8 @@
  */
 import type { Viaduct, ViaductRamp } from "../map/types";
 import { DECK_HIGH, Highline, RAMP_HALF } from "../map/viaducts";
+import type { Arm, Junction, Lane, Stretch, Turn } from "./lanes";
 import { type Dot, Line } from "./line";
-import type { Arm, Junction, Lane, Stretch, Turn } from "./roads";
 
 /** Metres of fork or merge between two stretches. */
 const FORK = 9;
