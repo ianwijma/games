@@ -3,34 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BURNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -43,15 +23,15 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
-import { aimsOff, drivesOff, feltOf, swayAt } from "./drink";
+import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
 import type { Effect, Fire } from "./effects";
 import { ferrySign } from "./ferrysign";
@@ -63,11 +43,11 @@ import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -85,7 +65,7 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import { type Floating, HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
+import { HELM, SHIP, helmOf, isShip, lookoutOf, type Floating } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
@@ -103,6 +83,7 @@ import { Special } from "./world/special";
 import { Visits } from "./world/visits";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { Harm } from "./world/harm";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -146,12 +127,8 @@ const HOPS = 5;
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
 const FURTHEST = 18;
-/** Who goes down with this much heat wakes up in the prison (row 541). */
-const SENTENCED = 5;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
-/** Seconds after something threw them in which that is why it hurts to come down. */
-const FLIGHT = 3;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
 /** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
@@ -179,8 +156,6 @@ export class World extends Indoors implements Guest {
   time = 0;
   /** Cranes they work themselves, and what a forklift carries. */
   readonly machines: Machines;
-  /** What they had on them when they went to the hospital. */
-  lost = 0;
   // Their parts, in the order they are made: see `part.ts`. Which of them does something, and when, is in `move`.
   /** What is in their hands, and what they do with it. */
   readonly fight = new Fight(this);
@@ -209,6 +184,8 @@ export class World extends Indoors implements Guest {
   readonly extras = new Special(this);
   /** Straight to a place, to try it. */
   readonly visits = new Visits(this);
+  /** What hurts them, and how they went down. */
+  readonly harm = new Harm(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -525,63 +502,48 @@ export class World extends Indoors implements Guest {
     if (this.inside) hero.down = Math.max(hero.down, 1.4);
     else this.knock((dx / far) * push, (dy / far) * push);
     this.mess.ignite(hero, 5);
-    this.throws("blast");
+    this.harm.throws("blast");
     // Fireworks are the only ones that small.
     this.hurt(own ? OWN_BLAST : painOfBlast(far, reach) * Math.min(1, reach / 6), "blast");
   }
 
-  // --- Health ---
+  // --- Health: see `world/harm.ts` ---
 
-  /** What was the last bit for them, and the bill of the life that just ended. Null: nobody sent one. */
-  how: End = "other";
-  bill: Past | null = null;
-  thrown: { how: End; until: number } | null = null;
-  /** This makes them fly: how they come down is because of that too. */
+  get lost(): number {
+    return this.harm.lost;
+  }
+  set lost(lost: number) {
+    this.harm.lost = lost;
+  }
+  get how(): End {
+    return this.harm.how;
+  }
+  set how(how: End) {
+    this.harm.how = how;
+  }
+  get bill(): Past | null {
+    return this.harm.bill;
+  }
+  set bill(bill: Past | null) {
+    this.harm.bill = bill;
+  }
+  get thrown(): Harm["thrown"] {
+    return this.harm.thrown;
+  }
+  set thrown(thrown: Harm["thrown"]) {
+    this.harm.thrown = thrown;
+  }
   throws(how: End) {
-    this.thrown = { how, until: this.town.now + FLIGHT };
+    return this.harm.throws(how);
   }
-  /** Something hurts them, so much. `how`: what it is called when it is the last bit. */
   hurt(much: number, how: End = "other") {
-    if (!this.vitals.hurt(much * feltOf(this.drinks))) return;
-    this.how = how;
-    this.collapse();
+    return this.harm.hurt(much, how);
   }
-  /** At zero they lie down, wherever they are. */
   collapse() {
-    const { hero, vitals } = this;
-    const car = carOf(hero);
-    if (car && !this.getOut()) {
-      Object.assign(hero, { car: null, rides: null, x: car.x, y: car.y, h: car.h });
-    }
-    this.machines.stop();
-    [this.climbs.climbing, this.climbs.above, this.tending, this.inBed] = [null, 0, null, null];
-    Object.assign(hero, { v: 0, down: Math.max(hero.down, 1) });
-    vitals.drop();
-    // In the water, under a train, or without anybody else in the city, no help can come.
-    const wet = !this.away && this.ground(hero.x, hero.y, hero.h < -APART, hero.h).water;
-    const lost = wet || this.aboard || this.travels?.onRails === true;
-    if (this.friends.length === 0 || lost) this.giveUp();
+    return this.harm.collapse();
   }
-  /**
-   * They do not wait for help. All their cash stays there in a bag (row 342), and a moment later they are in the hospital. In
-   * the back of a patrol car they do not wait for that either.
-   */
   giveUp(): boolean {
-    if (this.law.cuffs && !this.givesIn) {
-      this.givesIn = true;
-      this.town.yields();
-      return true;
-    }
-    if (this.vitals.condition !== "down") return false;
-    this.vitals.leave();
-    this.sentenced = this.heat >= SENTENCED && this.cells !== undefined;
-    const { x, y } = this.hero;
-    this.lost = this.score;
-    if (this.score > 0) this.town.leaveBag(this, this.score, x, y, true);
-    this.score = 0;
-    this.bill = null;
-    this.town.ends(this.how);
-    return true;
+    return this.harm.giveUp();
   }
 
   // --- The bag with cash: see `world/bag.ts` ---
@@ -1857,7 +1819,7 @@ export class World extends Indoors implements Guest {
     hero.vz = Math.min(6.5, 2.5 + v * 0.3);
     this.shake = Math.max(this.shake, Math.min(1, v / 14));
     this.town.flash("shout", hero.x, hero.y);
-    this.throws("car");
+    this.harm.throws("car");
     if (!gently) this.hurt(painOf("hit", v), "car");
   }
 
@@ -1865,7 +1827,7 @@ export class World extends Indoors implements Guest {
     this.knock(vx, vy);
     this.shake = Math.max(this.shake, 0.5);
     this.town.flash("shout", this.hero.x, this.hero.y);
-    this.throws("casino");
+    this.harm.throws("casino");
     this.hurt(THROWN_OUT, "casino");
   }
   knock(vx: number, vy: number, most = 14) {
@@ -2240,7 +2202,7 @@ export class World extends Indoors implements Guest {
     });
     car.wild = speedOf(car) > 3;
     this.shake = Math.max(this.shake, 0.3);
-    this.throws("crash");
+    this.harm.throws("crash");
     this.town.flash("shout", car.x, car.y);
   }
 }
