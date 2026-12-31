@@ -112,15 +112,15 @@ On the phone in the game: Settings.
 | `sound/band.ts`, `songs.ts`               | The instruments, and the tunes as text                                 |
 | `sound/baker.ts`                          | The worker that makes them, so no picture waits for it                 |
 | `sound/mixer.ts`                          | The only file with the loudspeaker. It keeps at most 30 sounds at once |
-| `sound/ears.ts`, `tables.ts`              | What happens once                                                      |
-| `sound/hums.ts`, `gears.ts`               | What goes on: engines, sirens, fire, the place                         |
+| `sound/ears/`, `tables.ts`                | What happens once. In which order: `sound/parts.ts`                    |
+| `sound/hums/`, `gears.ts`                 | What goes on: engines, sirens, fire, the place. The order: the same    |
 | `sound/radio.ts`, `dial.ts`               | Handing over the notes in time, and which station it is                |
 | `sound/jukebox.ts`                        | What plays in which shop, and how much of it comes outside             |
 | `designer/listen.ts`, `radio.tsx`         | Looks at the world in every picture, and what is on the screen         |
 
 - **A new sound:** one more entry in one of the lists. The tests check by themselves that it does not tick, and that a loop has no
   seam and no hiss. It is also in "Every sound" right away.
-- **Something that should be heard:** `mess.noise(what, x, y)` where it happens, and what that sounds like in `ears.ts`.
+- **Something that should be heard:** `mess.noise(what, x, y)` where it happens, and what that sounds like in `ears/noises.ts`.
 - **A new tune:** one more station in `songs.ts`. A test counts the steps of every bar.
 - **All of them together** are less than 30 MB of memory, and a desktop makes them in about a second. What goes on for seconds is only made when
   somebody hears it.
