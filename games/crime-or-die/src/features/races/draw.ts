@@ -76,4 +76,4 @@ function drawRace({ life, world, clock }: Drawing) {
   const [dx, dy, off] = [Math.cos(way), Math.sin(way), car.long / 2 + 5.5];
   arrow(s.at(car.x + dx * off, car.y + dy * off, dx, dy), 0.8, 1.5, 1.6, NEXT);
 }
-export const RACES: Drawer = { street: drawRace };
+export const RACES = { street: drawRace } satisfies Drawer;

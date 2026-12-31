@@ -15,15 +15,15 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
 import type { World } from "../play/world";
-import { DRAWERS } from "./drawers";
+import { NAMED } from "./drawers";
 import { Life } from "./life";
 import { drawLoose } from "./loose";
-import type { Drawer, Drawing } from "./part";
+import type { Drawer } from "./part";
 import { PASSES } from "./passes";
 import { drawBelow, drawPlay } from "./play";
 import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { codeOf, listens, type Picture, Studio } from "./testview";
-import { VIEWS, WORLDS } from "./testworlds";
+import { quay, VIEWS, WORLDS } from "./testworlds";
 import { GROUND } from "./viewground";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
@@ -109,7 +109,15 @@ describe("what a drawer leaves to others", () => {
     const me = s.known;
     const drawn = (clock = s.now) => {
       const life = new Life(city.terrain);
-      (world === "metro" ? drawBelow : drawPlay)(life, [], me, clock);
+      if (world === "metro") drawBelow(life, [], me, clock);
+      else {
+        const { camera, indoors, live } = s.view;
+        const { x, y } = camera;
+        const view = { x0: x - 40, y0: y - 25, x1: x + 40, y1: y + 25 };
+        const looking = { life, clock, view, camera, indoors, level: () => 0 };
+        // No time went by, so no drop moves.
+        drawPlay({ ...looking, world: me, others: [], passed: 0, spray: live.spray });
+      }
       return life;
     };
     return { me, drawn };
@@ -221,24 +229,53 @@ describe("what a drawer leaves to others", () => {
   });
 });
 
-describe("every drawer has something in a picture, or nobody would see that it changes places", () => {
-  test.each([
-    ["street", "everything"],
-    ["below", "metro"],
-  ] as const)("%s: in the world %s", (way, world) => {
-    const own = DRAWERS.filter((d) => d[way]);
-    const adds = own.map(() => 0);
-    const spies = own.map((d, k) => {
-      const draw = d[way] as (at: Drawing) => void;
-      return vi.spyOn(d as Required<Drawer>, way).mockImplementation((at) => {
+describe("the order of the drawers", () => {
+  test("is written out here too, so nobody changes it without a word", () => {
+    expect(Object.keys(NAMED)).toEqual([
+      ...["rooms", "kept", "wayOut", "fronts", "bites", "spray", "oil", "stumps", "rafts"],
+      ...["mess", "dealers", "waterDoors", "job", "givers", "wanted", "hits", "races", "loose"],
+      ...["treeFires", "jets", "trailers", "effects", "halls", "raiders", "finds", "pools"],
+      ...["hoses", "till", "strips", "lasers", "chopper", "shells", "shots", "me", "others"],
+    ]);
+  });
+
+  /** The names of those that add something to one of these pictures. */
+  const drawsIn = (way: keyof Drawer, worlds: ((s: Studio, city: City) => unknown)[]) => {
+    const drew = new Set<string>();
+    const spies = Object.entries<Drawer>(NAMED).flatMap(([name, d]) => {
+      const draw = d[way] as ((at: { life: Life }) => void) | undefined;
+      if (!draw) return [];
+      const looks = (at: { life: Life }) => {
         const before = sizeOf(at.life);
         draw(at);
-        adds[k] = sizeOf(at.life) - before;
-      });
+        if (sizeOf(at.life) > before) drew.add(name);
+      };
+      return [vi.spyOn(d as Required<Drawer>, way).mockImplementation(looks)];
     });
-    WORLDS[world](studio as Studio, city);
+    for (const world of worlds) world(studio as Studio, city);
     for (const spy of spies) spy.mockRestore();
-    // The places in the list of those that draw nothing.
-    expect(own.filter((_, k) => adds[k] === 0).map((d) => DRAWERS.indexOf(d))).toEqual([]);
+    return drew;
+  };
+  test.each([
+    ["street", "everything, quay and den", [WORLDS.everything, quay, WORLDS.den]],
+    ["below", "metro", [WORLDS.metro]],
+    ["peek", "peek", [VIEWS.peek]],
+  ] as const)("%s: each has something in %s, or nobody would see that it changes places", (way, _, worlds) => {
+    const own = Object.entries<Drawer>(NAMED).flatMap(([name, d]) => (d[way] ? [name] : []));
+    expect([...drawsIn(way, [...worlds])].sort()).toEqual(own.sort());
+  });
+});
+
+describe("what a drawer may leave for whoever comes after it", () => {
+  test("is gone when the next picture begins, and the last one is still whole", () => {
+    const life = new Life(city.terrain);
+    life.glow(0, 0, 3, [1, 2, 3, 4]);
+    const bite = { key: "here:1", x: 0, y: 0, dir: 0, long: 1, wide: 1, high: 1, walls: 1 };
+    life.bites.push({ ...bite, through: false });
+    const { bites } = life;
+    life.clear();
+    expect([life.glows.size, life.bites.length]).toEqual([0, 0]);
+    // The houses are drawn with this one.
+    expect(bites).toHaveLength(1);
   });
 });
