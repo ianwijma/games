@@ -22,7 +22,7 @@ import {
   timeFor,
 } from "../play/hitlist";
 import { hasTill, isShut } from "../play/holdups";
-import { beforeDoor } from "../play/indoors";
+import { beforeDoor } from "../play/indoors/doors";
 import type { Kerb } from "../play/kerb";
 import type { Loose } from "../play/loose";
 import { Sailing } from "../play/sailing";

@@ -19,7 +19,6 @@ import type { Company } from "../shops/company";
 import {
   arrivesAt,
   bayAt,
-  denDoor,
   densOf,
   inBay,
   isAtBoard,
@@ -32,7 +31,6 @@ import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
 import { type Stall, stallAt } from "../shops/kiosks";
-import { doorOf } from "../shops/layout";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
@@ -40,7 +38,6 @@ import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import { onMapOf, unitsOf } from "../shops/units";
-import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
 import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
@@ -53,6 +50,7 @@ import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import { Care } from "./indoors/care";
+import { type Before, beforeDoor, doorTo } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
@@ -967,34 +965,4 @@ export abstract class Indoors {
     if (to) this.send(to);
     return to !== null;
   }
-}
-
-/** Where somebody stands who wants to go in or buy something, and which way they look then. */
-export interface Before {
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-}
-export function beforeDoor(unit: Unit): Before {
-  const { door } = doorOf(unit.kind, unit.wide, unit.seed);
-  return {
-    x: unit.x + door * unit.ux + 2 * unit.uy,
-    y: unit.y + door * unit.uy - 2 * unit.ux,
-    dx: -unit.uy,
-    dy: unit.ux,
-  };
-}
-
-/** Metres from a spot to the front of a shop. */
-function doorTo(u: Unit, x: number, y: number): number {
-  if (u.mall?.den) {
-    const [ex, ey] = denDoor(u, 0);
-    return Math.hypot(x - ex, y - ey);
-  }
-  const [dx, dy] = [x - u.x, y - u.y];
-  const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
-  const beside = a - Math.max(0, Math.min(u.wide, a));
-  // A mall has doors on every side.
-  return Math.hypot(beside, u.mall ? b - Math.max(0, Math.min(u.deep, b)) : b);
 }
