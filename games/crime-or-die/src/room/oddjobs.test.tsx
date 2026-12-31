@@ -382,6 +382,8 @@ describe("passed, or not", () => {
     expect(verdict()).toEqual([
       ...[null, sign, "Not passed", "Snow Day", "3 of 6 sacks. You needed\u00a04."],
     ]);
+    // Nothing about money.
+    expect(box.querySelector(".cod-job-end b")).toBeNull();
     expect(plays.mock.calls).toEqual([["no"]]);
   });
 });
@@ -486,12 +488,19 @@ describe("the app", () => {
       "Bring the tape to the video shop",
     ]);
   });
-  test("who is not in it does not see its steps", () => {
+  test("who is not in it does not see its steps, and can join", () => {
     for (const me of ["cy", null]) {
-      app({ cards: ["snow-day"], jobs: boardOf({ now: nowOf() }), me });
+      // From the moment it began it counts as one of today.
+      const jobs = boardOf({ now: nowOf(), done: ["snow-day"] });
+      app({ cards: ["snow-day"], jobs, run: runOf(), me });
       expect(texts("li, .cod-job-goal")).toEqual([]);
-      expect(texts("button")).toEqual(["Join"]);
+      expect(texts("button, .cod-app-note")).toEqual([
+        ...["Join", "Everybody who is in it gets the same."],
+      ]);
     }
+    // Nobody has to go to who had it.
+    app({ jobs: boardOf({ now: nowOf({ id: "slow-money" }) }) });
+    expect(texts("button")).toEqual(["Leave the job"]);
     app({ cards: ["snow-day"], jobs: boardOf({ now: nowOf({ phase: "asks" }) }) });
     expect(texts("li, .cod-job-goal")).toEqual([]);
   });
@@ -536,6 +545,8 @@ describe("where a job begins", () => {
     expect([section?.getAttribute("aria-label"), document.activeElement === section]).toEqual([
       ...["Penny Loafer", true],
     ]);
+    // Only this gives it the focus, and never the tab key.
+    expect(section?.getAttribute("tabindex")).toBe("-1");
     expect(texts("h2, header > p")).toEqual([
       ...["Penny Loafer", "“That van does thirty. My grandmother does forty.”"],
     ]);
