@@ -1027,35 +1027,21 @@ describe("what they drive", () => {
 
   test("their crews see from every one of those that drives by in the traffic", () => {
     const { me, police, flow } = start();
-    const seen = [
-      "patrol",
-      "patrol-van",
-      "patrol-riot",
-      "patrol-fbi",
-      "army-carrier",
-      "merrow",
-    ].map((name) => {
+    const sees = (vehicle: Body["vehicle"]) => {
       police.forgives(me);
       const { x, y } = me.hero;
-      const body = { x: x - 20, y, h: 0, dx: 1, dy: 0, vehicle: vehicleOf(name) };
-      const { bodies } = flow;
-      flow.bodies = [body as Body];
+      flow.bodies = [{ x: x - 20, y, h: 0, dx: 1, dy: 0, vehicle } as Body];
       police.crime(me, "theft", x, y);
-      flow.bodies = bodies;
-      return [name, police.fileOf(me).heat];
-    });
-    expect(seen).toEqual([
-      ...[
-        ["patrol", 1],
-        ["patrol-van", 1],
-        ["patrol-riot", 1],
-      ],
-      ...[
-        ["patrol-fbi", 1],
-        ["army-carrier", 1],
-        ["merrow", 0],
-      ],
+      flow.bodies = [];
+      return police.fileOf(me).heat > 0;
+    };
+    const theirs = FLEET.filter(sees).map(({ name }) => name);
+    expect(theirs.sort()).toEqual([
+      ...["army-carrier", "army-tank"],
+      ...["patrol", "patrol-boat", "patrol-fbi", "patrol-riot", "patrol-van"],
     ]);
+    // Not everything out there is one of the fleet.
+    expect(sees(undefined as never)).toBe(false);
   });
 
   test("a blow hurts these less than any other car, and nothing else is of steel", () => {
