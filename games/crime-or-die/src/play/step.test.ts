@@ -200,6 +200,9 @@ describe("the order of a step", () => {
 
   test("in a shop", () => {
     const { me, town, notes, move } = start();
+    // On the street they looked for stations just now, so in the next step that is not done again.
+    Object.assign(me, { travels: travelsOf() });
+    move();
     const raft = { way: 0, toMap: () => [HERE.x, HERE.y], toOwn: () => [0, 0] } as never;
     me.stood = { on: raft, a: 0, b: 0, way: 0, x: me.hero.x, y: me.hero.y, car: null };
     vi.spyOn(town.ships, "now").mockImplementation((on) => {
@@ -219,9 +222,7 @@ describe("the order of a step", () => {
       notes("police")();
       return false;
     });
-    // From before they went in there: nobody looks again in every step.
-    const hall = { deep: false, ready: true, step: notes("stations") };
-    Object.assign(me, { travels: travelsOf(), halls: [hall] });
+    me.halls = [{ deep: false, ready: true, step: notes("stations") }] as never;
     vi.spyOn(me.helping, "tend").mockImplementation(() => {
       notes("helps")();
       return true;
