@@ -11,6 +11,7 @@ import type { JobSight } from "../play/jobsight";
 import { MOST_HEAT, noLaw } from "../play/law";
 import type { RaceSight } from "../play/races";
 import { body, bytesOf, car, carLook, folkLook, near, quiet, seen, walker } from "./testnear";
+import { pose, REPORTS, rig, wheels } from "./testsays";
 import {
   type Controls,
   MOST_REPORTS,
@@ -19,16 +20,12 @@ import {
   type Near,
   type NearOil,
   type NearRaft,
-  type Pose,
   packControls,
   packNear,
   packSeats,
   parseControls,
-  type Report,
-  type Rig,
   readNear,
   readSeats,
-  type Wheels,
 } from "./wire";
 
 const holds = pinsIn(new URL("./packets.json", import.meta.url));
@@ -383,88 +380,6 @@ describe("where everybody is", () => {
 });
 
 describe("what a page says", () => {
-  const pose: Pose = {
-    ...{ x: 12.34567, y: -89.01234, h: 1.5, z: 0.25, dir: 3.33333, v: 4.4444, state: "along" },
-    ...{ shop: 4_000_000_000, burns: true, sprays: false, helmet: true, health: 77.7777 },
-    ...{ armour: 12, left: 3, arm: 5, blows: 250, sound: 15 },
-  };
-  const wheels: Wheels = {
-    ...{ ref: "c:12", x: 1.00049, y: 2, dir: 700.12345, vx: 3, vy: 4, spin: 5, h: 6, vh: 7 },
-    ...{ steer: -0.5, braking: true, burst: false, dim: true, damage: 33.3333, mends: 2 },
-    ...{ tilt: [0, 0, 0, 1], arm: 0.7, trailer: { x: 8.00001, y: 9, dir: 10 } },
-  };
-  const rig: Rig = {
-    ...{ crane: "spot:1:22", turn: 1.2345, out: 20, high: 30, x: 40, y: 50 },
-    load: { ref: "thing:7", x: 60.0004, y: 61, h: 62, dir: 63, vx: 64, vy: 65 },
-  };
-  /** One of every kind. A kind that is new has to come in here, or this does not compile. */
-  const REPORTS: Record<Report[0], Report> = {
-    in: ["in", "c:12"],
-    out: ["out", 1, 2, 3, 4, 5, 6, 7, 8, true],
-    along: ["along", "c:13"],
-    off: ["off"],
-    hit: ["hit", "b:14", 1, 2, 3, 4, 5, 6, 700.5, 7, 8, 9, 10, 11, 12],
-    ram: ["ram", "c:15", 1, 2, 3, 4],
-    pull: ["pull", "thing:16"],
-    shove: ["shove", "c:17", 1, 2],
-    batter: ["batter", "b:18", 19],
-    run: ["run", 20, 1, 2, null],
-    push: ["push", 21, 1, 2, false],
-    smash: ["smash", "thing:22", 1, 2],
-    cart: ["cart", "cart:23", 1, 2],
-    panel: ["panel", "pier:1:2:3:4", 1, 2],
-    kindle: ["kindle", 1, 2],
-    glass: ["glass", "front:0:12:3", 1, 2, 3, 4],
-    drop: ["drop"],
-    hook: ["hook", 24],
-    sell: ["sell"],
-    pay: ["pay", 25],
-    spend: ["spend", 26],
-    lose: ["lose", 27],
-    better: ["better", 6, 3],
-    garage: ["garage", 2, 5, 6],
-    bank: ["bank"],
-    bag: ["bag", 1, 2, true],
-    grab: ["grab", 28],
-    mend: ["mend", "c:29"],
-    unbox: ["unbox", "c:30"],
-    boards: ["boards", "boat:31"],
-    look: ["look", [1, 2, 3], null, [4, 5, 6]],
-    help: ["help", "bo"],
-    rob: ["rob", "bo"],
-    punch: ["punch", 32, 1, 2, 3, true],
-    dent: ["dent", "c:33", 1, 2, 3],
-    strike: ["strike", "bo", 1, 2, 3],
-    seat: ["seat", "c:34", [1, 2, 3, 4, 5, 6]],
-    launch: ["launch", 6, 1, 2, 3, 4, 5],
-    torch: ["torch", 35, 1, 2],
-    light: ["light", "tree:36"],
-    scald: ["scald", "bo", 37],
-    yield: ["yield"],
-    caught: ["caught"],
-    wanted: ["wanted", 3],
-    air: ["air", 38],
-    paint: ["paint", "c:39", [7, 8, 9]],
-    sit: ["sit", 4_000_000_001, 2, 1],
-    rise: ["rise"],
-    cough: ["cough"],
-    job: ["job", 4, true],
-    race: ["race", 3],
-    moor: ["moor", "c:40", -1, 1, 2],
-    gate: ["gate", 4_000_000_002],
-    door: ["door", 4_000_000_003, 412, true],
-    search: ["search", 4_000_000_004, 413],
-    stock: ["stock", "thing:41", "c:42"],
-    holdup: ["holdup", 4_000_000_005, -1],
-    till: ["till", 43],
-    jump: ["jump", 44],
-    bet: ["bet", 45, 46],
-    dice: ["dice", 47, [1.5, 2, 3]],
-    inside: ["inside", 4_000_000_006, 48, 1, 2, 3, true, false, "clerk"],
-    leaves: ["leaves", 4_000_000_007, 63, -5, 900_000, 2],
-    end: ["end", 15],
-    stats: ["stats"],
-  };
   const reports = Object.values(REPORTS);
 
   test("where they are and what they drive", () => {
