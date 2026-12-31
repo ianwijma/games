@@ -38,6 +38,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | ----------------------- | ------------------------------------------------------------------------------------------ |
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                   |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
+| A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`        |
