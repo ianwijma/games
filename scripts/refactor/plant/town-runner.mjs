@@ -2,7 +2,7 @@
 //
 // `PLANT_TOWN` is a folder. With a `plan.json` in it a test plays its turns: see `turns.mjs`. Without one every test runs once and says
 // which mistakes made a difference on the spot. What it finds is one line of JSON for each test.
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { TestRunner, vi } from "vitest";
 import { NONE, readTurns, turnsOf } from "./turns.mjs";
@@ -57,6 +57,8 @@ export default class extends TestRunner {
       isRed[repeatIndex] = state === "fail";
     }
     if (plan) {
+      // Loading the next file can take longer than a turn may.
+      rmSync(join(FOLDER, "now"), { force: true });
       const { kills, again } = readTurns(this.turns, isRed);
       for (const k of kills) seen.add(k);
       tells({ name: nameOf(test), kills, again });
