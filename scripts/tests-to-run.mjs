@@ -110,7 +110,13 @@ export function usesOf(name, text) {
       }
       if (isMeta(callee, "glob")) {
         const all = first && ts.isArrayLiteralExpression(first) ? [...first.elements] : [first];
-        if (all.every((one) => isText(one) && /^!|^\.\.?\//.test(one.text)))
+        // With `base` the patterns start in another folder.
+        const options = node.arguments[1];
+        const isPlain =
+          !options ||
+          (ts.isObjectLiteralExpression(options) &&
+            options.properties.every((one) => one.name && !/base/.test(one.name.getText())));
+        if (isPlain && all.every((one) => isText(one) && /^!|^\.\.?\//.test(one.text)))
           uses.globs.push(...all.map((one) => one.text).filter((one) => !one.startsWith("!")));
         else uses.blind.push("an import.meta.glob that is worked out");
       }

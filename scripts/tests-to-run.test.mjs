@@ -151,6 +151,8 @@ describe("when it is not sure", () => {
     "a template": "const all = (name) => import(`./${name}.ts`);",
     "a URL that is worked out": "new URL(name, import.meta.url);",
     "a glob that is worked out": "import.meta.glob(names);",
+    "a glob from another folder": 'import.meta.glob("./a*.ts", { base: "../data" });',
+    "a glob with options from elsewhere": 'import.meta.glob("./a*.ts", options);',
     "a mock that is worked out": "vi.mock(name);",
     "its own folder": "const here = import.meta.dirname;",
     "a require": 'const all = require("./new");',
