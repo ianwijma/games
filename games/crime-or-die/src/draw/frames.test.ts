@@ -17,6 +17,7 @@ import type { City } from "../map/types";
 import { DRAWERS } from "./drawers";
 import { Life } from "./life";
 import type { Drawer, Drawing } from "./part";
+import { PASSES } from "./passes";
 import { drawBelow, drawPlay } from "./play";
 import { listens, type Picture, Studio } from "./testview";
 import { VIEWS, WORLDS } from "./testworlds";
@@ -29,7 +30,7 @@ const boxes = pinsIn(new URL("./boxes.json", import.meta.url));
 const ALL = { ...VIEWS, ...WORLDS };
 /** All of them are made in the same order, in one city: making that and handing it to the card takes longer than the rest. */
 const made = new Map<string, Picture>();
-/** And the names of what painted the ground in it. */
+/** And the names of the passes that drew something in it. */
 const passed = new Map<string, Set<string>>();
 let studio: Studio | null = null;
 let city: City;
@@ -37,7 +38,7 @@ beforeAll(() => {
   // Trams, elevated trains and metro on every island.
   city = makeCity({ ...defaults(), "transit-mix": "tram-and-express-and-metro" });
   studio = new Studio(city);
-  const { drew, stops } = listens(GROUND);
+  const { drew, stops } = listens(PASSES);
   for (const [name, make] of Object.entries(ALL)) {
     made.set(name, make(studio, city));
     passed.set(name, new Set(drew));
@@ -76,6 +77,11 @@ describe("the order of a picture", () => {
   ];
   test("is written out here too, so nobody changes it without a word", () => {
     expect(GROUND.map((p) => p.name)).toEqual(ground);
+    expect(PASSES.map((p) => p.name)).toEqual([
+      ...["clears", ...ground, "deepens", "finds"],
+      ...["shadows", "rails", "smallThings", "houses", "boxes", "life", "words", "through"],
+      ...["glows", "above"],
+    ]);
   });
   test("any two neighbours of the ground are in one picture, or nobody sees that they change places", () => {
     const apart = ground.slice(1).flatMap((next, k) => {
