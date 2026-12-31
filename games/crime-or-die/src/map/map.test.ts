@@ -203,8 +203,8 @@ describe("the city", () => {
     // Also checked in Chromium, Firefox and WebKit. When this changes on purpose, raise
     // GENERATOR_VERSION in link.ts, so the page can warn about old links.
     //
-    // "island by island" below says where the change is. After a merge, with all of that green and only a code here red: both changes are
-    // in, so store the code here again. Is an island red that you did not touch? Then look first.
+    // "island by island" above says where the change is. After a merge, with all of that green and only a code here red (or in the next
+    // test): both changes are in, so store this code again. Is an island red that you did not touch? Then look first.
     expect(cityOf(defaults()).code).toMatchInlineSnapshot(`"YVH28L"`);
     expect(cityOf(withSettings({ "prison-island": false })).code).toBe("RF2334");
     // The islands without a bridge come on top of it: without them it is the map of generator 15, to the last number.
