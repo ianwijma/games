@@ -1764,6 +1764,7 @@ export class World extends Indoors implements Guest {
     else if (this.inBed) this.rest(this.towards(wish));
     else if (this.seat) this.playing();
     else if (this.hideout.step()) hero.v = 0;
+    // No scene guards that this comes before the next one: what it asks here is never true at the same time as that.
     else if (this.climbs.climbing && hero.down <= 0 && hero.z <= 0) this.climbs.climb();
     else if (hero.z > 0 || hero.vz > 0 || hero.down > 0) this.tumble();
     // An officer has them.
