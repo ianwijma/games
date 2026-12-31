@@ -5,7 +5,7 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import type { Loose } from "../play/world";
-import type { Machine } from "../traffic/works";
+import type { Machine } from "../traffic/atwork";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
