@@ -466,4 +466,91 @@ export const PLANS = {
     head: "  // --- Public transport: see `world/transit.ts` ---",
     others: USUAL,
   },
+  steering: {
+    ...WORLD,
+    to: "play/world/steering.ts",
+    as: "functions",
+    about: `/**
+ * At the wheel of a car or a boat: what somebody who drives it does to it in a step, who they drive over in a shop, and whether a blow
+ * throws them out of it. How a car drives: \`drive/car.ts\`, and a boat: \`afloat.ts\`. No screen.
+ */`,
+    names: ["helm", "steer", "mows", "holdOn"],
+    outside: ["BURNS_AFTER", "FURTHEST", "SLIP"],
+    stays: { holdOn: "" },
+    through: ["holdOn"],
+    head: "  // --- At the wheel: see `world/steering.ts` ---",
+    others: USUAL,
+  },
+  caught: {
+    ...WORLD,
+    to: "play/world/caught.ts",
+    part: "Caught",
+    about: `/**
+ * In the hands of the police: cuffs, the way to a cell, and the officers in a station that see what they do, hold on to them or shoot. What
+ * the police want and who they send: \`police.ts\`. Part X13 takes this to the folder of the police. No screen.
+ */`,
+    field: "custody",
+    after: "transit",
+    says: "/** How far the police have them. */",
+    names: [
+      ...["arrested", "givesIn", "cuffed", "freed", "jailed", "grab", "looks", "guarded", "offends"],
+      ...["dodges", "shots", "underFire", "letsGo"],
+    ],
+    outside: [],
+    stays: {
+      ...{ arrested: "boolean", givesIn: "boolean", cuffed: "", freed: "", jailed: "" },
+      ...{ grab: "number", offends: "" },
+    },
+    through: ["cuffed", "freed", "jailed"],
+    head: "  // --- In the hands of the police: see `world/caught.ts` ---",
+    others: USUAL,
+  },
+  finding: {
+    ...WORLD,
+    to: "play/world/finding.ts",
+    part: "Finding",
+    about: `/**
+ * What they pick up: whether they have a use for it, and what that was last, for who shows it. Money comes by itself: see \`earned\`. What
+ * lies where: \`supplies.ts\`. No screen.
+ */`,
+    field: "finding",
+    after: "custody",
+    says: "/** What they picked up last. */",
+    names: ["found", "finds"],
+    outside: [],
+    stays: { found: { reads: 'Finding["found"]' }, finds: "" },
+    through: ["finds"],
+    head: "  // --- What they pick up: see `world/finding.ts` ---",
+    others: USUAL,
+  },
+  strangers: {
+    ...WORLD,
+    to: "play/world/strangers.ts",
+    as: "functions",
+    about: `/**
+ * Who they and their friends are for the people of a shop, and who of the street came into the same place. A raid of the police is one of
+ * those: part X13 may take that along. No screen.
+ */`,
+    names: ["foeIn", "rivalIn", "raiders", "visitors", "shares"],
+    outside: [],
+    stays: { foeIn: "", rivalIn: "", raiders: "", visitors: "", shares: "" },
+    through: ["foeIn", "raiders"],
+    head: "  // --- Who is who in a shop: see `world/strangers.ts` ---",
+    others: USUAL,
+  },
+  bangs: {
+    ...WORLD,
+    to: "play/world/bangs.ts",
+    as: "functions",
+    about: `/**
+ * What shots, blasts and fire do round them: what they see and hear of it, who runs or burns in the shop where they are, and what it does to
+ * themselves. The bang itself: \`bang.ts\`. No screen.
+ */`,
+    names: ["glimpse", "watches", "quake", "smoulder", "blasted"],
+    outside: ["BLAST_HEARD"],
+    stays: { glimpse: "", watches: "", quake: "", blasted: "" },
+    through: ["glimpse", "watches", "quake", "blasted"],
+    head: "  // --- Shots, blasts and fire round them: see `world/bangs.ts` ---",
+    others: USUAL,
+  },
 };
