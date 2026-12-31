@@ -26,16 +26,19 @@ describe("a player on the live page", () => {
     const { x, y } = testSpot(view.city as City);
     const { me, town } = studio.play(x, y, { weather: "snow" });
     expect(view.sky.weather).toEqual(clearSky());
-    const felt: { grip: number; air: readonly number[] }[] = [];
+    /** Out on the sea it blows this much harder. With its gusts, so it is another wind in every picture. */
+    const OPEN = 1.5;
+    const felt: { grip: number; air: readonly number[]; wind: readonly number[] }[] = [];
     const step = me.step.bind(me);
     // Right when they move, so it also has to be in time.
     me.step = (wish) => {
-      felt.push({ grip: town.grip, air: town.sea.air });
+      felt.push({ grip: town.grip, air: town.sea.air, wind: town.sea.wind });
       step(wish);
     };
     for (let n = 0; n < 4; n++) {
       const { swell, wind } = view.sky.weather;
-      const sky = { grip: gripOf(view.sky.weather), air: swell ?? wind };
+      const [blows, grip] = [wind.map((v) => v * OPEN), gripOf(view.sky.weather)];
+      const sky = { grip, air: swell ?? wind, wind: blows };
       felt.length = 0;
       studio.run(0.05);
       expect(felt.length, `picture ${n}`).toBeGreaterThan(0);

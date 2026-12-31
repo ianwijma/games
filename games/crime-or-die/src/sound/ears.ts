@@ -17,6 +17,7 @@ import type { Walker } from "../traffic/people";
 import { type Here, hearFrom, hereOf, type SkyNow } from "./around";
 import type { SoundName } from "./bank";
 import type { Speaker } from "./mixer";
+import { EARS } from "./parts";
 import { Tables } from "./tables";
 
 /** What bullets sound like that come out of it. Everything else flies, and is heard when it leaves: see `LAUNCH`. */
@@ -134,6 +135,7 @@ export class Ears {
     this.tables = new Tables(out);
   }
   private readonly tables: Tables;
+  private readonly parts = EARS.map((make) => make());
 
   /** One picture later. `dt`: seconds since the last one. */
   listen(world: World, sky: SkyNow, dt: number, day: DayNow | null = null) {
@@ -153,6 +155,9 @@ export class Ears {
     this.tables.listen(world.seat ? world.table : null, this.now);
     this.storms(sky, here);
     this.clock(day);
+    const { out, dice } = this;
+    const at = { world, here, sky, dt, now: this.now, out, dice, first, day };
+    for (const part of this.parts) part.listen(at);
   }
   /** From a few half notes lower to a few higher, or everything would sound like a machine. */
   private off(much = 0.05): number {

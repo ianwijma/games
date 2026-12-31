@@ -412,6 +412,56 @@ export { homesOf } from "../room/homes";
 export { roomOf } from "../shops/floors";
 export type { Inside } from "../shops/inside";
 export { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
+/**
+ * The device of the owner loses its connection for so many seconds, as the runtime has it: nobody takes over, the city waits, and
+ * nothing that somebody says gets there. Every page goes on with what it has. Then the same city goes on, and every page gets the whole
+ * game again. `meanwhile`: halfway. What this leaves out of a session: README.md.
+ */
+export function ownerAway(room: TestRoom, seconds: number, meanwhile?: () => void) {
+  const { live, pages } = room;
+  room["up"].length = 0;
+  // In place of the one of its class, until that is back.
+  room["tick"] = () => {};
+  try {
+    room.run(seconds / 2);
+    meanwhile?.();
+    room.run(seconds / 2);
+  } finally {
+    Reflect.deleteProperty(room, "tick");
+  }
+  for (const map of [room["newest"], room["pending"]]) map.clear();
+  for (const page of pages) {
+    page.forget();
+    page.mirror.epoch++;
+    page.mirror.missed({ list: [...live.log], whole: true });
+  }
+}
+/**
+ * A guest loads their page again in the middle of a round. Their connection is gone for so many seconds, and the town has no controls of
+ * them from the first moment on, as in the runtime. What comes back is a new page: it knows nothing, and what waited on the old one never
+ * gets there. Of the head it only hears with a `Round`. The page of the owner has the city in it, so for that one there is `room.reload`.
+ */
+export function guestReloads(room: TestRoom, n: number, seconds: number) {
+  const { live, pages, away } = room;
+  const [owner, old] = [pages[0], pages[n]];
+  if (!owner || !old || old === owner) throw new Error(`Player ${n} is no guest`);
+  const { id } = old;
+  const page = new Page(id, room["city"]);
+  pages[n] = page;
+  const [up, down] = [room["up"], room["down"]];
+  for (const one of down.filter((m) => m.to === old)) down.splice(down.indexOf(one), 1);
+  // Also what was on its way to the town, or that would be their newest controls for the whole break.
+  for (const one of up.filter((m) => m.id === id)) up.splice(up.indexOf(one), 1);
+  room["newest"].delete(id);
+  away.add(id);
+  room.run(seconds);
+  away.delete(id);
+  // What happened in between it never hears. What is gone comes as a list.
+  room["pending"].delete(id);
+  // In a session it is in the head, the same for everybody. After `room.reload` the page of the owner is new, and counts from 1 again.
+  page.mirror.epoch = owner.mirror.epoch;
+  page.mirror.missed({ list: [...live.log], whole: true });
+}
 
 // --- On the road (`road/`) ---
 
