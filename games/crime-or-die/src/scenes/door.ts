@@ -56,6 +56,8 @@ import { World } from "../play/world";
 import { Climbing } from "../play/world/climbing";
 import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
+import { Payouts } from "../play/world/payouts";
+import { Robbing } from "../play/world/robbing";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
 import { LiveCity, Visitor, weatherIn } from "../room/city";
@@ -136,7 +138,7 @@ type Moves = Readonly<Record<string, string>>;
  */
 export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = {
   /** `Town`, and all that is in it: that of the host and that of every page. */
-  town: { "systems.drivers": "drivers" },
+  town: { "systems.drivers": "drivers", "systems.shells": "shells" },
   /** `Visitor`: a player as the host knows them. */
   guest: {},
   /** `LiveCity`. */
@@ -147,6 +149,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "bottles.tanks": "tanks", "bottles.lit": "lit", "bottles.wild": "wild" },
     ...{ "belts.belt": "belt", "belts.helmet": "helmet", "belts.helmetsLost": "helmetsLost" },
     ...{ "mooring.berth": "berth" },
+    ...{ "robbery.holdup": "holdup", "robbery.letGo": "letGo" },
+    ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
   },
 };
 
@@ -182,6 +186,8 @@ const WITHOUT: Fields = [
   [Nitro, "me"],
   [Wearing, "me"],
   [Mooring, "me"],
+  [Robbing, "me"],
+  [Payouts, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.

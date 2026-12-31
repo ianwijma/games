@@ -1,0 +1,99 @@
+/**
+ * What a page does with the systems of its town: which class it has of each, and its own step. The other side of `play/systems.ts`, and
+ * written by hand as that one: nothing adds itself when its file loads.
+ *
+ * **A page does not run the rules.** The owner's device does, and says what came of it. Of the lists of the town only `BEGINS` runs on a
+ * page. What a page does in a step stands in `FOLLOWS`.
+ *
+ * **What somebody does goes up as a report, instead of being done.** For a rule in a system the page has a class of its own, that extends
+ * the one with the rule: it replaces a method, and sends. What a page knows of it, and the town does not, is a field of that class. A rule
+ * that is still a method of `Town` is replaced in `Mirror`.
+ *
+ * **Whoever moves such a method out of `Mirror` looks at two things:**
+ *
+ * - **Who calls it from inside the system.** `this.launch()` went past the one in `Mirror`, and meets the one in the class of the page. Then
+ *   a page sends where it did not, or twice. A test names such calls, and who reads a getter like that. It does not see who calls it from
+ *   another system, or in a function beside the class. Give what others call a name of its own.
+ * - **What came first.** Some send before they do it here, some after, and some only when it worked. That stays as it is for each of them.
+ *   No test sees this in general: write one for yours, as `pagestep.test.ts` does for `launch`.
+ *
+ * **The class of a page:**
+ *
+ * - It stands in `room/mirror/<name>.ts`, and in the `page.ts` of its feature as soon as that has a folder.
+ * - `private town` of the class with the rule becomes `protected`, and here it is `declare protected readonly town: PageHost`.
+ * - What only a page has, such as `hears` for the news, gets the word `page` in `pagesystems.test.ts`.
+ * - It takes only types from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file: see `part.ts`.
+ */
+import { STEP } from "../drive/car";
+import { Drivers } from "../play/drivers";
+import type { System, Systems } from "../play/systems";
+import { ShellsOnPage } from "./mirror/shells";
+import type { PageHost } from "./part";
+
+/** A system on a page. */
+export interface PageSystem extends System {
+  /** One step of a page, where `step` never runs: what moves by itself there until there is news of it. */
+  follows?(): void;
+}
+
+/**
+ * Those of one page: `page.systems.drivers`. Here stand only the ones with a class of their own on a page. Written out, because the
+ * compiler cannot work it out from the list below: those classes know their page, and a page knows these.
+ */
+export interface PageSystems extends Systems {
+  readonly shells: ShellsOnPage;
+}
+/**
+ * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
+ * extends it. Without a line nothing compiles. Which of its methods a page replaces is in `pagesystems.test.ts`: whoever adds a method has
+ * to think about a page there.
+ *
+ * As with the town, one of these only keeps its page when it is made. `Mirror` itself has none of its own fields yet at that moment.
+ */
+export const PAGE_CLASSES: {
+  readonly [Name in keyof PageSystems]: new (
+    page: PageHost,
+  ) => PageSystems[Name];
+} = {
+  drivers: Drivers,
+  shells: ShellsOnPage,
+};
+export const pageSystemsOf = (page: PageHost): PageSystems =>
+  Object.fromEntries(
+    Object.entries(PAGE_CLASSES).map(([name, Kind]) => [name, new Kind(page)]),
+  ) as unknown as PageSystems;
+
+/** What `Mirror` still does itself in a step, because its state is there. A feature that moves takes its own one out of here. */
+interface Itself {
+  leftWheel(): void;
+  leftSeat(): void;
+  letsDown(): void;
+  rollsOn(): void;
+  floatOn(): void;
+  fades(): void;
+}
+/** One line of the list: what it does on this page. */
+export type PageStep = (page: PageHost & Itself) => void;
+
+/**
+ * One step of a page, after its player moved. **The order is that of the game,** so a line never changes its place.
+ *
+ * First what the player let go of, because from then on it moves by itself here. Then all that moves by itself. The buyers go before that:
+ * a car that is sold is gone.
+ */
+export const FOLLOWS: readonly PageStep[] = [
+  (page) => page.trade(),
+  (page) => page.leftWheel(),
+  (page) => page.leftSeat(),
+  (page) => page.letsDown(),
+  (page) => page.rollsOn(),
+  (page) => page.systems.shells.follows(),
+  (page) => page.floatOn(),
+  // It gets wider and burns on, but where the fire goes the owner's device says.
+  (page) => page.spills.oil.step(STEP, false),
+  (page) => page.depths.follows(),
+  // Not the people: where they are comes in. The bags of a page are in no list of its town.
+  (page) => page.ships.drags([], page.bags),
+  (page) => page.dirty(),
+  (page) => page.fades(),
+];

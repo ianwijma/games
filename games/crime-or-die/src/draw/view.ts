@@ -16,8 +16,6 @@ import { heightAt } from "../map/terrain";
 import { measure } from "../map/things";
 import type { City, Label, Place, Step, Transit } from "../map/types";
 import { garageOnRight } from "../play/chops";
-import { feels } from "../play/feels";
-import { carOf } from "../play/guest";
 import { type Wish, World } from "../play/world";
 import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";
@@ -28,32 +26,27 @@ import { animalsAt } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import type { RideId, Rides } from "../traffic/rides";
 import { drawAnimal } from "./animals";
-import { cutOf, drawBite } from "./bites";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
-import { drawPoles, setBreeze } from "./breeze";
+import { drawPoles } from "./breeze";
 import { firelight } from "./burning";
-import { drawGarage } from "./den";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
+import { enliven, RIDES } from "./enliven";
 import { roofOf, roofOver } from "./garage";
 import { type Bounds, dropMesh, type Mesh, type Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
 import { indexPatches } from "./meshes";
 import type { Other } from "./other";
-import { drawOthers } from "./others";
-import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
+import { holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
-import { drawBelow, drawPlay } from "./play";
-import { reachOf } from "./reach";
+import { drawBelow } from "./play";
 import { DrawnRides } from "./rides";
-import { drawHoles, drawInside } from "./room";
-import { MOST_BITES } from "./shaders";
 import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
-import { drawOil, drawOilFire, oilLight } from "./spill";
+import { oilLight } from "./spill";
 import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
-import { GLOW_BYTES } from "./viewfields";
+import { changeFloor, resize, runPlay, seer, under } from "./viewcamera";
 import { dropThings, visibleThings } from "./viewpatches";
-import { enter, leaveShop, levelOf, park } from "./viewrooms";
+import { enter, leaveShop, park } from "./viewrooms";
 import {
   Drawn,
   Indoors,
@@ -67,7 +60,6 @@ import {
   type Things,
 } from "./viewstate";
 import { wakesOf } from "./water";
-import { drawHatch } from "./waterdoor";
 import { type Eye, type Seer, Sky } from "./weather";
 import { drawWorks } from "./works";
 
@@ -98,23 +90,8 @@ const RISE = 900;
 const BIG_THINGS = 9000;
 /** The same for tram stops, poles and stairs. */
 const STOPS = 2600;
-/** From higher than this, in metres of map on the screen, trams, buses and all that lives in the streets are left out. */
-const RIDES = 1600;
 /** The same for animals. */
 const HERDS = 700;
-/** Seconds a zoom has to stay on one side of a border before the picture gets sharper or chunkier. */
-const RESTS = 0.15;
-/**
- * Whoever wakes up in a hospital or a cell sees themselves from so many metres first (feedback 189). So many seconds
- * later the camera goes up, and it takes so many seconds for that.
- */
-const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
-/** Seconds after somebody aimed that the camera stays further away. */
-const STAYS = 2;
-/** Metres from which the holes of a shop are seen. */
-const FAR_HOLES = 70;
-/** Seconds in which one floor turns into the next while you walk down. */
-const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 
@@ -209,7 +186,7 @@ export class CityView {
   }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
-  private refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
+  refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
     const { gl } = this;
     mesh.count = data.byteLength / stride;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
@@ -376,27 +353,23 @@ export class CityView {
     this.lens.screen = { wide: this.canvas.clientWidth, high: this.canvas.clientHeight };
     return this.lens.screen;
   }
-  private resize() {
-    const { canvas, camera, moment } = this;
-    const near = numberOf(this.look, "pixel-size") * this.detail.pixel;
-    const sharp = 1 / Math.min(2, window.devicePixelRatio || 1);
-    // Chunky pixels up close, a sharp map from far away.
-    const wish =
-      camera.height < 450 ? near : camera.height < 1400 ? Math.max(sharp, near / 2) : sharp;
-    // Another size is a whole new screen in the graphics memory. Who zooms in and out quickly passes these
-    // borders many times a second, so it waits until the zoom stays on one side.
-    if (wish !== this.lens.pixel.wish) Object.assign(this.lens.pixel, { wish, since: moment });
-    const rests = Math.abs(moment - this.lens.pixel.since) >= RESTS;
-    if (this.lens.pixel.now === 0 || rests) this.lens.pixel.now = wish;
-    const pixel = this.lens.pixel.now;
-    const w = Math.max(1, Math.round(canvas.clientWidth / pixel));
-    const h = Math.max(1, Math.round(canvas.clientHeight / pixel));
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
-    }
-    this.lens.width = w;
-    this.lens.height = h;
+
+  // --- The camera: see `viewcamera.ts` ---
+
+  resize() {
+    return resize(this);
+  }
+  changeFloor(floor: number): { from: number; part: number } {
+    return changeFloor(this, floor);
+  }
+  under(): { x: number; y: number; z: number; reach: number } | null {
+    return under(this);
+  }
+  seer(): Seer | null {
+    return seer(this);
+  }
+  runPlay(play: World, wide: number) {
+    return runPlay(this, play, wide);
   }
 
   draw(now: number) {
@@ -1095,25 +1068,12 @@ export class CityView {
       return;
     }
   }
-  /** From one floor to the other in half a second. `part` goes from 0 to 1. */
-  private changeFloor(floor: number): { from: number; part: number } {
-    const { moment } = this;
-    const { storey } = this.lens;
-    // Only who walks sees it change. The lift of the page goes at once.
-    if (!this.play || Number.isNaN(storey.now))
-      this.lens.storey = { now: floor, from: floor, since: -9 };
-    else if (floor !== storey.now)
-      this.lens.storey = { now: floor, from: storey.now, since: moment };
-    const part = Math.min(1, Math.max(0, (moment - this.lens.storey.since) / FADE));
-    const { now, from } = this.lens.storey;
-    return { from: part >= 1 ? now : from, part };
-  }
 
   /** Somebody who walks and drives around. The camera stays with them. */
   play: World | null = null;
   /** What they want now, asked again in every step. */
   wish: () => Wish = () => ({ ...HANDS_OFF, run: false });
-  private played = 0;
+  played = 0;
 
   /** Who makes the traffic of a city: in a room it comes in from somewhere else. Set it before the city. */
   trafficOf = (city: City, rides: Rides): Flow => new Flow(city, rides.street());
@@ -1144,38 +1104,6 @@ export class CityView {
     if (this.flow) [this.flow.others, this.flow.blazes] = [[], []];
     dropThings(this);
   }
-
-  /** Where they stand, how high, and from how many metres what hangs there fades. */
-  private under(): { x: number; y: number; z: number; reach: number } | null {
-    const { play } = this;
-    if (!play || play.inside) return null;
-    const { run } = play.machines;
-    if (run) {
-      // Their own crane is in the way of everything below its hook.
-      const at = play.focus();
-      const arm = run.machine.what === "crane" ? 38 : 15;
-      return { x: at.x, y: at.y, z: heightAt(this.known.terrain, at.x, at.y) + arm, reach: 15 };
-    }
-    const { x, y, car } = play.hero;
-    const street = heightAt(this.known.terrain, x, y);
-    const z = play.travels?.level?.high ?? street + play.hero.h;
-    // Down at the trains the deck of a station is wide, and they want to see what comes.
-    return { x, y, z, reach: car ? 2.5 : z < street - 2 ? 8 : 5 };
-  }
-
-  /** Who looks around in the fog, and where their headlights point. */
-  private seer(): Seer | null {
-    const { play } = this;
-    if (!play) return null;
-    const { x, y, car } = play.hero;
-    if (!car) return { x, y, speed: 0, beam: null };
-    return {
-      x,
-      y,
-      speed: Math.hypot(car.vx, car.vy),
-      beam: [Math.cos(car.dir), Math.sin(car.dir)],
-    };
-  }
   zoomBy(times: number) {
     this.lens.zoom = Math.min(2.6, Math.max(0.5, this.lens.zoom * times));
     this.lens.zoomed = this.moment;
@@ -1184,81 +1112,11 @@ export class CityView {
   }
   /** How much of the screen lies under a panel, from its right side and from below: from 0 to 1. */
   covered = { right: 0, bottom: 0 };
-  /** From very close to somebody who wakes up, slowly to the usual `goal`. Null: they are awake for a while. */
-  private wakingUp(goal: number, wide: number): number | null {
-    const t = (this.moment - this.lens.wakes - WAKES.waits) / WAKES.lasts;
-    if (t >= 1) return null;
-    const part = Math.max(0, t);
-    const near = WAKES.near * Math.max(1, 1 / wide);
-    // The same factor every moment, or it would shoot away in the beginning.
-    return near * (goal / near) ** (part * part * (3 - 2 * part));
-  }
 
   /** The moment of the last step in a picture of this moment. Whoever stands on a ferry is drawn there: see `clock` in `play/ships.ts`. */
   stepAt(moment: number): number {
     const from = Math.max(Math.min(this.played, moment), moment - 0.1);
     return from + Math.floor((moment - from) / STEP) * STEP;
-  }
-  /** Lets them move up to this moment, and keeps the camera on them. */
-  private runPlay(play: World, wide: number) {
-    feels(play.town, this.sky.weather);
-    play.time = this.moment;
-    // In a room the clock can go back, when the owner's device goes on from a save.
-    if (this.moment < this.played) this.played = this.moment;
-    const passed = Math.min(0.1, this.moment - this.played);
-    this.played = Math.max(this.played, this.moment - 0.1);
-    while (this.played + STEP <= this.moment) {
-      this.played += STEP;
-      play.town.ships.clock = this.played;
-      play.step(this.wish());
-    }
-    this.enter(play, passed);
-    const { hero } = play;
-    const at = play.focus();
-    const { vx, vy } = at;
-    // From a car they see far enough already.
-    const drives = carOf(hero) !== null;
-    // Whoever aims a gun sees a bit more, to every side. They stay in the middle: a picture that moves along to where they
-    // aim swings with every move of the mouse (feedback 207).
-    const watch = play.inside || drives ? null : play.fight.watch;
-    // With a sniper rifle a lot more, or they would shoot at what is not on the screen.
-    const wider = watch ? Math.min(0.3, watch.reach / 90) + Math.max(0, watch.reach - 34) / 40 : 0;
-    if (watch) this.lens.aimed = { times: 1 + wider, at: this.moment };
-    if (drives !== this.lens.drove) [this.lens.drove, this.lens.zoom] = [drives, 1];
-    if (play.woke !== this.lens.woke) {
-      [this.lens.woke, this.lens.zoom] = [play.woke, 1];
-      if (this.flashes) this.lens.wakes = this.moment;
-    }
-    // For a moment after the last shot too, or every tap would pump the picture in and out.
-    const aims = !drives && !play.inside && Math.abs(this.moment - this.lens.aimed.at) < STAYS;
-    const usual = (reachOf(play) * numberOf(this.look, "play-distance")) / 100;
-    const short = usual * this.lens.zoom * (aims ? this.lens.aimed.times : 1);
-    const goal = short * Math.max(1, 1 / wide);
-    const { camera } = this;
-    // Out quickly, in slowly, so a short brake does not make the picture jump.
-    // Who turns the wheel wants to see it at once.
-    const quick = this.moment - this.lens.zoomed < 0.6;
-    const zoom = 1 - Math.exp(-passed / (quick ? 0.09 : goal > camera.height ? 0.5 : 1.2));
-    camera.height = this.wakingUp(goal, wide) ?? camera.height + (goal - camera.height) * zoom;
-    const speed = Math.hypot(vx, vy);
-    // In a shop the camera hangs right above you, so no wall leans over the floor.
-    // In a fast car you see mostly what comes.
-    const [most, more] = drives ? [0.38, 0.75] : [0.12, 0.3];
-    const ahead = Math.min(short * most, speed * more);
-    const look = play.inside ? 0 : ahead / Math.max(0.1, speed);
-    // To another shop or stop the camera jumps along, instead of flying over the whole city.
-    const jumped = Math.hypot(at.x - camera.x, at.y - camera.y) > 120;
-    const pull = jumped ? 1 : 1 - Math.exp(-passed * 6);
-    // They stay in the middle of what is left to see.
-    const { right, bottom } = this.covered;
-    const [besides, below] = [(right / 2) * camera.height * wide, (bottom / 2) * camera.height];
-    camera.x += (at.x + vx * look + besides - camera.x) * pull;
-    camera.y += (at.y + vy * look + below - camera.y) * pull;
-    const { level } = play.travels ?? {};
-    // Down into a storm drain it goes along, but not up with a jump: then you see the car come closer.
-    const low = Math.min(0, hero.h);
-    const high = level ? level.high - heightAt(this.known.terrain, camera.x, camera.y) : low;
-    this.lens.climb += (high - this.lens.climb) * pull;
   }
 
   // --- Inside: see `viewrooms.ts` ---
@@ -1278,103 +1136,10 @@ export class CityView {
     this.indoors.peeked = { inside, hole: null, shops: new Map([[unit.key, inside]]) };
   }
 
-  /** Lets the streets live up to this moment, and hands them to the graphics card. */
-  private enliven(view: Bounds, floor: number): boolean {
-    const { flow, camera, look } = this;
-    const { alive } = this.live;
-    if (!flow || !alive || camera.height > RIDES) return false;
-    if (floor < 0) {
-      // Nobody sees the street from the metro. But officers come down from there, so it has to go on.
-      if (this.play?.hall) flow.advance(this.moment, view);
-      return false;
-    }
-    const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
-    if (!cars && !people && !this.play && !this.indoors.peeked) return false;
-    const start = performance.now();
-    this.live.until = start + this.spare;
-    const { hour } = this.sky;
-    const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
-    flow.cars = cars ? numberOf(look, "traffic") * day : 0;
-    // Nobody can see a person from high up.
-    flow.walkers = people && camera.height < 520 ? numberOf(look, "walkers") : 0;
-    flow.hour = hour;
-    flow.people.wet = this.sky.weather.rain;
-    alive.dark = this.sky.dark;
-    setBreeze(this.sky.weather.swell ?? this.sky.weather.wind);
-    alive.calm = look.lightning !== true || !this.flashes;
-    alive.gone = this.play?.taken ?? null;
-    alive.dolls = this.play?.town.dolls ?? null;
-    alive.strays = this.play?.town.strays ?? null;
-    alive.mess = this.play?.mess ?? null;
-    alive.shop = this.play?.inside ?? this.play?.hole ?? null;
-    alive.hall = this.play?.hall ?? null;
-    alive.sea = this.play?.town.sea ?? null;
-    flow.advance(this.moment, view);
-    park(this, this.play);
-    // At the moment of the last step, as whoever stands on it.
-    alive.sails = this.play?.town.ships.clock ?? null;
-    alive.fill(flow, this.moment, view, camera.height, people);
-    if (this.play || this.indoors.peeked) {
-      const { shop } = this.indoors;
-      if (shop) {
-        const seen = (x: number, y: number) =>
-          x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
-        // Their own one last, because the floor there is the one that all the rest stands on.
-        for (const s of [...this.indoors.beside, shop]) {
-          alive.level = levelOf(this, s);
-          if (this.indoors.gone <= 0) continue;
-          drawInside(alive.inner, s, this.moment, seen, alive.mess, alive.dolls);
-        }
-        const { play } = this;
-        if (this.indoors.gone > 0 && play && shop.unit.mall?.den) {
-          const { garage } = play.town;
-          if (garage) drawGarage(alive.inner, shop.unit, garage.places);
-          drawHatch(alive.inner, shop.unit, play);
-        }
-      }
-      for (const s of this.play?.shops.values() ?? []) {
-        if (s !== shop && !s.open) drawHoles(alive.solids, s.unit, s.broken);
-      }
-      if (this.play) {
-        const { x, y } = this.play.hero;
-        for (const { unit, broken } of this.play.town.stands.openNear(x, y, FAR_HOLES)) {
-          if (unit.key !== shop?.unit.key) drawHoles(alive.solids, unit, broken);
-        }
-      }
-      this.live.bites = [];
-      if (this.play) {
-        const { taken, town } = this.play;
-        const near = town.stands.bitesNear(camera.x, camera.y, FAR_HOLES).slice(0, MOST_BITES);
-        for (const b of near) drawBite(alive.solids, b, taken);
-        this.live.bites = near.map((b) => cutOf(b, taken));
-      }
-      if (this.play) {
-        const passed = Math.min(0.1, Math.max(0, this.moment - this.live.sprayed));
-        this.live.sprayed = this.moment;
-        if (passed > 0) this.live.spray.draw(alive.solids, this.play.town, camera, passed);
-        const { ground, rafts, spills } = this.play.town;
-        const { torn } = ground;
-        drawOil(alive, spills, view);
-        drawOilFire(alive, spills, view, this.moment);
-        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment, rafts.floated);
-        drawRafts(alive, rafts, view);
-      }
-      if (this.play) drawPlay(alive, this.others, this.play, this.moment);
-      if (this.play) drawOthers(alive, this.others, this.play, this.moment);
-      this.refill(this.live.inner, alive.inner.out.done(), SOLID_BYTES);
-      this.refill(this.live.tipped.inner, alive.inner.tips.done(), TILTED_BYTES);
-    }
-    this.refill(this.live.tipped.low, alive.low.tips.done(), TILTED_BYTES);
-    this.refill(this.live.tipped.living, alive.solids.tips.done(), TILTED_BYTES);
-    // Down in a quarry or a storm drain there is life without a player too.
-    this.refill(this.live.low, alive.low.out.done(), SOLID_BYTES);
-    this.refill(this.live.ghost, alive.ghost.out.done(), SOLID_BYTES);
-    this.refill(this.live.above, alive.above.out.done(), SOLID_BYTES);
-    this.refill(this.live.living, alive.solids.out.done(), SOLID_BYTES);
-    this.refill(this.live.beams, alive.glows.done(), GLOW_BYTES);
-    this.stats.alive = flow.bodies.length + flow.people.walkers.length;
-    this.stats.living = performance.now() - start;
-    return true;
+  // --- What lives: see `enliven.ts` ---
+
+  enliven(view: Bounds, floor: number): boolean {
+    return enliven(this, view, floor);
   }
 
   private fillSea(view: Bounds) {

@@ -136,6 +136,7 @@
       "play/systems.ts": ["rules"],
       "play/world.ts": ["player"],
       "play/indoors.ts": ["player"],
+      "room/pagesystems.ts": ["rules", "page"],
       "room/parts.ts": ["wire"],
       "room/lines.ts": ["hud"],
       "draw/drawers.ts": ["draw"],
@@ -328,6 +329,8 @@
     [
       "room/aims.ts",
       "room/city.ts",
+      "room/mirror/shells.ts",
+      "room/pagesystems.ts",
       "room/part.ts",
       "room/parts.ts",
       "room/saved.ts",
@@ -342,7 +345,14 @@
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
     ["designer/navigate.tsx", "designer/transit.tsx"],
-    ["draw/view.ts", "draw/viewbuild.ts", "draw/viewpatches.ts", "draw/viewrooms.ts"],
+    [
+      "draw/enliven.ts",
+      "draw/view.ts",
+      "draw/viewbuild.ts",
+      "draw/viewcamera.ts",
+      "draw/viewpatches.ts",
+      "draw/viewrooms.ts"
+    ],
     ["scenes/compare.ts", "scenes/kit.ts"]
   ],
   "allowed": {
