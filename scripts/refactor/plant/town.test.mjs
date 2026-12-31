@@ -72,7 +72,7 @@ test("one that leaves something behind or breaks all has to be asked alone, and 
 test("one that is only red because of the mistake before it is not seen", async () => {
   const tests = ["src/sticks.test.ts"];
   const said = [];
-  const names = ["runs", "waits", "asks"];
+  const names = ["runs", "waits", "asks", "keeps"];
   const tells = (line) => said.push(line);
   const { at, seen, alone, met } = await asks("sticks.ts", names, tests, { tells });
   // `(n <= MOST)` makes the next call wrong, and nobody can see that this line does nothing.
@@ -84,7 +84,9 @@ test("one that is only red because of the mistake before it is not seen", async 
   assert.ok(seen.has(at("n + 1", "(n - 1)")) && !alone.includes(at("n + 1", "(n - 1)")));
   // One that counts is not red because the planter asks something too.
   assert.ok(seen.has(at("who.score + 1", "(who.score - 1)")));
-  assert.match(said.join("\n"), /count what is asked.*: src\/sticks.test.ts > it asks only once$/);
+  assert.match(said.join("\n"), /count what is asked.* once at most, .* > it asks only once$/);
+  // The second time it knows the answer already, so it does not come there. Still it matters.
+  assert.equal(met.get(at("who.score * 4", "(who.score / 4)")), 1);
 });
 test("nor when the mistake before it is red itself: the second time each has a turn without one before it", async () => {
   const { at, seen, alone } = await asks("sticks.ts", ["jumps"], ["src/sticks.test.ts"]);
