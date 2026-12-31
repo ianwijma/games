@@ -5,8 +5,21 @@ import { Sticks } from "./sticks";
 test("it runs", () => {
   expect(Sticks.runs(4)).toBe(4);
 });
+test("it jumps", () => {
+  expect(Sticks.jumps(4)).toBe(4);
+});
 test("it knows how far", () => {
   expect(Sticks.far(2)).toBe(6);
+});
+test("it asks only once", () => {
+  let asked = 0;
+  const who = {
+    get score() {
+      asked++;
+      return 2;
+    },
+  };
+  expect([Sticks.asks(who), asked]).toEqual([3, 1]);
 });
 describe("with one spy for all, and one for each", () => {
   const place = { all: () => 1, own: () => 2 };
