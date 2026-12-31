@@ -347,12 +347,50 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save, nor the order of its fields: `oldsave.test.ts` and `saveround.test.ts` hold it.
 
+## Your drawer
+
+Nearly all that somebody who plays brings into the picture has a line in `draw/drawers.ts` already. In step 3 its function moves to `draw.ts`, and the line becomes `oil: OIL`, **at the same
+place.** Ask for the least you need, in `draw/part.ts`:
+
+| Your function takes | What is in it                                                                                                                                           | An example                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `Drawing`           | `life`, `world`, `others`, `clock`. In the metro there is no more than this                                                                             | `features/races/draw.ts`         |
+| `Street`            | That, and `view` (the edges of the screen), `camera`, `indoors` (the shop they are in), `level`, `passed` (seconds since the last picture), and `spray` | `oil` in `draw/drawers.ts`       |
+| `Looking`           | `life`, `clock`, `view`, `camera`, `indoors`, `level`. For who looks into a shop while nobody plays: then you need a `peek` too                         | `drawRooms` in `draw/indoors.ts` |
+
+```ts
+export const OIL = { street: drawOil } satisfies Drawer;
+```
+
+- **`satisfies Drawer`, and not `: Drawer`.** Else every test has to give your drawer a whole `Street`, also when it only takes a `Drawing`. The list itself refuses
+  an entry that does not fit.
+- **What you leave for others is only `life.glows` and `life.bites`.** Both are empty again at the next picture. What else you switch on in `life` you switch off again.
+- **Something that moves only on the screen** moves by `passed`, and not by the clock: a page can stand still for a while. **Only one drawer may walk `spray`,** or
+  the drops fly twice as fast.
+- **What it remembers from one picture to the next** is of one view, and a drawer is there once for all of them. So it goes in `viewstate.ts` and into `Street`, as `spray`.
+- **The rooms are the first line.** They say how high the floor is, for all that comes in there after them.
+- **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`
+  or `quay`, and in `metro` for a `below`.
+
+Which line is for whom:
+
+| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too                        |
+| ---------------------- | -------------- | -------------------------------------------------------------------------------------------- |
+| `rooms`                | X22 shoppers   | `room.ts`                                                                                    |
+| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                                      |
+| `wayOut`, `waterDoors` | X25 safehouses |                                                                                              |
+| `fronts`, `bites`      | X23 driving in | `drawHoles` in `room.ts`. Windows that are out are in `fronts` too: ask X20 (glass) about it |
+| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                          |
+| `oil`                  | X08 oil        | `oilLight` in `spill.ts`: `frame.ts` takes it                                                |
+| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground       |
+
+**The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
+the hook of who works one is in `me`, with whoever plays.
+
 ## What the pilot did not prove
 
 - **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`.
 - **A step on a page,** and lines in `BEGINS`, `TICKS` and `AFTER`. Rockets have the first, the police and the ships the others.
 - **A part of a player with a state of its own.** See `play/world/climbing.ts`.
 - **`HUD`.** The race is a line of a room. See `designer/signs.tsx`.
-- **A drawer that needs more than the world and a clock.** `Drawing` has no camera, no edge of the view and no time since the last picture. What stands in
-  `draw/enliven.ts` needs those. Part S7 adds them: ask the lead when you are there first.
 - **More than one feature at a time.** Two that change the same list at the same moment conflict in one line. The second takes the first in.

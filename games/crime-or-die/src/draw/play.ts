@@ -3,10 +3,14 @@ import type { World } from "../play/world";
 import { DRAWERS } from "./drawers";
 import type { Life } from "./life";
 import type { Other } from "./other";
+import type { Looking, Street } from "./part";
 
-export function drawPlay(life: Life, others: readonly Other[], world: World, clock: number) {
-  const at = { life, world, others, clock };
+export function drawPlay(at: Street) {
   for (const d of DRAWERS) d.street?.(at);
+}
+/** The same when nobody plays, and somebody only looks into a shop. */
+export function drawPeek(at: Looking) {
+  for (const d of DRAWERS) d.peek?.(at);
 }
 
 /**
