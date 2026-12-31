@@ -140,6 +140,15 @@ describe("alone", () => {
     boat.damage = 100;
     run(0.1);
     expect(sees()).toBeNull();
+    // Also in the very last look before the start: then nothing begins, and there can be another one at once.
+    boat.damage = 0;
+    races.asks(guest, "race");
+    run(3.55);
+    expect(sees()?.phase).toBe("counts");
+    boat.damage = 100;
+    run(0.1);
+    boat.damage = 0;
+    expect(races.asks(guest, "race")).toBe(true);
   });
 
   test("against the clock no boat of the game comes along, and it is one lap", () => {
@@ -543,6 +552,12 @@ describe("the end", () => {
     run(3);
     expect(ann.sees()?.time).toBe(time);
     expect(others[0]?.sees()?.time).toBeGreaterThan((time ?? 0) + 2.9);
+    // Who is there can do what they want: out of their boat, far away, or with a boat that burns.
+    ann.hero.car = null;
+    ann.lies({ x: -900, y: 0 });
+    ann.boat.damage = 100;
+    run(10);
+    expect(ann.sees()).toMatchObject({ phase: "on", place: 1, time });
   });
 
   test("waits forty seconds for the rest, stays for nine, and then nothing is left", () => {
