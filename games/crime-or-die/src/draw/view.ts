@@ -5,7 +5,6 @@
  */
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { isOffCourt } from "../map/beaches";
 import type { House } from "../map/finder";
 import { floorOf, isSeen, type Storeys, storeysAt } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
@@ -15,7 +14,7 @@ import { defaults, numberOf, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
 import { heightAt } from "../map/terrain";
 import { type Life, measure } from "../map/things";
-import type { City, Ground, Label, Place, Step, Transit } from "../map/types";
+import type { City, Label, Place, Step, Transit } from "../map/types";
 import { garageOnRight } from "../play/chops";
 import { feels } from "../play/feels";
 import { carOf } from "../play/guest";
@@ -27,99 +26,31 @@ import { nextDoor } from "../shops/nextdoor";
 import type { Unit } from "../shops/unit";
 import { Flow } from "../traffic/flow";
 import { animalsAt } from "../traffic/herds";
-import { lineColour } from "../traffic/linecolours";
 import { planesAt } from "../traffic/planes";
 import type { RideId, Rides } from "../traffic/rides";
 import { drawAnimal } from "./animals";
-import { LOOK_COLUMNS, looksTexture } from "./art";
-import { fieldsOf } from "./bays";
-import { bayMesh } from "./beaches";
 import { cutOf, drawBite } from "./bites";
 import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { drawPoles, setBreeze } from "./breeze";
-import { bridgesMesh, crossingSolids } from "./bridges";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
-import { fringeTiles, mouthTiles } from "./fringes";
 import { garageSolids, nextFloor, rampSolids, roofOf, roofOver, shownFloor } from "./garage";
-import {
-  type Bounds,
-  boxSide,
-  dropMesh,
-  type Field,
-  type Mesh,
-  makeMesh,
-  makeProgram,
-  makeShape,
-  type Program,
-  runsOf,
-  strideOf,
-  type Tile,
-  tileSide,
-} from "./gl";
-import {
-  blockTiles,
-  coastMesh,
-  coastRoadMesh,
-  fenceTiles,
-  hillMesh,
-  laterTiles,
-  lotTiles,
-  markTiles,
-  pathTiles,
-  roadTiles,
-  sideTiles,
-} from "./ground";
+import { type Bounds, dropMesh, type Mesh, makeMesh, type Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
-import {
-  bigSolids,
-  boxShape,
-  buildingTiles,
-  indexPatches,
-  layPatch,
-  type PatchEntry,
-  wholeBoxShape,
-} from "./meshes";
+import { indexPatches, layPatch, type PatchEntry } from "./meshes";
 import type { Other } from "./other";
 import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
 import { drawBelow, drawOthers, drawPlay, reachOf } from "./play";
-import { railwaySolids } from "./railway";
 import { DrawnRides } from "./rides";
 import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
-import {
-  BUILDING_FRAGMENT,
-  BUILDING_VERTEX,
-  FIELD_FRAGMENT,
-  FIELD_VERTEX,
-  GLOW_FRAGMENT,
-  GLOW_VERTEX,
-  GROUND_FRAGMENT,
-  GROUND_VERTEX,
-  MOST_BITES,
-  ROAD_FRAGMENT,
-  ROAD_VERTEX,
-  SHADOW_FRAGMENT,
-  SHADOW_VERTEX,
-  SIGNS_FRAGMENT,
-  SIGNS_VERTEX,
-  SOLID_FRAGMENT,
-  SOLID_SHADOW_VERTEX,
-  SOLID_VERTEX,
-  SPRITE_FRAGMENT,
-  SPRITE_VERTEX,
-} from "./shaders";
-import { signSheet } from "./signs";
-import { FALL_FRAGMENT, FALL_VERTEX } from "./skyshaders";
-import { SOLID_BYTES, Solids, solidTiles, TILTED_BYTES } from "./solids";
+import { MOST_BITES } from "./shaders";
+import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
 import { drawOil, drawOilFire, oilLight } from "./spill";
-import { drawSprites } from "./sprites";
-import { trailTiles } from "./trails";
-import { trackMesh, transitGlows, transitSolids } from "./transit";
-import { undergroundSolids, waiting } from "./underground";
-import { viaductSolids } from "./viaducts";
+import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
+import { GLOW_BYTES, GLOW_FIELDS, SIGN_FIELDS, SOLID_FIELDS, SPRITE_FIELDS } from "./viewfields";
 import {
   Drawn,
   Indoors,
@@ -132,7 +63,7 @@ import {
   Patches,
   type Things,
 } from "./viewstate";
-import { Waves, wakesOf } from "./water";
+import { wakesOf } from "./water";
 import { drawHatch } from "./waterdoor";
 import { type Eye, type Seer, Sky } from "./weather";
 import { drawWorks } from "./works";
@@ -156,73 +87,15 @@ export interface Stats {
   living: number;
 }
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
-
-const GROUND_FIELDS: Field[] = [
-  { place: 0, size: 2 },
-  { place: 1, size: 4, bytes: true },
-];
-const ROAD_FIELDS: Field[] = [
-  { place: 0, size: 2 },
-  { place: 1, size: 4 },
-  { place: 2, size: 1 },
-  { place: 3, size: 4, bytes: true },
-];
-const BOX_FIELDS: Field[] = [
-  { place: 0, size: 3 },
-  { place: 1, size: 3 },
-];
-const BUILDING_FIELDS: Field[] = [
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 4 },
-];
-const SQUARE_FIELDS: Field[] = [{ place: 0, size: 2 }];
-const SPRITE_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 4 },
-  { place: 3, size: 4, bytes: true },
-];
-const SOLID_FIELDS: Field[] = [
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 1 },
-  { place: 6, size: 1 },
-  { place: 5, size: 4, bytes: true },
-];
-/** The same for what is turned in space: also its side and its top. */
-const TILTED_FIELDS: Field[] = [
-  ...SOLID_FIELDS.slice(0, 4),
-  { place: 7, size: 3 },
-  { place: 8, size: 3 },
-  { place: 5, size: 4, bytes: true },
-];
-const SPORT_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 3 },
-];
-const GLOW_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 3 },
-  { place: 3, size: 4, bytes: true },
-];
-
-const SIGN_FIELDS: Field[] = [
-  { place: 1, size: 4 },
-  { place: 2, size: 4 },
-  { place: 3, size: 4 },
-  { place: 4, size: 4, bytes: true },
-];
 /** For what moves: it was picked for this screen already. */
 const EVERYWHERE: Bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-
-/** Bytes of one pool of light: see `GLOW_FIELDS`. */
-const GLOW_BYTES = 32;
 /** Milliseconds a new building takes to rise. */
 const RISE = 900;
 /** From higher than this, in metres of map on the screen, cranes and ships are left out. */
 const BIG_THINGS = 9000;
-/** The same for tram stops, poles and stairs, and for trams and buses. */
+/** The same for tram stops, poles and stairs. */
 const STOPS = 2600;
+/** From higher than this, in metres of map on the screen, trams, buses and all that lives in the streets are left out. */
 const RIDES = 1600;
 /** The same for animals. */
 const HERDS = 700;
@@ -237,9 +110,11 @@ const WAKES = { near: 4.5, waits: 1, lasts: 3.4 } as const;
 const STAYS = 2;
 /**
  * Seconds between two times that a shop is drawn anew because something broke, and at least so many times what the last time
- * took: a whole mall that burns is a lot of work for a phone. And metres from which its holes are seen.
+ * took: a whole mall that burns is a lot of work for a phone.
  */
-const [AGAIN, SPARES, FAR_HOLES] = [0.12, 25, 70];
+const [AGAIN, SPARES] = [0.12, 25];
+/** Metres from which the holes of a shop are seen. */
+const FAR_HOLES = 70;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
@@ -247,17 +122,6 @@ const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 const KEEP_PATCHES = 700;
 /** From lower than this small things are made ahead, and how far from the middle of the screen, in metres. */
 const [SOON, CLOSE] = [2600, 260];
-
-function boundsOf(points: Float32Array, margin: number): Bounds {
-  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  for (let i = 0; i < points.length; i += 2) {
-    b.x0 = Math.min(b.x0, points[i] as number);
-    b.x1 = Math.max(b.x1, points[i] as number);
-    b.y0 = Math.min(b.y0, points[i + 1] as number);
-    b.y1 = Math.max(b.y1, points[i + 1] as number);
-  }
-  return { x0: b.x0 - margin, y0: b.y0 - margin, x1: b.x1 + margin, y1: b.y1 + margin };
-}
 
 export class CityView {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
@@ -272,16 +136,17 @@ export class CityView {
   transit: Transit[] = [];
   bounds: Bounds = { x0: -4000, y0: -4000, x1: 4000, y1: 4000 };
 
-  private readonly gl: WebGL2RenderingContext;
-  // What it knows, by what it is for: see `viewstate.ts`.
-  private readonly kit = new Kit();
-  private readonly known = new Known();
-  private readonly laid = new Laid();
-  private readonly patches = new Patches();
-  private readonly indoors = new Indoors();
-  private readonly lens = new Lens();
-  private readonly live = new Live();
-  private readonly drawn = new Drawn();
+  readonly gl: WebGL2RenderingContext;
+  // What it knows, by what it is for: see `viewstate.ts`. Not private, because the pieces of the view in files of their own work on
+  // it. Nobody else does.
+  readonly kit = new Kit();
+  readonly known = new Known();
+  readonly laid = new Laid();
+  readonly patches = new Patches();
+  readonly indoors = new Indoors();
+  readonly lens = new Lens();
+  readonly live = new Live();
+  readonly drawn = new Drawn();
   /** The clock, the light and the weather. */
   readonly sky = new Sky();
   private readonly rides = new DrawnRides();
@@ -320,7 +185,7 @@ export class CityView {
    */
   revive() {
     // What these point at is gone already.
-    for (const list of this.layers()) list.length = 0;
+    for (const list of layers(this)) list.length = 0;
     for (const kept of [
       this.patches.things,
       this.patches.stale,
@@ -331,70 +196,21 @@ export class CityView {
     [this.laid.bridges, this.indoors.parking, this.laid.dug, this.patches.half, this.indoors.rest] =
       [null, null, 0, null, null];
     this.setUp();
-    for (const step of this.known.steps) this.build(step);
+    for (const step of this.known.steps) build(this, step);
     this.settle();
   }
 
-  /** Everything on the graphics card that is the same for every city. */
-  private setUp() {
-    const { gl } = this;
-    this.kit.programs = {
-      ground: makeProgram(gl, GROUND_VERTEX, GROUND_FRAGMENT),
-      road: makeProgram(gl, ROAD_VERTEX, ROAD_FRAGMENT),
-      field: makeProgram(gl, FIELD_VERTEX, FIELD_FRAGMENT),
-      building: makeProgram(gl, BUILDING_VERTEX, BUILDING_FRAGMENT),
-      shadow: makeProgram(gl, SHADOW_VERTEX, SHADOW_FRAGMENT),
-      solid: makeProgram(gl, SOLID_VERTEX, SOLID_FRAGMENT),
-      solidShadow: makeProgram(gl, SOLID_SHADOW_VERTEX, SHADOW_FRAGMENT),
-      sprite: makeProgram(gl, SPRITE_VERTEX, SPRITE_FRAGMENT),
-      glow: makeProgram(gl, GLOW_VERTEX, GLOW_FRAGMENT),
-      sign: makeProgram(gl, SIGNS_VERTEX, SIGNS_FRAGMENT),
-      fall: makeProgram(gl, FALL_VERTEX, FALL_FRAGMENT),
-    };
-    this.kit.box = makeShape(gl, boxShape(), BOX_FIELDS);
-    const h = 0.5;
-    this.kit.square = makeShape(
-      gl,
-      Float32Array.from([-h, -h, h, -h, h, h, -h, -h, h, h, -h, h]),
-      SQUARE_FIELDS,
-    );
-    this.kit.drop = makeMesh(gl, new Uint8Array(0), [], this.kit.square);
-    this.kit.sheet = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.kit.sheet);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSprites());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    this.kit.signs = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.kit.signs);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, signSheet());
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    this.kit.looks = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.kit.looks);
-    const rows = looksTexture();
-    const lines = rows.length / 4 / LOOK_COLUMNS;
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LOOK_COLUMNS, lines, 0, gl.RGBA, gl.FLOAT, rows);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    this.kit.landSheet = gl.createTexture();
-    this.fillLand();
-    // The sea follows the camera; its corners are filled in every frame.
-    this.drawn.sea = makeMesh(gl, new Uint8Array(6 * 12), GROUND_FIELDS);
-    this.drawn.washes = makeMesh(gl, new Uint8Array(0), GROUND_FIELDS);
-    this.drawn.torn = makeMesh(gl, new Uint8Array(0), GROUND_FIELDS);
-    this.drawn.waves = new Waves(gl);
-    this.drawn.riding = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.drawn.diving = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.live.living = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.drawn.movers = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.live.low = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.live.ghost = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.live.beams = makeMesh(gl, new Uint8Array(0), GLOW_FIELDS, this.kit.square);
-    this.live.inner = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.live.above = makeMesh(gl, new Uint8Array(0), SOLID_FIELDS, this.kit.box);
-    this.kit.wholeBox = makeShape(gl, wholeBoxShape(), BOX_FIELDS);
-    const tipped = () => makeMesh(gl, new Uint8Array(0), TILTED_FIELDS, this.kit.wholeBox);
-    this.live.tipped = { living: tipped(), low: tipped(), inner: tipped() };
+  // --- On the graphics card: see `viewbuild.ts` ---
+
+  /**
+   * The constructor goes through this line on purpose. `cli/page.ts` makes a view while it loads, and this fills the sheet of small
+   * pictures of `sprites.ts`: called straight from there, the guard of the structure is red.
+   */
+  setUp() {
+    return setUp(this);
+  }
+  metro() {
+    return metro(this);
   }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
@@ -405,39 +221,10 @@ export class CityView {
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
   }
 
-  /** Every list of things of this city that are on the graphics card. */
-  private layers(): Layer[][] {
-    return [
-      this.laid.coasts,
-      this.laid.bays,
-      this.laid.piers,
-      this.laid.hills,
-      this.laid.blocks,
-      this.laid.lots,
-      this.laid.paths,
-      this.laid.fences,
-      this.laid.marks,
-      this.laid.fields,
-      this.laid.roads,
-      this.laid.trails,
-      this.laid.crossings,
-      this.laid.tracks,
-      this.laid.viaducts,
-      this.laid.stops,
-      this.laid.sunk,
-      this.laid.lids,
-      this.laid.stopGlows,
-      this.laid.below,
-      this.laid.waiting,
-      this.laid.bigs,
-      this.laid.buildings,
-    ];
-  }
-
   /** Forgets the city, for a new one. */
   clear() {
     const { gl } = this;
-    for (const list of this.layers()) {
+    for (const list of layers(this)) {
       for (const l of list) dropMesh(gl, l.mesh);
       list.length = 0;
     }
@@ -523,197 +310,7 @@ export class CityView {
         this.live.alive = new LifeSolids(city.terrain);
       }
     }
-    this.build(step);
-  }
-
-  /** Puts a part of the city on the graphics card. */
-  private build(step: Step) {
-    const { gl } = this;
-    switch (step.type) {
-      case "coast": {
-        for (const c of step.coasts) this.laid.coasts.push(this.flat(coastMesh(c), GROUND_FIELDS));
-        this.fillLand();
-        if (step.terrain.wide > 0) {
-          this.laid.hills.push(this.flat(hillMesh(step.terrain), GROUND_FIELDS));
-        }
-        const { banks, decks, lines, solids } = bridgesMesh(step.bridges, step.widths, step.coasts);
-        this.laid.bridges = {
-          banks: this.flat(banks, GROUND_FIELDS),
-          decks: this.flat(decks, GROUND_FIELDS),
-          lines: this.flat(lines, ROAD_FIELDS),
-          solids: this.boxes(solids, this.bounds),
-          coastRoads: this.flat(coastRoadMesh(step.coasts, step.widths), ROAD_FIELDS),
-        };
-        return;
-      }
-      case "ground": {
-        const bounds = boundsOf(step.ground.blocks.xy, 40);
-        const side = tileSide(Math.max(bounds.x1 - bounds.x0, bounds.y1 - bounds.y0));
-        this.pile(
-          this.laid.blocks,
-          blockTiles(step.ground, this.known.terrain, side),
-          GROUND_FIELDS,
-        );
-        this.pile(this.laid.roads, roadTiles(step.ground, this.known.widths, side), ROAD_FIELDS);
-        const crossings = crossingSolids(step.ground.crossings, this.known.widths);
-        this.laid.crossings.push(...this.boxes(crossings, bounds));
-        const { transit } = step.ground;
-        this.layRails(step.ground);
-        this.laid.tracks.push(this.flat(trackMesh(transit), ROAD_FIELDS));
-        for (const { floor, big, small } of transitSolids(transit, this.known.terrain)) {
-          for (const l of this.boxes(big, bounds)) this.laid.viaducts.push({ ...l, floor });
-          for (const l of this.boxes(small, bounds)) this.laid.stops.push({ ...l, floor });
-        }
-        const high = viaductSolids(step.ground.viaducts, this.known.terrain);
-        // The deck hides from below the street, like the railway.
-        for (const l of this.boxes(high.solids, bounds))
-          this.laid.viaducts.push({ ...l, floor: 0 });
-        this.laid.stopGlows.push({
-          mesh: makeMesh(gl, high.glows, GLOW_FIELDS, this.kit.square),
-          bounds,
-        });
-        const light = transitGlows(transit);
-        this.laid.stopGlows.push({
-          mesh: makeMesh(gl, light, GLOW_FIELDS, this.kit.square),
-          bounds,
-        });
-        return;
-      }
-      case "built": {
-        const { built } = step;
-        // Piers and ships lie outside every lot.
-        const wide = boundsOf(built.paths.xy, 150);
-        const side = tileSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
-        this.pile(this.laid.lots, lotTiles(built, this.known.terrain, side), GROUND_FIELDS);
-        const coast = this.known.steps
-          .flatMap((s) => (s.type === "coast" ? s.coasts : []))
-          .find((c) => c.index === built.index);
-        this.pile(this.laid.lots, fringeTiles(built, coast, side), GROUND_FIELDS);
-        this.pile(this.laid.paths, pathTiles(built, this.known.terrain, side), GROUND_FIELDS);
-        this.pile(this.laid.fences, fenceTiles(built, this.known.terrain, side), GROUND_FIELDS);
-        this.pile(this.laid.marks, markTiles(built, this.known.terrain, side), GROUND_FIELDS);
-        // Only now it is known what lies beside every road.
-        for (const own of this.known.steps) {
-          if (own.type !== "ground" || own.ground.index !== built.index) continue;
-          this.pile(this.laid.paths, mouthTiles(built, own.ground.blocks, side), GROUND_FIELDS);
-          const isle = { ...own.ground, ...built };
-          const dirt = trailTiles(
-            isle,
-            this.known.widths,
-            this.known.pavement,
-            this.known.terrain,
-            side,
-          );
-          this.pile(this.laid.trails, dirt, GROUND_FIELDS);
-        }
-        this.laid.fields.push({
-          mesh: makeMesh(gl, fieldsOf(built), SPORT_FIELDS, this.kit.square),
-          bounds: wide,
-        });
-        this.laid.bigs.push(...this.boxes(bigSolids(built, this.known.terrain), wide));
-        const now = performance.now();
-        const small = boxSide(Math.max(wide.x1 - wide.x0, wide.y1 - wide.y0));
-        for (const { data, bounds: b } of buildingTiles(step.built, small)) {
-          this.laid.buildings.push({
-            mesh: makeMesh(gl, data, BUILDING_FIELDS, this.kit.box),
-            // Tall ones lean out far past the spot they stand on.
-            bounds: { x0: b.x0 - 200, y0: b.y0 - 200, x1: b.x1 + 200, y1: b.y1 + 200 },
-            // Tiles rise one after the other, so you see the city grow.
-            born: now + (this.laid.buildings.length % 40) * 25,
-          });
-        }
-        return;
-      }
-      case "done": {
-        // What kind of beach it is follows from the whole city, and so does where nobody plays volleyball.
-        const { city } = this;
-        if (!city) return;
-        const land = bayMesh(city);
-        if (land.length > 0) this.laid.bays.push(this.flat(land, GROUND_FIELDS));
-        // The harbours that were added to the finished map.
-        for (const isle of city.islands) {
-          this.pile(this.laid.piers, sideTiles(isle), GROUND_FIELDS);
-          if (!isle.later) continue;
-          this.pile(this.laid.paths, laterTiles(isle, this.known.terrain), GROUND_FIELDS);
-          const big = bigSolids(isle, this.known.terrain, isle.later.spots);
-          this.laid.bigs.push(...this.boxes(big, this.bounds));
-        }
-        const isles = this.known.steps.flatMap((s) => (s.type === "built" ? [s.built] : []));
-        for (const [n, field] of this.laid.fields.entries()) {
-          const isle = isles[n];
-          if (!isle) continue;
-          const lines = fieldsOf(isle, (sport, x, y) => isOffCourt(city, sport, x, y));
-          dropMesh(gl, field.mesh);
-          field.mesh = makeMesh(gl, lines, SPORT_FIELDS, this.kit.square);
-        }
-      }
-    }
-  }
-
-  /** The railway of one island, with its half of the bridge. That lies far outside the blocks. */
-  private layRails({ transit, waters, crossings }: Ground) {
-    const line = transit.lines.find((l) => l.system === "train");
-    if (!line) return;
-    const area = boundsOf(line.path, 60);
-    const { sunk, lids, open, roofs } = railwaySolids(
-      ...([transit, waters, crossings, this.known.widths, this.known.terrain] as const),
-      (l) => lineColour(l, transit.lines),
-    );
-    const list = (s: Solids) => this.boxes(s.out.done(), area);
-    this.laid.sunk.push(...list(sunk));
-    this.laid.lids.push(...list(lids));
-    this.laid.viaducts.push(...list(open).map((l) => ({ ...l, floor: 0 })));
-    this.laid.stops.push(...list(roofs).map((l) => ({ ...l, floor: 3 })));
-  }
-
-  /** Hands the hills to the graphics card: per point the height, and how much light it catches. */
-  private fillLand() {
-    const { gl } = this;
-    const { terrain: t } = this.known;
-    const [w, h] = [Math.max(1, t.wide), Math.max(1, t.high)];
-    const data = new Float32Array(w * h * 2);
-    const up = (i: number, j: number) =>
-      t.up[Math.min(h - 1, Math.max(0, j)) * w + Math.min(w - 1, Math.max(0, i))] ?? 0;
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
-        const east = (up(i + 1, j) - up(i - 1, j)) / (2 * t.cell);
-        const south = (up(i, j + 1) - up(i, j - 1)) / (2 * t.cell);
-        // The sun stands in the north-west: what rises towards the south-east faces it.
-        const light = (east * 0.65 + south * 0.76) * 3.4;
-        data[(j * w + i) * 2] = up(i, j);
-        data[(j * w + i) * 2 + 1] = Math.max(-0.5, Math.min(0.34, light));
-      }
-    }
-    gl.bindTexture(gl.TEXTURE_2D, this.kit.landSheet);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, w, h, 0, gl.RG, gl.FLOAT, data);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  }
-
-  /** Puts tiles on the graphics card one by one. */
-  private pile(list: Layer[], tiles: Iterable<Tile>, fields: Field[]) {
-    for (const { data, bounds } of tiles) {
-      list.push({ mesh: makeMesh(this.gl, data, fields), bounds });
-    }
-  }
-
-  /** One mesh of flat things that keep their order. Only the runs of it that are on the screen are drawn. */
-  private flat(data: Uint8Array<ArrayBuffer>, fields: Field[]): Layer {
-    const runs = runsOf(data, strideOf(fields), fields === GROUND_FIELDS ? 11 : undefined);
-    const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-    for (const { bounds: b } of runs) {
-      [bounds.x0, bounds.y0] = [Math.min(bounds.x0, b.x0), Math.min(bounds.y0, b.y0)];
-      [bounds.x1, bounds.y1] = [Math.max(bounds.x1, b.x1), Math.max(bounds.y1, b.y1)];
-    }
-    return { mesh: makeMesh(this.gl, data, fields), bounds, runs };
-  }
-  /** What stands on the ground there, in tiles. */
-  private boxes(data: Uint8Array<ArrayBuffer>, area: Bounds): Layer[] {
-    const side = boxSide(Math.max(area.x1 - area.x0, area.y1 - area.y0));
-    return Array.from(solidTiles(data, side), ({ data: own, bounds }) => ({
-      mesh: makeMesh(this.gl, own, SOLID_FIELDS, this.kit.box),
-      bounds,
-    }));
+    build(this, step);
   }
 
   /** A finished city in one go. */
@@ -1916,29 +1513,6 @@ export class CityView {
     this.stats.alive = flow.bodies.length + flow.people.walkers.length;
     this.stats.living = performance.now() - start;
     return true;
-  }
-
-  /** Builds the metro of the islands that have none yet. Only when someone looks at it. */
-  private metro() {
-    const { gl } = this;
-    for (const t of this.transit.slice(this.laid.dug)) {
-      const bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-      for (const { floor, data } of undergroundSolids(t)) {
-        this.laid.below.push({
-          mesh: makeMesh(gl, data, SOLID_FIELDS, this.kit.box),
-          bounds,
-          floor,
-        });
-      }
-      for (const { floor, data } of waiting(t, this.known.terrain)) {
-        this.laid.waiting.push({
-          mesh: makeMesh(gl, data, SPRITE_FIELDS, this.kit.square),
-          bounds,
-          floor,
-        });
-      }
-    }
-    this.laid.dug = this.transit.length;
   }
 
   private fillSea(view: Bounds) {
