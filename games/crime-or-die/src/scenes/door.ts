@@ -56,13 +56,17 @@ import { World } from "../play/world";
 import { Climbing } from "../play/world/climbing";
 import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
+import { Payouts } from "../play/world/payouts";
+import { Robbing } from "../play/world/robbing";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
-import { LiveCity, Visitor, weatherIn } from "../room/city";
+import { LiveCity } from "../room/city";
+import { weatherIn } from "../room/clock";
 import { type Action as Asks, game } from "../room/game";
 import { Mirror, MirrorFlow } from "../room/mirror";
 import { readWorld, type SavedWorld } from "../room/saved";
 import { Page, type TestRoom } from "../room/testroom";
+import { Visitor } from "../room/visitor";
 import type { Mood } from "../room/wire";
 import { Carts } from "../shops/carts";
 import { across, BAYS, BOARD } from "../shops/den";
@@ -147,6 +151,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "bottles.tanks": "tanks", "bottles.lit": "lit", "bottles.wild": "wild" },
     ...{ "belts.belt": "belt", "belts.helmet": "helmet", "belts.helmetsLost": "helmetsLost" },
     ...{ "mooring.berth": "berth" },
+    ...{ "robbery.holdup": "holdup", "robbery.letGo": "letGo" },
+    ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
   },
 };
 
@@ -182,6 +188,8 @@ const WITHOUT: Fields = [
   [Nitro, "me"],
   [Wearing, "me"],
   [Mooring, "me"],
+  [Robbing, "me"],
+  [Payouts, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.

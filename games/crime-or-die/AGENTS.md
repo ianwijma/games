@@ -43,7 +43,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | A part: `play/part.ts` says how. Its button in `play/actions.ts`                          |
-| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Then `hear` in `room/city.ts` |
+| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
@@ -81,7 +81,7 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Tests are not counted.
 
-**With types there are 9 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
+**With types there are 11 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
 part S5. So a type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
 it, and every game needs `table.ts`. Four are still in their game, because the scenes read them there: blackjack, claw, dice and
 slots.
@@ -97,7 +97,7 @@ word of the name of a file is its layer,** and it only has the files it needs.
 | `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
-| `host.ts`            | What the host does with a report                           | As `room`, without screen | The table of reports: part N2 makes it     |
+| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
 | `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |
@@ -136,6 +136,9 @@ edit in the hub.
 - Rules: `play/town.ts`, `play/world.ts`, `play/indoors.ts`
 - Network: `room/city.ts`, `room/mirror.ts`, `room/wire.ts`, `room/page.ts`, `room/game.ts`
 - Screen: `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`, `draw/play.ts`, `draw/view.ts`
+
+**The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
+everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
 
 ## Tests
 

@@ -13,6 +13,8 @@
 //              and one to write it. `{ reads: "number" }`: only the first. `{ takes: ["haul"] }`: what the line that hands it on calls its
 //              parameters, for a method that takes one apart: `hauled({ what, much }: Haul)`.
 //   head       The line above those.
+//   at         In the place of which name they come, when that is not the first: a field can stand at the top of the class, far from the
+//              section that it is of.
 //   heads      What the lines in between say, when more than one section goes: `["Hotels"]` for `// --- Hotels ---`. They go along.
 //   through    Of `stays`: what the code that moved goes on calling on the player. For what a test, a page or a class on top of this one
 //              puts something else in the place of. Without this the section calls its own, and goes past that. The move stops when
@@ -57,6 +59,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { PLANS as CITY } from "./part-plans-city.mjs";
 import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
 import { PLANS as TOWN } from "./part-plans-town.mjs";
 import { PLANS as VIEW } from "./part-plans-view.mjs";
@@ -79,7 +82,7 @@ export function together(...lists) {
   }
   return all;
 }
-const PLANS = together(WORLD, INDOORS, VIEW, TOWN);
+const PLANS = together(WORLD, INDOORS, VIEW, TOWN, CITY);
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
 const classIn = (tree, name) =>
@@ -604,6 +607,12 @@ function headsOf(member) {
     .map((line) => line.slice("// --- ".length, -" ---".length));
 }
 
+/** Which of the names makes room for the lines that hand on: the first, or the one that the plan says. */
+function placeOf({ names, at }) {
+  if (at === undefined) return 0;
+  const place = names.indexOf(at);
+  return place < 0 ? fail(`${at} does not move, so nothing can stand in its place`) : place;
+}
 /** Both files after the move. */
 export function moved(text, plan) {
   const { names, field, part, outside, stays, through = [], heads = [] } = plan;
@@ -653,14 +662,17 @@ export function moved(text, plan) {
     `${plan.head}\n`,
     ...Object.entries(stays).map(([n, t]) => handsOn(all.get(n), t, plan)),
   ];
-  const lost = heads.filter((head) => !goes.slice(1).some((m) => headsOf(m).includes(head)));
+  const place = placeOf(plan);
+  const lost = heads.filter(
+    (head) => !goes.some((m, k) => k !== place && headsOf(m).includes(head)),
+  );
   if (lost.length > 0) fail(`Nothing that moves has this above it: ${lost.join(", ")}`);
   for (const [k, m] of goes.entries()) {
-    // That of the first one makes place for the new one. Another one would be lost, and what stays below it with it.
-    if (k > 0 && headsOf(m).some((head) => !heads.includes(head))) {
+    // That of the one in this place makes room for the new one. Another one would be lost, and what stays below it with it.
+    if (k !== place && headsOf(m).some((head) => !heads.includes(head))) {
       fail(`${nameOf(m)} is the first of a section of its own`);
     }
-    edits.push([m.getFullStart(), m.end, k === 0 ? `\n\n${leaves.join("\n")}` : ""]);
+    edits.push([m.getFullStart(), m.end, k === place ? `\n\n${leaves.join("\n")}` : ""]);
   }
   if (!isAlone) {
     if (all.has(field)) fail(`${plan.of} has a ${field} already`);
@@ -682,8 +694,9 @@ export function moved(text, plan) {
   const goesDirect = (name) => isMoved.has(name) && !through.includes(name);
   const homePart = (name) => (goesDirect(name) ? "this" : "this.me");
   const isSeen = (m) => calledFromLeft.has(nameOf(m)) || nameOf(m) in stays;
-  // Only the head of the first one is gone: the new file has a comment at its top.
-  const withoutHead = (piece, k) => (k > 0 ? piece : piece.replace(/^\s*\/\/ --- .* ---\n/, ""));
+  // Only the head that made room is gone: the new file has a comment at its top.
+  const withoutHead = (piece, k) =>
+    k === place ? piece.replace(/^\s*\/\/ --- .* ---\n/, "") : piece;
   const body = goes.map((m, k) => {
     if (isAlone) return withoutHead(functionOf(m, all, plan, goesDirect, isSeen(m)), k);
     const start = m.getFullStart();
@@ -981,7 +994,7 @@ export function verify(was, left, out, plan) {
   // The heads in between, that the rows of words leave out.
   const membersNow = isAlone ? functions : [...own.members];
   for (const [k, name] of plan.names.entries()) {
-    if (k === 0) continue;
+    if (k === placeOf(plan)) continue;
     const [a, b] = [all.get(name), membersNow[k]].map((m) => headsOf(m).join(", "));
     differs(`What stands above ${name}`, a, b);
   }

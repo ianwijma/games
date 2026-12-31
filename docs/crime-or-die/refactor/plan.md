@@ -673,18 +673,23 @@ Moves only. Each hub file has one owner who makes the edits in it. No fixes merg
 
 #### H1 · town.ts: loose cars and trailers
 
-- About 400 lines to `play/town/cars.ts` and `trailers.ts`.
+- About 390 lines to `play/town/cars.ts`, `lifting.ts` and `trailers.ts`. The second is what a hook or a fork takes: nobody had that section.
 - Free functions. A thin method with the same name stays on `Town`.
-- Four agents take two cuts each: H1 then H5, H2 then H6, H3 then H7, H4 then H8. The owner of `town.ts` merges them in that order: all eight edit the same 86 import lines.
+- Four agents take two cuts each: H1 then H5, H2 then H6, H3 then H7, H4 then H8. They merge in the order H1 to H8: all eight edit the same 86 import lines. H2, H3 and H4 can be built side by side, because each makes its move again by the program on the new develop.
+- **How all eight do it:** a plan with `section({ … })` in `scripts/refactor/part-plans-town.mjs`. State stays a field of `Town`. Every name keeps its line, but for what is `hidden`.
+- **What each part below needs** was tried in memory for all eight, one after the other, before the first one moved. `outside`, the constants that go along, is **in the order of the file**, or the proof stops. When an earlier part took one of them already, it is an import and not in the list.
 
-Owns: The new files. Its two sections of `town.ts` are edited by the owner of that file.
+Owns: The new files. Its three sections of `town.ts` are edited by the owner of that file.
 
 Done when: Every scene is the same. `mirror.ts` is not touched.
 
 #### H2 · town.ts: who sits in a car, police on the road
 
-- About 240 lines.
+- About 240 lines, in two files: who sits in them, and the police in the air and on the road.
 - Free functions. A thin method stays on `Town`.
+- **First file:** `floorBeside` `joins` `letOut` `shootsInto` `fallsOut` `empties` `flee` `board` `mend` `respray` `hasSiren` `heal` `crewed`. It needs nothing.
+- **Second file:** `flying` `covered` `hitAir` `rains` `patrolCar` `spikes`. `heads` for the section that begins at `patrolCar`, `takes` for `covered`, `outside`: `CROWN`.
+- **First a small PR:** `crosses` is exported and `play/war.test.ts` takes it, so the tool does not move it, and `spikes` needs it. It goes to a small file of its own.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
@@ -692,8 +697,10 @@ Done when: Every scene is the same.
 
 #### H3 · town.ts: crashing and rolling
 
-- About 340 lines.
+- About 340 lines, from "Driving into things" and from the section that is named fire in a building.
 - The page makes `crush` and `bang` do nothing. So moved code calls `town.crush()`, never the free function.
+- **Members:** `land` `heave` `grinds` `landed` `rammed` `crash` `nick` `dent` `pins` `bumps` `meet` `reels` `roll` `slide`
+- **Needs:** `named` for `heave`, because there is an import with that name. `outside`: `TRAM_TOUGH` `OFF_BIKE` `CRUSHES`.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
@@ -701,8 +708,10 @@ Done when: Every scene is the same.
 
 #### H4 · town.ts: blows and shots at people
 
-- About 210 lines.
+- About 200 lines.
 - Free functions. A thin method stays on `Town`.
+- **Members:** `runDown` `wrongs` `knockDown` `punch` `bashes` `mugs` `shootsAt` `crack` `dice` `detour` `wayRound` `keepOut` `launch` `bombards` `strike` `shove`
+- **Needs:** `named` for `detour`, `takes` for `shootsAt`. `outside`: `FORGETS` `IN_A_ROW` `PERSON` `BASHES` `BASHED`.
 
 Owns: The new files, and its section of `town.ts` through the owner
 
@@ -710,7 +719,9 @@ Done when: Every scene is the same.
 
 #### H5 · town.ts: walls and glass
 
-- About 340 lines, from a section that is named fire in a building today.
+- About 330 lines, from a section that is named fire in a building today. H3, H6 and H7 take the rest of it.
+- **Members:** `smash` `isSeen` `together` `isOut` `throughWindow` `over` `breakIn` `blowsOpen` `bitesInto` `ram` `tearDown` `rubble` `fells` `paysOut` `throwsDown` `wrecks`
+- **Needs:** `takes` for `isSeen` and `isOut`. `outside`: `THROUGH` `WEAK` `ONE_BLOW` `ALONG` `sameBlow` `Pair` `SMASHED` `CHAIN` `sortOf` `clamp` `within`.
 
 Owns: The new files, and its section of `town.ts` through the owner
 
@@ -718,7 +729,9 @@ Done when: Every scene is the same.
 
 #### H6 · town.ts: piers and boats
 
-- About 360 lines. Berths have their own state: they may become a part object.
+- About 360 lines, in two files. The state of the berths stays on `Town`, like all other state.
+- **Piers:** `isSturdy` `splinter` `hangsLoose` `castsOff` `isAfloat` `slips` `comesOff` `goesAdrift` `liesOn` `ploughs` `trample`. `takes` for `trample`, `outside`: `PLOUGHS` `Spot`.
+- **Boats:** `goesUnder` `berth` `waterDoors` `docks` `mooringNear` `boatsNear` `marinas` `berthAt` `drifts` `moors` `sails`. `named` for `drifts`, `takes` for `berthAt`, `outside`: `TOWERS` `SOFT` `OVER`.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
@@ -726,7 +739,9 @@ Done when: Every scene is the same.
 
 #### H7 · town.ts: blasts and fire
 
-- About 290 lines.
+- About 280 lines.
+- **Members:** `bang` `boom` `tears` `torch` `light` `scald` `hosesFor` `flames` `kindles` `unboxes` `burn` `kindle` `blaze` `jetOf` `spray` `explode` `burst`
+- **Needs:** `heads` for the section that begins at `burn`. `outside`: `CANNON`. `burn` and `blaze` cannot be `hidden`: `play/townstep.test.ts` listens to them.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
@@ -734,12 +749,14 @@ Done when: Every scene is the same.
 
 #### H8 · town.ts: who is here, shops and selling
 
-- About 350 lines.
+- About 350 lines, in two files.
 - The page replaces 23 methods here. So it merges last of the eight.
+- **Who is here:** `closest` to `looseFrom`, `driverOf` to `spends`, and `betters` to `jumped`. `named` and `takes` for `tuneOf`. `isCarOf` stays, because it takes any number of cars, and `shared` stays, because it reads and writes.
+- **Shops and selling:** `isFloored` `tally` `remembers` `opens` `leaves` `welcomes` `runsDry` `cut` `brawl` `brawled` `reaches` `sell` `loadsUp` `unloads` `trade`. `takes` for `tally` and `brawled`, `heads` for the sections that begin at `leaves` and `sell`.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
-Done when: Every scene is the same. `town.ts` is about 1,200 lines.
+Done when: Every scene is the same. `town.ts` is about 1,800 lines. It was 1,200 in the first plan, but a line that stays costs three, and there are about 150 of them. They go with the feature parts of stage 6.
 
 #### H9 · world.ts: the easy parts
 
@@ -781,14 +798,14 @@ Done when: Every stored message of L5 is the same, byte for byte.
 
 #### N2 · hear() as a table
 
-- 66 cases in one switch of 460 lines become nine files: driving, fight, money, crime, breaking, boats, life, police, casino.
+- 65 kinds of report in one switch of 460 lines become nine files: driving, fight, money, crime, breaking, boats, life, police, casino.
 - A forgotten case no longer compiles.
 - The check on handcuffs stays in front of all of them.
 - `Visitor`, `OpenTown` and the save move to their own files.
 
 Owns: `room/city.ts`, new files in `room/hear/`
 
-Done when: `city.ts` is under 800 lines.
+Done when: The switch is gone, and `city.ts` is about 1,000 lines. What a page gets, some 260 of those, is part N4's.
 
 #### N3 · mirror.ts: the pieces of features
 

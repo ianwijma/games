@@ -11,8 +11,8 @@
  * people, the traffic, rafts, oil, and what lies on a deck. Numbers are given out in the order of `near`, and a page takes the traffic in
  * before the cars that came out of it. Neither is the order of the bytes, so those stay named calls until they get an order of their own.
  */
-import type { Visitor } from "./city";
 import type { Host, WirePart } from "./part";
+import type { Visitor } from "./visitor";
 import type { Pieces } from "./wire";
 import { AFLOAT } from "./wire/afloat";
 import { AIR } from "./wire/air";
