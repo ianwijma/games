@@ -45,7 +45,12 @@ function opens(inside = true) {
   if (inside) own.hears(100, 100, packNear(quiet({ x: 3, y: 4 })).text, packSeats([null]), []);
   const canvas = { clientWidth: 800, clientHeight: 400 };
   const view = {
-    ...{ look: { ...defaults() } as Record<string, unknown>, camera: { height: 45 }, canvas, flashes: true },
+    ...{
+      look: { ...defaults() } as Record<string, unknown>,
+      camera: { height: 45 },
+      canvas,
+      flashes: true,
+    },
     city,
   };
   const page: RoomPage = Object.assign(Object.create(RoomPage.prototype), {
@@ -246,7 +251,11 @@ describe("what happened", () => {
 
 describe("where they wake up", () => {
   /** The page heard of a day already, and then of this one. */
-  function mornings(before: Partial<Run>, now: Partial<Run>, home: Head["home"] = { x: 50, y: 60 }) {
+  function mornings(
+    before: Partial<Run>,
+    now: Partial<Run>,
+    home: Head["home"] = { x: 50, y: 60 },
+  ) {
     const own = opens();
     const { me, mirror, hears } = own;
     if (!me) throw new Error("nobody");

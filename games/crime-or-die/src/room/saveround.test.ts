@@ -105,17 +105,20 @@ describe("an old save", () => {
     });
   });
 
-  test.each(["run", "jobs", "garage", "wanted", "hits", "dice"])("with everything but %s", (name) => {
-    const whole = structuredClone(oldsave.whole.head) as Bag;
-    const all = open(whole).head as unknown as Bag;
-    delete whole[name];
-    const back = open(whole).head as unknown as Bag;
-    const none: Bag = {
-      ...{ run: null, jobs: NO_JOBS, garage: noGarage(), wanted: NOTHING_WANTED, hits: {} },
-      dice: null,
-    };
-    expect(back).toEqual({ ...all, [name]: none[name] });
-  });
+  test.each(["run", "jobs", "garage", "wanted", "hits", "dice"])(
+    "with everything but %s",
+    (name) => {
+      const whole = structuredClone(oldsave.whole.head) as Bag;
+      const all = open(whole).head as unknown as Bag;
+      delete whole[name];
+      const back = open(whole).head as unknown as Bag;
+      const none: Bag = {
+        ...{ run: null, jobs: NO_JOBS, garage: noGarage(), wanted: NOTHING_WANTED, hits: {} },
+        dice: null,
+      };
+      expect(back).toEqual({ ...all, [name]: none[name] });
+    },
+  );
 
   test("somebody from before there were trousers for sale has their own on", () => {
     const players = { a: { name: "Ann", money: 3, top: [1, 2, 3], hair: null } };
@@ -134,7 +137,10 @@ describe("the jobs of a save", () => {
     const on = { id: "slow-money", phase: "on" };
     expect(jobs({ done, now: on }).done).toEqual(["swing-shift"]);
     // One that was over did count.
-    expect(jobs({ done, now: { ...on, phase: "over" } }).done).toEqual(["slow-money", "swing-shift"]);
+    expect(jobs({ done, now: { ...on, phase: "over" } }).done).toEqual([
+      "slow-money",
+      "swing-shift",
+    ]);
     // Nobody knows any more which they passed, and nobody waits for one.
     expect(jobs({ done, now: on, won: done, rests: "slow-money" })).toMatchObject({
       ...{ now: null, won: [], rests: null },
@@ -165,8 +171,14 @@ describe("what is refused", () => {
       [dice({ nr: 1e6 }), dice({ nr: 1e6 + 1 })],
       [dice({ nr: 1 }), dice({ nr: 0 })],
       [{ players: { [long(80)]: player } }, { players: { [long(81)]: player } }],
-      [{ players: { a: { ...player, name: long(64) } } }, { players: { a: { ...player, name: long(65) } } }],
-      [{ hits: { [long(80)]: { nr: 1, hits: [] } } }, { hits: { [long(81)]: { nr: 1, hits: [] } } }],
+      [
+        { players: { a: { ...player, name: long(64) } } },
+        { players: { a: { ...player, name: long(65) } } },
+      ],
+      [
+        { hits: { [long(80)]: { nr: 1, hits: [] } } },
+        { hits: { [long(81)]: { nr: 1, hits: [] } } },
+      ],
       [{ run }, { run: { ...run, day: 0 } }],
       [{ friendly: false }, { friendly: 0 }],
       [{ wait: 10 }, { wait: 7 }],
@@ -182,7 +194,15 @@ describe("what is refused", () => {
   });
 
   test("what is not a head, a player, a list or a car", () => {
-    for (const head of [null, 3, [], "head", {}, { ...LEAST, players: null }, { ...LEAST, players: [] }]) {
+    for (const head of [
+      null,
+      3,
+      [],
+      "head",
+      {},
+      { ...LEAST, players: null },
+      { ...LEAST, players: [] },
+    ]) {
       expect(() => open(head), JSON.stringify(head)).toThrow("no head");
     }
     expect(() => read({ players: { a: null } })).toThrow("bad player");
@@ -304,7 +324,13 @@ describe("in a room again", () => {
     const { settings, generator } = fromQuery(head.map);
     expect([settings.seed, generator]).toEqual([seedOf({ seed: "h", nr: 2 }), GENERATOR_VERSION]);
     expect(head.map.length).toBeLessThan(120);
-    expect(head).toMatchObject({ code: "", start: 55, later: 0, sky: null, wanted: NOTHING_WANTED });
+    expect(head).toMatchObject({
+      code: "",
+      start: 55,
+      later: 0,
+      sky: null,
+      wanted: NOTHING_WANTED,
+    });
     expect(head.garage[0]).toEqual({ ...van, stands: "in", tune: { nitro: 1, tyres: 0 } });
     expect(head.hits).toEqual({});
     // Their money stays theirs.
@@ -353,7 +379,10 @@ describe("what the list of saves shows", () => {
 
   test("the lobby shows the city they are about to go to", () => {
     const save = (more: object, run: object | null = null) => {
-      const own = run && { ...newRun({ difficulty: "hard", growth: "stack", minutes: 5 }, 3, 1), ...run };
+      const own = run && {
+        ...newRun({ difficulty: "hard", growth: "stack", minutes: 5 }, 3, 1),
+        ...run,
+      };
       return { head: { ...LEAST, ...more, run: own } };
     };
     const dice = { seed: "h", nr: 2 };
@@ -365,13 +394,22 @@ describe("what the list of saves shows", () => {
     });
     // With days only after the night in which it is not made yet.
     const quota = { name: "Quota, day 2", mode: "quota", random: true, difficulty: "hard" };
-    expect(lobbyOf(save({ dice }, { day: 2, phase: "day" }))).toMatchObject({ ...quota, seed: now });
-    expect(lobbyOf(save({ dice }, { day: 2, phase: "night" }))).toMatchObject({ ...quota, seed: next });
+    expect(lobbyOf(save({ dice }, { day: 2, phase: "day" }))).toMatchObject({
+      ...quota,
+      seed: now,
+    });
+    expect(lobbyOf(save({ dice }, { day: 2, phase: "night" }))).toMatchObject({
+      ...quota,
+      seed: next,
+    });
     const made = { dice: { ...dice, nr: 3 } };
     expect(lobbyOf(save(made, { day: 2, phase: "night" }))).toMatchObject({ ...quota, seed: next });
     // A world with one city.
     expect(lobbyOf(save({}))).toMatchObject({ seed: "h", random: false });
-    expect(lobbyOf(save({}, { day: 2, phase: "night" }))).toMatchObject({ seed: "h", random: false });
+    expect(lobbyOf(save({}, { day: 2, phase: "night" }))).toMatchObject({
+      seed: "h",
+      random: false,
+    });
   });
 
   test("nothing of a save that does not open", () => {
@@ -385,7 +423,11 @@ describe("the small things that are gone, for who comes in later", () => {
   const gone = (n: number, from = 0) =>
     Array.from({ length: n }, (_, k) => [`thing:${from + k}`, k, -k] as const);
   const pieces = (live: LiveCity, id: string, budget: number) =>
-    must(world.area)(live, {} as Head, id, null, budget) as { at: number; of: number; keys: string[] }[];
+    must(world.area)(live, {} as Head, id, null, budget) as {
+      at: number;
+      of: number;
+      keys: string[];
+    }[];
   const city: City = testCity();
   const opens = () => {
     const live = new LiveCity(city, new TestDay().live.settings, 12);

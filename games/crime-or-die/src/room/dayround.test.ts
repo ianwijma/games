@@ -85,7 +85,9 @@ describe("the first tick", () => {
     day.live.log.push(["thing:1", 1, 2]);
     expect(about(day.goes(), "took")).toEqual([]);
     day.live.log.push(["thing:2", 1.26, -2.04]);
-    expect(about(day.goes(), "took")).toEqual([{ k: "took", at: 1, keys: ["thing:2", "1.3", "-2"] }]);
+    expect(about(day.goes(), "took")).toEqual([
+      { k: "took", at: 1, keys: ["thing:2", "1.3", "-2"] },
+    ]);
     expect(about(day.goes(), "took")).toEqual([]);
   });
 
@@ -242,7 +244,9 @@ describe("the bank and the shop of the safehouse", () => {
     bo.money = 1500;
     day.live.tellers.push("bo", "bo", "ghost");
     const events = day.goes();
-    expect([bo.money, day.run.banked, day.run.wallet, day.run.total]).toEqual([0, 1500, 1500, 1500]);
+    expect([bo.money, day.run.banked, day.run.wallet, day.run.total]).toEqual([
+      0, 1500, 1500, 1500,
+    ]);
     expect(about(events, "banked", "run")).toEqual([
       { k: "banked", by: "bo", much: 1500 },
       { k: "run", run: day.head.run },

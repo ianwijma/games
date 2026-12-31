@@ -49,7 +49,10 @@ describe("what comes in as an action", () => {
       ...[{ type: "wait", minutes: 7 }, { type: "wait", minutes: "5" }, { type: "pick" }],
       ...[{ type: "pick", place: "1" }, { type: "friendly" }, { type: "ready", on: 1 }],
       ...[{ type: "job" }, { type: "job", id: "slow-money" }, { type: "job", what: "join" }],
-      ...[{ type: "job", id: "no job", what: "join" }, { type: "job", id: "slow-money", what: "" }],
+      ...[
+        { type: "job", id: "no job", what: "join" },
+        { type: "job", id: "slow-money", what: "" },
+      ],
       { type: "wants", on: true },
     ]) {
       expect(() => parse(bad), JSON.stringify(bad)).toThrow(new GameError("Nothing to do"));
@@ -124,7 +127,9 @@ describe("who comes and goes", () => {
   test("somebody new has what everybody begins with, and on a later day a pistol", () => {
     const day = new TestDay();
     day.goes();
-    expect(comes(day, "cas", "Cas")).toEqual([{ k: "who", id: "cas", p: { name: "Cas", ...PLAIN } }]);
+    expect(comes(day, "cas", "Cas")).toEqual([
+      { k: "who", id: "cas", p: { name: "Cas", ...PLAIN } },
+    ]);
     expect(day.head.players.cas).toEqual({ name: "Cas", money: 250, ...PLAIN });
     expect(day.guest("cas").gear).toEqual(START);
     const days = quota();
@@ -202,7 +207,10 @@ describe("what a device makes of the news", () => {
     expect(changed({ k: "garage", garage })).toEqual({ garage });
     expect(changed({ k: "wanted", wanted })).toEqual({ wanted });
     expect(changed({ k: "hits", id: "bo", list })).toEqual({ hits: { bo: list } });
-    expect(changed({ k: "rules", friendly: false, wait: 10 })).toEqual({ friendly: false, wait: 10 });
+    expect(changed({ k: "rules", friendly: false, wait: 10 })).toEqual({
+      friendly: false,
+      wait: 10,
+    });
     expect(changed({ k: "mood", later: 3, sky: "storm" })).toEqual({ later: 3, sky: "storm" });
   });
 
@@ -256,7 +264,10 @@ describe("a new round", () => {
       ...{ friendly: false, wait: 3, police: "low", ammo: "high", breaks: "nothing" },
       ...{ later: 0, sky: null, run: null, jobs: NO_JOBS, garage: noGarage() },
       ...{ wanted: NOTHING_WANTED, hits: {} },
-      players: { ann: { name: "Ann", money: 250, ...plain }, bo: { name: "Bo", money: 250, ...plain } },
+      players: {
+        ann: { name: "Ann", money: 250, ...plain },
+        bo: { name: "Bo", money: 250, ...plain },
+      },
     });
     expect(begins({ random: true }).head.dice).toEqual({ seed: "", nr: 1 });
   });
