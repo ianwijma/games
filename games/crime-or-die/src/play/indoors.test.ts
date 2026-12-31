@@ -1581,6 +1581,47 @@ describe("who pays, and how much", () => {
     expect(Math.max(...seen)).toBeGreaterThan(50);
   });
 
+  test("who has a big gun pays for what goes in it, and not for the gun again", () => {
+    const { me, goes } = start();
+    const den = must("safehouse", me.dens[0]);
+    goes(den, must("guns", roomOf(den).tills[1]).pay);
+    const at = (n: number) => must("goods", me.offer()?.goods[n]);
+    const seen: string[] = [];
+    for (const [n, gun] of must("offer", me.offer()).goods.entries()) {
+      const again = ARMS.find((a) => a.id === gun.does)?.gun?.again;
+      if (!again) continue;
+      me.score = 100_000;
+      expect(me.buy(n), gun.name).toBe(true);
+      expect(me.score, gun.name).toBe(100_000 - gun.price);
+      expect(at(n), gun.name).toMatchObject({ ...again, does: gun.does });
+      expect(again.price, gun.name).toBeLessThan(gun.price);
+      me.score = 100_000;
+      const isTheirs = me.buy(n);
+      expect(me.score, `more for the ${gun.name}`).toBe(100_000 - (isTheirs ? again.price : 0));
+      seen.push(`${gun.name} ${gun.price}, then ${at(n).price}`);
+    }
+    expect(seen).toContain("Flamethrower 1800, then 80");
+    expect(seen.length).toBeGreaterThan(3);
+  });
+
+  test("the bank takes whole dollars, and the cents stay in their pocket", () => {
+    const { me, town, hero, goes } = start();
+    town.tellers = true;
+    const hands = vi.spyOn(town, "deposit").mockImplementation(() => {});
+    const flash = vi.spyOn(town, "flash").mockImplementation(() => {});
+    const bank = must("bank", me.banks[0]);
+    goes(bank, payAt(bank));
+    me.score = 300.4;
+    expect(me.deposit()).toBe(true);
+    expect(me.score).toBeCloseTo(0.4);
+    expect(hands).toHaveBeenCalledTimes(1);
+    expect(flash.mock.calls).toEqual([["money", hero.x, hero.y, 300]]);
+    // Less than a dollar is nothing to hand over.
+    expect(me.deposit()).toBe(false);
+    expect(me.score).toBeCloseTo(0.4);
+    expect(hands).toHaveBeenCalledTimes(1);
+  });
+
   test("a repair kit without a car mends nothing", () => {
     const t = start();
     const { me, town, goes } = t;
