@@ -1,30 +1,30 @@
 /** What somebody in a casino sees: their table, who watches them, and the doors that stay closed to them. */
 import type { Watched } from "../../casino/eyes";
 import type { TableView } from "../../casino/table";
-import type { Near, NearReader, NearWriter } from "./near";
+import type { Near, NearReader, NearWriter, Packs } from "./near";
 
-export function packTable(w: NearWriter, near: Pick<Near, "table">) {
+function packTable(w: NearWriter, near: Pick<Near, "table">) {
   // Every game has another shape, and only who plays has one: so as text.
   w.string(near.table ? JSON.stringify(near.table) : "");
 }
-export function packBarred(w: NearWriter, near: Pick<Near, "barred">) {
+function packBarred(w: NearWriter, near: Pick<Near, "barred">) {
   w.u8(near.barred.length);
   for (const shop of near.barred.slice(0, 255)) w.u32(shop);
 }
-export function packWatched(w: NearWriter, near: Pick<Near, "watched">) {
+function packWatched(w: NearWriter, near: Pick<Near, "watched">) {
   const { nerves = 0, blind = false, card = null, told = false } = near.watched ?? {};
   // Two bits, three times one, and the card: 0 is behind no table, and 1 a table without a hidden one.
   w.u8((near.watched ? 1 : 0) | (blind ? 2 : 0) | (told ? 4 : 0) | (nerves << 3));
   if (near.watched) w.u8(card === null ? 0 : card + 2);
 }
-export function readTable(r: NearReader, near: Pick<Near, "table">) {
+function readTable(r: NearReader, near: Pick<Near, "table">) {
   const played = r.string();
   near.table = played ? (JSON.parse(played) as TableView) : null;
 }
-export function readBarred(r: NearReader, near: Pick<Near, "barred">) {
+function readBarred(r: NearReader, near: Pick<Near, "barred">) {
   near.barred = Array.from({ length: r.u8() }, () => r.u32());
 }
-export function readWatched(r: NearReader, near: Pick<Near, "watched">) {
+function readWatched(r: NearReader, near: Pick<Near, "watched">) {
   const eyes = r.u8();
   near.watched = null;
   if (eyes & 1) {
@@ -34,3 +34,6 @@ export function readWatched(r: NearReader, near: Pick<Near, "watched">) {
     near.watched = { ...what, card: card === 0 ? null : card - 2 };
   }
 }
+export const TABLE: Packs<"table"> = { pack: packTable, read: readTable };
+export const BARRED: Packs<"barred"> = { pack: packBarred, read: readBarred };
+export const WATCHED: Packs<"watched"> = { pack: packWatched, read: readWatched };

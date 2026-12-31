@@ -13,18 +13,6 @@ import { noLaw } from "../play/law";
 import type { RaceSight } from "../play/races";
 import { unpackOwn } from "../play/upgrades";
 import { PARTS } from "./parts";
-import { packAfloat, readAfloat } from "./wire/afloat";
-import {
-  packBarred,
-  packTable,
-  packWatched,
-  readBarred,
-  readTable,
-  readWatched,
-} from "./wire/casino";
-import { packCranes, readCranes } from "./wire/cranes";
-import { packBags, packDrops, readBags, readDrops } from "./wire/finds";
-import { packJob, packLocked, readJob, readLocked } from "./wire/job";
 import { type Near, NearReader, NearWriter, type Packed } from "./wire/near";
 
 export { isGear } from "./wire/checks";
@@ -76,12 +64,8 @@ export const NEAR_MOST = 2_100;
 function packRace(w: NearWriter, near: Pick<Near, "race">) {
   w.string(near.race ? JSON.stringify(near.race) : "");
 }
-/** The pieces that are still in here, by name. In which order they go: `parts.ts`. */
-const PACKS = {
-  ...{ table: packTable, job: packJob, race: packRace },
-  ...{ locked: packLocked, barred: packBarred, watched: packWatched, afloat: packAfloat },
-  ...{ cranes: packCranes, drops: packDrops, bags: packBags },
-};
+/** The pieces that are still in here, by name: only the race, until it is a feature. In which order all of them go: `parts.ts`. */
+const PACKS = { race: packRace };
 export type Pieces = typeof PACKS;
 /** All of them in the order of the list. Once, because everybody gets 15 messages a second. */
 const PACKING = PARTS.map((part) => ("today" in part ? PACKS[part.today] : part.pack.bind(part)));
@@ -100,11 +84,9 @@ function readRace(r: NearReader, near: Pick<Near, "race">) {
   const races = r.string();
   near.race = races ? (JSON.parse(races) as RaceSight) : null;
 }
-const READS = {
-  ...{ table: readTable, job: readJob, race: readRace },
-  ...{ locked: readLocked, barred: readBarred, watched: readWatched, afloat: readAfloat },
-  ...{ cranes: readCranes, drops: readDrops, bags: readBags },
-} satisfies { [P in keyof Pieces]: (r: NearReader, near: Parameters<Pieces[P]>[1]) => void };
+const READS = { race: readRace } satisfies {
+  [P in keyof Pieces]: (r: NearReader, near: Parameters<Pieces[P]>[1]) => void;
+};
 const READING = PARTS.map((part) => ("today" in part ? READS[part.today] : part.read.bind(part)));
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {

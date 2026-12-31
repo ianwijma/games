@@ -1,6 +1,6 @@
 /** Pieces of a pier that float, and oil on the sea. They share a byte, so they are one stretch. */
 import type { Reader, Writer } from "../bytes";
-import type { Near, NearOil, NearRaft, NearReader, NearWriter } from "./near";
+import type { Near, NearOil, NearRaft, NearReader, NearWriter, Packs } from "./near";
 
 /** The pieces of a raft by the pier they come from: which rows and columns of that, one bit for each. */
 function packPlanks(w: Writer, keys: readonly string[]) {
@@ -44,7 +44,7 @@ function readPlanks(r: Reader): string[] {
   return out;
 }
 /** One byte says which of the two there are, so they stay together. */
-export function packAfloat(w: NearWriter, near: Pick<Near, "rafts" | "oil">) {
+function packAfloat(w: NearWriter, near: Pick<Near, "rafts" | "oil">) {
   // Whoever stands on one falls in the water without it, so they come first.
   w.u8((near.rafts ? 1 : 0) | (near.oil.length > 0 ? 2 : 0));
   w.packed.rafts = !near.rafts
@@ -72,7 +72,7 @@ export function packAfloat(w: NearWriter, near: Pick<Near, "rafts" | "oil">) {
           w.u16(Math.round(o.burns * 10));
         });
 }
-export function readAfloat(r: NearReader, near: Pick<Near, "rafts" | "oil">) {
+function readAfloat(r: NearReader, near: Pick<Near, "rafts" | "oil">) {
   const float = (): NearRaft => {
     const [id, stamp] = [r.u16(), r.u16()];
     const [rx, ry] = r.spot();
@@ -92,3 +92,4 @@ export function readAfloat(r: NearReader, near: Pick<Near, "rafts" | "oil">) {
         return { id, x: ox, y: oy, wide, old, lit: lit === 0 ? -1 : (lit - 1) / 10, burns };
       });
 }
+export const AFLOAT: Packs<"rafts" | "oil"> = { pack: packAfloat, read: readAfloat };
