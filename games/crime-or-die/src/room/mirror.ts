@@ -7,7 +7,7 @@ import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
 import { hang, turnTo } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
+import { ROPE, type Moor } from "../drive/drift";
 import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -19,15 +19,15 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { lastsFor, SWIMS } from "../play/effects";
-import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { SWIMS, lastsFor } from "../play/effects";
+import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { aimOf, MOST_AIMS } from "../play/hitlist";
+import { MOST_AIMS, aimOf } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
+import { standing, type Loose } from "../play/loose";
 import type { Line as ShotLine } from "../play/seats";
 import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
@@ -37,7 +37,7 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { type Company, shopId } from "../shops/company";
+import { shopId, type Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -57,27 +57,12 @@ import { happened } from "./mirror/events";
 import { HelicopterOnPage } from "./mirror/helicopter";
 import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
-import {
-  type Controls,
-  FLEET,
-  isNewer,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearWalker,
-  type Pose,
-  packControls,
-  type Report,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
+import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearWalker, type Pose, type Report, type TownEvent } from "./wire";
+import { JobOnPage } from "./mirror/jobs";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
@@ -280,6 +265,8 @@ export class Mirror extends Town {
   readonly jetties = new RaftsOnPage(this);
   /** The helicopter that is close by. */
   readonly chopper = new HelicopterOnPage(this);
+  /** The job that they are in. */
+  readonly work = new JobOnPage(this);
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
   /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
@@ -474,7 +461,7 @@ export class Mirror extends Town {
     }
     if (me && near.ack >= this.paid) me.score = near.money;
     this.playing(near);
-    this.hired(near);
+    this.work.hired(near);
     flow.absent = near.missing;
     flow.brigade.jets = near.jets;
     this.lines = near.hoses;
@@ -1029,7 +1016,7 @@ export class Mirror extends Town {
     const { driver = null, along = 0, police = null } = this.cars.get(car) ?? {};
     // Through the hatch of a tank they get in anyway.
     if (police && !isTank(car)) return false;
-    if (this.locked > 0 && this.cars.get(car)?.id === this.locked) return false;
+    if (this.work.locked > 0 && this.cars.get(car)?.id === this.work.locked) return false;
     return along + (driver === null ? 0 : 1) < seatsIn(car.vehicle);
   }
   override crewed(car: Loose): boolean {
@@ -1458,23 +1445,16 @@ export class Mirror extends Town {
     this.send(["paint", this.refTo(car), colour]);
   }
 
-  // --- A job for the whole group ---
+  // --- A job for the whole group: see `mirror/jobs.ts` ---
 
-  /** What they see of it, and the car that is locked because of it, or 0. */
-  private job: JobSight | null = null;
-  private locked = 0;
-  /** The news about it. */
-  private hired(near: Near) {
-    [this.job, this.locked] = [near.job, near.locked];
-  }
   override jobOf(): JobSight | null {
-    return this.job;
+    return this.work.job;
   }
   override jobDoes(_by: Guest, what: Does, on = true) {
     this.send(["job", DOES.indexOf(what), on]);
     // At once in their own hands. Whether that is so the owner's device says a moment later.
-    if (this.job && what !== "work") {
-      this.job = { ...this.job, carries: what === "take", can: "none" };
+    if (this.work.job && what !== "work") {
+      this.work.job = { ...this.work.job, carries: what === "take", can: "none" };
     }
   }
 
