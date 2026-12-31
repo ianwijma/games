@@ -35,22 +35,25 @@ const pairOn = (side: number) =>
 const between = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(a.x - b.x, a.y - b.y);
 
-test.each([0, 1, 2, 3])("on side %i a hole is cut out a bit further towards the one beside it", (side) => {
-  const pair = pairOn(side);
-  const [a, b] = pair;
-  const gone = new Set(pair.map(({ key }) => key));
-  for (const [own, other] of [
-    [a, b],
-    [b, a],
-  ] as const) {
-    const cut = cutOf(own, gone);
-    expect(cut.wide).toBeGreaterThan(own.wide);
-    expect(between(cut, other)).toBeLessThan(between(own, other));
-    // Its other end stays where it was.
-    expect(between(cut, own)).toBeCloseTo((cut.wide - own.wide) / 2);
-    expect(cutOf(own, new Set([own.key]))).toEqual(own);
-  }
-});
+test.each([0, 1, 2, 3])(
+  "on side %i a hole is cut out a bit further towards the one beside it",
+  (side) => {
+    const pair = pairOn(side);
+    const [a, b] = pair;
+    const gone = new Set(pair.map(({ key }) => key));
+    for (const [own, other] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const cut = cutOf(own, gone);
+      expect(cut.wide).toBeGreaterThan(own.wide);
+      expect(between(cut, other)).toBeLessThan(between(own, other));
+      // Its other end stays where it was.
+      expect(between(cut, own)).toBeCloseTo((cut.wide - own.wide) / 2);
+      expect(cutOf(own, new Set([own.key]))).toEqual(own);
+    }
+  },
+);
 
 /** Remembers where the walls beside a hole stand: thin, as high as they get, and along the way in. */
 class Walls extends Solids {
@@ -71,18 +74,21 @@ class Walls extends Solids {
     super.box(...given);
   }
 }
-test.each([0, 1, 2, 3])("on side %i the wall that is left is the one away from the hole beside it", (side) => {
-  const pair = pairOn(side);
-  const [a, b] = pair;
-  const gone = new Set(pair.map(({ key }) => key));
-  for (const [own, other] of [
-    [a, b],
-    [b, a],
-  ] as const) {
-    const s = new Walls();
-    drawBite(s, own, gone);
-    expect(s.walls).toHaveLength(1);
-    const [left] = s.walls as [{ x: number; y: number }];
-    expect(between(left, other)).toBeGreaterThan(between(own, other));
-  }
-});
+test.each([0, 1, 2, 3])(
+  "on side %i the wall that is left is the one away from the hole beside it",
+  (side) => {
+    const pair = pairOn(side);
+    const [a, b] = pair;
+    const gone = new Set(pair.map(({ key }) => key));
+    for (const [own, other] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const s = new Walls();
+      drawBite(s, own, gone);
+      expect(s.walls).toHaveLength(1);
+      const [left] = s.walls as [{ x: number; y: number }];
+      expect(between(left, other)).toBeGreaterThan(between(own, other));
+    }
+  },
+);
