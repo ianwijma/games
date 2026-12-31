@@ -8,6 +8,7 @@ import { CRASH } from "./crash";
 import { DRIVEIN } from "./drivein";
 import { DRIVERS } from "./drivers";
 import { GARAGE } from "./garage";
+import { JUMPS } from "./jumps";
 import { NITRO } from "./nitro";
 import { OVER } from "./over";
 import { RAILWAY } from "./railway";
@@ -21,5 +22,5 @@ export const ROAD: readonly Scene[] = [
   ...[STATIONS, RAILWAY, SNOW, BAGS, RAIN, OVER],
   ...[LOST, WAITS, RELOADS, LIES],
   ...[DRIVERS],
-  ...[NITRO, BELT],
+  ...[NITRO, BELT, JUMPS],
 ];
