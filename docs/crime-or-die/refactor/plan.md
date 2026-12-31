@@ -23,7 +23,9 @@ features/races/
   wire.ts host.ts page.ts   agent 2
   draw.ts sound.ts          agent 3
   hud.tsx hud.css           agent 4
-  scene.ts        its behaviour test
+
+its behaviour test, in the folder of the lock:
+scenes/water/race.ts
 
 plus one line in each list it needs:
 play/systems.ts   room/parts.ts
@@ -627,7 +629,7 @@ Done when: A feature folder that breaks a rule is red.
 
 #### X0 · The pilot: boat races through every list
 
-- `features/races/`: types, rules, wire, host, page, draw, sound, hud, tests and its scene.
+- `features/races/`: types, rules, wire, host, page, draw, sound, hud and tests. Its scene stays in `scenes/water/race.ts`: the lock puts only that folder in the base (part G3).
 - Races take part in the start of a town, the step, who steers, the check on empty cars, damage and the quota. The page replaces some of it. All of that goes through the lists.
 - Tests pin it: the order things are made in, the phases on host and page, who steers, and who calls whom.
 - A forward stays on the town until every caller uses the list.
@@ -862,6 +864,7 @@ _High risk._
 - `draw()` is 655 lines and changes shared state halfway.
 - One `Frame` object. The ground is painted in order, without depth: that order stays in one list.
 - One agent. The riskiest cut.
+- The pieces that S3 cut out take the type `CityView`, so they are in a circle of types with `view.ts`: see `typeCircles` in `structure.json`. When `draw()` is cut it is known what each piece needs: ask then whether an interface takes `view.ts` out of its circle.
 
 Owns: `draw()` in `draw/view.ts`
 
@@ -879,6 +882,7 @@ Done when: The sound tests pass unchanged.
 #### S7 · enliven joins the drawers
 
 - `enliven` calls the drawing of each feature. It becomes entries in the list of drawers.
+- S3 puts `draw/enliven.ts` in the circle of types of `view.ts`. It goes out of `typeCircles` when nothing in there takes the view any more.
 
 Owns: `draw/enliven.ts`, `draw/drawers.ts`
 
