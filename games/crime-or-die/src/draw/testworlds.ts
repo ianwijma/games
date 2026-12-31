@@ -30,7 +30,7 @@ import type { Other } from "./other";
 import type { Picture, Studio } from "./testview";
 
 type Spot = { x: number; y: number };
-type Stage = ReturnType<Studio["play"]>;
+export type Stage = ReturnType<Studio["play"]>;
 const RED = [200, 60, 60] as const;
 /** Nothing in the street that this is not about. */
 const NOBODY = { "show-cars": false };
@@ -54,7 +54,7 @@ function shows(me: World, sees: Partial<Record<keyof World, unknown>>) {
   }
 }
 /** Puts cars somewhere, counted from a spot. */
-const parking =
+export const parking =
   ({ town }: Stage, from: Spot) =>
   (name: string, x: number, y: number, dir = 0, more: Partial<Loose> = {}): Loose => {
     const car = town.free(vehicleOf(name), RED, 0.4, from.x + x, from.y + y, dir);
@@ -284,7 +284,7 @@ function along(s: Studio): Picture {
 }
 
 /** Breaks the front of a shop, and so many pieces of its walls. */
-function opens({ town: { stands } }: Stage, u: Unit, many: number) {
+export function opens({ town: { stands } }: Stage, u: Unit, many: number) {
   stands.take(frontKey(u), u.x, u.y);
   const walls = stands.roomIn(u).pieces.filter((p) => p.wall);
   for (const p of walls.slice(0, many)) stands.take(p.key, u.x, u.y);

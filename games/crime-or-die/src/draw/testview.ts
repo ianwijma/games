@@ -14,6 +14,7 @@ import { SOLID_BYTES, TILTED_BYTES } from "./solids";
 import { Card, canvasOn, type Drawn, plainCanvas } from "./testcard";
 import { CityView } from "./view";
 import * as states from "./viewstate";
+import { Spray } from "./water";
 import { Sky } from "./weather";
 
 /** What is about the moment: an empty street on a clear afternoon, where the clock stands still. */
@@ -58,6 +59,24 @@ function memoryOf(of: object): () => void {
   };
 }
 
+/** The numbers, words and yes or no in the fields of something, and of what is in there, so many steps deep. Gives what puts them back. */
+function countsOf(of: object, deep: number, known: Set<unknown>): () => void {
+  known.add(of);
+  const all = Object.entries(of);
+  const own = Object.fromEntries(all.filter(([, v]) => Object(v) !== v));
+  const isMore = (v: unknown): v is object =>
+    typeof v === "object" && v !== null && !known.has(v) && !ArrayBuffer.isView(v);
+  const more = all.flatMap(([, v]) =>
+    deep > 0 && isMore(v) && !Array.isArray(v) ? [countsOf(v, deep - 1, known)] : [],
+  );
+  return () => {
+    for (const back of more) back();
+    for (const [name, v] of Object.entries(own)) {
+      if (!Object.is(Reflect.get(of, name), v)) Object.assign(of, { [name]: v });
+    }
+  };
+}
+
 export class Studio {
   readonly card = new Card();
   readonly view: CityView;
@@ -82,9 +101,21 @@ export class Studio {
     this.view.addCity(city);
     this.view.settle();
     this.fresh = memoryOf(this.view);
+    // Two steps: the traffic, its people, and their dice.
+    this.unthrown = countsOf(this.view.flow ?? {}, 2, new Set([city, this.view]));
   }
   /** Has the view as it was when it just got its city. */
   private readonly fresh: () => void;
+  private readonly unthrown: () => void;
+  /**
+   * What comes now is the same as in a new studio, whatever played here before: the traffic and the spray of the sea throw their first
+   * dice again, and nobody played yet. Without this a picture is only the same after the same ones before it.
+   */
+  forgets() {
+    this.unthrown();
+    Object.assign(this.view.live, { spray: new Spray(), sprayed: 0 });
+    this.last = null;
+  }
   private readonly back: { mockRestore: () => void } | null = null;
   close() {
     this.back?.mockRestore();

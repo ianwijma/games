@@ -1,0 +1,203 @@
+/**
+ * Rare moments of `draw()` in `view.ts`: see `testmoments.ts` for what is in them, and `frames.test.ts` for the worlds. Behind them are
+ * short tests for what a picture does beside drawing: whom the camera follows, what it leaves on the card, and when there is none.
+ *
+ * `viewmoments.json` has short numbers, as `viewlife.json`: `picture` is what the card was told, `boxes` every box near whoever plays. To
+ * see what is another picture, print what the moment gives on both sides. When a change is meant, store them again as `map/testpins.ts`
+ * says: `PINS=write npx vitest run src/draw/viewmoments.test.ts`.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { makeCity } from "../map/generate";
+import { hashText } from "../map/num";
+import { defaults } from "../map/settings";
+import { pinsIn } from "../map/testpins";
+import type { City } from "../map/types";
+import { PLAIN, testSpot } from "../play/testspot";
+import { MOMENTS } from "./testmoments";
+import { Studio } from "./testview";
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
+const holds = pinsIn(new URL("./viewmoments.json", import.meta.url));
+
+/** Two small islands with hills, a bridge between them, a railway and everything on its lines. */
+const SMALL = {
+  ...{ "island-count": 2, "hub-size": 2.5, hilliness: "hilly", railway: true, seed: "k" },
+  "transit-mix": "tram-and-express-and-metro",
+};
+let city: City;
+let studio: Studio;
+beforeAll(() => {
+  city = makeCity({ ...defaults(), ...PLAIN, ...SMALL });
+  studio = new Studio(city);
+});
+beforeEach(() => studio.forgets());
+afterAll(() => studio?.close());
+
+const short = (lines: string[]) =>
+  `${lines.length} lines, ${(hashText(lines.join("\n")) >>> 0).toString(36)}`;
+const NOBODY = { "show-cars": false, "show-people": false };
+
+describe("a rare moment", () => {
+  test.each(Object.keys(MOMENTS) as (keyof typeof MOMENTS)[])("%s", (name) => {
+    const { calls, boxes } = MOMENTS[name](studio, city);
+    // What the picture before it left on the card is odd, old or nothing.
+    expect(calls.filter((l) => /\bodd\b|\bODD\b|\bold\b|=nothing;/.test(l))).toEqual([]);
+    holds(name, { picture: short(calls), boxes: short(boxes) });
+  });
+});
+
+describe("a picture", () => {
+  /** What the card is told by name, in the order in which it is told. */
+  const spies = (...names: (keyof WebGL2RenderingContext)[]) => {
+    const told: [string, unknown[]][] = [];
+    const { gl } = studio.view;
+    const back = names.map((name) => {
+      const own = gl[name] as (...given: unknown[]) => unknown;
+      const says = (...given: unknown[]) => {
+        told.push([name, given]);
+        return own.apply(gl, given);
+      };
+      Object.assign(gl, { [name]: says });
+      return () => Object.assign(gl, { [name]: own });
+    });
+    return { told, ends: () => back.forEach((plain) => plain()) };
+  };
+
+  test("is not made without a card, or on a canvas that has no height", () => {
+    const { view, card } = studio;
+    const { x, y } = testSpot(city);
+    studio.over(x, y, 100, NOBODY);
+    studio.run(0.1);
+    const { clock, stats } = view;
+    const { clientHeight } = view.canvas;
+    const isDrawn = (seconds: number) => {
+      card.clear();
+      view.draw((clock + seconds) * 1000);
+      return card.read().length > 1;
+    };
+    Object.assign(view.canvas, { clientHeight: 0 });
+    expect(isDrawn(1)).toBe(false);
+    Object.assign(view.canvas, { clientHeight });
+    const { isContextLost } = view.gl;
+    Object.assign(view.gl, { isContextLost: () => true });
+    expect(isDrawn(2)).toBe(false);
+    // Time does not pass either, and what is known of the last one stays.
+    expect(view.clock).toBe(clock);
+    expect(view.stats).toBe(stats);
+    Object.assign(view.gl, { isContextLost });
+    expect(isDrawn(3)).toBe(true);
+    // However low it is.
+    Object.assign(view.canvas, { clientHeight: 1 });
+    expect(isDrawn(4)).toBe(true);
+    Object.assign(view.canvas, { clientHeight });
+  });
+
+  test("has the tram in the middle that somebody follows", () => {
+    const { view } = studio;
+    const { x, y } = testSpot(city);
+    studio.over(x, y, 200, NOBODY);
+    view.follow = { service: 0, number: 0 };
+    const places = [1, 2].map(() => {
+      studio.run(1);
+      return { x: view.camera.x, y: view.camera.y };
+    });
+    const at = view.timetable.where(view.follow, view.clock);
+    expect(places[1]).toEqual({ x: at?.x, y: at?.y });
+    expect(places[1]).not.toEqual(places[0]);
+    // There is none with this number: the camera stays.
+    view.follow = { service: 0, number: 999 };
+    studio.run(0.1);
+    expect({ x: view.camera.x, y: view.camera.y }).toEqual(places[1]);
+  });
+
+  test("lies on a sea that is as big as the screen, and is only water", () => {
+    const { view } = studio;
+    studio.over(0, 0, 100, NOBODY);
+    const { told, ends } = spies("bufferSubData");
+    studio.run(0.05);
+    ends();
+    const [first] = told.map(([, given]) => given[2] as ArrayBuffer);
+    if (!first || told.length !== 1) throw new Error("no sea, or more than one");
+    const points = Array.from({ length: 6 }, (_, k) => ({
+      at: [...new Float32Array(first, k * 12, 2)],
+      surface: [...new Uint8Array(first, k * 12 + 8, 4)],
+    }));
+    for (const { surface } of points) expect(surface).toEqual([0, 255, 255, 0]);
+    const [a, b, c, d, e, f] = points.map(({ at }) => at);
+    // Two triangles, with the long side between them.
+    expect([d, e]).toEqual([a, c]);
+    const [x0, y0, x1, y1] = [...(a ?? []), ...(c ?? [])] as [number, number, number, number];
+    expect([b, f]).toEqual([
+      [x1, y0],
+      [x0, y1],
+    ]);
+    const { height } = view.camera;
+    expect(y1 - y0).toBeGreaterThanOrEqual(height);
+    expect(x1 - x0).toBeGreaterThanOrEqual((height * 16) / 9 - 0.01);
+  });
+
+  test("leaves no shape on the card, or whoever makes a list next writes in it", () => {
+    studio.over(0, 0, 100, NOBODY);
+    const { told, ends } = spies("bindVertexArray");
+    studio.run(0.05);
+    ends();
+    expect(told.length).toBeGreaterThan(5);
+    expect(told.at(-1)?.[1]).toEqual([null]);
+  });
+
+  test("knows how big the page is, for the names that lie on it", () => {
+    const { view } = studio;
+    const { clientWidth, clientHeight } = view.canvas;
+    studio.over(0, 0, 100, NOBODY);
+    studio.run(0.05);
+    expect(view.toScreen(0, 0)).toEqual([clientWidth / 2, clientHeight / 2]);
+    Object.assign(view.canvas, { clientWidth: 200, clientHeight: 100 });
+    // Nobody asks the browser in between two pictures.
+    expect(view.toScreen(0, 0)).toEqual([clientWidth / 2, clientHeight / 2]);
+    studio.run(0.05);
+    expect(view.toScreen(0, 0)).toEqual([100, 50]);
+    Object.assign(view.canvas, { clientWidth, clientHeight });
+  });
+
+  test("works out what comes later in the time that is left, and always a bit", () => {
+    const { view } = studio;
+    const { flow } = view;
+    if (!flow) throw new Error("no traffic");
+    studio.over(0, 0, 3000, NOBODY);
+    let [asked, left] = [0, 5];
+    studio.pretend(flow, "ahead", () => {
+      asked++;
+      // Every time takes a millisecond.
+      studio.now += 0.001;
+      return left-- > 0;
+    });
+    const asks = (spare: number) => {
+      [asked, view.spare] = [0, spare];
+      studio.run(0.05);
+      return asked;
+    };
+    view.live.ready = null;
+    expect([asks(0), asks(2.5), asks(50)]).toEqual([1, 3, 2]);
+    // All is done, so nobody asks any more.
+    expect(asks(50)).toBe(0);
+  });
+
+  test("lets those in a shop go on that somebody only looks into, a tenth of a second at most", () => {
+    const { view } = studio;
+    const unit = studio.known.open.find((u) => !u.mall);
+    if (!unit) throw new Error("no shop");
+    studio.over(unit.x, unit.y, 30, NOBODY);
+    view.peek(unit);
+    const { inside } = view.indoors.peeked ?? {};
+    if (!inside) throw new Error("nobody looks into it");
+    const step = vi.spyOn(inside, "step");
+    const steps = [0.05, 0.05, 0.3, -1].map((seconds) => {
+      studio.now += seconds;
+      view.draw(studio.now * 1000);
+      return step.mock.lastCall ?? [];
+    });
+    expect(steps.map(([passed]) => Number(passed?.toFixed(6)))).toEqual([0.1, 0.05, 0.1, 0]);
+    expect(steps.at(-1)?.slice(1)).toEqual([null, view.clock, view.sky.hour]);
+    expect(view.indoors.gone).toBeCloseTo(1);
+  });
+});
