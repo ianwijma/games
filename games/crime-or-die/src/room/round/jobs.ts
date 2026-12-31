@@ -3,6 +3,7 @@
  */
 import { JOB_IDS, type JobId, NO_JOBS } from "../../play/jobs";
 import { isBag } from "../checks";
+import { todayOf } from "../homes";
 import type { RoundPart } from "../roundpart";
 import { isDay } from "../run";
 
@@ -18,6 +19,10 @@ export const JOBS = {
     return { ...NO_JOBS, done: JOB_IDS.filter(is) };
   },
   hears: (_own, { jobs }) => jobs,
+  /** Which jobs there are today, and where those who have one like to be. */
+  tells(town, _own, head) {
+    town.today = todayOf(town.flow.city, head);
+  },
 
   opens({ done }, { town }) {
     town.jobs.done = [...done];
