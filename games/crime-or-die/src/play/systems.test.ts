@@ -63,20 +63,25 @@ test("a step goes in the order of the game", () => {
 
 /**
  * Nothing adds itself to a list, and the compiler does not miss a line. So a feature could have a `step` that nobody ever calls, and stand
- * still in the game without a word.
+ * still in the game without a word. Whether its line stands at the right place this does not see: that is the test above, where whoever
+ * moves a feature writes its name down.
  */
 test("every system has one line for each thing that it does", () => {
-  const lines = {
+  const steers = names(STEERS);
+  // One thing more in `System`, and this does not compile until it is here too.
+  const lines: Record<keyof System, readonly string[]> = {
     ...{ begin: called(BEGINS), step: called([...BEFORE, ...AFTER]), tick: called(TICKS) },
-    wishOf: names(STEERS).map((name) => `${name}.wishOf`),
+    ...{ has: steers.map((name) => `${name}.has`), wishOf: steers.map((name) => `${name}.wishOf`) },
   };
-  for (const [name, { prototype }] of Object.entries(SYSTEM_CLASSES)) {
-    const own: System = prototype;
-    for (const hook of ["begin", "step", "tick", "wishOf"] as const) {
-      const its = lines[hook].filter((line) => line?.split("(")[0] === `${name}.${hook}`);
+  for (const [name, Kind] of Object.entries(SYSTEM_CLASSES)) {
+    const own: System = new Kind(paper().town);
+    for (const hook of Object.keys(lines) as (keyof System)[]) {
+      const its = lines[hook].filter((line) => line.split("(")[0] === `${name}.${hook}`);
       expect(its.length, `lines for ${name}.${hook}`).toBe(own[hook] ? 1 : 0);
     }
   }
+  // `STAYS` follows from who steers. This one is written by hand, and says something about them too.
+  expect(steers).toEqual(expect.arrayContaining(names(SAILORS)));
 });
 
 test("the police steer first and the ships last, and only out of a ship people get by themselves", () => {
