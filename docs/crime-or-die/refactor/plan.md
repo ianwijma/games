@@ -23,7 +23,9 @@ features/races/
   wire.ts host.ts page.ts   agent 2
   draw.ts sound.ts          agent 3
   hud.tsx hud.css           agent 4
-  scene.ts        its behaviour test
+
+its behaviour test, in the folder of the lock:
+scenes/water/race.ts
 
 plus one line in each list it needs:
 play/systems.ts   room/parts.ts
@@ -627,7 +629,7 @@ Done when: A feature folder that breaks a rule is red.
 
 #### X0 · The pilot: boat races through every list
 
-- `features/races/`: types, rules, wire, host, page, draw, sound, hud, tests and its scene.
+- `features/races/`: types, rules, wire, host, page, draw, sound, hud and tests. Its scene stays in `scenes/water/race.ts`: the lock puts only that folder in the base (part G3).
 - Races take part in the start of a town, the step, who steers, the check on empty cars, damage and the quota. The page replaces some of it. All of that goes through the lists.
 - Tests pin it: the order things are made in, the phases on host and page, who steers, and who calls whom.
 - A forward stays on the town until every caller uses the list.
