@@ -1,6 +1,6 @@
 /** The boats that race (row 470): a tunnel boat, a go-fast, a jet sprint and a jet ski. Used by `boats.ts`. */
 import { seatsOf } from "../drive/boatseats";
-import type { Shape } from "./boats";
+import type { Shape } from "./boatshape";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [IRON, WHITE, GLASS, CHROME, SEAT]: [Colour, Colour, Colour, Colour, Colour] = [

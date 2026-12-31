@@ -61,6 +61,9 @@ test("so does what is there for every package, and what the workflow runs", () =
   for (const file of [
     ...["package.json", "package-lock.json", "tsconfig.base.json", "packages/new/src/a.ts"],
     ...[".github/workflows/crime-or-die.yml", "scripts/scenes-compare.mjs"],
+    // What chooses the tests, and the workflow that one of them plays.
+    ...["scripts/tests-to-run.mjs", "scripts/check-structure.mjs", "scripts/test-times.mjs"],
+    ".github/workflows/crime-or-die-pictures.yml",
   ]) {
     assert.ok(starts(file), file);
   }

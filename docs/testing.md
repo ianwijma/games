@@ -11,13 +11,13 @@ took 8 of them for tests and up to 4 for the preview. On busy days about 30 jobs
 as long as the tests. So another machine is not free speed: somebody else waits for it. First make the work
 less.
 
-| Workflow                    | Machines | On a pull request                                                                                                              | After a merge, before a release |
-| --------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------- |
-| `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them | Always                          |
-| `crime-or-die.yml`          | 6        | One of a few seconds always, to decide. The other five when it changes something that game is built from                       | Four, called by `ci.yml`        |
-| `crime-or-die-pictures.yml` | 2        | One of a few seconds always, to decide. The other one when it can change what that game looks like                             | Never                           |
-| `engines.yml`               | 3        | When it changes a Rust engine                                                                                                  | Always, called by `ci.yml`      |
-| `long-evening.yml`          | 1        | Never: [it plays Crime or Die for too long](../games/crime-or-die/src/scenes/long.md)                                          | After a merge, on its own       |
+| Workflow                    | Machines | On a pull request                                                                                                                       | After a merge, before a release |
+| --------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `ci.yml`                    | 1        | Always: lint and checks. Types, tests and build: all, or with only games and documents changed, those games and what uses them          | Always                          |
+| `crime-or-die.yml`          | 2 to 6   | One of half a minute or less always, to decide. The lock, and one to four with tests, when it changes something that game is built from | Four, called by `ci.yml`        |
+| `crime-or-die-pictures.yml` | 2        | One of a few seconds always, to decide. The other one when it can change what that game looks like                                      | Never                           |
+| `engines.yml`               | 3        | When it changes a Rust engine                                                                                                           | Always, called by `ci.yml`      |
+| `long-evening.yml`          | 1        | Never: [it plays Crime or Die for too long](../games/crime-or-die/src/scenes/long.md)                                                   | After a merge, on its own       |
 
 - `Images` and releases wait for `CI`, so for all of it.
 - A new push to a pull request cancels its older run.
@@ -52,6 +52,39 @@ five machines until December 2026, and about 15 since what is below.
 - **Measured at the end of December 2026:** with three machines the slowest took 7:50 to 13:42, in ten runs. With four it took
   7:47 to 7:50, in three runs.
 - **How many there are, only the list `part` in `crime-or-die.yml` says.** The rest reads it there.
+
+### Which tests a pull request runs
+
+Those that can see what it changes. After a merge all of them run on `develop`. The job `what to run` decides it with
+`scripts/tests-to-run.mjs`. To see it for your own branch, commit and run `node scripts/tests-to-run.mjs`.
+
+| What changed                                                                                  | What runs                                                 |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A file of the game                                                                            | Every test file that reaches it by imports, in any folder |
+| Only its comments or types                                                                    | The few that look at its text. The job `check` does types |
+| Pins, a style sheet, other data                                                               | The tests that use it                                     |
+| A `.md`, `structure.json`, another game, the site                                             | Nothing                                                   |
+| A package, the lockfile, `vitest.config.ts` and what it uses, the workflow, the script itself | All                                                       |
+| Something it has no place for, or anything that goes wrong                                    | All                                                       |
+
+- **What counts as an import** is what is still there when the game runs: also `import()`, a worker, `vi.mock`,
+  `import.meta.glob` and `new URL("./pins.json", import.meta.url)`. An import of types only does not.
+- **A file that finds others in another way is blind:** it uses `fs`, its own folder, or a path that is worked out. The tests
+  that reach it always run, until a line in `LOOKS` in the script says what it reads. `npm run check` is red when a test is
+  blind, so a new one gets its line.
+- **What it says:** a line under **Annotations**, and in the summary of the run which changed file added how many tests, and what
+  was skipped. With nothing to run the test job shows as skipped, and not as passed.
+- **To run all of them:** give the pull request the label `all tests`. Then push, or choose "Re-run all jobs" of `Crime or Die`.
+- **The machines follow from the work:** as few as have 200 seconds or less each by `test-times.json`. On a slow machine, that takes
+  1.3 times as long, that is under 5 minutes.
+- **Red on `develop` after a merge** can be a test that the pull request skipped. The job `what came in since the last green run`
+  then names the pull requests.
+- **Red with some of the tests and green with `all tests`?** Look first for a test that only passes because another file in the same
+  process loaded something before it. With fewer files in a process that can show for the first time.
+- **A pull request that changes the script or the workflow is judged by its own version of them.** That is fine for one owner. Of one
+  from a fork, read the diff of those files first.
+- **It is little for the rules.** Nearly every test of `room` and `play` reaches `play/town.ts`, and that uses the casino, the shops
+  and the people. So one changed file there runs about 70% of the test time. A change of the screen, a scene or a test runs less than 10%.
 
 ### The lock: a pull request against its base
 
