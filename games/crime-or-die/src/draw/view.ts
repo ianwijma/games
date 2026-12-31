@@ -6,7 +6,7 @@
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import type { House } from "../map/finder";
-import { floorOf, isSeen, type Storeys, storeysAt } from "../map/floors";
+import { floorOf, isSeen, storeysAt, type Storeys } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
 import type { Timetable } from "../map/journey";
 import { withQuays } from "../map/quays";
@@ -16,7 +16,7 @@ import { heightAt } from "../map/terrain";
 import { measure } from "../map/things";
 import type { City, Label, Place, Step, Transit } from "../map/types";
 import { garageOnRight } from "../play/chops";
-import { type Wish, World } from "../play/world";
+import { World, type Wish } from "../play/world";
 import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
@@ -26,47 +26,31 @@ import { animalsAt } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import type { RideId, Rides } from "../traffic/rides";
 import { drawAnimal } from "./animals";
-import { cutOf, drawBite } from "./bites";
-import { type Flare, flaresOf, MOST_FLARES } from "./blast";
-import { drawPoles, setBreeze } from "./breeze";
+import { MOST_FLARES, flaresOf, type Flare } from "./blast";
+import { drawPoles } from "./breeze";
 import { firelight } from "./burning";
-import { drawGarage } from "./den";
-import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
+import { USUAL_DETAIL, detailOf, type Detail } from "./detail";
 import { roofOf, roofOver } from "./garage";
-import { type Bounds, dropMesh, type Mesh, type Program } from "./gl";
+import { dropMesh, type Bounds, type Mesh, type Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
 import { indexPatches } from "./meshes";
 import type { Other } from "./other";
-import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
+import { holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
-import { drawBelow, drawOthers, drawPlay } from "./play";
+import { drawBelow } from "./play";
 import { DrawnRides } from "./rides";
-import { drawHoles, drawInside } from "./room";
-import { MOST_BITES } from "./shaders";
 import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
-import { drawOil, drawOilFire, oilLight } from "./spill";
+import { oilLight } from "./spill";
 import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
 import { changeFloor, resize, runPlay, seer, under } from "./viewcamera";
-import { GLOW_BYTES } from "./viewfields";
 import { dropThings, visibleThings } from "./viewpatches";
-import { enter, leaveShop, levelOf, park } from "./viewrooms";
-import {
-  Drawn,
-  Indoors,
-  Kit,
-  Known,
-  Laid,
-  type Layer,
-  Lens,
-  Live,
-  Patches,
-  type Things,
-} from "./viewstate";
+import { enter, leaveShop, park } from "./viewrooms";
+import { Drawn, Indoors, Kit, Known, Laid, Lens, Live, Patches, type Layer, type Things } from "./viewstate";
 import { wakesOf } from "./water";
-import { drawHatch } from "./waterdoor";
-import { type Eye, type Seer, Sky } from "./weather";
+import { Sky, type Eye, type Seer } from "./weather";
 import { drawWorks } from "./works";
+import { RIDES, enliven } from "./enliven";
 
 export interface Camera {
   x: number;
@@ -95,12 +79,8 @@ const RISE = 900;
 const BIG_THINGS = 9000;
 /** The same for tram stops, poles and stairs. */
 const STOPS = 2600;
-/** From higher than this, in metres of map on the screen, trams, buses and all that lives in the streets are left out. */
-const RIDES = 1600;
 /** The same for animals. */
 const HERDS = 700;
-/** Metres from which the holes of a shop are seen. */
-const FAR_HOLES = 70;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 
@@ -195,7 +175,7 @@ export class CityView {
   }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
-  private refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
+  refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
     const { gl } = this;
     mesh.count = data.byteLength / stride;
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
@@ -1145,103 +1125,10 @@ export class CityView {
     this.indoors.peeked = { inside, hole: null, shops: new Map([[unit.key, inside]]) };
   }
 
-  /** Lets the streets live up to this moment, and hands them to the graphics card. */
-  private enliven(view: Bounds, floor: number): boolean {
-    const { flow, camera, look } = this;
-    const { alive } = this.live;
-    if (!flow || !alive || camera.height > RIDES) return false;
-    if (floor < 0) {
-      // Nobody sees the street from the metro. But officers come down from there, so it has to go on.
-      if (this.play?.hall) flow.advance(this.moment, view);
-      return false;
-    }
-    const [cars, people] = [look["show-cars"] === true, look["show-people"] === true];
-    if (!cars && !people && !this.play && !this.indoors.peeked) return false;
-    const start = performance.now();
-    this.live.until = start + this.spare;
-    const { hour } = this.sky;
-    const day = hour < 5 ? 0.35 : hour < 7 ? 0.7 : hour < 21 ? 1 : 0.65;
-    flow.cars = cars ? numberOf(look, "traffic") * day : 0;
-    // Nobody can see a person from high up.
-    flow.walkers = people && camera.height < 520 ? numberOf(look, "walkers") : 0;
-    flow.hour = hour;
-    flow.people.wet = this.sky.weather.rain;
-    alive.dark = this.sky.dark;
-    setBreeze(this.sky.weather.swell ?? this.sky.weather.wind);
-    alive.calm = look.lightning !== true || !this.flashes;
-    alive.gone = this.play?.taken ?? null;
-    alive.dolls = this.play?.town.dolls ?? null;
-    alive.strays = this.play?.town.strays ?? null;
-    alive.mess = this.play?.mess ?? null;
-    alive.shop = this.play?.inside ?? this.play?.hole ?? null;
-    alive.hall = this.play?.hall ?? null;
-    alive.sea = this.play?.town.sea ?? null;
-    flow.advance(this.moment, view);
-    park(this, this.play);
-    // At the moment of the last step, as whoever stands on it.
-    alive.sails = this.play?.town.ships.clock ?? null;
-    alive.fill(flow, this.moment, view, camera.height, people);
-    if (this.play || this.indoors.peeked) {
-      const { shop } = this.indoors;
-      if (shop) {
-        const seen = (x: number, y: number) =>
-          x > view.x0 - 5 && x < view.x1 + 5 && y > view.y0 - 5 && y < view.y1 + 5;
-        // Their own one last, because the floor there is the one that all the rest stands on.
-        for (const s of [...this.indoors.beside, shop]) {
-          alive.level = levelOf(this, s);
-          if (this.indoors.gone <= 0) continue;
-          drawInside(alive.inner, s, this.moment, seen, alive.mess, alive.dolls);
-        }
-        const { play } = this;
-        if (this.indoors.gone > 0 && play && shop.unit.mall?.den) {
-          const { garage } = play.town;
-          if (garage) drawGarage(alive.inner, shop.unit, garage.places);
-          drawHatch(alive.inner, shop.unit, play);
-        }
-      }
-      for (const s of this.play?.shops.values() ?? []) {
-        if (s !== shop && !s.open) drawHoles(alive.solids, s.unit, s.broken);
-      }
-      if (this.play) {
-        const { x, y } = this.play.hero;
-        for (const { unit, broken } of this.play.town.stands.openNear(x, y, FAR_HOLES)) {
-          if (unit.key !== shop?.unit.key) drawHoles(alive.solids, unit, broken);
-        }
-      }
-      this.live.bites = [];
-      if (this.play) {
-        const { taken, town } = this.play;
-        const near = town.stands.bitesNear(camera.x, camera.y, FAR_HOLES).slice(0, MOST_BITES);
-        for (const b of near) drawBite(alive.solids, b, taken);
-        this.live.bites = near.map((b) => cutOf(b, taken));
-      }
-      if (this.play) {
-        const passed = Math.min(0.1, Math.max(0, this.moment - this.live.sprayed));
-        this.live.sprayed = this.moment;
-        if (passed > 0) this.live.spray.draw(alive.solids, this.play.town, camera, passed);
-        const { ground, rafts, spills } = this.play.town;
-        const { torn } = ground;
-        drawOil(alive, spills, view);
-        drawOilFire(alive, spills, view, this.moment);
-        if (torn) drawStumps(alive, torn, holesIn(torn, view), this.moment, rafts.floated);
-        drawRafts(alive, rafts, view);
-      }
-      if (this.play) drawPlay(alive, this.others, this.play, this.moment);
-      if (this.play) drawOthers(alive, this.others, this.play, this.moment);
-      this.refill(this.live.inner, alive.inner.out.done(), SOLID_BYTES);
-      this.refill(this.live.tipped.inner, alive.inner.tips.done(), TILTED_BYTES);
-    }
-    this.refill(this.live.tipped.low, alive.low.tips.done(), TILTED_BYTES);
-    this.refill(this.live.tipped.living, alive.solids.tips.done(), TILTED_BYTES);
-    // Down in a quarry or a storm drain there is life without a player too.
-    this.refill(this.live.low, alive.low.out.done(), SOLID_BYTES);
-    this.refill(this.live.ghost, alive.ghost.out.done(), SOLID_BYTES);
-    this.refill(this.live.above, alive.above.out.done(), SOLID_BYTES);
-    this.refill(this.live.living, alive.solids.out.done(), SOLID_BYTES);
-    this.refill(this.live.beams, alive.glows.done(), GLOW_BYTES);
-    this.stats.alive = flow.bodies.length + flow.people.walkers.length;
-    this.stats.living = performance.now() - start;
-    return true;
+  // --- What lives: see `enliven.ts` ---
+
+  enliven(view: Bounds, floor: number): boolean {
+    return enliven(this, view, floor);
   }
 
   private fillSea(view: Bounds) {
