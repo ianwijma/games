@@ -326,13 +326,17 @@ function wetRoof(s: Studio): Picture {
 /** Before a house with a hole in it, where all houses are half as high again. */
 function tall(s: Studio, city: City): Picture {
   const { x, y } = testSpot(city);
-  const { town, flow } = s.play(x, y, { ...QUIET, "building-height": 150 });
+  const { hero, town, flow } = s.play(x, y, { ...QUIET, "building-height": 150 });
   const { stands } = town;
-  for (const h of flow.finder.housesIn(x - 60, y - 60, x + 60, y + 60)) {
+  for (const h of flow.finder.housesIn(x - 600, y - 600, x + 600, y + 600)) {
     if (stands.unitsOf(h).length > 0 || stands.garages.of(h)) continue;
     const front = [h.x + (h.uy * h.depth) / 2, h.y - (h.ux * h.depth) / 2] as const;
-    for (const name of bitesAt(h, stands.blocksOf(h), [front], 1, null))
-      stands.take(name, ...front);
+    // Not each has a wall there that can break.
+    const names = bitesAt(h, stands.blocksOf(h), [front], 1, null);
+    if (names.length === 0) continue;
+    for (const name of names) stands.take(name, ...front);
+    Object.assign(hero, { x: front[0] + h.uy * 4, y: front[1] - h.ux * 4 });
+    break;
   }
   s.run(0.1);
   if (s.view.live.bites.length === 0) throw new Error("no hole");

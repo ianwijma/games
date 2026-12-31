@@ -60,7 +60,10 @@ describe("a picture", () => {
       Object.assign(gl, { [name]: says });
       return () => Object.assign(gl, { [name]: own });
     });
-    return { told, ends: () => back.forEach((plain) => plain()) };
+    const ends = () => {
+      for (const plain of back) plain();
+    };
+    return { told, ends };
   };
 
   test("is not made without a card, or on a canvas that has no height", () => {
