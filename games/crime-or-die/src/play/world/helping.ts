@@ -5,11 +5,9 @@ import { STEP } from "../../drive/car";
 import { BESIDE, type Friend } from "../../people/health";
 import { carOf } from "../guest";
 import { APART } from "../height";
-import { aidOf } from "../upgrades";
 import { Part } from "../part";
+import { aidOf } from "../upgrades";
 import type { Wish } from "../world";
-
-
 
 export class Helping extends Part {
   /** Whom they help up now, and for how many seconds already. */
