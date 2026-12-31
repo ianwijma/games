@@ -44,7 +44,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts` |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
-| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
+| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `mirror.ts`, `mirror/` |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
@@ -213,6 +213,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
   `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
+- **What a page holds of one feature is a piece in `room/mirror/`.** It never takes `Mirror`, but the type `ThisPage` of
+  `room/mirror/piece.ts`. The order of the news stays in `hear` of `room/mirror.ts`.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
