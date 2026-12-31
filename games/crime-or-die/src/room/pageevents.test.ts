@@ -153,6 +153,16 @@ test("small things that are gone go here too, and are not back with the next lis
     ["thing:2", 30, 40],
   ]);
 });
+test("of what is gone already the news counts again, once the owner's device went on from a save", () => {
+  const { mirror, makes } = open();
+  const back = vi.spyOn(mirror.stands, "bringBack");
+  const took = { k: "took", at: 0, keys: ["thing:1", "10", "20"] } as const;
+  makes({ ...took, keys: [...took.keys] });
+  mirror.epoch++;
+  makes({ ...took, keys: [...took.keys] });
+  mirror.missed({ list: [], whole: true });
+  expect(back).not.toHaveBeenCalled();
+});
 
 describe("in and round a shop", () => {
   test("whoever comes in from the street looks the same in there", () => {

@@ -360,6 +360,17 @@ describe("what hangs on their hook", () => {
     next.hears(100.2, { cars });
     expect(rolls(next, 100.2)).toEqual([]);
   });
+  test("what was on it before a night is not something that they let go of after it", () => {
+    const own = open({ cars });
+    const held = holds(own, 7);
+    own.mirror.step();
+    own.mirror.dawn();
+    own.shows(200);
+    own.me.machines.holds = null;
+    own.mirror.step();
+    // It would come to rest after 2.2 seconds otherwise.
+    expect(rolls(own, 203)).toEqual([held]);
+  });
 });
 
 describe("what lies on a deck", () => {
@@ -490,8 +501,11 @@ describe("oil on the sea", () => {
     expect(first).toMatchObject({ lit: 4, old: 10, wide: 8, burns: 60 });
     own.hears(100.3, { oil: [slick({ lit: 5, old: 11 })] });
     expect(first).toMatchObject({ lit: 5, old: 11 });
+    // It only just began to burn there, and here it does for longer already.
+    own.hears(100.4, { oil: [slick({ lit: 0.5, old: 11 })] });
+    expect(first?.lit).toBe(5);
     // But when it does not burn there it does not burn here.
-    own.hears(100.4, { oil: [slick({ lit: -1, old: 11 })] });
+    own.hears(100.5, { oil: [slick({ lit: -1, old: 11 })] });
     expect(first?.lit).toBe(-1);
   });
 
@@ -615,9 +629,20 @@ describe("loose parts of a pier", () => {
     own.mirror.step();
     // Without a list nobody looks which ones are gone.
     expect(place).toHaveBeenCalledTimes(1);
-    own.hears(100.4, { rafts: [] });
+    // So many that this may not be all of them, and nothing of them is known here.
+    const many = Array.from({ length: 8 }, (_, k) => float({ id: 20 + k, look: null }));
+    own.hears(100.4, { rafts: many });
     own.mirror.step();
     expect(place).toHaveBeenCalledTimes(1);
+  });
+
+  test("one that fell apart is not moved any more", () => {
+    const own = open();
+    own.hears(100.1, { rafts: [float()] });
+    const place = vi.spyOn(must(rafts(own)[0]), "place");
+    own.hears(100.2, { rafts: [] });
+    own.mirror.step();
+    expect(place).not.toHaveBeenCalled();
   });
 
   test("it goes on as it was told, and a bit every step to where it really is", () => {
@@ -644,7 +669,7 @@ describe("loose parts of a pier", () => {
 
   test("what lies on it goes along: blood, fire, what somebody dropped, and bodies", () => {
     const own = open();
-    own.hears(100.1, { rafts: [float({ dir: 0 })] });
+    own.hears(100.1, { rafts: [float({ dir: 0.25 })] });
     const raft = must(rafts(own)[0]);
     const { mirror } = own;
     const on = { x: raft.x + 1, y: raft.y, h: 0.55 };
@@ -656,10 +681,7 @@ describe("loose parts of a pier", () => {
       { ...on, y: raft.y + 9 },
     ];
     const [stains, pools, drops] = [things(), things(), things()];
-    mirror.mess.stains.push(...(stains as never[]));
-    mirror.shells.pools.push(...(pools as never[]));
-    mirror.supplies.all.push(...(drops as never[]));
-    const told = { x: raft.x + 5, y: raft.y, dir: 0.4 };
+    const told = { x: raft.x + 5, y: raft.y, dir: 0.65 };
     own.mirror.hear(100.2, quiet({ rafts: [float({ ...told, look: null })] }));
     mirror.mess.stains.splice(0, 9, ...(stains as never[]));
     mirror.shells.pools.splice(0, 9, ...(pools as never[]));
@@ -679,8 +701,8 @@ describe("loose parts of a pier", () => {
     const was = { x: raft.x, y: raft.y };
     mirror.step();
     expect(turned).toBeCloseTo(0.4 * 0.06, 8);
-    expect(raft.dir).toBe(turned);
-    /** Where something is now that lay so far from its middle. */
+    expect(raft.dir).toBeCloseTo(0.25 + turned, 8);
+    /** Where something is now that lay so far to the east of its middle. */
     const now = (dx: number) => [raft.x + Math.cos(turned) * dx, raft.y + Math.sin(turned) * dx];
     expect(raft.x - was.x).toBeCloseTo(0.3, 8);
     for (const [first, ...rest] of [stains, pools, drops]) {
