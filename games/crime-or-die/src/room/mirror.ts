@@ -7,7 +7,7 @@ import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
 import { hang, turnTo } from "../drive/car";
-import { ROPE, type Moor } from "../drive/drift";
+import { type Moor, ROPE } from "../drive/drift";
 import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -19,15 +19,15 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { SWIMS, lastsFor } from "../play/effects";
-import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
+import { lastsFor, SWIMS } from "../play/effects";
+import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { MOST_AIMS, aimOf } from "../play/hitlist";
+import { aimOf, MOST_AIMS } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { standing, type Loose } from "../play/loose";
+import { type Loose, standing } from "../play/loose";
 import type { Line as ShotLine } from "../play/seats";
 import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
@@ -37,7 +37,7 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { shopId, type Company } from "../shops/company";
+import { type Company, shopId } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -55,14 +55,30 @@ import { CranesOnPage } from "./mirror/cranes";
 import { afloat, deckOf } from "./mirror/decks";
 import { happened } from "./mirror/events";
 import { HelicopterOnPage } from "./mirror/helicopter";
+import { JobOnPage } from "./mirror/jobs";
 import { OilOnPage } from "./mirror/oil";
 import { RaftsOnPage } from "./mirror/rafts";
-import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
+import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
-import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearWalker, type Pose, type Report, type TownEvent } from "./wire";
-import { JobOnPage } from "./mirror/jobs";
+import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
+import {
+  type Controls,
+  FLEET,
+  isNewer,
+  MOST_LINES,
+  MOST_REPORTS,
+  NEUTRAL,
+  type Near,
+  type NearBody,
+  type NearCar,
+  type NearWalker,
+  type Pose,
+  packControls,
+  type Report,
+  soundOfCar,
+  type TownEvent,
+} from "./wire";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];

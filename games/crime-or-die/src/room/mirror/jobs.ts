@@ -3,8 +3,6 @@ import type { JobSight } from "../../play/jobsight";
 import type { Near } from "../wire";
 import { Piece } from "./piece";
 
-
-
 export class JobOnPage extends Piece {
   /** What they see of it, and the car that is locked because of it, or 0. */
   job: JobSight | null = null;
