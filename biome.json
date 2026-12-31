@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-  "files": { "includes": ["**", "!games/*/test/saves/**"] },
+  "files": { "includes": ["**", "!games/*/test/saves"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "linter": { "enabled": true, "rules": { "preset": "recommended" } },
   "css": { "parser": { "tailwindDirectives": true } },
@@ -13,11 +13,13 @@
     {
       "includes": [
         "games/crime-or-die/src/designer/hudparts.ts",
+        "games/crime-or-die/src/designer/ownapps.tsx",
         "games/crime-or-die/src/designer/wheelsigns.tsx",
         "games/crime-or-die/src/draw/drawers.ts",
         "games/crime-or-die/src/draw/mapmarks.ts",
         "games/crime-or-die/src/play/actions.ts",
         "games/crime-or-die/src/play/places.ts",
+        "games/crime-or-die/src/room/apps.tsx",
         "games/crime-or-die/src/room/handlers.ts",
         "games/crime-or-die/src/room/lines.ts",
         "games/crime-or-die/src/room/pagesystems.ts",

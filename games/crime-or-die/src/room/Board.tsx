@@ -10,6 +10,7 @@ import type { RealtimeBoardProps } from "@games/realtime";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useComfort } from "../designer/comfort";
 import { PadMenus } from "../designer/padmenus";
+import { appsOf } from "../designer/phone";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
 import { detailOf } from "../draw/detail";
@@ -19,7 +20,7 @@ import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
 import { mixer } from "../sound/mixer";
-import { quitOf, roomApps } from "./apps";
+import { quitOf, ROOM_APPS } from "./apps";
 import { BuzzCard, useBuzz } from "./buzz";
 import type { Config } from "./config";
 import { floats, Gains } from "./gains";
@@ -321,9 +322,14 @@ export function Board(props: Props) {
     .map((id) => ({ id, name: nameOf(id) }));
   const buzz = useBuzz(inside && !busy ? page : null, run, me, here);
   const call = useJobCall(inside && !busy && !night ? page : null);
-  const apps = roomApps(props, own, news, page, wants, buzz, call, useFeedback());
-  const next =
-    head && toDo(head.jobs, page?.world?.job ?? null, me, (id) => (id === me ? "You" : nameOf(id)));
+  /** "You" for whoever plays here. */
+  const name = (id: string) => (id === me ? "You" : nameOf(id));
+  const apps = appsOf(ROOM_APPS, {
+    ...{ head, run, me, seats, players, here: here.map((p) => p.id), name, page, isOwner, act },
+    ...{ backToLobby: props.backToLobby, wants, call, buzz, chat: props.chat, unread: news },
+    ...{ feedback: useFeedback(), ...own },
+  });
+  const next = head && toDo(head.jobs, page?.world?.job ?? null, me, name);
   useFeedbackSource({
     picture: () => page?.picture() ?? null,
     state: () => ({
