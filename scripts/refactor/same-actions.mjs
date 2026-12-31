@@ -54,7 +54,7 @@ function word(answer) {
 /** Somebody who writes down what they are asked. What they do with a question is what they always do. */
 function asked(me, log, path = "") {
   return new Proxy(me, {
-    get(own, name) {
+    get(own, name, from) {
       const says = Reflect.get(own, name, own);
       if (typeof name !== "string") return says;
       if (PARTS.has(name)) return asked(says, log, `${name}.`);
@@ -62,7 +62,9 @@ function asked(me, log, path = "") {
         if (!NOT_ASKED.has(name)) log.push(`${path}${name}=${word(says)}`);
         return says;
       }
-      return (...all) => {
+      return function (...all) {
+        // After `const { sale } = me` it has no player any more. In the game that breaks, so here too.
+        if (this !== from) throw new Error(`${path}${name} is called without its player`);
         const answer = says.apply(own, all);
         log.push(`${path}${name}(${all.map(word).join()})=${word(answer)}`);
         return answer;
