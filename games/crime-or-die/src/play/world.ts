@@ -106,6 +106,7 @@ import { Climbing, LEAP } from "./world/climbing";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { Payouts } from "./world/payouts";
+import { canRace, enters, nextMark, waitsForStart } from "./world/racing";
 import { Robbing } from "./world/robbing";
 import { Wearing } from "./world/wearing";
 
@@ -916,29 +917,22 @@ export class World extends Indoors implements Guest {
   get job(): JobSight | null {
     return this.town.jobOf(this);
   }
-  // --- A boat race: see `races.ts` ---
+  // --- A boat race: see `world/racing.ts` ---
 
   get race(): RaceSight | null {
     return this.town.raceOf(this);
   }
-  /** Whether they lie in the ring where one begins, with a boat that may take part. */
   get canRace(): boolean {
-    return this.town.races.inRing(this) !== null;
+    return canRace(this);
   }
   asksRace(what: RaceAsk): boolean {
     return this.town.asksRace(this, what);
   }
-  /** What the key for it does: begin or join one, or not wait for the rest. False: there is none here. */
   enters(): boolean {
-    const { race } = this;
-    if (race?.mine) return race.phase === "asks" && this.asksRace("go");
-    return this.canRace && this.asksRace("race");
+    return enters(this);
   }
-  /** What they have to pass next, while they race. */
   get nextMark(): Mark | null {
-    const { race } = this;
-    if (!race?.mine || race.end || race.phase === "over") return null;
-    return this.town.races.course?.marks[race.next] ?? null;
+    return nextMark(this);
   }
   /** They carry a sack. */
   get hauls(): boolean {
@@ -2401,9 +2395,7 @@ export class World extends Indoors implements Guest {
     const { hero, town } = this;
     this.hardest = 0;
     const [vx, vy] = [car.vx, car.vy];
-    // Nobody is off before the others: until the start their engine only holds them where they are.
-    const { race } = this;
-    const waits = race?.mine === true && race.phase === "counts" && race.time > 0;
+    const waits = waitsForStart(this);
     const goes = waits ? { ...HANDS_OFF, hand: true } : wish;
     if (car.moor) {
       // As long as they do nothing it lies there. As soon as they want to sail, it comes loose by itself.

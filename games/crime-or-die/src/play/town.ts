@@ -119,7 +119,7 @@ import type { Muzzle } from "./muzzle";
 import { boxOfKerb, CLOSE, type Nearby, pushOut, STRIP, Stands } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
-import { type RaceAsk, type RaceSight, Races } from "./races";
+import type { RaceAsk, RaceSight } from "./races";
 import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
 import { farmer, matesOn, ridersOf, skipper } from "./riders";
 import { Sea } from "./sea";
@@ -269,7 +269,6 @@ export class Town {
   readonly holdups = new Holdups(this);
   readonly burglaries = new Burglaries(this);
   readonly jobs = new Jobs(this);
-  readonly races = new Races(this);
   readonly guests: Guest[] = [];
   /** Spikes on the road, and the bridges that the police closed. */
   readonly strips: Strip[] = [];
@@ -579,11 +578,11 @@ export class Town {
 
   /** What somebody sees of the one they are in, or that a friend asks them for. */
   raceOf(by: Guest): RaceSight | null {
-    return this.races.sight(by);
+    return this.systems.races.sight(by);
   }
   /** They want to begin or join one, or to stop. False: not here, or not now. */
   asksRace(by: Guest, what: RaceAsk): boolean {
-    return this.races.asks(by, what);
+    return this.systems.races.asks(by, what);
   }
 
   // --- In a warehouse ---

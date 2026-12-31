@@ -46,7 +46,7 @@ function worldOf({
   const seats = { car: null, rides: null, ...(boat && { [boat]: own }) };
   return {
     hero: { x, y, h, ...seats },
-    town: { races: { course }, numbered: (id: number) => NUMBERS.get(id) ?? null },
+    town: { systems: { races: { course } }, numbered: (id: number) => NUMBERS.get(id) ?? null },
     race: race && { ...SIGHT, ...race },
     nextMark: next === null ? null : course?.marks[next],
   } as unknown as World;

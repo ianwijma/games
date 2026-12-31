@@ -217,7 +217,7 @@ function job(s: Studio): Picture {
 
 /** A race of boats, from the wheel of one, with all that floats and sinks. */
 function race(s: Studio): Picture {
-  const { course } = s.known.town.races;
+  const { course } = s.known.town.systems.races;
   if (!course) throw new Error("no race");
   const { start, dx, dy } = course;
   const { x, y } = start;
@@ -263,7 +263,7 @@ function race(s: Studio): Picture {
 }
 /** Along in a boat at night, with a friend at the wheel and one who shoots. */
 function along(s: Studio): Picture {
-  const { course } = s.known.town.races;
+  const { course } = s.known.town.systems.races;
   if (!course) throw new Error("no race");
   const { x, y } = course.start;
   const set = s.play(x, y, { ...NOBODY, "time-of-day": 22, weather: "rain" });
@@ -734,7 +734,7 @@ function everything(s: Studio, city: City): Picture {
     t.stations.filter(({ line: n }) => t.lines[n]?.system === "express"),
   );
   const [door] = s.known.town.waterDoors;
-  const { course } = s.known.town.races;
+  const { course } = s.known.town.systems.races;
   if (!o || !door || !course) throw new Error("not all of it");
   // Beside it: right below it they are in the station, and see nothing of the street.
   const [x, y] = [o.x + 8, o.y];
@@ -745,7 +745,7 @@ function everything(s: Studio, city: City): Picture {
   if (!me.halls.some((h) => h.people.length > 0)) throw new Error("nobody waits for a train");
   const car = parking(set, { x, y });
   s.pretend(town, "waterDoors", [{ ...door, x: x - 4, y: y + 4 }]);
-  s.pretend(town.races, "course", { ...course, start: { x: x + 9, y: y + 9 } });
+  s.pretend(town.systems.races, "course", { ...course, start: { x: x + 9, y: y + 9 } });
   town.mess.splash(x + 2, y + 2, 3, 0);
   town.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
   car("merrow", 0, 6, 0, { from: "wanted:1" });
@@ -811,7 +811,7 @@ function unready(s: Studio, city: City): Picture {
 }
 /** They shoot from the last seat of a boat, with a friend at the wheel and one beside them. */
 function lastSeat(s: Studio): Picture {
-  const { course } = s.known.town.races;
+  const { course } = s.known.town.systems.races;
   if (!course) throw new Error("no race");
   const { x, y } = course.start;
   const set = s.play(x, y, NOBODY);
@@ -847,7 +847,7 @@ function pressed(s: Studio): Picture {
 }
 /** A ferry that somebody took, with one ramp down and one halfway. */
 function ramps(s: Studio): Picture {
-  const { course } = s.known.town.races;
+  const { course } = s.known.town.systems.races;
   if (!course) throw new Error("no race");
   const set = s.play(course.start.x, course.start.y, NOBODY);
   parking(set, course.start)("godmother", 0, 0, 0, { h: -1.1 });

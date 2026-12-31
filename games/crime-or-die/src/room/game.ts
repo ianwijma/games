@@ -31,6 +31,7 @@ import {
 import { type HitList, isDone, lookAt, readHits } from "../play/hitlist";
 import { ASKED, type Asked, JOB_IDS, type JobBoard, type JobId, NO_JOBS } from "../play/jobs";
 import { STRENGTHS, type Strength } from "../play/law";
+import { DAYS } from "../play/systems";
 import { NOTHING_WANTED, picksOf, readWanted, type Wanted, type WantedCar } from "../play/wanted";
 import { BREAKS, type Breaks } from "../shops/pieces";
 import { count, isBag, num, oneOf, text } from "./checks";
@@ -600,12 +601,13 @@ export const game = defineRealtimeGame<
     Object.assign(city.town, { friendlyFire: friendly, carry: ammo, breaks });
     city.police = head.police;
     city.mood = head;
-    const { casinos, jobs, races } = city.town;
+    const { casinos, jobs } = city.town;
     jobs.quota = head.run?.quota ?? null;
     jobs.day = head.run?.day ?? null;
     jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
-    races.base = jobs.quota ?? jobs.firstDay(Math.max(1, city.guests.size));
-    if (head.run && head.run.phase !== "day") races.stop();
+    const asks = jobs.quota ?? jobs.firstDay(Math.max(1, city.guests.size));
+    const isOn = !head.run || head.run.phase === "day";
+    for (const tell of DAYS) tell(city.town, { asks, isOn });
     city.town.today = todayOf(city.city, head);
     city.town.dealers.wanted = head.wanted;
     city.town.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };

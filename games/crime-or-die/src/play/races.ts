@@ -13,6 +13,7 @@ import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
 import { boxOfKerb } from "./nearby";
 import { skipper } from "./riders";
+import type { Day } from "./theday";
 import type { Town } from "./town";
 
 /** - race: against boats of the game, and against whoever joins. clock: alone, one lap, as fast as they can. */
@@ -133,7 +134,16 @@ export class Races {
   /** The best lap of everybody with every kind of boat. It goes along into the next day. */
   best = new Map<string, number>();
 
-  constructor(private readonly town: Town) {}
+  constructor(protected readonly town: Town) {}
+
+  /** What a race pays follows from what the day asks for. At night there is none. */
+  today({ asks, isOn }: Day) {
+    this.base = asks;
+    if (!isOn) this.stop();
+  }
+  inherits({ best }: Races) {
+    this.best = best;
+  }
 
   private dice = (): number => unit(hash(this.thrown++, Math.round(this.town.now * 10), 29, 471));
   get course(): Course | null {

@@ -60,6 +60,7 @@ import type { Shove } from "../play/shove";
 import { fellIn } from "../play/sinking";
 import { isParked } from "../play/stage";
 import { isWeapon } from "../play/supplies";
+import { HEIRS } from "../play/systems";
 import { Town } from "../play/town";
 import { noOwn, type OwnSteps, showsFrom, UPS } from "../play/upgrades";
 import { isShip, lookoutOf } from "../play/vessel";
@@ -560,9 +561,9 @@ export class LiveCity {
   }
   /** The same city without anything that happened in it, and everybody at the beginning. */
   private renew() {
-    const { best } = this.town.races;
+    const old = this.town;
     [this.flow, this.town] = this.build();
-    this.town.races.best = best;
+    for (const inherit of HEIRS) inherit(this.town, old);
     this.home = this.start();
     this.town.supplies.home = this.home;
     this.log.length = 0;
@@ -1758,7 +1759,6 @@ export class LiveCity {
       watched: town.watched(v),
       barred: town.barred(v),
       job: town.jobOf(v),
-      race: town.raceOf(v),
       locked: town.jobs.locked,
     });
   }
