@@ -238,6 +238,7 @@
       "play/loose.ts": ["Dropped", "Loose"],
       "play/nearby.ts": ["keyOf"]
     },
+    "room/game.ts": { "room/head.ts": ["Action", "Gone", "Head"] },
     "room/wire.ts": {
       "drive/vehicles.ts": ["FLEET"],
       "room/wire/checks.ts": ["isGear"],
