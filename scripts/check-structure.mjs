@@ -3,13 +3,15 @@
 //   node scripts/check-structure.mjs            red when something is wrong that was not wrong before
 //   node scripts/check-structure.mjs --list     also shows every circle, with types too, and all big files
 //   node scripts/check-structure.mjs --allowed  prints what "allowed" in structure.json should be today
+//   node scripts/check-structure.mjs --sheets   prints what "sheets" in there should be today
 //
 // The rules are in games/crime-or-die/structure.json. What is wrong today is in there under "allowed". That list may
 // only get shorter: take a line out when its import is gone, and never add one. Who renames a file changes its name there.
 //
 // Red:     a folder that takes a value from a folder it may not use; the same for what the host loads; a circle of
 //          files that take values from each other; a file that changes another file when it loads; who takes something,
-//          a type too, through a file under "barrels" and is in no folder that is named there.
+//          a type too, through a file under "barrels" and is in no folder that is named there; a style sheet that loads
+//          at another place than under "sheets".
 // Counted: the same with types only, and the biggest files.
 //
 // Tests are left out, and so are their helpers (`test*.ts`): nothing in the game imports them. Only for the barrels they
@@ -209,6 +211,63 @@ function around(edge, inside) {
   const back = [];
   for (let e = by.get(edge.from); e; e = by.get(e.from)) back.unshift(e);
   return [edge, ...back];
+}
+
+// --- The order of the style sheets
+
+/**
+ * The style sheets that load with this file, in their order, as `{ sheet, through }`: the files that lead to it, and the last one
+ * imports it. What a file imports loads before it, in the order in which it says so, and nothing loads twice. Of two rules that are
+ * as strong the one that loaded later wins, so **this order is a part of what the game looks like**, and it is made by who imports
+ * whom. `loads`: of each file what it imports, in its order.
+ */
+export function sheetsFrom(entry, loads) {
+  const [seen, sheets] = [new Set([entry]), []];
+  const visit = (file, through) => {
+    for (const to of loads.get(file) ?? []) {
+      if (seen.has(to)) continue;
+      seen.add(to);
+      if (to.endsWith(".css")) sheets.push({ sheet: to, through });
+      else visit(to, [...through, to]);
+    }
+  };
+  visit(entry, [entry]);
+  return sheets;
+}
+
+/** What is wrong with the sheets of one entry. `was`: their names in the order they should have. */
+function sheetProblems(entry, was, now) {
+  const by = new Map(now.map(({ sheet, through }) => [sheet, through.join(" > ")]));
+  const names = [...by.keys()];
+  const problems = [];
+  for (const sheet of was) {
+    if (by.has(sheet)) continue;
+    problems.push(
+      `${sheet} no longer loads with ${entry}.\n` +
+        `    If it is gone, or has another name, change that line under "sheets" in ${RULES}. Else somebody has to import it.`,
+    );
+  }
+  for (const [i, sheet] of names.entries()) {
+    if (was.includes(sheet)) continue;
+    problems.push(
+      `${sheet} is new, and loads ${i > 0 ? `behind ${names[i - 1]}` : "first"} with ${entry}.\n` +
+        `    It comes through ${by.get(sheet)}.\n` +
+        `    When that is where it belongs, add it at that place under "sheets" in ${RULES}.`,
+    );
+  }
+  const [x, y] = [was.filter((s) => by.has(s)), names.filter((s) => was.includes(s))];
+  const k = x.findIndex((sheet, i) => sheet !== y[i]);
+  // One that moved moves all others. The first is enough to find it.
+  if (k >= 0) {
+    problems.push(
+      `${y[k]} loads before ${x[k]} with ${entry}, and it has to be the other way round.\n` +
+        `    It comes through ${by.get(y[k])}.\n` +
+        `    ${x[k]} comes through ${by.get(x[k])}.\n` +
+        "    Of two rules that are as strong the later one wins, so another order is another look, and no test sees that.\n" +
+        "    The order of the imports makes it. Look for the file that both ways have in common, and what it imports first.",
+    );
+  }
+  return problems;
 }
 
 // --- What a file does to another file when it loads
@@ -526,12 +585,19 @@ export function look(files, rules, manifest = "{}", tests = new Map()) {
   const program = programOf(files, manifest);
   const { changes, onLoad } = followLoading(program);
   const edges = [];
+  /** What each file loads before itself, with its style sheets. An `import()` comes later, so it is not in here. */
+  const inOrder = new Map();
   for (const source of program.sources) {
     const from = fileOf(source);
     const own = new Map();
+    inOrder.set(from, []);
     for (const { to: spec, line, kind, names } of importsOf(source, onLoad)) {
-      const to = program.target(from, spec);
-      if (!to) continue;
+      const isSheet = spec.startsWith(".") && spec.endsWith(".css");
+      const to = isSheet
+        ? path.posix.join(path.posix.dirname(from), spec)
+        : program.target(from, spec);
+      if (to && kind === "value" && names[0] !== "import()") inOrder.get(from).push(to);
+      if (!to || isSheet) continue;
       const key = `${kind} ${to}`;
       if (!own.has(key)) own.set(key, { from, to, line, kind, names: [] });
       const known = own.get(key).names;
@@ -585,6 +651,9 @@ export function look(files, rules, manifest = "{}", tests = new Map()) {
     files,
     changes,
     throughBarrel,
+    sheets: new Map(
+      Object.keys(rules.sheets ?? {}).map((entry) => [entry, sheetsFrom(entry, inOrder)]),
+    ),
     circles,
     inCircles,
     hostStarts: files.has(start),
@@ -690,6 +759,12 @@ export function judge(seen, rules, text = "") {
         "    Import each thing from the file where it is made.",
     );
   }
+  for (const [entry, was] of Object.entries(rules.sheets ?? {})) {
+    if (seen.files.has(entry)) problems.push(...sheetProblems(entry, was, seen.sheets.get(entry)));
+    else {
+      problems.push(`${entry} is gone. Name the file it is now, under "sheets", or take it out.`);
+    }
+  }
   for (const inside of seen.inCircles) {
     const added = new Set(inside.filter((e) => isNew("circles", { from: e.from, to: e.to })));
     const shown = new Set();
@@ -761,6 +836,7 @@ function report(seen, all) {
     `  Values the wrong way:       ${seen.wrongWay.length + seen.hostTakes.length} (allowed for now)`,
     `  Circles of values:          ${count(seen.circles)} (allowed for now)`,
     `  Files changed on load:      ${seen.changes.length} (allowed for now)`,
+    `  Style sheets in order:      ${[...seen.sheets].map(([entry, all]) => `${all.length} with ${entry}`).join(", ")}`,
     `  Types the wrong way:        ${seen.wrongTypes.length} (only counted)`,
     `  Circles, with types too:    ${count(seen.withTypes)} (only counted)`,
     `  Files over 1,000 lines:     ${seen.sizes.filter((s) => s.lines > 1000).length} (only counted)`,
@@ -783,6 +859,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const seen = look(read(game), rules, manifest, read(game, true));
   if (process.argv.includes("--allowed")) {
     console.log(JSON.stringify(allowedOf(seen), null, 2));
+    process.exit(0);
+  }
+  if (process.argv.includes("--sheets")) {
+    const now = [...seen.sheets].map(([entry, all]) => [entry, all.map(({ sheet }) => sheet)]);
+    console.log(JSON.stringify(Object.fromEntries(now), null, 2));
     process.exit(0);
   }
   const { problems, over } = judge(seen, rules, text);
