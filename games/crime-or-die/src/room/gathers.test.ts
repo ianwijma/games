@@ -168,6 +168,9 @@ describe("from which distance", () => {
     ]);
     // Exactly 260 is too far.
     expect(hears(100, 240)).toBe(0);
+    // Who works a crane looks at its hook, and not round themselves.
+    room.ann.rig = rig("spot:0:9", at(200, 100));
+    expect([hears(420, 100), hears(-80, 0)]).toEqual([1, 0]);
   });
 
   test("oil within 260 metres, and a raft when its side is", () => {
@@ -187,12 +190,19 @@ describe("from which distance", () => {
 
     const raft = floats(room);
     expect(raft.far).toBeGreaterThan(2);
-    const floatsAt = (far: number) => {
-      raft.place({ ...at(far * 0.6, far * -0.8), dir: 0 });
+    const floatsAt = (dx: number, dy: number) => {
+      raft.place({ ...at(dx, dy), dir: 0 });
       ann.adrift = { quiet: 3, stamps: town.rafts.stamps };
       return must(room.hears().rafts).length;
     };
-    expect([floatsAt(260 + raft.far - 0.1), floatsAt(260 + raft.far + 0.1)]).toEqual([1, 0]);
+    const [closer, further] = [260 + raft.far - 0.1, 260 + raft.far + 0.1];
+    expect(floatsAt(closer * 0.6, closer * -0.8)).toBe(1);
+    expect(floatsAt(further * 0.6, further * -0.8)).toBe(0);
+
+    // Around the hook of their crane, both of them.
+    ann.rig = rig("spot:0:9", at(200, 100));
+    expect([oil(420, 100), oil(-80, 0)]).toEqual([1, 0]);
+    expect([floatsAt(420, 100), floatsAt(-80, 0)]).toEqual([1, 0]);
   });
 });
 
@@ -315,6 +325,19 @@ describe("the most of each, and those are the closest", () => {
     expect(kinds()).toEqual([[], [...first(5).map((v) => v + 30), ...first(7)], first(18)]);
     for (const spot of east(9)) shells.pools.push(pool({ ...spot, x: spot.x + 20, shop: 777_777 }));
     expect(kinds()[1]).toEqual([...first(9).map((v) => v + 20), 31, 32, 33]);
+  });
+
+  test("what they cannot see takes no place of what they can, however close it is", () => {
+    const room = openSea();
+    const { supplies, shells, stands: doors } = room.live.town;
+    for (const spot of east(12)) supplies.drop("health", { ...spot, h: 0 }, { shop: 777_777 });
+    supplies.drop("pistol", { ...at(20, 0), h: 0 });
+    vi.spyOn(doors, "isOpenAt").mockReturnValue(false);
+    // In a station below the street.
+    for (const spot of east(40, 0.5)) shells.pools.push(pool({ ...spot, shop: 1_001 }));
+    shells.pools.push(pool(at(25, 0)));
+    const { drops, pools } = room.hears();
+    expect([eastOf(drops), eastOf(pools)]).toEqual([[20], [25]]);
   });
 });
 
@@ -831,6 +854,28 @@ describe("what they heard of before", () => {
       [1, { times: 3, at: 0 }],
       [-1, { times: 3, at: 0 }],
     ]);
+  });
+
+  test("a raft and oil are not forgotten either, when this message is about them", () => {
+    const room = openSea();
+    const { ann, live } = room;
+    const { rafts, spills } = live.town;
+    floats(room);
+    spills.oil.spill(SEA.x, SEA.y, 5);
+    const names = () => [-100_001, -200_001].map((key) => ann.told.get(key)?.times);
+    const hears = (quiet: number) => {
+      for (let k = 0; ann.told.size < 601; k++) ann.told.set(5000 + k, { times: 1, at: 0 });
+      ann.adrift = { quiet, stamps: rafts.stamps };
+      room.hears();
+      return names();
+    };
+    room.hears();
+    expect(names()).toEqual([1, 1]);
+    // It is their turn: they go on counting, and what is not there any more is gone.
+    expect(hears(3)).toEqual([2, 2]);
+    expect(ann.told.size).toBe(2);
+    // Between two turns a message is not about rafts.
+    expect(hears(0)).toEqual([undefined, 3]);
   });
 
   /** Another street every time: 14 new ones in the traffic and 20 new people, that all come with their looks. */
