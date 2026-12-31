@@ -186,6 +186,18 @@ export const MOOR: Scene = {
     on.town.moors(on.guest(0), third, null);
     on.run(0.3);
     says(on, "loose", knows(), false);
+    // As soon as they sail it comes loose by itself, and then it is no boat that they left somewhere.
+    takes(on, 0, third);
+    on.does(0, "Drop the anchor");
+    on.run(0.3);
+    const lay = { x: own(on, 0).x, y: own(on, 0).y };
+    // From far away they only say what they remember.
+    const remembers = () => when(on, friend.hero, off(lay, 66), knows);
+    says(on, "at anchor", [own(on, 0).moor?.rope, remembers()], [ROPE, true]);
+    on.wish(0, { gas: 1 });
+    on.run(0.3);
+    says(on, "under way", [own(on, 0).moor, remembers()], [null, false]);
+    on.wish(0);
     const pier = least(moored, (k) => Math.hypot(k.x - x, k.y - y));
     on.sure("the first one is still at its pier", Math.hypot(pier.x - x, pier.y - y) < 12);
     on.run(0.5);
