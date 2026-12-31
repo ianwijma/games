@@ -1,5 +1,5 @@
 /** The police, who calls them, and the guards of a hospital. */
-import type { Ear } from "../parts";
+import type { Ear } from "../part";
 import { changes, from, isUp, REACH } from "./say";
 
 /** Seconds between two times that an officer shouts, and metres from which one does. */

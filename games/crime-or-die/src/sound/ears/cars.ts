@@ -2,7 +2,7 @@
 import { carOf } from "../../play/guest";
 import type { Loose } from "../../play/loose";
 import { fellIn } from "../../play/sinking";
-import type { Ear } from "../parts";
+import type { Ear } from "../part";
 import { changes, from, isUp, off, REACH } from "./say";
 
 /** Damage of one blow from which a car rings, crunches, and is as good as gone. */

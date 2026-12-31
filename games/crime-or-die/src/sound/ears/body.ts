@@ -1,5 +1,5 @@
 /** What happens to whoever plays: where they go, how they fall, and what hurts. */
-import type { Ear } from "../parts";
+import type { Ear } from "../part";
 import { changes, isUp, off } from "./say";
 
 /** Seconds between two times that it hurts, and between two beats of a heart. */
