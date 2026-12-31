@@ -204,6 +204,16 @@ describe("giving up", () => {
     ]);
   });
 
+  test("who is gone already is not caught as well", () => {
+    const { me, ends } = down();
+    me.how = "wire";
+    me.score = 300;
+    me.giveUp();
+    me.jailed();
+    expect(ends.mock.calls).toEqual([["wire"]]);
+    expect([me.lost, me.arrested]).toEqual([300, false]);
+  });
+
   test("in the back of a patrol car it goes faster, once", () => {
     const { me, town, waits } = start();
     waits();
