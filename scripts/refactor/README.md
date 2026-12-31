@@ -23,6 +23,19 @@ The other scripts in this folder belong to parts that are done. Each says at its
 away when the move is in,** with its test: git keeps it. The first was `shop-kinds.mjs` of part F2, in `a0e3a38a` (#355). Who has to take a
 `switch` apart finds an example in `hear-table.mjs` of part N2, in `677a6e90` (#411).
 
+## Move an action to the folder of its feature
+
+**`same-actions.mjs` of part F5 stays until all features have moved.** It plays the scenes on both sides, and compares after every step what
+each player can do, and every question that the list asks for that: in its order, and as often as it is asked.
+
+```sh
+NODE_OPTIONS=--max-old-space-size=5000 node --max-semi-space-size=64 scripts/refactor/same-actions.mjs --base <the base> water/race road/bags
+```
+
+- `<the base>` is another checkout with its own install. Name the scenes that are about the feature: five of them take two to three
+  minutes, for both sides together. `--long` takes the bots and the evening.
+- It begins with "The same:", or it prints the first look that is not, on both sides.
+
 ## Cut a section out of the player
 
 For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**
