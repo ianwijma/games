@@ -156,6 +156,12 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "systems.drivers": "drivers", "systems.shells": "shells", "systems.races": "races" },
     // What only a page has of it was a field of the page itself.
     ...{ "systems.races.race": "race", "systems.races.raced": "raced" },
+    // The pieces of a page, in `room/mirror/`.
+    ...{ "hooks.cranes": "cranes", "hooks.doubts": "doubts", "hooks.had": "had" },
+    ...{ "oils.oiled": "oiled", "jetties.floats": "floats" },
+    ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
+    ...{ "gambling.table": "table", "gambling.sat": "sat" },
+    ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
   },
   /** `Visitor`: a player as the host knows them. */
   guest: {},
