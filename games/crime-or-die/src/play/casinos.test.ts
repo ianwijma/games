@@ -250,6 +250,30 @@ describe("the dice of a table", () => {
       expect(back(40, true), game).toBe(soon);
     }
   });
+  test("a ball that rolls and a race stand still as long as nobody is there to see them", () => {
+    const races = at("slothall", "derby", "race");
+    races.hall.asks(races.ann, says(CHIP + 1), 10);
+    races.hall.asks(races.ann, says(GO));
+    races.hall.until("they run", () => (races.view().since ?? 0) > 2);
+    const rolls = at("slothall", "roulette", "roulette");
+    rolls.hall.asks(rolls.ann, FIELD, 10);
+    rolls.hall.asks(rolls.ann, GO);
+    rolls.hall.until("it rolls", () => (rolls.view().roll?.since ?? 0) > 2);
+    for (const { hall, ann, view } of [races, rolls]) {
+      const place = hall.placeOf(view().game);
+      const { phase, round } = view();
+      const since = () => {
+        const now = view();
+        return "roll" in now ? now.roll?.since : "luck" in now ? [now.since, now.luck] : null;
+      };
+      const before = since();
+      hall.casinos.stand(ann.self);
+      hall.run(60);
+      hall.sits(ann, place);
+      expect(view(), view().game).toMatchObject({ phase, round });
+      expect(since(), view().game).toEqual(before);
+    }
+  });
   test("the secret is thrown once, and never nothing", () => {
     const hall = new PaperHouse("casino", ["roulette"], { secret: 0 });
     const day = { quota: null, alone: 1, throws: (n: number) => n - 1 };
