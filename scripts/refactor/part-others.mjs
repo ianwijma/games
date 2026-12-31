@@ -38,6 +38,12 @@ export const HELPERS = [
     "Object.defineProperty(of, key, { value, configurable: true, writable: true });",
     "`fix` puts a value over what a player says, for a sound",
   ],
+  [
+    "?",
+    "room/pagestep.test.ts",
+    "Object.defineProperty(o, name, {",
+    "`changes` listens to a car, a rocket, a raft and oil, and to no player",
+  ],
   ["?", "scenes/ifs.ts", "Reflect.set(of, k, value);", IFS],
   ["?", "scenes/ifs.ts", "Reflect.set(of, k, was);", IFS],
   [
