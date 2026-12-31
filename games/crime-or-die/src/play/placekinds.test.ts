@@ -280,6 +280,7 @@ const EACH: readonly (readonly [id: string, spot: object, does: string])[] = [
   ["bag-9", { x: 0, y: 0, by: "shopDoor bag-9" }, "visit(bag-9)"],
   ["own-1", { x: 0, y: 0, by: "shopDoor own-1" }, "visit(own-1)"],
   ["hit-1", { x: 0, y: 0, by: "shopDoor hit-1" }, "visit(hit-1)"],
+  ["hit-7", { x: 0, y: 0, by: "shopDoor hit-7" }, "visit(hit-7)"],
   [
     "giver-reality-check",
     { x: 0, y: 0, by: "shopDoor giver-reality-check" },
@@ -335,6 +336,23 @@ describe("one place of it", () => {
     const begins = KINDS.flatMap((kind) => kind.own?.begins ?? []);
     for (const id of listed) {
       expect(takers(id), id).toBe(begins.some((begin) => id.startsWith(begin)) ? 1 : 0);
+    }
+  });
+
+  test("every kind that somebody wrote stands in one of the lists, once", () => {
+    const files: Readonly<Record<string, object>> = import.meta.glob(
+      ["./places/*.ts", "../features/*/places.ts"],
+      { eager: true },
+    ) as never;
+    const kinds = Object.entries(files).flatMap(([file, all]) =>
+      Object.entries(all).flatMap(([name, own]) =>
+        // The shops are a row of them.
+        [own].flat().map((kind) => [`${name} of ${file}`, kind] as const),
+      ),
+    );
+    expect(kinds).toHaveLength(KINDS.length);
+    for (const [name, kind] of kinds) {
+      expect(KINDS.filter((one) => one === kind).length, name).toBe(1);
     }
   });
 
