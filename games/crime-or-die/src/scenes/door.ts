@@ -31,12 +31,14 @@ import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
 import { Floors } from "../play/height";
 import { Hoses } from "../play/hoses";
+import { Buying } from "../play/indoors/buying";
 import { Care } from "../play/indoors/care";
 import { beforeDoor } from "../play/indoors/doors";
 import { Holes } from "../play/indoors/holes";
 import { Lifts } from "../play/indoors/lifts";
 import { Playing } from "../play/indoors/playing";
 import { Rooms } from "../play/indoors/rooms";
+import { Selling } from "../play/indoors/selling";
 import { Welcome } from "../play/indoors/welcome";
 import { type JobId, Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
@@ -162,6 +164,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "welcome.refused": "refused", "welcome.because": "because" },
     ...{ "plays.seat": "seat", "plays.flung": "flung" },
     ...{ "care.inBed": "inBed", "care.gown": "gown" },
+    ...{ "sells.samples": "samples", "sells.offered": "offered", "buys.picks": "picks" },
   },
 };
 
@@ -203,6 +206,8 @@ const WITHOUT: Fields = [
   [Welcome, "me"],
   [Playing, "me"],
   [Care, "me"],
+  [Selling, "me"],
+  [Buying, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.

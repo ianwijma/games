@@ -236,7 +236,7 @@ export const PLANS = {
         "offered",
         "scenes/door.ts",
         '[World, "offered"],',
-        "in which map of a player the order says nothing: the commit after the move changes this line to `Selling`",
+        "in which map of a player the order says nothing. `MOVED` shows it on the player still, so this line stays",
       ],
     ],
     head: "  // --- What is for sale: see `indoors/selling.ts` ---",
