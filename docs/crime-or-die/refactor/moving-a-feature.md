@@ -356,6 +356,8 @@ export const OIL = { street: drawOil } satisfies Drawer;
   the drops fly twice as fast.
 - **What it remembers from one picture to the next** is of one view, and a drawer is there once for all of them. So it goes in `viewstate.ts` and into `Street`, as `spray`.
 - **The rooms are the first line.** They say how high the floor is, for all that comes in there after them.
+- **What takes long comes after the traffic.** In `enliven` the traffic goes on for so many milliseconds of a picture, so `park` stands behind it. In a test the clock
+  stands still, and there that order makes no difference.
 - **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`
   or `quay`, and in `metro` for a `below`.
 
