@@ -2,10 +2,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { FIELD, GO } from "../casino/board";
 import { DOUBT, HIGHER, HOLD, IN, LIFT, LOWER, SHAKE, sum, TAKE, timed } from "../casino/dome";
-import { sayOf } from "../casino/domeliar";
-import type { LiarView } from "../casino/domeliarview";
-import type { OpenView } from "../casino/domeopenview";
-import type { StreakView } from "../casino/domestreakview";
+import { type LiarView, sayOf } from "../casino/domeliar";
+import type { OpenView } from "../casino/domeopen";
+import type { StreakView } from "../casino/domestreak";
 import { type Level, levelOf } from "../casino/house";
 import { placesOf } from "../casino/seats";
 import type { DomeTableView } from "../casino/table";
@@ -16,8 +15,9 @@ import type { City } from "../map/types";
 import { domeIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
-import type { Stand } from "../shops/layout";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Stand } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

@@ -2,7 +2,8 @@
  * What tells you from above that people live and shop here: terraces and goods on the pavement in
  * front of the shops, and bars, pools, gardens and machines on the roofs.
  */
-import { DESIGNS, type Design, type Part } from "./designs";
+import type { Design, Part } from "./designparts";
+import { DESIGNS } from "./designs";
 import type { Extras, Point } from "./extras";
 import type { Rng } from "./num";
 import { ZONES, type ZoneName } from "./settings";

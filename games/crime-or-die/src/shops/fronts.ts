@@ -10,7 +10,8 @@ import { civicsOf } from "./civic";
 import { civicExits } from "./civicsite";
 import { NIGHT } from "./games";
 import type { ShopKind, ThingName } from "./kind";
-import { onMapOf, type Unit, unitsOf } from "./units";
+import type { Unit } from "./unit";
+import { onMapOf, unitsOf } from "./units";
 
 const nights = new Set(NIGHT.map((k) => k.id));
 const sells =

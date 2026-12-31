@@ -36,9 +36,11 @@ import { isOutOfPlace } from "../shops/fronts";
 import { type Garage, garagesOf } from "../shops/garages";
 import { hotelDoor, hotelFloors, hotelOf } from "../shops/hotel";
 import { doorOf } from "../shops/layout";
-import { type Exit, exitsOf, floorsOf, type Mall, mallOf } from "../shops/mall";
+import { exitsOf, floorsOf, mallOf } from "../shops/mall";
 import { frontKey, piecesOf } from "../shops/pieces";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Exit } from "../shops/room";
+import type { Mall, Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import {
   beforeGate,
   warehouseExits,

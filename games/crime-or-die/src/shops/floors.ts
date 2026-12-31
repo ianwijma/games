@@ -6,12 +6,16 @@ import type { House } from "../map/finder";
 import type { City } from "../map/types";
 import { bankExits, bankFloor, bankOf, bankRoom } from "./bank";
 import { civicFloors, civicOf, civicRoom } from "./civic";
-import { type CivicPlan, civicExits } from "./civicsite";
+import type { CivicPlan } from "./civicplan";
+import { civicExits } from "./civicsite";
 import { denExits, denFloor, denOf, denRoom } from "./den";
+import { WALL } from "./grid";
 import { hotelDoor, hotelFloors, hotelOf, hotelRoom } from "./hotel";
-import { layoutOf, panesOf, type Room, WALL } from "./layout";
-import { type Exit, exitsOf, floorsOf, type Mall, mallOf, mallRoom } from "./mall";
-import { type Unit, unitsOf } from "./units";
+import { layoutOf, panesOf } from "./layout";
+import { exitsOf, floorsOf, mallOf, mallRoom } from "./mall";
+import type { Exit, Room } from "./room";
+import type { Mall, Unit } from "./unit";
+import { unitsOf } from "./units";
 import { warehouseExits, warehouseFloor, warehouseOf, warehouseRoom } from "./warehouse";
 
 export const towerOf = (city: City, house: House): Mall | null =>

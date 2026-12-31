@@ -1,9 +1,8 @@
 /** Two friends who cheat in a casino: the hidden card, a cough, a scene, a late chip, and what the house does about it. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { BET, type BlackjackView, DEAL, STAND } from "../casino/blackjack";
-import { FIELD, GO } from "../casino/board";
+import { type BoardView, FIELD, GO } from "../casino/board";
 import { NUMBERS, ROULETTE } from "../casino/boards";
-import type { BoardView } from "../casino/boardview";
 import { Eyes } from "../casino/eyes";
 import { FREE, levelOf } from "../casino/house";
 import { dealersOf, type GameName, placesOf } from "../casino/seats";
@@ -14,9 +13,10 @@ import type { City } from "../map/types";
 import { actionsOf, wanted } from "../play/actions";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
-import type { Stand } from "../shops/layout";
 import { stuffKey } from "../shops/pieces";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Stand } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

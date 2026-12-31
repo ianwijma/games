@@ -3,8 +3,8 @@
  * boat goes straight in, also with the police behind them. On every island at least one safehouse has one. Where they are follows
  * from the map alone, so every device knows the same ones. No screen: see `draw/waterdoor.ts`.
  */
-import type { Unit } from "../shops/units";
-import type { Kerb } from "./kerb";
+import type { Unit } from "../shops/unit";
+import type { Kerb } from "./nearby";
 
 export interface WaterDoor {
   unit: Unit;

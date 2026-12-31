@@ -5,9 +5,8 @@
  * says that fell, as far as that can be true. What is gone is gone until the next morning. Pure.
  */
 import type { Rng } from "../map/num";
-import type { Own, View } from "./gameview";
 import { type BagName, BIG_BEAR, drawPrize, prizeOf } from "./prizes";
-import type { Game, Paid } from "./table";
+import type { Game, Own, Paid, View } from "./table";
 
 /** What a page asks for: the claw goes down, and the thing with this number fell in the hole. */
 export const [PLAY, OUT] = [0, 10] as const;

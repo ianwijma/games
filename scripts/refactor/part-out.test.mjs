@@ -1,4 +1,5 @@
-// Run with `node --test scripts/refactor/part-out.test.mjs`. Not in `npm run check`, as `codemods.test.mjs`.
+// Run with `node --test scripts/refactor/part-out.test.mjs`. In `npm run check` for as long as the cuts lean on it, as
+// `codemods.test.mjs`: part G3 takes both out again.
 //
 // A tiny player goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
 import assert from "node:assert/strict";

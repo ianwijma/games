@@ -2,7 +2,7 @@
  * The small hospital round the corner, upstairs: one operating room, a few wards and everybody who has to fill in a form. See
  * `hospitalsmall.ts` for what a narrow building leaves out, and `hospitalplans.ts` for what the signs mean.
  */
-import type { FloorPlan, Job } from "./civic";
+import type { FloorPlan, Job } from "./civicplan";
 import { inBed } from "./hospitalscenes";
 import { DAY, NIGHT } from "./stationhours";
 

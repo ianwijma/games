@@ -8,8 +8,7 @@ import {
   type WheelTune,
 } from "@games/wheels/upright";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { View } from "../../casino/gameview";
-import type { WheelTableView } from "../../casino/table";
+import type { View, WheelTableView } from "../../casino/table";
 import { FEEL, handOf } from "../../casino/wheel";
 import { detailOf } from "../../draw/detail";
 import type { CasinoProps } from "../casinoparts";

@@ -2,7 +2,7 @@
  * Where somebody buys boats that were stolen: a mat of light on the water, beside a pier with many boats. Whoever sells there
  * steps off onto that pier. Where they are follows from the map alone, so every device knows the same ones. No screen.
  */
-import type { Kerb } from "./kerb";
+import type { Kerb } from "./nearby";
 import type { Shore } from "./waterdoor";
 
 export interface Dock {

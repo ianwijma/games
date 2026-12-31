@@ -3,7 +3,7 @@
  * app is one entry in a list, with a name, a picture and a screen, and the tiles make room for it.
  */
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
-import type { Goal } from "../play/goal";
+import type { Goal } from "../play/guide";
 import { doesNow } from "./ownkeys";
 
 export interface App {

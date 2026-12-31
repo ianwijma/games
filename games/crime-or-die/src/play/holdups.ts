@@ -6,8 +6,9 @@
 import { hash, unit } from "../map/num";
 import { ZONES, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
-import type { Room } from "../shops/layout";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Room } from "../shops/room";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
 import { isWeapon } from "./supplies";
 import type { Town } from "./town";

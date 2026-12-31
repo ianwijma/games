@@ -3,16 +3,14 @@
  * real one of these: pages say what they want, and hear how it stands. So nobody can say themselves what they won. It also
  * knows who cheats, and what the people who work there saw of that. See docs/crime-or-die/casino.md. No screen.
  */
-import { BaccaratGame } from "../casino/baccarat";
-import type { Way as BaccaratWay } from "../casino/baccaratview";
+import { BaccaratGame, type Way as BaccaratWay } from "../casino/baccarat";
 import { Blackjack } from "../casino/blackjack";
 import { BoardGame, LATE } from "../casino/board";
 import { Bonk } from "../casino/bonk";
 import { Brakes, machineOf } from "../casino/brakes";
 import { Cans } from "../casino/cans";
 import { Claw, type ClawName } from "../casino/claw";
-import { Crooks } from "../casino/crooks";
-import type { Way } from "../casino/crooksview";
+import { Crooks, type Way } from "../casino/crooks";
 import { DiceGame, type Way as DiceWay } from "../casino/dice";
 import type { DomeWay } from "../casino/dome";
 import { Liar } from "../casino/domeliar";
@@ -32,10 +30,11 @@ import { StayOn } from "../casino/wheelstay";
 import { STEP } from "../drive/car";
 import { hashText, Rng } from "../map/num";
 import { isHall } from "../shops/company";
-import type { Placed } from "../shops/layout";
 import { stallAt } from "../shops/mall";
 import { stuffKey } from "../shops/pieces";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Placed } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
 

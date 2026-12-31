@@ -2,9 +2,8 @@
 import { type CSSProperties, useEffect, useImperativeHandle, useState } from "react";
 import { AGAIN, FIELD, GO, UNDO } from "../../casino/board";
 import { HIGHER, LOWER, sum, TAKE, timed, WAIT } from "../../casino/dome";
-import { growsTo } from "../../casino/domestreak";
-import type { StreakView } from "../../casino/domestreakview";
-import type { View } from "../../casino/gameview";
+import { growsTo, type StreakView } from "../../casino/domestreak";
+import type { View } from "../../casino/table";
 import { type CasinoProps, dollars } from "../casinoparts";
 import { useKnows } from "../dice/Hint";
 import { hexOf, useWent } from "../dice/hooks";

@@ -2,7 +2,7 @@
 import type { Scene } from "../kit";
 import { BAGS } from "./bags";
 import { BUYERS } from "./buyers";
-import { LOST, RELOADS, WAITS } from "./connection";
+import { LIES, LOST, RELOADS, WAITS } from "./connection";
 import { CRASH } from "./crash";
 import { DRIVEIN } from "./drivein";
 import { DRIVERS } from "./drivers";
@@ -17,6 +17,6 @@ import { STEAL } from "./steal";
 export const ROAD: readonly Scene[] = [
   ...[STEAL, CRASH, GARAGE, BUYERS, DRIVEIN],
   ...[STATIONS, RAILWAY, SNOW, BAGS, RAIN, OVER],
-  ...[LOST, WAITS, RELOADS],
+  ...[LOST, WAITS, RELOADS, LIES],
   ...[DRIVERS],
 ];

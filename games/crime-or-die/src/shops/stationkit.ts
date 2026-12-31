@@ -1,5 +1,5 @@
 /** What the signs on the drawing of a police station stand for, what it looks like, and what you find in its racks. */
-import type { Kit, Sign } from "./civic";
+import type { Kit, Sign } from "./civicplan";
 import type { Goods, ShopKind } from "./kind";
 
 const KIND: ShopKind = {

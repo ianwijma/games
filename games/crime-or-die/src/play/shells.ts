@@ -9,9 +9,8 @@ import { isSoldier } from "./army";
 import { BROAD } from "./chopper";
 import type { Guest } from "./guest";
 import type { Loose } from "./loose";
-import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
-import { roundAhead, trace } from "./shots";
+import { type Muzzle, roundAhead, trace } from "./shots";
 import type { Town } from "./town";
 
 /** Metres per second. */

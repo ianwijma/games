@@ -5,7 +5,8 @@
 import type { World } from "../play/world";
 import { doorOf } from "../shops/layout";
 import { sortOf } from "../shops/sorts";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import { type Here, hearFrom } from "./around";
 import { STATIONS } from "./songs";
 

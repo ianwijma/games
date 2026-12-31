@@ -4,8 +4,10 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { roomOf } from "../shops/floors";
-import { onMapOf, type Unit } from "../shops/units";
-import { type Depot, warehousesOf } from "../shops/warehouse";
+import type { Depot } from "../shops/roomparts";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
+import { warehousesOf } from "../shops/warehouse";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

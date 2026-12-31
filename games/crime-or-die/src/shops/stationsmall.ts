@@ -2,8 +2,7 @@
  * The smallest police station, where one room is everything. There is a wider one too, for a building that is long but not
  * deep. The garage, the cells and the custody desk are the same in both. The signs are in `stationplans.ts`.
  */
-import type { Job, StopMark } from "./civic";
-import type { CivicPlan } from "./civicsite";
+import type { CivicPlan, Job, StopMark } from "./civicplan";
 import { DAY, NIGHT, NOON, OUT } from "./stationhours";
 import { STATION } from "./stationkit";
 

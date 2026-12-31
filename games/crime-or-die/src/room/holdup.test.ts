@@ -8,7 +8,8 @@ import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "../play/holdups
 import { freeShops, outside } from "../play/testshops";
 import { PLAIN } from "../play/testspot";
 import type { Inside } from "../shops/inside";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 import type { TownEvent } from "./wire";
 

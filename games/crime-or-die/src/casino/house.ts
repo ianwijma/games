@@ -3,7 +3,7 @@
  * the odds are on its side. See docs/crime-or-die/casino.md. Pure.
  */
 import { sortOf } from "../shops/sorts";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 
 /** From a back room to a grand casino. */
 export type Level = 0 | 1 | 2 | 3;

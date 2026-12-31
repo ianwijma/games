@@ -16,6 +16,7 @@ import {
 import {
   AGAIN,
   CHIP,
+  type CrooksView,
   GO,
   jumpTo,
   MOVE,
@@ -26,7 +27,6 @@ import {
   UNDO,
   worthOf,
 } from "../../casino/crooks";
-import type { CrooksView } from "../../casino/crooksview";
 import { detailOf } from "../../draw/detail";
 import { type CasinoProps, Chips, Clock, dollars, type Mate, sumText } from "../casinoparts";
 import { useComfort } from "../comfort";

@@ -54,8 +54,7 @@ import { type Company, isHall, shopId } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
-import type { Rect } from "../shops/layout";
-import type { Foe } from "../shops/nerves";
+import type { Foe } from "../shops/person";
 import {
   type Breaks,
   frontKey,
@@ -65,7 +64,9 @@ import {
   SORTS,
   shutIn,
 } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
@@ -94,7 +95,6 @@ import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
-import type { BagMark, Drop } from "./drop";
 import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
 import { FerryCars } from "./ferrycars";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
@@ -108,15 +108,23 @@ import { Holdups } from "./holdups";
 import { type HoseLine, Hoses } from "./hoses";
 import { type JobId, Jobs } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
-import type { Kerb, ParkedLook, Wall } from "./kerb";
 import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
 import { type Dropped, type Loose, type Standing, standing } from "./loose";
 import { Machines } from "./machines";
 import { type Marina, marinasOf } from "./marinas";
 import { Mess } from "./mess";
-import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE, type Nearby, pushOut, STRIP, Stands } from "./nearby";
+import {
+  boxOfKerb,
+  CLOSE,
+  type Kerb,
+  type Nearby,
+  type ParkedLook,
+  pushOut,
+  STRIP,
+  Stands,
+  type Wall,
+} from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
 import { type RaceAsk, type RaceSight, Races } from "./races";
@@ -127,7 +135,7 @@ import { type Line, seatHit, seatOf } from "./seats";
 import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
-import { boxAhead, trace } from "./shots";
+import { boxAhead, type Muzzle, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
 import { fellIn, isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
@@ -135,7 +143,7 @@ import { bobs, Spills } from "./spills";
 import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
-import { Supplies } from "./supplies";
+import { type BagMark, type Drop, Supplies } from "./supplies";
 import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS } from "./systems";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
@@ -1422,13 +1430,18 @@ export class Town {
 
   /** Whether one of these has this car. */
   private isOf(all: typeof STAYS, car: Loose): boolean {
-    return all.some((who) => who(this).has(car));
+    for (const who of all) if (who(this).has(car)) return true;
+    return false;
   }
   /** One step of a car that one of the systems steers: the first one in the list that has it. False: none does. */
   private steered(car: Loose): boolean {
-    const own = STEERS.find((who) => who(this).has(car))?.(this);
-    if (own) this.manned(car, own.wishOf(car));
-    return own !== undefined;
+    for (const who of STEERS) {
+      const own = who(this);
+      if (!own.has(car)) continue;
+      this.manned(car, own.wishOf(car));
+      return true;
+    }
+    return false;
   }
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {

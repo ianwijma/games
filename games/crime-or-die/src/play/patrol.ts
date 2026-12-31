@@ -24,6 +24,7 @@ import {
 } from "./army";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
+import type { Premises, Spot } from "./floor";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
 import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
@@ -32,7 +33,6 @@ import type { Loose } from "./loose";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
 import { TICK } from "./patroltick";
 import type { File, Police } from "./police";
-import type { Premises, Spot } from "./premises";
 import { windowOf } from "./shots";
 import { BODY } from "./shove";
 import { Turret } from "./turret";

@@ -4,32 +4,12 @@
  * crosses the main roads most squarely wins. The big shapes of the city are then cut along it. The cutting of the
  * railway is laid in the same way: see `railway.ts`.
  */
-import type { RoadPlan } from "./mainroads";
 import { atan2, clamp, cos, noise, Rng, sin, TAU, turn } from "./num";
+import type { RoadPlan, Route } from "./onplan";
 import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
 import { type CutLine, cut, holds, type Poly, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { type Crossing, type Ramp, ROAD, WATER_STRIDE, type Water, type Widths } from "./types";
-
-/** A river or channel on the plan, before the map is bent. */
-export interface Route {
-  kind: Water["kind"];
-  /** From the far side of the island to a bit out at sea, a point every 40 m or so. */
-  x: number[];
-  y: number[];
-  /** The water starts at this point. Before it the line is an avenue that leads to the source. */
-  wet: number;
-  /** The first point past the coast road. */
-  coast: number;
-  /** Half the width of the water at every point. */
-  half: number[];
-  /** From the middle of the water to the road on both banks, and to the middle of that road. */
-  banks: [number, number];
-  reach: [number, number];
-  /** The class of that road. */
-  road: number;
-  deep: number;
-}
 
 /** How far apart the points of a route are, in metres. */
 export const STEP = 40;

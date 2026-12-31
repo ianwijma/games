@@ -8,17 +8,16 @@ import { isBoat } from "../drive/vehicles";
 import type { Friend } from "../people/health";
 import type { Cart } from "../shops/carts";
 import type { Inside } from "../shops/inside";
-import type { Rect } from "../shops/layout";
 import type { Piece } from "../shops/pieces";
-import { inUnit, type Unit } from "../shops/units";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { inUnit } from "../shops/units";
 import type { Walker } from "../traffic/people";
 import { isTank } from "./army";
 import { boxesOf, boxOfCart } from "./boxes";
 import { APART } from "./height";
-import type { Kerb, Wall } from "./kerb";
 import type { Loose } from "./loose";
-import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE } from "./nearby";
+import { boxOfKerb, CLOSE, type Kerb, type Wall } from "./nearby";
 import { HELM, isShip } from "./vessel";
 import type { World } from "./world";
 
@@ -85,6 +84,14 @@ export function roundAhead(
   const [on, off] = [dx * c + dy * s, dy * c - dx * s];
   if (on < 0 || Math.abs(off) > r) return null;
   return Math.max(0, on - Math.sqrt(r * r - off * off));
+}
+
+/** Where they shoot from. */
+export interface Muzzle {
+  x: number;
+  y: number;
+  h: number;
+  dir: number;
 }
 
 /** Metres from the middle of a box to where it ends on that side. */

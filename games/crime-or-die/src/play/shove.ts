@@ -1,8 +1,7 @@
 /** How somebody is hit: by what drives, by a bang or by a shot of the police. */
 import type { Shooter } from "./army";
-import type { Floor } from "./floor";
+import type { Floor, Premises } from "./floor";
 import type { Loose } from "./loose";
-import type { Premises } from "./premises";
 
 /** From this speed on, in metres per second, something that drives throws you away. */
 export const HIT = 2.5;

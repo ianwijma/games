@@ -4,11 +4,13 @@
  * docs/crime-or-die/driving-in.md. No screen.
  */
 import type { FenceKind } from "../drive/fencekind";
-import type { Lock } from "./hotel";
 import { THING_SIZE, type ThingName } from "./kind";
-import type { Rect, Room, Side } from "./layout";
 import { LIFT } from "./mall";
-import { onMapOf, type Unit } from "./units";
+import type { Room } from "./room";
+import type { Lock } from "./roomparts";
+import type { Rect, Side } from "./spots";
+import type { Unit } from "./unit";
+import { onMapOf } from "./units";
 
 /**
  * What of a building a car can go through (row 375): its walls and its windows, only windows and doors, or nothing. A setting

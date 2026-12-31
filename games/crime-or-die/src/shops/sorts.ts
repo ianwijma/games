@@ -1,6 +1,6 @@
 /** What kind of place a shop is, in plain words. The names are jokes, so this says what you walk into. */
 import type { HotelStyle } from "./hotelsite";
-import type { Unit } from "./units";
+import type { Unit } from "./unit";
 
 /** The words, and the shops they are for by their `id`. */
 const SORTS: Record<string, string> = {

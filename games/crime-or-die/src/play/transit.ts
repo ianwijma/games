@@ -14,8 +14,7 @@ import {
 } from "../map/journey";
 import type { TransitLine, TransitStop } from "../map/types";
 import type { Sailing } from "../traffic/ferries";
-import type { Goal, News } from "./goal";
-import { follow, type Guide } from "./guide";
+import { follow, type Goal, type Guide, type News } from "./guide";
 import { getOn, type Travel } from "./travel";
 import type { World } from "./world";
 

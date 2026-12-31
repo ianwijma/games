@@ -13,8 +13,7 @@ import {
 } from "@games/bonk";
 import { soundStore } from "@games/react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { endsWith, GOAL, PLAY, RECORD } from "../../casino/bonk";
-import type { BonkView } from "../../casino/bonkview";
+import { type BonkView, endsWith, GOAL, PLAY, RECORD } from "../../casino/bonk";
 import { detailOf } from "../../draw/detail";
 import { buzz } from "../buzz";
 import { type CasinoProps, dollars } from "../casinoparts";

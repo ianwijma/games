@@ -1,22 +1,13 @@
 /** What only a safehouse has: its garage, the screens, the pig, and what takes everybody to the next day. */
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { floats, type Garage } from "../play/garage";
-import {
-  across,
-  BAYS,
-  BOARD,
-  CONTROL,
-  type Den,
-  type DenStyle,
-  GO,
-  inBay,
-  mirrored,
-  noseOf,
-  PIG,
-  RIDE,
-} from "../shops/den";
-import type { Rect, Room } from "../shops/layout";
-import { onMapOf, type Unit } from "../shops/units";
+import type { DenStyle } from "../shops/buildingsites";
+import { across, BAYS, BOARD, CONTROL, GO, inBay, mirrored, noseOf, PIG, RIDE } from "../shops/den";
+import type { Room } from "../shops/room";
+import type { Den } from "../shops/roomparts";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import { type Colour, PATTERN, type Solids } from "./solids";
 import { drawVehicle } from "./vehicles";
 

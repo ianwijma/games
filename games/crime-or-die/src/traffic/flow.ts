@@ -34,11 +34,12 @@ import { Ferries } from "./ferries";
 import { Freight } from "./freight";
 import { Hollows } from "./hollows";
 import { type Crossing, Junctions, type Light, lightOf, type Mover } from "./junctions";
+import type { Junction, Lane, Stretch, Turn } from "./lanes";
 import { type Dot, Line } from "./line";
 import { Overpasses } from "./overpasses";
 import { People, type Walker } from "./people";
 import { Rescue, type Route } from "./rescue";
-import { type Junction, type Lane, Roads, type Stretch, type Turn } from "./roads";
+import { Roads } from "./roads";
 import { Rounds } from "./rounds";
 import { Works } from "./works";
 

@@ -11,7 +11,8 @@ import { testSpot } from "../play/testspot";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import { type Piece, piecesOf } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 

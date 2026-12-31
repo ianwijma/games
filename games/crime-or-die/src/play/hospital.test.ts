@@ -12,7 +12,7 @@ import { poseOf } from "../room/mirror";
 import { civicDoor } from "../shops/civic";
 import { HOSPITAL_PLANS } from "../shops/hospitalplans";
 import type { Inside } from "../shops/inside";
-import type { Point, Stand } from "../shops/layout";
+import type { Point, Stand } from "../shops/spots";
 import { Flow } from "../traffic/flow";
 import { PLAIN, testSpot } from "./testspot";
 import { type Wish, World } from "./world";

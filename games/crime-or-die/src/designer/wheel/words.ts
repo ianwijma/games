@@ -1,8 +1,7 @@
 /** What the money wheel says in a casino, in as few words as there are. Never more than what the page may show. Pure. */
-import { COLOURS, RING } from "../../casino/wheelcolours";
-import type { ColoursView } from "../../casino/wheelcoloursview";
-import type { StayView } from "../../casino/wheelstayview";
-import type { WheelBase } from "../../casino/wheelview";
+import type { WheelBase } from "../../casino/wheel";
+import { COLOURS, type ColoursView, RING } from "../../casino/wheelcolours";
+import type { StayView } from "../../casino/wheelstay";
 import { dollars, sumText } from "../casinoparts";
 import { money } from "../dice/words";
 

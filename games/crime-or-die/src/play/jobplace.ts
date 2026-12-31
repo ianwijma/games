@@ -2,10 +2,15 @@
  * Where somebody in the crew of a job has to go now, as one place (feedback 320). A job points at more than that: two boats to pick
  * from, what lies on the ground, rivals. No screen.
  */
-import type { JobPlace, What } from "./goal";
-import type { JobSight } from "./jobsight";
+import type { JobSight, SPOTS } from "./jobsight";
 import type { World } from "./world";
 
+type What = (typeof SPOTS)[number];
+export interface JobPlace {
+  what: What;
+  x: number;
+  y: number;
+}
 /** What goes first when it points at several kinds: what they are after, how they get at it, and then where it is. */
 const FIRST: readonly What[] = ["goal", "door", "ship", "place", "prize", "drop", "loot"];
 

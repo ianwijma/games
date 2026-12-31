@@ -9,9 +9,8 @@ import { hash, unit } from "../map/num";
 import { hullsBy } from "./afloat";
 import { type Course, courseOf, type Mark, partOf, passes, RING, type Spot } from "./course";
 import type { Guest } from "./guest";
-import type { Kerb } from "./kerb";
 import type { Loose } from "./loose";
-import { boxOfKerb } from "./nearby";
+import { boxOfKerb, type Kerb } from "./nearby";
 import { skipper } from "./riders";
 import type { Town } from "./town";
 

@@ -6,7 +6,7 @@
  * works there, `e` one for everybody, `J` one that gets a lock later. `G` glass, `T` a window in it, `x` machines that stay
  * shut. What the other signs are is in `prisonkit.ts`.
  */
-import type { CivicPlan } from "./civicsite";
+import type { CivicPlan } from "./civicplan";
 import { PRISON_KIT } from "./prisonkit";
 import { LODGE_PEOPLE, PRISON_PEOPLE } from "./prisonpeople";
 

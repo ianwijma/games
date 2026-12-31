@@ -3,82 +3,27 @@
  * something happens is in `comings.ts`. No screen.
  */
 import { hashText, Rng } from "../map/num";
-import { FOLK, type Look, lookOf } from "../people/folk";
+import { FOLK, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
-import type { Crew } from "./civic";
-import {
-  Comings,
-  type Fright,
-  forget,
-  type Haste,
-  type Leaver,
-  LOUD,
-  type Place,
-  type Scare,
-} from "./comings";
-import { type Company, shopId } from "./company";
-import { LIES, type Pose } from "./duty";
-import { type Lock, lockKey } from "./hotel";
+import { Comings, forget, type Leaver, LOUD, type Scare } from "./comings";
+import { type Company, type ShopFloor, shopId } from "./company";
+import { LIES } from "./duty";
+import { WALL } from "./grid";
+import { lockKey } from "./hotel";
 import { GUN } from "./lawconsts";
-import { type Point, type Rect, type Room, type Side, type Stand, WALL } from "./layout";
-import { type Lift, stallAt } from "./mall";
-import { type Foe, type Nerve, Nerves } from "./nerves";
+import { stallAt } from "./mall";
+import { Nerves } from "./nerves";
+import type { Duty, Foe, Haste, Person } from "./person";
 import { ashKey, BLOWN, blownKey, frontKey, liftKey, type Piece, piecesOf, shutIn } from "./pieces";
+import type { Lift, Room } from "./room";
+import type { Crew, Lock } from "./roomparts";
 import { tastingsOf } from "./samples";
-import { ARM, type Duty, isHunter, newDuty, Shift, sendAfter } from "./shift";
+import { ARM, isHunter, newDuty, Shift, sendAfter } from "./shift";
+import type { Point, Rect, Side, Stand } from "./spots";
 import { type Square, squaresOf } from "./squares";
-import { onMapOf, type Unit } from "./units";
+import type { Unit } from "./unit";
+import { onMapOf } from "./units";
 import { lookAt, PLACES } from "./visits";
-
-export interface Person extends Point {
-  da: number;
-  db: number;
-  /** Metres per second, and metres walked. */
-  v: number;
-  steps: number;
-  look: Look;
-  staff: boolean;
-  /** For who works here: where they belong when nothing is wrong. */
-  post: Stand | null;
-  /** They lie there for good: see `HURT`. */
-  hurt: boolean;
-  /** Where they go now, and how long they still stand still. */
-  path: Point[];
-  goal: Stand;
-  wait: number;
-  /** Seconds they still lie on the floor, and how fast they slide over it. */
-  down: number;
-  va: number;
-  vb: number;
-  /** Seconds they still run, and seconds they still burn. */
-  rush: number;
-  burns: number;
-  /** Seconds they still have both hands in the air, because somebody points a gun at them. */
-  up?: number;
-  /** Only in a building where people work: their round, and what they do now. */
-  duty?: Duty;
-  pose?: Pose | "cower";
-  /** For a customer: which of the places for one is theirs. */
-  place?: Place;
-  /** They are not in here now: they come later, or went outside. Then their spot says nothing. */
-  gone?: boolean;
-  /** The door they are on their way out of, and how. */
-  exit?: { door: number; haste: Haste } | undefined;
-  /** Seconds they still hide, from when they are where they hide. */
-  hides?: number | undefined;
-  /** Something scared them just now, and seconds until they run. */
-  scare?: Fright | undefined;
-  /** When who works here comes back in, or who wants to leave tries that again. */
-  back?: number | undefined;
-  /** Something bad happened, and they do something else than run: see `nerves.ts`. */
-  nerve?: Nerve | undefined;
-  /** Who hit them, for when they are on their feet again. */
-  grudge?: Foe | null | undefined;
-  /** They guard this place. */
-  guard?: "casino" | "bank";
-  /** They cannot leave their place: behind a table, or at the stove. */
-  stays?: boolean;
-}
 
 /** How a door of a hotel room came open: they paid for it, or they are not supposed to be in there. */
 export type Opened = "key" | "picked" | "kicked";
@@ -100,7 +45,7 @@ const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
 /** Metres from who stands at a till to who works there. */
 const CLERK = 4.5;
 
-export class Inside implements Company {
+export class Inside implements Company, ShopFloor {
   /**
    * On every device number so much is the same one of who works here, or the same place for a customer. Who is there now comes
    * from the clock, so that is the same too. Whoever is `gone` is not in here.
