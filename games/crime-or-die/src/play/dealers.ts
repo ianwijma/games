@@ -116,6 +116,11 @@ export class Dealers {
     private readonly docks: () => readonly Dock[] = () => [],
   ) {}
 
+  /** The next day in the same city: they know what they bought. */
+  inherits({ sold }: Dealers) {
+    for (const [name, times] of sold) this.sold.set(name, times);
+    this.overnight();
+  }
   /** Another day: they are done with everything, and want a bit more of what they had enough of (row 143). */
   overnight() {
     this.deals.length = 0;

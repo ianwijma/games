@@ -15,6 +15,7 @@ import type { Does, JobSight, JobStep } from "./jobsight";
 import type { Loose } from "./loose";
 import { SnowDay } from "./snowday";
 import { SwingShift } from "./swing";
+import type { Day } from "./theday";
 import type { Town } from "./town";
 import { raised } from "./upgrades";
 
@@ -334,6 +335,10 @@ export class Jobs {
   /** It changed since somebody asked last. A new day is news too. */
   fresh = true;
   constructor(private readonly town: Town) {}
+
+  today({ quota, nr, first }: Day) {
+    [this.quota, this.day, this.firstDay] = [quota, nr, first];
+  }
 
   dice = (): number => unit(hash(this.thrown++, Math.round(this.town.now * 10), 23, 613));
   /** How it stands, for everybody. Null: nobody does one. */

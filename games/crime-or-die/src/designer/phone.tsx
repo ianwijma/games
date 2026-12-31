@@ -1,11 +1,14 @@
 /**
  * The phone in the game: a screen with apps, as drawn in `mockups/screen-phone.webp`. It is made to grow (row 279): an
- * app is one entry in a list, with a name, a picture and a screen, and the tiles make room for it.
+ * app is one entry in a list, with a name, a picture and a screen, and the tiles make room for it. What such an entry is, and
+ * where the lists are: `apppart.ts`.
  */
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Goal } from "../play/goal";
+import type { AppPart } from "./apppart";
 import { doesNow } from "./ownkeys";
 
+/** An app as the phone shows it at this moment. */
 export interface App {
   id: string;
   name: string;
@@ -23,6 +26,15 @@ export interface App {
   /** It is a screen of this other app: it has no tile, and from there they go back to that one. */
   under?: string;
 }
+/** Those of a list that are there now, in its order. */
+export const appsOf = <Now extends object>(parts: readonly AppPart<Now>[], now: Now): App[] =>
+  parts
+    .filter(({ there }) => there?.(now) !== false)
+    .map(({ there: _, news, Screen, ...app }) => ({
+      ...app,
+      news: news?.(now) ?? 0,
+      screen: (close, open, lead) => <Screen {...now} {...{ close, open, lead }} />,
+    }));
 
 /** The way out of the game, below all apps. */
 export interface Quit {

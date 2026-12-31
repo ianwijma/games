@@ -37,11 +37,16 @@ test("a step goes in the order of the game", () => {
 });
 /** What each line of the day calls, and what each heir takes from a town of yesterday. Here that one is the same town. */
 const days = () => called(DAYS.map((tell) => (town: Town) => tell(town, "the day" as never)));
-const heirs = () => called(HEIRS.map((inherit) => (town: Town) => inherit(town, town)));
+const heirs = (isSame = true) =>
+  called(HEIRS.map((inherit) => (town: Town) => inherit(town, town, isSame)));
 
 test("the day is told in the order of the game, and what goes along into the next one", () => {
-  expect(days()).toEqual(["races.today(the day)"]);
-  expect(heirs()).toEqual(["races.inherits(races)"]);
+  expect(days()).toEqual([
+    ...["jobs.today(the day)", "races.today(the day)", "casinos.today(the day)"],
+  ]);
+  expect(heirs()).toEqual(["races.inherits(races)", "dealers.inherits(dealers)"]);
+  // In another city the buyers know nobody.
+  expect(heirs(false)).toEqual(["races.inherits(races)", "nothing"]);
 });
 
 /**

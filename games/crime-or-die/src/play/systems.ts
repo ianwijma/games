@@ -141,21 +141,23 @@ export const AFTER: readonly Step[] = [
 /**
  * Who hears of the day. `tick` in `room/game.ts` walks this before the town has its step.
  *
- * **`Day` only has what the races need, and grows with the next one.** What `tick` still says there by name:
- * - to the jobs: the quota or `null`, which is something else than `asks`, the number of the day, and `firstDay`;
- * - to the casinos: what each of them can lose, and the luck of that tick;
- * - to the dealers and the garages: nothing of the day itself, but what is in the save of the round. That is no line in here.
+ * What is in the save of the round is no line in here, such as the cars of the team or the ones that somebody wants: that is a part, and it
+ * has `tells` for it. See `room/roundpart.ts`.
  */
 export const DAYS: readonly ((town: Town, day: Day) => void)[] = [
+  (town, day) => town.jobs.today(day),
   (town, day) => town.systems.races.today(day),
+  (town, day) => town.casinos.today(day),
 ];
 /**
  * Who takes something along from the town of the last day. `renew` in `room/city.ts` walks this as soon as the new town is there.
  *
- * **That is after every night: in the same city (`dawn`), and in another one (`move`).** The best times of the races go along to both. What
- * may only stay in the same city, such as what the dealers bought, needs one more argument at the end that says which of the two it is.
- * Then no line that is there changes.
+ * **That is after every night: in the same city, and with Random in another one.** `isSame` says which of the two it is. The best times of
+ * the races go along to both. The buyers of another city never bought anything of them.
  */
-export const HEIRS: readonly ((town: Town, old: Town) => void)[] = [
+export const HEIRS: readonly ((town: Town, old: Town, isSame: boolean) => void)[] = [
   (town, old) => town.systems.races.inherits(old.systems.races),
+  (town, old, isSame) => {
+    if (isSame) town.dealers.inherits(old.dealers);
+  },
 ];
