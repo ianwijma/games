@@ -21,9 +21,9 @@ const KNOWN = [
 ] as JobId[];
 /** Right where it would be: what a pavement makes of it is not from here. */
 const there = (x: number, y: number) => ({ x, y });
-/** Where all of these stand. The city is another one every time, so nothing is known of its doors yet. */
+/** Where all of these stand. */
 const standing = (today: Partial<Today>, onFoot = there) =>
-  giversOf({ ...city }, works, onFoot, { day: 1, home: HOME, jobs: KNOWN, ...today });
+  giversOf(city, works, onFoot, { day: 1, home: HOME, jobs: KNOWN, ...today });
 const textOf = ({ x, y, dx, dy }: Giver) =>
   `${x.toFixed(2)} ${y.toFixed(2)}, ${dx.toFixed(2)} ${dy.toFixed(2)}`;
 /** Each next one of the same job takes the next spot, because two of them never stand close to each other. */
