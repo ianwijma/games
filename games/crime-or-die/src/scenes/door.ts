@@ -481,6 +481,9 @@ export type { Dealer, Pad } from "../play/dealers";
 export type { Wanted } from "../play/wanted";
 /** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
 export const buyersIn = (town: Town) => town.dealers;
+export { temperOf, toolOf } from "../people/temper";
+/** Whoever sits in a car that somebody hit, and what they are up to now. */
+export const driversIn = (town: Town) => town.drivers;
 export { pointAt } from "../map/along";
 export { onMap } from "../map/stations";
 export { RAIL_STRIDE, type Station } from "../map/types";
