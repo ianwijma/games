@@ -5,7 +5,8 @@
 import { blast, hasHeft } from "../../drive/heft";
 import { BOOM } from "../../play/bang";
 import { PATROL } from "../../play/patrol";
-import { lookFrom, type TownEvent } from "../wire";
+import type { TownEvent } from "../wire/events";
+import { lookFrom } from "../wire/looks";
 import type { ThisPage } from "./piece";
 
 /** Something happened. `by` this player: then they saw it already. */

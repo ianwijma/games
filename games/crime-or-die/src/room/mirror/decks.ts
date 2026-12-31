@@ -3,7 +3,7 @@
  */
 import type { Loose } from "../../play/loose";
 import { CRAFT, type Told } from "../../traffic/ferries";
-import type { Near } from "../wire";
+import type { Near } from "../wire/near";
 import type { ThisPage } from "./piece";
 
 /**
