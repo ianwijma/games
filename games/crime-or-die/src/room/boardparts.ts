@@ -25,5 +25,13 @@ import { call, talk } from "./boardparts/jobs";
 import { lines } from "./boardparts/lines";
 
 export const BESIDE: readonly BoardPart[] = [lines, message, call, nightLine];
-export const NEWS: readonly BoardPart[] = [notices, friendlyFire, bank, wish, till, hits];
+export const NEWS: readonly BoardPart[] = [
+  // Each on a line of its own, so two features that come at the same time do not change the same one.
+  notices,
+  friendlyFire,
+  bank,
+  wish,
+  till,
+  hits,
+];
 export const OVER: readonly BoardPart[] = [saves, report, talk, morning];

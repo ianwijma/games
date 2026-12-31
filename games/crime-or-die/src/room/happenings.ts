@@ -5,6 +5,7 @@
  * file comes first does not matter: an event is found by its name, and each page takes them in the order in which they came.
  */
 import type { Happenings, Happens } from "./happening";
+import type { HeadParts } from "./head";
 import { EVENTS } from "./mirror/events";
 import { HIT_NEWS } from "./mirror/hits";
 import type { ThisPage } from "./mirror/piece";
@@ -17,16 +18,18 @@ const LIST = [
   HIT_NEWS,
 ] as const;
 
-/** With these the town on a page does nothing. The head has them already, and some of them the screen shows. */
+/**
+ * With these the town on a page does nothing: the head has them already, or only the screen says something of it. The news of a part has the
+ * name of that part, and need not be in here.
+ */
 const QUIET = [
   ...(["city", "who", "left", "rules", "mood", "run"] as const),
-  ...(["jobs", "garage", "wanted", "hits"] as const),
   ...(["banked", "wish", "till"] as const),
 ] as const;
 
 /** What is wrong with such a list: the events that nobody takes, those that two of them do, and those that are quiet and are not. */
 export type WrongHappenings<List extends Some, Quiet extends TownEvent["k"]> =
-  | WrongFor<Exclude<TownEvent["k"], Quiet>, List>
+  | WrongFor<Exclude<TownEvent["k"], Quiet | keyof HeadParts>, List>
   | Extract<NamesIn<List>, Quiet>;
 type Table = Partial<Happenings<ThisPage>>;
 const together = <List extends Some>(
