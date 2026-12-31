@@ -182,7 +182,6 @@ export const PLANS = {
       ...["warehouses", "hotels", "send", "mallDoor", "visitMall", "open", "explore"],
       ...["closestShop", "shopDoor", "visit", "cartSpot", "visitCart"],
     ],
-    outside: ["beforeDoor", "doorTo"],
     stays: {
       ...{ banks: "", hospitals: "", stations: "", prisons: "", malls: "", dens: "" },
       ...{ warehouses: "", hotels: "", send: "", mallDoor: "", visitMall: "", open: "" },
