@@ -250,6 +250,68 @@ describe("the move", () => {
     );
   });
 
+  test("a whole file moves and gives something away too, as when a feature gets its folder with its types", () => {
+    const before = game({
+      "src/play/race.ts": `/** A race. */
+import { ARMS } from "./arms";
+import type { Town } from "./town";
+
+/** What a page sees. */
+export interface Sight {
+  lap: number;
+}
+export const LAPS = 2;
+/** The rules. */
+export class Race {
+  constructor(readonly town: Town) {}
+  sight = (): Sight => ({ lap: LAPS + ARMS.length });
+}
+`,
+      "src/play/race.test.ts": `import { LAPS, Race, type Sight } from "./race";
+
+export const seen: Sight = new Race(null as never).sight();
+export const laps = LAPS;
+`,
+      "src/room/list.test.ts":
+        'export const all = Object.keys(import.meta.glob("../**/*.test.ts"));\n',
+    });
+    const plan = planOf({
+      name: "race",
+      files: [
+        ["src/play/race", "src/features/race/rules"],
+        ["src/play/race.test", "src/features/race/rules.test"],
+      ],
+      moves: [
+        { from: "src/play/race", to: "src/features/race/types", about: "Types.", names: ["Sight"] },
+      ],
+    });
+    const { files } = move(before, plan);
+    assert.deepEqual(wrongs(before, files, plan), []);
+    // What stays in the file that moved is not imported from the file itself.
+    assert.equal(
+      textOf(files, "src/features/race/rules").split("\n\n")[0],
+      `/** A race. */
+import { ARMS } from "../../play/arms";
+import type { Town } from "../../play/town";
+import type { Sight } from "./types";`,
+    );
+    assert.match(
+      textOf(files, "src/features/race/rules.test"),
+      /^import { LAPS, Race } from "\.\/rules";\nimport type { Sight } from "\.\/types";\n/,
+    );
+    assert.equal(files.has("src/play/race"), false);
+    // A list of all tests finds a test at both places. One that only sees one of them would lose it, or get one more.
+    const half = 'export const all = import.meta.glob("../play/*.test.ts");\n';
+    const seesHalf = copyOf(before);
+    seesHalf.set("src/room/list.test", { file: "src/room/list.test.ts", text: half });
+    assert.throws(() => move(seesHalf, plan), /has a glob with src\/play\/race\.test in it/);
+    // And code of the game is no test.
+    const code = 'export const all = import.meta.glob("../**/*.ts");\n';
+    const seesCode = copyOf(before);
+    seesCode.set("src/room/list.test", { file: "src/room/list.test.ts", text: code });
+    assert.throws(() => move(seesCode, plan), /has a glob with src\/\S+\/r\w+ in it/);
+  });
+
   test("declarations move with their comment, and take the imports they need along", () => {
     const { files } = move(game(), OUT);
     assert.equal(

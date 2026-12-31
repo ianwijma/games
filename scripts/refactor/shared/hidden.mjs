@@ -3,6 +3,7 @@
 // same when code that moves has `import.meta` in it: that is another thing in another file.
 import path from "node:path";
 import ts from "typescript";
+import { isTest } from "./files.mjs";
 import { namesOf, pathsIn, targetIn, wayTo } from "./tree.mjs";
 
 const bareOf = (text) => text.replace(/\?.*$/, "").replace(/\.tsx?$/, "");
@@ -107,9 +108,17 @@ export function hiddenIn(code, file, plan) {
       const own = plan.moves.filter(({ from, to }) => from === name || to === name);
       return own.length > 0 && own.every(({ from, to }) => isIn(from) && isIn(to));
     };
+    // Nor that a whole test goes to another folder, when it finds it at both places: that is the same test under another name.
+    const isSameTest = (name) => {
+      const own = [...plan.files].find((pair) => pair.includes(name));
+      return own !== undefined && own.every((one) => isTest(one) && isIn(one));
+    };
     const hit = [...all].find(
       ([name]) =>
-        isTouched(name) && isIn(name) && !(isText && (plan.skips(file, name) || readsBoth(name))),
+        isTouched(name) &&
+        isIn(name) &&
+        !isSameTest(name) &&
+        !(isText && (plan.skips(file, name) || readsBoth(name))),
     );
     if (hit) say(glob, `has a glob with ${hit[0]} in it`);
   };

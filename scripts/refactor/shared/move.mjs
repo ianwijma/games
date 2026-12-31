@@ -250,7 +250,8 @@ export function move(files, plan) {
     );
     /** What the code of this file now needs of other files, and has no import of. */
     let extra = (used ?? []).filter(
-      ({ as, isOwn, place }) => place !== file && (isOwn || (comes && !brought.has(as))),
+      // What stays in a file that goes to another folder itself is still in the same file.
+      ({ as, isOwn, place }) => place !== home && (isOwn || (comes && !brought.has(as))),
     );
     if (extra.length > 0 && !rows[0]?.every(ts.isImportDeclaration))
       fail(`${file} has no imports to add to`);
