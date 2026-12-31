@@ -94,6 +94,7 @@ import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
+import type { BagMark, Drop } from "./drop";
 import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
 import { FerryCars } from "./ferrycars";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
@@ -107,23 +108,15 @@ import { Holdups } from "./holdups";
 import { type HoseLine, Hoses } from "./hoses";
 import { type JobId, Jobs } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
+import type { Kerb, ParkedLook, Wall } from "./kerb";
 import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
 import { type Dropped, type Loose, type Standing, standing } from "./loose";
 import { Machines } from "./machines";
 import { type Marina, marinasOf } from "./marinas";
 import { Mess } from "./mess";
-import {
-  boxOfKerb,
-  CLOSE,
-  type Kerb,
-  type Nearby,
-  type ParkedLook,
-  pushOut,
-  STRIP,
-  Stands,
-  type Wall,
-} from "./nearby";
+import type { Muzzle } from "./muzzle";
+import { boxOfKerb, CLOSE, type Nearby, pushOut, STRIP, Stands } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
 import { type RaceAsk, type RaceSight, Races } from "./races";
@@ -134,7 +127,7 @@ import { type Line, seatHit, seatOf } from "./seats";
 import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
-import { boxAhead, type Muzzle, trace } from "./shots";
+import { boxAhead, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
 import { fellIn, isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
@@ -142,7 +135,7 @@ import { bobs, Spills } from "./spills";
 import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
-import { type BagMark, type Drop, Supplies } from "./supplies";
+import { Supplies } from "./supplies";
 import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS } from "./systems";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";

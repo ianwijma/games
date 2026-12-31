@@ -8,9 +8,10 @@
 import type { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import { capOf, type Sitter, sitter, sum } from "./dome";
+import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Own } from "./table";
-import { BETS, CHOOSES, TAKE, WEDGES, type WheelBase, WheelTable } from "./wheel";
+import { BETS, CHOOSES, TAKE, WEDGES, WheelTable } from "./wheel";
+import type { StayView } from "./wheelstayview";
 
 /** How wild it is: a grand casino has more red from the start, so the rest is worth more too. */
 export type Nerve = "casino" | "grand";
@@ -68,23 +69,6 @@ interface Rider extends Sitter {
   last: number;
   /** It was red, and they took their own bet back when nobody looked. */
   late: boolean;
-}
-export interface StayView extends WheelBase {
-  way: "stay";
-  /** What is on every wedge: see `timesOn`. 0 is red. */
-  wedges: number[];
-  /** What they have on it, what of that can still come back, and what it cost them. */
-  pot: number;
-  laid: number;
-  put: number;
-  run: number;
-  /** More than this nobody can have on it. */
-  cap: number;
-  /** Where it stopped the last time, and what a dollar became there. 0: red. Null: not yet in this round. */
-  last: { wedge: number; times: number } | null;
-  others: { seat: number; pot: number; run: number; ready: boolean; gain: number }[];
-  /** It was red, and nobody looks: so much they can take back. */
-  late?: number;
 }
 
 export class StayOn extends WheelTable<Rider> {

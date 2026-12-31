@@ -12,7 +12,8 @@ import {
   TICK,
   type Track,
 } from "@games/race";
-import { type CrooksView, leastOf, priceOf, raceOf, type Ticket } from "../../casino/crooks";
+import { leastOf, priceOf, raceOf } from "../../casino/crooks";
+import type { CrooksView, Ticket } from "../../casino/crooksview";
 import { lookOf } from "./look";
 
 export interface Hud {

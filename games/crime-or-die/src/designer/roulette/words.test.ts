@@ -1,7 +1,8 @@
 /** What the roulette table says, which chips lie there, and that the page and the owner's device count the same. */
 import { FIELDS, RED } from "@games/wheels";
 import { expect, test } from "vitest";
-import { BoardGame, type BoardView, FIELD, GO, type Stake } from "../../casino/board";
+import { BoardGame, FIELD, GO } from "../../casino/board";
+import type { BoardView, Stake } from "../../casino/boardview";
 import { FREE, House } from "../../casino/house";
 import { Rng } from "../../map/num";
 import { alike, endText, heap, nameOf, on, pileOf, resultText, whoText, wonOf } from "./words";

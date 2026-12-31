@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { APP_ICONS } from "../designer/phone";
-import type { Goal } from "../play/guide";
+import type { Goal } from "../play/goal";
 import { JobCalls, placeOf } from "../play/jobplace";
 import { farText } from "../play/places";
 import type { World } from "../play/world";

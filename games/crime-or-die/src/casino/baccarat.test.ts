@@ -17,7 +17,6 @@ import {
   AGAINST,
   BANK,
   BaccaratGame,
-  type BaccaratView,
   BENDS_FOR,
   BETS,
   bendAt,
@@ -25,7 +24,6 @@ import {
   CHOOSES,
   chancesAt,
   choiceFor,
-  type Dealt,
   LOOKED,
   moreAt,
   ON,
@@ -33,8 +31,8 @@ import {
   STAY,
   TAKE,
   takeAt,
-  type Way,
 } from "./baccarat";
+import type { BaccaratView, Dealt, Way } from "./baccaratview";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import { FREE, House } from "./house";
 
