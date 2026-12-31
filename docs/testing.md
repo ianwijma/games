@@ -47,7 +47,7 @@ five machines until December 2026, and about 15 since what is below.
 | Parts that all take as long              | `cli/split.ts` and `test-times.json`  | By number of files, some took 10 minutes and others 6                           |
 
 - A fourth process on the same machine does not help: it has 2 real cores.
-- **GitHub gives quick machines and slow ones.** On a slow one all files take longer alike, up to 1.7 times as long as on a
+- **GitHub gives quick machines and slow ones.** On a slow one all files take longer alike, often 1.7 times as long as on a
   quick one, and nearly every run has one. So the slowest machine is what you wait for, however even the parts are.
 - **Measured at the end of December 2026:** with three machines the slowest took 7:50 to 13:42, in ten runs. With four it took
   7:47 to 7:50, in three runs.
