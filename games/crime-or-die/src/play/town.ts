@@ -7,61 +7,23 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import {
-  type Boost,
-  type Box,
-  collide,
-  collideTrailer,
-  couples,
-  drive,
-  HANDS_OFF,
-  hang,
-  harm,
-  harmAfloat,
-  inBox,
-  ON_WATER,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
-import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
+import { HANDS_OFF, ON_WATER, STEP, collide, collideTrailer, couples, drive, hang, harm, harmAfloat, inBox, speedOf, turnTo, type Boost, type Box, type Steering } from "../drive/car";
+import { LEE, drifts, isGliding, type Moor } from "../drive/drift";
 import { blast, crashTips, giveHeft, hasHeft, heave, isSettled } from "../drive/heft";
-import {
-  boxPaint,
-  colourOf,
-  DRIVES,
-  HITCH,
-  isBoat,
-  ON_ROUND,
-  type Rgb,
-  seatsIn,
-  TRAMCAR,
-  type TrailerName,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
+import { DRIVES, HITCH, ON_ROUND, TRAMCAR, colourOf, isBoat, seatsIn, type Rgb, type TrailerName, type Vehicle, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { hash, hashText, unit } from "../map/num";
-import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
+import { DAZED, LOUD, PANIC, numberOfArm, type Carry } from "../people/arms";
 import type { Look } from "../people/folk";
-import { BRAWLS, type Tool, toolOf } from "../people/temper";
+import { BRAWLS, toolOf, type Tool } from "../people/temper";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
-import { type Company, isHall, shopId } from "../shops/company";
+import { isHall, shopId, type Company } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
 import type { Foe } from "../shops/person";
-import {
-  type Breaks,
-  frontKey,
-  liftKey,
-  type Piece,
-  paysFor,
-  SORTS,
-  shutIn,
-} from "../shops/pieces";
+import { SORTS, frontKey, liftKey, paysFor, shutIn, type Breaks, type Piece } from "../shops/pieces";
 import type { Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
@@ -73,107 +35,73 @@ import { isOn, type Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { isSoldier, isTank, OFFICER, paddingOf } from "./army";
-import { type Bang, BOOM, bangOf, STARS } from "./bang";
+import { OFFICER, isSoldier, isTank, paddingOf } from "./army";
+import { BOOM, STARS, bangOf, type Bang } from "./bang";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { boxesOf, boxesOfHauler, boxOfTractor, onRampOf } from "./boxes";
+import { boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import { Burglaries } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
-import { Combos, type Hit, jumpOf, wreckOf } from "./combo";
+import { Combos, jumpOf, type Hit, wreckOf } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
 import { detour } from "./detour";
-import { type Dock, docksOf } from "./docks";
+import { docksOf, type Dock } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
+import { SWIMS, lastsFor, type Effect, type Fire, type Sight } from "./effects";
 import { FerryCars } from "./ferrycars";
-import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
-import { type Giver, giversOf, type Today } from "./givers";
+import { placeOf, tuneOf, type Deal, type Garage } from "./garage";
+import { giversOf, type Giver, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { DENTS, HURTS, TOUCH } from "./gunship";
-import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
-import { type HoseLine, Hoses } from "./hoses";
-import { type JobId, Jobs } from "./jobs";
+import { Hoses, type HoseLine } from "./hoses";
+import { Jobs, type JobId } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
-import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
-import { type End, shooterOf } from "./lives";
+import { ARMOUR, CREEPS, STEEL, chanceOf, type Strength } from "./law";
+import { shooterOf, type End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import { Machines } from "./machines";
-import { type Marina, marinasOf } from "./marinas";
+import { marinasOf, type Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE, type Nearby, pushOut, STRIP, Stands } from "./nearby";
+import { CLOSE, STRIP, Stands, boxOfKerb, pushOut, type Nearby } from "./nearby";
 import { PATROL } from "./patrol";
 import { Police } from "./police";
-import { type RaceAsk, type RaceSight, Races } from "./races";
-import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
+import { Races, type RaceAsk, type RaceSight } from "./races";
+import { MOST_RAFTS, Rafts, hangsOn, leansOn, type Pose, type Raft } from "./rafts";
 import { Sea } from "./sea";
-import { type Line, seatHit, seatOf } from "./seats";
+import { seatHit, seatOf, type Line } from "./seats";
 import { Shards } from "./shards";
-import { type Pool, Shells } from "./shells";
+import { Shells, type Pool } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
 import { fellIn, isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
-import { bobs, Spills } from "./spills";
+import { Spills, bobs } from "./spills";
 import { Spread } from "./spread";
-import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
-import { dogsOf, Strays } from "./strays";
+import { TRUCK_NEAR, hasRoom, stockOf } from "./stock";
+import { Strays, dogsOf } from "./strays";
 import { Supplies } from "./supplies";
-import {
-  AFTER,
-  BEFORE,
-  BEGINS,
-  SAILORS,
-  STAYS,
-  STEERS,
-  type Systems,
-  systemsOf,
-  TICKS,
-} from "./systems";
-import {
-  again,
-  allJump,
-  batter,
-  boards,
-  derail,
-  FALLS_IN,
-  fallsIn,
-  floaters,
-  free,
-  haulers,
-  leaveAgain,
-  number,
-  offField,
-  offLine,
-  offRound,
-  outOfTraffic,
-  outOfYard,
-  overboard,
-  planes,
-  refOf,
-  remove,
-  stays,
-  tractors,
-  unpark,
-} from "./town/cars";
-import { type Trains, takesAlong } from "./tracks";
-import { holdsSpikes, PLAIN, type Tune } from "./tuning";
+import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
+import { FALLS_IN, again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
+import { takesAlong, type Trains } from "./tracks";
+import { PLAIN, holdsSpikes, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
-import { type Floating, isShip, type Rider, SHIP } from "./vessel";
+import { SHIP, isShip, type Floating, type Rider } from "./vessel";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
+import { crush, liftable, unstack } from "./town/lifting";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
@@ -1089,81 +1017,16 @@ export class Town {
     }
   }
 
-  // --- What a hook or a fork takes ---
+  // --- What a hook or a fork takes: see `town/lifting.ts` ---
 
-  /** What a hook or a fork finds at a spot, `h` metres up: it comes loose there. */
   liftable(x: number, y: number, h: number): Loose | null {
-    for (const k of this.nearTo(x, y)?.kerbs ?? []) {
-      if (Math.abs(k.x - x) + Math.abs(k.y - y) > 16) continue;
-      if (k.what === "car") {
-        const v = this.stands.vehicleAt(k);
-        if (inBox(boxOfKerb(k, v), x, y, 0.3) && touches(k.h + v.high, h)) return this.unpark(k);
-      } else if (k.box) {
-        const pile = vehicleOf(`steelbox${k.box}`);
-        if (inBox(boxOfKerb(k, pile), x, y, 0.3) && touches(pile.high, h)) return this.unstack(k);
-      }
-    }
-    if (h > 4) return null;
-    for (const b of this.flow.bodies) {
-      if (!b.vehicle || b.kind === "tram" || Math.abs(b.x - x) + Math.abs(b.y - y) > 16) continue;
-      if (b.h > 1) continue;
-      if (boxesOf(b).some((box) => inBox(box, x, y, 0.3))) return this.outOfTraffic(b);
-    }
-    return null;
+    return liftable(this, x, y, h);
   }
-  /** Containers that stood still until now. What lies below the top one stays behind. */
   unstack(k: Kerb): Loose {
-    this.stands.take(k.key, k.x, k.y);
-    const levels = k.box ?? 1;
-    const dir = Math.atan2(k.dy, k.dx);
-    const add = (n: number, paint: number, from: string) => {
-      const look = boxPaint(k.dice, paint);
-      const box = this.free(vehicleOf(`steelbox${n}`), look, k.dice, k.x, k.y, dir, from);
-      box.driven = false;
-      return box;
-    };
-    if (levels > 1) add(levels - 1, 1, `${k.key}:rest`);
-    const top = add(1, levels, k.key);
-    top.h = (levels - 1) * 2.6;
-    return top;
+    return unstack(this, k);
   }
-
-  /** Something heavy that comes down on whatever is below it. */
   crush(car: Loose, hard: number) {
-    const box = { ...car, long: car.long + 0.4, wide: car.wide + 0.4 };
-    for (const w of this.flow.people.walkers) {
-      if (!inBox(box, w.x, w.y, 0.2) || Math.abs(w.low - car.h) > APART) continue;
-      const [dx, dy] = [w.x - car.x, w.y - car.y];
-      const far = Math.hypot(dx, dy) || 1;
-      this.flow.people.hit(w, (dx / far) * 12, (dy / far) * 12);
-      this.splash(w.x, w.y, dx, dy, w.low);
-    }
-    for (const b of [...this.flow.bodies]) {
-      if (Math.abs(b.h - car.h) > 4) continue;
-      if (b.vehicle && b.kind !== "tram" && boxesOf(b).some((o) => overlap(box, o))) {
-        this.outOfTraffic(b);
-      }
-    }
-    for (const k of this.nearTo(car.x, car.y)?.kerbs ?? []) {
-      if (!inBox(box, k.x, k.y, 0.5)) continue;
-      if (k.what === "car") this.unpark(k);
-      else if (k.what === "loose") this.smash(k, 1, 1);
-    }
-    for (const o of this.loose) {
-      if (o === car || Math.abs(o.h - car.h) > 4 || !overlap(box, o)) continue;
-      // Whoever dropped it did that, and what follows from it.
-      if (!this.driverOf(o)) o.by = car.by ?? o.by;
-      o.damage = Math.min(100, o.damage + (hard * car.mass) / (o.mass * 0.35 + 400));
-    }
-    for (const g of this.guests) {
-      const { hero } = g;
-      if (!carOf(hero) && !g.away && inBox(box, hero.x, hero.y, 0.3)) g.struck(car, 6, 3);
-      const spot = g.focus();
-      const close = 1 - Math.min(1, Math.hypot(spot.x - car.x, spot.y - car.y) / 60);
-      g.shake = Math.max(g.shake, Math.min(0.6, (hard * car.mass * close) / 90000));
-    }
-    this.flash("glass", car.x, car.y);
-    this.flow.people.alarm(car.x, car.y, 14, 0, "blow");
+    return crush(this, car, hard);
   }
 
   // --- Trailers ---
@@ -3128,19 +2991,3 @@ export class Town {
     if (pays > 0) this.harms(by, { what, much: pays }, x, y);
   }
 }
-
-/** Whether two boxes lie over each other. Five spots along each are close enough. */
-const overlap = (a: Box, b: Box): boolean =>
-  [
-    [a, b],
-    [b, a],
-  ].some(([p, q]) => {
-    const [o, i] = [p, q] as [Box, Box];
-    const [c, s] = [Math.cos(i.dir), Math.sin(i.dir)];
-    return [-0.45, -0.22, 0, 0.22, 0.45].some((t) =>
-      inBox(o, i.x + c * t * i.long, i.y + s * t * i.long, i.wide * 0.35),
-    );
-  });
-
-/** Whether a hook at a height is about at the top of something. */
-const touches = (top: number, h: number) => h < top + 0.8;
