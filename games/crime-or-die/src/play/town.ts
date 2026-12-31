@@ -296,7 +296,7 @@ export class Town {
   readonly depths = new Depths(this);
   /** Loose cars by what they were before. */
   readonly known = new Map<string, Loose>();
-  private made = 0;
+  made = 0;
 
   constructor(
     readonly flow: Flow,
@@ -366,13 +366,13 @@ export class Town {
     return best;
   }
   /** What stands round a spot, when somebody is close enough to know. */
-  private nearTo(x: number, y: number): Nearby | null {
+  nearTo(x: number, y: number): Nearby | null {
     return this.closest(x, y)?.guest.near ?? null;
   }
   /** What stands round something that explodes. */
   private far: Nearby | null = null;
   /** The same for an explosion that reaches so far: that can be a street away from whoever caused it (feedback 274). */
-  private roundOf(x: number, y: number, reach: number): Nearby | null {
+  roundOf(x: number, y: number, reach: number): Nearby | null {
     const best = this.closest(x, y);
     if (!best) return null;
     const { near } = best.guest;
@@ -420,12 +420,12 @@ export class Town {
     return this.guests.filter((g) => carOf(g.hero) === car).length < seatsIn(car.vehicle);
   }
   /** Whether other players sit in it, and this one does not. */
-  protected holdsOthers(car: Loose, than: Guest): boolean {
+  holdsOthers(car: Loose, than: Guest): boolean {
     const seats = this.guests.filter((g) => carOf(g.hero) === car);
     return seats.length > 0 && !seats.includes(than);
   }
   /** Friendly fire is off, and this one would break a car with other players in it. */
-  protected spares(car: Loose, by: Guest | null): boolean {
+  spares(car: Loose, by: Guest | null): boolean {
     return !this.friendlyFire && by !== null && this.holdsOthers(car, by);
   }
   /** They sit down beside whoever drives it. */
@@ -433,7 +433,7 @@ export class Town {
     who.hero.rides = car;
   }
   /** Nobody can sit in it any more. */
-  private putOut(car: Loose) {
+  putOut(car: Loose) {
     for (const { hero } of this.guests) if (hero.rides === car) hero.rides = null;
   }
   /** On a hook, or in the hands of a buyer. */
@@ -720,7 +720,7 @@ export class Town {
     mess.floor = before;
   }
   /** Whoever walks dogs lets go of them as soon as somebody hurts them. They never get them back. */
-  protected unleash(w: Walker, vx: number, vy: number) {
+  unleash(w: Walker, vx: number, vy: number) {
     const many = dogsOf(w);
     if (many === 0) return;
     w.look.item = "none";
@@ -740,7 +740,7 @@ export class Town {
   // --- Cars that come loose ---
 
   /** The next number for a car or a trailer. Two bytes on the wire, so one day it begins again. */
-  private number(): number {
+  number(): number {
     const used = (id: number) =>
       this.loose.some((c) => c.id === id) || this.trailers.some((t) => t.id === id);
     do this.made = (this.made % 65535) + 1;
@@ -768,7 +768,7 @@ export class Town {
     return car;
   }
   /** It is never tidied up, also when nobody is around: a part of a job, or somebody paid for it or is looking for it. */
-  private stays(car: Loose): boolean {
+  stays(car: Loose): boolean {
     if (this.jobs.keeps(car) || this.passengers.has(car)) return true;
     if (car.moor && car.damage < 100 && [...this.moored.values()].includes(car)) return true;
     const { from } = car;
@@ -858,7 +858,7 @@ export class Town {
     return boat;
   }
   /** What one in the traffic is called, for `Loose.from`. */
-  protected refOf(b: Body): string {
+  refOf(b: Body): string {
     return `body:${b.id}`;
   }
   /** A car or a bus out of the traffic. */
@@ -949,7 +949,7 @@ export class Town {
     return this.ships.offLine(n);
   }
   /** Whoever steers a boat steps onto the closest pier, or dives off it. And so does everybody in a car that fell in the water. */
-  private overboard(car: Loose): Walker | null {
+  overboard(car: Loose): Walker | null {
     const look = car.aboard.shift();
     car.driven = false;
     if (!look) return null;
@@ -960,7 +960,7 @@ export class Town {
     return null;
   }
   /** Somebody takes a boat with people on deck: they all jump. */
-  protected allJump(car: Loose) {
+  allJump(car: Loose) {
     if ((car.mates ?? 0) > 0) this.fallsIn(car, ALL_OFF);
   }
 
@@ -968,7 +968,7 @@ export class Town {
    * A boat is hit so hard that whoever is not at the wheel or in the cabin falls in the water, and swims off (feedback 302): some
    * of them, or all when it was hard. Off an open boat the skipper too. Only the owner's device says who.
    */
-  protected fallsIn(car: Loose, hard: number) {
+  fallsIn(car: Loose, hard: number) {
     const all = car.mates ?? 0;
     const deck = deckOf(car.vehicle);
     const stay = hard > FALLS_IN * 2 ? 0 : Math.floor(all / 2);
@@ -1137,7 +1137,7 @@ export class Town {
   }
 
   /** Something here is about to explode. Whoever stands in traffic close by leaves the car and runs. */
-  private flee(car: Loose) {
+  flee(car: Loose) {
     const { flow } = this;
     flow.people.alarm(car.x, car.y, 13);
     car.next = 0.2;
@@ -1182,7 +1182,7 @@ export class Town {
   hasSiren(car: Loose): boolean {
     return this.police.has(car) && this.police.unitOf(car)?.siren === true;
   }
-  private heal(car: Loose, damage: number) {
+  heal(car: Loose, damage: number) {
     [car.damage, car.fuse, car.flat] = [damage, Infinity, false];
     car.mends++;
   }
@@ -1242,7 +1242,7 @@ export class Town {
   /** Where every car of a player was a moment ago: it can go a few metres between two reports. */
   private readonly rolled = new WeakMap<Loose, { x: number; y: number }>();
   /** Whoever drives over spikes has flat tyres. The police know where they lie. */
-  protected spikes() {
+  spikes() {
     for (const { hero } of this.guests) {
       const { car } = hero;
       if (!car) continue;
@@ -1297,7 +1297,7 @@ export class Town {
   }
 
   /** Something heavy that comes down on whatever is below it. */
-  protected crush(car: Loose, hard: number) {
+  crush(car: Loose, hard: number) {
     const box = { ...car, long: car.long + 0.4, wide: car.wide + 0.4 };
     for (const w of this.flow.people.walkers) {
       if (!inBox(box, w.x, w.y, 0.2) || Math.abs(w.low - car.h) > APART) continue;
@@ -1365,7 +1365,7 @@ export class Town {
     }
   }
   /** The bare back of a lorry fits under the front of a trailer. */
-  private fits(car: Loose, t: Dropped): boolean {
+  fits(car: Loose, t: Dropped): boolean {
     if (car.trailer || car.vehicle !== TOW) return false;
     const [dx, dy] = [car.x - t.x, car.y - t.y];
     const side = Math.abs(dy * Math.cos(t.dir) - dx * Math.sin(t.dir));
@@ -1384,7 +1384,7 @@ export class Town {
     this.floors.ramps = [...ramps, ...this.ships.floors];
   }
   /** Those that went over the water in this step by what somebody wants, or by how fast they went. */
-  private readonly sailed = new Set<object>();
+  readonly sailed = new Set<object>();
   /** The sea, and what every boat leaves behind on it. */
   private waves() {
     const { sea, sailed, flow } = this;
@@ -1491,7 +1491,7 @@ export class Town {
   }
 
   /** Blood under who lies there, and on the wheels that drive through it. */
-  protected dirty() {
+  dirty() {
     const { mess, flow } = this;
     mess.step(STEP);
     this.dolls.step();
@@ -1593,7 +1593,7 @@ export class Town {
     this.grinds(car);
   }
   /** Sparks where it scrapes. Only for who looks. */
-  protected grinds(car: Loose) {
+  grinds(car: Loose) {
     this.mess.ping(car.x, car.y, car.h);
     this.mess.noise("scrape", car.x, car.y, 1, car.h);
   }
@@ -1879,7 +1879,7 @@ export class Town {
     if (speedOf(car) < CREEPS && window) at.mugged(gun.hurts, 0, 0, how);
   }
   /** Somebody who does not play shoots. Everybody has to see that. `shop`: in there, or 0 for the street. */
-  protected crack(from: Muzzle, arm: number, shop = 0) {
+  crack(from: Muzzle, arm: number, shop = 0) {
     for (const g of this.guests) g.glimpse(from, arm, shop);
   }
   private thrown = 0;
@@ -2014,7 +2014,7 @@ export class Town {
   /** Who went down for good in a shop that no page had ready yet: they lie there when somebody comes in. By the shop. */
   private readonly fallen = new Map<number, { n: number; until: number }[]>();
   /** So that everybody who comes in finds them. */
-  protected remembers(shop: number, n: number) {
+  remembers(shop: number, n: number) {
     const { now, fallen } = this;
     for (const [id, all] of fallen) if (all.every((o) => o.until < now)) fallen.delete(id);
     fallen.set(shop, [...(fallen.get(shop) ?? []), { n, until: now + HURT }]);
@@ -2106,7 +2106,7 @@ export class Town {
     this.tears(x, y, h, shop, size, by);
   }
   /** What that does to the shop it goes off in. */
-  protected tears(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
+  tears(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
     this.shards.blast(x, y, shop, size, by);
     this.wrecks(x, y, h, shop, size, by);
   }
@@ -2200,7 +2200,7 @@ export class Town {
     this.hangsLoose(p);
   }
   /** What nothing holds to the land any more floats away (feedback 305). Only the device of the owner says so. */
-  protected hangsLoose(p: Plank) {
+  hangsLoose(p: Plank) {
     for (const part of this.ground.planks.loosenedBy(p)) {
       // What stays whatever happens stands on posts that hold the rest too.
       if (!part.some((o) => this.isSturdy(o))) this.castsOff(part);
@@ -2250,12 +2250,12 @@ export class Town {
     );
   }
   /** What a boat was tied to is gone. */
-  protected slips(car: Loose) {
+  slips(car: Loose) {
     for (const [who, own] of this.moored) if (own === car) this.moored.delete(who);
     car.moor = null;
   }
   /** A piece breaks off one that floats. What is left can be two of them. */
-  protected comesOff(key: string) {
+  comesOff(key: string) {
     this.rafts.loses(key);
   }
   private readonly rafted: { raft: Raft; was: Pose }[] = [];
@@ -2355,7 +2355,7 @@ export class Town {
   /** What an explosion does to the shops round it: their windows, who is behind those, and fire. */
   readonly shards = new Shards(this);
   /** Firefighters who go in there with a hose: see `hoses.ts`. */
-  private readonly hoses = new Hoses(this);
+  readonly hoses = new Hoses(this);
   /** What somebody sees of those hoses. */
   hosesFor(who: Pick<Guest, "shop" | "hero">): readonly HoseLine[] {
     return this.hoses.seenBy(who);
@@ -2414,7 +2414,7 @@ export class Town {
   }
 
   /** Through the low wall of an upper floor, and down. Only at speed. */
-  private over(car: Loose, w: Wall, driver: Guest | null): boolean {
+  over(car: Loose, w: Wall, driver: Guest | null): boolean {
     const probe = { ...car };
     collide(probe, w);
     if (probe.x === car.x && probe.y === car.y) return false;
@@ -2435,7 +2435,7 @@ export class Town {
    * Fast enough against the outside of something you can walk into: what the nose hits breaks, and from then on that shop is
    * open to the street (feedback 187). Everything after that goes by `ram`. See docs/crime-or-die/driving-in.md.
    */
-  private breakIn(car: Loose, near: Nearby, driver: Guest | null) {
+  breakIn(car: Loose, near: Nearby, driver: Guest | null) {
     const big = car.mass > 5000;
     /** Metres per second that it takes. A shop window, or the door, gives way sooner than a wall. */
     const weak = WEAK / (big ? 2 : 1);
@@ -2588,12 +2588,7 @@ export class Town {
   }
 
   /** A car against the fences. Fast enough it goes through, and otherwise it stops there. */
-  private ram(
-    car: Loose,
-    near: Nearby,
-    driver: Guest | null,
-    hurt: (hard: number, other: number) => void,
-  ) {
+  ram(car: Loose, near: Nearby, driver: Guest | null, hurt: (hard: number, other: number) => void) {
     for (const p of near.panels) {
       if (Math.abs(p.x - car.x) + Math.abs(p.y - car.y) > car.long + p.long + 2) continue;
       // Jumping, it can pass over a low one. Down in a storm drain it passes below.
@@ -2669,7 +2664,7 @@ export class Town {
     { hits: Map<string, number>; dead: string[]; x: number; y: number; since: number }
   >();
   /** Until when one explosion of theirs can still set off the next. */
-  private readonly chains = new Map<Guest, number>();
+  readonly chains = new Map<Guest, number>();
   /** Breaking things is what pays here (feedback 209). `what`: which sort of thing it was. */
   rubble(by: Guest | null, what: string, much: number, x: number, y: number, dead?: string) {
     if (!by || much <= 0) return;
@@ -2680,7 +2675,7 @@ export class Town {
     this.broke.set(by, own);
   }
   /** An explosion of theirs knocks somebody out (feedback 274). `dead`: what kind of person, when they do not get up again. */
-  private fells(by: Guest | null, x: number, y: number, dead?: string) {
+  fells(by: Guest | null, x: number, y: number, dead?: string) {
     this.rubble(by, "person", PERSON, x, y, dead);
   }
   /**
@@ -2710,13 +2705,13 @@ export class Town {
    * An explosion takes what stands round it: in the shop it was in, or of the front of a shop when it was on the street. Then
    * that is open from now on, as if somebody drove into it.
    */
-  protected wrecks(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
+  wrecks(x: number, y: number, h: number, shop: number, size: number, by: Guest | null) {
     const { stands } = this;
     if (isHall(shop) || stands.isDen(shop) || (shop === 0 && Math.abs(h) > APART)) return;
     if (shop === 0) this.blowsOpen(x, y, Math.min(3.9, size * 0.5) * 0.65, by);
     this.blows.blast(x, y, h, shop, size, by);
   }
-  private readonly blows = new Blows(this);
+  readonly blows = new Blows(this);
 
   /**
    * One that was just pushed can stand against a wall. Then it cannot give way any more, and whatever pushed it
@@ -2797,11 +2792,11 @@ export class Town {
   }
 
   /** Somebody else drives it, but it was hit a moment ago and moves by itself on this page. */
-  protected reels(_car: Loose): boolean {
+  reels(_car: Loose): boolean {
     return false;
   }
   /** A car nobody sits in: it rolls out, and slides when it was pushed sideways. */
-  protected roll(car: Loose) {
+  roll(car: Loose) {
     car.idle += STEP;
     const { guest, far } = this.closest(car.x, car.y) ?? { guest: null, far: Infinity };
     if (far > 260 && car.idle > 20 && !this.stays(car)) {
@@ -2859,7 +2854,7 @@ export class Town {
   }
 
   /** One step of a wreck that goes down. */
-  protected goesUnder(car: Loose) {
+  goesUnder(car: Loose) {
     const burnt = isUnder(car);
     if (sinks(car)) {
       this.flash("plunge", car.x, car.y);
@@ -2871,7 +2866,7 @@ export class Town {
     }
   }
 
-  private readonly berths = new Map<string, Spot | null>();
+  readonly berths = new Map<string, Spot | null>();
   /** Where somebody stands dry who wants to get in a boat at a pier. Null: only from the water. */
   berth(k: Kerb): Spot | null {
     let at = this.berths.get(k.key);
@@ -2988,7 +2983,7 @@ export class Town {
     }
   }
   /** The last boat that everybody tied up or left at anchor: that one stays for the day (row 480). */
-  private readonly moored = new Map<Guest, Loose>();
+  readonly moored = new Map<Guest, Loose>();
   /** Somebody ties a boat up, drops its anchor, or lets it go again: null. */
   moors(who: Guest, car: Loose, moor: Moor | null) {
     car.moor = moor;
@@ -3032,7 +3027,7 @@ export class Town {
   }
 
   /** Friction of something that lies or stands on its tyres. */
-  protected slide(b: Box, slow: number) {
+  slide(b: Box, slow: number) {
     const [c, s] = [Math.cos(b.dir), Math.sin(b.dir)];
     let [u, v] = [b.vx * c + b.vy * s, b.vy * c - b.vx * s];
     const less = (much: number, by: number) =>
@@ -3074,7 +3069,7 @@ export class Town {
     if (price !== null) car.load = 0;
     return price;
   }
-  protected trade() {
+  trade() {
     for (const { car, pad } of this.dealers.step(STEP)) {
       this.remove(car);
       if (pad.what !== "press") continue;
@@ -3118,7 +3113,7 @@ export class Town {
   private lastTram = -9;
 
   /** A tree or a wreck begins to burn. */
-  private kindle(tree: Kerb | null, car: Loose | null) {
+  kindle(tree: Kerb | null, car: Loose | null) {
     const at = tree ?? car;
     if (!at || this.fires.some((f) => f.tree === at || f.car === at)) return;
     const own = tree
@@ -3150,7 +3145,7 @@ export class Town {
   }
 
   /** Where the water of a fire engine goes: straight ahead. */
-  protected jetOf(car: Loose): Jet {
+  jetOf(car: Loose): Jet {
     const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
     const from = { x: car.x + c * 1.5, y: car.y + s * 1.5 };
     return { ...from, tx: from.x + c * CANNON, ty: from.y + s * CANNON };

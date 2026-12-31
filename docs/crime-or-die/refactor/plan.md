@@ -10,7 +10,7 @@ This is the plan of the refactor of Crime or Die. The decisions are in [`decisio
 - **Similar features:** 10 to 17 → 3 shared files a new casino game edits. After: one line in three lists.
 - **Big files:** 29 → 0 files over 1,000 lines. No limit is set: standards come after, your choice.
 - **Import circles:** 48 → 0 files in a circle of values. Circles of types only go away outside the core.
-- **CI:** 9 to 11 min → under 7.5. Measured after stage 1: 10 min 22 in the middle. So a fourth test machine comes (decision 35), and then a PR runs only the tests of the folders it touches (decision 36).
+- **CI:** 9 to 11 min → under 7.5. Measured after stage 1: 10 min 22 in the middle. So a fourth test machine comes (decision 35), and then a PR runs only the tests that import what it changed (decisions 36 and 38).
 
 Sizes, circles and CI times are measured on the day of go, 31 December, on develop `038914f0`: 635 source files with 191,935 lines, 263 test files with 2,672 tests, 5 circles of values, and eight CI runs. The two numbers about PRs are from 117 merged PRs, up to `51cea139`. The target for CI is an estimate.
 
@@ -35,7 +35,7 @@ draw/drawers.ts   the HUD list
 - **The game.** No rule, no byte on the network and no pixel is meant to change.
 - **The folders.** `play`, `room`, `draw`, `map` and the rest stay. `features/` comes next to them.
 - **The speed of the game.** Measured before and after.
-- **Three test machines.** The lock adds one short job.
+- **Four test machines**, since part C6 (it was three). The lock and the pictures each add one job.
 
 ## The road
 
@@ -370,7 +370,10 @@ Done when: three real runs with four machines stand next to the ten with three, 
 
 #### C8 · Only the tests a PR touches
 
-- A PR runs the tests of the folders it touches, and of what depends on them. All tests run on `develop` after a merge. This changes decision 17, by decision 36.
+- A PR runs the tests that import what it changed, directly or through other files (decision 38). All tests run on `develop` after a merge. This changes decision 17, by decision 36.
+- Measured on 45 merged PRs before building: documents, tests, scenes and the screen run 0 to 3% of the test time; a PR that changes the rules runs 71 to 88%, because nearly every test of `room` and `play` reaches `play/town.ts`. So it is drastic for 18 of 45 and small for a rules PR.
+- Cutting `town.ts` does not make it less by itself: the same 15 rules PRs ran 77.2% before part U1 and 76.8% after. Those tests play in a real town, so they need it whatever file it is in. What would cut deeper is tests that need less of the town, and that changes what is tested: a decision, not a refactor.
+- Real runs: a rules PR (170 of 288 files, four machines) ended in about 6:30; one drawing file (22 files, one machine) in 4:21 and a document in 4:55, where the lock is what a PR waits for.
 - The lock and the pictures stay on every refactor PR: they are what guards a move.
 - It has to say what it skipped, and never skip by mistake: when it cannot tell, it runs all.
 
@@ -614,6 +617,9 @@ Done when: Every scene is the same on all three pages.
 - A feature never imports another feature.
 - Inside a folder the file name says the layer: rules, wire, host, page, draw, sound, hud.
 - The page for agents describes the folder, before the first one exists.
+- Two nets of the proof of part U0 stay as permanent checks, since the proof itself compares two commits and is not run for ever (from the report of part U1). One: no new `export … from` outside a list of those that exist today, so that nobody takes a name through a re-export of its old home; count them with the tree, not by text. Two: `import type` that became a value import while it is only used as a type is an error in lint (`useImportType` in `biome.json`, a warning today; one place to fix first, `play/army.test.ts:13`). That file is for all games: the lead asks the owner first.
+- The guard prints "(allowed for now)" behind a count, also behind a 0. It shows that only when the count is above 0.
+- `scripts/refactor/shared/` stays until the last cut: every later move can use it as its own `--verify`.
 
 Owns: `scripts/check-structure.mjs`, `games/crime-or-die/AGENTS.md`
 
@@ -814,6 +820,7 @@ Done when: A new feature edits neither file.
 
 - Input, law news, apps, labels and toasts, footer: each its own file.
 - The HUD list is filled. Class names do not change.
+- The sheet is ten slices since part S4 (`designer/sheet/`, with a README). This part changes its own: `hud`, `phone`, `street`, `shop`, `weapons`, `health`. The slice `narrow` holds rules for all of them, so this part and Q6 meet there: one owner at a time.
 
 Owns: `designer/play.tsx`, `designer/top.tsx`
 
@@ -1142,8 +1149,9 @@ Done when: None is over 800 lines.
 - Players no longer load the map maker's 850 lines of CSS.
 - The export `./designer` in `package.json` moves along. So do three worker paths written as text, in `Board.tsx`, `worldmap.tsx` and `Designer.tsx`.
 - Checked in the real build: both pages load, on desktop and phone, and the worker starts.
+- Its slices of the sheet are `page`, `trips` and `map` (part S4), and its share of `narrow`, which S1 uses too: one owner at a time. `designer.css` is an index with `@import` lines, and the build adds a fallback where a rule uses `color-mix`: a slice that moves to another sheet has to be compared in the built CSS, not only in its source.
 
-Owns: The ten map maker files, two CSS slices, one line in the game's `package.json`, the three worker paths
+Owns: The ten map maker files, three CSS slices and its share of `narrow`, one line in the game's `package.json`, the three worker paths
 
 Done when: `designer/` holds only the game screen. The pictures are the same.
 
@@ -1302,7 +1310,7 @@ The part ids of each level:
 3. **Moves, not rewrites.** A cut moves code. It does not make it nicer on the way. Moves are done by codemods: they read the code as a tree, and each one is in its PR. The formatter may run on the files a PR changed, as a commit of its own. Your word, for this refactor only.
 4. **The town keeps a thin method.** A guest's page replaces 103 methods of the town. What moves out leaves a method with the same name behind.
 5. **Lists are written by hand, in today's order.** Nothing adds itself when a file loads. Lists that travel as numbers only grow at the end.
-6. **One part, one PR.** The branch name says it is a refactor. The lock runs on it, whatever files it changes. So do all tests, until part C8 is in: from then on a PR runs the tests of the folders it touches, and all tests run after the merge (decision 36).
+6. **One part, one PR.** The branch name says it is a refactor. The lock runs on it, whatever files it changes. So do all tests, until part C8 is in: from then on a PR runs the tests that import what it changed, directly or through other files, and all tests run after the merge (decisions 36 and 38).
 7. **The lead merges.** When the checks are green, the lock says the same, and the reviewer agrees: GPT Sol on medium, or Fable on medium when GPT Sol is not there. The lead may undo its own merges.
 8. **An old bug stays.** It is fixed only if it blocks the work. Otherwise it becomes an issue on GitHub. Your word.
 9. **Two previews, and nothing waits for them.** A problem you find gets a follow-up PR.
@@ -1357,10 +1365,10 @@ The decision log. Nothing waits for it.
 
 ## CI: the budget
 
-- **Today a PR waits 9 to 11 minutes.** Two jobs set that: the shared check job, and the slowest of the three test machines.
+- **On the day of go a PR waited 9 to 11 minutes.** Two jobs set that: the shared check job, and the slowest of the three test machines there were then.
 - **One file takes 358 seconds:** `map.test.ts`. It was 434 a day before. Its machine cannot be faster than that.
 - **Even parts are not enough.** With perfect parts the tests still take 6.4 to 9.4 minutes (eight runs).
-- **Honest:** under 5 is not in reach with three machines and all tests on every PR, and about 6 was not either: ten runs after stage 1 gave 10 min 22 in the middle. So a fourth machine comes (part C6, decision 35), and then a PR runs only the tests of the folders it touches (part C8, decision 36). Both are your choices.
+- **Honest:** under 5 is not in reach with three machines and all tests on every PR, and about 6 was not either: ten runs after stage 1 gave 10 min 22 in the middle. So a fourth machine comes (part C6, decision 35), and then a PR runs only the tests that import what it changed (part C8, decisions 36 and 38). Both are your choices.
 
 | Minutes                          | Today, measured | After stage 1           |
 | -------------------------------- | --------------- | ----------------------- |

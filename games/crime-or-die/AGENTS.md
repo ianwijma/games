@@ -76,7 +76,7 @@ it, and do not copy it.
 
 No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
-and `boxes.ts`. Circles of types only and tests are not counted.
+and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Circles of types only and tests are not counted.
 
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.
@@ -161,4 +161,5 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
   on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
-- **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page.
+- **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
+  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.

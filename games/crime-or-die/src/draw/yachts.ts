@@ -2,7 +2,7 @@
  * The big ones in a harbour: a motor yacht of 17 metres, and one of 58 with a pool, a helipad and a boat of its own (feedback 301).
  * Used by `boats.ts`.
  */
-import type { Shape } from "./boats";
+import type { Shape } from "./boatshape";
 import { drawRailing } from "./rails";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
