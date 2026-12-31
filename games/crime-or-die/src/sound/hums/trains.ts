@@ -1,6 +1,6 @@
 /** Trains and trams: the one they are in, and one that drives by. */
 import { hearFrom } from "../around";
-import type { Hum } from "../parts";
+import type { Hum } from "../part";
 
 /** Metres from where it can be heard. */
 const REACH = 130;

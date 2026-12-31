@@ -2,7 +2,7 @@
 import { STARS } from "../../play/bang";
 import type { Noise } from "../../play/mess";
 import type { SoundName } from "../bank";
-import type { Ear, Hearing } from "../parts";
+import type { Ear, Hearing } from "../part";
 import { COINS } from "./money";
 import { from, LATE, off, one, REACH } from "./say";
 

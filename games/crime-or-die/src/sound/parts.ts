@@ -11,11 +11,10 @@
  * `order.test.ts` guards that order, with a number of its own for every throw. A new part that throws goes at the end, or all behind it
  * get another number.
  *
+ * What a part is and what it gets is in `part.ts`. The parts take that from there and never from here, or it goes round in a circle.
+ *
  * **A boat race has nothing in here.** Its sounds come from its lines on the screen (`room/race.tsx`), which tell the mixer themselves.
  */
-import type { DayNow } from "../play/daynow";
-import type { World } from "../play/world";
-import type { Here, SkyNow } from "./around";
 import { climbs, door, falls, pain, ride, swims } from "./ears/body";
 import { dents, seat, slams } from "./ears/cars";
 import { combo, found, money, table } from "./ears/money";
@@ -31,44 +30,7 @@ import { honks, horns } from "./hums/horns";
 import { places } from "./hums/places";
 import { rails, train } from "./hums/trains";
 import { rain, storm } from "./hums/weather";
-import type { Mate } from "./mate";
-import type { Keeps, Speaker } from "./mixer";
-
-/** What both kinds of parts get. */
-export interface Listening {
-  readonly world: World;
-  /** Where whoever plays is, for `hearFrom`. */
-  readonly here: Here;
-  readonly sky: SkyNow;
-  /** Seconds since the last time, and since they began to listen. */
-  readonly dt: number;
-  readonly now: number;
-  readonly out: Speaker;
-  /** From 0 to 1. The one that everything here throws. */
-  readonly dice: () => number;
-}
-export interface Hearing extends Listening {
-  /** They only just began to listen: what is there already is no news. */
-  readonly first: boolean;
-  /** For a game with a quota. */
-  readonly day: DayNow | null;
-}
-export interface Humming extends Listening {
-  /** Everybody else who plays. */
-  readonly mates: readonly Mate[];
-  /** What sounds now, each under a name of its own. A part adds to it. What is not in it any more goes silent. */
-  readonly all: Map<string, Keeps>;
-  /** The number of a car or anything else, for such a name: the same one in every part, for as long as they listen. */
-  readonly idOf: (o: object) => string;
-}
-
-/** It can remember what it heard before. So the lists hold what makes one: whoever listens gets parts of their own. */
-export interface Ear {
-  listen(at: Hearing): void;
-}
-export interface Hum {
-  listen(at: Humming): void;
-}
+import type { Ear, Hum } from "./part";
 
 export const EARS: readonly (() => Ear)[] = [
   // What others can hear too.

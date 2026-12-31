@@ -6,7 +6,7 @@ import { isDoomed } from "../../play/shipwreck";
 import type { Body } from "../../traffic/flow";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
-import type { Hum } from "../parts";
+import type { Hum } from "../part";
 import { onHull } from "./hull";
 
 /** Metres from where it can be heard. */
