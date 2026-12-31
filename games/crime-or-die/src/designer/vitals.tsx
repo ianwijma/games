@@ -39,6 +39,9 @@ export interface Vitals {
   bill: World["bill"];
 }
 
+/** Not down, and not in a bed of a hospital. */
+export const isAwake = (v: Vitals | undefined): boolean => v?.condition === "up" && !v.bed;
+
 /** What the button says at a till, with a gun in their hands: what it does, and then what is in the bag already. */
 function tillOf(world: World): Vitals["holds"] {
   const { holdup } = world;

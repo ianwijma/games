@@ -8,26 +8,6 @@
  * **What only a room has does not belong in here,** such as the line of a boat race: `Board.tsx` draws that beside `.cod-play` and not
  * in it. For those there is `room/lines.ts`.
  */
-import type { ComponentType } from "react";
-import type { CityView } from "../draw/index";
-import type { World } from "../play/world";
-import type { Seen } from "./seen";
-
-/** What every part gets. It is drawn again after every look at the game. */
-export interface HudNow {
-  /** What the screen saw when it looked last. */
-  seen: Seen;
-  /** Whoever plays, to do something with. What it says comes from `seen`. */
-  world: World;
-  view: CityView;
-  /** They play with their fingers. Otherwise a button says which key does the same. */
-  fingers: boolean;
-}
-
-export interface HudPart {
-  /** Its name in the list, for React. */
-  id: string;
-  Show: ComponentType<HudNow>;
-}
+import type { HudPart } from "./part";
 
 export const HUD: readonly HudPart[] = [];

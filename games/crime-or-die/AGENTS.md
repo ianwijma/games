@@ -47,7 +47,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
-| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
+| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
 
 ## Which folder may import which

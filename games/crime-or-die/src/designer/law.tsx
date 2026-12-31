@@ -1,6 +1,6 @@
 /**
  * What the screen says about the police: somebody calls them, an officer has you, you lost them, or you sit in the back of
- * their car. The lights and the circle are in `top.tsx`. See docs/crime-or-die/police.md.
+ * their car. The lights are in `heat.tsx`, and the circle is in `minimap.tsx`. See docs/crime-or-die/police.md.
  */
 import { CALL, LASTS, type Law, PAYS } from "../play/law";
 import type { Alarm } from "../play/security";

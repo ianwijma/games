@@ -62,7 +62,7 @@ costs, is in the comment at the top of the file with the types.
 | `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes | `room/part.ts`              | Full           |
 | `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on              | `sound/part.ts`             | Full           |
 | `draw/drawers.ts`      | What is drawn, in today's order                                                      | `draw/part.ts`, from S2     | Empty until S2 |
-| `designer/hudparts.ts` | The parts of the screen while you play                                               | `designer/part.ts`, from S1 | Empty until S1 |
+| `designer/hudparts.ts` | The parts of the screen while you play                                               | `designer/part.ts`          | Empty until S1 |
 | `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | `room/linepart.ts`, from X0 | Empty until X0 |
 
 **The types of a list stand in a file of their own, a contract.** Taken from the list itself, every part would be in one circle with it.
@@ -92,8 +92,8 @@ them side by side.
 | Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                                       | One file and one line                                         |
 | Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                          | One file and one line                                         |
 | Actions and places          | `play/actions.ts`, `play/places.ts`                                                              | One ordered list of each                                      |
-| Phone apps                  | `room/apps.tsx`, `designer/play.tsx`                                                             | One file and one line                                         |
-| Map marks                   | Put together twice: `designer/top.tsx` for the small map, `designer/citymap.tsx` for the big one | One list that both maps read                                  |
+| Phone apps                  | `room/apps.tsx`, `designer/ownapps.tsx`                                                          | One file and one line                                         |
+| Map marks                   | Put together twice: `designer/minimap.tsx` for the small map, `designer/citymap.tsx` for the big | One list that both maps read                                  |
 | Weapons                     | `people/arms.ts` and the files that name one                                                     | One definition that rules, shops, drawing, sound and HUD read |
 | Vehicles                    | One entry, and a drawing by the same name                                                        | The same. New ones behind the last group of `FLEET`           |
 | Pins of the map             | A code for a whole city                                                                          | One pin per island next to it                                 |

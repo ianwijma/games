@@ -1,7 +1,7 @@
 /**
  * The fingers on the map itself (row 345). The first one is a stick: it walks or drives. Two that come down together zoom. A
  * second one that comes later does nothing at all, so whoever misses a button beside it goes on the way they went. No
- * screen: `play.tsx` has that.
+ * screen: `mappad.tsx` has that.
  */
 
 /** Pixels: nothing happens below the first, and the second is as far as the stick goes. */

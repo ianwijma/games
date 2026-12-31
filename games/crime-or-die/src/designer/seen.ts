@@ -1,4 +1,4 @@
-/** What the screen knows of the game. `play.tsx` looks at it a few times a second, and draws what is in here. */
+/** What the screen knows of the game. `look.ts` makes it a few times a second, and the screen draws what is in here. */
 import type { TableView } from "../casino/table";
 import type { Action } from "../play/actions";
 import type { DayNow } from "../play/daynow";
