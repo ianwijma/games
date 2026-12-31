@@ -89,7 +89,7 @@ export async function townSees({ file, names, tests, mistakes, root, seconds = S
       }
       if (turns.status === 0) break;
       const [, at, name] = existsSync(now)
-        ? /^(-?\d+) ([^]*)$/.exec(readFileSync(now, "utf8"))
+        ? /^(-?\d+) ([\s\S]*)$/.exec(readFileSync(now, "utf8"))
         : fail(`The tests stopped: ${turns.said}`);
       const k = Number(at);
       if (k === NONE) fail(`It stops without a mistake, in ${name}: ${turns.said}`);
