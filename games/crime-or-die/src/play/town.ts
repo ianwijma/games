@@ -33,15 +33,12 @@ import {
   vehicleOf,
 } from "../drive/vehicles";
 import type { House } from "../map/finder";
-import { hash, unit } from "../map/num";
-import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
-import { BRAWLS, type Tool, toolOf } from "../people/temper";
+import { type Carry, LOUD, PANIC } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
 import type { Company } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
-import { GUN } from "../shops/lawconsts";
 import type { Foe } from "../shops/person";
 import { type Breaks, frontKey, liftKey } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -49,12 +46,12 @@ import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
-import { sideOf, type Walker } from "../traffic/people";
+import type { Walker } from "../traffic/people";
 import { isOn, type Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { isSoldier, isTank, OFFICER, paddingOf } from "./army";
+import { isSoldier, isTank } from "./army";
 import { type Bang, BOOM, bangOf, STARS } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
@@ -68,7 +65,6 @@ import { Combos, type Hit, jumpOf, wreckOf } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
-import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import type { BagMark, Drop } from "./drop";
@@ -85,15 +81,14 @@ import { type HoseLine, Hoses } from "./hoses";
 import { type JobId, Jobs } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
-import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
-import { type End, shooterOf } from "./lives";
+import { ARMOUR, STEEL, type Strength } from "./law";
+import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
 import { Machines } from "./machines";
 import { type Marina, marinasOf } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, CLOSE, type Nearby, pushOut, Stands } from "./nearby";
-import { PATROL } from "./patrol";
+import { boxOfKerb, CLOSE, type Nearby, Stands } from "./nearby";
 import { Police } from "./police";
 import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
 import { Sea } from "./sea";
@@ -101,8 +96,7 @@ import type { Line } from "./seats";
 import { Shards } from "./shards";
 import type { Pool } from "./shells";
 import { Ships } from "./ships";
-import { boxAhead, trace } from "./shots";
-import { BODY, type Shot, type Shove } from "./shove";
+import type { Shot, Shove } from "./shove";
 import { isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { Spills } from "./spills";
@@ -134,6 +128,20 @@ import {
   shootsInto,
 } from "./town/aboard";
 import {
+  FORGETS,
+  IN_A_ROW,
+  keepOut,
+  knockDown,
+  mugs,
+  PAYS_AGAIN,
+  punch,
+  runDown,
+  shove,
+  strike,
+  wayRound,
+  waysRound,
+} from "./town/blows";
+import {
   again,
   allJump,
   batter,
@@ -159,6 +167,7 @@ import {
   unpark,
 } from "./town/cars";
 import { crash, dent, meet, nick, rammed } from "./town/crashing";
+import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
@@ -192,17 +201,10 @@ const AWASH = 150;
 const TOWERS = 15;
 /** Metres the water of a fire engine reaches. */
 const CANNON = 19;
-/** Seconds after which somebody feels a blow no more, and until the same person in a shop pays again. */
-const [FORGETS, PAYS_AGAIN] = [6, 20];
-/** Knocked out with fists twice within so many seconds is twice in a row. Then only an ambulance helps. */
-const IN_A_ROW = 45;
 /** Metres above or below the street from which something can be on the tracks of the railway. */
 const ON_STREET = 0.3;
 /** Metres per second from which a boat breaks a pier: slower it only bumps against it, however heavy it is. */
 const PLOUGHS = 2.2;
-/** What a driver who got out does to your car with every blow, and from how much damage on they only shout. */
-const BASHES: Partial<Record<Tool, number>> = { fists: 1.5, cane: 1.5, knife: 1, bat: 6 };
-const BASHED = 70;
 /** How much of a blow is left when a boat hits a quay or a ship. */
 const SOFT = 0.7;
 /** The damage of a race boat that goes over backwards. */
@@ -1111,187 +1113,59 @@ export class Town {
     return meet(this, a, b, hurt);
   }
 
-  /**
-   * Somebody on foot is hit by a car, or knocked out. True when it counts, and then it pays. `blow`: it was no
-   * car, and whether they need an ambulance.
-   */
+  // --- Blows at people on the street: see `town/blows.ts` ---
+
   runDown(w: Walker, vx: number, vy: number, by: Guest | null, blow: boolean | null = null) {
-    const stood = w.state !== "fly" && w.state !== "lie";
-    const counts = this.flow.people.hit(w, vx, vy, false, blow);
-    if (stood && w.state === "fly") {
-      this.splash(w.x, w.y, vx, vy, w.low);
-      this.wrongs(by, w);
-    }
-    const dead = w.hurt ? { who: w.kind.name } : {};
-    if (counts) this.harms(by, { what: "person", much: PERSON, ...dead }, w.x, w.y);
-    return counts;
+    return runDown(this, w, vx, vy, by, blow);
   }
-  /** Somebody hurt this one, and the police may see that or hear of it. */
-  private wrongs(by: Guest | null, w: Walker) {
-    const officer = w.duty && !w.hired;
-    if (officer && w.hurt) this.police.enraged(by);
-    else if (officer) this.police.provoked(by);
-    else this.police.crime(by, "blow", w.x, w.y, w);
-  }
-  /** Something else knocks somebody on foot over. True when they fell. */
   knockDown(w: Walker, vx: number, vy: number, soft: boolean): boolean {
-    const before = w.state;
-    this.flow.people.hit(w, vx, vy, soft);
-    if (w.state === before) return false;
-    // Who gets up again still feels it, so less is needed for the next time.
-    [w.bruises, w.struck] = [Math.min(90, w.bruises + Math.hypot(vx, vy) * 8), this.now];
-    this.splash(w.x, w.y, vx, vy, w.low);
-    return true;
+    return knockDown(this, w, vx, vy, soft);
   }
-  /** A blow or a bullet, `much` of the 100 somebody can take. True when they go down. */
   punch(w: Walker, much: number, vx: number, vy: number, by: Guest | null, hurts: boolean) {
-    if (w.state === "fly" || w.state === "lie") return false;
-    // Who was left alone for a while has forgotten the last one.
-    if (this.now - w.struck > FORGETS) w.bruises = 0;
-    [w.bruises, w.struck] = [w.bruises + much * paddingOf(w.kind.name), this.now];
-    if (by) w.foe = by;
-    if (w.bruises >= 100) {
-      w.bruises = 0;
-      // Nobody gets up by themselves from a second time in a row (feedback 171).
-      const again = this.now - w.floored < IN_A_ROW;
-      w.floored = this.now;
-      this.runDown(w, vx, vy, by, hurts || again);
-      return true;
-    }
-    const v = Math.hypot(vx, vy) || 1;
-    this.flow.people.stagger(w, vx / v, vy / v, DAZED);
-    this.nick(w.x, w.y, vx, vy, w.low);
-    this.wrongs(by, w);
-    return false;
+    return punch(this, w, much, vx, vy, by, hurts);
   }
-  /** A driver who got out goes for the car that hit theirs (feedback 205). A knife goes into a tyre. */
-  private bashes(w: Walker, car: Loose, tool: Tool) {
-    // They want to make a point, not to blow it up.
-    if (car.damage < BASHED) car.damage = Math.min(BASHED, car.damage + (BASHES[tool] ?? 0));
-    if (tool === "knife" && !isTank(car)) car.flat = true;
-    const { x, y } = sideOf(w, car);
-    this.flash(tool === "bat" ? "glass" : "shout", x, y);
+  mugs(w: Walker, foe: Guest) {
+    return mugs(this, w, foe);
   }
-  /** Somebody on the street hits back, with whatever they have on them. */
-  private mugs(w: Walker, foe: Guest) {
-    const tool = toolOf(w.look);
-    const { hurts, push, aims, reach } = BRAWLS[tool];
-    const { sitsIn } = foe;
-    const how = shooterOf(w.kind.name);
-    if (sitsIn) {
-      if (aims === undefined) this.bashes(w, sitsIn, tool);
-      else this.shootsAt({ x: w.x, y: w.y, h: w.low }, foe, aims, how);
-      return;
-    }
-    if (aims === undefined) {
-      foe.mugged(hurts, w.dx * push, w.dy * push, how);
-      return;
-    }
-    // Not everybody who has a gun can shoot.
-    const [a, b] = [this.dice(), this.dice()];
-    const off = a < aims ? 0 : (b < 0.5 ? -1 : 1) * (0.12 + b * 0.3);
-    const dir = Math.atan2(w.dy, w.dx) + off;
-    // From the end of the gun, or it would stop in whoever holds it.
-    const at = { x: w.x + Math.cos(dir) * 0.6, y: w.y + Math.sin(dir) * 0.6, h: w.low, dir };
-    const around = { near: foe.near, flow: this.flow, loose: this.loose, town: this };
-    const { friend } = trace(around, at, reach + 4, [foe.hero]);
-    const arm = numberOfArm(tool === "shotgun" ? tool : "pistol");
-    this.crack({ x: w.x, y: w.y, h: w.low, dir }, arm);
-    this.bang(w.x, w.y);
-    if (friend) foe.mugged(hurts, Math.cos(dir) * push, Math.sin(dir) * push, how);
+  detour(w: Walker, to: { x: number; y: number }, but: object | null) {
+    return waysRound(this, w, to, but);
   }
-  /**
-   * One of the police shoots at somebody who plays, or at the car they sit in. `aims`: how likely it hits who stands still
-   * close by. `how`: who shoots. `own`: the car it comes out of. `floor`: the shop both of them are in. `gun`: what with.
-   */
-  shootsAt(
-    from: Omit<Muzzle, "dir">,
-    at: Guest,
-    aims: number,
-    how: End,
-    { own = null, floor = null, into = null, gun = OFFICER }: Shot = {},
-  ) {
-    const { x, y, h } = from;
-    const { hero, near } = at;
-    // Whoever steers a container ship stands on its deck, for everybody to see.
-    const sits = carOf(hero);
-    const car = sits && isShip(sits) ? null : sits;
-    const goal = car ?? hero;
-    const far = Math.hypot(goal.x - x, goal.y - y);
-    const chance = chanceOf(aims * gun.aims, far, car ? speedOf(car) : hero.v, car !== null, gun);
-    const [a, b] = [this.dice(), this.dice()];
-    // Past them, by half their width or more: a car is wider than somebody on foot.
-    const wide = (car ? 2.4 : 0.8) + b * 1.8;
-    const off = a < chance ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(wide, Math.max(2, far));
-    const dir = Math.atan2(goal.y - y, goal.x - x) + off;
-    const [c, s] = [Math.cos(dir), Math.sin(dir)];
-    this.crack({ x, y, h, dir }, numberOfArm(gun.arm), floor?.id);
-    if (!floor) this.bang(x, y);
-    if (off !== 0) return;
-    const room = floor ?? into;
-    if (room) {
-      if (room.clear(from, hero)) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
-      return;
-    }
-    const around = { near, flow: this.flow, loose: this.loose, town: this };
-    const muzzle = { x: x + c * 0.6, y: y + s * 0.6, h, dir };
-    const stop = trace(around, muzzle, far + 4, car ? [] : [hero], own);
-    if (stop.friend) at.mugged(gun.hurts, c * gun.push, s * gun.push, how);
-    if (!car) return;
-    // Only when nothing else was in the way.
-    const door = boxAhead(car, muzzle.x, muzzle.y, c, s);
-    if (door === null || stop.far < door - 0.1 || car.damage >= 100) return;
-    car.damage = Math.min(100, car.damage + gun.car * (ARMOUR[car.vehicle.name] ?? 1));
-    this.flash("glass", car.x, car.y);
-    // Whoever just sits there gets it through the window. Of a long shot there are no pieces of glass left to do that.
-    const window = door < GUN.window && !isTank(car);
-    if (speedOf(car) < CREEPS && window) at.mugged(gun.hurts, 0, 0, how);
-  }
-  /** Somebody who does not play shoots. Everybody has to see that. `shop`: in there, or 0 for the street. */
-  crack(from: Muzzle, arm: number, shop = 0) {
-    for (const g of this.guests) g.glimpse(from, arm, shop);
-  }
-  private thrown = 0;
-  /** The clock is in it, or every game would begin with the same row of misses. */
-  private dice(): number {
-    return unit(hash(this.thrown++, Math.round(this.now / STEP), 5, 211));
-  }
-  /** Round the cars between somebody angry and who they are after. */
-  private detour(w: Walker, to: { x: number; y: number }, but: object | null) {
-    return this.wayRound(w, to, (w.foe as Guest | null)?.near ?? null, but);
-  }
-  /** The first spot on the way round the cars that stand between somebody and where they go. Null: there are none. */
   wayRound(
     w: Walker,
     to: { x: number; y: number },
     near: Nearby | null,
     but: object | null = null,
   ): { x: number; y: number } | null {
-    if (!near) return null;
-    const close = (b: { x: number; y: number }) => Math.abs(b.x - w.x) + Math.abs(b.y - w.y) < 24;
-    const level = this.loose.filter((c) => c !== but && Math.abs(c.h - w.low) < 1);
-    const boxes: Box[] = level.flatMap((c) => (c.trailer ? [c, c.trailer] : [c])).filter(close);
-    for (const k of near.kerbs) {
-      if (k.what === "car" && close(k)) boxes.push(boxOfKerb(k, this.stands.vehicleAt(k)));
-    }
-    const walls = near.wallsAt(w.low);
-    return detour(w, to, boxes, BODY, (x, y) => !walls.some((b) => inBox(b, x, y, BODY * 0.8)));
+    return wayRound(this, w, to, near, but);
   }
-  /** Out of the walls and the cars round who they are after. */
-  private keepOut(w: Walker) {
-    const { near } = (w.foe as Guest | null) ?? {};
-    if (!near) return;
-    let [x, y] = [w.x, w.y];
-    for (const b of near.wallsAt(w.low)) [x, y] = pushOut(b, x, y, BODY);
-    for (const k of near.kerbs) {
-      if (k.what !== "car" || Math.abs(k.x - x) + Math.abs(k.y - y) > 9) continue;
-      [x, y] = pushOut(boxOfKerb(k, this.stands.vehicleAt(k)), x, y, BODY);
-    }
-    for (const c of this.loose) {
-      if (Math.abs(c.h - w.low) < 1) [x, y] = pushOut(c, x, y, BODY);
-    }
-    [w.x, w.y] = [x, y];
+  keepOut(w: Walker) {
+    return keepOut(this, w);
   }
+  strike(_friend: string, _much: number, _vx: number, _vy: number) {
+    return strike(this, _friend, _much, _vx, _vy);
+  }
+  shove(car: Loose, vx: number, vy: number, by: Guest | null) {
+    return shove(this, car, vx, vy, by);
+  }
+
+  // --- Shots at who plays: see `town/gunfire.ts` ---
+
+  shootsAt(from: Omit<Muzzle, "dir">, at: Guest, aims: number, how: End, shot: Shot = {}) {
+    return shootsAt(this, from, at, aims, how, shot);
+  }
+  crack(from: Muzzle, arm: number, shop = 0) {
+    return crack(this, from, arm, shop);
+  }
+  dice(): number {
+    return dice(this);
+  }
+  launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
+    return launch(this, by, arm, from, far, out);
+  }
+  bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
+    return bombards(this, at, arm, from, far, own);
+  }
+  thrown = 0;
   private banged = Number.NEGATIVE_INFINITY;
   /** Where the last shot was, and when. */
   lastBang: { x: number; y: number; at: number } | null = null;
@@ -1305,15 +1179,6 @@ export class Town {
     if (this.now - this.banged < 0.25) return;
     this.banged = this.now;
     this.flow.people.alarm(x, y, LOUD, PANIC, "shot", by);
-  }
-  /** Sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
-  launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
-    this.systems.shells.shoots(by, arm, from, far, out);
-  }
-  /** The army does that, at somebody who plays. `own`: the tank it comes out of. Every page has to see it. */
-  bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {
-    this.shells.launch(PATROL, arm, from, far, at.near, 0, own);
-    this.bang(from.x, from.y);
   }
 
   // --- In a shop, on a floor of a mall, in a hotel ---
@@ -1488,16 +1353,6 @@ export class Town {
   }
   /** Fire on another player. Their own device knows what that does to them. */
   scald(_friend: string, _much: number) {}
-  /** A blow hits another player. Their own device knows what that does to them. */
-  strike(_friend: string, _much: number, _vx: number, _vy: number) {}
-  /** Pushes a loose car aside, as the arm of a digger does. */
-  shove(car: Loose, vx: number, vy: number, by: Guest | null) {
-    const push = Math.min(0.8, 1500 / car.mass);
-    [car.vx, car.vy] = [car.vx + vx * push, car.vy + vy * push];
-    car.spin += push * 2;
-    car.damage = Math.min(100, car.damage + 14 * push);
-    car.by = by;
-  }
 
   // --- What breaks, and what that pays: see `town/rubble.ts` ---
 

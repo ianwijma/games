@@ -178,7 +178,10 @@ export const rails: Pass = (me, f) => {
   }
 };
 
-/** Trees, benches, parked cars: the pictures of small things. From here on nothing is see-through, until a pass says so itself. */
+/**
+ * Trees, benches, parked cars: the pictures of small things. **It counts on the sheet with those pictures that `shadows` put on the card,**
+ * so it comes after that one. From here on nothing is see-through, until a pass says so itself.
+ */
 export const smallThings: Pass = (me, f) => {
   const { gl } = me;
   const { things, mpp, now } = f;
@@ -284,7 +287,10 @@ export const words: Pass = (me, f) => {
   for (const t of things) f.copies(t.signs, me.kit.square.count);
 };
 
-/** What hangs over who plays, once more: see-through, over everything else. Only for this `veiled` is on. */
+/**
+ * What hangs over who plays, once more: see-through, over everything else. Only for this `veiled` is on. **It counts on the looks of houses
+ * that `houses` put on the card,** so it comes after that one.
+ */
 export const through: Pass = (me, f) => {
   const { gl, sky } = me;
   const { buildings, things, solids, seer } = f;

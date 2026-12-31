@@ -101,6 +101,8 @@ describe("a picture", () => {
   });
 
   test("is there while the city still comes in, part by part", () => {
+    // Always at the same time, whatever played before.
+    studio.over(0, 0, 100, NOBODY);
     // A tiny one, on a card of its own.
     const [card, whole] = [new Card(), testCity()];
     const view = new CityView(canvasOn(card, 640, 360));

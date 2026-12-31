@@ -65,6 +65,18 @@ export const HELPERS = [
   ],
   [
     "?",
+    "designer/marks.test.tsx",
+    "Object.defineProperty(of, name, { get, configurable: true });",
+    "`askedOf` writes down what a map asks of a record that stands in for a player and a town, and gives the same answers",
+  ],
+  [
+    "?",
+    "room/jobsround.test.ts",
+    "Object.defineProperty(jobs, name, { value, configurable: true, writable: true });",
+    "`pretends` puts a value over what the jobs of a town say, and over no player and no town",
+  ],
+  [
+    "?",
     "room/pageevents.test.ts",
     "vi.spyOn(o, name as never).mockImplementation(((...given: unknown[]) => {",
     HEARS,

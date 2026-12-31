@@ -713,8 +713,9 @@ Done when: Every scene is the same.
 
 - About 200 lines.
 - Free functions. A thin method stays on `Town`.
-- **Members:** `runDown` `wrongs` `knockDown` `punch` `bashes` `mugs` `shootsAt` `crack` `dice` `detour` `wayRound` `keepOut` `launch` `bombards` `strike` `shove`
-- **Needs:** `named` for `detour`, `takes` for `shootsAt`. `outside`: `FORGETS` `IN_A_ROW` `BASHES` `BASHED`. `PERSON` went along with H5, so it is an import from `play/town/rubble.ts`.
+- **Blows, `blows.ts`:** `runDown` `wrongs` `knockDown` `punch` `bashes` `mugs` `detour` `wayRound` `keepOut` `strike` `shove`. `hidden`: `wrongs` `bashes`. `named` for `detour`, `outside`: `FORGETS` `IN_A_ROW` `BASHES` `BASHED`. `PERSON` went along with H5, so it is an import from `play/town/rubble.ts`.
+- **Shots, `gunfire.ts`:** `shootsAt` `crack` `dice` `launch` `bombards`. `takes` for `shootsAt`. `dice` keeps its line: `mugs` throws them too.
+- `tally` of H8 takes `FORGETS`, `PAYS_AGAIN` and `IN_A_ROW` from `blows.ts`.
 
 Owns: The new files, and its section of `town.ts` through the owner
 

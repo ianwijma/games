@@ -64,6 +64,7 @@ export function start() {
   const all = street();
   const { town, me, flow, police } = all;
   Object.assign(town, { now: NOW, thrown: 0 });
+  town.guests.splice(0, town.guests.length, me);
   const harms = vi.spyOn(town, "harms").mockImplementation(() => {});
   const splash = vi.spyOn(town, "splash").mockImplementation(() => {});
   const nick = vi.spyOn(town, "nick").mockImplementation(() => {});
