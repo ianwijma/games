@@ -28,6 +28,7 @@ import { Liar } from "./dome/Liar";
 import { Open } from "./dome/Open";
 import { Streak } from "./dome/Streak";
 import { listenPad } from "./pads";
+import { Party } from "./party";
 import { Poker } from "./poker/Poker";
 import { Pusher } from "./pusher/Pusher";
 import { Roulette } from "./roulette/Roulette";
@@ -390,6 +391,21 @@ describe("the coins when they win", () => {
       expect(panel().querySelector(":scope > .cod-party")).toBeNull();
     },
   );
+  test.each([
+    ["roulette", { round, phase: "paid", won: 180, decided: 5 }, "+$175"],
+    ["dice", { round, won: 900, bet: 5 }, "+$895"],
+    ["moneywheel", { round, won: 900, bet: 5 }, "+$895"],
+    ["craps", { took: 90, jumps: 2, put: 5 }, "+$85"],
+    // It should say "+$50". What came back at baccarat has the name that a thing out of a machine has at the others.
+    ["baccarat", { round, got: 100, put: 50 }, "Yours!"],
+  ] as const)("of its own, inside the game: at %s, %o says %s", (game, more, said) => {
+    const table = seatAt(game);
+    const party = (own: object) =>
+      act(() => root.render(<Party table={{ ...table, ...own } as TableView} />));
+    party({});
+    party(more);
+    expect(place.querySelector(".cod-party b")?.textContent).toBe(said);
+  });
   test("a coin pusher has the place for it, and never uses it: its coins are real", () => {
     expect(wins(seatAt("pusher"), { round: 6, won: 50, paid: 200 })).toEqual([null, null]);
   });
