@@ -92,6 +92,15 @@ export const PLANS = {
     outside: ["REFUSED"],
     stays: { refuses: "", turnsAway: "", unwanted: "" },
     through: ["unwanted"],
+    others: [
+      ...USUAL,
+      [
+        "refused",
+        "session.ts",
+        "mine.refused = refused;",
+        "what a device of the shared package may not send, and no player",
+      ],
+    ],
     head: "  // --- Doors that stay shut for them: see `indoors/welcome.ts` ---",
   },
   tellers: {
