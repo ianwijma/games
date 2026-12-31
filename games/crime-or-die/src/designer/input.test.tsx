@@ -20,6 +20,7 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { ARMS, numberOfArm } from "../people/arms";
 import type { DayNow } from "../play/daynow";
+import { Coach } from "../play/hints";
 import { DOES, type Does } from "../play/keys";
 import { ALL_OUT, ARMY, noLaw } from "../play/law";
 import type { Loose } from "../play/loose";
@@ -1220,6 +1221,16 @@ describe("the phone", () => {
     expect(says(2)).not.toBe(one);
     gone();
   });
+  test("what was there before they came in is not heard", () => {
+    shows(() => {});
+    gone();
+    props = { ...props, apps: [{ ...own, news: 2 }] };
+    asked = [];
+    mounts();
+    expect(the(".cod-clock").dataset.news).toBe("true");
+    expect(asked.filter((one) => one.startsWith("sound"))).toEqual([]);
+    gone();
+  });
   test("what leads them opens the app that does so", () => {
     shows(() => {});
     const app = (n: number) => `.cod-apps li:nth-child(${n}) button`;
@@ -1239,28 +1250,56 @@ describe("the phone", () => {
   });
 });
 
-describe("what they can pay with, and with whom", () => {
+describe("in a shop and at a table", () => {
   const FIT = { name: "T-shirt", price: 40, worn: "top", now: 2, own: [10, 20, 30] };
-  /** Without the one that they wear, and the way back. */
-  const shades = () => [
-    ...place.querySelectorAll<HTMLButtonElement>("[data-fit] button:not([data-now])"),
-  ];
-  const mayPick = () => shades().filter((b) => !b.disabled).length > 1;
-  test("a colour is paid by the team when there is one, and otherwise by themselves", () => {
-    shows(() => is({ fitting: FIT, team: null, score: 40 }));
-    expect(mayPick()).toBe(true);
-    act(() => is({ score: 39 }));
-    beat();
-    expect(mayPick()).toBe(false);
-    act(() => is({ team: 40, score: 0 }));
-    beat();
-    expect(mayPick()).toBe(true);
-    act(() => is({ team: 39, score: 500 }));
-    beat();
-    expect(mayPick()).toBe(false);
+  const GOODS = shopKind("burger")
+    .goods.slice(0, 2)
+    .map((g) => ({ ...g, price: 40 }));
+  /** Both cost $40. */
+  const SOLD: Record<string, object> = {
+    "a colour": { fitting: FIT },
+    "what is for sale": { offer: () => ({ shop: PLACE.name, slogan: "", goods: GOODS }) },
+  };
+  const LIST = ".cod-play-goods";
+  /** Without the colour that they wear already, and the way back. */
+  const mayBuy = () => {
+    const all = [...place.querySelectorAll<HTMLButtonElement>(`${LIST} button:not([data-now])`)];
+    return all.filter((b) => !b.disabled && !b.closest("[data-back]")).length > 0;
+  };
+  /** A controller says by itself what its buttons do. So where it is used, no number of a key stands there. */
+  const numbers = (where: string) => {
+    const many = () => place.querySelectorAll(`${where} kbd`).length;
+    const before = many();
+    act(plugs);
+    act(() => {
+      plugged.down.add("l3");
+      picture();
+    });
+    const now = many();
+    act(() => {
+      plugged.in = false;
+      picture();
+      picture();
+    });
+    return { before, now };
+  };
+  test.each(Object.keys(SOLD))("the team pays for %s, or they do it themselves", (name) => {
+    shows(() => is({ ...SOLD[name], team: null, score: 40 }));
+    const mayWith = (team: number | null, score: number) => {
+      act(() => is({ team, score }));
+      beat();
+      return mayBuy();
+    };
+    expect(mayBuy()).toBe(true);
+    expect(mayWith(null, 39)).toBe(false);
+    expect(mayWith(40, 0)).toBe(true);
+    expect(mayWith(39, 500)).toBe(false);
+    const { before, now } = numbers(LIST);
+    expect(before).toBeGreaterThan(1);
+    expect(now).toBe(0);
     gone();
   });
-  test("a table knows the names of who else sits there", () => {
+  test("a table knows the names of who else sits there, and with what they play", () => {
     const table = {
       ...{ game: "moneywheel", way: "colours", phase: "bet", turn: 0, swings: false, n: 0 },
       ...{ hangs: { at: 0, peg: 0 }, roll: null, seat: 0, left: null, of: 20, chips: [5, 10] },
@@ -1278,10 +1317,52 @@ describe("what they can pay with, and with whom", () => {
         studio.pretend(studio.view, "others", [ann] as never);
       });
       expect(the(".cod-bigwheel-low button").getAttribute("aria-label")).toContain("Ann has $10");
+      const { before, now } = numbers(".cod-bettable-bar");
+      expect(before).toBeGreaterThan(1);
+      expect(now).toBe(0);
     } finally {
       gone();
       error.mockRestore();
     }
+  });
+});
+
+describe("the parts of the screen", () => {
+  test("no two have the same name in the list: React would mix them up", () => {
+    expect(new Set(HUD.map(({ id }) => id)).size).toBe(HUD.length);
+  });
+  test("another hint is another box, so it comes in again", () => {
+    shows(() => {});
+    const says = (id: string) => {
+      studio.pretend(Coach.prototype, "look", () => id as never);
+      beat();
+      return the(".cod-hint");
+    };
+    const first = says("steal");
+    expect(says("steal")).toBe(first);
+    expect(says("cash")).not.toBe(first);
+    gone();
+  });
+  test("the police say nothing to somebody whose car goes down", () => {
+    shows(() => {
+      sitsIn(car("merrow"));
+      law({ heat: 2, seen: true, grip: 0.5 });
+    });
+    const says = () =>
+      [...place.querySelectorAll<HTMLElement>(".cod-law")].map((e) => e.dataset.kind);
+    expect(says()).toEqual(["grip"]);
+    act(() => is({ sinking: { left: 0.4, under: false } }));
+    beat();
+    expect(says()).toEqual(["water"]);
+    gone();
+  });
+  test("a mouse takes nothing from a finger that holds a button", () => {
+    shows(() => is({ special: () => "Water" }));
+    act(() => finger(".cod-play-held", "pointerdown", 500, 300));
+    expect(studio.view.wish().special).toBe(true);
+    act(() => mouse("pointerdown", 200, 200));
+    expect(studio.view.wish().special).toBe(true);
+    gone();
   });
 });
 
@@ -1415,10 +1496,13 @@ describe("how it begins and ends", () => {
       for (let n = 0; n < 3; n++) beat();
       expect(probed.got.length).toBeGreaterThan(5);
       expect([new Set(probed.got).size, probed.begins]).toEqual([1, 1]);
+      // Whoever holds on to it after that gets no radio that nobody hears.
+      expect(probed.got[0]?.listens.current).not.toBeNull();
     } finally {
       list.pop();
       gone();
     }
+    expect(probed.got[0]?.listens.current).toBeNull();
   });
 });
 
