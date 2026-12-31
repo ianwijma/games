@@ -170,7 +170,7 @@ test("at a hundred they go down, and begin again at nothing", () => {
   const w = person("walker", 0, { bruises: 60, struck: NOW });
   expect(town.punch(w, 39.5, 3, 4, me, false)).toBe(false);
   nick.mockClear();
-  w.bruises = 60;
+  Object.assign(w, { bruises: 60, foe: null });
   expect(town.punch(w, 40, 3, 4, me, false)).toBe(true);
   expect(fell.mock.calls).toEqual([[w, 3, 4, me, false]]);
   expect(w).toMatchObject({ state: "fly", hurt: false, bruises: 0, floored: NOW, foe: me });
