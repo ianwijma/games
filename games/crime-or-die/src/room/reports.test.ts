@@ -396,16 +396,17 @@ describe("what comes of a report", () => {
       const both = open();
       const show = vi.spyOn(both.mirror, "show");
       does(both.mirror, both);
-      return { ...both, looks: show.mock.calls.map(([{ kind, x, y }]) => [kind, x, y]) };
+      return { ...both, looks: show.mock.calls.map(([sight]) => sight) };
     };
-    const { x, y } = near(3, -2);
+    const at = near(3, -2);
     const run = shown((m, o) => m.runDown(somebody(o), 13, 14, o.me, true));
-    expect(run.looks).toEqual([
-      ["splash", x, y],
-      ["money", x, y],
+    // How much it pays only the owner's device knows. When the page works that out itself, it is another size.
+    expect(run.looks).toMatchObject([
+      { kind: "splash", ...at },
+      { kind: "money", ...at, size: 1 },
     ]);
     const push = shown((m, o) => m.knockDown(somebody(o), 13, 14, false));
-    expect(push.looks).toEqual([["splash", x, y]]);
+    expect(push.looks).toMatchObject([{ kind: "splash", ...at }]);
     const { car, me } = shown((m, o) => {
       Object.assign(o.car(1), { vx: 0, vy: 0, damage: 0 });
       m.shove(o.car(1), 3, 4, o.me);

@@ -72,6 +72,18 @@ const OTHERS = [
   ],
   [
     "?",
+    "draw/testview.ts",
+    "if (!Object.is(Reflect.get(of, name), v)) Object.assign(of, { [name]: v });",
+    "puts back numbers and words in fields of the traffic, two steps deep: no town is in there, and state stays where it is",
+  ],
+  [
+    "?",
+    "room/round/hits.ts",
+    "own[id] = list;",
+    "the list of one player in the head of a round, by who they are, and no town",
+  ],
+  [
+    "?",
     "map/towns.ts",
     "if (best) out.push({ ...best, rich });",
     "a town on the map, that is only called the same",
@@ -233,5 +245,31 @@ export const PLANS = {
       ["landed", "world-controller.ts", "await entry.landed;", SAVED],
     ],
     head: "  // --- Coming down and rolling out: see `town/rolling.ts` ---",
+  }),
+  "town-blows": section({
+    to: "play/town/blows.ts",
+    about: `/**
+ * Blows at people on the street: who falls when a car or a fist hits them, how much they can take, and what the police make of it. What
+ * somebody does who hits back, how they get round a car to do that, and a car that is pushed aside. Who shoots: \`gunfire.ts\`. No screen.
+ */`,
+    names: [
+      ...["runDown", "wrongs", "knockDown", "punch", "bashes", "mugs"],
+      ...["detour", "wayRound", "keepOut", "strike", "shove"],
+    ],
+    hidden: ["wrongs", "bashes"],
+    named: { detour: "waysRound" },
+    outside: ["FORGETS", "IN_A_ROW", "BASHES", "BASHED"],
+    head: "  // --- Blows at people on the street: see `town/blows.ts` ---",
+  }),
+  "town-gunfire": section({
+    to: "play/town/gunfire.ts",
+    about: `/**
+ * Shots at somebody who plays, by who does not: whether one hits, how far past them it goes, what is in the way, and what it costs them or
+ * their car. Everybody sees it. Also what flies on by itself, such as a rocket. How a bullet flies is in \`play/shots.ts\`. No screen.
+ */`,
+    names: ["shootsAt", "crack", "dice", "launch", "bombards"],
+    takes: { shootsAt: ["from", "at", "aims", "how", "shot"] },
+    outside: [],
+    head: "  // --- Shots at who plays: see `town/gunfire.ts` ---",
   }),
 };

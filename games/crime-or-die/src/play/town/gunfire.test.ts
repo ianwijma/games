@@ -344,6 +344,19 @@ test("on the street it comes out of the end of the gun, and stops at what is in 
   }
 });
 
+test("another player who stands before you is not in the way, and is not hit either", () => {
+  for (const way of TURNS) {
+    const { town, flow, fighter, player } = start();
+    const [you, other] = [player(ahead(way, 8)), player(ahead(way, 4))];
+    town.guests.push(other.guest, you.guest);
+    throws(town, SURE);
+    town.shootsAt(FROM, you.guest, 1, "police");
+    throws(town, SURE);
+    flow.people.onBlow?.(fighter("pistol", way), you.guest);
+    expect([you.mugged.mock.calls.length, other.mugged.mock.calls]).toEqual([2, []]);
+  }
+});
+
 test("only a shot of over 34 metres, with four of them behind you, asks for buildings that nobody stands close to", () => {
   const [way] = TURNS as [number];
   const { town, flow, player } = start();
@@ -435,14 +448,34 @@ test("something right against the car does not save it, and something before it 
   }
 });
 
-test("who sits beside the driver is in that car as well", () => {
+test("who sits beside the driver is in that car as well, and who is to blame for that car stays the same one", () => {
+  const { town, me, player, make } = start();
+  for (const by of [me, null]) {
+    const car = make("merrow", ahead(0.6, 6), 0.6, { by });
+    const { guest, mugged } = player(HERE, { rides: car });
+    throws(town, SURE);
+    town.shootsAt(FROM, guest, 1, "police");
+    expect(car.damage).toBe(3);
+    expect(car.by).toBe(by);
+    expect(mugged.mock.calls).toEqual([[7, 0, 0, "police"]]);
+    town.loose.length = 0;
+  }
+});
+
+test("in a shop they hit who sits in a car, and not the car", () => {
   const { town, player, make } = start();
   const car = make("merrow", ahead(0.6, 6), 0.6);
-  const { guest, mugged } = player(HERE, { rides: car });
+  const { guest, mugged } = player(car, { car });
   throws(town, SURE);
-  town.shootsAt(FROM, guest, 1, "police");
+  town.shootsAt(FROM, guest, 1, "police", { floor: room(true) });
+  expect(mugged.mock.calls).toEqual([[7, ...close(Math.cos(0.6), Math.sin(0.6)), "police"]]);
+  expect(car.damage).toBe(0);
+});
+
+test("nobody asks on which floor your car is, and that stays so", () => {
+  const { car, shoots } = atCar(0.6, 5, { h: 6 });
+  expect(shoots()).toEqual([[7, 0, 0, "police"]]);
   expect(car.damage).toBe(3);
-  expect(mugged.mock.calls).toEqual([[7, 0, 0, "police"]]);
 });
 
 test("on a bike it is the bike that is hit, however much of you sticks out. Not by who stands over it", () => {
