@@ -2,7 +2,7 @@
 // Written in part K4 of the refactor, for climbing. Part H9 added what `Indoors` needs, and functions for a section without state. A
 // next section is one more plan, in `part-plans-world.mjs` or `part-plans-indoors.mjs`: each has its own owner. Functions can come out of
 // any class: those of `CityView` in `draw/view.ts` are in `part-plans-view.mjs`. There `me` is the view. Those of `Town` in `play/town.ts`
-// are in `part-plans-town.mjs`, and they get the `town`.
+// are in `part-plans-town.mjs`, and they get the `town`. Those of `Mirror` in `room/mirror.ts` are in `part-plans-mirror.mjs`: the `page`.
 //
 // What is in a plan:
 //   from, of   The file and the class that the section is in. With `of: "Indoors"` it becomes a `Part<Indoors>`, that only takes the
@@ -27,7 +27,10 @@
 // For functions, that get `me` first:
 //   as         "functions"
 //   named      Another name for one of them, when its own is also that of a constant in there: `const sale = this.sale()`.
-//   self       What the functions call it, when that is not `me`: "town".
+//   self       What the functions call it, when that is not `me`: "town". A part with a `base` has it as `this.town` then.
+// For whoever may not know the class that it came from, because that would close a circle of types:
+//   host       For functions, the type that they get in its place, `{ name: "ThisPage", from: "room/mirror/piece" }`: only what moved uses.
+//   base       For a part, the class that it extends in the place of `Part`, also with `name` and `from`. That one says what its `self` is.
 //
 // Something hidden that stays, while what moved uses it, loses the word `private` or `protected`. So does what moves and keeps its line in
 // the class. The proof names each of those, and what was hidden and is now there for the class to use. They go in the pull request.
@@ -60,6 +63,7 @@ import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
+import { PLANS as MIRROR } from "./part-plans-mirror.mjs";
 import { PLANS as TOWN } from "./part-plans-town.mjs";
 import { PLANS as VIEW } from "./part-plans-view.mjs";
 import { PLANS as WORLD } from "./part-plans-world.mjs";
@@ -81,7 +85,7 @@ export function together(...lists) {
   }
   return all;
 }
-const PLANS = together(WORLD, INDOORS, VIEW, TOWN);
+const PLANS = together(WORLD, INDOORS, VIEW, TOWN, MIRROR);
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
 const classIn = (tree, name) =>
@@ -94,8 +98,12 @@ const isOverride = ({ kind }) => kind === SyntaxKind.OverrideKeyword;
 const isFunctions = (plan) => plan.as === "functions";
 /** What the function is called that a member becomes. */
 const calledNow = (plan, name) => plan.named?.[name] ?? name;
-/** What the functions call whoever they get first. */
+/** What the functions call whoever they get first, and a part whose it is. */
 const selfOf = ({ self = "me" }) => self;
+/** As which type the functions get that, and the file it comes from. */
+const hostOf = ({ host, of, from }) => host ?? { name: of, from: from.replace(/\.ts$/, "") };
+/** The class that a part extends. */
+const baseOf = ({ base }) => base ?? { name: "Part", from: "play/part" };
 const nameOf = (member) => member.name?.getText();
 /** The line above a section, such as `// --- Climbing ---`. */
 const isHead = (comment) => /^\/\/ --- .* ---$/.test(comment);
@@ -382,7 +390,8 @@ function functionOf(m, all, plan, isDirect, isSeen) {
     ...[m.getStart(), m.name.end],
     `${isSeen ? "export " : ""}${isAsync(m) ? "async " : ""}function${m.asteriskToken ? "*" : ""} ${calledNow(plan, name)}`,
   ]);
-  inside.push([m.parameters.pos, m.parameters.pos, `${self}: ${plan.of}${isMore ? ", " : ""}`]);
+  const { name: host } = hostOf(plan);
+  inside.push([m.parameters.pos, m.parameters.pos, `${self}: ${host}${isMore ? ", " : ""}`]);
   const at = inside.map(([from, to, by]) => [from - start, to - start, by]);
   return edited(text.slice(start, m.end), at);
 }
@@ -564,7 +573,7 @@ function handsOn(member, type, plan) {
 }
 
 /** `Part` alone is one of `World`. */
-const partOf = ({ of }) => (of === "World" ? "Part" : `Part<${of}>`);
+const partOf = ({ of, base }) => base?.name ?? (of === "World" ? "Part" : `Part<${of}>`);
 /**
  * The names of the functions may not be there yet, in the old file or among what it imports. Nor what they call whoever they get: the
  * proof would take one for the other.
@@ -611,6 +620,21 @@ function placeOf({ names, at }) {
   if (at === undefined) return 0;
   const place = names.indexOf(at);
   return place < 0 ? fail(`${at} does not move, so nothing can stand in its place`) : place;
+}
+/**
+ * What stays of the section whose heading makes room for that of the plan: it stands below the new one then. Whoever moves it puts a
+ * heading above that by hand, in a commit of its own.
+ */
+export function leftBelow(text, { of, names, at = names[0] }) {
+  const { members } = classIn(treeOf(text), of);
+  const from = members.findIndex((m) => nameOf(m) === at);
+  const head = headsOf(members[from]).at(-1);
+  if (!head) return undefined;
+  const next = members.findIndex((m, k) => k > from && headsOf(m).length > 0);
+  const own = members.slice(from, next < 0 ? undefined : next).map(nameOf);
+  const stays = [...new Set(own)].filter((name) => !names.includes(name));
+  if (stays.length === 0) return undefined;
+  return `Of "${head}" this stays, and stands below the new heading: ${stays.join(", ")}`;
 }
 /** Both files after the move. */
 export function moved(text, plan) {
@@ -691,7 +715,8 @@ export function moved(text, plan) {
 
   // The part, or the functions.
   const goesDirect = (name) => isMoved.has(name) && !through.includes(name);
-  const homePart = (name) => (goesDirect(name) ? "this" : "this.me");
+  const owner = `this.${selfOf(plan)}`;
+  const homePart = (name) => (goesDirect(name) ? "this" : owner);
   const isSeen = (m) => calledFromLeft.has(nameOf(m)) || nameOf(m) in stays;
   // Only the head that made room is gone: the new file has a comment at its top.
   const withoutHead = (piece, k) =>
@@ -699,7 +724,7 @@ export function moved(text, plan) {
   const body = goes.map((m, k) => {
     if (isAlone) return withoutHead(functionOf(m, all, plan, goesDirect, isSeen(m)), k);
     const start = m.getFullStart();
-    const inside = rehomed(m, homePart, "this.me");
+    const inside = rehomed(m, homePart, owner);
     const hides = m.modifiers?.find(isHiding);
     if (hides && isSeen(m)) inside.push([hides.getStart(), hides.end + 1, ""]);
     // A part has nothing under it that it could replace.
@@ -726,9 +751,9 @@ export function moved(text, plan) {
   const module = plan.to.replace(/\.ts$/, "");
   const forPart = new Map(brought);
   // Functions do not need it, and something else can be called that where they come from.
-  if (!isAlone) forPart.set("Part", { name: "Part", type: false, from: "play/part" });
+  if (!isAlone) forPart.set(baseOf(plan).name, { ...baseOf(plan), type: false });
   // Only its type: the class makes the part, so its value would be a circle.
-  forPart.set(plan.of, { name: plan.of, type: true, from: plan.from.replace(/\.ts$/, "") });
+  forPart.set(hostOf(plan).name, { ...hostOf(plan), type: true });
   const uses = meantIn(code);
   for (const s of tree.statements) {
     if (ts.isImportDeclaration(s) || s === own || outer.includes(s)) continue;
@@ -781,10 +806,10 @@ export function moved(text, plan) {
 // By hand it also asks `missedBy`, with the class as it was: whether somebody writes or replaces a name in a way that misses it now.
 
 /**
- * The words of a piece of code in a row. `homes`: what `this.me` or `this.climbs` is read as `this` for. `calls`: how a function is read
- * as the member that it was, see `callsOf`.
+ * The words of a piece of code in a row. `homes`: what `this.me` or `this.climbs` is read as `this` for. `isPart`: it is of a part, so a
+ * `this` in there is not the player. `calls`: how a function is read as the member that it was, see `callsOf`.
  */
-function wordsOf(node, { homes = [], calls } = {}) {
+function wordsOf(node, { homes = [], isPart = false, calls } = {}) {
   const text = node.getSourceFile().text;
   const words = [];
   const says = (comments) => {
@@ -807,7 +832,7 @@ function wordsOf(node, { homes = [], calls } = {}) {
       instead(n, "this");
       return;
     }
-    if (isThis(n) && homes.includes("me")) {
+    if (isThis(n) && isPart) {
       const { parent } = n;
       const isTaken = ts.isVariableDeclaration(parent) && ts.isObjectBindingPattern(parent.name);
       // `this` alone is the player. In a part it may not be the part.
@@ -880,7 +905,7 @@ function callsOf(plan, all, isSelf) {
     calledNow(plan, name),
     { name, isGetter: ts.isGetAccessor(all.get(name)) },
   ]);
-  return { of: plan.of, self: selfOf(plan), names: new Map(names), isSelf };
+  return { of: hostOf(plan).name, self: selfOf(plan), names: new Map(names), isSelf };
 }
 /** Two lines that take something out of `this` are the same as one, in any order: nothing runs in between. */
 function settled(row) {
@@ -981,7 +1006,7 @@ export function verify(was, left, out, plan) {
   const calls = isAlone && callsOf(plan, all, isSelf);
   const there = isAlone
     ? functions.map((s) => [oldName.get(s.name.text), wordsOf(s, { calls })])
-    : listOf(own, { homes: ["me"] });
+    : listOf(own, { homes: [selfOf(plan)], isPart: true });
   if (own) {
     const extending = own.heritageClauses?.map((h) => h.getText()).join(" ");
     differs("What the part extends", `extends ${partOf(plan)}`, extending ?? "");
@@ -1043,8 +1068,11 @@ export function verify(was, left, out, plan) {
     const was = new Map(asUsed(brought, usesIn(tree.text)));
     for (const [as, from] of broughtBy(tree, file)) {
       if (from.from === player && !from.type) fail(`${plan.to} takes a value of ${plan.from}`);
-      const isPart = !isAlone && as === "Part" && from.from === "play/part";
-      const isOurs = from.from === module || from.from === player || isPart;
+      const isThat = (one) => as === one.name && from.name === as && from.from === one.from;
+      const isPart = !isAlone && isThat(baseOf(plan));
+      const isHost = isAlone && file === plan.to && isThat(hostOf(plan));
+      const isOurs = from.from === module || from.from === player || isPart || isHost;
+      if (isHost && !from.type) fail(`${plan.to} takes a value of ${from.from}`);
       if (from.from === module && from.name !== as) fail(`${from.name} is called ${as}`);
       if (!isOurs)
         differs(
@@ -1574,12 +1602,14 @@ function main([name, flag, ref, ...more]) {
   }
   if (existsSync(at(plan.to))) fail(`${plan.to} is there already`);
   const { left, out } = moved(read(plan.from), plan);
+  const below = leftBelow(read(plan.from), plan);
   for (const line of looks()) console.log(line);
   types({ [plan.from]: left, [plan.to]: out });
   mkdirSync(dirname(at(plan.to)), { recursive: true });
   writeFileSync(at(plan.from), left);
   writeFileSync(at(plan.to), out);
   const { names, to } = plan;
+  if (below) console.log(below);
   console.log(`${names.length} members to ${to}. Now the formatter on both, and then --verify.`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main(process.argv.slice(2));

@@ -7,10 +7,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { hashText } from "../map/num";
-import { ARMS } from "../people/arms";
+import { ARMS, armOf } from "../people/arms";
 import type { Action, Sign } from "../play/actions";
-import { ActionWheel, SignIcon } from "./actionwheel";
+import { ActionWheel } from "./actionwheel";
 import { REST, TAP } from "./flick";
+import { ArmIcon } from "./hit";
+import { SignIcon } from "./wheelsigns";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
@@ -45,12 +47,12 @@ const action = (short: string, own: Partial<Action> = {}): Action => ({
   ...own,
 });
 const weapons = { armed: 0, gear: ARMS.map(() => 9), last: [], only: null };
-/** `taps`: whether there is something that a short tap does. */
-const shows = (actions: readonly Action[], taps = true) =>
+/** `taps`: whether there is something that a short tap does. `armed`: the number of the weapon in their hands. */
+const shows = (actions: readonly Action[], taps = true, armed = 0) =>
   act(() =>
     root.render(
       <ActionWheel
-        {...{ actions, weapons }}
+        {...{ actions, weapons: { ...weapons, armed } }}
         swap={(group) => did.push(`group ${group}`)}
         tap={() => {
           did.push("tap");
@@ -107,6 +109,16 @@ describe("the button", () => {
     const [sign] = button().querySelectorAll("svg");
     act(() => root.render(<SignIcon sign="car" />));
     expect(sign?.outerHTML).toBe(the("svg").outerHTML);
+  });
+
+  test("it says why something is off, also when that is not the first of them", () => {
+    shows([
+      action("Crane"),
+      action("Bank", { off: true, label: "No cash on you" }),
+      action("Sell", { off: true, label: "Not that one" }),
+    ]);
+    expect(the(".cod-tap small").textContent).toBe("No cash on you");
+    expect(the(".cod-tap").textContent).toBe("No cash on youCrane it");
   });
 
   test("with nothing that they clearly want it only shows a wheel", () => {
@@ -172,6 +184,32 @@ describe("the wheel", () => {
     expect([did, isOpen()]).toEqual([["off"], false]);
   });
 
+  // Never in the game today: the trams are for who is on foot, and a race for who has a boat. Whoever makes a second one that can be
+  // there together with another has to change that first.
+  test("when two of them have more, both open the wheel of the first", () => {
+    const race = action("Race", {
+      ...{ place: "deal", sign: "race" },
+      more: [{ label: "Against the clock", act: does("clock") }],
+    });
+    open([TRAINS, race]);
+    press(on("Race it"));
+    expect(wheel()).toEqual(["Get on to Vesper (Vesper)", "Get off (Get off)"]);
+  });
+
+  test("the weapons show the one that is in their hands", () => {
+    const pictures = [0, 3].map((armed) => {
+      act(() => root.render(<ArmIcon id={armOf(armed).id} />));
+      return the("svg").outerHTML;
+    });
+    expect(pictures[0]).not.toBe(pictures[1]);
+    act(() => root.render(null));
+    shows([], false);
+    press(button());
+    expect(on("Weapons").querySelector("svg")?.outerHTML).toBe(pictures[0]);
+    shows([], false, 3);
+    expect(on("Weapons").querySelector("svg")?.outerHTML).toBe(pictures[1]);
+  });
+
   test("the weapons are always there, and stay for the next one", () => {
     open([]);
     press(on("Weapons"));
@@ -209,8 +247,11 @@ describe("the wheel", () => {
   });
 });
 
-/** How each picture looks, as a number. Two that are the same would say nothing. */
-const PICTURES: Readonly<Record<Sign, string>> = {
+/**
+ * How each picture looks, as a number, for when one moves to the folder of its feature. Two that are the same would say nothing.
+ * **A new picture needs no number here:** that there is one, the types say already.
+ */
+const PICTURES: Readonly<Partial<Record<Sign, string>>> = {
   ...{ tram: "hwsgsk", car: "2zkr4k", seat: "1r18suj", out: "y2zxk", sell: "1fu6mk4" },
   ...{ bank: "1v914uv", bag: "1cul2f2", put: "9fcuci", rob: "1plw3zg", crane: "zlj2nk" },
   ...{ down: "7mco6l", trailer: "1lposh1", wheel: "14k4myh", play: "1tcshj6", cough: "sb9m3" },

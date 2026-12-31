@@ -11,8 +11,8 @@ const FOLDER = process.env.PLANT_TOWN;
 const at = join(FOLDER, "plan.json");
 /** `plan`: for every test the mistakes that it plays, by its number. `checks`: after how many it is asked without one. */
 const { plan, checks } = existsSync(at) ? JSON.parse(readFileSync(at, "utf8")) : {};
-/** One process for more files, that all load the same game. */
-globalThis.planted ??= { on: NONE, met: new Set() };
+/** One process for more files, that all load the same game. `looks`: see `ASKS` in `plant.mjs`. */
+globalThis.planted ??= { on: NONE, met: new Set(), looks: !plan };
 globalThis.plantedSeen ??= new Set();
 const { planted, plantedSeen: seen } = globalThis;
 
@@ -23,7 +23,7 @@ const nameOf = (test) => `${test.file.name} > ${test.name}`;
  * Every spy holds on to what it was put on, and with that to a whole town. So those of a turn go after it. A test that needs those of the
  * turn before is red then without a mistake, and goes to a process of its own. What a file puts there for all of its tests stays.
  */
-const spies = { ofFile: new Set(), ofTurn: null };
+const spies = { ofFile: new Set(), ofTurn: null, last: new Set() };
 const { spyOn } = vi;
 vi.spyOn = (...all) => {
   const spy = spyOn(...all);
@@ -31,16 +31,17 @@ vi.spyOn = (...all) => {
   else if (!spies.ofFile.has(spy)) spies.ofTurn.add(spy);
   return spy;
 };
+/** Of the last turn. */
 function dropsSpies() {
-  const { ofFile, ofTurn } = spies;
-  spies.ofTurn = null;
   // Only this one forgets them as well. The other way they are kept until the end of the file.
-  if (ofFile.size === 0) vi.restoreAllMocks();
-  else for (const spy of ofTurn ?? []) spy.mockRestore();
+  if (spies.ofFile.size === 0) vi.restoreAllMocks();
+  else for (const spy of spies.last) spy.mockRestore();
+  spies.last = new Set();
 }
 
 export default class extends TestRunner {
   turns = [NONE];
+  began = 0;
 
   onCollectStart(file) {
     // Vitest took all of them away after the file before.
@@ -57,12 +58,22 @@ export default class extends TestRunner {
     // Nothing to play: then not at all.
     if (plan && mine.length === 0) test.mode = "skip";
     test.repeats = this.turns.length - 1;
+    // One that counts what is asked is red while the other answers are worked out too. So it plays once more, without that.
+    test.retry = plan ? 0 : 1;
+    this.began = performance.now();
     await super.onBeforeRunTask(test);
   }
   async onBeforeTryTask(test, options) {
     // Without a pause every town of the turns before stays in memory.
     await new Promise((done) => setImmediate(done));
     planted.on = this.turns[options.repeats] ?? NONE;
+    if (!plan) {
+      planted.looks = options.retry === 0;
+      if (!planted.looks) {
+        dropsSpies();
+        planted.met = new Set();
+      }
+    }
     // Whoever started this can see where it was when it does not end.
     const is = { on: planted.on, id: test.id, name: nameOf(test) };
     if (plan) writeFileSync(join(FOLDER, "now"), JSON.stringify(is));
@@ -72,12 +83,13 @@ export default class extends TestRunner {
   async onAfterRetryTask(test, options) {
     await super.onAfterRetryTask(test, options);
     planted.on = NONE;
+    [spies.last, spies.ofTurn] = [spies.ofTurn ?? new Set(), null];
     if (plan) dropsSpies();
-    else spies.ofTurn = null;
   }
   onAfterRunTask(test) {
     super.onAfterRunTask(test);
     planted.on = NONE;
+    // Of a test that played twice the last time counts.
     const isRed = [];
     for (const { state, repeatIndex } of test.result?.attempts ?? []) {
       isRed[repeatIndex] = state === "fail";
@@ -92,8 +104,11 @@ export default class extends TestRunner {
       if (test.result)
         Object.assign(test.result, { state: "pass", errors: undefined, attempts: [] });
     } else {
-      const [name, met] = [nameOf(test), [...planted.met]];
-      tells({ id: test.id, file: test.file.name, name, isRed: isRed[0] !== false, met });
+      const is = { id: test.id, file: test.file.name, name: nameOf(test) };
+      const took = performance.now() - this.began;
+      const counts = !planted.looks;
+      tells({ ...is, isRed: isRed[0] !== false, met: [...planted.met], counts, took });
+      planted.looks = true;
     }
     planted.met = new Set();
   }

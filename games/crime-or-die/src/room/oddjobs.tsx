@@ -4,6 +4,7 @@
  */
 import type { PlayerId } from "@games/game";
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
+import { useBeat } from "../designer/beat";
 import { APP_ICONS } from "../designer/phone";
 import { BOX_PAINT } from "../drive/vehicles";
 import type { Clue } from "../play/boxyards";
@@ -27,10 +28,10 @@ import { farText } from "../play/places";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";
 import "./oddjobs.css";
+import { moneyText } from "../designer/moneytext";
 import { type JobCall, NextPlace } from "./jobcall";
 import type { RoomPage } from "./page";
 import { quotaOf, type Run } from "./run";
-import { dollars } from "./today";
 
 /** The bundler replaces this: only a test version lets somebody do a job alone. */
 declare const process: { env: Record<string, string | undefined> };
@@ -108,15 +109,6 @@ const WHY_NOT = {
   done: "You did this one today. Come back tomorrow.",
   rests: "It is back in a minute or two.",
 } as const;
-
-/** Looks at the clock twice a second, or more often. */
-export function useBeat(every = 500) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => tick((n) => n + 1), every);
-    return () => clearInterval(timer);
-  }, [every]);
-}
 
 /** What every screen with jobs needs to know. */
 interface Deck {
@@ -302,11 +294,11 @@ function Cards({
               </div>
               <div>
                 <dt>That pays, together</dt>
-                <dd>{dollars(safe)}</dd>
+                <dd>{moneyText(safe)}</dd>
               </div>
               <div>
                 <dt>All {total} pay</dt>
-                <dd>{dollars(pay)}</dd>
+                <dd>{moneyText(pay)}</dd>
               </div>
               <div>
                 <dt>Takes</dt>
@@ -454,7 +446,7 @@ function Verdict({ now }: { now: JobNow }) {
   }, [over, won]);
   if (!over && !cheers) return null;
   const { name: title, things } = JOBS[id];
-  const pay = each > 0 ? `${dollars(each)} for ${crew.length > 1 ? "each of you" : "you"}` : null;
+  const pay = each > 0 ? `${moneyText(each)} for ${crew.length > 1 ? "each of you" : "you"}` : null;
   return (
     <section
       className="cod-job-end"

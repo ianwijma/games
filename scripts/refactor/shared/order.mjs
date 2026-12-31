@@ -312,7 +312,7 @@ export function loadingOf(files, isNew = false) {
  */
 export function compareOrder(a, b, plan) {
   if (!b.early) fail("The new side was not worked out as one");
-  const newName = (file) => plan.files.get(file) ?? file;
+  const newName = (file) => plan.files.get(file) ?? plan.beside.get(file) ?? file;
   const wrong = new Set(
     b.early.map(({ file, from, name, by, firsts }) => {
       const more = firsts.length > 1 ? ` and with ${firsts.length - 1} others` : "";

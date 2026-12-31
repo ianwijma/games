@@ -68,6 +68,13 @@ test("what a file remembers hides a mistake, until it is asked on its own", asyn
     assert.equal(seen.has(at("n * 3", "(n / 3)")), !isFast);
   }
 });
+test("when it stops halfway, what was asked at once still counts", async () => {
+  const tests = ["src/tiny.test.ts", "src/once.test.ts"];
+  const { at, seen, whyNot, stopped } = await asks("tiny.ts", ["MOST", "most"], tests, true);
+  assert.match(stopped, /red without a mistake: it is not alone/);
+  assert.ok(seen.has(at("n > MOST", "false")) && !seen.has(at("3", "(3 * 1.3)")));
+  assert.match(whyNot(at("3", "(3 * 1.3)")), /it stopped/);
+});
 test("whoever is stuck or stops the planter stops all that it started", async () => {
   const folder = mkdtempSync(join(tmpdir(), "plant-test-"));
   const isThere = (pid) => {

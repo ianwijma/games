@@ -20,13 +20,15 @@
  * **The class of a page:**
  *
  * - It stands in `room/mirror/<name>.ts`, and in the `page.ts` of its feature as soon as that has a folder.
- * - `private town` of the class with the rule becomes `protected`, and here it is `declare protected readonly town: PageHost`.
+ * - `private town` of the class with the rule becomes `protected`, and here it is `declare protected readonly town: PageTown`, out of
+ *   `pagetown.ts`. Not `PageHost`: that one knows this list, and then the class is in a circle of types with it.
  * - What only a page has, such as `hears` for the news, gets the word `page` in `pagesystems.test.ts`.
- * - It takes only types from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file: see `part.ts`.
+ * - It takes nothing from `city.ts`, `mirror.ts`, `wire.ts`, `part.ts` and this file, not even a type.
  */
 import { STEP } from "../drive/car";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { RacesOnPage } from "./mirror/races";
 import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
@@ -42,6 +44,7 @@ export interface PageSystem extends System {
  */
 export interface PageSystems extends Systems {
   readonly shells: ShellsOnPage;
+  readonly races: RacesOnPage;
 }
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
@@ -57,6 +60,7 @@ export const PAGE_CLASSES: {
 } = {
   drivers: Drivers,
   shells: ShellsOnPage,
+  races: RacesOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(

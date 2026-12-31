@@ -7,7 +7,7 @@ import type { System } from "../../map/types";
 import type { Friend } from "../../people/health";
 import type { Dealer, Pad } from "../dealers";
 import { carOf } from "../guest";
-import type { Before } from "../indoors";
+import type { Before } from "../indoors/doors";
 import type { Loose } from "../loose";
 import { Part } from "../part";
 import type { Town } from "../town";

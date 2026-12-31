@@ -162,7 +162,7 @@ describe("a car that goes down with them in it", () => {
   });
 
   test("they drown in it, but nobody stays on a bike", () => {
-    const { me, hero, run, seat } = own;
+    const { me, run, seat } = own;
     const car = seat();
     me.vitals.health = 50;
     me.vitals.armour = 40;
@@ -191,6 +191,30 @@ describe("a car that goes down with them in it", () => {
     expect(Math.hypot(own.hero.x - bike.x, own.hero.y - bike.y)).toBeLessThan(0.2);
     expect(own.me.vitals.health).toBe(100);
   });
+});
+
+test("half a second in the air is a jump, but not for a wreck or a boat", () => {
+  const { town, hero, run, seat } = own;
+  const jumped = vi.spyOn(town, "jumped").mockImplementation(() => {});
+  const flies = vi.spyOn(town.floors, "flies");
+  /** So many steps in the air, and how it lands. */
+  const jumps = (steps: number, damage = 0, name = "merrow") => {
+    hero.car = null;
+    const car = seat(name);
+    jumped.mockClear();
+    flies.mockReturnValue(true);
+    for (let k = 0; k < steps; k++) run(STEP / 2);
+    flies.mockReturnValue(false);
+    car.damage = damage;
+    run(STEP / 2);
+    return jumped.mock.calls.length;
+  };
+  const enough = Math.ceil(0.5 / STEP) + 1;
+  // Two short ones are not a long one.
+  expect([enough, enough - 3, enough - 3].map((steps) => jumps(steps))).toEqual([1, 0, 0]);
+  expect([jumps(enough, 99), jumps(enough, 100)]).toEqual([1, 0]);
+  // It never comes to that question: see `helm`.
+  expect(jumps(enough, 0, "bobber")).toBe(0);
 });
 
 test("the lamps of what they drive go off and on again", () => {

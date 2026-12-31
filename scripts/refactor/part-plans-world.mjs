@@ -236,7 +236,8 @@ export const PLANS = {
       ],
     ],
   },
-  selling: {
+  // `selling` is one of `Indoors`.
+  buyers: {
     ...WORLD,
     to: "play/world/selling.ts",
     as: "functions",

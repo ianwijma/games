@@ -74,7 +74,7 @@ test("one asks, the other sees that and joins, and then it counts down for both"
 
 test("a number that is no wish does nothing", () => {
   const { room } = open(1);
-  const asks = vi.spyOn(room.live.town, "asksRace");
+  const asks = vi.spyOn(room.live.town.systems.races, "asks");
   const says = (what: number) => {
     asks.mockClear();
     const [page] = room.pages as [Page];
@@ -90,22 +90,31 @@ test("a number that is no wish does nothing", () => {
 test("a race pays a part of the quota. For who roams free that is what a first day asks of so many", async () => {
   const roams = await table(2);
   const first = quotaOf(1, 2, tidyConfig({}));
-  expect(roams.city().town.races.base).toBe(first);
+  expect(roams.city().town.systems.races.base).toBe(first);
   // For them there is no night, so no race is ever stopped.
-  const never = vi.spyOn(roams.city().town.races, "stop");
+  const never = vi.spyOn(roams.city().town.systems.races, "stop");
   await roams.t.advance(200);
   expect(never).not.toHaveBeenCalled();
   const days = await begun(2);
   const { run } = days.head();
   if (!run) throw new Error("no days here");
   run.quota = first + 1250;
-  const stops = vi.spyOn(days.city().town.races, "stop");
+  const { races } = days.city().town.systems;
+  const stops = vi.spyOn(races, "stop");
   await days.t.advance(100);
-  expect(days.city().town.races.base).toBe(first + 1250);
+  expect(races.base).toBe(first + 1250);
   // By day no race is stopped, and at night there is none.
   expect(stops).not.toHaveBeenCalled();
   run.phase = "night";
   await days.t.advance(100);
+  expect(stops).toHaveBeenCalled();
+});
+
+test("while they vote where the day begins there is no race either", async () => {
+  const votes = await table(1, { mode: "quota" });
+  const stops = vi.spyOn(votes.city().town.systems.races, "stop");
+  await votes.t.advance(100);
+  expect(votes.head().run?.phase).toBe("wait");
   expect(stops).toHaveBeenCalled();
 });
 
@@ -120,10 +129,11 @@ test("the town hears of the day right before its step. So what was won in the la
   const says = (word: string) => {
     if (said.at(-1) !== word) said.push(word);
   };
-  vi.spyOn(town.races, "stop").mockImplementation(() => says("no race"));
+  const { races } = town.systems;
+  vi.spyOn(races, "stop").mockImplementation(() => says("no race"));
   const step = town.step.bind(town);
   vi.spyOn(town, "step").mockImplementation(() => {
-    says(`a step by ${run.phase} for ${town.races.base}`);
+    says(`a step by ${run.phase} for ${races.base}`);
     step();
   });
   run.quota = 8000;
@@ -145,12 +155,12 @@ test("the town hears of the day right before its step. So what was won in the la
 test("the best time of everybody goes along into the next day, and nothing else", () => {
   const { room } = open(1);
   const { town } = room.live;
-  town.races.best.set("p0|bobber", 61.5);
+  town.systems.races.best.set("p0|bobber", 61.5);
   room.dawn();
   expect(room.live.town).not.toBe(town);
   // What they won and which medals were paid belongs to one day, so these are other races.
-  expect(room.live.town.races).not.toBe(town.races);
-  expect([...room.live.town.races.best]).toEqual([["p0|bobber", 61.5]]);
+  expect(room.live.town.systems.races).not.toBe(town.systems.races);
+  expect([...room.live.town.systems.races.best]).toEqual([["p0|bobber", 61.5]]);
 });
 
 test("nobody joins: after fifteen seconds it begins without them. And whoever sails off is out", () => {

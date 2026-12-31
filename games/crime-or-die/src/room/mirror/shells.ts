@@ -2,10 +2,10 @@
 import type { Guest } from "../../play/guest";
 import type { Muzzle } from "../../play/muzzle";
 import { Shells } from "../../play/shells";
-import type { PageHost } from "../part";
+import type { PageTown } from "../pagetown";
 
 export class ShellsOnPage extends Shells {
-  declare protected readonly town: PageHost;
+  declare protected readonly town: PageTown;
 
   /** At once here, and as a report. One from somebody else comes in by `launch`, and that says nothing. */
   override shoots(by: Guest, arm: number, from: Muzzle, far: number, out: boolean) {

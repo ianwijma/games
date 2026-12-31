@@ -9,7 +9,7 @@ import type { RaceSight } from "../play/races";
 import { LAP } from "../play/testrace";
 import type { World } from "../play/world";
 import type { Life } from "./life";
-import { drawRace, raceMarks, startMark } from "./races";
+import { RACES, raceMarks, startMark } from "./races";
 
 const pinned = pinsIn(new URL("./races.json", import.meta.url));
 
@@ -44,11 +44,9 @@ function worldOf({
 }: Now) {
   const own = { x, y, long: 6 };
   const seats = { car: null, rides: null, ...(boat && { [boat]: own }) };
-  // Under both names, so the drawing can go from the one to the other without another test.
-  const races = { course };
   return {
     hero: { x, y, h, ...seats },
-    town: { races, systems: { races }, numbered: (id: number) => NUMBERS.get(id) ?? null },
+    town: { systems: { races: { course } }, numbered: (id: number) => NUMBERS.get(id) ?? null },
     race: race && { ...SIGHT, ...race },
     nextMark: next === null ? null : course?.marks[next],
   } as unknown as World;
@@ -66,7 +64,7 @@ function drawn(now: Now, { clock = 2.3, dark = 0.5 } = {}) {
     };
   const solids = { at: says("at"), box: says("box"), beam: says("beam") };
   const life = { solids, glow: says("glow"), dark } as unknown as Life;
-  drawRace(life, worldOf(now), clock);
+  RACES.street?.({ life, world: worldOf(now), others: [], clock });
   return said;
 }
 /** Of a long row that all look alike: how many there are, every seventh, and the last three. */

@@ -58,6 +58,9 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   - `shared` stays in the class: it is a getter with a setter. So does `isCarOf`, that takes any number.
   - A private method that keeps its line is not private any more, such as `dice`. The proof says which, and so does the pull request.
     Nobody calls one from outside: one more `town.dice()` shifts the row of dice for all.
+- **A guest's page, for part N3:** `part-plans-mirror.mjs`. `room/mirror.ts` is in no circle of types, so what comes out of it may not know
+  `Mirror`. With `host` in a plan the functions get another type, `ThisPage`, that says by name what they take. With `base` a part extends
+  another class than `Part`. Whatever that type asks has to be visible in the class before the move.
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
   then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
@@ -85,7 +88,10 @@ And for `plant.mjs`:
 - **Tests first: `--scenes none --tests <files>`,** paths from `games/crime-or-die`: `src/play/safety.test.ts`. All mistakes are in one
   copy, and Vitest starts three times. First each test says which of them make a difference in it. Then it plays once for each of those.
   Last, each that was red plays once more, right after a turn without one, and only what is red again counts. Take the tests that check
-  these lines: a long one that only passes by costs much and sees nothing. It says how often they play before it begins.
+  these lines: a long one that only passes by costs much and sees nothing. It says before it begins how often they play, and about how
+  long that takes.
+- **To know what matters it works out the other answer too,** and that can ask something of a getter. A test that counts such questions is
+  red then. So it plays once more without that, and has a turn for all that it comes by. It says which tests those are.
 - **What it says:** `a test` is a mistake that a test sees, with which one, and `seen` one that a scene sees. `MISSED` is one that nobody
   sees, and behind it stands why. `in no test it matters`: no test comes there, or not where it says something else. `the same in 3 of the
   tests, where it does matter`: they come there, and do not look at what comes of it.
@@ -97,13 +103,14 @@ And for `plant.mjs`:
   the town would do. `play/bag.test.ts` and `play/digger.test.ts` of #409 are like that.
 - **It checks itself.** Each test is green and each scene the same without a mistake first, last and after every 40. What a mistake leaves
   behind, what is red only once, or what breaks the process is asked again in a process of its own. What does not end, or breaks that
-  one too, is seen, and says so. After each of those the tests have to be green again without a mistake.
+  one too, is seen, and says so. After each of those the tests have to be green again without a mistake. When they are not, it says
+  `IT STOPPED`: all that it asked alone counts as missed, the scenes still play, and it ends with 1.
 - **`--more edge,default,rounds,dropped,swapped`:** other kinds of mistakes, that part N1 found of use. They are off, because of many of
   them nobody can see: two lines that have nothing to do with each other may stand the other way round.
 - **What it does not plant:** the head of a loop, a condition with `await` in it, and two lines in another order when one of them makes
   something. It stops at `test.concurrent`. A constant at the top of a file costs one run of Vitest.
-- **What it does not know:** a promise that nobody waits for and that goes wrong is not red, and a mistake that is asked in a process of its
-  own is not asked twice, so there a test that is red now and then counts. Not every check that it does has a test of its own.
+- **What it does not know:** a promise that nobody waits for and that goes wrong is not red. Not every check that it does has a test of its
+  own.
 - **Give it a limit on a machine that others use too:** `systemd-run --user --scope -q -p MemoryMax=8G -p MemorySwapMax=0 <command>`.
 
 ## The commits to take
@@ -249,6 +256,27 @@ that it goes to:
 A stop at the second and third of these would fire at things that have nothing to do with it, in every run. **What guards them is
 small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in reach. So who moves a **value** out of
 `casino/blackjack`, `board`, `claw`, `dice`, `pusher` or `slots` lists in the pull request every read of that whole through the door.
+
+## What part X0 added
+
+For a feature that goes into its folder with all of its layers and tests in one run:
+
+| New                                                          | What it still refuses                                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **A file may move and give some of its code to another one** | Nothing new. Its types go to `types.ts`, and the rest of it to `rules.ts`                                |
+| **A whole test may go to another folder**                    | When a glob finds it at one of the two places only: then somebody has one test more or less              |
+| **`beside`: pins and style sheets go along**                 | A style sheet with a path in it, a glob that finds one, and when the old and the new file are both there |
+
+**Only the code and what is under `beside` is compared,** with every byte of the commit before the run. For the rest:
+
+- **`--verify` stops when anything else in the repository changed,** and says what: a pin that is not in the plan, `vitest.config.ts`, a
+  document. Read that by hand, and name each with `--also <file>`. Then the proof says `NOT LOOKED AT` about it. Right after a run, in a
+  commit with nothing else, there is none.
+- **A style sheet that another one imports stays where it is.** Nobody writes an `@import` new, so the move stops, and the proof too. Take it
+  out of that sheet first, in a pull request of its own.
+- **The run lists what still names an old path,** also in `test-times.json`, `vitest.config.ts` and `scripts/tests-to-run.mjs`. Change those
+  by hand. A test under `ALONE` in `vitest.config.ts` that is not found there stays green, without a process of its own.
+- **Not seen:** a file that is read by its place on the disk, and a name in such a list that is put together out of parts.
 
 ## Run ahead
 
