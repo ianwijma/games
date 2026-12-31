@@ -30,6 +30,7 @@ import { loudNow } from "../loud";
 import { Party } from "../party";
 import { useTaps } from "../roulette/useTaps";
 import { on, total } from "../roulette/words";
+import { gained } from "../winwords";
 import { chipsOf, FIELDS_OF, isLost, puckAt } from "./cloth";
 import { Hint, useKnows } from "./Hint";
 import { hexOf, useEngine, useWent } from "./hooks";
@@ -372,7 +373,7 @@ export function Dice(props: CasinoProps & { table: Table }) {
           {keys && go.does && !go.small && <kbd>Space</kbd>}
         </button>
       </div>
-      <Party table={seen} />
+      <Party table={seen} says={gained} />
     </div>
   );
 }
