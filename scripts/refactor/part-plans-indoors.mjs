@@ -205,6 +205,8 @@ export const PLANS = {
       ...{ comeHome: "", goesInto: "", waitsAtGo: "", canRead: "", reads: "", offers: "" },
       talks: "",
     },
+    // `goesInto`: a test of the water door puts another one over a player.
+    through: ["goesInto"],
     head: "  // --- Safehouses, and who has a job: see `indoors/home.ts` ---",
   },
   selling: {
