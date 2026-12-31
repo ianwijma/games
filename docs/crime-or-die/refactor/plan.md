@@ -2,7 +2,7 @@
 
 This is the plan of the refactor of Crime or Die. The decisions are in [`decisions.md`](decisions.md) and the open questions in [`open-questions.md`](open-questions.md). The live status of each part is on the owner's page `whltiu8n`, not in this file. The owner gave the go on 2026-12-31.
 
-127 parts in ten stages. Each part says what it builds, which files it owns, what it waits for and what it unblocks.
+130 parts in ten stages. Each part says what it builds, which files it owns, what it waits for and what it unblocks.
 
 ## Where we go
 
@@ -56,7 +56,7 @@ The stages on a line of 20 working days:
 | 3 · Contracts and the pilot | 6 agents                             | 5 to 7   |
 | 4 · Cut the hubs            | 8 agents                             | 7 to 10  |
 | 5 · Families                | whoever is free, then 4 agents       | 8 to 12  |
-| 6 · Feature folders         | 8 agents, 33 features                | 11 to 16 |
+| 6 · Feature folders         | 8 agents, 34 features                | 11 to 16 |
 | 7 · The quiet giants        | whoever is free                      | 8 to 17  |
 | 8 · The close               | 2 agents                             | 17 to 18 |
 | 9 · Later                   | its own go                           | 19 to 20 |
@@ -633,7 +633,7 @@ Done when: A feature folder that breaks a rule is red.
 - Races take part in the start of a town, the step, who steers, the check on empty cars, damage and the quota. The page replaces some of it. All of that goes through the lists.
 - Tests pin it: the order things are made in, the phases on host and page, who steers, and who calls whom.
 - A forward stays on the town until every caller uses the list.
-- What is wrong in a contract is fixed here, before 33 features follow.
+- What is wrong in a contract is fixed here, before 34 features follow.
 
 Owns: `features/races/` (new), the race lines in the hubs
 
@@ -1021,7 +1021,7 @@ Done when: A new app is one file and one line.
 
 - A weapon is named in 14 to 24 files, the town and the world among them. It becomes one definition, read by rules, shops, drawing, sound and HUD.
 - Vehicles are cheap already. New ones go at the end of `FLEET`. One trap, found by G2: the traffic picks only from `VEHICLES`, the first group of `FLEET`, so a new car that drives around by itself cannot be added without renumbering all later vehicles. This part writes that down and changes nothing: a fix would change the bytes.
-- It goes in before the 33 features move: they use weapons.
+- It goes in before the 34 features move: they use weapons.
 
 Owns: `arms.ts` and the files that name each weapon
 
@@ -1040,7 +1040,7 @@ Done when: A change to one island changes one pin. The city codes are the same.
 
 ### Stage 6 · Feature folders
 
-33 features, each its own PR. Each takes its lines out of the hubs, so the hub owners merge two or three at a time.
+34 features, each its own PR. Each takes its lines out of the hubs, so the hub owners merge two or three at a time.
 
 Every feature part is named `Folder: <name>`, is size M, is done by a coder and is at level high (X13 and X32: extra high). `<dir>` is its folder in the table below. A note in the table is the first item of what the part builds.
 
@@ -1067,7 +1067,7 @@ Each one waits for W1, X0, F5, F6 and F7, and for what the table adds.
 | X07  | ships       | Container ships           | —              | —       |
 | X08  | oil         | Oil                       | —              | X08 (1) |
 | X09  | ferrycars   | Ferry cars                | —              | —       |
-| X10  | boats       | Boats and mooring         | —              | —       |
+| X10  | boats       | Boats and mooring         | X07, X09, X11  | —       |
 | X11  | rafts       | Rafts and beaches         | —              | —       |
 | X12  | docks       | Docks and cranes          | —              | —       |
 | X13  | police      | Police                    | F4             | X13 (2) |
@@ -1091,6 +1091,7 @@ Each one waits for W1, X0, F5, F6 and F7, and for what the table adds.
 | X31  | dealers     | Buyers and wanted cars    | —              | —       |
 | X32  | day         | The day, quota and saves  | —              | X32 (5) |
 | X33  | snow        | Snow and cash bags        | —              | —       |
+| X34  | hitlist     | The hit list              | —              | X34 (6) |
 
 The notes:
 
@@ -1099,12 +1100,19 @@ The notes:
 3. **X19:** `fight.ts` (966 lines) is cut here.
 4. **X22:** `shops/inside.ts` (937 lines) is cut here.
 5. **X32:** Jobs and the quota meet in the same lines of a tick: the owner of `game.ts` merges them one after the other.
+6. **X34:** Found by part F6 on 1 January 2027: it has marks, an app, a line at the top and a part of the round, and stood nowhere in this plan. Its drawing, `drawHits`, is in `draw/jobs.ts`, and `room/aims.ts` finds the places for it.
+
+The order, from the pilot:
+
+- **First, side by side:** X16, X02, X04 and X01, which are small and hardly touch each other. With them X12 (state that only a page has) and X26 (sounds): the pilot had neither. What they find goes into [the guide](moving-a-feature.md) before the others start.
+- **Not at the same time:** X08 with X11 (one flag byte), X02 with X27 (hotel rooms), X13 with X17, X30 with X31, X03 with X34 (`draw/jobs.ts`), X25 with X26 (`play/indoors/tellers.ts`), X17 with X24, and X24, X25 and X27 with each other (indoors).
+- **X10 after X07, X09 and X11.** Nearly everything on the water asks it.
 
 #### X7 · What is left is the core
 
 Size M, done by the lead, no level.
 
-Waits for: X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X13, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X32, X33
+Waits for: X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X13, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X32, X33, X34
 
 - `town.ts`, `mirror.ts`, `city.ts` and the wire core: each under 800 lines.
 - The race lines that the pilot left in the actions and the map marks are moved.
@@ -1317,19 +1325,19 @@ Done when: The guard says zero circles, with types too.
 
 ## The levels
 
-Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 73 and 21.
+Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 74 and 21.
 
 | Level      | Parts |
 | ---------- | ----- |
 | Extra high | 19    |
-| High       | 75    |
+| High       | 76    |
 | Medium     | 22    |
 | None       | 13    |
 
 The part ids of each level:
 
 - **Extra high:** L1, L2, U0, K1, K2, K3, K4, K5, X0, N1, N4, N6, S5, F1a, F5, F7, X13, X32, V2
-- **High:** L3a, L3b, L3c, L3d, L4, L5, L6, L7, G1, C3, C4a, C8, U9, K0, G3, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, N2, N3, S1, S2, S3, S4, S6, S7, F1b, F2, F3, F4, F6, F8, X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X33, Q6, Q9, M1, V1
+- **High:** L3a, L3b, L3c, L3d, L4, L5, L6, L7, G1, C3, C4a, C8, U9, K0, G3, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, N2, N3, S1, S2, S3, S4, S6, S7, F1b, F2, F3, F4, F6, F8, X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X33, X34, Q6, Q9, M1, V1
 - **Medium:** L0, L8, C2, C1, C4b, C6, U2, U3, U4, U5, U6, U10, U7, U8, U1, Q1, Q2, Q3, Q4, Q5, Q7, V3
 - **None:** A1, A2, A3, G2, C5, L9, W1, P1, X7, C7, P2, D1, R1
 
@@ -1391,7 +1399,7 @@ The decision log. Nothing waits for it.
 
 - **The changes:** Opus 5.6. Each part has its level on the board.
 - **Extra high:** 18 parts where thinking decides: contracts, the pilot, the lock, the network parts, the frame, writing the codemods.
-- **High:** 73 parts where a codemod and the lock decide: hub cuts, feature folders, families.
+- **High:** 74 parts where a codemod and the lock decide: hub cuts, feature folders, families.
 - **Medium:** 21 parts: measuring, small moves, quiet files, running a codemod.
 - **The review:** GPT Sol on medium. Opus 5.6 on medium stands in.
 - **The lead:** This thread. It merges, keeps the board and the decision log, and talks to you.
@@ -1436,7 +1444,7 @@ The answers are in [`decisions.md`](decisions.md), with the same numbers.
 
 - **What can go wrong:** A move changes the game, and nobody sees it. **What guards against it:** The lock compares every PR with develop, second by second. Pins for bytes, saves and list order.
 - **What can go wrong:** The lock is too slow, and every merge waits for it. **What guards against it:** L0 measures first. Scenes are short. The long evening runs after a merge, not on every PR.
-- **What can go wrong:** The lists do not fit how the game really calls its features. **What guards against it:** One feature, boat races, goes through every list first (X0). Only then 33 follow.
+- **What can go wrong:** The lists do not fit how the game really calls its features. **What guards against it:** One feature, boat races, goes through every list first (X0). Only then 34 follow.
 - **What can go wrong:** Agents meet in a hub file after all. **What guards against it:** One owner per hub file, who makes the edits in it, one after the other.
 - **What can go wrong:** A guest's page runs a rule it must not run. **What guards against it:** Thin methods stay on the town. The pilot pins who calls what. Scenes play with three pages.
 - **What can go wrong:** Files load in another order after a move. **What guards against it:** One such case is known and goes first (U6). The guard forbids more.
@@ -1473,7 +1481,7 @@ These change the game or the bytes, so they are not part of a refactor. You agre
 
 - **Found:** The lock would take about 19 minutes, not 3. **Now:** L0 measures first. Scenes of 5 to 15 seconds. The base is kept per commit. The long evening runs after a merge.
 - **Found:** A base that is older than a new scene cannot play it. **Now:** The PR's scenes are played on both sides, each through its own door.
-- **Found:** The lists were not proven before 33 features leaned on them. **Now:** A pilot: boat races go through every list, right after the contracts.
+- **Found:** The lists were not proven before 34 features leaned on them. **Now:** A pilot: boat races go through every list, right after the contracts.
 - **Found:** Hub files were shared work. **Now:** One owner per hub file. Eight cuts of `town.ts` by four agents, in a fixed order.
 - **Found:** 13 files would stay in a circle. Two circles kept their importers. **Now:** A new part moves four constants (U10). U2 and U3 change the importers too.
 - **Found:** Two contracts needed the same two files. **Now:** One small part goes first (K0).
