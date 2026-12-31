@@ -18,7 +18,8 @@ export const PLAN = planOf({
     {
       from: "src/designer/play",
       to: "src/designer/seen",
-      about: "What the screen knows of the game. `play.tsx` looks at it a few times a second, and draws what is in here.",
+      about:
+        "What the screen knows of the game. `play.tsx` looks at it a few times a second, and draws what is in here.",
       names: ["Seen"],
     },
     {
