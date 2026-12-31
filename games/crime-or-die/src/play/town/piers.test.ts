@@ -339,6 +339,11 @@ test("each takes along what lies on it, from where it was before the step", () =
   const step = stepping(sea);
   const own = (n: number) => (x: number, _y: number) => Math.abs(x - at(n).x) < 0.01;
   const [one, two] = [fakeRaft(40, 0, own(41)), fakeRaft(80, 0, own(81))];
+  // Once it moved, it is no longer below what lay on it.
+  for (const raft of [one, two]) {
+    const lies = raft.at;
+    Object.assign(raft, { at: (x: number, y: number) => (raft.dir === 0.3 ? lies(x, y) : null) });
+  }
   rafts.all.push(one, two);
   const was = [one, two].map(({ x, y, dir }) => ({ x, y, dir }));
   const w = walks(41, 0);
@@ -620,6 +625,8 @@ test("a piece on land or below a hatch holds, and the next one still breaks", ()
   o.sturdy.mockImplementation((p) => p === hatch);
   o.go();
   expect(o.log.map(([, p]) => p)).toEqual([next]);
+  // None of the spots beside those is left out.
+  expect(o.at).toHaveBeenCalledTimes(18);
 });
 
 test("one that floats gives way, so it takes more to break it. It holds on to nothing any more", () => {
