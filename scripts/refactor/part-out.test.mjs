@@ -3,9 +3,11 @@
 //
 // A tiny player goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { spawnSync } from "node:child_process";
+import { test } from "node:test";
 import ts from "typescript";
-import { missedBy, moved, together, verify, writesIn } from "./part-out.mjs";
+import { missedBy, moved, mustMissNothing, together, verify, writesIn } from "./part-out.mjs";
+import { describe } from "./suite.mjs";
 
 const plan = {
   ...{ from: "play/world.ts", of: "World", to: "play/world/jumps.ts", part: "Jumps" },
@@ -242,6 +244,31 @@ Object.assign(me, { [key]: 1 });`;
     const was = WAS.replace("const UP", "export const UP");
     assert.throws(() => moved(was, plan), /UP is exported: it has to stay/);
   });
+  test("what it cannot read stops it", () => {
+    const taking = (line) =>
+      WAS.replace("const { hero, high } = this;\n    if (!", `${line}\n    if (!`);
+    for (const line of [
+      "const { hero, high = 1 } = this;",
+      "const { hero, high } = this, x = 1;",
+    ]) {
+      assert.throws(() => moved(taking(line), plan), /Cannot split/, line);
+    }
+    const imports = [
+      'import * as all from "./all";',
+      'import all from "./all";',
+      'import "./all";',
+    ];
+    for (const line of [...imports, 'import all, { one } from "./all";']) {
+      assert.throws(() => moved(`${line}\n${WAS}`, plan), /An import of another kind/, line);
+    }
+    const untyped = { ...plan, stays: { ...plan.stays, high: "" } };
+    assert.throws(() => moved(WAS, untyped), /high is a field: say its type/);
+  });
+  test("the proof names a name that the new file does not have", () => {
+    const { left, out } = moved(WAS, plan);
+    const wrong = left.replace("{ Jumps, UP }", "{ Gone, Jumps, UP }");
+    assert.throws(() => verify(WAS, wrong, out, plan), /takes Gone, and it is not exported/);
+  });
   test("a name of a function itself is not that of an import", () => {
     const was = WAS.replace("import { STEP }", "import { far, STEP }").replace(
       "    if (high > 0) this.land();",
@@ -324,7 +351,10 @@ describe("what would do something else is not moved, and not called the same", (
     ["a static one", inPlace("  canJump()", "  static canJump()"), /is of the class/],
     [
       "one that is there twice",
-      inPlace("  canJump()", "  set canJump(x) {}\n  canJump()"),
+      inPlace("canJump(): boolean {", "set canJump(x) {}\n  get canJump(): boolean {").replace(
+        "set canJump(x) {}\n  get canJump(): boolean {\n    return this.high === 0;\n  }",
+        "get canJump(): boolean {\n    return this.high === 0;\n  }\n  set canJump(x) {}",
+      ),
       /there twice/,
     ],
     ["a setter", inPlace("canJump(): boolean {", "set canJump(x) {"), /only written/],
@@ -457,7 +487,9 @@ export class Slot { high = 0; jump() {} }`,
   const names = ["high", "low", "jump", "rests"];
   const usual = { from: "play/world.ts", of: "World", names, stays: { high: "number", rests: "" } };
   /** What it says when a test of the game has this in it. */
-  const says = (text, more = {}, files = {}) => {
+  const says = (text, more = {}, files = {}) =>
+    missedBy({ ...usual, ...more }, programOf(text, files)).join("\n");
+  const programOf = (text, files = {}) => {
     const all = { ...game, ...files, "/src/it.test.ts": `${HAS}\n${text}` };
     const host = ts.createCompilerHost({});
     host.getSourceFile = (name) =>
@@ -467,9 +499,25 @@ export class Slot { high = 0; jump() {} }`,
     host.directoryExists = () => true;
     host.getCurrentDirectory = () => "/";
     const options = { noLib: true, module: ts.ModuleKind.ESNext, moduleResolution: 100, types: [] };
-    const program = ts.createProgram(Object.keys(all), options, host);
-    return missedBy({ ...usual, ...more }, program).join("\n");
+    return ts.createProgram(Object.keys(all), options, host);
   };
+  test("by hand it stops, and otherwise says the reasons that the plan gives", () => {
+    const written = programOf("const o = slot as { low?: 1 }; o.low = 1;");
+    assert.throws(() => mustMissNothing(usual, written), /something else:\n {2}low needs a line/);
+    const others = { "low it.test.ts": "That of a slot." };
+    assert.deepEqual(mustMissNothing({ ...usual, others }, written), [
+      "Not of a player, says the plan: low it.test.ts. That of a slot.",
+    ]);
+    assert.deepEqual(mustMissNothing(usual, programOf("")), []);
+  });
+  test("a section that is out already does not go twice", () => {
+    const tool = new URL("./part-out.mjs", import.meta.url).pathname;
+    const { status, stderr } = spawnSync(process.execPath, [tool, "climbing"], {
+      encoding: "utf8",
+    });
+    assert.equal(status, 1);
+    assert.match(stderr, /climbing\.ts is there already/);
+  });
   const HAS = `import { type Guest, Slot, World } from "./play/world";
 declare const vi: { spyOn(o: object, name: string): void };
 const [me, slot] = [new World(), new Slot()];`;

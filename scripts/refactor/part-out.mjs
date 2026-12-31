@@ -208,7 +208,7 @@ function mayMove(plan, own) {
         const name = ts.isStringLiteralLike(n.argumentExpression) && n.argumentExpression.text;
         if (name === false || isMoved.has(name)) fail(`${says(n)}: nobody can say where that is`);
       }
-      if ((ts.isSpreadAssignment(n) || ts.isSpreadElement(n)) && isPlayer(n.expression)) {
+      if (ts.isSpreadAssignment(n) && isPlayer(n.expression)) {
         fail(`${says(n)}: a copy of the player has less in it`);
       }
       if (ts.isVariableDeclaration(n) && n.initializer && isPlayer(n.initializer)) {
@@ -1213,12 +1213,12 @@ function wholeGame(was = {}) {
       : getSourceFile(file, how, ...more);
   return ts.createProgram(fileNames, options, host);
 }
-function mustMissNothing(plan, was) {
-  const why = missedBy(plan, wholeGame({ [plan.from]: was }));
+/** Stops when somebody would be missed. Otherwise it gives the reasons of the plan for those that it leaves out, to print. */
+export function mustMissNothing(plan, program) {
+  const why = missedBy(plan, program);
   if (why.length > 0) fail(`After the move this would do something else:\n  ${why.join("\n  ")}`);
-  for (const [what, reason] of Object.entries(plan.others ?? {})) {
-    console.log(`Not of a player, says the plan: ${what}. ${reason}`);
-  }
+  const others = Object.entries(plan.others ?? {});
+  return others.map(([what, reason]) => `Not of a player, says the plan: ${what}. ${reason}`);
 }
 
 // --- By hand ---
@@ -1231,7 +1231,7 @@ function main([name, flag, ref]) {
     const show = ["show", `${ref ?? fail("Of which commit?")}:${SRC}/${plan.from}`];
     const was = execFileSync("git", show, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
     const says = verify(was, read(plan.from), read(plan.to), plan);
-    mustMissNothing(plan, was);
+    for (const line of mustMissNothing(plan, wholeGame({ [plan.from]: was }))) console.log(line);
     console.log(says);
     return;
   }
@@ -1247,7 +1247,7 @@ function main([name, flag, ref]) {
   }
   if (existsSync(at(plan.to))) fail(`${plan.to} is there already`);
   const { left, out } = moved(read(plan.from), plan);
-  mustMissNothing(plan, read(plan.from));
+  for (const line of mustMissNothing(plan, wholeGame())) console.log(line);
   mkdirSync(dirname(at(plan.to)), { recursive: true });
   writeFileSync(at(plan.from), left);
   writeFileSync(at(plan.to), out);

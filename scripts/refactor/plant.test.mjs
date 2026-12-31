@@ -2,9 +2,10 @@
 //
 // The code with all mistakes in it has to do the same as before while none is on, and something else with one.
 import assert from "node:assert/strict";
-import { beforeEach, describe, test } from "node:test";
+import { beforeEach, test } from "node:test";
 import ts from "typescript";
 import { planted } from "./plant.mjs";
+import { describe } from "./suite.mjs";
 
 const WAS = `const MOST = 3;
 class World {
@@ -148,6 +149,10 @@ describe("one line at a time", () => {
       [false, false, true],
     );
     assert.ok(!run(-1).met.includes(find("is ? 1 : 1", "(1)")), "both answers are the same");
+  });
+  test("a side that gives something is another one than true", () => {
+    const { run, find } = line("const own = n > 0 && { n };\nreturn own;");
+    assert.ok(run(-1).met.includes(find("{ n }", "true")));
   });
   test("an if says which of the two would be another one", () => {
     const { run, find } = line("if (n > 3) tells(n);\nreturn n;");

@@ -201,7 +201,8 @@ plant.asks = (yes: number, no: number, own: () => any): any => {
 plant.side = (k: number, own: () => any, by: boolean): any => {
   if (planted.on === k) return by;
   const is = own();
-  if (planted.on < 0 && Boolean(is) !== by) planted.met.add(k);
+  // Not only whether it counts as true: \`car && car.tune\` gives the tune.
+  if (planted.on < 0 && is !== by) planted.met.add(k);
   return is;
 };
 plant.other = (k: number, own: () => any, by: () => any, canLook: boolean): any => {
