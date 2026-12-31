@@ -36,6 +36,31 @@ NODE_OPTIONS=--max-old-space-size=5000 node --max-semi-space-size=64 scripts/ref
   minutes, for both sides together. `--long` takes the bots and the evening.
 - It begins with "The same:", or it prints the first look that is not, on both sides.
 
+## Move a mark of the maps to the folder of its feature
+
+**`same-marks.mjs` of part F6 stays until all features have moved too.** It has the small and the big map open for every player while the scenes
+play, and compares every mark: its place, colour, name and order, and what each map asked for it. How to run it is the same as above.
+
+```sh
+node --max-semi-space-size=64 scripts/refactor/same-marks.mjs --base <the base> water/race law/
+```
+
+- **In `draw/mapmarks.ts` only the import changes.** Its lines in `SMALL` and `BIG` stay where they are.
+- It does not compare how often a map asks for something within one picture, only what.
+
+## Move an app or a part of the screen of a room to the folder of its feature
+
+**`same-screens.mjs` of part F6 stays until all features have moved too.** Every player of a scene has the whole `Board` on a page without a
+browser. It compares the HTML: in nine moments of a round, with every app open, and with the talk about a job and the report over it.
+
+```sh
+node --max-semi-space-size=64 scripts/refactor/same-screens.mjs --base <the base> road/crash      # --tools: with the cheats
+```
+
+- **In the lists only the import changes,** and an app goes from `room/apps/<name>.tsx` to `features/<feature>/app.tsx`.
+- **It does not see** the maps, the feedback form, the order of the style sheets (the guard does), and what a button does: that is in
+  `room/board.test.tsx`.
+
 ## Cut a section out of the player
 
 For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**
