@@ -25,7 +25,7 @@ import { frontKey } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { herdsOf } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
-import type { Other } from "./play";
+import type { Other } from "./other";
 import type { Picture, Studio } from "./testview";
 
 type Spot = { x: number; y: number };

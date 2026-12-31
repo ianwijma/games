@@ -12,6 +12,7 @@ import { cityOf, EMPTY, type Film, PLAIN, play, type Scene, Stage, twice } from 
 import { LAW } from "./law";
 import { Line, printOf, together, unused } from "./print";
 import { ROAD } from "./road";
+import { Round } from "./round";
 import type { Plain } from "./snap";
 import { WATER } from "./water";
 
@@ -150,6 +151,21 @@ describe("a connection that breaks", () => {
     expect(own.failed).toBeUndefined();
   });
 
+  test("of a guest who is only gone for a moment needs a Round, or their car drives on", () => {
+    const loses = (more: (on: Stage) => void) =>
+      play(
+        drives((on) => {
+          more(on);
+          on.room.lose(on.page(1), 2, () => {
+            expect(on.guest(1).silent).toBeGreaterThan(0.9);
+            expect(door.speedOf(on.guest(1).hero.car as door.Loose)).toBe(0);
+          });
+        }),
+      );
+    expect(loses(() => {}).failed).toBe("A connection only breaks in a scene with a Round");
+    expect(loses((on) => new Round(on, door, "roam")).failed).toBeUndefined();
+  });
+
   test("of the owner cannot be played as that of a guest", () => {
     const own = play(drives((on) => door.guestReloads(on.room, 0, 1)));
     expect(own.failed).toContain("Player 0 is no guest");
@@ -226,7 +242,10 @@ describe("the weather of a page", () => {
 
   test("is that of the town again after a break, also when the page heard nothing of the change", () => {
     const { on, runs, gripsOf } = under("clear");
-    on.room.lose(on.page(1), 0.5, () => on.weather("snow"));
+    const { head } = new Round(on, door, "roam");
+    on.room.lose(on.page(1), 0.5, () => {
+      head.sky = "snow";
+    });
     expect(gripsOf(1).at(-1)?.grip).toBe(1);
     runs(3);
     expect(gripsOf(1).at(-1)?.grip).toBeCloseTo(SNOW, 5);
@@ -287,6 +306,7 @@ describe("a fingerprint", () => {
       ...WALK,
       players: 2,
       play(on) {
+        new Round(on, door, "roam");
         on.run(1);
         // They hear of everything again when their connection is back, and no time passes after that.
         on.room.lose(on.page(1), 1);
