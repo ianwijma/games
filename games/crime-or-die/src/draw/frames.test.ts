@@ -196,9 +196,9 @@ describe("what a drawer leaves to others", () => {
 
   test("the containers that a ship lost do not come back when the job is over", () => {
     const { me, drawn } = someoneIn("ship");
-    const { job } = me;
     const before = sizeOf(drawn());
-    sees(me, "job", { ...job, ship: null });
+    if (!me.job?.ship) throw new Error("no job on a ship");
+    Object.assign(me.job, { ship: null });
     expect(sizeOf(drawn())).toBe(before);
   });
 

@@ -451,13 +451,16 @@ function sails(s: Studio): Picture {
   const ferry = flow.ferries.all(s.now).find((o) => o.at === null && Math.abs(o.v) > 3);
   if (!ferry) throw new Error("no ferry sails");
   const { hero } = s.play(ferry.x, ferry.y, QUIET);
-  Object.assign(hero, { h: CRAFT.deck, z: 0 });
+  const at = () => flow.ferries.at(ferry.n, s.now);
+  // Its deck is only there after the first step.
+  s.run(0.05);
+  Object.assign(hero, { x: at().x, y: at().y, h: CRAFT.deck, z: 0, swims: false });
   s.run(0.3);
   // As on a screen that does not draw as often as the game steps.
   s.now += STEP * 0.6;
   s.view.draw(s.now * 1000);
-  const { x, y } = flow.ferries.at(ferry.n, s.now);
-  if (Math.hypot(hero.x - x, hero.y - y) > 1 || Math.hypot(x - ferry.x, y - ferry.y) < 1) {
+  const { x, y } = at();
+  if (hero.swims || Math.hypot(hero.x - x, hero.y - y) > 1) {
     throw new Error("the ferry left without them");
   }
   return s.shoot(12);
