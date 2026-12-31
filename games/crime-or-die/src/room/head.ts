@@ -20,8 +20,14 @@ import type { Mood, PlayerLook, Whereabouts } from "./wire/events";
  * compiler says there which one has none.
  */
 export interface HeadParts {
+  /** The job that some of them do together. A save only keeps which ones there were: after a reload nobody is in one. */
+  jobs: JobBoard;
   /** The cars that the team bought. Who roams free has them together too (rows 400 and 401). */
   garage: Garage;
+  /** The cars that somebody wants today (row 135). */
+  wanted: Wanted;
+  /** Three jobs of today for everybody, by player (row 50). Also of who left, so coming back does not give you others. */
+  hits: Record<string, HitList>;
 }
 
 /** What every device knows, and what the relay keeps: small, because it goes out four times a second. */
@@ -38,12 +44,6 @@ export interface Head extends Mood, Whereabouts, HeadParts {
   breaks: Breaks;
   /** The days and the quota. Null: they roam free. A saved game keeps its mode (row 290). */
   run: Run | null;
-  /** The job that some of them do together. A save only keeps which ones there were: after a reload nobody is in one. */
-  jobs: JobBoard;
-  /** The cars that somebody wants today (row 135). */
-  wanted: Wanted;
-  /** Three jobs of today for everybody, by player (row 50). Also of who left, so coming back does not give you others. */
-  hits: Record<string, HitList>;
   players: Record<string, PlayerLook & { money: number }>;
 }
 /**
