@@ -3,27 +3,16 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import { type Friend, FULL, OWN_BLAST, PAIN, painOf, painOfBlast } from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { FULL, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -36,17 +25,15 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
-import type { Concourse } from "./concourse";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
 import type { Effect, Fire } from "./effects";
-import { ferrySign } from "./ferrysign";
 import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
@@ -55,11 +42,11 @@ import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import { HELMET, type Safety } from "./safety";
@@ -70,12 +57,11 @@ import { BODY, HIT } from "./shove";
 import { fellIn } from "./sinking";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
-import { isStanding, trainAt } from "./tracks";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import { HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
+import { HELM, SHIP, helmOf, isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
@@ -87,7 +73,7 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
+import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -96,6 +82,7 @@ import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { Transit } from "./world/transit";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -194,6 +181,8 @@ export class World extends Indoors implements Guest {
   readonly waking = new Waking(this);
   /** What floats under them, and the boat that they jump to. */
   readonly deck = new OnDeck(this);
+  /** The stations round them, and the trains that they are in the way of. */
+  readonly transit = new Transit(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -963,7 +952,7 @@ export class World extends Indoors implements Guest {
     }
     if (drovenIn) return best;
     // At the wheel of a ferry that sails by itself.
-    const ferry = this.ferry();
+    const ferry = this.transit.ferry();
     if (ferry && town.ships.atWheel(ferry.n, x, y)) {
       const { label } = vehicleOf(CRAFT.name);
       const get = () => town.offLine(ferry.n);
@@ -1210,7 +1199,7 @@ export class World extends Indoors implements Guest {
     const sent = Math.hypot(hero.x - this.was.x, hero.y - this.was.y) > 6;
     if (this.away || sent) hero.h = 0;
     this.was = { x: hero.x, y: hero.y };
-    this.rises();
+    this.transit.rises();
     this.mess.floor = hero.h;
     const { hall } = this;
     // In a train of the metro they are below the street too, but in no station.
@@ -1232,7 +1221,7 @@ export class World extends Indoors implements Guest {
     this.keepsCars();
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
     this.peep();
-    this.crowds(sent);
+    this.transit.crowds(sent);
     this.dodges();
     this.security.step(STEP);
     if (this.inside) this.scuffles.step(this.inside);
@@ -1259,11 +1248,11 @@ export class World extends Indoors implements Guest {
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
     else if (!this.helping.tend(wish) && !this.chores.pries(wish) && !this.robbery.robs(wish)) {
-      if (!this.breaks(wish.help === true) && !this.travel(wish)) this.walk(wish);
+      if (!this.breaks(wish.help === true) && !this.transit.travel(wish)) this.walk(wish);
     }
     if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
     drowns(this);
-    this.onTracks();
+    this.transit.onTracks();
     if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.robbery.letsTillGo();
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
     // (row 404).
@@ -1336,118 +1325,31 @@ export class World extends Indoors implements Guest {
     return towards(this, wish);
   }
 
-  // --- Public transport ---
+  // --- Public transport: see `world/transit.ts` ---
 
-  private travel(wish: Wish): boolean {
-    const { travels, hero } = this;
-    if (!travels?.now) return false;
-    const [ax, ay, push] = this.towards(wish);
-    const v = push * (runs(wish) ? RUN : WALK);
-    if (push > 0) this.goes = [ax, ay];
-    hero.steps += v * STEP;
-    const goes = travels.step(hero, { ax, ay, v }, STEP, this.time);
-    const { hit } = travels;
-    if (hit) this.fling(hit.ux, hit.uy, hit.v, hit.side);
-    // Away over the tracks they are still down in the cutting.
-    const deep = hero.h < -APART ? this.flow.hollows.at(hero.x, hero.y) : null;
-    if (!travels.now) hero.h = deep?.z ?? 0;
-    this.rises();
-    const { hall } = this;
-    if (hall && v > 0) {
-      const { a, b } = hall.shoulder(hero.x, hero.y, hero.h);
-      travels.nudge(hero, a, b);
-      this.rises();
-    }
-    return goes;
-  }
-  /** Whether this city has one. */
   get railway(): boolean {
-    const { islands } = this.flow.city;
-    return islands.some(({ transit }) => transit.lines.some((l) => l.system === "train"));
+    return this.transit.railway;
   }
-  /** On the tracks of the railway outside of a station: a train does not brake for anybody. */
-  private onTracks() {
-    const { hero, town, time } = this;
-    if (!town.trains || this.travels?.now || this.inside || hero.rides) return;
-    if (Math.abs(hero.h) < 0.3 || hero.swims) return;
-    if (hero.car) {
-      const hard = town.rammed(hero.car);
-      if (hard === 0) return;
-      this.bumped(hard);
-      this.shake = Math.max(this.shake, Math.min(1, hard / 14));
-      this.hurt(painOf("crash", hard), "crash");
-      return;
-    }
-    const train = hero.down > 0 ? null : trainAt(town.trains, hero.x, hero.y, hero.h, time);
-    if (!train) return;
-    if (isStanding(train)) {
-      // One that stands there is a wall.
-      const [dx, dy] = this.goes;
-      [hero.x, hero.y, hero.v] = [hero.x - dx * 0.12, hero.y - dy * 0.12, 0];
-      return;
-    }
-    const v = Math.hypot(train.vx, train.vy);
-    const [ux, uy] = [train.vx / v, train.vy / v];
-    // To the side they were going.
-    const side = this.goes[1] * ux - this.goes[0] * uy;
-    this.fling(ux, uy, v, side);
-  }
-  /** In a station: how high the floor under their feet lies above the street, or how deep below it. */
   rises() {
-    const high = this.inside ? null : this.travels?.high;
-    if (high) this.hero.h = high(this.hero.x, this.hero.y);
+    return this.transit.rises();
   }
-  /**
-   * The stations close by, with their people. You see those of the elevated train from the street too. Those of the metro
-   * are only made ready, for when somebody walks down.
-   */
-  halls: readonly Concourse[] = [];
-  private turns = 0;
-  private crowds(sent: boolean) {
-    const { travels, hero } = this;
-    if (!travels) return;
-    if (sent || this.turns++ % 20 === 0) {
-      const reach = travels.now ? 45 : 22;
-      this.halls = this.inside ? [] : travels.hallsNear(hero.x, hero.y, reach);
-    }
-    const under = Boolean(travels.now);
-    for (const hall of this.halls) {
-      if (hall.ready && hall.deep && !under) continue;
-      const here = hall === this.hall ? { a: hero.x, b: hero.y, h: hero.h } : null;
-      hall.step(STEP, here, this.time, this.flow.hour);
-    }
+  get halls(): Transit["halls"] {
+    return this.transit.halls;
   }
-  /** What the sign says at the stop, the stairs or the platform they stand at. */
+  set halls(halls: Transit["halls"]) {
+    this.transit.halls = halls;
+  }
   board(): Board | null {
-    const { hero, travels } = this;
-    if (this.inside) return null;
-    // Who drives there wants to know when it leaves too.
-    const sign = travels?.now ? null : this.ferryBoard();
-    return sign ?? (carOf(hero) ? null : (travels?.board(hero, this.time) ?? null));
+    return this.transit.board();
   }
-  private ferryBoard(): Board | null {
-    const { flow, time } = this;
-    if (flow.ferries.many === 0) return null;
-    return ferrySign(flow.ferries, flow.city.islands, time, this.hero, this.ferry());
-  }
-  /** The ferry they are on, by themselves or in a car. */
   ferry(): Sailing | null {
-    const { hero, town } = this;
-    return town.ships.ferryUnder(carOf(hero) ?? hero);
+    return this.transit.ferry();
   }
-  /** Where the ferry leaves, for the maps and for "Go to". `to`: the island it goes to. */
   get landings(): { n: number; to: string; x: number; y: number }[] {
-    const { ferries, city } = this.flow;
-    const all = ferries.lines.flatMap(({ ends }) => {
-      return ends.map(({ x, y }, e) => ({ x, y, island: ends[1 - e]?.island ?? -1 }));
-    });
-    return all.map(({ x, y, island }, n) => ({ n, to: city.islands[island]?.name ?? "", x, y }));
+    return this.transit.landings;
   }
-  /** Get on, get off, go down to the platform and up again. */
   choices(): Choice[] {
-    const { hero, travels } = this;
-    if (!travels || carOf(hero) || this.inside || hero.down > 0 || hero.swims) return [];
-    return travels.choices(hero, this.time);
+    return this.transit.choices();
   }
 
   // --- On foot ---
@@ -1634,7 +1536,7 @@ export class World extends Indoors implements Guest {
       if (up === null) [hero.vx, hero.vy] = [-hero.vx * 0.3, -hero.vy * 0.3];
       // Over a higher floor they are that much closer to it.
       else hero.z = Math.max(0, hero.z - up);
-      this.rises();
+      this.transit.rises();
     } else {
       const from = { x: hero.x, y: hero.y };
       [hero.x, hero.y] = [hero.x + hero.vx * STEP, hero.y + hero.vy * STEP];
