@@ -7,6 +7,7 @@ import { HANDS_OFF } from "../drive/car";
 import { FLEET, type Rgb, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
+import { KNOWN } from "../shops/lawconsts";
 import type { Body } from "../traffic/flow";
 import { Cutter } from "./cutters";
 import type { Guest } from "./guest";
@@ -412,6 +413,175 @@ describe("a look of the police", () => {
     police.tick();
     expect(all.slice(0, 3)).toEqual(["blocks rest", "chopper rest", "cutters rest"]);
     expect(police.units).toEqual([]);
+  });
+});
+
+describe("what they forget", () => {
+  /** The same street, without anybody who keeps seeing them. */
+  function alone() {
+    const own = sending("normal");
+    const { town, police } = own;
+    const tick = (seconds: number) => {
+      for (let k = Math.round(seconds / TICK); k > 0; k--) {
+        town.now += TICK;
+        police.tick();
+      }
+    };
+    const offAndOn = () => {
+      police.strength = "off";
+      tick(TICK);
+      police.strength = "normal";
+    };
+    /** They leave the game, and are back a moment later. */
+    const leaves = (who: Guest) => {
+      town.guests.splice(town.guests.indexOf(who), 1);
+      tick(TICK);
+      town.guests.push(who);
+    };
+    /** How many officers came out of a door on foot. */
+    const out = () => police.units.map((u) => u.officers.length).filter((n) => n > 0);
+    return { ...own, tick, offAndOn, leaves, out };
+  }
+
+  test("who leaves the game: what they did, and that they sat in the back of a car. Not who still sits there", () => {
+    const own = alone();
+    const { me, police, tick, leaves } = own;
+    const other = friend(own, 5);
+    police.accuse(other, 3);
+    const unit = new Patrol(police);
+    unit.prisoners.push(me, other);
+    police.units.push(unit);
+    tick(TICK);
+    expect(unit.prisoners).toEqual([me, other]);
+    leaves(other);
+    expect(unit.prisoners.map((who) => who === me)).toEqual([true]);
+    expect(police.fileOf(other).heat).toBe(0);
+  });
+
+  test("two officers come out of a station after somebody, unless that one was gone, or nobody wants them any more", () => {
+    const comes = (between: (own: ReturnType<typeof alone>, who: World) => void) => {
+      const own = alone();
+      const { police, tick, out } = own;
+      const other = friend(own, 5);
+      const at = (shop: number) => Object.assign(other, { shop });
+      at(7);
+      police.raided(other, 2);
+      tick(0.5);
+      between(own, other);
+      at(0);
+      tick(1);
+      const soon = out();
+      tick(0.5);
+      const then = out();
+      vi.restoreAllMocks();
+      return [soon, then];
+    };
+    expect(comes(() => {})).toEqual([[], [2]]);
+    expect(comes(({ police }, who) => police.forgives(who))).toEqual([[], []]);
+    const again = ({ police }: Own, who: World) => police.accuse(who, 2);
+    const left = comes((own, who) => {
+      own.leaves(who);
+      again(own, who);
+    });
+    expect(left).toEqual([[], []]);
+    const off = comes((own, who) => {
+      own.offAndOn();
+      again(own, who);
+    });
+    expect(off).toEqual([[], []]);
+  });
+
+  test("when they go off and on again: a call that somebody makes, one that was made, and a hold-up", () => {
+    const comes = (does: (own: ReturnType<typeof alone>) => void, off: boolean) => {
+      const own = alone();
+      own.tick(TICK);
+      does(own);
+      own.tick(0.5);
+      if (off) own.offAndOn();
+      own.tick(20);
+      vi.restoreAllMocks();
+      return own.came.length;
+    };
+    const calls = ({ me, police, somebody, hero }: Own) =>
+      expect(police.ranOut(me, somebody(9), hero.x, hero.y)).toBe(true);
+    const called = ({ police, hero }: Own) => police.reported(hero, false);
+    const heldUp = ({ me, police, hero }: Own) => police.heldUp(me, hero.x, hero.y);
+    expect([calls, called, heldUp].map((does) => comes(does, false))).toEqual([2, 1, 2]);
+    expect([calls, called, heldUp].map((does) => comes(does, true))).toEqual([0, 0, 0]);
+  });
+
+  test("whoever is on the phone then hangs up, and who was not yet does not", () => {
+    const own = alone();
+    const { me, police, somebody, flow, hero, tick, offAndOn } = own;
+    const other = friend(own, 5);
+    tick(TICK);
+    const [calls, waits] = [somebody(9), somebody(12)];
+    Object.assign(waits, { state: "back" });
+    police.ranOut(me, calls, hero.x, hero.y);
+    tick(TICK);
+    expect(calls.state).toBe("call");
+    police.ranOut(other, waits, hero.x + 500, hero.y);
+    waits.state = "wait";
+    const hangUp = vi.spyOn(flow.people, "hangUp");
+    offAndOn();
+    expect(hangUp.mock.calls.map(([w]) => w === calls)).toEqual([true]);
+    expect(calls.state).not.toBe("call");
+  });
+
+  /** The police lost them a moment ago: in a car, or on foot. */
+  function lost(name?: string) {
+    const own = alone();
+    const { me, police, tick, seat } = own;
+    const car = name ? seat(name) : null;
+    police.accuse(me, 1);
+    tick(TICK);
+    police.fileOf(me).circle = { x: HERE.x + 500, y: HERE.y, r: 10 };
+    tick(2);
+    expect(me.law).toMatchObject({ heat: 0, circle: null });
+    return { ...own, car: car as Loose };
+  }
+
+  test("the car they know: after three minutes, when it is gone, and when they go off", () => {
+    const knows = (does: (own: ReturnType<typeof lost>) => void) => {
+      const own = lost("merrow");
+      expect(own.me.law.known).toBeGreaterThan(KNOWN - 5);
+      does(own);
+      const { me, patrol, police, tick } = own;
+      patrol(-30);
+      tick(TICK);
+      vi.restoreAllMocks();
+      return police.fileOf(me).heat;
+    };
+    expect(knows(() => {})).toBe(1);
+    expect(knows(({ offAndOn }) => offAndOn())).toBe(0);
+    expect(
+      knows(({ town, tick }) => {
+        town.now += KNOWN + 1;
+        tick(TICK);
+      }),
+    ).toBe(0);
+    expect(
+      knows(({ town, car, tick }) => {
+        town.loose.splice(town.loose.indexOf(car), 1);
+        tick(TICK);
+        town.loose.push(car);
+      }),
+    ).toBe(0);
+  });
+
+  test("the face they know: when that one leaves the game, and when they go off", () => {
+    const own = lost();
+    const { me, tick } = own;
+    expect(me.law.looks).toBeGreaterThan(KNOWN - 5);
+    own.leaves(me);
+    tick(TICK);
+    expect(me.law.looks).toBe(0);
+    vi.restoreAllMocks();
+    const second = lost();
+    expect(second.me.law.looks).toBeGreaterThan(0);
+    second.offAndOn();
+    second.tick(TICK);
+    expect(second.me.law.looks).toBe(0);
   });
 });
 
