@@ -613,6 +613,10 @@ const ofFeatures = (more) => () => {
     "sound/parts.ts": 'import { RACES } from "../features/races/sound";',
     "sound/mixer.ts": "",
     "designer/icon.tsx": "",
+    // These three take every value of a feature.
+    "play/actions.ts": 'import { race } from "../features/races/actions";',
+    "play/places.ts": 'import { rings } from "../features/races/places";',
+    "designer/wheelsigns.tsx": 'import { race } from "../features/races/icons";',
     "scenes/door.ts":
       'import { Races } from "../features/races/rules";\nexport { ringOf } from "../features/races/rules-ring";',
   };
@@ -824,6 +828,71 @@ const ofFeatures = (more) => () => {
       from("wire.ts", 'import type { Part } from "../../room/parts";'),
       /is in room\/part\.ts: take that/,
     );
+  });
+
+  describe("a line that somebody forgot", () => {
+    const listsOf = (layer) =>
+      Object.keys(features.lists).filter((list) => features.lists[list].includes(layer));
+    /** The lists of a layer, with nothing in them. */
+    const empty = (layer) => Object.fromEntries(listsOf(layer).map((list) => [list, ""]));
+    const guarded = Object.keys(features.layers).filter((layer) => {
+      return features.layers[layer].taken || features.layers[layer].whole;
+    });
+
+    test("is red for every layer that needs one, and says where it goes", () => {
+      assert.equal(guarded.length, 9);
+      for (const layer of guarded) {
+        const says = `features/races/${layer}\\.tsx? is in no list[\\s\\S]+goes in ${listsOf(layer).join(" or ")}`;
+        isRed(problems(empty(layer)), new RegExp(says));
+      }
+    });
+
+    test("is not asked of the rules, a player and the types: those are guarded elsewhere", () => {
+      for (const layer of ["rules", "player"]) {
+        const { [listsOf("page")[0]]: page, ...others } = empty(layer);
+        assert.deepEqual(problems(others), [], `${layer}, but for ${page}`);
+      }
+      assert.deepEqual(problems({ "play/town.ts": 'import "./systems";', "room/wire.ts": "" }), []);
+    });
+
+    test("is red for one of two buttons as well, and never for a type", () => {
+      const { "features/races/actions.ts": own } = RACES;
+      const two = `${own}\nexport const flag = 2;\nexport function horn() {}`;
+      isRed(
+        problems({ "features/races/actions.ts": two }),
+        /^`flag`, `horn` of features\/races\/actions\.ts is in no list[\s\S]+play\/actions\.ts/,
+      );
+      const type = `${own}\nexport type Flag = 2;\nexport interface Horn {}`;
+      assert.deepEqual(problems({ "features/races/actions.ts": type }), []);
+      // Whatever else is in the file of another layer can be for its own folder.
+      const wire = `${RACES["features/races/wire.ts"]}\nexport const flag = 2;`;
+      assert.deepEqual(problems({ "features/races/wire.ts": wire }), []);
+    });
+
+    test("is no line when a list only loads the file, or takes a type from it", () => {
+      for (const line of [
+        'import "../features/races/sound";',
+        'import { type RACES } from "../features/races/sound";',
+      ]) {
+        isRed(problems({ "sound/parts.ts": line }), /races\/sound\.ts is in no list/);
+      }
+    });
+
+    test("is not there when another main file of its folder uses it, such as a sound of its own screen", () => {
+      const none = { "sound/parts.ts": "" };
+      const line = 'import { RACES } from "./sound";';
+      assert.deepEqual(problems(none, { "features/races/hud.tsx": line }), []);
+      // A second file has no line itself, so it says nothing.
+      isRed(
+        problems({ ...none, "features/races/hud-line.tsx": line }),
+        /races\/sound\.ts is in no list/,
+      );
+      // And a button that only its own folder uses is still in no list.
+      const buttons = { "play/actions.ts": "" };
+      const own = { "features/races/actions.ts": 'import { race as r } from "./actions-more";' };
+      const more = { "features/races/actions-more.ts": "export const race = 1;" };
+      isRed(problems({ ...buttons, ...more }, own), /`race` of features\/races\/actions\.ts/);
+    });
   });
 
   test("a contract takes only types", () => {

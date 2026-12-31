@@ -109,31 +109,57 @@
       "types": { "values": null, "types": "play", "own": [], "pure": true },
       "rules": { "values": "play", "types": "play", "own": ["types"], "pure": true },
       "player": { "values": "play", "types": "play", "own": ["types", "rules"], "pure": true },
-      "actions": { "values": "play", "types": "play", "own": ["types", "rules"], "pure": true },
-      "places": { "values": "play", "types": "play", "own": ["types", "rules"], "pure": true },
+      "actions": {
+        "values": "play",
+        "types": "play",
+        "own": ["types", "rules"],
+        "pure": true,
+        "whole": true
+      },
+      "places": {
+        "values": "play",
+        "types": "play",
+        "own": ["types", "rules"],
+        "pure": true,
+        "whole": true
+      },
       "wire": {
         "values": "room",
         "types": "room",
         "screen": false,
         "own": ["types", "rules"],
-        "pure": true
+        "pure": true,
+        "taken": true
       },
       "host": {
         "values": "room",
         "types": "room",
         "screen": false,
-        "own": ["types", "rules", "wire"]
+        "own": ["types", "rules", "wire"],
+        "taken": true
       },
-      "page": { "values": "play", "types": "room", "own": ["types", "rules", "wire"] },
-      "draw": { "values": "draw", "types": "draw", "own": ["types", "rules"] },
-      "sound": { "values": "sound", "types": "sound", "own": ["types", "rules"] },
+      "page": {
+        "values": "play",
+        "types": "room",
+        "own": ["types", "rules", "wire"],
+        "taken": true
+      },
+      "draw": { "values": "draw", "types": "draw", "own": ["types", "rules"], "taken": true },
+      "sound": { "values": "sound", "types": "sound", "own": ["types", "rules"], "taken": true },
       "hud": {
         "values": "designer",
         "types": "room",
         "own": ["types", "rules", "draw", "sound"],
-        "endings": ["tsx", "ts", "css"]
+        "endings": ["tsx", "ts", "css"],
+        "taken": true
       },
-      "icons": { "values": null, "types": "designer", "own": [], "endings": ["tsx"] }
+      "icons": {
+        "values": null,
+        "types": "designer",
+        "own": [],
+        "endings": ["tsx"],
+        "whole": true
+      }
     },
     "lists": {
       "play/actions.ts": ["actions"],
