@@ -3,15 +3,15 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
-import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { STEP, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
+import { ON_ROUND, TRAMCAR, isBoat, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, threatOf } from "../people/arms";
-import { type Friend, FULL, OWN_BLAST, PAIN, painOf, painOfBlast } from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, threatOf, type Gear } from "../people/arms";
+import { OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -22,10 +22,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -41,9 +41,9 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import { WAR } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import { HELMET, type Safety } from "./safety";
@@ -52,7 +52,6 @@ import { Security } from "./security";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { fellIn } from "./sinking";
-import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
@@ -70,7 +69,7 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
+import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -81,6 +80,7 @@ import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { Finding } from "./world/finding";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -177,6 +177,8 @@ export class World extends Indoors implements Guest {
   readonly transit = new Transit(this);
   /** How far the police have them. */
   readonly custody = new Caught(this);
+  /** What they picked up last. */
+  readonly finding = new Finding(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -320,23 +322,17 @@ export class World extends Indoors implements Guest {
   has(what: Find): boolean {
     return ARMS.some((a, n) => a.id === what && this.fight.has(n));
   }
-  /** What they picked up last, and how often that happened: for who shows it. */
-  found: { what: Find; times: number } | null = null;
-  /** They pick something up. False when they have no use for it. Money comes by itself: see `earned`. */
+
+  // --- What they pick up: see `world/finding.ts` ---
+
+  get found(): Finding["found"] {
+    return this.finding.found;
+  }
+  set found(found: Finding["found"]) {
+    this.finding.found = found;
+  }
   finds(what: Find): boolean {
-    const { vitals, fight } = this;
-    const useful = () => {
-      if (what === "cash" || what === "crate") return true;
-      if (what === "health") return vitals.heal(FIRST_AID);
-      if (what === "bullets") return fight.refill();
-      if (isWeapon(what)) return fight.give(what);
-      if (vitals.armour >= FULL || vitals.condition !== "up") return false;
-      vitals.protect();
-      return true;
-    };
-    if (!useful()) return false;
-    this.found = { what, times: (this.found?.times ?? 0) + 1 };
-    return true;
+    return this.finding.finds(what);
   }
   /** Nobody sees what they have in their hands in a car, until they lean out of the window with it. */
   get threat(): number {
