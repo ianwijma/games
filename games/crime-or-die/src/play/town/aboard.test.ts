@@ -44,6 +44,13 @@ function start() {
 /** Where somebody stands, seen from the car: to the front, and to its right. */
 const from = (car: Loose, w: Walker | null) => (w ? [w.x - car.x, w.y - car.y] : null);
 const close = (...all: number[]) => all.map((n) => expect.closeTo(n, 6));
+/** The same on the map, for a car that looks that way: metres to its front and to its right. */
+const turned = (dir: number, a: number, b: number): [number, number] => [
+  Math.cos(dir) * a - Math.sin(dir) * b,
+  Math.sin(dir) * a + Math.cos(dir) * b,
+];
+/** A bit longer than what counts as long. */
+const BUS = "cheesewagon";
 const hidden = (town: object) =>
   town as { empties(car: Loose): void; floorBeside(x: number, y: number, h: number): number };
 
@@ -58,12 +65,56 @@ test("the driver gets out on the left, and then the others, each on their own si
   expect(town.letOut(car, false)).toBeNull();
 });
 
+test("with nobody at the wheel it is the side of who gets out: three of them, right, left and right", () => {
+  const { town, make } = start();
+  const car = make("merrow", 3);
+  const sides = [1, 2, 3].map(() => Math.sign(from(car, town.letOut(car, false))?.[1] ?? 0));
+  expect(sides).toEqual([1, -1, 1]);
+});
+
 test("out of a bus they all come through the door on the right", () => {
   const { town, make } = start();
-  const bus = make("citybus", 2);
-  const door = close(12 * 0.36, bus.wide / 2 + 0.55);
+  const bus = make(BUS, 2);
+  const door = close(bus.long * 0.36, bus.wide / 2 + 0.55);
   expect(from(bus, town.letOut(bus, false))).toEqual(door);
   expect(from(bus, town.letOut(bus, false))).toEqual(door);
+});
+
+test("whichever way the car looks: beside the same door, and away from it and from the player", () => {
+  const { town, flow, hero, make } = start();
+  const away = vi.spyOn(flow.people, "away");
+  for (const dir of [0.6, 2.2, -1.9]) {
+    const car = make("merrow", 2, { driven: true, dir });
+    const off = car.wide / 2 + 0.55;
+    for (const [a, side] of [
+      [0.3, -1],
+      [-0.5, 1],
+    ] as const) {
+      const spot = turned(dir, a, side * off);
+      // Somewhere to the south east of the door, and not in line with the car.
+      Object.assign(hero, { x: car.x + spot[0] + 3, y: car.y + spot[1] + 4 });
+      const w = town.letOut(car, true);
+      expect(from(car, w)).toEqual(close(...spot));
+      const [x, y] = turned(dir, 0.5 * Math.sign(a), side);
+      const to = [x - 0.6 * 0.4, y - 0.8 * 0.4] as const;
+      const len = Math.hypot(...to);
+      expect(away).toHaveBeenLastCalledWith(w, ...close(to[0] / len, to[1] / len), 2.6);
+    }
+  }
+});
+
+test("nobody gets out where no street is, and right beside the player they still know which way to run", () => {
+  const { town, flow, hero, make } = start();
+  const car = make("merrow", 2, { driven: true });
+  Object.assign(hero, { x: car.x + 0.3, y: car.y - car.wide / 2 - 0.55 });
+  const w = town.letOut(car, false);
+  expect([w?.dx, w?.dy]).toEqual(close(0, -1));
+  const enlist = vi.spyOn(flow.rescue, "enlist");
+  const away = vi.spyOn(flow.people, "away").mockClear();
+  vi.spyOn(flow.people, "join").mockReturnValue(null);
+  expect(town.letOut(car, false)).toBeNull();
+  town.shootsInto(make("merrow", 1), [along(car, 1)], null);
+  expect([enlist.mock.calls, away.mock.calls]).toEqual([[], []]);
 });
 
 test("a wall is in the way of a door, and the bar of a car park is not", () => {
@@ -180,6 +231,20 @@ test("a dead driver: it rolls on, whoever did that did what follows, and the oth
   expect(taken.by).toBe(me);
 });
 
+test("without a driver: who sits in the row behind is hit there, and the car does not roll off", () => {
+  const { town, make } = start();
+  const runDown = vi.spyOn(town, "runDown").mockReturnValue(true);
+  const car = make("merrow", 2);
+  const [beside] = car.aboard;
+  // The third seat, behind the empty one of the driver.
+  town.shootsInto(car, [along(car, 2)], null);
+  expect(car.aboard).toEqual([beside]);
+  const [w] = runDown.mock.lastCall ?? [];
+  expect(from(car, w as Walker)).toEqual(close(seatOf(car, 2).a, -(car.wide / 2 + 0.45)));
+  town.shootsInto(car, [along(car, 1)], null);
+  expect(car).toMatchObject({ aboard: [], driven: false, wild: false });
+});
+
 test("every bullet of one gun can hit another one, and only a passenger leaves the driver at the wheel", () => {
   const { town, make } = start();
   const full = make("merrow", 2, { driven: true });
@@ -248,6 +313,32 @@ test("who is shot falls out on the side of their seat, with some speed of the ca
   expect(falls("gravelgrin", left)[0]).toEqual(close(at, bike));
   const right = (): Line => ({ a: at, b: 6, way: -FROM_LEFT });
   expect(falls("gravelgrin", right)[0]).toEqual(close(at, -bike));
+  // Right from behind: to the right.
+  expect(falls("gravelgrin", () => ({ a: -9, b: 0, way: 0 }))[0]).toEqual(close(at, bike));
+  // Nearly from behind, on a bike that looks another way: which side it is depends on the bike, and not on the map.
+  const askew = falls("gravelgrin", () => ({ a: -5, b: 0.1, way: -0.05 }), { dir: 1.2 })[0];
+  expect(askew).toEqual(close(...turned(1.2, at, -bike)));
+});
+
+test("and the same whichever way the car looks", () => {
+  const { town, me, make } = start();
+  const runDown = vi.spyOn(town, "runDown").mockReturnValue(true);
+  for (const dir of [0.6, 2.2, -1.9]) {
+    for (const name of ["merrow", "gravelgrin"]) {
+      const car = make(name, 1, { driven: true, vx: 10, vy: 5, dir });
+      const { a } = seatOf(car, 0);
+      // Askew through the seat, from the right. On a bike that throws them to the left, where the driver of a car sits anyway.
+      const way = -FROM_LEFT + 0.3;
+      const seat = seatOf(car, 0).b;
+      const line = { a: a - Math.cos(way) * 5, b: seat - Math.sin(way) * 5, way };
+      town.shootsInto(car, [line], me);
+      const [w, vx, vy] = runDown.mock.lastCall ?? [];
+      expect(from(car, w as Walker)).toEqual(close(...turned(dir, a, -(car.wide / 2 + 0.45))));
+      const [x, y] = turned(dir, 0, -2.4);
+      const [px, py] = [Math.cos(way + dir) * 1.6, Math.sin(way + dir) * 1.6];
+      expect([vx, vy]).toEqual(close(6 + x + px, 3 + y + py));
+    }
+  }
 });
 
 test("they get out by themselves when it hardly drives, and sooner when it burns", () => {
@@ -262,7 +353,7 @@ test("they get out by themselves when it hardly drives, and sooner when it burns
     return call ? [call[1], car.next] : null;
   };
   expect([leaves({ vx: 1.3 }), leaves({ vx: 1.5 })]).toEqual([[false, 0.7], null]);
-  expect([leaves({}, 1, "citybus"), leaves({}, 0)]).toEqual([[false, 0.5], null]);
+  expect([leaves({}, 1, BUS), leaves({}, 0)]).toEqual([[false, 0.5], null]);
   for (const burns of [{ scared: true }, { fuse: 5 }]) {
     expect(leaves({ ...burns, vx: 2.9 })).toEqual([true, 0.3]);
     expect(leaves({ ...burns, vx: 3.1 })).toBeNull();
@@ -299,23 +390,27 @@ test("one after the other, and not off a ferry or a boat unless it burns", () =>
 test("something is about to explode: who stands in traffic close by leaves the car, but for a few", () => {
   const { town, flow, make } = start();
   const alarm = vi.spyOn(flow.people, "alarm");
-  const car = make("merrow", 1, { next: 9 });
+  // Up on a bridge, with traffic on the same one.
+  const car = make("merrow", 1, { next: 9, h: 2 });
   const vehicle = vehicleOf("cab");
   const body = (more: object) =>
-    ({ ...{ x: car.x, y: car.y, h: 0, v: 0, stop: null, dice: 0.5, vehicle }, ...more }) as Body;
+    ({ ...{ x: car.x, y: car.y, h: 2, v: 0, stop: null, dice: 0.5, vehicle }, ...more }) as Body;
   const run = [
     body({ x: car.x + 11.9 }),
     body({ v: 2.5 }),
     body({ dice: 0.2 }),
-    body({ x: car.x + 9, h: 7 }),
+    body({ x: car.x + 9, h: 9 }),
   ];
   const stay = [
     ...[body({ x: car.x + 12.1 }), body({ v: 2.6 }), body({ dice: 0.19 }), body({ stop: 3 })],
-    ...[body({ x: car.x + 9, h: 9 }), body({ vehicle: null })],
+    ...[body({ x: car.x + 9, h: 11 }), body({ vehicle: null })],
   ];
-  flow.bodies = [...stay, ...run];
+  // This one cannot come loose. The others do not wait for it.
+  const stuck = body({});
+  flow.bodies = [...stay, stuck, ...run];
   const out = new Map<Body, Loose>();
   vi.spyOn(town, "outOfTraffic").mockImplementation((b) => {
+    if (b === stuck) return null;
     const other = make("cab", 1);
     out.set(b, other);
     return other;
@@ -338,16 +433,18 @@ test("taking a car: who drove it is pulled out, and it is a robbery, a theft or 
     const car = make("merrow", many, more);
     town.board(me, car);
     const [call] = crime.mock.calls;
-    return [letOut.mock.calls.length, call?.[1], call?.[4]?.look.kind.name];
+    // Pulled out, and without any danger: they do not run as far.
+    const out = letOut.mock.calls.map(([, danger]) => danger);
+    return [out, call?.[1], call?.[4]?.look.kind.name];
   };
-  expect(takes(1, { driven: true, from: "place:1" })).toEqual([1, "jacking", "driver"]);
-  expect(takes(1, { from: "place:1" })).toEqual([0, "theft", undefined]);
-  expect(takes(0, { driven: true, from: "place:1" })).toEqual([1, "theft", undefined]);
-  expect(takes(0, {})).toEqual([0, undefined, undefined]);
-  expect(takes(0, { from: "place:1", by: me })).toEqual([0, undefined, undefined]);
+  expect(takes(1, { driven: true, from: "place:1" })).toEqual([[false], "jacking", "driver"]);
+  expect(takes(1, { from: "place:1" })).toEqual([[], "theft", undefined]);
+  expect(takes(0, { driven: true, from: "place:1" })).toEqual([[false], "theft", undefined]);
+  expect(takes(0, {})).toEqual([[], undefined, undefined]);
+  expect(takes(0, { from: "place:1", by: me })).toEqual([[], undefined, undefined]);
   // One of the police: then the police see to it.
   vi.spyOn(police, "stolen").mockReturnValue(true);
-  expect(takes(1, { driven: true, from: "place:1" })).toEqual([0, undefined, undefined]);
+  expect(takes(1, { driven: true, from: "place:1" })).toEqual([[], undefined, undefined]);
 });
 
 test("then it is theirs: nobody steers it any more, the deck is empty, and who sees it runs", () => {
