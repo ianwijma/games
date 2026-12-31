@@ -53,7 +53,8 @@ const finds = ({ life, world, clock }: Drawing) => drawFinds(life, world.flow, w
 const pools = ({ life, world, clock }: Drawing) => drawPools(life, world.flow, world, clock);
 const shells = ({ life, world, clock }: Drawing) => drawShells(life, world.flow, world, clock);
 const shots = ({ life, world }: Drawing) => drawShots(life, world.flow, world);
-const others = ({ life, world, others: all, clock }: Drawing) => drawOthers(life, all, world, clock);
+const others = ({ life, world, others: all, clock }: Drawing) =>
+  drawOthers(life, all, world, clock);
 /** What lies and flies in a station is only drawn for who is in one: in a train there is none around them. */
 const inHall = (draw: (at: Drawing) => void) => (at: Drawing) => {
   if (at.world.hall) draw(at);

@@ -260,10 +260,13 @@ describe("the order of the drawers", () => {
     ["street", "everything, quay and den", [WORLDS.everything, quay, WORLDS.den]],
     ["below", "metro", [WORLDS.metro]],
     ["peek", "peek", [VIEWS.peek]],
-  ] as const)("%s: each has something in %s, or nobody would see that it changes places", (way, _, worlds) => {
-    const own = Object.entries<Drawer>(NAMED).flatMap(([name, d]) => (d[way] ? [name] : []));
-    expect([...drawsIn(way, [...worlds])].sort()).toEqual(own.sort());
-  });
+  ] as const)(
+    "%s: each has something in %s, or nobody would see that it changes places",
+    (way, _, worlds) => {
+      const own = Object.entries<Drawer>(NAMED).flatMap(([name, d]) => (d[way] ? [name] : []));
+      expect([...drawsIn(way, [...worlds])].sort()).toEqual(own.sort());
+    },
+  );
 });
 
 describe("what a drawer may leave for whoever comes after it", () => {
