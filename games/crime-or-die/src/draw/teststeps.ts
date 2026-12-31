@@ -13,6 +13,7 @@ import { hashText } from "../map/num";
 import { defaults, type Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
+import { bitesAt } from "../play/bites";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { World } from "../play/world";
 import { frontKey } from "../shops/pieces";
@@ -563,6 +564,35 @@ function saysLife({ s: { view }, keeps: { live } }: Steps): string {
     `boxes ${live.living.count} low ${live.low.count} inner ${live.inner.count}`,
   ].join(" | ");
 }
+/** A shop that is open to the street and a bite out of a house, from closer and closer: from so many metres they are drawn. */
+function fromAfar(s: Studio): string[] {
+  const unit = s.known.open.find((u) => !u.mall && u.wide > 5);
+  if (!unit) throw new Error("no shop");
+  const { x, y } = unit;
+  const { hero, me, town, flow } = s.play(x, y, QUIET);
+  const { stands } = town;
+  opens(me, unit);
+  const plain = [...flow.finder.housesIn(x - 60, y - 60, x + 60, y + 60)].find(
+    (h) => stands.unitsOf(h).length === 0 && !stands.garages.of(h),
+  );
+  if (!plain) throw new Error("no house without shops");
+  const front = [
+    plain.x + (plain.uy * plain.depth) / 2,
+    plain.y - (plain.ux * plain.depth) / 2,
+  ] as const;
+  for (const name of bitesAt(plain, stands.blocksOf(plain), [front], 1, null)) {
+    stands.take(name, ...front);
+  }
+  const own = new Steps(s, saysLife);
+  // The map looks for houses in big squares, so it is not one border at exactly so many metres.
+  for (let far = 140; far > 0; far -= 6) {
+    const [px, py] = onMapOf(unit, unit.wide / 2, -far);
+    Object.assign(hero, { x: px, y: py, h: 0 });
+    Object.assign(s.view.camera, { x: px, y: py });
+    own.next(1, `from ${far} metres`);
+  }
+  return own.ends();
+}
 /** The street at every hour and from every height, for whoever only looks and for who plays. */
 function streets(s: Studio, city: City): string[] {
   const { x, y } = testSpot(city);
@@ -672,7 +702,7 @@ function builds(s: Studio): string[] {
 }
 
 export const STORIES = {
-  ...{ carPark, shops, screens, camera, floors, patches, tooMany, streets },
+  ...{ carPark, shops, screens, camera, floors, patches, tooMany, streets, fromAfar },
   // After this one the view has another city.
   builds,
 } satisfies Record<string, (s: Studio, city: City) => string[]>;
