@@ -2,7 +2,7 @@
  * Nitro, and everything that stops it: a guest has a car of the team with a tank in it, lets go of it, brakes, and has to wait. Then
  * they turn on the cheat that gives everything nitro, and what that car got of it wears off again.
  */
-import { ifs, says, when } from "../ifs";
+import { ifs, says } from "../ifs";
 import { EMPTY, PLAIN, type Scene } from "../kit";
 import { goes, quietRoad, takes } from "./moves";
 
@@ -24,6 +24,23 @@ export const NITRO: Scene = {
     ifs(on, nitro, [["on foot with the cheat", me, { wild: true }, NONE]]);
     ifs(on, boosts, [["on foot with the cheat", me, { wild: true }, false]]);
 
+    // A car of somebody else has no tank, and the page remembers that it asked for one.
+    const plain = on.car("merrow", x + 6, y);
+    on.run(0.3);
+    takes(on, 1, plain);
+    says(
+      on,
+      "a car that is not of the team",
+      [nitro(), me.special(), boosts()],
+      [NONE, null, false],
+    );
+    on.wish(1, { gas: 1, special: true });
+    on.run(0.1);
+    says(on, "the button does nothing in it", [plain.burst ?? false, nitro()], [false, NONE]);
+    on.wish(1);
+    on.sure("out of it again", me.leave());
+    on.town.remove(plain);
+
     const thrumm = { name: "thrumm", colour: [9, 9, 9], stands: "out" } as const;
     const garage = { places: [null, { ...thrumm, tune: { nitro: 1, tyres: 0 } }, null], day: true };
     on.town.garage = garage;
@@ -33,12 +50,10 @@ export const NITRO: Scene = {
     on.run(0.3);
     const car = takes(on, 1, own, "Get in your");
     says(on, "a full tank", [nitro(), me.special()], [FULL, "Nitro"]);
-    ifs(on, nitro, [["a car that is not of the team", car, { from: "" }, NONE]]);
     // None of these may let go of it, or the next one would find it empty.
     ifs(on, boosts, [
       ["a wreck", car, { damage: 100 }, false],
       ["on a flat tyre", car, { flat: true }, false],
-      ["a car that is not of the team", car, { from: "" }, false],
       ["for who rides along", me.hero, { car: null, rides: car }, false],
     ]);
 
@@ -71,23 +86,25 @@ export const NITRO: Scene = {
       ["on a flat tyre with the cheat", car, { flat: true }, false],
     ]);
     says(on, "and it can always go", boosts(), true);
-    /** Whether it burns after one step like this, for this one step. It has to burn right before that. */
-    const burns = (wish: object, so: object = {}) => {
+    /** Whether it burns after one step like this. It has to burn right before that. */
+    const burns = (wish: object) => {
       on.wish(1, { gas: 1, special: true });
       again(12);
-      on.run(STEP);
+      // Two steps: in the first one it may still think that it goes backwards.
+      on.run(STEP * 2);
       says(on, "it burns with the cheat", [car.burst, nitro()?.burns], [true, true]);
       on.wish(1, { gas: 1, special: true, ...wish });
-      return when(car, so, () => {
-        on.run(STEP);
-        return [car.burst, nitro()?.burns];
-      });
+      on.run(STEP);
+      return [car.burst, nitro()?.burns];
     };
     says(on, "without the button", burns({ special: false }), [false, false]);
     says(on, "on the brake", burns({ brake: 1 }), [false, false]);
     says(on, "on the handbrake", burns({ hand: true }), [false, false]);
-    says(on, "backwards", burns({}, { back: true }), [false, false]);
-    says(on, "a wreck", burns({}, { damage: 100 }), [false, false]);
+    // With a thumb behind them a car that stands still goes backwards, and nobody touches the brake.
+    again(0);
+    on.wish(1, { push: 1, toward: car.dir + Math.PI, special: true });
+    on.run(STEP * 3);
+    says(on, "backwards", [car.back, car.burst, nitro()?.burns], [true, false, false]);
     says(on, "and it still does", burns({}), [true, true]);
 
     // Much faster than it goes by itself, and then it wears off: a bit in every step.
@@ -108,5 +125,14 @@ export const NITRO: Scene = {
     on.sure("they get out", me.leave());
     says(on, "then there is none", nitro(), NONE);
     on.run(0.2);
+
+    // The last thing they do in it: a wreck has none, also with the cheat.
+    on.sure("back in", me.getIn());
+    me.wild = true;
+    says(on, "it burns once more", burns({}), [true, true]);
+    car.damage = 100;
+    on.run(STEP);
+    says(on, "a wreck", [car.burst, nitro()?.burns], [false, false]);
+    on.run(0.1);
   },
 };

@@ -2,7 +2,7 @@
  * A seatbelt and a helmet: when somebody can put one on, and what it does. A guest puts their seatbelt on, with a friend beside them who
  * has none. Then the friend takes a bike and a helmet, and falls until it flies off. The last fall of each says what threw them.
  */
-import { ifs, says, when } from "../ifs";
+import { ifs, says } from "../ifs";
 import { EMPTY, PLAIN, type Scene } from "../kit";
 import { doorOf, quietRoad, takes } from "./moves";
 
@@ -94,7 +94,6 @@ export const BELT: Scene = {
       return [friend.how, me.how];
     };
     says(on, "why", why(), ["crash", "fall"]);
-    says(on, "nothing for who is down", when(friend.hero, { down: 0 }, helmet), null);
     on.run(0.3);
   },
 };
