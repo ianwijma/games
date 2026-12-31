@@ -9,67 +9,39 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import { cureOf, type Friend, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "../people/health";
-import { type Cart, cartSize } from "../shops/carts";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
+import { cartSize, type Cart } from "../shops/carts";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, bayAt, inBay } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
 import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
-import { onMapOf } from "../shops/units";
 import type { Buyer } from "../shops/uses";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import type { Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
-import {
-  banks,
-  cartSpot,
-  dens,
-  explore,
-  hospitals,
-  hotels,
-  mallDoor,
-  malls,
-  open,
-  prisons,
-  send,
-  shopDoor,
-  stations,
-  towers,
-  visit,
-  visitCart,
-  visitMall,
-  warehouses,
-} from "./indoors/buildings";
+import { banks, cartSpot, dens, explore, hospitals, hotels, mallDoor, malls, open, prisons, send, shopDoor, stations, towers, visit, visitCart, visitMall, warehouses } from "./indoors/buildings";
 import { Care } from "./indoors/care";
-import { type Before, doorTo } from "./indoors/doors";
+import { doorTo, type Before } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms, hotelKey } from "./indoors/rooms";
 import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -86,6 +58,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -823,65 +796,39 @@ export abstract class Indoors {
   everyMall: Unit[] | null = null;
   /** The safehouse they are in for the night: its door stays shut (row 397). */
   shut: Unit | null = null;
-  /**
-   * They come in as number `n`: on their own feet, as good as new, with all they had. For the night, or in the morning, and
-   * then the door is open (feedback 226).
-   */
+
+  // --- Safehouses, and who has a job: see `indoors/home.ts` ---
+
   comeHome(unit: Unit, n: number, night = true) {
-    const { a, b } = arrivesAt(unit, n);
-    const [x, y] = onMapOf(unit, a, b);
-    this.arrive(x, y);
-    // Not on the pavement up there.
-    Object.assign(this.hero, { x, y, dx: -unit.uy, dy: unit.ux });
-    this.shut = night ? unit : null;
-    this.goesInto(unit);
+    return comeHome(this, unit, n, night);
   }
-  /** They are in there now, by another way than its front door. */
   goesInto(unit: Unit) {
-    this.inside = this.shops.get(unit.key) ?? this.furnish(unit);
+    return goesInto(this, unit);
+  }
+  waitsAtGo(): boolean {
+    return waitsAtGo(this);
+  }
+  canRead(): boolean {
+    return canRead(this);
+  }
+  reads(): boolean {
+    return reads(this);
+  }
+  offers(): Giver | "board" | null {
+    return offers(this);
+  }
+  talks(): boolean {
+    return talks(this);
   }
   /** They come into the city there, with all they had. */
   abstract arrive(x: number, y: number): void;
-  /** They stand still on the spot in a safehouse where the next day begins. */
-  waitsAtGo(): boolean {
-    const { inside, hero } = this;
-    if (!this.safe || !inside || hero.down > 0 || hero.v > 0.3) return false;
-    return isAtGo(inside.unit, inside.toRoom(hero.x, hero.y));
-  }
   /** For who stands before the screens of mission control: shows how the last day went. Null: there is nothing to read. */
   report: (() => void) | null = null;
-  canRead(): boolean {
-    const { inside, hero, report } = this;
-    if (!report || !this.safe || !inside || hero.down > 0) return false;
-    return isAtControl(inside.unit, inside.toRoom(hero.x, hero.y));
-  }
-  reads(): boolean {
-    const can = this.canRead();
-    if (can) this.report?.();
-    return can;
-  }
   /** Shows what somebody has to say about their job, or the table in a safehouse with all of them. Null: nobody shows that. */
   talk: ((at: JobId | "board") => void) | null = null;
   /** The people in the city who have a job for the group today. */
   get givers(): Giver[] {
     return this.town.givers;
-  }
-  /** Who has a job for them here, or that table (row 402). */
-  offers(): Giver | "board" | null {
-    const { inside, hero } = this;
-    if (!this.talk || hero.down > 0 || carOf(hero)) return null;
-    if (inside) {
-      const at = inside.toRoom(hero.x, hero.y);
-      return this.safe && isAtBoard(inside.unit, at) ? "board" : null;
-    }
-    if (this.aboard || this.hall || hero.swims) return null;
-    const far = (g: Giver) => Math.hypot(g.x - hero.x, g.y - hero.y);
-    return this.town.givers.find((g) => far(g) < TALKS) ?? null;
-  }
-  talks(): boolean {
-    const at = this.offers();
-    if (at) this.talk?.(at === "board" ? at : at.id);
-    return at !== null;
   }
   /** In a safehouse nobody fights. */
   get safe(): boolean {
