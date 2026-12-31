@@ -6,7 +6,7 @@
  * It is the whole `Board` with the real page of a player on it. Only three things are made up: the worker hands over a city that is there
  * already, nothing comes in over the network, and nothing is drawn.
  */
-import { FeedbackProvider } from "@games/react";
+import * as shell from "@games/react";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
@@ -53,6 +53,14 @@ let enters = true;
 let home: boolean | null = null;
 /** They play with their fingers. */
 let touches = false;
+/** Keeps the game at the end of a day. Null: this is not the page of an owner. */
+let keeps: Pick<shell.WorldSaveApi, "saveDayEnd"> | null = null;
+/** What went wrong in something that listens to a finger. Without this it would stop all tests, and not only its own. */
+let broke: unknown = null;
+const breaks = (e: ErrorEvent) => {
+  e.preventDefault();
+  broke ??= e.error;
+};
 
 /** The parts of a page that nobody but the page itself asks for. */
 type Inside = {
@@ -78,6 +86,8 @@ class TestWorker {
 
 beforeAll(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  window.addEventListener("error", breaks);
+  vi.spyOn(shell, "useWorldSave").mockImplementation(() => keeps as shell.WorldSaveApi | null);
   city = makeCity({ ...defaults(), ...PLAIN });
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
   let number = 0;
@@ -141,6 +151,7 @@ afterAll(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   localStorage.clear();
+  window.removeEventListener("error", breaks);
   globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
 
@@ -213,9 +224,9 @@ function draws(head: Head, { feedback = false, seats = ["ann", "bo"], ...also }:
   } as unknown as Props;
   const site = (inside: ReactNode) =>
     feedback ? (
-      <FeedbackProvider url="https://f" game={{ id: "x", title: "X" }} version="1">
+      <shell.FeedbackProvider url="https://f" game={{ id: "x", title: "X" }} version="1">
         {inside}
-      </FeedbackProvider>
+      </shell.FeedbackProvider>
     ) : (
       inside
     );
@@ -252,9 +263,12 @@ afterEach(() => {
   box.remove();
   frames.clear();
   acts.mockClear();
-  [makes, enters, home, touches] = ["all", true, null, false];
+  [makes, enters, home, touches, keeps] = ["all", true, null, false, null];
   // The next one is another page, that still has to draw its small pictures.
   page = undefined as never;
+  const wrong = broke;
+  broke = null;
+  expect(wrong).toBeNull();
 });
 
 const nameOf = (el: Element) => {
@@ -360,6 +374,40 @@ describe("while they play", () => {
     expect(parts().map).toEqual([
       ...[PLAY, "p.cod-room-rule “Day 2 begins”", "p.cod-room-rule “Friendly fire is off”"],
     ]);
+    // Another time it comes up again, so it is another one on the page.
+    const rule = () => box.querySelector(".cod-room-rule:last-child");
+    const first = rule();
+    expect(first?.textContent).toBe("Friendly fire is offYou cannot hurt each other");
+    draws({ ...now.head, friendly: true } as Head, now.also);
+    picture();
+    expect(rule()?.textContent).toBe("Friendly fire is onYou can hurt each other");
+    expect(rule()).not.toBe(first);
+    expect(first?.isConnected).toBe(false);
+  });
+  test("who called it a day takes that back on the card", async () => {
+    await shows(headOf({ run: runOf({ banked: 6000, yes: ["ann"] }) }));
+    wait(3500);
+    wait(400);
+    expect(box.querySelector(".cod-buzzes strong")?.textContent).toBe("You call it a day");
+    const [back] = box.querySelectorAll<HTMLElement>(".cod-buzzes button");
+    expect(back?.textContent).toBe("Not yet after all");
+    act(() => back?.click());
+    expect(acts.mock.calls).toEqual([[{ type: "ready", on: false }]]);
+  });
+  test("another day leaves an open phone open, at the same app", async () => {
+    await shows(headOf({ run: runOf() }));
+    apps();
+    act(() =>
+      [...box.querySelectorAll<HTMLElement>(".cod-apps button")]
+        .find((b) => b.getAttribute("aria-label") === "Team")
+        ?.click(),
+    );
+    const phone = box.querySelector(".cod-phone");
+    expect(phone?.getAttribute("aria-label")).toBe("Team");
+    draws({ ...now.head, run: runOf({ day: 3 }) } as Head, now.also);
+    picture();
+    expect(box.querySelector(".cod-phone")).toBe(phone);
+    expect(phone?.getAttribute("aria-label")).toBe("Team");
   });
   test("somebody tells them about a job: only that, over the city", async () => {
     await shows(headOf());
@@ -425,6 +473,29 @@ describe("before a day, and at night", () => {
     await shows(headOf({ run: runOf({ phase: "over", report: REPORT as never }) }));
     expect(parts().over).toHaveLength(1);
     expect(parts().over[0]).toMatch(/cod-night/);
+  });
+  test("the game is kept once every night, and as one that is over at the end", async () => {
+    const saveDayEnd = vi.fn(async (_?: { ended?: boolean }) => {});
+    keeps = { saveDayEnd };
+    const goes = (more: Partial<Run>) => {
+      draws({ ...now.head, run: runOf(more) } as Head, now.also);
+      picture();
+    };
+    await shows(headOf({ run: runOf() }));
+    goes({ phase: "wait", until: 0 });
+    expect(saveDayEnd).not.toHaveBeenCalled();
+    const report = REPORT as never;
+    goes({ phase: "night", report });
+    goes({ phase: "night", report, yes: ["bo"] });
+    expect(saveDayEnd.mock.calls).toEqual([[{ ended: false }]]);
+    goes({ day: 3 });
+    expect(saveDayEnd).toHaveBeenCalledTimes(1);
+    goes({ day: 3, phase: "night", report });
+    expect(saveDayEnd).toHaveBeenCalledTimes(2);
+    goes({ day: 4 });
+    goes({ day: 4, phase: "over", report });
+    goes({ day: 4, phase: "over", report, yes: ["bo"] });
+    expect(saveDayEnd.mock.calls.slice(1)).toEqual([[{ ended: false }], [{ ended: true }]]);
   });
 });
 
@@ -587,7 +658,9 @@ describe("what each part of the screen is handed, and what it says back", () => 
   test("where the day begins is a vote, and it waits for who is not there yet", async () => {
     await shows(headOf({ run: runOf({ phase: "wait", until: 0, picks: { bo: 0 } }) }));
     const morning = box.querySelector(".cod-morning") as HTMLElement;
-    expect(morning.textContent).toContain("Waiting for Bo");
+    // Only for them, and not for who plays here.
+    const says = [...morning.querySelectorAll("p")].map((p) => p.textContent);
+    expect(says).toContain("Waiting for Bo");
     const homes = [...morning.querySelectorAll<HTMLElement>(".cod-home")];
     expect(homes.length).toBeGreaterThan(1);
     const [first] = homes;
@@ -834,6 +907,70 @@ describe("the apps on the phone", () => {
     const rows = [...goes("Team").querySelectorAll("li")];
     expect(rows.map((li) => li.textContent)).toEqual(["AnnYou", "BoAway"]);
     expect(rows.map((li) => li.getAttribute("data-away"))).toEqual([null, "true"]);
+    // The dot before their name has the colour of their seat, as on the map.
+    const dots = rows.map((li) => li.querySelector("i")?.style.background);
+    expect(dots).toEqual([0, 1].map((i) => `rgb(${(COLOURS[i] ?? []).join(", ")})`));
+    expect(dots[0]).not.toBe(dots[1]);
+  });
+  test("every tile has its own colour and picture", async () => {
+    await shows(headOf({ run: runOf() }), { chat: CHAT, feedback: true });
+    apps();
+    const tiles = [...box.querySelectorAll<HTMLElement>(".cod-apps button")].map((b) => {
+      const d = b.querySelector("svg path")?.getAttribute("d") ?? "";
+      return [b.getAttribute("aria-label"), b.querySelector("i")?.style.background, d.slice(0, 18)];
+    });
+    // Written out: the numbers are those of the colour, and the last one is how its picture begins.
+    expect(tiles).toEqual([
+      ["Map", "rgb(240, 195, 60)", "M8.500 2.500 15.50"],
+      ["Navigate", "rgb(255, 92, 200)", "M22 2 1.500 10.300"],
+      ["Transit", "rgb(255, 159, 67)", "M7 1.500h10a3 3 0 "],
+      ["Radio", "rgb(255, 159, 208)", "M8 4.500v10.300a3."],
+      ["Today", "rgb(255, 199, 106)", "M12 1.500 22.500 7"],
+      ["Odd Jobs", "rgb(255, 214, 92)", "M1 5.500h13.500V17"],
+      ["Hit List", "rgb(255, 139, 124)", "M10.700 1h2.600v3."],
+      ["Wanted", "rgb(143, 224, 154)", "M1.500 1.500h6v2.5"],
+      ["Stats", "rgb(232, 220, 192)", "M4 1.500h16v21l-2."],
+      ["Team", "rgb(111, 191, 82)", "M7.5 4a3 3 0 1 1 0"],
+      ["Chat", "rgb(79, 220, 255)", "M2.500 3.500h19V17"],
+      ["Settings", "rgb(165, 163, 179)", "M10.300 1.500h3.40"],
+      ["Feedback", "rgb(255, 157, 122)", "M1.500 4.500h21v2."],
+    ]);
+  });
+  test("feedback has the form, and the phone goes away when that is done", async () => {
+    // The check that they are no robot is there at once, and the server gives the report a number.
+    const turnstile = {
+      render(_: HTMLElement, own: { callback(token: string): void }) {
+        own.callback("token");
+        return "1";
+      },
+      ...{ reset() {}, remove() {} },
+    };
+    vi.stubGlobal("turnstile", turnstile);
+    const { fetch } = globalThis;
+    vi.stubGlobal("fetch", async (url: string) =>
+      Response.json(String(url).endsWith("/report") ? { number: 7 } : { siteKey: "key" }),
+    );
+    const shot = vi.spyOn(RoomPage.prototype, "picture").mockReturnValue(null as never);
+    const settles = async () => {
+      for (let i = 0; i < 20; i++) await act(async () => {});
+    };
+    await shows(headOf(), { feedback: true });
+    const form = goes("Feedback").querySelector("form.fb") as HTMLFormElement;
+    await settles();
+    const text = form.querySelector("textarea") as HTMLTextAreaElement;
+    const { set } = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value") ?? {};
+    act(() => {
+      set?.call(text, "It is fun");
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => form.requestSubmit());
+    await settles();
+    expect(box.querySelector(".cod-app")?.textContent).toContain("It is number 7");
+    click(".cod-app .fb-send");
+    expect(box.querySelector(".cod-phone")).toBeNull();
+    shot.mockRestore();
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("turnstile", undefined);
   });
   test("their own keys only have what is on this phone", async () => {
     const names = () => [...goes("Settings", "Your own keys").querySelectorAll("li > span")];

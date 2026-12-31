@@ -1095,10 +1095,22 @@ describe("a section that may not know its class", () => {
       ["land(page: ThisPage)", "land(page: World)", /land does not begin with the player/],
       ["import type { ThisPage }", "import { ThisPage }", /takes a value of play\/world\/piece/],
       ['"./piece"', '"./pieces"', /Where ThisPage comes from/],
+      ["{ ThisPage }", "{ Other as ThisPage }", /Where ThisPage comes from/],
     ]) {
       assert.ok(out.includes(from), from);
       assert.throws(() => verify(WAS, left, out.replace(from, to), own), says);
     }
+  });
+  test("only those functions may take that type: not the class that is left, and no part", () => {
+    const own = { ...plan, ...HOST, as: "functions", names: ["jump", "land"], stays: { jump: "" } };
+    const { left, out } = moved(WAS, own);
+    const taken = `import type { ThisPage } from "./world/piece";\n${left}`;
+    assert.throws(() => verify(WAS, taken, out, own), /Where ThisPage comes from/);
+    const part = { ...plan, ...PIECE, ...HOST };
+    const all = moved(WAS, part);
+    const more = all.out.replace("import {", 'import type { ThisPage } from "./piece";\nimport {');
+    assert.notEqual(more, all.out);
+    assert.throws(() => verify(WAS, all.left, more, part), /Where ThisPage comes from/);
   });
 });
 
