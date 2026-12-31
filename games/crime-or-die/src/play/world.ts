@@ -9,16 +9,14 @@ import { canRace, enters, nextMark, waitsForStart } from "../features/races/play
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import { type Friend, FULL, OWN_BLAST, PAIN, painOf, painOfBlast } from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, type Gear, threatOf } from "../people/arms";
+import { type Friend, PAIN, painOf } from "../people/health";
+import type { Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
 import type { Inside } from "../shops/inside";
-import { GUN } from "../shops/lawconsts";
 import type { Foe, Person } from "../shops/person";
-import type { Point } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
@@ -41,7 +39,6 @@ import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
 import type { End, Past } from "./lives";
 import { type Dropped, type Loose, SLOW } from "./loose";
 import { lowers, Machines } from "./machines";
@@ -54,18 +51,19 @@ import { Security } from "./security";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { fellIn } from "./sinking";
-import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { showsFrom } from "./upgrades";
-import { helmOf, isShip, lookoutOf } from "./vessel";
+import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
-import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
+import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
+import { Caught } from "./world/caught";
 import { Chores } from "./world/chores";
 import { Climbing, LEAP } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
+import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
@@ -77,6 +75,7 @@ import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
 import { FURTHEST, holdOn, steer } from "./world/steering";
+import { foeIn, raiders, rivalIn, shares, visitors } from "./world/strangers";
 import { Transit } from "./world/transit";
 import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
@@ -115,8 +114,6 @@ export interface Wish extends Steering {
 export const JUMP = 4;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
-/** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
-const BLAST_HEARD = 14;
 
 /** Something they can get into. */
 interface Door {
@@ -176,6 +173,10 @@ export class World extends Indoors implements Guest {
   readonly deck = new OnDeck(this);
   /** The stations round them, and the trains that they are in the way of. */
   readonly transit = new Transit(this);
+  /** How far the police have them. */
+  readonly custody = new Caught(this);
+  /** What they picked up last. */
+  readonly finding = new Finding(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -319,23 +320,17 @@ export class World extends Indoors implements Guest {
   has(what: Find): boolean {
     return ARMS.some((a, n) => a.id === what && this.fight.has(n));
   }
-  /** What they picked up last, and how often that happened: for who shows it. */
-  found: { what: Find; times: number } | null = null;
-  /** They pick something up. False when they have no use for it. Money comes by itself: see `earned`. */
+
+  // --- What they pick up: see `world/finding.ts` ---
+
+  get found(): Finding["found"] {
+    return this.finding.found;
+  }
+  set found(found: Finding["found"]) {
+    this.finding.found = found;
+  }
   finds(what: Find): boolean {
-    const { vitals, fight } = this;
-    const useful = () => {
-      if (what === "cash" || what === "crate") return true;
-      if (what === "health") return vitals.heal(FIRST_AID);
-      if (what === "bullets") return fight.refill();
-      if (isWeapon(what)) return fight.give(what);
-      if (vitals.armour >= FULL || vitals.condition !== "up") return false;
-      vitals.protect();
-      return true;
-    };
-    if (!useful()) return false;
-    this.found = { what, times: (this.found?.times ?? 0) + 1 };
-    return true;
+    return this.finding.finds(what);
   }
   /** Nobody sees what they have in their hands in a car, until they lean out of the window with it. */
   get threat(): number {
@@ -364,137 +359,38 @@ export class World extends Indoors implements Guest {
   mugged(much: number, vx: number, vy: number, how: End) {
     this.fight.beaten(much, vx, vy, how);
   }
-  /** Who they are for the people of a shop (decision 561). On the ground, or gone from there, nobody goes for them. */
+
+  // --- Who is who in a shop: see `world/strangers.ts` ---
+
   foeIn(place: Company): Foe {
-    const me = this;
-    return {
-      mine: true,
-      spot: () => {
-        const { hero, vitals } = me;
-        const here = me.company === place && vitals.condition === "up" && !me.held && !me.safe;
-        return here ? place.toRoom(hero.x, hero.y) : null;
-      },
-      get threat() {
-        return me.threat;
-      },
-    };
+    return foeIn(this, place);
   }
-  /** The same for a friend, who plays on another page. Nobody with that name: then nobody knows who it was. */
   rivalIn(place: Company, id: string): Foe | null {
-    const who = () => this.friends.find((f) => f.id === id);
-    if (!who()) return null;
-    return {
-      mine: false,
-      spot: () => {
-        const f = who();
-        return f && f.shop === place.id && f.state !== "down" ? place.toRoom(f.x, f.y) : null;
-      },
-      get threat() {
-        return threatOf(who()?.arm ?? 0);
-      },
-    };
+    return rivalIn(this, place, id);
   }
-  /**
-   * Officers who came into the shop or the station they are in, and are not upstairs or on the street over a safehouse (feedback
-   * 257).
-   */
   get raiders(): Walker[] {
-    const { inside, hall } = this;
-    if (!inside && hall) return this.flow.people.walkers.filter((w) => hall.hosts(w));
-    if (!inside || this.safe || (inside.unit.mall?.level ?? 0) !== 0) return [];
-    return this.visitors(inside);
+    return raiders(this);
   }
-  /** Everybody of the street who is in this shop now. */
   visitors(place: Inside): Walker[] {
-    return this.flow.people.walkers.filter((w) => place.holds(place.toRoom(w.x, w.y)));
+    return visitors(this, place);
   }
-  /** The shop or the station somebody of the street is in, when that is theirs. */
   shares(w: Walker): Company | null {
-    return this.raiders.includes(w) ? this.company : null;
+    return shares(this, w);
   }
+
+  // --- Shots, blasts and fire round them: see `world/bangs.ts` ---
+
   glimpse(from: Muzzle, arm: number, shop = 0) {
-    if (shop === 0) this.booms(from.x, from.y);
-    // Out of the window of a shop they see it too when somebody shoots on the street.
-    const window = shop === 0 && this.inside && isAtStreet(this.inside.unit);
-    if (this.shop !== shop && !window) return;
-    if (shop !== 0) this.company?.panic(this.company.toRoom(from.x, from.y), "shot");
-    // The police shoot at them in a bank, so its guards do too (decision 563).
-    if (this.inside && this.heat >= WAR) this.inside.nerves.joins(this.foeIn(this.inside));
-    // From the end of the gun, or it would stop in whoever holds it.
-    const [x, y] = [from.x + Math.cos(from.dir) * 0.6, from.y + Math.sin(from.dir) * 0.6];
-    this.fight.seen({ ...from, x, y }, arm);
+    return glimpse(this, from, arm, shop);
   }
-  /** Another player shoots, in that shop or on the street. What comes out of a shop they see from its window on. */
   watches(from: Muzzle, arm: number, shop: number, car: Loose | null) {
-    const { inside, fight } = this;
-    const { stands } = this.town;
-    if (shop === this.shop || (shop === 0 && inside && isAtStreet(inside.unit))) {
-      fight.seen(from, arm, car);
-      return;
-    }
-    if (shop === 0 || isHall(shop)) return;
-    const unit = stands.unitOf(shop, from.x, from.y);
-    const out = unit && leaves(stands, unit, from, armOf(arm).reach);
-    if (out === null) return;
-    const window = further(from, out);
-    fight.seen(window, arm);
-    if (!isThrown(armOf(arm).gun)) this.booms(window.x, window.y);
+    return watches(this, from, arm, shop, car);
   }
   quake(x: number, y: number, reach: number) {
-    if (this.safe) return;
-    const { company, town, hero } = this;
-    company?.people.forEach((p, n) => {
-      const [px, py] = company.toMap(p.a, p.b);
-      const [dx, dy] = [px - x, py - y];
-      const far = Math.hypot(dx, dy) || 1;
-      if (far >= reach || p.down > 0 || Math.abs(company.heightOf(p) - hero.h) > APART) return;
-      const push = 5 * (1 - far / reach) + 1.5;
-      const blow = { vx: (dx / far) * push, vy: (dy / far) * push, hurts: true };
-      town.dolls.because(p, "blast");
-      town.brawl(company, n, 100, { ...blow, burns: far < reach / 2 }, this);
-    });
-  }
-  /** Their own fire on the floor of the shop or the station they are in: whoever stands in it burns. */
-  private smoulder() {
-    const { town } = this;
-    const company = this.company ?? this.hole;
-    if (!company || this.safe) return;
-    for (const p of town.flames) {
-      if (p.behind || !company.covers(p.x, p.y)) continue;
-      if (!town.together(p.shop, this.shop, p.x, p.y)) continue;
-      company.panic(company.toRoom(p.x, p.y), "fire");
-      if (p.by !== this) continue;
-      company.people.forEach((q, n) => {
-        const [x, y] = company.toMap(q.a, q.b);
-        const [dx, dy] = [x - p.x, y - p.y];
-        const far = Math.hypot(dx, dy) || 1;
-        if (far >= p.wide || q.down > 0 || Math.abs(company.heightOf(q) - p.h) > 1) return;
-        const blow = { vx: (dx / far) * 3, vy: (dy / far) * 3, hurts: true, burns: true };
-        town.brawl(company, n, 100, blow, this);
-      });
-    }
+    return quake(this, x, y, reach);
   }
   blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0) {
-    const { hero } = this;
-    if (shop === 0) this.booms(x, y, reach + BLAST_HEARD, "blast");
-    else if (this.shop === shop) this.company?.panic(this.company.toRoom(x, y), "blast");
-    const own = car !== null && carOf(hero) === car;
-    if (own) {
-      const [ax, ay] = isShip(car) ? helmOf(car) : [car.x + 1.5, car.y + 1.5];
-      Object.assign(hero, { car: null, rides: null, x: ax, y: ay });
-    }
-    if (carOf(hero) || this.shop !== shop || this.aboard || this.safe) return;
-    const [dx, dy] = [hero.x - x, hero.y - y];
-    const far = Math.hypot(dx, dy) || 1;
-    if (far >= reach) return;
-    const push = 18 - (far / reach) * 10;
-    // Nobody flies through the wall of a shop.
-    if (this.inside) hero.down = Math.max(hero.down, 1.4);
-    else this.knock((dx / far) * push, (dy / far) * push);
-    this.mess.ignite(hero, 5);
-    this.harm.throws("blast");
-    // Fireworks are the only ones that small.
-    this.hurt(own ? OWN_BLAST : painOfBlast(far, reach) * Math.min(1, reach / 6), "blast");
+    return blasted(this, x, y, reach, car, shop);
   }
 
   // --- Health: see `world/harm.ts` ---
@@ -557,11 +453,38 @@ export class World extends Indoors implements Guest {
     return rob(this);
   }
 
-  // --- Caught ---
+  // --- In the hands of the police: see `world/caught.ts` ---
 
-  /** At the station, until they wake up in a cell. */
-  arrested = false;
-  givesIn = false;
+  get arrested(): boolean {
+    return this.custody.arrested;
+  }
+  set arrested(arrested: boolean) {
+    this.custody.arrested = arrested;
+  }
+  get givesIn(): boolean {
+    return this.custody.givesIn;
+  }
+  set givesIn(givesIn: boolean) {
+    this.custody.givesIn = givesIn;
+  }
+  cuffed(car: Loose) {
+    return this.custody.cuffed(car);
+  }
+  freed() {
+    return this.custody.freed();
+  }
+  jailed() {
+    return this.custody.jailed();
+  }
+  get grab(): number {
+    return this.custody.grab;
+  }
+  set grab(grab: number) {
+    this.custody.grab = grab;
+  }
+  offends(place: Company, person: number | null, loud = false) {
+    return this.custody.offends(place, person, loud);
+  }
   /** In the hands of the police: they cannot do a thing. */
   get held(): boolean {
     return this.law.cuffs || this.arrested;
@@ -571,114 +494,6 @@ export class World extends Indoors implements Guest {
   }
   get helpless(): boolean {
     return this.vitals.condition !== "up";
-  }
-  cuffed(car: Loose) {
-    this.letsGo();
-    Object.assign(this.hero, { car: null, rides: car, v: 0, z: 0, vz: 0 });
-    [this.givesIn, this.law.cuffs] = [false, true];
-  }
-  freed() {
-    const { hero } = this;
-    const { rides } = hero;
-    this.law.cuffs = false;
-    if (!rides) return;
-    const off = rides.wide / 2 + 0.7;
-    const [x, y] = [rides.x - Math.sin(rides.dir) * off, rides.y + Math.cos(rides.dir) * off];
-    Object.assign(hero, { rides: null, x, y, h: rides.h, v: 0 });
-  }
-  /** All they had on them is gone, and a moment later they are in a cell (rows 34 and 321). */
-  jailed() {
-    if (this.gone) return;
-    const { hero, vitals } = this;
-    if (hero.car) Object.assign(hero, { car: null, x: hero.car.x, y: hero.car.y });
-    this.freed();
-    this.letsGo();
-    this.arrested = true;
-    vitals.leave(true);
-    this.lost = this.score;
-    if (this.score > 0) this.town.lose(this.score);
-    this.score = 0;
-    this.bill = null;
-    this.town.ends("arrest");
-  }
-  /** How far an officer in a station has them, from 0 to 1. Who is in there only this page knows. */
-  grab = 0;
-  private looks = 0;
-  /** They stand in a station of a city that has police. */
-  private get guarded(): Inside | null {
-    const { inside, town } = this;
-    return inside?.unit.mall?.civic?.site.what === "police" && town.policed() ? inside : null;
-  }
-  /**
-   * Something the police in a station do not like (row 322): `person` is who they hit, or null when they take something or
-   * shoot. Only when an officer sees it, or is the one who was hit.
-   */
-  offends(place: Company, person: number | null, loud = false) {
-    const { inside } = this;
-    // A platform has people too, but nobody who guards it.
-    if (!inside || inside !== place) return;
-    this.security.offends(inside, person, loud);
-    if (this.guarded !== inside || this.held) return;
-    const { x, y } = this.hero;
-    const seen = inside.alert(inside.toRoom(x, y), loud);
-    const works = person !== null && inside.people[person]?.duty?.crew.works === true;
-    if (seen > 0 || works) this.town.suspects(this, 2);
-  }
-  /** Officers in there go after who the police want, and hold on to them when they can. */
-  private dodges() {
-    const inside = this.held ? null : this.guarded;
-    if (!inside) {
-      this.grab = 0;
-      return;
-    }
-    const at = inside.toRoom(this.hero.x, this.hero.y);
-    this.looks -= STEP;
-    if (this.heat > 0 && this.looks <= 0) {
-      this.looks = 0.5;
-      inside.alert(at);
-    }
-    if (this.heat >= WAR) {
-      this.grab = 0;
-      this.underFire(inside, at);
-      return;
-    }
-    inside.lowers();
-    const firm = this.hero.v > RUNS ? SLIPS : 1;
-    const more = inside.holdsOn(at) ? (STEP / HOLD.stands) * firm : -STEP / 0.7;
-    this.grab = Math.max(0, this.grab + more);
-    if (this.grab < 1) return;
-    this.grab = 0;
-    inside.calm();
-    this.town.caught(this);
-    this.jailed();
-  }
-  /** How many shots that were already, for the dice. */
-  private shots = 0;
-  /** The officers in there shoot, as well and as often as those on the street. Only this page knows where they stand. */
-  private underFire(inside: Inside, at: Point) {
-    const { hero, town } = this;
-    const strength = town.forces();
-    if (strength === "off") return;
-    const { aims, guns } = FORCES[strength];
-    for (const p of inside.shoots(at, STEP, guns)) {
-      const [x, y] = inside.toMap(p.a, p.b);
-      const [dx, dy] = [hero.x - x, hero.y - y];
-      const far = Math.hypot(dx, dy);
-      const [a, b] = [0, 1].map((k) => unit(hash(this.shots, k, 13, 97))) as [number, number];
-      this.shots++;
-      const hits = a < chanceOf(aims, far, hero.v, false);
-      const off = hits ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(0.8 + b * 1.8, Math.max(2, far));
-      const dir = Math.atan2(dy, dx) + off;
-      const [c, s] = [Math.cos(dir), Math.sin(dir)];
-      this.fight.seen({ x: x + c * 0.6, y: y + s * 0.6, h: hero.h, dir }, numberOfArm("pistol"));
-      if (hits) this.fight.beaten(GUN.hurts, c * GUN.push, s * GUN.push, "police");
-    }
-  }
-  /** Whatever they were busy with. */
-  private letsGo() {
-    this.machines.stop();
-    this.hideout.forgets();
-    [this.climbs.climbing, this.climbs.above, this.tending, this.inBed] = [null, 0, null, null];
   }
 
   // --- Getting better, and waking up: see `world/waking.ts` ---
@@ -1218,7 +1033,7 @@ export class World extends Indoors implements Guest {
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
     this.peep();
     this.transit.crowds(sent);
-    this.dodges();
+    this.custody.dodges();
     this.security.step(STEP);
     if (this.inside) this.scuffles.step(this.inside);
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
@@ -1258,7 +1073,7 @@ export class World extends Indoors implements Guest {
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     // And who lies or sits there does not turn with the mouse (feedback 250).
     if (still) Object.assign(hero, { dx, dy });
-    this.smoulder();
+    smoulder(this);
     this.extras.act(wish);
     this.bleed();
     this.mess.floor = 0;

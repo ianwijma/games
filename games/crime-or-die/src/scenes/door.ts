@@ -61,8 +61,10 @@ import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
+import { Caught } from "../play/world/caught";
 import { Chores } from "../play/world/chores";
 import { Climbing } from "../play/world/climbing";
+import { Finding } from "../play/world/finding";
 import { Harm } from "../play/world/harm";
 import { Helping } from "../play/world/helping";
 import { Mooring } from "../play/world/mooring";
@@ -187,6 +189,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "waking.sentenced": "sentenced", "waking.woke": "woke" },
     ...{ "deck.stood": "stood", "deck.crossing": "crossing" },
     ...{ "transit.halls": "halls", "transit.turns": "turns" },
+    ...{ "custody.arrested": "arrested", "custody.givesIn": "givesIn", "custody.grab": "grab" },
+    ...{ "custody.looks": "looks", "custody.shots": "shots", "finding.found": "found" },
     // Of `Indoors`, on which a player is made.
     ...{ "holes.hole": "hole", "holes.broken": "broken", "holes.smelled": "smelled" },
     ...{ "holes.aimed": "aimed", "holes.glance": "glance" },
@@ -242,6 +246,8 @@ const WITHOUT: Fields = [
   [Waking, "me"],
   [OnDeck, "me"],
   [Transit, "me"],
+  [Caught, "me"],
+  [Finding, "me"],
   [Holes, "me"],
   [Rooms, "me"],
   [Lifts, "me"],

@@ -7,6 +7,7 @@ const USUAL = [...HELPERS, ...PLAYERS];
 const BLOW = "whether whoever is hit burns, and no name of a player";
 const HELICOPTER = "the helicopter of the police in a message, and no player";
 const CHEAT = "a scene writes it, and the line that hands it on gives it to the part";
+const CRIME = "what kind of crime the police hear of, and no name of a player";
 
 export const PLANS = {
   nitro: {
@@ -528,9 +529,13 @@ export const PLANS = {
       ...{ arrested: "boolean", givesIn: "boolean", cuffed: "", freed: "", jailed: "" },
       ...{ grab: "number", offends: "" },
     },
-    through: ["cuffed", "freed", "jailed"],
+    through: ["arrested", "cuffed", "freed", "jailed", "grab", "offends"],
     head: "  // --- In the hands of the police: see `world/caught.ts` ---",
-    others: USUAL,
+    others: [
+      ...USUAL,
+      ["shots", "play/chopper.test.ts", 'police.crime(me, "shots", HERE.x, HERE.y);', CRIME],
+      ["shots", "play/town.ts", 'this.police.crime(by, "shots", x, y);', CRIME],
+    ],
   },
   finding: {
     ...WORLD,
@@ -545,8 +550,8 @@ export const PLANS = {
     says: "/** What they picked up last. */",
     names: ["found", "finds"],
     outside: [],
-    stays: { found: { reads: 'Finding["found"]' }, finds: "" },
-    through: ["finds"],
+    stays: { found: 'Finding["found"]', finds: "" },
+    through: ["found", "finds"],
     head: "  // --- What they pick up: see `world/finding.ts` ---",
     others: USUAL,
   },
@@ -561,7 +566,7 @@ export const PLANS = {
     names: ["foeIn", "rivalIn", "raiders", "visitors", "shares"],
     outside: [],
     stays: { foeIn: "", rivalIn: "", raiders: "", visitors: "", shares: "" },
-    through: ["foeIn", "raiders"],
+    through: ["foeIn", "rivalIn", "raiders"],
     head: "  // --- Who is who in a shop: see `world/strangers.ts` ---",
     others: USUAL,
   },
