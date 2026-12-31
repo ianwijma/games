@@ -1,0 +1,545 @@
+/**
+ * Who of the police there is, and what they drive: which car comes at which heat, how many of them and in which order, who has their turn
+ * first, whose car it is, and how much of a blow each car feels. One look at a time, so it says exactly when something comes.
+ */
+import { describe, expect, test, vi } from "vitest";
+import { HANDS_OFF } from "../drive/car";
+import { FLEET, type Rgb, vehicleOf } from "../drive/vehicles";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { Body } from "../traffic/flow";
+import { Cutter } from "./cutters";
+import type { Guest } from "./guest";
+import type { Strength } from "./law";
+import type { Loose } from "./loose";
+import { Patrol } from "./patrol";
+import { TICK } from "./patroltick";
+import { ridersOf } from "./riders";
+import { policeTown } from "./testpolice";
+import { PLAIN, testSpot } from "./testspot";
+import type { World } from "./world";
+
+vi.setConfig({ testTimeout: 60_000 });
+const city = makeCity({ ...defaults(), ...PLAIN });
+const HERE = testSpot(city);
+const RED: Rgb = [200, 60, 50];
+type Own = ReturnType<typeof policeTown>;
+
+/** Somebody else who plays, so many metres further on. */
+function friend({ me, town }: Own, x: number): World {
+  const hero = { ...me.hero, x: me.hero.x + x };
+  const law = { ...me.law };
+  const focus = () => hero;
+  const other = { hero, law, focus, shop: 0, away: false, gone: false, helpless: false };
+  town.guests.push(other as unknown as Guest);
+  return other as unknown as World;
+}
+/**
+ * The street, where every car that is sent comes from far away and never gets there. `came`: which ones were sent, for whom and after how
+ * many seconds. `look`: so many looks of the police, in which they see everybody.
+ */
+function sending(strength: Strength) {
+  const own = policeTown(city, HERE);
+  const { town, police, flow } = own;
+  police.strength = strength;
+  vi.spyOn(police.blocks, "tick").mockImplementation(() => {});
+  vi.spyOn(flow.rescue, "routeTo").mockReturnValue([] as never);
+  vi.spyOn(Patrol.prototype, "tick").mockImplementation(() => {});
+  const came: { name: string; at: number }[] = [];
+  const began = town.now;
+  vi.spyOn(flow, "dispatch").mockImplementation((name) => {
+    came.push({ name, at: Math.round((town.now - began) * 10) / 10 });
+    return { x: 1e6, y: 0, vehicle: vehicleOf(name) } as Body;
+  });
+  const look = (seconds: number, each?: () => void) => {
+    for (let k = Math.round(seconds / TICK); k > 0; k--) {
+      town.now += TICK;
+      for (const who of town.guests) Object.assign(police.fileOf(who), { hidden: 0, circle: null });
+      police.tick();
+      each?.();
+    }
+  };
+  return { ...own, came, look };
+}
+/** `3 patrol, 2 patrol-fbi`, in the order in which they came. */
+const inARow = (names: readonly string[]) => {
+  const out: [name: string, many: number][] = [];
+  for (const name of names) {
+    const last = out[out.length - 1];
+    if (last?.[0] === name) last[1]++;
+    else out.push([name, 1]);
+  }
+  return out.map(([name, many]) => `${many} ${name}`).join(", ");
+};
+
+describe("which car comes", () => {
+  /** For somebody alone, in a minute and a half: at heat 1, 2, 3, 4, 5 and 6. */
+  const COMES: Record<Strength, readonly string[]> = {
+    off: ["", "", "", "", "", ""],
+    low: [
+      "1 patrol",
+      "2 patrol",
+      "4 patrol",
+      "1 patrol-van, 3 patrol-fbi",
+      "1 patrol-riot, 2 patrol-van, 2 patrol-fbi",
+      "1 army-carrier, 1 army-tank",
+    ],
+    normal: [
+      "1 patrol",
+      "3 patrol",
+      "5 patrol",
+      "1 patrol-van, 4 patrol-fbi",
+      "1 patrol-riot, 2 patrol-van, 3 patrol-fbi",
+      "2 army-carrier, 1 army-tank",
+    ],
+    high: [
+      "2 patrol",
+      "4 patrol",
+      "6 patrol",
+      "1 patrol-van, 6 patrol-fbi",
+      "1 patrol-riot, 2 patrol-van, 5 patrol-fbi",
+      "2 army-carrier, 1 army-tank, 1 army-carrier",
+    ],
+  };
+  test.each(Object.entries(COMES))("with police that are %s, at every heat", (strength, rows) => {
+    const all = rows.map((_, k) => {
+      const { me, police, came, look } = sending(strength as Strength);
+      police.accuse(me, k + 1);
+      look(90);
+      vi.restoreAllMocks();
+      return inARow(came.map(({ name }) => name));
+    });
+    expect(all).toEqual(rows);
+  });
+
+  test("the first one after a moment, and then one every four seconds", () => {
+    const { me, police, came, look } = sending("normal");
+    police.accuse(me, 5);
+    look(60);
+    const [first = 0, ...later] = came.map(({ at }) => at);
+    expect(first).toBeCloseTo(3, 0);
+    let before = first;
+    for (const at of later) {
+      expect(at - before).toBeCloseTo(4, 0);
+      before = at;
+    }
+    expect(came).toHaveLength(6);
+  });
+
+  test("the one that is lost comes again: the riot truck before the van, and those before a black car", () => {
+    const { me, police, came, look } = sending("normal");
+    police.accuse(me, 5);
+    look(60);
+    const lose = (name: string) => {
+      const unit = police.units.find((u) => u.name === name);
+      if (!unit) throw new Error(`no ${name}`);
+      unit.gone = true;
+    };
+    came.length = 0;
+    for (const name of ["patrol-fbi", "patrol-van", "patrol-riot"]) lose(name);
+    look(20);
+    expect(came.map(({ name }) => name)).toEqual(["patrol-riot", "patrol-van", "patrol-fbi"]);
+    // One that still drives there, but is on its way out, does not count either.
+    came.length = 0;
+    lose("patrol-van");
+    look(10);
+    expect(came.map(({ name }) => name)).toEqual(["patrol-van"]);
+  });
+
+  test("for two players at once: who they want most first, and each their own", () => {
+    const own = sending("normal");
+    const { me, police, look } = own;
+    const other = friend(own, 5);
+    police.accuse(me, 2);
+    police.accuse(other, 5);
+    look(60);
+    const rows = police.units.map((u) => `${u.file?.who === me ? "me" : "other"} ${u.name}`);
+    expect(rows).toEqual([
+      ...["other patrol-riot", "me patrol", "other patrol-van", "me patrol"],
+      ...["other patrol-van", "me patrol", "other patrol-fbi", "other patrol-fbi"],
+      "other patrol-fbi",
+    ]);
+  });
+
+  test("twice as many for two players, and never more than fourteen: who walks or stands guard comes on top", () => {
+    const many = (players: number, extra: (unit: Patrol, k: number) => void) => {
+      const own = sending("normal");
+      const { me, police, came, look } = own;
+      for (let k = 0; k < 3; k++) {
+        const unit = new Patrol(police);
+        extra(unit, k);
+        police.units.push(unit);
+      }
+      const all = [me, ...Array.from({ length: players - 1 }, (_, k) => friend(own, k + 1))];
+      for (const who of all) police.accuse(who, 5);
+      look(90);
+      vi.restoreAllMocks();
+      return came.length;
+    };
+    const foot = (unit: Patrol) => {
+      unit.foot = true;
+    };
+    const post = (unit: Patrol) => {
+      unit.post = { x: 0, y: 0, dir: 0 };
+    };
+    expect([1, 2, 3].map((players) => many(players, foot))).toEqual([6, 12, 14]);
+    expect(many(3, post)).toBe(14);
+    // Three that drive somewhere else take their place.
+    expect(many(3, (unit) => unit.look({ x: 1e6, y: 0 }))).toBe(11);
+  });
+
+  test("after a call an ordinary patrol car comes, two when it was bad, and one that is close goes itself", () => {
+    const { police, came, look, patrol, hero } = sending("normal");
+    police.reported(hero, false);
+    look(12);
+    expect(came.map(({ name }) => name)).toEqual(["patrol"]);
+    police.reported(hero, true);
+    look(12);
+    expect(came.map(({ name }) => name)).toEqual(["patrol", "patrol", "patrol"]);
+    came.length = 0;
+    const near = patrol(-40);
+    police.reported(hero, false);
+    look(12);
+    expect(came).toEqual([]);
+    expect(near.place).toMatchObject({ x: hero.x, y: hero.y });
+  });
+});
+
+describe("the army", () => {
+  test("takes over: whoever of the police was after them has nothing to do any more, but for who stands guard", () => {
+    const { me, police, came, look } = sending("normal");
+    police.accuse(me, 5);
+    look(10);
+    const [first, second] = police.units;
+    if (!first || !second) throw new Error("nobody came");
+    second.post = { x: 0, y: 0, dir: 0 };
+    came.length = 0;
+    police.accuse(me, 6);
+    look(TICK);
+    expect(first.file).toBeNull();
+    expect(second.file?.who).toBe(me);
+    look(4);
+    expect(came.map(({ name }) => name)).toEqual(["army-carrier"]);
+    look(1);
+    expect(police.units[police.units.length - 1]?.file?.who).toBe(me);
+  });
+
+  test("a carrier every sixteen seconds, and none for who stands guard at a bridge", () => {
+    const { me, police, came, look } = sending("high");
+    police.accuse(me, 6);
+    look(90);
+    const at = came.filter(({ name }) => name === "army-carrier").map((c) => c.at);
+    expect(at).toHaveLength(3);
+    expect((at[1] ?? 0) - (at[0] ?? 0)).toBeCloseTo(16, 0);
+    expect((at[2] ?? 0) - (at[1] ?? 0)).toBeCloseTo(16, 0);
+  });
+
+  test.each([
+    ["low", 2],
+    ["normal", 3],
+    ["high", 4],
+  ] as const)("with police that are %s one tank at a time, and %i in a war", (strength, most) => {
+    const { me, police, came, look } = sending(strength);
+    police.accuse(me, 6);
+    const tanks = () => came.filter(({ name }) => name === "army-tank").map(({ at }) => at);
+    look(120);
+    expect(tanks()).toHaveLength(1);
+    expect(tanks()[0]).toBeCloseTo(25, 0);
+    for (let n = 1; n < most + 2; n++) {
+      const tank = police.units.find((u) => u.tank);
+      if (tank) tank.gone = true;
+      look(39);
+      expect(tanks()).toHaveLength(Math.min(n, most));
+      look(3);
+      expect(tanks()).toHaveLength(Math.min(n + 1, most));
+    }
+  });
+
+  test("when there is no way for a tank it tries again in a moment, and that one does not count", () => {
+    const { me, police, came, look, flow } = sending("low");
+    police.accuse(me, 6);
+    look(20);
+    const way = vi.mocked(flow.rescue.routeTo).mockReturnValue(null as never);
+    look(7);
+    expect(police.fileOf(me).tanks).toBe(0);
+    way.mockReturnValue([] as never);
+    const tanks = () => came.filter(({ name }) => name === "army-tank").length;
+    look(1.5);
+    expect(tanks()).toBe(0);
+    look(1.5);
+    expect([tanks(), police.fileOf(me).tanks]).toEqual([1, 1]);
+  });
+
+  test("a crew that lost its tank still counts as nobody's squad, and the next one comes", () => {
+    const { me, police, came, look } = sending("low");
+    police.accuse(me, 6);
+    look(60);
+    const tank = police.units.find((u) => u.tank);
+    if (!tank) throw new Error("no tank");
+    [tank.body, tank.car] = [null, null];
+    look(45);
+    expect(inARow(came.map(({ name }) => name))).toBe("1 army-carrier, 2 army-tank");
+  });
+});
+
+describe("a look of the police", () => {
+  /** Writes down who has their turn, instead of what they do. */
+  function turns() {
+    const own = sending("normal");
+    const { police } = own;
+    const all: string[] = [];
+    const names = new Map<Patrol, string>();
+    for (const [name, of] of Object.entries({
+      ...{ blocks: police.blocks, beats: police.beats },
+      ...{ chopper: police.chopper, cutters: police.cutters },
+    })) {
+      for (const what of ["tick", "rest"]) {
+        if (!(what in of)) continue;
+        vi.spyOn(of as unknown as Record<string, () => void>, what).mockImplementation(() => {
+          all.push(what === "tick" ? name : `${name} ${what}`);
+        });
+      }
+    }
+    vi.mocked(Patrol.prototype.tick).mockImplementation(function (this: Patrol) {
+      all.push(names.get(this) ?? "a new one");
+    });
+    return { ...own, all, names };
+  }
+
+  test("first who is sent, then bridges, who walks a beat, every car, and the boats last", () => {
+    const { me, police, all, names, came, look, patrol } = turns();
+    names.set(patrol(-400), "one").set(patrol(-440), "two");
+    for (const u of police.units) u.look({ x: 1e6, y: 0 });
+    police.accuse(me, 1);
+    look(2.5);
+    expect(new Set(all)).toEqual(new Set(["blocks", "beats", "one", "two", "cutters"]));
+    let sent: string[] = [];
+    look(1.5, () => {
+      if (came.length > 0 && sent.length === 0) sent = [...all];
+      all.length = 0;
+    });
+    // Who was sent in this look has a turn in it already.
+    expect(sent).toEqual(["blocks", "beats", "one", "two", "a new one", "cutters"]);
+  });
+
+  test("who goes in the middle of it costs nobody their turn, and who comes in it waits for the next one", () => {
+    const { police, all, names, look, patrol } = turns();
+    const units = [patrol(-400), patrol(-420), patrol(-440)];
+    for (const [k, u] of units.entries()) names.set(u, `${k}`);
+    for (const u of units) u.look({ x: 1e6, y: 0 });
+    const write = vi.mocked(Patrol.prototype.tick).getMockImplementation();
+    vi.mocked(Patrol.prototype.tick).mockImplementation(function (this: Patrol) {
+      write?.call(this);
+      if (names.get(this) === "0" && police.units.length === 3)
+        police.units.push(new Patrol(police));
+      if (names.get(this) === "1") this.gone = true;
+    });
+    look(TICK);
+    expect(all).toEqual(["blocks", "beats", "0", "1", "2", "cutters"]);
+    expect(police.units).not.toContain(units[1]);
+    all.length = 0;
+    look(TICK);
+    expect(all).toEqual(["blocks", "beats", "0", "2", "a new one", "cutters"]);
+  });
+
+  test("the bridges, the boats and the helicopter hear of everybody who plays, also of who did nothing", () => {
+    const own = turns();
+    const { me, police, look } = own;
+    const other = friend(own, 5);
+    look(TICK);
+    police.accuse(other, 3);
+    for (const of of [police.blocks, police.cutters]) vi.mocked(of.tick).mockClear();
+    look(TICK);
+    police.fly(0.25);
+    const files = [police.fileOf(me), police.fileOf(other)];
+    expect(files.map(({ heat }) => heat)).toEqual([0, 3]);
+    const whose = (given: unknown) => (given as typeof files).map(({ who }) => who === me);
+    expect(whose(vi.mocked(police.blocks.tick).mock.calls[0]?.[0])).toEqual([true, false]);
+    expect(whose(vi.mocked(police.cutters.tick).mock.calls[0]?.[0])).toEqual([true, false]);
+    const [asked, dt] = vi.mocked(police.chopper.tick).mock.calls[0] ?? [];
+    expect([whose(asked), dt]).toEqual([[true, false], 0.25]);
+  });
+
+  test("the helicopter flies in its own step, and not in a world without police", () => {
+    const { police, all, look } = turns();
+    look(1);
+    expect(all).not.toContain("chopper");
+    all.length = 0;
+    police.fly(1 / 60);
+    expect(all).toEqual(["chopper"]);
+    police.strength = "off";
+    police.fly(1 / 60);
+    expect(all).toEqual(["chopper"]);
+  });
+
+  test("when the police go off everybody goes home once, and nobody is held or wanted any more", () => {
+    const { me, police, all, look, patrol, town } = turns();
+    police.accuse(me, 2);
+    look(TICK);
+    const units = [patrol(-30), patrol(-40)];
+    const cars = units.map((u) => u.car as Loose);
+    const freed = vi.fn();
+    Object.assign(me, { freed });
+    units[1]?.prisoners.push(me);
+    for (const [k, u] of units.entries()) {
+      for (const what of ["leaveCar", "dismiss"] as const) {
+        const does = u[what].bind(u);
+        vi.spyOn(u, what).mockImplementation(() => {
+          all.push(`${what} ${k}`);
+          does();
+        });
+      }
+    }
+    freed.mockImplementation(() => all.push("freed"));
+    all.length = 0;
+    police.strength = "off";
+    police.tick();
+    expect(all).toEqual([
+      ...["blocks rest", "chopper rest", "cutters rest"],
+      ...["leaveCar 0", "dismiss 0", "freed", "leaveCar 1", "dismiss 1"],
+    ]);
+    expect(police.units).toEqual([]);
+    expect(cars.map((car) => [car.by, town.loose.includes(car)])).toEqual([
+      [null, true],
+      [null, true],
+    ]);
+    expect(me.law).toMatchObject({ heat: 0, seen: false, cuffs: false });
+    all.length = 0;
+    police.tick();
+    expect(all).toEqual([]);
+    // Also when there is only a car left, and nobody that they know something about.
+    police.units.push(new Patrol(police));
+    police.tick();
+    expect(all.slice(0, 3)).toEqual(["blocks rest", "chopper rest", "cutters rest"]);
+    expect(police.units).toEqual([]);
+  });
+});
+
+describe("whose car it is", () => {
+  /** Two patrol cars, a boat of theirs, and the car of somebody else. */
+  function parked() {
+    const own = policeTown(city, HERE);
+    const { town, police, patrol } = own;
+    const units = [patrol(-30), patrol(-40)] as const;
+    const car = (name: string, x: number) =>
+      Object.assign(town.free(vehicleOf(name), RED, 0.5, HERE.x + x, HERE.y, 0), { driven: false });
+    const boat = new Cutter(police, car("patrol-boat", 60), null);
+    police.cutters.all.push(new Cutter(police, car("patrol-boat", 80), null), boat);
+    return { ...own, units, boat, other: car("merrow", 20) };
+  }
+
+  test("a car is theirs also while they are out of it, and somebody is in it only until then", () => {
+    const { police, units, other } = parked();
+    const [first, second] = units;
+    const car = second.car as Loose;
+    const asks = (of: Loose) => [police.has(of), police.owns(of), police.unitOf(of)];
+    expect(asks(car)).toEqual([true, true, second]);
+    expect(asks(first.car as Loose)).toEqual([true, true, first]);
+    second.leaveCar(1);
+    expect(asks(car)[0]).toBe(true);
+    second.leaveCar();
+    expect(asks(car)).toEqual([false, true, second]);
+    expect(asks(other)).toEqual([false, false, null]);
+  });
+
+  test("a boat is theirs for as long as it is there", () => {
+    const { police, boat } = parked();
+    const { car } = boat;
+    expect([police.has(car), police.owns(car)]).toEqual([true, true]);
+    expect(police.unitOf(car)).toBe(boat);
+    police.cutters.all.length = 0;
+    expect([police.has(car), police.owns(car), police.unitOf(car)]).toEqual([false, false, null]);
+  });
+
+  test("whoever is at the wheel steers it: of a car, of a boat, and of nothing else", () => {
+    const { police, units, boat, other } = parked();
+    const [first, second] = units;
+    first.wish = { ...HANDS_OFF, gas: 0.1 };
+    second.wish = { ...HANDS_OFF, gas: 0.2 };
+    boat.wish = { ...HANDS_OFF, gas: 0.3 };
+    const gas = [first.car as Loose, second.car as Loose, boat.car].map(
+      (c) => police.wishOf(c).gas,
+    );
+    expect(gas).toEqual([0.1, 0.2, 0.3]);
+    expect(police.wishOf(other)).toEqual(HANDS_OFF);
+  });
+});
+
+describe("what they drive", () => {
+  test("of all there is to drive, driving off with one of these is taking it from the police", () => {
+    const { me, police, town } = policeTown(city, HERE);
+    const theirs = FLEET.filter((vehicle) => {
+      const car = town.free(vehicle, RED, 0.5, HERE.x, HERE.y, 0);
+      Object.assign(car, { by: null, aboard: [] });
+      const was = police.stolen(car, me);
+      town.remove(car);
+      return was;
+    });
+    expect(theirs.map(({ name }) => name).sort()).toEqual([
+      ...["army-carrier", "army-tank"],
+      ...["patrol", "patrol-boat", "patrol-fbi", "patrol-riot", "patrol-van"],
+    ]);
+  });
+
+  test("their crews see from every one of those that drives by in the traffic", () => {
+    const { me, police, flow } = policeTown(city, HERE);
+    const seen = [
+      "patrol",
+      "patrol-van",
+      "patrol-riot",
+      "patrol-fbi",
+      "army-carrier",
+      "merrow",
+    ].map((name) => {
+      police.forgives(me);
+      const { x, y } = me.hero;
+      const body = { x: x - 20, y, h: 0, dx: 1, dy: 0, vehicle: vehicleOf(name) };
+      const { bodies } = flow;
+      flow.bodies = [body as Body];
+      police.crime(me, "theft", x, y);
+      flow.bodies = bodies;
+      return [name, police.fileOf(me).heat];
+    });
+    expect(seen).toEqual([
+      ...[
+        ["patrol", 1],
+        ["patrol-van", 1],
+        ["patrol-riot", 1],
+      ],
+      ...[
+        ["patrol-fbi", 1],
+        ["army-carrier", 1],
+        ["merrow", 0],
+      ],
+    ]);
+  });
+
+  test("a blow hurts these less than any other car, and nothing else is of steel", () => {
+    const { town } = policeTown(city, HERE);
+    const hurts = FLEET.flatMap((vehicle) => {
+      const car = town.free(vehicle, RED, 0.5, HERE.x, HERE.y, 0);
+      town.dent(car, 50, 0, 0, null);
+      town.remove(car);
+      return car.damage === 50 ? [] : [[vehicle.name, Math.round(car.damage * 1000) / 1000]];
+    });
+    expect(Object.fromEntries(hurts)).toEqual({
+      ...{ "patrol-fbi": 40, "patrol-van": 25, "patrol-riot": 17.5, "patrol-boat": 40 },
+      ...{ "army-carrier": 12.5, "army-tank": 1.5 },
+      // A ship of a hundred metres. It has nothing to do with the police.
+      debtor: 0.5,
+    });
+  });
+
+  test("who sits in one: two officers, agents in what is black, four in a van, and a squad in a carrier", () => {
+    const crew = (name: string) => {
+      const riders = ridersOf({ id: 7, dice: 0.4, vehicle: vehicleOf(name) }, "downtown", 14);
+      return inARow(riders.map(({ kind }) => kind.name));
+    };
+    expect(crew("patrol")).toBe("2 officer");
+    expect(crew("patrol-fbi")).toBe("2 agent");
+    expect(crew("patrol-riot")).toBe("2 agent");
+    expect(crew("patrol-van")).toBe("4 agent");
+    expect(crew("army-carrier")).toBe("1 soldier, 1 sharpshooter, 1 warmedic, 3 soldier");
+    expect(crew("army-tank")).toBe("2 soldier");
+  });
+});

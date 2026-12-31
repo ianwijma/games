@@ -609,6 +609,7 @@
   "wanted": {
     "in a station": ["suspects(ann, 4)"],
     "as much as there is": ["suspects(ann, 6)"],
+    "less than they are wanted for already": ["suspects(ann, 4)"],
     "on the street": []
   },
   "caught": {
