@@ -746,7 +746,11 @@ describe("with Random, another city after a night", () => {
     // They never sold anything there.
     expect(live.town.dealers.sold.size).toBe(0);
     const [city] = about(events, "city");
-    expect(city).toMatchObject({ code: made.code, dice: { seed: "h", nr: 2 }, since: day.ticks - 1 });
+    expect(city).toMatchObject({
+      code: made.code,
+      dice: { seed: "h", nr: 2 },
+      since: day.ticks - 1,
+    });
     expect(head.map).toContain(settings.seed);
     // It is there now, so it is not made again.
     day.goes(3);
