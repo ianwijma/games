@@ -669,8 +669,11 @@ describe("a look of the police", () => {
     all.length = 0;
     police.strength = "off";
     police.tick();
-    expect(all).toEqual([
-      ...["blocks rest", "chopper rest", "cutters rest"],
+    // Each of them only touches what is its own, so nobody sees which of these three is first, or whether the cars go before them.
+    const isRest = (what: string) => what.endsWith(" rest");
+    expect(all.filter(isRest).sort()).toEqual(["blocks rest", "chopper rest", "cutters rest"]);
+    // One car after the other, and who sits in the back is free before the officers get out.
+    expect(all.filter((what) => !isRest(what))).toEqual([
       ...["leaveCar 0", "dismiss 0", "freed", "leaveCar 1", "dismiss 1"],
     ]);
     expect(police.units).toEqual([]);
@@ -685,7 +688,7 @@ describe("a look of the police", () => {
     // Also when there is only a car left, and nobody that they know something about.
     police.units.push(new Patrol(police));
     police.tick();
-    expect(all.slice(0, 3)).toEqual(["blocks rest", "chopper rest", "cutters rest"]);
+    expect(all.filter(isRest)).toHaveLength(3);
     expect(police.units).toEqual([]);
   });
 });
@@ -975,9 +978,13 @@ describe("what they drive", () => {
   });
 
   test("who sits in one: two officers, agents in what is black, four in a van, and a squad in a carrier", () => {
+    /** Whatever the dice say. */
     const crew = (name: string) => {
-      const riders = ridersOf({ id: 7, dice: 0.4, vehicle: vehicleOf(name) }, "downtown", 14);
-      return inARow(riders.map(({ kind }) => kind.name));
+      const all = Array.from({ length: 40 }, (_, id) => {
+        const riders = ridersOf({ id, dice: id / 40, vehicle: vehicleOf(name) }, "downtown", 14);
+        return inARow(riders.map(({ kind }) => kind.name));
+      });
+      return [...new Set(all)].join(" or ");
     };
     expect(crew("patrol")).toBe("2 officer");
     expect(crew("patrol-fbi")).toBe("2 agent");
@@ -985,5 +992,34 @@ describe("what they drive", () => {
     expect(crew("patrol-van")).toBe("4 agent");
     expect(crew("army-carrier")).toBe("1 soldier, 1 sharpshooter, 1 warmedic, 3 soldier");
     expect(crew("army-tank")).toBe("2 soldier");
+    // Of the others with a siren nothing is of the police.
+    expect(crew("ambulance")).toBe("2 medic");
+    expect(crew("fire-engine")).toBe("2 firefighter");
+  });
+
+  test("out of the window shoots the police, the FBI or the army, by what they sit in, and the army from further away", () => {
+    const shoots = (name: string, far: number, aboard = 2) => {
+      const { me, police, town, hero } = start();
+      police.accuse(me, 3);
+      const car = town.free(vehicleOf(name), RED, 0.4, hero.x - far, hero.y, 0);
+      car.aboard = Array.from({ length: aboard }, (_, k) => lookOf(CREW.officer, k));
+      const unit = new Patrol(police);
+      unit.adopt(car);
+      police.units.push(unit);
+      unit.chase(police.fileOf(me));
+      const fires = vi.spyOn(police, "fires").mockImplementation(() => {});
+      unit.tick();
+      return fires.mock.calls.map(([, who, , how, at]) => [who === me, how, at?.gun?.arm]);
+    };
+    expect(shoots("patrol", 9)).toEqual([[true, "police", "pistol"]]);
+    for (const name of ["patrol-fbi", "patrol-van", "patrol-riot"]) {
+      expect(shoots(name, 9), name).toEqual([[true, "fbi", "pistol"]]);
+    }
+    expect(shoots("army-carrier", 9)).toEqual([[true, "army", "rifle"]]);
+    expect([shoots("patrol", 13), shoots("army-carrier", 13)].map((all) => all.length)).toEqual([
+      0, 1,
+    ]);
+    // Whoever is alone in there has both hands at the wheel.
+    expect(shoots("patrol", 9, 1)).toEqual([]);
   });
 });
