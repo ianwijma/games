@@ -287,8 +287,9 @@ export class Mirror extends Town {
   me: World | null = null;
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
-  private readonly cars = new Map<Loose, Followed>();
-  private readonly byId = new Map<number, Loose>();
+  /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
+  readonly cars = new Map<Loose, Followed>();
+  readonly byId = new Map<number, Loose>();
   private readonly puppets = new Map<number, Puppet>();
   private readonly folk = new Map<number, Shown>();
   /** Moments of the messages that came in, the newest last. */
@@ -308,7 +309,7 @@ export class Mirror extends Town {
   private helped = 0;
   private jails = 0;
   /** The car they drove after the last step, and the one they sat in beside the driver. */
-  private wheel: Loose | null = null;
+  wheel: Loose | null = null;
   private beside: Loose | null = null;
 
   constructor(flow: MirrorFlow, look: ParkedLook, diceOf?: (spot: number) => number) {
@@ -325,7 +326,7 @@ export class Mirror extends Town {
   /** Goes up when the owner's device goes on from a save. */
   epoch = 0;
   /** What is gone here, and in which epoch that was heard as news. Below zero: it is in the list. */
-  private readonly names = new Map<string, { x: number; y: number; epoch: number }>();
+  readonly names = new Map<string, { x: number; y: number; epoch: number }>();
   /** The list that came in last, how far it is handled, and whether what is not in it came back. */
   private list: Gone["list"] = [];
   private handled = 0;
@@ -1364,7 +1365,7 @@ export class Mirror extends Town {
     return f !== undefined && f.driver !== null && f.own > this.shownAt;
   }
   /** On the page of another player they were hit. When they did not feel it here, they do now. */
-  private felt({ car, dvx, dvy, dspin, hard }: Extract<TownEvent, { k: "ram" }>) {
+  felt({ car, dvx, dvy, dspin, hard }: Extract<TownEvent, { k: "ram" }>) {
     const { me } = this;
     const own = me?.hero.car;
     const other = this.byId.get(car);
