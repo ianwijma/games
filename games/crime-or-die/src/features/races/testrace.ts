@@ -4,14 +4,14 @@
  *
  * The boats of the game do sail here, in a simple way: `drives` does what the hands at their wheel want.
  */
-import { parked, STEP, speedOf } from "../drive/car";
-import { DRIVES, type Vehicle, vehicleOf } from "../drive/vehicles";
-import type { Course, Mark, Spot } from "./course";
-import type { Guest } from "./guest";
-import type { Kerb } from "./kerb";
-import type { Loose } from "./loose";
-import { Races } from "./races";
-import type { Town } from "./town";
+import { parked, STEP, speedOf } from "../../drive/car";
+import { DRIVES, type Vehicle, vehicleOf } from "../../drive/vehicles";
+import type { Guest } from "../../play/guest";
+import type { Kerb } from "../../play/kerb";
+import type { Loose } from "../../play/loose";
+import type { Town } from "../../play/town";
+import { Races } from "./rules";
+import type { Course, Mark, Spot } from "./types";
 
 const HALF = Math.SQRT1_2;
 /** Round the middle of a square with sides of 200 metres. They leave the line to the east, so every buoy is on their right. */
