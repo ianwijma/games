@@ -195,7 +195,8 @@ export function besideWrongs(beside, ref, at = placeOf, was = bytesAt(ref)) {
 /**
  * What could name a file of the game and is no code of it, as `{ file, text }`: every document, and the lists and programs of the game,
  * of `scripts/` and of CI. So also `vitest.config.ts`, that says which test needs a process of its own, and `scripts/tests-to-run.mjs`.
- * Not the pins, not this folder, and not the tests of a program: those name files that are not there.
+ * Also the tests of those programs. Most names in there are made up, but the one of the guard takes a file of the real game, and is red
+ * when that has moved. Not the pins, and not this folder.
  */
 export function others() {
   return eachOf(["ls-files", "-z"])
@@ -205,7 +206,7 @@ export function others() {
         (/^(games\/crime-or-die|scripts|\.github)\//.test(file) &&
           /\.(css|html|js|json|mjs|sh|ya?ml)$|\/vitest\.config\.ts$/.test(file)),
     )
-    .filter((file) => !/^scripts\/refactor\/|^scripts\/.*\.test\.mjs$/.test(file))
+    .filter((file) => !file.startsWith("scripts/refactor/"))
     .filter((file) => !/^games\/crime-or-die\/src\/.*\.json$/.test(file))
     .filter((file) => existsSync(path.join(ROOT, file)))
     .map((file) => ({ file, text: readFileSync(path.join(ROOT, file), "utf8") }));

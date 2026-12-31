@@ -17,6 +17,8 @@ import {
 } from "../drive/car";
 import { hasHeft } from "../drive/heft";
 import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
+import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
 import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
@@ -40,7 +42,6 @@ import { Hideout } from "./bins";
 import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
-import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
 import type { Drop } from "./drop";
@@ -61,7 +62,6 @@ import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
-import type { RaceAsk, RaceSight } from "./races";
 import { HELMET, type Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
@@ -87,7 +87,6 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { Payouts } from "./world/payouts";
-import { canRace, enters, nextMark, waitsForStart } from "./world/racing";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
@@ -763,7 +762,7 @@ export class World extends Indoors implements Guest {
   handles(): boolean {
     return this.chores.handles();
   }
-  // --- A boat race: see `world/racing.ts` ---
+  // --- A boat race: see `features/races/player.ts` ---
 
   /** What they see of the one they are in, or that a friend asks them for. */
   get race(): RaceSight | null {
