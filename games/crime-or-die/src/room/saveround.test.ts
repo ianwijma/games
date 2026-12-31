@@ -1,0 +1,464 @@
+/**
+ * The save of a round: the order in which its fields are written, what is missing in an old one, what is refused, and what goes along to
+ * another room, another Start and another city. Saves that people really have: `oldsave.test.ts`. What is in the city: `saved.ts`.
+ *
+ * **The order of the fields is a part of the save.** Nothing reads it, but then nobody has to find out whether that is true.
+ */
+import type { SaveContext } from "@games/game";
+import { describe, expect, test } from "vitest";
+import { type Rgb, vehicleOf } from "../drive/vehicles";
+import { testCity } from "../level/testcity";
+import { fromQuery, GENERATOR_VERSION } from "../map/link";
+import type { City } from "../map/types";
+import { noGarage } from "../play/garage";
+import { NO_JOBS } from "../play/jobs";
+import { MODELS, NOTHING_WANTED } from "../play/wanted";
+import { seedOf } from "./cities";
+import { LiveCity } from "./city";
+import { type Gone, game, type Head, lobbyOf } from "./game";
+import oldsave from "./oldsave.json";
+import { newRun } from "./run";
+import { DULL, TestDay } from "./testday";
+
+type Bag = Record<string, unknown>;
+function must<T>(v: T | null | undefined): T {
+  if (v === null || v === undefined) throw new Error("missing");
+  return v;
+}
+const world = must(game.world);
+const CTX = {} as SaveContext;
+const open = (head: unknown, own: unknown = { time: 1, log: [], kept: {} }) =>
+  world.fromSave({ head, world: own } as never, CTX);
+/** The least that a save can say. */
+const LEAST = { map: "?seed=h", code: "ABCDEF", start: 7, players: {} };
+const read = (more: Bag = {}) => open({ ...LEAST, ...more }).head;
+/** A text of so many letters. */
+const long = (n: number) => "x".repeat(n);
+
+describe("the order of the fields", () => {
+  const FIELDS = [
+    ...["map", "code", "start", "since", "home", "dice"],
+    ...["friendly", "wait", "police", "ammo", "breaks", "later", "sky"],
+    ...["run", "jobs", "garage", "wanted", "hits", "players"],
+  ];
+  /** Read again they stand in another order, and that is how the next save is written. */
+  const AGAIN = [
+    ...["map", "code", "start", "later", "sky"],
+    ...["friendly", "wait", "police", "ammo", "breaks", "since", "home", "dice"],
+    ...["run", "jobs", "garage", "wanted", "hits", "players"],
+  ];
+
+  test.each(["quota", "roam"] as const)("of a new round and of one from a save: %s", (mode) => {
+    const day = new TestDay({ mode, random: true });
+    expect(Object.keys(day.head)).toEqual(FIELDS);
+    if (mode === "quota") day.begins();
+    else day.goes(6);
+    const { head } = day.saved();
+    expect(Object.keys(head)).toEqual(FIELDS);
+    const back = open(head).head;
+    expect(Object.keys(back)).toEqual(AGAIN);
+    // Once more, as after a second load: from there on it stays the same.
+    const next = JSON.parse(JSON.stringify(world.toSave(back, day.live)));
+    expect(Object.keys(next.head)).toEqual(AGAIN);
+    expect(Object.keys(open(next.head).head)).toEqual(AGAIN);
+  });
+
+  test("and in the parts of it", () => {
+    const day = new TestDay({ mode: "quota" });
+    day.begins();
+    day.goes(6);
+    const { head } = day.saved();
+    const back = open(head).head as unknown as Bag;
+    const keysOf = (of: Bag, name: string) => Object.keys(of[name] as object);
+    expect(keysOf(head, "jobs")).toEqual(["now", "done", "won", "rests"]);
+    expect(keysOf(back, "jobs")).toEqual(["now", "done", "won", "rests"]);
+    for (const of of [head, back]) {
+      expect(keysOf(of, "wanted")).toEqual(["nr", "cars"]);
+      expect(keysOf(of, "hits")).toEqual(["ann", "bo"]);
+      expect(Object.keys((of.hits as Record<string, object>).ann ?? {})).toEqual(["nr", "hits"]);
+    }
+    expect(keysOf(head.players as Bag, "ann")).toEqual(["name", "money", "top", "hair", "legs"]);
+    expect(keysOf(back.players as Bag, "ann")).toEqual(["name", "money", "top", "hair", "legs"]);
+  });
+
+  test("the save has the head first, and in it the map and the code that the city has now", () => {
+    const day = new TestDay();
+    // Before the first tick the head does not know them.
+    expect([day.head.map, day.head.code]).toEqual(["", ""]);
+    const saved = day.saved();
+    expect(Object.keys(saved)).toEqual(["head", "world"]);
+    expect(saved.head.code).toBe(testCity().code);
+    expect(saved.head.map).toContain("seed=h");
+    // Only what is not as usual, or the link gets very long.
+    expect(String(saved.head.map).length).toBeLessThan(120);
+    expect(day.head.map).toBe("");
+  });
+});
+
+describe("an old save", () => {
+  test("without everything that came later", () => {
+    expect(read()).toEqual({
+      ...{ map: "?seed=h", code: "ABCDEF", start: 7, later: 0, sky: null, since: 0, home: null },
+      ...{ friendly: true, wait: 3, police: "normal", ammo: "normal", breaks: "walls" },
+      ...{ dice: null, run: null, jobs: NO_JOBS, garage: noGarage(), wanted: NOTHING_WANTED },
+      ...{ hits: {}, players: {} },
+    });
+  });
+
+  test.each(["run", "jobs", "garage", "wanted", "hits", "dice"])("with everything but %s", (name) => {
+    const whole = structuredClone(oldsave.whole.head) as Bag;
+    const all = open(whole).head as unknown as Bag;
+    delete whole[name];
+    const back = open(whole).head as unknown as Bag;
+    const none: Bag = {
+      ...{ run: null, jobs: NO_JOBS, garage: noGarage(), wanted: NOTHING_WANTED, hits: {} },
+      dice: null,
+    };
+    expect(back).toEqual({ ...all, [name]: none[name] });
+  });
+
+  test("somebody from before there were trousers for sale has their own on", () => {
+    const players = { a: { name: "Ann", money: 3, top: [1, 2, 3], hair: null } };
+    expect(read({ players }).players.a).toEqual({
+      ...{ name: "Ann", money: 3, top: [1, 2, 3], hair: null, legs: null },
+    });
+  });
+});
+
+describe("the jobs of a save", () => {
+  const jobs = (raw: unknown) => read({ jobs: raw }).jobs;
+
+  test("which were done today, in the order of the game. The one that went on is not done", () => {
+    const done = ["swing-shift", "slow-money", "a job that is gone"];
+    expect(jobs({ done, now: null })).toEqual({ ...NO_JOBS, done: ["slow-money", "swing-shift"] });
+    const on = { id: "slow-money", phase: "on" };
+    expect(jobs({ done, now: on }).done).toEqual(["swing-shift"]);
+    // One that was over did count.
+    expect(jobs({ done, now: { ...on, phase: "over" } }).done).toEqual(["slow-money", "swing-shift"]);
+    // Nobody knows any more which they passed, and nobody waits for one.
+    expect(jobs({ done, now: on, won: done, rests: "slow-money" })).toMatchObject({
+      ...{ now: null, won: [], rests: null },
+    });
+  });
+
+  test("whatever else it is, there were none", () => {
+    for (const raw of [null, "jobs", [], { done: "slow-money" }, { done: { 0: "slow-money" } }]) {
+      expect(jobs(raw)).toEqual(NO_JOBS);
+    }
+    expect(jobs({ done: ["slow-money"], now: "on" }).done).toEqual(["slow-money"]);
+  });
+});
+
+describe("what is refused", () => {
+  const run = newRun({ difficulty: "easy", growth: "step", minutes: 5 }, 3, 1);
+  const player = { name: "Ann", money: 3, top: null, hair: null, legs: null };
+
+  test("a text or a number that is longer than it can be, and one that just fits is not", () => {
+    const dice = (more: Bag) => ({ dice: { seed: "h", nr: 1, ...more } });
+    const rows: [fits: Bag, refused: Bag][] = [
+      [{ map: long(20_000) }, { map: long(20_001) }],
+      [{ code: long(12) }, { code: long(13) }],
+      [{ sky: long(24) }, { sky: long(25) }],
+      [{ start: 1e9 }, { start: 1.1e9 }],
+      [{ later: -3 }, { later: "3" }],
+      [dice({ seed: long(24) }), dice({ seed: long(25) })],
+      [dice({ nr: 1e6 }), dice({ nr: 1e6 + 1 })],
+      [dice({ nr: 1 }), dice({ nr: 0 })],
+      [{ players: { [long(80)]: player } }, { players: { [long(81)]: player } }],
+      [{ players: { a: { ...player, name: long(64) } } }, { players: { a: { ...player, name: long(65) } } }],
+      [{ hits: { [long(80)]: { nr: 1, hits: [] } } }, { hits: { [long(81)]: { nr: 1, hits: [] } } }],
+      [{ run }, { run: { ...run, day: 0 } }],
+      [{ friendly: false }, { friendly: 0 }],
+      [{ wait: 10 }, { wait: 7 }],
+      [{ police: "off" }, { police: "none" }],
+      [{ ammo: "low" }, { ammo: "none" }],
+      [{ breaks: "windows" }, { breaks: "doors" }],
+    ];
+    for (const [fits, refused] of rows) {
+      const says = JSON.stringify(refused).slice(0, 60);
+      expect(() => read(fits), says).not.toThrow();
+      expect(() => read(refused), says).toThrow();
+    }
+  });
+
+  test("what is not a head, a player, a list or a car", () => {
+    for (const head of [null, 3, [], "head", {}, { ...LEAST, players: null }, { ...LEAST, players: [] }]) {
+      expect(() => open(head), JSON.stringify(head)).toThrow("no head");
+    }
+    expect(() => read({ players: { a: null } })).toThrow("bad player");
+    expect(() => read({ players: { a: [] } })).toThrow("bad player");
+    expect(() => read({ players: { a: { ...player, top: [1, 2] } } })).toThrow();
+    expect(() => read({ dice: [] })).toThrow("bad dice");
+    expect(() => read({ friendly: "yes" })).toThrow("bad rule");
+    expect(() => read({ garage: {} })).toThrow("no garage");
+    expect(() => read({ garage: null })).toThrow("no garage");
+    expect(() => read({ wanted: null })).toThrow("no list");
+    expect(() => read({ hits: { a: null } })).toThrow("no list");
+    expect(() => world.fromSave([] as never, CTX)).toThrow("no save");
+    expect(() => world.fromSave("save" as never, CTX)).toThrow("no save");
+    // With no lists at all everybody gets a new one.
+    expect(read({ hits: [] }).hits).toEqual({});
+    expect(read({ hits: null }).hits).toEqual({});
+  });
+});
+
+describe("in a room again", () => {
+  const RED: Rgb = [200, 60, 50];
+  const wanted = {
+    nr: 4,
+    cars: [
+      { name: must(MODELS[0]).name, colour: RED, price: 1500, x: 1, y: 2, area: "A", sold: false },
+    ],
+  };
+  const hits = { ann: { nr: 1, hits: [{ ...DULL, pays: 1 }] }, bo: { nr: 1, hits: [DULL] } };
+  const van = { name: "packhorse", colour: RED } as const;
+  /** A round that was saved, with something of everything in it, and where everybody stands. */
+  function saved(config = {}) {
+    const day = new TestDay(config);
+    day.arrives();
+    day.goes(2);
+    Object.assign(day.head, { wanted, hits, later: 2, sky: "storm" });
+    day.head.garage = [{ ...van, stands: "out", tune: { nitro: 1, tyres: 0 } }, null, null];
+    [day.guest("ann").money, day.guest("bo").money] = [111, 222];
+    Object.assign(day.head.players.ann as object, { money: 111, top: RED });
+    Object.assign(day.head.players.bo as object, { money: 222, legs: RED });
+    const { head, world: own } = day.saved();
+    return { day, back: open(head, own), head };
+  }
+  const names = (all: Record<string, string>, start = 55): Head => ({
+    ...new TestDay().head,
+    start,
+    players: Object.fromEntries(
+      Object.entries(all).map(([id, name]) => {
+        return [id, { name, money: 9, top: null, hair: null, legs: null }];
+      }),
+    ),
+  });
+  const goesOn = (own: ReturnType<typeof open>, now: Head, mode: "recover" | "continue") => {
+    const { state, refused } = must(world.rejoin)(own, now, { mode } as never);
+    expect(refused).toEqual([]);
+    const inner = state.world as unknown as {
+      head: Head;
+      world: { kept: Record<string, { money: number }>; time: number };
+      again: boolean;
+      moved: boolean;
+    };
+    expect(inner.head).toBe(state.head);
+    return { head: state.head, inner };
+  };
+
+  test("everybody has their own things back: by their seat, or else by their name", () => {
+    const { back } = saved();
+    // Ann sits where she sat, under another name. Bo sits somewhere else, and Cas is new.
+    const now = names({ ann: "Anna", x: "Player bo", y: "Cas" });
+    const { head, inner } = goesOn(back, now, "recover");
+    expect(head.players).toEqual({
+      ann: { name: "Anna", money: 111, top: RED, hair: null, legs: null },
+      x: { name: "Player bo", money: 222, top: null, hair: null, legs: RED },
+      y: { name: "Cas", money: 9, top: null, hair: null, legs: null },
+    });
+    expect([inner.world.kept.ann?.money, inner.world.kept.x?.money]).toEqual([111, 222]);
+    expect(inner.world.kept.y).toBeUndefined();
+    // Their lists go along, and so do those of who is not there.
+    expect(Object.keys(head.hits)).toEqual(["ann", "x"]);
+    expect(goesOn(saved().back, names({ ann: "Ann" }), "recover").head.hits).toHaveProperty("bo");
+  });
+
+  test("with days they sit on other seats in the report as well", () => {
+    const day = new TestDay({ mode: "quota" });
+    day.begins();
+    day.ends();
+    const { head, world: own } = day.saved();
+    const now = names({ ann: "Player ann", x: "Player bo" });
+    const { head: next, inner } = goesOn(open(head, own), now, "continue");
+    expect(next.run?.report?.rows.map((r) => r.id)).toEqual(["ann", "x"]);
+    expect(next.run?.sums.map((r) => r.id)).toEqual(["ann", "x"]);
+    // A round with days goes on where it was at every Start, in the same city.
+    expect([inner.again, inner.moved]).toEqual([false, false]);
+  });
+
+  test("after a reload it goes on where it was, and at another Start everybody comes in again", () => {
+    const { back } = saved();
+    const now = names({ ann: "Player ann", bo: "Player bo" });
+    const same = goesOn(back, now, "recover");
+    expect([same.inner.again, same.inner.moved]).toEqual([false, false]);
+    const { head, inner } = goesOn(saved().back, now, "continue");
+    expect([inner.again, inner.moved]).toEqual([true, false]);
+    // The same city, so all that is in it stays: also the clock.
+    const { wanted: list, garage, later, sky, start } = head;
+    expect({ list, stands: garage[0]?.stands, later, sky }).toEqual({
+      ...{ list: wanted, stands: "out", later: 2, sky: "storm" },
+    });
+    expect(start).not.toBe(55);
+    expect(Object.keys(head.hits)).toEqual(["ann", "bo"]);
+  });
+
+  test("with Random another Start is in another city: their cars come along in the garage", () => {
+    const { back, head: old } = saved({ random: true });
+    expect(old.dice).toEqual({ seed: "h", nr: 1 });
+    const now = names({ ann: "Player ann", bo: "Player bo" });
+    expect(goesOn(back, now, "recover").inner.moved).toBe(false);
+    const { head, inner } = goesOn(saved({ random: true }).back, now, "continue");
+    expect([inner.again, inner.moved]).toEqual([true, true]);
+    expect(head.dice).toEqual({ seed: "h", nr: 2 });
+    const { settings, generator } = fromQuery(head.map);
+    expect([settings.seed, generator]).toEqual([seedOf({ seed: "h", nr: 2 }), GENERATOR_VERSION]);
+    expect(head.map.length).toBeLessThan(120);
+    expect(head).toMatchObject({ code: "", start: 55, later: 0, sky: null, wanted: NOTHING_WANTED });
+    expect(head.garage[0]).toEqual({ ...van, stands: "in", tune: { nitro: 1, tyres: 0 } });
+    expect(head.hits).toEqual({});
+    // Their money stays theirs.
+    expect(head.players.bo?.money).toBe(222);
+    // The order in which all of that is written does not change with it.
+    expect(Object.keys(head).slice(-6)).toEqual([
+      ...["run", "jobs", "garage", "wanted", "hits", "players"],
+    ]);
+  });
+
+  test("a save without tools forgets what a cheat did to the sky, and keeps the morning of a day", () => {
+    const { head } = saved().day;
+    must(world.withoutTools)(head, {} as LiveCity);
+    expect([head.sky, head.later]).toEqual([null, 0]);
+    const day = new TestDay({ mode: "quota" });
+    Object.assign(day.head, { later: 4, sky: "storm" });
+    must(world.withoutTools)(day.head, {} as LiveCity);
+    expect([day.head.sky, day.head.later]).toEqual([null, 4]);
+  });
+});
+
+describe("the city of a save", () => {
+  /** The real one takes seconds to make, so this is about a file of an old one: see `oldsave.test.ts` and `levels.test.ts`. */
+  test("a new round has a clock that did not begin, and a loaded one the clock of the save", () => {
+    const live = new LiveCity(testCity(), new TestDay().live.settings, 12);
+    expect(live.time).toBe(12);
+    const day = new TestDay();
+    day.live.time = 321;
+    expect(day.saved().world.time).toBe(321);
+  });
+});
+
+describe("what the list of saves shows", () => {
+  test("with days what is in the bank, and otherwise what everybody has together", () => {
+    const day = new TestDay({ mode: "quota" });
+    Object.assign(day.run, { day: 6, total: 4321, wallet: 5 });
+    const players = [
+      { id: "ann", name: "Player ann" },
+      { id: "bo", name: "Player bo" },
+    ];
+    expect(world.meta(day.head)).toEqual({ day: 6, mode: "Quota", money: 4321, players });
+    const free = new TestDay();
+    Object.assign(free.head.players.bo as object, { money: 13 });
+    expect(world.meta(free.head)).toEqual({ day: 0, mode: "Free roam", money: 263, players });
+  });
+
+  test("the lobby shows the city they are about to go to", () => {
+    const save = (more: object, run: object | null = null) => {
+      const own = run && { ...newRun({ difficulty: "hard", growth: "stack", minutes: 5 }, 3, 1), ...run };
+      return { head: { ...LEAST, ...more, run: own } };
+    };
+    const dice = { seed: "h", nr: 2 };
+    const [now, next] = [2, 3].map((nr) => seedOf({ seed: "h", nr }));
+    // Who roams free goes to another one at every Start.
+    expect(lobbyOf(save({ dice }))).toMatchObject({
+      ...{ name: "Free roam", mode: "roam", seed: next, random: true },
+      ...{ difficulty: "normal", growth: "step", minutes: 15 },
+    });
+    // With days only after the night in which it is not made yet.
+    const quota = { name: "Quota, day 2", mode: "quota", random: true, difficulty: "hard" };
+    expect(lobbyOf(save({ dice }, { day: 2, phase: "day" }))).toMatchObject({ ...quota, seed: now });
+    expect(lobbyOf(save({ dice }, { day: 2, phase: "night" }))).toMatchObject({ ...quota, seed: next });
+    const made = { dice: { ...dice, nr: 3 } };
+    expect(lobbyOf(save(made, { day: 2, phase: "night" }))).toMatchObject({ ...quota, seed: next });
+    // A world with one city.
+    expect(lobbyOf(save({}))).toMatchObject({ seed: "h", random: false });
+    expect(lobbyOf(save({}, { day: 2, phase: "night" }))).toMatchObject({ seed: "h", random: false });
+  });
+
+  test("nothing of a save that does not open", () => {
+    expect(lobbyOf({ head: { ...LEAST, map: 3 } })).toBeUndefined();
+    expect(lobbyOf(null)).toBeUndefined();
+  });
+});
+
+describe("the small things that are gone, for who comes in later", () => {
+  const cache = must(world.cache);
+  const gone = (n: number, from = 0) =>
+    Array.from({ length: n }, (_, k) => [`thing:${from + k}`, k, -k] as const);
+  const pieces = (live: LiveCity, id: string, budget: number) =>
+    must(world.area)(live, {} as Head, id, null, budget) as { at: number; of: number; keys: string[] }[];
+  const city: City = testCity();
+  const opens = () => {
+    const live = new LiveCity(city, new TestDay().live.settings, 12);
+    live.join("ann");
+    return live;
+  };
+
+  test("in pieces of about five thousand bytes, as many as fit now", () => {
+    const live = opens();
+    live.log.push(...gone(400));
+    const first = pieces(live, "ann", 1);
+    expect(first).toHaveLength(1);
+    const { at, of, keys } = must(first[0]);
+    expect([at, of]).toEqual([0, 400]);
+    const bytes = (all: string[]) =>
+      all.filter((_, i) => i % 3 === 0).reduce((sum, name) => sum + name.length + 26, 0);
+    expect(bytes(keys)).toBeGreaterThanOrEqual(5000);
+    expect(bytes(keys.slice(0, -3))).toBeLessThan(5000);
+    // The rest at once, with room for it: each goes on where the one before it stopped.
+    const rest = pieces(live, "ann", 1e6);
+    expect(rest).toHaveLength(2);
+    const ends = [...first, ...rest].map((p) => p.at + p.keys.length / 3);
+    expect(rest.map((p) => p.at)).toEqual(ends.slice(0, -1));
+    const all = [...first, ...rest].flatMap((p) => p.keys.filter((_, i) => i % 3 === 0));
+    expect(all).toEqual(live.log.map(([name]) => name));
+    expect(pieces(live, "ann", 1e6)).toEqual([]);
+    expect(pieces(live, "nobody", 1e6)).toEqual([]);
+    // Their device was away: from the beginning again.
+    world.areaReset(live, "ann");
+    world.areaReset(live, "nobody");
+    expect(pieces(live, "ann", 1)[0]?.at).toBe(0);
+  });
+
+  test("a page puts them together, and notices when one is missing", () => {
+    const own: Gone = cache.create();
+    expect(own).toEqual({ list: [], whole: false, file: null });
+    const piece = (at: number, of: number, n: number) => ({
+      ...{ at, of },
+      keys: gone(n, at).flatMap(([name, x, y]) => [name, String(x), String(y)]),
+    });
+    expect(cache.apply(own, piece(0, 5, 2))).toBe(true);
+    expect([own.list.length, own.whole]).toEqual([2, false]);
+    expect(cache.apply(own, piece(3, 5, 1))).toBe(false);
+    expect(cache.apply(own, piece(2, 5, 3))).toBe(true);
+    expect([own.list.length, own.whole]).toEqual([5, true]);
+    expect(own.list[3]).toEqual(["thing:3", 1, -1]);
+    // From the beginning it is another list: a page sees by that that it is a new one.
+    const before = own.list;
+    expect(cache.apply(own, { at: 0, of: 0, keys: [] })).toBe(true);
+    expect(own.list).not.toBe(before);
+    expect([own.list, own.whole]).toEqual([[], true]);
+    for (const bad of [null, [], { at: 0, of: 1 }, "piece"]) {
+      expect(cache.apply(own, bad as never)).toBe(false);
+    }
+    expect(cache.news(own)).toBeNull();
+  });
+
+  test("a file is whole with its last piece", () => {
+    const own: Gone = cache.create();
+    expect(cache.apply(own, { file: btoa("abc"), at: 3, of: 6 })).toBe(false);
+    expect(cache.apply(own, { file: btoa("abc"), at: 0, of: 6 })).toBe(false);
+    expect(cache.apply(own, { file: btoa("def"), at: 3, of: 6 })).toBe(true);
+    expect(own.file?.got).toBe(6);
+  });
+});
+
+test("in a car of the team they come back to it after a load", () => {
+  const day = new TestDay();
+  day.arrives();
+  day.goes(2);
+  const car = day.live.town.free(vehicleOf("merrow"), [1, 2, 3], 0.5, 0, 0, 1);
+  day.live.town.board(day.guest("ann"), car);
+  day.guest("ann").hero.car = car;
+  const { world: own } = day.saved();
+  expect((own.kept as Record<string, Bag>).ann?.car).toBe(car.id);
+});

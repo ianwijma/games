@@ -41,7 +41,15 @@ export function twoHomes(): City {
 }
 
 /** A job of which nothing comes as long as nobody of the police is there. */
-export const DULL: Hit = { kind: "escape", text: 0, pays: 1000, x: 0, y: 0, state: "open", until: 0 };
+export const DULL: Hit = {
+  kind: "escape",
+  text: 0,
+  pays: 1000,
+  x: 0,
+  y: 0,
+  state: "open",
+  until: 0,
+};
 
 export class TestDay {
   readonly live: LiveCity;

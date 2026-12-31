@@ -4,7 +4,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { badgeOf, DEALS, type Garage, noGarage, type Owned, STOCK } from "../play/garage";
+import { badgeOf, type Deal, type Garage, noGarage, type Owned, STOCK } from "../play/garage";
 import { about, kindsOf, TestDay } from "./testday";
 
 const VAN = STOCK.findIndex((s) => s.name === "packhorse");
@@ -13,7 +13,7 @@ const van = (stands: Owned["stands"], more: Partial<Owned> = {}): Owned => ({
   ...{ name: "packhorse", colour: GREY, stands },
   ...more,
 });
-const wants = (day: TestDay, by: string, place: number, what: (typeof DEALS)[number], stock = 0) =>
+const wants = (day: TestDay, by: string, place: number, what: Deal["what"], stock = 0) =>
   day.live.deals.push({ by, place, deal: { what, stock } });
 /** A day that began, with so much in the wallet of the team. */
 function begun(wallet = 0) {
@@ -218,11 +218,7 @@ describe("the evening and the morning", () => {
     const morning = day.wakes();
     expect(day.live.town).not.toBe(old);
     expect(sent.mock.calls).toEqual([[0, van("out", { tune })]]);
-    expect(about(morning, "garage")[0]?.garage).toEqual([
-      van("out", { tune }),
-      van("wreck"),
-      null,
-    ]);
+    expect(about(morning, "garage")[0]?.garage).toEqual([van("out", { tune }), van("wreck"), null]);
     expect(day.live.ownCar(0)).not.toBeNull();
     // Where the day begins everybody hears first, then of the cars and the run. The last one is where that car stands now.
     expect(kindsOf(about(morning, "city", "garage", "run")).slice(-4)).toEqual([
