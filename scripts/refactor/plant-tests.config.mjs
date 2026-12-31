@@ -10,8 +10,15 @@ const { defineConfig } = await import(
 );
 
 const { PLANT_IN, PLANT_NAMES, PLANT_ROOT, PLANT_TOWN } = process.env;
+/** Only what went wrong outside of a test, such as in an `afterAll`: `town.mjs` shows the end of what is printed. */
+const why = {
+  onTestRunEnd(files, errors) {
+    const inside = files.flatMap((f) => [f, ...f.children.allSuites()]).flatMap((s) => s.errors());
+    for (const { message, stack } of [...errors, ...inside]) console.error(stack ?? message);
+  },
+};
 /** For `plant/town.mjs`: every test plays many mistakes, and says itself what it found. */
-const TOWN = { runner: join(import.meta.dirname, "plant/town-runner.mjs"), reporters: [{}] };
+const TOWN = { runner: join(import.meta.dirname, "plant/town-runner.mjs"), reporters: [why] };
 
 export default defineConfig({
   root: PLANT_ROOT,

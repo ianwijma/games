@@ -69,6 +69,17 @@ test("one that leaves something behind or breaks all has to be asked alone, and 
     "src/keeps.test.ts > it knows the last one",
   );
 });
+test("one that is only red because of the mistake before it is not seen", async () => {
+  const tests = ["src/sticks.test.ts"];
+  const { at, seen, alone, met } = await asks("sticks.ts", ["runs", "waits"], tests);
+  // `(n <= MOST)` makes the next call wrong, and nobody can see that this line does nothing.
+  const [before, blamed] = [at("n > MOST", "(n <= MOST)"), at("void (n * 2);", "(gone)")];
+  assert.ok(met.get(before) === 1 && met.get(blamed) === 1);
+  assert.ok(!seen.has(blamed) && alone.includes(blamed));
+  assert.ok(seen.has(at("return was ? 0 : n;", "(gives nothing back)")));
+  // What is put on something for all tests stays there between the turns, and what one test puts there does not.
+  assert.ok(seen.has(at("n + 1", "(n - 1)")) && !alone.includes(at("n + 1", "(n - 1)")));
+});
 test("it stops when the tests say nothing", async () => {
   const names = ["MOST"];
   await assert.rejects(asks("tiny.ts", names, ["src/red.test.ts"]), /red without a mistake/);

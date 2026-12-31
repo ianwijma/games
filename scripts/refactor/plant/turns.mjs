@@ -1,11 +1,11 @@
 // Which mistakes a test plays one after the other, and what the colours of all those turns say. For `town-runner.mjs`.
 
 /** After so many mistakes a test has to be green again without one. */
-const CHECKS = 40;
+export const CHECKS = 40;
 /** The number of a turn without a mistake. */
 export const NONE = -1;
 
-/** The turns of a test: none first, last and in between. */
+/** The turns of a test: none first, last and in between. With 1 for `checks` every mistake comes right after a turn without one. */
 export function turnsOf(mistakes, checks = CHECKS) {
   const turns = [NONE];
   for (const [n, k] of mistakes.entries()) {

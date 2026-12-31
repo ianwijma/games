@@ -2,11 +2,9 @@
 //
 // The code with all mistakes in it has to do the same as before while none is on, and something else with one.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { beforeEach, test } from "node:test";
 import ts from "typescript";
-import { planted, testsWith } from "./plant.mjs";
+import { planted } from "./plant.mjs";
 import { describe } from "./suite.mjs";
 
 const WAS = `const MOST = 3;
@@ -248,21 +246,58 @@ test("every name of a list has its own, and one that is not there stops it", () 
   for (const name of ["A", "B"]) assert.equal(planted(list, [name]).all.length, 2);
   assert.throws(() => planted(WAS, ["fly"]), /There is no fly/);
 });
-test("a real run of Vitest sees the mistake that a test is about, and no other", () => {
-  const root = join(import.meta.dirname, "planted");
-  const names = ["MOST", "most", "least"];
-  const { all } = planted(readFileSync(join(root, "src/tiny.ts"), "utf8"), names);
+test("a getter and its setter, and every head of a function, belong to one name", () => {
+  const text = `class World {
+  private own = 1;
+  get far(): number {
+    return this.own + 2;
+  }
+  set far(to: number) {
+    this.own = to * 3;
+  }
+  goes(to: number): number;
+  goes(to: string): number;
+  goes(to: number | string): number {
+    return Number(to) - 4;
+  }
+}`;
+  const { code, all } = planted(text, ["far", "goes"]);
+  const has = all.map((m) => m.was);
+  for (const was of ["this.own + 2", "this.own = to * 3;", "to * 3", "Number(to) - 4"])
+    assert.ok(has.includes(was), was);
+  const { diagnostics } = ts.transpileModule(code, { reportDiagnostics: true });
+  assert.deepEqual(diagnostics, []);
+});
+test("a .tsx has its mistakes too, and what is on the screen stays", () => {
+  const text = `export function Bar({ part, isOn }: { part: number; isOn: boolean }) {
+  const is = <b>{part}</b>;
+  return (
+    <p className="bar" data-n={part * 100}>
+      Half, or more
+      {isOn && <i title="on">{part > 0.5 ? <b>much</b> : is}</i>}
+    </p>
+  );
+}`;
+  const { code, all } = planted(text, ["Bar"], [], "bar.tsx");
+  const { outputText, diagnostics } = ts.transpileModule(code, {
+    fileName: "bar.tsx",
+    reportDiagnostics: true,
+    compilerOptions: {
+      ...{ jsx: ts.JsxEmit.React, jsxFactory: "el" },
+      ...{ module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ESNext },
+    },
+  });
+  assert.deepEqual(diagnostics, []);
+  const draws = (on) => {
+    globalThis.planted = { on, met: new Set() };
+    const exports = {};
+    const el = (tag, has, ...inside) => ({ tag, has, inside });
+    new Function("exports", "el", outputText)(exports, el);
+    return JSON.stringify(exports.Bar({ part: 0.6, isOn: true }));
+  };
+  const usual = draws(-1);
+  assert.match(usual, /"data-n":60.*Half, or more.*much/);
   const at = (was, what) => all.findIndex((m) => m.was === was && m.what === what);
-  const [seen, atLoad, missed] = [
-    at("n > MOST", "false"),
-    at("3", "(3 * 1.3)"),
-    at("n < 0 ? 0 : n", "(n)"),
-  ];
-  assert.ok(seen >= 0 && atLoad >= 0 && missed >= 0);
-  const isSeenBy = testsWith("tiny.ts", names, ["src/tiny.test.ts"], root);
-  assert.equal(isSeenBy(seen), "test: it stops at three");
-  assert.equal(isSeenBy(atLoad), "test: it stops at three");
-  assert.equal(isSeenBy(missed), undefined);
-  assert.throws(() => testsWith("tiny.ts", names, ["src/red.test.ts"], root), /red without/);
-  assert.throws(() => testsWith("tiny.ts", names, ["src/none.test.ts"], root), /There is no/);
+  assert.match(draws(at("part * 100", "(part / 100)")), /"data-n":0.006/);
+  assert.doesNotMatch(draws(at("part > 0.5 ? <b>much</b> : is", "(is)")), /much/);
 });
