@@ -2,8 +2,8 @@
 import { type Mark as Buoy, type Course, RING } from "../play/course";
 import { carOf } from "../play/guest";
 import type { World } from "../play/world";
-import type { Life } from "./life";
 import type { Mark } from "./minimap";
+import type { Drawer, Drawing } from "./part";
 import { type Colour, PATTERN, type Solids } from "./solids";
 
 const [LIGHT, NEXT]: readonly [Colour, Colour] = [
@@ -58,7 +58,7 @@ function round(s: Solids, m: Buoy, turn: number, clock: number) {
   o.box([-0.5, 0.5], [-0.5, 0.5], [bob - 0.7, bob], NEXT, PATTERN.light);
 }
 
-export function drawRace(life: Life, world: World, clock: number) {
+function drawRace({ life, world, clock }: Drawing) {
   const { hero, town, race } = world;
   const { course } = town.systems.races;
   if (!course || Math.abs(hero.h) > 3) return;
@@ -85,6 +85,7 @@ export function drawRace(life: Life, world: World, clock: number) {
   const [dx, dy, off] = [Math.cos(way), Math.sin(way), car.long / 2 + 5.5];
   arrow(s.at(car.x + dx * off, car.y + dy * off, dx, dy), 0.8, 1.5, 1.6, NEXT);
 }
+export const RACES: Drawer = { street: drawRace };
 
 /** What both maps point out of it: the buoys, the next one, and who they race against. */
 export function raceMarks(world: World): (Mark & { name: string })[] {
