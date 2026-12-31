@@ -94,11 +94,11 @@ word of the name of a file is its layer,** and it only has the files it needs.
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
 | -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |
 | `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
-| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`                          |
+| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
 | `host.ts`            | What the host does with a report                           | As `room`, without screen | The table of reports: part N2 makes it     |
-| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`: part K5 makes it    |
+| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |
 | `hud.tsx`, `hud.css` | Its part of the screen                                     | As `designer`             | `designer/hudparts.ts`, or `room/lines.ts` |
@@ -155,6 +155,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
+| `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
 | `draw/testworlds.ts` | Fixed moments to draw. Something new that is drawn goes in one. A new one: at the end           |
 | `draw/teststeps.ts`  | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
@@ -204,7 +205,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   of a feature. The guard is red then. Chance comes from `hash`, `unit` and `Rng` in `map/num.ts`.
 - **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
-  report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do.
+  report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
+  `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so

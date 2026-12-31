@@ -52,7 +52,7 @@ import { ashore, boxOfRound, LEAPS } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
 import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
-import { CHAINS, type Gain } from "./combo";
+import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
@@ -64,7 +64,6 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
 import { type Before, Indoors } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
@@ -106,6 +105,8 @@ import { further, isAtStreet, leaves } from "./ways";
 import { Climbing, LEAP } from "./world/climbing";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
+import { Payouts } from "./world/payouts";
+import { Robbing } from "./world/robbing";
 import { Wearing } from "./world/wearing";
 
 export { boxesOf } from "./boxes";
@@ -162,12 +163,8 @@ const THROWN_OUT = 8;
 const FLIGHT = 3;
 /** Metres per second a bike can go sideways before it slips away under you. */
 const SLIP = 12;
-/** Seconds after they emptied a till in which nobody tells them that this shop is closed. */
-const KNOWS = 6;
 /** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
 const BLAST_HEARD = 14;
-/** How many of the last things that paid are kept to show, and seconds in the air from which it was a jump. */
-const [MOST_GAINS, LEAST_JUMP] = [8, 0.5];
 
 /** Something they can get into. */
 interface Door {
@@ -213,6 +210,10 @@ export class World extends Indoors implements Guest {
   readonly belts = new Wearing(this);
   /** The boat that they tied up, or left at its anchor. */
   readonly mooring = new Mooring(this);
+  /** The till that they empty now. */
+  readonly robbery = new Robbing(this);
+  /** What damage and jumps brought them. */
+  readonly payouts = new Payouts(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -332,33 +333,21 @@ export class World extends Indoors implements Guest {
   earned(much: number) {
     this.score += much;
   }
-  /** What damage brought them lately, and where: it floats up from there. The newest comes last. */
-  readonly gained: (Gain & { x: number; y: number; at: number })[] = [];
-  private chain: { times: number; until: number } | null = null;
+
+  // --- What paid: see `world/payouts.ts` ---
+
+  get gained(): Payouts["gained"] {
+    return this.payouts.gained;
+  }
   gains(gain: Gain, x: number, y: number) {
-    const { now } = this.town;
-    this.gained.push({ ...gain, x, y, at: now });
-    if (this.gained.length > MOST_GAINS) this.gained.shift();
-    this.chain = { times: gain.times, until: now + gain.left };
+    return this.payouts.gains(gain, x, y);
   }
-  /** Their combo: how many times as much the next thing pays, and which part of the time for it is left. */
   get combo(): { times: number; part: number } | null {
-    const { chain } = this;
-    const left = chain ? chain.until - this.town.now : 0;
-    if (!chain || left <= 0 || chain.times <= 1) return null;
-    return { times: chain.times, part: left / CHAINS };
+    return this.payouts.combo;
   }
-  /** Seconds that their car is in the air. */
-  private air = 0;
-  /** A jump counts from the moment that no wheel touches anything until it lands (row 81). */
-  leaps(car: Loose) {
-    if (!isBoat(car) && this.town.floors.flies(car)) {
-      this.air += STEP;
-      return;
-    }
-    if (this.air >= LEAST_JUMP && car.damage < 100) this.town.jumped(this, this.air);
-    this.air = 0;
-  }
+
+  // --- What they pick up ---
+
   takes({ what }: Drop): boolean {
     return this.finds(what);
   }
@@ -976,63 +965,22 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- A hold-up: see `holdups.ts` ---
+  // --- A hold-up: see `world/robbing.ts` ---
 
-  /** The till they have emptied now: how much is in it, and which part of that is in their bag. */
-  holdup: { shop: Inside; till: Unit; clerk: Person; much: number; part: number } | null = null;
-  /** When they let go of the last one: they just heard what they got, and that it is closed. */
-  private letGo = Number.NEGATIVE_INFINITY;
+  get holdup(): Robbing["holdup"] {
+    return this.robbery.holdup;
+  }
+  set holdup(holdup: Robbing["holdup"]) {
+    this.robbery.holdup = holdup;
+  }
   override get busyAtTill(): boolean {
-    return this.holdup !== null || this.town.now - this.letGo < KNOWS;
+    return this.robbery.busyAtTill;
   }
-  /** The till they could have emptied here: with a gun in their hands, and with somebody behind it (row 63). */
   tillHere(): { shop: Inside; till: Unit; clerk: Person } | null {
-    const { hero, inside, holdup } = this;
-    if (holdup) return holdup;
-    if (!inside || this.helpless || this.held || hero.down > 0 || this.threat < 2) return null;
-    const p = inside.toRoom(hero.x, hero.y);
-    const till = inside.tillAt(p);
-    const clerk = till && inside.clerkAt(p);
-    if (!till || !clerk || !hasTill(inside.unit, till)) return null;
-    return isShut(this.town.stands.taken, inside.unit, till) ? null : { shop: inside, till, clerk };
+    return this.robbery.tillHere();
   }
-  /** For as long as they hold the button. What is in the bag by then is theirs. */
-  private robs(wish: Wish): boolean {
-    const here = wish.help ? this.tillHere() : null;
-    if (!here || here.clerk.down > 0 || this.inside !== here.shop || this.threat < 2) {
-      this.letsTillGo();
-      return false;
-    }
-    const { shop, till, clerk } = here;
-    const { hero, town } = this;
-    if (!this.holdup) {
-      town.holdsUp(this, shop.unit, stallOf(shop.room, till));
-      this.holdup = { ...here, much: tillOf(this.flow.city, till), part: 0 };
-    }
-    const [x, y] = shop.toMap(clerk.a, clerk.b);
-    const far = Math.hypot(x - hero.x, y - hero.y) || 1;
-    [hero.v, hero.dx, hero.dy] = [0, (x - hero.x) / far, (y - hero.y) / far];
-    shop.handsUp(clerk, shop.toRoom(hero.x, hero.y), 0.4, this.foeIn(shop));
-    const helped = this.friends.some((f) => f.shop === shop.id && f.state !== "down");
-    this.holdup.part += STEP / (helped ? HELPED : ALONE);
-    if (this.holdup.part >= 1) this.letsTillGo();
-    return true;
-  }
-  /** A friend holds up the shop they are in too: whoever stands behind that till puts their hands up here as well. */
   seesHoldup(id: number, stall: number) {
-    const shop = this.inside;
-    if (shop?.id !== id) return;
-    const { room, unit } = shop;
-    const own = stall < 0 ? unit : room.halls?.stalls[stall]?.unit;
-    const till = room.tills.find((t) => (t.of ?? unit).key === own?.key);
-    const clerk = till && shop.clerkAt(till.pay);
-    if (till && clerk) shop.handsUp(clerk, till.pay, HELPED);
-  }
-  private letsTillGo() {
-    const { holdup } = this;
-    if (!holdup) return;
-    [this.holdup, this.letGo] = [null, this.town.now];
-    this.town.letsTillGo(this, Math.min(1, holdup.part));
+    return this.robbery.seesHoldup(id, stall);
   }
 
   /** The car park building they are in now. */
@@ -1780,13 +1728,13 @@ export class World extends Indoors implements Guest {
     // An officer has them.
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
-    else if (!this.tend(wish) && !this.pries(wish) && !this.robs(wish)) {
+    else if (!this.tend(wish) && !this.pries(wish) && !this.robbery.robs(wish)) {
       if (!this.breaks(wish.help === true) && !this.travel(wish)) this.walk(wish);
     }
     if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
     this.drowns();
     this.onTracks();
-    if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.letsTillGo();
+    if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.robbery.letsTillGo();
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
     // (row 404).
     const still = this.inBed || this.seat || this.held;
@@ -2534,7 +2482,7 @@ export class World extends Indoors implements Guest {
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
     const [vx, vy] = [car.vx, car.vy];
     town.crash(car);
-    this.leaps(car);
+    this.payouts.leaps(car);
     this.mows(car);
     town.couple(car);
     this.holdOn(car, vx, vy);
