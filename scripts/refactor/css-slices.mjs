@@ -79,8 +79,21 @@ const fail = (why) => {
 
 const file = path.join(ROOT, SHEET);
 const css = readFileSync(file, "utf8");
+if (isIndex()) {
+  console.log(`${SHEET} is already cut, nothing to do.`);
+  process.exit(0);
+}
 const lines = css.split("\n");
 const rules = rulesOf(css, SHEET);
+
+/** With nothing but imports in it the sheet was cut before. */
+function isIndex() {
+  try {
+    return slicesOf(css).length > 0;
+  } catch {
+    return false;
+  }
+}
 
 /** The last line of the rule that begins at `from`. Until then it is not a whole rule, and `rulesOf` says so. */
 function endOf(from) {
