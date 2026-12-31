@@ -94,6 +94,15 @@ layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPa
 | `hud`    | `room/race.tsx`           | A `HudPart`, or a `LinePart` for what only a room has                          | `designer/hudparts.ts` or `room/lines.ts`                                                                         |
 | `sound`  | `sound/races.ts`          | An `Ear` or a `Hum`                                                            | `sound/parts.ts`                                                                                                  |
 
+Two more layers come from part F5, for what somebody can do on the action wheel. The races did not prove these:
+
+| Layer     | Until step 3 it stands in   | What it is                                             | Its line                                 |
+| --------- | --------------------------- | ------------------------------------------------------ | ---------------------------------------- |
+| `actions` | `play/actions/<f>.ts`       | An `ActionPart` for each button, `play/actionpart.ts`  | Its own place in `play/actions.ts`       |
+| `icons`   | `designer/wheelsigns.tsx`   | The pictures of those: `export const race = <path … />` | `race,` in that same file                |
+
+A picture never goes into `hud.tsx`: the wheel would load the style sheet of that one, and then the sheets come in another order.
+
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
 **Leave the old name on the town until the end:** `get races() { return this.systems.races; }`. Then the tests of step 1 pass without an edit, and that is the
