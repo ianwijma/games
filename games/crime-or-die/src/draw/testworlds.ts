@@ -720,6 +720,69 @@ function shore(s: Studio, city: City): Picture {
   return s.shoot();
 }
 
+/**
+ * One of everything that `play.ts` draws in the street, all in one picture: only there you see which of two comes first. It is below
+ * an elevated station, because the people up there cannot be put anywhere else. Whoever adds a drawer puts something of it in here.
+ */
+function everything(s: Studio, city: City): Picture {
+  const [o] = city.islands.flatMap(({ transit: t }) =>
+    t.stations.filter(({ line: n }) => t.lines[n]?.system === "express"),
+  );
+  const [door] = s.known.town.waterDoors;
+  const { course } = s.known.town.races;
+  if (!o || !door || !course) throw new Error("not all of it");
+  // Beside it: right below it they are in the station, and see nothing of the street.
+  const [x, y] = [o.x + 8, o.y];
+  const set = s.play(x, y, { ...NOBODY, "time-of-day": 22 });
+  const { me, town } = set;
+  s.run(3);
+  if (me.away) throw new Error("they are in the station");
+  if (!me.halls.some((h) => h.people.length > 0)) throw new Error("nobody waits for a train");
+  const car = parking(set, { x, y });
+  s.pretend(town, "waterDoors", [{ ...door, x: x - 4, y: y + 4 }]);
+  s.pretend(town.races, "course", { ...course, start: { x: x + 9, y: y + 9 } });
+  town.mess.splash(x + 2, y + 2, 3, 0);
+  town.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
+  car("merrow", 0, 6, 0, { from: "wanted:1" });
+  car("army-tank", 13, 3, 3, { locks: true, arm: 0.3 });
+  const burns = { x: x + 4, y: y + 5, h: 0, high: 2, size: 2, since: town.now, left: 9, water: 9 };
+  town.fires.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
+  town.leaveAgain({ id: 900, kind: "low", x: x - 7, y: y - 1, dir: 1.4 });
+  town.effects.push({ kind: "money", x: x + 1, y: y + 1, since: town.now - 0.4, size: 1 });
+  town.supplies.drop("cash", { x: x - 4, y: y - 4, h: 0 }, { much: 50 });
+  const pool = { h: 0, left: 5, by: null, shop: 0, wide: 2.6 };
+  town.shells.pools.push({ ...pool, x: x + 6, y: y - 5 });
+  const from = { x: x + 1, y: y - 6, h: 0, dir: 0.4 };
+  town.shells.launch(null, numberOfArm("rocket"), from, 12, me.near, 0);
+  town.strips.push({ id: 1, x: x + 6, y: y + 2, dir: 0, long: 3, out: true });
+  town.police.chopper.flying = {
+    ...{ x: x + 3, y: y + 2, lx: x + 3, ly: y + 2, gx: x, gy: y + 4, h: 9, dir: 0.5 },
+    ...{ sees: true, whole: 0.5, falls: false, army: true, gun: "fires" },
+  };
+  const line = [
+    { x: x - 7, y: y + 3 },
+    { x: x - 3, y: y + 3 },
+  ];
+  s.pretend(town, "hosesFor", () => [{ line, spray: null }]);
+  const trace = { x: x - 5, y: y - 2, h: 0, dir: 0.5, arm: 1, far: 9, car: null, hard: false };
+  me.fight.traces.push({ ...trace, first: true, since: town.now - 0.01 });
+  const courier = { x: x + 5, y: y - 2, dx: 1, dy: 0, look: lookOf(CREW.courier, 4) };
+  const hit = { text: 0, pays: 9, until: 0, state: "open", kind: "parcel", x, y: y - 6 };
+  // As far as this picture goes, they hold up somebody in the street.
+  const shop = { toMap: (a: number, b: number) => [x + a, y + b] };
+  shows(me, {
+    jet: { x: x + 9, y: y + 5, tx: x + 4, ty: y + 5 },
+    givers: [{ id: "slow-money", name: "Someone", ...courier }],
+    wanted: [{ name: "merrow" }],
+    hits: [hit],
+    job: { ...NO_SIGHT, marks: [], lies: [[x - 2, y - 2]] },
+    holdup: { shop, clerk: { a: 2, b: 1 } },
+  });
+  s.view.others = [friend(1, x + 3, y - 2)];
+  // Of all of them there is something in this circle.
+  return s.shoot(8);
+}
+
 /** The whole map, from so high that all of it is on the screen. */
 function map(s: Studio): Picture {
   s.over(0, 0, 1);
@@ -873,4 +936,6 @@ export const WORLDS = {
   ...{ through, express, stairs, escalator, tram, pier, along, bridge, drain, ship, halves },
   ...{ den, hatch, garage, wheel, crane, bin, bed, traffic, square, shore },
   ...{ cutting, pane },
+  // One of each drawer, for their order.
+  ...{ everything },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;
