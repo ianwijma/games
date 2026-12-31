@@ -126,10 +126,10 @@ Three more layers come from part F5: what somebody can do on the action wheel, a
 
 And two come from part N6, for what is not of the town but of the round. The races have neither: see "The round" below.
 
-| Layer   | Until step 3 it stands in               | What it is                                                                     | Its line                                             |
-| ------- | --------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Layer   | Until step 3 it stands in               | What it is                                                                                                       | Its line                                   |
+| ------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | `round` | `room/round/<f>.ts`, `room/acts/<f>.ts` | What it keeps in the head and the save, `room/roundpart.ts`. And what somebody can ask of a round, `room/act.ts` | `room/roundparts.ts` twice, `room/acts.ts` |
-| `page`  | `room/mirror/events.ts`                 | Beside its class: what a page does with its events, `room/happening.ts`        | `room/happenings.ts`                                 |
+| `page`  | `room/mirror/events.ts`                 | Beside its class: what a page does with its events, `room/happening.ts`                                          | `room/happenings.ts`                       |
 
 - A picture never goes into `hud.tsx`: the wheel would load the style sheet of that one, and then the sheets come in another order.
 - A picture that more buttons share, such as `hatch` and `out`, stays in `wheelsigns.tsx`. When you have no other, there is no `icons.tsx`.
@@ -190,14 +190,14 @@ Three parts found that only on CI.
 
 **The round.** `room/game.ts` and `room/page.ts` know no feature by name, and you edit neither. What a feature has there:
 
-| It has                                 | It brings                                                                                       | Also a line in                       |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------ |
-| Something in the save of a round       | A `RoundPart`: `begins`, `reads`, `hears`, and what it needs of the rest                        | `HeadParts` of `room/head.ts`        |
-| Something to do in every tick of it    | `steps`, `dusk` and `dawn` of that part. What it remembers in between: `remembers`              | `DOES` in `room/roundparts.ts`       |
-| Something of the head for the town     | `tells` of its part, for the owner's device and every page at once. Only for a page: `shows`    | None                                 |
-| The same, but of the rules of a world  | A function in `TELLS` or `SHOWS`, such as how strong the police are                             | `room/tells.ts`                      |
-| Something that somebody asks the round | An act: `{ job: { parses, does } } satisfies Partial<Acts>`. With `owner: true` only the owner  | `Action` of `room/head.ts`           |
-| An event that every page hears         | A happening: `{ hit(page, e, myself) { … } } satisfies Partial<Happenings>`, in its `page.ts`   | `TownEvent` of `room/wire/events.ts` |
+| It has                                 | It brings                                                                                      | Also a line in                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Something in the save of a round       | A `RoundPart`: `begins`, `reads`, `hears`, and what it needs of the rest                       | `HeadParts` of `room/head.ts`        |
+| Something to do in every tick of it    | `steps`, `dusk` and `dawn` of that part. What it remembers in between: `remembers`             | `DOES` in `room/roundparts.ts`       |
+| Something of the head for the town     | `tells` of its part, for the owner's device and every page at once. Only for a page: `shows`   | None                                 |
+| The same, but of the rules of a world  | A function in `TELLS` or `SHOWS`, such as how strong the police are                            | `room/tells.ts`                      |
+| Something that somebody asks the round | An act: `{ job: { parses, does } } satisfies Partial<Acts>`. With `owner: true` only the owner | `Action` of `room/head.ts`           |
+| An event that every page hears         | A happening: `{ hit(page, e, myself) { … } } satisfies Partial<Happenings>`, in its `page.ts`  | `TownEvent` of `room/wire/events.ts` |
 
 - **The compiler names what you forgot,** as a name that is missing in `{}`: a field without a part, a part with `steps` that is not in `DOES`, an action that
   nobody does, an event that nobody takes. An event that a page does nothing with goes in `QUIET` of `room/happenings.ts`.
