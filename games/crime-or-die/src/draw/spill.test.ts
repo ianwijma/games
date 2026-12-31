@@ -1,11 +1,11 @@
 /** A lost container ship on the screen: its halves are the whole ship, and nothing of it is too much for a phone. */
 import { describe, expect, test } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
+import type { Loose } from "../play/loose";
 import { MOST_PATCHES, Oil } from "../play/oil";
 import { BREAKS, halfDown } from "../play/shipwreck";
 import { sinksFor } from "../play/sinking";
 import type { Spills } from "../play/spills";
-import type { Loose } from "../play/town";
 import { SHIP } from "../play/vessel";
 import type { Life } from "./life";
 import { drawHalf, drawShip, HALVES } from "./ship";

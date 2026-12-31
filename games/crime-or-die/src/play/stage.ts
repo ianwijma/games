@@ -7,8 +7,9 @@ import { doorOf, type Rect } from "../shops/layout";
 import { onMapOf, unitsOf } from "../shops/units";
 import { between, type Spot } from "./cargo";
 import type { Jobs } from "./jobs";
+import type { Loose } from "./loose";
 import type { Kerb } from "./nearby";
-import type { Loose, Town } from "./town";
+import type { Town } from "./town";
 
 /** Metres from somebody in the crew that such a car waits, at least and at most. */
 const [CLOSE, FAR] = [63, 330] as const;

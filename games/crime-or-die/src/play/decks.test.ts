@@ -11,8 +11,8 @@ import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { actionsOf } from "./actions";
 import { boards, type Plan, planOf } from "./decks";
+import type { Loose } from "./loose";
 import { testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

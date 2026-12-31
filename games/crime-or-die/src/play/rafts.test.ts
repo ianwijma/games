@@ -10,10 +10,11 @@ import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { type Plank, Planks } from "../traffic/planks";
 import { Rides } from "../traffic/rides";
+import { carOf } from "./guest";
+import type { Loose } from "./loose";
 import { boxOfKerb } from "./nearby";
 import { hangsOn, Rafts } from "./rafts";
 import { testSpot } from "./testspot";
-import { carOf, type Loose } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

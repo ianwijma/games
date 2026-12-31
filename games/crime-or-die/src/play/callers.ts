@@ -12,7 +12,8 @@ import { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
 import { busyAt, isPlain, lookAt, nextAt, type Visit, visitAt } from "../shops/visits";
 import type { Walker } from "../traffic/people";
-import type { Guest, Town } from "./town";
+import type { Guest } from "./guest";
+import type { Town } from "./town";
 
 /** Metres from somebody who plays to a door that people walk in and out of. Further off nobody sees it. */
 const REACH = 34;

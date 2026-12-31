@@ -1,5 +1,5 @@
 /** What the jobs share and `jobs.ts` does not have to be loaded for. It takes no values from other files, so it is in no circle. */
-import type { JobSight } from "./jobs";
+import type { JobSight } from "./jobsight";
 
 /** From so many in the crew a show has two stars. */
 export const TWO_STARS = 4;

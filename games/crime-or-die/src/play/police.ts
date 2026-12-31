@@ -31,6 +31,7 @@ import { Chopper } from "./chopper";
 import { type Cutter, Cutters, PULLS } from "./cutters";
 import { Floor, type Premises } from "./floor";
 import { placeOf } from "./garage";
+import { carOf, type Guest } from "./guest";
 import {
   AIR,
   ALL_OUT,
@@ -75,13 +76,15 @@ import {
   WORSE,
 } from "./law";
 import type { End } from "./lives";
+import type { Loose } from "./loose";
 import { Patrol, type PatrolName, type Place } from "./patrol";
 import { TICK } from "./patroltick";
 import { boxAhead } from "./shots";
+import type { Shot } from "./shove";
 import { StationFloor } from "./stationfloor";
 import { planOf } from "./stationplan";
 import { walkAt } from "./stationwalk";
-import { carOf, type Guest, type Loose, type Shot, type Town } from "./town";
+import type { Town } from "./town";
 
 type Spot = { x: number; y: number };
 /** Spots of a station that they find out about in one look. */

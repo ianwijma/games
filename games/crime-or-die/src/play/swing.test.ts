@@ -22,11 +22,11 @@ import {
   yardsOf,
 } from "./boxyards";
 import { between } from "./cargo";
-import type { JobSight } from "./jobs";
+import type { JobSight } from "./jobsight";
+import type { Loose } from "./loose";
 import type { Kerb } from "./nearby";
 import type { SwingShift } from "./swing";
 import { testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

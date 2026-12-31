@@ -5,7 +5,7 @@
 import { inBox } from "../drive/car";
 import { SPOT } from "../map/types";
 import { type Kerb, pushOut } from "./nearby";
-import { BODY } from "./town";
+import { BODY } from "./shove";
 import type { World } from "./world";
 
 /** Metres from the side of a bin to who can climb into it. */

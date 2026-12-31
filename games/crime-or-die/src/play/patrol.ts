@@ -25,14 +25,16 @@ import {
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
 import type { Premises, Spot } from "./floor";
+import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
 import { ARM, CREEPS, FREES, FROM_WINDOW, forHeat, RIDE, SHAKY, WAR } from "./law";
 import { shooterOf } from "./lives";
+import type { Loose } from "./loose";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
 import { TICK } from "./patroltick";
 import type { File, Police } from "./police";
 import { windowOf } from "./shots";
-import { BODY, carOf, type Guest, type Hero, type Loose } from "./town";
+import { BODY } from "./shove";
 import { Turret } from "./turret";
 
 /** Metres per second: after somebody at heat 1, 2 and 3, on the way to a call, looking around, and to the station. */

@@ -7,10 +7,10 @@ import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { type Course, courseOf, type Mark, passes, RING } from "./course";
+import type { Loose } from "./loose";
 import { lapsFor, mayRace, timesFor } from "./races";
 import { policeTown } from "./testpolice";
 import { PLAIN } from "./testspot";
-import type { Loose } from "./town";
 import type { Wish } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

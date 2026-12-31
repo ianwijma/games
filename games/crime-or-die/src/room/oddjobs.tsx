@@ -19,11 +19,10 @@ import {
   type JobBoard,
   type JobId,
   type JobNow,
-  type JobSight,
-  type JobStep,
   listOf,
   shutOf,
 } from "../play/jobs";
+import type { JobSight, JobStep } from "../play/jobsight";
 import { farText } from "../play/places";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";

@@ -2,7 +2,7 @@
  * Where somebody in the crew of a job has to go now, as one place (feedback 320). A job points at more than that: two boats to pick
  * from, what lies on the ground, rivals. No screen.
  */
-import type { JobSight, SPOTS } from "./jobs";
+import type { JobSight, SPOTS } from "./jobsight";
 import type { World } from "./world";
 
 type What = (typeof SPOTS)[number];

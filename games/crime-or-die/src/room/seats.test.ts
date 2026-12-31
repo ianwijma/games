@@ -6,9 +6,9 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { FOLK, type Kind, lookOf } from "../people/folk";
+import type { Loose } from "../play/loose";
 import { lineThrough, seatHit, seatOf } from "../play/seats";
 import { testSpot } from "../play/testspot";
-import type { Loose } from "../play/town";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

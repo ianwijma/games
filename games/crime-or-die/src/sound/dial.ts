@@ -4,7 +4,8 @@
  * drive plays the same, so a song goes on when they get in and out. Somebody without music hears what plays in the shop they are
  * in (`jukebox.ts`), and the radio of a friend who drives by, through the windows.
  */
-import { carOf, type Loose } from "../play/town";
+import { carOf } from "../play/guest";
+import type { Loose } from "../play/loose";
 import type { World } from "../play/world";
 import { hearFrom, hereOf } from "./around";
 import { houseMusic } from "./jukebox";

@@ -5,8 +5,8 @@
 import { isSoldier, ofArmy, shooterFor } from "../play/army";
 import type { Strip } from "../play/blocks";
 import { type Flying, LIGHT } from "../play/chopper";
+import type { Loose } from "../play/loose";
 import { outOf, trace } from "../play/shots";
-import type { Loose } from "../play/town";
 import type { World } from "../play/world";
 import type { Life } from "./life";
 import type { Mark } from "./minimap";

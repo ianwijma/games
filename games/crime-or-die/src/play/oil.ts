@@ -3,7 +3,7 @@
  * wider for a while. Fire runs from one patch to the next, so whoever lights the trail of a ship burns the ship. What it does to
  * whoever is in it is for `town.ts` to say. See docs/crime-or-die/ships.md. No screen, no dice.
  */
-import type { Guest } from "./town";
+import type { Guest } from "./guest";
 
 const { hypot, max, min } = Math;
 

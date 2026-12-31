@@ -6,10 +6,11 @@
 import { turnTo } from "../drive/car";
 import { CANNON } from "../people/arms";
 import { trains } from "./army";
+import type { Guest } from "./guest";
+import type { Loose } from "./loose";
 import { TICK } from "./patroltick";
 import type { Police } from "./police";
 import { BARREL_ENDS } from "./shots";
-import type { Guest, Loose } from "./town";
 
 /** Radians per second: a player who has one is more than twice as quick. */
 const TURNS = 1;

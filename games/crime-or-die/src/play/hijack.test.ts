@@ -7,10 +7,10 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import type { JobSight } from "./jobs";
+import type { JobSight } from "./jobsight";
+import type { Loose } from "./loose";
 import { JUMPS } from "./shipwreck";
 import { testSpot } from "./testspot";
-import type { Loose } from "./town";
 import { HELM, leftOf, SHIP, stacksOf, type Vessel } from "./vessel";
 import { World } from "./world";
 

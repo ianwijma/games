@@ -6,10 +6,11 @@ import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { CUTTER, PULLS } from "./cutters";
+import { carOf } from "./guest";
 import { ARMY } from "./law";
+import type { Loose } from "./loose";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import { carOf, type Loose } from "./town";
 
 vi.setConfig({ testTimeout: 90_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });

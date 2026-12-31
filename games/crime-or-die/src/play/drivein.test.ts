@@ -14,9 +14,9 @@ import { frontKey, piecesOf, shutIn, stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
+import type { Loose } from "./loose";
 import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";
-import type { Loose } from "./town";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

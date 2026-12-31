@@ -11,6 +11,7 @@ import { KNOWN } from "../shops/lawconsts";
 import type { Walker } from "../traffic/people";
 import { wayTo } from "../traffic/ways";
 import { noHands, steer } from "./chase";
+import type { Guest } from "./guest";
 import {
   ALL_ROUND,
   beatOf,
@@ -23,10 +24,10 @@ import {
   noLaw,
   QUIET_BEAT,
 } from "./law";
+import type { Loose } from "./loose";
 import { TICK } from "./patroltick";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import type { Guest, Loose } from "./town";
 import { noOwn, noShared } from "./upgrades";
 import type { World } from "./world";
 

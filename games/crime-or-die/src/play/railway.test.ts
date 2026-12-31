@@ -10,7 +10,7 @@ import { type City, RAIL_STRIDE, type Station, type TransitLine } from "../map/t
 import { Flow } from "../traffic/flow";
 import { Overpasses } from "../traffic/overpasses";
 import { Rides } from "../traffic/rides";
-import type { Loose } from "./town";
+import type { Loose } from "./loose";
 import { isStanding, takesAlong, trainAt } from "./tracks";
 import { type Wish, World } from "./world";
 

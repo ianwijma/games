@@ -18,10 +18,10 @@ import { frontKey, type Piece } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
+import { bangOf } from "./bang";
 import { reachOf } from "./blows";
 import { freeShops } from "./testshops";
 import { PLAIN } from "./testspot";
-import { bangOf } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

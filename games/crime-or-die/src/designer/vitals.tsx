@@ -1,7 +1,7 @@
 /** How the player is doing: the bar, the red edge when something hurts, and what they see while they lie there. */
 import { useRef } from "react";
 import { BESIDE, BLACK, type Condition, FULL, PATCH_TIME } from "../people/health";
-import { carOf } from "../play/town";
+import { carOf } from "../play/guest";
 import type { World } from "../play/world";
 import { Bill } from "./bill";
 import { Key } from "./ownkeys";
