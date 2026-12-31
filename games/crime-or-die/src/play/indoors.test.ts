@@ -19,6 +19,7 @@ import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Effect } from "../shops/kind";
 import { LIFT } from "../shops/mall";
+import { withUse } from "../shops/odds";
 import { stuffKey } from "../shops/pieces";
 import type { Point, Rect } from "../shops/spots";
 import type { Unit } from "../shops/unit";
@@ -71,7 +72,10 @@ const TOWERS = all.flatMap((h) => {
 const sells = (does: Effect) =>
   must(
     `shop with ${does}`,
-    SHOPS.find((u) => u.kind.goods.some((g) => g.does === does) && roomOf(u).tills.length > 0),
+    // A drink and a pair of number plates only get their use at the till.
+    SHOPS.find(
+      (u) => u.kind.goods.some((g) => withUse(g).does === does) && roomOf(u).tills.length > 0,
+    ),
   );
 const payAt = (u: Unit) => must("till", roomOf(u).tills[0]).pay;
 /** A hotel with more floors, so with a lift, that has a desk and rooms. */
@@ -659,7 +663,8 @@ describe("beds", () => {
     );
     const patches = () => me.offer()?.goods.some((g) => g.does === "patch") === true;
     me.vitals.health = 20;
-    goes(cell, must("bed", roomOf(cell).halls?.care?.beds.find((b) => b.wakes)));
+    const [bunk] = (roomOf(cell).halls?.care?.beds ?? []).filter((b) => b.wakes);
+    goes(cell, must("bunk", bunk));
     expect(patches()).toBe(false);
     const { floor, beds } = ward(me);
     const at = must(
