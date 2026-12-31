@@ -176,12 +176,10 @@ describe("the list", () => {
     const all = asLines(placesOf(world));
     const shops = GROUPS.flatMap(([name]) => all[name] ?? []);
     expect(shops).toHaveLength(new Set(shops).size);
-    const ids = shops.map((line) => line.split(" | ")[0]);
-    expect(
-      SHOP_KINDS.filter(({ id }) => ids.includes(id))
-        .map(({ id }) => id)
-        .sort(),
-    ).toEqual([...ids].sort());
+    for (const line of shops) {
+      const [id, name] = line.split(" | ");
+      expect(SHOP_KINDS.find((kind) => kind.id === id)?.name, line).toBe(name);
+    }
     // Those of one sort stay together, in the order of the words of that group.
     const sorts = (all[GUNS as string] ?? []).map((line) => line.split(" | ")[2]);
     expect([...new Set(sorts)]).toEqual(["Gun shop", "Army surplus"]);
@@ -203,6 +201,26 @@ describe("the list", () => {
       ...["stop-express | Elevated train", "airport | Airport"],
     ]);
     expect(movingOf(none.world)).toEqual([]);
+    const one = somebody(...nothing, ["friends", [{ id: "b", name: "Bo", x: 0, y: 50 }]]);
+    expect(asLines(movingOf(one.world))).toEqual({ Friends: ["friend-b | Bo | 50 m"] });
+  });
+
+  test("how far it is counts from where they stand", () => {
+    const [dx, dy] = [7000, 3000];
+    /** The same place in a city that lies so much further. */
+    const moved = (own: unknown, key = ""): unknown => {
+      if (typeof own === "number") return own + (key === "x" ? dx : key === "y" ? dy : 0);
+      if (Array.isArray(own)) {
+        return key === "to" ? [own[0] + dx, own[1] + dy] : own.map((one) => moved(one));
+      }
+      if (own === null || typeof own !== "object") return own;
+      return Object.fromEntries(Object.entries(own).map(([name, v]) => [name, moved(v, name)]));
+    };
+    const further = EVERYTHING.map(([question, own]): Answer => [question, moved(own)]);
+    const there = somebody(...further).world;
+    expect(there.hero).toEqual({ x: dx, y: dy });
+    expect(placesOf(there)).toEqual(placesOf(world));
+    expect(movingOf(there)).toEqual(movingOf(world));
   });
 
   test("what moves stands above it: their own bags, friends, and the bags of the others", () => {
