@@ -29,7 +29,8 @@ export const PLANS = {
       "burns play/blows.ts": BLOW,
       "burns play/shards.ts": BLOW,
       "burns play/station.test.ts": BLOW,
-      "wild scenes/road/nitro.ts": "`when` writes it, and the line that hands it on gives it to the part",
+      "wild scenes/road/nitro.ts":
+        "`when` writes it, and the line that hands it on gives it to the part",
     },
   },
   wearing: {
@@ -40,7 +41,7 @@ export const PLANS = {
  * The seatbelt and the helmet: what they can put on now, and what a fall costs them with it. Which vehicle has which: \`safety.ts\`. No
  * screen.
  */`,
-    field: "wears",
+    field: "belts",
     after: "bottles",
     says: "/** Their seatbelt and their helmet. */",
     names: ["belt", "belted", "helmet", "helmetsLost", "canWear", "wear", "aches"],
@@ -64,7 +65,7 @@ export const PLANS = {
  * Tying a boat up and dropping its anchor (row 479): which boat they can do that with, and where they left theirs, for the maps. No screen.
  */`,
     field: "mooring",
-    after: "wears",
+    after: "belts",
     says: "/** The boat that they tied up, or left at its anchor. */",
     names: ["berth", "ownBoat", "moorable", "canMoor", "moors"],
     outside: ["MOORS"],
