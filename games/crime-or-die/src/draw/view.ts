@@ -202,6 +202,10 @@ export class CityView {
 
   // --- On the graphics card: see `viewbuild.ts` ---
 
+  /**
+   * The constructor goes through this line on purpose. `cli/page.ts` makes a view while it loads, and this fills the sheet of small
+   * pictures of `sprites.ts`: called straight from there, the guard of the structure is red.
+   */
   setUp() {
     return setUp(this);
   }
