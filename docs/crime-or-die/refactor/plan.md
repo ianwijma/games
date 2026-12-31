@@ -700,7 +700,10 @@ Done when: Every scene is the same.
 - About 340 lines, from "Driving into things" and from the section that is named fire in a building.
 - The page makes `crush` and `bang` do nothing. So moved code calls `town.crush()`, never the free function.
 - **Members:** `land` `heave` `grinds` `landed` `rammed` `crash` `nick` `dent` `pins` `bumps` `meet` `reels` `roll` `slide`
-- **Needs:** `named` for `heave`, because there is an import with that name. `outside`: `TRAM_TOUGH` `OFF_BIKE` `CRUSHES`.
+- **Needs:** `named` for `heave`, because there is an import with that name, and for `landed`, because `heave` has a value with that name. `outside`: `TRAM_TOUGH` `OFF_BIKE` `CRUSHES`.
+- **Two files:** `crashing.ts` from `rammed` to `meet`, and `rolling.ts` for `land` `heave` `grinds` `landed` `reels` `roll` `slide`.
+- `landed` is `hidden`. The tool stops at that name in `play/fight.ts` and in `packages/react`, which is about something else: `others` in the plan says why.
+- `trains` is state, so it stays a field of `Town`, right above the heading of `crashing.ts`.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 

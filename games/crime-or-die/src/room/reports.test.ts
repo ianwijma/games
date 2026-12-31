@@ -413,6 +413,29 @@ describe("what comes of a report", () => {
     expect(tears.mock.calls).toEqual([[3, 4, 0, SHOP, 5, ann]]);
   });
 
+  test("who is run down, pushed over or shoved aside shows that on the page at once", () => {
+    const shown = (does: Row["does"]) => {
+      const both = open();
+      const show = vi.spyOn(both.mirror, "show");
+      does(both.mirror, both);
+      return { ...both, looks: show.mock.calls.map(([{ kind, x, y }]) => [kind, x, y]) };
+    };
+    const { x, y } = near(3, -2);
+    const run = shown((m, o) => m.runDown(somebody(o), 13, 14, o.me, true));
+    expect(run.looks).toEqual([
+      ["splash", x, y],
+      ["money", x, y],
+    ]);
+    const push = shown((m, o) => m.knockDown(somebody(o), 13, 14, false));
+    expect(push.looks).toEqual([["splash", x, y]]);
+    const { car, me } = shown((m, o) => {
+      Object.assign(o.car(1), { vx: 0, vy: 0, damage: 0 });
+      m.shove(o.car(1), 3, 4, o.me);
+    });
+    expect([Math.sign(car(1).vx), Math.sign(car(1).vy), car(1).by]).toEqual([1, 1, me]);
+    expect(car(1).damage).toBeGreaterThan(0);
+  });
+
   test("a blow in a shop goes on to all the other pages", () => {
     const own = goes((m, { me }) => m.brawl(indoors, 5, 12, SHOVE, me), inShop);
     const about = { k: "inside", by: "ann", shop: SHOP, n: 5, vx: 3, vy: 4, hurts: true };
