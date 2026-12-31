@@ -3,7 +3,7 @@
  * with far too much money, and a winter garden over the street. See `hospitaltower.ts` for the columns a narrow building
  * leaves out, and `hospitalplans.ts` for what the signs mean.
  */
-import type { FloorPlan, Job } from "./civic";
+import type { FloorPlan, Job } from "./civicplan";
 import { inBed } from "./hospitalscenes";
 import { DAY } from "./stationhours";
 

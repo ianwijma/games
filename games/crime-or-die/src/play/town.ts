@@ -54,8 +54,7 @@ import { type Company, isHall, shopId } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
 import { GUN } from "../shops/lawconsts";
-import type { Rect } from "../shops/layout";
-import type { Foe } from "../shops/nerves";
+import type { Foe } from "../shops/person";
 import {
   type Breaks,
   frontKey,
@@ -65,7 +64,9 @@ import {
   SORTS,
   shutIn,
 } from "../shops/pieces";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
@@ -1429,13 +1430,18 @@ export class Town {
 
   /** Whether one of these has this car. */
   private isOf(all: typeof STAYS, car: Loose): boolean {
-    return all.some((who) => who(this).has(car));
+    for (const who of all) if (who(this).has(car)) return true;
+    return false;
   }
   /** One step of a car that one of the systems steers: the first one in the list that has it. False: none does. */
   private steered(car: Loose): boolean {
-    const own = STEERS.find((who) => who(this).has(car))?.(this);
-    if (own) this.manned(car, own.wishOf(car));
-    return own !== undefined;
+    for (const who of STEERS) {
+      const own = who(this);
+      if (!own.has(car)) continue;
+      this.manned(car, own.wishOf(car));
+      return true;
+    }
+    return false;
   }
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {

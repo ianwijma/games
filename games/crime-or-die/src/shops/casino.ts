@@ -5,21 +5,11 @@
  * is made in `layout.ts`: the cage at the back, slots along the walls, and the way to all of it.
  */
 import type { Rng } from "../map/num";
-import type { Fixture, Rgb, ThingName } from "./kind";
+import type { Grid } from "./grid";
+import type { CasinoFloor, Fixture, Rgb, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
-import type { Grid, Rect, Stand, Turn } from "./layout";
+import type { Rect, Stand, Turn } from "./spots";
 
-export interface CasinoFloor {
-  /** What the pits are filled with. One that is in here twice comes twice as often. */
-  tables: readonly ThingName[];
-  /** Of these there is at least one, when there is room for it (feedback 332). */
-  every?: readonly ThingName[];
-  machine: ThingName;
-  /** What else stands between the pits, when there is room for it. */
-  also: readonly ("bar" | "poker" | "salon" | "ring" | "race")[];
-  /** The carpet below a pit, and below the salon. */
-  rug: Rgb;
-}
 export interface Rug extends Rect {
   colour: Rgb;
 }

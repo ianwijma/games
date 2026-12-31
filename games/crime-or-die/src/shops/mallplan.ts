@@ -3,7 +3,7 @@
  * of it, and deep ones two halls round a core with shops on both sides. Doors and escalators lie the same in
  * all of them. One floor has a food court: counters along the walls, and one field of tables between them.
  */
-import type { Rect } from "./layout";
+import type { Rect } from "./spots";
 
 export type MallShape = "straight" | "square" | "loop";
 /** A row of shops beside a hall. */

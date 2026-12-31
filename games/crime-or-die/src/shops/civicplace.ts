@@ -2,12 +2,13 @@
  * Where the things of a drawing stand: which way they look, how close to the wall behind them, and in which room. Walls
  * are thinner than their signs, so whatever has its back to one moves up to it. No screen.
  */
-import type { FloorPlan, Sign, Way } from "./civic";
-import { type CivicSite, DOORS } from "./civicsite";
+import type { CivicSite } from "./buildingsites";
+import type { FloorPlan, Sign, Way } from "./civicplan";
+import { DOORS } from "./civicsite";
 import { SOLID } from "./civicwalk";
 import { THICK } from "./civicwalls";
-import type { Rect, Turn } from "./layout";
 import { type Fit, type Patch, type Plan, patchesOf } from "./plan";
+import type { Rect, Turn } from "./spots";
 
 /** Which way a direction of the drawing goes in the room. */
 export function headingOf(way: Way, mirror: boolean): [da: number, db: number] {

@@ -5,7 +5,7 @@
  */
 import type { Friend } from "../people/health";
 import type { Inside } from "../shops/inside";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import type { Loose } from "./loose";
 import type { Stands } from "./nearby";
 import { atFront, entryOf, exitOf, type Muzzle, type Stop, trace, traceInside } from "./shots";

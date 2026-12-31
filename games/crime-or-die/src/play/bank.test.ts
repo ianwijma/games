@@ -7,7 +7,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { TestRoom } from "../room/testroom";
 import type { Inside } from "../shops/inside";
-import type { Point } from "../shops/layout";
+import type { Point } from "../shops/spots";
 import { Flow } from "../traffic/flow";
 import { PLAIN } from "./testspot";
 import { type Wish, World } from "./world";

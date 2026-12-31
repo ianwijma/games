@@ -7,10 +7,12 @@
 import { HANDS_OFF, type Steering } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { roomOf } from "../shops/floors";
-import type { Rect } from "../shops/layout";
 import { frontKey, stuffKey } from "../shops/pieces";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { beforeGate, type Depot, warehousesOf } from "../shops/warehouse";
+import type { Depot } from "../shops/roomparts";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
+import { beforeGate, warehousesOf } from "../shops/warehouse";
 import { between, Cargo, type Haul, Hold, isFree, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
 import type { Guest } from "./guest";

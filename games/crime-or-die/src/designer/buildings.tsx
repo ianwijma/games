@@ -4,7 +4,8 @@ import type { CityView } from "../draw/index";
 import { DESIGNS } from "../map/designs";
 import type { House } from "../map/finder";
 import { levelsOf, towerOf } from "../shops/floors";
-import { type Unit, unitsOf } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { unitsOf } from "../shops/units";
 
 /** What the names in the code look like to people. */
 const nice = (name: string) => {

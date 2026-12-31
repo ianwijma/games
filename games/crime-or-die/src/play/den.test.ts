@@ -9,12 +9,12 @@ import type { City } from "../map/types";
 import { ARMS, mostFor } from "../people/arms";
 import { FULL } from "../people/health";
 import { homesOf } from "../room/homes";
+import { DENS } from "../shops/buildingsites";
 import {
   across,
   arrivesAt,
   asksSide,
   CONTROL,
-  DENS,
   denDoor,
   densOf,
   GO,
@@ -26,7 +26,8 @@ import {
 import { entrancesOf } from "../shops/entrances";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { actionsOf, wanted } from "./actions";

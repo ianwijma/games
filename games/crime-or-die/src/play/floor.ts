@@ -3,10 +3,11 @@
  * the way from one spot to the next, and where they look. A shop lies on the map where its building is, so who walks in there
  * is somebody on the street with other walls round them. What they do in there is in `patrol.ts`. No screen.
  */
-import type { Point, Rect, Room } from "../shops/layout";
-import type { Exit, Lift } from "../shops/mall";
 import { type Piece, shutIn } from "../shops/pieces";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Exit, Lift, Room } from "../shops/room";
+import type { Point, Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import type { Indoors } from "../traffic/people";
 import { IN_SHOP } from "./law";
 import type { Stands } from "./nearby";

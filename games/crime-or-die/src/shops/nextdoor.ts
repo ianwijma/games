@@ -4,7 +4,8 @@
  */
 import type { Inside } from "./inside";
 import type { Piece } from "./pieces";
-import { inUnit, onMapOf, type Unit } from "./units";
+import type { Unit } from "./unit";
+import { inUnit, onMapOf } from "./units";
 
 /** So many at most: every one of them is a whole room to draw. */
 const MOST = 3;

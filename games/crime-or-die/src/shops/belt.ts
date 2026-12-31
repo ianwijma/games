@@ -3,7 +3,7 @@
  * along its edge, and stools all round. The island comes in several shapes. Pure: `draw/room.ts` draws it.
  */
 import type { Rng } from "../map/num";
-import type { Point, Rect, Stand } from "./layout";
+import type { Point, Rect, Stand } from "./spots";
 
 export interface Belt {
   shape: string;

@@ -2,7 +2,7 @@
  * The smallest hospital there is: one floor, and everybody does everything. In a building that is not deep the first seven
  * lines are left out. What the signs mean is in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job } from "./civic";
+import type { FloorPlan, Job } from "./civicplan";
 import { inBed } from "./hospitalscenes";
 import { DAY, OUT } from "./stationhours";
 

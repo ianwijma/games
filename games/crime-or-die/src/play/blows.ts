@@ -6,9 +6,10 @@
  */
 import { hashText } from "../map/num";
 import { shopId } from "../shops/company";
-import type { Rect } from "../shops/layout";
 import { frontKey, type Piece, paysFor } from "../shops/pieces";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import type { Guest } from "./guest";
 import type { Town } from "./town";
 

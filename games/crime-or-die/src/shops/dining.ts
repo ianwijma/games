@@ -5,40 +5,17 @@
  * in the shop, so the tables take the floor that is left, and never the way to the till.
  */
 import type { Rng } from "../map/num";
-import type { Fixture, ShopKind, ThingName } from "./kind";
-import { THING_SIZE } from "./kind";
-import type { Grid, Stand, Turn } from "./layout";
-
-export interface Dining {
-  /** In the middle of the room, and along the walls. */
-  table: ThingName;
-  wall?: ThingName;
-  /** Which part of the places for a table has one. */
-  full: number;
-  /** Half metres between two tables: across the room, and from the door to the back. */
-  gap: readonly [number, number];
-  /** A bar at the window for who eats alone. */
-  window?: boolean;
-  /** No more than so many tables. */
-  most?: number;
-}
-const STYLES = {
-  /** You take it with you. */
-  away: { table: "cafe", full: 0.8, gap: [2, 1], window: true, most: 4 },
-  /** Trays, booths, bright light. */
-  fast: { table: "cafe", wall: "booth", full: 0.9, gap: [2, 1], window: true },
-  /** An ordinary place with a waiter. */
-  casual: { table: "cafe", wall: "cafe", full: 0.88, gap: [2, 1] },
-  /** Linen and candles, close together. */
-  cosy: { table: "linen", wall: "linen", full: 0.85, gap: [2, 1] },
-  /** Room between the tables: that is what you pay for. */
-  fine: { table: "linen", full: 0.92, gap: [4, 3] },
-  /** Long tables you share. */
-  hall: { table: "longtable", full: 1, gap: [2, 2] },
-  /** A fire in every table. */
-  grill: { table: "grilltable", wall: "grilltable", full: 0.88, gap: [2, 1] },
-} as const satisfies Record<string, Dining>;
-export type DiningStyle = keyof typeof STYLES;
+import type { Grid } from "./grid";
+import {
+  type Dining,
+  type DiningStyle,
+  type Fixture,
+  type ShopKind,
+  STYLES,
+  THING_SIZE,
+  type ThingName,
+} from "./kind";
+import type { Stand, Turn } from "./spots";
 
 const BY_STYLE: Record<DiningStyle, string> = {
   away:
