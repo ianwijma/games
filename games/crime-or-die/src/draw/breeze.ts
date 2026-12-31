@@ -15,7 +15,7 @@ export const setBreeze = (wind: Wind) => {
   blows = wind;
 };
 /** Metres per second that smoke goes with it. */
-export const smokeGoes = (): Wind => [blows[0] * 0.68, blows[1] * 0.68];
+export const smokeGoes = (): Wind => [blows[0] * 0.69, blows[1] * 0.69];
 
 /** From this high up nobody sees a flag, and the most of them in one picture. */
 const [SMALL, MOST] = [260, 40] as const;
