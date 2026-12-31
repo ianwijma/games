@@ -683,6 +683,7 @@ describe("behind the dealer", () => {
     hall.run(0.5);
     hall.peeks(bob, place);
     hall.step();
+    expect(hall.view(ann).hint).toEqual(["bob", card]);
     for (let k = 0; k < 20; k++) hall.casinos.cough(bob.self);
     expect(watched(bob)?.nerves).toBe(0);
     expect(hall.view(ann).hint).toEqual(["bob", card]);
@@ -731,6 +732,8 @@ describe("behind the dealer", () => {
         if (many > 0) deals();
         hall.peeks(bob, place);
         hall.step();
+        // Not for standing there: it happens at the cough itself.
+        expect(hall.casinos.barred(out.self)).toEqual([]);
         hall.casinos.cough(bob.self);
         hall.walks(bob, { a: 5, b: 3 });
         hall.casinos.forgets(but.self);
