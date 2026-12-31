@@ -334,4 +334,35 @@ export const PLANS = {
     heads: ["In and out of a shop: see `callers.ts`", "Who buys what they stole"],
     head: "  // --- People in shops, and selling: see `town/shops.ts` ---",
   }),
+  "town-piers": section({
+    to: "play/town/piers.ts",
+    about: `/**
+ * Wooden piers that break: a piece with what stands on it, the part that nothing holds to the land any more, what goes along on one that
+ * floats, and a boat that sails through them. Also somebody who drives through a food cart. How a pier is cut is in \`traffic/planks.ts\`,
+ * and how a part of it floats in \`play/rafts.ts\`. No screen.
+ */`,
+    names: [
+      ...["isSturdy", "splinter", "hangsLoose", "castsOff", "isAfloat", "slips", "comesOff"],
+      ...["goesAdrift", "liesOn", "ploughs", "trample"],
+    ],
+    hidden: ["castsOff", "liesOn"],
+    takes: { trample: ["cart", "vx", "vy", "by"] },
+    outside: ["PLOUGHS", "Spot"],
+    head: "  // --- Piers (row 469): see `town/piers.ts` ---",
+  }),
+  "town-boats": section({
+    to: "play/town/boats.ts",
+    about: `/**
+ * Boats: a wreck that goes down, where somebody can step into one, the marinas, the hatches and the buyers by the water, one that lies still
+ * in the wind, and one step of one that sails. How a boat moves is in \`drive/boat.ts\` and \`play/afloat.ts\`. No screen.
+ */`,
+    names: [
+      ...["goesUnder", "berth", "waterDoors", "docks", "mooringNear", "boatsNear", "marinas"],
+      ...["berthAt", "drifts", "moors", "sails"],
+    ],
+    named: { drifts: "driftsOff" },
+    takes: { berthAt: ["marina", "x", "y"] },
+    outside: ["TOWERS", "SOFT", "OVER"],
+    head: "  // --- Boats: see `town/boats.ts` ---",
+  }),
 };
