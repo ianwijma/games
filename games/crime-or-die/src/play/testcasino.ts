@@ -93,14 +93,19 @@ export class PaperGuest {
   shop = DOOR;
   carries = true;
   readonly found: Drop[] = [];
+  /** All that came in, and whether it counts as earned by them. And all that went out. */
+  readonly earns: [much: number, found: boolean][] = [];
+  readonly spent: number[] = [];
   constructor(
     readonly id: string,
     public cash: number,
   ) {}
-  earned(much: number) {
+  earned(much: number, found = false) {
+    this.earns.push([much, found]);
     this.cash += much;
   }
   spends(much: number) {
+    this.spent.push(much);
     this.cash -= much;
   }
   takes(drop: Drop): boolean {

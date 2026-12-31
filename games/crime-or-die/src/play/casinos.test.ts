@@ -1,7 +1,7 @@
 /** Who plays at which table of a casino, on paper: which way it is played there, whose dice, who gets what, and who is thrown out. */
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { BET, DEAL, HIT, SEEN, STAND } from "../casino/blackjack";
-import { FIELD, GO, LATE } from "../casino/board";
+import { BoardGame, FIELD, GO, LATE } from "../casino/board";
 import { NUMBERS } from "../casino/boards";
 import { OUT, PLAY, TAKES } from "../casino/claw";
 import { CHIP, GATE, says, taps } from "../casino/crooks";
@@ -23,7 +23,7 @@ import {
   HOUSES,
   type HouseName,
   type How,
-  type PaperGuest,
+  PaperGuest,
   PaperHouse,
   THROW,
 } from "./testcasino";
@@ -361,6 +361,39 @@ describe("money", () => {
     // It fell where they stand, in there.
     const { x, y } = ann.hero;
     expect(ann.found[0]).toMatchObject({ id: 0, much: 0, from: "", x, y, h: 0, shop: DOOR });
+    // What they keep is no money, so nobody hears of a win of $0.
+    expect(hall.wins.length).toBe(seen.sold + seen.full);
+    expect(hall.wins.every(([, much]) => much > 0)).toBe(true);
+  });
+  test("nobody hears of nothing: no $0 that comes or goes, but one dollar counts", () => {
+    const { hall, ann } = at("casino", "roulette", "roulette");
+    expect(hall.view(ann).sold).toBeUndefined();
+    // Something that the table does not take, and getting up without anything on it.
+    expect(hall.asks(ann, FIELD, 7)).toBe(0);
+    hall.casinos.stand(ann.self);
+    expect([ann.spent, ann.earns]).toEqual([[], []]);
+    // No table has a chip of one dollar, so here it says that itself.
+    const { prototype } = BoardGame;
+    const spies = [
+      vi.spyOn(prototype, "ask").mockReturnValue(1),
+      vi.spyOn(prototype, "step").mockReturnValueOnce([{ seat: 0, much: 1, bet: 1 }]),
+      vi.spyOn(prototype, "leave").mockReturnValue(1),
+    ];
+    try {
+      hall.sits(ann, hall.placeOf("roulette"));
+      hall.asks(ann, FIELD, 1);
+      hall.step();
+      expect(hall.wins).toEqual([["ann", 1]]);
+      hall.casinos.stand(ann.self);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    expect(ann.spent).toEqual([1]);
+    // Nobody earned what they won: that counts what somebody made in the city.
+    expect(ann.earns).toEqual([
+      [1, true],
+      [1, true],
+    ]);
   });
   test("a card pays by itself, and what still turns is theirs in a save", () => {
     const { hall, ann, view } = at("backroom", "bandit", "slots");
@@ -634,8 +667,9 @@ describe("behind the dealer", () => {
     const { hall, ann, bob, place, cards, deals, watched } = dealt(["blackjack"]);
     const cat = hall.comes("cat");
     hall.sits(cat, hall.placeOf("blackjack", 1));
-    // Who does not stand there has nothing to tell.
+    // Who does not stand there has nothing to tell, and somebody on the street neither.
     hall.casinos.cough(bob.self);
+    hall.casinos.cough(new PaperGuest("dan", 0).self);
     expect(hall.view(ann).hint).toBeUndefined();
     hall.peeks(bob, place);
     hall.step();
@@ -644,6 +678,14 @@ describe("behind the dealer", () => {
     hall.casinos.cough(bob.self);
     expect(hall.view(ann).hint).toEqual(["bob", card]);
     expect(hall.view(cat).hint).toBeUndefined();
+    // They remember it, and to cough again tells nothing new: nobody minds that.
+    hall.walks(bob, { a: 5, b: 3 });
+    hall.run(0.5);
+    hall.peeks(bob, place);
+    hall.step();
+    for (let k = 0; k < 20; k++) hall.casinos.cough(bob.self);
+    expect(watched(bob)?.nerves).toBe(0);
+    expect(hall.view(ann).hint).toEqual(["bob", card]);
     expect(watched(bob)?.told).toBe(true);
     hall.asks(ann, STAND);
     hall.step();
@@ -679,6 +721,35 @@ describe("behind the dealer", () => {
     expect(heard.at(-1)).toBeGreaterThan(0);
     expect(watched(cat)?.nerves).toBe(0);
   });
+  test("whoever coughs in every hand is put outside, and in the end so is who only listens", () => {
+    /** So many hands with a cough in each until this one is out. `but`: nobody knows them, as if they had other clothes every time. */
+    const hands = (name: "ann" | "bob") => {
+      const { hall, ann, bob, place, deals } = dealt();
+      const [out, but] = name === "bob" ? [bob, ann] : [ann, bob];
+      let many = 0;
+      for (; many < 60 && hall.casinos.barred(out.self).length === 0; many++) {
+        if (many > 0) deals();
+        hall.peeks(bob, place);
+        hall.step();
+        hall.casinos.cough(bob.self);
+        hall.walks(bob, { a: 5, b: 3 });
+        hall.casinos.forgets(but.self);
+        if (!hall.casinos.has(ann.self)) continue;
+        hall.asks(ann, STAND);
+        hall.step();
+        hall.asks(ann, SEEN);
+      }
+      expect(hall.casinos.has(ann.self)).toBe(name === "bob");
+      expect(hall.casinos.barred(but.self)).toEqual([]);
+      return many;
+    };
+    // At 12 for each cough, 5 for each time that somebody hears one, and 100 is enough. A bit of it goes away in between.
+    const [coughs, hears] = [hands("bob"), hands("ann")];
+    expect(coughs).toBeGreaterThanOrEqual(9);
+    expect(coughs).toBeLessThan(16);
+    expect(hears).toBeGreaterThanOrEqual(20);
+    expect(hears).toBeLessThan(60);
+  });
   test("standing there takes a while before anybody minds, and with a card to see it goes quicker", () => {
     const seconds = (hall: PaperHouse, who: PaperGuest) => {
       let t = 0;
@@ -691,6 +762,8 @@ describe("behind the dealer", () => {
     expect(seconds(hall, bob)).toBe(Math.round(100 / (1.5 + 3 - 1.2)));
     const other = new PaperHouse("slothall", ["roulette"]);
     const cat = other.comes("cat");
+    // Somebody plays there, but roulette has no card to hide.
+    other.sits(other.comes("dan"), other.placeOf("roulette"));
     other.peeks(cat, other.placeOf("roulette"));
     expect(seconds(other, cat)).toBe(Math.round(100 / (1.5 - 1.2)));
   });
@@ -720,8 +793,13 @@ describe("whoever is thrown out", () => {
     const { hall, ann, bob } = thrown();
     expect(hall.casinos.barred(bob.self)).toEqual([DOOR]);
     expect(hall.casinos.barred(ann.self)).toEqual([]);
-    expect(hall.sits(bob, hall.placeOf("roulette"))).toBe(false);
-    expect(hall.sits(ann, hall.placeOf("roulette"))).toBe(true);
+    const place = hall.placeOf("roulette");
+    expect(hall.sits(bob, place)).toBe(false);
+    // In another casino nobody knows them.
+    const elsewhere = { ...hall.unit, key: "0:2:0" };
+    expect(hall.casinos.sit(bob.self, elsewhere, place.n, 0)).toBe(true);
+    hall.casinos.stand(bob.self);
+    expect(hall.sits(ann, place)).toBe(true);
     // Nobody is angry with them twice: what they did is forgotten, but the door stays shut.
     hall.step();
     expect(hall.casinos.watched(bob.self)?.nerves).toBe(0);
@@ -806,6 +884,9 @@ describe("a machine that breaks", () => {
     const ann = hall.comes("ann");
     const [n] = hall.room.things.flatMap((t, k) => (t.thing === thing ? [k] : []));
     const key = hall.keyOf({ n, thing: hall.room.things[n ?? 0] } as Place);
+    // In a mall the casino is no bigger here than that machine: it is the shop that this one stands in, and none beside it.
+    const [stall] = hall.room.halls?.stalls ?? [];
+    Object.assign(stall?.rect ?? {}, { a0: 39, a1: 41, b0: 29, b1: 31 });
     const much = hall.casinos.broken(key, ann.self);
     return { hall, ann, key, much, won: hall.casinos.houseOf(hall.shop, 0).won };
   };
