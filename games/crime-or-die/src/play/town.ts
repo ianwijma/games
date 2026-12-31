@@ -143,6 +143,7 @@ import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
 import { type BagMark, type Drop, Supplies } from "./supplies";
+import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS } from "./systems";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
@@ -346,9 +347,7 @@ export class Town {
     flow.people.detour = (w, to, but) => this.detour(w, to, but);
     flow.people.onHurt = (w, vx, vy) => this.unleash(w, vx, vy);
     flow.duty = () => {
-      this.police.tick();
-      this.passengers.tick();
-      this.crews.tick();
+      for (const go of TICKS) go(this);
     };
     flow.brigade.hosing = this.hoses;
   }
@@ -1378,8 +1377,7 @@ export class Town {
   begin() {
     this.now += STEP;
     this.waves();
-    this.spills.begin();
-    this.ships.begin();
+    for (const go of BEGINS) go(this);
     const ramps = this.guests.flatMap(({ hero }) => this.rampsNear(hero.x, hero.y));
     this.floors.ramps = [...ramps, ...this.ships.floors];
   }
@@ -1399,46 +1397,24 @@ export class Town {
     sea.step(flow.time, boats, near, rounds, (car) => sailed.has(car), ferries);
     sailed.clear();
   }
-  /** After everybody moved: one step of `STEP` seconds for everything else. */
+  /** After everybody moved: one step of `STEP` seconds for everything else. What does it in which order: see `systems.ts`. */
   step() {
-    this.trade();
-    this.supplies.step();
-    this.shells.step(true);
-    this.goesAdrift();
-    this.spills.step();
-    this.fall();
-    this.spread.step(STEP);
-    this.blows.step();
-    this.paysOut();
-    this.drivers.step(STEP);
-    this.casinos.step();
-    this.callers.step();
-    this.holdups.step(STEP);
-    this.burglaries.step(STEP);
-    this.jobs.step();
-    this.races.step();
+    for (const go of BEFORE) go(this);
     for (const c of [...this.loose]) {
       // On a hook it hangs straight, and out of the water.
       if (this.isHeld(c)) {
         c.heft = null;
         this.depths.lifts(c);
       } else if (this.depths.step(c)) continue;
-      else if (this.police.has(c)) this.manned(c, this.police.unitOf(c)?.wish ?? HANDS_OFF);
-      else if (this.drivers.has(c)) this.manned(c, this.drivers.wishOf(c));
-      else if (this.jobs.has(c)) this.manned(c, this.jobs.wishOf(c));
-      else if (this.races.has(c)) this.manned(c, this.races.wishOf(c));
-      else if (this.ships.has(c)) this.manned(c, this.ships.wishOf(c));
+      else if (this.steered(c)) continue;
       else if (!this.driverOf(c) || this.reels(c)) this.roll(c);
     }
-    this.ships.step(STEP);
-    this.spikes();
-    this.police.fly(STEP);
+    for (const go of AFTER) go(this);
     for (const t of this.trailers) if (t.sunk === undefined) this.slide(t, 5);
     this.depths.drags();
     for (const c of [...this.loose]) {
       this.burn(c);
-      const has = this.police.has(c) || this.drivers.has(c) || this.jobs.has(c);
-      if (!has && !this.races.has(c)) this.empties(c);
+      if (!this.isOf(STAYS, c)) this.empties(c);
       // Whoever plays feels it on their own page.
       if (Math.abs(c.h) > ON_STREET && !this.driverOf(c)) this.rammed(c);
     }
@@ -1451,14 +1427,23 @@ export class Town {
     this.tell();
   }
 
+  /** Whether one of these has this car. */
+  private isOf(all: typeof STAYS, car: Loose): boolean {
+    return all.some((who) => who(this).has(car));
+  }
+  /** One step of a car that one of the systems steers: the first one in the list that has it. False: none does. */
+  private steered(car: Loose): boolean {
+    const own = STEERS.find((who) => who(this).has(car))?.(this);
+    if (own) this.manned(car, own.wishOf(car));
+    return own !== undefined;
+  }
   /** Somebody who does not play is at the wheel: an officer, or whoever drives on. It drives as that of a player does. */
   private manned(car: Loose, wish: Steering) {
     const { damage } = car;
     if (isBoat(car)) {
       car.idle = 0;
       this.sails(car, wish);
-      const knows = this.police.has(car) || this.races.has(car);
-      if (knows) car.damage = damage + (car.damage - damage) * 0.25;
+      if (this.isOf(SAILORS, car)) car.damage = damage + (car.damage - damage) * 0.25;
       return;
     }
     const under = this.ground.at(car.x, car.y, car.h < -APART, car.h);
@@ -2120,7 +2105,7 @@ export class Town {
     this.flow.people.panic(w, dx, dy);
   }
   /** Whoever burned long enough goes down. */
-  private fall() {
+  fall() {
     for (const [w, { until, by }] of this.torched) {
       if (until > this.now) continue;
       this.torched.delete(w);
@@ -2260,7 +2245,7 @@ export class Town {
   }
   private readonly rafted: { raft: Raft; was: Pose }[] = [];
   /** One step for the parts of piers that float, with all that lies on them. */
-  private goesAdrift() {
+  goesAdrift() {
     const { rafts, rafted, stands, sea, ground } = this;
     if (rafts.all.length === 0) return;
     rafted.length = 0;
@@ -2682,7 +2667,7 @@ export class Town {
    * One car after the other that explodes is still one amount, at the end of it. Otherwise it would be the same thing over and
    * over, and pay less every time (feedback 274).
    */
-  private paysOut() {
+  paysOut() {
     for (const [who, { hits, dead, x, y, since }] of this.broke) {
       const goesOn = (this.chains.get(who) ?? 0) > this.now && this.now - since < LONGEST;
       if (goesOn || this.now - since < 0.6) continue;

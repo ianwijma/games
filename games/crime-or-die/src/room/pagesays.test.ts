@@ -95,6 +95,40 @@ describe("a page that hears the same twice", () => {
   });
 });
 
+describe("a page that is new", () => {
+  test("says nothing about their guns and what they did, before the town said what they had", () => {
+    const page = new Page("ann", city);
+    const { mirror } = page;
+    const hear = mirror.hear.bind(mirror);
+    const says = () => mirror.controls([60, 40]);
+    let first: ReturnType<typeof says> | undefined;
+    // From here on they are in the city, and nothing of the message is taken in yet.
+    mirror.hear = (...given) => {
+      mirror.pay(10);
+      first = says();
+      hear(...given);
+    };
+    const pistol = [0, 24];
+    page.hears(100, 100, packNear(quiet({ gear: pistol })).text, "", []);
+    expect(first?.p).not.toBeNull();
+    expect(first).toMatchObject({ g: null, r: [] });
+    expect(says().g?.slice(0, 2)).toEqual(pistol);
+    expect(says().r).toEqual([["pay", 10]]);
+  });
+
+  test("takes no old news for new: how often they were helped up, and brought to a station", () => {
+    const before = { health: 0, helped: 3, jails: 2 };
+    const { page, hears } = open(before);
+    expect(page.me).toMatchObject({ arrested: false, vitals: { condition: "down" } });
+    hears(before);
+    expect(page.me).toMatchObject({ arrested: false, vitals: { condition: "down" } });
+    hears({ ...before, helped: 4 });
+    expect(page.me.vitals.condition).toBe("up");
+    hears({ ...before, helped: 4, jails: 3 });
+    expect(page.me.arrested).toBe(true);
+  });
+});
+
 describe("what somebody does goes as a number", () => {
   /** The number that is sent for each of a list, at this place in the report. */
   function numbers<T>(

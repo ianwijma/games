@@ -1,0 +1,109 @@
+/**
+ * What takes part in a step of the town, in the order of the game. Written by hand: nothing adds itself when its file loads.
+ *
+ * **The order is a part of the rules.** The number of a new car, who walks where and some dice go to whoever comes first. So a line never
+ * changes its place. Whoever moves a feature changes its own lines here and leaves the others as they are. What looks odd is written
+ * down beside it: that is how the game works today, and no mistake to clean up on the way.
+ *
+ * `Town` walks these lists: `begin`, `step`, and `flow.duty` in its constructor. What stands between conditions, or what a page calls
+ * too, is no line here. `Town` calls that by its name.
+ */
+import { STEP, type Steering } from "../drive/car";
+import type { Loose } from "./loose";
+import type { Town } from "./town";
+
+/**
+ * One part of the rules with a state of its own, such as the boat races. It has only those of these that it needs.
+ *
+ * The device of the owner runs all of it. The page of a player has the same systems, but of these only `begin` runs there. So what
+ * somebody does goes through a method of `Town`, which a page replaces by a report: call `town.crush()`, never a function behind it.
+ */
+export interface System {
+  /** Before anybody moves, in every step: where everything is now. On every page too. */
+  begin?(): void;
+  /** One step of `dt` seconds, before or after the cars. */
+  step?(dt: number): void;
+  /** Ten times a second, at the end of a step of the traffic. */
+  tick?(): void;
+  /** Whether it steers this car or boat now, so nobody else does. It only looks. */
+  has?(car: Loose): boolean;
+  /**
+   * What the hands at its wheel do. Ask it once a step, and only whoever steers: a ship moves on along its round when it is asked, and
+   * so do hijackers.
+   */
+  wishOf?(car: Loose): Steering;
+}
+
+/** One line of a list: what it does in this town. A function that gets a town is one already. */
+export type Step = (town: Town) => void;
+/** Where in a town somebody is who can have a car. */
+type Owner = (town: Town) => Pick<Required<System>, "has">;
+/** The same for who steers it. */
+type Driver = (town: Town) => Pick<Required<System>, "has" | "wishOf">;
+
+/** Before anybody moves, between the waves and the ramps. The ships ask how long each of them burns, so the oil goes first. */
+export const BEGINS: readonly Step[] = [
+  (town) => town.spills.begin(),
+  (town) => town.ships.begin(),
+];
+
+/** Ten times a second, at the end of a step of the traffic. Jobs and races are not here: they count their own tenths, in `step`. */
+export const TICKS: readonly Step[] = [
+  (town) => town.police.tick(),
+  (town) => town.passengers.tick(),
+  (town) => town.crews.tick(),
+];
+
+/** A step before the cars move. */
+export const BEFORE: readonly Step[] = [
+  (town) => town.trade(),
+  (town) => town.supplies.step(),
+  // A flag, and not seconds: this is the town itself, and not a page that only shows it.
+  (town) => town.shells.step(true),
+  (town) => town.goesAdrift(),
+  (town) => town.spills.step(),
+  (town) => town.fall(),
+  (town) => town.spread.step(STEP),
+  (town) => town.blows.step(),
+  (town) => town.paysOut(),
+  (town) => town.drivers.step(STEP),
+  (town) => town.casinos.step(),
+  (town) => town.callers.step(),
+  (town) => town.holdups.step(STEP),
+  (town) => town.burglaries.step(STEP),
+  (town) => town.jobs.step(),
+  (town) => town.races.step(),
+];
+
+const ships: Driver = (town) => town.ships;
+/**
+ * Who steers a car when it is not held and not in the water. The first one that has it.
+ *
+ * It is not the order of the steps: the police steer first, but step last (`fly`) and think in `tick`. The ships step after the cars, and
+ * steer last. `police.has`, somebody is in it, is not `police.unitOf`, any car of theirs.
+ */
+export const STEERS: readonly Driver[] = [
+  (town) => town.police,
+  (town) => town.drivers,
+  (town) => town.jobs,
+  (town) => town.races,
+  ships,
+];
+/**
+ * Out of whose cars nobody gets by themselves, also not when they burn. The ships are left out of this check: `Town.empties` asks for
+ * ships and passengers itself, and only when it does not burn.
+ */
+export const STAYS: readonly Owner[] = STEERS.filter((who) => who !== ships);
+/** Whose boats take a quarter of the damage. Of boats only the police and the races do. Of cars everybody who steers. */
+export const SAILORS: readonly Owner[] = [(town) => town.police, (town) => town.races];
+
+/** A step after the cars moved, before the trailers slide. */
+export const AFTER: readonly Step[] = [
+  (town) => town.ships.step(STEP),
+  (town) => town.spikes(),
+  (town) => town.police.fly(STEP),
+];
+
+// A page has a step of its own, `Mirror.step`, that walks none of these. Three of its calls are no plain step, so a list for the page has
+// to spell them out: `shells.step(false)`, `spills.oil.step(STEP, false)`, and `ships.drags([], sacks)`, with something that only the
+// page has.
