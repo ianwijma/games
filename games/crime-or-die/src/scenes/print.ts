@@ -123,8 +123,13 @@ export function printOf(room: TestRoom, step: number, lines: ReadonlyMap<string,
   const own = here.map(({ p, id, me }) => {
     const snap = snapOf(me.town, [[me, id]]);
     // As the buttons say it, in their order: the first one is what a tap does.
-    const actions = actionsOf(me).map((a) => a.label + (a.off ? " (off)" : ""));
-    const plays = together({ actions }, whole(snap, me, "player", `players.${id}`));
+    const all = actionsOf(me);
+    const actions = all.map((a) => a.label + (a.off ? " (off)" : ""));
+    // And all that the wheel and the keys make of them.
+    const buttons = all.map(({ place, sign, short, key, rare, more = [] }) =>
+      [place, sign, short, key, rare && "rare", ...more.map((m) => m.label)].filter(Boolean).join(),
+    );
+    const plays = together({ actions, buttons }, whole(snap, me, "player", `players.${id}`));
     const sees = townOf(me.town, snap, `sees.${id}`);
     const page = snap.whole(p, `pages.${id}`);
     snap.ends();

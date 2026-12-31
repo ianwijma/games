@@ -13,7 +13,7 @@ import { chanceOf, FORCES, noLaw, WAR } from "./law";
 import type { Loose } from "./loose";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import { crosses } from "./town";
+import { crosses } from "./town/spikes";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });
