@@ -21,16 +21,16 @@
   "the police": {
     "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
     "bytes": [
-      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1sQCz5vx8+iScQMVoTiDhtAAAAAAAAAAAAAAA",
-      "AAAAAAAAAAAAAAAAAAAAAAAAAAPI+iQGDvR2GQMF3PnyKL5/BAXc+fIovpkAAf1E/OClyJYAACHY",
-      "8Ni+2IzYWs30dubYKNf2AAAAAA=="
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1sQCzzPx8+iScQMVoTiDhtAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAPI+iQGDsAAGQMF3PnyAAB/BAXc+fIAAJkAAf1E/OAAAJYAACHY",
+      "8Ni+2IzYWs3AAMzYKNf2AAAAAA=="
     ],
     "read": {
       "ack": 0,
       "law": {
         "heat": 1,
         "seen": false,
-        "hides": 0.901961,
+        "hides": 0.8,
         "circle": { "x": -20900.25, "y": -31500.75, "r": 40000 },
         "grip": 0,
         "caller": { "x": -20300.25, "y": -29600.75, "left": 4.5 },
@@ -39,19 +39,26 @@
         "cuffs": false
       },
       "strips": [
-        { "id": 200, "x": -20030.25, "y": -29969.75, "dir": 5.999974, "long": 6.25, "out": false },
-        { "id": 3, "x": -19970.25, "y": -30031.75, "dir": 0.999964, "long": 31.75, "out": false },
-        { "id": 4, "x": -19970.25, "y": -30031.75, "dir": 0.999964, "long": 6.25, "out": true }
+        {
+          "id": 200,
+          "x": -20030.25,
+          "y": -29969.75,
+          "dir": 4.71238898038469,
+          "long": 6.25,
+          "out": false
+        },
+        { "id": 3, "x": -19970.25, "y": -30031.75, "dir": 0, "long": 31.75, "out": false },
+        { "id": 4, "x": -19970.25, "y": -30031.75, "dir": 0, "long": 6.25, "out": true }
       ],
-      "closed": [{ "x": -20700.25, "y": -30800.75, "dx": -0.600003, "dy": -0.799998, "half": 15 }],
+      "closed": [{ "x": -20700.25, "y": -30800.75, "dx": 1, "dy": 0, "half": 15 }],
       "air": {
         "x": -20200.25,
         "y": -30201.75,
         "lx": -20202.25,
         "ly": -30203.75,
         "h": 20.5,
-        "dir": 5.999974,
-        "whole": 0.901961,
+        "dir": 4.71238898038469,
+        "whole": 0.8,
         "sees": false,
         "falls": false,
         "army": false,
@@ -61,12 +68,33 @@
       }
     }
   },
+  "the police in the last second": {
+    "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
+    "bytes": [
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1oAABAJYAyAEBAAAAAAAAAAAAAAAAAAAAAAAA",
+      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    ],
+    "read": {
+      "ack": 0,
+      "law": {
+        "heat": 0,
+        "seen": false,
+        "hides": 0,
+        "circle": null,
+        "grip": 0,
+        "caller": { "x": -19997.25, "y": -29996.75, "left": 0.02 },
+        "known": 1,
+        "looks": 1,
+        "cuffs": false
+      }
+    }
+  },
   "what floats": {
     "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 2, "oil": 4 },
     "bytes": [
-      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAMAApxFnEb+DP3a9Hb0",
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAMAApxFnEb+DP3awAD0",
       "Mw/A7HgCyJxHyQOXAQAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAA",
-      "AAAAAAAAAAAAAAAAyQAJAI0BgQAAAAAAAAAAAAAAAAAAAAAQAAEAAAH0AiYovgvN8EBhqAAEnEgC",
+      "AAAAAAAAAAAAAAAAyQAJAI0BgQAAAAAAAAAAAAAAAAAAAAAQAAEAAAH0AiYAAAvN8EBhqAAEnEgC",
       "WP12yNOcQqApAAICWP12ChQAAQAeAAMCWP12ChQABgAeAAQCWP12ChQAAAAeAAAAAAAAAAAAAAAA",
       "AAAAAAAAAAAAAAAAAAAAAAA="
     ],
@@ -77,7 +105,7 @@
           "id": 40005,
           "x": -20010.25,
           "y": -30011.75,
-          "dir": 5.999974,
+          "dir": 4.71238898038469,
           "vx": -30.21,
           "vy": 40.32,
           "spin": -0.5,
@@ -97,7 +125,7 @@
           "id": 1,
           "x": -19990.25,
           "y": -29989.75,
-          "dir": 0.999964,
+          "dir": 0,
           "vx": 30.21,
           "vy": -40.32,
           "spin": 2.5,
@@ -123,9 +151,9 @@
   "cars": {
     "counts": { "cars": 3, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
     "bytes": [
-      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAA5xKI7HgOpjzsviJ",
-      "/MihwUDBwfR2yPsu6dK+l7GuOvzwYxsLFiHmAN6tvu/IyQEAAuIAMgBkAAB6OwAAAAAAlgDIKL4A",
-      "AwAAMgBkAAB6OwAAAAAAAAAPAAGcTQbFaMU29HYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAA5xKI7HgOpjzssAA",
+      "mcihAIEAAMAAyPsu6dK+l7GuOvzAABsLFiHMAN6tvu/IyQEAAuIAMgBkAAAAAAAAAAAAlgDIAAAA",
+      "AwAAMgBkAAAAAAAAAAAAAAAPAAGcTQbFaMU2wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     ],
     "read": {
       "ack": 0,
@@ -135,26 +163,26 @@
           "x": -20400.25,
           "y": -29700.75,
           "h": -31.5,
-          "dir": 6.09997,
-          "damage": 98.823529,
+          "dir": 4.71238898038469,
+          "damage": 60.00000000000001,
           "vx": -12.34,
           "vy": -56.78,
           "spin": -5.5,
-          "tilt": [-0.498012, 0.505917, -0.498012, -0.498012],
+          "tilt": [0, -1, 0, 0],
           "police": null,
           "load": 200,
           "flat": false,
           "burst": false,
-          "arm": 5.999974,
+          "arm": 4.71238898038469,
           "locks": false,
           "driver": 7,
           "dim": false,
           "along": 9,
-          "trailer": { "x": -20401.25, "y": -29698.75, "dir": 5.899978 },
+          "trailer": { "x": -20401.25, "y": -29698.75, "dir": 4.71238898038469 },
           "look": {
             "vehicle": 27,
             "colour": [11, 22, 33],
-            "dice": 0.901961,
+            "dice": 0.8,
             "trailer": null,
             "was": 3735928559,
             "aboard": 200,
@@ -172,7 +200,7 @@
           "x": -19999.25,
           "y": -29998.75,
           "h": 0,
-          "dir": 2.999987,
+          "dir": 0,
           "damage": 0,
           "vx": 0,
           "vy": 0,
@@ -187,7 +215,7 @@
           "driver": 0,
           "dim": false,
           "along": 0,
-          "trailer": { "x": -19997.25, "y": -29996.75, "dir": 0.999964 },
+          "trailer": { "x": -19997.25, "y": -29996.75, "dir": 0 },
           "look": null,
           "mends": 0,
           "fuse": false,
@@ -200,7 +228,7 @@
           "x": -19999.25,
           "y": -29998.75,
           "h": 0,
-          "dir": 2.999987,
+          "dir": 0,
           "damage": 0,
           "vx": 0,
           "vy": 0,
@@ -225,7 +253,13 @@
         }
       ],
       "trailers": [
-        { "id": 40013, "kind": "livestock", "x": -20300.25, "y": -30301.75, "dir": 5.999974 }
+        {
+          "id": 40013,
+          "kind": "livestock",
+          "x": -20300.25,
+          "y": -30301.75,
+          "dir": 4.71238898038469
+        }
       ]
     }
   },
@@ -233,8 +267,8 @@
     "counts": { "cars": 0, "bodies": 0, "walkers": 0, "rafts": 0, "oil": 0 },
     "bytes": [
       "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAAAAAAAH8GPvmiMj6",
-      "AAH7tPuC+1D7HgACgu5rKAP0dvea+m8DAAAABSi+AGQAyAAAAAAABfrs+rr+PkAd+uz6ugBkf3/6",
-      "7Pq6AGT/FPqI+lYB9PSA+oj6VgH0AIIAAAAAAAAAAAAAAAAA"
+      "AAH7tPuC+1D7HgADgu5rKAPAAPea+m8DAAAABQAAAGQAyAAAAAAAAAAAZADIAAAAAAAF+uz6uv4+",
+      "QB367Pq6AGR/f/rs+roAZP8U+oj6VgH0wID6iPpWAfQAggAAAAAAAAAAAAAAAAA="
     ],
     "read": {
       "ack": 0,
@@ -245,12 +279,26 @@
           "x": -20026.25,
           "y": -30027.75,
           "h": -4.5,
-          "left": 3.555556,
+          "left": 3.5555555555555554,
           "mine": false,
           "wide": 1.45
         },
-        { "x": -20026.25, "y": -30027.75, "h": 1, "left": 7.055556, "mine": false, "wide": 6.35 },
-        { "x": -20026.25, "y": -30027.75, "h": 1, "left": 7.055556, "mine": true, "wide": 1 },
+        {
+          "x": -20026.25,
+          "y": -30027.75,
+          "h": 1,
+          "left": 7.055555555555555,
+          "mine": false,
+          "wide": 6.35
+        },
+        {
+          "x": -20026.25,
+          "y": -30027.75,
+          "h": 1,
+          "left": 7.055555555555555,
+          "mine": true,
+          "wide": 1
+        },
         {
           "x": -20028.25,
           "y": -30029.75,
@@ -259,7 +307,7 @@
           "wide": 1,
           "mine": false,
           "behind": "smoke",
-          "out": 5.988661
+          "out": 4.71238898038469
         },
         {
           "x": -20028.25,
@@ -276,11 +324,12 @@
         {
           "key": "spot:2:4000000003",
           "mine": true,
-          "turn": 5.999974,
+          "turn": 4.71238898038469,
           "out": -21.5,
           "high": -14.25
         },
-        { "key": "spot:3:5", "mine": false, "turn": 0.999964, "out": 1, "high": 2 }
+        { "key": "spot:3:5", "mine": false, "turn": 0, "out": 1, "high": 2 },
+        { "key": "spot:0:0", "mine": false, "turn": 0, "out": 1, "high": 2 }
       ]
     }
   },
@@ -300,8 +349,8 @@
     "counts": { "cars": 0, "bodies": 7, "walkers": 0, "rafts": 0, "oil": 0 },
     "bytes": [
       "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHI",
-      "yQAAAAAAAAAAAAAAAAAAB5xQMsjKy8z//h3AseCxrvR2/Y9l3AABAC4AAAAAKL4AAgAuADIAMii+",
-      "AAMQLgBkAGQovgAFAAQQLgCWAJYovgEsAAUELgD6APoovgAGIC4BLAEsKL5RfQAA"
+      "yQAAAAAAAAAAAAAAAAAAB5xQMsjKy8z//h3AseCxrsAA/Y9AAAABAC4AMgAyAAAAAgAuAGQAZAAA",
+      "AAMQLgCWAJYAAAAFAAQQLgDIAMgAAAEsAAUELgD6APoAAAAGIC4BLAEsAACAAAAA"
     ],
     "read": {
       "ack": 0,
@@ -311,8 +360,8 @@
           "x": -20400.25,
           "y": -30401.75,
           "h": -6.25,
-          "dir": 5.999974,
-          "tail": 2.500005,
+          "dir": 4.71238898038469,
+          "tail": 1.5707963267948966,
           "v": 40,
           "line": { "service": 202, "number": 203, "leg": 204, "at": -1234.56 },
           "look": null,
@@ -321,11 +370,11 @@
         },
         {
           "id": 1,
-          "x": -20000.25,
-          "y": -30000.75,
+          "x": -19999.25,
+          "y": -29999.75,
           "h": 0,
-          "dir": 0.999964,
-          "tail": 0.999964,
+          "dir": 0,
+          "tail": 0,
           "v": 9.2,
           "line": null,
           "look": null,
@@ -334,11 +383,11 @@
         },
         {
           "id": 2,
-          "x": -19999.25,
-          "y": -29999.75,
+          "x": -19998.25,
+          "y": -29998.75,
           "h": 0,
-          "dir": 0.999964,
-          "tail": 0.999964,
+          "dir": 0,
+          "tail": 0,
           "v": 9.2,
           "line": null,
           "look": null,
@@ -347,11 +396,11 @@
         },
         {
           "id": 3,
-          "x": -19998.25,
-          "y": -29998.75,
+          "x": -19997.25,
+          "y": -29997.75,
           "h": 0.05,
-          "dir": 0.999964,
-          "tail": 0.999964,
+          "dir": 0,
+          "tail": 0,
           "v": 9.2,
           "line": null,
           "look": null,
@@ -360,11 +409,11 @@
         },
         {
           "id": 4,
-          "x": -19997.25,
-          "y": -29997.75,
+          "x": -19996.25,
+          "y": -29996.75,
           "h": 3,
-          "dir": 0.999964,
-          "tail": 0.999964,
+          "dir": 0,
+          "tail": 0,
           "v": 9.2,
           "line": null,
           "look": null,
@@ -376,8 +425,8 @@
           "x": -19995.25,
           "y": -29995.75,
           "h": 0,
-          "dir": 0.999964,
-          "tail": 0.999964,
+          "dir": 0,
+          "tail": 0,
           "v": 9.2,
           "line": null,
           "look": null,
@@ -389,8 +438,8 @@
           "x": -19994.25,
           "y": -29994.75,
           "h": 0,
-          "dir": 0.999964,
-          "tail": 2.000023,
+          "dir": 0,
+          "tail": 3.141592653589793,
           "v": 9.2,
           "line": null,
           "look": null,
@@ -405,9 +454,9 @@
     "counts": { "cars": 0, "bodies": 0, "walkers": 8, "rafts": 0, "oil": 0 },
     "bytes": [
       "AAAAAAAAAABkAAAAAQAAAAAAAAAAAP/he2f/0jj1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-      "AAAAAAAAAAAAAAAAAAAACJxRnLHgTiD0yMjiAwECAwQFBgcICQoLDA0OD4Hw5gACEP+cAGRRDgMB",
-      "AgMEBQYHCAkKCwwNDg8A0mYAAwD/agCWUQ4AA4D/agCWUQ4BAAAEAP84AMhRDgAEgP84AMhRDgAB",
-      "AAVA/wYA+lEOAAYg/tQBLFEO"
+      "AAAAAAAAAAAAAAAAAAAACJxRnLHgTiDAyMjiAwECAwQFBgcICQoLDA0OD4HwzAACEP+cAGQADgMB",
+      "AgMEBQYHCAkKCwwNDg8A0mYAAwD/agCWAA4AA4D/agCWAA4BAAAEAP84AMgADgAEgP84AMgADgAB",
+      "AAVA/wYA+gAOAAYg/tQBLAAO"
     ],
     "read": {
       "ack": 0,
@@ -418,7 +467,7 @@
           "y": -29600.75,
           "z": 10,
           "low": -3,
-          "dir": 5.988661,
+          "dir": 4.71238898038469,
           "v": 20,
           "state": "call",
           "look": {
@@ -430,7 +479,7 @@
               "legs": [10, 11, 12],
               "thing": [13, 14, 15],
               "size": 1.2,
-              "dice": 0.901961,
+              "dice": 0.8,
               "item": "camera",
               "head": "long"
             },
@@ -445,7 +494,7 @@
           "y": -29998.75,
           "z": 0,
           "low": 0,
-          "dir": 1.988039,
+          "dir": 0,
           "v": 1.4,
           "state": "walk",
           "look": {
@@ -472,7 +521,7 @@
           "y": -29997.75,
           "z": 0,
           "low": 0,
-          "dir": 1.988039,
+          "dir": 0,
           "v": 1.4,
           "state": "walk",
           "look": null,
@@ -485,7 +534,7 @@
           "y": -29997.75,
           "z": 0.05,
           "low": 0,
-          "dir": 1.988039,
+          "dir": 0,
           "v": 1.4,
           "state": "walk",
           "look": null,
@@ -498,7 +547,7 @@
           "y": -29996.75,
           "z": 0,
           "low": 0,
-          "dir": 1.988039,
+          "dir": 0,
           "v": 1.4,
           "state": "walk",
           "look": null,
@@ -511,7 +560,7 @@
           "y": -29996.75,
           "z": 0,
           "low": 0.1,
-          "dir": 1.988039,
+          "dir": 0,
           "v": 1.4,
           "state": "walk",
           "look": null,
@@ -524,7 +573,7 @@
           "y": -29995.75,
           "z": 0,
           "low": 0,
-          "dir": 1.988039,
+          "dir": 0,
           "v": 1.4,
           "state": "walk",
           "look": null,
@@ -537,7 +586,7 @@
           "y": -29994.75,
           "z": 0,
           "low": 0,
-          "dir": 1.988039,
+          "dir": 0,
           "v": 1.4,
           "state": "walk",
           "look": null,
@@ -599,7 +648,7 @@
   },
   "seats": {
     "bytes": [
-      "AQT/4Xtn/9I49fse/qIej6CcQcr+ur4/yZfIycoBCAAB4kD//svLAH0A+h6PFZxByv66vlctFQ3J",
+      "AQT/4Xtn/9I49fse/qLAAKCcQcr+ur4/yZfIycoBCAAB4kD//svLAH0A+h6PFZxByv66vlctFQ3J",
       "CQEQAAHiQP/+y8sAfQD6Ho8VnEHK/rq+Vy0VDckJAQIAAeJA//7LywB9APoejxWcQcr+ur5XLRUN",
       "yQkBAQAB4kD//svLAH0A+h6PFZxByv66vlctFQ3JCQ=="
     ],
@@ -608,7 +657,7 @@
       "y": -30000.75,
       "h": -12.5,
       "z": -3.5,
-      "dir": 0.750021,
+      "dir": 4.71238898038469,
       "v": 40,
       "state": "stand",
       "car": 40001,
