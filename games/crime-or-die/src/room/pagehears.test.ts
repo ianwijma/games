@@ -337,6 +337,13 @@ describe("in the traffic", () => {
     // Later there can be another one with that number.
     hears(104, { bodies: [cab(1), cab(2)] });
     expect(there(104)).toEqual([2, 1]);
+    // Also when there is no traffic left at all.
+    flow.take(must(flow.bodies[0]));
+    expect(flow.took.has(2)).toBe(true);
+    hears(105, { bodies: [] });
+    expect(flow.took.size).toBe(0);
+    hears(106, { bodies: [cab(2)] });
+    expect(there(106)).toEqual([2]);
   });
 
   test("what came loose there goes on from where it was in the picture", () => {
@@ -812,6 +819,20 @@ describe("whose car it is", () => {
     next.hears(101, { car: 9, ack: 1 });
     expect(next.numbered(9)).toBe(theirs);
     expect(next.mirror.loose).toEqual([theirs]);
+  });
+
+  test("no car at all is not number 0 for the one that they took", () => {
+    const own = open();
+    const mine = own.pulls();
+    own.drives(mine);
+    const numbers = vi.spyOn(own.mirror.byId, "set");
+    const f = own.knows(mine);
+    own.hears(101, { car: 0, ack: 1 });
+    // It goes in the same message, and its number with it. So look at what was written down meanwhile.
+    expect(numbers.mock.calls).toEqual([]);
+    expect(f.id).toBe(0);
+    expect(own.mirror.numbered(0)).toBeNull();
+    expect([own.me.hero.car, own.mirror.loose]).toEqual([null, []]);
   });
 
   test("the very first car of a town is as good as any other", () => {

@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from "vitest";
 import { PaperHouse } from "../play/testcasino";
-import { BETS, PLAYED } from "../shops/games";
+import { BETS, PLAYED } from "../shops/games/played";
 import type { ThingName } from "../shops/kind";
 import type { Point, Stand, Turn } from "../shops/spots";
 import pins from "./places.json";
