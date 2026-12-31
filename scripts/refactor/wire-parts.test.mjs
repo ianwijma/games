@@ -66,7 +66,10 @@ const textOf = (files, name) => files.get(`src/room/${name}`).text;
 function changed(files, name, from, to) {
   const known = files.get(`src/room/${name}`);
   assert.equal(known.text.split(from).length, 2, `${name} has this once: ${from}`);
-  return copyOf(files).set(`src/room/${name}`, { ...known, text: known.text.replace(from, () => to) });
+  return copyOf(files).set(`src/room/${name}`, {
+    ...known,
+    text: known.text.replace(from, () => to),
+  });
 }
 const wrongOf = (files, own = step) => compare(before, files, own).wrong.join("\n");
 
@@ -122,15 +125,39 @@ describe("the proof names", () => {
     ["a star", "wire", LINE, 'export * from "./wire/near";', /hands on \* from/],
     ["a star beside it", "wire", LINE, `${LINE}\nexport * from "./kinds";`, /hands on \* from/],
     ["a name that is gone", "wire", LINE, says("isNear, ", ""), /isNear .*, but is nothing/],
-    ["a value as a type", "wire", LINE, says("NearW", "type NearW"), /NearWriter should be a value/],
+    [
+      "a value as a type",
+      "wire",
+      LINE,
+      says("NearW", "type NearW"),
+      /NearWriter should be a value/,
+    ],
     ["a type as a value", "wire", LINE, says("type Near,", "Near,"), /does not hand on/],
     ["another name", "wire", LINE, says("PLACES", "PLACES as SPOTS"), /SPOTS should be nothing/],
-    ["one that was private", "wire", LINE, says("PLACES", "PLACES, MOST"), /MOST should be nothing/],
+    [
+      "one that was private",
+      "wire",
+      LINE,
+      says("PLACES", "PLACES, MOST"),
+      /MOST should be nothing/,
+    ],
     ["another number", "wire/near", "MOST = 3", "MOST = 4", /statement 2/],
     ["a comment that is gone", "wire/near", "/** How many. */\n", "", /statement 2/],
-    ["code that changed in the old file", "wire", "n: Near): number", "n: Near): any", /wire, statement/],
+    [
+      "code that changed in the old file",
+      "wire",
+      "n: Near): number",
+      "n: Near): any",
+      /wire, statement/,
+    ],
     ["somebody else that changed", "page", '"in" : "out"', '"out" : "in"', /page: is another text/],
-    ["another thing under the same name", "wire/near", 'from "../kinds"', 'from "../bytes"', /KINDS/],
+    [
+      "another thing under the same name",
+      "wire/near",
+      'from "../kinds"',
+      'from "../bytes"',
+      /KINDS/,
+    ],
     ["what is exported and was not", "wire/near", "const MOST", "export const MOST", /statement 2/],
   ];
   for (const [what, name, from, to, why] of mistakes) {

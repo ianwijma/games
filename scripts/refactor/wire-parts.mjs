@@ -121,7 +121,9 @@ function lineOf({ to, names }) {
   const start = `export ${all ? "type " : ""}{`;
   const end = `} from "${specifierOf(WIRE, to)}";`;
   const line = `${start} ${each.join(", ")} ${end}`;
-  return line.length <= WIDTH ? line : `${start}\n${each.map((one) => `  ${one},\n`).join("")}${end}`;
+  return line.length <= WIDTH
+    ? line
+    : `${start}\n${each.map((one) => `  ${one},\n`).join("")}${end}`;
 }
 
 /** Those lines in `wire.ts`: below its imports, by the name of the file, with those of an earlier step. */
@@ -131,7 +133,9 @@ function withLines(text, lines) {
     const tree = ts.createSourceFile("wire.ts", now, ts.ScriptTarget.ES2022, true);
     const ways = tree.statements.filter(isWay);
     const own = ways.filter(ts.isExportDeclaration);
-    const next = own.find((one) => byName(one.moduleSpecifier.text, specifierOf(WIRE, line.to)) > 0);
+    const next = own.find(
+      (one) => byName(one.moduleSpecifier.text, specifierOf(WIRE, line.to)) > 0,
+    );
     const at = next ? next.getStart() : (own.at(-1) ?? ways.at(-1) ?? fail("No imports")).end;
     const piece = lineOf(line);
     const more = next ? `${piece}\n` : own.length > 0 ? `\n${piece}` : `\n\n${piece}`;
@@ -164,7 +168,10 @@ const waysOut = (known) =>
       const { exportClause: clause, isTypeOnly: all, moduleSpecifier } = node;
       const each =
         clause && ts.isNamedExports(clause)
-          ? clause.elements.map((one) => `${all || one.isTypeOnly ? "type " : ""}${one.getText().replace(/^type /, "")}`)
+          ? clause.elements.map(
+              (one) =>
+                `${all || one.isTypeOnly ? "type " : ""}${one.getText().replace(/^type /, "")}`,
+            )
           : ["*"];
       return { node, says: `${each.sort().join(", ")} from ${moduleSpecifier.text}` };
     });
@@ -194,7 +201,9 @@ export function atLoadIn(files, plan) {
     ts.isFunctionDeclaration(node) ||
     ts.isClassDeclaration(node) ||
     (ts.isVariableStatement(node) &&
-      node.declarationList.declarations.every(({ initializer }) => ts.isArrowFunction(initializer)));
+      node.declarationList.declarations.every(({ initializer }) =>
+        ts.isArrowFunction(initializer),
+      ));
   return statements
     .filter((node) => !isWay(node) && !isQuiet(node))
     .flatMap(namesOf)
@@ -239,7 +248,9 @@ export function compare(before, now, { plan, direct }) {
   const [was, is] = [exportsOf(before, WIRE, plan.placeOf), exportsOf(now, WIRE)];
   for (const name of new Set([...was.keys(), ...is.keys()])) {
     if (was.get(name) !== is.get(name))
-      wrong.push(`${WIRE}: ${name} should be ${was.get(name) ?? "nothing"}, but is ${is.get(name) ?? "nothing"}`);
+      wrong.push(
+        `${WIRE}: ${name} should be ${was.get(name) ?? "nothing"}, but is ${is.get(name) ?? "nothing"}`,
+      );
   }
   return { wrong, count, names: is.size, lines: fresh.length };
 }
@@ -252,7 +263,9 @@ export function compare(before, now, { plan, direct }) {
 function loudParts(was, is, plan) {
   const own = was.loud.get(WIRE) ?? [];
   const parts = new Set(
-    goalsOf(plan).filter((to) => is.loud.has(to) && is.loud.get(to).every((why) => own.includes(why))),
+    goalsOf(plan).filter(
+      (to) => is.loud.has(to) && is.loud.get(to).every((why) => own.includes(why)),
+    ),
   );
   const wrong = [];
   if (parts.size === 0) return { parts, wrong };
@@ -269,7 +282,9 @@ function loudParts(was, is, plan) {
     }
     const between = order.slice(from, to).filter(isLoud);
     if (between.length > 0)
-      wrong.push(`With ${first} first ${between.join(", ")} runs between ${order[from]} and ${WIRE}`);
+      wrong.push(
+        `With ${first} first ${between.join(", ")} runs between ${order[from]} and ${WIRE}`,
+      );
   }
   return { parts, wrong };
 }
@@ -298,7 +313,9 @@ function main([name, how, ref, other]) {
     const { wrong, count, names, lines } = compare(before, now, step);
     const order = wrong.length > 0 ? { wrong } : compareLoading(before, now, step);
     if (order.wrong.length > 0) {
-      console.error([`Not the same: ${order.wrong.length} things.`, ...order.wrong.slice(0, 60)].join("\n"));
+      console.error(
+        [`Not the same: ${order.wrong.length} things.`, ...order.wrong.slice(0, 60)].join("\n"),
+      );
       process.exit(1);
     }
     const runs = atLoadIn(before, step.plan);
@@ -317,7 +334,8 @@ function main([name, how, ref, other]) {
   const now = cut(before, step);
   const changed = [...now].filter(([file, { text }]) => before.get(file)?.text !== text);
   if (!how) write(before, now);
-  for (const [file, { text }] of changed) console.log(`${file}: ${text.split("\n").length - 1} lines`);
+  for (const [file, { text }] of changed)
+    console.log(`${file}: ${text.split("\n").length - 1} lines`);
   console.log(`${step.plan.name}: ${how ? "would write" : "wrote"} ${changed.length} files.`);
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
