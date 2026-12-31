@@ -676,6 +676,8 @@ export class World extends Indoors implements Guest {
   low = 0;
   jump() { this.high = 1; return true; }
   override rests() { return 2; }
+  private own = 1;
+  protected ours = 1;
 }
 export class Slot { high = 0; jump() {} }`,
   };
@@ -851,6 +853,29 @@ const [me, slot] = [new World(), new Slot()];`;
       "a record that can be nothing",
       `${OVER} declare function may(all: Over | null): void; may({ jump: 2 });`,
       /jump needs to/,
+    ],
+    [
+      "a record that can be something else too",
+      `${OVER} declare function may(all: Over | { much: number }): void; may({ jump: 2 });`,
+      /jump needs to/,
+    ],
+    [
+      "a record in a variable, for a method and by another name of its type",
+      "type Later = More | null; type More = { [K in keyof World]?: unknown };\n" +
+        "const studio = { puts(all: Later) {} }; const all = { jump: 1 }; studio.puts(all);",
+      /jump needs to/,
+    ],
+    [
+      "the same for a function that has a type of its own",
+      "type Puts = (all: { [K in keyof World]?: unknown }) => void;\n" +
+        "declare const puts: Puts; const all = { low: 1 }; puts(all);",
+      /low needs to be in `through`/,
+    ],
+    [
+      "the same for a function in a constant",
+      "type Partial<T> = { [K in keyof T]?: T[K] };\n" +
+        "const puts = (all: Partial<World>) => {}; const all = { low: 1 }; puts(all);",
+      /low needs to be in `through`/,
     ],
     [
       "what only reads a few names of somebody",
