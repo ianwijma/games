@@ -1240,6 +1240,10 @@ describe("the phone", () => {
     ] as const) {
       for (const where of [".cod-clock", app(n), ".cod-places button"])
         act(() => click(the(where)));
+      // Navigate puts the phone away by itself, and Transit stays there. What leads them has to take it out.
+      const away = find(".cod-phone-away");
+      if (away) act(() => click(away));
+      expect(find(".cod-phone")).toBeNull();
       for (let k = 0; k < 20 && !find(".cod-going"); k++) beat();
       beat();
       act(() => click(the(".cod-going")));
