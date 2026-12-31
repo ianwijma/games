@@ -578,7 +578,7 @@ export const PLANS = {
       ...["crane", "within", "getIn", "workCrane", "drives", "canTakeWheel", "takeWheel", "getOut"],
       ...["beside", "drop"],
     ],
-    outside: ["JUMP", "Door"],
+    outside: ["Door"],
     stays: {
       ...{ crane: "", within: "", getIn: "", workCrane: "", drives: "", canTakeWheel: "" },
       ...{ takeWheel: "", getOut: "", beside: "", drop: "" },
@@ -601,7 +601,7 @@ export const PLANS = {
     ],
     outside: ["THROWN_OUT"],
     stays: { topples: "", runOver: "", fling: "", flies: "", knock: "" },
-    through: ["runOver", "fling", "knock"],
+    through: ["topples", "runOver", "fling", "flies", "knock"],
     head: "  // --- Thrown, in the air and down again: see `world/falling.ts` ---",
     others: USUAL,
   },
@@ -617,6 +617,14 @@ export const PLANS = {
     outside: [],
     stays: { around: "" },
     head: "  // --- On foot: see `world/walking.ts` ---",
-    others: USUAL,
+    others: [
+      ...USUAL,
+      [
+        "walk",
+        "play/travel.ts",
+        "const free = now.walk.onPlatform(station, floor, me.x, me.y);",
+        "the ways through a station, and no step of a player",
+      ],
+    ],
   },
 };
