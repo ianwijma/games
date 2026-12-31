@@ -3,18 +3,17 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, inBox, STEP, type Steering, turnTo } from "../drive/car";
+import { STEP, type Box, type Help, type Steering } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hashText } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, type Gear, threatOf } from "../people/arms";
-import { type Friend, painOf } from "../people/health";
+import { ARMS, threatOf, type Gear } from "../people/arms";
+import { painOf, type Friend } from "../people/health";
 import type { Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
-import { WALL } from "../shops/grid";
 import type { Inside } from "../shops/inside";
 import type { Foe, Person } from "../shops/person";
 import type { Unit } from "../shops/unit";
@@ -23,7 +22,7 @@ import type { Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf } from "./boxes";
+import { boxesOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -31,22 +30,19 @@ import type { Drop } from "./drop";
 import type { Effect, Fire } from "./effects";
 import { Fight } from "./fight";
 import { carOf, type Guest, type Hero } from "./guest";
-import { APART } from "./height";
 import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, pushOut } from "./nearby";
 import type { Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import type { Way } from "./ships";
-import { BODY, HIT } from "./shove";
 import { Town } from "./town";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
@@ -55,31 +51,19 @@ import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
-import {
-  beside,
-  canTakeWheel,
-  craneHere,
-  type Door,
-  drives,
-  drop,
-  getIn,
-  getOut,
-  takeWheel,
-  within,
-  workCrane,
-} from "./world/boarding";
+import { beside, canTakeWheel, craneHere, drives, drop, getIn, getOut, takeWheel, type Door, within, workCrane } from "./world/boarding";
 import { Caught } from "./world/caught";
 import { Chores } from "./world/chores";
 import { Climbing } from "./world/climbing";
 import { drowns, sinking } from "./world/drowning";
-import { bleed, flies, fling, knock, meetsCar, runOver, topples, tumble } from "./world/falling";
+import { bleed, flies, fling, knock, runOver, topples, tumble } from "./world/falling";
 import { Finding } from "./world/finding";
 import { Harm } from "./world/harm";
 import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
+import { along, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -91,6 +75,7 @@ import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { around, walk } from "./world/walking";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -898,7 +883,7 @@ export class World extends Indoors implements Guest {
     else if (this.held) hero.v = 0;
     // On a platform or on board nothing on the street can touch them.
     else if (!this.helping.tend(wish) && !this.chores.pries(wish) && !this.robbery.robs(wish)) {
-      if (!this.breaks(wish.help === true) && !this.transit.travel(wish)) this.walk(wish);
+      if (!this.breaks(wish.help === true) && !this.transit.travel(wish)) walk(this, wish);
     }
     if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
     drowns(this);
@@ -992,125 +977,11 @@ export class World extends Indoors implements Guest {
 
   /** Which way they walked last. */
   goes: readonly [number, number] = [1, 0];
-  private walk(wish: Wish) {
-    const { hero, town } = this;
-    const [ax, ay, push] = this.towards(wish);
-    const below = hero.swims || hero.h < -APART;
-    const { water } = this.inside ? { water: false } : this.ground(hero.x, hero.y, below, hero.h);
-    hero.swims = water;
-    if (water) hero.h *= 0.9;
-    const quick = this.style.shoes * (town.now < this.style.awake ? 1.12 : 1);
-    // With something that heavy nobody runs.
-    const { slow } = this.fight.arm;
-    const pace = slow ? WALK * slow : runs(wish) ? RUN * quick : WALK;
-    // In the water as on land: slowly by itself, and faster for who would run there (feedback 297).
-    const goal = push * (water ? (runs(wish) ? CRAWL : SWIM) : pace);
-    hero.v += Math.max(-28 * STEP, Math.min(22 * STEP, goal - hero.v));
-    if (push > 0) {
-      const turn = turnTo(Math.atan2(hero.dy, hero.dx), Math.atan2(ay, ax));
-      const dir = Math.atan2(hero.dy, hero.dx) + turn * (1 - Math.exp(-STEP * 16));
-      [hero.dx, hero.dy] = [Math.cos(dir), Math.sin(dir)];
-    }
-    // Who aims looks another way than they walk, and does not slip there when they stop.
-    if (push > 0) this.goes = [ax, ay];
-    let [x, y] = [hero.x + this.goes[0] * hero.v * STEP, hero.y + this.goes[1] * hero.v * STEP];
-    hero.steps += hero.v * STEP;
-    const shop = this.shopAt(x, y);
-    if (shop && !this.refuses(shop)) {
-      // In a shop only its own walls count, and those of the building do not.
-      const p = shop.push(shop.toRoom(x, y), 0.3);
-      // Only in the doorway somebody can get this far.
-      if (this.shut?.key === shop.unit.key && p.b < WALL + 0.29) {
-        p.b = WALL + 0.29;
-        this.turnsAway("night");
-      }
-      [hero.x, hero.y] = shop.toMap(p.a, p.b);
-      if (shop.open) {
-        // Somebody drove in here, so there are cars as on the street.
-        const cars = this.loose.filter((c) => Math.abs(c.h - hero.h) < APART);
-        for (const c of cars) [hero.x, hero.y] = pushOut(c, hero.x, hero.y, BODY);
-        for (const c of cars) if (inBox(c, hero.x, hero.y, 0.4)) meetsCar(this, c);
-        if (hero.z > 0) return;
-      }
-      const over = shop.within(p);
-      const stays = this.inside === shop && over > -0.5;
-      this.inside = over > WALL || stays ? shop : null;
-      const { ux, uy } = shop.unit;
-      const lift = push > 0 ? shop.liftAt(p, ax * ux + ay * uy, ay * ux - ax * uy) : null;
-      if (lift && this.inside) this.ride(shop, lift);
-      if (push > 0.3) this.force(shop, ax * ux + ay * uy, ay * ux - ax * uy);
-      else this.kick = 0;
-      return;
-    }
-    this.inside = null;
-    if (water) {
-      // Down there nobody bumps into who is on the bridge.
-      for (const b of this.near.walls) [x, y] = pushOut(b, x, y, BODY);
-      [hero.x, hero.y] = [x, y];
-      return;
-    }
-    const onStreet = Math.abs(hero.h) < APART;
-    const met = onStreet ? this.flow.people.bump(x, y, BODY, hero.v > 5.5) : { x, y, bumped: null };
-    [x, y] = [met.x, met.y];
-    if (met.bumped && hero.v > 5.5) {
-      hero.v = 3;
-      if (!this.effects.some((e) => e.kind === "shout" && town.now - e.since < 1)) {
-        town.flash("shout", x, y);
-      }
-    }
-    // Out of every wall and every car, twice for corners.
-    for (let k = 0; k < 2; k++) {
-      for (const b of this.around(x, y)) [x, y] = pushOut(b, x, y, BODY);
-      for (const t of this.near.kerbs) {
-        if (!t.round || Math.abs(t.h - hero.h) > APART) continue;
-        const far = Math.hypot(x - t.x, y - t.y);
-        const room = t.round + BODY;
-        if (far < room && far > 0) {
-          [x, y] = [t.x + ((x - t.x) / far) * room, t.y + ((y - t.y) / far) * room];
-        }
-      }
-    }
-    const { travels } = this;
-    // Round the railing of a stairwell, and by the open end down the stairs.
-    if (travels?.blocks(x, y)) {
-      if (!travels.blocks(x, hero.y)) y = hero.y;
-      else if (!travels.blocks(hero.x, y)) x = hero.x;
-      else if (!travels.blocks(hero.x, hero.y)) [x, y] = [hero.x, hero.y];
-    }
-    [x, y] = this.climbs.fenced(x, y);
-    const f = town.floors.at(x, y, hero.h);
-    // Nobody walks up a wall. On a steep side they climb, slowly.
-    if (!f) {
-      hero.v = 0;
-      return;
-    }
-    const steep = Math.hypot(f.gx, f.gy);
-    if (steep > 0.3) {
-      const less = 1 / (1 + steep * 0.8);
-      [x, y] = [hero.x + (x - hero.x) * less, hero.y + (y - hero.y) * less];
-    }
-    [hero.x, hero.y] = [x, y];
-    const drop = hero.h - f.z;
-    hero.h = f.z;
-    if (drop > 0.6) {
-      // Over the edge, the way they walk.
-      const [vx, vy] = [this.goes[0] * hero.v, this.goes[1] * hero.v];
-      Object.assign(hero, { z: drop, vz: 0, vx, vy, down: 0 });
-      return;
-    }
-    // With any heat: no station refuses anybody (row 564).
-    if (travels?.enter(hero)) return;
-    // Somebody drives into them.
-    for (const c of this.loose) {
-      if (Math.abs(c.h - hero.h) < APART && inBox(c, x, y, 0.4)) meetsCar(this, c);
-    }
-    for (const p of town.planes(x, y)) if (inBox(p, x, y, 0.4)) this.runOver(p, p.vx, p.vy);
-    for (const b of this.flow.bodies) {
-      if (Math.abs(b.h - hero.h) > APART) continue;
-      if (b.v < HIT || Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 3) continue;
-      const box = boxesOf(b).find((o) => inBox(o, x, y, 0.45));
-      if (box) this.runOver(box, b.dx * b.v, b.dy * b.v);
-    }
+
+  // --- On foot: see `world/walking.ts` ---
+
+  around(x: number, y: number): Box[] {
+    return around(this, x, y);
   }
 
   // --- Thrown, in the air and down again: see `world/falling.ts` ---
@@ -1129,35 +1000,6 @@ export class World extends Indoors implements Guest {
   }
   knock(vx: number, vy: number, most = 14) {
     return knock(this, vx, vy, most);
-  }
-
-  /** Every box somebody on foot can stand against. */
-  around(x: number, y: number): Box[] {
-    const { h } = this.hero;
-    const { town, near } = this;
-    const out: Box[] = near
-      .wallsAt(h)
-      .filter((w) => !w.bar && Math.abs(w.x - x) + Math.abs(w.y - y) < w.long + w.wide + 2);
-    for (const k of near.kerbs) {
-      if (k.what !== "car" || Math.abs(k.x - x) + Math.abs(k.y - y) > 16) continue;
-      if (Math.abs(k.h - h) <= APART) out.push(boxOfKerb(k, town.stands.vehicleAt(k)));
-    }
-    for (const c of this.loose) {
-      if (Math.abs(c.h - h) > APART || onRampOf(c, x, y, h)) continue;
-      out.push(c, ...(c.trailer ? [c.trailer] : []));
-    }
-    for (const r of town.haulers(x, y)) {
-      if (Math.abs(r.h - h) < APART) out.push(...boxesOfHauler(r));
-    }
-    for (const b of this.flow.bodies) {
-      if (Math.abs(b.x - x) + Math.abs(b.y - y) > b.long + 6) continue;
-      if (Math.abs(b.h - h) > APART) continue;
-      if (!onRampOf(b, x, y, h)) out.push(...boxesOf(b));
-    }
-    if (Math.abs(h) >= APART) return out;
-    out.push(...near.carts.map(boxOfCart), ...this.trailers);
-    out.push(...town.tractors(x, y).map(boxOfTractor), ...town.planes(x, y));
-    return out;
   }
 
   // --- At the wheel: see `world/steering.ts` ---
