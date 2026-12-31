@@ -4,6 +4,7 @@
 //   node --max-semi-space-size=64 scripts/refactor/same-screens.mjs --base <folder> [names]
 //
 //   --base   Another checkout, with its own install: how it was. It has to have `draw/testcard.ts`.
+//   --tools  As in a test version: with the cheats.
 //   names    Only scenes that begin with one of these.
 //
 // It plays every scene on both sides, one side after the other: see `shared/two-sides.mjs`. Every player has the whole `Board` on a page
@@ -12,8 +13,7 @@
 //
 // Of each look it writes down the whole HTML, and that again with every app open, with every screen behind the settings, with the talk
 // about a job, and with the report over it. **A scene knows nothing of days, votes and a chat:** those are made up here, the same on both
-// sides. Both maps and what is drawn are left out: `same-marks.mjs` has the maps. So are the feedback form, which needs a server, and the
-// cheats, which need a test version.
+// sides. Both maps and what is drawn are left out: `same-marks.mjs` has the maps. So is the feedback form, which needs a server.
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { compares, opens, playsAll } from "./shared/two-sides.mjs";
@@ -24,6 +24,7 @@ const { values, positionals: names } = parseArgs({
   allowPositionals: true,
   options: {
     base: { type: "string" },
+    tools: { type: "boolean", default: false },
     // For the processes that this one starts: which checkout to play, and which look to print.
     play: { type: "string" },
     show: { type: "string" },
@@ -100,6 +101,8 @@ const MOMENTS = [
 ];
 
 async function plays(root) {
+  // The game reads it when its files load. The processes of both sides get it from the one that starts them.
+  const isTest = process.env.NEXT_PUBLIC_TEST_TOOLS === "1";
   const { window, load, act, createElement, createRoot, close } = await opens(root);
   window.matchMedia = (media) => ({
     matches: false,
@@ -134,8 +137,9 @@ async function plays(root) {
   const { toQuery } = await load("map/link.ts");
   const { defaults } = await load("map/settings.ts");
   const { Sky } = await load("draw/weather.ts");
-  // An app that only loads when somebody opens it. It is here already, so it does not come at another moment on one of the sides.
+  // Apps that only load when somebody opens them. They are here already, so they do not come at another moment on one of the sides.
   await load("room/stats.tsx");
+  if (isTest) await load("designer/cheats.tsx");
 
   /** Whose board is drawn now. */
   let now = null;
@@ -263,12 +267,20 @@ async function plays(root) {
       act(() => clock.passes(16));
       act(() => clock.passes(450));
     };
+    /** What opens a screen behind the app that is open: in the settings, and in the cheats. */
+    const behind = () => [
+      ...all(".cod-app-next"),
+      ...all("[data-app=cheats] button").filter((b) => /teleport|sound/i.test(b.textContent)),
+    ];
     const look = (room) => {
       own.moment = MOMENTS[turn % MOMENTS.length];
       draws(room);
       const picture = { moment: own.moment.name, screen: html(), apps: {}, more: {} };
       const phone = box.querySelector(".cod-clock");
       if (phone) {
+        // Every other time they pointed at a spot, so the map has its buttons for that.
+        const { x, y } = world.hero;
+        act(() => world.mark?.(turn % 2 ? { name: "A spot", x: x + 300, y } : null));
         click(phone);
         picture.phone = html();
         for (let n = 0; n < all(".cod-apps button").length; n++) {
@@ -276,8 +288,8 @@ async function plays(root) {
           const name = `${n} ${tile.textContent}`;
           click(tile);
           picture.apps[name] = html();
-          for (let k = 0; k < all(".cod-app-next").length; k++) {
-            click(all(".cod-app-next")[k]);
+          for (let k = 0; k < behind().length; k++) {
+            click(behind()[k]);
             picture.more[`${name} ${k}`] = html();
             click(box.querySelector(".cod-phone-bar button"));
           }
@@ -330,6 +342,7 @@ async function plays(root) {
 
 if (values.play) await plays(values.play);
 else {
+  if (values.tools) process.env.NEXT_PUBLIC_TEST_TOOLS = "1";
   compares({
     ...{ program: fileURLToPath(import.meta.url), base: values.base, names },
     tells: ({ looks, apps, more }, scenes) =>
