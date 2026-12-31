@@ -462,6 +462,73 @@ describe("what a file changes when it loads", () => {
   });
 });
 
+describe("the order of the style sheets", () => {
+  /** A page with a casino, hints in a file of their own, and what of `sheets` is wrong with it. */
+  const wrong = (sheets, more = {}) => {
+    const files = {
+      "room/page.tsx": 'import "../designer/base.css";\nimport { a } from "../designer/play";',
+      "designer/play.tsx": 'import { c } from "./casino";\nimport { h } from "./hints";',
+      "designer/casino.tsx": 'import "./casino.css";',
+      "designer/hints.tsx": 'import "./hints.css";',
+      ...more,
+    };
+    const all = new Map(Object.entries({ "room/worker.ts": "", ...files }));
+    const rules = { ...RULES, sheets: { "room/page.tsx": sheets } };
+    return judge(look(all, rules), rules, "").problems;
+  };
+  const TODAY = ["designer/base.css", "designer/casino.css", "designer/hints.css"];
+
+  test("what a file imports loads before it, and once", () => {
+    assert.deepEqual(wrong(TODAY), []);
+    const twice = { "designer/hints.tsx": 'import "./casino.css";\nimport "./hints.css";' };
+    assert.deepEqual(wrong(TODAY, twice), []);
+  });
+
+  test("two imports the other way round are red, with both names and how they load", () => {
+    const [one, ...more] = wrong(TODAY, {
+      "designer/play.tsx": 'import { h } from "./hints";\nimport { c } from "./casino";',
+    });
+    assert.deepEqual(more, []);
+    assert.match(
+      one,
+      /designer\/hints\.css loads before designer\/casino\.css with room\/page\.tsx/,
+    );
+    assert.match(one, /room\/page\.tsx > designer\/play\.tsx > designer\/hints\.tsx/);
+  });
+
+  test("so is a list that loads the casino before the hints did, through a file between them", () => {
+    const problems = wrong(["designer/base.css", "designer/hints.css", "designer/casino.css"], {
+      "designer/play.tsx": 'import { l } from "./list";\nimport { h } from "./hints";',
+      "designer/list.ts": 'export { c } from "./casino";',
+    });
+    assert.equal(problems.length, 1);
+    assert.match(problems[0], /casino\.css loads before designer\/hints\.css/);
+    assert.match(problems[0], /designer\/list\.ts > designer\/casino\.tsx/);
+  });
+
+  test("a new sheet is red and says behind which one, and so is one that is gone", () => {
+    const [fresh] = wrong(TODAY, {
+      "designer/hints.tsx": 'import "./hints.css";\nimport "./new.css";',
+    });
+    assert.match(fresh, /designer\/new\.css is new, and loads behind designer\/hints\.css/);
+    const [gone] = wrong(TODAY, { "designer/hints.tsx": "" });
+    assert.match(gone, /designer\/hints\.css no longer loads with room\/page\.tsx/);
+  });
+
+  test("a type loads nothing, and `import()` loads later", () => {
+    const types = { "designer/play.tsx": 'import type { c } from "./casino";' };
+    assert.equal(wrong(["designer/base.css"], types).length, 0);
+    const later = { "designer/play.tsx": 'const c = () => import("./casino");' };
+    assert.equal(wrong(["designer/base.css"], later).length, 0);
+  });
+
+  test("an entry that is gone is red, or that rule would stop without a word", () => {
+    const rules = { ...RULES, sheets: { "room/old.tsx": [] } };
+    const { problems } = judge(look(new Map([["room/worker.ts", ""]]), rules), rules, "");
+    assert.match(problems[0], /room\/old\.tsx is gone/);
+  });
+});
+
 describe("the game itself", () => {
   const game = path.resolve(import.meta.dirname, "../games/crime-or-die");
   const text = readFileSync(path.join(game, "structure.json"), "utf8");
@@ -482,6 +549,16 @@ describe("the game itself", () => {
       problems: [],
       over: [],
     });
+  });
+
+  test("the hints before the casino is red, on the page of a room and on that of the map maker", () => {
+    const at = "designer/play.tsx";
+    const early = new Map(files).set(at, `import "./hints";\n${files.get(at)}`);
+    const { problems } = judge(look(early, rules, manifest), rules, text);
+    assert.equal(problems.length, 2);
+    for (const one of problems) {
+      assert.match(one, /designer\/hints\.css loads before designer\/cardtable\.css/);
+    }
   });
 
   test("one import back, between two files that were in no circle, is red", () => {
