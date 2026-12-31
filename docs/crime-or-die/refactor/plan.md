@@ -10,7 +10,7 @@ This is the plan of the refactor of Crime or Die. The decisions are in [`decisio
 - **Similar features:** 10 to 17 → 3 shared files a new casino game edits. After: one line in three lists.
 - **Big files:** 29 → 0 files over 1,000 lines. No limit is set: standards come after, your choice.
 - **Import circles:** 48 → 0 files in a circle of values. Circles of types only go away outside the core.
-- **CI:** 9 to 11 min → about 6. Every PR runs all tests: your choice. Never over 7.5.
+- **CI:** 9 to 11 min → under 7.5. Measured after stage 1: 10 min 22 in the middle. So a fourth test machine comes (decision 35), and then a PR runs only the tests of the folders it touches (decision 36).
 
 Sizes, circles and CI times are measured on the day of go, 31 December, on develop `038914f0`: 635 source files with 191,935 lines, 263 test files with 2,672 tests, 5 circles of values, and eight CI runs. The two numbers about PRs are from 117 merged PRs, up to `51cea139`. The target for CI is an estimate.
 
@@ -148,7 +148,7 @@ A lock on behaviour, a guard on structure, a faster CI. Almost all new files.
 | C4b  | Runs on develop are not cancelled | S    | shipper   | medium     | L2                                                             |
 | C5   | Measure: ten runs                 | S    | lead      | —          | C1, C4a, C4b, L2, L3a, L3b, L3c, L3d, L4, L7                   |
 | C6   | A fourth test machine             | S    | shipper   | medium     | C5                                                             |
-| C7   | Only the tests a PR touches       | M    | shipper   | high       | C6                                                             |
+| C8   | Only the tests a PR touches       | M    | shipper   | high       | C6                                                             |
 | L9   | The lock is complete              | S    | lead      | —          | A2, A3, G1, G2, L2, L3a, L3b, L3c, L3d, L4, L5, L6, L7, L8, C5 |
 
 #### L1 · The scene kit
@@ -368,7 +368,7 @@ Owns: the test matrix in `.github/workflows/crime-or-die.yml`, `cli/split.ts`, `
 
 Done when: three real runs with four machines stand next to the ten with three, and every test file ran on exactly one machine.
 
-#### C7 · Only the tests a PR touches
+#### C8 · Only the tests a PR touches
 
 - A PR runs the tests of the folders it touches, and of what depends on them. All tests run on `develop` after a merge. This changes decision 17, by decision 36.
 - The lock and the pictures stay on every refactor PR: they are what guards a move.
@@ -385,20 +385,19 @@ Done when: a PR that touches one folder is shown to run its tests and those that
 - To judge here, what the lock is known not to see. No scene has a garage on the right (part U6). No scene makes a city through the seed of a Random world; a test pins those seeds (part U5). The drawing half of trains and trams is seen by one test and by the pictures only (part U4). The long evening never reaches days with a quota, nights, the safehouse, the garage, tellers, a job that ends or pays, a race that finishes, a lost connection or a guest who reloads (part L4); the short scenes cover part of that. For each: a scene, a test, or a written "not guarded" in the part that will move it.
 - Judged on 2026-12-31, on 37 short scenes and 9 long ones. The lock is complete for moves of imports and of whole files (the three codemods of stage 2), which the proof of part U0 and the types guard as well. It is not complete for the code below: the part that moves or cuts it first adds a scene or a test, in a PR of its own before the move.
 
-  | Not seen by any scene                              | A test sees it                            | Who adds a scene first            |
-  | -------------------------------------------------- | ----------------------------------------- | --------------------------------- |
-  | A day that ends without the quota: the round stops | `room/run.test.ts`, `room/quota.test.ts`  | the part that cuts the day's end  |
-  | A respray in the garage                            | none found                                | the part that moves the garage    |
-  | A road race that finishes (a boat race does)       | none found                                | the part that moves races         |
-  | A guest who loses the connection and comes back    | `room/along.test.ts`, for the driver only | K2, before the network cuts       |
-  | The host leaves and another takes over             | none found in the game                    | K2, before the network cuts       |
-  | A guest who reloads the page in a round            | none: only the owner's reload             | K2, before the network cuts       |
-  | A garage on the right-hand side                    | `play/den.test.ts`, `draw/den.test.ts`    | K1 and K3 keep the call (part U6) |
-  | A Random world: the city from `seedOf`             | `room/workday.test.ts`, the seeds pinned  | nobody, the pin is enough         |
-  | Trains and trams drawn                             | one test in `room/room.test.ts`           | the part that cuts their drawing  |
-  | The police search a car                            | none found                                | F4 or X13, as their briefs say    |
-  | A phone app opened                                 | `play/afloat.test.ts`, one app            | the part that moves the phone     |
-  | Rain and fog (snow has a scene)                    | none found                                | K3, with the weather helpers      |
+  | Not played by any short scene                        | What does see it                                                                                                          | Who adds a short scene first      |
+  | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+  | A day that ends without the quota: the round stops   | `room/run.test.ts`, `room/quota.test.ts`                                                                                  | the part that cuts the day's end  |
+  | Buying a respray in the garage                       | The respray itself: `play/police.test.ts`, `room/reports.test.ts`, `room/packets.test.ts`. The buy in the garage: nothing | the part that moves the garage    |
+  | A guest who loses the connection and comes back      | `room/along.test.ts` (one who rides along), `room/room.test.ts` ("when a connection breaks")                              | K2, before the network cuts       |
+  | The owner of the room is away                        | `room/runtime.test.ts`: the city waits and nobody takes over                                                              | K2, before the network cuts       |
+  | A guest who reloads the page in a round              | nothing: only the owner's reload                                                                                          | K2, before the network cuts       |
+  | A garage on the right-hand side                      | `play/den.test.ts`, `draw/den.test.ts`                                                                                    | K1 and K3 keep the call (part U6) |
+  | A Random world: the city from `seedOf`               | `room/workday.test.ts`, the seeds pinned                                                                                  | nobody, the pin is enough         |
+  | Trains and trams drawn                               | one test in `room/room.test.ts`, and the pictures                                                                         | the part that cuts their drawing  |
+  | The police know a car, and forget it after a respray | `play/police.test.ts`                                                                                                     | X13                               |
+  | A phone app opened                                   | `designer/hud.test.tsx`, `room/lives.test.ts`, `play/afloat.test.ts`                                                      | the part that moves the phone     |
+  | Rain and fog (snow has a short scene)                | The long scenes `bots/3-metro`, `bots/5-chop` and `bots/2-boats`; `sky/sky.test.ts`                                       | K3, with the weather helpers      |
 
 Owns: Nothing.
 
@@ -459,7 +458,7 @@ Done when: `room/city.ts` imports nothing from `draw/`.
 
 Owns: Those files and their importers
 
-Done when: The guard's list of wrong-way imports is 8 shorter: 6 from shops and 2 from the host, as the guard counts them. U4 takes out 3 more and U7 takes out 6. Two that the guard found stay on the list: `casino/prizes.ts` takes a type from `play/supplies.ts` (move it here if it is small), and `designer/worker.ts` takes `keepCity` from `room/levels.ts` (part Q6).
+Done when: The guard's list of wrong-way imports is 8 shorter: 6 from shops and 2 from the host, as the guard counts them. U4 takes out 3 more and U7 takes out 6. One that the guard found stays on the list: `designer/worker.ts` takes `keepCity` from `room/levels.ts` (part Q6).
 
 #### U6 · Nothing happens on import
 
@@ -492,7 +491,7 @@ Done when: A draft PR with the result of all three is green. It is not merged.
 
 #### U7 · Codemod 1: weapons, health and people move down
 
-- `arms.ts` and `health.ts` to `people/`: 70 and 41 importers, counted again by part U0.
+- `arms.ts` and `health.ts` to `people/`: 71 and 41 importers, counted again.
 - `folk.ts` and `temper.ts` to `people/` too: 68 and 16 importers. The type `FenceKind` moves to `drive/`. `UpId` is done: part U5 moved it to `shops/upids.ts`.
 - Left for this part by U4 and U5: `traffic/rides.ts` takes four types from `play/travel.ts` (`Departure`, `Passing`, `Standing`, `Vehicles`), and `shops/company.ts` takes the type `Trouble` from `traffic/temper.ts`.
 - Nothing else merges while it runs.
@@ -1278,20 +1277,20 @@ Done when: The guard says zero circles, with types too.
 
 ## The levels
 
-Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 72 and 20.
+Every part that an agent does has a level: Opus 5.6 at extra high, high or medium. Parts for you or the lead have none. The counts include the parts of stage 9; without them they are 18, 73 and 21.
 
 | Level      | Parts |
 | ---------- | ----- |
 | Extra high | 19    |
-| High       | 74    |
-| Medium     | 21    |
+| High       | 75    |
+| Medium     | 22    |
 | None       | 13    |
 
 The part ids of each level:
 
 - **Extra high:** L1, L2, U0, K1, K2, K3, K4, K5, X0, N1, N4, N6, S5, F1a, F5, F7, X13, X32, V2
-- **High:** L3a, L3b, L3c, L3d, L4, L5, L6, L7, G1, C3, C4a, U9, K0, G3, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, N2, N3, S1, S2, S3, S4, S6, S7, F1b, F2, F3, F4, F6, F8, X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X33, Q6, Q9, M1, V1
-- **Medium:** L0, L8, C2, C1, C4b, U2, U3, U4, U5, U6, U10, U7, U8, U1, Q1, Q2, Q3, Q4, Q5, Q7, V3
+- **High:** L3a, L3b, L3c, L3d, L4, L5, L6, L7, G1, C3, C4a, C8, U9, K0, G3, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, N2, N3, S1, S2, S3, S4, S6, S7, F1b, F2, F3, F4, F6, F8, X01, X02, X03, X04, X05, X06, X07, X08, X09, X10, X11, X12, X14, X15, X16, X17, X18, X19, X20, X21, X22, X23, X24, X25, X26, X27, X28, X29, X30, X31, X33, Q6, Q9, M1, V1
+- **Medium:** L0, L8, C2, C1, C4b, C6, U2, U3, U4, U5, U6, U10, U7, U8, U1, Q1, Q2, Q3, Q4, Q5, Q7, V3
 - **None:** A1, A2, A3, G2, C5, L9, W1, P1, X7, C7, P2, D1, R1
 
 ## The rules of the road
@@ -1301,12 +1300,12 @@ The part ids of each level:
 3. **Moves, not rewrites.** A cut moves code. It does not make it nicer on the way. Moves are done by codemods: they read the code as a tree, and each one is in its PR. The formatter may run on the files a PR changed, as a commit of its own. Your word, for this refactor only.
 4. **The town keeps a thin method.** A guest's page replaces 103 methods of the town. What moves out leaves a method with the same name behind.
 5. **Lists are written by hand, in today's order.** Nothing adds itself when a file loads. Lists that travel as numbers only grow at the end.
-6. **One part, one PR.** The branch name says it is a refactor. The lock and all tests run on it, whatever files it changes.
+6. **One part, one PR.** The branch name says it is a refactor. The lock runs on it, whatever files it changes. So do all tests, until part C8 is in: from then on a PR runs the tests of the folders it touches, and all tests run after the merge (decision 36).
 7. **The lead merges.** When the checks are green, the lock says the same, and the reviewer agrees: GPT Sol on medium, or Fable on medium when GPT Sol is not there. The lead may undo its own merges.
 8. **An old bug stays.** It is fixed only if it blocks the work. Otherwise it becomes an issue on GitHub. Your word.
 9. **Two previews, and nothing waits for them.** A problem you find gets a follow-up PR.
 10. **Tests run on CI.** On the PC only the test files of what changed, with 2 workers, on about 4 cores.
-11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own top level thread, one per agent, named `COD Refactor: <part id> <name>`. At most 4 of those run at a time on each machine. The lead keeps the page and its `status.json` up to date after every step, with the link of each thread (decision 33).
+11. **Two machines, two halves.** `pop-os`: the rules (`play/`). `ubuntu-devbox`: the network and the screen, and the lead thread. Every part that an agent does has its own top level thread, one per agent, named `COD Refactor: <part id> <name>`. At most 4 of those run at a time on each machine; one more, for the time being, for the two parts that speed CI up (decision 37). The lead keeps the page and its `status.json` up to date after every step, with the link of each thread (decision 33).
 12. **You hear from the lead three times.** For each preview, and when it is done. And with a small question that the lead could not answer itself, when it fits.
 
 ## The checklist
@@ -1323,7 +1322,7 @@ Every thread that works on a part follows these 16 steps, from top to bottom. It
 8. A question comes up: write it down with your own answer, the one that changes least. Send both to the lead, and go on with your answer. Never ask the owner. Never wait. **→ lead**
 9. On the PC run only: types, lint, and the test files of what you touched.
 10. **Prove.** Open the PR. Say what moved from where to where. No preview. Tell the lead: it starts the review. **→ lead**
-11. CI is green: all tests, the guard, the lock says "the same", the pictures are the same.
+11. CI is green: the tests (all of them, until part C8 is in), the guard, the lock says "the same", the pictures are the same.
 12. GPT Sol on medium reviews the PR. If GPT Sol is not available: Fable on medium.
 13. Fix what CI and the review found. Back to step 11. Three rounds at most, then hand it to the lead. **→ lead**
 14. **Finish.** The lead merges. The long evening and the bots run on develop. Red means the lead undoes the merge.
@@ -1349,8 +1348,8 @@ The decision log. Nothing waits for it.
 
 - **The changes:** Opus 5.6. Each part has its level on the board.
 - **Extra high:** 18 parts where thinking decides: contracts, the pilot, the lock, the network parts, the frame, writing the codemods.
-- **High:** 72 parts where a codemod and the lock decide: hub cuts, feature folders, families.
-- **Medium:** 20 parts: measuring, small moves, quiet files, running a codemod.
+- **High:** 73 parts where a codemod and the lock decide: hub cuts, feature folders, families.
+- **Medium:** 21 parts: measuring, small moves, quiet files, running a codemod.
 - **The review:** GPT Sol on medium. Fable on medium stands in.
 - **The lead:** This thread. It merges, keeps the board and the decision log, and talks to you.
 
@@ -1359,7 +1358,7 @@ The decision log. Nothing waits for it.
 - **Today a PR waits 9 to 11 minutes.** Two jobs set that: the shared check job, and the slowest of the three test machines.
 - **One file takes 358 seconds:** `map.test.ts`. It was 434 a day before. Its machine cannot be faster than that.
 - **Even parts are not enough.** With perfect parts the tests still take 6.4 to 9.4 minutes (eight runs).
-- **Honest:** under 5 is not in reach with three machines and all tests on every PR. About 6 is. A fourth machine comes only if the slowest run stays over 7.5. Both are your choices.
+- **Honest:** under 5 is not in reach with three machines and all tests on every PR, and about 6 was not either: ten runs after stage 1 gave 10 min 22 in the middle. So a fourth machine comes (part C6, decision 35), and then a PR runs only the tests of the folders it touches (part C8, decision 36). Both are your choices.
 
 | Minutes                          | Today, measured | After stage 1           |
 | -------------------------------- | --------------- | ----------------------- |
@@ -1375,7 +1374,7 @@ The decision log. Nothing waits for it.
 - **C3:** Test files share the about three maps most of them use. Gain: about a tenth less work est.
 - **C4a:** The check job only checks what a PR can change. Gain: about 4 minutes on a PR for this game est.
 
-- **Machines:** the account runs 20 jobs at once. One push takes 5. So CI tests about four PRs at a time: refactor PRs take no preview, and the lead merges in small batches.
+- **Machines:** the account runs 20 jobs at once. One push of a refactor PR takes 7, and 8 with the fourth test machine. So CI tests two PRs at a time and a third waits in line: refactor PRs take no preview, and the lead merges in small batches.
 - **The lock** must fit in 3 minutes. L0 measures that first: as first designed it would have taken about 19 minutes.
 
 ## Your part
@@ -1415,7 +1414,7 @@ These change the game or the bytes, so they are not part of a refactor. You agre
 - **Speed** in the step and the HUD (22, 23), and one palette (24).
 - **Renaming** `designer/` to `screen/`. Only the map maker moves out (Q6).
 - **A limit on file size.** You want none. Standards come after the refactor.
-- **Running only a feature's own tests.** You want all tests on every PR.
+- **Running only a feature's own tests** was left out at first: you wanted all tests on every PR. It came in on 2026-12-31 as part C8, when ten runs showed what that costs (decision 36).
 - **The page as a view**, the new map version, and **Rust**: stage 9, each with its own go.
 
 ## How it was made
