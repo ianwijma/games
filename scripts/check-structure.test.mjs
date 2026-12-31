@@ -587,6 +587,8 @@ const ofFeatures = (more) => () => {
       'import type { Ear } from "../../sound/part";\nimport { mixer } from "../../sound/mixer";\nexport const RACES = {};',
     "features/races/hud.tsx": `import type { LineNow } from "${typesOf("room/lines.ts")}";\nimport { Icon } from "../../designer/icon";\nimport { mixer } from "../../sound/mixer";\nimport "./hud.css";\nexport const Line = 1;`,
     "features/races/hud.css": "",
+    "features/races/app.tsx": `import type { AppPart } from "${typesOf("room/apps.tsx")}";\nimport type { Near } from "../../room/wire";\nimport { Icon } from "../../designer/icon";\nimport { RACES } from "./draw";\nimport "./app.css";\nexport const app = 1;`,
+    "features/races/app.css": "",
     "features/races/rules.test.ts":
       'import { test } from "vitest";\nimport { Town } from "../../play/town";\nimport { Line } from "./hud";',
     "features/races/rules.json": "{}",
@@ -842,7 +844,7 @@ const ofFeatures = (more) => () => {
     });
 
     test("is red for every layer that needs one, and says where it goes", () => {
-      assert.equal(guarded.length, 10);
+      assert.equal(guarded.length, 11);
       for (const layer of guarded) {
         const says = `features/races/${layer}\\.tsx? is in no list[\\s\\S]+goes in ${listsOf(layer).join(" or ")}`;
         isRed(problems(empty(layer)), new RegExp(says));
@@ -964,6 +966,8 @@ const ofFeatures = (more) => () => {
     for (const [file, line] of [
       ["room/lines.ts", 'import "../features/races/hud.css";'],
       ["features/races/draw.ts", 'import "./hud.css";'],
+      ["features/races/app.tsx", 'import "./hud.css";'],
+      ["features/races/hud.tsx", 'import "./app.css";'],
       ["features/races/hud.tsx", 'import "../../designer/pads.css";'],
     ]) {
       isRed(problems({}, { [file]: line }), /The style sheet of a feature is `hud\.css`/);
