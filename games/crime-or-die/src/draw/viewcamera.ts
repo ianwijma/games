@@ -59,6 +59,12 @@ export function changeFloor(me: Viewed, floor: number): { from: number; part: nu
   return { from: part >= 1 ? now : from, part };
 }
 
+/** How high the camera hangs. Far away with a narrow lens nothing leans, close by it does a lot. */
+export function eyeOf(me: Viewed): number {
+  const lens = 0.06 + (numberOf(me.look, "building-lean") / 100) * 1.3;
+  return me.camera.height / 2 / lens;
+}
+
 /** Where they stand, how high, and from how many metres what hangs there fades. */
 export function under(me: Viewed): { x: number; y: number; z: number; reach: number } | null {
   const { play } = me;
