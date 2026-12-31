@@ -673,6 +673,6 @@ function builds(s: Studio): string[] {
 
 export const STORIES = {
   ...{ carPark, shops, screens, camera, floors, patches, tooMany, streets },
-  // At the end: after it the view has another city.
+  // After this one the view has another city.
   builds,
 } satisfies Record<string, (s: Studio, city: City) => string[]>;
