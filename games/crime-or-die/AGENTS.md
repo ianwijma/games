@@ -28,6 +28,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `sound/`    | What you hear, and the radio                                                           |
 | `designer/` | Two things: the screen while you play (HUD, phone, controls), and the map maker's page |
 | `room/`     | The game with others: the host's city, a player's page, the network, saves, the lobby  |
+| `features/` | One folder for each feature, with all of its layers: see below. None is there yet      |
 | `tools/`    | Cheats. Only loaded in a test build                                                    |
 | `../cli/`   | The map maker on the command line: `npm run map -w @games/crime-or-die -- help`        |
 
@@ -41,9 +42,11 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A kind of shop          | A list in `shops/`, or `shops/kinds/` and `shops/kinds.ts`. Things: `draw/shopthings.ts`  |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
-| Something a player does | `play/actions.ts` for the button. Add a report only when the host needs to know           |
-| A report                | `Report` in `room/wire/report.ts`, and a check in `SHAPES`. Then `hear` in `room/city.ts` |
+| Something a player does | A part: `play/part.ts` says how. Its button in `play/actions.ts`                          |
+| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Then `hear` in `room/city.ts` |
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
+| Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
+| Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
 
@@ -76,14 +79,54 @@ it, and do not copy it.
 
 No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
-and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Circles of types only and tests are not counted.
+and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Tests are not counted.
 
-A type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in
-`casino/<game>view.ts`, and not in the file of the game: `table.ts` needs it, and every game needs `table.ts`. Four are still
-in their game, because the scenes read them there: blackjack, claw, dice and slots.
+**With types there are 8 such circles, and no file may join one.** So a type that many files need goes in a small file too, such as
+`play/kerb.ts`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
+it, and every game needs `table.ts`. Four are still in their game, because the scenes read them there: blackjack, claw, dice and
+slots.
 
-A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
-this section is only the short version.
+## A feature folder
+
+None is there yet: boat races go first. A feature is one folder, `features/<feature>/`, and one line in each list it needs. **The first
+word of the name of a file is its layer,** and it only has the files it needs.
+
+| File                 | What is in it                                              | Values from               | Its line goes in                           |
+| -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |
+| `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
+| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
+| `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
+| `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
+| `host.ts`            | What the host does with a report                           | As `room`, without screen | The table of reports: part N2 makes it     |
+| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
+| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
+| `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |
+| `hud.tsx`, `hud.css` | Its part of the screen                                     | As `designer`             | `designer/hudparts.ts`, or `room/lines.ts` |
+
+- "As `play`" is from `play` and from whatever `play` may use. It counts for types too, but `page` and `hud` get theirs as `room`.
+- **It never uses another feature,** no type either, and a test neither. What two of them need goes to `play`, `room` or `draw`.
+- **Only those lists take a value from it.** Others get types, from `types.ts` alone. A method that stays on `Town` says
+  `this.systems.races.sight(by)`: for that `Town` imports nothing from the feature.
+- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `draw` and `sound` use types and rules, and `hud`
+  uses `draw` and `sound` too. Nothing goes round, types counted too.
+- **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
+- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
+- From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
+  lists have one is under `contracts` in `structure.json`.
+- `hud.css` is loaded by `hud.tsx` alone, and gets its line under `sheets`.
+
+## The guard
+
+`node scripts/check-structure.mjs`, and it is in `npm run check`. Its list is `games/crime-or-die/structure.json`: **that is the truth,**
+and the sections above are the short version. When it is red it says what to do. A line there is only right for:
+
+| Under         | A new line when                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------- |
+| `sheets`      | There is a new style sheet, at the place where it loads                                         |
+| `reexports`   | A file is cut in parts and its old name has to stay. Never to save somebody an import           |
+| `typeCircles` | A part is cut out of a file in that circle. Not in `play/town/`, `play/world/`, `play/indoors/` |
+| `lists`       | There is a new list that takes features. Ask the lead first                                     |
+| `allowed`     | Never                                                                                           |
 
 ## The hub files
 
@@ -156,8 +199,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   `VEHICLES` only: a new one of those needs an answer to that first. What sails by a timetable is apart: the ferry is in
   `traffic/ferries.ts`.
 - **The order of `SHOP_KINDS` and `SPOT` counts too.** Another order gives other shops, or another code for every city.
-- **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4. Chance comes from `hash`, `unit` and
-  `Rng` in `map/num.ts`.
+- **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4, and in `types`, `rules`, `player` and `wire`
+  of a feature. The guard is red then. Chance comes from `hash`, `unit` and `Rng` in `map/num.ts`.
 - **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
@@ -168,3 +211,5 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
 - **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
   in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
+- **The order of your imports is the order of the style sheets.** It is pinned under `sheets` in `structure.json`, and the guard
+  is red when a sheet moves. A new sheet gets its line there.

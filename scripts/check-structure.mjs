@@ -1,20 +1,29 @@
 // Guards how the files of Crime or Die hang together, see docs/crime-or-die/refactor/decisions.md.
 //
-//   node scripts/check-structure.mjs            red when something is wrong that was not wrong before
-//   node scripts/check-structure.mjs --list     also shows every circle, with types too, and all big files
-//   node scripts/check-structure.mjs --allowed  prints what "allowed" in structure.json should be today
+//   node scripts/check-structure.mjs                red when something is wrong that was not wrong before
+//   node scripts/check-structure.mjs --list         also shows every circle, with types too, and all big files
+//   node scripts/check-structure.mjs --allowed      prints what "allowed" in structure.json should be today
+//   node scripts/check-structure.mjs --sheets       prints what "sheets" in there should be today
+//   node scripts/check-structure.mjs --reexports    the same for "reexports"
+//   node scripts/check-structure.mjs --typecircles  the same for "typeCircles"
 //
 // The rules are in games/crime-or-die/structure.json. What is wrong today is in there under "allowed". That list may
 // only get shorter: take a line out when its import is gone, and never add one. Who renames a file changes its name there.
 //
-// Red:     a folder that takes a value from a folder it may not use; the same for what the host loads; a circle of
-//          files that take values from each other; a file that changes another file when it loads; who takes something,
-//          a type too, through a file under "barrels" and is in no folder that is named there.
-// Counted: the same with types only, and the biggest files.
+// Red:     - a folder that takes a value from a folder it may not use, and the same for what the host loads
+//          - a circle of files that take values from each other, and a file that changes another file when it loads
+//          - who takes something, a type too, through a file under "barrels" and is in no folder that is named there
+//          - a style sheet that loads at another place than under "sheets"
+//          - a feature folder that breaks a rule: see "A feature folder" below, and "features" in structure.json
+//          - a file under "contracts" that takes a value
+//          - an `export … from` that is not under "reexports"
+//          - a file in a circle, types counted too, that is not in that circle under "typeCircles"
+//          - a screen, chance, a clock or a timer in the folders under "pure", and a package under "screens" there
+// Counted: types the wrong way, and the biggest files.
 //
-// Tests are left out, and so are their helpers (`test*.ts`): nothing in the game imports them. Only for the barrels they
-// count: who takes one thing there gets everything behind it.
-import { readdirSync, readFileSync } from "node:fs";
+// Tests are left out, and so are their helpers (`test*.ts`): nothing in the game imports them. They only count for the
+// barrels, as who takes one thing there gets everything behind it, and for a feature that uses another one.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -37,6 +46,17 @@ export function read(game, tests = false) {
     }
   }
   return files;
+}
+
+/** Every file in the feature folders by name, whatever it is. What begins with a dot is of an editor, or of a Mac. */
+function namesOfFeatures(game) {
+  const at = path.join(game, "src/features");
+  if (!existsSync(at)) return [];
+  return readdirSync(at, { recursive: true, withFileTypes: true })
+    .filter((one) => !one.isDirectory() && !one.name.startsWith("."))
+    .map((one) => path.relative(path.join(game, "src"), path.join(one.parentPath, one.name)))
+    .map((name) => name.split(path.sep).join("/"))
+    .sort();
 }
 
 // --- The code as TypeScript sees it
@@ -170,6 +190,218 @@ function takenIn(bindings) {
   return names.length > 0 ? names : ["(loads it)"];
 }
 
+/**
+ * What a file gives on that it took from another one, as `{ to, name, line }`: `export … from`, and `export { a }` or
+ * `export default a` of something it imported. Types too. `const b = a; export { b }` is not seen.
+ */
+export function reexportsOf(source) {
+  const [brought, found] = [new Map(), []];
+  const nameOfPart = (e) => (e.propertyName ?? e.name).text;
+  for (const node of source.statements) {
+    if (!ts.isImportDeclaration(node) || !node.importClause) continue;
+    const { name, namedBindings } = node.importClause;
+    const to = node.moduleSpecifier.text;
+    if (name) brought.set(name.text, { to, name: "default" });
+    if (!namedBindings) continue;
+    if (ts.isNamespaceImport(namedBindings)) {
+      brought.set(namedBindings.name.text, { to, name: "*" });
+      continue;
+    }
+    for (const e of namedBindings.elements) brought.set(e.name.text, { to, name: nameOfPart(e) });
+  }
+  for (const node of source.statements) {
+    const line = lineOf(node);
+    if (ts.isExportAssignment(node) && ts.isIdentifier(node.expression)) {
+      const own = brought.get(node.expression.text);
+      if (own) found.push({ ...own, line });
+    }
+    if (!ts.isExportDeclaration(node)) continue;
+    const { exportClause: clause, moduleSpecifier } = node;
+    const all = clause && ts.isNamedExports(clause) ? clause.elements.map(nameOfPart) : ["*"];
+    for (const name of all) {
+      const own = moduleSpecifier ? { to: moduleSpecifier.text, name } : brought.get(name);
+      if (own) found.push({ ...own, line });
+    }
+  }
+  return found;
+}
+
+// --- A screen, chance, a clock and timers
+
+/** Nothing of these may be used, and of `Math` and `Date` not this. */
+const NEVER = new Set([
+  ...["setTimeout", "setInterval", "requestAnimationFrame", "crypto", "performance"],
+  ...["window", "document", "navigator", "localStorage", "sessionStorage"],
+]);
+const IN_PART = new Map([
+  ["Math", "random"],
+  ["Date", "now"],
+]);
+const AROUND = new Set(["globalThis", "self"]);
+
+/**
+ * Where a file uses the screen, asks for chance, looks at a clock or starts a timer, as `{ line, code }`. It goes by what a name means,
+ * so a `crypto` or a `window` of the file itself is fine. `const m = Math; m.random()` is not seen, and neither is what a package does.
+ */
+function impureIn(source, checker) {
+  const found = [];
+  const isGlobal = (name) => {
+    const symbol = ts.isShorthandPropertyAssignment(name.parent)
+      ? checker.getShorthandAssignmentValueSymbol(name.parent)
+      : checker.getSymbolAtLocation(name);
+    return !symbol?.declarations?.length;
+  };
+  const isKnown = (name) => NEVER.has(name) || IN_PART.has(name) || AROUND.has(name);
+  /** `Math` for `Math` and for `globalThis.Math`. */
+  const globalOf = (node) => {
+    const e = bare(node);
+    if (ts.isIdentifier(e)) return isKnown(e.text) && isGlobal(e) ? e.text : "";
+    return isAccess(e) && AROUND.has(globalOf(e.expression)) ? (keyOf(e) ?? "") : "";
+  };
+  /** Whether `of.key` is one of them. */
+  const isImpure = (of, key) =>
+    NEVER.has(of) || (AROUND.has(of) ? NEVER.has(key) : !!of && IN_PART.get(of) === key);
+  const add = (node) => found.push({ line: lineOf(node), code: node.getText().split("\n")[0] });
+  const visit = (node) => {
+    if (ts.isTypeNode(node)) return;
+    if (isAccess(node)) {
+      if (isImpure(globalOf(node.expression), keyOf(node))) {
+        add(node);
+        return;
+      }
+      visit(node.expression);
+      if (ts.isElementAccessExpression(node)) visit(node.argumentExpression);
+      return;
+    }
+    if (ts.isBindingElement(node)) {
+      // `{ performance: p }` is a name of something else.
+      if (node.initializer) visit(node.initializer);
+      if (!ts.isIdentifier(node.name)) visit(node.name);
+      return;
+    }
+    if (ts.isIdentifier(node) && NEVER.has(globalOf(node))) add(node);
+    // `new Date(0)` says which moment it means. `new Date()` and `Date()` are now.
+    const makes = ts.isNewExpression(node) || ts.isCallExpression(node);
+    if (makes && globalOf(node.expression) === "Date") {
+      if (ts.isCallExpression(node) || !node.arguments?.length) add(node);
+    }
+    if (ts.isVariableDeclaration(node) && ts.isObjectBindingPattern(node.name)) {
+      const of = node.initializer ? globalOf(node.initializer) : "";
+      const taken = node.name.elements.map((e) => (e.propertyName ?? e.name).getText());
+      if (!NEVER.has(of) && taken.some((name) => isImpure(of, name))) add(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
+// --- A feature folder
+//
+// `features/<feature>/<layer>.ts`. The first word of the name of a file says its layer, and `rules-ring.ts` is a second file of the
+// layer `rules`. Each layer has a line under "features" in structure.json:
+//
+//   values   the folder that it is like: it may take values from there, and from whatever that folder may use. Null: from nowhere
+//   types    the same for types
+//   screen   false: nothing of what the host never loads, and no package under "screens"
+//   own      which other layers of its own folder it may use. Its own layer always, but never in a circle
+//   pure     no chance, no clock, no timers and no screen
+//   endings  when a file of it may end in something else than `.ts`
+//
+// Under "lists" is who takes something from a feature: which file, and from which layer. "*" is from all. Everybody else only gets
+// types, from `types.ts`.
+
+const FEATURES = "features/";
+const NO_FEATURES = { layers: {}, lists: {} };
+const featuresOf = (rules) => rules.features ?? NO_FEATURES;
+
+/** Where a file of a feature stands: `{ feature, layer, isMain }`. Without a layer its name is wrong. Undefined: it is of none. */
+function placeOf(file, { layers }) {
+  if (!file.startsWith(FEATURES)) return undefined;
+  const [, feature, name, deeper] = file.split("/");
+  if (!name || deeper) return { feature };
+  const [, layer, more, ending] = /^([a-z]+)((?:-[a-z0-9]+)*)\.([a-z]+)$/.exec(name) ?? [];
+  if (!layer || !Object.hasOwn(layers, layer)) return { feature };
+  if (!(layers[layer].endings ?? ["ts"]).includes(ending)) return { feature };
+  return { feature, layer, isMain: !more };
+}
+
+/** What is wrong with the names of these files. */
+function nameProblems(names, rules) {
+  const { layers } = featuresOf(rules);
+  const all = new Set(names);
+  const right = Object.entries(layers)
+    .flatMap(([layer, { endings = ["ts"] }]) => endings.map((ending) => `${layer}.${ending}`))
+    .join(", ");
+  const problems = [];
+  for (const file of names) {
+    if (!file.startsWith(FEATURES) || placeOf(file, { layers }).layer) continue;
+    const [, feature, name, deeper] = file.split("/");
+    const base = file.replace(/\.json$/, "");
+    const isPins = base !== file && [".ts", ".tsx"].some((end) => all.has(`${base}.test${end}`));
+    if (name && !deeper && (TEST.test(file) || isPins)) continue;
+    let why = `The name of a file says its layer: ${right}. A second file of a layer is \`rules-ring.ts\`.\n    Else it is a test, or \`rules.json\` with the pins of \`rules.test.ts\`.`;
+    if (!name) why = `It is in no feature. Give it a folder: ${FEATURES}<feature>/.`;
+    else if (deeper) {
+      why = `A feature has no folders in it. A second file of a layer is \`rules-ring.ts\`.`;
+    } else if (/^scene\b/.test(name)) {
+      why =
+        "A scene stays in scenes/, in one of its lists: the lock plays the scenes of a pull request on the base too, and takes only that folder there.";
+    }
+    problems.push(`${file} has no place in the feature ${feature}.\n    ${why}`);
+  }
+  return problems;
+}
+
+/** Why this import may not be there, or undefined. Only for what goes into a feature or comes out of one. */
+function whyNot({ from, to, kind }, rules) {
+  const { layers, lists } = featuresOf(rules);
+  const [a, b] = [placeOf(from, { layers }), placeOf(to, { layers })];
+  const isType = kind === "type";
+  if (a && b) {
+    if (a.feature !== b.feature) {
+      return "A feature never uses another feature, no type either. What both need goes to play/, room/ or draw/.";
+    }
+    if (!a.layer || !b.layer || a.layer === b.layer) return undefined;
+    const { own } = layers[a.layer];
+    if (own.includes(b.layer)) return undefined;
+    return `Of its own folder \`${a.layer}\` may use: ${own.join(", ") || "nothing"}.`;
+  }
+  if (b) {
+    const may = lists[from];
+    // What has no right name is red for that already.
+    if (may === "*" || !b.layer) return undefined;
+    if (b.isMain && (may?.includes(b.layer) || (isType && b.layer === "types"))) return undefined;
+    if (isType) return "Of a feature others know only the types, and only those in its `types.ts`.";
+    if (may) return `This list takes only the file \`${may.join("` and `")}\` of a feature.`;
+    const all = Object.entries(lists).map(([list, of]) => `${list} (${of === "*" ? "all" : of})`);
+    return (
+      `Only a list takes a value from a feature: ${all.join(", ")}.\n` +
+      `    Is this a new list? Then it gets its line under "lists" in ${RULES}, and the lead has to agree to it first.`
+    );
+  }
+  if (!a?.layer) return undefined;
+  const contract = Object.keys(rules.contracts ?? {}).find((c) => rules.contracts[c].includes(to));
+  if (contract)
+    return `${to} loads the features. What it asks of one is in ${contract}: take that.`;
+  if (lists[to] && !isType) return `${to} loads the features, so take only types from it.`;
+  const { values, types, screen } = layers[a.layer];
+  const like = isType ? types : values;
+  if (!like) return `\`${a.layer}\` takes only types.`;
+  const may = [like, ...rules.folders[like]].filter(
+    (folder) => isType || screen !== false || !rules.host.never.includes(folder),
+  );
+  if (may.includes(folderOf(to)) || !(folderOf(to) in rules.folders)) return undefined;
+  return `\`${a.layer}\` may take ${isType ? "types" : "values"} from: ${may.join(", ")}. Move what it needs to one of those.`;
+}
+
+/** The same for a style sheet. */
+function whyNoSheet({ from, to }, rules) {
+  const [a, b] = [from, to].map((file) => placeOf(file, featuresOf(rules)));
+  if ((!a && !b) || (a?.feature === b?.feature && a.layer && a.layer === b.layer)) return undefined;
+  return "The style sheet of a feature is `hud.css`. Only its own `hud.tsx` loads that, and no other one.";
+}
+
 // --- Circles
 
 /** Groups of files that all reach each other over these imports, the biggest first. */
@@ -209,6 +441,63 @@ function around(edge, inside) {
   const back = [];
   for (let e = by.get(edge.from); e; e = by.get(e.from)) back.unshift(e);
   return [edge, ...back];
+}
+
+// --- The order of the style sheets
+
+/**
+ * The style sheets that load with this file, in their order, as `{ sheet, through }`: the files that lead to it, and the last one
+ * imports it. What a file imports loads before it, in the order in which it says so, and nothing loads twice. Of two rules that are
+ * as strong the one that loaded later wins, so **this order is a part of what the game looks like**, and it is made by who imports
+ * whom. `loads`: of each file what it imports, in its order.
+ */
+export function sheetsFrom(entry, loads) {
+  const [seen, sheets] = [new Set([entry]), []];
+  const visit = (file, through) => {
+    for (const to of loads.get(file) ?? []) {
+      if (seen.has(to)) continue;
+      seen.add(to);
+      if (to.endsWith(".css")) sheets.push({ sheet: to, through });
+      else visit(to, [...through, to]);
+    }
+  };
+  visit(entry, [entry]);
+  return sheets;
+}
+
+/** What is wrong with the sheets of one entry. `was`: their names in the order they should have. */
+function sheetProblems(entry, was, now) {
+  const by = new Map(now.map(({ sheet, through }) => [sheet, through.join(" > ")]));
+  const names = [...by.keys()];
+  const problems = [];
+  for (const sheet of was) {
+    if (by.has(sheet)) continue;
+    problems.push(
+      `${sheet} no longer loads with ${entry}.\n` +
+        `    If it is gone, or has another name, change that line under "sheets" in ${RULES}. Else somebody has to import it.`,
+    );
+  }
+  for (const [i, sheet] of names.entries()) {
+    if (was.includes(sheet)) continue;
+    problems.push(
+      `${sheet} is new, and loads ${i > 0 ? `behind ${names[i - 1]}` : "first"} with ${entry}.\n` +
+        `    It comes through ${by.get(sheet)}.\n` +
+        `    When that is where it belongs, add it at that place under "sheets" in ${RULES}.`,
+    );
+  }
+  const [x, y] = [was.filter((s) => by.has(s)), names.filter((s) => was.includes(s))];
+  const k = x.findIndex((sheet, i) => sheet !== y[i]);
+  // One that moved moves all others. The first is enough to find it.
+  if (k >= 0) {
+    problems.push(
+      `${y[k]} loads before ${x[k]} with ${entry}, and it has to be the other way round.\n` +
+        `    It comes through ${by.get(y[k])}.\n` +
+        `    ${x[k]} comes through ${by.get(x[k])}.\n` +
+        "    Of two rules that are as strong the later one wins, so another order is another look, and no test sees that.\n" +
+        "    The order of the imports makes it. Look for the file that both ways have in common, and what it imports first.",
+    );
+  }
+  return problems;
 }
 
 // --- What a file does to another file when it loads
@@ -521,23 +810,59 @@ function isUnused(node, arrow = false) {
 
 const folderOf = (file) => (file.includes("/") ? file.slice(0, file.indexOf("/")) : ".");
 
-/** Everything the guard knows about these files. `manifest` is the package.json of the game, `tests` its tests and helpers. */
-export function look(files, rules, manifest = "{}", tests = new Map()) {
+/**
+ * Everything the guard knows about these files. `manifest` is the package.json of the game, `tests` its tests and helpers, and `names`
+ * every file in the feature folders.
+ */
+export function look(files, rules, manifest = "{}", tests = new Map(), names = []) {
+  const features = featuresOf(rules);
+  const placeIn = (file) => placeOf(file, features);
+  /** The folder of a file. For one of a feature the folder that its layer is like. */
+  const kindOf = (file) => features.layers[placeIn(file)?.layer]?.values ?? folderOf(file);
   const program = programOf(files, manifest);
   const { changes, onLoad } = followLoading(program);
   const edges = [];
+  const [ofSheets, fromContracts, reexports, impure, drawing] = [[], [], [], [], []];
+  /** What each file loads before itself, with its style sheets. An `import()` comes later, so it is not in here. */
+  const inOrder = new Map();
   for (const source of program.sources) {
     const from = fileOf(source);
     const own = new Map();
+    const layer = features.layers[placeIn(from)?.layer];
+    const isPure = layer?.pure || rules.pure?.includes(folderOf(from));
+    const isBlind = isPure || layer?.screen === false;
+    inOrder.set(from, []);
     for (const { to: spec, line, kind, names } of importsOf(source, onLoad)) {
-      const to = program.target(from, spec);
-      if (!to) continue;
+      const isSheet = spec.startsWith(".") && spec.endsWith(".css");
+      const to = isSheet
+        ? path.posix.join(path.posix.dirname(from), spec)
+        : program.target(from, spec);
+      if (to && kind === "value" && names[0] !== "import()") inOrder.get(from).push(to);
+      if (kind !== "type" && rules.contracts?.[from]) fromContracts.push({ from, to: spec, line });
+      if (isSheet) ofSheets.push({ from, to, line });
+      if (
+        isBlind &&
+        kind !== "type" &&
+        rules.screens?.some((s) => `${spec}/`.startsWith(`${s}/`))
+      ) {
+        drawing.push({ from, line, spec });
+      }
+      if (!to || isSheet) continue;
       const key = `${kind} ${to}`;
       if (!own.has(key)) own.set(key, { from, to, line, kind, names: [] });
       const known = own.get(key).names;
       for (const name of names) if (!known.some((n) => n.name === name)) known.push({ name, line });
     }
     edges.push(...own.values());
+    // A barrel is there to give things on, and so is who has a "*".
+    if (!rules.barrels?.[from] && rules.reexports?.[from] !== "*") {
+      for (const { to, name, line } of reexportsOf(source)) {
+        reexports.push({ from, to: program.target(from, to) ?? to, name, line });
+      }
+    }
+    if (isPure) {
+      impure.push(...impureIn(source, program.checker).map((one) => ({ from, ...one })));
+    }
   }
   const values = edges.filter((e) => e.kind === "value");
   const types = edges.filter((e) => e.kind === "type");
@@ -546,7 +871,8 @@ export function look(files, rules, manifest = "{}", tests = new Map()) {
   // A folder without a rule is a low one: who has a rule may use it, and it uses no other folder.
   const isWrong = ({ from: a, to: b, kind }) => {
     const [from, to] = [folderOf(a), folderOf(b)];
-    if (from === to) return false;
+    // What goes into a feature or comes out of one has rules of its own.
+    if (from === to || placeIn(a) || placeIn(b)) return false;
     const may = rules.folders[from];
     if (!may) return true;
     if (may.includes("*") || may.includes(to) || !(to in rules.folders)) return false;
@@ -559,7 +885,7 @@ export function look(files, rules, manifest = "{}", tests = new Map()) {
   for (const file of host) {
     for (const e of loads) {
       if (e.from !== file) continue;
-      if (never.includes(folderOf(e.to))) hostTakes.push(e);
+      if (never.includes(kindOf(e.to))) hostTakes.push(e);
       else host.add(e.to);
     }
   }
@@ -576,43 +902,82 @@ export function look(files, rules, manifest = "{}", tests = new Map()) {
     return may && !may.includes(folderOf(from));
   });
 
-  const circles = circlesOf(values);
-  const inCircles = circles.map((circle) => {
-    const own = new Set(circle);
-    return values.filter((e) => own.has(e.from) && own.has(e.to));
-  });
+  /** Every circle with the imports that are in it. */
+  const withEdges = (all) =>
+    circlesOf(all).map((circle) => {
+      const own = new Set(circle);
+      return { circle, inside: all.filter((e) => own.has(e.from) && own.has(e.to)) };
+    });
+  const ofValues = withEdges(values);
+  const circles = ofValues.map(({ circle }) => circle);
+  const inCircles = ofValues.map(({ inside }) => inside);
+
+  // A list takes a feature, and the feature takes the type of the town that has the list. So all of them are in one circle, and that
+  // is how it has to be. Only what others know of it, `types.ts`, leans on nothing that leans on it.
+  const counts = (file) => !placeIn(file) || placeIn(file).layer === "types";
+  const ofBoth = [...values, ...types].filter((e) => counts(e.from) && counts(e.to));
+  const isWithin = ({ from, to }) =>
+    placeIn(from) && placeIn(from).feature === placeIn(to)?.feature;
+
+  const ofFeatures = [
+    ...edges.map((e) => ({ ...e, why: whyNot(e, rules) })),
+    ...ofSheets.map((e) => ({ names: [], ...e, why: whyNoSheet(e, rules) })),
+    ...ofTests
+      .filter(({ from, to }) => to && placeIn(from) && placeIn(to) && !isWithin({ from, to }))
+      .map((e) => ({ ...e, why: whyNot(e, rules) })),
+  ].filter(({ why }) => why);
   return {
     files,
     changes,
+    names: nameProblems(names, rules),
+    features: new Set(names.map((name) => placeIn(name)?.feature)).size,
+    ofFeatures,
+    circlesInFeatures: withEdges(edges.filter(isWithin)),
+    fromContracts,
+    reexports,
+    impure,
+    drawing,
+    typeCircles: withEdges(ofBoth),
     throughBarrel,
+    sheets: new Map(
+      Object.keys(rules.sheets ?? {}).map((entry) => [entry, sheetsFrom(entry, inOrder)]),
+    ),
     circles,
     inCircles,
     hostStarts: files.has(start),
-    hostTakes: hostTakes.filter((e) => !isWrong(e)),
+    // Once is enough for what is red already.
+    hostTakes: hostTakes.filter((e) => !isWrong(e) && !whyNot(e, rules)),
     wrongWay: loads.filter(isWrong),
     wrongTypes: types.filter(isWrong),
-    withTypes: circlesOf([...values, ...types]),
     sizes: [...files]
       .map(([file, text]) => ({ file, lines: text.split("\n").length - 1 }))
       .sort((a, b) => b.lines - a.lines),
   };
 }
 
+/** The same for the game in this folder, with all that is in it. */
+export function lookAt(game, rules) {
+  const manifest = readFileSync(path.join(game, "package.json"), "utf8");
+  return look(read(game), rules, manifest, read(game, true), namesOfFeatures(game));
+}
+
 /** Every name that is taken, as one thing of its own. */
 const eachName = (edges) => edges.flatMap((e) => e.names.map((n) => ({ ...e, ...n })));
 
+const sorted = (things) => [...things].sort((a, b) => (a.from < b.from ? -1 : 1));
+/** `{ from: { to: [name] } }`, as structure.json has it. */
+function byName(things) {
+  const by = {};
+  for (const { from, to, name } of sorted(things)) {
+    by[from] ??= {};
+    by[from][to] ??= [];
+    by[from][to].push(name);
+  }
+  return by;
+}
+
 /** What `allowed` in structure.json should be for these files, in its three parts. */
 export function allowedOf(seen) {
-  const sorted = (things) => [...things].sort((a, b) => (a.from < b.from ? -1 : 1));
-  const byName = (things) => {
-    const by = {};
-    for (const { from, to, name } of sorted(things)) {
-      by[from] ??= {};
-      by[from][to] ??= [];
-      by[from][to].push(name);
-    }
-    return by;
-  };
   const circles = {};
   for (const { from, to } of sorted(seen.inCircles.flat())) {
     circles[from] ??= [];
@@ -653,7 +1018,6 @@ export function judge(seen, rules, text = "") {
     return i < 0;
   };
   const problems = [];
-  const at = (e) => `${e.from}:${e.line}`;
 
   if (!seen.hostStarts) {
     problems.push(`${host.start} is gone. Name the file the host starts with, under "host".`);
@@ -690,6 +1054,12 @@ export function judge(seen, rules, text = "") {
         "    Import each thing from the file where it is made.",
     );
   }
+  for (const [entry, was] of Object.entries(rules.sheets ?? {})) {
+    if (seen.files.has(entry)) problems.push(...sheetProblems(entry, was, seen.sheets.get(entry)));
+    else {
+      problems.push(`${entry} is gone. Name the file it is now, under "sheets", or take it out.`);
+    }
+  }
   for (const inside of seen.inCircles) {
     const added = new Set(inside.filter((e) => isNew("circles", { from: e.from, to: e.to })));
     const shown = new Set();
@@ -718,13 +1088,178 @@ export function judge(seen, rules, text = "") {
         "    Then the order of loading counts. Write the list by hand, or call it where the game is put together.",
     );
   }
+  problems.push(...featureProblems(seen, rules));
+  for (const { from, line, code } of seen.impure) {
+    problems.push(
+      `${from}:${line} uses ${code}.\n` +
+        "    The rules are the same on every device: no screen, no chance, no clock and no timers. Chance comes from `hash`, `unit`" +
+        " and `Rng` in map/num.ts, and time from the step of the town.",
+    );
+  }
+  for (const { from, line, spec } of seen.drawing) {
+    problems.push(
+      `${from}:${line} uses ${spec}, and that draws.\n` +
+        "    The rules and the host run without a screen. What is drawn goes to draw/ or designer/, and in a feature to `draw.ts` or" +
+        " `hud.tsx`.",
+    );
+  }
+  const given = reexportProblems(seen.reexports, rules.reexports ?? {});
+  const groups = rules.typeCircles ?? [];
+  // Without those lists there is no such rule. That they are there says the test about the game itself.
+  if (rules.reexports) problems.push(...given.problems);
+  if (rules.typeCircles) {
+    for (const one of seen.typeCircles) problems.push(...typeCircleProblems(one, groups));
+  }
   if (problems.length > 0)
     problems.push(...renames(seen.files, linesOf(allowed), over, fresh, text));
 
+  const still = new Set(seen.typeCircles.flatMap(({ circle }) => circle));
+  const free = groups.flat().filter((name) => !name.endsWith("/*") && !still.has(name));
   return {
     problems,
     over: over.map((o) => `${o.part}: ${o.from} -> ${o.to}${o.name && `: ${o.name}`}`),
+    /** The same outside of `allowed`. */
+    hints: [...given.over, ...free.map((file) => `typeCircles: ${file}`)],
   };
+}
+
+const at = (e) => `${e.from}:${e.line}`;
+/** A way round, one import on a line. */
+const wayOf = (circle) =>
+  circle
+    .map((e) => `    ${at(e)} imports ${e.kind === "type" ? "a type from " : ""}${e.to}`)
+    .join("\n");
+/** The shortest circle that one of these imports is part of. */
+const shortest = (edges, inside) =>
+  edges.map((e) => around(e, inside)).sort((a, b) => a.length - b.length)[0];
+
+/** What is wrong in the feature folders, and with the files that they hang on. */
+function featureProblems(seen, rules) {
+  const problems = [...seen.names];
+  const { lists } = featuresOf(rules);
+  for (const [file, under] of [
+    ...Object.keys(lists).map((file) => [file, "lists"]),
+    ...Object.keys(rules.contracts ?? {}).map((file) => [file, "contracts"]),
+  ]) {
+    if (seen.files.has(file)) continue;
+    problems.push(
+      `${file} is not there. Name the file it is now, under "${under}", or take it out.`,
+    );
+  }
+  for (const e of seen.ofFeatures) {
+    const what = e.names.length > 0 ? `${e.names.map(({ name }) => name).join(", ")} from ` : "";
+    problems.push(`${at(e)} takes ${what}${e.to}.\n    ${e.why}`);
+  }
+  for (const { inside } of seen.circlesInFeatures) {
+    const way = shortest(inside, inside);
+    // One of values only is red as every other circle.
+    if (way.every((e) => e.kind === "value")) continue;
+    problems.push(
+      `Files of a feature that go round in a circle, types counted too:\n${wayOf(way)}\n` +
+        "    Inside of a feature it only goes down. What both need goes to `types.ts`, or to a second file such as `rules-ring.ts`.",
+    );
+  }
+  for (const e of seen.fromContracts) {
+    problems.push(
+      `${at(e)} takes a value from ${e.to}, and that file is a contract: only types.\n` +
+        "    The features take their types from it, and the lists load the features. Write `import type`, or put it in the list.",
+    );
+  }
+  return problems;
+}
+
+/** What is given on and not in the list, and which lines of the list are no longer needed. */
+function reexportProblems(found, known) {
+  const over = linesOf({
+    reexports: Object.fromEntries(Object.entries(known).filter(([, by]) => by !== "*")),
+  });
+  const fresh = new Map();
+  for (const e of found) {
+    const i = over.findIndex((o) => o.from === e.from && o.to === e.to && o.name === e.name);
+    if (i >= 0) {
+      over.splice(i, 1);
+      continue;
+    }
+    const key = `${e.from} ${e.to}`;
+    if (!fresh.has(key)) fresh.set(key, { ...e, names: [] });
+    fresh.get(key).names.push(e.name);
+  }
+  const problems = [...fresh.values()].map(
+    (e) =>
+      `${at(e)} gives on ${e.names.join(", ")} from ${e.to}.\n` +
+      "    Then others take it through here, and nobody sees where it lives. Let them import it from the file where it is made.\n" +
+      `    Is it meant so, as in a file that is cut in parts? Then add it under "reexports" in ${RULES}:\n` +
+      `    "${e.from}": { "${e.to}": ${JSON.stringify(e.names)} }`,
+  );
+  return { problems, over: over.map((o) => `reexports: ${o.from} -> ${o.to}: ${o.name}`) };
+}
+
+/** Whether a name stands in a group: by itself, or by its folder, as `play/town/*`. */
+const isIn = (group, file) =>
+  group.some((name) => (name.endsWith("/*") ? file.startsWith(name.slice(0, -1)) : name === file));
+
+/**
+ * What is new in one circle, types counted too. `groups` are those of today by name, because a number says nothing: two pull requests
+ * that both raise it to the same one merge without a word.
+ */
+function typeCircleProblems({ circle, inside }, groups) {
+  const groupOf = (file) => groups.findIndex((group) => isIn(group, file));
+  const problems = [];
+  const [told, fresh, ways] = [new Set(), [], []];
+  const strangers = new Set(circle.filter((file) => groupOf(file) < 0));
+  for (const file of strangers) {
+    if (told.has(file)) continue;
+    const way = shortest(
+      inside.filter((e) => e.from === file),
+      inside,
+    );
+    const names = way.map((e) => e.from).filter((one) => strangers.has(one) && !told.has(one));
+    for (const one of names) told.add(one);
+    // One of values only is red as a circle of values.
+    if (way.every((e) => e.kind === "value")) continue;
+    fresh.push(...names);
+    ways.push(way);
+  }
+  if (fresh.length > 0) {
+    // One type at the wrong place can pull in many files. A few ways round are enough to find it.
+    const shown = ways.slice(0, 3).map(wayOf).join("\n    and\n");
+    problems.push(
+      `${fresh.join(", ")}: new in a circle of ${circle.length} files, types counted too. The shortest way round:\n${shown}\n` +
+        "    Cut one: a type that many need goes in a small file of its own.\n" +
+        "    Is it a part of a file that is in that circle already, or a new name for one? Then put it in the same group under" +
+        ` "typeCircles" in ${RULES}.`,
+    );
+  }
+  const own = groups.map((_, i) => i).filter((i) => circle.some((file) => groupOf(file) === i));
+  if (own.length > 1) {
+    const isBoth = (way) => new Set(way.map((e) => groupOf(e.from)).filter((i) => i >= 0)).size > 1;
+    const [way] = inside
+      .filter((e) => groupOf(e.from) !== groupOf(e.to))
+      .map((e) => around(e, inside))
+      .filter(isBoth)
+      .sort((a, b) => a.length - b.length);
+    problems.push(
+      `Circles that were apart became one: ${own.map((i) => `the one with ${groups[i][0]}`).join(", ")}.\n` +
+        `${way ? `${wayOf(way)}\n` : ""}` +
+        "    Cut one: a type that both need goes in a small file of its own.",
+    );
+  }
+  return problems;
+}
+
+/** What `reexports` should be for these files. Who has a "*" keeps it. */
+export function reexportsNow(seen, rules) {
+  const all = Object.entries(rules.reexports ?? {}).filter(([, by]) => by === "*");
+  return { ...Object.fromEntries(all), ...byName(seen.reexports) };
+}
+
+/** What `typeCircles` should be for these files. A folder that is named there stays, for as long as something in it is in the circle. */
+export function typeCirclesNow(seen, rules) {
+  const folders = (rules.typeCircles ?? []).flat().filter((name) => name.endsWith("/*"));
+  return seen.typeCircles.map(({ circle }) => [
+    ...circle.filter((file) => !isIn(folders, file)),
+    ...folders.filter((folder) => circle.some((file) => isIn([folder], file))),
+  ]);
 }
 
 /** A file that is allowed something and is gone may only have a new name. Then its lines have to change with it. */
@@ -755,20 +1290,28 @@ function renames(files, lines, over, fresh, text) {
 
 const count = (circles) => `${circles.length} with ${circles.flat().length} files`;
 
-function report(seen, all) {
+/** What is there for now, and nothing when there is none of it. */
+const forNow = (n) => (n > 0 ? " (allowed for now)" : "");
+
+export function report(seen, all) {
+  const typeCircles = seen.typeCircles.map(({ circle }) => circle);
+  const wrongWay = seen.wrongWay.length + seen.hostTakes.length;
   const out = [
     `Structure of Crime or Die: ${seen.files.size} files, nothing new is wrong.`,
-    `  Values the wrong way:       ${seen.wrongWay.length + seen.hostTakes.length} (allowed for now)`,
-    `  Circles of values:          ${count(seen.circles)} (allowed for now)`,
-    `  Files changed on load:      ${seen.changes.length} (allowed for now)`,
+    `  Features in a folder:       ${seen.features}`,
+    `  Values the wrong way:       ${wrongWay}${forNow(wrongWay)}`,
+    `  Circles of values:          ${count(seen.circles)}${forNow(seen.circles.length)}`,
+    `  Files changed on load:      ${seen.changes.length}${forNow(seen.changes.length)}`,
+    `  Circles, with types too:    ${count(typeCircles)}${forNow(typeCircles.length)}`,
+    `  Names given on:             ${seen.reexports.length} (by name in structure.json)`,
+    `  Style sheets in order:      ${[...seen.sheets].map(([entry, all]) => `${all.length} with ${entry}`).join(", ")}`,
     `  Types the wrong way:        ${seen.wrongTypes.length} (only counted)`,
-    `  Circles, with types too:    ${count(seen.withTypes)} (only counted)`,
     `  Files over 1,000 lines:     ${seen.sizes.filter((s) => s.lines > 1000).length} (only counted)`,
   ];
   if (all) {
     for (const e of seen.wrongTypes) out.push(`Type the wrong way: ${e.from}:${e.line} ${e.to}`);
     for (const c of seen.circles) out.push(`Circle of values, ${c.length}: ${c.join(" ")}`);
-    for (const c of seen.withTypes) out.push(`Circle with types, ${c.length}: ${c.join(" ")}`);
+    for (const c of typeCircles) out.push(`Circle with types, ${c.length}: ${c.join(" ")}`);
   }
   const big = all ? seen.sizes.filter((s) => s.lines > 1000) : seen.sizes.slice(0, 5);
   out.push(`  The biggest: ${big.map((s) => `${s.file} ${s.lines}`).join(", ")}`);
@@ -779,13 +1322,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const game = path.resolve(import.meta.dirname, "../games/crime-or-die");
   const text = readFileSync(path.join(game, "structure.json"), "utf8");
   const rules = JSON.parse(text);
-  const manifest = readFileSync(path.join(game, "package.json"), "utf8");
-  const seen = look(read(game), rules, manifest, read(game, true));
-  if (process.argv.includes("--allowed")) {
-    console.log(JSON.stringify(allowedOf(seen), null, 2));
+  const seen = lookAt(game, rules);
+  const sheets = [...seen.sheets].map(([entry, all]) => [entry, all.map(({ sheet }) => sheet)]);
+  for (const [asked, now] of [
+    ["--allowed", () => allowedOf(seen)],
+    ["--sheets", () => Object.fromEntries(sheets)],
+    ["--reexports", () => reexportsNow(seen, rules)],
+    ["--typecircles", () => typeCirclesNow(seen, rules)],
+  ]) {
+    if (!process.argv.includes(asked)) continue;
+    console.log(JSON.stringify(now(), null, 2));
     process.exit(0);
   }
-  const { problems, over } = judge(seen, rules, text);
+  const { problems, over, hints } = judge(seen, rules, text);
   if (problems.length > 0) {
     console.error(
       `The structure of Crime or Die got worse (files are in games/crime-or-die/src):\n\n${problems.join("\n\n")}\n\n` +
@@ -798,5 +1347,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(
       `Better than before. Take these out of "allowed" in ${RULES}:\n  ${over.join("\n  ")}`,
     );
+  }
+  if (hints.length > 0) {
+    console.log(`No longer needed in ${RULES}, take them out:\n  ${hints.join("\n  ")}`);
   }
 }

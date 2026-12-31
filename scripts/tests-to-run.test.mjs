@@ -307,11 +307,25 @@ describe("the real game", async () => {
   test("pins run their own test, and hardly any other", async () => {
     for (const [pins, own] of [
       ["src/designer/hud.json", "src/designer/hud.test.tsx"],
+      ["src/designer/input.json", "src/designer/input.test.tsx"],
       ["src/room/packets.json", "src/room/packets.test.ts"],
       ["src/draw/frames.json", "src/draw/frames.test.ts"],
     ]) {
       const chosen = await change(pins);
       assert.ok(chosen.includes(own) && chosen.length < 6, `${pins}: ${chosen}`);
+    }
+  });
+
+  test("a file that nobody imports runs the test that reads its folder", async () => {
+    // The first one only looks like text.
+    for (const [file, own] of [
+      ["src/scenes/pictures/notes.md.mjs", "src/scenes/pictures/pictures.test.mjs"],
+      ["src/scenes/road/nobody.ts", "src/scenes/scenes.test.ts"],
+      ["src/scenes/road/nobody.tsx", "src/scenes/scenes.test.ts"],
+    ]) {
+      assert.ok(!files.has(at(file)), `${file} is there now: take another name here`);
+      const chosen = await change(`/${at(file)}`);
+      assert.ok(!chosen.all && chosen.includes(own), `${file}: ${chosen.all ?? chosen}`);
     }
   });
 

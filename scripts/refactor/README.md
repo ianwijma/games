@@ -19,7 +19,55 @@ of their proof is the commit right before the run, so with the codemod and all t
 Part N1 has a program of its own, **`wire-parts.mjs`**. It cuts `room/wire.ts` in parts with the same move and proof, but `wire.ts` hands
 every part on, so whoever takes something from there does not change. Its top says how to run a step and what it proves.
 
-The other scripts in this folder belong to parts that are done. Each says at its top what it did.
+The other scripts in this folder belong to parts that are done. Each says at its top what it did. **A program for one single move goes
+away when the move is in,** with its test: git keeps it. The first was `shop-kinds.mjs` of part F2, in `a0e3a38a` (#355).
+
+## Cut a section out of the player
+
+For parts H9, H10 and H11, that cut `play/world.ts` and `play/indoors.ts`. **`part-out.mjs` and `plant.mjs` have one owner: part H9.**
+How they work is at the top of each.
+
+```sh
+node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> --tests <files>   # what does nobody guard yet?
+node scripts/refactor/part-out.mjs <plan> --writes       # who writes these names from outside, or replaces them?
+node scripts/refactor/part-out.mjs <plan>                # the move. A commit of its own
+npm run format                                           # a commit of its own
+node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
+```
+
+- **First plant, then move.** What `plant.mjs` lists as missed gets a scene or a test first, in a pull request of its own, or a reason
+  why nobody can see it.
+- **A plan for each section:** those of `World` in `part-plans-world.mjs`, those of `Indoors` in `part-plans-indoors.mjs`. Functions
+  can come out of any class: part S3 has those of `CityView` in `draw/view.ts` in `part-plans-view.mjs`.
+- **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
+  then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
+  `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
+  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not.
+- **A reason in `others` is for one line of code:** `[name, file, the line as it stands there, why]`, with `"?"` for a line that says no
+  name, and a number behind it when that line is there more than once. When the line changes or is gone, the tool stops. **Each goes in
+  the text of the pull request, with its reason.** The proof prints them. Helpers of the tests that write on anything are in
+  `part-others.mjs`. A plan of `World` or `Indoors` takes `...HELPERS, ...PLAYERS`, one of `CityView` only `...HELPERS`. The tool still
+  stops at whoever gives such a helper a player with a name that moves.
+- **The proof looks at the two files of the plan.** When anything else under `games/` or `packages/` changed since that commit, it stops.
+  Name each with `--also <file>`: it prints `NOT LOOKED AT, read it by hand`, and somebody has to.
+- **The move and the proof work out the types of the whole game,** with its tests. That takes most of their time, half a minute.
+- **A field that is only read** (`{ reads: … }`): who writes it gets an error, also through a cast or `Object.assign`. Not with
+  `Object.defineProperty` or a getter spy: those change the line that hands it on, and the part keeps its own value. The tool stops on
+  both.
+- **What does not move at all:** a member with a `this` of its own in it, `arguments`, `super`, a cast on something that moves, a first
+  value that calls something while the part is made elsewhere, and more. The list is in `mayMove`, each with its reason.
+- **The proof makes the move again** and compares. So change nothing by hand in the commit of the move or of the formatter.
+
+And for `plant.mjs`:
+
+- **Use `--scenes` on a machine that others use too,** with the few scenes that are about the section. One process, about 3 GB, a minute
+  before it begins. With all scenes that is 4 to 5 minutes, and everything after it takes longer.
+- **Then** 3 to 5 seconds for a mistake that a scene sees, and six scenes for one that none sees. `--part 1/2` makes it two processes and
+  twice the memory. With `--tests` Vitest runs with two workers for each mistake that is left. First and last it runs without any: red
+  there stops it, and so does a run with fewer tests than that.
+- **Every 40 mistakes, and at the end, the scenes play without one again.** When one is not the same any more, it stops.
+- **What it does not plant:** two lines in another order, the head of a loop, and a condition with `await` in it. Whoever moves those looks
+  at them by hand.
 
 ## The commits to take
 
@@ -217,4 +265,5 @@ DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the l
 - The same for the move itself: 4,500 small games and a move in each, all made by dice. Most moves are refused. Of the others Node
   plays the game before and after, and whenever it is another game, the proof has to be red.
 
-In `npm run check` for as long as the lanes of part U9 lean on these tools. Part G3 takes it out again.
+`npm run check` runs every `*.test.mjs` under `scripts/`, so these too, for as long as they are here. That is until the last cut, as every
+move can use `shared/` for its own `--verify`.
