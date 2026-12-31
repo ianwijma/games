@@ -173,20 +173,13 @@ cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
 
-**The day.** What `tick` in `room/game.ts` and `renew` in `room/city.ts` do by name for one feature gets a line in `DAYS` or `HEIRS`. Do not make a third way.
-Both only promise what the races need:
+**The day.** What a town hears of the day, and what goes along into the next one, are lines in `DAYS` and `HEIRS` of `play/systems.ts`. Do not make a third way.
 
-- **`Day` grows.** It has `asks` and `isOn`. Who needs more adds it to `play/theday.ts`.
-- **`HEIRS` is walked after every night,** in the same city and in another one. What may only stay in the same city needs one more argument at the end.
+- **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: that is the one thing there.
+- **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
 - **`LineNow` grows too,** the same way: see `room/linepart.ts`.
-
-| Feature                  | Still by name                                                         |
-| ------------------------ | --------------------------------------------------------------------- |
-| Jobs (X03)               | `quota`, `day`, `firstDay`, `done`, and `today` of the town           |
-| Casino (X05)             | `secret` and `stakes`                                                 |
-| Garages (X30)            | `garage` of the town                                                  |
-| Buyers (X31)             | `wanted`. And in `dawn`, which is not `renew`: `sold` and `overnight` |
-| Snow and cash bags (X33) | `supplies.home`, in `renew` and `begins`                              |
+- **What a town has to know of the round itself** is `tells` of the part, for the owner's device and every page at once. Only for a page: `shows`.
+- Still by name: `supplies.home` of snow and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
 
 **The save of a round.** What a feature keeps in there is a `RoundPart`, such as `room/round/garage.ts`: a line in `HeadParts` of `room/head.ts`, and its
 name in the two lists of `room/roundparts.ts`. What each method is for: `room/roundpart.ts`. In a folder it is `round.ts`, and **the guard does not know that

@@ -391,6 +391,50 @@ describe("what comes of a report", () => {
     expect(events(burnt)).toEqual([{ k: "burn", to: "bo", by: "ann", much: 12 }]);
   });
 
+  test("a bang on the owner's device: every page hears where, what exploded and whose rocket it was", () => {
+    const { town, ann, own } = open();
+    // Nothing is close: no tram and no shop.
+    town.flow.bodies = [];
+    vi.spyOn(town.stands, "unitsNear").mockReturnValue([]);
+    const at = { ...near(-60, 40), h: 0 };
+    const bang = { wrecks: 1, pushes: 2, spreads: false, pays: 0 };
+    town.burst(at, bang, ann, null);
+    town.burst(at, bang, ann, own(1));
+    const s = { kind: "blast", ...at, size: 2 };
+    expect(town.events).toEqual([
+      { k: "see", s, of: "ann" },
+      { k: "see", s, car: 1 },
+    ]);
+    // In a shop it is other news: each page shows that itself, and only the glass is for the town.
+    town.events.length = 0;
+    const tears = vi.spyOn(town, "tears").mockImplementation(() => {});
+    town.boom(3, 4, 0, SHOP, ann, 5);
+    expect(town.events).toEqual([{ k: "boom", by: "ann", shop: SHOP, x: 3, y: 4, h: 0, size: 5 }]);
+    expect(tears.mock.calls).toEqual([[3, 4, 0, SHOP, 5, ann]]);
+  });
+
+  test("whoever a guest sets on fire falls on the owner's device, because of that guest, and not on their page", () => {
+    const onPage = vi.fn();
+    const { town, ann, walker, r } = goes(
+      (m, o) => {
+        vi.spyOn(m, "runDown").mockImplementation(onPage);
+        m.torch(somebody(o), 3, 4, o.me);
+        m.now += 3;
+        m.fall();
+      },
+      // There is no pavement here to run along.
+      (o) => vi.spyOn(o.town.flow.people, "panic").mockImplementation(() => {}),
+    );
+    expect([r, onPage.mock.calls]).toEqual([[["torch", 2, 3, 4]], []]);
+    const falls = vi.spyOn(town, "runDown").mockReturnValue(true);
+    town.fall();
+    expect(falls).not.toHaveBeenCalled();
+    town.now += 3;
+    town.fall();
+    const way = expect.any(Number);
+    expect(falls.mock.calls).toEqual([[walker, way, way, ann, true]]);
+  });
+
   test("who is run down, pushed over or shoved aside shows that on the page at once", () => {
     const shown = (does: Row["does"]) => {
       const both = open();

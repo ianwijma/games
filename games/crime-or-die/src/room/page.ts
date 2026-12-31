@@ -21,9 +21,11 @@ import { densOf } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { besideHome } from "./city";
 import { hourAt, TICK } from "./clock";
-import type { Gone, Head } from "./game";
-import { homesOf, todayOf } from "./homes";
+import type { Gone, Head } from "./head";
+import { homesOf } from "./homes";
 import { Mirror, MirrorFlow } from "./mirror";
+import { partsShow, partsTell } from "./roundparts";
+import { SHOWS, TELLS } from "./tells";
 import { mix, mixTurn, type Sample, Tempo, Track } from "./tempo";
 import {
   type Controls,
@@ -147,17 +149,10 @@ export class RoomPage {
     if (f.restored) this.forget();
     this.nr = head.dice?.nr ?? 1;
     mirror.epoch = f.game?.worldEpoch ?? 0;
-    mirror.friendlyFire = head.friendly;
-    mirror.carry = head.ammo;
-    mirror.breaks = head.breaks;
-    mirror.strength = head.police;
-    mirror.tellers = head.run?.phase === "day";
-    mirror.wallet = head.run?.wallet ?? null;
-    mirror.shared = head.run?.ups ?? null;
-    mirror.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
-    mirror.today = todayOf(mirror.flow.city, head);
-    mirror.dealers.wanted = head.wanted;
-    mirror.hits = head.hits[this.me ?? ""]?.hits ?? [];
+    for (const tell of TELLS) tell(mirror, head);
+    for (const show of SHOWS) show(mirror, head);
+    partsTell(mirror, head);
+    partsShow(mirror, head, this.me ?? "");
     this.later = head.later;
     this.view.look.weather = head.sky ?? this.settings.weather ?? "clear";
     const at = (tick: number) => head.start + tick * TICK;

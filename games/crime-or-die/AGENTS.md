@@ -34,23 +34,23 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 
 ## Where a new thing goes
 
-| You add                 | It starts in                                                                              |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                  |
-| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`       |
-| A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                 |
-| A kind of shop          | A list in `shops/`, or `shops/kinds/` and `shops/kinds.ts`. Things: `draw/shopthings.ts`  |
-| A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
-| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
-| Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts` |
-| A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                              |
-| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
-| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `mirror.ts`, `mirror/` |
-| Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
-| Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
-| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
-| A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`   |
-| A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
+| You add                 | It starts in                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                   |
+| A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
+| A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
+| A kind of shop          | A list in `shops/`, or `shops/kinds/` and `shops/kinds.ts`. Things: `draw/shopthings.ts`   |
+| A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`        |
+| A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
+| Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
+| A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
+| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |
+| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `mirror.ts`, `mirror/`  |
+| Something in every step | `play/systems.ts`: the order of a step, and who steers                                     |
+| Something on the screen | `designer/hudparts.ts`. What only a room has: `room/lines.ts`, or `room/boardparts.ts`     |
+| An app on the phone     | `designer/apppart.ts` says how. A line in `room/apps.tsx`, or without a room `ownapps.tsx` |
+| A mark on the maps      | `draw/markpart.ts` says how, and a line in `SMALL`, `BIG` or both of `draw/mapmarks.ts`    |
+| A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`   |
 
 ## Which folder may import which
 
@@ -94,33 +94,37 @@ A feature is one folder, `features/<feature>/`, and one line in each list it nee
 How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor/moving-a-feature.md).
 **The first word of the name of a file is its layer,** and it only has the files it needs.
 
-| File                 | What is in it                                              | Values from               | Its line goes in                           |
-| -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |
-| `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
-| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
-| `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
-| `actions.ts`         | Its buttons: `ActionPart`, and `HoldPart` for a held key   | As `play`                 | `play/actions.ts`, where its order says    |
-| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                  |
-| `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says     |
-| `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
-| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
-| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
-| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
-| `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`   | As `draw`                 | `draw/mapmarks.ts`, where its order says   |
-| `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |
-| `hud.tsx`, `hud.css` | Its part of the screen                                     | As `designer`             | `designer/hudparts.ts`, or `room/lines.ts` |
+| File                 | What is in it                                              | Values from               | Its line goes in                                                            |
+| -------------------- | ---------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------- |
+| `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                                                        |
+| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`                                    |
+| `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts`                                  |
+| `actions.ts`         | Its buttons: `ActionPart`, and `HoldPart` for a held key   | As `play`                 | `play/actions.ts`, where its order says                                     |
+| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                                                   |
+| `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says                                      |
+| `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                                                             |
+| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                                                          |
+| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules`                                  |
+| `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                                                           |
+| `marks.ts`           | Its marks on both maps: a `MarkPart`, `draw/markpart.ts`   | As `draw`                 | `draw/mapmarks.ts`, where its order says                                    |
+| `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                                                            |
+| `hud.tsx`, `hud.css` | Its part of the screen: `HudPart`, `LinePart`, `BoardPart` | As `designer`             | `designer/hudparts.ts`, or in `room/` one of `lines.ts` and `boardparts.ts` |
+| `app.tsx`, `app.css` | Its app on the phone: `AppPart`, `designer/apppart.ts`     | As `designer`             | `room/apps.tsx`, or `designer/ownapps.tsx`                                  |
 
-- "As `play`" is from `play` and from whatever `play` may use. It counts for types too, but `page` and `hud` get theirs as `room`.
+- "As `play`" is from `play` and from whatever `play` may use. It counts for types too, but `page`, `hud` and `app` get theirs as `room`.
 - **It never uses another feature,** no type either, and a test neither. What two of them need goes to `play`, `room` or `draw`.
 - **Only those lists take a value from it.** Others get types, from `types.ts` alone. A method that stays on `Town` says
   `this.systems.races.sight(by)`: for that `Town` imports nothing from the feature.
 - **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `actions`, `places`, `draw` and `sound` use types
-  and rules, `marks` uses `draw` too, and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
+  and rules, `marks` uses `draw` too, and `hud` and `app` use `draw` and `sound` too. Nothing goes round, types counted too.
+- **`app.tsx` takes nothing from its own `hud.tsx`,** or `hud.css` comes along to another place. What both show goes in `draw`, or in a
+  second file of `app` that has no style sheet. **The picture of an app stands in `app.tsx`,** and not in `icons.tsx`: the wheel has to take
+  all of that one. When `hud.tsx` shows it too, it goes in `icons-app.tsx`, that both may use.
 - **Not in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Not in `hud.tsx`:** the wheel
   would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
-- **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places`, `icons` and `marks` every
-  value has to be in a list. A mark that is on both maps has a line in both lists: `draw/mapmarks.test.ts` is red without one of them. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
+- **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places`, `icons`, `marks` and `app`
+  every value has to be in a list. A mark that is on both maps has a line in both lists: `draw/mapmarks.test.ts` is red without one of them. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
   It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
   a list imports and does not use is red in the lint: those lists are in `biome.json`.
 - Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more
