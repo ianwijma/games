@@ -4,11 +4,9 @@
  */
 import { carOf } from "../guest";
 import type { Loose } from "../loose";
-import { HELMET, safetyOf, type Safety } from "../safety";
-import { fellIn } from "../sinking";
 import { Part } from "../part";
-
-
+import { HELMET, type Safety, safetyOf } from "../safety";
+import { fellIn } from "../sinking";
 
 export class Wearing extends Part {
   /** The car they have their seatbelt on in. As soon as they get out it is off. */
@@ -23,7 +21,7 @@ export class Wearing extends Part {
   /** What they can put on now, or take off again. A helmet they can take off anywhere. Null: neither. */
   canWear(): { what: Safety; on: boolean } | null {
     const { hero, vitals } = this.me;
-const { helmet, belted } = this;
+    const { helmet, belted } = this;
     if (vitals.condition !== "up" || hero.down > 0 || hero.z > 0) return null;
     const car = carOf(hero);
     const what = car && safetyOf(car.vehicle);
