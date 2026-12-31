@@ -521,7 +521,11 @@ function wheel(s: Studio, city: City): Picture {
 }
 /** In the cab of a crane. */
 function crane(s: Studio): Picture {
-  const own = s.known.flow.works.machines.filter((m) => m.what === "crane")[20];
+  return inCrane(s, 20);
+}
+/** Which one: nobody ever climbs out of it again. */
+function inCrane(s: Studio, n: number): Picture {
+  const own = s.known.flow.works.machines.filter((m) => m.what === "crane")[n];
   if (!own) throw new Error("no crane");
   const { me } = s.play(own.x - 3.4 * own.dy, own.y + 3.4 * own.dx, NOBODY);
   s.run(0.1);
@@ -720,6 +724,167 @@ function shore(s: Studio, city: City): Picture {
   return s.shoot();
 }
 
+/**
+ * One of everything that `play.ts` draws in the street, all in one picture: only there you see which of two comes first. The other
+ * worlds see that too for most neighbours, but the notes of a till and the spikes of the police are together only here. It is beside
+ * an elevated station, because the people up there cannot be put anywhere else. Whoever adds a drawer puts something of it in here.
+ */
+function everything(s: Studio, city: City): Picture {
+  const [o] = city.islands.flatMap(({ transit: t }) =>
+    t.stations.filter(({ line: n }) => t.lines[n]?.system === "express"),
+  );
+  const [door] = s.known.town.waterDoors;
+  const { course } = s.known.town.races;
+  if (!o || !door || !course) throw new Error("not all of it");
+  // Beside it: right below it they are in the station, and see nothing of the street.
+  const [x, y] = [o.x + 8, o.y];
+  const set = s.play(x, y, { ...NOBODY, "time-of-day": 22 });
+  const { me, town } = set;
+  s.run(3);
+  if (me.away) throw new Error("they are in the station");
+  if (!me.halls.some((h) => h.people.length > 0)) throw new Error("nobody waits for a train");
+  const car = parking(set, { x, y });
+  s.pretend(town, "waterDoors", [{ ...door, x: x - 4, y: y + 4 }]);
+  s.pretend(town.races, "course", { ...course, start: { x: x + 9, y: y + 9 } });
+  town.mess.splash(x + 2, y + 2, 3, 0);
+  town.dealers.cubes.push({ x: x + 6, y, colour: RED, turn: 0.3 });
+  car("merrow", 0, 6, 0, { from: "wanted:1" });
+  car("army-tank", 13, 3, 3, { locks: true, arm: 0.3 });
+  const burns = { x: x + 4, y: y + 5, h: 0, high: 2, size: 2, since: town.now, left: 9, water: 9 };
+  town.fires.push({ ...burns, tree: { x: burns.x, y: burns.y } as never, car: null });
+  town.leaveAgain({ id: 900, kind: "low", x: x - 7, y: y - 1, dir: 1.4 });
+  town.effects.push({ kind: "money", x: x + 1, y: y + 1, since: town.now - 0.4, size: 1 });
+  town.supplies.drop("cash", { x: x - 4, y: y - 4, h: 0 }, { much: 50 });
+  const pool = { h: 0, left: 5, by: null, shop: 0, wide: 2.6 };
+  town.shells.pools.push({ ...pool, x: x + 6, y: y - 5 });
+  const from = { x: x + 1, y: y - 6, h: 0, dir: 0.4 };
+  town.shells.launch(null, numberOfArm("rocket"), from, 12, me.near, 0);
+  town.strips.push({ id: 1, x: x + 6, y: y + 2, dir: 0, long: 3, out: true });
+  town.police.chopper.flying = {
+    ...{ x: x + 3, y: y + 2, lx: x + 3, ly: y + 2, gx: x, gy: y + 4, h: 9, dir: 0.5 },
+    ...{ sees: true, whole: 0.5, falls: false, army: true, gun: "fires" },
+  };
+  const line = [
+    { x: x - 7, y: y + 3 },
+    { x: x - 3, y: y + 3 },
+  ];
+  s.pretend(town, "hosesFor", () => [{ line, spray: null }]);
+  const trace = { x: x - 5, y: y - 2, h: 0, dir: 0.5, arm: 1, far: 9, car: null, hard: false };
+  me.fight.traces.push({ ...trace, first: true, since: town.now - 0.01 });
+  const courier = { x: x + 5, y: y - 2, dx: 1, dy: 0, look: lookOf(CREW.courier, 4) };
+  const hit = { text: 0, pays: 9, until: 0, state: "open", kind: "parcel", x, y: y - 6 };
+  // As far as this picture goes, they hold up somebody in the street.
+  const shop = { toMap: (a: number, b: number) => [x + a, y + b] };
+  shows(me, {
+    jet: { x: x + 9, y: y + 5, tx: x + 4, ty: y + 5 },
+    givers: [{ id: "slow-money", name: "Someone", ...courier }],
+    wanted: [{ name: "merrow" }],
+    hits: [hit],
+    job: { ...NO_SIGHT, marks: [], lies: [[x - 2, y - 2]] },
+    holdup: { shop, clerk: { a: 2, b: 1 } },
+  });
+  s.view.others = [friend(1, x + 3, y - 2)];
+  // Of all of them there is something in this circle.
+  return s.shoot(8);
+}
+
+/** At the wheel of this, with a gun and an aim. `leans`: out of which side, or null when they cannot shoot now. */
+function aiming(s: Studio, city: City, name: string, leans: number | null): Picture {
+  const spot = testSpot(city);
+  const set = s.play(spot.x, spot.y, NOBODY);
+  const { me, hero } = set;
+  hero.car = parking(set, spot)(name, 0, 0);
+  s.run(0.3);
+  me.fight.wear(GEAR);
+  me.fight.armed = 1;
+  Object.defineProperty(me.fight, "leans", { value: leans });
+  Object.defineProperty(me.fight, "aims", { get: () => 1, set: () => {} });
+  return s.shoot(CLOSE);
+}
+/** Nobody leans out of a tank. */
+function turret(s: Studio, city: City): Picture {
+  return aiming(s, city, "army-tank", 1);
+}
+/** Who cannot shoot does not see where it would go. */
+function unready(s: Studio, city: City): Picture {
+  return aiming(s, city, "merrow", null);
+}
+/** They shoot from the last seat of a boat, with a friend at the wheel and one beside them. */
+function lastSeat(s: Studio): Picture {
+  const { course } = s.known.town.races;
+  if (!course) throw new Error("no race");
+  const { x, y } = course.start;
+  const set = s.play(x, y, NOBODY);
+  const boat = parking(set, course.start)("sea-ya", 0, 0, 0.4, { h: -1.1 });
+  set.hero.rides = boat;
+  s.run(0.1);
+  set.me.fight.wear(GEAR);
+  set.me.fight.armed = 1;
+  Object.defineProperty(set.me.fight, "leans", { value: 1 });
+  s.view.others = [
+    friend(1, x, y, { state: "drive", car: boat.id }),
+    friend(2, x, y, { state: "along", car: boat.id }),
+  ];
+  return s.shoot(5);
+}
+/** In the cab of a crane that has a car on its hook: the ring on the ground is wider. */
+function hook(s: Studio): Picture {
+  inCrane(s, 21);
+  const { known: me } = s;
+  const { hero, town, flow } = me;
+  me.machines.holds = parking({ me, hero, town, flow }, me.focus())("merrow", 0, 0);
+  return s.shoot(CLOSE);
+}
+/** A car in the press, when it is a cube already. */
+function pressed(s: Studio): Picture {
+  const pad = s.known.dealers.all.find((p) => p.what === "press");
+  if (!pad) throw new Error("no press");
+  const set = s.play(pad.x + 4, pad.y + 4, NOBODY);
+  s.run(0.3);
+  const car = parking(set, pad)("merrow", 0, 0);
+  set.town.dealers.deals.push({ pad, car, t: 2.5, gap: 2 });
+  return s.shoot(8);
+}
+/** A ferry that somebody took, with one ramp down and one halfway. */
+function ramps(s: Studio): Picture {
+  const { course } = s.known.town.races;
+  if (!course) throw new Error("no race");
+  const set = s.play(course.start.x, course.start.y, NOBODY);
+  parking(set, course.start)("godmother", 0, 0, 0, { h: -1.1 });
+  s.pretend(set.town.ships, "rampsOf", () => [1, 0.5]);
+  s.run(0.1);
+  // Its ramps are at both ends.
+  return s.shoot(30);
+}
+/** Indoors, with a helicopter over the house: that is not in this picture. */
+function overhead(s: Studio): Picture {
+  const [door] = s.known.town.waterDoors;
+  if (!door) throw new Error("no safehouse by the water");
+  const { me, town, hero } = s.play(door.unit.x, door.unit.y, NOBODY);
+  me.comeHome(door.unit, 0);
+  s.run(0.5);
+  const { x, y } = hero;
+  town.police.chopper.flying = {
+    ...{ x, y, lx: x, ly: y, gx: x, gy: y, h: 9, dir: 0.5 },
+    ...{ sees: true, whole: 1, falls: false, army: false, gun: "off" },
+  };
+  return s.shoot(CLOSE);
+}
+/** Down the stairs into the metro: the street still fades away, and whoever plays is not on it any more. */
+function down(s: Studio, city: City): Picture {
+  metro(s, city);
+  const { travels, hero } = s.known;
+  if (!travels) throw new Error("no trains");
+  const [below, h] = [travels.now, hero.h];
+  travels.now = null;
+  hero.h = 0;
+  s.run(2);
+  travels.now = below;
+  hero.h = h;
+  s.run(0.1);
+  return s.shoot(5);
+}
+
 /** The whole map, from so high that all of it is on the screen. */
 function map(s: Studio): Picture {
   s.over(0, 0, 1);
@@ -873,4 +1038,8 @@ export const WORLDS = {
   ...{ through, express, stairs, escalator, tram, pier, along, bridge, drain, ship, halves },
   ...{ den, hatch, garage, wheel, crane, bin, bed, traffic, square, shore },
   ...{ cutting, pane },
+  // One of each drawer, for their order.
+  ...{ everything },
+  // What one of them does in a rare moment.
+  ...{ turret, unready, lastSeat, hook, pressed, ramps, overhead, down },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;
