@@ -40,6 +40,7 @@ export interface AppPart<Now> {
   there?: (now: Now) => boolean;
   /** How many new things there are in it. The phone says so before anybody takes it out. */
   news?: (now: Now) => number;
+  /** Made once, and never inside a function: another one at every picture would lose what they typed, and where they scrolled to. */
   Screen: ComponentType<Now & Hands>;
 }
 
