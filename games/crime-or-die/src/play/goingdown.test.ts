@@ -41,7 +41,7 @@ type Own = ReturnType<typeof start>;
 
 describe("something hurts them", () => {
   test("less after a drink, and the last bit has a name", () => {
-    const { me, waits } = start();
+    const { me, waits, ends } = start();
     waits();
     me.hurt(10, "fall");
     expect([me.vitals.health, me.how]).toEqual([90, "other"]);
@@ -54,6 +54,11 @@ describe("something hurts them", () => {
     me.vitals.rise();
     me.hurt(500);
     expect([me.vitals.condition, me.how]).toEqual(["down", "other"]);
+    // Alone they are gone at once, and the bill already says why.
+    me.friends = [];
+    me.vitals.rise();
+    me.hurt(500, "wire");
+    expect(ends.mock.calls).toEqual([["wire"]]);
   });
 
   test("what throws them is why it hurts for a moment", () => {
@@ -158,6 +163,14 @@ describe("giving up", () => {
     expect(ends.mock.calls).toEqual([["wire"]]);
     // They are gone already.
     expect(me.giveUp()).toBe(false);
+    // On the device of who runs the town the new bill is there at once, and it stays.
+    const bill = {} as never;
+    ends.mockImplementation(() => {
+      me.bill = bill;
+    });
+    me.vitals.drop();
+    me.giveUp();
+    expect(me.bill).toBe(bill);
   });
 
   test("without cash there is no bag, and one dollar is cash", () => {
@@ -174,7 +187,10 @@ describe("giving up", () => {
   test("in the back of a patrol car it goes faster, once", () => {
     const { me, town, waits } = start();
     waits();
-    const yields = vi.spyOn(town, "yields").mockImplementation(() => {});
+    // The town looks at them when it hears of it.
+    const yields = vi.spyOn(town, "yields").mockImplementation(() => {
+      expect(me.givesIn).toBe(true);
+    });
     me.law.cuffs = true;
     expect([me.giveUp(), me.givesIn, me.vitals.condition]).toEqual([true, true, "up"]);
     expect(yields).toHaveBeenCalledTimes(1);
@@ -326,6 +342,8 @@ describe("in every step", () => {
     seat();
     expect(now()).toEqual([[7], []]);
     expect(heat.mock.calls.at(-1)).toEqual([hero, true]);
+    heat.mockReturnValue(0.5);
+    expect(now()).toEqual([[0.5], []]);
     heat.mockReturnValue(0);
     expect(now()).toEqual([[], []]);
   });
@@ -358,6 +376,14 @@ describe("in every step", () => {
     expect(alone(HELP_WINDOW - 2.01, [])).toBe("gone");
   });
 
+  test("alone in cuffs nobody gives in by themselves", () => {
+    const { me, step } = start();
+    expect([me.lost, me.woke]).toEqual([0, 0]);
+    me.law.cuffs = true;
+    step();
+    expect(me.givesIn).toBe(false);
+  });
+
   test("at the station nobody lies on the ground", () => {
     const { me, hero, step } = start();
     me.arrested = true;
@@ -375,9 +401,9 @@ describe("they wake up", () => {
    */
   const wakes = (own: Own, burnt: readonly string[] = [], lists = true) => {
     const { me, hero, flow, town, step } = own;
-    const at = (kind: string, x: number, island: number) => ({ kind, x, y: hero.y, island });
-    const spots = [at("hospital", hero.x + 40, 0), at("police", hero.x - 60, 0)];
-    const others = [at("hospital", hero.x + 50, 1), at("police", hero.x - 50, 1)];
+    const at = (kind: string, x: number, y = 0) => ({ kind, x: hero.x + x, y: hero.y + y });
+    const spots = [at("hospital", 40), at("police", -60)];
+    const others = [at("hospital", 50, -20), at("police", -50)];
     // The real ones come out of the city too.
     vi.spyOn(me, "prisons", "get").mockReturnValue(me.prisons);
     const islands = [others, spots].map((places, k) => ({ ...city.islands[k], places }));
@@ -461,24 +487,31 @@ describe("they wake up", () => {
   test("another day begins in a city that is whole again", () => {
     const { me, hero, town } = start();
     vi.spyOn(town.ground, "pavement").mockImplementation((x, y) => ({ x, y, dx: 0, dy: 1 }));
-    const stop = vi.spyOn(me.machines, "stop");
-    me.machines.holds = {} as never;
+    // What hangs there is let go of, and not only forgotten.
+    const held = {} as never;
+    const stop = vi.spyOn(me.machines, "stop").mockImplementation(() => {
+      expect(me.machines.holds).toBe(held);
+    });
+    me.machines.holds = held;
     Object.assign(me.climbs, { climbing: {}, above: 2 });
     Object.assign(me, { tending: { id: "bo", t: 1 }, last: {}, shut: {}, score: 90 });
     me.style.sober = 50;
     me.shops.set("a", {} as never);
     me.vitals.armour = 20;
-    // Whatever was on, the day begins sober: also when it is asked before they stand there.
-    const sober: number[] = [];
-    const arrive = vi.spyOn(me, "arrive").mockImplementation(() => void sober.push(me.style.sober));
+    // All that is over before they stand there: the shops are new, and they are sober.
+    const before: number[][] = [];
+    const arrive = vi.spyOn(me, "arrive").mockImplementation(() => {
+      before.push([me.style.sober, me.shops.size]);
+    });
     me.dawn(1, 2);
     expect([stop.mock.calls.length, me.machines.holds]).toEqual([1, null]);
     expect([me.climbs.climbing, me.climbs.above, me.tending, me.last]).toEqual([
       ...[null, 0, null, null],
     ]);
     expect([me.shut, me.shops.size, me.score]).toEqual([null, 0, 0]);
-    expect([arrive.mock.calls, sober]).toEqual([[[1, 2]], [0]]);
+    expect([arrive.mock.calls, before]).toEqual([[[1, 2]], [[0, 0]]]);
     arrive.mockRestore();
+    stop.mockRestore();
     me.dawn(HERE.x + 1, HERE.y);
     expect([hero.x, me.vitals.armour]).toEqual([HERE.x + 1, 20]);
   });
