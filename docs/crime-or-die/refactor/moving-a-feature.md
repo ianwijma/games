@@ -204,7 +204,8 @@ Three parts found that only on CI.
 - **`KEEPS` and `DOES` are two orders,** and not the same one. The first is that of the fields in every save. The second is who throws the dice first, and pays
   first. Leave your lines where they are. `roundparts.test.ts` has both.
 - **`reads` forgives exactly what it forgives today.** The jobs take anything, the garage refuses what has the wrong shape. People have saves of both.
-- **What is remembered moves:** `scratch.<f>`, with a line under `host` in `MOVED` of `scenes/door.ts`.
+- **What a part remembers keeps the name it has in the scratch today,** such as `empty`. It is in the fingerprint of every scene with a round under that name, and
+  `MOVED` cannot put something back into `round.scratch`: then the scene stops. The compiler is red when two parts remember something under one name.
 - **Tests:** `room/testday.ts` ticks the real game over a small city in a millisecond. `garageround.test.ts` is an example, and goes along to your folder.
 
 ## Step 3: into the folder
