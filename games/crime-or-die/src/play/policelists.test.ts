@@ -999,10 +999,10 @@ describe("who has them, and who sees them", () => {
 
   test("the crew of a tank looks where its turret points, and a car without anybody in it sees nothing", () => {
     /** Before their eyes when the car or its turret points that way. */
-    const sees = (name: string, x: number, is: Partial<Loose>, leaves = false) => {
+    const sees = (name: string, x: number, is: Partial<Loose>, leaves = false, y = 0) => {
       const { me, hero, police, town } = sending("normal");
       vi.spyOn(police, "clear").mockReturnValue(true);
-      const car = town.free(vehicleOf(name), RED, 0.5, hero.x + x, hero.y, 0);
+      const car = town.free(vehicleOf(name), RED, 0.5, hero.x + x, hero.y + y, 0);
       Object.assign(car, { aboard: [1, 2].map((k) => lookOf(CREW.officer, k)) }, is);
       const unit = new Patrol(police);
       unit.adopt(car);
@@ -1019,6 +1019,9 @@ describe("who has them, and who sees them", () => {
       ...[true, false],
     ]);
     expect(sees("army-tank", -40, { arm: Math.PI })).toBe(false);
+    // A quarter turn, to the side where they are and to the other one.
+    const aside = (arm: number) => sees("army-tank", 0, { arm }, false, -40);
+    expect([aside(Math.PI / 2), aside(-Math.PI / 2)]).toEqual([true, false]);
     expect([sees("patrol", -30, {}), sees("patrol", -30, {}, true)]).toEqual([true, false]);
   });
 
