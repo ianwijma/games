@@ -40,7 +40,10 @@
 //   - a player under another name of which somebody takes the rest: `const { score, ...rest } = me`
 //   - a player inside something else that goes in whole: `structuredClone({ a: this })`, `JSON.stringify([this])`, and one behind a cast
 //     to `object`: `Object.values(this as object)`
+//   - a helper that puts a record over a player, with a type that only has some of the names: `Pick<World, "hits">`. What looks like that
+//     is nearly always a function that only reads them. `Partial<Record<keyof World, unknown>>` it does see
 //   - what changed outside of `games/` and `packages/`: `--verify` does not stop at that
+//
 // After the move: the formatter on the two files, as a commit of its own. The lines in `MOVED` and `WITHOUT` in `scenes/door.ts` are
 // written by hand: the first for every field of the section, the second for its `me`.
 //
@@ -1154,6 +1157,7 @@ export function writesIn(tree, names) {
  * - A field that somebody writes has to be in `stays`, and not only to read.
  * - What somebody only reads or calls through a cast has to be in `stays` too.
  * - A function that gets a player together with one of the names can do any of these: `fix(me, "combo", 2)`. In one list too.
+ * - So can who gets a record with one of the names, when its type is about a player: `is({ nitro })`.
  * - A write on a player that does not say its name stops it when its type has one of these, or says nothing.
  * - Nobody may make another player out of one: its parts would go on asking the first.
  * - A player may not go whole into something built in, such as `Object.keys(me)`, `{ ...me }` or `"wild" in me`: less is in it now.
@@ -1245,6 +1249,26 @@ export function missedBy(plan, program) {
     }
   }
   const isSure = (n) => canBePlayer(n, true);
+  const { Private, Protected } = ts.ModifierFlags;
+  const isAsked = ({ valueDeclaration: d }) =>
+    d === undefined || (ts.getCombinedModifierFlags(d) & (Private | Protected)) === 0;
+  /** Everything that somebody may ask a player. */
+  const asked = checker.getTypeAtLocation(own).getProperties().filter(isAsked);
+  const hasAll = (type) => asked.every(({ name }) => type.getProperty(name));
+  /**
+   * Whether `{ … }` can have any name of a player, because of the type that it has to have there: `Partial<Record<keyof World, unknown>>`.
+   * Who gets that puts it over one, by a name that only runs there: `is({ nitro })`.
+   */
+  const isRecord = (literal) => {
+    const type = checker.getContextualType(literal);
+    return type !== undefined && (type.isUnion() ? type.types : [type]).some(hasAll);
+  };
+  /** The same record in a variable: `is(all)`. One that has all names in its type was made elsewhere, and is asked there. */
+  const isRecordLater = (n) =>
+    !ts.isObjectLiteralExpression(insideOf(n)) &&
+    !isSure(n) &&
+    isRecord(n) &&
+    !hasAll(checker.getTypeAtLocation(n));
   for (const file of files) {
     for (const { name, how, at, on, given, isPlain } of writesIn(file, plan.names)) {
       // The class writes its own names: the move changes those along. But not the names in `Object.assign(this, { … })`.
@@ -1278,6 +1302,23 @@ export function missedBy(plan, program) {
             hit(name, `${name} has to be in \`stays\``, file, p.getStart());
           }
         }
+      }
+      const puts = (given, at) => {
+        if (!given) hit("?", "nobody says which name", file, at.getStart());
+        for (const name of given ?? []) {
+          const what = plan.names.includes(name) && needs(name, "replace");
+          if (what) hit(name, what, file, at.getStart());
+        }
+      };
+      if (ts.isObjectLiteralExpression(n) && n.properties.length > 0 && isRecord(n)) {
+        for (const p of n.properties) {
+          const isKey = p.name && ts.isComputedPropertyName(p.name);
+          const from = isKey ? p.name.expression : ts.isSpreadAssignment(p) && p.expression;
+          puts(from ? namesIn(from) : [p.name.text], p);
+        }
+      }
+      if (ts.isCallExpression(n)) {
+        for (const one of n.arguments.filter(isRecordLater)) puts(namesIn(one), one);
       }
       for (const whole of wholesIn(n)) {
         if (isSure(whole)) hit("?", "a player goes in whole", file, whole.getStart());
