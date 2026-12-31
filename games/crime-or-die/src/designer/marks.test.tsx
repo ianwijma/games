@@ -200,6 +200,40 @@ const BAGS = [
   { id: 5, much: 20, ...at(0, -900) },
 ];
 
+/** One of everything, all close by and each at its own number of metres. So the order of every two neighbours shows. */
+const oneOfAll = (more: Partial<Record<string, unknown>> = {}) =>
+  worldOf(
+    {
+      dealers: { all: [pad("press", "Press", 2), pad("chop", "Chop", 4), pad("dock", "Dock", 6)] },
+      ...{ banks: [unitAt(bankDoor, "Bank", 8)], ownCars: [{ name: "Your car", ...at(10) }] },
+      ...{ landings: [{ to: "Cove", ...at(14) }], givers: [{ name: "Ann", ...at(16) }] },
+      ...{ hits: [hit("A shop", 18)], ownBoat: { name: "bobber", ...at(22) } },
+      ...{ dens: [unitAt(denDoor, "Den", 24)], hospitals: [unitAt(civicDoor, "The Ward", 56)] },
+      ...{ wanted: [{ name: "merrow", ...at(60) }], friends: [other("a", "drive", 54)] },
+      ...{ race: { mine: true, phase: "on", foes: [6] }, nextMark: at(46) },
+      loose: [
+        { vehicle: vehicle("merrow"), damage: 0, ...at(30) },
+        { vehicle: vehicle("army-truck"), damage: 0, crew: true, ...at(32) },
+      ],
+      flow: {
+        ...worldOf().flow,
+        bodies: [{ vehicle: vehicle("patrol"), stop: 1, ...at(34) }],
+        people: { walkers: [walker("officer", "work", 38)] },
+      },
+      ...more,
+    },
+    {
+      marinas: [{ name: "Marina", boats: [1], ...at(12) }],
+      bags: [{ ...BAGS[0], ...at(28) }],
+      ...{ waterDoors: [{ unit: { title: { name: "Den" } }, ...at(26) }], closed: [at(42)] },
+      ...{ strips: [{ out: true, ...at(40) }], flying: { army: false, ...at(36) } },
+      ...{ systems: { races: { course: { start: at(20) } } }, numbered: () => at(44) },
+      ...{ ships: { all: [{ car: at(62) }] } },
+      hasSiren: (c: { vehicle: { name: string } }) => c.vehicle.name === "merrow",
+      crewed: (c: { crew?: boolean }) => c.crew === true,
+    },
+  );
+
 let root: Root;
 let box: HTMLElement;
 const paper = new Paper();
@@ -498,6 +532,34 @@ describe("the small map", () => {
       ],
     });
   });
+  test.each([
+    ["a car", "car"],
+    ["a boat", "boat"],
+    ["a job of the group", "job"],
+  ])("one of everything, each in its place in the order: in %s", (_, what) => {
+    const [boat, busy] = [what === "boat", what === "job"];
+    const job = busy ? { marks: [["goal", ME.x + 48, ME.y]] } : null;
+    const world = oneOfAll({ job, hero: { car: drives(0, boat ? "boat" : "car") } });
+    shows(world, { leads: leadsOf({ guide: at(50), own: at(52) }) });
+    const free = [
+      boat ? mark("ship", BUYER, 6) : mark("chop", BUYER, 4),
+      ...[mark("bank", VAULT, 8), mark("chop", HOME, 10), mark("sail", SAIL, 12)],
+      ...[mark("ship", FOAM, 14), mark("talk", TODO, 16), mark("aim", AIM, 18)],
+      mark("ring", LINE, 20),
+    ];
+    sees({
+      marks: [
+        ...(busy ? [] : free),
+        ...[mark("ship", HOME, 22), mark("den", HOME, boat ? 26 : 24), mark("bag", SACK, 28)],
+        ...[mark("law", LAW, 30), mark("law", ARMY, 32), mark("law", LAW, 34)],
+        ...[mark("law", LAW, 36), mark("law", LAW, 38), mark("spikes", SPIKES, 40)],
+        ...[mark("shut", SHUT, 42), mark("ship", RIVAL, 44), mark("goal", BUOY, 46)],
+        ...(busy ? [mark("haul", TODO, 48)] : []),
+        ...[mark("goal", WAY, 50), mark("goal", WAY, 52), mark("mate", [10, 20, 30], 54)],
+      ],
+      ...{ metres: 235.8, dir: 2, ...(boat && { wind: [3, 4] }) },
+    });
+  });
   test("the middle is where they look: at the hook of a crane, and not at themselves", () => {
     shows(
       worldOf({
@@ -511,11 +573,20 @@ describe("the small map", () => {
     sees({ marks: [mark("talk", TODO, 164)], from: at(50) });
   });
   test("what stands still is looked up once, and everything else every time", () => {
-    const world = worldOf({ ...PLACES(), ...THINGS() }, { ...WATER(), bags: [...BAGS] });
+    // A job of the group that ends while the map is open: its mark goes away, and what it left out is there again.
+    const job = { marks: [["goal", ME.x + 9, ME.y]] };
+    const world = worldOf({ ...PLACES(), ...THINGS(), job }, { ...WATER(), bags: [...BAGS] });
     shows(world);
+    sees({
+      marks: [
+        ...[mark("ship", HOME, -901), mark("den", HOME, 0, 400), mark("bag", SACK, 0, -40)],
+        mark("haul", TODO, 9),
+      ],
+    });
     const { town } = world;
     // New ones in all lists. Only of what can change something shows.
     const now = world as unknown as Record<string, unknown>;
+    now.job = null;
     Object.assign(town, { marinas: [], bags: [] });
     Object.assign(now, { banks: [], dens: [], landings: [], ownCars: [], givers: [], hits: [] });
     Object.assign(now, { ownBoat: null, dealers: { all: [] } });
@@ -652,6 +723,37 @@ describe("the big map", () => {
     ]);
     expect(last().areas).toEqual([{ ...at(91), r: 90 }]);
   });
+  test("one of everything, each in its place in the order", () => {
+    const job = { marks: [["goal", ME.x + 48, ME.y]] };
+    shows(oneOfAll({ job }), leadsOf({ guide: at(50), own: at(52) }));
+    expect(pins()).toEqual([
+      line("ship", FOAM, "14,0", "Ferry to Cove"),
+      line("chop", BUYER, "2,0", "Press"),
+      line("chop", BUYER, "4,0", "Chop"),
+      line("ship", BUYER, "6,0", "Dock"),
+      line("sail", SAIL, "12,0", "Marina, 1 boats"),
+      line("ship", HOME, "26,0", "Den, from the water"),
+      line("ring", LINE, "20,0", "Boat races"),
+      line("ring", WHITE, "56,0", "The Ward"),
+      line("ring", WHITE, "130,0", "Hospital"),
+      line("bank", VAULT, "8,0", "Bank"),
+      line("den", HOME, "24,0", "Den"),
+      line("ship", HULL, "62,0", "Container ship"),
+      line("shut", SHUT, "42,0", "Closed by the police"),
+      line("chop", HOME, "10,0", "Your car"),
+      line("ship", HOME, "22,0", "Your bobber"),
+      line("chop", PRICE, "60,0", "Wanted: Merrow"),
+      line("talk", TODO, "16,0", "Ann"),
+      line("bag", SACK, "28,0", "Bag with $1,500", "bag 4"),
+      line("aim", AIM, "18,0", "A shop"),
+      line("haul", TODO, "48,0", "What you are after"),
+      line("ship", RIVAL, "44,0", "Rival"),
+      line("goal", BUOY, "46,0", "Next buoy"),
+      line("mate", [10, 20, 30], "54,0", "Friend a", "friend a"),
+      line("goal", WAY, "52,0", ""),
+      line("goal", WAY, "50,0", ""),
+    ]);
+  });
   test("a pier where somebody buys boats is a ship, and any other buyer a car", () => {
     const all = [pad("press", "A press", 2), pad("chop", "A chop", 3), pad("dock", "A dock", 1)];
     shows(worldOf({ dealers: { all } }));
@@ -730,8 +832,13 @@ describe("the big map", () => {
   });
   test("what stands still is looked up when it opens, and everything else every time", () => {
     const world = everything();
-    shows(world);
     const now = world as unknown as Record<string, unknown>;
+    // And a job that ends while the map is open.
+    now.job = { marks: [["goal", ME.x + 9, ME.y]] };
+    shows(world);
+    expect(pins()).toHaveLength(24);
+    expect(pins().at(-1)).toBe(line("haul", TODO, "9,0", "What you are after"));
+    now.job = null;
     Object.assign(world.town, { marinas: [], waterDoors: [], bags: [] });
     Object.assign(world.town.systems.races, { course: null });
     Object.assign(now, { ...PLACES(), banks: [], dens: [], hospitals: [], landings: [] });
@@ -825,6 +932,19 @@ describe("the big map", () => {
     expect(box.querySelector(".cod-citymap-goal")?.textContent).toContain(
       "Your spotMint Row, 450 m",
     );
+    // The flag of that spot is no pin: a tap right beside it is another spot.
+    picture();
+    expect(pins().at(-1)).toBe(line("goal", WAY, "-400,200", ""));
+    tap(-195, 100);
+    expect(waypoint.set).toHaveBeenLastCalledWith({ name: "Your spot", ...at(-390, 200) });
+  });
+  test("a tap picks the closest pin, and of two that are just as close the first one", () => {
+    const friends = [other("a", "drive", 100), other("b", "drive", 100), other("c", "drive", 110)];
+    const { waypoint } = shows(worldOf({ friends }));
+    tap(50, 0);
+    expect(waypoint.set).toHaveBeenLastCalledWith(expect.objectContaining({ friend: "a" }));
+    tap(54, 0);
+    expect(waypoint.set).toHaveBeenLastCalledWith(expect.objectContaining({ friend: "c" }));
   });
   test("what it says of the spot they picked, and where its buttons lead", () => {
     const leads = shows(

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** The line of a boat race: what it says in every phase, and what they hear. When it is there at all: `roomlines.test.tsx`. */
+/** The line of a boat race: what it says in every phase, and what they hear. When it is there at all: `room/roomlines.test.tsx`. */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";

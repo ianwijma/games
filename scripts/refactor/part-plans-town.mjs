@@ -27,12 +27,6 @@ const OTHERS = [
     "own[name] = (...given) => {",
     "`hears` listens to a method of the town, and `section` lets nobody hide one of those",
   ],
-  [
-    "?",
-    "room/reports.test.ts",
-    "const spy = vi.spyOn(on, name).mockReturnValue(answer);",
-    "what the host calls for a report: it can only call what has a line in the class",
-  ],
 ];
 
 /**

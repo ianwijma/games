@@ -91,6 +91,7 @@ slots.
 ## A feature folder
 
 A feature is one folder, `features/<feature>/`, and one line in each list it needs. `features/races/` is the first one, and the example.
+How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor/moving-a-feature.md).
 **The first word of the name of a file is its layer,** and it only has the files it needs.
 
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
@@ -126,7 +127,8 @@ A feature is one folder, `features/<feature>/`, and one line in each list it nee
   every value has to be in a list. A mark that is on both maps has a line in both lists: `draw/mapmarks.test.ts` is red without one of them. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
   It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
   a list imports and does not use is red in the lint: those lists are in `biome.json`.
-- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
+- Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more
+  than one layer: `sailing.test.ts`. A helper of the tests begins with `test`: `testrace.ts`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
   lists have one is under `contracts` in `structure.json`.
 - `hud.css` is loaded by `hud.tsx` alone, and gets its line under `sheets`.
@@ -178,6 +180,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
+| `play/teststreet.ts` | The same street for a whole file of short tests, put back after each. One takes 40 MB and 0.5 s |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
 | `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |

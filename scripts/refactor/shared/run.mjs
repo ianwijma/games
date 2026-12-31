@@ -25,7 +25,7 @@ import {
 import { move } from "./move.mjs";
 import { compareOrder, loadingOf } from "./order.mjs";
 import { planOf } from "./plan.mjs";
-import { byHand, compareCode, mentionsOf } from "./proof.mjs";
+import { bareNamesOf, byHand, compareCode, mentionsOf } from "./proof.mjs";
 
 const say = (lines) => console.log(lines.join("\n"));
 /** The ways into the game, for who wants to see how much each of them loads. */
@@ -71,14 +71,25 @@ function make(plan, isDry) {
   ]);
 }
 
-/** What still names an old path. The move does not touch these: a comment, a document or a list of tests is no code. */
+/**
+ * What is left to do by hand, because the move does not touch it: a comment, a document and a list of tests are no code. Also the comment
+ * at the top of a file that gave something away, for as long as that file is there: it can still tell of what is gone.
+ */
 function todo(plan, files) {
   const code = [...files.values()].map(({ file, text }) => ({ file: `${GAME}/${file}`, text }));
-  const found = mentionsOf([...code, ...others()], plan);
-  if (found.length === 0) return [];
+  const bare = bareNamesOf(files, plan).map((one) => ({ ...one, file: `${GAME}/${one.file}` }));
+  const found = [...mentionsOf([...code, ...others()], plan), ...bare];
+  const gave = new Set(plan.moves.map(({ from }) => files.get(plan.files.get(from) ?? from)));
+  const list = (title, lines) => (lines.length > 0 ? [title, ...lines] : []);
   return [
-    "By hand, these name an old path:",
-    ...found.map(({ file, line, old, now }) => `  ${file}:${line} ${old} is ${now}`),
+    ...list(
+      "By hand, these name an old path:",
+      found.map(({ file, line, old, now }) => `  ${file}:${line} ${old} is ${now}`),
+    ),
+    ...list(
+      "By hand, read the comment at the top again. These gave something away:",
+      [...gave].filter(Boolean).map(({ file }) => `  ${GAME}/${file}`),
+    ),
   ];
 }
 
