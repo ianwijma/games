@@ -1,13 +1,13 @@
 /** In a hospital or a cell: the bed they lie in, how they get better, and how they get out again. No screen. */
 import { STEP } from "../../drive/car";
-import { FULL, PATCH_TIME, type Friend } from "../../people/health";
+import { type Friend, FULL, PATCH_TIME } from "../../people/health";
 import { civicDoor } from "../../shops/civic";
 import { levelsOf, roomOf } from "../../shops/floors";
 import type { Inside } from "../../shops/inside";
 import type { Bed } from "../../shops/roomparts";
 import type { Unit } from "../../shops/unit";
-import { Part } from "../part";
 import type { Indoors } from "../indoors";
+import { Part } from "../part";
 
 /** Seconds after which somebody who woke up can get out of bed, so a thumb that is still down does not do that. */
 const DROWSY = 0.8;
