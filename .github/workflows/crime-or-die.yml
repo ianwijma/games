@@ -65,8 +65,8 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      # Whatever goes wrong from here: then all tests run.
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Whatever goes wrong from here: then all tests run. Only what the root itself asks for: it needs TypeScript, to read the code.
+      - run: npm ci --workspaces=false --ignore-scripts --no-audit --no-fund
         if: steps.what.outputs.tests != 'no'
         continue-on-error: true
       - name: Which tests can see it
