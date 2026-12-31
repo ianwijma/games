@@ -172,6 +172,70 @@ export const PLANS = {
       ],
     ],
   },
+  helping: {
+    ...WORLD,
+    to: "play/world/helping.ts",
+    part: "Helping",
+    about: `/**
+ * Helping up a friend who cannot get up alone: who that is, and kneeling there until it is done. No screen.
+ */`,
+    field: "helping",
+    after: "payouts",
+    says: "/** The friend that they help up. */",
+    names: ["tending", "patient", "aids", "tend"],
+    at: "patient",
+    outside: [],
+    stays: { tending: 'Helping["tending"]', patient: "", aids: "" },
+    through: ["tending", "patient", "aids"],
+    head: "  // --- A friend who cannot get up alone: see `world/helping.ts` ---",
+    others: USUAL,
+  },
+  chores: {
+    ...WORLD,
+    to: "play/world/chores.ts",
+    part: "Chores",
+    about: `/**
+ * The job of the group, as one of them has it in their hands: what they see of it, a sack on their back, and what the button does. The jobs
+ * themselves: \`jobs.ts\`. No screen.
+ */`,
+    field: "chores",
+    after: "helping",
+    says: "/** What they do for the job of the group. */",
+    names: ["job", "hauls", "works", "pries", "handles"],
+    outside: [],
+    stays: { job: "", hauls: "", works: { reads: "boolean" }, handles: "" },
+    // The last one is in `ASKS` in the tests of the keys.
+    through: ["job", "hauls", "handles"],
+    head: "  // --- A job for the whole group: see `world/chores.ts` ---",
+    others: USUAL,
+  },
+  special: {
+    ...WORLD,
+    to: "play/world/special.ts",
+    part: "Special",
+    about: `/**
+ * What the vehicle that they are in does besides driving: the button for it, the water of a fire engine, and the arm of a digger. Cranes
+ * and forks: \`machines.ts\`. No screen.
+ */`,
+    field: "extras",
+    after: "chores",
+    says: "/** What their vehicle does besides driving. */",
+    names: ["jet", "special", "wasSpecial", "act", "swing"],
+    at: "special",
+    outside: [],
+    stays: { jet: 'Special["jet"]', special: "" },
+    through: ["jet", "special"],
+    head: "  // --- What their vehicle does besides driving: see `world/special.ts` ---",
+    others: [
+      ...USUAL,
+      [
+        "swing",
+        "casino/wheel.test.ts",
+        "Object.assign(inside, { seek: null, swing: { sure: 0, end }, since: 1 });",
+        "how the money wheel in the casino turns",
+      ],
+    ],
+  },
   climbing: {
     from: "play/world.ts",
     of: "World",
