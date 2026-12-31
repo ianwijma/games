@@ -83,7 +83,7 @@ const nameOf = (s) =>
   ts.isVariableStatement(s) && s.declarationList.declarations.length === 1
     ? s.declarationList.declarations[0].name.getText()
     : undefined;
-const valueOf = (s) => s.declarationList.declarations[0].initializer;
+const madeOf = (s) => s.declarationList.declarations[0].initializer;
 /** The name of a kind in the code: `ICECREAM` for `icecream`. */
 const calledOf = (id) => id.toUpperCase();
 const idOf = (kind) => {
@@ -105,7 +105,7 @@ function partsOf(text, { list, shared }) {
     fail(`Above ${list} stands something else: ${above.map(nameOf)}`);
   }
   const below = tree.statements.filter((s) => s.pos > own.pos);
-  return { tree, imports, above, own, below, kinds: [...valueOf(own).elements] };
+  return { tree, imports, above, own, below, kinds: [...madeOf(own).elements] };
 }
 
 /** What the imports of a file bring: `name` to `{ from, type }`, with `from` as a file of the game. */
@@ -286,7 +286,7 @@ export function verify(was, files, plan) {
         fail(`${name} is not typed as a kind`);
       }
       if (made.has(name)) fail(`${name} is made twice`);
-      const value = valueOf(s);
+      const value = madeOf(s);
       made.set(name, {
         file: moduleOf(to),
         text: text.slice(s.getFullStart(), s.getStart()) + value.getText(),
@@ -307,7 +307,7 @@ export function verify(was, files, plan) {
   if (left.slice(list.getFullStart(), list.getStart()).trim() !== plan.says) {
     fail(`${plan.list} has another comment`);
   }
-  const names = valueOf(list).elements.map((e) => {
+  const names = madeOf(list).elements.map((e) => {
     return ts.isIdentifier(e)
       ? e.text
       : fail(`In the list stands more than a name: ${e.getText()}`);
