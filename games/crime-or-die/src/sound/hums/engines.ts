@@ -17,7 +17,13 @@ const ENGINES = 5;
 /** Their own and those of others are one part: whoever gets out still hears the same engine. */
 export const engines = (): Hum => {
   const all = new WeakMap<object, Revs & { v: number }>();
-  const rev = (o: object, drive: keyof typeof DRIVES, v: number, gas: number | null, dt: number) => {
+  const rev = (
+    o: object,
+    drive: keyof typeof DRIVES,
+    v: number,
+    gas: number | null,
+    dt: number,
+  ) => {
     const motor = motorOf(drive);
     if (!motor) return null;
     const was = all.get(o);

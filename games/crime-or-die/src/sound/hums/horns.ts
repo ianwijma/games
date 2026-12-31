@@ -65,8 +65,7 @@ export const honks = (): Hum => {
     listen({ world, here, dt, now, dice, all, idOf }) {
       const { hero, flow, shop } = world;
       const own = carOf(hero);
-      const blocks =
-        shop === 0 && !world.away && hero.h > -1 && (own ? speedOf(own) < 1.5 : true);
+      const blocks = shop === 0 && !world.away && hero.h > -1 && (own ? speedOf(own) < 1.5 : true);
       for (const b of flow.bodies) {
         const [dx, dy] = [hero.x - b.x, hero.y - b.y];
         const far = dx * b.dx + dy * b.dy - b.long / 2;

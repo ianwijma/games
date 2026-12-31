@@ -93,8 +93,7 @@ export const feet = (): Ear => {
       const gone = Math.abs(hero.steps - was);
       was = hero.steps;
       if (first) return;
-      const walks =
-        !carOf(hero) && isUp(world) && hero.down <= 0 && hero.z <= 0 && hero.v > 0.4;
+      const walks = !carOf(hero) && isUp(world) && hero.down <= 0 && hero.z <= 0 && hero.v > 0.4;
       if (!walks) return;
       const runs = hero.v > STRIDE.runs;
       const long = hero.swims ? STRIDE.swim : runs ? STRIDE.run : STRIDE.walk;
