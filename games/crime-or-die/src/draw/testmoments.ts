@@ -47,12 +47,13 @@ function stationOf(city: City, system: string) {
   return found;
 }
 /**
- * Somebody was in every station already. The first one who comes near looks round for a few seconds, until it is known where people can
- * walk, and only then there is anybody. The city remembers that, so without this a moment is another one the second time.
+ * What a city only works out once, bit by bit: the ways of its trams and buses, and where people can walk in a station. Until then those
+ * are not there. It remembers that, so without this a moment is another one the second time.
  */
 export function explores(s: Studio, city: City) {
-  const { travels } = s.known;
+  const { travels, flow } = s.known;
   if (!travels) throw new Error("no trains");
+  while (flow.ahead());
   for (const [island, { transit: t }] of city.islands.entries()) {
     for (const { stop, line } of t.stations) {
       if (!["metro", "express"].includes(t.lines[line]?.system ?? "")) continue;
