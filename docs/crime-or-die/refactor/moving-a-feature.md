@@ -26,7 +26,14 @@ in the comment at its top.
 **Why not into the folder first:** as soon as one file stands in there, only a list may take a value from it. The guard is red for every hub that still
 does. And a diff in which files move and code changes cannot be read.
 
-Is the second one big? Cut it in two: first the town, the network and the page, then the drawing, the screen and the sound. The pilot did (#423, #429).
+Is the second one big? Cut it in two: first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
+
+| The pilot          | Look there for                                                                                                  |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| #412, #419         | The tests                                                                                                       |
+| **#423, #429**     | **How each layer became a file of its own.** `git show 1050512e:games/crime-or-die/src/play/races.ts` and so on |
+| #441               | The last method on the town, that only a scene still used                                                       |
+| The one after #441 | The run, its proof, and what came after it by hand                                                              |
 
 ## Before you begin: ask the guard what is in your way
 
@@ -47,14 +54,15 @@ Who takes a **value** from you is one of these. A type is never a problem: it go
 | `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                 |
 | Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                              |
 | Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2       |
-| `play/actions.ts`, places, apps, marks on the maps, weapons, vehicles               | Parts F5, F6 and F7 have a list for it                                         |
+| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                 |
+| Apps, marks on the maps, weapons, vehicles                                          | Parts F6 and F7 make a list for it. Not there yet? Then it stays where it is   |
 | `room/game.ts`, for something in the save of a round                                | **Stop and ask the lead.** There is no list for that yet: see the garage below |
 
 ## Step 1: tests
 
 ```sh
 P="systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 timeout -k 5 600"
-$P node --max-semi-space-size=64 scripts/refactor/plant.mjs play/races.ts asks,step --scenes none --tests src/play/races.test.ts
+$P node --max-semi-space-size=64 scripts/refactor/plant.mjs play/<f>.ts <names> --scenes none --tests src/play/<f>.test.ts
 ```
 
 It plants mistakes in memory and says which ones no test sees. Do that for every layer. What it misses gets a test, or a reason why nobody can see it.
@@ -96,7 +104,7 @@ layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPa
 | `hud`    | `room/race.tsx`           | A `HudPart`, or a `LinePart` for what only a room has                          | `designer/hudparts.ts` or `room/lines.ts`                                                                         |
 | `sound`  | `sound/races.ts`          | An `Ear` or a `Hum`                                                            | `sound/parts.ts`                                                                                                  |
 
-Three more layers come from part F5: what somebody can do on the action wheel, and the places on the phone. The races did not prove these:
+Three more layers come from part F5: what somebody can do on the action wheel, and the places on the phone. The races have the first two, and no places:
 
 | Layer     | Until step 3 it stands in | What it is                                              | Its line                           |
 | --------- | ------------------------- | ------------------------------------------------------- | ---------------------------------- |
@@ -106,6 +114,7 @@ Three more layers come from part F5: what somebody can do on the action wheel, a
 
 - A picture never goes into `hud.tsx`: the wheel would load the style sheet of that one, and then the sheets come in another order.
 - Two buttons that want the same answer ask it with `look.once(question)`.
+- **The keys "use" and "deal" have an order of their own,** in `World.use()` and in `press.ts`. That does not follow the list, and stays there.
 
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
@@ -185,8 +194,8 @@ By hand, in a commit after it: all that the run lists, and in `structure.json` t
 **Develop moved?** Do not merge it into the run. Go back to the plan, merge there, and run again. The same for `part-out.mjs`: it only looked at the tests of
 the develop that it ran on.
 
-**Buttons and pictures** (`actions`, `icons`, `places`) can go in the same run once part F5 is on develop. Before that the guard does not know those layers. For
-the races they follow in a small pull request of their own.
+**Buttons and places** go in the same run: `actions` and `places` are whole files. **A picture does not:** it is a part of the list in `wheelsigns.tsx`, so
+`icons.tsx` is written by hand in a commit after the run. Compare it letter by letter with what was there.
 
 ## How to say that nothing changed
 
@@ -207,6 +216,8 @@ the races they follow in a small pull request of their own.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
 - **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=5000`
   and a limit of 8 GB.
+- **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
+  with a test, in a commit before your run. The pilot had to do that more than once.
 - **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
 - **Do not repair what you see.** An old bug is an issue on GitHub.
 

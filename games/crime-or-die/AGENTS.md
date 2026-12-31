@@ -90,6 +90,7 @@ slots.
 ## A feature folder
 
 A feature is one folder, `features/<feature>/`, and one line in each list it needs. `features/races/` is the first one, and the example.
+How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor/moving-a-feature.md).
 **The first word of the name of a file is its layer,** and it only has the files it needs.
 
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
