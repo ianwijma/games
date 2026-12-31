@@ -56,16 +56,16 @@ features/races/
 A feature adds one line to each list it needs, and changes nothing else outside of its folder. What a line may do, and what it
 costs, is in the comment at the top of the file with the types.
 
-| List                   | What is in it                                                                                                                        | Its types                                | Now       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | --------- |
-| `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                            | Full      |
-| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                                                           | The same file. A class: `room/pagetown.ts` | Full      |
-| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes                                                 | `room/part.ts`                           | Full      |
-| `room/handlers.ts`     | What the owner's device does with a report, by its name                                                                              | `room/handler.ts`                        | Full      |
-| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on                                                              | `sound/part.ts`                          | Full      |
-| `draw/drawers.ts`      | What is drawn, in today's order                                                                                                      | `draw/part.ts`                           | Full      |
-| `designer/hudparts.ts` | The parts of the screen while you play                                                                                               | `designer/part.ts`                       | Full      |
-| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together                                                             | `room/linepart.ts`                       | The races |
+| List                   | What is in it                                                                                   | Its types                                  | Now       |
+| ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ | --------- |
+| `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                              | Full      |
+| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                      | The same file. A class: `room/pagetown.ts` | Full      |
+| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes            | `room/part.ts`                             | Full      |
+| `room/handlers.ts`     | What the owner's device does with a report, by its name                                         | `room/handler.ts`                          | Full      |
+| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on                         | `sound/part.ts`                            | Full      |
+| `draw/drawers.ts`      | What is drawn, in today's order                                                                 | `draw/part.ts`                             | Full      |
+| `designer/hudparts.ts` | The parts of the screen while you play                                                          | `designer/part.ts`                         | Full      |
+| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together                        | `room/linepart.ts`                         | The races |
 
 **The types of a list stand in a file of their own, a contract.** Taken from the list itself, every part would be in one circle with it.
 Whoever makes such a file adds one line under `contracts` in `structure.json`, in the same pull request:
