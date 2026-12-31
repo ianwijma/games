@@ -67,7 +67,7 @@ import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
 import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
 import type { End, Past } from "./lives";
-import type { Dropped, Loose } from "./loose";
+import { type Dropped, type Loose, SLOW } from "./loose";
 import { lowers, Machines } from "./machines";
 import { type Mess, UNDER } from "./mess";
 import type { Muzzle } from "./muzzle";
@@ -145,8 +145,6 @@ const [WALK, RUN, SWIM, CRAWL] = [4, 7, 1.7, 3.2];
 const runs = (wish: Wish): boolean => wish.run || wish.push > 0.97;
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
 export const JUMP = 4;
-/** Faster than this nobody gets into a car, in the traffic or beside a friend. */
-const SLOW = 5;
 /** Metres from the edge of a low deck that they can step off it. */
 const SIDE = 1.3;
 /** Metres per second between two boats, and nobody jumps from the one to the other. */
