@@ -185,7 +185,10 @@ node scripts/check-structure.mjs
 ```
 
 By hand, in a commit after it: all that the run lists, and in `structure.json` the name of the style sheet **at the same place** and your old file out of
-`typeCircles`. Then the formatter, a commit of its own.
+`typeCircles`. Then the formatter, a commit of its own. In the tests of `scripts/` most of those names are made up: leave them.
+
+**Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
+its example, and no test of the game says so.
 
 **The proof compares the code and what is under `beside`. Look at the rest yourself:**
 
