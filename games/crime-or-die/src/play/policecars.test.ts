@@ -31,10 +31,24 @@ test("whose it is: a boat is of the police too, and what has no name is of nobod
   }
 });
 
-test("at no heat the list runs out, however many are there, and what comes without end has a crew", () => {
+test("at no heat the list runs out, however many are there", () => {
   for (let heat = 1; heat <= MOST_HEAT; heat++) {
     const last = nextCar(heat, () => 1000);
     expect(policeCar(last)?.many?.(heat), `heat ${heat}`).toBe(Number.POSITIVE_INFINITY);
-    expect(policeCar(last)?.crew?.length).toBeGreaterThan(0);
   }
+});
+
+test("every line that says how many comes at some heat, with somebody in it: below one without an end it never would", () => {
+  const came = new Set<string>();
+  for (let heat = 1; heat <= MOST_HEAT; heat++) {
+    const own: Record<string, number> = {};
+    for (let k = 0; k < 30; k++) {
+      const name = nextCar(heat, (one) => own[one] ?? 0);
+      own[name] = (own[name] ?? 0) + 1;
+      came.add(name);
+    }
+  }
+  const sent = POLICE_CARS.filter((c) => c.many !== undefined);
+  expect(sent.map(({ name }) => name).filter((name) => !came.has(name))).toEqual([]);
+  expect(sent.filter((c) => !c.crew?.length)).toEqual([]);
 });

@@ -73,7 +73,7 @@ node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base>
 node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base> --speed     # on one core: taskset -c 9
 ```
 
-- **It does not see** a page, a shop or a station.
+- **It does not see** a page, a station, a closed bridge, or damage to a boat of the police.
 
 ## Cut a section out of the player
 
