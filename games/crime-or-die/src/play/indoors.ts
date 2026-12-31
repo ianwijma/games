@@ -9,15 +9,15 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, numberOfArm, type Gear } from "../people/arms";
-import { Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
-import { cartSize, type Cart } from "../shops/carts";
+import { armOf, type Gear, numberOfArm } from "../people/arms";
+import { cureOf, type Friend, Health, mealOf, PATCH_PRICE, PATCH_TIME } from "../people/health";
+import { type Cart, cartSize } from "../shops/carts";
 import type { Company } from "../shops/company";
-import { UPGRADES_TILL, bayAt, inBay } from "../shops/den";
+import { bayAt, inBay, UPGRADES_TILL } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { stallAt, type Stall } from "../shops/kiosks";
+import { type Stall, stallAt } from "../shops/kiosks";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
 import type { Lift } from "../shops/room";
@@ -25,23 +25,43 @@ import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import type { Buyer } from "../shops/uses";
-import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
+import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
 import type { Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
-import { banks, cartSpot, dens, explore, hospitals, hotels, mallDoor, malls, open, prisons, send, shopDoor, stations, towers, visit, visitCart, visitMall, warehouses } from "./indoors/buildings";
+import {
+  banks,
+  cartSpot,
+  dens,
+  explore,
+  hospitals,
+  hotels,
+  mallDoor,
+  malls,
+  open,
+  prisons,
+  send,
+  shopDoor,
+  stations,
+  towers,
+  visit,
+  visitCart,
+  visitMall,
+  warehouses,
+} from "./indoors/buildings";
 import { Care } from "./indoors/care";
-import { doorTo, type Before } from "./indoors/doors";
+import { type Before, doorTo } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
+import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
-import { Rooms, hotelKey } from "./indoors/rooms";
+import { hotelKey, Rooms } from "./indoors/rooms";
 import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -58,7 +78,6 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
-import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
