@@ -1296,7 +1296,9 @@ The part ids of each level:
 ## The rules of the road
 
 1. **One owner per hub file.** Other agents write the new files. The owner makes the edits in the hub itself, one after the other.
-2. **No change in behaviour.** The lock must say "the same". The lead may accept a tiny change that nobody can notice, and lists it. Your word.
+2. **No change in behaviour.** The lock must say "the same". The lead may accept a tiny change that nobody can notice, and lists it. Your word. Accepted so far:
+   - Part S4 (PR 308), 2026-12-31: the build now reads `designer.css`, because it has `@import` lines, and adds a fallback to one rule, the rim of the police lights (`.cod-lights svg[data-on]`). A browser without `color-mix` (older than Chrome 111, Safari 16.2 or Firefox 113) kept the grey rim before and now gets a rim in the colour of the light. All others show the same. It is the only difference in the built CSS of the whole site.
+   - Part U5 (PR 298), 2026-12-31: no change for a player, but one edit that is no pure move: the seed of a Random world is made by `seedFrom`, with the dice as a required argument. The seeds are pinned by a test.
 3. **Moves, not rewrites.** A cut moves code. It does not make it nicer on the way. Moves are done by codemods: they read the code as a tree, and each one is in its PR. The formatter may run on the files a PR changed, as a commit of its own. Your word, for this refactor only.
 4. **The town keeps a thin method.** A guest's page replaces 103 methods of the town. What moves out leaves a method with the same name behind.
 5. **Lists are written by hand, in today's order.** Nothing adds itself when a file loads. Lists that travel as numbers only grow at the end.
