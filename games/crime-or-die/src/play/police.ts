@@ -24,7 +24,7 @@ import {
   WAR_ZONE,
 } from "./army";
 import type { Branch, OpenCar, OwnCar } from "./branch";
-import { BRANCHES, type Branches, branchesOf } from "./branches";
+import { BRANCHES, type Branches, branchesOf, having } from "./branches";
 import { Floor } from "./floor";
 import { placeOf } from "./garage";
 import { carOf, type Guest } from "./guest";
@@ -141,6 +141,8 @@ const isTheirs = (vehicle: string | undefined): boolean => policeCar(vehicle) !=
 
 /** With a field for each kind of police in `branches.ts`: `police.blocks`, `police.chopper`. */
 const WithBranches = class {} as unknown as new () => Branches;
+/** Who of them has an answer to what the town asks in every step. */
+const [FLY, HAVE, OWN] = [having("fly"), having("has"), having("unitOf")];
 
 export class Police extends WithBranches {
   strength: Strength = "off";
@@ -769,7 +771,8 @@ export class Police extends WithBranches {
   }
   /** Every step of the town: the helicopter flies on. */
   fly(dt: number) {
-    if (this.strength !== "off") this.each((b) => b.fly?.([...this.files.values()], dt));
+    if (this.strength === "off") return;
+    for (const name of FLY) (this[name] as Branch).fly?.([...this.files.values()], dt);
   }
   /** Seconds that somebody has to stay out of sight. Whoever leaves a station with a train is rid of them sooner. */
   private patience({ who, heat }: File): number {
@@ -1042,7 +1045,8 @@ export class Police extends WithBranches {
 
   /** Whether an officer drives this car or steers this boat now, so nobody else moves it or gets in. */
   has(car: Loose): boolean {
-    return this.first((b) => b.has?.(car)) === true;
+    for (const name of HAVE) if ((this[name] as Branch).has?.(car)) return true;
+    return false;
   }
   /** What the officer at the wheel does. */
   wishOf(car: Loose): Steering {
@@ -1053,7 +1057,11 @@ export class Police extends WithBranches {
     return this.unitOf(car) !== null;
   }
   unitOf(car: Loose): OwnCar | OpenCar | null {
-    return this.first((b) => b.unitOf?.(car));
+    for (const name of OWN) {
+      const unit = (this[name] as Branch).unitOf?.(car);
+      if (unit) return unit;
+    }
+    return null;
   }
   /** Whether nobody who plays is within so many metres. */
   alone(at: Spot, far: number): boolean {

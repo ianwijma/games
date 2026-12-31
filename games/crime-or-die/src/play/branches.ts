@@ -31,3 +31,6 @@ export const branchesOf = (police: Police): Branches =>
   Object.fromEntries(NAMES.map((name) => [name, new BRANCH_CLASSES[name](police)])) as Branches;
 /** The names of all of them, in the order of the list. */
 export const BRANCHES: readonly (keyof Branches)[] = NAMES;
+/** Only those that have this method. For what the town asks in every step and for every car: most of them have no answer to that. */
+export const having = (what: keyof Branch): readonly (keyof Branches)[] =>
+  NAMES.filter((name) => what in BRANCH_CLASSES[name].prototype);

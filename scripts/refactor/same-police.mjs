@@ -454,15 +454,21 @@ function compares(base, head) {
 }
 
 const middle = (list) => [...list].sort((p, q) => p - q)[Math.floor(list.length / 2)];
-/** In a process of its own: microseconds for one look of the police and for one step of the helicopter, with everybody out. */
+/**
+ * What is measured, in microseconds: one look of the police, one step of the helicopter, and one step of the whole town with both in it. In
+ * that last one the town also asks for every car whether it is theirs.
+ */
+const MEASURED = ["tick", "fly", "step"];
+/** In a process of its own, with everybody out. */
 function times(side) {
   // The first one warms it up.
   const all = [0, 0, 1, 2, 3].map((seed) => measured(side, seed)).slice(1);
-  return { tick: middle(all.map(([tick]) => tick)), fly: middle(all.map(([, fly]) => fly)) };
+  return Object.fromEntries(MEASURED.map((what, k) => [what, middle(all.map((one) => one[k]))]));
 }
 /** Two versions in one process disturb each other, so each has its own, in turns. The middle one of each. */
 function speed() {
-  const took = { base: { tick: [], fly: [] }, head: { tick: [], fly: [] } };
+  const none = () => Object.fromEntries(MEASURED.map((what) => [what, []]));
+  const took = { base: none(), head: none() };
   for (let turn = 0; turn < 9; turn++) {
     for (const [name, root] of [
       ["base", values.base],
@@ -471,10 +477,10 @@ function speed() {
       const args = ["--max-semi-space-size=64", fileURLToPath(import.meta.url), "--time", root];
       const says = execFileSync(process.execPath, args, { encoding: "utf8" });
       const one = JSON.parse(says.trim().split("\n").at(-1));
-      for (const what of ["tick", "fly"]) took[name][what].push(one[what]);
+      for (const what of MEASURED) took[name][what].push(one[what]);
     }
   }
-  for (const what of ["tick", "fly"]) {
+  for (const what of MEASURED) {
     const [was, is] = [took.base[what], took.head[what]];
     // How far the base lies from itself says what a difference is worth.
     const halves = [was.filter((_, k) => k % 2 === 0), was.filter((_, k) => k % 2 === 1)].map(
@@ -501,7 +507,7 @@ function measured(side, seed) {
     Object.assign(who.vitals.endless, { health: true });
     police.accuse(who, 4 + ((k + seed) % 3));
   }
-  let [now, tick, fly] = [100, 0n, 0n];
+  let [now, tick, fly, step] = [100, 0n, 0n, 0n];
   const wish = { ...side.HANDS_OFF, run: false };
   const [ticks, flies] = [police.tick, police.fly];
   police.tick = function () {
@@ -521,9 +527,13 @@ function measured(side, seed) {
     flow.advance(now, { x0: x - 60, y0: y - 45, x1: x + 60, y1: y + 45 });
     town.begin();
     for (const who of all) who.move(wish);
+    const from = process.hrtime.bigint();
     town.step();
+    step += process.hrtime.bigint() - from;
   }
-  return [Number(tick) / (steps / LOOK) / 1000, Number(fly) / steps / 1000];
+  return [Number(tick) / (steps / LOOK), Number(fly) / steps, Number(step) / steps].map(
+    (ns) => ns / 1000,
+  );
 }
 
 if (values.time) {

@@ -3,7 +3,7 @@
  * none of the lines: the list of them is in `branches.ts`. A unit is one car with its officers. A branch is all of one kind.
  *
  * - **A branch is a class that gets the police once,** when a town is made. Then it only keeps them, and reads nothing of them yet.
- * - **It has only what it needs of this.** What it leaves out nobody asks.
+ * - **It has only what it needs of this,** as methods of its class and not as fields. What it leaves out nobody asks.
  * - **Only the device that runs the town has them think.** A page has them too, and nobody calls them there.
  * - **All chance comes from `police.dice()`.** They share one row of dice, so one throw more or less, or in another order, and all police of
  *   that evening do something else.
