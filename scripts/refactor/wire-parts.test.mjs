@@ -1,0 +1,208 @@
+// Run with `node --test scripts/refactor/wire-parts.test.mjs`. In `npm run check` for as long as the cuts of the network lean on it, as
+// `codemods.test.mjs`: part G3 takes both out again.
+//
+// A tiny wire goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { copyOf, filesFrom } from "./shared/files.mjs";
+import { planOf } from "./shared/plan.mjs";
+import { atLoadIn, compare, compareLoading, cut } from "./wire-parts.mjs";
+
+const GAME = {
+  "src/room/bytes.ts": `export class Writer {
+  length = 0;
+}
+`,
+  "src/room/kinds.ts": `export const KINDS = ["a", "b"];
+`,
+  "src/room/wire.ts": `/** The wire. */
+import { Writer } from "./bytes";
+import { KINDS } from "./kinds";
+import { PARTS } from "./parts";
+
+export interface Near {
+  x: number;
+}
+/** How many. */
+const MOST = 3;
+/** A table that is made while the file loads. */
+export const PLACES = new Map(KINDS.map((k, i) => [k, i]));
+export class NearWriter extends Writer {
+  most = MOST;
+}
+export type Report = "in" | "out";
+export const isNear = (n: Near): boolean => n.x < MOST;
+
+export { KINDS };
+export const packNear = (n: Near): number => (isNear(n) ? PARTS.length : PLACES.size);
+`,
+  "src/room/parts.ts": `import type { Near, NearWriter } from "./wire";
+
+export const PARTS: ((w: NearWriter, n: Near) => void)[] = [];
+`,
+  "src/room/page.ts": `import { isNear, type Near, PLACES, type Report } from "./wire";
+
+export const hear = (n: Near): Report => (isNear(n) && PLACES.size > 0 ? "in" : "out");
+`,
+};
+const NEAR = {
+  from: "src/room/wire",
+  to: "src/room/wire/near",
+  about: "What is near.",
+  names: ["Near", "MOST", "PLACES", "NearWriter", "isNear"],
+};
+const REPORT = {
+  ...{ from: "src/room/wire", to: "src/room/wire/report", about: "What they did." },
+  names: ["Report"],
+};
+const step = {
+  direct: ["src/room/parts"],
+  plan: planOf({ name: "tiny", moves: [NEAR, REPORT] }),
+};
+const before = filesFrom(GAME);
+const after = cut(before, step);
+const textOf = (files, name) => files.get(`src/room/${name}`).text;
+/** The files with one text in one of them replaced. */
+function changed(files, name, from, to) {
+  const known = files.get(`src/room/${name}`);
+  assert.equal(known.text.split(from).length, 2, `${name} has this once: ${from}`);
+  return copyOf(files).set(`src/room/${name}`, { ...known, text: known.text.replace(from, () => to) });
+}
+const wrongOf = (files, own = step) => compare(before, files, own).wrong.join("\n");
+
+describe("the wire goes out in parts", () => {
+  test("it hands on by name what it had, and only that", () => {
+    const wire = textOf(after, "wire");
+    assert.match(
+      wire,
+      /^export \{ isNear, type Near, NearWriter, PLACES \} from "\.\/wire\/near";$/m,
+    );
+    assert.match(wire, /^export type \{ Report \} from "\.\/wire\/report";$/m);
+    assert.doesNotMatch(wire, /MOST|export \*/);
+    assert.match(wire, /^export \{ KINDS \};$/m);
+  });
+  test("nobody else changes, but for those that the step names", () => {
+    for (const name of ["page", "kinds", "bytes"])
+      assert.equal(textOf(after, name), textOf(before, name));
+    assert.match(textOf(after, "parts"), /from "\.\/wire\/near";/);
+  });
+  test("a second time it does nothing", () => {
+    assert.equal(cut(after, step), after);
+  });
+  test("the proof agrees", () => {
+    const { wrong, names, lines } = compare(before, after, step);
+    assert.deepEqual(wrong, []);
+    assert.deepEqual([names, lines], [7, 2]);
+    assert.deepEqual(compareLoading(before, after, step).wrong, []);
+    assert.deepEqual(atLoadIn(before, step.plan), ["MOST", "PLACES"]);
+  });
+  test("a next step puts its line between those that are there", () => {
+    const next = {
+      direct: [],
+      plan: planOf({
+        name: "next",
+        moves: [{ ...REPORT, to: "src/room/wire/pack", about: "Packs.", names: ["packNear"] }],
+      }),
+    };
+    const twice = cut(after, next);
+    const ways = [...textOf(twice, "wire").matchAll(/^export .* from "(.*)";$/gm)];
+    assert.deepEqual(
+      ways.map(([, way]) => way),
+      ["./wire/near", "./wire/pack", "./wire/report"],
+    );
+    assert.deepEqual(compare(after, twice, next).wrong, []);
+  });
+});
+
+describe("the proof names", () => {
+  const LINE = 'export { isNear, type Near, NearWriter, PLACES } from "./wire/near";';
+  /** Another line in its place. */
+  const says = (from, to) => LINE.replace(from, () => to);
+  const mistakes = [
+    ["a star", "wire", LINE, 'export * from "./wire/near";', /hands on \* from/],
+    ["a star beside it", "wire", LINE, `${LINE}\nexport * from "./kinds";`, /hands on \* from/],
+    ["a name that is gone", "wire", LINE, says("isNear, ", ""), /isNear .*, but is nothing/],
+    ["a value as a type", "wire", LINE, says("NearW", "type NearW"), /NearWriter should be a value/],
+    ["a type as a value", "wire", LINE, says("type Near,", "Near,"), /does not hand on/],
+    ["another name", "wire", LINE, says("PLACES", "PLACES as SPOTS"), /SPOTS should be nothing/],
+    ["one that was private", "wire", LINE, says("PLACES", "PLACES, MOST"), /MOST should be nothing/],
+    ["another number", "wire/near", "MOST = 3", "MOST = 4", /statement 2/],
+    ["a comment that is gone", "wire/near", "/** How many. */\n", "", /statement 2/],
+    ["code that changed in the old file", "wire", "n: Near): number", "n: Near): any", /wire, statement/],
+    ["somebody else that changed", "page", '"in" : "out"', '"out" : "in"', /page: is another text/],
+    ["another thing under the same name", "wire/near", 'from "../kinds"', 'from "../bytes"', /KINDS/],
+    ["what is exported and was not", "wire/near", "const MOST", "export const MOST", /statement 2/],
+  ];
+  for (const [what, name, from, to, why] of mistakes) {
+    test(what, () => assert.match(wrongOf(changed(after, name, from, to)), why));
+  }
+  test("a new file that is not there", () => {
+    const less = copyOf(after);
+    less.delete("src/room/wire/report");
+    assert.match(wrongOf(less), /report: is not there/);
+  });
+  test("a file that somebody added", () => {
+    const more = copyOf(after).set("src/room/more", { file: "src/room/more.ts", text: "" });
+    assert.match(wrongOf(more), /more: is another text/);
+  });
+  test("a table above what it is made of", () => {
+    const text = textOf(after, "wire/near");
+    const [most] = /\/\*\* How many\. \*\/\nconst MOST = 3;\n/.exec(text);
+    const late = changed(after, "wire/near", most, "").get("src/room/wire/near").text;
+    const files = copyOf(after).set("src/room/wire/near", {
+      file: "src/room/wire/near.ts",
+      text: `${late.replace("new Map(", "new Map(MOST > 9 ? [] : ")}${most}`,
+    });
+    assert.match(compareLoading(before, files, step).wrong.join("\n"), /PLACES reads MOST above/);
+  });
+  test("a part that takes a value of the old file: that is a circle", () => {
+    const text = textOf(after, "wire/near").replace('"../kinds"', '"../wire"');
+    const files = copyOf(after).set("src/room/wire/near", { file: "src/room/wire/near.ts", text });
+    const wrong = compareLoading(before, files, step).wrong.join("\n");
+    assert.match(wrong, /A circle of values: .*src\/room\/wire, src\/room\/wire\/near/);
+  });
+});
+
+describe("what does something outside while it loads", () => {
+  // Now the writer is loud, as in the game: the class that it extends uses `btoa`.
+  const loud = filesFrom({
+    ...GAME,
+    "src/room/bytes.ts": `export class Writer {
+  length = 0;
+  text = () => btoa("x");
+}
+`,
+  });
+  const cutLoud = cut(loud, step);
+  const wrongIn = (files) => compareLoading(loud, files, step).wrong.join("\n");
+  const add = (files, name, text) =>
+    copyOf(files).set(`src/room/${name}`, { file: `src/room/${name}.ts`, text });
+
+  test("may go to a part with its code", () => assert.equal(wrongIn(cutLoud), ""));
+  test("not when the part does more than the old file did", () => {
+    const text = `${textOf(cutLoud, "wire/near")}self.near = true;\n`;
+    assert.match(wrongIn(add(cutLoud, "wire/near", text)), /near does something outside .*self/);
+  });
+  test("not when another one runs between the two", () => {
+    // Below the parts, so it runs after `near` and before the old file.
+    const wire = textOf(cutLoud, "wire").replace(
+      'import { PARTS } from "./parts";',
+      'import { PARTS } from "./parts";\nimport { NearWriter as N } from "./wire/near";\nimport "./night.css";',
+    );
+    assert.match(wrongIn(add(cutLoud, "wire", wire)), /night\.css runs between/);
+  });
+  test("not when somebody only loads the part", () => {
+    const parts = textOf(cutLoud, "parts").replace("import type", "import");
+    const kinds = `import { NearWriter } from "./wire/near";\n${GAME["src/room/kinds.ts"]}export const W = NearWriter;\n`;
+    const files = add(add(cutLoud, "parts", parts), "kinds", kinds);
+    assert.match(wrongIn(files), /kinds first src\/room\/wire\/near runs, and .* does not/);
+  });
+});
+
+test("a step that cannot be right does not run", () => {
+  const more = { ...REPORT, to: "src/room/kinds", about: undefined };
+  const plan = planOf({ name: "bad", moves: [more] });
+  assert.throws(() => cut(before, { direct: [], plan }), /exports Report: give that a new file/);
+  const gone = planOf({ name: "old", moves: [{ ...REPORT, names: ["Report", "Fled"] }] });
+  assert.throws(() => cut(before, { direct: [], plan: gone }), /has no Fled/);
+});

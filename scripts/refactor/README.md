@@ -16,6 +16,9 @@ of their proof is the commit right before the run, so with the codemod and all t
 - **Lane b, `types-of-shops.mjs`:** the types of `shops/` go to nine new small files and two that are there, and with them the four
   values that they need. It writes 161 files.
 
+Part N1 has a program of its own, **`wire-parts.mjs`**. It cuts `room/wire.ts` in parts with the same move and proof, but `wire.ts` hands
+every part on, so whoever takes something from there does not change. Its top says how to run a step and what it proves.
+
 The other scripts in this folder belong to parts that are done. Each says at its top what it did.
 
 ## The commits to take
