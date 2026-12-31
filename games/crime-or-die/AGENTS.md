@@ -180,7 +180,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
 | `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |
-| `draw/testworlds.ts` | Fixed moments to draw. Something new that is drawn goes in one. A new one: at the end           |
+| `draw/testworlds.ts` | Moments to draw. What is new goes in one, and a new one at the end. `testmoments.ts`: rare ones |
 | `draw/teststeps.ts`  | Stories of a view, picture by picture: what it keeps, makes again and throws away in between    |
 | `draw/testview.ts`   | The view of the game with its own clock: gives what is drawn, without a picture                 |
 | `draw/testcard.ts`   | A graphics card that writes down what it is told. `designer/testscreen.ts`: the screen as text  |
