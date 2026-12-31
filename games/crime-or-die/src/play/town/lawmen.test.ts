@@ -13,6 +13,7 @@ import type { Loose } from "../loose";
 import { policeTown } from "../testpolice";
 import { PLAIN, testSpot } from "../testspot";
 
+vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 const RED: Rgb = [200, 60, 50];

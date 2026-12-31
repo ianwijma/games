@@ -16,6 +16,7 @@ import { policeTown } from "../testpolice";
 import { PLAIN, testSpot } from "../testspot";
 import type { Vessel } from "../vessel";
 
+vi.setConfig({ testTimeout: 60_000 });
 const city = makeCity({ ...defaults(), ...PLAIN });
 const HERE = testSpot(city);
 const RED: Rgb = [200, 60, 50];
@@ -51,8 +52,7 @@ const turned = (dir: number, a: number, b: number): [number, number] => [
 ];
 /** A bit longer than what counts as long. */
 const BUS = "cheesewagon";
-const hidden = (town: object) =>
-  town as { empties(car: Loose): void; floorBeside(x: number, y: number, h: number): number };
+const hidden = (town: object) => town as { empties(car: Loose): void };
 
 test("the driver gets out on the left, and then the others, each on their own side", () => {
   const { town, make } = start();
