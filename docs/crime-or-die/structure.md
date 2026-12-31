@@ -4,9 +4,9 @@ Where the code goes to, and which part of that is there already. How it is today
 [AGENTS.md](../../games/crime-or-die/AGENTS.md) of the game. Why we do this, and what was decided, is in
 [refactor/decisions.md](refactor/decisions.md).
 
-**State: stages 1 and 2 are done, 3 and 4 are busy, 2026-12-31. The lists exist, the feature folders do not yet.** Names of
-files that are not there are a plan, and the stage that makes them can still change one. This page is updated at the end of
-every stage.
+**State: stages 1, 2 and 3 are done, 4 is busy, 2027-01-01. The lists exist, and boat races went through them into the first feature
+folder.** Names of files that are not there are a plan, and the stage that makes them can still change one. This page is updated at
+the end of every stage.
 
 ## Why
 
@@ -18,17 +18,17 @@ The game itself stays the same: no rule, no byte on the network and no pixel is 
 
 ## What stays
 
-| Folder or idea                                       | Today | Later                                              |
-| ---------------------------------------------------- | ----- | -------------------------------------------------- |
-| `play`, `room`, `draw`, `map` and most other folders | Yes   | Stay. They keep what all features share            |
-| `map` as a layer of its own                          | Yes   | Stays. No feature takes anything out of it         |
-| The host runs the town, a page follows it            | Yes   | Stays. A page as a real view is a later plan       |
-| Methods of `Town` that a page replaces               | Yes   | Stay as thin methods. The code behind them moves   |
-| `designer` with the game's screen and the map maker  | Yes   | The map maker moves to a folder `maker/` (stage 7) |
+| Folder or idea                                       | Today | Later                                                                                            |
+| ---------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------ |
+| `play`, `room`, `draw`, `map` and most other folders | Yes   | Stay. They keep what all features share                                                          |
+| `map` as a layer of its own                          | Yes   | Stays. No feature takes anything out of it                                                       |
+| The host runs the town, a page follows it            | Yes   | Stays. A page as a real view is a later plan                                                     |
+| Methods of `Town` that a page replaces               | Yes   | Stay as thin methods. Those of a feature go to its system, and its `page.ts` replaces them there |
+| `designer` with the game's screen and the map maker  | Yes   | The map maker moves to a folder `maker/` (stage 7)                                               |
 
-## A feature folder (does not exist yet)
+## A feature folder
 
-One folder for one feature, under `games/crime-or-die/src/features/`. Boat races go first, as the pilot.
+One folder for one feature, under `games/crime-or-die/src/features/`. Boat races went first, as the pilot. The other 33 follow.
 
 ```text
 features/races/
@@ -59,18 +59,18 @@ features/races/
 A feature adds one line to each list it needs, and changes nothing else outside of its folder. What a line may do, and what it
 costs, is in the comment at the top of the file with the types.
 
-| List                   | What is in it                                                                        | Its types                   | Now            |
-| ---------------------- | ------------------------------------------------------------------------------------ | --------------------------- | -------------- |
-| `play/systems.ts`      | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems`       | The same file               | Full           |
-| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing           | The same file               | Full           |
-| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes | `room/part.ts`              | Full           |
-| `room/handlers.ts`     | What the owner's device does with a report, by its name                              | `room/handler.ts`           | Full           |
-| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on              | `sound/part.ts`             | Full           |
-| `draw/drawers.ts`      | What is drawn, in today's order                                                      | `draw/part.ts`              | Full           |
-| `designer/hudparts.ts` | The parts of the screen while you play                                               | `designer/part.ts`          | Full           |
-| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | `room/linepart.ts`, from X0 | Empty until X0 |
-| `play/actions.ts`      | What somebody can do where they are: the buttons, the action wheel and their keys    | `play/actionpart.ts`        | Full           |
-| `play/places.ts`       | Every kind of place on the phone: its group, where it is, and how a cheat gets there | `play/placepart.ts`         | Full           |
+| List                   | What is in it                                                                                                                        | Its types                                | Now       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | --------- |
+| `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                            | Full      |
+| `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                                                           | The same file. A class: `room/pagetown.ts` | Full      |
+| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes                                                 | `room/part.ts`                           | Full      |
+| `room/handlers.ts`     | What the owner's device does with a report, by its name                                                                              | `room/handler.ts`                        | Full      |
+| `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on                                                              | `sound/part.ts`                          | Full      |
+| `draw/drawers.ts`      | What is drawn, in today's order                                                                                                      | `draw/part.ts`                           | Full      |
+| `designer/hudparts.ts` | The parts of the screen while you play                                                                                               | `designer/part.ts`                       | Full      |
+| `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together                                                             | `room/linepart.ts`                       | The races |
+| `play/actions.ts` | What somebody can do where they are: the buttons, the action wheel and their keys | `play/actionpart.ts` | Full |
+| `play/places.ts` | Every kind of place on the phone: its group, where it is, and how a cheat gets there | `play/placepart.ts` | Full |
 
 The pictures of those actions are a list as well, `designer/wheelsigns.tsx`: each by the name that its line gives it.
 
@@ -129,7 +129,7 @@ them side by side.
 | ----- | ------------------------------------------------------------------------------------------------ | ----- |
 | 1     | The safety net: scenes that compare the game before and after, pins, a guard on imports, fast CI | Done  |
 | 2     | Untangle: imports the wrong way and import circles go                                            | Done  |
-| 3     | The contracts: the lists above. Then boat races through all of them                              | Busy  |
+| 3     | The contracts: the lists above. Then boat races through all of them                              | Done  |
 | 4     | Cut the hub files. One owner for each, and no fixes merge meanwhile                              | Busy  |
 | 5     | The families                                                                                     |       |
 | 6     | The other 33 features into their folders, one pull request each                                  |       |
