@@ -89,12 +89,12 @@ class Looks implements Look {
   constructor(private readonly me: World) {}
   once<T>(ask: (me: World) => T): T {
     const { asks, answers } = this;
-    let at = asks.indexOf(ask);
-    if (at < 0) {
-      at = asks.push(ask) - 1;
-      answers.push(ask(this.me));
-    }
-    return answers[at] as T;
+    const at = asks.indexOf(ask);
+    if (at >= 0) return answers[at] as T;
+    const answer = ask(this.me);
+    asks.push(ask);
+    answers.push(answer);
+    return answer;
   }
 }
 
