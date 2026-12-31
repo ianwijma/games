@@ -9,18 +9,28 @@
  * `STEPS`. As names that are missing in `{}`.
  */
 import type { Bag } from "./checks";
+import type { LiveCity } from "./city";
 import type { Head, HeadParts } from "./head";
 import { GARAGE } from "./round/garage";
+import { HITS } from "./round/hits";
+import { JOBS } from "./round/jobs";
+import { WANTED } from "./round/wanted";
 import type { RoundPart, Tick } from "./roundpart";
 import type { TownEvent } from "./wire/events";
 
 const KEEPS = [
   // Each on a line of its own, so two features that come at the same time do not change the same one.
+  JOBS,
   GARAGE,
+  WANTED,
+  HITS,
 ] as const;
 const DOES = [
-  // The same.
+  // Not the order above: see the top. The jobs come last here.
   GARAGE,
+  WANTED,
+  HITS,
+  JOBS,
 ] as const;
 
 type Some = readonly { readonly name: keyof HeadParts }[];
@@ -54,23 +64,30 @@ export const KEPT = whole(KEEPS, {});
 /** Those that do something in a tick, in the order in which they do it. */
 export const STEPS = busy(DOES, {});
 
-/** Something for every field of the head that a part keeps, in the order of the save. */
-function each(what: (part: RoundPart) => HeadParts[keyof HeadParts]): HeadParts {
-  return Object.fromEntries(KEPT.map((part) => [part.name, what(part)])) as unknown as HeadParts;
-}
+/** Something of these parts, each under its name and in the order of the save. */
+const each = (parts: readonly RoundPart[], what: (part: RoundPart) => unknown) =>
+  Object.fromEntries(parts.map((part) => [part.name, what(part)]));
+
 /** What a new round begins with. */
-export const newParts = (): HeadParts => each((part) => part.begins());
+export const newParts = () => each(KEPT, (part) => part.begins()) as unknown as HeadParts;
 /** What a save has of all of them. A field that is not in there is of before that feature: then it begins. */
-export const readParts = (raw: Bag): HeadParts =>
-  each((part) => {
+export const readParts = (raw: Bag) =>
+  each(KEPT, (part) => {
     const own = raw[part.name];
     return own === undefined ? part.begins() : part.reads(own);
-  });
-/** What goes along to another city: only of those that do not go as they are. */
-export function travelled(head: Head): Partial<HeadParts> {
-  const those = KEPT.filter((part) => part.travels);
-  return Object.fromEntries(those.map((part) => [part.name, part.travels?.(head[part.name])]));
-}
+  }) as unknown as HeadParts;
+
+const [SITTING, STAYING, KNOWING] = [
+  KEPT.filter((part) => part.reseats),
+  KEPT.filter((part) => part.travels),
+  KEPT.filter((part) => part.remembers),
+];
+/** What is another one when people sit on other seats. The rest stays as it is. */
+export const reseated = (head: Head, seats: ReadonlyMap<string, string>): Partial<HeadParts> =>
+  each(SITTING, (part) => part.reseats?.(head[part.name], seats));
+/** What is another one in another city. */
+export const travelled = (head: Head): Partial<HeadParts> =>
+  each(STAYING, (part) => part.travels?.(head[part.name]));
 
 const named = new Map<string, RoundPart>(KEPT.map((part) => [part.name, part]));
 /** News for one of them, on every device. False: it is about something else. */
@@ -81,12 +98,23 @@ export function hearsPart(head: Head, news: TownEvent): boolean {
   return part !== undefined;
 }
 
-export const duskFalls = (head: Head, ctx: Tick) => {
+type Remembering = Extract<(typeof KEEPS)[number], { remembers: unknown }>;
+/** What the owner's device remembers of them, each under its name. */
+export type Memories = {
+  [Part in Remembering as Part["name"]]: ReturnType<Part["remembers"]>;
+};
+export const newMemories = () => each(KNOWING, (part) => part.remembers?.()) as Memories;
+
+export function roundOpens(head: Head, city: LiveCity) {
+  for (const part of KEPT) part.opens?.(head[part.name], city);
+}
+export function duskFalls(head: Head, ctx: Tick) {
   for (const part of STEPS) part.dusk?.(head, ctx);
-};
-export const dayBreaks = (head: Head, ctx: Tick) => {
+}
+export function dayBreaks(head: Head, ctx: Tick) {
   for (const part of STEPS) part.dawn?.(head, ctx);
-};
-export const partsStep = (head: Head, ctx: Tick) => {
-  for (const part of STEPS) part.steps?.(head, ctx);
-};
+}
+export function partsStep(head: Head, ctx: Tick, memories: Memories) {
+  const all: Partial<Record<keyof HeadParts, unknown>> = memories;
+  for (const part of STEPS) part.steps?.(head, ctx, all[part.name]);
+}

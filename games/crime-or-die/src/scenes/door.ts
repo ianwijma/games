@@ -165,8 +165,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
   },
   /** `Visitor`: a player as the host knows them. */
   guest: {},
-  /** `LiveCity`. */
-  host: {},
+  /** `LiveCity`. In `round` is what `round.ts` adds: the head and what the game remembers. */
+  host: { "round.scratch.wanted.empty": "round.scratch.empty" },
   /** `World`: a player on their own page. */
   player: {
     ...{ "climbs.climbing": "climbing", "climbs.above": "above", "climbs.leapt": "leapt" },

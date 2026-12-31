@@ -24,7 +24,8 @@ export type Tick = RealtimeContext<TownEvent, LiveCity>;
 /** The news with the name of a part. */
 export type NewsOf<K extends keyof HeadParts> = Extract<TownEvent, { k: K }>;
 
-export interface RoundPart<K extends keyof HeadParts = keyof HeadParts> {
+/** `Memory`: what the owner's device remembers of it from one tick to the next, see `remembers`. */
+export interface RoundPart<K extends keyof HeadParts = keyof HeadParts, Memory = unknown> {
   /** Its field in the head, and the kind of its news. */
   readonly name: K;
   /** What a new round begins with. And one that goes on from a save that has nothing of it, because it is older. */
@@ -33,13 +34,19 @@ export interface RoundPart<K extends keyof HeadParts = keyof HeadParts> {
   reads(raw: unknown): HeadParts[K];
   /** What a device makes of the news. */
   hears(own: HeadParts[K], news: NewsOf<K>): HeadParts[K];
+  /** A save in another room, where people sit on other seats: from the old one to the new one. Who is not there has none. */
+  reseats?(own: HeadParts[K], seats: ReadonlyMap<string, string>): HeadParts[K];
   /** Another Start of who roams free, in another city: what goes along. Without this all of it does, as it is. */
   travels?(own: HeadParts[K]): HeadParts[K];
 
+  /** The first tick, also of a round that goes on from a save: what the town has to know once. */
+  opens?(own: HeadParts[K], city: LiveCity): void;
   /** The day is over and it is evening now. */
   dusk?(head: Head, ctx: Tick): void;
   /** Another day begins, in a town where nothing happened yet. */
   dawn?(head: Head, ctx: Tick): void;
+  /** What no other device has to know and no save keeps. After a load it begins like this again. It is an object that `steps` changes. */
+  remembers?(): Memory;
   /** Every tick, after the step of the town and after the day had its turn. */
-  steps?(head: Head, ctx: Tick): void;
+  steps?(head: Head, ctx: Tick, memory: Memory): void;
 }

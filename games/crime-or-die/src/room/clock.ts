@@ -6,6 +6,8 @@ import { withWind } from "../sky/wind";
 
 /** Seconds of one step of the runtime. */
 export const TICK = 1 / 30;
+/** Who roams free has no morning. So many seconds after they did everything on a list there is a new one. */
+export const NEW_LIST = 60;
 
 /** The hour of the day at a moment, the same on every device. `later`: hours that a cheat put the clock ahead. */
 export function hourAt(settings: Settings, time: number, later = 0): number {

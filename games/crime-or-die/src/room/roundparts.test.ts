@@ -1,52 +1,78 @@
 /**
  * The two lists of what features keep in the head of a round, and what the compiler says about them. What each part does in a round:
- * `garageround.test.ts`. The whole save with the order of all its fields: `saveround.test.ts`.
+ * `garageround.test.ts`, `wantedround.test.ts`, `hitsround.test.ts` and `jobsround.test.ts`. The whole save with the order of all its
+ * fields: `saveround.test.ts`.
  */
 import { describe, expect, test, vi } from "vitest";
-import type { Head } from "./head";
+import type { HeadParts } from "./head";
+import type { RoundPart } from "./roundpart";
 import {
   dayBreaks,
   duskFalls,
   hearsPart,
   KEPT,
+  newMemories,
   partsStep,
   readParts,
+  reseated,
+  roundOpens,
   STEPS,
   travelled,
   type WrongAmong,
   type WrongIn,
 } from "./roundparts";
-import { TestDay } from "./testday";
+import { about, kindsOf, TestDay } from "./testday";
 
 const names = (list: readonly { name: string }[]) => list.map((part) => part.name);
 
 describe("the two orders", () => {
   /** That of the fields in the head, and so in every save that people have. Whoever changes this changes those. */
   test("of the fields", () => {
-    expect(names(KEPT)).toEqual(["garage"]);
+    expect(names(KEPT)).toEqual(["jobs", "garage", "wanted", "hits"]);
   });
 
-  /** That of the dice: who comes first in a tick throws first, and pays first. It is not the one above. */
+  /** That of the dice: who comes first in a tick throws first, and pays first. It is not the one above, and it is not wrong. */
   test("of a tick", () => {
-    expect(names(STEPS)).toEqual(["garage"]);
+    expect(names(STEPS)).toEqual(["garage", "wanted", "hits", "jobs"]);
+  });
+
+  test("two that throw in the same tick: first the colour of the car that somebody buys, then where a wanted one is hidden", () => {
+    const day = new TestDay({ mode: "quota" });
+    day.live.hides = () => ({ colour: [1, 2, 3], x: 1, y: 2, area: "A" });
+    day.live.hidden = (k) => (k === 0 ? null : ({} as never));
+    day.begins();
+    day.run.wallet = 5000;
+    day.ticks = 2;
+    day.live.deals.push({ by: "bo", place: 0, deal: { what: "buy", stock: 0 } });
+    day.live.deals.push({ by: "ann", place: 1, deal: { what: "buy", stock: 0 } });
+    const events = day.goes();
+    const [colours, , islands] = day.sides;
+    expect(day.sides).toEqual([colours, colours, islands]);
+    expect([colours === islands, islands]).toEqual([false, 2]);
+    // Each deal is paid before the next one, and all of the garage comes before the cars that somebody wants.
+    expect(day.run.wallet).toBe(5000 - 2 * 1200);
+    expect(kindsOf(about(events, "run", "garage", "wanted", "hits"))).toEqual([
+      ...["run", "run", "garage", "wanted", "hits"],
+    ]);
   });
 });
 
 describe("the lists do not compile", () => {
   type Garage = { name: "garage"; steps: unknown };
   type Quiet = { name: "garage" };
+  type Others = { name: Exclude<keyof HeadParts, "garage"> };
 
   test("when a field of the head has no part, or two of them", () => {
     // @ts-expect-error: nobody keeps the garage. When this line is an error, nobody is told any more what they forgot.
-    const forgot: Record<WrongIn<readonly []>, never> = {};
+    const forgot: Record<WrongIn<readonly [Others]>, never> = {};
     // @ts-expect-error: two of them keep the garage, and only the last one would be asked.
-    const twice: Record<WrongIn<readonly [Garage, Garage]>, never> = {};
-    const whole: Record<WrongIn<readonly [Garage]>, never> = {};
+    const twice: Record<WrongIn<readonly [Garage, Others, Garage]>, never> = {};
+    const whole: Record<WrongIn<readonly [Garage, Others]>, never> = {};
     expect([forgot, twice, whole]).toEqual([{}, {}, {}]);
   });
 
   test("when a part does something in a tick and is not in the list for that, or is in there twice or for nothing", () => {
-    type Kept = readonly [Garage];
+    type Kept = readonly [Garage, Others];
     // @ts-expect-error: the garage has steps, and nobody would take them.
     const forgot: Record<WrongAmong<readonly [], Kept>, never> = {};
     // @ts-expect-error: it would take each step twice.
@@ -67,48 +93,76 @@ describe("the lists do not compile", () => {
   });
 });
 
+/** Everything that a part can have. A new one here is one that `is asked as itself` has to call. */
+const ALL = {
+  ...{ begins: 0, reads: 0, hears: 0, reseats: 0, travels: 0 },
+  ...{ opens: 0, dusk: 0, dawn: 0, remembers: 0, steps: 0 },
+} satisfies Record<Exclude<keyof RoundPart, "name">, 0>;
+const WHAT = Object.keys(ALL) as (keyof typeof ALL)[];
+
 describe("every part", () => {
   test("is asked as itself, so it can use what it has", () => {
     const { head, live } = new TestDay();
-    const own = [...KEPT];
     const asked: string[] = [];
-    // A part that has something of its own, and does not get it when somebody takes the function out of it.
-    const spies = own.flatMap((part) =>
-      (["begins", "reads", "hears", "travels", "dusk", "dawn", "steps"] as const).flatMap(
-        (what) => {
-          if (!part[what]) return [];
-          return vi.spyOn(part, what as "begins").mockImplementation(function (this: unknown) {
-            expect(this).toBe(part);
-            asked.push(`${part.name} ${what}`);
-            return head[part.name];
-          });
-        },
+    // A part that has something of its own does not get it when somebody takes the function out of it.
+    const spies = KEPT.flatMap((part) =>
+      WHAT.filter((what) => what in part).map((what) =>
+        vi.spyOn(part, what as "begins").mockImplementation(function (this: unknown) {
+          expect(this).toBe(part);
+          asked.push(`${part.name} ${what}`);
+          return (what === "remembers" ? {} : head[part.name]) as never;
+        }),
       ),
     );
     try {
       const ctx = { world: live } as never;
       readParts({});
-      readParts(Object.fromEntries(own.map(({ name }) => [name, "something"])));
-      for (const { name } of own) hearsPart(head, { k: name } as never);
+      readParts(Object.fromEntries(KEPT.map(({ name }) => [name, "something"])));
+      for (const { name } of KEPT) hearsPart(head, { k: name } as never);
+      reseated(head, new Map());
       travelled(head);
-      for (const tells of [duskFalls, dayBreaks, partsStep]) tells(head, ctx);
+      roundOpens(head, live);
+      for (const tells of [duskFalls, dayBreaks]) tells(head, ctx);
+      partsStep(head, ctx, newMemories());
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
-    const all = own.flatMap((part) => {
-      return ["begins", "reads", "hears", "travels", "dusk", "dawn", "steps"]
-        .filter((what) => what in part)
-        .map((what) => `${part.name} ${what}`);
-    });
+    const all = KEPT.flatMap((part) =>
+      WHAT.filter((what) => what in part).map((what) => `${part.name} ${what}`),
+    );
     expect(asked.sort()).toEqual(all.sort());
   });
 
   test("begins anew for every round: what one of them changes the next one does not have", () => {
-    for (const part of KEPT) {
-      const [one, other] = [part.begins(), part.begins()];
-      expect(one).toEqual(other);
-      if (Object.keys(one).length === 0) expect(one, part.name).not.toBe(other);
+    const [one, other] = [new TestDay(), new TestDay()];
+    one.arrives();
+    one.goes(6);
+    expect(Object.keys(one.head.hits)).toEqual(["ann", "bo"]);
+    expect(other.head.hits).toEqual({});
+    expect(new TestDay().head).toEqual(other.head);
+  });
+
+  test("gets what it remembers, and only its own. Another round remembers nothing", () => {
+    const [one, other] = [newMemories(), newMemories()];
+    expect(one).toEqual({ wanted: { empty: 0 } });
+    expect(one.wanted).not.toBe(other.wanted);
+    const heard: unknown[] = [];
+    const spies = STEPS.map((part) =>
+      vi.spyOn(part as Required<RoundPart>, "steps").mockImplementation((_head, _ctx, memory) => {
+        heard.push([part.name, memory]);
+      }),
+    );
+    try {
+      partsStep({} as never, {} as never, one);
+    } finally {
+      for (const spy of spies) spy.mockRestore();
     }
+    expect(heard).toEqual([
+      ["garage", undefined],
+      ["wanted", one.wanted],
+      ["hits", undefined],
+      ["jobs", undefined],
+    ]);
   });
 });
 
@@ -116,7 +170,7 @@ test("news that is about no part is left for the game", () => {
   const { head } = new TestDay();
   const before = JSON.stringify(head);
   for (const k of ["run", "left", "constructor", "__proto__"]) {
-    expect(hearsPart(head as Head, { k } as never), k).toBe(false);
+    expect(hearsPart(head, { k } as never), k).toBe(false);
   }
   expect(JSON.stringify(head)).toBe(before);
 });
