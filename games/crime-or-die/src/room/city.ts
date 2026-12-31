@@ -84,7 +84,6 @@ import { noTally, type Tally } from "./run";
 import type { Kept, SavedCar, SavedWorld, Took } from "./saved";
 import {
   type Controls,
-  dressedAs,
   FLEET,
   fleetAt,
   isNewer,
@@ -97,15 +96,14 @@ import {
   type NearRaft,
   type NearWalker,
   type PlayerLook,
-  type Pose,
   packNear,
   type Report,
-  type Rig,
   type Seen,
-  soundsOf,
-  type TownEvent,
-  type Wheels,
 } from "./wire";
+import type { Rig, Wheels } from "./wire/controls";
+import type { TownEvent } from "./wire/events";
+import { dressedAs } from "./wire/looks";
+import { type Pose, soundsOf } from "./wire/pose";
 
 /** Seconds of one step of the runtime. */
 export const TICK = 1 / 30;
@@ -140,8 +138,10 @@ const SEAT = 6;
 const SILENT = 1;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
-/** Metres that a car somebody hits can be somewhere else on their page, and the most seconds that takes back. */
-const [BELIEVED, MOST_LATE] = [14, 0.6];
+/** Metres that a car somebody hits can be somewhere else on their page. */
+const BELIEVED = 14;
+/** The most seconds that a car moves on by itself, because the news that somebody hit it took that long. */
+const MOST_LATE = 0.6;
 /** Metres from somebody to a shop window they break: as far as a rocket goes, and the blast after it. */
 const PANES = 55;
 /** What flies around when a piece with a name that begins like this breaks. Everything else is stone. */
@@ -244,7 +244,7 @@ export class Visitor implements Guest {
 
   constructor(
     readonly id: string,
-    private readonly town: OpenTown,
+    private readonly town: Town & { readonly events: TownEvent[] },
     at: Kept,
   ) {
     this.near = town.stands.watch();
