@@ -33,9 +33,15 @@ beforeEach(() => {
   root = createRoot(place);
   [race, heard] = [null, []];
   vi.spyOn(mixer, "play").mockImplementation((name) => void heard.push(name));
-  const world = { town: { systems: { races: { sight: () => race } } } } as unknown as World;
+  // Somebody new every time, as in another city: a line that keeps the first one shows the race of the last city.
+  const page = {
+    get world() {
+      const sight = race;
+      return { town: { systems: { races: { sight: () => sight } } } } as unknown as World;
+    },
+  };
   const { Line } = RACES;
-  act(() => root.render(<Line page={{ world }} name={(id) => `Player ${id}`} />));
+  act(() => root.render(<Line page={page} name={(id) => `Player ${id}`} />));
 });
 afterEach(() => {
   act(() => root.unmount());

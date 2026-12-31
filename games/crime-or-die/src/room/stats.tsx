@@ -4,7 +4,7 @@
  */
 import "./stats.css";
 import { useEffect, useState } from "react";
-import { dollars } from "../designer/dollars";
+import { moneyText } from "../designer/moneytext";
 import { type Life, lastsText, SAYS, type Stats, totalOf } from "../play/lives";
 import type { RoomPage } from "./page";
 
@@ -19,7 +19,7 @@ function OneLife({ name, life, now = false }: { name: string; life: Life; now?: 
   return (
     <li data-now={now || undefined}>
       <strong>{name}</strong>
-      <b>{dollars(damage)}</b>
+      <b>{moneyText(damage)}</b>
       <span>
         {lastsText(seconds)}, {people(life.people)}
         {heat > 0 && `, heat ${heat}`}
@@ -48,7 +48,7 @@ export function YourStats({ page }: { page: RoomPage | null }) {
       <dl>
         <div data-wide>
           <dt>damage in all</dt>
-          <dd>{dollars(damage)}</dd>
+          <dd>{moneyText(damage)}</dd>
         </div>
         <div>
           <dt>people</dt>

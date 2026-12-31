@@ -8,7 +8,7 @@ import "./night.css";
 import type { PlayerId } from "@games/game";
 import { useWorldSave } from "@games/react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
-import { dollars } from "../designer/dollars";
+import { moneyText } from "../designer/moneytext";
 import { doesNow } from "../designer/ownkeys";
 import { MOST_HEAT } from "../play/law";
 import type { RoomPage } from "./page";
@@ -226,13 +226,13 @@ export function Night({
         <header>
           <h2>Lights out</h2>
           <p>
-            Quota missed on day {day}: {dollars(run.banked)} of {dollars(run.quota)}
+            Quota missed on day {day}: {moneyText(run.banked)} of {moneyText(run.quota)}
           </p>
         </header>
         <Panel title="Days survived" area="days">
           <strong className="cod-night-big">{days}</strong>
           <p>In the bank, all together</p>
-          <strong className="cod-night-sum">{dollars(run.total)}</strong>
+          <strong className="cod-night-sum">{moneyText(run.total)}</strong>
         </Panel>
         <Panel title="Highlights" area="highs">
           <ul className="cod-night-rows">
@@ -266,10 +266,10 @@ export function Night({
         <h2>Day {day} done</h2>
       </header>
       <Panel title="In the bank" area="bank">
-        <strong className="cod-night-sum">{dollars(report.banked)}</strong>
-        <p>Quota {dollars(report.quota)}</p>
+        <strong className="cod-night-sum">{moneyText(report.banked)}</strong>
+        <p>Quota {moneyText(report.quota)}</p>
         <strong className="cod-night-made">{made ? "Made it" : "Missed"}</strong>
-        <p>The team has {dollars(run.wallet)}</p>
+        <p>The team has {moneyText(run.wallet)}</p>
       </Panel>
       <Panel title="Over the day" area="line">
         <Line report={report} />
@@ -280,7 +280,7 @@ export function Night({
             <li key={r.id} style={{ "--part": r.earned / most } as CSSProperties}>
               <Dot colour={colour(r.id)} />
               <b>{r.name}</b>
-              <span>{dollars(r.earned)}</span>
+              <span>{moneyText(r.earned)}</span>
               <i style={{ background: colour(r.id) }} />
             </li>
           ))}

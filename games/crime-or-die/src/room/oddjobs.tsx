@@ -28,7 +28,7 @@ import { farText } from "../play/places";
 import { raised } from "../play/upgrades";
 import { mixer } from "../sound/mixer";
 import "./oddjobs.css";
-import { dollars } from "../designer/dollars";
+import { moneyText } from "../designer/moneytext";
 import { type JobCall, NextPlace } from "./jobcall";
 import type { RoomPage } from "./page";
 import { quotaOf, type Run } from "./run";
@@ -294,11 +294,11 @@ function Cards({
               </div>
               <div>
                 <dt>That pays, together</dt>
-                <dd>{dollars(safe)}</dd>
+                <dd>{moneyText(safe)}</dd>
               </div>
               <div>
                 <dt>All {total} pay</dt>
-                <dd>{dollars(pay)}</dd>
+                <dd>{moneyText(pay)}</dd>
               </div>
               <div>
                 <dt>Takes</dt>
@@ -446,7 +446,7 @@ function Verdict({ now }: { now: JobNow }) {
   }, [over, won]);
   if (!over && !cheers) return null;
   const { name: title, things } = JOBS[id];
-  const pay = each > 0 ? `${dollars(each)} for ${crew.length > 1 ? "each of you" : "you"}` : null;
+  const pay = each > 0 ? `${moneyText(each)} for ${crew.length > 1 ? "each of you" : "you"}` : null;
   return (
     <section
       className="cod-job-end"

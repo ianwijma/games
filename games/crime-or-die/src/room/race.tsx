@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef } from "react";
 import { useBeat } from "../designer/beat";
-import { dollars } from "../designer/dollars";
+import { moneyText } from "../designer/moneytext";
 import type { Medal, RaceSight } from "../play/races";
 import { hearCount, hearEnd } from "../sound/races";
 import type { LineNow, LinePart } from "./linepart";
@@ -96,7 +96,7 @@ function RaceLine({ page: { world }, name }: LineNow) {
                   ? "No medal"
                   : MEDALS[end.medal]
                 : `${placeText(end.place)} of ${of}`}
-              {end.pay > 0 && `, ${dollars(end.pay)}`}
+              {end.pay > 0 && `, ${moneyText(end.pay)}`}
             </strong>
             <span>
               {timeText(end.time)}
