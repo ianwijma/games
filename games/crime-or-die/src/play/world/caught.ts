@@ -9,11 +9,9 @@ import type { Company } from "../../shops/company";
 import type { Inside } from "../../shops/inside";
 import { GUN } from "../../shops/lawconsts";
 import type { Point } from "../../shops/spots";
-import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "../law";
+import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "../law";
 import type { Loose } from "../loose";
 import { Part } from "../part";
-
-
 
 export class Caught extends Part {
   /** At the station, until they wake up in a cell. */
@@ -125,6 +123,11 @@ export class Caught extends Part {
   private letsGo() {
     this.me.machines.stop();
     this.me.hideout.forgets();
-    [this.me.climbs.climbing, this.me.climbs.above, this.me.tending, this.me.inBed] = [null, 0, null, null];
+    [this.me.climbs.climbing, this.me.climbs.above, this.me.tending, this.me.inBed] = [
+      null,
+      0,
+      null,
+      null,
+    ];
   }
 }
