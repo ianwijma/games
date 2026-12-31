@@ -45,6 +45,7 @@ study. Many buildings are long but not deep, and the post looked empty in them.
 | File                                  | What                                                                                         |
 | ------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `shops/stationplans.ts`               | What the signs mean, and the District. The others: `stationbig.ts` and `stationsmall.ts`     |
+| `shops/stationbigground.ts` and more  | Who is on that floor of the headquarters. Also `stationbigfirst.ts`, `stationbigcellar.ts`   |
 | `shops/stationkit.ts`                 | What every sign of a plan stands for, and what lies in the racks                             |
 | `shops/civicsite.ts`                  | Which plan fits a building, on which side the garage lies, and the porch                     |
 | `shops/civic.ts`, `civicplace.ts`     | From a plan to a room with walls, furniture, stairs and people                               |
