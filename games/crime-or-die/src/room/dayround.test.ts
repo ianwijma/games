@@ -511,6 +511,21 @@ describe("a day ends", () => {
     expect(rests).toHaveBeenCalledTimes(1);
   });
 
+  test("without the quota that is the end: there is no evening, and nothing comes in for one", () => {
+    const day = quota();
+    day.begins();
+    const rests = vi.spyOn(day.live, "rests");
+    expect(kindsOf(about(day.goes(3), "garage", "run"))).toEqual([]);
+    const { garage } = day.head;
+    day.run.until = day.live.time;
+    const events = day.goes();
+    expect([day.run.phase, day.run.day]).toEqual(["over", 1]);
+    expect(kindsOf(about(events, "garage", "run"))).toEqual(["run"]);
+    expect(about(day.goes(3), "garage", "run", "mood")).toEqual([]);
+    expect(rests).not.toHaveBeenCalled();
+    expect(day.head.garage).toBe(garage);
+  });
+
   test("by standing on NEXT DAY for three seconds, once the quota is there", () => {
     const day = quota();
     const { atGo } = housed(day);
