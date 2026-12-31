@@ -18,7 +18,8 @@ import { Walker } from "../traffic/people";
 import { Planks } from "../traffic/planks";
 import { LiveCity } from "./city";
 import { TICK } from "./clock";
-import { game, type Head } from "./game";
+import { game } from "./game";
+import type { Head } from "./head";
 import { bytesOf, folkLook } from "./testnear";
 import {
   type Controls,

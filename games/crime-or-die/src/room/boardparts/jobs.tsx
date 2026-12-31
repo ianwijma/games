@@ -1,7 +1,8 @@
 /** Jobs for the whole group on the screen of a room: where one sends them next, and what somebody has to say about theirs. */
 import { cardsOf, type JobId, NO_JOBS } from "../../play/jobs";
 import type { BoardPart } from "../boardpart";
-import { type Head, tomorrow } from "../game";
+import { tomorrow } from "../cities";
+import type { Head } from "../head";
 import { JobCallCard } from "../jobcall";
 import { JobTalk, toDo } from "../oddjobs";
 import { quotaOf } from "../run";

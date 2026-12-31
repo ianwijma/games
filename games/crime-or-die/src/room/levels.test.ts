@@ -13,7 +13,8 @@ import { NO_JOBS } from "../play/jobs";
 import { NOTHING_WANTED } from "../play/wanted";
 import { LiveCity } from "./city";
 import { type Config, tidyConfig } from "./config";
-import { type Action, type Gone, game, type Head } from "./game";
+import { game } from "./game";
+import type { Action, Gone, Head } from "./head";
 import {
   fromText,
   Incoming,

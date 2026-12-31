@@ -5,10 +5,11 @@ import { makeCity } from "../map/generate";
 import { fromQuery } from "../map/link";
 import { type Asked, cardsOf } from "../play/jobs";
 import { noOwn, UPS } from "../play/upgrades";
-import { seedOf } from "./cities";
+import { seedOf, tomorrow } from "./cities";
 import { hourAt } from "./clock";
 import { tidyConfig } from "./config";
-import { type Gone, game, tomorrow } from "./game";
+import { game } from "./game";
+import type { Gone } from "./head";
 import { homesOf } from "./homes";
 import type { Run } from "./run";
 import {
