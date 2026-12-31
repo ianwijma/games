@@ -163,5 +163,7 @@ export const STATION: Kit = {
   },
 };
 /** The same work at several places. */
-export const each = (spots: readonly (readonly [number, number])[], job: (l: number, c: number) => Job) =>
-  spots.map(([line, column]) => job(line, column));
+export const each = (
+  spots: readonly (readonly [number, number])[],
+  job: (l: number, c: number) => Job,
+) => spots.map(([line, column]) => job(line, column));
