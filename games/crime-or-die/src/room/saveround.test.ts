@@ -5,10 +5,12 @@
  * **The order of the fields is a part of the save.** Nothing reads it, but then nobody has to find out whether that is true.
  */
 import type { SaveContext } from "@games/game";
-import { describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
+import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
-import { fromQuery, GENERATOR_VERSION } from "../map/link";
+import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
+import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
 import { NO_JOBS } from "../play/jobs";
@@ -16,9 +18,11 @@ import { MODELS, NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { LiveCity } from "./city";
 import { type Gone, game, type Head, lobbyOf } from "./game";
+import { LEVEL_PIECE, openOld, putOld } from "./levels";
 import oldsave from "./oldsave.json";
-import { newRun } from "./run";
-import { DULL, TestDay } from "./testday";
+import { newRun, type Run } from "./run";
+import { DULL, HOMES, TestDay, twoHomes } from "./testday";
+import { NEUTRAL } from "./wire";
 
 type Bag = Record<string, unknown>;
 function must<T>(v: T | null | undefined): T {
@@ -278,7 +282,7 @@ describe("in a room again", () => {
       y: { name: "Cas", money: 9, top: null, hair: null, legs: null },
     });
     expect([inner.world.kept.ann?.money, inner.world.kept.x?.money]).toEqual([111, 222]);
-    expect(inner.world.kept.y).toBeUndefined();
+    expect(inner.world.kept).not.toHaveProperty("y");
     // Their lists go along, and so do those of who is not there.
     expect(Object.keys(head.hits)).toEqual(["ann", "x"]);
     expect(goesOn(saved().back, names({ ann: "Ann" }), "recover").head.hits).toHaveProperty("bo");
@@ -352,14 +356,83 @@ describe("in a room again", () => {
   });
 });
 
+/** The city comes out of the file of an older map maker. That is quick, and to make a real one takes seconds. */
 describe("the city of a save", () => {
-  /** The real one takes seconds to make, so this is about a file of an old one: see `oldsave.test.ts` and `levels.test.ts`. */
-  test("a new round has a clock that did not begin, and a loaded one the clock of the save", () => {
-    const live = new LiveCity(testCity(), new TestDay().live.settings, 12);
-    expect(live.time).toBe(12);
-    const day = new TestDay();
-    day.live.time = 321;
-    expect(day.saved().world.time).toBe(321);
+  const OLD = 12;
+  let file: Uint8Array<ArrayBuffer>;
+  beforeAll(async () => {
+    const about = { name: "Crime or Die", settings: defaults(), generator: OLD };
+    file = (await packLevel(twoHomes(), about)) as Uint8Array<ArrayBuffer>;
+    putOld(await openOld(file));
+  });
+  /** What `rejoin` made of the save of a round in it goes to the worker, and that makes the city. */
+  function loads(more: { again?: boolean; moved?: boolean } = {}, run: Partial<Run> | null = null) {
+    const day = new TestDay(run ? { mode: "quota" } : {}, twoHomes());
+    day.arrives();
+    day.goes(2);
+    if (run) Object.assign(day.run, run);
+    const bo = day.guest("bo");
+    Object.assign(bo, { money: 321, health: 40 });
+    Object.assign(bo.hero, { x: 77, y: 66 });
+    day.live.log.push(["thing:4", 1, 2]);
+    const { head, world: own } = day.saved();
+    const map = toQuery(day.live.settings, { changedOnly: true, generator: OLD });
+    const save = { head: { ...head, map, code: twoHomes().code }, world: own, ...more };
+    const config = game.defaultConfig;
+    return { day, live: world.create({ config, seed: 1, save: save as never }) };
+  }
+
+  test("is as it was, with its clock, and still an old one", () => {
+    const { day, live } = loads();
+    expect([live.city.code, live.time, live.place]).toEqual([twoHomes().code, day.live.time, -1]);
+    expect([live.old?.generator, live.old?.bytes]).toEqual([OLD, file]);
+    expect(live.settings).toMatchObject({ seed: "h", weather: "clear", traffic: 0 });
+    expect(live.log.map(([name]) => name)).toContain("thing:4");
+    const bo = live.join("bo");
+    expect([bo.money, bo.health, bo.hero.x, bo.hero.y]).toEqual([321, 40, 77, 66]);
+  });
+
+  test("in the middle of a day it begins where that day began, and otherwise nowhere yet", () => {
+    const [, home] = HOMES;
+    const day = loads({}, { phase: "day", place: 1 }).live;
+    expect(day.place).toBe(1);
+    expect(Math.hypot(day.home.x - home.x, day.home.y - home.y)).toBeLessThan(40);
+    for (const phase of ["wait", "night"] as const) {
+      expect(loads({}, { phase, place: 1 }).live.place, phase).toBe(-1);
+    }
+  });
+
+  test("at another Start they come in again at the beginning, as good as new, with what they had", () => {
+    const { day, live } = loads({ again: true });
+    const bo = live.join("bo");
+    expect([bo.money, bo.health]).toEqual([321, 100]);
+    expect(Math.hypot(bo.hero.x - live.home.x, bo.hero.y - live.home.y)).toBeLessThan(12);
+    expect(live.time).toBe(day.live.time);
+    expect(live.log.map(([name]) => name)).toContain("thing:4");
+  });
+
+  test("in another city nothing of the last one is there, and the clock did not begin", () => {
+    const { live } = loads({ again: true, moved: true });
+    expect([live.time, live.log]).toEqual([-1, []]);
+    expect(live.join("bo").money).toBe(321);
+  });
+
+  test("the file of it goes first, to who asks for it, and again after a break", () => {
+    const { live } = loads();
+    live.old = { bytes: new Uint8Array(LEVEL_PIECE * 2 + 5), generator: OLD };
+    live.join("ann");
+    const area = (want: boolean, budget: number) =>
+      must(world.area)(live, {} as Head, "ann", { ...NEUTRAL, want }, budget) as Bag[];
+    const of = LEVEL_PIECE * 2 + 5;
+    expect(area(true, 1).map(({ at, of: all }) => [at, all])).toEqual([[0, of]]);
+    // With a bit more room: the next piece, and the one that begins while there is still room.
+    expect(area(true, 7201).map(({ at }) => at)).toEqual([LEVEL_PIECE, LEVEL_PIECE * 2]);
+    // Only then what is gone.
+    expect(area(true, 1).map((p) => "keys" in p)).toEqual([true]);
+    world.areaReset(live, "ann");
+    expect(area(false, 1).map((p) => "keys" in p)).toEqual([true]);
+    expect(area(true, 1)[0]).toMatchObject({ at: 0, of });
+    expect((area(true, 1)[0]?.file as string).length).toBeGreaterThan(7000);
   });
 });
 
@@ -459,6 +532,10 @@ describe("the small things that are gone, for who comes in later", () => {
     world.areaReset(live, "ann");
     world.areaReset(live, "nobody");
     expect(pieces(live, "ann", 1)[0]?.at).toBe(0);
+    // That nothing is gone is news too, once.
+    const quietly = opens();
+    expect(pieces(quietly, "ann", 1e6)).toEqual([{ at: 0, of: 0, keys: [] }]);
+    expect(pieces(quietly, "ann", 1e6)).toEqual([]);
   });
 
   test("a page puts them together, and notices when one is missing", () => {

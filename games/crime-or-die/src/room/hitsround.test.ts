@@ -150,10 +150,22 @@ describe("a new list", () => {
     day.ticks = 2;
     day.goes();
     expect(list.mock.calls.map(([v, nr]) => [v.id, nr])).toEqual([["ann", 1]]);
+    // For who roams free also in the first minute of the city, when nothing can be a minute ago.
     const free = errands();
+    free.day.live.time = 3;
     free.day.head.hits = { ann: { nr: 0, hits: [] }, bo: { nr: 1, hits: [DULL] } };
     free.day.goes(3);
     expect(free.list.mock.calls.map(([v, nr]) => [v.id, nr])).toEqual([["ann", 1]]);
+  });
+
+  test("a list with nothing on it was done when the clock of the city began", () => {
+    const { day, list } = errands();
+    day.head.hits = { ann: { nr: 1, hits: [] }, bo: { nr: 1, hits: [DULL] } };
+    day.live.time = 59.7;
+    day.goes(3);
+    expect(list).not.toHaveBeenCalled();
+    day.goes(9);
+    expect(list.mock.calls.map(([v, nr]) => [v.id, nr])).toEqual([["ann", 2]]);
   });
 });
 

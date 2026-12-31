@@ -5,20 +5,20 @@
 import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";
 import { testCity } from "../level/testcity";
-import { DAYS } from "../play/systems";
+import { DAYS, HEIRS } from "../play/systems";
 import { noOwn, noShared } from "../play/upgrades";
 import { seedOf } from "./cities";
 import { hourAt, TICK } from "./clock";
 import { todayOf } from "./homes";
 import * as days from "./run";
 import { about, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
-import { NEUTRAL, readSeats } from "./wire";
+import { NEUTRAL, readSeats, type TownEvent } from "./wire";
 
 const quota = (more = {}) => new TestDay({ mode: "quota", ...more });
 /** A safehouse to be in, though this city has none: a test says who is inside, and who stands on NEXT DAY. */
 function housed(day: TestDay) {
   const [inside, atGo] = [new Set(day.seats), new Set<string>()];
-  Object.defineProperty(day.live, "hasDens", { value: true });
+  Object.defineProperty(day.live, "hasDens", { value: true, configurable: true });
   day.live.isInDen = (id) => inside.has(id);
   day.live.isAtGo = (id) => atGo.has(id);
   return { inside, atGo };
@@ -223,11 +223,14 @@ test("after its step: their money is in the head, and where everybody is goes to
   day.goes();
   day.during(() => {
     day.guest("bo").money = 77;
+    day.live.log.push(["thing:7", 1, 2]);
   });
   day.live.town.events.push({ k: "left", id: "nobody" });
   const events = day.goes();
   expect([day.head.players.ann?.money, day.head.players.bo?.money]).toEqual([250, 77]);
-  expect(events).toEqual([{ k: "left", id: "nobody" }]);
+  // First what is gone, and then what happened.
+  expect(kindsOf(events)).toEqual(["took", "left"]);
+  expect(events[1]).toEqual({ k: "left", id: "nobody" });
   expect(day.live.town.events).toEqual([]);
   expect(day.live.seats).toEqual(["ann", "bo"]);
   expect(readSeats(day.scratch.seats).map((s) => s && [Math.round(s.x), s.y])).toEqual([
@@ -262,6 +265,9 @@ describe("the bank and the shop of the safehouse", () => {
     day.live.bought.push(300, 200);
     expect(kindsOf(about(day.goes(), "run"))).toEqual(["run"]);
     expect([day.run.wallet, day.live.bought]).toEqual([500, []]);
+    day.live.bought.push(1);
+    expect(kindsOf(about(day.goes(), "run"))).toEqual(["run"]);
+    expect(day.run.wallet).toBe(499);
   });
 
   test("an upgrade: only the next step of it, for who is there, with the money that is there", () => {
@@ -320,6 +326,52 @@ describe("a day begins", () => {
     expect(about(events, "mood")).toEqual([{ k: "mood", later, sky }]);
     // As late as it is then stays that way: the clock runs.
     expect(about(day.goes(5), "mood", "run", "city")).toEqual([]);
+  });
+
+  test("in the morning, however late it was: the clock goes ahead, less than a day, and never back", () => {
+    for (const hour of [0.2, 3, 7, 8.05, 9, 23.5]) {
+      const day = quota();
+      day.arrives();
+      const { settings } = day.live;
+      const from = Number(settings["time-of-day"]);
+      // An hour is a minute here.
+      day.live.time = ((hour - from + 24) % 24) * 60 - TICK + 24 * 60;
+      expect(about(day.goes(), "mood"), `${hour}`).toHaveLength(1);
+      const { later } = day.head;
+      expect(later, `${hour}`).toBeCloseTo((8 - hour + 24) % 24, 6);
+      expect(hourAt(settings, day.live.time, later), `${hour}`).toBeCloseTo(8, 6);
+    }
+  });
+
+  test("inside of a safehouse it is eight o'clock too, also when it was almost that late", () => {
+    const day = quota();
+    housed(day);
+    day.arrives();
+    const from = Number(day.live.settings["time-of-day"]);
+    day.live.time = ((8.05 - from + 24) % 24) * 60 - TICK + 24 * 60;
+    expect(about(day.goes(), "mood")).toHaveLength(1);
+    expect(hourAt(day.live.settings, day.live.time, day.head.later)).toBeCloseTo(8, 6);
+  });
+
+  test("the clock of the city began before it, by all ticks that there were", () => {
+    const day = quota();
+    day.says.clear();
+    day.goes(50);
+    const began = day.head.start;
+    day.arrives();
+    day.goes();
+    expect(day.run.phase).toBe("day");
+    // So a page still knows how late it is by the number of a tick. It is one tick more than in the first one: there everybody hears it
+    // before the step of the town, and here after it.
+    expect(day.head.start).toBeCloseTo(day.live.time - 50 * TICK, 6);
+    expect(day.head.start).toBeCloseTo(began + TICK, 6);
+  });
+
+  test("as long as they wait for it, nothing happens to the clock", () => {
+    const day = quota();
+    day.says.clear();
+    expect(about(day.goes(3), "mood")).toEqual([]);
+    expect(day.head.later).toBe(0);
   });
 
   test("at the safehouse that most of them want", () => {
@@ -396,6 +448,21 @@ describe("a day begins", () => {
     expect(day.run).toMatchObject({ phase: "day", day: 2, until: 0 });
     day.goes(20);
     expect(day.run.until).toBe(0);
+    // Their page can say for a moment where they stood before. Nobody saw them inside this morning, so that takes ten seconds.
+    const other = quota();
+    const at = housed(other);
+    other.arrives();
+    other.goes(40);
+    at.inside.clear();
+    other.goes(10);
+    other.run.banked = 9000;
+    for (const id of other.seats) other.asks(id, { type: "ready", on: true });
+    other.goes();
+    for (const id of other.seats) at.atGo.add(id);
+    other.goes();
+    other.waits(4);
+    other.goes(30);
+    expect(other.run).toMatchObject({ phase: "day", day: 2, until: 0 });
   });
 });
 
@@ -471,12 +538,41 @@ describe("a day ends", () => {
     atGo.delete("ann");
     expect(about(day.goes(), "run")).toHaveLength(1);
     expect(day.run.yes).toEqual([]);
-    // Whoever has no connection does not stand anywhere.
+    // Whoever has no connection does not stand anywhere, and there is no news about them all the time.
     atGo.add("bo");
     day.away.add("bo");
     day.goes();
-    day.waits(5);
+    expect(about([...day.waits(5), ...day.goes(3)], "run")).toEqual([]);
     expect(day.run.yes).toEqual([]);
+  });
+
+  test("the seconds that somebody stood there yesterday do not count today", () => {
+    const day = quota();
+    const { inside, atGo } = housed(day);
+    day.arrives();
+    day.goes();
+    const runs = () => {
+      const { time } = day.live;
+      Object.assign(day.run, { until: time + 900, since: time, banked: 9000 });
+    };
+    runs();
+    atGo.add("ann");
+    day.goes();
+    // Before those are over, both say it on the phone.
+    for (const id of day.seats) day.asks(id, { type: "ready", on: true });
+    day.goes();
+    expect(day.run.phase).toBe("night");
+    atGo.add("bo");
+    day.goes();
+    day.waits(4);
+    day.goes();
+    expect([day.run.phase, day.run.day, inside.size]).toEqual(["day", 2, 2]);
+    runs();
+    atGo.delete("bo");
+    day.goes(2);
+    expect(day.run.yes).toEqual([]);
+    day.waits(3);
+    expect(day.run.yes).toEqual(["ann"]);
   });
 
   test("who said it on the phone does not say it again by standing there", () => {
@@ -522,7 +618,7 @@ describe("a night", () => {
     expect(day.run.yes).toEqual([]);
     atGo.add("bo");
     day.away.add("bo");
-    day.goes();
+    expect(about(day.goes(3), "run", "mood")).toEqual([]);
     expect(day.run.yes).toEqual([]);
     // Saying so is not enough.
     expect(() => day.asks("ann", { type: "ready", on: true })).toThrow(new GameError("Not now"));
@@ -547,33 +643,57 @@ describe("a night", () => {
     expect(day.scratch.forced).toBe(false);
   });
 
-  test("the next day in the same city: what is gone is back, and the best times stay", () => {
+  test("the next day in the same city: what is gone is back, and the buyers know what they bought", () => {
     const day = quota();
     day.begins();
     const { live } = day;
     const { code } = live.city;
     const old = live.town;
-    const inherits = vi.spyOn(old.systems.races, "inherits");
-    inherits.mockRestore();
-    live.town.stands.take("thing:9", 1, 2);
+    for (let k = 0; k < 30; k++) old.stands.take(`thing:${k}`, 1, 2);
     old.dealers.sold.set("merrow", 3);
     day.goes();
     day.ends();
-    const events = day.wakes();
+    let events: TownEvent[] = [];
+    const heirs = inherits(() => {
+      events = day.wakes();
+    });
     expect([day.run.day, live.city.code]).toEqual([2, code]);
     expect(live.town).not.toBe(old);
-    // The buyers remember it, and want a bit more again.
+    expect(heirs).toEqual([[live.town, old]]);
+    // And they want a bit more of it again.
     expect([...live.town.dealers.sold]).toEqual([["merrow", 2]]);
     const [city] = about(events, "city");
     expect(city).toMatchObject({ code, dice: null });
-    // What went in this town before is not news in the new one: the count begins again.
-    expect(about(events, "took").every((e) => e.at === 0 || e.at < live.log.length)).toBe(true);
-    live.log.length = 0;
-    day.scratch.told = 0;
-    live.town.stands.take("thing:9", 1, 2);
-    expect(about(day.goes(), "took")).toEqual([{ k: "took", at: 0, keys: ["thing:9", "1", "2"] }]);
+    goneSince(day, events);
   });
 });
+
+/** Who takes something along to a new town, and from which one, while this happens. */
+function inherits(does: () => void): unknown[][] {
+  const heard: unknown[][] = [];
+  const list = HEIRS as unknown as unknown[];
+  list.push((...towns: unknown[]) => heard.push(towns));
+  try {
+    does();
+  } finally {
+    list.pop();
+  }
+  return heard;
+}
+/** From a new town on everybody hears of all that is gone in it, and from the first one on: the count began again. */
+function goneSince(day: TestDay, events: readonly TownEvent[]) {
+  day.live.town.stands.take("thing:9", 1, 2);
+  const all = [...events, ...day.goes()];
+  const told = about(all.slice(kindsOf(all).lastIndexOf("city")), "took");
+  let at = 0;
+  for (const one of told) {
+    expect(one.at).toBe(at);
+    at += one.keys.length / 3;
+  }
+  const names = told.flatMap(({ keys }) => keys.filter((_, i) => i % 3 === 0));
+  expect(names).toContain("thing:9");
+  expect(names).toEqual(day.live.log.map(([name]) => name));
+}
 
 describe("with Random, another city after a night", () => {
   /** The next city is made in four parts, and it is the other small one. */
@@ -600,22 +720,38 @@ describe("with Random, another city after a night", () => {
     day.goes();
     expect(scratch.next?.settings).toEqual(settings);
     scratch.next = { settings, parts };
-    live.log.push(["thing:3", 1, 2]);
+    for (let k = 0; k < 30; k++) live.log.push([`thing:${k}`, 1, 2]);
     live.town.dealers.sold.set("merrow", 3);
-    expect(about(day.goes(3), "city")).toEqual([]);
-    expect(live.city.code).toBe(code);
+    // However long the owner waited already, they cannot go on without that city.
+    const { since } = day.run;
+    day.run.since = live.time - 100;
+    expect(() => day.asks("ann", { type: "go" })).toThrow(new GameError("Not yet"));
+    day.run.since = since;
+    // Whoever stands at the spot already is not ready either.
+    const { atGo } = housed(day);
+    atGo.add("ann");
+    expect(about(day.goes(3), "city", "run")).toEqual([]);
+    expect([live.city.code, day.run.yes]).toEqual([code, []]);
+    atGo.clear();
+    for (const name of ["hasDens", "isInDen", "isAtGo"]) Reflect.deleteProperty(live, name);
     expect(() => day.asks("ann", { type: "ready", on: true })).toThrow(new GameError("Not now"));
     day.run.place = 1;
-    const events = day.goes();
+    const old = live.town;
+    let events: TownEvent[] = [];
+    const heirs = inherits(() => {
+      events = day.goes();
+    });
+    expect(heirs).toEqual([[live.town, old]]);
     expect(live.city.code).toBe(made.code);
     expect(live.settings).toBe(settings);
     expect(head.dice).toEqual({ seed: "h", nr: 2 });
     expect([day.run.place, live.place, scratch.next]).toEqual([0, -1, null]);
     expect(live.log.map(([name]) => name)).not.toContain("thing:3");
+    goneSince(day, events);
     // They never sold anything there.
     expect(live.town.dealers.sold.size).toBe(0);
     const [city] = about(events, "city");
-    expect(city).toMatchObject({ code: made.code, dice: { seed: "h", nr: 2 }, since: day.ticks });
+    expect(city).toMatchObject({ code: made.code, dice: { seed: "h", nr: 2 }, since: day.ticks - 1 });
     expect(head.map).toContain(settings.seed);
     // It is there now, so it is not made again.
     day.goes(3);

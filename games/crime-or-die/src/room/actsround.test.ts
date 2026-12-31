@@ -41,6 +41,10 @@ describe("what comes in as an action", () => {
       ...ASKED.map((what): Action => ({ type: "job", id: "slow-money", what })),
     ];
     for (const one of all) expect(parse({ ...one, more: 1 })).toEqual(one);
+    // Also when it has what belongs to all the others: it is what its type says.
+    const rest = { minutes: 10, place: 2, on: true, id: "snow-day", what: "leave" };
+    for (const one of all) expect(parse({ ...rest, ...one })).toEqual(one);
+    expect(() => parse({ ...rest, type: "stop" })).toThrow(new GameError("Nothing to do"));
   });
 
   test("or it is refused", () => {
@@ -147,6 +151,10 @@ describe("who comes and goes", () => {
     days.live.gone.set("dot", { ...must(days.live.gone.get("dot")), gear: START });
     comes(days, "dot", "Dot");
     expect(days.guest("dot").gear).toEqual(START);
+    days.live.leave("cas");
+    days.live.gone.delete("cas");
+    comes(days, "cas", "Cas");
+    expect(days.guest("cas").gear).toEqual(START);
   });
 
   test("who comes back has their money and their clothes, under the name they have now", () => {

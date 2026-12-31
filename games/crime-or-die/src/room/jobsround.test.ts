@@ -41,15 +41,15 @@ describe("what the town hears of the day", () => {
   });
 
   test("without days: neither, and what a first day would ask of so many", () => {
-    const { jobs } = working();
+    const { day, jobs } = working();
     expect([jobs.quota, jobs.day]).toEqual([null, null]);
+    // The game says it, whatever they think of it themselves.
     jobs.firstDay = () => 0;
-    const { jobs: others } = working();
+    day.goes();
     for (const crew of [1, 2, 5]) {
-      expect(others.firstDay(crew)).toBe(quotaOf(1, crew, tidyConfig({})));
+      expect(jobs.firstDay(crew)).toBe(quotaOf(1, crew, tidyConfig({})));
     }
-    expect(others.firstDay(1)).toBe(5000);
-    expect(others.firstDay(3)).toBe(7500);
+    expect([jobs.firstDay(1), jobs.firstDay(3)]).toEqual([5000, 7500]);
   });
 });
 

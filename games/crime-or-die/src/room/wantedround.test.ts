@@ -62,6 +62,13 @@ describe("a new list", () => {
     expect(about(day.goes(3), "wanted")).toEqual([]);
   });
 
+  test("the first one does not wait for a minute, however early it is", () => {
+    const { day } = hunt();
+    day.live.time = 2;
+    day.goes();
+    expect(day.head.wanted.nr).toBe(1);
+  });
+
   test("leaves out what cannot be hidden anywhere", () => {
     const { day, hides } = hunt();
     const plain = must(hides.getMockImplementation());
