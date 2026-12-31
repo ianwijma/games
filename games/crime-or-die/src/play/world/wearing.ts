@@ -4,11 +4,9 @@
  */
 import { carOf } from "../guest";
 import type { Loose } from "../loose";
-import { HELMET, safetyOf, type Safety } from "../safety";
-import { fellIn } from "../sinking";
 import { Part } from "../part";
-
-
+import { HELMET, type Safety, safetyOf } from "../safety";
+import { fellIn } from "../sinking";
 
 export class Wearing extends Part {
   /** The car they have their seatbelt on in. As soon as they get out it is off. */
