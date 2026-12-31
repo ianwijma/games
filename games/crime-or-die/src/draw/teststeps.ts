@@ -8,18 +8,20 @@
  */
 import { vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import type { Settings } from "../map/settings";
+import { makeCity, stepsOf } from "../map/generate";
+import { hashText } from "../map/num";
+import { defaults, type Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
-import { testSpot } from "../play/testspot";
+import { PLAIN, testSpot } from "../play/testspot";
 import type { World } from "../play/world";
 import { frontKey } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import { detailOf } from "./detail";
 import { makeMesh } from "./gl";
-import type { Studio } from "./testview";
-import { Indoors, Known, Lens, Live, Patches } from "./viewstate";
+import { codeOf, type Studio } from "./testview";
+import { Indoors, Known, Laid, type Layer, Lens, Live, Patches } from "./viewstate";
 
 /** Milliseconds that go by when somebody looks at the clock, the same on a slow device, and seconds from one picture to the next. */
 const [TICK, SLOW, EVERY] = [0.05, 8, 0.05];
@@ -28,6 +30,7 @@ const QUIET = { "show-cars": false, "show-people": false };
 
 const round = (v: number) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 + 0 : v);
 const list = (all: Iterable<number>) => [...all].map(round).join(" ");
+const short = (code: number) => (code >>> 0).toString(36);
 
 /** What a view keeps, wherever it has it. */
 function stateOf<T>(of: object, Kind: new () => T): T {
@@ -69,9 +72,11 @@ class Steps {
     let ticks = 0;
     const { clientWidth, clientHeight } = view.canvas;
     const { spare, covered, detail, flashes } = view;
+    const { terrain } = this.keeps.known;
     vi.mocked(performance.now).mockImplementation(() => s.now * 1000 + ticks++ * tick);
     this.back = () => {
       Object.assign(gl, { createBuffer, deleteBuffer });
+      this.keeps.known.terrain = terrain;
       Object.assign(view, { spare, covered, detail, flashes });
       this.screen(clientWidth, clientHeight, 1);
       vi.mocked(performance.now).mockImplementation(() => s.now * 1000);
@@ -86,6 +91,19 @@ class Steps {
       const what = k === 0 && name ? `${name}: ` : "";
       this.lines.push(`${what}${this.says(this)}, ${this.made} lists`);
     }
+  }
+  /**
+   * All the land goes up to the east and to the south, only for the view. The middle of a city is flat, and there nothing that stands at
+   * a wrong height would show. The heights of a city only go as far as its hills, so this is a grid of its own.
+   */
+  tilts() {
+    const { x0, y0, x1, y1 } = this.s.view.bounds;
+    const cell = 50;
+    const [wide, high] = [x1 - x0, y1 - y0].map((v) => Math.ceil(v / cell) + 2) as [number, number];
+    const up = Float32Array.from({ length: wide * high }, (_, i) => {
+      return 3 + (i % wide) * 2 + Math.floor(i / wide) * 1.2;
+    });
+    this.keeps.known.terrain = { x: x0, y: y0, cell, wide, high, up };
   }
   screen(clientWidth: number, clientHeight: number, devicePixelRatio: number | undefined) {
     Object.assign(this.s.view.canvas, { clientWidth, clientHeight });
@@ -122,6 +140,7 @@ function carPark(s: Studio): string[] {
   const [a, b] = [g.door[0] + 5, 6];
   const { hero, me } = s.play(...g.toMap(a, b), QUIET);
   const own = new Steps(s, saysIndoors);
+  own.tilts();
   const stands = (part: number, floor: number, times = 1, name = "") => {
     const isRamp = part > 0;
     const [x, y] = isRamp ? g.toMap(g.a0 + part * (g.a1 - g.a0), g.strip + 3) : g.toMap(a, b);
@@ -141,6 +160,16 @@ function carPark(s: Studio): string[] {
   // Up in the air they are not a floor higher yet, but nearly.
   Object.assign(hero, { h: (g.floors - 1) * g.storey, z: g.storey * 0.6 });
   own.next(1, "they jump");
+  for (const [part, floor] of [
+    [0.4, 0],
+    [0.02, g.floors],
+  ] as const) {
+    const [x, y] = g.toMap(g.a0 + 0.5 * (g.a1 - g.a0), g.strip + 3);
+    Object.assign(hero, { x, y, h: (floor + part) * g.storey, z: g.storey * 0.25 });
+    own.next(1, floor === 0 ? "they jump on a ramp" : "they jump on the roof, over a ramp");
+    Object.assign(hero, { z: g.storey * 0.6 });
+    own.next(1, "higher");
+  }
   const left = g.bays.find((o) => o.floor === 0);
   if (!left) throw new Error("no car in there");
   stands(0, 0, 1, "down on the street");
@@ -162,6 +191,7 @@ function shops(s: Studio): string[] {
   const { hero, me, town } = s.play(...onMapOf(unit, unit.wide / 2, -3), QUIET);
   // What takes long to make is made again less often.
   const own = new Steps(s, saysIndoors, SLOW);
+  own.tilts();
   const goes = (inwards: number, times: number, name: string) => {
     [hero.x, hero.y] = onMapOf(unit, unit.wide / 2, inwards);
     own.next(times, name);
@@ -512,6 +542,82 @@ function streets(s: Studio, city: City): string[] {
   return own.ends();
 }
 
+/** Two islands with hills, a railway and all else on their lines, and one that is flat and has no beach. */
+const HILLS = {
+  ...{ ...PLAIN, "island-count": 2, "hub-size": 2.5, hilliness: "hilly", railway: true },
+  "transit-mix": "tram-and-express-and-metro",
+};
+const FLAT = { ...PLAIN, "island-count": 1, "hub-size": 1.5, "beach-coast": 0 };
+/** What is on the card after each part of a city came in: how much of everything, where that is, and one number for all bytes. */
+function builds(s: Studio): string[] {
+  const { view, card, now } = s;
+  const { gl } = card;
+  const { bufferData, texImage2D } = gl;
+  const laid = stateOf(view, Laid);
+  const lines: string[] = [];
+  let bytes = 0;
+  let textures: string[] = [];
+  Object.assign(gl, {
+    bufferData: (kind: number, data: ArrayBufferView, usage: number) => {
+      if (usage === gl.STATIC_DRAW) bytes = (bytes + codeOf(data)) | 0;
+      (bufferData as (...given: unknown[]) => void).call(gl, kind, data, usage);
+    },
+    texImage2D: (...all: unknown[]) => {
+      const says = all.map((v) =>
+        ArrayBuffer.isView(v) ? short(codeOf(v)) : typeof v === "number" ? v : "a sheet",
+      );
+      textures.push(says.join(","));
+      (texImage2D as (...given: unknown[]) => void).apply(gl, all);
+    },
+  });
+  const says = (name: string) => {
+    const lists = Object.entries({ ...laid, ...laid.bridges }).flatMap(([what, all]) => {
+      const own: (Layer & { floor?: number; born?: number })[] = Array.isArray(all)
+        ? all
+        : typeof all === "object" && all && "mesh" in all
+          ? [all]
+          : [];
+      if (own.length === 0) return [];
+      const where = own.map(({ mesh, bounds: b, runs = [], floor = "", born }) => {
+        const at = runs.flatMap((r) => [r.first, r.count, ...Object.values(r.bounds)]);
+        const rises = born === undefined ? "" : round(born - now * 1000);
+        return `${mesh.count} ${list(Object.values(b))} ${floor} ${rises} ${list(at)}`;
+      });
+      const high = [...new Set(own.map(({ floor }) => floor))].filter((f) => f !== undefined);
+      const on = high.length > 0 ? ` on ${high.sort((a, b) => a - b).join(" ")}` : "";
+      return [`${what} ${own.length}${on} ${short(hashText(where.join()))}`];
+    });
+    lines.push(`${name}: ${lists.join(", ")} | dug ${laid.dug} | ${short(bytes)}`);
+    if (textures.length > 0) lines.push(`textures: ${textures.join(" ")}`);
+    [bytes, textures] = [0, []];
+  };
+  const looksBelow = (city: City) => {
+    const line = city.islands[0]?.transit.lines.find((l) => l.system === "metro");
+    if (!line) return;
+    view.camera = { x: line.path[0] ?? 0, y: line.path[1] ?? 0, height: 120 };
+    view.look = { ...view.look, ...QUIET, "show-things": false, "show-level": "metro" };
+    view.draw(now * 1000);
+    says("somebody looks at the metro");
+    view.look = { ...view.look, "show-level": "all" };
+  };
+  for (const [name, settings] of Object.entries({ hills: HILLS, flat: FLAT })) {
+    const city = makeCity({ ...defaults(), ...settings });
+    view.clear();
+    for (const step of stepsOf(city)) {
+      view.add(step);
+      says(`${name}, ${step.type}`);
+    }
+    looksBelow(city);
+    view.revive();
+    says("the card was lost");
+    looksBelow(city);
+  }
+  Object.assign(gl, { bufferData, texImage2D });
+  return lines;
+}
+
 export const STORIES = {
   ...{ carPark, shops, screens, camera, floors, patches, tooMany, streets },
+  // At the end: after it the view has another city.
+  builds,
 } satisfies Record<string, (s: Studio, city: City) => string[]>;
