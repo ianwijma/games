@@ -342,7 +342,12 @@ function wordsOf(node, text) {
       }
     }
     const at = homeOf(one);
-    if (at !== null && GROUPS.some((g) => g.at === at)) fail(`The whole of this.${at}`);
+    if (at !== null && GROUPS.some((g) => g.at === at)) {
+      const field = ts.isPropertyAccessExpression(one.parent) ? one.parent.name.text : "";
+      const home = HOME.get(field);
+      if (home) fail(`${field} is taken from this.${at}, and it is in this.${home}`);
+      fail(field ? `this.${at} has no ${field}` : `Somebody takes the whole of this.${at}`);
+    }
     const all = one.getChildren();
     if (all.length === 0) {
       if (one.getText() !== "") add(one.getText(), one);
