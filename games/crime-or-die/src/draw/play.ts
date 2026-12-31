@@ -4,7 +4,6 @@ import { seatOf } from "../drive/boatseats";
 import { forwards, inBox, speedOf } from "../drive/car";
 import { buildOf, turned, upOf } from "../drive/heft";
 import { isBoat, type Rgb } from "../drive/vehicles";
-import { hashText } from "../map/num";
 import { heightAt } from "../map/terrain";
 import { CREW, FOLK, type Look, lookOf } from "../people/folk";
 import { isTank } from "../play/army";
@@ -44,12 +43,14 @@ import { drawHoses } from "./burning";
 import { drawCrew, STOOL } from "./crews";
 import { drawDealers, isCube } from "./dealers";
 import { drawDoll } from "./doll";
+import { DRAWERS } from "./drawers";
 import { drawFerry } from "./ferry";
 import { type Blow, drawPerson, gunner, type Pose } from "./folk";
 import { drawGivers, drawHits, drawJob, drawTill, drawWanted, sackOn } from "./jobs";
 import { drawChopper, drawLasers, drawRims, drawSiren, drawStrip } from "./law";
 import type { Life } from "./life";
 import { isBlack } from "./livery";
+import type { Other } from "./other";
 import { drawParty } from "./party";
 import { drawRace } from "./races";
 import { stateIn } from "./room";
@@ -627,6 +628,8 @@ export function drawPlay(life: Life, others: readonly Other[], world: World, clo
   drawWanted(life, world, clock);
   drawHits(life, world, clock);
   drawRace(life, world, clock);
+  const at = { life, world, others, clock };
+  for (const d of DRAWERS) d.street?.(at);
   const [ship, off] = world.job?.ship ?? [0, 0];
   const about = ship ? world.town.numbered(ship) : null;
   if (about) UNLOADED.set(about, off);
@@ -770,6 +773,8 @@ export function drawBelow(life: Life, others: readonly Other[], world: World, cl
     if (up > 2.4 || Math.hypot(w.x - hero.x, w.y - hero.y) > FAR_FOLK) continue;
     life.walker(flow, w, clock, flow.part(clock), false, up < -2.4 ? life.low : life.inner);
   }
+  const at = { life, world, others, clock };
+  for (const d of DRAWERS) d.below?.(at);
   if (hall) {
     drawFinds(life, flow, world, clock);
     drawPools(life, flow, world, clock);
@@ -865,48 +870,6 @@ function drawMyself(life: Life, world: World, clock: number) {
   }
   acts(h);
   life.glow(hero.x, hero.y, 5, [255, 214, 120, 20 + 50 * life.dark], h);
-}
-
-/** Another player in the same city. */
-export interface Other {
-  id: string;
-  name: string;
-  colour: Colour;
-  top: Colour | null;
-  hair: Colour | null;
-  legs: Colour | null;
-  x: number;
-  y: number;
-  /** How high they are above the street. */
-  z: number;
-  h: number;
-  dir: number;
-  v: number;
-  steps: number;
-  state:
-    | Pose["state"]
-    | ("swim" | "drive" | "along" | "inside" | "ride" | "station" | "crane" | "down" | "help")
-    | ("gown" | "bunk" | "suit" | "caught" | "plays" | "bets" | "hauls" | "bin");
-  burns: boolean;
-  /** From 0 to 100, and seconds left for who is down. */
-  health: number;
-  left: number;
-  /** What is in their hands, and the blow they deal now. */
-  arm: number;
-  blow: Blow | null;
-  /** They shot out of the window of their car a moment ago. */
-  leans?: boolean;
-  /** They have cash on them, and so much that everybody sees it. */
-  cash?: boolean;
-  flashy?: boolean;
-  helmet?: boolean;
-  /** The shop they are in, as a number. */
-  shop: number;
-  /** The number of the car they sit in, or 0. */
-  car: number;
-  /** They lean on the horn of the car they drive, and the number of the station on its radio. */
-  horn?: boolean;
-  radio?: number;
 }
 /** Deeper than this below the street somebody is in the metro. */
 const DEEP = -3;
