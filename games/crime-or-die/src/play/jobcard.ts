@@ -4,7 +4,7 @@
  * A new job:
  * 1. A file of its own in `play/`, such as `cashvan.ts`: a class that is `Running`, and at the end of the file its definition, a `JobDef`.
  * 2. A line at the end of `LIST` in `jobs.ts`.
- * 3. Its picture in `PICTURES` of `room/oddjobs.tsx`. The compiler asks for it.
+ * 3. Its picture in `room/jobscreens.tsx`, and what only this one shows. The compiler asks for it.
  * 4. Does it have a step with a new name? Then that word goes in `JobStep` of `jobsight.ts`.
  *
  * A new one gives other cards on every day. So store the days in `jobcards.json` again, and only those, and add its name to

@@ -57,7 +57,7 @@ const [ORANGE, TEAL]: readonly Rgb[] = [
   [238, 120, 40],
   [44, 128, 138],
 ];
-/** So many things can be in a container that is not the one. The words are in `room/oddjobs.tsx`. */
+/** So many things can be in a container that is not the one. The words are in `room/containerclues.tsx`. */
 export const DUDS = 8;
 
 /** One of those they are after. */
