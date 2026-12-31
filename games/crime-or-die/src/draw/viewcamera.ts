@@ -9,7 +9,8 @@ import { feels } from "../play/feels";
 import { carOf } from "../play/guest";
 import type { World } from "../play/world";
 import { reachOf } from "./reach";
-import type { CityView } from "./view";
+import { enter } from "./viewrooms";
+import type { Viewed } from "./viewstate";
 import type { Seer } from "./weather";
 
 /** Seconds a zoom has to stay on one side of a border before the picture gets sharper or chunkier. */
@@ -24,7 +25,7 @@ const STAYS = 2;
 /** Seconds in which one floor turns into the next while you walk down. */
 const FADE = 0.5;
 
-export function resize(me: CityView) {
+export function resize(me: Viewed) {
   const { canvas, camera, moment } = me;
   const near = numberOf(me.look, "pixel-size") * me.detail.pixel;
   const sharp = 1 / Math.min(2, window.devicePixelRatio || 1);
@@ -47,7 +48,7 @@ export function resize(me: CityView) {
   me.lens.height = h;
 }
 /** From one floor to the other in half a second. `part` goes from 0 to 1. */
-export function changeFloor(me: CityView, floor: number): { from: number; part: number } {
+export function changeFloor(me: Viewed, floor: number): { from: number; part: number } {
   const { moment } = me;
   const { storey } = me.lens;
   // Only who walks sees it change. The lift of the page goes at once.
@@ -58,8 +59,14 @@ export function changeFloor(me: CityView, floor: number): { from: number; part: 
   return { from: part >= 1 ? now : from, part };
 }
 
+/** How high the camera hangs. Far away with a narrow lens nothing leans, close by it does a lot. */
+export function eyeOf(me: Viewed): number {
+  const lens = 0.06 + (numberOf(me.look, "building-lean") / 100) * 1.3;
+  return me.camera.height / 2 / lens;
+}
+
 /** Where they stand, how high, and from how many metres what hangs there fades. */
-export function under(me: CityView): { x: number; y: number; z: number; reach: number } | null {
+export function under(me: Viewed): { x: number; y: number; z: number; reach: number } | null {
   const { play } = me;
   if (!play || play.inside) return null;
   const { run } = play.machines;
@@ -77,7 +84,7 @@ export function under(me: CityView): { x: number; y: number; z: number; reach: n
 }
 
 /** Who looks around in the fog, and where their headlights point. */
-export function seer(me: CityView): Seer | null {
+export function seer(me: Viewed): Seer | null {
   const { play } = me;
   if (!play) return null;
   const { x, y, car } = play.hero;
@@ -90,7 +97,7 @@ export function seer(me: CityView): Seer | null {
   };
 }
 /** From very close to somebody who wakes up, slowly to the usual `goal`. Null: they are awake for a while. */
-function wakingUp(me: CityView, goal: number, wide: number): number | null {
+function wakingUp(me: Viewed, goal: number, wide: number): number | null {
   const t = (me.moment - me.lens.wakes - WAKES.waits) / WAKES.lasts;
   if (t >= 1) return null;
   const part = Math.max(0, t);
@@ -99,7 +106,7 @@ function wakingUp(me: CityView, goal: number, wide: number): number | null {
   return near * (goal / near) ** (part * part * (3 - 2 * part));
 }
 /** Lets them move up to this moment, and keeps the camera on them. */
-export function runPlay(me: CityView, play: World, wide: number) {
+export function runPlay(me: Viewed, play: World, wide: number) {
   feels(play.town, me.sky.weather);
   play.time = me.moment;
   // In a room the clock can go back, when the owner's device goes on from a save.
@@ -111,7 +118,7 @@ export function runPlay(me: CityView, play: World, wide: number) {
     play.town.ships.clock = me.played;
     play.step(me.wish());
   }
-  me.enter(play, passed);
+  enter(me, play, passed);
   const { hero } = play;
   const at = play.focus();
   const { vx, vy } = at;

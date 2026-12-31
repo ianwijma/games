@@ -10,8 +10,8 @@ import { garageSolids, nextFloor, rampSolids, shownFloor } from "./garage";
 import { dropMesh, makeMesh } from "./gl";
 import { restSolids, roomSolids } from "./room";
 import type { Solids } from "./solids";
-import type { CityView } from "./view";
 import { SOLID_FIELDS } from "./viewfields";
+import type { Viewed } from "./viewstate";
 
 /**
  * Seconds between two times that a shop is drawn anew because something broke, and at least so many times what the last time
@@ -20,10 +20,10 @@ import { SOLID_FIELDS } from "./viewfields";
 const [AGAIN, SPARES] = [0.12, 25];
 
 /** How high the floor of a shop lies: that of its door. */
-export function levelOf(me: CityView, { unit: u, room }: Inside): number {
+export function levelOf(me: Viewed, { unit: u, room }: Inside): number {
   return heightAt(me.known.terrain, u.x + room.door * u.ux, u.y + room.door * u.uy);
 }
-export function leaveShop(me: CityView) {
+export function leaveShop(me: Viewed) {
   me.indoors.shop = null;
   [me.indoors.gone, me.indoors.within] = [0, 0];
   for (const { mesh } of me.indoors.rooms.values()) dropMesh(me.gl, mesh);
@@ -31,7 +31,7 @@ export function leaveShop(me: CityView) {
   surround(me);
 }
 /** Has the dark blocks round the shop they are in ready, without the shops next door that they look into. */
-function surround(me: CityView) {
+function surround(me: Viewed) {
   const { shop, beside } = me.indoors;
   const of = shop ? [shop, ...beside].map((s) => s.unit.key).join(" ") : null;
   if (of === (me.indoors.rest?.of ?? null)) return;
@@ -43,7 +43,7 @@ function surround(me: CityView) {
   const data = restSolids(shop, beside, design, levelOf(me, shop)).out.done();
   me.indoors.rest = { of, mesh: makeMesh(me.gl, data, SOLID_FIELDS, me.kit.box) };
 }
-export function park(me: CityView, play: World | null) {
+export function park(me: Viewed, play: World | null) {
   const garage = play?.garage ?? null;
   const { alive } = me.live;
   if (!play || !garage || !alive) {
@@ -105,11 +105,7 @@ export function park(me: CityView, play: World | null) {
 }
 
 /** Takes the building over their head away, and has the shops close by ready before they walk in. */
-export function enter(
-  me: CityView,
-  play: Pick<World, "inside" | "hole" | "shops">,
-  passed: number,
-) {
+export function enter(me: Viewed, play: Pick<World, "inside" | "hole" | "shops">, passed: number) {
   // One that somebody drove into is open for whoever stands before it too (feedback 187).
   const here = play.inside ?? play.hole;
   if (here && me.indoors.shop !== here) {
