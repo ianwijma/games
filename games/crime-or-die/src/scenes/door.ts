@@ -53,11 +53,14 @@ import { Town } from "../play/town";
 import { Travels } from "../play/travel";
 import { Vessel } from "../play/vessel";
 import { World } from "../play/world";
+import { Chores } from "../play/world/chores";
 import { Climbing } from "../play/world/climbing";
+import { Helping } from "../play/world/helping";
 import { Mooring } from "../play/world/mooring";
 import { Nitro } from "../play/world/nitro";
 import { Payouts } from "../play/world/payouts";
 import { Robbing } from "../play/world/robbing";
+import { Special } from "../play/world/special";
 import { Wearing } from "../play/world/wearing";
 import { Aims } from "../room/aims";
 import { LiveCity } from "../room/city";
@@ -157,6 +160,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "mooring.berth": "berth" },
     ...{ "robbery.holdup": "holdup", "robbery.letGo": "letGo" },
     ...{ "payouts.gained": "gained", "payouts.chain": "chain", "payouts.air": "air" },
+    ...{ "helping.tending": "tending", "chores.works": "works" },
+    ...{ "extras.jet": "jet", "extras.wasSpecial": "wasSpecial" },
   },
 };
 
@@ -194,6 +199,9 @@ const WITHOUT: Fields = [
   [Mooring, "me"],
   [Robbing, "me"],
   [Payouts, "me"],
+  [Helping, "me"],
+  [Chores, "me"],
+  [Special, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.
