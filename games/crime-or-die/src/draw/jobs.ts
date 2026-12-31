@@ -20,7 +20,7 @@ const ROPE: Readonly<Record<JobSight["looks"], Colour>> = {
   canvas: [120, 84, 50],
   powder: [84, 150, 214],
 };
-const LIGHT: Colour = [255, 214, 92];
+export const LIGHT: Colour = [255, 214, 92];
 type Looks = JobSight["looks"];
 
 /** One sack that stands on `z`, so many metres before and beside whoever it belongs to. */
@@ -156,23 +156,8 @@ export function drawHits(life: Life, world: World, clock: number) {
     box.box([-0.43, 0.43], [-0.06, 0.06], [0.5, 0.57], TAPE);
   }
 }
-/** The same on both maps. */
-export const hitMarks = ({ hits }: World): (Mark & { name: string })[] =>
-  hits.flatMap((hit) => {
-    const goal = goalOf(hit);
-    return goal ? [{ ...goal, colour: AIM, kind: "aim" as const }] : [];
-  });
-export const giverMarks = ({ givers }: World): (Mark & { name: string })[] =>
-  givers.map(({ x, y, name }) => ({ x, y, colour: LIGHT, kind: "talk", name }));
-
-/** What both maps point out of it, only for whoever is in the crew. */
-export const jobMarks = ({ job }: World): (Mark & { name: string })[] =>
-  (job?.marks ?? []).map(([what, x, y]) => {
-    const { kind, name } = KINDS[what];
-    return { x, y, colour: LIGHT, kind, name };
-  });
-/** How they look there, and how wide the ring round them is. What lies there has one already. */
-const KINDS = {
+/** How they look on the maps, and how wide the ring round them is in the city. What lies there has one already. */
+export const KINDS = {
   goal: { kind: "haul", name: "What you are after", wide: 4.4 },
   door: { kind: "haul", name: "What you are after", wide: 1.1 },
   place: { kind: "hall", name: "This is where it is", wide: 0 },
