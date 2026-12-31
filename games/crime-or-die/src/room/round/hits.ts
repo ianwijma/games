@@ -26,6 +26,10 @@ export const HITS = {
   reseats: (own, seats) =>
     Object.fromEntries(Object.entries(own).map(([id, list]) => [seats.get(id) ?? id, list])),
   travels: () => ({}),
+  // Only their own. The owner's device has those of everybody, and no use for them in the town.
+  shows(page, own, me) {
+    page.hits = own[me]?.hits ?? [];
+  },
 
   steps(head, ctx) {
     const { world: city, random, tick } = ctx;

@@ -518,6 +518,8 @@ describe("what lies on a deck", () => {
     expect(own.numbered(7)).toMatchObject({ x: 5, y: 6 });
     const [w] = own.flow.people.walkers;
     expect(w).toMatchObject({ x: 5, y: 6 });
+    // The deck turned, and they with it.
+    expect(w?.dx).toBeCloseTo(Math.cos(2), 6);
     // Of when that was, where, how high, and which way they looked.
     const [first] = asked.map(([s]) => s as Record<string, number>);
     expect(Object.keys(first ?? {})).toEqual(["t", "x", "y", "h", "dir"]);

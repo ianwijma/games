@@ -20,6 +20,7 @@ import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";
 import type { Host } from "./part";
+import type { Some, WrongFor } from "./table";
 import type { Visitor } from "./visitor";
 import type { Report } from "./wire/report";
 
@@ -37,15 +38,8 @@ const LIST = [
   LIFE,
 ] as const;
 
-type Some = readonly Partial<Handlers>[];
-/** Every name in any of these. */
-type NamesIn<List extends Some> = { [I in keyof List]: keyof List[I] }[number];
-/** The names that are in more than one of them. */
-type Twice<List extends Some> = List extends readonly [infer First, ...infer Rest extends Some]
-  ? (keyof First & NamesIn<Rest>) | Twice<Rest>
-  : never;
 /** What is wrong with such a list: the kinds that nobody hears, and those that two of them hear. */
-export type Wrong<List extends Some> = Exclude<Report[0], NamesIn<List>> | Twice<List>;
+export type Wrong<List extends Some> = WrongFor<Report[0], List>;
 
 /** The compiler says here which kinds are wrong: as names that are missing in `{}`. */
 const together = <List extends Some>(list: List, _wrong: Record<Wrong<List>, never>): Handlers =>

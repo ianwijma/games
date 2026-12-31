@@ -1,8 +1,12 @@
 /**
- * The job of the group in a round: what everybody hears of it, and what a save keeps. How a job goes is up to the town: `play/jobs.ts`.
+ * The job of the group in a round: what everybody hears of it, what a save keeps, and what somebody can ask about it. How a job goes is up
+ * to the town: `play/jobs.ts`.
  */
-import { JOB_IDS, type JobId, NO_JOBS } from "../../play/jobs";
+import { GameError } from "@games/game";
+import { ASKED, JOB_IDS, type JobId, NO_JOBS } from "../../play/jobs";
+import type { Acts } from "../act";
 import { isBag } from "../checks";
+import { todayOf } from "../homes";
 import type { RoundPart } from "../roundpart";
 import { isDay } from "../run";
 
@@ -18,6 +22,10 @@ export const JOBS = {
     return { ...NO_JOBS, done: JOB_IDS.filter(is) };
   },
   hears: (_own, { jobs }) => jobs,
+  /** Which jobs there are today, and where those who have one like to be. */
+  tells(town, _own, head) {
+    town.today = todayOf(town.flow.city, head);
+  },
 
   opens({ done }, { town }) {
     town.jobs.done = [...done];
@@ -38,3 +46,28 @@ export const JOBS = {
     ctx.emit({ k: "jobs", jobs: head.jobs });
   },
 } satisfies RoundPart<"jobs">;
+
+/** Somebody wants to do one with the rest, to leave it, or to begin. */
+export const JOB_ACTS = {
+  job: {
+    parses(raw) {
+      const id = JOB_IDS.find((o) => o === raw.id);
+      const what = ASKED.find((o) => o === raw.what);
+      return id && what ? { id, what } : null;
+    },
+    does(head, asks, { id, what }, { world: city }) {
+      const { jobs } = city.town;
+      const who = city.guests.get(asks);
+      if (!who || !isDay(head.run)) throw new GameError("Not now");
+      if (what === "leave") return jobs.leave(who);
+      const joins = what === "join" || what === "alone";
+      // Whoever begins one has to be where it begins. The others can say yes from anywhere (row 402).
+      const goes = jobs.now?.id === id && jobs.now.phase !== "over";
+      if (joins && !goes && !city.mayAsk(asks, id)) throw new GameError("Go there first");
+      const did = joins ? jobs.join(who, id) : jobs.go(who);
+      if (!did) throw new GameError("Not now");
+      // Whoever is the only one in the city is everybody, and still waits: see `join`.
+      if (what === "alone") jobs.go(who, true);
+    },
+  },
+} satisfies Partial<Acts>;

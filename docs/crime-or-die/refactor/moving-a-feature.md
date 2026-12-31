@@ -54,14 +54,15 @@ git restore . && git clean -fd games                                       # onl
 
 Who takes a **value** from you is one of these. A type is never a problem: it goes to `types.ts`.
 
-| Who takes it                                                                        | What you do                                                                  |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                               |
-| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                            |
-| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2     |
-| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                               |
-| Apps, marks on the maps, weapons, vehicles                                          | Parts F6 and F7 make a list for it. Not there yet? Then it stays where it is |
-| `room/roundparts.ts`, for something in the save of a round                          | That is your own part of it, and it moves along: see "The save of a round"   |
+| Who takes it                                                                        | What you do                                                                |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                             |
+| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                          |
+| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2   |
+| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                             |
+| `draw/mapmarks.ts`, `room/apps.tsx`, `designer/ownapps.tsx`, `room/boardparts.ts`   | A list, by part F6: see step 2                                             |
+| Weapons, vehicles                                                                   | Part F7 makes a list for it. Not there yet? Then it stays where it is      |
+| `room/roundparts.ts`, for something in the save of a round                          | That is your own part of it, and it moves along: see "The save of a round" |
 
 ## Step 1: tests
 
@@ -110,7 +111,7 @@ The names in the second column are those of the pilot right before its run. They
 | `rules`  | `play/races.ts`           | A class that gets the `town`, and only keeps it                                | `SYSTEM_CLASSES`, and one for each thing it does: `BEGINS`, `BEFORE`, `STEERS`, `TICKS`, `AFTER`, `DAYS`, `HEIRS` |
 | `player` | `play/world/racing.ts`    | Functions that get `me`. With a state of its own: a `Part`                     | A field or a line in `world.ts` or `indoors.ts`                                                                   |
 | `page`   | `room/mirror/races.ts`    | A class on top of the rules: what a page sends instead, and what only it knows | `PageSystems` and `PAGE_CLASSES`. A step: `FOLLOWS`                                                               |
-| `wire`   | `room/wire/race.ts`       | A `WirePart`: `near`, `pack`, `read`, `hear`                                   | Its own place in `LIST` of `room/parts.ts`                                                                        |
+| `wire`   | `room/wire/race.ts`       | A `WirePart`: `near`, `pack`, `read`, `hear`. See "Your part of the message"   | Its own place in `LIST`, `GATHERS` and `HEARS` of `room/parts.ts`                                                 |
 | `host`   | `room/hear/race.ts`       | `{ … } satisfies Partial<Handlers>`                                            | `LIST` of `room/handlers.ts`                                                                                      |
 | `draw`   | `draw/races.ts`           | A `Drawer`                                                                     | Its own place in `draw/drawers.ts`                                                                                |
 | `hud`    | `room/race.tsx`           | A `HudPart`, or a `LinePart` for what only a room has                          | `designer/hudparts.ts` or `room/lines.ts`                                                                         |
@@ -128,6 +129,31 @@ Three more layers come from part F5: what somebody can do on the action wheel, a
 - A picture that more buttons share, such as `hatch` and `out`, stays in `wheelsigns.tsx`. When you have no other, there is no `icons.tsx`.
 - Two buttons that want the same answer ask it with `look.once(question)`.
 - **The keys "use" and "deal" have an order of their own,** in `World.use()` and in `designer/press.ts`. That does not follow the list, and stays there.
+
+And four from part F6: the marks on the maps, an app on the phone, a piece of the board, and a line at the top of it. **They stand in a file of their own already, so
+there is nothing to do for them in this step.** In step 3 that file moves, and in the list only its import changes. The line stays where it is.
+
+| What                 | Until step 3 it stands in                        | In your folder | What it is                                     | Its line                                            |
+| -------------------- | ------------------------------------------------ | -------------- | ---------------------------------------------- | --------------------------------------------------- |
+| A mark               | `draw/mapmarks/<f>.ts`                           | `marks.ts`     | A `MarkPart` for both maps, `draw/markpart.ts` | `SMALL`, `BIG` or both, in `draw/mapmarks.ts`       |
+| An app               | `room/apps/<f>.tsx`, or `designer/apps/<f>.tsx`  | `app.tsx`      | An `AppPart`, `designer/apppart.ts`            | `room/apps.tsx`, or without a room `ownapps.tsx`    |
+| A piece of the board | `room/boardparts/<f>.tsx`                        | `hud.tsx`      | A `BoardPart`, `room/boardpart.ts`             | `BESIDE`, `NEWS` or `OVER`, in `room/boardparts.ts` |
+| A line at the top    | `room/lines.ts` itself: the job and the hit list | `hud.tsx`      | A `LinePart` as `RACES`, `room/linepart.ts`    | `LINES`, in `room/lines.ts`                         |
+
+- **A mark:** `spots` says where, once for both maps. `small` and `big` say what each map does with it. With both it needs a line in both lists. What the
+  police, the army and the helicopter share, `draw/lawmark.ts`, stays there.
+- **An app:** the screen that it shows moves along. Its picture goes from `APP_ICONS` into `app.tsx`, or into `icons-app.tsx` when `hud.tsx` shows it too: that is so for
+  the day and the jobs. Its style sheet is `app.css`, with a line under `sheets` in `structure.json` where the old one stood. `app.tsx` takes nothing from `hud.tsx`.
+- **Its `id` is also the name of its key** in `play/keys.ts`. Another one, and the key opens nothing.
+- **A piece of the board** says itself when it is there: else it gives null. `nameOf` is everybody's own name, and `name` says "You". A line gets the first one, as `name`.
+- **Does it cover the game itself,** as the report at night? Then it is in `OVER` and says so with `covers`. `Board.tsx` needs nothing for it.
+- **Of `hud.tsx` the guard asks one line.** Do you have more pieces, as the day and the jobs? `room/boardparts.test.ts` is red for each that you forget. It also has
+  the order of all lists by name: a move changes nothing there, and a new piece is a word more.
+- **A forgotten app,** one that is in two lists, or one that goes back to an app that is not there: `room/apps.test.ts` is red. A forgotten mark: `draw/mapmarks.test.ts`.
+- **`Screen` of an app is made once,** never inside a function. Another one at every picture loses what somebody typed.
+- **You need more than such an entry gets?** Add it to its contract, and to the one place that hands it over: `Board.tsx`, `play.tsx` for an app
+  without a room, and `room/boardparts/lines.tsx` for a line.
+- **To see that nothing changed:** `scripts/refactor/same-marks.mjs` for both maps, and `same-screens.mjs` for the phone and the board, with the names of your scenes.
 
 **A line takes the place that its code has today.** Another place is another game, another message or another picture.
 
@@ -164,29 +190,35 @@ What goes with it, and which test tells you:
 | Type                           | For whom                                                                                     |
 | ------------------------------ | -------------------------------------------------------------------------------------------- |
 | `PageTown`, `room/pagetown.ts` | **The class in your `page.ts`:** `declare protected readonly town: PageTown`. No constructor |
-| `PageHost`, `room/part.ts`     | `hear` of your `WirePart`. It hands the news on: `systems.races.hears(near.race)`            |
+| `PageHost`, `room/part.ts`     | `hear` of your `WirePart`. It hands the news on: `systems.races.hears(race)`                 |
 | `ThisPage`, `room/mirror/`     | Only the pieces there. What you need of it goes to `PageTown`                                |
 
 `PageTown` is enough for oil, rafts, the helicopter, the jobs and the casino: part N3 looked. The decks of ships want `cars` of the page too, and
 cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
 
+**Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
+
+1. **Your piece in `room/mirror/` becomes the class of your page.** Its `hears` goes along as it is, `this.page` becomes `this.town`.
+2. **Its line under `Itself` in `room/part.ts` goes,** and `hear` of your part says `systems.<f>.hears(…)` where it said `chopper.hears(…)`.
+3. **Your `WirePart` goes to `wire.ts` of your folder,** with its constants, such as from how far it is told. In `room/parts.ts` only the import changes.
+4. **What `forget` and `dawn` of `Mirror` clear of your piece** they still clear by name: `this.systems.<f>.…`. What they leave alone on purpose has a test in
+   `pagepieces.test.ts`.
+
+- **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
+- **Does `hear` read what another part brought?** Then it says so: `WirePart<"table", "ack">`. The compiler refuses it otherwise.
+- **Something on a deck:** `hearing.onDeck(o)`, for whoever stands behind `CARS` in `HEARS`.
+- **Rafts and oil share a byte, so they share `AFLOAT`.** Who of the two moves first only takes its `hears` along, and the part stays in `room/wire/`.
+
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
 
-**The day.** What `tick` in `room/game.ts` and `renew` in `room/city.ts` do by name for one feature gets a line in `DAYS` or `HEIRS`. Do not make a third way.
-Both only promise what the races need:
+**The day.** What a town hears of the day, and what goes along into the next one, are lines in `DAYS` and `HEIRS` of `play/systems.ts`. Do not make a third way.
 
-- **`Day` grows.** It has `asks` and `isOn`. Who needs more adds it to `play/theday.ts`.
-- **`HEIRS` is walked after every night,** in the same city and in another one. What may only stay in the same city needs one more argument at the end.
+- **`Day` grows.** Who needs more than it has adds it to `play/theday.ts`, and to `dayOf` in `room/game.ts`: that is the one thing there.
+- **`HEIRS` is walked after every night,** in the same city and in another one. `isSame` says which of the two it is.
 - **`LineNow` grows too,** the same way: see `room/linepart.ts`.
-
-| Feature                  | Still by name                                                         |
-| ------------------------ | --------------------------------------------------------------------- |
-| Jobs (X03)               | `quota`, `day`, `firstDay`, `done`, and `today` of the town           |
-| Casino (X05)             | `secret` and `stakes`                                                 |
-| Garages (X30)            | `garage` of the town                                                  |
-| Buyers (X31)             | `wanted`. And in `dawn`, which is not `renew`: `sold` and `overnight` |
-| Snow and cash bags (X33) | `supplies.home`, in `renew` and `begins`                              |
+- **What a town has to know of the round itself** is `tells` of the part, for the owner's device and every page at once. Only for a page: `shows`.
+- Still by name: `supplies.home` of snow and cash bags (X33), in `renew` and `begins` of `room/city.ts`.
 
 **The save of a round.** What a feature keeps in there is a `RoundPart`, such as `room/round/garage.ts`: a line in `HeadParts` of `room/head.ts`, and its
 name in the two lists of `room/roundparts.ts`. What each method is for: `room/roundpart.ts`. In a folder it is `round.ts`, and **the guard does not know that
@@ -253,8 +285,8 @@ diff -r <the one folder> <the other> && echo the same
 ## Traps
 
 - **Taking a helper from a screen file takes its style sheet along.** `useBeat` brought `oddjobs.css`. Shared helpers of a screen go down to `designer/`.
-- **A feature that is taken in with `hear` comes at the end of a message,** and `near` at the end too. Fine for what is only seen. What moves, such as cars,
-  gives out numbers in an order: then ask part N4.
+- **`handleOf` gives out a number when somebody is named for the first time.** So the order of `GATHERS` is in the bytes, and a part that names people or
+  cars cannot stand elsewhere. In `HEARS` a part that asks for a car stands behind `CARS`.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
 - **From inside:** when the rules call their own method that a page replaces, the page sends where it did not. A test names those calls.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.

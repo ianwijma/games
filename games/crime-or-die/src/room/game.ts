@@ -2,24 +2,26 @@
  * Crime or Die as a game for a room: 1 to 8 players in one city. The owner's device runs that city in a
  * worker (`city.ts`); every player moves their own character. See docs/crime-or-die/into-the-game.md.
  */
-import { createRandom, GameError, type SaveContext } from "@games/game";
+import { createRandom, type SaveContext } from "@games/game";
 import { defineRealtimeGame, type TickInput, type WorldSave } from "@games/realtime";
 import { makeCity } from "../map/generate";
 import { fromQuery, renewed, toQuery } from "../map/link";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
 import { CARRIES, LATE } from "../people/arms";
-import { ASKED, JOB_IDS } from "../play/jobs";
 import { STRENGTHS } from "../play/law";
 import { DAYS } from "../play/systems";
+import type { Day } from "../play/theday";
 import { BREAKS } from "../shops/pieces";
+import { doAction, parseAction } from "./acts";
+import { USUAL_WAIT, WAITS } from "./acts/rules";
 import { count, isBag, num, oneOf, text } from "./checks";
-import { type Dice, seedOf, slowly } from "./cities";
+import { type Dice, seedOf, slowly, tomorrow } from "./cities";
 import { LiveCity, POCKET } from "./city";
 import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import type { Action, Gone, Head } from "./head";
-import { homesOf, todayOf } from "./homes";
+import { homesOf } from "./homes";
 import { Leavers } from "./leavers";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Tick } from "./roundpart";
@@ -31,6 +33,7 @@ import {
   newMemories,
   newParts,
   partsStep,
+  partsTell,
   readParts,
   reseated,
   roundOpens,
@@ -39,6 +42,7 @@ import {
 import * as days from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import { Standers } from "./standers";
+import { TELLS } from "./tells";
 import {
   type Controls,
   NEUTRAL,
@@ -49,13 +53,11 @@ import {
   type Whereabouts,
 } from "./wire";
 
+export { WAITS } from "./acts/rules";
+export { tomorrow } from "./cities";
 export type { Action, Gone, Head } from "./head";
 export const MOST_PLAYERS = 8;
 type Json = WorldSave<unknown>["world"];
-
-/** Minutes that the room can wait for its owner, and how many that are as long as nobody said so. */
-export const WAITS = [1, 3, 5, 10] as const;
-const USUAL_WAIT = 3;
 
 /** The hour a round begins for who roams free. */
 const MORNING = 9;
@@ -102,11 +104,6 @@ function readDice(raw: unknown): Dice | null {
   return { seed: text(raw.seed, LONGEST_SEED), nr };
 }
 
-/** The city the team goes to overnight, as long as they are not there yet. Null: they stay where they are. */
-export function tomorrow({ dice, run }: Pick<Head, "dice" | "run">): Dice | null {
-  if (!dice || run?.phase !== "night" || dice.nr > run.day) return null;
-  return { ...dice, nr: run.day + 1 };
-}
 /** The city that the next Start is in. Who roams free is in another one every time. */
 const coming = (head: Head): Dice | null =>
   tomorrow(head) ?? (head.run || !head.dice ? head.dice : { ...head.dice, nr: head.dice.nr + 1 });
@@ -213,6 +210,18 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
   if (head.run) head.run.place = 0;
   here(head, ctx);
 }
+/** What the town hears of this day. `many`: how many players are in the city already. */
+function dayOf({ run }: Head, many: number, { random }: Tick): Day {
+  const first = (crew: number) => days.quotaOf(1, crew, tidyConfig({}));
+  return {
+    ...{ nr: run?.day ?? null, quota: run?.quota ?? null },
+    asks: run?.quota ?? first(Math.max(1, many)),
+    alone: run ? days.quotaOf(run.day, 1, run.rules) : first(1),
+    isOn: days.isDay(run),
+    first,
+    throws: (sides) => random.int(sides),
+  };
+}
 /** Hours that the morning may go on before it is put back, while everybody is still in the safehouse. */
 const SLACK = 0.1;
 /** The days and the quota, after everything that happened in the city this time. */
@@ -317,20 +326,7 @@ export const game = defineRealtimeGame<
   approveJoiners: () => true,
   neutralControls: NEUTRAL,
   parseControls,
-  parseAction(raw) {
-    if (isBag(raw)) {
-      const { type, on, place, id, what } = raw;
-      if (type === "go") return { type };
-      const minutes = WAITS.find((m) => m === raw.minutes);
-      if (type === "wait" && minutes) return { type, minutes };
-      if (type === "pick" && typeof place === "number") return { type, place };
-      const job = JOB_IDS.find((o) => o === id);
-      const asked = ASKED.find((o) => o === what);
-      if (type === "job" && job && asked) return { type, id: job, what: asked };
-      if ((type === "friendly" || type === "ready") && typeof on === "boolean") return { type, on };
-    }
-    throw new GameError("Nothing to do");
-  },
+  parseAction,
 
   setup({ players, config, random }) {
     // These dice are not those of the world, so what the seed becomes is not known here.
@@ -393,26 +389,12 @@ export const game = defineRealtimeGame<
       };
     }
     travel(head, scratch, ctx);
-    const { friendly, ammo, breaks } = head;
-    Object.assign(city.town, { friendlyFire: friendly, carry: ammo, breaks });
     city.police = head.police;
     city.mood = head;
-    const { casinos, jobs } = city.town;
-    jobs.quota = head.run?.quota ?? null;
-    jobs.day = head.run?.day ?? null;
-    jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
-    const asks = jobs.quota ?? jobs.firstDay(Math.max(1, city.guests.size));
-    const day = { asks, isOn: !head.run || head.run.phase === "day" };
+    for (const tell of TELLS) tell(city.town, head);
+    const day = dayOf(head, city.guests.size, ctx);
     for (const tell of DAYS) tell(city.town, day);
-    city.town.today = todayOf(city.city, head);
-    city.town.dealers.wanted = head.wanted;
-    city.town.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
-    // Every city and every day has luck of its own.
-    if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
-    const { run } = head;
-    if (run) {
-      casinos.stakes = { all: run.quota, each: days.quotaOf(run.day, 1, run.rules), free: false };
-    }
+    partsTell(city.town, head);
     for (const id of ctx.seats) city.join(id);
     const nr = head.dice?.nr ?? 1;
     city.step(
@@ -436,55 +418,7 @@ export const game = defineRealtimeGame<
     city.seats = ctx.seats;
     scratch.seats = packSeats(ctx.seats.map((id) => city.seen(id)));
   },
-  action(head, scratch, actor, a, ctx) {
-    if (a.type === "ready") {
-      const { run } = head;
-      // At night they are ready by standing there, unless this city has no safehouse to stand in.
-      const walks = run?.phase === "night" && ctx.world.isAtGo(actor) !== null;
-      if (!run || walks || tomorrow(head) || !days.say(run, actor, a.on)) {
-        throw new GameError("Not now");
-      }
-      ctx.emit({ k: "run", run });
-      return;
-    }
-    if (a.type === "pick") {
-      const { run } = head;
-      const homes = homesOf(ctx.world.city).length;
-      if (!run || !days.pick(run, actor, a.place, homes)) throw new GameError("Not now");
-      ctx.emit({ k: "run", run });
-      return;
-    }
-    if (a.type === "job") {
-      const { jobs } = ctx.world.town;
-      const who = ctx.world.guests.get(actor);
-      const day = !head.run || head.run.phase === "day";
-      if (!who || !day) throw new GameError("Not now");
-      if (a.what === "leave") return jobs.leave(who);
-      const joins = a.what === "join" || a.what === "alone";
-      // Whoever begins one has to be where it begins. The others can say yes from anywhere (row 402).
-      const goes = jobs.now?.id === a.id && jobs.now.phase !== "over";
-      if (joins && !goes && !ctx.world.mayAsk(actor, a.id)) throw new GameError("Go there first");
-      const did = joins ? jobs.join(who, a.id) : jobs.go(who);
-      if (!did) throw new GameError("Not now");
-      // Whoever is the only one in the city is everybody, and still waits: see `join`.
-      if (a.what === "alone") jobs.go(who, true);
-      return;
-    }
-    if (actor !== ctx.owner) throw new GameError("Only the owner can change this");
-    if (a.type === "go") {
-      const { run } = head;
-      if (!run || tomorrow(head) || !days.canForce(run, ctx.world.time)) {
-        throw new GameError("Not yet");
-      }
-      scratch.forced = true;
-      return;
-    }
-    const { friendly, wait } = head;
-    const rules = a.type === "wait" ? { friendly, wait: a.minutes } : { friendly: a.on, wait };
-    if (rules.friendly === friendly && rules.wait === wait) return;
-    Object.assign(head, rules);
-    ctx.emit({ k: "rules", ...rules });
-  },
+  action: (head, scratch, who, action, ctx) => doAction(head, who, action, ctx, scratch),
   playerJoined(head, _scratch, { id, name }, ctx) {
     const old = head.players[id];
     const kept = ctx.world.gone.get(id);
