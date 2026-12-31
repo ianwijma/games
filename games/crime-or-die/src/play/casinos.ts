@@ -19,13 +19,14 @@ import { Liar } from "../casino/domeliar";
 import { OpenUp } from "../casino/domeopen";
 import { Streak } from "../casino/domestreak";
 import { Eyes, type Watched } from "../casino/eyes";
+import type { Game as AnyGame } from "../casino/game";
 import { FREE, House, type Level, levelAt, levelOf, type Stakes } from "../casino/house";
 import { Poker } from "../casino/poker";
 import { prizeOf } from "../casino/prizes";
 import { Pusher, WORTH } from "../casino/pusher";
 import { dealersOf, type GameName, type Place, placesOf } from "../casino/seats";
 import { Slots } from "../casino/slots";
-import type { Game, TableView } from "../casino/table";
+import type { TableView } from "../casino/table";
 import { WheelTable, type WheelWay } from "../casino/wheel";
 import { FiveColours } from "../casino/wheelcolours";
 import { StayOn } from "../casino/wheelstay";
@@ -41,6 +42,8 @@ import type { Guest } from "./guest";
 import type { Day } from "./theday";
 import type { Town } from "./town";
 
+/** One of all of them. */
+type Game = AnyGame<TableView>;
 /** In these arcades nobody asks who filled the machines. */
 const DARK = "joystickup confess tokeneffort evidencecrane".split(" ");
 /** What falls out of the machines of an arcade. */

@@ -239,6 +239,8 @@ test("the boats that were tied to it come loose, and those that something else s
   boat(26, -1.7, { moor: null });
   boat(26, -1.7);
   const own = [boat(26, -1.7, { moor: tied }), boat(20, -1.7, { moor: tied })];
+  // Somebody sits at the wheel of the first one. That holds it no better.
+  vi.spyOn(sea.town, "driverOf").mockImplementation((c) => (c === own[0] ? OTHER : null));
   loosens(sea);
   expect(log.filter(([name]) => name === "unpark" || name === "slips")).toEqual([
     ...lies.map((k) => ["unpark", k]),
@@ -315,6 +317,10 @@ test("a boat that slips is nobody's any more, and all others stay tied up", () =
   town.slips(own);
   expect([...town.moored]).toEqual([[b, next]]);
   expect([own.moor, next.moor]).toEqual([null, tied]);
+  // One that is on nobody's list, because whoever tied it up has another one by now.
+  const first = boat(12, 12, { moor: tied });
+  town.slips(first);
+  expect([first.moor, [...town.moored]]).toEqual([null, [[b, next]]]);
 });
 
 /** One that only says who lies on it, and what it is asked to carry. `lies`: which spots are on it. */
@@ -356,6 +362,17 @@ test("each takes along what lies on it, from where it was before the step", () =
   rafts.all.shift();
   town.goesAdrift();
   expect([one.carry.mock.calls.length, two.carry.mock.calls.length]).toEqual([1, 2]);
+});
+
+test("what lies on two at once goes along with both", () => {
+  const sea = start();
+  const { town, rafts, walks } = sea;
+  stepping(sea);
+  const both = [fakeRaft(40, 0, () => true), fakeRaft(42, 0, () => true)];
+  rafts.all.push(...both);
+  const w = walks(41, 0);
+  town.goesAdrift();
+  expect(both.map((raft) => raft.carry.mock.calls[0]?.[1])).toEqual([[w], [w]]);
 });
 
 test("without one there is no step at all, and with one there is", () => {
@@ -461,11 +478,14 @@ test("what lies on one: blood, fire, what is there to pick up, people, and cars 
   };
   const lists = [mess.stains, shells.pools, supplies.all] as object[][];
   const things = lists.flatMap(puts);
-  const people = each((a, low) => walks(a, 0, { low }));
+  // Also whoever was knocked down there.
+  const people = [...each((a, low) => walks(a, 0, { low })), walks(41, 0, { state: "lie" })];
   const driven = boat(41, 0, { h: 0 }, "merrow");
   vi.spyOn(town, "driverOf").mockImplementation((c) => (c === driven ? OTHER : null));
   boat(41, 0, { h: 0 });
-  const cars = each((a, h) => boat(a, 0, { h }, "merrow"));
+  // And one with somebody in it who does not play.
+  const sits = { h: 0, driven: true, aboard: [{} as never] };
+  const cars = [...each((a, h) => boat(a, 0, { h }, "merrow")), boat(41, 0, sits, "merrow")];
   town.goesAdrift();
   const [, riders] = raft.carry.mock.calls[0] as [unknown, object[]];
   const all = [...things, ...people, ...cars];
