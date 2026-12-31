@@ -104,6 +104,18 @@ describe("the button for what a vehicle does", () => {
     expect(steps(2, false)).toEqual([0, 0, 0]);
   });
 
+  test("comes after what they do with their hands, and a load hangs before it follows", () => {
+    const { me, run, seat } = start();
+    const order: string[] = [];
+    const tells = (what: string) => () => void order.push(what);
+    vi.spyOn(me.fight, "step").mockImplementation(tells("fight"));
+    vi.spyOn(me.machines, "lift").mockImplementation(tells("lift"));
+    vi.spyOn(me.machines, "follow").mockImplementation(tells("follow"));
+    seat("prongs");
+    run(STEP / 2, { special: true });
+    expect(order).toEqual(["fight", "lift", "follow"]);
+  });
+
   test("nitro lights once for every push, however long that is", () => {
     const { me, run, seat } = start();
     seat("merrow");

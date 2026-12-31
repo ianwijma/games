@@ -9,6 +9,21 @@
     {
       "includes": ["games/crime-or-die/**"],
       "linter": { "rules": { "style": { "useImportType": "error" } } }
+    },
+    {
+      "includes": [
+        "games/crime-or-die/src/designer/hudparts.ts",
+        "games/crime-or-die/src/designer/wheelsigns.tsx",
+        "games/crime-or-die/src/draw/drawers.ts",
+        "games/crime-or-die/src/play/actions.ts",
+        "games/crime-or-die/src/play/places.ts",
+        "games/crime-or-die/src/room/handlers.ts",
+        "games/crime-or-die/src/room/lines.ts",
+        "games/crime-or-die/src/room/pagesystems.ts",
+        "games/crime-or-die/src/room/parts.ts",
+        "games/crime-or-die/src/sound/parts.ts"
+      ],
+      "linter": { "rules": { "correctness": { "noUnusedImports": "error" } } }
     }
   ]
 }

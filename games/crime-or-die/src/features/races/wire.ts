@@ -1,6 +1,6 @@
 /** The boat race that somebody is in, or that a friend asks them for. */
-import type { RaceSight } from "../../play/races";
-import type { WirePart } from "../part";
+import type { WirePart } from "../../room/part";
+import type { RaceSight } from "./types";
 
 export const RACES: WirePart<"race"> = {
   near({ town }, v, near) {

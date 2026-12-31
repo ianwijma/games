@@ -65,6 +65,22 @@ test("the driver gets out on the left, and then the others, each on their own si
   expect(town.letOut(car, false)).toBeNull();
 });
 
+test("the first of them is the first who gets out, and so on", () => {
+  const { town, make } = start();
+  const car = make("merrow", 3, { driven: true });
+  const all = [...car.aboard];
+  expect(all.map(() => town.letOut(car, false)?.look)).toEqual(all);
+});
+
+test("behind two doors that do not open the driver is gone too: nobody drives it any more", () => {
+  const { town, make, walls } = start();
+  const car = make("merrow", 2, { driven: true });
+  const [, beside] = car.aboard;
+  walls({ x: HERE.x, y: HERE.y, dir: 0, long: 9, wide: 9 });
+  expect(town.letOut(car, false)).toBeNull();
+  expect(car).toMatchObject({ driven: false, aboard: [beside] });
+});
+
 test("with nobody at the wheel it is the side of who gets out: three of them, right, left and right", () => {
   const { town, make } = start();
   const car = make("merrow", 3);
@@ -231,6 +247,19 @@ test("a dead driver: it rolls on, whoever did that did what follows, and the oth
   expect(taken.by).toBe(me);
 });
 
+test("one bullet takes one of them, and the rest of a burst at the driver goes through an empty seat", () => {
+  const { town, make } = start();
+  const burst = (lines: (car: Loose) => Line[]) => {
+    const car = make("merrow", 2, { driven: true });
+    const [, beside] = car.aboard;
+    town.shootsInto(car, lines(car), null);
+    expect(car.aboard).toEqual([beside]);
+  };
+  // Through both front seats, from the left.
+  burst((car) => [{ a: seatOf(car, 0).a, b: -6, way: FROM_LEFT }]);
+  burst((car) => [along(car, 0), along(car, 0), along(car, 0)]);
+});
+
 test("without a driver: who sits in the row behind is hit there, and the car does not roll off", () => {
   const { town, make } = start();
   const runDown = vi.spyOn(town, "runDown").mockReturnValue(true);
@@ -320,6 +349,16 @@ test("who is shot falls out on the side of their seat, with some speed of the ca
   expect(askew).toEqual(close(...turned(1.2, at, -bike)));
 });
 
+test("they lie at the height of the deck already when the blow comes, or their blood is on the street below", () => {
+  const { town, make } = start();
+  vi.spyOn(town.ships, "onFerry").mockReturnValue({} as Vessel);
+  const lows: number[] = [];
+  vi.spyOn(town, "runDown").mockImplementation((w) => lows.push(w.low) > 0);
+  const car = make("merrow", 1, { driven: true, h: 4 });
+  town.shootsInto(car, [along(car, 0)], null);
+  expect(lows).toEqual([4]);
+});
+
 test("and the same whichever way the car looks", () => {
   const { town, me, make } = start();
   const runDown = vi.spyOn(town, "runDown").mockReturnValue(true);
@@ -364,6 +403,19 @@ test("they get out by themselves when it hardly drives, and sooner when it burns
   expect(leaves({ scared: true, dice: 0.29 }, 2)).not.toBeNull();
   expect(leaves({ scared: true, dice: 0.29, sunk: 0.1 }, 1)).not.toBeNull();
   expect(leaves({ dice: 0.29 }, 1)).not.toBeNull();
+});
+
+test("the time until the next one gets out only runs while it stands still", () => {
+  const { town, make } = start();
+  const letOut = vi.spyOn(town, "letOut").mockReturnValue(null);
+  const car = make("merrow", 2, { vx: 5, next: STEP * 1.5 });
+  for (let n = 0; n < 5; n++) hidden(town).empties(car);
+  expect(car.next).toBe(STEP * 1.5);
+  car.vx = 0;
+  hidden(town).empties(car);
+  expect(letOut).not.toHaveBeenCalled();
+  hidden(town).empties(car);
+  expect(letOut).toHaveBeenCalledTimes(1);
 });
 
 test("one after the other, and not off a ferry or a boat unless it burns", () => {
@@ -411,6 +463,8 @@ test("something is about to explode: who stands in traffic close by leaves the c
   const out = new Map<Body, Loose>();
   vi.spyOn(town, "outOfTraffic").mockImplementation((b) => {
     if (b === stuck) return null;
+    // Off the list itself, and the one behind it moves up. Today the traffic makes a new list for that, but nobody has to count on it.
+    flow.bodies.splice(flow.bodies.indexOf(b), 1);
     const other = make("cab", 1);
     out.set(b, other);
     return other;
