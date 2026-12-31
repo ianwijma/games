@@ -2,14 +2,13 @@
  * A boat race on the screen: who is in, three, two, one, and one line with their place, their lap and the time. At the end what
  * it paid. The rules are in `play/races.ts`.
  */
-import type { PlayerId } from "@games/game";
 import { useEffect, useRef } from "react";
 import { useBeat } from "../designer/beat";
-import type { Medal, RaceSight } from "../play/races";
-import { mixer } from "../sound/mixer";
-import type { RoomPage } from "./page";
-import "./race.css";
 import { dollars } from "../designer/dollars";
+import type { Medal, RaceSight } from "../play/races";
+import { hearCount, hearEnd } from "../sound/races";
+import type { LineNow, LinePart } from "./linepart";
+import "./race.css";
 
 /** 1 minute and 4.2 seconds is "1:04.2". */
 export function timeText(seconds: number): string {
@@ -39,7 +38,7 @@ function Count({ race }: { race: RaceSight }) {
   useEffect(() => {
     if (says === last.current) return;
     last.current = says;
-    if (says) mixer.play(says === "Go!" ? "whistle" : "ping");
+    if (says) hearCount(says);
   }, [says]);
   if (!says) return null;
   return (
@@ -54,14 +53,14 @@ function Ends({ end }: { end: NonNullable<RaceSight["end"]> }) {
   const { pay, place, medal } = end;
   const best = medal === "gold" || (medal === "none" && place === 1 && pay > 0);
   useEffect(() => {
-    mixer.play(best ? "win" : pay > 0 ? "pays" : "no");
+    hearEnd(best, pay);
   }, [best, pay]);
   return null;
 }
 
-export function RaceLine({ page, name }: { page: RoomPage; name: (id: PlayerId) => string }) {
+function RaceLine({ page: { world }, name }: LineNow) {
   useBeat(100);
-  const race = page.world?.race ?? null;
+  const race = world?.town.systems.races.sight(world);
   if (!race) return null;
   const { phase, mine, time, laps, lap, place, of, kind, end, best } = race;
   if (phase === "asks") {
@@ -118,3 +117,4 @@ export function RaceLine({ page, name }: { page: RoomPage; name: (id: PlayerId) 
     </>
   );
 }
+export const RACES: LinePart = { id: "boat race", Line: RaceLine };
