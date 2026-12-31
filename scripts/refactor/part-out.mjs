@@ -1307,6 +1307,10 @@ export function missedBy(plan, program) {
     const type = checker.getContextualType(literal);
     return type !== undefined && (type.isUnion() ? type.types : [type]).some(hasAll);
   };
+  const takers = takersOf(files, family);
+  /** Whether this can be one of the names. Working out the types of all `{ … }` in the game takes half a minute. */
+  const canBeOne = ({ name }) =>
+    !name || ts.isComputedPropertyName(name) || plan.names.includes(name.text);
   /** The same record in a variable: `is(all)`. One that has all names in its type was made elsewhere, and is asked there. */
   const isRecordLater = (n) =>
     !ts.isObjectLiteralExpression(insideOf(n)) &&
@@ -1354,14 +1358,14 @@ export function missedBy(plan, program) {
           if (what) hit(name, what, file, at.getStart());
         }
       };
-      if (ts.isObjectLiteralExpression(n) && n.properties.length > 0 && isRecord(n)) {
+      if (ts.isObjectLiteralExpression(n) && n.properties.some(canBeOne) && isRecord(n)) {
         for (const p of n.properties) {
           const isKey = p.name && ts.isComputedPropertyName(p.name);
           const from = isKey ? p.name.expression : ts.isSpreadAssignment(p) && p.expression;
           puts(from ? namesIn(from) : [p.name.text], p);
         }
       }
-      if (ts.isCallExpression(n)) {
+      if (ts.isCallExpression(n) && takers.has(lastNameOf(n.expression))) {
         for (const one of n.arguments.filter(isRecordLater)) puts(namesIn(one), one);
       }
       for (const whole of wholesIn(n)) {
@@ -1381,6 +1385,36 @@ export function missedBy(plan, program) {
     look(file);
   }
   return [...new Set([...why, ...withoutReason(hits, others)])];
+}
+/** `is` of both `is(all)` and `studio.is(all)`. */
+const lastNameOf = (n) => (ts.isPropertyAccessExpression(n) ? n.name.text : n.getText());
+/**
+ * The names of all functions that may take a record about one of these: the text of a type in there has `keyof World` or `Partial<World>`,
+ * or the name of a type that has. Only the text, because the types of all calls in the game take half a minute. Whoever is in here and
+ * does not take one costs nothing.
+ */
+function takersOf(files, family) {
+  const names = [...family].join("|");
+  const [aliases, takers] = [new Set(), new Set()];
+  const has = (type) => {
+    const text = type?.getText() ?? "";
+    if (new RegExp(`\\bkeyof\\s+(${names})\\b|<[^;]*\\b(${names})\\b`).test(text)) return true;
+    return aliases.size > 0 && new RegExp(`\\b(${[...aliases].join("|")})\\b`).test(text);
+  };
+  const scan = (n) => {
+    if (ts.isTypeAliasDeclaration(n) && has(n.type)) aliases.add(n.name.text);
+    if (n.name && ts.isIdentifier(n.name)) {
+      const { parameters = [] } = n.initializer?.parameters ? n.initializer : n;
+      if (has(n.type) || parameters.some((p) => has(p.type))) takers.add(n.name.text);
+    }
+    ts.forEachChild(n, scan);
+  };
+  // A type can have the name of another one, that stands in a file after it.
+  for (let many = -1; many < aliases.size; ) {
+    many = aliases.size;
+    for (const file of files) scan(file);
+  }
+  return takers;
 }
 /** What nobody gave a reason for, and the reasons that do not fit what is there. */
 function withoutReason(hits, others) {

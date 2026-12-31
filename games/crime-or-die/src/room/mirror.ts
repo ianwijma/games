@@ -1830,7 +1830,7 @@ export class Mirror extends Town {
   override earn(_who: Guest | null, much: number, x: number, y: number) {
     this.flash("money", x, y, much);
   }
-  /** How much it is the owner's device says: only there is a combo. See `gain` in `wire.ts`. */
+  /** How much it is the owner's device says: only there is a combo. See `gain` in `wire/events.ts`. */
   override harms(_who: Guest | null, _hits: unknown, x: number, y: number) {
     this.flash("money", x, y);
   }
