@@ -16,8 +16,8 @@
 //   through    Of `stays`: what the code that moved goes on calling on the player. For what a test, a page or a class on top of this one
 //              puts something else in the place of. Without this the section calls its own, and goes past that. The move stops when
 //              somebody does that with a name that is not in here: see `missedBy`.
-//   others     Why a name that somebody uses through a cast is not that of a player, by name and file:
-//              `{ "lit casino/pusher.test.ts": "that of a slot machine" }`.
+//   others     Why something that `missedBy` stops at is no harm, one line of code at a time:
+//              `["lit", "casino/pusher.test.ts", "own.lit = 3;", "that of a slot machine"]`.
 // For a part:
 //   part       The name of its class.
 //   field      The field of the class that makes it, `after` this other one, and `says`: what is said about it.
@@ -29,7 +29,14 @@
 //
 //   node scripts/refactor/part-out.mjs <plan>                 moves it
 //   node scripts/refactor/part-out.mjs <plan> --verify <ref>  checks that since that commit the code only moved, see "The proof"
+//                                                             `--also <file>`, more than once: what else changed, and is read by hand
 //   node scripts/refactor/part-out.mjs <plan> --writes        before the move: every place that may write one of its names, or replace it
+//
+// What this does not see, so types, tests, the scenes and whoever reviews it have to. None of it is in these classes today:
+//   - `#private` names, and `delete me.wild` from outside
+//   - two getters that only read, asked in another order
+//   - a player that goes into something of another package, that looks at all that is in it
+//   - what somebody works out from the text of the code: `me.jump.toString()`, or the name of a class
 //
 // After the move: the formatter on the two files, as a commit of its own. The lines in `MOVED` and `WITHOUT` in `scenes/door.ts` are
 // written by hand: the first for every field of the section, the second for its `me`.
@@ -131,19 +138,34 @@ function isPlayer(n) {
     ts.isAsExpression(n) || ts.isParenthesizedExpression(n) || ts.isNonNullExpression(n);
   return (isAround || ts.isSatisfiesExpression(n)) && isPlayer(n.expression);
 }
-/** Whether something runs when a field gets its first value, or looks at the player. What is in an arrow runs later. */
-function runsAtOnce(n) {
-  if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return false;
-  // A new list with nothing in it asks nobody.
-  const isEmpty =
-    ts.isNewExpression(n) &&
-    /^(Weak)?(Map|Set)$/.test(n.expression.getText()) &&
-    (n.arguments?.length ?? 0) === 0;
-  if (isEmpty) return false;
-  if (ts.isCallExpression(n) || ts.isNewExpression(n) || isThis(n)) return true;
-  if (ts.isTaggedTemplateExpression(n)) return true;
-  return ts.forEachChild(n, (c) => runsAtOnce(c) || undefined) ?? false;
+/**
+ * Whether a value is the same whenever it is worked out, because it asks nobody: a number, a text, an empty container, a function that
+ * runs later, and lists and objects of those. Everything else may be another one at another moment, `settings.next` too.
+ */
+function isStill(n) {
+  const { NullKeyword, TrueKeyword, FalseKeyword } = SyntaxKind;
+  if ([NullKeyword, TrueKeyword, FalseKeyword].includes(n.kind)) return true;
+  if (ts.isStringLiteralLike(n) || ts.isNumericLiteral(n) || ts.isBigIntLiteral(n)) return true;
+  if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return true;
+  if (ts.isIdentifier(n)) return n.text === "undefined";
+  if (ts.isPropertyAccessExpression(n)) return /^Number\.[A-Z_]+$/.test(n.getText());
+  if (ts.isParenthesizedExpression(n) || ts.isAsExpression(n)) return isStill(n.expression);
+  if (ts.isPrefixUnaryExpression(n)) return isStill(n.operand);
+  if (ts.isArrayLiteralExpression(n)) return n.elements.every(isStill);
+  if (ts.isObjectLiteralExpression(n)) {
+    return n.properties.every(
+      (p) =>
+        ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && isStill(p.initializer),
+    );
+  }
+  // A new list with nothing in it.
+  const isList = ts.isNewExpression(n) && /^(Weak)?(Map|Set)$/.test(n.expression.getText());
+  return isList && (n.arguments?.length ?? 0) === 0;
 }
+/** Whether what somebody takes when nothing is given can be another thing the second time. A constant of the file cannot. */
+const canDiffer = (n) =>
+  some(n, (c) => ts.isCallExpression(c) || ts.isNewExpression(c) || isThis(c)) ||
+  some(n, ts.isTaggedTemplateExpression);
 
 /** Stops a plan that would change what the game does. `own`: the class before the move. */
 function mayMove(plan, own) {
@@ -176,7 +198,7 @@ function mayMove(plan, own) {
     if (isAsync(m) || m.asteriskToken)
       fail(`${name} gives something later: that cannot be handed on`);
     for (const p of m.parameters) {
-      if (p.initializer && runsAtOnce(p.initializer)) {
+      if (p.initializer && canDiffer(p.initializer)) {
         fail(`${name} works out what it takes: that would be done twice`);
       }
     }
@@ -212,8 +234,12 @@ function mayMove(plan, own) {
         fail(`${says(n)}: a copy of the player has less in it`);
       }
       if (ts.isVariableDeclaration(n) && n.initializer && isPlayer(n.initializer)) {
+        const taken = new Set();
         for (const e of ts.isObjectBindingPattern(n.name) ? n.name.elements : []) {
           const name = (e.propertyName ?? e.name).getText();
+          // A getter would be asked in another order: both lines are read as one, sorted.
+          if (taken.has(name)) fail(`${says(n)}: ${name} is taken twice`);
+          taken.add(name);
           if (e.dotDotDotToken) fail(`${says(n)}: the rest of the player is less`);
           if (isElsewhere(name) && isMethod(name)) fail(`${says(n)}: ${name} is not only called`);
         }
@@ -238,7 +264,7 @@ function mayMove(plan, own) {
     const between = all.slice(made + 1, k);
     if (isMoved.has(nameOf(m))) {
       const isThere = made < k && between.every((name) => isMoved.has(name));
-      if (runsAtOnce(m.initializer) && !isThere) {
+      if (!isStill(m.initializer) && !isThere) {
         fail(`${nameOf(m)} works out its first value: then \`after\` has to be right above it`);
       }
     } else if (k <= made && asksAtOnce(m.initializer, isMoved)) {
@@ -423,9 +449,9 @@ function broughtBy(tree, file) {
   for (const s of tree.statements) {
     if (!ts.isImportDeclaration(s)) continue;
     const { importClause: clause, moduleSpecifier } = s;
-    if (!clause?.namedBindings || !ts.isNamedImports(clause.namedBindings) || clause.name) {
-      fail(`An import of another kind: ${s.getText()}`);
-    }
+    const named = clause?.namedBindings;
+    const isUsual = named && ts.isNamedImports(named) && named.elements.length > 0 && !clause.name;
+    if (!isUsual || s.attributes) fail(`An import of another kind: ${s.getText()}`);
     const path = moduleSpecifier.text;
     const from = path.startsWith(".") ? posix.join(posix.dirname(file), path) : path;
     for (const e of clause.namedBindings.elements) {
@@ -696,15 +722,15 @@ export function moved(text, plan) {
 
 /**
  * The words of a piece of code in a row. `homes`: what `this.me` or `this.climbs` is read as `this` for. `calls`: how a function is read
- * as the member that it was, see `callsOf`. `raw`: the lines above a section count too, and nothing is put in another order.
+ * as the member that it was, see `callsOf`.
  */
-function wordsOf(node, { homes = [], calls, raw = false } = {}) {
+function wordsOf(node, { homes = [], calls } = {}) {
   const text = node.getSourceFile().text;
   const words = [];
   const says = (comments) => {
     for (const { pos, end } of comments ?? []) {
       const said = text.slice(pos, end);
-      if (raw || !isHead(said)) words.push(said.replace(/\s+/g, " "));
+      if (!isHead(said)) words.push(said.replace(/\s+/g, " "));
     }
   };
   /** These words in the place of a node, with the comments around it. */
@@ -783,8 +809,9 @@ function wordsOf(node, { homes = [], calls, raw = false } = {}) {
   };
   visit(node);
   // The formatter puts a comma at the end of a list when it is on more than one line.
-  const row = words.filter((w, k) => w !== "," || !/^[)\]}]$/.test(words[k + 1] ?? "")).join(" ");
-  return raw ? row : settled(row);
+  return settled(
+    words.filter((w, k) => w !== "," || !/^[)\]}]$/.test(words[k + 1] ?? "")).join(" "),
+  );
 }
 /** How functions are read as members: `sale(me, 3)` as `this.sale(3)`, and in a function `me` as `this`. */
 function callsOf(plan, all, isSelf) {
@@ -808,13 +835,57 @@ function settled(row) {
 const withoutHiding = (row) =>
   row.replace(/^((?:\/\*.*?\*\/ )*)(?:private |protected )?(?:override )?/, "$1");
 
-/** A whole file as rows of words: its imports in one order, for the formatter sorts them, and then every statement as it stands. */
-function rowsOf(text, file) {
+/**
+ * A piece of code as a tree: what kind of thing each part is, with the text of its words and the comments. So `return` with its value on
+ * the next line is another tree, and the list `[,]` is not an empty one. Only where it stands on the page does not count, and the comma
+ * that the formatter puts behind the last one of a list.
+ */
+function shapeOf(node) {
+  const { text } = node.getSourceFile();
+  const { FirstJSDocNode, LastJSDocNode, SyntaxList, CommaToken } = SyntaxKind;
+  const said = (comments) =>
+    (comments ?? []).map((c) => text.slice(c.pos, c.end).replace(/\s+/g, " ")).join(" ");
+  const around = (n) => [
+    said(ts.getLeadingCommentRanges(text, n.getFullStart())),
+    said(ts.getTrailingCommentRanges(text, n.end)),
+  ];
+  const visit = (n) => {
+    const inside = n
+      .getChildren()
+      .filter(({ kind }) => kind < FirstJSDocNode || kind > LastJSDocNode);
+    if (inside.length === 0) {
+      const [above, behind] = n.end > n.getStart() ? around(n) : ["", ""];
+      return `${above}<${n.kind} ${JSON.stringify(n.getText())}>${behind}`;
+    }
+    const last = inside.at(-1);
+    const isLoose =
+      n.kind === SyntaxList &&
+      last.kind === CommaToken &&
+      !ts.isOmittedExpression(inside.at(-2) ?? last);
+    const kept = isLoose ? inside.slice(0, -1) : inside;
+    return `(${n.kind} ${kept.map(visit).join("")}${isLoose ? around(last).join("") : ""})`;
+  };
+  return visit(node);
+}
+/**
+ * What a file imports: every module, every name out of it, and whether it is only a type. **Their order does not count,** because the
+ * formatter sorts them, and nobody can see it: no file does something when it loads (the guard, "Files changed on load") and there is no
+ * circle of values. That a module is loaded at all does count, also when nothing is taken out of it.
+ */
+function importsOf(tree, file) {
+  const names = [...broughtBy(tree, file)].map((one) => JSON.stringify(one));
+  const modules = tree.statements.filter(ts.isImportDeclaration).map((s) => {
+    const isOnlyTypes = s.importClause?.phaseModifier === SyntaxKind.TypeKeyword;
+    return `${isOnlyTypes ? "types of" : "loads"} ${s.moduleSpecifier.text} ${s.attributes?.getText() ?? ""}`;
+  });
+  return [...new Set([...modules, ...names])].sort();
+}
+/** A whole file: the comment at its top, its imports, and the tree of every statement. */
+function wholeOf(text, file) {
   const tree = treeOf(text);
   const top = (ts.getLeadingCommentRanges(text, 0) ?? []).map((c) => text.slice(c.pos, c.end));
-  const imports = [...broughtBy(tree, file)].map((one) => JSON.stringify(one)).sort();
   const rest = tree.statements.filter((s) => !ts.isImportDeclaration(s));
-  return [...top, ...imports, ...rest.map((s) => wordsOf(s, { raw: true }))].join("\n");
+  return [...top, ...importsOf(tree, file), ...rest.map(shapeOf)].join("\n");
 }
 
 export function verify(was, left, out, plan) {
@@ -942,8 +1013,8 @@ export function verify(was, left, out, plan) {
   // And the move once more: it has to give this very code, but for the formatter. So nothing was done by hand, and what the plan wants to
   // go `through` the player does.
   const again = moved(was, plan);
-  differs("Moved again, the old file", rowsOf(again.left, plan.from), rowsOf(left, plan.from));
-  differs("Moved again, the new file", rowsOf(again.out, plan.to), rowsOf(out, plan.to));
+  differs("Moved again, the old file", wholeOf(again.left, plan.from), wholeOf(left, plan.from));
+  differs("Moved again, the new file", wholeOf(again.out, plan.to), wholeOf(out, plan.to));
   const seen = opened.length > 0 ? ` Visible now: ${opened.join(", ")}.` : "";
   return `The same: ${went.length} members of ${plan.of} are in ${plan.to} now, ${stayed.length} stayed, and ${lines.length} hand something on.${seen}`;
 }
@@ -969,7 +1040,8 @@ export function writesIn(tree, names) {
     // `me.wild = 1` itself, and not a name in something that is given to a function.
     const isPlain = ts.isPropertyAccessExpression(node);
     const said = text.split("\n")[line].trim();
-    found.push({ name, how, line: line + 1, text: said, on, given, isPlain });
+    const at = node.getStart();
+    found.push({ name, how, at, line: line + 1, text: said, on, given, isPlain });
   };
   const nameIn = (n) => {
     if (ts.isPropertyAccessExpression(n)) return n.name.text;
@@ -1060,8 +1132,10 @@ export function writesIn(tree, names) {
  * - A function that gets a player together with one of the names can do any of these: `fix(me, "combo", 2)`. In one list too.
  * - A write on a player that does not say its name stops it when its type has one of these, or says nothing.
  * - Nobody may make another player out of one: its parts would go on asking the first.
- * - `others: { "lit casino/pusher.test.ts": "that of a slot machine" }` in the plan says why the one in that file is not a player's. For
- *   one without a name: `"? casino/pusher.test.ts"`. The proof prints them all, and each stands in the pull request.
+ * - A player may not go whole into something built in, such as `Object.keys(me)`, `{ ...me }` or `"wild" in me`: less is in it now.
+ * - `others` in the plan says why one of these is no harm: `[name, file, the line as it stands there, why]`, with `"?"` for one that says
+ *   no name, and how often it is there when that is more than once. It counts for that line and no other. One that is not there, or more
+ *   often than it says, stops it. The proof prints them all, and each stands in the pull request.
  */
 export function missedBy(plan, program) {
   const checker = program.getTypeChecker();
@@ -1069,8 +1143,7 @@ export function missedBy(plan, program) {
   const from = files.find((f) => f.fileName.endsWith(`/${plan.from}`)) ?? fail(`No ${plan.from}`);
   const own = classIn(from, plan.of);
   const all = new Map(own.members.map((m) => [nameOf(m), m]));
-  const { stays, through = [], others = {} } = plan;
-  const hasReason = (name, file) => `${name} ${short(file)}` in others;
+  const { stays, through = [], others = [] } = plan;
 
   // The class, what it promises to be, and every class on top of it.
   const family = new Set([plan.of]);
@@ -1120,40 +1193,50 @@ export function missedBy(plan, program) {
   if (plan.field && checker.getTypeAtLocation(own).getProperty(plan.field)) {
     why.push(`${plan.of} has a ${plan.field} already`);
   }
-  const says = (name, how, fileName, line, text) => {
+  /** What it found: whose name, where, that line, and what is wrong with it. */
+  const hits = [];
+  const hit = (name, says, file, at) => {
+    const line = file.getLineAndCharacterOfPosition(at).line;
+    const text = file.text.split("\n")[line].trim();
+    hits.push({ name, says, file: short(file), line: line + 1, text, at });
+  };
+  /** What a name needs, when somebody does this with it. Nothing: it is fine as the plan has it. */
+  const needs = (name, how) => {
     const m = all.get(name);
-    const isField = m && ts.isPropertyDeclaration(m);
-    if (through.includes(name)) return;
-    if (isField && how === "write" && typeof stays[name] === "string") return;
-    const isWritten = isField && how === "write";
+    const isWritten = m && ts.isPropertyDeclaration(m) && how === "write";
+    if (through.includes(name)) return undefined;
+    if (isWritten && typeof stays[name] === "string") return undefined;
     const has = isWritten ? "a line in `stays` that writes it" : "to be in `through`";
-    why.push(`${name} needs ${has}: ${short({ fileName })}:${line}  ${text}`);
+    return `${name} needs ${has}`;
   };
   for (const c of onTop) {
     const file = c.getSourceFile();
     for (const m of c.members) {
       if (!plan.names.includes(nameOf(m))) continue;
       const line = file.getLineAndCharacterOfPosition(m.getStart()).line;
-      says(nameOf(m), "replace", file.fileName, line + 1, file.text.split("\n")[line].trim());
+      const what = needs(nameOf(m), "replace");
+      // No reason helps here.
+      if (what) why.push(`${what}: ${short(file)}:${line + 1}  ${file.text.split("\n")[line].trim()}`);
     }
   }
+  const isSure = (n) => canBePlayer(n, true);
   for (const file of files) {
-    for (const { name, how, line, text, on, given, isPlain } of writesIn(file, plan.names)) {
+    for (const { name, how, at, on, given, isPlain } of writesIn(file, plan.names)) {
       // The class writes its own names: the move changes those along. But not the names in `Object.assign(this, { … })`.
       const isOwn = isPlain && file === from && on && isThis(on);
-      if (!on || isOwn || hasReason(name ?? "?", file)) continue;
-      const isSure = (n) => canBePlayer(n, true);
+      if (!on || isOwn) continue;
       const known = given && namesIn(given);
       if (name === null) {
         // Every list is written with a key. So here it has to be a player, or a cast on one.
         if (!isSure(on) && !isCastOf(checker, on, isSure)) continue;
         const what =
           how === "copy" ? "another player is made out of one" : "nobody says which name";
-        if (!known) why.push(`${what}: ${short(file)}:${line}  ${text}`);
+        if (!known) hit("?", what, file, at);
         if (!known) continue;
       } else if (how === "given" ? !isSure(on) : !canBePlayer(on)) continue;
       for (const one of name === null ? known.filter((o) => plan.names.includes(o)) : [name]) {
-        says(one, how, file.fileName, line, text);
+        const what = needs(one, how);
+        if (what) hit(one, what, file, at);
       }
     }
     // Who only reads or calls it through a cast gets nothing any more. Without a cast the types say so.
@@ -1166,31 +1249,58 @@ export function missedBy(plan, program) {
       ) {
         for (const p of insideOf(n).properties) {
           const name = p.name?.text;
-          if (plan.names.includes(name) && !(name in stays) && !hasReason(name, file)) {
-            const { line } = file.getLineAndCharacterOfPosition(p.getStart());
-            why.push(
-              `${name} has to be in \`stays\`: ${short(file)}:${line + 1}  somebody plays a player`,
-            );
+          if (plan.names.includes(name) && !(name in stays)) {
+            hit(name, `${name} has to be in \`stays\``, file, p.getStart());
           }
         }
+      }
+      for (const whole of wholesIn(n)) {
+        if (isSure(whole)) hit("?", "a player goes in whole", file, whole.getStart());
       }
       if (ts.isPropertyAccessExpression(n) && plan.names.includes(n.name.text)) {
         const name = n.name.text;
         const made = checker.getTypeAtLocation(n.expression).symbol?.declarations ?? [];
         const isBare =
           made.some(ts.isTypeLiteralNode) && isCastOf(checker, n.expression, canBePlayer);
-        if (isBare && !(name in stays) && !hasReason(name, file)) {
-          const line = file.getLineAndCharacterOfPosition(n.getStart()).line;
-          why.push(
-            `${name} has to be in \`stays\`: ${short(file)}:${line + 1}  ${file.text.split("\n")[line].trim()}`,
-          );
+        if (isBare && !(name in stays)) {
+          hit(name, `${name} has to be in \`stays\``, file, n.getStart());
         }
       }
       ts.forEachChild(n, look);
     };
     look(file);
   }
-  return [...new Set(why)];
+  return [...new Set([...why, ...withoutReason(hits, others)])];
+}
+/** What nobody gave a reason for, and the reasons that do not fit what is there. */
+function withoutReason(hits, others) {
+  const why = [];
+  const left = new Set(hits);
+  for (const [name, file, text, , times = 1] of others) {
+    const own = hits.filter((h) => h.name === name && h.file === file && h.text === text);
+    const many = new Set(own.map((h) => h.at)).size;
+    if (many !== times) {
+      why.push(`A reason for ${times} of these, and there are ${many}: ${name} ${file}  ${text}`);
+      continue;
+    }
+    for (const h of own) left.delete(h);
+  }
+  for (const { says, file, line, text } of left) why.push(`${says}: ${file}:${line}  ${text}`);
+  return why;
+}
+/** What goes in whole somewhere that looks at all that is in it. The first of `Object.assign` and its friends is in `writesIn`. */
+function wholesIn(n) {
+  if (ts.isSpreadAssignment(n)) return [n.expression];
+  if (ts.isForInStatement(n)) return [n.expression];
+  if (ts.isBinaryExpression(n) && n.operatorToken.kind === SyntaxKind.InKeyword) return [n.right];
+  if (!ts.isCallExpression(n)) return [];
+  const name = n.expression.getText();
+  if (name === "Object.is" || !/^(Object|Reflect|JSON)\.\w+$|^structuredClone$/.test(name)) {
+    return [];
+  }
+  const isKnown =
+    /^(Object|Reflect)\.(assign|set|definePropert(y|ies)|deleteProperty|create|setPrototypeOf)$/;
+  return isKnown.test(name) ? n.arguments.slice(1) : [...n.arguments];
 }
 const short = (file) => file.fileName.replace(/^.*\/(?:src|crime-or-die)\//, "");
 /** What a cast is on. */
@@ -1228,35 +1338,77 @@ function wholeGame(was = {}) {
     },
   );
   const host = ts.createCompilerHost(options);
-  const { readFile, getSourceFile } = host;
+  const { readFile, getSourceFile, fileExists, directoryExists } = host;
   const old = new Map(Object.entries(was).map(([file, text]) => [join(ROOT, SRC, file), text]));
+  const folders = new Set([...old.keys()].map((file) => dirname(file)));
+  host.fileExists = (file) => old.has(file) || fileExists(file);
+  host.directoryExists = (folder) => folders.has(folder) || directoryExists(folder);
   host.readFile = (file) => old.get(file) ?? readFile(file);
   host.getSourceFile = (file, how, ...more) =>
     old.has(file)
       ? ts.createSourceFile(file, old.get(file), how, true)
       : getSourceFile(file, how, ...more);
-  return ts.createProgram(fileNames, options, host);
+  return ts.createProgram([...new Set([...fileNames, ...old.keys()])], options, host);
 }
 /** Stops when somebody would be missed. Otherwise it gives the reasons of the plan for those that it leaves out, to print. */
 export function mustMissNothing(plan, program) {
   const why = missedBy(plan, program);
   if (why.length > 0) fail(`After the move this would do something else:\n  ${why.join("\n  ")}`);
-  const others = Object.entries(plan.others ?? {});
-  return others.map(([what, reason]) => `Not of a player, says the plan: ${what}. ${reason}`);
+  return (plan.others ?? []).map(
+    ([name, file, text, reason]) =>
+      `No harm, says the plan: ${name === "?" ? "" : `${name} in `}${file}, ${text}\n    ${reason}`,
+  );
+}
+/**
+ * Stops when the types of the game are not right after the move. That finds whoever asks a player under another name for something that
+ * has no line in the class: `const me = this; return me.threat`.
+ */
+export function mustHaveTypes(program) {
+  const all = [...program.getSyntacticDiagnostics(), ...program.getSemanticDiagnostics()];
+  const says = all.slice(0, 20).map(({ file, start = 0, messageText }) => {
+    const line = file ? file.getLineAndCharacterOfPosition(start).line + 1 : 0;
+    const text = ts.flattenDiagnosticMessageText(messageText, " ");
+    return `${file ? short(file) : ""}:${line}  ${text}`;
+  });
+  if (all.length > 0) fail(`The types are wrong after the move, ${all.length}:\n  ${says.join("\n  ")}`);
+}
+/**
+ * What else changed since the commit from before the move. The proof only looks at the two files of the plan, so anything else stops it,
+ * unless somebody named it. What they named it says again, for whoever reviews it.
+ */
+export function readByHand(plan, changed, also) {
+  const own = [plan.from, plan.to].map((file) => `${SRC}/${file}`);
+  const more = changed.filter((file) => /^(games|packages)\//.test(file) && !own.includes(file));
+  const unnamed = more.filter((file) => !also.includes(file));
+  if (unnamed.length > 0) {
+    fail(`This changed too, and nobody looked at it. Name it with --also:\n  ${unnamed.join("\n  ")}`);
+  }
+  const extra = also.filter((file) => !more.includes(file));
+  if (extra.length > 0) fail(`This did not change: ${extra.join(", ")}`);
+  return more.map((file) => `NOT LOOKED AT, read it by hand: ${file}`);
 }
 
 // --- By hand ---
 
-function main([name, flag, ref]) {
+function main([name, flag, ref, ...more]) {
   const plan = PLANS[name] ?? fail(`Which one? There is: ${Object.keys(PLANS).join(", ")}`);
   const at = (file) => join(ROOT, SRC, file);
   const read = (file) => readFileSync(at(file), "utf8");
+  const git = (...args) =>
+    execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
   if (flag === "--verify") {
-    const show = ["show", `${ref ?? fail("Of which commit?")}:${SRC}/${plan.from}`];
-    const was = execFileSync("git", show, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+    const was = git("show", `${ref ?? fail("Of which commit?")}:${SRC}/${plan.from}`);
+    if (more.some((word, k) => k % 2 === 0 && word !== "--also")) fail("Only --also <file>");
+    const also = more.filter((_, k) => k % 2 === 1);
+    const changed = [
+      ...git("diff", "--name-only", ref).split("\n"),
+      ...git("ls-files", "--others", "--exclude-standard").split("\n"),
+    ];
+    const hand = readByHand(plan, changed.filter(Boolean), also);
     const says = verify(was, read(plan.from), read(plan.to), plan);
-    for (const line of mustMissNothing(plan, wholeGame({ [plan.from]: was }))) console.log(line);
-    console.log(says);
+    const others = mustMissNothing(plan, wholeGame({ [plan.from]: was }));
+    mustHaveTypes(wholeGame());
+    for (const line of [...others, ...hand, says]) console.log(line);
     return;
   }
   if (flag === "--writes") {
@@ -1272,6 +1424,7 @@ function main([name, flag, ref]) {
   if (existsSync(at(plan.to))) fail(`${plan.to} is there already`);
   const { left, out } = moved(read(plan.from), plan);
   for (const line of mustMissNothing(plan, wholeGame())) console.log(line);
+  mustHaveTypes(wholeGame({ [plan.from]: left, [plan.to]: out }));
   mkdirSync(dirname(at(plan.to)), { recursive: true });
   writeFileSync(at(plan.from), left);
   writeFileSync(at(plan.to), out);

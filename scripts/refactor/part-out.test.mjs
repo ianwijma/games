@@ -323,6 +323,33 @@ Object.assign(me, { [key]: 1 });`;
     const wrong = out.replace("return this.me;", "return this;");
     assert.throws(() => verify(was, left, wrong, plan), /gives itself away/);
   });
+  test("the proof reads the code as a tree, and not only its words", () => {
+    const was = WAS.replace("this.tells(this);", "const own = [,];\n    this.tells(this);").replace(
+      "return this.high === 0;",
+      "return this.high === 0; // Flat.",
+    );
+    const { left, out } = moved(was, plan);
+    assert.match(verify(was, left, out, plan), /^The same/);
+    const by = (from, to, says = /Moved again, the new file/) => {
+      assert.ok(out.includes(from), from);
+      assert.throws(() => verify(was, left, out.replace(from, to), plan), says, to);
+    };
+    by("return this.high === 0;", "return\nthis.high === 0;");
+    by("[,]", "[]");
+    by("[,]", "[,,]", /not the same/);
+    by('from "../spots";', 'from "../spots" with { type: "json" };', /another kind/);
+    by('import type { Spot }', 'import {} from "./effect";\nimport type { Spot }', /another kind/);
+    by('import type { Spot }', 'import "./effect";\nimport type { Spot }', /another kind/);
+    // With this one the file is loaded, though only for a type.
+    by("import type { Spot }", "import { type Spot }");
+    const lines = out.split("\n").filter((l) => l.startsWith("import "));
+    const turned = out.replace(lines.join("\n"), [...lines].reverse().join("\n"));
+    assert.notEqual(turned, out);
+    assert.match(verify(was, left, turned, plan), /^The same/, "the formatter sorts them");
+    const wide = out.replace("jump(to: Spot, far = 1)", "jump(\n    to: Spot,\n    far = 1,\n  )");
+    assert.notEqual(wide, out);
+    assert.match(verify(was, left, wide, plan), /^The same/, "the formatter adds a comma");
+  });
   test("the proof names something else at the top of the old file", () => {
     const was = WAS.replace("export class", "const STAYS = 1;\nexport class");
     const { left, out } = moved(was, plan);
@@ -410,6 +437,27 @@ describe("what would do something else is not moved, and not called the same", (
       /high works out its first value/,
       { after: "hero" },
     ],
+    ...[
+      ["something of something else", "settings.next"],
+      ["another name", "FIRST"],
+      ["a sum", "1 + next"],
+      ["a list with a name in it", "[1, next]"],
+      ["an object with a call in it", "{ x: next() }"],
+      ["an object with a name in it", "{ x: 1, next }"],
+      ["an object with another one in it", "{ ...next }"],
+      ["an object with a key that is worked out", "{ [next()]: 1 }"],
+      ["a text that is put together", "`${next}`"],
+    ].map(([what, value]) => [
+      `${what} as a first value`,
+      inPlace("high = 0", `high = ${value}`),
+      /high works out its first value/,
+      { after: "hero" },
+    ]),
+    [
+      "something of the player that is taken twice",
+      inJump("const { hero: a, hero: b } = this;"),
+      /hero is taken twice/,
+    ],
     [
       "a first value that asks the player",
       inPlace("high = 0", "high = this.hero.x"),
@@ -463,6 +511,11 @@ describe("what would do something else is not moved, and not called the same", (
     [
       "an empty list anywhere",
       inPlace("high = 0", "high = new Map<string, Spot>()"),
+      { after: "hero" },
+    ],
+    [
+      "a list with things in it that never change",
+      inPlace("high = 0", 'high = [{ x: -1, all: ["a", null] }, Number.NEGATIVE_INFINITY, (true)] as X[]'),
       { after: "hero" },
     ],
     [
@@ -522,11 +575,44 @@ export class Slot { high = 0; jump() {} }`,
   test("by hand it stops, and otherwise says the reasons that the plan gives", () => {
     const written = programOf("const o = slot as { low?: 1 }; o.low = 1;");
     assert.throws(() => mustMissNothing(usual, written), /something else:\n {2}low needs a line/);
-    const others = { "low it.test.ts": "That of a slot." };
+    const text = "const o = slot as { low?: 1 }; o.low = 1;";
+    const others = [["low", "it.test.ts", text, "That of a slot."]];
     assert.deepEqual(mustMissNothing({ ...usual, others }, written), [
-      "Not of a player, says the plan: low it.test.ts. That of a slot.",
+      `No harm, says the plan: low in it.test.ts, ${text}\n    That of a slot.`,
     ]);
     assert.deepEqual(mustMissNothing(usual, programOf("")), []);
+  });
+  test("a reason is for one line, and only as often as it says", () => {
+    const [harmless, other] = [
+      "(slot as { low?: 1 }).low = 1;",
+      "(me as unknown as { low: 1 }).low = 1;",
+    ];
+    const reason = (...more) => ({ others: [["low", "it.test.ts", harmless, "a slot", ...more]] });
+    assert.equal(says(harmless, reason()), "");
+    // Another one in the same file.
+    assert.match(says(`${harmless}\n${other}`, reason()), /^low needs a line .*it\.test\.ts:5/);
+    // The same line once more, or on the same line.
+    const twice = `${harmless}\n${harmless}`;
+    assert.match(says(twice, reason()), /A reason for 1 of these, and there are 2: low it/);
+    assert.equal(says(twice, reason(2)), "");
+    assert.match(says(harmless, reason(2)), /A reason for 2 of these, and there are 1/);
+    assert.match(says("", reason()), /A reason for 1 of these, and there are 0/);
+  });
+  test("the types of the whole game are asked too", () => {
+    mustHaveTypes(programOf("me.jump();"));
+    assert.throws(() => mustHaveTypes(programOf("me.gone();")), /wrong after the move, 1:\n {2}it\.test\.ts:4 .*gone/);
+    assert.throws(() => mustHaveTypes(programOf("me.jump(")), /The types are wrong after the move/);
+  });
+  test("what else changed is named, or it stops", () => {
+    const own = ["world.ts", "world/jumps.ts"].map((f) => `games/crime-or-die/src/play/${f}`);
+    const part = "games/crime-or-die/src/play/part.ts";
+    const outside = ["scripts/refactor/part-plans-world.mjs", "docs/a.md"];
+    assert.deepEqual(readByHand(plan, [...own, ...outside], []), []);
+    assert.throws(() => readByHand(plan, [...own, part], []), /nobody looked at it.*\n.*play\/part\.ts/);
+    assert.throws(() => readByHand(plan, ["packages/stage/src/a.ts"], []), /nobody looked at it/);
+    const says = [`NOT LOOKED AT, read it by hand: ${part}`];
+    assert.deepEqual(readByHand(plan, [...own, part], [part]), says);
+    assert.throws(() => readByHand(plan, own, [part]), /This did not change: .*part\.ts/);
   });
   test("a section that is out already does not go twice", () => {
     const tool = new URL("./part-out.mjs", import.meta.url).pathname;
@@ -580,13 +666,15 @@ const [me, slot] = [new World(), new Slot()];`;
       "something with a reason",
       "const o = slot as { low?: 1 }; o.low = 1;",
       "",
-      { others: { "low it.test.ts": "of a slot" } },
+      {
+        others: [["low", "it.test.ts", "const o = slot as { low?: 1 }; o.low = 1;", "of a slot"]],
+      },
     ],
     [
       "a reason for another file",
       "const o = slot as { low?: 1 }; o.low = 1;",
       /low needs/,
-      { others: { "low a.ts": "" } },
+      { others: [["low", "a.ts", "const o = slot as { low?: 1 }; o.low = 1;", ""]] },
     ],
     [
       "who only reads it with a cast",
@@ -630,8 +718,18 @@ const [me, slot] = [new World(), new Slot()];`;
       "the same with a reason",
       "declare const k: string; me[k] = 1;",
       "",
-      { others: { "? it.test.ts": "only x" } },
+      { others: [["?", "it.test.ts", "declare const k: string; me[k] = 1;", "only x"]] },
     ],
+    ["a player in Object.keys", "Object.keys(me);", /a player goes in whole/],
+    ["a player as text", "JSON.stringify([1], null, 2); JSON.stringify(me);", /goes in whole/],
+    ["a copy that is deep", "structuredClone(me);", /a player goes in whole/],
+    ["a player that is given to another one", "Object.assign({}, me);", /a player goes in whole/],
+    ["a copy with dots", "const c = { ...me };", /a player goes in whole/],
+    ["whether something is in it", '"x" in me;', /a player goes in whole/],
+    ["a walk through it", "for (const k in me);", /a player goes in whole/],
+    ["the same under another name", "const other = me; Object.keys(other);", /goes in whole/],
+    ["something else", 'Object.keys(slot); structuredClone(slot); "x" in slot;', ""],
+    ["whether it is the same one", "Object.is(me, me);", ""],
     ["a key of something else", "declare const k: string; slot[k] = 1;", ""],
     ["a key of a list", 'declare const k: "low"; const all = { low: 1 }; all[k] = 2;', ""],
     ["a function that gets both", 'fix(me, "jump", 1);', /jump needs to be in `through`/],
