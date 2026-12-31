@@ -7,40 +7,33 @@
  * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
  * place (see `Stands.gone`).
  */
-import { hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
-import { ROPE } from "../drive/drift";
+import { STEP, speedOf } from "../drive/car";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
-import { isBoat, type Rgb, vehicleOf } from "../drive/vehicles";
+import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { numberOf, type Settings, ZONES } from "../map/settings";
 import type { City } from "../map/types";
-import { ARMS, ARMS_INSIDE, armOf, isThrown, NONE, START } from "../people/arms";
-import { BESIDE, FULL } from "../people/health";
+import { ARMS, armOf, isThrown, NONE, START } from "../people/arms";
+import { FULL } from "../people/health";
 import { AFLOAT } from "../play/afloat";
-import { isTank } from "../play/army";
 import { feels } from "../play/feels";
-import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
+import { badgeOf, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
 import { carOf } from "../play/guest";
-import { tillOf } from "../play/holdups";
 import type { JobId } from "../play/jobs";
-import { DOES } from "../play/jobsight";
 import type { Strength } from "../play/law";
-import { ENDS, endOf, noStats } from "../play/lives";
+import { noStats } from "../play/lives";
 import type { Loose } from "../play/loose";
 import type { Muzzle } from "../play/muzzle";
-import { RACE_ASKS } from "../play/races";
 import type { Raft } from "../play/rafts";
-import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import { isParked } from "../play/stage";
-import { noOwn, UPS } from "../play/upgrades";
+import { noOwn } from "../play/upgrades";
 import { isShip } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
-import { HASTES } from "../shops/comings";
 import { isHall, shopId } from "../shops/company";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import type { Unit } from "../shops/unit";
@@ -51,10 +44,11 @@ import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
 import { hourAt, TICK, weatherIn } from "./clock";
+import { handle } from "./handlers";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { OpenTown } from "./opentown";
 import { withFeatures } from "./parts";
-import { BELIEVED, PANES, REACH, SILENT } from "./reach";
+import { PANES, REACH, SILENT } from "./reach";
 import { cm } from "./rounded";
 import { noTally } from "./run";
 import type { Kept, SavedWorld, Took } from "./saved";
@@ -96,8 +90,6 @@ const [RAFTED, OILED] = [-100_000, -200_000] as const;
 const LEFT_TABLE = 3;
 /** What everybody has in their pocket when they begin to roam free. With a quota that is nothing (row 54). */
 export const POCKET = 250;
-/** Metres from the middle of a bank to somebody at one of its tellers. */
-const BANKS = 60;
 /** How much damage at once is a crash, of 100, and in how many seconds the next one cannot come. */
 const [CRASH, AGAIN_CRASH] = [3, 1];
 
@@ -105,8 +97,6 @@ const [CRASH, AGAIN_CRASH] = [3, 1];
 const SEAT = 6;
 /** Metres a blow can come from. More than an arm is long: both moved on while the news was on its way. */
 const LUNGE = 8;
-/** What flies around when a piece with a name that begins like this breaks. Everything else is stone. */
-const MADE_OF: Readonly<Record<string, string>> = { glass: "glass", stuff: "boards" };
 /** Seconds that news from a slow phone can be on its way. */
 const LATE = 0.5;
 /** How many things that lie on the street somebody hears of. */
@@ -702,460 +692,9 @@ export class LiveCity {
     return (v.shop === 0 || o.shop === 0) && this.shopBy(v.hero, place) !== null;
   }
   private hear(v: Visitor, r: Report) {
-    const { town } = this;
-    const { hero } = v;
     // Whoever sits in the back of a patrol car gets in and out of nothing.
     if (v.law.cuffs && (r[0] === "in" || r[0] === "along" || r[0] === "off")) return;
-    switch (r[0]) {
-      case "yield":
-        v.givesIn = v.law.cuffs;
-        return;
-      // What goes on in a station only their page knows. On the street the town sees it all by itself.
-      case "wanted":
-        if (v.shop !== 0) town.suspects(v, r[1]);
-        return;
-      case "caught":
-        if (v.shop === 0) return;
-        town.caught(v);
-        v.tally.arrests++;
-        return;
-      case "end": {
-        const how = ENDS[r[1]] ?? "other";
-        v.stats = endOf(v.stats, how);
-        const [bill] = v.stats.past;
-        if (bill) town.events.push({ k: "bill", to: v.id, bill });
-        return;
-      }
-      case "stats":
-        town.events.push({ k: "stats", to: v.id, stats: structuredClone(v.stats) });
-        return;
-      case "paint": {
-        const car = this.find(v, r[1]);
-        if (car) town.respray(car, r[2]);
-        return;
-      }
-      case "sit": {
-        const [, shop, place, stool] = r;
-        const unit = town.stands.unitOf(shop, hero.x, hero.y);
-        if (unit && town.casinos.sit(v, unit, place, stool)) v.idle = 0;
-        return;
-      }
-      case "rise":
-        town.casinos.stand(v);
-        return;
-      case "bet":
-        town.casinos.ask(v, r[1], r[2]);
-        return;
-      case "dice":
-        town.casinos.throws(v, r[1], r[2]);
-        return;
-      case "cough":
-        town.cough(v);
-        return;
-      case "job": {
-        const what = DOES[r[1]];
-        if (what) town.jobDoes(v, what, r[2]);
-        return;
-      }
-      case "race": {
-        const what = RACE_ASKS[r[1]];
-        if (what) town.asksRace(v, what);
-        return;
-      }
-      case "moor": {
-        const boat = this.find(v, r[1]);
-        const [, , rope, x, y] = r;
-        // Where it lay on their page. Somebody else can sail it by now.
-        const mine = boat && (town.driverOf(boat) ?? v) === v;
-        if (!boat || !mine || !isBoat(boat) || isShip(boat)) return;
-        if (Math.hypot(boat.x - x, boat.y - y) > BELIEVED) return;
-        if (rope >= 0) Object.assign(boat, { x, y, vx: 0, vy: 0, spin: 0 });
-        town.moors(v, boat, rope < 0 ? null : { x, y, rope: Math.min(rope, ROPE) });
-        return;
-      }
-      case "gate": {
-        const unit = town.stands.unitOf(r[1], hero.x, hero.y);
-        if (unit) town.liftGate(v, unit);
-        return;
-      }
-      case "stock": {
-        const k = v.near.kerbs.find((o) => o.key === r[1]);
-        const car = this.find(v, r[2]);
-        if (k && car && !hero.car) town.loadsUp(v, k, car);
-        return;
-      }
-      case "door":
-      case "search": {
-        const floor = v.shop === r[1] ? town.stands.unitOf(r[1], hero.x, hero.y) : null;
-        if (!floor) return;
-        if (r[0] === "door") town.opensRoom(v, floor, r[2], r[3]);
-        else town.searchesRoom(v, floor, r[2]);
-        return;
-      }
-      case "holdup": {
-        const [, shop, stall] = r;
-        const floor = v.shop === shop ? town.stands.unitOf(shop, hero.x, hero.y) : null;
-        if (!floor || !town.holdups.begins(v, floor, stall)) return;
-        town.events.push({ k: "holdup", by: v.id, shop, stall });
-        return;
-      }
-      case "till": {
-        const got = town.holdups.ends(v, r[1] / 100);
-        if (!got) return;
-        const { key } = got.shop;
-        this.robbed.push({ by: v, key, most: got.much >= tillOf(this.city, got.shop) / 2 });
-        const { name } = got.shop.title;
-        town.events.push({ k: "till", by: v.id, name, much: got.much });
-        return;
-      }
-      case "jump": {
-        const seconds = r[1] / 10;
-        const now = this.ticks * TICK;
-        // Nobody flies while they stand on the ground: two jumps can never overlap.
-        if (!hero.car || town.driverOf(hero.car) !== v || now - v.leapt < seconds * 0.8) return;
-        v.leapt = now;
-        v.tally.jump = Math.max(v.tally.jump, Math.round(r[1]));
-        town.jumped(v, seconds);
-        return;
-      }
-      case "in": {
-        const car = this.find(v, r[1]);
-        // Somebody else was first, or it exploded: `near.car` tells them they are not in it.
-        if (!car || car.damage >= 100 || town.isHeld(car)) return;
-        const driver = town.driverOf(car) as Visitor | null;
-        if (driver) {
-          // Whoever sits beside a driver whose connection is gone can take over.
-          if (hero.rides !== car || driver.silent < SILENT) return;
-          driver.hero.car = null;
-        } else if (hero.rides !== car && !town.hasSeat(car)) return;
-        town.board(v, car);
-        Object.assign(hero, { car, rides: null });
-        return;
-      }
-      case "along": {
-        const car = r[1].startsWith("c:") ? this.find(v, r[1]) : null;
-        // It is full, or gone: `near.along` tells them.
-        if (!car || car.damage >= 100 || town.isHeld(car) || hero.car) return;
-        if (town.hasSeat(car)) town.rideAlong(v, car);
-        return;
-      }
-      case "off":
-        hero.rides = null;
-        return;
-      case "out": {
-        const { car } = hero;
-        if (!car) return;
-        const [, x, y, dir, vx, vy, spin, h, damage, wild] = r;
-        Object.assign(car, { x, y, dir, vx, vy, spin, h, wild, idle: 0 });
-        car.damage = Math.max(car.damage, damage);
-        hero.car = null;
-        return;
-      }
-      case "hit": {
-        const target = this.find(v, r[1]);
-        const { car } = hero;
-        if (!car || !target || target === car) return;
-        // For a moment their car is where it was when they hit it.
-        const { x, y, dir, vx, vy, spin, damage } = car;
-        const [, , ax, ay, adir, avx, avy, aspin, when, ...other] = r;
-        Object.assign(car, { x: ax, y: ay, dir: adir, vx: avx, vy: avy, spin: aspin });
-        // And so is the other one: where they saw it. Nobody else drives it, so whoever hits it decides. What
-        // cannot be true, such as a car from another street, counts as it is here.
-        const [ox, oy, odir, ovx, ovy, ospin] = other;
-        const free = !town.driverOf(target) && !town.isHeld(target);
-        const seen = free && Math.hypot(ox - target.x, oy - target.y) < BELIEVED;
-        if (seen) Object.assign(target, { x: ox, y: oy, dir: odir, vx: ovx, vy: ovy, spin: ospin });
-        town.meet(car, target, () => {});
-        Object.assign(car, { x, y, dir, vx, vy, spin, damage });
-        if (seen) town.catchUp(target, this.time - when);
-        return;
-      }
-      case "ram": {
-        const target = this.find(v, r[1]);
-        const { car } = hero;
-        const driver = target && (town.driverOf(target) as Visitor | null);
-        if (!car || !target || !driver || driver === v) return;
-        if (Math.hypot(car.x - target.x, car.y - target.y) > BELIEVED + car.long) return;
-        const [, , dvx, dvy, dspin, hard] = r;
-        const before = target.damage;
-        const much = isBoat(car) && isBoat(target) ? harmAfloat : harm;
-        target.damage = Math.min(100, before + much(hard, target.mass, car.mass));
-        target.by = v;
-        if (target.damage - before > 4) {
-          const hit = { what: "dent", much: (target.damage - before) * 3 };
-          town.harms(v, hit, target.x, target.y);
-        }
-        // Only their own page moves what somebody drives, so that has to hear what it did to them.
-        town.events.push({ k: "ram", to: driver.id, car: car.id, dvx, dvy, dspin, hard });
-        return;
-      }
-      case "pull":
-        this.find(v, r[1]);
-        return;
-      case "boards": {
-        const [, key] = r;
-        // Only when nobody was first: by then it can be at sea.
-        const k = v.near.kerbs.find((o) => o.key === key && o.what === "car");
-        if (k && !town.stands.taken.has(key) && Math.hypot(k.x - hero.x, k.y - hero.y) < REACH) {
-          town.boards(k);
-        }
-        return;
-      }
-      case "unbox": {
-        const box = this.find(v, r[1]);
-        const boat = hero.car ?? hero.rides;
-        const near = box && boat && Math.hypot(box.x - boat.x, box.y - boat.y) < boat.long + 20;
-        if (near) town.unboxes(v, box);
-        return;
-      }
-      case "shove": {
-        const target = this.find(v, r[1]);
-        if (target && !town.driverOf(target)) town.shove(target, r[2], r[3], v);
-        return;
-      }
-      case "batter": {
-        const tram = this.body(r[1].slice(2));
-        if (tram?.kind !== "tram" || Math.hypot(tram.x - hero.x, tram.y - hero.y) > REACH) return;
-        town.batter(tram, r[2], v, hero.x, hero.y);
-        return;
-      }
-      case "run":
-      case "push": {
-        const w = this.walker(v, r[1]);
-        if (!w) return;
-        if (r[0] === "run") town.runDown(w, r[2], r[3], v, r[4]);
-        else town.knockDown(w, r[2], r[3], r[4]);
-        return;
-      }
-      case "smash": {
-        // Only what really stands there, or a broken page could fill the list of what is gone.
-        const k = v.near.kerbs.find((o) => o.key === r[1] && o.what !== "car");
-        if (k) town.smash(k, r[2], r[3], v);
-        return;
-      }
-      case "cart": {
-        const c = v.near.carts.find((o) => o.key === r[1]);
-        if (c) town.trample(c, r[2], r[3], v);
-        return;
-      }
-      case "panel": {
-        if (r[1].startsWith("pier:")) {
-          // Only out of a boat, and right where that is.
-          const plank = town.ground.planks.of(r[1]);
-          const { car } = hero;
-          if (!plank || !car) return;
-          // It can have floated away from its pier.
-          const [x, y] = town.rafts.of(r[1])?.toMap(plank.x, plank.y) ?? [plank.x, plank.y];
-          const far = Math.hypot(x - car.x, y - car.y);
-          if (far < car.long + 25) town.splinter(plank, r[2], r[3], v);
-          return;
-        }
-        const p = v.near.panels.find((o) => o.key === r[1]);
-        if (p) town.tearDown(p.key, p.x, p.y, r[2], r[3], p.kind.name, v);
-        return;
-      }
-      case "glass": {
-        // Which panes and pieces there are only the pages know. Close to them it has to be, and each breaks once.
-        const [, key, x, y, vx, vy] = r;
-        if (town.stands.taken.has(key) || Math.hypot(x - hero.x, y - hero.y) > PANES) return;
-        const made = MADE_OF[key.slice(0, 5)] ?? "wall";
-        town.tearDown(key, x, y, vx, vy, made, v);
-        if (/^(?:front|bite):/.test(key)) town.police.crime(v, "wreck", x, y);
-        if (v.shop === 0) town.flow.people.alarm(x, y, made === "glass" ? 9 : 16, 0, "blow");
-        return;
-      }
-      case "drop":
-        if (hero.car) town.uncouple(hero.car);
-        return;
-      case "hook": {
-        const t = town.trailers.find((o) => o.id === r[1]);
-        const { car } = hero;
-        if (!t || !car || car.trailer) return;
-        town.trailers.splice(town.trailers.indexOf(t), 1);
-        hang(car, t.kind, t.dir);
-        return;
-      }
-      case "sell": {
-        const { car } = hero;
-        const pad = car && town.dealers.at(car);
-        if (!car || !pad) return;
-        const load = town.unloads(car, pad);
-        if (load !== null) {
-          v.earned(load);
-          return;
-        }
-        const { name } = car.vehicle;
-        const wish = pad.what !== "press" && town.dealers.wish(car) !== null;
-        const price = town.sell(car, pad);
-        if (price === null) return;
-        hero.car = null;
-        v.earned(price);
-        if (wish) town.events.push({ k: "wish", by: v.id, name, much: price });
-        return;
-      }
-      case "spend":
-        if (this.denOf(v)) this.bought.push(r[1]);
-        return;
-      case "better": {
-        const id = UPS[r[1]];
-        if (id && this.denOf(v)) this.wishes.push({ by: v.id, id, step: r[2] });
-        return;
-      }
-      case "garage": {
-        const what = DEALS[r[2]];
-        if (what && this.denOf(v)) {
-          this.deals.push({ by: v.id, place: r[1], deal: { what, stock: r[3] } });
-        }
-        return;
-      }
-      case "pay":
-      case "lose": {
-        const much = Math.min(v.money, r[1]);
-        v.money -= much;
-        if (r[0] === "lose") v.tally.lost += Math.round(much);
-        return;
-      }
-      case "bag": {
-        const [, x, y, lost] = r;
-        // From where they are, and no further than they can throw it out of a car.
-        const near = Math.hypot(x - hero.x, y - hero.y) < this.armOf(v);
-        this.empty(v, near ? { x, y } : hero, lost);
-        return;
-      }
-      case "grab":
-        town.supplies.grab(v, r[1]);
-        return;
-      case "rob": {
-        const o = this.guests.get(r[1]);
-        // Only of who cannot do a thing about it, and it is not theirs yet: it falls between the two of them.
-        if (!o || o === v || o.pose?.state !== "down" || o.shop !== v.shop) return;
-        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > BESIDE * 2) return;
-        this.empty(o, { x: (o.hero.x + hero.x) / 2, y: (o.hero.y + hero.y) / 2 }, true);
-        return;
-      }
-      case "bank": {
-        // Where its tellers are only the pages know. Inside of something, and close to a bank, it has to be.
-        const near = this.city.islands.some(({ places }) =>
-          places.some((p) => p.kind === "bank" && Math.hypot(p.x - hero.x, p.y - hero.y) < BANKS),
-        );
-        if ((v.shop !== 0 && near) || this.denOf(v)) this.tellers.push(v.id);
-        return;
-      }
-      case "mend": {
-        const car = this.find(v, r[1]);
-        if (car) town.mend(car);
-        return;
-      }
-      case "look":
-        town.unknown(v);
-        this.dressed?.(v.id, { top: r[1], hair: r[2], legs: r[3] });
-        return;
-      case "help": {
-        const o = this.guests.get(r[1]);
-        // Two can help at once. For the second one there is nothing left to do.
-        if (!o || o === v || o.pose?.state !== "down") return;
-        if (Math.hypot(o.hero.x - hero.x, o.hero.y - hero.y) > BESIDE * 2) return;
-        o.helped = (o.helped + 1) & 255;
-        return;
-      }
-      case "punch": {
-        const w = this.walker(v, r[1]);
-        if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > this.reachOf(v)) return;
-        town.punch(w, r[2], r[3], r[4], v, r[5]);
-        return;
-      }
-      case "dent": {
-        const car = this.find(v, r[1]);
-        if (car) town.dent(car, r[2], r[3], r[4], v);
-        return;
-      }
-      case "seat": {
-        const car = this.find(v, r[1]);
-        // Only with something that shoots bullets in their hands.
-        if (!car || armOf(v.pose?.arm ?? 0).gun?.shot !== "bullets") return;
-        const [, , all] = r;
-        const lines = Array.from({ length: all.length / 3 }, (_, k): Line => {
-          const [a = 0, b = 0, way = 0] = all.slice(k * 3, k * 3 + 3);
-          return { a, b, way };
-        });
-        town.shootsInto(car, lines, v);
-        return;
-      }
-      case "air": {
-        const { flying } = town;
-        if (!flying || Math.hypot(flying.x - hero.x, flying.y - hero.y) > this.reachOf(v)) return;
-        town.hitAir(r[1], v);
-        return;
-      }
-      case "strike": {
-        const [, to, much, vx, vy] = r;
-        const o = this.guests.get(to);
-        if (!o || o === v || !town.friendlyFire || !this.isInReach(v, o)) return;
-        town.events.push({ k: "blow", to, by: v.id, much, vx, vy, how: "friend" });
-        town.flash("shout", o.hero.x, o.hero.y);
-        return;
-      }
-      case "launch": {
-        const [, arm, x, y, h, dir, far] = r;
-        const own = armOf(arm);
-        // Only what they have, from where they are, and no further than it goes.
-        if (own.mounted ? !isTank(hero.car) : (v.gear[arm] ?? NONE) < 0) return;
-        // Out of a shop it begins at the window.
-        const out = this.isOut(v, x, y);
-        const begun = Math.hypot(x - hero.x, y - hero.y);
-        if (begun > (out ? own.reach : this.armOf(v))) return;
-        const from = { x, y, h, dir };
-        const car = carOf(hero);
-        const goes = Math.min(far, own.reach - (out ? begun : 0) + (car ? car.long / 2 : 0));
-        town.launch(v, arm, from, goes, out);
-        const what = { arm, far: goes, shop: out ? 0 : v.shop, car: car?.id ?? 0 };
-        town.events.push({ k: "shell", by: v.id, ...what, ...from });
-        return;
-      }
-      case "inside": {
-        const [, shop, n, much, vx, vy, hurts, burns, who] = r;
-        // Who is there only the pages know, but it has to be the shop they are in.
-        if (!ARMS_INSIDE || shop === 0) return;
-        // Or one close by: whoever is outside, or in there in a car, reaches them too, through a window or a door.
-        if (shop !== v.shop && (v.shop !== 0 || !this.shopBy(hero, shop))) return;
-        const { down, again } = town.tally(shop, n, much, v, { who, hurts });
-        const shove = { vx, vy, hurts: hurts || again, burns };
-        town.events.push({ k: "inside", by: v.id, shop, n, down, ...shove });
-        return;
-      }
-      case "leaves": {
-        const [, shop, door, who, trip, how] = r;
-        // Only of a shop that they are in or look into.
-        const unit = this.shopBy(hero, shop);
-        const haste = HASTES[how];
-        if (unit && haste) town.callers.leaves(v, unit, { door, who, trip, haste });
-        return;
-      }
-      case "torch": {
-        const w = this.walker(v, r[1]);
-        if (!w || Math.hypot(w.x - hero.x, w.y - hero.y) > this.reachOf(v)) return;
-        town.torch(w, r[2], r[3], v);
-        return;
-      }
-      case "light": {
-        const k = v.near.kerbs.find((o) => o.key === r[1] && o.what === "tree");
-        if (k) town.light(k);
-        return;
-      }
-      case "kindle": {
-        const [, x, y] = r;
-        if (armOf(v.pose?.arm ?? 0).gun?.shot !== "flame") return;
-        if (Math.hypot(x - hero.x, y - hero.y) > this.reachOf(v)) return;
-        town.kindles(x, y, hero.h, this.isOut(v, x, y) ? 0 : v.shop, v);
-        return;
-      }
-      case "scald": {
-        const [, to, much] = r;
-        const o = this.guests.get(to);
-        if (!o || o === v || !town.friendlyFire || !this.isInReach(v, o)) return;
-        town.events.push({ k: "burn", to, by: v.id, much });
-      }
-    }
+    handle(this, v, r);
   }
   /** All they have on them lies there now, in a bag. */
   empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
