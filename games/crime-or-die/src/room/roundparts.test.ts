@@ -91,11 +91,28 @@ describe("the lists do not compile", () => {
     type Loose = { name: "garage"; steps: Steps; remembers: () => number };
     // @ts-expect-error: a number stays what it was, whatever `steps` makes of it.
     const loose: Record<WrongIn<readonly [Loose, Others]>, never> = {};
+    type Odd = { name: "garage"; steps: Steps; remembers: () => { odd: number } };
+    // @ts-expect-error: it remembers something, and not what `steps` takes.
+    const odd: Record<WrongIn<readonly [Odd, Others]>, never> = {};
     type Knows = { name: "garage"; steps: Steps; remembers: () => { empty: number } };
     const knows: Record<WrongIn<readonly [Knows, Others]>, never> = {};
     type Needs = { name: "garage"; steps: (head: Head, ctx: Tick) => void };
     const needs: Record<WrongIn<readonly [Needs, Others]>, never> = {};
-    expect([forgot, loose, knows, needs]).toEqual([{}, {}, {}, {}]);
+    expect([forgot, loose, odd, knows, needs]).toEqual([{}, {}, {}, {}, {}]);
+  });
+
+  test("also when a part is written as the guide says it, without what it remembers in its type", () => {
+    const FARM = {
+      name: "garage",
+      ...{ begins: () => [], reads: () => [], hears: () => [] },
+      remembers: () => ({ odd: 0 }),
+      steps(_head: Head, _ctx: Tick, memory: { empty: number }) {
+        memory.empty++;
+      },
+    } satisfies RoundPart<"garage">;
+    // @ts-expect-error: `satisfies` lets this through, because it does not know what a part remembers. The list does not.
+    const wrong: Record<WrongIn<readonly [typeof FARM, Others]>, never> = {};
+    expect([wrong, FARM.remembers()]).toEqual([{}, { odd: 0 }]);
   });
 
   test("when a part does something in a tick and is not in the list for that, or is in there twice or for nothing", () => {

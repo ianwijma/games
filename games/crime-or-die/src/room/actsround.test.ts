@@ -57,7 +57,9 @@ describe("what comes in as an action", () => {
       ...[
         { type: "job", id: "no job", what: "join" },
         { type: "job", id: "slow-money", what: "" },
+        { type: "job", id: "slow-money", what: "dance" },
       ],
+      ...[{ type: "friendly", on: 1 }, { type: "ready" }],
       { type: "wants", on: true },
     ]) {
       expect(() => parse(bad), JSON.stringify(bad)).toThrow(new GameError("Nothing to do"));
@@ -104,7 +106,11 @@ describe("who may ask for what", () => {
     expect(day.asks("ann", { type: "wait", minutes: 10 })).toEqual([
       { k: "rules", friendly: false, wait: 10 },
     ]);
-    expect(day.head).toMatchObject({ friendly: false, wait: 10 });
+    // The one leaves the other as it is, both ways.
+    expect(day.asks("ann", { type: "friendly", on: true })).toEqual([
+      { k: "rules", friendly: true, wait: 10 },
+    ]);
+    expect(day.head).toMatchObject({ friendly: true, wait: 10 });
     expect(() => day.asks("ann", { type: "go" })).toThrow(new GameError("Not yet"));
   });
 });
