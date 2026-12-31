@@ -15,12 +15,15 @@ test("a thing in a room is of one game only: two that claim it would hide one of
   const all = names.flatMap(thingsOf);
   expect(all.filter((thing, k) => all.indexOf(thing) !== k)).toEqual([]);
 });
-test.each(names)("whoever sits down for %s plays that, at everything that it is played at", (game) => {
-  expect(thingsOf(game).length).toBeGreaterThan(0);
-  for (const thing of thingsOf(game)) {
-    const hall = new PaperHouse("casino", [thing]);
-    const ann = hall.comes("ann");
-    expect(hall.sits(ann, hall.placeOf(game)), thing).toBe(true);
-    expect(hall.view(ann).game, thing).toBe(game);
-  }
-});
+test.each(names)(
+  "whoever sits down for %s plays that, at everything that it is played at",
+  (game) => {
+    expect(thingsOf(game).length).toBeGreaterThan(0);
+    for (const thing of thingsOf(game)) {
+      const hall = new PaperHouse("casino", [thing]);
+      const ann = hall.comes("ann");
+      expect(hall.sits(ann, hall.placeOf(game)), thing).toBe(true);
+      expect(hall.view(ann).game, thing).toBe(game);
+    }
+  },
+);
