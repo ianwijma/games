@@ -1,5 +1,5 @@
-// Run with `node --test scripts/refactor/codemods.test.mjs`. Not in `npm run check`: the codemods run three times, and then
-// never again.
+// Run with `node --test scripts/refactor/codemods.test.mjs`. In `npm run check` for as long as the lanes of part U9 lean on these
+// tools: part G3 takes it out again.
 //
 // A tiny game goes through the same move and the same proof as the real one. Then somebody makes a mistake in the result, and
 // the proof has to name it.
@@ -582,6 +582,109 @@ export class Tour {
     }
   });
 
+  test("it stops where nobody can say what is read of a whole, when a value moves", () => {
+    const uses = (code) =>
+      game({
+        "src/draw/door.ts": 'export * as town from "../play/town";\nexport const other = 1;\n',
+        "src/draw/a.ts": `import * as door from "./door";\n\n${code}\n`,
+      });
+    const scene = (code, type = "typeof door") =>
+      `export const a = (on: ${type}, key: string) => {\n  ${code}\n};`;
+    const types = planOf({
+      name: "types",
+      moves: [
+        { from: "src/play/town", to: "src/play/who", about: "Who.", names: ["Hero", "Standing"] },
+      ],
+    });
+    const helper = "const get = <T, K extends keyof T>(all: T, key: K): T[K] => all[key];\n";
+    for (const [code, name] of [
+      // It is `any` for this program, that has no library.
+      [scene("return on.town.isBig(1);", "Readonly<typeof door>"), "isBig"],
+      [scene("return on.isBig(1);", "any"), "isBig"],
+      [scene("const { isBig } = on;\n  return isBig(1);", "any"), "isBig"],
+      [scene('return on["isBig"](1);', "any"), "isBig"],
+      [scene("return Object.keys(on.town);", "Readonly<typeof door>"), "all"],
+      ["export const a = [door].map((one) => one.town.isBig(1));", "isBig"],
+      ["export const a = [door].map((one) => ({ ...one.town }));", "all"],
+      // A whole that comes out of the door by a key, or with all of them.
+      [scene('const w = "town" as const;\n  return Object.keys(on[w]);'), "all"],
+      [scene('const w = "town" as const;\n  return on[w][key];'), "all"],
+      [scene("return Object.keys(on[key]);"), "all"],
+      [helper + scene('return Object.keys(get(on, "town"));'), "all"],
+      [scene("return Object.values(on).map((all) => Object.keys(all));"), "all"],
+      ["export const a = Object.entries(door);", "all"],
+      ["export const a = JSON.stringify({ all: [door] });", "all"],
+      ["export const a = Reflect.ownKeys(door.town);", "all"],
+      [scene("for (const k in on) return on[k];"), "all"],
+      ["const own = { ...door, other: 2 };\nexport const a = own.town.isBig(1);", "isBig"],
+      ["const all = { door };\nexport const a = Object.values(all);", "all"],
+      [
+        'class Up {\n  constructor(readonly down: Down) {}\n}\nclass Down {\n  constructor(\n    readonly up: Up,\n    readonly door: typeof import("./door"),\n  ) {}\n}\nexport const a = (up: Up, down: Down) => [Object.values(up.down.up), Object.keys(down)];',
+        "all",
+      ],
+    ]) {
+      const why = new RegExp(`src/play/town, and src/draw/a reads ${name} there`);
+      assert.throws(() => move(uses(code), OUT), why, code);
+      has(provenWithout(uses(code), OUT), why);
+      move(uses(code), types);
+    }
+    // What has no whole of that file in it goes on, and so does everything when nobody takes one.
+    for (const code of [
+      scene("return Object.keys({ a: 1 })[0];"),
+      scene('return [1, 2][Number(key)] + on.other + on["other"];'),
+      "export const a = [...[1, 2]].map((n) => n);",
+      scene("return new on.town.Town();"),
+      // Each whole keeps its name, as in the tests of the scenes. And another thing can be called `town`.
+      "const own = { ...door, other: 2 };\nexport const a = [own.town.Town, Object.keys(door)];",
+      "export const a = (one: any) => [one.town, one.town.size, one.town[0]];",
+    ]) {
+      const fine = uses(code);
+      const { files } = move(fine, OUT);
+      assert.deepEqual(compareCode(fine, files, OUT).wrong, [], code);
+    }
+    const alone =
+      "export const a = (one: any, k: string) => [one.isBig, one[k], Object.keys(one)];\n";
+    move(game({ "src/draw/a.ts": alone }), OUT);
+  });
+
+  test("code with `import.meta` stays in its file", () => {
+    const start = (code) =>
+      game({
+        "src/map/here.ts": `export const one = 1;\n${code}\n`,
+        "src/map/there.ts": "export const two = 2;\n",
+      });
+    const to = (place) =>
+      planOf({
+        name: "meta",
+        moves: [{ from: "src/map/here", to: `${place}/new`, about: "New.", names: ["HERE"] }],
+      });
+    for (const code of [
+      "export const HERE = import.meta.url;",
+      'export const HERE = import.meta.glob("./levels/*.json");',
+      "export const HERE = import.meta.env.DEV;",
+    ]) {
+      const why = /src\/map\/here takes import\.meta along to another file/;
+      const files = start(code);
+      for (const place of ["src/map", "src/play"]) {
+        assert.throws(() => move(files, to(place)), why, code);
+        has(compareCode(files, files, to(place)).wrong, why);
+      }
+      // Also when the whole file moves.
+      const whole = planOf({ name: "x", files: [["src/map/here", "src/play/here"]] });
+      assert.throws(() => move(files, whole), why, code);
+      // What stands beside it can go.
+      const beside = { from: "src/map/there", to: "src/play/new", about: "New.", names: ["two"] };
+      move(files, planOf({ name: "x", moves: [beside] }));
+    }
+    // A path in it is fine as long as the folder is the same.
+    const near = start('export const HERE = new URL("./pins.json", import.meta.url);');
+    assert.deepEqual(wrongs(near, move(near, to("src/map")).files, to("src/map")), []);
+    assert.throws(
+      () => move(near, to("src/play")),
+      /is in another folder than src\/map\/here, and gets a path: \.\/pins\.json/,
+    );
+  });
+
   test("a file behind an `export *` gives and gets nothing", async () => {
     const start = game({
       "src/map/f.ts": "export const NIL = 0;\nexport const BIG = 3;\n",
@@ -1139,7 +1242,7 @@ describe("the proof names a mistake", () => {
   test("every move after which Node itself finds another game, the proof names", async () => {
     // Small games made by dice, with a move made by dice. Four files take things from the ones after them, under names that exist
     // more than once, and a last one shows all of it: by name, through a whole, a door with wholes and an `export *`.
-    let dice = Number(process.env.DICE ?? 11);
+    let dice;
     const roll = (n) => {
       dice = (dice * 48271) % 2147483647;
       return dice % n;
@@ -1210,7 +1313,7 @@ describe("the proof names a mistake", () => {
       }
       if (shows.some((one) => one.includes("door")) || lines.length > 0)
         way.unshift('import * as door from "./door";');
-      if (roll(12) === 0) {
+      if (roll(3) === 0) {
         const [a, b] = mixed([1, 2, 3, 4]);
         texts["src/play/star.ts"] = `export * from "./t${a}";\nexport * from "./t${b}";\n`;
         way.push('import * as star from "./star";');
@@ -1251,7 +1354,10 @@ describe("the proof names a mistake", () => {
       return { thrown, out };
     };
     const seen = { stopped: 0, same: 0, sameButRed: 0, other: 0 };
-    for (let nr = 0; nr < 1500; nr++) {
+    const sets = process.env.DICE ? [Number(process.env.DICE)] : [12, 13, 14];
+    const GAMES = 1500;
+    for (let nr = 0; nr < GAMES * sets.length; nr++) {
+      if (nr % GAMES === 0) dice = sets[nr / GAMES];
       const { texts, own } = made();
       const files = filesFrom(texts);
       let after;
@@ -1287,7 +1393,7 @@ describe("the proof names a mistake", () => {
       }
     }
     if (process.env.DICE) console.log(seen);
-    assert.ok(seen.same > 50 && seen.other > 2, JSON.stringify(seen));
+    else assert.ok(seen.same > 150 && seen.other > 15, JSON.stringify(seen));
   });
 
   test("a style sheet that comes sooner, and a file that does something and no longer loads", () => {

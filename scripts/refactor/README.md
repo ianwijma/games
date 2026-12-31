@@ -127,10 +127,26 @@ they name the whole path.
   Then put that move first.
 - **The proof looks at all of this by itself,** also at who takes a whole. It does not trust that the move stopped.
 
-**Nobody here sees these, so `tsc` has to:** `keyof typeof town` and `(typeof town)["carOf"]` when a value moves.
+**When a value moves, it also stops where nobody can say what is read.** Only when somebody takes the whole of its file, or of the one
+that it goes to:
 
-**And nobody sees these at all:** who walks through a whole of wholes, such as every file in `door`, and all names in each. And a glob
-that reads text and uses how **many** files it found.
+- A part with the name of what moves, of something that is `any`. The TypeScript in here has no library, so `Readonly<Door>` is `any`
+  to it, and so is `one` in `[door].map((one) => …)`.
+- A whole that comes out of something without its name: `door[key]`, `Object.values(door)`, `JSON.stringify(door)`. But `{ ...door }`
+  and `Object.keys(door)` go on: there each whole keeps its name, and the tests of the scenes do that.
+
+**And at code that takes `import.meta` along,** because that is another thing in another file. A path in
+`new URL("…", import.meta.url)` can go to a file in the same folder.
+
+**Nobody here sees these, so `tsc` has to:**
+
+- `keyof typeof town` and `(typeof town)["carOf"]` when a value moves
+- a `let` that moved, when its old file still writes it: an import cannot be written
+
+**And nobody sees these at all:**
+
+- a whole in something that is `any`, when no name says so: `Object.keys(x)` or `x[key]` of that `x`
+- a glob that reads text and uses how **many** files it found
 
 ## Run ahead
 
@@ -170,19 +186,20 @@ and each test:
 its top, also what is private, with a world in which all of `map/` was loaded.
 
 **What none of them sees:** that a file changes a thing of another file while it loads. The guard sees that: "Files changed on load"
-has to stay 0. And how fast it is.
+has to stay 0. That was tried: `next()` of a file with a counter counts, with `++n`, with `n += 1`, with `LIST.push(1)`, as a method,
+and also when nobody uses the answer. And how fast it is.
 
 ## Their tests
 
 ```sh
-node --test scripts/refactor/codemods.test.mjs       # 8 s
-DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the last test below
+node --test scripts/refactor/codemods.test.mjs           # 20 s
+DICE=42 node --test scripts/refactor/codemods.test.mjs   # other games for the last test below, and it says how many
 ```
 
 - A tiny game goes through the same move and proof. Then somebody makes a mistake in it, and the proof has to name it.
 - For the order of loading Node is the judge: it really loads 200 small games made by dice, and whatever it finds read too early, the
   proof has to name.
-- The same for the move itself: 1,500 small games and a move in each, all made by dice. Most moves are refused. Of the others Node
+- The same for the move itself: 4,500 small games and a move in each, all made by dice. Most moves are refused. Of the others Node
   plays the game before and after, and whenever it is another game, the proof has to be red.
 
-Not in `npm run check`: the codemods run three times and then never again.
+In `npm run check` for as long as the lanes of part U9 lean on these tools. Part G3 takes it out again.

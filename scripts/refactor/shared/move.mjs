@@ -3,6 +3,7 @@
 // A declaration moves as its own piece of text, with the comment above it. Of all other code only two things are written new:
 // imports and `export … from` that name something that moved, and a path in `vi.mock("…")`, `import("…")` or `new URL("…")`.
 // What did not move keeps its own text, letter for letter. What is moved already is left alone, so a second run does nothing.
+import path from "node:path";
 import ts from "typescript";
 import { copyOf, fail, isOurs } from "./files.mjs";
 import { hiddenIn } from "./hidden.mjs";
@@ -175,6 +176,9 @@ export function move(files, plan) {
       const whole = needs.find(({ name }) => name === "*");
       if (whole) fail(`${to} would need all of ${whole.place}, as ${whole.as}`);
       together(used, needs, to);
+      const isNear = path.posix.dirname(from) === path.posix.dirname(to);
+      const way = isNear ? undefined : moved.flatMap(pathsIn)[0];
+      if (way) fail(`${to} is in another folder than ${from}, and gets a path: ${way.text}`);
       const piece = moved.map((node) => node.getFullText()).join("");
       // What is at the very top of its file has no line break above it, and maybe the comment of the file. Only a new file can
       // begin with that.
