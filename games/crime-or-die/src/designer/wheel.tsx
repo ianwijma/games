@@ -50,7 +50,7 @@ export interface Place {
 
 /**
  * A finger that taps while another one steers gives no click on an iPhone. So for a finger letting go is enough, and it gives
- * no click after that: `play.tsx` stops the touch.
+ * no click after that: `mappad.tsx` stops the touch.
  */
 export const tapped = (act: () => void) => ({
   onPointerUp: (e: PointerEvent<HTMLElement>) => {

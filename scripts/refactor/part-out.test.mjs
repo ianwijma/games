@@ -16,6 +16,7 @@ import {
   verify,
   writesIn,
 } from "./part-out.mjs";
+import { section } from "./part-plans-town.mjs";
 import { describe } from "./suite.mjs";
 
 const plan = {
@@ -177,6 +178,31 @@ describe("a section goes out as a part", () => {
     assert.match(verify(was, left, out, by), /^The same/);
     const without = out.replace("  // --- Landing ---\n", "");
     assert.throws(() => verify(was, left, without, by), /What stands above land/);
+  });
+  test("the lines that hand on come where the plan says, also when a field stands far above", () => {
+    // The field at the top of the class, and the section below it.
+    const field = "  /** How high they are. */\n  high = 0;\n";
+    const was = WAS.replace(field, "").replace("  hero = {", `${field}  hero = {`);
+    // In the place of the first the section would lose its own head.
+    assert.throws(() => moved(was, plan), /canJump is the first of a section of its own/);
+    const by = { ...plan, at: "canJump" };
+    const { left, out } = moved(was, by);
+    const at = (text) => {
+      assert.ok(left.includes(text), text);
+      return left.indexOf(text);
+    };
+    const order = ["hero = {", "Jumping: see", "canJump()", "get high()", "// --- Walking ---"];
+    assert.deepEqual(
+      order.map(at),
+      order.map(at).toSorted((a, b) => a - b),
+    );
+    // Its old head made room for that line.
+    assert.doesNotMatch(left + out, /--- Jumping ---/);
+    assert.match(verify(was, left, out, by), /^The same/);
+    assert.throws(() => moved(was, { ...plan, at: "walk" }), /walk does not move/);
+    // The field may not take a head with it that nobody named.
+    const headed = was.replace(field, `  // --- How high ---\n\n${field}`);
+    assert.throws(() => moved(headed, by), /high is the first of a section of its own/);
   });
   test("what it uses of what stays becomes visible, and nothing else", () => {
     const was = WAS.replace("  tells(who", "  private tells(who").replace(
@@ -1174,5 +1200,109 @@ export class World {
       "round(this.counts);\n    this.tells",
     );
     assert.throws(() => moved(given, own), /counts is not only called/);
+  });
+});
+
+describe("a section of the town", () => {
+  const was = `import { round } from "../map/num";
+import type { Loose } from "./loose";
+
+const MOST = 9;
+
+export class Town {
+  readonly loose: Loose[] = [];
+
+  // --- Cars ---
+
+  /** One more. */
+  free(x: number, dice = 0): Loose {
+    const car = this.add(round(x), dice);
+    if (this.loose.length > MOST) this.remove(car);
+    return car;
+  }
+  private add(x: number, dice: number): Loose {
+    this.worn.set(x, dice);
+    return { x, dice };
+  }
+  private readonly worn = new Map<number, number>();
+  remove(car: Loose) {
+    this.loose.splice(this.loose.indexOf(car), 1);
+    this.crush(car);
+  }
+
+  // --- Every step ---
+
+  crush(car: Loose) {
+    if (car.x > 3) this.remove(car);
+  }
+}
+`;
+  const cars = {
+    ...{ to: "play/town/cars.ts", about: "/** Cars. */", outside: ["MOST"] },
+    ...{ names: ["free", "add", "remove"], hidden: ["add"] },
+    head: "  // --- Cars: see `town/cars.ts` ---",
+  };
+  const plan = section(cars);
+  const { left, out } = moved(was, plan);
+
+  test("its functions get the town, and go on calling what a page can replace", () => {
+    assert.match(out, /^import type \{ Town \} from "\.\.\/town";$/m);
+    assert.match(out, /export function free\(town: Town, x: number, dice = 0\): Loose \{/);
+    assert.match(out, /if \(town\.loose\.length > MOST\) town\.remove\(car\);/);
+    assert.match(out, /town\.crush\(car\);/);
+    assert.doesNotMatch(out, /\bthis\b|\bme\b/);
+  });
+  test("what is hidden becomes a function that nobody else gets", () => {
+    assert.match(out, /const car = add\(town, round\(x\), dice\);/);
+    assert.match(out, /^ *function add\(town: Town, x: number, dice: number\): Loose \{$/m);
+    assert.doesNotMatch(left, /\badd\b/);
+  });
+  test("each other name keeps its line, and what the section had for itself stays in the class", () => {
+    assert.match(left, /free\(x: number, dice = 0\): Loose \{\s+return free\(this, x, dice\);/);
+    assert.match(left, /remove\(car: Loose\) \{\s+return remove\(this, car\);/);
+    assert.match(left, /if \(car\.x > 3\) this\.remove\(car\);/);
+    assert.match(left, /^ {2}readonly worn = new Map/m);
+    assert.match(left, /^import \{ free, remove \} from "\.\/town\/cars";$/m);
+  });
+  test("the proof agrees, and names what became visible", () => {
+    const says = verify(was, left, out, plan);
+    assert.match(says, /^The same: 3 members of Town .* 3 stayed, and 2 hand/);
+    assert.match(says, /Visible now: worn\.$/);
+  });
+
+  const mistakes = [
+    ["a function behind a method", "town.remove(car)", "remove(town, car)", /Moved again/],
+    ["another town", "add(town,", "add(car,", /free is not the same/],
+    ["a function that takes a player", "add(town: Town", "add(me: Town", /add does not begin/],
+    ["somebody else in it", "town.crush(car)", "me.crush(car)", /remove is not the same/],
+  ];
+  for (const [what, from, to, says] of mistakes) {
+    test(`the proof names ${what}`, () => {
+      const wrong = out.replace(from, to);
+      assert.notEqual(wrong, out, "the mistake is made");
+      assert.throws(() => verify(was, left, wrong, plan), says);
+    });
+  }
+  test("nothing else may be called town in there", () => {
+    const local = was.replace("const car = this.add", "const town = 1;\n    const car = this.add");
+    assert.throws(() => moved(local, plan), /free has a town of its own/);
+    const brought = was.replace("{ round }", "{ round, town }");
+    assert.throws(() => moved(brought, plan), /There is a town already/);
+    const made = was.replace("const MOST = 9;", "const MOST = 9;\nconst town = 1;");
+    assert.throws(() => moved(made, plan), /There is a town already/);
+    const called = { ...plan, named: { add: "town" } };
+    assert.throws(() => moved(was, called), /There is a town already/);
+  });
+  test("everything but what is hidden goes through the town", () => {
+    assert.deepEqual(plan.through, ["free", "remove"]);
+    assert.deepEqual(plan.stays, { free: "", remove: "" });
+    const apart = section({ ...cars, takes: { remove: ["car"] } });
+    assert.deepEqual(apart.stays, { free: "", remove: { takes: ["car"] } });
+  });
+  test("a plan that hides what a test listens to, or what does not move, is none", () => {
+    const tries = (more) => () => section({ ...cars, ...more });
+    assert.throws(tries({ names: ["burn"], hidden: ["burn"] }), /burn has to keep its line/);
+    assert.throws(tries({ hidden: ["gone"] }), /gone does not move/);
+    assert.throws(tries({ takes: { gone: ["one"] } }), /gone does not move/);
   });
 });

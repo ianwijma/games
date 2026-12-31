@@ -14,7 +14,7 @@ import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
 import { detailOf } from "../draw/detail";
 import type { Other } from "../draw/other";
-import { rowOf, sees } from "../draw/play";
+import { rowOf, sees } from "../draw/others";
 import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";

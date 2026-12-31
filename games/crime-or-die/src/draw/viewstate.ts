@@ -1,6 +1,6 @@
 /**
- * What `CityView` knows, in small objects by what it is for. They only hold fields. What happens with those is in `view.ts`, so a part
- * of the view can stand on its own and say which of these it needs.
+ * What `CityView` knows, in small objects by what it is for. They only hold fields. What happens with those is in `view.ts` and in its
+ * pieces, such as `viewbuild.ts`: functions that get the view first. The top of each says which of these it works on.
  */
 import { Assembly } from "../map/generate";
 import type { Totals } from "../map/things";
