@@ -35,6 +35,8 @@ features/races/
   types.ts     the contract: what the others may know of it. Written first
   rules.ts     what happens. Pure: no screen, no chance, no clock
   player.ts    what one player does
+  actions.ts   the buttons for that, and their keys
+  icons.tsx    the pictures of those buttons
   wire.ts      its bytes on the network
   host.ts      what the host does with a report, and what it tells a page
   page.ts      what a page does with that, and what it sends instead of doing
@@ -67,6 +69,8 @@ costs, is in the comment at the top of the file with the types.
 | `designer/hudparts.ts` | The parts of the screen while you play                                               | `designer/part.ts`          | Full           |
 | `room/lines.ts`        | The lines at the top of the screen in a room: what a group does together             | `room/linepart.ts`, from X0 | Empty until X0 |
 | `play/actions.ts`      | What somebody can do where they are: the buttons, the action wheel and their keys    | `play/actionpart.ts`        | Full           |
+
+The pictures of those actions are a list as well, `designer/wheelsigns.tsx`: each by the name that its line gives it.
 
 **The types of a list stand in a file of their own, a contract.** Taken from the list itself, every part would be in one circle with it.
 Whoever makes such a file adds one line under `contracts` in `structure.json`, in the same pull request:

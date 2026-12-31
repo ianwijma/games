@@ -96,6 +96,8 @@ word of the name of a file is its layer,** and it only has the files it needs.
 | `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
 | `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
+| `actions.ts`         | Its buttons: an `ActionPart` each, `play/actionpart.ts`    | As `play`                 | `play/actions.ts`, where its order says    |
+| `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Nowhere                   | `designer/wheelsigns.tsx`                  |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
 | `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
 | `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
@@ -107,8 +109,10 @@ word of the name of a file is its layer,** and it only has the files it needs.
 - **It never uses another feature,** no type either, and a test neither. What two of them need goes to `play`, `room` or `draw`.
 - **Only those lists take a value from it.** Others get types, from `types.ts` alone. A method that stays on `Town` says
   `this.systems.races.sight(by)`: for that `Town` imports nothing from the feature.
-- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `draw` and `sound` use types and rules, and `hud`
-  uses `draw` and `sound` too. Nothing goes round, types counted too.
+- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `actions`, `draw` and `sound` use types and rules,
+  and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
+- **Not in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Not in `hud.tsx`:** the wheel
+  would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
 - Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
