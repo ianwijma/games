@@ -44,15 +44,7 @@ import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
-import {
-  type Followed,
-  followed,
-  hearsCar,
-  nothing,
-  PUSH,
-  passesOn,
-  rolls,
-} from "./mirror/cars";
+import { type Followed, followed, hearsCar, nothing, PUSH, passesOn, rolls } from "./mirror/cars";
 import { CasinoOnPage } from "./mirror/casino";
 import { CranesOnPage } from "./mirror/cranes";
 import { happened } from "./mirror/events";
