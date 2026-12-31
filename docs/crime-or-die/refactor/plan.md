@@ -735,8 +735,10 @@ Done when: Every scene is the same.
 #### H6 · town.ts: piers and boats
 
 - About 360 lines, in two files. The state of the berths stays on `Town`, like all other state.
-- **Piers:** `isSturdy` `splinter` `hangsLoose` `castsOff` `isAfloat` `slips` `comesOff` `goesAdrift` `liesOn` `ploughs` `trample`. `takes` for `trample`, `outside`: `PLOUGHS` `Spot`.
-- **Boats:** `goesUnder` `berth` `waterDoors` `docks` `mooringNear` `boatsNear` `marinas` `berthAt` `drifts` `moors` `sails`. `named` for `drifts`, `takes` for `berthAt`, `outside`: `TOWERS` `SOFT` `OVER`.
+- **Piers, `piers.ts`:** `isSturdy` `splinter` `hangsLoose` `castsOff` `isAfloat` `slips` `comesOff` `goesAdrift` `liesOn` `ploughs` `trample`. `hidden`: `castsOff` `liesOn`. `takes` for `trample`, `outside`: `PLOUGHS` `Spot`. `SMASHED` and `clamp` come from `rubble.ts`.
+- **Boats, `boats.ts`:** `goesUnder` `berth` `waterDoors` `docks` `mooringNear` `boatsNear` `marinas` `berthAt` `drifts` `moors` `sails`. `named` for `drifts`, `takes` for `berthAt`, `outside`: `TOWERS` `SOFT` `OVER`. It takes the type `Spot` from `piers.ts`.
+- `ploughs` keeps its line, because `sails` stands in the other file, and `docks` because the constructor calls it.
+- State stays: `sturdy`, `rafted`, `byWater` and `havens` are visible now.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
