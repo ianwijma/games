@@ -80,6 +80,21 @@ const isHead = (comment) => /^\/\/ --- .* ---$/.test(comment);
 const outerName = (s) =>
   ts.isVariableStatement(s) ? s.declarationList.declarations[0].name.getText() : s.name?.text;
 
+/** Every name that it makes there: `const [WALK, RUN] = [4, 7]` makes two. */
+function outerNames(s) {
+  if (!ts.isVariableStatement(s)) return s.name ? [s.name.text] : [];
+  const all = [];
+  const visit = (name) => {
+    if (ts.isIdentifier(name)) all.push(name.text);
+    else for (const e of name.elements) if (ts.isBindingElement(e)) visit(e.name);
+  };
+  for (const d of s.declarationList.declarations) visit(d.name);
+  return all;
+}
+/** `outside` in a plan says one name of it, or the whole list as it stands there. */
+const isCalled = (s, name) =>
+  !ts.isImportDeclaration(s) && (outerName(s) === name || outerNames(s).includes(name));
+const isExported = (s) => s.modifiers?.some(({ kind }) => kind === SyntaxKind.ExportKeyword);
 const isType = (s) => ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s);
 
 /** `text` with pieces of it replaced: each is `[from, to, by]`. */
@@ -342,7 +357,10 @@ function handsOn(member, type, plan) {
 const partOf = ({ of }) => (of === "World" ? "Part" : `Part<${of}>`);
 /** The names of the functions may not be there yet, in the old file or among what it imports. */
 function nameIsFree(tree, plan) {
-  const all = new Set([...broughtBy(tree, plan.from).keys(), ...tree.statements.map(outerName)]);
+  const all = new Set([
+    ...broughtBy(tree, plan.from).keys(),
+    ...tree.statements.flatMap(outerNames),
+  ]);
   for (const name of plan.names.map((n) => calledNow(plan, n))) {
     if (all.has(name)) fail(`There is a ${name} already: give the function a name`);
   }
@@ -443,9 +461,15 @@ export function moved(text, plan) {
     const last = all.get(plan.after) ?? fail(`${plan.of} has no ${plan.after}`);
     edits.push([last.end, last.end, `\n  ${plan.says}\n  readonly ${field} = new ${part}(this);`]);
   }
-  const outer = outside.map(
-    (name) => tree.statements.find((s) => outerName(s) === name) ?? fail(`There is no ${name}`),
-  );
+  const outer = [
+    ...new Set(
+      outside.map(
+        (name) => tree.statements.find((s) => isCalled(s, name)) ?? fail(`There is no ${name}`),
+      ),
+    ),
+  ];
+  // Others import it from the old file, and nothing is handed on from there.
+  for (const s of outer) if (isExported(s)) fail(`${outerName(s)} is exported: it has to stay`);
   for (const s of outer) edits.push([s.getFullStart(), s.end, ""]);
 
   // The part, or the functions.
@@ -470,9 +494,9 @@ export function moved(text, plan) {
   const left = edited(text, edits);
   const meantLeft = meantIn(left);
   const pieces = outer.map((s) => {
-    const own = text.slice(s.getFullStart(), s.end).trim();
-    if (!meantLeft.has(outerName(s))) return own;
-    return own.replace(/^((?:\/\*[\s\S]*?\*\/\s*)?)/, "$1export ");
+    const word = outerNames(s).some((name) => meantLeft.has(name)) ? "export " : "";
+    const above = text.slice(s.getFullStart(), s.getStart());
+    return `${above}${word}${text.slice(s.getStart(), s.end)}`.trim();
   });
   const first = body.join("").replace(/^\n+/, "");
   const code = isAlone
@@ -488,12 +512,12 @@ export function moved(text, plan) {
   forPart.set(plan.of, { name: plan.of, type: true, from: plan.from.replace(/\.ts$/, "") });
   const uses = meantIn(code);
   for (const s of tree.statements) {
-    const name = outerName(s);
-    if (ts.isImportDeclaration(s) || !name || s === own || outer.includes(s)) continue;
-    if (!uses.has(name)) continue;
-    const isSeen = s.modifiers?.some(({ kind }) => kind === SyntaxKind.ExportKeyword);
+    if (ts.isImportDeclaration(s) || s === own || outer.includes(s)) continue;
+    const name = outerNames(s).find((n) => uses.has(n));
+    if (!name) continue;
     // A type may be taken from the old file. A value may not: that would be a circle.
-    if (isType(s) && isSeen) forPart.set(name, { name, type: true, from: plan.from.slice(0, -3) });
+    if (isType(s) && isExported(s))
+      forPart.set(name, { name, type: true, from: plan.from.slice(0, -3) });
     else
       fail(
         `It needs ${name}, that stays: add it to \`outside\`${isType(s) ? ", or export it" : ""}`,
@@ -510,8 +534,9 @@ export function moved(text, plan) {
   const functions = isAlone ? goes.filter(isSeen).map((m) => calledNow(plan, nameOf(m))) : [part];
   for (const name of functions) forLeft.set(name, { name, type: false, from: module });
   for (const s of outer) {
-    const name = outerName(s);
-    if (meantLeft.has(name)) forLeft.set(name, { name, type: isType(s), from: module });
+    for (const name of outerNames(s)) {
+      if (meantLeft.has(name)) forLeft.set(name, { name, type: isType(s), from: module });
+    }
   }
   const lines = treeOf(left).statements.filter(ts.isImportDeclaration);
   const imports = importsFor([...forLeft.keys()], forLeft, plan.from).join("\n");
@@ -677,7 +702,8 @@ export function verify(was, left, out, plan) {
       .filter((s) => !ts.isImportDeclaration(s) && s !== not && !functions.includes(s))
       .map((s) => `${outerName(s) ?? ""}: ${wordsOf(s, [])}`);
   const bare = (row) => row.replace(/(: (?:\/\*.*?\*\/ )?)export /, "$1");
-  const goes = (row) => plan.outside.some((name) => row.startsWith(`${name}: `));
+  const gone = before.statements.filter((s) => plan.outside.some((name) => isCalled(s, name)));
+  const goes = (row) => gone.some((s) => row.startsWith(`${outerName(s)}: `));
   const outerWas = outer(before, old);
   differs(
     "What stands outside",
@@ -702,6 +728,23 @@ export function verify(was, left, out, plan) {
       if (from.from === module && from.name !== as) fail(`${from.name} is called ${as}`);
       if (!isOurs)
         differs(`Where ${as} comes from`, JSON.stringify(brought.get(as)), JSON.stringify(from));
+    }
+  }
+  // And every name that one of them uses is made in there or imported, and what they take from each other is exported there.
+  const known = new Set([...brought.keys(), ...before.statements.flatMap(outerNames)]);
+  for (const [tree, file, other] of [
+    [after, plan.from, part],
+    [part, plan.to, after],
+  ]) {
+    const taken = broughtBy(tree, file);
+    const own = new Set([...taken.keys(), ...tree.statements.flatMap(outerNames)]);
+    for (const name of meantIn(tree.text)) {
+      if (known.has(name) && !own.has(name)) fail(`${file} needs ${name}, and does not import it`);
+    }
+    for (const [name, { from }] of taken) {
+      if (from !== (other === part ? module : player)) continue;
+      const made = other.statements.find((s) => outerNames(s).includes(name));
+      if (!made || !isExported(made)) fail(`${file} takes ${name}, and it is not exported`);
     }
   }
   const seen = opened.length > 0 ? ` Visible now: ${opened.join(", ")}.` : "";

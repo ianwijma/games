@@ -194,6 +194,36 @@ const own = { high: 3 };`;
     const all = ["1 high", "2 high", "3 high", "4 high", "5 high", "5 land", "6 jump", "7 canJump"];
     assert.deepEqual(found, all);
   });
+  test("a constant in a list goes along, and the old file gets the ones that it still needs", () => {
+    const lists = {
+      "[UP, DOWN]": "const [UP, DOWN] = [4, 2];",
+      "{ UP, a: DOWN }": "const { UP, a: DOWN } = { UP: 4, a: 2 };",
+    };
+    for (const [whole, line] of Object.entries(lists)) {
+      const was = WAS.replace("const UP = 4;\nconst DOWN = 2;", line);
+      for (const outside of [[whole], ["UP"], ["UP", "DOWN"]]) {
+        const by = { ...plan, outside };
+        const { left, out } = moved(was, by);
+        assert.ok(out.includes(`\nexport ${line}\n`), whole);
+        assert.match(left, /^import \{ Jumps, UP \} from "\.\/world\/jumps";$/m);
+        assert.ok(!left.includes(line), "it is there once");
+        assert.match(verify(was, left, out, by), /^The same/);
+        // Somebody forgets one of the two.
+        const without = left.replace("{ Jumps, UP }", "{ Jumps }");
+        assert.throws(
+          () => verify(was, without, out, by),
+          /world\.ts needs UP, and does not import/,
+        );
+        const hidden = out.replace(`export ${line}`, line);
+        assert.throws(() => verify(was, left, hidden, by), /takes UP, and it is not exported/);
+      }
+      assert.throws(() => moved(was, { ...plan, outside: [] }), /It needs UP, that stays/);
+    }
+  });
+  test("what others import from the old file does not go along", () => {
+    const was = WAS.replace("const UP", "export const UP");
+    assert.throws(() => moved(was, plan), /UP is exported: it has to stay/);
+  });
   test("a name of a function itself is not that of an import", () => {
     const was = WAS.replace("import { STEP }", "import { far, STEP }").replace(
       "    if (high > 0) this.land();",
