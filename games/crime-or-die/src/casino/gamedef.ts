@@ -8,6 +8,8 @@
  * 2. How it is played: a class with the functions of `Game` in `game.ts`, and below it who makes one: `maker.ts`.
  * 3. This definition, in `games/<game>.ts`, and its line in `games.ts`.
  * 4. The line of its maker in `makers.ts`.
+ * 5. Does its dealer hide a card, or does a bet fit that comes too late? Then also `hides` in here, and `cheats` in the class. **These two
+ *    the compiler cannot name,** because a game may go without.
  *
  * - **It stays light.** The sound and the screen ask it in every picture. So it takes what a page shows of the game as a type, and never the
  *   class that plays it: that one brings its engine along.
