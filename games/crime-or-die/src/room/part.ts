@@ -5,8 +5,8 @@
  * - **A part takes only types** from `visitor.ts`, `mirror.ts` and this file, and nothing from `wire.ts`: what it needs of the wire is in
  *   `wire/`. Those load the list, so a value would close a circle, and the guard is red. All that a part needs comes in as an argument.
  * - **Its bytes** are a `Packs`: that type is in `wire/near.ts`, beside the writer and the reader.
- * - **What a player does** goes up as a `Report`. That is no part: every report has one name and one handler, in `hear` of `city.ts`.
- *   The handler gets the `Host`.
+ * - **What a player does** goes up as a `Report`. That is no part: every report has one name and one handler, that gets the `Host`. What
+ *   such a handler is: `handler.ts`.
  * - **What only happens once** is a `TownEvent`. That is no part either.
  */
 import type { City } from "../map/types";
