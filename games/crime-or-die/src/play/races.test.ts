@@ -46,6 +46,27 @@ function inRing(name = "tunnel-vision") {
 }
 
 describe("the lap", () => {
+  test("lies where it lay, with every number of its marks", () => {
+    const round = (v: number) => Math.round(v * 1000) / 1000;
+    const { start, dx, dy, long, turn, marks } = course;
+    expect([start.x, start.y, dx, dy, long, turn].map(round)).toEqual([
+      ...[2966.568, 933.169, -0.183, 0.983, 1321.487, -1],
+    ]);
+    // Where it lies, which way is out, how far on both sides it counts, and how far it is from the one before. The last one is the line.
+    const row = (m: Mark) => [m.x, m.y, m.ux, m.uy, m.inside, m.outside, m.long].map(round);
+    expect(marks.map(row)).toEqual([
+      [2942.17, 1060.875, -0.698, 0.716, 14, 130, 130.015],
+      [2925.407, 1179.766, -0.461, 0.887, 14, 130, 120.067],
+      [2996.2, 1227.697, -0.157, 0.988, 14, 130, 85.493],
+      [3074.883, 1195.794, 0.154, 0.988, 14, 130, 84.906],
+      [3104.468, 957.322, 0.997, -0.074, 14, 130, 240.3],
+      [3157.694, 722.991, 0.446, -0.895, 14, 130, 240.3],
+      [3094.537, 666.244, 0.186, -0.982, 14, 130, 84.906],
+      [3011.668, 687.263, -0.097, -0.995, 14, 130, 85.493],
+      [2966.568, 933.169, -0.927, -0.375, 40, 34, 250.008],
+    ]);
+  });
+
   test("is a round past every buoy and over the line", () => {
     expect(course.marks).toHaveLength(9);
     expect(course.long).toBeGreaterThan(1000);
