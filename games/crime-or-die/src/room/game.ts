@@ -36,7 +36,8 @@ import { NOTHING_WANTED, picksOf, readWanted, type Wanted, type WantedCar } from
 import { BREAKS, type Breaks } from "../shops/pieces";
 import { count, isBag, num, oneOf, text } from "./checks";
 import { type Dice, seedOf, slowly } from "./cities";
-import { hourAt, LiveCity, momentAt, POCKET, TICK } from "./city";
+import { LiveCity, POCKET } from "./city";
+import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import { homesOf, todayOf } from "./homes";
 import { Leavers } from "./leavers";

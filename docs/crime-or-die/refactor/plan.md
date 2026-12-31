@@ -781,14 +781,14 @@ Done when: Every stored message of L5 is the same, byte for byte.
 
 #### N2 · hear() as a table
 
-- 66 cases in one switch of 460 lines become nine files: driving, fight, money, crime, breaking, boats, life, police, casino.
+- 65 kinds of report in one switch of 460 lines become nine files: driving, fight, money, crime, breaking, boats, life, police, casino.
 - A forgotten case no longer compiles.
 - The check on handcuffs stays in front of all of them.
 - `Visitor`, `OpenTown` and the save move to their own files.
 
 Owns: `room/city.ts`, new files in `room/hear/`
 
-Done when: `city.ts` is under 800 lines.
+Done when: The switch is gone, and `city.ts` is about 1,000 lines. What a page gets, some 260 of those, is part N4's.
 
 #### N3 · mirror.ts: the pieces of features
 

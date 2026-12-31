@@ -222,7 +222,7 @@ describe("whoever plays", () => {
     const now = (sight: Partial<RaceSight> | null) =>
       void race.mockReturnValue(sight && { ...SIGHT, ...sight });
     now(first);
-    const asks = vi.spyOn(town, "asksRace").mockReturnValue(true);
+    const asks = vi.spyOn(town.systems.races, "asks").mockReturnValue(true);
     return { ...own, asks, now };
   }
 

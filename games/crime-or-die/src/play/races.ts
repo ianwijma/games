@@ -161,7 +161,7 @@ export class Races {
     return this.racers.find((r) => r.who === who);
   }
 
-  /** Somebody wants something. False: not now. */
+  /** They want to begin or join one, or to stop. False: not here, or not now. */
   asks(who: Guest, what: RaceAsk): boolean {
     if (what === "stop") {
       const own = this.of(who);
