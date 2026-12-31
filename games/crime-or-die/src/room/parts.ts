@@ -123,15 +123,17 @@ const SITS: Step = { hear: (page, near) => page.sits(near) };
  * **The order in which a page takes a message in.** What leans on it:
  *
  * - **`BEGINS` first.** It throws away what waited for a town that is not there any more.
+ * - **`LAW` before `PLAYER`.** Who was brought to a station is free of the cuffs there, that `LAW` just put on.
  * - **`PLAYER` before all that asks `ack`:** `TABLE`, `NUMBERED`, `DROPS` and `SITS`. When the town counted further than this page did, the
  *   reports get other numbers in there.
  * - **`BODIES` before `CARS`.** A car that came loose goes on from where it was in the traffic of this page.
  * - **`NUMBERED` before `CARS`,** or their own car would be there twice.
+ * - **`AFLOAT` before `CARS`.** A car that was hosed down falls into the water when there is no floor below it, and a raft is one.
  * - **`CARS` before `CRANES`, `DROPS`, `BAGS`, `POOLS` and `SITS`.** Those look a car up by its number: what is on their hook, the ship on
  *   whose deck something lies, the car they sit in.
  * - **`LOCKED` anywhere,** as long as nobody in here asks `hasSeat`. Nobody does.
  *
- * All others only fill in their own. They stand as they always did, so nobody has to think about it.
+ * Of the others nobody found a reason. They stand as they always did, so nobody has to think about it.
  */
 const HEARS = [
   BEGINS,
