@@ -1,6 +1,6 @@
 /** Boat races (row 471): the lap, the start, the boats of the game, the finish, and what it pays. */
 import { describe, expect, test, vi } from "vitest";
-import { speedOf } from "../drive/car";
+import { STEP, speedOf } from "../drive/car";
 import { DRIVES, vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
 import { withQuays } from "../map/quays";
@@ -8,7 +8,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { type Course, courseOf, type Mark, passes, RING } from "./course";
 import type { Loose } from "./loose";
-import { lapsFor, mayRace, timesFor } from "./races";
+import { lapsFor, mayRace, type RaceSight, timesFor } from "./races";
 import { policeTown } from "./testpolice";
 import { PLAIN } from "./testspot";
 import type { Wish } from "./world";
@@ -206,6 +206,96 @@ describe("a race", () => {
     Object.assign(hero, { car: null, swims: true });
     run(40);
     expect(town.loose.filter((c) => races.has(c))).toHaveLength(0);
+  });
+});
+
+describe("whoever plays", () => {
+  const SIGHT: RaceSight = {
+    ...{ phase: "on", kind: "race", mine: true, by: "", time: 2, lap: 1, laps: 2, next: 3 },
+    ...{ place: 1, of: 5, medals: [40, 45, 50], best: 0, foes: [], end: null },
+  };
+  /** In the ring, and this is what they see of a race. What they ask for is written down, and nothing begins. */
+  function sees(first: Partial<RaceSight> | null) {
+    const own = inRing();
+    const { town } = own;
+    const race = vi.spyOn(town, "raceOf");
+    const now = (sight: Partial<RaceSight> | null) =>
+      void race.mockReturnValue(sight && { ...SIGHT, ...sight });
+    now(first);
+    const asks = vi.spyOn(town, "asksRace").mockReturnValue(true);
+    return { ...own, asks, now };
+  }
+
+  test("begins, joins or starts one with the same key, and hears whether that went", () => {
+    const { me, asks, now, boat } = sees(null);
+    const pressed = () => {
+      asks.mockClear();
+      return [me.enters(), ...asks.mock.calls.map(([, what]) => what)];
+    };
+    expect(pressed()).toEqual([true, "race"]);
+    now({ phase: "asks", mine: false });
+    expect(pressed()).toEqual([true, "race"]);
+    now({ phase: "asks" });
+    expect(pressed()).toEqual([true, "go"]);
+    asks.mockReturnValue(false);
+    expect(pressed()).toEqual([false, "go"]);
+    for (const phase of ["counts", "on", "over"] as const) {
+      now({ phase });
+      expect(pressed(), phase).toEqual([false]);
+    }
+    now(null);
+    expect(pressed()).toEqual([false, "race"]);
+    boat.x += RING;
+    asks.mockReturnValue(true);
+    expect(pressed()).toEqual([false]);
+  });
+
+  test("has a next mark for as long as they sail", () => {
+    const { me, now, races } = sees({});
+    expect(me.nextMark).toBe(course.marks[3]);
+    now({ phase: "asks", next: 0 });
+    expect(me.nextMark).toBe(course.marks[0]);
+    now({ end: { place: 1, time: 9, pay: 0, medal: "none", record: false } });
+    expect(me.nextMark).toBeNull();
+    now({ phase: "over" });
+    expect(me.nextMark).toBeNull();
+    now({ mine: false });
+    expect(me.nextMark).toBeNull();
+    now(null);
+    expect(me.nextMark).toBeNull();
+    now({});
+    vi.spyOn(races, "course", "get").mockReturnValue(null);
+    expect(me.nextMark).toBeNull();
+  });
+
+  test("lies still until the start, whatever they want, and burns no nitro. A friend who races does not hold them", () => {
+    const { me, town, now, run } = sees(null);
+    const sails = vi.spyOn(town, "sails");
+    const burns = vi.spyOn(me.bottles, "burns").mockReturnValue({} as never);
+    const wants = (race: Partial<RaceSight> | null) => {
+      now(race);
+      for (const spy of [sails, burns]) spy.mockClear();
+      run(STEP, { gas: 1 });
+      const [, hands, boost] = sails.mock.calls[0] ?? [];
+      return [hands?.gas, hands?.hand, boost !== null, burns.mock.calls.length > 0];
+    };
+    const [held, free] = [
+      [0, true, false, false],
+      [1, false, true, true],
+    ];
+    expect(wants({ phase: "counts", time: 0.1 })).toEqual(held);
+    expect(wants({ phase: "counts", time: 0 })).toEqual(free);
+    expect(wants({ phase: "counts", mine: false })).toEqual(free);
+    expect(wants({ phase: "asks" })).toEqual(free);
+    expect(wants({ phase: "on" })).toEqual(free);
+    expect(wants(null)).toEqual(free);
+  });
+
+  test("ties up no boat while they are in a race", () => {
+    const { me, now } = sees({ mine: false });
+    expect(me.canMoor()).not.toBeNull();
+    now({});
+    expect(me.canMoor()).toBeNull();
   });
 });
 

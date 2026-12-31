@@ -8,7 +8,10 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { type Course, courseOf } from "../play/course";
 import type { Loose } from "../play/loose";
+import { tidyConfig } from "./config";
+import { quotaOf } from "./run";
 import { type Page, TestRoom } from "./testroom";
+import { begun, open as table } from "./testtable";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });
 const settings = {
@@ -67,6 +70,54 @@ test("one asks, the other sees that and joins, and then it counts down for both"
     expect(speedOf(at(k).hero.car as Loose)).toBeGreaterThan(15);
     expect(at(k).race?.time).toBeGreaterThan(1);
   }
+});
+
+test("a number that is no wish does nothing", () => {
+  const { room } = open(1);
+  const asks = vi.spyOn(room.live.town, "asksRace");
+  const says = (what: number) => {
+    asks.mockClear();
+    const [page] = room.pages as [Page];
+    page.mirror.send(["race", what]);
+    room.run(0.3);
+    return asks.mock.calls.map(([, wish]) => wish);
+  };
+  expect(says(3)).toEqual(["stop"]);
+  expect(says(4)).toEqual([]);
+  expect(says(255)).toEqual([]);
+});
+
+test("a race pays a part of the quota. For who roams free that is what a first day asks of so many", async () => {
+  const roams = await table(2);
+  const first = quotaOf(1, 2, tidyConfig({}));
+  expect(roams.city().town.races.base).toBe(first);
+  // For them there is no night, so no race is ever stopped.
+  const never = vi.spyOn(roams.city().town.races, "stop");
+  await roams.t.advance(200);
+  expect(never).not.toHaveBeenCalled();
+  const days = await begun(2);
+  const { run } = days.head();
+  if (!run) throw new Error("no days here");
+  run.quota = first + 1250;
+  const stops = vi.spyOn(days.city().town.races, "stop");
+  await days.t.advance(100);
+  expect(days.city().town.races.base).toBe(first + 1250);
+  // By day no race is stopped, and at night there is none.
+  expect(stops).not.toHaveBeenCalled();
+  run.phase = "night";
+  await days.t.advance(100);
+  expect(stops).toHaveBeenCalled();
+});
+
+test("the best time of everybody goes along into the next day, and nothing else", () => {
+  const { room } = open(1);
+  const { town } = room.live;
+  town.races.best.set("p0|bobber", 61.5);
+  room.dawn();
+  expect(room.live.town).not.toBe(town);
+  // What they won and which medals were paid belongs to one day, so these are other races.
+  expect(room.live.town.races).not.toBe(town.races);
+  expect([...room.live.town.races.best]).toEqual([["p0|bobber", 61.5]]);
 });
 
 test("nobody joins: after fifteen seconds it begins without them. And whoever sails off is out", () => {
