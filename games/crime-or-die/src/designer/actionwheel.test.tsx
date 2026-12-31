@@ -9,8 +9,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { hashText } from "../map/num";
 import { ARMS } from "../people/arms";
 import type { Action, Sign } from "../play/actions";
-import { ActionWheel, SignIcon } from "./actionwheel";
+import { ActionWheel } from "./actionwheel";
 import { REST, TAP } from "./flick";
+import { SignIcon } from "./wheelsigns";
 
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
