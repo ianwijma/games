@@ -2588,12 +2588,7 @@ export class Town {
   }
 
   /** A car against the fences. Fast enough it goes through, and otherwise it stops there. */
-  ram(
-    car: Loose,
-    near: Nearby,
-    driver: Guest | null,
-    hurt: (hard: number, other: number) => void,
-  ) {
+  ram(car: Loose, near: Nearby, driver: Guest | null, hurt: (hard: number, other: number) => void) {
     for (const p of near.panels) {
       if (Math.abs(p.x - car.x) + Math.abs(p.y - car.y) > car.long + p.long + 2) continue;
       // Jumping, it can pass over a low one. Down in a storm drain it passes below.
