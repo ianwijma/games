@@ -370,7 +370,7 @@ class OpenTown extends Town {
   ) {
     super(flow, parkedIn, diceOf);
   }
-  protected override refOf(b: Body): string {
+  override refOf(b: Body): string {
     return `b:${this.handle(b)}`;
   }
   /** Lets one car move on by itself for the time that the news about it took to get here. */
@@ -384,7 +384,7 @@ class OpenTown extends Town {
     super.hangs(car, kind, dice);
     this.changed.push(car.id);
   }
-  protected override fallsIn(car: Loose, hard: number) {
+  override fallsIn(car: Loose, hard: number) {
     super.fallsIn(car, hard);
     this.changed.push(car.id);
   }
@@ -392,7 +392,7 @@ class OpenTown extends Town {
     super.moors(who, car, moor);
     this.changed.push(car.id);
   }
-  protected override slips(car: Loose) {
+  override slips(car: Loose) {
     super.slips(car);
     this.changed.push(car.id);
   }
@@ -404,7 +404,7 @@ class OpenTown extends Town {
     const { where: shop } = this;
     this.events.push({ k: "see", s: rounded(s), ...own, ...(shop !== 0 && { shop }) });
   }
-  protected override crack({ x, y, h, dir }: Muzzle, arm: number, shop = 0) {
+  override crack({ x, y, h, dir }: Muzzle, arm: number, shop = 0) {
     const from = { x: cm(x), y: cm(y), h: cm(h), dir: turned(dir) };
     this.events.push({ k: "shot", ...from, arm, ...(shop !== 0 && { shop }) });
   }
@@ -438,9 +438,9 @@ class OpenTown extends Town {
     this.where = where;
   }
   /** No sparks for nobody. */
-  protected override grinds() {}
+  override grinds() {}
   /** Nobody looks here. Only who burns counts. */
-  protected override dirty() {
+  override dirty() {
     this.mess.now += STEP;
     for (const [who, until] of this.mess.fires) {
       if (until < this.mess.now) this.mess.fires.delete(who);
