@@ -3,20 +3,8 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
-import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { type Box, type Help, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
+import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
@@ -70,9 +58,8 @@ import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
-import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import { HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
+import { helmOf, isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
@@ -89,6 +76,7 @@ import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
 import { Special } from "./world/special";
+import { FURTHEST, holdOn, steer } from "./world/steering";
 import { Transit } from "./world/transit";
 import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
@@ -125,14 +113,8 @@ export interface Wish extends Steering {
 }
 /** Faster than this nobody steps out of a car: they jump, and roll over the ground. */
 export const JUMP = 4;
-/** Seconds on its side or its roof before a car with somebody in it catches fire. */
-const BURNS_AFTER = 6;
-/** Metres per second that somebody thrown by a car, or out of one, flies at most. */
-const FURTHEST = 18;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
-/** Metres per second a bike can go sideways before it slips away under you. */
-const SLIP = 12;
 /** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
 const BLAST_HEARD = 14;
 
@@ -776,6 +758,9 @@ export class World extends Indoors implements Guest {
   get nextMark(): Mark | null {
     return nextMark(this);
   }
+  get waitsForStart(): boolean {
+    return waitsForStart(this);
+  }
 
   // --- A hold-up: see `world/robbing.ts` ---
 
@@ -1238,7 +1223,7 @@ export class World extends Indoors implements Guest {
     if (this.inside) this.scuffles.step(this.inside);
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
     if (hero.car) {
-      this.steer(hero.car, wish);
+      steer(this, hero.car, wish);
     } else if (hero.rides) {
       // They go where the car goes.
       const { x, y, dir } = hero.rides;
@@ -1690,98 +1675,10 @@ export class World extends Indoors implements Guest {
     return out;
   }
 
-  // --- At the wheel ---
+  // --- At the wheel: see `world/steering.ts` ---
 
-  /** At the wheel of a boat: see `afloat.ts`. */
-  private helm(car: Loose, wish: Wish) {
-    const { hero, town } = this;
-    this.hardest = 0;
-    const [vx, vy] = [car.vx, car.vy];
-    const waits = waitsForStart(this);
-    const goes = waits ? { ...HANDS_OFF, hand: true } : wish;
-    if (car.moor) {
-      // As long as they do nothing it lies there. As soon as they want to sail, it comes loose by itself.
-      if (wish.push > 0.25 || wish.gas > 0.1 || wish.brake > 0.1) {
-        town.moors(this, car, null);
-        this.mooring.berth = null;
-      } else {
-        town.drifts(car);
-        car.idle = 0;
-        [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
-        [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
-        return;
-      }
-    }
-    const boost = waits ? null : this.bottles.burns(car, wish);
-    town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
-    car.idle = 0;
-    [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const ship = isShip(car) ? town.ships.of(car) : null;
-    if (ship) {
-      // Nothing throws them off that. They stand at its wheel, high above the water.
-      [hero.x, hero.y] = ship.toMap(HELM.a, HELM.b);
-      hero.h = SHIP.deck;
-      return;
-    }
-    // They themselves count as high as the street, so whoever is thrown out of it lands on a pier or in the water.
-    [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
-    this.holdOn(car, vx, vy);
-    if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
-  }
-  private steer(car: Loose, wish: Wish) {
-    if (isBoat(car)) {
-      this.helm(car, wish);
-      return;
-    }
-    const { hero, town } = this;
-    if (town.depths.takes(car) || fellIn(car)) {
-      // No wheel and no pedal does a thing any more.
-      town.depths.floats(car);
-      town.depths.parts(car);
-      car.idle = 0;
-      [hero.x, hero.y, hero.h] = [car.x, car.y, 0];
-      [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
-      return;
-    }
-    const wreck = car.damage >= 100;
-    const under = this.ground(car.x, car.y, car.h < -APART, car.h);
-    this.help.street = town.ground.street(car);
-    const rough = driveOf(car) && ["offroad", "pickup", "tractor"].includes(car.vehicle.drive);
-    const tune = town.tuneOf(car);
-    const grip = under.grip * town.grip * gripOf(tune);
-    const drag = under.drag * (rough ? 0.4 : 1);
-    const from = { x: car.x, y: car.y };
-    const boost = this.bottles.burns(car, wish);
-    const drives = () => {
-      drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help, boost);
-      if (!boost && (this.bottles.wild || tune.nitro > 0)) this.bottles.fades(car);
-    };
-    this.hardest = 0;
-    if (hasHeft(car)) {
-      const side = Math.sign(Math.sin(wish.toward - car.dir)) || 1;
-      town.heave(car, drives, wish.push > 0 ? side : Math.sign(wish.turn));
-      // Nobody lies there for ever: it begins to burn, and then they had better be out.
-      if ((car.heft?.lies ?? 0) > BURNS_AFTER) car.damage = Math.max(car.damage, 85);
-    } else {
-      if (town.floors.flies(car)) {
-        // In the air no wheel does a thing.
-        car.x += car.vx * STEP;
-        car.y += car.vy * STEP;
-        car.dir += car.spin * STEP;
-      } else drives();
-      town.land(car, from.x, from.y);
-    }
-    car.idle = 0;
-    [hero.x, hero.y, hero.h] = [car.x, car.y, car.h];
-    [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
-    const [vx, vy] = [car.vx, car.vy];
-    town.crash(car);
-    this.payouts.leaps(car);
-    this.mows(car);
-    town.couple(car);
-    this.holdOn(car, vx, vy);
-    // Who flies out of it feels nothing yet: that comes with what they land on.
-    if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
+  holdOn(car: Loose, vx: number, vy: number) {
+    return holdOn(this, car, vx, vy);
   }
 
   // --- In a car that fell in the water: see `world/drowning.ts` ---
@@ -1825,22 +1722,6 @@ export class World extends Indoors implements Guest {
     return this.bottles.boosts();
   }
 
-  /** Whoever stands in the way of their car in a shop they drove into. */
-  private mows(car: Loose) {
-    const { hole, town } = this;
-    const v = speedOf(car);
-    if (!hole || v < HIT) return;
-    hole.people.forEach((p, n) => {
-      const [x, y] = hole.toMap(p.a, p.b);
-      if (p.down > 0 || !inBox(car, x, y, 0.4)) return;
-      town.dolls.because(p, "car");
-      const keep = Math.min(1, 14 / v);
-      const shove = { vx: car.vx * keep, vy: car.vy * keep, hurts: v > 5, burns: false };
-      town.brawl(hole, n, 100, shove, this);
-      this.shake = Math.max(this.shake, 0.25);
-    });
-  }
-
   // --- A seatbelt and a helmet: see `world/wearing.ts` ---
 
   get belted(): boolean {
@@ -1867,38 +1748,4 @@ export class World extends Indoors implements Guest {
 
   /** The hardest blow to the own car in this step, in metres per second. */
   hardest = 0;
-
-  /** Too hard a blow throws them over the bonnet. Off a bike it takes a bit less, and a wild slide does it. */
-  holdOn(car: Loose, vx: number, vy: number) {
-    const { hero, hardest } = this;
-    if (hero.car !== car || isTank(car)) return;
-    const wheels = car.vehicle.family === "bike";
-    const bike = wheels || isSki(car.vehicle);
-    const slip = Math.abs(vy * Math.cos(car.dir) - vx * Math.sin(car.dir));
-    const lost = Math.hypot(vx - car.vx, vy - car.vy);
-    const chance = (hardest - (bike ? 9 : 12)) / (bike ? 14 : 16);
-    const dice = Math.abs(Math.sin(this.town.now * 77.7 + car.dice * 40));
-    if (chance <= dice * 0.9 && !(wheels && slip > SLIP)) return;
-    const v = Math.hypot(vx, vy);
-    if (v < 3) return;
-    if (this.belted) {
-      // It holds them back, and that they feel.
-      this.shake = Math.max(this.shake, 0.4);
-      return;
-    }
-    const keep = Math.min(0.75, FURTHEST / v);
-    Object.assign(hero, { car: null, v: 0, x: car.x, y: car.y, dx: vx / v, dy: vy / v });
-    Object.assign(hero, { vx: vx * keep, vy: vy * keep });
-    const blow = Math.max(hardest, lost) > 2.2;
-    Object.assign(hero, {
-      z: blow ? 1.6 : 0.4,
-      vz: blow ? Math.min(5, 1.5 + v * 0.14) : 0.5,
-      down: 1.4,
-      flails: true,
-    });
-    car.wild = speedOf(car) > 3;
-    this.shake = Math.max(this.shake, 0.3);
-    this.harm.throws("crash");
-    this.town.flash("shout", car.x, car.y);
-  }
 }

@@ -50,11 +50,11 @@ import { Walker } from "../traffic/people";
 import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
-import type { Gone } from "./game";
+import { happened } from "./happenings";
+import type { Gone } from "./head";
 import { CasinoOnPage } from "./mirror/casino";
 import { CranesOnPage } from "./mirror/cranes";
 import { afloat } from "./mirror/decks";
-import { happened } from "./mirror/events";
 import { FindsOnPage } from "./mirror/finds";
 import { HearingOnPage } from "./mirror/hearing";
 import { HelicopterOnPage } from "./mirror/helicopter";
@@ -787,7 +787,7 @@ export class Mirror extends Town {
     return null;
   }
 
-  // --- What happened: see `mirror/events.ts` ---
+  // --- What happened: see `happenings.ts` ---
 
   happened(e: TownEvent, myself: string | null) {
     return happened(this, e, myself);
