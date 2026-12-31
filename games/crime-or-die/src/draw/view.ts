@@ -6,19 +6,19 @@
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import type { House } from "../map/finder";
-import { floorOf, isSeen, storeysAt, type Storeys } from "../map/floors";
+import { floorOf, isSeen, type Storeys, storeysAt } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
 import type { Timetable } from "../map/journey";
 import { withQuays } from "../map/quays";
 import { defaults, numberOf, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
 import { heightAt } from "../map/terrain";
-import { measure, type Life } from "../map/things";
+import { type Life, measure } from "../map/things";
 import type { City, Label, Place, Step, Transit } from "../map/types";
 import { garageOnRight } from "../play/chops";
 import { feels } from "../play/feels";
 import { carOf } from "../play/guest";
-import { World, type Wish } from "../play/world";
+import { type Wish, World } from "../play/world";
 import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
@@ -30,13 +30,13 @@ import { planesAt } from "../traffic/planes";
 import type { RideId, Rides } from "../traffic/rides";
 import { drawAnimal } from "./animals";
 import { cutOf, drawBite } from "./bites";
-import { MOST_FLARES, flaresOf, type Flare } from "./blast";
+import { type Flare, flaresOf, MOST_FLARES } from "./blast";
 import { drawPoles, setBreeze } from "./breeze";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
-import { USUAL_DETAIL, detailOf, type Detail } from "./detail";
+import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
 import { garageSolids, nextFloor, rampSolids, roofOf, roofOver, shownFloor } from "./garage";
-import { dropMesh, makeMesh, type Bounds, type Mesh, type Program } from "./gl";
+import { type Bounds, dropMesh, type Mesh, makeMesh, type Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
 import { indexPatches, layPatch, type PatchEntry } from "./meshes";
@@ -49,13 +49,24 @@ import { drawHoles, drawInside, restSolids, roomSolids } from "./room";
 import { MOST_BITES } from "./shaders";
 import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
 import { drawOil, drawOilFire, oilLight } from "./spill";
+import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
 import { GLOW_BYTES, GLOW_FIELDS, SIGN_FIELDS, SOLID_FIELDS, SPRITE_FIELDS } from "./viewfields";
-import { Drawn, Indoors, Kit, Known, Laid, Lens, Live, Patches, type Layer, type Things } from "./viewstate";
+import {
+  Drawn,
+  Indoors,
+  Kit,
+  Known,
+  Laid,
+  type Layer,
+  Lens,
+  Live,
+  Patches,
+  type Things,
+} from "./viewstate";
 import { wakesOf } from "./water";
 import { drawHatch } from "./waterdoor";
-import { Sky, type Eye, type Seer } from "./weather";
+import { type Eye, type Seer, Sky } from "./weather";
 import { drawWorks } from "./works";
-import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
 
 export interface Camera {
   x: number;
