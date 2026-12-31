@@ -35,6 +35,7 @@ const ON_A_PAGE: {
   readonly [Name in keyof Systems]: Words<Does<PageSystems[Name]>>;
 } = {
   drivers: { has: "same", wishOf: "same", moodOf: "same", upset: "same" },
+  shells: { shoots: "page", launch: "same", over: "same", holds: "same" },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */
@@ -46,7 +47,7 @@ const replacedIn = (name: keyof Systems): string[] => {
 
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
-    ...["trade", "leftWheel", "leftSeat", "letsDown", "rollsOn", "shells.step(false)", "floatOn"],
+    ...["trade", "leftWheel", "leftSeat", "letsDown", "rollsOn", "shells.follows", "floatOn"],
     ...["spills.oil.step(STEP, false)", "depths.follows", "ships.drags([], bags)"],
     ...["dirty", "fades"],
   ]);
