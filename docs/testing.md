@@ -58,14 +58,14 @@ five machines until December 2026, and about 15 since what is below.
 Those that can see what it changes. After a merge all of them run on `develop`. The job `what to run` decides it with
 `scripts/tests-to-run.mjs`. To see it for your own branch, commit and run `node scripts/tests-to-run.mjs`.
 
-| What changed                                                                                  | What runs                                                  |
-| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| A file of the game                                                                            | Every test file that reaches it by imports, in any folder  |
-| Only its comments or types                                                                    | The few that look at its text. The job `check` does types  |
-| Pins, a style sheet, other data                                                               | The tests that use it                                      |
-| A `.md`, `structure.json`, another game, the site                                             | Nothing                                                    |
-| A package, the lockfile, `vitest.config.ts` and what it uses, the workflow, the script itself | All                                                        |
-| Something it has no place for, or anything that goes wrong                                    | All                                                        |
+| What changed                                                                                  | What runs                                                 |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| A file of the game                                                                            | Every test file that reaches it by imports, in any folder |
+| Only its comments or types                                                                    | The few that look at its text. The job `check` does types |
+| Pins, a style sheet, other data                                                               | The tests that use it                                     |
+| A `.md`, `structure.json`, another game, the site                                             | Nothing                                                   |
+| A package, the lockfile, `vitest.config.ts` and what it uses, the workflow, the script itself | All                                                       |
+| Something it has no place for, or anything that goes wrong                                    | All                                                       |
 
 - **What counts as an import** is what is still there when the game runs: also `import()`, a worker, `vi.mock`,
   `import.meta.glob` and `new URL("./pins.json", import.meta.url)`. An import of types only does not.
