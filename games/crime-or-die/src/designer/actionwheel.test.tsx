@@ -247,8 +247,11 @@ describe("the wheel", () => {
   });
 });
 
-/** How each picture looks, as a number. Two that are the same would say nothing. */
-const PICTURES: Readonly<Record<Sign, string>> = {
+/**
+ * How each picture looks, as a number, for when one moves to the folder of its feature. Two that are the same would say nothing.
+ * **A new picture needs no number here:** that there is one, the types say already.
+ */
+const PICTURES: Readonly<Partial<Record<Sign, string>>> = {
   ...{ tram: "hwsgsk", car: "2zkr4k", seat: "1r18suj", out: "y2zxk", sell: "1fu6mk4" },
   ...{ bank: "1v914uv", bag: "1cul2f2", put: "9fcuci", rob: "1plw3zg", crane: "zlj2nk" },
   ...{ down: "7mco6l", trailer: "1lposh1", wheel: "14k4myh", play: "1tcshj6", cough: "sb9m3" },
