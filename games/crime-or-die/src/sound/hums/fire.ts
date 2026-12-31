@@ -3,7 +3,7 @@ import { armOf } from "../../people/arms";
 import { reachOf } from "../../play/oil";
 import { hearFrom } from "../around";
 import type { Hear } from "../mixer";
-import type { Hum } from "../parts";
+import type { Hum } from "../part";
 import { onHull } from "./hull";
 
 /** Metres from where it can be heard. */

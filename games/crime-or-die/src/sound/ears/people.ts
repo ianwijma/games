@@ -5,7 +5,7 @@ import type { Person } from "../../shops/person";
 import type { Walker } from "../../traffic/people";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
-import type { Ear, Hearing } from "../parts";
+import type { Ear, Hearing } from "../part";
 import { from, isUp, off } from "./say";
 
 const SCREAMS: readonly SoundName[] = [
