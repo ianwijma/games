@@ -92,7 +92,9 @@ async function plays(root) {
   const { TestRoom } = await load("room/testroom.ts");
   const { actionsOf } = await load("play/actions.ts");
   const [scene, at] = values.show?.split("@") ?? [];
-  let [looks, seconds, step, now] = [0, [], 0, createHash("sha1")];
+  /** How many looks there were, how many questions those asked, and how many actions they gave. */
+  let many = { looks: 0, questions: 0, actions: 0 };
+  let [seconds, step, now] = [[], 0, createHash("sha1")];
   const { run } = TestRoom.prototype;
   TestRoom.prototype.run = function (time, each) {
     run.call(this, time, () => {
@@ -101,7 +103,9 @@ async function plays(root) {
         if (!world) continue;
         const log = [];
         const all = actionsOf(asked(world, log)).map(lineOf);
-        looks++;
+        many.looks++;
+        many.questions += log.length;
+        many.actions += all.length;
         now.update(JSON.stringify([id, log, all]));
         if (at !== undefined && Math.floor(step / SECOND) === Number(at)) {
           console.log(JSON.stringify([`step ${step}, ${id}`, log, all]));
@@ -123,11 +127,12 @@ async function plays(root) {
   for (const one of wanted) {
     // As in play.mjs: without a pause every town stays in memory.
     await new Promise((done) => setImmediate(done));
-    [looks, seconds, step, now] = [0, [], 0, createHash("sha1")];
+    many = { looks: 0, questions: 0, actions: 0 };
+    [seconds, step, now] = [[], 0, createHash("sha1")];
     const film = LONGS ? await playLong(one, {}) : play(one);
     seconds.push(now.digest("base64").slice(0, 10));
     const failed = film.failed ?? null;
-    if (!scene) console.log(JSON.stringify({ name: one.name, looks, seconds, failed }));
+    if (!scene) console.log(JSON.stringify({ name: one.name, many, seconds, failed }));
   }
   await server.close();
 }
@@ -153,14 +158,15 @@ function compares() {
   if (was.length === 0 || was.length !== is.length) {
     throw new Error(`${was.length} scenes on the base, and ${is.length} here`);
   }
-  let [looks, others] = [0, 0];
+  let others = 0;
+  const all = { looks: 0, questions: 0, actions: 0 };
   for (const [k, own] of is.entries()) {
     const old = was[k];
     if (old.name !== own.name) throw new Error(`${old.name} is ${own.name} here`);
     if (old.failed || own.failed) throw new Error(`${own.name} stops: ${old.failed ?? own.failed}`);
-    looks += own.looks;
+    for (const what of Object.keys(all)) all[what] += own.many[what];
     const at = own.seconds.findIndex((code, s) => code !== old.seconds[s]);
-    if (at < 0 && own.looks === old.looks) continue;
+    if (at < 0 && JSON.stringify(own.many) === JSON.stringify(old.many)) continue;
     others++;
     console.log(`NOT THE SAME: ${own.name}, second ${at}`);
     const [a, b] = [base, ROOT].map((root) => side(root, "--show", `${own.name}@${at}`));
@@ -170,7 +176,7 @@ function compares() {
   console.log(
     others > 0
       ? `${others} of ${is.length} scenes are not the same`
-      : `The same: ${looks} looks in ${is.length} scenes`,
+      : `The same: ${all.looks} looks in ${is.length} scenes, with ${all.questions} questions and ${all.actions} actions`,
   );
   if (others > 0) process.exitCode = 1;
 }
