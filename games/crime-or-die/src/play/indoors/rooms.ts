@@ -7,10 +7,10 @@ import { levelsOf, roomOf } from "../../shops/floors";
 import { lootKey } from "../../shops/hotel";
 import type { Inside, Opened } from "../../shops/inside";
 import type { Lock } from "../../shops/roomparts";
-import { AT_LOCK, AT_ROOM, PICKS, SEARCHES, lootText, searchSpot } from "../burglary";
+import { AT_LOCK, AT_ROOM, lootText, PICKS, SEARCHES, searchSpot } from "../burglary";
+import type { Break, Indoors } from "../indoors";
 import type { Haul } from "../loot";
 import { Part } from "../part";
-import type { Break, Indoors } from "../indoors";
 
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
