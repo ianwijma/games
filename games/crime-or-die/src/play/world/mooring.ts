@@ -4,11 +4,11 @@
 import { speedOf } from "../../drive/car";
 import { ROPE } from "../../drive/drift";
 import { isBoat } from "../../drive/vehicles";
-import { LEAPS, ashore } from "../afloat";
+import { ashore, LEAPS } from "../afloat";
 import { carOf } from "../guest";
 import type { Loose } from "../loose";
-import { isShip } from "../vessel";
 import { Part } from "../part";
+import { isShip } from "../vessel";
 
 /** Metres per second from which on nobody ties a boat up or drops its anchor. */
 const MOORS = 2.5;
@@ -18,7 +18,7 @@ export class Mooring extends Part {
   berth: { x: number; y: number; name: string } | null = null;
   get ownBoat(): { x: number; y: number; name: string } | null {
     const { berth } = this;
-const { hero } = this.me;
+    const { hero } = this.me;
     if (!berth || Math.hypot(hero.x - berth.x, hero.y - berth.y) > 60) return berth;
     // This close they would see it.
     const there = this.me.loose.some(
