@@ -7,11 +7,15 @@
 //   --evenings  So many at every heat, for every strength, with one to four players.
 //   --seconds   How long the police are after them. After that they go off for two seconds, and on again for five.
 //   --part      Half of the evenings, for two processes side by side.
-//   --speed     Only measures the police of both sides, in turns.
+//   --at        Only the evenings at one place: street, bridge, shop or station.
+//   --speed     Only measures the police: each side nine times in a process of its own, in turns. On one core: `taskset -c 9`.
 //
 // It plays in a real town with traffic and people, without a room and without pages. The first player is on foot, the second in a car, the
 // third on foot and the fourth in a boat far out on the sea. By chance they run, drive, shoot, stand still, and do something wrong. A car
 // of the police is wrecked now and then, one is stolen, somebody leaves and comes back, and the helicopter is shot at.
+//
+// Most evenings begin on a street. In some the first player is on the way to a bridge, and in others they go into a shop or a station with
+// two officers behind them. At the bridge every kind of police is there in the end, one with somebody in the back, right before they go off.
 //
 // Both sides play in this process, one look at a time, and what somebody does follows from the dice of the evening and from what stands in
 // their own town. After every look it compares, as text, so with the order of all lists:
@@ -22,9 +26,10 @@
 //   - what they asked the town in between, in its order, and with what
 //
 // It stops at the first difference.
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 const { values } = parseArgs({
@@ -33,10 +38,13 @@ const { values } = parseArgs({
     evenings: { type: "string", default: "1" },
     seconds: { type: "string", default: "30" },
     part: { type: "string", default: "1/1" },
+    at: { type: "string" },
     speed: { type: "boolean", default: false },
+    // For the processes that `--speed` starts: the checkout that this one measures.
+    time: { type: "string" },
   },
 });
-if (!values.base) throw new Error("--base says which checkout to compare with");
+if (!values.base && !values.time) throw new Error("--base says which checkout to compare with");
 const HEAD = resolve(import.meta.dirname, "../..");
 const STEP = 1 / 60;
 /** Steps of the town in one look of the police. */
@@ -55,12 +63,101 @@ async function opens(root) {
   const files = [
     ...["play/testpolice.ts", "play/testspot.ts", "play/world.ts", "drive/car.ts", "map/num.ts"],
     ...["drive/parked.ts", "drive/vehicles.ts", "map/generate.ts", "map/settings.ts"],
+    ...["play/testshops.ts", "play/patrol.ts", "play/stationplan.ts", "people/folk.ts"],
+    ...["traffic/flow.ts", "traffic/rides.ts", "shops/company.ts"],
   ];
   const all = {};
   for (const file of files) Object.assign(all, await server.ssrLoadModule(`/src/${file}`));
   const city = all.makeCity({ ...all.defaults(), ...all.PLAIN });
-  return { ...all, city, close: () => server.close() };
+  let [shops, under] = [null, null];
+  return {
+    ...all,
+    city,
+    /** Only made when an evening is there. */
+    shops: () => (shops ??= all.freeShops(city, 6)),
+    under: () => (under ??= all.makeCity({ ...all.defaults(), ...UNDER })),
+    close: () => server.close(),
+  };
 }
+/** A city with stations below the street. */
+const UNDER = {
+  "transit-mix": "tram-and-express-and-metro",
+  ...{ "downtown-place": "centre", "more-centres": "none" },
+};
+
+// --- Where an evening begins ---
+
+/** Two officers who got out of their car, right behind somebody. */
+function follows({ vehicleOf, lookOf, CREW, Patrol }, { me, town, police }, car, street) {
+  const own = town.free(vehicleOf("patrol"), [240, 240, 240], 0.4, car.x, car.y, 0);
+  own.aboard = [1, 2].map((k) => lookOf(CREW.officer, k));
+  const unit = new Patrol(police);
+  unit.adopt(own);
+  police.units.push(unit);
+  unit.leaveCar();
+  for (const [k, w] of unit.onStreet.entries()) {
+    Object.assign(w, { x: street.x + k * 0.8, y: street.y + k * 0.3 });
+  }
+  return () => unit.chase(police.fileOf(me));
+}
+/** For so many looks the first player does only this. */
+const STAYS = 150;
+const PLACES = {
+  street: (side) => ({ ...side.policeTown(side.city, side.testSpot(side.city), true) }),
+  /** On foot, with a bridge ahead that they close. */
+  bridge(side, seed) {
+    const { ends } = side.policeTown(side.city).police.blocks;
+    const end = ends[seed % ends.length];
+    const spot = { x: end.x - end.dx * 180, y: end.y - end.dy * 180 };
+    return { ...side.policeTown(side.city, spot, true) };
+  },
+  /** Into a shop, and there they stand still for a while. */
+  shop(side, seed) {
+    const all = side.shops();
+    const unit = all[seed % all.length];
+    const own = side.policeTown(side.city, side.outside(unit, 2.2), true);
+    const begins = follows(side, own, side.outside(unit, 14), side.outside(unit, 5));
+    const { dir } = side.outside(unit, 0);
+    const wish = { ...side.HANDS_OFF, run: false };
+    const wants = (look) => (look < 12 ? { ...wish, push: 1, toward: dir } : wish);
+    return { ...own, begins, wants };
+  },
+  /** On a platform below the street. */
+  station(side, seed) {
+    const city = side.under();
+    const rides = side.Rides.of(city);
+    const flow = new side.Flow(city, rides.street());
+    const all = city.islands.flatMap(({ transit }, island) =>
+      transit.stations
+        .filter((s) => transit.lines[s.line]?.system !== "tram")
+        .map((s) => ({ island, s })),
+    );
+    const { island, s } = all[(seed * 7) % all.length];
+    Object.assign(flow, { hour: 14 });
+    flow.advance(100, { x0: s.x - 60, y0: s.y - 60, x1: s.x + 60, y1: s.y + 60 });
+    const me = new side.World(flow, s.x, s.y, side.parkedIn, undefined, rides);
+    me.time = 100;
+    const { travels, town, hero } = me;
+    const { police } = town;
+    const walk = travels.walkOf(island, s.stop);
+    const plan = side.planOf(walk);
+    while (!plan.ready) plan.explore(5000);
+    const street = plan.spots[plan.exits[0]].out;
+    Object.assign(hero, { x: street.x, y: street.y, h: 0, v: 0 });
+    const own = { me, town, police, flow };
+    const car = { x: street.x + 14, y: street.y };
+    const chases = follows(side, own, car, { x: street.x + 3, y: street.y + 1 });
+    const begins = () => {
+      chases();
+      const floor = s.floors.findIndex((f) => f.kind === "platform");
+      const free = walk.onPlatform(s, floor, s.x, s.y);
+      Object.assign(hero, { x: free.x, y: free.y, v: 0 });
+      travels.now = { kind: "station", island, stop: s.stop, walk, at: free.at };
+    };
+    const wish = { ...side.HANDS_OFF, run: false };
+    return { ...own, begins, wants: () => wish };
+  },
+};
 
 /** Far out on the water, with nothing else round it. */
 function seaIn({ ground }, { x, y }) {
@@ -78,10 +175,10 @@ function seaIn({ ground }, { x, y }) {
 const CRIMES = ["theft", "jacking", "blow", "shots", "blast", "wreck"];
 
 /** One evening on one side. */
-function evening(side, { strength, heat, players, seed }) {
-  const { city, policeTown, testSpot, World, parkedIn, vehicleOf, Rng, HANDS_OFF, hashText } = side;
-  const spot = testSpot(city);
-  const { me, town, police, flow } = policeTown(city, spot, true);
+function evening(side, { place, strength, heat, players, seed }) {
+  const { World, parkedIn, vehicleOf, Rng, HANDS_OFF, hashText } = side;
+  const { me, town, police, flow, begins, wants } = PLACES[place](side, seed);
+  const spot = { x: me.hero.x, y: me.hero.y };
   const rng = new Rng(seed, hashText(`${strength} ${heat} ${players}`), 11);
   police.strength = strength;
   Object.assign(flow, { cars: 30, walkers: 50 });
@@ -134,6 +231,7 @@ function evening(side, { strength, heat, players, seed }) {
     town.begin();
     for (const [k, who] of all.entries()) {
       if (!town.guests.includes(who)) continue;
+      who.time += STEP;
       who.deck.crosses();
       who.visits.getsAboard();
       who.move(wishes[k]);
@@ -141,7 +239,7 @@ function evening(side, { strength, heat, players, seed }) {
     town.step();
   };
   const some = (list) => list[rng.int(list.length)];
-  let gone = null;
+  let [gone, looked] = [null, 0];
   const acts = (off) => {
     for (const k of all.keys()) {
       if (rng.int(18) > 0) continue;
@@ -150,6 +248,8 @@ function evening(side, { strength, heat, players, seed }) {
       const fire = rng.int(3) === 0;
       wishes[k] = { ...HANDS_OFF, run: rng.int(2) === 0, toward, push, fire, aim: toward };
     }
+    if (wants && looked < STAYS) wishes[0] = wants(looked);
+    looked++;
     if (off) return;
     const who = some(all);
     const { x, y } = who.hero;
@@ -228,7 +328,29 @@ function evening(side, { strength, heat, players, seed }) {
     tape: tape.splice(0),
   });
   for (const who of all) police.accuse(who, heat);
+  begins?.();
   return {
+    /** Who is missing now of all kinds of police comes too, and one of them has somebody in the back. */
+    allOut() {
+      const { x, y } = spot;
+      if (!police.units.some((u) => u.foot)) {
+        const unit = new side.Patrol(police);
+        unit.foot = true;
+        for (const k of [1, 2]) {
+          const look = side.lookOf(side.CREW.officer, k);
+          const w = flow.people.join(x + 20 + k, y, look, undefined, 900);
+          if (w) unit.enlist(look, w);
+        }
+        police.units.push(unit);
+      }
+      const last = all[all.length - 1];
+      let unit = police.units.find((u) => u.car && u.manned && !u.post && !u.army);
+      if (!unit) {
+        follows(side, { me, town, police }, { x: x + 30, y }, { x: x + 28, y: y + 3 });
+        unit = police.units[police.units.length - 1];
+      }
+      if (unit.prisoners.length === 0) unit.takes(all[1] ?? last);
+    },
     look(off = false) {
       acts(off);
       for (let k = 0; k < LOOK; k++) steps();
@@ -244,18 +366,29 @@ function evening(side, { strength, heat, players, seed }) {
 const text = (what) =>
   JSON.stringify(what, (_, v) => (typeof v === "number" && !Number.isFinite(v) ? `${v}` : v));
 
-const PLAYED = ["low", "normal", "high"].flatMap((strength) =>
-  [1, 2, 3, 4, 5, 6].flatMap((heat) =>
-    [1, 2, 3, 4].flatMap((players) =>
-      Array.from({ length: Number(values.evenings) }, (_, seed) => ({
-        strength,
-        heat,
-        players,
-        seed,
-      })),
+/** At which heat, and with how many players. */
+const EVENINGS = {
+  street: { heats: [1, 2, 3, 4, 5, 6], with: [1, 2, 3, 4] },
+  // With a boat out on the sea.
+  bridge: { heats: [3, 4, 5], with: [4] },
+  shop: { heats: [1, 2, 3, 5], with: [1, 2] },
+  station: { heats: [1, 2, 4, 6], with: [1] },
+};
+const PLAYED = Object.entries(EVENINGS)
+  .filter(([place]) => values.at === undefined || values.at === place)
+  .flatMap(([place, { heats, with: many }]) =>
+    ["low", "normal", "high"].flatMap((strength, s) =>
+      heats.flatMap((heat, h) =>
+        many.flatMap((players) =>
+          Array.from({ length: Number(values.evenings) }, (_, n) => {
+            // Another bridge, shop or station every time.
+            const seed = place === "street" ? n : n * 12 + s * heats.length + h;
+            return { place, strength, heat, players, seed };
+          }),
+        ),
+      ),
     ),
-  ),
-);
+  );
 
 function compares(base, head) {
   const [part, parts] = values.part.split("/").map(Number);
@@ -269,6 +402,9 @@ function compares(base, head) {
     const seconds = Number(values.seconds);
     for (let k = 0; k < (seconds + 7) * 10; k++) {
       const off = k >= seconds * 10 && k < (seconds + 2) * 10;
+      if (k === seconds * 10 - 1 && how.place === "bridge") {
+        for (const one of [was, is]) one.allOut();
+      }
       if (k === seconds * 10) for (const one of [was, is]) one.turns("off");
       if (k === (seconds + 2) * 10) for (const one of [was, is]) one.turns(how.strength);
       const [one, other] = [was.look(off), is.look(off)];
@@ -286,6 +422,9 @@ function compares(base, head) {
       counts("looks with a closed bridge", other.closed.some(([, units]) => units) ? 1 : 0);
       counts("looks with spikes", other.strips.length > 0 ? 1 : 0);
       counts("looks with two on foot", other.units.some((u) => u.foot) ? 1 : 0);
+      const inside = other.units.flatMap((u) => u.officers.flatMap((o) => o.in ?? []));
+      counts("looks with an officer in a shop", inside.some((id) => !head.isHall(id)) ? 1 : 0);
+      counts("looks with an officer in a station", inside.some((id) => head.isHall(id)) ? 1 : 0);
       counts(
         "looks with somebody in the back",
         other.units.some((u) => u.prisoners.length) ? 1 : 0,
@@ -300,7 +439,10 @@ function compares(base, head) {
           ...[other.air, other.boats.length, other.units.some((u) => u.foot)],
           ...[other.units.some((u) => !u.foot), other.closed.some(([, units]) => units)],
         ].filter(Boolean).length;
-        counts(`evenings where ${all} of 5 kinds were out when they went off`);
+        const back = other.units.some((u) => u.prisoners.length)
+          ? ", with somebody in the back"
+          : "";
+        counts(`evenings where ${all} of 5 kinds were out when they went off${back}`);
       }
     }
   }
@@ -309,22 +451,27 @@ function compares(base, head) {
   return true;
 }
 
-/** Microseconds for one look of the police and for one step of the helicopter, with everybody out. The middle of many turns. */
-function speed(base, head) {
+const middle = (list) => [...list].sort((p, q) => p - q)[Math.floor(list.length / 2)];
+/** In a process of its own: microseconds for one look of the police and for one step of the helicopter, with everybody out. */
+function times(side) {
+  // The first one warms it up.
+  const all = [0, 0, 1, 2, 3].map((seed) => measured(side, seed)).slice(1);
+  return { tick: middle(all.map(([tick]) => tick)), fly: middle(all.map(([, fly]) => fly)) };
+}
+/** Two versions in one process disturb each other, so each has its own, in turns. The middle one of each. */
+function speed() {
   const took = { base: { tick: [], fly: [] }, head: { tick: [], fly: [] } };
-  for (let turn = 0; turn < 20; turn++) {
-    for (const [name, side] of [
-      ["base", base],
-      ["head", head],
+  for (let turn = 0; turn < 9; turn++) {
+    for (const [name, root] of [
+      ["base", values.base],
+      ["head", HEAD],
     ]) {
-      const of = turn < 2 ? { tick: [], fly: [] } : took[name];
-      const { police, plays } = measured(side, turn % 6);
-      const [tick, fly] = plays(police);
-      of.tick.push(tick);
-      of.fly.push(fly);
+      const args = ["--max-semi-space-size=64", fileURLToPath(import.meta.url), "--time", root];
+      const says = execFileSync(process.execPath, args, { encoding: "utf8" });
+      const one = JSON.parse(says.trim().split("\n").at(-1));
+      for (const what of ["tick", "fly"]) took[name][what].push(one[what]);
     }
   }
-  const middle = (list) => [...list].sort((p, q) => p - q)[Math.floor(list.length / 2)];
   for (const what of ["tick", "fly"]) {
     const [was, is] = [took.base[what], took.head[what]];
     // How far the base lies from itself says what a difference is worth.
@@ -352,35 +499,38 @@ function measured(side, seed) {
     Object.assign(who.vitals.endless, { health: true });
     police.accuse(who, 4 + ((k + seed) % 3));
   }
-  const plays = () => {
-    let [now, tick, fly] = [100, 0n, 0n];
-    const wish = { ...side.HANDS_OFF, run: false };
-    const [ticks, flies] = [police.tick, police.fly];
-    police.tick = function () {
-      const from = process.hrtime.bigint();
-      ticks.call(this);
-      tick += process.hrtime.bigint() - from;
-    };
-    police.fly = function (dt) {
-      const from = process.hrtime.bigint();
-      flies.call(this, dt);
-      fly += process.hrtime.bigint() - from;
-    };
-    const steps = 25 * 60;
-    for (let k = 0; k < steps; k++) {
-      const { x, y } = me.hero;
-      now += STEP;
-      flow.advance(now, { x0: x - 60, y0: y - 45, x1: x + 60, y1: y + 45 });
-      town.begin();
-      for (const who of all) who.move(wish);
-      town.step();
-    }
-    return [Number(tick) / (steps / LOOK) / 1000, Number(fly) / steps / 1000];
+  let [now, tick, fly] = [100, 0n, 0n];
+  const wish = { ...side.HANDS_OFF, run: false };
+  const [ticks, flies] = [police.tick, police.fly];
+  police.tick = function () {
+    const from = process.hrtime.bigint();
+    ticks.call(this);
+    tick += process.hrtime.bigint() - from;
   };
-  return { police, plays };
+  police.fly = function (dt) {
+    const from = process.hrtime.bigint();
+    flies.call(this, dt);
+    fly += process.hrtime.bigint() - from;
+  };
+  const steps = 25 * 60;
+  for (let k = 0; k < steps; k++) {
+    const { x, y } = me.hero;
+    now += STEP;
+    flow.advance(now, { x0: x - 60, y0: y - 45, x1: x + 60, y1: y + 45 });
+    town.begin();
+    for (const who of all) who.move(wish);
+    town.step();
+  }
+  return [Number(tick) / (steps / LOOK) / 1000, Number(fly) / steps / 1000];
 }
 
-const [base, head] = [await opens(values.base), await opens(HEAD)];
-if (values.speed) speed(base, head);
-else if (!compares(base, head)) process.exitCode = 1;
-for (const side of [base, head]) await side.close();
+if (values.time) {
+  const side = await opens(values.time);
+  console.log(JSON.stringify(times(side)));
+  await side.close();
+} else if (values.speed) speed();
+else {
+  const [base, head] = [await opens(values.base), await opens(HEAD)];
+  if (!compares(base, head)) process.exitCode = 1;
+  for (const side of [base, head]) await side.close();
+}

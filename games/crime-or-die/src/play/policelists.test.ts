@@ -522,10 +522,10 @@ describe("a look of the police", () => {
       ...{ blocks: police.blocks, beats: police.beats },
       ...{ chopper: police.chopper, cutters: police.cutters },
     })) {
-      for (const what of ["tick", "rest"]) {
+      for (const what of ["tick", "fly", "rest"]) {
         if (!(what in of)) continue;
         vi.spyOn(of as unknown as Record<string, () => void>, what).mockImplementation(() => {
-          all.push(what === "tick" ? name : `${name} ${what}`);
+          all.push(what === "rest" ? `${name} rest` : name);
         });
       }
     }
@@ -632,7 +632,7 @@ describe("a look of the police", () => {
     const whose = (given: unknown) => (given as typeof files).map(({ who }) => who === me);
     expect(whose(vi.mocked(police.blocks.tick).mock.calls[0]?.[0])).toEqual([true, false]);
     expect(whose(vi.mocked(police.cutters.tick).mock.calls[0]?.[0])).toEqual([true, false]);
-    const [asked, dt] = vi.mocked(police.chopper.tick).mock.calls[0] ?? [];
+    const [asked, dt] = vi.mocked(police.chopper.fly).mock.calls[0] ?? [];
     expect([whose(asked), dt]).toEqual([[true, false], 0.25]);
   });
 

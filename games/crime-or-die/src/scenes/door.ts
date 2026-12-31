@@ -256,6 +256,8 @@ const WITHOUT: Fields = [
   [Care, "me"],
   [Selling, "me"],
   [Buying, "me"],
+  // The same for all patrol cars together: that holds nothing but the police. The cars themselves are in `units`.
+  [Police, "patrols"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.

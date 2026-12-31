@@ -11,6 +11,7 @@ import type { Body } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { strollFrom, wayTo } from "../traffic/ways";
 import { COMES, DROPS, isTank, MENDS, OFFICER, ROLLS, STANDS_OFF, shooterFor, TANK } from "./army";
+import type { OpenCar } from "./branch";
 import { along, noHands, steer, stopsIn, type Way } from "./chase";
 import { takenBy } from "./drivers";
 import { carOf, type Guest, type Hero } from "./guest";
@@ -20,9 +21,10 @@ import { shooterOf } from "./lives";
 import type { Loose } from "./loose";
 import { boxOfKerb, type Nearby, pushOut } from "./nearby";
 import { TICK } from "./patroltick";
-import type { File, Police } from "./police";
+import type { Police } from "./police";
 import type { Side } from "./policecar";
 import { ofArmy, type PatrolName, policeCar, sideOf } from "./policecars";
+import type { File } from "./policefile";
 import type { Premises, Spot } from "./premises";
 import { windowOf } from "./shots";
 import { BODY } from "./shove";
@@ -142,7 +144,7 @@ export interface Place {
 }
 const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export class Patrol {
+export class Patrol implements OpenCar {
   /** While it comes over the road as part of the traffic. */
   body: Body | null = null;
   car: Loose | null = null;

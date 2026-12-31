@@ -8,13 +8,15 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { CREW, lookOf } from "../people/folk";
 import { hullsBy } from "./afloat";
 import { shooterFor } from "./army";
+import type { Branch, OwnCar } from "./branch";
 import { carOf, type Guest } from "./guest";
 import { AIR, ARMY, CREEPS, FROM_WINDOW, forHeat, SHAKY, type Sight, WAR } from "./law";
 import { shooterOf } from "./lives";
 import type { Loose } from "./loose";
 import { PATROL } from "./patrol";
 import { TICK } from "./patroltick";
-import type { File, Police } from "./police";
+import type { Police } from "./police";
+import type { File } from "./policefile";
 import { Sailing } from "./sailing";
 import { windowOf } from "./shots";
 
@@ -56,7 +58,7 @@ const between = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y);
 export const atSea = ({ hero, away }: Guest): boolean =>
   !away && (hero.swims || carOf(hero)?.vehicle.family === "boat");
 
-export class Cutter {
+export class Cutter implements OwnCar {
   /** What the hands at the wheel do until the next look. */
   wish: Steering = HANDS_OFF;
   /** Which piece of the trail it follows: see `Police.follow`. */
@@ -256,7 +258,7 @@ export class Cutter {
   }
 }
 
-export class Cutters {
+export class Cutters implements Branch {
   readonly all: Cutter[] = [];
   /** When the next one can come for somebody. */
   private readonly next = new Map<Guest, number>();
@@ -264,16 +266,20 @@ export class Cutters {
 
   constructor(private readonly police: Police) {}
 
-  of(car: Loose): Cutter | null {
+  unitOf(car: Loose): Cutter | null {
     return this.all.find((u) => u.car === car) ?? null;
+  }
+  /** For as long as it is there somebody sits in it. */
+  has(car: Loose): boolean {
+    return this.unitOf(car) !== null;
   }
   /** What their crews see from the water. */
   eyes() {
     return this.all.map(({ car: { x, y, h, dir } }) => ({ x, y, h, dir, sight: SIGHT }));
   }
   /** Whether one of them has somebody in its hands. */
-  holds(who: Guest): boolean {
-    return this.all.some((u) => u.holds(who));
+  grips(who: Guest): number | null {
+    return this.all.some((u) => u.holds(who)) ? PULLS : null;
   }
   rest() {
     for (const u of this.all) u.empty();
