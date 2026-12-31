@@ -492,30 +492,30 @@ Done when: A draft PR with the result of all three is green. It is not merged.
 
 #### U7 · Codemod 1: weapons, health and people move down
 
-- `arms.ts` and `health.ts` to a low folder: 101 importers.
-- `folk.ts` and `temper.ts` to a new `people/`: 76 importers. The type `FenceKind` moves too. `UpId` is done: part U5 moved it to `shops/upids.ts`.
+- `arms.ts` and `health.ts` to `people/`: 70 and 41 importers, counted again by part U0.
+- `folk.ts` and `temper.ts` to `people/` too: 68 and 16 importers. The type `FenceKind` moves to `drive/`. `UpId` is done: part U5 moved it to `shops/upids.ts`.
 - Left for this part by U4 and U5: `traffic/rides.ts` takes four types from `play/travel.ts` (`Departure`, `Passing`, `Standing`, `Vehicles`), and `shops/company.ts` takes the type `Trouble` from `traffic/temper.ts`.
 - Nothing else merges while it runs.
 
-Owns: Import lines in about 180 files
+Owns: Import lines in about 150 files
 
 Done when: Shops import nothing from `play/` or `traffic/`.
 
 #### U8 · Codemod 2: imports from the file itself
 
-- 355 files take values through `map/index.ts`. Who wants a file of 124 lines gets 30,000.
-- It rewrites 387 import lines. It follows the barrel, never the name: 16 names exist twice. One pair is in `map/` itself: `diceOf` of a spot (`spotdice.ts`, part U4, not in the barrel) and `diceOf` of a city (`code.ts`, in the barrel).
+- 430 files import through `map/index.ts`, 385 of them values (counted again by part U0). Who wants a file of 124 lines gets 30,000.
+- It rewrites 434 import lines. It follows the barrel, never the name: 16 names exist twice. One pair is in `map/` itself: `diceOf` of a spot (`spotdice.ts`, part U4, not in the barrel) and `diceOf` of a city (`code.ts`, in the barrel).
 - The barrel stays for the package and the CLI.
 
-Owns: Import lines in 355 files
+Owns: Import lines in 430 files, and one rule in the guard: nothing in `src/` outside `map/` imports `map/index.ts`
 
 Done when: No file inside the game imports through `map/index.ts`.
 
 #### U1 · Codemod 3: values and types out of town.ts
 
 - `carOf`, `BODY`, `SWIMS`, `boxesOf`, `boxOfCart` and the shared types go to small files.
-- 39 files import values from `town.ts` today.
-- This ends the circle of 30 files in `play/`.
+- 57 files import values from `town.ts` today (counted again by part U0).
+- This ends the circle of 31 files in `play/`, the last one in the game.
 
 Owns: `play/town.ts` lines 155 to 527 and its last 70, and the importers
 
