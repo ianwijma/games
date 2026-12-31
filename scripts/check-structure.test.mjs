@@ -1,6 +1,7 @@
 // Run with `npm run check` (or `node --test scripts/check-structure.test.mjs`).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import ts from "typescript";
@@ -9,7 +10,7 @@ import {
   importsOf,
   judge,
   look,
-  namesOfFeatures,
+  lookAt,
   read,
   reexportsNow,
   reexportsOf,
@@ -544,11 +545,20 @@ describe("the order of the style sheets", () => {
   });
 });
 
-describe("a feature folder", () => {
-  // The rules are the real ones, the game is made up.
+/** The rules are the real ones, with `more` lists and contracts. The game is made up. */
+const ofFeatures = (more) => () => {
   const at = path.resolve(import.meta.dirname, "../games/crime-or-die/structure.json");
-  const { folders, host, features, contracts, pure } = JSON.parse(readFileSync(at, "utf8"));
+  const real = JSON.parse(readFileSync(at, "utf8"));
+  const { folders, host, pure } = real;
+  const features = { ...real.features, lists: { ...real.features.lists, ...more.lists } };
+  const contracts = { ...real.contracts, ...more.contracts };
   const rules = { ...{ folders, host, features, contracts, pure }, allowed: NONE };
+  /** Where a feature gets the types of a list: the contract, or else the list itself. */
+  const typesOf = (list) =>
+    `../../${Object.keys(contracts).find((one) => contracts[one].includes(list)) ?? list}`.slice(
+      0,
+      -".ts".length,
+    );
   const isTest = (name) => /\.test\.tsx?$|\/test[^/]*$/.test(name);
 
   /** Boat races as they should be, with every layer, on every list. */
@@ -567,12 +577,10 @@ describe("a feature folder", () => {
       'import type { Host } from "../../room/part";\nimport { ASKS } from "./types";\nexport const hears = {};',
     "features/races/page.ts":
       'import type { PageHost } from "../../room/part";\nimport { Races } from "./rules";\nexport class RacesOnPage extends Races {}',
-    "features/races/draw.ts":
-      'import type { Drawer } from "../../draw/drawers";\nimport { solids } from "../../draw/solids";\nimport { ringOf } from "./rules-ring";\nexport const RACES = {};',
+    "features/races/draw.ts": `import type { Drawer } from "${typesOf("draw/drawers.ts")}";\nimport { solids } from "../../draw/solids";\nimport { ringOf } from "./rules-ring";\nexport const RACES = {};`,
     "features/races/sound.ts":
       'import type { Ear } from "../../sound/part";\nimport { mixer } from "../../sound/mixer";\nexport const RACES = {};',
-    "features/races/hud.tsx":
-      'import type { LineNow } from "../../room/lines";\nimport { Icon } from "../../designer/icon";\nimport { mixer } from "../../sound/mixer";\nimport "./hud.css";\nexport const Line = 1;',
+    "features/races/hud.tsx": `import type { LineNow } from "${typesOf("room/lines.ts")}";\nimport { Icon } from "../../designer/icon";\nimport { mixer } from "../../sound/mixer";\nimport "./hud.css";\nexport const Line = 1;`,
     "features/races/hud.css": "",
     "features/races/rules.test.ts":
       'import { test } from "vitest";\nimport { Town } from "../../play/town";\nimport { Line } from "./hud";',
@@ -600,11 +608,16 @@ describe("a feature folder", () => {
     "sound/part.ts": 'import type { World } from "../play/world";',
     "sound/parts.ts": 'import { RACES } from "../features/races/sound";',
     "sound/mixer.ts": "",
-    "designer/hudparts.ts": "",
     "designer/icon.tsx": "",
     "scenes/door.ts":
       'import { Races } from "../features/races/rules";\nexport { ringOf } from "../features/races/rules-ring";',
   };
+  // Whoever adds a list or a contract to structure.json does not have to come here: it takes all that it may.
+  for (const [list, layers] of Object.entries(features.lists)) {
+    const to = path.posix.relative(path.posix.dirname(list), "features/races");
+    GAME[list] ??= layers.map((one) => `import { ${one} } from "${to}/${one}";`).join("\n");
+  }
+  for (const contract of Object.keys(contracts)) GAME[contract] ??= "";
   /** What the guard says when this is different. `add`: lines before those that are there. */
   const problems = (change = {}, add = {}) => {
     const all = { ...GAME, ...RACES, ...change };
@@ -793,7 +806,8 @@ describe("a feature folder", () => {
   test("it takes only types from a list, and nothing from one that has a contract", () => {
     const from = (layer, line) => problems({}, { [`features/races/${layer}`]: line });
     const drawers = 'import { DRAWERS } from "../../draw/drawers";';
-    assert.ok(from("draw.ts", drawers).some((one) => /take only types from it/.test(one)));
+    const says = /take only types from it|What it asks of one is in/;
+    assert.ok(from("draw.ts", drawers).some((one) => says.test(one)));
     const parts = 'import type { Hearing } from "../../sound/parts";';
     isRed(from("sound.ts", parts), /is in sound\/part\.ts: take that/);
     isRed(
@@ -803,7 +817,7 @@ describe("a feature folder", () => {
   });
 
   test("a contract takes only types", () => {
-    for (const file of ["play/part.ts", "room/part.ts", "sound/part.ts"]) {
+    for (const file of Object.keys(contracts)) {
       const found = problems({}, { [file]: 'import { STEP } from "../drive/car";' });
       isRed(found, /takes a value from \.\.\/drive\/car, and that file is a contract/);
       isRed(problems({}, { [file]: 'import { useState } from "react";' }), /is a contract/);
@@ -855,14 +869,67 @@ describe("a feature folder", () => {
       isRed(found, new RegExp(`^${file} is not there.+under "${under}"`));
     }
   });
+};
+describe("a feature folder", ofFeatures({}));
+// Those that the parts K5, N2, S1, S2 and X0 add, one line each. By then they are in both.
+describe(
+  "a feature folder, with the lists and contracts that are coming",
+  ofFeatures({
+    lists: { "room/pagesystems.ts": ["rules", "page"], "room/hear/table.ts": ["host"] },
+    contracts: {
+      "draw/part.ts": ["draw/drawers.ts"],
+      "designer/part.ts": ["designer/hudparts.ts"],
+      "room/linepart.ts": ["room/lines.ts"],
+    },
+  }),
+);
+
+describe("the guard on a game on disk", () => {
+  test("it finds every file of a feature, whatever it is, and the rest of the game", () => {
+    const game = mkdtempSync(path.join(tmpdir(), "structure-"));
+    const put = (name, text = "") => {
+      mkdirSync(path.dirname(path.join(game, name)), { recursive: true });
+      writeFileSync(path.join(game, name), text);
+    };
+    const rules = {
+      ...{ ...RULES, features: { layers: { rules: { values: "play", own: [] } }, lists: {} } },
+    };
+    const says = () => judge(lookAt(game, rules), rules).problems.map((one) => one.split("\n")[0]);
+    try {
+      for (const name of ["src/room/worker.ts", "cli/page.ts"]) put(name);
+      put("package.json", "{}");
+      assert.deepEqual(says(), []);
+      put("src/features/races/rules.ts");
+      put("src/features/races/.DS_Store");
+      assert.deepEqual(says(), []);
+      put("src/features/races/scene.ts");
+      put("src/features/races/map.png");
+      put("src/features/races/rules/ring.ts");
+      put("src/features/loose.css");
+      put("src/features/races/rules.test.ts", 'import { a } from "../police/rules";');
+      put("src/features/police/rules.ts");
+      assert.deepEqual(says(), [
+        "features/loose.css has no place in the feature loose.css.",
+        "features/races/map.png has no place in the feature races.",
+        "features/races/rules/ring.ts has no place in the feature races.",
+        "features/races/scene.ts has no place in the feature races.",
+        "features/races/rules.test.ts:1 takes features/police/rules.ts.",
+      ]);
+    } finally {
+      rmSync(game, { recursive: true });
+    }
+  });
 });
 
-describe("rules without chance, a clock or timers", () => {
-  const { folders, host, features, pure } = JSON.parse(
+describe("rules without a screen, chance, a clock or timers", () => {
+  const { folders, host, features, pure, screens } = JSON.parse(
     readFileSync(path.resolve(import.meta.dirname, "../games/crime-or-die/structure.json"), "utf8"),
   );
   const { layers } = features;
-  const rules = { ...{ folders, host, pure, features: { layers, lists: {} } }, allowed: NONE };
+  const rules = {
+    ...{ folders, host, pure, screens, features: { layers, lists: {} } },
+    allowed: NONE,
+  };
   const uses = (text, file = "play/a.ts") => {
     const files = new Map(Object.entries({ "room/worker.ts": "", [file]: `\n${text}` }));
     return judge(look(files, rules), rules).problems;
@@ -892,6 +959,11 @@ describe("rules without chance, a clock or timers", () => {
       "const a = [1]; const b = a[Math.random()];",
       "const { a = Math.random() } = {};",
       "const { a: { b = Date.now() } } = { a: {} };",
+      'const a = document.createElement("canvas");',
+      "const a = window.innerWidth;",
+      "const a = globalThis.document;",
+      "const { language } = navigator;",
+      'localStorage.setItem("a", "1");',
     ]) {
       const found = uses(text);
       assert.equal(found.length, 1, `${text}: ${found}`);
@@ -924,6 +996,31 @@ describe("rules without chance, a clock or timers", () => {
       "for (const { a } of [{ a: 1 }]) a;",
     ]) {
       assert.deepEqual(uses(text), [], text);
+    }
+  });
+
+  test("a package that draws is red there, and in what a feature has on the host", () => {
+    for (const line of [
+      'import { useState } from "react";',
+      'import { createRoot } from "react-dom/client";',
+      'import { Stage } from "@games/stage";',
+      'export { Stage } from "@games/stage/light";',
+      'const a = () => import("@games/react");',
+    ]) {
+      for (const file of ["play/a.ts", "features/races/rules.ts", "features/races/host.ts"]) {
+        const found = uses(line, file);
+        assert.equal(found.length, 1, `${file}, ${line}: ${found}`);
+        assert.match(found[0], /:2 uses .+, and that draws\./);
+      }
+      assert.deepEqual(uses(line, "features/races/hud.tsx"), []);
+      assert.deepEqual(uses(line, "draw/a.ts"), []);
+    }
+    for (const line of [
+      'import type { ReactNode } from "react";',
+      'import { deal } from "@games/cards";',
+      'import { a } from "reactor";',
+    ]) {
+      assert.deepEqual(uses(line), [], line);
     }
   });
 
@@ -1131,7 +1228,7 @@ describe("the game itself", () => {
   const rules = JSON.parse(text);
   const files = read(game);
   const tests = read(game, true);
-  const seen = look(files, rules, manifest, tests, namesOfFeatures(game));
+  const seen = lookAt(game, rules);
 
   test("nothing is new today, and its files are found", () => {
     assert.ok(files.size > 500);
@@ -1151,7 +1248,7 @@ describe("the game itself", () => {
   });
 
   test("every rule has its list: without one it would stop without a word", () => {
-    for (const key of ["features", "contracts", "pure", "reexports", "typeCircles"]) {
+    for (const key of ["features", "contracts", "pure", "screens", "reexports", "typeCircles"]) {
       assert.ok(rules[key], key);
     }
     for (const { values, types, own } of Object.values(rules.features.layers)) {

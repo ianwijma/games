@@ -93,7 +93,7 @@ word of the name of a file is its layer,** and it only has the files it needs.
 
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
 | -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |
-| `types.ts`           | All that others may know of it. Write it first             | Nowhere                   | None                                       |
+| `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
 | `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`                          |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
@@ -111,7 +111,8 @@ word of the name of a file is its layer,** and it only has the files it needs.
   uses `draw` and `sound` too. Nothing goes round, types counted too.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
 - Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
-- From a list it takes only types. `room/parts.ts` and `sound/parts.ts` give nothing: their types are in `part.ts`.
+- From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
+  lists have one is under `contracts` in `structure.json`.
 - `hud.css` is loaded by `hud.tsx` alone, and gets its line under `sheets`.
 
 ## The guard

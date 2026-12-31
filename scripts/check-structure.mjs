@@ -18,7 +18,7 @@
 //          - a file under "contracts" that takes a value
 //          - an `export … from` that is not under "reexports"
 //          - a file in a circle, types counted too, that is not in that circle under "typeCircles"
-//          - chance, a clock or a timer in the folders under "pure"
+//          - a screen, chance, a clock or a timer in the folders under "pure", and a package under "screens" there
 // Counted: types the wrong way, and the biggest files.
 //
 // Tests are left out, and so are their helpers (`test*.ts`): nothing in the game imports them. They only count for the
@@ -49,7 +49,7 @@ export function read(game, tests = false) {
 }
 
 /** Every file in the feature folders by name, whatever it is. What begins with a dot is of an editor, or of a Mac. */
-export function namesOfFeatures(game) {
+function namesOfFeatures(game) {
   const at = path.join(game, "src/features");
   if (!existsSync(at)) return [];
   return readdirSync(at, { recursive: true, withFileTypes: true })
@@ -226,19 +226,22 @@ export function reexportsOf(source) {
   return found;
 }
 
-// --- Chance, a clock and timers
+// --- A screen, chance, a clock and timers
 
 /** Nothing of these may be used, and of `Math` and `Date` not this. */
-const NEVER = new Set("setTimeout setInterval requestAnimationFrame crypto performance".split(" "));
+const NEVER = new Set([
+  ...["setTimeout", "setInterval", "requestAnimationFrame", "crypto", "performance"],
+  ...["window", "document", "navigator", "localStorage", "sessionStorage"],
+]);
 const IN_PART = new Map([
   ["Math", "random"],
   ["Date", "now"],
 ]);
-const AROUND = new Set(["globalThis", "window", "self"]);
+const AROUND = new Set(["globalThis", "self"]);
 
 /**
- * Where a file asks for chance, looks at a clock or starts a timer, as `{ line, code }`. It goes by what a name means, so a `crypto`
- * of the file itself is fine. `const m = Math; m.random()` is not seen, and neither is what a package does.
+ * Where a file uses the screen, asks for chance, looks at a clock or starts a timer, as `{ line, code }`. It goes by what a name means,
+ * so a `crypto` or a `window` of the file itself is fine. `const m = Math; m.random()` is not seen, and neither is what a package does.
  */
 function impureIn(source, checker) {
   const found = [];
@@ -249,7 +252,7 @@ function impureIn(source, checker) {
     return !symbol?.declarations?.length;
   };
   const isKnown = (name) => NEVER.has(name) || IN_PART.has(name) || AROUND.has(name);
-  /** `Math` for `Math` and for `window.Math`. */
+  /** `Math` for `Math` and for `globalThis.Math`. */
   const globalOf = (node) => {
     const e = bare(node);
     if (ts.isIdentifier(e)) return isKnown(e.text) && isGlobal(e) ? e.text : "";
@@ -300,9 +303,9 @@ function impureIn(source, checker) {
 //
 //   values   the folder that it is like: it may take values from there, and from whatever that folder may use. Null: from nowhere
 //   types    the same for types
-//   screen   false: nothing of what the host never loads
+//   screen   false: nothing of what the host never loads, and no package under "screens"
 //   own      which other layers of its own folder it may use. Its own layer always, but never in a circle
-//   pure     no chance, no clock and no timers
+//   pure     no chance, no clock, no timers and no screen
 //   endings  when a file of it may end in something else than `.ts`
 //
 // Under "lists" is who takes something from a feature: which file, and from which layer. "*" is from all. Everybody else only gets
@@ -819,12 +822,15 @@ export function look(files, rules, manifest = "{}", tests = new Map(), names = [
   const program = programOf(files, manifest);
   const { changes, onLoad } = followLoading(program);
   const edges = [];
-  const [ofSheets, fromContracts, reexports, impure] = [[], [], [], []];
+  const [ofSheets, fromContracts, reexports, impure, drawing] = [[], [], [], [], []];
   /** What each file loads before itself, with its style sheets. An `import()` comes later, so it is not in here. */
   const inOrder = new Map();
   for (const source of program.sources) {
     const from = fileOf(source);
     const own = new Map();
+    const layer = features.layers[placeIn(from)?.layer];
+    const isPure = layer?.pure || rules.pure?.includes(folderOf(from));
+    const isBlind = isPure || layer?.screen === false;
     inOrder.set(from, []);
     for (const { to: spec, line, kind, names } of importsOf(source, onLoad)) {
       const isSheet = spec.startsWith(".") && spec.endsWith(".css");
@@ -834,6 +840,13 @@ export function look(files, rules, manifest = "{}", tests = new Map(), names = [
       if (to && kind === "value" && names[0] !== "import()") inOrder.get(from).push(to);
       if (kind !== "type" && rules.contracts?.[from]) fromContracts.push({ from, to: spec, line });
       if (isSheet) ofSheets.push({ from, to, line });
+      if (
+        isBlind &&
+        kind !== "type" &&
+        rules.screens?.some((s) => `${spec}/`.startsWith(`${s}/`))
+      ) {
+        drawing.push({ from, line, spec });
+      }
       if (!to || isSheet) continue;
       const key = `${kind} ${to}`;
       if (!own.has(key)) own.set(key, { from, to, line, kind, names: [] });
@@ -847,8 +860,7 @@ export function look(files, rules, manifest = "{}", tests = new Map(), names = [
         reexports.push({ from, to: program.target(from, to) ?? to, name, line });
       }
     }
-    const isPure = features.layers[placeIn(from)?.layer]?.pure;
-    if (isPure || rules.pure?.includes(folderOf(from))) {
+    if (isPure) {
       impure.push(...impureIn(source, program.checker).map((one) => ({ from, ...one })));
     }
   }
@@ -924,6 +936,7 @@ export function look(files, rules, manifest = "{}", tests = new Map(), names = [
     fromContracts,
     reexports,
     impure,
+    drawing,
     typeCircles: withEdges(ofBoth),
     throughBarrel,
     sheets: new Map(
@@ -940,6 +953,12 @@ export function look(files, rules, manifest = "{}", tests = new Map(), names = [
       .map(([file, text]) => ({ file, lines: text.split("\n").length - 1 }))
       .sort((a, b) => b.lines - a.lines),
   };
+}
+
+/** The same for the game in this folder, with all that is in it. */
+export function lookAt(game, rules) {
+  const manifest = readFileSync(path.join(game, "package.json"), "utf8");
+  return look(read(game), rules, manifest, read(game, true), namesOfFeatures(game));
 }
 
 /** Every name that is taken, as one thing of its own. */
@@ -1073,8 +1092,15 @@ export function judge(seen, rules, text = "") {
   for (const { from, line, code } of seen.impure) {
     problems.push(
       `${from}:${line} uses ${code}.\n` +
-        "    The rules are the same on every device: no chance, no clock and no timers. Chance comes from `hash`, `unit` and `Rng`" +
-        " in map/num.ts, and time from the step of the town.",
+        "    The rules are the same on every device: no screen, no chance, no clock and no timers. Chance comes from `hash`, `unit`" +
+        " and `Rng` in map/num.ts, and time from the step of the town.",
+    );
+  }
+  for (const { from, line, spec } of seen.drawing) {
+    problems.push(
+      `${from}:${line} uses ${spec}, and that draws.\n` +
+        "    The rules and the host run without a screen. What is drawn goes to draw/ or designer/, and in a feature to `draw.ts` or" +
+        " `hud.tsx`.",
     );
   }
   const given = reexportProblems(seen.reexports, rules.reexports ?? {});
@@ -1296,8 +1322,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const game = path.resolve(import.meta.dirname, "../games/crime-or-die");
   const text = readFileSync(path.join(game, "structure.json"), "utf8");
   const rules = JSON.parse(text);
-  const manifest = readFileSync(path.join(game, "package.json"), "utf8");
-  const seen = look(read(game), rules, manifest, read(game, true), namesOfFeatures(game));
+  const seen = lookAt(game, rules);
   const sheets = [...seen.sheets].map(([entry, all]) => [entry, all.map(({ sheet }) => sheet)]);
   for (const [asked, now] of [
     ["--allowed", () => allowedOf(seen)],

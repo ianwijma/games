@@ -150,6 +150,7 @@
     "sound/part.ts": ["sound/parts.ts"]
   },
   "pure": ["map", "drive", "sky", "level", "score", "people", "shops", "traffic", "casino", "play"],
+  "screens": ["react", "react-dom", "next", "@games/react", "@games/stage"],
   "reexports": {
     "scenes/door.ts": "*",
     "casino/bonk.ts": { "casino/score.ts": ["DONE", "endsWith", "PLAY", "PRICE", "RECORD"] },
