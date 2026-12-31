@@ -3,35 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BURNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -44,10 +23,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -60,14 +39,14 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -77,7 +56,7 @@ import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
-import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
+import { fellIn } from "./sinking";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -85,7 +64,7 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import { type Floating, HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
+import { HELM, SHIP, helmOf, isShip, lookoutOf, type Floating } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
@@ -101,6 +80,7 @@ import { Special } from "./world/special";
 import { Visits } from "./world/visits";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { drowns, sinking } from "./world/drowning";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -1374,7 +1354,7 @@ export class World extends Indoors implements Guest {
       if (!this.breaks(wish.help === true) && !this.travel(wish)) this.walk(wish);
     }
     if (hero.down > 0 || this.held || !this.inside) this.breaking = null;
-    this.drowns();
+    drowns(this);
     this.onTracks();
     if (this.holdup && (this.helpless || this.held || hero.down > 0)) this.robbery.letsTillGo();
     // Nobody fights in bed, in cuffs, while they play, force a door or empty a till. With a sack on their back they do
@@ -2132,29 +2112,10 @@ export class World extends Indoors implements Guest {
     if (hero.car === car) this.hurt(painOf("crash", this.hardest), "crash");
   }
 
-  // --- In a car that fell in the water (feedback 357): see `depths.ts` ---
+  // --- In a car that fell in the water: see `world/drowning.ts` ---
 
-  /** Nothing holds them on a bike, so there they swim at once. In a car they have no air as soon as it is below the water. */
-  private drowns() {
-    const { hero, vitals } = this;
-    const car = carOf(hero);
-    if (!car || !fellIn(car)) return;
-    if (car.vehicle.family === "bike") {
-      const { x, y } = car;
-      Object.assign(hero, { car: null, rides: null, x, y, h: 0, v: 1, swims: true });
-      return;
-    }
-    if (!isUnder(car) || !vitals.hurt(DROWNS * STEP, true)) return;
-    this.how = "drown";
-    this.collapse();
-  }
-  /** How they are doing in there. `left`: which part of the time until it is below the water, and after that of their own air. */
   get sinking(): { left: number; under: boolean } | null {
-    const { hero, vitals } = this;
-    const car = carOf(hero);
-    if (!car || !fellIn(car) || vitals.condition !== "up") return null;
-    const under = isUnder(car);
-    return { under, left: under ? vitals.health / FULL : 1 - (car.sunk ?? 0) / DEEP };
+    return sinking(this);
   }
 
   // --- Tied up, and at anchor: see `world/mooring.ts` ---
