@@ -251,7 +251,7 @@ Reality Check is 12 scenes for everybody, and 7 are enough. Swing Shift, with co
   time and hands.
 - `play/guards.ts` has a guard who shoots. It is somebody of the street with a uniform, so nothing new goes over the wire. A group
   of them can know of nothing yet. `play/rivals.ts` has a car that brings more of them, and `play/hijack.ts` a boat that does.
-- Only the town on the owner's device runs a job. Every page hears what it may see with `job` in `room/wire.ts`: marks, what
+- Only the town on the owner's device runs a job. Every page hears what it may see with `job` in `room/wire/near.ts`: marks, what
   lies there and stands there in piles, how far the door is, and what the button does.
 - `room/oddjobs.tsx` has the app and the line at the top, `draw/jobs.ts` the sacks and the rings.
 - `play/givers.ts` has who stands where: every device works out the same from the city, the day and the safehouse. The owner's

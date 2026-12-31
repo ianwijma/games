@@ -18,7 +18,9 @@ import type { UpId } from "../shops/upids";
 import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import type { Visitor } from "./city";
-import type { Near, NearReader, NearWriter, PlayerLook, Report, TownEvent } from "./wire";
+import type { PlayerLook, TownEvent } from "./wire/events";
+import type { Near, NearReader, NearWriter } from "./wire/near";
+import type { Report } from "./wire/report";
 
 /**
  * The owner's device, as a feature sees it: the town with its rules, who plays, and the questions that a report asks before anybody

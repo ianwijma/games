@@ -13,7 +13,8 @@
  */
 import type { Visitor } from "./city";
 import type { Host, Packs, WirePart } from "./part";
-import type { Near, Pieces } from "./wire";
+import type { Pieces } from "./wire";
+import type { Near } from "./wire/near";
 
 /** A stretch that `wire.ts` still packs and reads, by its name there. Taken from that file itself it would be a circle. */
 interface Today<P extends keyof Pieces = keyof Pieces> {
