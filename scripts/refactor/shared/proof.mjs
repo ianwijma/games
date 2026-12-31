@@ -14,6 +14,7 @@
 //   - the exports and edits of the plan, and no other: an export is only that word, and an edit only changes a comment.
 // Not compared: empty lines between imports and above the first statement below them, how imports are laid out and in which
 // order: the order of loading is in `order.mjs`.
+import path from "node:path";
 import ts from "typescript";
 import { fail, GAME, isCode, isOurs } from "./files.mjs";
 import { hiddenIn } from "./hidden.mjs";
@@ -343,6 +344,36 @@ export function mentionsOf(texts, plan) {
         if (like.test(line)) found.push({ file, line: i + 1, old, now });
       });
     }
+  }
+  return found;
+}
+
+/**
+ * The same for a name without its folder, such as `part.ts` in a comment. That means the file beside it, so it is another one when the
+ * comment went to another folder, or when that file did. Each is looked up in the folder where the comment stood. `files`: after the run.
+ */
+export function bareNamesOf(files, plan) {
+  const { basename, dirname, extname, join } = path.posix;
+  const endingOf = (name) => extname(files.get(name)?.file ?? ".ts");
+  /** Where each file is now, both with their ending. */
+  const now = new Map([...files.values()].map(({ file }) => [file, file]));
+  for (const [from, to] of plan.files) now.set(from + endingOf(to), to + endingOf(to));
+  for (const [from, to] of plan.beside) now.set(from, to);
+  /** The folders that the code of a file came from. */
+  const cameFrom = new Map([...plan.files].map(([from, to]) => [to, [dirname(from)]]));
+  for (const { from, to } of plan.moves)
+    cameFrom.set(to, [...(cameFrom.get(to) ?? [dirname(to)]), dirname(from)]);
+  const found = [];
+  for (const [name, { file, text }] of files) {
+    if (!isOurs(name)) continue;
+    const folders = cameFrom.get(name) ?? [dirname(name)];
+    text.split("\n").forEach((line, i) => {
+      for (const [old] of line.matchAll(/(?<![\w/.-])[\w-]+(\.[\w-]+)*\.(tsx?|css|json|mjs)\b/g)) {
+        const to = folders.map((folder) => now.get(join(folder, old))).find(Boolean);
+        if (to && (dirname(to) !== dirname(name) || basename(to) !== old))
+          found.push({ file, line: i + 1, old, now: to.replace(/^src\//, "") });
+      }
+    });
   }
   return found;
 }
