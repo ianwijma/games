@@ -550,6 +550,53 @@ describe("a look of the police", () => {
     expect(sent).toEqual(["blocks", "beats", "one", "two", "a new one", "cutters"]);
   });
 
+  test("who comes out of a station goes before who is sent, and that before the bridges", () => {
+    const own = turns();
+    const { me, police, flow, all, look } = own;
+    const other = friend(own, 5);
+    const shop = (id: number) => Object.assign(other, { shop: id });
+    shop(7);
+    police.raided(other, 2);
+    look(TICK);
+    shop(0);
+    police.accuse(me, 1);
+    const [joins, sends] = [flow.people.join.bind(flow.people), vi.mocked(flow.dispatch)];
+    const sent = sends.getMockImplementation() as typeof flow.dispatch;
+    sends.mockImplementation((...given) => {
+      all.push("sent");
+      return sent(...given);
+    });
+    vi.spyOn(flow.people, "join").mockImplementation((...given) => {
+      all.push("out");
+      return joins(...given);
+    });
+    let both: string[] = [];
+    look(2, () => {
+      if (all.includes("out")) both = [...new Set(all)];
+      // In every look somebody has to be sent.
+      police.units.length = 0;
+      for (const who of [me, other]) police.fileOf(who).next = 0;
+      all.length = 0;
+    });
+    expect(both).toEqual(["out", "sent", "blocks", "beats", "a new one", "cutters"]);
+  });
+
+  test("a hold-up is known before a call that ends in the same look", () => {
+    const { me, police, look, somebody, hero } = turns();
+    const told = vi.spyOn(police, "reported");
+    const w = somebody(9);
+    expect(police.ranOut(me, w, hero.x, hero.y)).toBe(true);
+    // Three seconds on the phone, from the look after the one in which they take it.
+    look(TICK);
+    police.heldUp(me, hero.x + 500, hero.y);
+    const inOneLook: number[][] = [];
+    look(5, () => {
+      if (told.mock.calls.length > 0) inOneLook.push(told.mock.calls.map(([at]) => at.x - hero.x));
+      told.mockClear();
+    });
+    expect(inOneLook).toEqual([[500, 0]]);
+  });
+
   test("who goes in the middle of it costs nobody their turn, and who comes in it waits for the next one", () => {
     const { police, all, names, look, patrol } = turns();
     const units = [patrol(-400), patrol(-420), patrol(-440)];
