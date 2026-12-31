@@ -46,7 +46,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |
 | Something others see    | `Near` in `room/wire/near.ts`. Read by `mirror.ts` and `mirror/`                           |
-| News for every page     | `TownEvent` in `room/wire/events.ts`. What a page does with it: `room/happenings.ts`       |
+| News for every page     | `TownEvent` in `room/wire/events.ts`, and `room/happenings.ts`. Words: `room/boardpart.ts` |
 | Something in the save   | Of a round: `HeadParts` in `room/head.ts`, and a part in `room/roundparts.ts`              |
 | An action for the round | `Action` in `room/head.ts`, and an act in `room/acts.ts`: what all have to agree on        |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                     |

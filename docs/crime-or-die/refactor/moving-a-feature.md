@@ -153,8 +153,8 @@ the code. With the getter left there all six test files pass as they were: the r
   - how a person stands and how they are drawn in it: the pose in `room/wire/pose.ts`, `draw/myself.ts` and `draw/others.ts`. Somebody in a bin is `"bin"` there, and
     `peeks` in `draw/marks.ts`. That is no drawer, and no list takes it;
   - a field that many ask for, such as `binned` on `Guest`.
-- **What is one answer on a screen that many share** stays too, such as holding the big button, or a notice at the top. No list takes that yet. Its
-  value goes to a small file, and you name it in your report.
+- **What is one answer on a screen that many share** stays too, such as holding the big button. No list takes that yet. Its value goes to a small file, and
+  you name it in your report. A notice at the top about something that just happened does have a list: `says` of a `BoardPart`.
 
 What goes with it, and which test tells you:
 
@@ -198,6 +198,7 @@ Three parts found that only on CI.
 | The same, but of the rules of a world  | A function in `TELLS` or `SHOWS`, such as how strong the police are                            | `room/tells.ts`                      |
 | Something that somebody asks the round | An act: `{ job: { parses, does } } satisfies Partial<Acts>`. With `owner: true` only the owner | `Action` of `room/head.ts`           |
 | An event that every page hears         | A happening: `{ hit(page, e, myself) { … } } satisfies Partial<Happenings>`, in its `page.ts`  | `TownEvent` of `room/wire/events.ts` |
+| Words on the screen about that event   | `says` of a `BoardPart`, in its `hud.tsx`: `{ id: "hits", says: { hit(news, now) { … } } }`    | None                                 |
 
 - **The compiler names what you forgot,** as a name that is missing in `{}`: a field without a part, a part with `steps` that is not in `DOES`, an action that
   nobody does, an event that nobody takes. An event that a page does nothing with goes in `QUIET` of `room/happenings.ts`.

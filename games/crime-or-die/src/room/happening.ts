@@ -9,8 +9,8 @@
  * - **A feature takes `PageTown`,** as its class on a page does. What stands in `mirror/` takes `ThisPage`, that knows the cars too:
  *   `satisfies Partial<Happenings<ThisPage>>`.
  *
- * What an event does to the head of the round is not in here: that is `hears` of a part, see `roundpart.ts`. And what the screen says about
- * it is up to the screen.
+ * What an event does to the head of the round is not in here: that is `hears` of a part, see `roundpart.ts`. Nor is what the screen says
+ * about it: that is `says` of a part of the board, see `boardpart.ts`.
  */
 import type { PageTown } from "./pagetown";
 import type { TownEvent } from "./wire/events";
