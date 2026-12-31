@@ -40,8 +40,10 @@ export interface System {
  *
  * A town makes each of them once, in this order, when all that it has itself is there. So a class gets the town and nothing else, and
  * takes only the type of `Town` from its file. State that comes here needs a line in `MOVED` of `scenes/door.ts`.
+ *
+ * To stand here does nothing by itself: what it does needs its line in a list below. A test is red when one is missing.
  */
-const SYSTEM_CLASSES = {
+export const SYSTEM_CLASSES = {
   drivers: Drivers,
 } satisfies Readonly<Record<string, new (town: Town) => System>>;
 /** Those of one town. */

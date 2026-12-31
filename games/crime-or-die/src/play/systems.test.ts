@@ -13,6 +13,7 @@ import {
   STAYS,
   STEERS,
   type Step,
+  SYSTEM_CLASSES,
   type System,
   TICKS,
 } from "./systems";
@@ -58,6 +59,24 @@ test("a step goes in the order of the game", () => {
     ...["callers.step", "holdups.step(STEP)", "burglaries.step(STEP)", "jobs.step", "races.step"],
   ]);
   expect(called(AFTER)).toEqual(["ships.step(STEP)", "spikes", "police.fly(STEP)"]);
+});
+
+/**
+ * Nothing adds itself to a list, and the compiler does not miss a line. So a feature could have a `step` that nobody ever calls, and stand
+ * still in the game without a word.
+ */
+test("every system has one line for each thing that it does", () => {
+  const lines = {
+    ...{ begin: called(BEGINS), step: called([...BEFORE, ...AFTER]), tick: called(TICKS) },
+    wishOf: names(STEERS).map((name) => `${name}.wishOf`),
+  };
+  for (const [name, { prototype }] of Object.entries(SYSTEM_CLASSES)) {
+    const own: System = prototype;
+    for (const hook of ["begin", "step", "tick", "wishOf"] as const) {
+      const its = lines[hook].filter((line) => line?.split("(")[0] === `${name}.${hook}`);
+      expect(its.length, `lines for ${name}.${hook}`).toBe(own[hook] ? 1 : 0);
+    }
+  }
 });
 
 test("the police steer first and the ships last, and only out of a ship people get by themselves", () => {
