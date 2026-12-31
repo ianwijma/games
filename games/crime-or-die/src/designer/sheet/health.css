@@ -1,0 +1,344 @@
+/* What you picked up, right below you. */
+.cod-play .cod-play-found {
+  position: absolute;
+  top: calc(50% + 34px);
+  left: 50%;
+  width: max-content;
+  padding: 4px 12px;
+  border-radius: 10px;
+  color: #fff2a8;
+  background: rgb(24 18 36 / 0.88);
+  font-size: 17px;
+  font-weight: 700;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: cod-enter 1.8s ease-out both;
+}
+/* A whole sentence takes longer to read, and a gun that comes with it stands above this. */
+.cod-play .cod-play-found[data-haul] {
+  top: calc(50% + 72px);
+  max-width: min(86%, 420px);
+  text-align: center;
+  animation-duration: 4.5s;
+}
+/* Held to help somebody up: it fills as long as you hold it. */
+.cod-designer .cod-play :is(.cod-play-help, .cod-play-main[data-help]) {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  border-color: #ff6a5e;
+  background: #7a1f22;
+  color: #fff;
+  white-space: normal;
+}
+.cod-play :is(.cod-play-help, .cod-play-main) i {
+  position: absolute;
+  inset: 0;
+  background: #e0443e;
+  transform-origin: left bottom;
+  transition: scale 0.12s linear;
+}
+.cod-play :is(.cod-play-help, .cod-play-main) :is(span, kbd) {
+  position: relative;
+}
+/* Blue armour over red health in one bar. */
+.cod-vitals {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  align-self: start;
+  width: 190px;
+  margin: 0 12px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgb(24 18 36 / 0.82);
+}
+.cod-vitals meter {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.cod-vitals svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: #f0544c;
+  stroke: #170f24;
+  stroke-width: 1.5;
+}
+.cod-vitals svg + svg {
+  fill: #5a5266;
+}
+.cod-vitals svg[data-armour] {
+  fill: #4c9bff;
+}
+.cod-vitals > span {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  overflow: hidden;
+  border: 2px solid #0c0714;
+  border-radius: 3px;
+  background: #0c0714;
+}
+.cod-vitals :is(i, b) {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  transition: scale 0.15s ease-out;
+}
+.cod-vitals i {
+  background: linear-gradient(#f0665c 35%, #cf3a36 35%);
+}
+.cod-vitals b {
+  background: linear-gradient(#83bcff 35%, #3f86e8 35%);
+  box-shadow: 2px 0 0 #dcecff;
+}
+/* The edge of the screen, for a moment after a blow, and for as long as little is left. */
+.cod-hurt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 48%, rgb(214 26 30 / 0.78) 115%);
+  opacity: 0;
+  animation: cod-hurt 0.6s ease-out;
+}
+.cod-hurt[data-low] {
+  opacity: 0.6;
+  animation: none;
+}
+@keyframes cod-hurt {
+  from {
+    opacity: 1;
+  }
+}
+/* In a car in the water: it comes up from below, and closes over them. */
+.cod-under {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 45%, rgb(20 74 120 / 0.55));
+  animation: cod-under 0.8s ease-out;
+}
+.cod-under[data-deep] {
+  background: radial-gradient(ellipse at center, rgb(12 52 92 / 0.3) 20%, rgb(4 20 44 / 0.88) 105%);
+}
+@keyframes cod-under {
+  from {
+    opacity: 0;
+  }
+}
+/* Black while they are brought away, and the light comes back where they wake up. What it says stays on top. */
+.cod-eyes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.55s ease-in;
+}
+.cod-eyes[data-shut] {
+  opacity: 1;
+}
+.cod-eyes[data-opens] {
+  animation: cod-opens 2.2s ease-in-out;
+}
+@keyframes cod-opens {
+  0%,
+  18% {
+    opacity: 1;
+  }
+}
+/* What you did in the life that just ended, on the black of the eyes above. */
+.cod-bill {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template: "head" auto "paper" auto "foot" auto / min(310px, calc(100% - 40px));
+  align-content: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px 0;
+  color: #fff;
+  pointer-events: none;
+  animation: cod-bill 0.35s ease-out;
+}
+@keyframes cod-bill {
+  0% {
+    opacity: 0;
+  }
+}
+.cod-bill header {
+  grid-area: head;
+  display: grid;
+  gap: 4px;
+}
+.cod-bill header strong {
+  color: #ff7a6e;
+  font-size: 30px;
+  line-height: 1.1;
+}
+.cod-bill[data-police] header strong {
+  color: #8fb4ff;
+}
+.cod-bill header span {
+  color: #d9d1e4;
+  font-size: 16px;
+}
+/* A receipt: paper with a torn edge below. */
+.cod-receipt {
+  grid-area: paper;
+  padding: 16px 18px 22px;
+  color: #2a2118;
+  background: #f3ecd8;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-size: 16px;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 6px
+    repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - 5.5px) no-repeat;
+}
+.cod-play .cod-receipt h2 {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  font-size: 19px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.cod-play .cod-receipt p {
+  text-shadow: none;
+  margin: 2px 0 10px;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed #a08f73;
+  font-size: 14px;
+  text-align: center;
+}
+.cod-receipt dl {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+}
+.cod-receipt dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cod-receipt [data-part] dt {
+  padding-left: 1.2em;
+}
+.cod-receipt dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cod-receipt [data-total] {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 2px dashed #a08f73;
+  font-size: 21px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.cod-play .cod-bill footer {
+  grid-area: foot;
+  display: grid;
+  justify-content: stretch;
+  justify-self: stretch;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  color: #d9d1e4;
+  font-size: 15px;
+}
+.cod-bill footer > i {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.16);
+}
+.cod-bill footer > i > i {
+  display: block;
+  height: 100%;
+  background: #ff7a6e;
+  transform-origin: left;
+  transition: scale 0.13s linear;
+}
+.cod-bill[data-police] footer > i > i {
+  background: #8fb4ff;
+}
+.cod-bill footer small {
+  color: #b9b0c8;
+  font-size: 14px;
+}
+/* A phone on its side: the paper stands beside the words. */
+@media (max-height: 460px) {
+  .cod-bill {
+    grid-template: "head paper" 1fr "foot paper" 1fr / 250px 290px;
+    gap: 14px 32px;
+  }
+  .cod-bill header {
+    align-self: end;
+  }
+  .cod-receipt {
+    align-self: center;
+    padding-top: 12px;
+    padding-bottom: 18px;
+  }
+}
+/* You lie there, and this says for how long. */
+.cod-down {
+  z-index: 2;
+  position: absolute;
+  right: 0;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px 16px;
+  align-items: center;
+  width: min(340px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 14px 18px;
+  border: 1px solid #ff6a5e;
+  border-radius: 14px;
+  background: rgb(38 14 24 / 0.92);
+}
+.cod-down time {
+  min-width: 2ch;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cod-down strong {
+  font-size: 21px;
+}
+.cod-down button {
+  grid-column: 1 / -1;
+}
+/* In a bed of a hospital, in its own colour: nothing is wrong any more. */
+.cod-bed {
+  border-color: #58c8c6;
+  background: rgb(12 38 44 / 0.92);
+}
+.cod-bed p:first-child {
+  grid-column: 1 / -1;
+}
+.cod-designer .cod-play .cod-bed [data-first] {
+  border-color: #58c8c6;
+  background: #17565a;
+  font-weight: 800;
+}
+/* The name of the street would lie right over you. */
+.cod-play:has(.cod-down) .cod-play-enter {
+  display: none;
+}
