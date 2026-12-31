@@ -146,7 +146,11 @@ there is nothing to do for them in this step.** In step 3 that file moves, and i
   the day and the jobs. Its style sheet is `app.css`, with a line under `sheets` in `structure.json` where the old one stood. `app.tsx` takes nothing from `hud.tsx`.
 - **Its `id` is also the name of its key** in `play/keys.ts`. Another one, and the key opens nothing.
 - **A piece of the board** says itself when it is there: else it gives null. `nameOf` is everybody's own name, and `name` says "You". A line gets the first one, as `name`.
-- **Of `hud.tsx` the guard asks one line.** Do you have more pieces, as the day and the jobs? Then count them yourself: a second one that you forget is not red.
+- **Does it cover the game itself,** as the report at night? Then it is in `OVER` and says so with `covers`. `Board.tsx` needs nothing for it.
+- **Of `hud.tsx` the guard asks one line.** Do you have more pieces, as the day and the jobs? `room/boardparts.test.ts` is red for each that you forget. It also has
+  the order of all lists by name: a move changes nothing there, and a new piece is a word more.
+- **A forgotten app,** one that is in two lists, or one that goes back to an app that is not there: `room/apps.test.ts` is red. A forgotten mark: `draw/mapmarks.test.ts`.
+- **`Screen` of an app is made once,** never inside a function. Another one at every picture loses what somebody typed.
 - **You need more than such an entry gets?** Add it to its contract, and to the one place that hands it over: `Board.tsx`, `play.tsx` for an app
   without a room, and `room/boardparts/lines.tsx` for a line.
 - **To see that nothing changed:** `scripts/refactor/same-marks.mjs` for both maps, and `same-screens.mjs` for the phone and the board, with the names of your scenes.
