@@ -466,6 +466,69 @@ export class Tour {
     assert.throws(() => move(lazy, PAST), /src\/draw\/a takes src\/map\/index in/);
   });
 
+  test("a file may take the whole of one that gives a name away, as long as nobody reads that name there", () => {
+    const plan = planOf({
+      name: "hero",
+      moves: [
+        ...[{ from: "src/play/town", to: "src/play/hero", about: "Who.", names: ["Hero"] }],
+        ...[{ from: "src/play/town", to: "src/play/stands", about: "It.", names: ["Standing"] }],
+      ],
+    });
+    const door = 'export * as town from "../play/town";\n';
+    const uses = (code) => ({
+      "src/draw/door.ts": door,
+      "src/draw/a.ts": `import type { town } from "./door";\n\n${code}\n`,
+      "src/draw/b.ts": 'import * as town from "../play/town";\n\nexport const b = town.carOf;\n',
+    });
+    // Another name of it is fine, and one that is only called the same.
+    const fine = game(uses("export type A = town.Town;\nexport type Hero = { Hero: 1 };"));
+    const { files } = move(fine, plan);
+    assert.equal(files.get("src/draw/door").text, door);
+    assert.deepEqual(compareCode(fine, files, plan).wrong, []);
+    // In a third file, through the door.
+    const reads = game(uses("export type A = town.Hero;"));
+    assert.throws(
+      () => move(reads, plan),
+      /takes the whole of src\/play\/town, and src\/draw\/a reads Hero there/,
+    );
+    // Without a name for the whole, all of it is handed on.
+    const all = game({ "src/draw/door.ts": 'export * from "../play/town";\n' });
+    assert.throws(() => move(all, plan), /src\/draw\/door takes the whole of src\/play\/town/);
+  });
+
+  test("when a value moves, nobody may use the whole of its file in another way than by a name", () => {
+    const own = 'import * as town from "../play/town";';
+    const door = 'import { town } from "./door";';
+    const uses = (code, way = own) =>
+      game({
+        "src/draw/door.ts": 'export * as town from "../play/town";\n',
+        "src/draw/a.ts": `${way}\n\n${code}\n`,
+      });
+    const types = planOf({
+      name: "types",
+      moves: [
+        { from: "src/play/town", to: "src/play/who", about: "Who.", names: ["Hero", "Standing"] },
+      ],
+    });
+    for (const code of [
+      "export const all = Object.values(town);",
+      "export const { isBig } = town;",
+      'export const a = town["isBig"];',
+      "export const all = { town };",
+    ]) {
+      for (const way of [own, door])
+        assert.throws(() => move(uses(code, way), OUT), /a reads all there/, code);
+      // A type is not there when the game runs, so nobody finds one less.
+      move(uses(code), types);
+    }
+    assert.throws(
+      () => move(uses("export const a = town.isBig(1);"), OUT),
+      /src\/draw\/a reads isBig there/,
+    );
+    move(uses("export const a = new town.Town();\nexport type All = typeof town;"), OUT);
+    move(uses("export const a = new town.Town();", door), OUT);
+  });
+
   test("it stops at a path that it cannot write new, and so does the proof", () => {
     const stops = (plan, code, why) => {
       const files = game({ "src/draw/a.test.ts": `import { vi } from "vitest";\n\n${code}\n` });

@@ -99,6 +99,8 @@ export function move(files, plan) {
   const code = codeOf(files);
   const after = copyOf(files);
   const notes = [];
+  /** See `readThrough`. */
+  let through;
 
   for (const [from, to] of plan.files) {
     if (files.has(from) && files.has(to)) fail(`Both ${from} and ${to} are there`);
@@ -248,7 +250,8 @@ export function move(files, plan) {
         const elements = elementsOf(node);
         if (!elements) {
           // `import * as x`, `export *`, `import x`, `import "./x.css"`: only the way can change.
-          if (plan.skips(file, via) || plan.gave(via)) fail(`${file} takes the whole of ${via}`);
+          if (plan.skips(file, via)) fail(`${file} takes the whole of ${via}`);
+          if (plan.gave(via)) checkWhole(node, file, via);
           const way =
             home === file && !plan.files.has(via)
               ? from
@@ -319,6 +322,64 @@ export function move(files, plan) {
   }
   applyEdits(after, plan, notes);
   return { files: after, notes };
+
+  /**
+   * Somebody takes the whole of a file that gives something away. With `* as town` that is fine as long as nobody reads what moves
+   * as `town.Hero`, also not in a third file that has `town` from this one. Any other whole hands all of it on, so there it stops.
+   */
+  function checkWhole(way, file, via) {
+    const clause = ts.isImportDeclaration(way) ? way.importClause?.namedBindings : way.exportClause;
+    const isNamed = clause && (ts.isNamespaceImport(clause) || ts.isNamespaceExport(clause));
+    if (!isNamed || way.importClause?.name) fail(`${file} takes the whole of ${via}`);
+    const read = readThrough().find((one) => one.via === via);
+    if (read) fail(`${file} takes the whole of ${via}, and ${read.file} reads ${read.name} there`);
+  }
+
+  /**
+   * Every name that moves and is read as a part of a whole file, such as `town.Hero`. And when a value moves, every use of that
+   * whole but `town.x`: who walks through all of it, or takes it apart, would find one less. Worked out once.
+   */
+  function readThrough() {
+    if (through) return through;
+    through = [];
+    const givesValue = new Set(
+      plan.moves
+        .filter(({ from, names }) =>
+          code.sources
+            .get(from)
+            ?.statements.some(
+              (node) =>
+                !ts.isInterfaceDeclaration(node) &&
+                !ts.isTypeAliasDeclaration(node) &&
+                splitBy(namesOf(node), names),
+            ),
+        )
+        .map(({ from }) => from),
+    );
+    const isDot = (up, left) =>
+      (ts.isPropertyAccessExpression(up) && up.expression === left) ||
+      (ts.isQualifiedName(up) && up.left === left);
+    for (const [file, source] of code.sources) {
+      if (!isOurs(file)) continue;
+      for (const statement of partsOf(source).code) {
+        eachName(statement, (node) => {
+          const what = code.meaningOf(node);
+          if (what?.kind !== "brought") return;
+          const up = node.parent;
+          const isPart =
+            (ts.isPropertyAccessExpression(up) && up.name === node) ||
+            (ts.isQualifiedName(up) && up.right === node);
+          if (what.real === "*") {
+            const whole = isPart ? up : node;
+            if (givesValue.has(what.file) && !isInType(node) && !isDot(whole.parent, whole))
+              through.push({ file, via: what.file, name: "all" });
+          } else if (isPart && plan.placeOf(what.via, what.name) !== what.via)
+            through.push({ file, via: what.via, name: what.name });
+        });
+      }
+    }
+    return through;
+  }
 
   /** The paths in a statement that have to change, with what they become. */
   function pathsOf(node, file, home) {
