@@ -38,6 +38,7 @@ import type { Haul } from "../play/burglary";
 import type { Sits } from "../play/casinos";
 import type { Gain } from "../play/combo";
 import type { Sight } from "../play/effects";
+import { feels } from "../play/feels";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
@@ -68,7 +69,7 @@ import { type Company, isHall, shopId } from "../shops/company";
 import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import { inUnit, type Unit } from "../shops/units";
 import type { UpId } from "../shops/upids";
-import { gripOf, weatherAt } from "../sky/weather";
+import { weatherAt } from "../sky/weather";
 import { withWind } from "../sky/wind";
 import { CRAFT } from "../traffic/ferries";
 import { type Body, Flow } from "../traffic/flow";
@@ -865,8 +866,7 @@ export class LiveCity {
     flow.hour = hour;
     flow.people.wet = weather.rain;
     town.police.strength = this.police;
-    town.grip = gripOf(weather);
-    town.sea.blows(weather);
+    feels(town, weather);
     const all = [...this.guests.values()];
     flow.advance(
       this.time,
