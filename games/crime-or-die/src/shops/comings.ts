@@ -6,7 +6,8 @@
  */
 import type { Look } from "../people/folk";
 import type { Trouble } from "../people/temper";
-import type { Inside, Person } from "./inside";
+import type { ShopFloor } from "./company";
+import type { Person } from "./inside";
 import type { Point, Room, Stand } from "./layout";
 import type { Foe } from "./nerves";
 import { busyAt, lookAt, type Visit, visitAt } from "./visits";
@@ -119,7 +120,7 @@ export class Comings {
   private alarm: Scare | null = null;
   /** Where the last bad thing was, for who gets up again. */
   private worst: Point | null = null;
-  constructor(private readonly shop: Inside) {
+  constructor(private readonly shop: ShopFloor) {
     this.doors = doorsOf(shop.room);
   }
 

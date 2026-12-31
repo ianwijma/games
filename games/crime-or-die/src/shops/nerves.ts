@@ -13,8 +13,9 @@ import {
   temperOf,
   toolOf,
 } from "../people/temper";
-import { forget, type Haste } from "./comings";
-import type { Inside, Person } from "./inside";
+import { type Comings, forget, type Haste } from "./comings";
+import type { ShopFloor } from "./company";
+import type { Person } from "./inside";
 import type { Point } from "./layout";
 
 /** Who did it: somebody who plays, on this page or on another one. */
@@ -80,7 +81,7 @@ const far = (p: Point, q: Point): number => Math.hypot(p.a - q.a, p.b - q.b);
 export class Nerves {
   /** Who hit or shot since somebody asked last. */
   readonly blows: Person[] = [];
-  constructor(private readonly shop: Inside) {}
+  constructor(private readonly shop: ShopFloor & { readonly comings: Comings }) {}
 
   // --- What happens ---
 
