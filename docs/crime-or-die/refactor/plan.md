@@ -371,7 +371,9 @@ Done when: three real runs with four machines stand next to the ten with three, 
 #### C8 · Only the tests a PR touches
 
 - A PR runs the tests that import what it changed, directly or through other files (decision 38). All tests run on `develop` after a merge. This changes decision 17, by decision 36.
-- Measured on 45 merged PRs before building: documents, tests, scenes and the screen run 0 to 3% of the test time; a PR that changes the rules runs 71 to 88%, because nearly every test of `room` and `play` reaches `play/town.ts`. So it is drastic for 18 of 45 and small for a rules PR, and it gets less by itself as `town.ts` is cut.
+- Measured on 45 merged PRs before building: documents, tests, scenes and the screen run 0 to 3% of the test time; a PR that changes the rules runs 71 to 88%, because nearly every test of `room` and `play` reaches `play/town.ts`. So it is drastic for 18 of 45 and small for a rules PR.
+- Cutting `town.ts` does not make it less by itself: the same 15 rules PRs ran 77.2% before part U1 and 76.8% after. Those tests play in a real town, so they need it whatever file it is in. What would cut deeper is tests that need less of the town, and that changes what is tested: a decision, not a refactor.
+- Real runs: a rules PR (170 of 288 files, four machines) ended in about 6:30; one drawing file (22 files, one machine) in 4:21 and a document in 4:55, where the lock is what a PR waits for.
 - The lock and the pictures stay on every refactor PR: they are what guards a move.
 - It has to say what it skipped, and never skip by mistake: when it cannot tell, it runs all.
 
