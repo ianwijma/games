@@ -112,8 +112,12 @@ export class Studio {
    * dice again, and nobody played yet. Without this a picture is only the same after the same ones before it.
    */
   forgets() {
+    const { flow, live, drawn, gl } = this.view;
+    // Its cars and people only go when it is asked for another moment, and for who looks at a street without them nobody asks.
+    flow?.restart();
+    flow?.advance(BEGINS, { x0: 0, y0: 0, x1: 0, y1: 0 });
     this.unthrown();
-    const { live, drawn, gl } = this.view;
+    drawn.diving.count = 0;
     Object.assign(live, { spray: new Spray(), sprayed: 0 });
     // While nobody plays there is still the sea of whoever played last in here.
     drawn.waves = new Waves(gl);
