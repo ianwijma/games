@@ -96,10 +96,10 @@ layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPa
 
 Two more layers come from part F5, for what somebody can do on the action wheel. The races did not prove these:
 
-| Layer     | Until step 3 it stands in   | What it is                                             | Its line                                 |
-| --------- | --------------------------- | ------------------------------------------------------ | ---------------------------------------- |
-| `actions` | `play/actions/<f>.ts`       | An `ActionPart` for each button, `play/actionpart.ts`  | Its own place in `play/actions.ts`       |
-| `icons`   | `designer/wheelsigns.tsx`   | The pictures of those: `export const race = <path … />` | `race,` in that same file                |
+| Layer     | Until step 3 it stands in | What it is                                              | Its line                           |
+| --------- | ------------------------- | ------------------------------------------------------- | ---------------------------------- |
+| `actions` | `play/actions/<f>.ts`     | An `ActionPart` for each button, `play/actionpart.ts`   | Its own place in `play/actions.ts` |
+| `icons`   | `designer/wheelsigns.tsx` | The pictures of those: `export const race = <path … />` | `race,` in that same file          |
 
 A picture never goes into `hud.tsx`: the wheel would load the style sheet of that one, and then the sheets come in another order.
 
