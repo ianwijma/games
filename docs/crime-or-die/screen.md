@@ -50,7 +50,7 @@ On a phone one button does everything besides walking, driving and hitting. What
   thumb that misses a button does not stop you. Two that come down together, within a quarter of a second, zoom
   (`designer/pad.ts`).
 - **Safari**, as far as we can tell, ends the touch of both thumbs when one stays down on a button, and gives no click for
-  a tap while another finger is down. So `play.tsx` stops the touch for everything the right thumb uses, and letting go is
+  a tap while another finger is down. So `mappad.tsx` stops the touch for everything the right thumb uses, and letting go is
   enough (`tapped` in `wheel.tsx`). Nobody checked this on a real iPhone yet.
 - **On a phone that stands up** the wheel lies to the right of the middle, away from the thumb that steers.
 - **How:** `play/actions.ts` lists what is possible, `designer/flick.ts` says what a thumb means, and

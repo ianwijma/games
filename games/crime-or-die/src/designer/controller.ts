@@ -17,7 +17,7 @@ export interface PadState {
   buttons: readonly { pressed: boolean; value: number }[];
 }
 
-/** What they do while somebody plays. The triggers and sticks are in `play.tsx`: those are more or less, and not on or off. */
+/** What they do while somebody plays. The triggers and sticks are in `wish.ts`: those are more or less, and not on or off. */
 export const DOES_WHAT: Readonly<Partial<Record<Button, Does>>> = {
   ...{ a: "hand", x: "deal", y: "use", lb: "arms", view: "map", menu: "apps" },
   ...{ up: "apps", right: "wear", down: "drop", left: "rob", l3: "further", r3: "closer" },
