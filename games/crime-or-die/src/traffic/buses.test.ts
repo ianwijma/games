@@ -1,6 +1,8 @@
 /** Buses to another island, in real traffic: over the bridge and back, and what happens when somebody takes one. */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { Flow } from "./flow";
 import { type Crossing, Junctions } from "./junctions";
 import { Line } from "./line";

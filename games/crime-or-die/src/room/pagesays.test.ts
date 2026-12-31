@@ -3,7 +3,7 @@
  * sends for what somebody does.
  */
 import { describe, expect, test } from "vitest";
-import { withQuays } from "../map/index";
+import { withQuays } from "../map/quays";
 import { DEALS } from "../play/garage";
 import { DOES } from "../play/jobs";
 import { ENDS } from "../play/lives";

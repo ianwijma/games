@@ -17,7 +17,7 @@ import {
 } from "../../casino/baccarat";
 import { FIELD, GO } from "../../casino/board";
 import { FREE, House } from "../../casino/house";
-import { Rng } from "../../map/index";
+import { Rng } from "../../map/num";
 import { layOf, pilesOf } from "./lay";
 import { type Now, newsNow, newsText } from "./news";
 import { goodFor, lineOf, overOf, plateOf, totalOf } from "./words";

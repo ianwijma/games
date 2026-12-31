@@ -1,6 +1,9 @@
 /** The security of a casino and of a bank, in a room with two players (decisions 562 and 563). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { finderOf } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { bankOf } from "../shops/bank";
 import { levelsOf, roomOf } from "../shops/floors";

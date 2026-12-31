@@ -2,7 +2,8 @@
  * The whole city on the phone (feedback 134): a street map you drag and zoom as on the page of the map maker, from the
  * street you stand in up to all islands at once. With the lines of trams and trains, names, and everybody who plays.
  */
-import type { City, Label, Leg, Transit } from "../map/index";
+import type { Leg } from "../map/journey";
+import type { City, Label, Transit } from "../map/types";
 import { Ferries, type FerryLine } from "../traffic/ferries";
 import { areaOn, arrowOn, type Hunt, huntOn, type Mark, markOn, wayOn } from "./minimap";
 import type { Squares } from "./squares";

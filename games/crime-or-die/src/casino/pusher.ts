@@ -4,7 +4,7 @@
  * device knows of it. It takes the money, counts the lamps, says what comes out of the sides, and pays for what the page says
  * that fell, as far as that can be true. Pure.
  */
-import { hash, type Rng, unit } from "../map/index";
+import { hash, type Rng, unit } from "../map/num";
 import type { House } from "./house";
 import { type BagName, drawPrize, prizesIn } from "./prizes";
 import type { Game, Own, Paid, View } from "./table";

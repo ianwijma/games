@@ -1,14 +1,8 @@
 /** Your own presets: kept in this browser, and in and out as files. Built-in ones never change. */
 import { mapPart } from "../level/mapparts";
-import {
-  defaults,
-  GENERATOR_VERSION,
-  MAP_SETTINGS,
-  PRESETS,
-  type Preset,
-  type Settings,
-  tidy,
-} from "../map/index";
+import { GENERATOR_VERSION } from "../map/link";
+import { PRESETS, type Preset } from "../map/presets";
+import { defaults, MAP_SETTINGS, type Settings, tidy } from "../map/settings";
 
 const KEY = "crime-or-die-presets";
 const KIND = "crime-or-die-preset";

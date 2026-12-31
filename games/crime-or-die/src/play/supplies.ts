@@ -3,7 +3,8 @@
  * walk over them. And the bags with cash of who plays (row 342), which you only take when you choose to. The town says where
  * it lies and who has it. No screen.
  */
-import { diceOf, hash, unit } from "../map/index";
+import { diceOf } from "../map/code";
+import { hash, unit } from "../map/num";
 import { ARMS, type ArmId } from "../people/arms";
 import type { Find } from "../shops/finds";
 import type { Guest, Town } from "./town";

@@ -3,7 +3,7 @@
  * who plays, because nobody can steer a car or swing a hammer over the wire. This takes the money, throws the seed, keeps the record,
  * and looks whether a score can be true. Pure.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { type BagName, drawPrize } from "./prizes";
 import type { Game, Own, Paid, TableView } from "./table";
 

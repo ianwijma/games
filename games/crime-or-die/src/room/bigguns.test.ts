@@ -1,7 +1,9 @@
 /** The minigun, the grenade launcher and the fireworks (feedback 208): what they do, for two friends. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, armOf, FISTS, numberOfArm } from "../people/arms";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { FULL } from "../people/health";

@@ -4,7 +4,8 @@
  * runs the town thinks about this. No screen, and dice that always fall the same way.
  */
 import { inBox, speedOf } from "../drive/car";
-import { hash, hashText, heightAt, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
+import { heightAt } from "../map/terrain";
 import { CREW, lookOf } from "../people/folk";
 import { isHall, shopId, stopOf } from "../shops/company";
 import { densOf } from "../shops/den";

@@ -19,7 +19,7 @@ import {
   TICK,
   tried,
 } from "@games/race";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { House } from "./house";
 import type { Game, Own, Paid, View } from "./table";
 

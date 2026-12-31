@@ -1,21 +1,11 @@
 /** Dirt roads through wild land: where they are, what drives there, how that feels, and that nothing of a street is left. */
 import { describe, expect, test, vi } from "vitest";
-import {
-  cutAt,
-  DIRT_ROAD,
-  defaults,
-  type Island,
-  makeCity,
-  measure,
-  PARK,
-  PRESETS,
-  THINGS,
-  TRAIL,
-  type Trail,
-  thingsOnBlock,
-  trailFinderOf,
-  trailsIn,
-} from "../map/index";
+import { makeCity } from "../map/generate";
+import { PRESETS } from "../map/presets";
+import { defaults } from "../map/settings";
+import { measure, THINGS, thingsOnBlock } from "../map/things";
+import { cutAt, DIRT_ROAD, TRAIL, type Trail, trailFinderOf, trailsIn } from "../map/trails";
+import { type Island, PARK } from "../map/types";
 import { Ground } from "../play/ground";
 import { Flow, SPEED } from "./flow";
 

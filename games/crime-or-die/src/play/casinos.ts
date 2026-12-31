@@ -28,7 +28,7 @@ import { WheelTable, type WheelWay } from "../casino/wheel";
 import { FiveColours } from "../casino/wheelcolours";
 import { StayOn } from "../casino/wheelstay";
 import { STEP } from "../drive/car";
-import { hashText, Rng } from "../map/index";
+import { hashText, Rng } from "../map/num";
 import { isHall } from "../shops/company";
 import type { Placed } from "../shops/layout";
 import { stallAt } from "../shops/mall";

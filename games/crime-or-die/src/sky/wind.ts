@@ -3,7 +3,7 @@
  * in a storm, and swings a bit all the time. It follows from the hour, the seconds and the seed, so everybody who plays together has
  * the same wind and nothing goes over the wire. The numbers come from docs/crime-or-die/research/55-wind-that-turns.md. No screen.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import type { Weather } from "./weather";
 
 const DEGREE = Math.PI / 180;

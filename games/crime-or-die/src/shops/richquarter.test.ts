@@ -1,6 +1,9 @@
 /** The ferry quarter of the rich island (rows 498 and 502): a casino and a hotel that open, and only shops for who has too much money. */
 import { describe, expect, test, vi } from "vitest";
-import { DESIGNS, defaults, finderOf, type House, makeCity } from "../map/index";
+import { DESIGNS } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { siteOf } from "./hotelsite";
 import { unitsOf } from "./units";
 

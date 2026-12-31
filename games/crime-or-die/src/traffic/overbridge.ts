@@ -3,7 +3,8 @@
  * Here each half goes on to the middle of the bridge. For the traffic both together are one round: it knows lines that
  * go round already, so it has to know nothing about islands.
  */
-import { type Bridge, PART_STRIDE, pieceOf, ROAD, type TransitLine } from "../map/index";
+import { pieceOf } from "../map/transit";
+import { type Bridge, PART_STRIDE, ROAD, type TransitLine } from "../map/types";
 import type { Service as StreetLine } from "./flow";
 import type { Phase, Service } from "./rides";
 

@@ -1,36 +1,37 @@
 /** Everything that lies flat: coast, blocks, lots, paths and road lines, as triangles. */
 
 import { coastRoadAt } from "../map/coastroad";
+import { polyAt } from "../map/lots";
+import { holds, type Poly, type PolySet } from "../map/poly";
+import { Stream } from "../map/stream";
+import { heightAt } from "../map/terrain";
 import {
   type Built,
   type Coast,
   type Crossing,
   FADES,
   type Ground,
-  heightAt,
-  holds,
   isShorePath,
-  type Kerb,
-  kerbsOf,
   PARK,
   PATH,
-  type Pair,
-  pairsOf,
   ROAD,
   ROWS,
-  rememberShifts,
-  Stream,
   SUNK,
-  shiftsOf,
   type Terrain,
   type Water,
   type Widths,
+} from "../map/types";
+import {
+  type Kerb,
+  kerbsOf,
+  type Pair,
+  pairsOf,
+  rememberShifts,
+  shiftsOf,
   ZONE,
   type Zone,
   zonesOf,
-} from "../map/index";
-import { polyAt } from "../map/lots";
-import type { Poly, PolySet } from "../map/poly";
+} from "../map/zebras";
 import { standsAlong } from "../traffic/fences";
 import { LOT_SURFACE, PARK_SURFACE, PATH_SURFACE, SURFACE } from "./art";
 import { boundsIn, Packer, type Tile, tilesOf } from "./gl";

@@ -3,7 +3,10 @@
  * stretches: the porch is drawn under it, as wide as the porch the building really has, and what lies beside that is
  * outside. A hospital is drawn whole, with its porch, and only gets a bit smaller or bigger. No screen.
  */
-import { type City, DESIGNS, finderOf, type House, heightAt } from "../map/index";
+import { DESIGNS } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { heightAt } from "../map/terrain";
+import type { City } from "../map/types";
 import type { FloorPlan, Kit } from "./civic";
 import { HOSPITAL_PLANS } from "./hospitalplans";
 import type { Rect } from "./layout";

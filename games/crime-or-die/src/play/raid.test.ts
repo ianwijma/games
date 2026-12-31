@@ -1,6 +1,9 @@
 /** Officers who come into a shop after somebody (feedback 257 and 259). */
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, finderOf, makeCity } from "../map/index";
+import { finderOf } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { doorsOf, roomOf } from "../shops/floors";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import type { Walker } from "../traffic/people";

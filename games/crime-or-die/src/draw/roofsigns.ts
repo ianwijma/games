@@ -2,7 +2,8 @@
  * Neon on the big buildings: words on roofs and canopies, blades that stick out over the street, and
  * screens. Which design has which is in `SIGNS`. Every building gets its own colour and its own dice.
  */
-import { DESIGNS, type House } from "../map/index";
+import { DESIGNS } from "../map/designs";
+import type { House } from "../map/finder";
 import type { Packer } from "./gl";
 import { putSign, type Word } from "./signs";
 import { type Colour, PATTERN, type Solids } from "./solids";

@@ -8,17 +8,10 @@
 import { describe, expect, test } from "vitest";
 import { packLevel } from "../level/index";
 import { testCity } from "../level/testcity";
-import {
-  type City,
-  codeOf,
-  defaults,
-  type Island,
-  type LineEnd,
-  type System,
-  type TransitLine,
-  type TransitStop,
-  withQuays,
-} from "../map/index";
+import { codeOf } from "../map/code";
+import { withQuays } from "../map/quays";
+import { defaults } from "../map/settings";
+import type { City, Island, LineEnd, System, TransitLine, TransitStop } from "../map/types";
 import { Rides } from "../traffic/rides";
 import { LiveCity } from "./city";
 import { game } from "./game";

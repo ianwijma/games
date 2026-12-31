@@ -3,7 +3,7 @@
  * all that does something with a place (row 283): the phone leads you there, and the cheat app puts you there. Later
  * it also says which tram to take. No screen.
  */
-import type { System } from "../map/index";
+import type { System } from "../map/types";
 import { bankDoor } from "../shops/bank";
 import { VENDORS } from "../shops/carts";
 import { civicDoor } from "../shops/civic";

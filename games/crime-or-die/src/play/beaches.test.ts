@@ -11,24 +11,17 @@ import {
   type BeachKind,
   bayAt,
   baysOf,
-  bulkOf,
-  type City,
-  defaults,
-  FIELD_STRIDE,
-  type Flotsam,
-  finderOf,
-  flotsamOf,
-  type Island,
   inDunes,
   isOffBeach,
   isOffCourt,
-  makeCity,
-  PRESETS,
-  SPORT,
-  SPOT,
-  SPOT_STRIDE,
-} from "../map/index";
+} from "../map/beaches";
+import { finderOf } from "../map/finder";
+import { bulkOf, type Flotsam, flotsamOf } from "../map/flotsam";
+import { makeCity } from "../map/generate";
+import { PRESETS } from "../map/presets";
+import { defaults } from "../map/settings";
 import { pieceOf } from "../map/shore";
+import { type City, FIELD_STRIDE, type Island, SPORT, SPOT, SPOT_STRIDE } from "../map/types";
 import { Carts } from "../shops/carts";
 import { Flow } from "../traffic/flow";
 import { Ground } from "./ground";

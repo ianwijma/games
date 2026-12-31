@@ -1,6 +1,6 @@
 /** The hulls that lie at the quays and never sail, as they are drawn. No screen. */
 import type { Box } from "../drive/car";
-import { type City, SPOT, SPOT_STRIDE } from "../map/index";
+import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 
 /** How long and how wide each is. */
 const LIES: Partial<Record<number, readonly [number, number]>> = {

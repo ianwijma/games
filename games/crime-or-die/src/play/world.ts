@@ -19,7 +19,8 @@ import { ROPE } from "../drive/drift";
 import type { FenceKind } from "../drive/fencekind";
 import { hasHeft } from "../drive/heft";
 import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
-import { hash, hashText, type System, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
+import type { System } from "../map/types";
 import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
 import {
   BARBED,

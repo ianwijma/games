@@ -4,24 +4,13 @@ import { colourOf, vehicleOf } from "../drive/vehicles";
 import { Ground } from "../play/ground";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
-import {
-  type City,
-  codeOf,
-  defaults,
-  isBuiltOver,
-  isShorePath,
-  makeCity,
-  mooringsOf,
-  PATH,
-  PRESETS,
-  piersOf,
-  type Quay,
-  quaysOf,
-  SIZES,
-  SPOT,
-  SPOT_STRIDE,
-  withQuays,
-} from "./index";
+import { codeOf } from "./code";
+import { makeCity } from "./generate";
+import { mooringsOf } from "./moorings";
+import { PRESETS } from "./presets";
+import { isBuiltOver, piersOf, type Quay, quaysOf, SIZES, withQuays } from "./quays";
+import { defaults } from "./settings";
+import { type City, isShorePath, PATH, SPOT, SPOT_STRIDE } from "./types";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 

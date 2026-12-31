@@ -4,7 +4,7 @@
  */
 import { DEAREST, HIDDEN, pokerSeat, priceOf } from "@games/cards/poker";
 import { describe, expect, test, vi } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { FREE, House, type Level } from "./house";
 import { entryOf, IN, OUT, Poker, type PokerView, SEEN, SHOW, STAY, TWICE, WAITS } from "./poker";
 import { GUESTS, habitsOf, nextGuest } from "./pokerguests";

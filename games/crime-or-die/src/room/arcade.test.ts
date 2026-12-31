@@ -7,7 +7,10 @@ import { CLAWS, type Claw, type ClawView, OUT, PLAY, TAKES } from "../casino/cla
 import { PRIZES, prizeOf } from "../casino/prizes";
 import { DROP, outOf, type PusherView, WON, WORTH } from "../casino/pusher";
 import { type GameName, type Place, placesOf } from "../casino/seats";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { NONE, numberOfArm } from "../people/arms";
 import { actionsOf, wanted } from "../play/actions";
 import { GROUPS, groupOf, ownIn } from "../play/groups";

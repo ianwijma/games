@@ -1,7 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, parked, STEP } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { DECK_HIGH, defaults, Highline, makeCity, RAISED, type Viaduct } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { Viaduct } from "../map/types";
+import { DECK_HIGH, Highline, RAISED } from "../map/viaducts";
 import { Flow } from "../traffic/flow";
 import { type Loose, World } from "./world";
 

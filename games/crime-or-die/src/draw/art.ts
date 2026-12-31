@@ -3,7 +3,7 @@
  * changing a row changes that building on the whole map. Colours are as seen at dusk; the time of
  * day tints them.
  */
-import { DESIGNS } from "../map/index";
+import { DESIGNS } from "../map/designs";
 
 type Rgb = readonly [number, number, number];
 

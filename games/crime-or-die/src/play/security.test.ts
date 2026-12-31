@@ -2,7 +2,10 @@
 import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { type City, defaults, makeCity, PRESETS } from "../map/index";
+import { makeCity } from "../map/generate";
+import { PRESETS } from "../map/presets";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { FULL } from "../people/health";
 import { civicDoor } from "../shops/civic";
 import { HOSPITAL_PLANS } from "../shops/hospitalplans";

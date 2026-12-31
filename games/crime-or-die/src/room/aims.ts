@@ -4,7 +4,7 @@
  * `play/hitlist.ts`.
  */
 import { isBoat } from "../drive/vehicles";
-import { drivable } from "../map/index";
+import { drivable } from "../map/farislands";
 import { NONE, threatOf } from "../people/arms";
 import {
   A_DAY,

@@ -2,22 +2,21 @@
  * Going by tram, bus, metro and elevated train: what the board at a stop says, going down to a platform,
  * getting on and getting off. No screen. Whoever runs the vehicles tells where they are: see `Vehicles`.
  */
-import {
-  type City,
-  floorOfLine,
-  heightAt,
-  inStation,
-  type Kerbside,
-  onMap,
-  type Station,
-  type StationFloor,
-  type System,
-  type Transit,
-  type TransitLine,
-  type TransitStop,
-  Trips,
-  titleOf,
-} from "../map/index";
+import { titleOf } from "../map/board";
+import { floorOfLine } from "../map/floors";
+import { Trips } from "../map/journey";
+import { inStation, onMap } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import type {
+  City,
+  Kerbside,
+  Station,
+  StationFloor,
+  System,
+  Transit,
+  TransitLine,
+  TransitStop,
+} from "../map/types";
 import { hallId } from "../shops/company";
 import type { Departure, Passing, Standing, VehicleId, Vehicles } from "../traffic/departures";
 import { Concourse } from "./concourse";

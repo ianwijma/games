@@ -5,7 +5,7 @@
  */
 import type { Wind } from "../drive/boat";
 import { type Box, collide, STEP } from "../drive/car";
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
 import { cornersOf, isOn, type Plank, RIM } from "../traffic/planks";
 import { outward } from "./afloat";
 import type { Floating, Rider } from "./vessel";

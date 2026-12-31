@@ -1,5 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, heightAt, makeCity, onMap, type Station } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { onMap } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import type { City, Station } from "../map/types";
 import { type Stand, StationWalk } from "./stationwalk";
 
 vi.setConfig({ testTimeout: 90_000 });

@@ -3,7 +3,8 @@
  * Under the minimap it says the one thing to do now.
  */
 import { useState } from "react";
-import { type Ride, titleOf } from "../map/index";
+import { titleOf } from "../map/board";
+import type { Ride } from "../map/journey";
 import type { Guide } from "../play/guide";
 import { farText, spotOf } from "../play/places";
 import type { Transit } from "../play/transit";

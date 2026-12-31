@@ -2,7 +2,7 @@
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
-import type { City } from "../map/index";
+import type { City } from "../map/types";
 import { CREW, lookOf } from "../people/folk";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";

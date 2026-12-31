@@ -8,7 +8,7 @@
  * Only close to who plays: a ferry that nobody sees sails empty. No screen.
  */
 import { colourOf, trafficIn } from "../drive/vehicles";
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
 import { within } from "../traffic/areas";
 import {
   CRAFT,

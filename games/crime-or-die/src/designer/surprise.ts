@@ -1,6 +1,6 @@
 /** Random settings, for "Surprise me" and "New seed". */
 import { seedFrom } from "../level/seeds";
-import { MAP_SETTINGS, type Settings } from "../map/index";
+import { MAP_SETTINGS, type Settings } from "../map/settings";
 
 export const newSeed = (random = Math.random): string => seedFrom(random);
 

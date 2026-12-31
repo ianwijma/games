@@ -4,7 +4,8 @@
  * whatever does not fit is left out here, by who draws it and by who bumps into it. The same goes for a statue right before
  * the door of a hospital.
  */
-import { type City, finderOf, SPOT } from "../map/index";
+import { finderOf } from "../map/finder";
+import { type City, SPOT } from "../map/types";
 import { civicsOf } from "./civic";
 import { civicExits } from "./civicsite";
 import { NIGHT } from "./games";

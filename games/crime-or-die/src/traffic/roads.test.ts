@@ -1,6 +1,9 @@
 import { expect, test, vi } from "vitest";
-import { type City, defaults, makeCity, PRESETS } from "../map/index";
+import { makeCity } from "../map/generate";
 import { holds, type Poly, polyAt } from "../map/poly";
+import { PRESETS } from "../map/presets";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import type { Dot, Line } from "./line";
 import { type Lane, Roads, type Turn } from "./roads";
 

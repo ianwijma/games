@@ -1,5 +1,5 @@
 import type { RealtimeGameModule } from "@games/react";
-import { GENERATOR_VERSION } from "../map/index";
+import { GENERATOR_VERSION } from "../map/link";
 import { Board } from "./Board";
 import type { LiveCity } from "./city";
 import type { Config } from "./config";

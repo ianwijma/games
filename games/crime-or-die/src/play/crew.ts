@@ -6,7 +6,7 @@
  * They are people in the crowd, so every page sees them, and whatever hurts somebody on the street hurts them too. Only the owner's
  * device moves them. The ship of a job has guards of its own: see `hijack.ts`. No screen.
  */
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
 import { CREW } from "../people/folk";
 import type { Walker } from "../traffic/people";
 import { type Guard, guardAt, type Minds } from "./guards";

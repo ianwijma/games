@@ -1,7 +1,9 @@
 /** A job of the whole group in a room: what the page of each of them sees and does, and whose money it is (feedback 210). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { actionsOf, wanted } from "../play/actions";
 import type { JobId } from "../play/jobs";
 import type { Loose } from "../play/town";

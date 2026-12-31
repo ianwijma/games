@@ -3,7 +3,7 @@
  * it is still there. What the police know about it is in `police.ts`. No screen.
  */
 import { inBox } from "../drive/car";
-import { SPOT } from "../map/index";
+import { SPOT } from "../map/types";
 import { type Kerb, pushOut } from "./nearby";
 import { BODY } from "./town";
 import type { World } from "./world";

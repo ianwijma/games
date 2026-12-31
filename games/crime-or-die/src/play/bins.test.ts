@@ -1,7 +1,9 @@
 /** Hiding in a big bin (feedback 356, decision 565). */
 import { describe, expect, test, vi } from "vitest";
 import { inBox } from "../drive/car";
-import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { type City, SPOT, SPOT_STRIDE } from "../map/types";
 import { actionsOf } from "./actions";
 import { HIDES } from "./law";
 import { policeTown } from "./testpolice";

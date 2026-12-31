@@ -1,17 +1,12 @@
 import { describe, expect, test, vi } from "vitest";
-import {
-  DESIGNS,
-  defaults,
-  Finder,
-  hasAwning,
-  makeCity,
-  PATH,
-  PRESETS,
-  polyAt,
-  SPOT,
-  SPOT_STRIDE,
-  ZONES,
-} from "../map/index";
+import { DESIGNS } from "../map/designs";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { polyAt } from "../map/poly";
+import { PRESETS } from "../map/presets";
+import { defaults, ZONES } from "../map/settings";
+import { hasAwning } from "../map/shops";
+import { PATH, SPOT, SPOT_STRIDE } from "../map/types";
 import { civicDoor, civicsOf } from "./civic";
 import { isOutOfPlace } from "./fronts";
 import { doorOf } from "./layout";

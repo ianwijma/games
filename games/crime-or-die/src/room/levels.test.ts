@@ -5,7 +5,9 @@ import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing
 import { IDBFactory } from "fake-indexeddb";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openLevel, packLevel } from "../level/index";
-import { defaults, fromQuery, GENERATOR_VERSION, makeCity, toQuery } from "../map/index";
+import { makeCity } from "../map/generate";
+import { fromQuery, GENERATOR_VERSION, toQuery } from "../map/link";
+import { defaults } from "../map/settings";
 import { noGarage } from "../play/garage";
 import { NO_JOBS } from "../play/jobs";
 import { NOTHING_WANTED } from "../play/wanted";

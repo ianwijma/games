@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { floorsOf, type Mall, mallOf, mallPlan, mallRoom } from "./mall";
 import { HIGH_END } from "./special";
 

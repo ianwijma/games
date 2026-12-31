@@ -2,7 +2,8 @@
 import type { RealtimeHandle } from "@games/realtime";
 import { createRealtimeTable, type RealtimeTable } from "@games/realtime/testing";
 import { expect } from "vitest";
-import { type City, hashText } from "../map/index";
+import { hashText } from "../map/num";
+import type { City } from "../map/types";
 import { aimed } from "../play/hitlist";
 import { whichOf } from "../play/wanted";
 import { shopId } from "../shops/company";

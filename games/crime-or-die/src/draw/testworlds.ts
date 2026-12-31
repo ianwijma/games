@@ -7,7 +7,8 @@
  */
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, type Settings, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/index";
+import type { Settings } from "../map/settings";
+import { type City, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
 import { CREW, type Look, lookOf } from "../people/folk";
 import { bitesAt } from "../play/bites";

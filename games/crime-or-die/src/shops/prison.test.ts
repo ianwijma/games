@@ -1,7 +1,10 @@
 /** The prison: you get into every room and out again, everybody can do their work, and there is a free cell for who plays. */
 import { describe, expect, it, vi } from "vitest";
-import { type City, DESIGNS, defaults, finderOf, type House, makeCity } from "../map/index";
-import { BUILDING, BUILDING_STRIDE } from "../map/types";
+import { DESIGNS } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { BUILDING, BUILDING_STRIDE, type City } from "../map/types";
 import { civicFloors, civicOf, civicRoom } from "./civic";
 import { civicSiteOf, DOORS } from "./civicsite";
 import { isDue, LIES } from "./duty";

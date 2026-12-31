@@ -1,5 +1,6 @@
 /** What trams, trains and buses tell to whoever travels with them. `rides.ts` drives them. */
-import type { System, Timetable, TripKind } from "../map/index";
+import type { Timetable, Kind as TripKind } from "../map/journey";
+import type { System } from "../map/types";
 
 /** One tram, train or bus: which line, and which one of that line. */
 export interface VehicleId {

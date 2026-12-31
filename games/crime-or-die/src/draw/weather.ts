@@ -1,5 +1,6 @@
 /** The sky of one picture: the clock, the light and the weather, and what the shaders have to know of it. */
-import { hash, hashText, numberOf, type Settings } from "../map/index";
+import { hash, hashText } from "../map/num";
+import { numberOf, type Settings } from "../map/settings";
 import { type Light, lightAt, type Rgb } from "../sky/day";
 import { flashAt, fogOf, type Weather, weatherAt } from "../sky/weather";
 import { withWind } from "../sky/wind";

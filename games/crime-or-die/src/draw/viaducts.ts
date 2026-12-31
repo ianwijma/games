@@ -1,13 +1,7 @@
 /** Highways on legs: the deck with its lines, its walls and lamps, the ramps, and what it all stands on. */
-import {
-  Highline,
-  heightAt,
-  RAMP_HALF,
-  type Terrain,
-  VIADUCT_LEG,
-  type Viaduct,
-  type ViaductRamp,
-} from "../map/index";
+import { heightAt } from "../map/terrain";
+import { type Terrain, VIADUCT_LEG, type Viaduct, type ViaductRamp } from "../map/types";
+import { Highline, RAMP_HALF } from "../map/viaducts";
 import { Packer } from "./gl";
 import { type Colour, PATTERN, Solids } from "./solids";
 

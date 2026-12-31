@@ -2,7 +2,7 @@
  * Dogs whose owner let go of the leash (feedback 172). They run off in all directions, with the leash behind them, and
  * are gone. Only to look at: every page lets them run by itself, and nobody can hit them. No screen.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import type { Walker } from "../traffic/people";
 import type { Flies } from "./solid";
 

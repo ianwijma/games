@@ -1,6 +1,8 @@
 /** What people do when you hurt them: run, stare, or fight back with what they have. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { FOLK, type Kind, type Look, lookOf } from "../people/folk";
 import { FULL } from "../people/health";

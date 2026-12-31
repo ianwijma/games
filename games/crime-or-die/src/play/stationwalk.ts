@@ -3,20 +3,9 @@
  * All lines at one stop are one place, because their passages join. It is made from the floors and ways
  * of the map, so whatever the map maker builds can be walked. No screen.
  */
-import {
-  type City,
-  heightAt,
-  holesIn,
-  inCutting,
-  inStation,
-  onMap,
-  PLATFORM,
-  piecesOf,
-  type Span,
-  type Station,
-  type StationThing,
-  type StationWay,
-} from "../map/index";
+import { holesIn, inCutting, inStation, onMap, PLATFORM, piecesOf } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import type { City, Span, Station, StationThing, StationWay } from "../map/types";
 
 /** What somebody stands on. A floor is its place in `Station.floors`. */
 export type Footing =

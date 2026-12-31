@@ -1,7 +1,9 @@
 /** Cranes and forklifts in a room: one player works them, and everybody sees what hangs on them and falls. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import type { Loose } from "../play/world";
 import type { Machine } from "../traffic/works";
 import { type Page, TestRoom } from "./testroom";

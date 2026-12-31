@@ -4,17 +4,13 @@
  * office and its docks. Works like the ground floor of a mall: one big room with its own doors. See
  * docs/crime-or-die/warehouses.md. No screen.
  */
-import {
-  type City,
-  DESIGNS,
-  diceOf,
-  finderOf,
-  type House,
-  hash,
-  heightAt,
-  Rng,
-  ZONES,
-} from "../map/index";
+import { diceOf } from "../map/code";
+import { DESIGNS } from "../map/designs";
+import { finderOf, type House } from "../map/finder";
+import { hash, Rng } from "../map/num";
+import { ZONES } from "../map/settings";
+import { heightAt } from "../map/terrain";
+import type { City } from "../map/types";
 import type { Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
 import {

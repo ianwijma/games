@@ -1,6 +1,10 @@
 /** Every bank of several cities: you get in, you find a teller, and you get out again. */
 import { describe, expect, it, vi } from "vitest";
-import { type City, defaults, finderOf, type House, heightAt, makeCity } from "../map/index";
+import { finderOf, type House } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import { heightAt } from "../map/terrain";
+import type { City } from "../map/types";
 import { bankFloor, bankOf, bankRoom } from "./bank";
 import { BANK_PLANS } from "./bankplans";
 import { doorsOf, roomOf } from "./floors";

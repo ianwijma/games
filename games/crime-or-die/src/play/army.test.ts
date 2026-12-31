@@ -2,7 +2,9 @@
 import { describe, expect, test, vi } from "vitest";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { CREW, lookOf } from "../people/folk";
 import { GUN } from "../shops/lawconsts";
 import type { Walker } from "../traffic/people";

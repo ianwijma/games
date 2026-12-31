@@ -3,10 +3,15 @@
  * every list of names. It makes no sense to look at. `format.test.ts` has it as a level file of version
  * 1, so do not change it: add a second one for what is new.
  */
+import { codeOf } from "../map/code";
+import { DESIGNS } from "../map/designs";
+import type { PolySet } from "../map/poly";
+import { ZONES, type ZoneName } from "../map/settings";
+import { STATION_LOOKS } from "../map/stations";
+import { THEMES } from "../map/themes";
+import { THINGS } from "../map/things";
 import {
   type City,
-  codeOf,
-  DESIGNS,
   type Island,
   PARK,
   PATH,
@@ -14,17 +19,11 @@ import {
   SHORE,
   SPORT,
   SPOT,
-  STATION_LOOKS,
   type Station,
   type System,
-  THEMES,
-  THINGS,
   type TransitLine,
   type TransitStop,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
-import type { PolySet } from "../map/poly";
+} from "../map/types";
 
 const f = (...n: number[]) => Float32Array.from(n);
 const u = (...n: number[]) => Uint32Array.from(n);

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
 import { Hollows } from "./hollows";
 import { CYCLE, digging, type Machine, Works } from "./works";
 

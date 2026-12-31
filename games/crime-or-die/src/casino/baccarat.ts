@@ -33,7 +33,7 @@ import {
   worth,
   worthNow,
 } from "@games/cards/baccarat";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import type { House } from "./house";
 import type { Game, Own, Paid, View } from "./table";

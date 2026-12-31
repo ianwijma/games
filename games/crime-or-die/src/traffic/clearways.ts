@@ -3,7 +3,8 @@
  * bridge goes over it, and one round an airport that knows nothing of the road into it. Looked up while the game runs and not
  * in the map itself, so it is right in a city from before this as well.
  */
-import { type City, type Finder, WATER_STRIDE } from "../map/index";
+import type { Finder } from "../map/finder";
+import { type City, WATER_STRIDE } from "../map/types";
 import { Decks } from "./decks";
 import { Roads } from "./roads";
 

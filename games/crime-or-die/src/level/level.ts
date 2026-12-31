@@ -11,15 +11,10 @@
  * that the numbers of the city stand for (`names.ts`). The map code is worked out again when a level
  * opens, so what comes out is the map that went in.
  */
-import {
-  type City,
-  codeOf,
-  findSetting,
-  GENERATOR_VERSION,
-  MAP_SETTINGS,
-  type Settings,
-  tidy,
-} from "../map/index";
+import { codeOf } from "../map/code";
+import { GENERATOR_VERSION } from "../map/link";
+import { findSetting, MAP_SETTINGS, type Settings, tidy } from "../map/settings";
+import type { City } from "../map/types";
 import { checkWords, isWhole } from "./check";
 import { damaged, LevelError } from "./error";
 import { LIST_NAMES, NAMES, type Names, renumber } from "./names";

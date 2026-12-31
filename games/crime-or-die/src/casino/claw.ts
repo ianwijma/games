@@ -4,7 +4,7 @@
  * what the owner's device knows of it. It takes the money, keeps the list of what is in the box, and hands over what the page
  * says that fell, as far as that can be true. What is gone is gone until the next morning. Pure.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { type BagName, BIG_BEAR, drawPrize, prizeOf } from "./prizes";
 import type { Game, Own, Paid, View } from "./table";
 

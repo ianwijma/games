@@ -2,7 +2,7 @@
  * Five colours: the wheel of a back room and a slot hall. Everybody puts chips on a colour, one of them swings it, and it counts for all.
  * What is rare pays more, by exactly as much as it is rare: so the house keeps nothing. Pure.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { AGAIN, GO, LATE, type Stake, UNDO } from "./board";
 import { fieldIn, type Sitter, sitter } from "./dome";
 import type { House } from "./house";

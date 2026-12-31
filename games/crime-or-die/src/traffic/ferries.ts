@@ -5,9 +5,10 @@
  * See docs/crime-or-die/ferry.md. No screen.
  */
 import type { Point } from "../map/extras";
-import { type City, type Ferry, ferriesOf, type Sails } from "../map/index";
-import type { End } from "../map/journey";
+import type { End, Sails } from "../map/journey";
 import { SAILS, STRAIGHT } from "../map/landings";
+import { type Ferry, ferriesOf } from "../map/quays";
+import type { City } from "../map/types";
 
 /** Metres of the ship, and from the water to the deck with the cars. */
 export const CRAFT = { long: 62, wide: 17, deck: 1.2, name: "godmother" } as const;

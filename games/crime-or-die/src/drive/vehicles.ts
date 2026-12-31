@@ -2,7 +2,7 @@
  * Every vehicle: how big it is, how it drives, which colours it has and where it belongs. What it looks
  * like is in `draw/vehicles.ts`, under the same name. The numbers come from research 28 and 29.
  */
-import type { ZoneName } from "../map/index";
+import type { ZoneName } from "../map/settings";
 
 /** How something drives. Metres, seconds and kilos. */
 export interface Drive {

@@ -3,7 +3,8 @@
  * flame after the other, up the stairs too. The hose lies where they went, and when it is over they walk back along it. How the
  * fire goes on is in `spread.ts`, and how the engine gets there in `traffic/brigade.ts`. No screen, and no dice.
  */
-import { type House, hashText } from "../map/index";
+import type { House } from "../map/finder";
+import { hashText } from "../map/num";
 import { shopId } from "../shops/company";
 import { floorAt } from "../shops/floors";
 import type { Lift } from "../shops/mall";

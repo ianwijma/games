@@ -5,7 +5,8 @@
 import { CELL, COLUMNS, cellOf, drawSprites, type Picture } from "../draw/sprites";
 import { drawJourney, drawStopSigns, drawTransit } from "../draw/transit-map";
 import type { CityView } from "../draw/view";
-import { floorOf, type PlaceKind } from "../map/index";
+import { floorOf } from "../map/floors";
+import type { PlaceKind } from "../map/types";
 import type { Tour } from "./scores";
 import type { Trip } from "./trip";
 

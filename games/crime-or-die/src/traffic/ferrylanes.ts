@@ -4,8 +4,7 @@
  * sea, and metres from the shore, as in `ferryLanding` in `map/quays.ts`. Who drives them says `play/ferrycars.ts`. No screen.
  */
 import type { Point } from "../map/extras";
-import type { Landing } from "../map/index";
-import { APRON, QUEUE } from "../map/quays";
+import { APRON, type Landing, QUEUE } from "../map/quays";
 import { CRAFT, RAMP } from "./ferries";
 import type { Flow } from "./flow";
 import { Line, rounded } from "./line";

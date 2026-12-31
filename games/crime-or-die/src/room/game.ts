@@ -10,15 +10,11 @@ import {
   type WorldSave,
 } from "@games/realtime";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import {
-  type City,
-  drivable,
-  fromQuery,
-  makeCity,
-  renewed,
-  type Settings,
-  toQuery,
-} from "../map/index";
+import { drivable } from "../map/farislands";
+import { makeCity } from "../map/generate";
+import { fromQuery, renewed, toQuery } from "../map/link";
+import type { Settings } from "../map/settings";
+import type { City } from "../map/types";
 import { CARRIES, type Carry, LATE } from "../people/arms";
 import {
   costOf,

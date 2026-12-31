@@ -56,7 +56,8 @@ import {
   type Vehicle,
   vehicleOf,
 } from "../drive/vehicles";
-import { type House, hash, hashText, unit } from "../map/index";
+import type { House } from "../map/finder";
+import { hash, hashText, unit } from "../map/num";
 import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
 import { type Look, lookOf, YARD_FOLK } from "../people/folk";
 import type { Friend } from "../people/health";

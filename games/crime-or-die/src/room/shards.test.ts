@@ -1,7 +1,10 @@
 /** An explosion on the street, and the shops along it: the glass, who stands behind it, the fire and the money (feedback 273 to 275). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, hashText, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { hashText } from "../map/num";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { FULL } from "../people/health";
 import { freeShops, outside } from "../play/testshops";

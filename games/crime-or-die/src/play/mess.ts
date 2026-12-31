@@ -2,7 +2,7 @@
  * What a crash leaves behind: spots and trails of blood, pieces of wreckage that fly off burning, and
  * whoever is on fire. Only to look at: nothing here stops anybody. No screen.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 
 /** A flat mark on the ground. */
 export interface Stain {

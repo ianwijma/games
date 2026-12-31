@@ -1,7 +1,9 @@
 /** A bullet through the spot where somebody sits in a car or on a bike: they are dead, and fall out of it (feedback 283). */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, NONE, numberOfArm } from "../people/arms";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { lineThrough, seatHit, seatOf } from "../play/seats";

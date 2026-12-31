@@ -4,7 +4,7 @@
  * cut by it, and can die of it. A shop that is close enough begins to burn. Only the device that runs the town works it out, so it
  * is the same for everybody, and whoever caused it gets the money. No screen, and dice that always fall the same way.
  */
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
 import { type Company, shopId } from "../shops/company";
 import { Inside } from "../shops/inside";
 import type { Point, Rect } from "../shops/layout";

@@ -4,21 +4,13 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { indexPatches, layPatch, thingPatch } from "../draw/meshes";
-import {
-  type City,
-  defaults,
-  finish,
-  holder,
-  holds,
-  makeCity,
-  measure,
-  PARK,
-  type Poly,
-  polyAt,
-  Rng,
-  THINGS,
-  thingsOnLot,
-} from "../map/index";
+import { finish } from "../map/bites";
+import { makeCity } from "../map/generate";
+import { Rng } from "../map/num";
+import { holder, holds, type Poly, polyAt } from "../map/poly";
+import { defaults } from "../map/settings";
+import { measure, THINGS, thingsOnLot } from "../map/things";
+import { type City, PARK } from "../map/types";
 import { Flow } from "./flow";
 import { Rides } from "./rides";
 

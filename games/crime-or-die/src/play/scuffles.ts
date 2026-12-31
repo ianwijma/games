@@ -3,7 +3,7 @@
  * a guard. Who does that, and when, is in `shops/nerves.ts`. Only the page of who plays there knows where those people stand. No
  * screen.
  */
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import { numberOfArm } from "../people/arms";
 import { BRAWLS } from "../people/temper";
 import type { Inside, Person } from "../shops/inside";

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { defaults, PRESETS } from "../map/index";
+import { PRESETS } from "../map/presets";
+import { defaults } from "../map/settings";
 import { landOf, warningFor } from "./weight";
 
 test("the land of the normal map is about right", () => {

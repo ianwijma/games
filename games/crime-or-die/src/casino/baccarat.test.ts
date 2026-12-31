@@ -12,7 +12,7 @@ import {
   worthNow,
 } from "@games/cards/baccarat";
 import { describe, expect, test } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import {
   AGAINST,
   BANK,

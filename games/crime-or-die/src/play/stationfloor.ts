@@ -2,7 +2,7 @@
  * A station for officers who come down after somebody (row 564): the same as `floor.ts` is for a shop. It has stairs, so what they
  * see and where they walk depends on how high they are. No screen.
  */
-import type { StationThing } from "../map/index";
+import type { StationThing } from "../map/types";
 import type { Door, Premises, Spot } from "./floor";
 import { CELL, type StationPlan, type Spot as Step } from "./stationplan";
 import type { Stand } from "./stationwalk";

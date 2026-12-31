@@ -4,15 +4,10 @@
  * over. The numbers come from docs/crime-or-die/research/36-industry-and-harbour.md, section 5.
  */
 import type { FenceKind } from "../drive/fencekind";
-import {
-  type City,
-  type Finder,
-  finderOf,
-  PATH,
-  type Poly,
-  polyAt,
-  type ZoneName,
-} from "../map/index";
+import { type Finder, finderOf } from "../map/finder";
+import { type Poly, polyAt } from "../map/poly";
+import type { ZoneName } from "../map/settings";
+import { type City, PATH } from "../map/types";
 import { entrancesOf, onWay } from "../shops/entrances";
 import { Clearways } from "./clearways";
 

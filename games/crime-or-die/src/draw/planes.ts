@@ -1,5 +1,6 @@
 /** Planes that land, taxi and take off: the same ones as on the stands, with a shadow, lights and a tug. */
-import { heightAt, type Terrain } from "../map/index";
+import { heightAt } from "../map/terrain";
+import type { Terrain } from "../map/types";
 import type { Plane } from "../traffic/planes";
 import { CITY } from "./props-city";
 import { type Colour, PATTERN, type Solids } from "./solids";

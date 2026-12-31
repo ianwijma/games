@@ -2,19 +2,9 @@
  * Dirt roads, over the avenue that lies there on the map: see `map/trails.ts`. The land beside it runs on over the pavement,
  * and in the middle is a strip of dirt with ruts in it, and grass where no wheel comes.
  */
-import {
-  cutAt,
-  hash,
-  type Isle,
-  type Meeting,
-  PARK,
-  type Terrain,
-  TRAIL,
-  type Trails,
-  trailsIn,
-  unit,
-  type Widths,
-} from "../map/index";
+import { hash, unit } from "../map/num";
+import { cutAt, type Isle, type Meeting, TRAIL, type Trails, trailsIn } from "../map/trails";
+import { PARK, type Terrain, type Widths } from "../map/types";
 import { PARK_SURFACE, SURFACE } from "./art";
 import { type Tile, tilesOf } from "./gl";
 import { fill, NO_ZONE, POINT } from "./ground";

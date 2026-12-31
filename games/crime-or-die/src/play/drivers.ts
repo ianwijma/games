@@ -5,7 +5,7 @@
  */
 import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import type { Look } from "../people/folk";
 import { temperOf, toolOf } from "../people/temper";
 import { strollFrom } from "../traffic/ways";

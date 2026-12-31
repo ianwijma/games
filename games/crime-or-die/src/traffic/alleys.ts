@@ -2,20 +2,11 @@
  * What goes on in the alleys. The map has them as bare strips with some rubbish. Here each gets things along
  * its walls and somebody who hangs about, from the seed: always the same alley for everybody.
  */
-import {
-  type City,
-  type Finder,
-  finderOf,
-  type House,
-  hash,
-  holds,
-  PATH,
-  type Poly,
-  polyAt,
-  SPOT_STRIDE,
-  unit,
-  type ZoneName,
-} from "../map/index";
+import { type Finder, finderOf, type House } from "../map/finder";
+import { hash, unit } from "../map/num";
+import { holds, type Poly, polyAt } from "../map/poly";
+import type { ZoneName } from "../map/settings";
+import { type City, PATH, SPOT_STRIDE } from "../map/types";
 import { doorOf } from "../shops/layout";
 import { onMapOf, unitsOf } from "../shops/units";
 

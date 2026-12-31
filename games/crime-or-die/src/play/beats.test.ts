@@ -1,7 +1,9 @@
 /** More police when nobody is wanted: patrol cars, and officers on foot two by two (feedback 350, decision 567). */
 import { describe, expect, test, vi } from "vitest";
 import { trafficIn } from "../drive/vehicles";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { pairsIn } from "./beats";
 import { policeTown } from "./testpolice";
 

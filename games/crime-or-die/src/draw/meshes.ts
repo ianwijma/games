@@ -1,35 +1,32 @@
 /** Turns buildings and small things into numbers for the graphics card, patch by patch. */
+import { baysOf, isOffBeach } from "../map/beaches";
+import { finish } from "../map/bites";
+import { DESIGNS } from "../map/designs";
+import { type Flotsam, flotsamOf } from "../map/flotsam";
+import { berthDice, type Mooring, mooringsOf } from "../map/moorings";
+import { isBuiltOver } from "../map/quays";
+import { ZONES, type ZoneName } from "../map/settings";
+import { hasAwning } from "../map/shops";
+import { diceOf } from "../map/spotdice";
+import { heightAt } from "../map/terrain";
 import {
-  BUILDING,
-  BUILDING_STRIDE,
-  type Built,
-  baysOf,
-  berthDice,
-  type City,
-  DESIGNS,
-  type Flotsam,
-  finish,
-  flotsamOf,
-  hasAwning,
-  heightAt,
-  isBuiltOver,
-  isOffBeach,
   type Life,
-  type Mooring,
-  mooringsOf,
-  SPOT,
   SPOT_LIFE,
-  SPOT_STRIDE,
-  type SpotName,
-  type Terrain,
   THINGS,
   type Totals,
   thingsOnBlock,
   thingsOnLot,
-  ZONES,
-  type ZoneName,
-} from "../map/index";
-import { diceOf } from "../map/spotdice";
+} from "../map/things";
+import {
+  BUILDING,
+  BUILDING_STRIDE,
+  type Built,
+  type City,
+  SPOT,
+  SPOT_STRIDE,
+  type SpotName,
+  type Terrain,
+} from "../map/types";
 import { keyOf } from "../play/world";
 import { bankExits, bankFloor, bankOf } from "../shops/bank";
 import { civicFloors, civicOf } from "../shops/civic";

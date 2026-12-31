@@ -1,7 +1,10 @@
 /** The way along the streets: that it stays on them, that it is no detour, and what happens on the way. */
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
-import { type City, defaults, Finder, makeCity } from "../map/index";
+import { Finder } from "../map/finder";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import type { Friend } from "../people/health";
 import { Guide } from "./guide";
 import { Streets } from "./streets";

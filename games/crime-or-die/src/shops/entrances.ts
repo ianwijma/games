@@ -3,7 +3,8 @@
  * For whoever puts something before them. The map does not know them, because which shop opens where is only
  * worked out afterwards.
  */
-import { type City, finderOf, type House } from "../map/index";
+import { finderOf, type House } from "../map/finder";
+import type { City } from "../map/types";
 import { levelsOf, towerOf, waysInto } from "./floors";
 import { garagesOf } from "./garages";
 import { doorOf } from "./layout";

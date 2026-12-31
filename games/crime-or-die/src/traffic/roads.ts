@@ -3,19 +3,11 @@
  * lanes in both directions. A junction knows every way over it. Both are worked out when somebody comes
  * near, so a very big map costs nothing extra.
  */
-import {
-  type City,
-  DIRT_ROAD,
-  heightAt,
-  LEG_STRIDE,
-  type Network,
-  onMap,
-  ROAD,
-  type Station,
-  TRAIL_HALF,
-  trailsIn,
-  Ways,
-} from "../map/index";
+import { Ways } from "../map/network";
+import { onMap } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import { DIRT_ROAD, TRAIL_HALF, trailsIn } from "../map/trails";
+import { type City, LEG_STRIDE, type Network, ROAD, type Station } from "../map/types";
 import { type Below, feetOf, layHighway } from "./highways";
 import { bezier, type Dot, Line, rounded } from "./line";
 

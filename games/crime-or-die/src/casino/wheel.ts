@@ -19,7 +19,7 @@ import {
   type Swung,
   seekSwing,
 } from "@games/wheels/upright";
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import type { Sitter } from "./dome";
 import type { House } from "./house";
 import type { Game, Own, Paid, TableView, View } from "./table";

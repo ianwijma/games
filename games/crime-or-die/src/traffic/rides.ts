@@ -1,25 +1,12 @@
 /** What drives on the lines: trams, elevated trains, the metro and buses, each with its timetable. */
 import type { Rgb as Colour } from "../drive/vehicles";
-import {
-  type Bridge,
-  boardOf,
-  type City,
-  COACH,
-  DRIVE,
-  floorOfLine,
-  heightAt,
-  isSeen,
-  type Run,
-  rideAt,
-  rideTime,
-  type Sails,
-  type System,
-  type Terrain,
-  type Timetable,
-  type Transit,
-  type TransitLine,
-  titleOf,
-} from "../map/index";
+import { boardOf, titleOf } from "../map/board";
+import { floorOfLine, isSeen } from "../map/floors";
+import type { Run, Sails, Timetable } from "../map/journey";
+import { heightAt } from "../map/terrain";
+import { COACH } from "../map/trainstation";
+import { DRIVE, rideAt, rideTime } from "../map/transit";
+import type { Bridge, City, System, Terrain, Transit, TransitLine } from "../map/types";
 import type { Departure, Passing, Standing, Vehicles } from "./departures";
 import { Ferries } from "./ferries";
 import type { Flow, Service as StreetLine } from "./flow";

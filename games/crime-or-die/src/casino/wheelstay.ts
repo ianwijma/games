@@ -5,7 +5,7 @@
  * What is on the 24 wedges is worth 24 times your money together, red counted as nothing, before every swing. So the redder it gets, the
  * more the others are worth, and the house keeps nothing: staying on is never better or worse than taking it. Pure.
  */
-import type { Rng } from "../map/index";
+import type { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import { capOf, type Sitter, sitter, sum } from "./dome";
 import type { House } from "./house";

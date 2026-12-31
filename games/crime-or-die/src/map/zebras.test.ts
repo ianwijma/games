@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { defaults, makeCity } from "./index";
+import { makeCity } from "./generate";
+import { defaults } from "./settings";
 import { kerbsOf, pairsOf, shiftsOf } from "./zebras";
 
 const city = makeCity(defaults());

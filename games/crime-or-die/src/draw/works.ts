@@ -3,7 +3,7 @@
  * things in `props.ts`, `props-harbour.ts` and `props-landmarks.ts`.
  */
 import { colourOf, vehicleOf } from "../drive/vehicles";
-import { hash, unit } from "../map/index";
+import { hash, unit } from "../map/num";
 import {
   type CrewMember,
   digging,

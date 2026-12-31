@@ -3,16 +3,14 @@
  * and the stations. What lies below the street is a list of its own, because the roads that go over it are only painted on
  * the ground. `lids` are those roads: they have no colour, they only hide what is under them.
  */
+import { along } from "../map/along";
+import { PLATFORM, STATION_LOOKS } from "../map/stations";
+import { heightAt } from "../map/terrain";
+import { COACH, SEA_BRIDGE } from "../map/trainstation";
 import {
-  along,
-  COACH,
   type Crossing,
-  heightAt,
   LEG_STRIDE,
-  PLATFORM,
-  SEA_BRIDGE,
   type Span,
-  STATION_LOOKS,
   type Station,
   type StationThing,
   type Terrain,
@@ -20,7 +18,7 @@ import {
   type TransitLine,
   type Water,
   type Widths,
-} from "../map/index";
+} from "../map/types";
 import { overSwitch } from "../traffic/routes";
 import { type Spot, Track } from "../traffic/track";
 import { CONCRETE, PAPER, STEEL, WARM } from "./palette";

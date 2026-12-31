@@ -1,7 +1,8 @@
 /** For tests of the wire: messages made by hand, without a town. Every value is another one, so two that change places show. */
 import { FLEET, type Rgb } from "../drive/vehicles";
 import { testCity } from "../level/testcity";
-import { type City, codeOf, type Island, PATH } from "../map/index";
+import { codeOf } from "../map/code";
+import { type City, type Island, PATH } from "../map/types";
 import type { Look } from "../people/folk";
 import { noLaw } from "../play/law";
 import type { Near, NearBody, NearCar, NearWalker, Seen } from "./wire";

@@ -4,7 +4,7 @@
  * closest goes first, and nobody hears of a whole street at once. Only the device that runs the town works it out. The windows are
  * in `shards.ts`. No screen.
  */
-import { hashText } from "../map/index";
+import { hashText } from "../map/num";
 import { shopId } from "../shops/company";
 import type { Rect } from "../shops/layout";
 import { frontKey, type Piece, paysFor } from "../shops/pieces";

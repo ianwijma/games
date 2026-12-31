@@ -6,7 +6,7 @@ import type { View } from "../../casino/table";
 import { handOf, TAKE, WEDGES, type WheelTable } from "../../casino/wheel";
 import { COLOURS, type ColoursView, FiveColours, RING } from "../../casino/wheelcolours";
 import { redsOf, StayOn, type StayView } from "../../casino/wheelstay";
-import { Rng } from "../../map/index";
+import { Rng } from "../../map/num";
 import { faceOf, PAINTS, SIGNS, shortly, timesShort } from "./look";
 import { NEWS, type News, newsNow, newsText } from "./news";
 import { cameOf, colourSays, coloursText, stayText } from "./words";

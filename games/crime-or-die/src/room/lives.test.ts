@@ -1,6 +1,8 @@
 /** What the owner's device counts of every life, the bill at the end of it, and what of that is in a save. */
 import { beforeEach, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { ARMS, numberOfArm } from "../people/arms";
 import { CREW, FOLK, type Kind, lookOf } from "../people/folk";
 import { HOSPITAL } from "../people/health";

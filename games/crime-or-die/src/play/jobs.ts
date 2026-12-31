@@ -4,7 +4,7 @@
  * docs/crime-or-die/jobs.md. No screen.
  */
 import { HANDS_OFF, STEP, type Steering } from "../drive/car";
-import { hash, hashText, unit } from "../map/index";
+import { hash, hashText, unit } from "../map/num";
 import type { Clue } from "./boxyards";
 import { CashVan } from "./cashvan";
 import { CompactCars } from "./compact";

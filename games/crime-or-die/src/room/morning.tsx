@@ -10,7 +10,7 @@ import { countdown } from "../designer/clock";
 import { attachHands } from "../designer/hands";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
-import { ZONE_LABELS } from "../map/index";
+import { ZONE_LABELS } from "../map/settings";
 import { farText } from "../play/places";
 import type { World } from "../play/world";
 import { bankDoor } from "../shops/bank";

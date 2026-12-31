@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
-import { type City, defaults, makeCity } from "../map/index";
+import { makeCity } from "../map/generate";
+import { defaults } from "../map/settings";
+import type { City } from "../map/types";
 import { airTimes, planesAt } from "./planes";
 
 vi.setConfig({ testTimeout: 60_000 });

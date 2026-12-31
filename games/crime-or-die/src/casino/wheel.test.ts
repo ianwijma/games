@@ -1,7 +1,7 @@
 /** The money wheel: that both ways to play are fair, that nobody can change a thing once it turns, and that no dollar comes or goes. */
 import { swingOf } from "@games/wheels/upright";
 import { describe, expect, test, vi } from "vitest";
-import { Rng } from "../map/index";
+import { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
 import { capOf, sum } from "./dome";
 import { FREE, House } from "./house";
