@@ -277,6 +277,56 @@ Object.assign(me, { [key]: 1 });`;
     const was = WAS.replace("const UP", "export const UP");
     assert.throws(() => moved(was, { ...plan, outside: ["DOWN"] }), /It needs UP, that stays/);
   });
+  test("a class that is made in one of the files is only a type in the other", () => {
+    /** `Crane` in what stays, and in what moves. */
+    const using = (stays, goes) =>
+      WAS.replace('import { Hideout } from "./bins";', 'import { Crane, Hideout } from "./bins";')
+        .replace("hero = {", `${stays}\n  hero = {`)
+        .replace("  private land() {", `  private land() {\n    ${goes}`);
+    const [value, type] = [/^import \{.*\bCrane\b.*\} from/m, /^import .*\btype (\{ )?Crane\b/m];
+    const swaps = (text) =>
+      text.includes("type Crane")
+        ? text.replace("type Crane", "Crane")
+        : text.replace("import type { Crane }", "import { Crane }");
+    for (const [was, isOnlyType] of [
+      [using("crane = new Crane();", "const one: Crane = this.crane;"), "out"],
+      [using("crane: Crane | null = null;", "this.crane = new Crane();"), "left"],
+      // As the type of a type, and as what it promises to be.
+      [using("crane = new Crane();", "const one = this.crane as Map<string, Crane[]>;"), "out"],
+      [using("crane = new Crane();", "const one: typeof Crane = this.crane;"), "out"],
+    ]) {
+      const files = moved(was, plan);
+      const other = isOnlyType === "out" ? "left" : "out";
+      assert.match(files[isOnlyType], type);
+      assert.match(files[other], value);
+      assert.doesNotMatch(files[other], type);
+      assert.match(verify(was, files.left, files.out, plan), /^The same/);
+      // As it was: Biome would change that, and then it is not what the move made.
+      const old = { ...files, [isOnlyType]: swaps(files[isOnlyType]) };
+      assert.throws(() => verify(was, old.left, old.out, plan), /Where Crane comes from/);
+      // And who makes one cannot do with a type.
+      const wrong = { ...files, [other]: files[other].replace(/\bCrane\b/, "type Crane") };
+      assert.throws(() => verify(was, wrong.left, wrong.out, plan), /Where Crane comes from/);
+    }
+    // Who extends it needs it, and who implements it or only another type does not.
+    const above = (line) =>
+      moved(
+        using("crane = 1;", "this.crane = 2;").replace(
+          "export class World",
+          `${line}\n\nexport class World`,
+        ),
+        plan,
+      ).left;
+    assert.match(above("class Tower extends Crane {}"), value);
+    assert.doesNotMatch(above("class Tower extends Crane {}"), type);
+    assert.match(above("class Tower implements Crane {}"), type);
+    assert.match(above("interface Tower extends Crane {}"), type);
+    assert.match(above("class Tower extends Hideout<Crane> {}"), type);
+    assert.match(above("class Tower extends higher(Crane) {}"), value);
+    assert.doesNotMatch(above("class Tower extends higher(Crane) {}"), type);
+    // What nobody used before stays as it is.
+    assert.doesNotMatch(above(""), type);
+  });
   test("the proof names another Part, and something else out of that file", () => {
     const { left, out } = moved(WAS, plan);
     const other = out.replace('"../part"', '"../parts"');

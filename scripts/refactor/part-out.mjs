@@ -37,7 +37,10 @@
 //   - two getters that only read, asked in another order
 //   - a player that goes into something of another package, that looks at all that is in it
 //   - what somebody works out from the text of the code: `me.jump.toString()`, or the name of a class
-//
+//   - a player under another name of which somebody takes the rest: `const { score, ...rest } = me`
+//   - a player inside something else that goes in whole: `structuredClone({ a: this })`, `JSON.stringify([this])`, and one behind a cast
+//     to `object`: `Object.values(this as object)`
+//   - what changed outside of `games/` and `packages/`: `--verify` does not stop at that
 // After the move: the formatter on the two files, as a commit of its own. The lines in `MOVED` and `WITHOUT` in `scenes/door.ts` are
 // written by hand: the first for every field of the section, the second for its `me`.
 //
@@ -401,9 +404,9 @@ function isMeant(node) {
 }
 /**
  * Every name that a file takes from outside of the functions in it: what it imports, what stands at its top, and what nobody made. A
- * `const unit` of a function is not the `unit` of an import, so TypeScript says which one it is.
+ * `const unit` of a function is not the `unit` of an import, so TypeScript says which one it is. `values`: those that are more than a type.
  */
-function meantIn(text) {
+function usesIn(text) {
   const tree = ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
   const host = {
     getSourceFile: (name) => (name === "it.ts" ? tree : undefined),
@@ -418,7 +421,7 @@ function meantIn(text) {
   };
   const options = { noLib: true, noResolve: true, target: ts.ScriptTarget.ESNext };
   const checker = ts.createProgram(["it.ts"], options, host).getTypeChecker();
-  const all = new Set();
+  const [all, values] = [new Set(), new Set()];
   const visit = (n) => {
     if (ts.isIdentifier(n) && isMeant(n)) {
       const made = ts.isShorthandPropertyAssignment(n.parent)
@@ -426,12 +429,32 @@ function meantIn(text) {
         : checker.getSymbolAtLocation(n);
       const isInside = made?.declarations?.some((d) => !isAtTop(d));
       if (!isInside) all.add(n.text);
+      if (!isInside && !isForType(n)) values.add(n.text);
     }
     ts.forEachChild(n, visit);
   };
   visit(tree);
-  return all;
+  return { all, values };
 }
+const meantIn = (text) => usesIn(text).all;
+/** Whether a name stands there only as a type: `one: Unit`, `typeof UP`, `implements Guest`. What a class extends has to be there. */
+function isForType(name) {
+  let at = name;
+  while (at && !ts.isTypeNode(at)) at = at.parent;
+  if (!at) return false;
+  const { parent: clause } = at;
+  const isExtended = ts.isExpressionWithTypeArguments(at) && ts.isClassLike(clause.parent);
+  return !(isExtended && clause.token === SyntaxKind.ExtendsKeyword);
+}
+/**
+ * What a file brings, as it uses that now: with `type` for a name that it only uses as one. Biome wants that (`useImportType`), and
+ * `Inside` is a value for who makes one, and no more than a type for a part of that.
+ */
+const asUsed = (brought, { all, values }) =>
+  [...brought].map(([as, from]) => {
+    const isOnlyType = all.has(as) && !values.has(as);
+    return [as, isOnlyType ? { ...from, type: true } : from];
+  });
 /** An import, or something at the top of the file. */
 function isAtTop(declaration) {
   let at = declaration;
@@ -685,7 +708,7 @@ export function moved(text, plan) {
   }
   const top = importsFor(
     [...forPart.keys()].filter((n) => uses.has(n)),
-    forPart,
+    new Map(asUsed(forPart, usesIn(code))),
     plan.to,
   );
   // What nobody used before stays as well: this only moves.
@@ -699,7 +722,8 @@ export function moved(text, plan) {
     }
   }
   const lines = treeOf(left).statements.filter(ts.isImportDeclaration);
-  const imports = importsFor([...forLeft.keys()], forLeft, plan.from).join("\n");
+  const nowLeft = new Map(asUsed(forLeft, usesIn(left)));
+  const imports = importsFor([...forLeft.keys()], nowLeft, plan.from).join("\n");
   const [from, to] = [lines[0].getStart(), lines.at(-1).end];
   return {
     left: edited(left, [[from, to, imports]]),
@@ -978,6 +1002,8 @@ export function verify(was, left, out, plan) {
     [after, plan.from],
     [part, plan.to],
   ]) {
+    // A name can be only a type here, that was a value where all of it was in one file. The other way round stops it.
+    const was = new Map(asUsed(brought, usesIn(tree.text)));
     for (const [as, from] of broughtBy(tree, file)) {
       if (from.from === player && !from.type) fail(`${plan.to} takes a value of ${plan.from}`);
       const isPart = !isAlone && as === "Part" && from.from === "play/part";
@@ -986,7 +1012,7 @@ export function verify(was, left, out, plan) {
       if (!isOurs)
         differs(
           `Where ${as} comes from`,
-          JSON.stringify(brought.get(as) ?? "nowhere"),
+          JSON.stringify(was.get(as) ?? "nowhere"),
           JSON.stringify(from),
         );
     }
