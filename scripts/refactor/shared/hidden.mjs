@@ -107,12 +107,12 @@ export function hiddenIn(code, file, plan) {
     // Also the files that this run makes: a glob would get one more. Of a whole file that moves only one of the two places is there,
     // the old one before the run and the new one after it. The other has the same ending.
     const all = new Map([
-      ...plan.moves.map(({ to }) => [to, `${to}.ts`]),
       ...[...plan.files].flatMap((pair) => {
         const one = files.get(pair.find((name) => files.has(name)));
         const ending = one ? path.posix.extname(one.file) : ".ts";
         return pair.map((name) => [name, name + ending]);
       }),
+      ...plan.moves.filter(({ to }) => !files.has(to)).map(({ to }) => [to, `${to}.ts`]),
       ...[...beside].map((name) => [name, name]),
       ...[...files].map(([name, one]) => [name, one.file]),
     ]);
