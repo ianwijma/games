@@ -192,6 +192,84 @@ describe("a room of a hotel", () => {
     }
   });
 
+  test("which one they rent is up to the clock", () => {
+    const { me, town, goes } = start();
+    goes(HOTEL, { a: 1, b: 1 });
+    const free = FLOORS.flatMap((u, floor) =>
+      (roomOf(u).halls?.locks ?? []).filter((l) => !l.open).map((l) => ({ floor, l })),
+    );
+    const came = new Set<number>();
+    for (let k = 0; k < 12; k++) {
+      me.rooms.keys.clear();
+      town.now = k * 1.3;
+      const roll = Math.sin(town.now * 37.1) * 0.5 + 0.5;
+      const n = Math.floor(roll * free.length * 0.999);
+      const { floor, l } = must("room", free[n]);
+      expect(me.rooms.rent()).toBe(true);
+      expect(me.rooms.rented).toMatchObject({ floor, number: l.number });
+      came.add(n);
+    }
+    expect(came.size).toBeGreaterThan(4);
+  });
+
+  test("whoever keeps walking against its door kicks it in, and has to go on doing that", () => {
+    const { me, town, goes } = start();
+    const opens = vi.spyOn(town, "opensRoom").mockImplementation(() => {});
+    const { a, b, da, db } = LOCK.before;
+    const inside = goes(FLOOR, { a: a + da * 0.3, b: b + db * 0.3 });
+    const pushes = (seconds: number, way = 1) => {
+      for (let t = 0; t < seconds; t += STEP) me.force(inside, da * way, db * way);
+    };
+    pushes(0.7);
+    pushes(STEP / 2, -1);
+    pushes(0.7);
+    expect(inside.isOpen(LOCK)).toBe(false);
+    expect(me.shake).toBe(0);
+    pushes(0.15);
+    expect(inside.isOpen(LOCK)).toBe(true);
+    expect(opens.mock.calls).toEqual([[me.self, inside.unit, LOCK.number, true]]);
+    expect(me.shake).toBe(0.35);
+    expect(me.kick, "the next door begins at nothing").toBeLessThan(0.1);
+  });
+
+  test("they pick the lock in 5 seconds and search the room in 3, and begin again when they let go", () => {
+    const { me, hero, town, goes } = start();
+    const opens = vi.spyOn(town, "opensRoom").mockImplementation(() => {});
+    const searches = vi.spyOn(town, "searchesRoom").mockImplementation(() => {});
+    const { a, b, da, db } = LOCK.before;
+    const inside = goes(FLOOR, { a: a - da * 1.05, b: b - db * 1.05 });
+    expect(me.breaks(true), "too far from the door").toBe(false);
+    goes(FLOOR, { a: a - da * 0.9, b: b - db * 0.9 });
+    Object.assign(hero, { v: 2, dx: 0, dy: 0 });
+    const holds = (seconds: number) => {
+      for (let t = STEP; t < seconds; t += STEP) expect(me.breaks(true)).toBe(true);
+    };
+    /** The last bit of it, 0.2 seconds at most. */
+    const ends = () => {
+      for (let t = 0; t < 0.2 && me.breaking; t += STEP) expect(me.breaks(true)).toBe(true);
+      expect(me.breaking).toBeNull();
+    };
+    holds(4.9);
+    expect(hero.v).toBe(0);
+    expect([hero.dx, hero.dy]).toEqual(inside.wayOnMap(da, db));
+    expect(me.breaking?.part).toBeGreaterThan(0.9);
+    expect(me.breaks(false)).toBe(false);
+    expect(me.breaking).toBeNull();
+    holds(4.9);
+    expect(inside.isOpen(LOCK)).toBe(false);
+    ends();
+    expect(inside.isOpen(LOCK)).toBe(true);
+    expect(opens.mock.calls).toEqual([[me.self, inside.unit, LOCK.number, false]]);
+    // And then what lies in there.
+    goes(FLOOR, searchSpot(LOCK));
+    Object.assign(hero, { dx: 0.6, dy: 0.8 });
+    holds(2.9);
+    expect([hero.dx, hero.dy], "they look where they like").toEqual([0.6, 0.8]);
+    expect(searches).not.toHaveBeenCalled();
+    ends();
+    expect(searches.mock.calls).toEqual([[me.self, inside.unit, LOCK.number]]);
+  });
+
   test("costs nothing when there is none left", () => {
     const { me, town, goes } = start();
     me.score = 1_000_000;
@@ -248,6 +326,83 @@ describe("between two floors", () => {
     expect(dark(0)).toEqual({ up: 0, light: 1 });
     expect(dark(1)?.light).toBeCloseTo(0.85);
     expect(dark(2)?.light).toBeCloseTo(0.1);
+  });
+
+  test("the steps carry them, faster when they walk along and back when they run", () => {
+    const { me, hero, goes } = start();
+    const mall = must(
+      "mall",
+      TOWERS.find((u) => !u.mall?.hotel && roomOf(u).halls?.lifts.some((l) => l.to === 1)),
+    );
+    const { lifts = [] } = roomOf(mall).halls ?? {};
+    for (const lift of lifts.filter((l) => l.to === 1)) {
+      const on = () => {
+        const from = goes(mall, { a: lift.a + lift.da * 0.3, b: lift.b + 0.2 });
+        me.ride(from, lift);
+        return { from, ride: must("ride", me.lifting) };
+      };
+      const { from, ride } = on();
+      const own = lift.stairs ? 0 : 1.5;
+      const way = from.wayOnMap(lift.da, lift.db);
+      const { steps } = hero;
+      me.carry(() => 1);
+      expect(ride.d).toBeCloseTo(0.3 + (own + 1) * STEP, 4);
+      expect(hero.v).toBe(1);
+      expect(hero.steps).toBeCloseTo(steps + STEP, 4);
+      expect([hero.dx, hero.dy]).toEqual(way);
+      const off = 0.2 * Math.exp(-STEP * 3);
+      const [x, y] = from.toMap(lift.a + lift.da * ride.d, lift.b + off);
+      expect(hero.x).toBeCloseTo(x, 4);
+      expect(hero.y).toBeCloseTo(y, 4);
+      me.carry(() => -0.4);
+      expect([hero.dx, hero.dy], "slowly backwards").toEqual(way);
+      me.carry(() => -0.6);
+      expect([hero.dx, hero.dy]).toEqual(way.map((v) => -v));
+      // To the end: from halfway they are on the other floor.
+      const long = Math.abs(lift.out.a - lift.a);
+      for (let k = 0; k < 3000 && me.lifting; k++) {
+        me.carry(() => 1);
+        expect(me.inside).toBe(ride.d < long / 2 ? from : ride.next);
+      }
+      expect(me.lifting).toBeNull();
+      expect(me.inside?.unit.mall?.level).toBe(1);
+      // Whoever walks back is off it where they came.
+      const again = on();
+      for (let k = 0; k < 30 && me.lifting; k++) me.carry(() => -5);
+      expect(me.lifting).toBeNull();
+      expect(me.inside).toBe(again.from);
+    }
+  });
+
+  test("a lift takes longer for more floors, and halfway it is on the other one", () => {
+    const { me, hero, goes } = start();
+    const from = goes(HOTEL, { a: 1, b: 1 });
+    me.lifts.goTo("Floor 99");
+    expect(me.hoist, "there is no such floor").toBeNull();
+    const names = me.lifts.floorsHere().map((g) => g.name);
+    expect(names).toEqual(FLOORS.slice(1).map((_, k) => `Floor ${k + 2}`));
+    for (const [k, name] of names.entries()) {
+      goes(HOTEL, { a: 1, b: 1 });
+      me.lifts.goTo(name);
+      const long = Math.min(4, 1.2 + (k + 1) * 0.5);
+      expect(me.hoist).toMatchObject({ from, t: 0 });
+      expect(me.hoist?.long).toBeCloseTo(long);
+      const on = must("lift", me.hoist);
+      me.lifts.goTo("Lobby");
+      expect(me.hoist, "it is on its way").toBe(on);
+      hero.v = 2;
+      while (me.hoist) {
+        me.hoisted();
+        expect(me.inside).toBe(on.t < long / 2 ? from : on.next);
+        expect(on.t).toBeLessThan(long + 2 * STEP);
+      }
+      expect(hero.v).toBe(0);
+      expect(on.t).toBeGreaterThanOrEqual(long - STEP);
+      expect(me.inside?.unit.mall?.level).toBe(k + 1);
+    }
+    // And back down it is just as far.
+    me.lifts.goTo("Lobby");
+    expect(me.hoist?.long).toBeCloseTo(Math.min(4, 1.2 + names.length * 0.5));
   });
 
   test("they get on where they are, on both sides of its middle", () => {
@@ -759,6 +914,13 @@ describe("a till, a door and a chain", () => {
     hero.car = town.free(must("car", FLEET[0]), [1, 2, 3], 0.4, hero.x, hero.y, 0);
     expect(me.gateHere()).toBeNull();
     hero.car = null;
+    goes(hall, { a: chain.a, b: chain.b + 1.8 });
+    expect(me.gateHere(), "too far from it").toBeNull();
+    goes(hall, chain);
+    // In a job it takes longer, and more hands.
+    const job = vi.spyOn(town, "jobOf").mockReturnValue({ work: {} } as never);
+    expect(me.gateHere()).toBeNull();
+    job.mockRestore();
     expect(me.openGate()).toBe(true);
     expect(me.gateHere(), "it is open").toBeNull();
     expect(me.openGate()).toBe(false);
