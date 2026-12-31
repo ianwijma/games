@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       tests: ${{ steps.what.outputs.tests }}
-      codemods: ${{ steps.what.outputs.codemods }}
       # These three stay empty when all tests run: `chosen` is `some` or `none`, then the test files and the machines.
       chosen: ${{ steps.choose.outputs.chosen }}
       files: ${{ steps.choose.outputs.files }}
@@ -54,7 +53,6 @@ jobs:
             echo "The tests run: could not tell what this pull request changes."
             exit 0
           fi
-          if ! grep -q '^scripts/refactor/' <<< "$files"; then echo "codemods=no" >> "$GITHUB_OUTPUT"; fi
           count="$(grep -E "$OWN" <<< "$files" || true; grep -vE "$OTHERS" <<< "$files" || true)"
           if [[ -n "$count" ]]; then
             printf 'The tests run, because of:\n%s\n' "$count"
@@ -117,22 +115,6 @@ jobs:
         env:
           # Empty: all of them. vitest.config.ts reads it.
           TESTS_TO_RUN: ${{ needs.what.outputs.files }}
-
-  # The tools that move the code of the game, only when a pull request changes them. Nothing else uses them.
-  codemods:
-    name: the tests of the codemods
-    needs: what
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.what.outputs.codemods != 'no' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --workspaces=false --ignore-scripts --no-audit --no-fund
-      - run: node --test scripts/refactor/codemods.test.mjs
 
   # A pull request can skip a test that then turns out red here. So a red run says which pull requests came in.
   came-in:

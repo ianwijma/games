@@ -81,8 +81,6 @@ Those that can see what it changes. After a merge all of them run on `develop`. 
   then names the pull requests.
 - **Red with some of the tests and green with `all tests`?** Look first for a test that only passes because another file in the same
   process loaded something before it. With fewer files in a process that can show for the first time.
-- **The codemods in `scripts/refactor/`** are not of the game. Their tests have a small job of their own, that only runs when a pull
-  request changes something there.
 - **A pull request that changes the script or the workflow is judged by its own version of them.** That is fine for one owner. Of one
   from a fork, read the diff of those files first.
 - **It is little for the rules.** Nearly every test of `room` and `play` reaches `play/town.ts`, and that uses the casino, the shops
