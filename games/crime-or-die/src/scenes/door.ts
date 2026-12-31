@@ -663,13 +663,10 @@ export const waterOf = (town: Town) => ({
 });
 /** What the page of somebody shows of a boat race. */
 export const raceOf = (me: World) => me.race;
-/**
- * For a scene that asks what if: what of the game says another thing when they are in a race or beside one, and what it says then.
- * `water/moor` takes this as soon as it is on develop. The base plays that scene through its own door, so it has to be in there first.
- */
+/** For a scene that asks what if: what of the game says another thing when they are in a race or beside one, and what it says then. */
 export const inRace = (me: World, mine: boolean): [of: object, so: object] => [
-  me.town,
-  { raceOf: () => ({ mine, phase: "counts" }) },
+  me.town.systems.races,
+  { sight: () => ({ mine, phase: "counts" }) },
 ];
 /** As if they had walked to where they are: who is suddenly somewhere else does not go along with a deck. */
 export function walkedThere(me: World) {
