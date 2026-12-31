@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { giveHeft, tiltOf } from "../drive/heft";
 import { FLEET, HITCH, type Rgb } from "../drive/vehicles";
+import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { FOLK, type Kind } from "../people/folk";
 import type { Loose } from "../play/loose";
@@ -88,6 +89,8 @@ describe("something in the traffic", () => {
         expect.closeTo(Math.sin(B.dir), 6),
         -2,
       ]);
+      // What hangs behind it does not turn any further either.
+      expect((p as unknown as { tail: number }).tail).toBeCloseTo(B.tail, 6);
     };
     past(102, 0.5);
     past(102.5, 1);
@@ -141,17 +144,21 @@ describe("something in the traffic", () => {
       return own.flow.bodies.length;
     });
     expect(there).toEqual([1, 1, 0]);
+    // When it comes back nobody knows any more what it looks like, until the town says it again.
+    own.hears(103, { bodies: [cab({ ...A, look: null })] });
+    own.shows(103);
+    expect(own.flow.bodies).toEqual([]);
   });
 });
 
 describe("a tram or a bus", () => {
-  /** Far to the east and back: leg 1 is six metres beside leg 0. */
+  /** Straight to the east, and another way back: to the north and the west. */
   const LINE = {
     ...{ id: 4, kind: "tram", long: 30, wide: 2.4, count: 3, round: 100, phases: [] },
-    legs: [1, -1].map((way, k) => ({
-      ...{ long: 500, ring: false },
-      spot: (s: number) => [HERE.x + (k === 0 ? 0 : 500) + s * way, HERE.y + 9 + k * 6],
-    })),
+    legs: [
+      { long: 500, ring: false, spot: (s: number) => [HERE.x + s, HERE.y + 9] },
+      { long: 500, ring: false, spot: (s: number) => [HERE.x + 500 - s * 0.6, HERE.y - s * 0.8] },
+    ],
     ...{ timeOf: () => 0, place: () => null, colour: [1, 2, 3] },
   } as unknown as Service;
   type At = { leg?: number; at: number };
@@ -179,8 +186,18 @@ describe("a tram or a bus", () => {
 
   test("on its way back it looks the other way", () => {
     const { p } = rides(101.5, { leg: 1, at: 30 }, { leg: 1, at: 50 });
-    expect(p).toMatchObject({ s: 40, leg: 1, dx: -1 });
-    expect([p.x, p.y]).toEqual([expect.closeTo(HERE.x + 460, 6), expect.closeTo(HERE.y + 15, 6)]);
+    expect(p).toMatchObject({ s: 40, leg: 1 });
+    expect([p.dx, p.dy]).toEqual([expect.closeTo(-0.6, 6), expect.closeTo(-0.8, 6)]);
+    expect([p.x, p.y]).toEqual([expect.closeTo(HERE.x + 476, 6), expect.closeTo(HERE.y - 32, 6)]);
+  });
+
+  test("one that somebody drives off with goes on from there", () => {
+    const own = open();
+    (own.flow.timetable as Map<number, Service>).set(4, LINE);
+    own.hears(101, { bodies: [body(3, { line: { service: 4, number: 2, leg: 0, at: 40 } })] });
+    own.shows(101);
+    own.hears(102, { cars: [car(7, { look: carLook({ was: hashText("b:3") }) })] });
+    expect(own.numbered(7)).toMatchObject({ x: HERE.x + 40, y: HERE.y + 9, dir: 0 });
   });
 
   test("where the line begins again it does not go all the way back", () => {
@@ -261,6 +278,19 @@ describe("somebody on the street", () => {
     const ignite = vi.spyOn(mirror.mess, "ignite");
     shows(101.1);
     expect(ignite.mock.calls).toEqual([[w, 0.3]]);
+    const cold = walks({ burns: true }, { burns: false });
+    cold.mirror.mess.fires.clear();
+    cold.shows(101.1);
+    expect(cold.mirror.mess.burns(cold.w)).toBe(false);
+  });
+
+  test("who is gone comes back when their looks do", () => {
+    const { flow, shows, hears } = walks();
+    hears(102);
+    shows(102);
+    hears(103, { walkers: [walker(3, { ...A, look: null })] });
+    shows(103);
+    expect(flow.people.walkers).toEqual([]);
   });
 
   test("in a fight another word than before is another blow, but not the first one", () => {
@@ -277,8 +307,8 @@ describe("somebody on the street", () => {
     expect(fights(102, true)).toEqual([1, never]);
     expect(fights(103, true)).toEqual([1, never]);
     expect(fights(104, false)).toEqual([2, 104]);
-    expect(fights(105, true)).toEqual([3, 105]);
-    expect(fights(106, false, "walk")).toEqual([3, 105]);
+    for (const t of [105, 106]) expect(fights(t, true)).toEqual([3, 105]);
+    expect(fights(107, false, "walk")).toEqual([3, 105]);
   });
 
   describe("that the player hit", () => {
@@ -306,16 +336,17 @@ describe("somebody on the street", () => {
       expect(w.x).toBeCloseTo(B.x, 6);
     });
 
-    test("the same for who lies there already, and after that second", () => {
+    test("the same when the town says that they lie there, and after that second", () => {
       const hit = (state: "lie" | "walk", now: number) => {
-        const { mirror, me, flow, shows, w } = walks({}, { state });
+        const { mirror, me, flow, shows, hears, w } = walks();
         shows(101.1);
         mirror.runDown(w, 6, 0, me);
         const glide = vi.spyOn(flow.people, "glide").mockReturnValue(0);
+        hears(101.6, { walkers: [walker(3, { ...B, state })] });
         shows(now);
         return glide.mock.calls.length;
       };
-      expect([hit("walk", 102), hit("walk", 102.2), hit("lie", 101.55)]).toEqual([1, 0, 0]);
+      expect([hit("walk", 102), hit("walk", 102.2), hit("lie", 101.6)]).toEqual([1, 0, 0]);
     });
 
     test("is still there when the town says nothing about them for that long", () => {
@@ -427,6 +458,25 @@ describe("a loose car", () => {
     expect([t.x, t.y, t.dir]).toEqual([b.x, b.y, 1]);
   });
 
+  test("a trailer that is there in only one of two messages waits for the next one", () => {
+    const trailer = { ...near(-9, 0), dir: 0 };
+    const logs = { look: carLook({ was: 7, aboard: 0, trailer: "logs" as const }) };
+    const hung = rolls({}, { trailer, ...logs });
+    const { x, y } = must(hung.c.trailer);
+    hung.shows(101.25);
+    expect(hung.c.trailer).toMatchObject({ x, y });
+    // Put down and hooked on again, with the picture still between those two.
+    const again = rolls({ trailer, ...logs }, {});
+    again.hears(102, { cars: [lorry({ ...B, trailer, ...logs })] });
+    const at = { ...must(again.c.trailer) };
+    again.shows(101.25);
+    expect(again.c.trailer).toMatchObject({ x: at.x, y: at.y });
+    // What it is nobody said yet.
+    const unknown = rolls({ trailer }, { trailer });
+    unknown.shows(101.25);
+    expect(unknown.c.trailer).toBeNull();
+  });
+
   test("one that moved by itself slides to where the town has it, in 0.4 seconds", () => {
     const { shows, knows, c } = rolls();
     shows(101.05);
@@ -506,6 +556,49 @@ describe("a loose car", () => {
       return mirror.loose.length;
     });
     expect(all).toEqual([1, 0]);
+    // The very first one of a town as well.
+    const own = open({ cars: [car(1, { look: carLook({ was: 1 }) })] });
+    own.hears(101);
+    own.shows(101);
+    expect(own.mirror.loose).toEqual([]);
+  });
+
+  test("one that lost its number goes on by what was heard of it before", () => {
+    const { mirror, me, hears, shows, c, knows } = rolls();
+    mirror.board(me, c);
+    me.hero.car = c;
+    const cab = carLook({ was: 7, vehicle: numberOf("cab") });
+    hears(102, { cars: [car(7, { look: cab })] });
+    expect(knows(c).id).toBe(0);
+    me.hero.car = null;
+    knows(c).own = 102;
+    for (const t of [103, 104]) hears(t, { cars: [car(7, { look: cab })] });
+    shows(104);
+    expect(mirror.loose).toContain(c);
+  });
+
+  test("of one that just came loose nothing is known", () => {
+    const { mirror, shows, knows } = open();
+    shows(101);
+    const c = mirror.free(must(FLEET[0]), PAINT, 0.5, HERE.x, HERE.y, 0);
+    const { track, ...known } = knows(c);
+    expect(track.last).toBeNull();
+    expect(known).toEqual({
+      ...{ id: 0, was: 0, own: 101.45, since: Number.NEGATIVE_INFINITY, made: 101 },
+      ...{ off: { x: 0, y: 0, dir: 0 }, give: { dvx: 0, dvy: 0, dspin: 0, hard: 0 } },
+      ...{ driver: null, along: 0, held: false, police: null },
+      ...{ pushed: -9, rammed: -9, told: -9, warned: -9, reeled: -9 },
+    });
+  });
+
+  test("after a break nobody knows how old it is, so it does not wait for word of it", () => {
+    const { mirror, me, shows } = open();
+    const c = mirror.free(must(FLEET[0]), PAINT, 0.5, HERE.x, HERE.y, 0);
+    me.hero.rides = c;
+    mirror.forget();
+    expect(mirror.loose).toEqual([c]);
+    shows(100.1);
+    expect(mirror.loose).toEqual([]);
   });
 
   test("one that they took loose waits two seconds for word of it", () => {
@@ -526,6 +619,8 @@ describe("a loose car", () => {
     const send = vi.spyOn(mirror, "send");
     const push = () => Object.assign(knows(c).give, { dvx: 1, dvy: 2, dspin: 3, hard: 4 });
     mirror.now = 50;
+    shows(101.05);
+    expect(knows(c).pushed).toBe(-9);
     push();
     shows(101.1);
     expect(send.mock.calls).toEqual([[["ram", "c:7", 1, 2, 3, 4]]]);
@@ -543,5 +638,9 @@ describe("a loose car", () => {
     shows(101.4);
     expect(send).toHaveBeenCalledTimes(2);
     expect(knows(c).give.hard).toBe(0);
+    Object.assign(knows(c).give, { dvx: 0.03, dvy: 0, dspin: -0.03, hard: 1 });
+    mirror.now = 70;
+    shows(101.45);
+    expect(send).toHaveBeenCalledTimes(3);
   });
 });
