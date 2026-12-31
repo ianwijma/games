@@ -1,5 +1,6 @@
 // Run with `npm run check` (or `node --test scripts/test-times.test.mjs`).
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { greenJobs, listOf, middle, timesIn } from "./test-times.mjs";
 
@@ -11,6 +12,15 @@ test("reads the seconds of every file from the line that the tests print", () =>
   ].join("\n");
   assert.deepEqual(timesIn(log), { "src/map/map.test.ts": 161.2, "cli/split.test.ts": 0 });
   assert.equal(timesIn("2026-12-30T04:04:14.123Z  Test Files  2 passed (2)"), null);
+});
+
+test("reads nothing from a machine that ran only some of the tests, for a pull request", () => {
+  const config = readFileSync(
+    new URL("../games/crime-or-die/vitest.config.ts", import.meta.url),
+    "utf8",
+  );
+  assert.ok(config.includes('`Seconds per ${asked ? "chosen " : ""}file: ${'));
+  assert.equal(timesIn('Seconds per chosen file: {"src/map/map.test.ts":161.2}'), null);
 });
 
 /** `started`: in which attempt it really ran. */
