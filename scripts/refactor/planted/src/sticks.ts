@@ -2,6 +2,7 @@
 const MOST = 5;
 let isTired = false;
 let known: number | undefined;
+let kept: number | undefined;
 
 export class Sticks {
   /** After a mistake in the second line the next call is wrong, whatever is asked then. */
@@ -28,5 +29,10 @@ export class Sticks {
   }
   static asks(who: { score: number }): number {
     return who.score + 1;
+  }
+  /** Both: it asks something, and only the first time. */
+  static keeps(who: { score: number }): number {
+    kept ??= who.score * 4;
+    return kept;
   }
 }
