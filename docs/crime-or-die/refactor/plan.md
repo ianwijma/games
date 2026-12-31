@@ -147,6 +147,8 @@ A lock on behaviour, a guard on structure, a faster CI. Almost all new files.
 | C4a  | The shared check job              | M    | shipper   | high       | A1                                                             |
 | C4b  | Runs on develop are not cancelled | S    | shipper   | medium     | L2                                                             |
 | C5   | Measure: ten runs                 | S    | lead      | —          | C1, C4a, C4b, L2, L3a, L3b, L3c, L3d, L4, L7                   |
+| C6   | A fourth test machine             | S    | shipper   | medium     | C5                                                             |
+| C7   | Only the tests a PR touches       | M    | shipper   | high       | C6                                                             |
 | L9   | The lock is complete              | S    | lead      | —          | A2, A3, G1, G2, L2, L3a, L3b, L3c, L3d, L4, L5, L6, L7, L8, C5 |
 
 #### L1 · The scene kit
@@ -355,6 +357,26 @@ Done when: A merge on develop gets its full run.
 Owns: Nothing.
 
 Done when: The CI table on this page has measured numbers.
+
+#### C6 · A fourth test machine
+
+- Measured in C5, ten runs: a PR waits 8:23 to 14:20, in the middle 10:22. The slowest of the three test machines was a slow one of GitHub in 9 of 10 runs: about 9:55 for a third of the tests, against about 6 on a quick one.
+- The tests run on four machines. The number stands in one place.
+- Worked out: the slowest takes about 7:30 usually. A PR then holds 8 machines of the 20 the account runs at once.
+
+Owns: the test matrix in `.github/workflows/crime-or-die.yml`, `cli/split.ts`, `scripts/test-times.mjs`, the lines about three machines in `docs/testing.md`
+
+Done when: three real runs with four machines stand next to the ten with three, and every test file ran on exactly one machine.
+
+#### C7 · Only the tests a PR touches
+
+- A PR runs the tests of the folders it touches, and of what depends on them. All tests run on `develop` after a merge. This changes decision 17, by decision 36.
+- The lock and the pictures stay on every refactor PR: they are what guards a move.
+- It has to say what it skipped, and never skip by mistake: when it cannot tell, it runs all.
+
+Owns: how the test jobs choose their files, and a note in `docs/testing.md`
+
+Done when: a PR that touches one folder is shown to run its tests and those that depend on it, with the time next to the runs of C6. A PR that touches a shared file runs all.
 
 #### L9 · The lock is complete
 
