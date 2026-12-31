@@ -146,6 +146,61 @@ describe("a deal", () => {
     day.goes();
     expect([day.run.wallet, sent.mock.calls.length]).toEqual([0, 1]);
   });
+
+  test("one that cannot be costs nothing, also when there is enough for it", () => {
+    const { day, sent } = begun(9000);
+    day.head.garage = [van("in"), null, null];
+    // Something stands there already.
+    wants(day, "bo", 0, "buy", VAN);
+    expect(about(day.goes(), "run", "garage")).toEqual([]);
+    expect([day.run.wallet, sent.mock.calls.length]).toEqual([9000, 0]);
+    // Both tapped the same empty place, and there is money for two.
+    wants(day, "ann", 1, "buy", VAN);
+    wants(day, "bo", 1, "buy", VAN);
+    day.goes();
+    expect([day.run.wallet, sent.mock.calls.length]).toEqual([6000, 1]);
+  });
+
+  test("of two in one tick, the second begins with what the first one left", () => {
+    const { day } = begun(9000);
+    wants(day, "ann", 0, "buy", VAN);
+    wants(day, "bo", 1, "buy", VAN);
+    day.goes();
+    expect(day.head.garage.map((own) => own?.name)).toEqual(["packhorse", "packhorse", undefined]);
+    expect(day.run.wallet).toBe(3000);
+    // Its price too: at night one of them buys it, the other gives it back, and all of the money is there again.
+    const { day: night } = begun();
+    night.ends();
+    night.run.wallet = 4000;
+    wants(night, "ann", 0, "buy", VAN);
+    wants(night, "bo", 0, "back");
+    night.goes();
+    expect([night.head.garage[0], night.run.wallet]).toEqual([null, 4000]);
+  });
+
+  test("every one of them throws for a colour, also that of somebody who left and one that cannot be", () => {
+    const { day } = begun(9000);
+    day.head.garage = [van("in"), null, null];
+    const { colours } = vehicleOf("packhorse");
+    // The first two throw the first colour, and the third one the last.
+    day.throws = (n) => (day.sides.length < 3 ? 0 : n - 1);
+    wants(day, "ghost", 1, "buy", VAN);
+    wants(day, "ann", 0, "buy", VAN);
+    wants(day, "bo", 1, "buy", VAN);
+    day.goes();
+    expect(day.sides.slice(0, 3)).toEqual([colours.length, colours.length, colours.length]);
+    expect(day.head.garage[1]?.colour).toEqual(colours.at(-1)?.[0]);
+  });
+
+  test("comes before a look at the wrecks: what they paid for in that tick is in it", () => {
+    const { day } = begun(9000);
+    // It is out, and it is not in the city any more.
+    day.head.garage = [van("out"), null, null];
+    wants(day, "bo", 0, "tyres", 1);
+    day.goes();
+    expect(day.head.garage[0]).toEqual(van("wreck", { tune: { nitro: 0, tyres: 1 } }));
+    expect(day.run.wallet).toBeLessThan(9000);
+  });
 });
 
 describe("one that is out in the city", () => {
@@ -176,10 +231,11 @@ describe("one that is out in the city", () => {
     Object.assign(car, { x: 43.9, y: 6 });
     expect(about(day.goes(), "garage")).toEqual([]);
     expect(at()).toEqual([40, 6]);
-    Object.assign(car, { x: 44, y: 6, vx: 0.4, vy: 0.4 });
+    // Half a metre in a second is still driving, in whatever direction.
+    Object.assign(car, { x: 44, y: 6, vx: 0.3, vy: 0.4 });
     day.live.town.step = () => {};
     expect(about(day.goes(), "garage")).toEqual([]);
-    Object.assign(car, { vx: 0.3, vy: 0.3 });
+    Object.assign(car, { vx: 0.3, vy: 0.39 });
     expect(about(day.goes(), "garage")).toHaveLength(1);
     expect(at()).toEqual([44, 6]);
     // The other way too, up the map.
@@ -226,6 +282,25 @@ describe("the evening and the morning", () => {
     ]);
   });
 
+  test("the city does its part first, and then everybody hears of the cars", () => {
+    const { day } = begun();
+    day.head.garage = [van("out"), null, null];
+    out(day, 0, 40, 5);
+    day.goes();
+    const saw: unknown[] = [];
+    const looks = (what: string) => {
+      saw.push([what, day.head.garage[0]?.stands, about(day.heard, "garage").length]);
+    };
+    day.live.rests = () => looks("rests");
+    day.ends();
+    day.live.sendsOut = () => looks("sends out");
+    day.wakes();
+    expect(saw).toEqual([
+      ["rests", "out", 0],
+      ["sends out", "out", 0],
+    ]);
+  });
+
   test("what was bought at night cannot go back any more in the morning", () => {
     const { day } = begun();
     day.ends();
@@ -251,5 +326,15 @@ describe("what the town knows of it", () => {
     const free = new TestDay();
     free.goes();
     expect(free.live.town.garage).toEqual({ places: noGarage(), day: true });
+  });
+
+  test("before its step, so whoever buys something in it sees what is there now", () => {
+    const { day } = begun();
+    const { town } = day.live;
+    const heard: unknown[] = [];
+    day.during(() => heard.push(town.garage));
+    day.head.garage = [van("in"), null, null];
+    day.goes();
+    expect(heard).toEqual([{ places: day.head.garage, day: true }]);
   });
 });

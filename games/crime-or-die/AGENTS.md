@@ -181,6 +181,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | `room/testday.ts`    | A round tick by tick, with its days, save and actions: the real game over a small city, quickly |
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
+| `play/teststreet.ts` | The same street for a whole file of short tests, put back after each. One takes 40 MB and 0.5 s |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
 | `play/testasked.ts`  | A list that only asks a player: somebody who answers, and writes down what they were asked      |
 | `level/testcity.ts`  | A tiny city that uses every field, for level files. **Never change it:** add a second one       |

@@ -3,6 +3,7 @@ import { createRealtimeTable } from "@games/realtime/testing";
 import { describe, expect, test, vi } from "vitest";
 import { makeCity } from "../map/generate";
 import { fromQuery } from "../map/link";
+import { hourAt } from "./clock";
 import { tidyConfig } from "./config";
 import { type Action, type Gone, game } from "./game";
 import { homesOf } from "./homes";
@@ -14,6 +15,8 @@ vi.setConfig({ testTimeout: 60_000 });
 describe("the runtime", () => {
   test("everybody gets the map, its code, and what is close to them", async () => {
     const { t, city } = await open(3);
+    // A new round begins between nine and ten in the morning. A world that has a clock already keeps that one, and so does the head.
+    expect(Math.floor(hourAt(city().settings, city().time))).toBe(9);
     for (let i = 0; i < 3; i++) {
       const head = must(t.game(i)).game;
       expect(head.map).toContain("seed=h");

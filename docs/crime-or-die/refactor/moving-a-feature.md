@@ -201,6 +201,8 @@ Three parts found that only on CI.
 
 - **The compiler names what you forgot,** as a name that is missing in `{}`: a field without a part, a part with `steps` that is not in `DOES`, an action that
   nobody does, an event that nobody takes. An event that a page does nothing with goes in `QUIET` of `room/happenings.ts`.
+- **For that it is `{ … } satisfies RoundPart<"farm">`,** and no type before the `=`. The lists refuse the other way.
+- **It does not say that you forgot the news.** A part that changes its field and emits nothing is green, and then only the owner sees it. A test asks for that event.
 - **`KEEPS` and `DOES` are two orders,** and not the same one. The first is that of the fields in every save. The second is who throws the dice first, and pays
   first. Leave your lines where they are. `roundparts.test.ts` has both.
 - **`reads` forgives exactly what it forgives today.** The jobs take anything, the garage refuses what has the wrong shape. People have saves of both.

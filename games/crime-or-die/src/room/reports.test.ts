@@ -556,6 +556,41 @@ describe("what comes of a report", () => {
     expect(events(own)).toContainEqual(about);
     expect(own.own(2).damage).toBeGreaterThan(0);
   });
+
+  test("their own car goes through a fence, a shop and a house: every piece of that is told", () => {
+    const kind = { name: "glass", high: 3, half: 0.1, breaks: 3, keeps: 0.5, climb: 0 };
+    const wide = { a0: 0, a1: 10, b0: 0, b1: 0.2 };
+    const pane = { key: "glass:0:12:f0", ...wide, kind, wall: true, outer: true, pane: wide };
+    const block = { a0: -5, a1: 5, b0: -5, b1: 5, part: 0, walls: 6, high: 8 };
+    const house = { island: 0, index: 12, ...SEA, ux: 1, uy: 0, width: 10, depth: 10, height: 8 };
+    const { r, car } = goes((m, { car, me }) => {
+      const own = car(1);
+      me.hero.car = own;
+      // To the south, with its nose right at the front of all three.
+      const y = SEA.y - 5 - own.long / 2 - 0.3;
+      const goes = () => Object.assign(own, { x: SEA.x, y, dir: Math.PI / 2, vx: 0, vy: 20, h: 0 });
+      Object.assign(m, { breaks: "walls", fronts: true });
+      const room = { door: 90, half: 1 };
+      vi.spyOn(m.stands, "roomIn").mockReturnValue({ room, pieces: [pane] } as never);
+      vi.spyOn(m.stands, "blocksOf").mockReturnValue([block]);
+      const none = { doors: [], houses: [], panels: [], wallsAt: () => [], look() {} };
+      const fence = { key: "fence:26", x: SEA.x, y: SEA.y - 5.2, dir: 0, long: 9, wide: 0.3, kind };
+      const still = { vx: 0, vy: 0, spin: 0, mass: 0 };
+      goes();
+      m.ram(own, { ...none, panels: [{ ...fence, ...still }] } as never, me, () => {});
+      goes();
+      m.breakIn(own, { ...none, doors: [unit] } as never, me);
+      goes();
+      m.breakIn(own, { ...none, houses: [house] } as never, me);
+    });
+    const { y } = car(1);
+    expect(r).toEqual([
+      ["panel", "fence:26", 0, 10],
+      ["glass", "front:0:12", SEA.x, expect.closeTo(y, 1), 0, 20],
+      ["glass", "glass:0:12:f0", SEA.x, SEA.y - 4.9, 0, 20],
+      ["glass", "bite:0:12:0:0:1", SEA.x, expect.closeTo(y, 1), 0, 20],
+    ]);
+  });
 });
 
 describe("where somebody is and what they drive", () => {
