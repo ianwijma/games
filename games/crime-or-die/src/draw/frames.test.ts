@@ -198,15 +198,18 @@ describe("what a drawer leaves to others", () => {
   test("the containers that a ship lost do not come back when the job is over", () => {
     const { me } = someoneIn("ship");
     // Only the ship and the boats: the job has marks of its own on it, and those do go.
-    const afloat = () => {
+    const afloat = (ship: [car: number, gone: number] | null) => {
+      Object.assign(me.job ?? {}, { ship });
       const life = new Life(city.terrain);
       drawLoose(life, [], me, me.now);
       return sizeOf(life);
     };
-    const before = afloat();
-    if (!me.job?.ship) throw new Error("no job on a ship");
-    Object.assign(me.job, { ship: null });
-    expect(afloat()).toBe(before);
+    const [car] = me.job?.ship ?? [];
+    if (!car) throw new Error("no job on a ship");
+    const whole = afloat([car, 0]);
+    const less = afloat([car, 3]);
+    expect(less).toBeLessThan(whole);
+    expect(afloat(null)).toBe(less);
   });
 
   test("in a train under the ground there is nothing that lies on the street above it", () => {
