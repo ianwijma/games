@@ -301,14 +301,14 @@ export const PLANS = {
     to: "play/town/guests.ts",
     about: `/**
  * Who is here: who looks at a spot from the closest by, who sits in which car and whether one more fits, and what a car was before. Also
- * what somebody earns, for a jump or for all that they broke at once, and the bag with cash that they leave. What only counts for who keeps
- * count of all of them does nothing in here. How a combo pays is in \`play/combo.ts\`. No screen.
+ * what somebody earns, for a jump or for all that they broke at once, and the bag with cash that they leave. How a combo pays is in
+ * \`play/combo.ts\`. No screen.
  */`,
     names: [
       ...["closest", "nearTo", "roundOf", "around", "looseFrom", "driverOf", "cameFrom"],
       ...["tellsWhere", "numbered", "hasPassenger", "hasSeat", "holdsOthers", "spares"],
-      ...["rideAlong", "putOut", "isHeld", "earn", "pay", "lose", "ends", "leaveBag", "grab"],
-      ...["rob", "bags", "deposit", "spends", "betters", "deals", "tuneOf", "harms", "jumped"],
+      ...["rideAlong", "putOut", "isHeld", "earn", "leaveBag", "grab", "bags", "tuneOf"],
+      ...["harms", "jumped"],
     ],
     named: { tuneOf: "tuned" },
     takes: { tuneOf: ["car"] },

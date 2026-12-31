@@ -512,7 +512,7 @@ export class Town {
     if (hit) this.harms(by, hit, by.hero.x, by.hero.y);
   }
 
-  // The town itself does nothing with these eight: they are for whoever keeps count for everybody, and a guest's page tells them.
+  // The town itself does nothing with these eight: they are for whoever keeps count of everybody, and a guest's page reports them.
 
   /** Somebody bought something, or has other clothes or hair now. */
   pay(_price: number) {}
