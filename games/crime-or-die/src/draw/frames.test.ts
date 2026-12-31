@@ -15,8 +15,9 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
 import { DRAWERS } from "./drawers";
-import type { Life } from "./life";
+import { Life } from "./life";
 import type { Drawer, Drawing } from "./part";
+import { drawBelow, drawPlay } from "./play";
 import { type Picture, Studio } from "./testview";
 import { VIEWS, WORLDS } from "./testworlds";
 
@@ -60,10 +61,64 @@ describe("a picture", () => {
   });
 });
 
+/** How many bytes there are in all of its layers by now. */
+const sizeOf = ({ solids, inner, low, ghost, above, glows }: Life) =>
+  [solids, inner, low, ghost, above].reduce((n, s) => n + s.out.size + s.tips.size, glows.size);
+
+describe("what a drawer leaves to others", () => {
+  /** Somebody in one of the worlds, and what is drawn of it now: on the street, or down in the metro. */
+  const someoneIn = (world: "poles" | "metro") => {
+    const s = studio as Studio;
+    WORLDS[world](s, city);
+    const me = s.known;
+    const drawn = () => {
+      const life = new Life(city.terrain);
+      (world === "metro" ? drawBelow : drawPlay)(life, [], me, s.now);
+      return life;
+    };
+    return { me, drawn };
+  };
+
+  test("a car on fire is not a tree on fire", () => {
+    const { me, drawn } = someoneIn("poles");
+    const before = sizeOf(drawn());
+    const { x, y } = me.hero;
+    const fire = { x, y, h: 0, high: 2, size: 2, since: me.now, left: 9, water: 9, car: null };
+    me.town.fires.push({ ...fire, tree: null });
+    expect(sizeOf(drawn())).toBe(before);
+    me.town.fires.push({ ...fire, tree: { x, y } as never });
+    expect(sizeOf(drawn())).toBeGreaterThan(before);
+  });
+
+  test("in the metro there is nobody of an elevated station", () => {
+    const { me, drawn } = someoneIn("metro");
+    const before = sizeOf(drawn());
+    const high = me.halls.map((hall) => Object.create(hall, { deep: { value: false } }));
+    me.halls = [...me.halls, ...high];
+    expect(sizeOf(drawn())).toBe(before);
+  });
+
+  test("an officer on a deeper floor is in the light of that floor", () => {
+    const { me, drawn } = someoneIn("metro");
+    const before = drawn();
+    const [officer] = me.raiders;
+    if (!officer) throw new Error("nobody came down");
+    officer.low = me.hero.h - 4;
+    const after = drawn();
+    expect(after.low.out.size).toBeGreaterThan(before.low.out.size);
+    expect(after.inner.out.size).toBeLessThan(before.inner.out.size);
+  });
+
+  test("in a train under the ground there is nothing that lies on the street above it", () => {
+    const { me, drawn } = someoneIn("metro");
+    Object.defineProperty(me, "hall", { get: () => null });
+    const before = sizeOf(drawn());
+    me.town.supplies.drop("cash", me.hero, { much: 50 });
+    expect(sizeOf(drawn())).toBe(before);
+  });
+});
+
 describe("every drawer has something in a picture, or nobody would see that it changes places", () => {
-  /** How many bytes all of them together have by now. */
-  const sizeOf = ({ solids, inner, low, ghost, above, glows }: Life) =>
-    [solids, inner, low, ghost, above].reduce((n, s) => n + s.out.size + s.tips.size, glows.size);
   test.each([
     ["street", "everything"],
     ["below", "metro"],
