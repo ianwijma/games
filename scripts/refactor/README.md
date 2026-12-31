@@ -291,6 +291,8 @@ until the last feature has moved:
   out of that sheet first, in a pull request of its own.
 - **The run lists what still names an old path,** also in `test-times.json`, `vitest.config.ts` and `scripts/tests-to-run.mjs`. Change those
   by hand. A test under `ALONE` in `vitest.config.ts` that is not found there stays green, without a process of its own.
+- **Run `npm run check` before you open the pull request.** The guard has a test that takes files of the real game as its example. It was red when
+  one of those moved, and no test of the game says so.
 - **Not seen:** a file that is read by its place on the disk, and a name in such a list that is put together out of parts.
 
 ## Run ahead

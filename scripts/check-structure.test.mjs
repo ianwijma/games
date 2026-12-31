@@ -1279,11 +1279,14 @@ describe("the game itself", () => {
       return judge(look(all, rules, manifest), rules, text).problems;
     };
     assert.deepEqual(withPart({}), []);
+    // One that the town takes, that touches no other circle, and that is of no feature: those go to a folder of their own.
+    const outside = "play/boxes.ts";
+    assert.ok(files.has(outside), `${outside} is gone: take another one`);
     const [found, ...others] = withPart({
-      "play/course.ts": 'import type { P } from "./town/part";\n',
+      [outside]: 'import type { P } from "./town/part";\n',
     });
     assert.deepEqual(others, []);
-    assert.match(found, /^play\/course\.ts: new in a circle of \d+ files/);
+    assert.match(found, /^play\/boxes\.ts: new in a circle of \d+ files/);
   });
 
   test("the hints before the casino is red, on the page of a room and on that of the map maker", () => {

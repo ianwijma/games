@@ -1291,6 +1291,7 @@ export const all = [PINS, line];
     [`${GAME_AT}/vitest.config.ts`]: 'export const ALONE = ["src/room/race.test.ts"];\n',
     [`${GAME_AT}/test-times.json`]: '{\n  "src/room/race.test.ts": 13\n}\n',
     "scripts/tests-to-run.mjs": "export const MORE = [/^src\\/room\\/race\\.json$/];\n",
+    "scripts/check-structure.test.mjs": 'export const real = "room/race.tsx";\n',
     ...more,
   };
   for (const [name, text] of Object.entries(texts)) put(name, text);
@@ -1340,6 +1341,7 @@ describe("on the command line", () => {
         `${GAME_AT}/vitest.config.ts:1 room/race.test.ts is features/race/hud.test.ts`,
         `${GAME_AT}/test-times.json:2 room/race.test.ts is features/race/hud.test.ts`,
         "scripts/tests-to-run.mjs:1 room/race.json is features/race/hud.json",
+        "scripts/check-structure.test.mjs:1 room/race.ts is features/race/hud.ts",
       ])
         assert.ok(first.says.includes(`\n  ${line}\n`), `${line} is not in\n${first.says}`);
       toy.keep();
