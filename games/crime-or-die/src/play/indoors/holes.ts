@@ -6,9 +6,9 @@ import { STEP } from "../../drive/car";
 import type { Inside } from "../../shops/inside";
 import type { Unit } from "../../shops/unit";
 import { APART } from "../height";
-import { boxAhead, entryOf } from "../shots";
-import { Part } from "../part";
 import type { Indoors } from "../indoors";
+import { Part } from "../part";
+import { boxAhead, entryOf } from "../shots";
 
 /** Metres to a shop that somebody drove into, from which it opens up for whoever is outside. A bit more before it closes again. */
 const [NEAR_HOLE, FAR_HOLE] = [7, 9];
@@ -29,7 +29,7 @@ export class Holes extends Part<Indoors> {
   /** Looks for it, and lets everybody in there live on. */
   peep() {
     const { hero, inside, town } = this.me;
-const { hole } = this;
+    const { hole } = this;
     const away = inside || this.me.hall || this.me.aboard || hero.h < -APART;
     const near = (far: number) => town.stands.openAt(hero.x, hero.y, far);
     // With their car in one it is that one, wherever they aim.
@@ -78,7 +78,8 @@ const { hole } = this;
         at.b - Math.max(0, Math.min(deep, at.b)),
       );
       // Where they are themselves it has to be right before the window.
-      if (s === this.me.inside ? off < reach / 2 : off < reach || s === this.hole) s.panic(at, what);
+      if (s === this.me.inside ? off < reach / 2 : off < reach || s === this.hole)
+        s.panic(at, what);
     }
   }
   /** Everybody runs out of this shop because of somebody there, as another page saw it. */
@@ -86,7 +87,8 @@ const { hole } = this;
     const s = this.me.knows(shop);
     if (!s) return;
     // Here they see it happen. And everywhere else it did already, when they look.
-    if ((s === this.me.inside || s === this.hole) && s.comings.stirred <= 0) s.panic(s.toRoom(x, y));
+    if ((s === this.me.inside || s === this.hole) && s.comings.stirred <= 0)
+      s.panic(s.toRoom(x, y));
     else s.comings.empties();
   }
   private smelled = 0;
