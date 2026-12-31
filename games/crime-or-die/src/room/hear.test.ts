@@ -886,6 +886,14 @@ const CASES: Record<Report[0], Record<string, readonly [Report, When?]>> = {
   wanted: {
     "in a station": [["wanted", 4], inShop],
     "as much as there is": [["wanted", 6], inShop],
+    // The town knows what they are wanted for. How bad this was says the page, and not how bad it was before.
+    "less than they are wanted for already": [
+      ["wanted", 4],
+      (o, says) => {
+        inShop(o, says);
+        o.ann.law.heat = 5;
+      },
+    ],
     "on the street": [["wanted", 4]],
   },
   caught: { "in a station": [["caught"], inShop], "on the street": [["caught"]] },
