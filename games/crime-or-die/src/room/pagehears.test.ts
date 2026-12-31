@@ -337,6 +337,13 @@ describe("in the traffic", () => {
     // Later there can be another one with that number.
     hears(104, { bodies: [cab(1), cab(2)] });
     expect(there(104)).toEqual([2, 1]);
+    // Also when there is no traffic left at all.
+    flow.take(must(flow.bodies[0]));
+    expect(flow.took.has(2)).toBe(true);
+    hears(105, { bodies: [] });
+    expect(flow.took.size).toBe(0);
+    hears(106, { bodies: [cab(2)] });
+    expect(there(106)).toEqual([2]);
   });
 
   test("what came loose there goes on from where it was in the picture", () => {
@@ -671,21 +678,31 @@ describe("a loose car", () => {
     expect(other).toMatchObject({ braking: false, burst: false, locks: false, dim: false });
   });
 
-  test("its fuse: it burns for at most nine seconds, was over long ago, or does not burn", () => {
-    const own = open({ cars });
-    const c = own.numbered(7);
-    const fuse = (more: Partial<NearCar>) => {
-      own.hears(101, { cars: [car(7, more)] });
-      return c.fuse;
-    };
-    expect(fuse({ fuse: true, damage: 90 })).toBe(9);
-    c.fuse = 4;
-    expect(fuse({ fuse: true, damage: 90 })).toBe(4);
-    expect(fuse({ damage: 99.5 })).toBe(-2);
-    expect(fuse({ damage: 99 })).toBe(Number.POSITIVE_INFINITY);
-    own.hears(101, { cars: [car(7, { doused: true })] });
-    expect(c.doused).toBe(true);
-  });
+  test.each([
+    ["of another", 0],
+    ["that they drive", 7],
+  ])(
+    "the fuse of a car %s: it burns for at most nine seconds, was over long ago, or does not burn",
+    (_, mine) => {
+      const own = open({ cars });
+      const c = own.numbered(7);
+      if (mine) own.drives(c);
+      const fuse = (more: Partial<NearCar>) => {
+        own.hears(101, { car: mine, cars: [car(7, more)] });
+        return c.fuse;
+      };
+      expect(fuse({ fuse: true, damage: 90 })).toBe(9);
+      c.fuse = 4;
+      expect(fuse({ fuse: true, damage: 90 })).toBe(4);
+      expect(fuse({ damage: 99.5 })).toBe(-2);
+      expect(fuse({ damage: 99 })).toBe(Number.POSITIVE_INFINITY);
+      expect(c.doused).toBe(false);
+      fuse({ doused: true });
+      expect(c.doused).toBe(true);
+      // They drive it still.
+      expect(own.me.hero.car).toBe(mine ? c : null);
+    },
+  );
 
   test("the water hears of it, with how it was here until now", () => {
     const own = open();
@@ -802,6 +819,20 @@ describe("whose car it is", () => {
     next.hears(101, { car: 9, ack: 1 });
     expect(next.numbered(9)).toBe(theirs);
     expect(next.mirror.loose).toEqual([theirs]);
+  });
+
+  test("no car at all is not number 0 for the one that they took", () => {
+    const own = open();
+    const mine = own.pulls();
+    own.drives(mine);
+    const numbers = vi.spyOn(own.mirror.byId, "set");
+    const f = own.knows(mine);
+    own.hears(101, { car: 0, ack: 1 });
+    // It goes in the same message, and its number with it. So look at what was written down meanwhile.
+    expect(numbers.mock.calls).toEqual([]);
+    expect(f.id).toBe(0);
+    expect(own.mirror.numbered(0)).toBeNull();
+    expect([own.me.hero.car, own.mirror.loose]).toEqual([null, []]);
   });
 
   test("the very first car of a town is as good as any other", () => {

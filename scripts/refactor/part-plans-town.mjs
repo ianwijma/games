@@ -24,6 +24,9 @@ const PIECES =
 /** `landed` of the town is about a car that comes down. These two have one of their own. */
 const BLOW = "whether a blow of somebody who fights hit already, and no town";
 const SAVED = "whether a save is on the device: `packages/react` does not know the game";
+/** The names stand below it, in the calls of `touched` and `called`. Of the town itself that is only `free`, that keeps its line. */
+const TAKEN_IN =
+  "says in which order a page takes a message in, and lets every call through to what was there";
 /** Lines that `part-out.mjs` stops at for every section of the town: see the top of `part-others.mjs`. */
 const OTHERS = [
   ...HELPERS,
@@ -81,6 +84,13 @@ const OTHERS = [
     "room/round/hits.ts",
     "own[id] = list;",
     "the list of one player in the head of a round, by who they are, and no town",
+  ],
+  ["?", "room/pagehears.test.ts", "Object.defineProperty(o, name, {", TAKEN_IN],
+  [
+    "?",
+    "room/pagehears.test.ts",
+    "vi.spyOn(o, name as never).mockImplementation(function (this: unknown, ...given: unknown[]) {",
+    TAKEN_IN,
   ],
   [
     "?",
@@ -333,5 +343,36 @@ export const PLANS = {
     outside: [],
     heads: ["In and out of a shop: see `callers.ts`", "Who buys what they stole"],
     head: "  // --- People in shops, and selling: see `town/shops.ts` ---",
+  }),
+  "town-piers": section({
+    to: "play/town/piers.ts",
+    about: `/**
+ * Wooden piers that break: a piece with what stands on it, the part that nothing holds to the land any more, what goes along on one that
+ * floats, and a boat that sails through them. Also somebody who drives through a food cart. How a pier is cut is in \`traffic/planks.ts\`,
+ * and how a part of it floats in \`play/rafts.ts\`. No screen.
+ */`,
+    names: [
+      ...["isSturdy", "splinter", "hangsLoose", "castsOff", "isAfloat", "slips", "comesOff"],
+      ...["goesAdrift", "liesOn", "ploughs", "trample"],
+    ],
+    hidden: ["castsOff", "liesOn"],
+    takes: { trample: ["cart", "vx", "vy", "by"] },
+    outside: ["PLOUGHS", "Spot"],
+    head: "  // --- Piers (row 469): see `town/piers.ts` ---",
+  }),
+  "town-boats": section({
+    to: "play/town/boats.ts",
+    about: `/**
+ * Boats: a wreck that goes down, where somebody can step into one, the marinas, the hatches and the buyers by the water, one that lies still
+ * in the wind, and one step of one that sails. How a boat moves is in \`drive/boat.ts\` and \`play/afloat.ts\`. No screen.
+ */`,
+    names: [
+      ...["goesUnder", "berth", "waterDoors", "docks", "mooringNear", "boatsNear", "marinas"],
+      ...["berthAt", "drifts", "moors", "sails"],
+    ],
+    named: { drifts: "driftsOff" },
+    takes: { berthAt: ["marina", "x", "y"] },
+    outside: ["TOWERS", "SOFT", "OVER"],
+    head: "  // --- Boats: see `town/boats.ts` ---",
   }),
 };

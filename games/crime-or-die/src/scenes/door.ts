@@ -82,7 +82,8 @@ import { LiveCity } from "../room/city";
 import { weatherIn } from "../room/clock";
 import { game } from "../room/game";
 import type { Action as Asks } from "../room/head";
-import { Mirror, MirrorFlow } from "../room/mirror";
+import { Mirror } from "../room/mirror";
+import { MirrorFlow } from "../room/mirror/flow";
 import { readWorld, type SavedWorld } from "../room/saved";
 import { Page, type TestRoom } from "../room/testroom";
 import { Visitor } from "../room/visitor";
@@ -169,6 +170,8 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "chopper.air": "air", "chopper.told": "told", "work.job": "job", "work.locked": "locked" },
     ...{ "gambling.table": "table", "gambling.sat": "sat" },
     ...{ "gambling.eyes": "eyes", "gambling.shutFor": "shutFor" },
+    ...{ "finds.grabbed": "grabbed", "finds.sacks": "sacks" },
+    ...{ "traffic.puppets": "puppets", "street.folk": "folk" },
   },
   /** `Visitor`: a player as the host knows them. */
   guest: {},
@@ -862,12 +865,20 @@ export { createRandom, GameError } from "@games/game";
 export { ready as readySquares } from "@games/wheels/slots";
 export * as blackjack from "../casino/blackjack";
 export * as board from "../casino/board";
+export { NUMBERS } from "../casino/boards";
 export * as claw from "../casino/claw";
+export * as crooks from "../casino/crooks";
 export * as dice from "../casino/dice";
+export * as dome from "../casino/dome";
+export type { GameName } from "../casino/games";
 export { levelOf } from "../casino/house";
+export * as poker from "../casino/poker";
 export * as pusher from "../casino/pusher";
-export { dealersOf, type GameName, placesOf } from "../casino/seats";
+export * as score from "../casino/score";
+export { dealersOf, placesOf } from "../casino/seats";
 export * as slots from "../casino/slots";
+export type { TableView } from "../casino/table";
+export * as wheel from "../casino/wheel";
 export { HELP_TIME, HOSPITAL } from "../people/health";
 export { searchSpot } from "../play/burglary";
 export { hasTill, isShut } from "../play/holdups";

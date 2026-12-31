@@ -3,8 +3,9 @@
  * more of both. For every game in a casino and an arcade, but not for the coin pusher and the slot machine: those have real coins.
  */
 import { useEffect, useRef, useState } from "react";
-import { type Big, bigOf, type Takings, takingsOf } from "../casino/moments";
+import { type Big, bigOf, takingsOf } from "../casino/moments";
 import type { TableView } from "../casino/table";
+import type { Takings } from "../casino/takings";
 import { dollars } from "./casinoparts";
 
 /** How many device pixels of the panel one of these pixels is. Big ones, as the city has. */

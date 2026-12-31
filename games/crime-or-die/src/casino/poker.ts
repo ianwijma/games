@@ -23,11 +23,12 @@ import {
   sitDown,
 } from "@games/cards/poker";
 import type { Rng } from "../map/num";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
-import type { House, Level } from "./house";
+import { type House, type Level, levelOf } from "./house";
+import type { Maker } from "./maker";
 import { habitsOf, nextGuest } from "./pokerguests";
 import type { PokerView } from "./pokerview";
-import type { Game, Paid } from "./table";
 
 /**
  * What somebody can ask for. `IN`: deal me in, with the first step in the pot. With `STAY` and `TWICE` comes what that costs.
@@ -57,7 +58,7 @@ interface Player {
   missed: number;
 }
 
-export class Poker implements Game {
+export class Poker implements Game<PokerView> {
   private table: PokerTable = openPoker();
   private readonly players = new Map<number, Player>();
   private readonly guests = new Map<number, number>();
@@ -295,6 +296,9 @@ export class Poker implements Game {
     };
   }
 }
+
+export const makesPoker: Maker<PokerView> = ({ house, rng, shop }) =>
+  new Poker(house, rng, levelOf(shop) ?? 0);
 
 /** What they pay to be in the next hand. With less than that it is all they have. */
 export const entryOf = ({ first }: Pick<PokerView, "first">, cash: number): number =>

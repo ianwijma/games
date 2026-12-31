@@ -7,9 +7,10 @@ import { PACE } from "@games/wheels/table";
 import type { Rng } from "../map/num";
 import { ROULETTE, type Thrown } from "./boards";
 import type { BoardPhase, BoardView, Stake } from "./boardview";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
+import type { Maker } from "./maker";
 
 /**
  * What somebody can ask for. `LATE`: a chip on what came out already, while nobody looks. From `FIELD` on it is a chip on a
@@ -53,7 +54,7 @@ function heaps(all: readonly Stake[]): Stake[] {
 export const mostOn = (field: number, most: number, chips: readonly number[]): number =>
   Math.max(chips[0] ?? 1, Math.floor(most * ROULETTE.part(field)));
 
-export class BoardGame implements Game {
+export class BoardGame implements Game<BoardView> {
   private readonly bettors = new Map<number, Bettor>();
   private phase: BoardPhase = "bet";
   private left: number = BOARD_BETS;
@@ -115,6 +116,9 @@ export class BoardGame implements Game {
     return much;
   }
 
+  cheats(what: number): boolean {
+    return what === LATE;
+  }
   ask(seat: number, what: number, much: number, cash: number): number {
     const b = this.at(seat);
     if (what === LATE) return this.late(seat, b, much, cash);
@@ -276,3 +280,4 @@ export class BoardGame implements Game {
     };
   }
 }
+export const makesRoulette: Maker<BoardView> = ({ house, rng }) => new BoardGame(house, rng);

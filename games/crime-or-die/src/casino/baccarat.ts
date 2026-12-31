@@ -46,9 +46,10 @@ import type {
   Won,
 } from "./baccaratview";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
-import type { House } from "./house";
-import type { Game, Paid } from "./table";
+import { type House, levelOf } from "./house";
+import type { Maker, Shop } from "./maker";
 
 /** Player and Bank. At `bank` the first one is whoever plays against it. */
 export const [AGAINST, BANK] = [0, 1] as const;
@@ -120,7 +121,7 @@ export function choiceFor(view: BaccaratView) {
   return { has, ...all };
 }
 
-export class BaccaratGame implements Game {
+export class BaccaratGame implements Game<BaccaratView> {
   private readonly players = new Map<number, Player>();
   private phase: Phase = "bet";
   private left = 0;
@@ -455,6 +456,9 @@ export class BaccaratGame implements Game {
 
   // --- What somebody wants ---
 
+  cheats(what: number): boolean {
+    return what === LATE;
+  }
   ask(seat: number, what: number, much: number, cash: number): number {
     const p = this.at(seat);
     const { phase, way } = this;
@@ -789,3 +793,7 @@ export class BaccaratGame implements Game {
     };
   }
 }
+/** In a real casino you bend the cards slowly and for a price, and where nobody asks you are the bank yourself. */
+export const baccaratIn = (shop: Shop): Way => ((levelOf(shop) ?? 0) >= 2 ? "squeeze" : "bank");
+export const makesBaccarat: Maker<BaccaratView> = ({ house, rng, shop }) =>
+  new BaccaratGame(baccaratIn(shop), house, rng);

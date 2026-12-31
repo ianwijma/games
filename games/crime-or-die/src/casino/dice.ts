@@ -19,9 +19,10 @@ import {
 } from "@games/tumble/craps";
 import type { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
+import type { Game, Paid } from "./game";
 import type { Own, View } from "./gameview";
-import type { House } from "./house";
-import type { Game, Paid } from "./table";
+import { type House, levelOf } from "./house";
+import type { Maker, Shop } from "./maker";
 
 export type Way = "number" | "jump";
 /** A table that you see from its long side, so it fits below the city. In centimetres, from its middle. */
@@ -180,7 +181,7 @@ function heaps(all: readonly Stake[]): Stake[] {
 export const mostOn = (field: number, most: number, chips: readonly number[]): number =>
   Math.max(chips[0] ?? 1, field < 2 ? most : Math.floor(most / 2));
 
-export class DiceGame implements Game {
+export class DiceGame implements Game<DiceTableView> {
   private readonly players = new Map<number, Player>();
   private phase: DiceTableView["phase"];
   private left = 0;
@@ -404,6 +405,9 @@ export class DiceGame implements Game {
 
   // --- What somebody wants ---
 
+  cheats(what: number): boolean {
+    return what === LATE;
+  }
   ask(seat: number, what: number, much: number, cash: number): number {
     const p = this.at(seat);
     if (what === LATE) return this.late(seat, p, much, cash);
@@ -607,6 +611,10 @@ export class DiceGame implements Game {
     };
   }
 }
+/** The way to play there: a real cloth where people come for it, and in a back room only your nerves. */
+export const diceIn = (shop: Shop): Way => ((levelOf(shop) ?? 0) >= 1 ? "number" : "jump");
+export const makesCraps: Maker<DiceTableView> = ({ house, rng, shop }) =>
+  new DiceGame(diceIn(shop), house, rng);
 /** What a field is called on the cloth and in a line of text. */
 export const fieldText = (field: number, point: number): string =>
   field === 0

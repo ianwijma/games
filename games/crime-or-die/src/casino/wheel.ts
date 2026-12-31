@@ -19,10 +19,12 @@ import {
   seekSwing,
 } from "@games/wheels/upright";
 import type { Rng } from "../map/num";
+import { LATE } from "./board";
 import type { Sitter } from "./dome";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid, TableView } from "./table";
+import type { WheelTableView } from "./table";
 import type { Roll, WheelBase } from "./wheelview";
 
 export type WheelWay = "colours" | "stay";
@@ -45,7 +47,7 @@ const TRIES = 2;
 /** The table swings it for who does not: from so hard to so hard. */
 const ITSELF = [0.8, 1.4] as const;
 
-export abstract class WheelTable<P extends Sitter = Sitter> implements Game {
+export abstract class WheelTable<P extends Sitter = Sitter> implements Game<WheelTableView> {
   protected readonly players = new Map<number, P>();
   protected phase: WheelBase["phase"] = "bet";
   protected turn = 0;
@@ -89,7 +91,7 @@ export abstract class WheelTable<P extends Sitter = Sitter> implements Game {
   protected abstract clears(): void;
   /** They walk away from what they could still take back. */
   protected abstract drops(p: P): void;
-  abstract view(seat: number): Own<TableView>;
+  abstract view(seat: number): Own<WheelTableView>;
 
   // --- Who stands there ---
 
@@ -159,6 +161,10 @@ export abstract class WheelTable<P extends Sitter = Sitter> implements Game {
     this.lands(roll.drawn.wedge);
   }
 
+  /** A chip on the colour that came, or their own bet off a wheel that stands on red. */
+  cheats(what: number): boolean {
+    return what === LATE;
+  }
   ask(seat: number, what: number, much: number, cash: number): number {
     const p = this.players.get(seat);
     return p ? this.does(seat, p, what, much, cash) : 0;

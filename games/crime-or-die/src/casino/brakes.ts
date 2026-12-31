@@ -7,6 +7,7 @@ import type { Rng } from "../map/num";
 import type { ThingName } from "../shops/kind";
 import type { BrakesView, Machine } from "./brakesview";
 import type { Own } from "./gameview";
+import type { Maker } from "./maker";
 import { ScoreGame } from "./score";
 
 export { DONE, endsWith, PLAY, PRICE, RECORD } from "./score";
@@ -30,3 +31,4 @@ export class Brakes extends ScoreGame {
     return { game: "brakes", machine, look, seat, ...this.stands(seat) };
   }
 }
+export const makesBrakes: Maker<BrakesView> = ({ rng, thing }) => new Brakes(machineOf(thing), rng);

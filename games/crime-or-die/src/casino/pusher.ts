@@ -5,11 +5,13 @@
  * that fell, as far as that can be true. Pure.
  */
 import { hash, type Rng, unit } from "../map/num";
+import { isDark } from "./dark";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
-import type { House } from "./house";
+import { type House, levelOf } from "./house";
+import type { Maker } from "./maker";
 import { type BagName, drawPrize, prizesIn } from "./prizes";
 import type { Machine, PusherView, Thing } from "./pusherview";
-import type { Game, Paid } from "./table";
 
 /** Dollars of one coin in an arcade. */
 export const WORTH = 5;
@@ -99,7 +101,7 @@ export interface Rules {
   house: House | null;
 }
 
-export class Pusher implements Game {
+export class Pusher implements Game<PusherView> {
   private readonly tables = new Map<string, Table>();
   private readonly seats = new Map<number, Table>();
   private readonly due: Paid[] = [];
@@ -264,3 +266,11 @@ export class Pusher implements Game {
 function more(list: number[], at: number, by = 1) {
   list[at] = (list[at] ?? 0) + by;
 }
+/** Chips in a casino, and that is money of the house. Coins in an arcade. */
+export const makesPusher: Maker<PusherView> = ({ house, rng, shop }) => {
+  const big = isDark(shop) ? "darkfull" : "full";
+  if (levelOf(shop) === null) {
+    return new Pusher({ machine: "coins", price: WORTH, big, house: null }, rng);
+  }
+  return new Pusher({ machine: "chips", price: house.push, big, house }, rng);
+};

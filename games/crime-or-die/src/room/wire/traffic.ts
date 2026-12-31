@@ -1,7 +1,7 @@
 /** What drives by itself, and the buses that somebody drove off with. */
 import type { Body } from "../../traffic/flow";
 import type { Around } from "../around";
-import type { Host, Tells } from "../part";
+import type { Host, WirePart } from "../part";
 import type { Visitor } from "../visitor";
 import { carLook, fleetAt, readCarLook } from "./looks";
 import type { Near, NearBody, NearReader, NearWriter } from "./near";
@@ -95,11 +95,21 @@ function tellBodies(host: Host, _v: Visitor, near: Pick<Near, "bodies">, around:
     return { id, x, y, h: b.h, dir, tail, v, braking, siren, line, look };
   });
 }
-export const MISSING: Tells<"missing"> = {
+export const MISSING: WirePart<"missing"> = {
   near({ flow }, _v, near) {
     near.missing = flow.stolen();
   },
   pack: packMissing,
   read: readMissing,
+  hear({ flow }, { missing }) {
+    flow.absent = missing;
+  },
 };
-export const BODIES: Tells<"bodies"> = { near: tellBodies, pack: packBodies, read: readBodies };
+export const BODIES: WirePart<"bodies"> = {
+  near: tellBodies,
+  pack: packBodies,
+  read: readBodies,
+  hear({ traffic }, { bodies }, { t }) {
+    traffic.hears(bodies, t);
+  },
+};
