@@ -2,13 +2,13 @@
  * Over a fence on foot, and off the edge of an elevated station down to the street (feedback 181). How a fence stops them is here too.
  * No screen.
  */
-import { STEP, inBox } from "../../drive/car";
+import { inBox, STEP } from "../../drive/car";
 import type { FenceKind } from "../../drive/fencekind";
 import { BARBED } from "../../people/health";
 import { carOf } from "../guest";
-import { pushOut, type Panel } from "../nearby";
-import { BODY } from "../shove";
+import { type Panel, pushOut } from "../nearby";
 import { Part } from "../part";
+import { BODY } from "../shove";
 
 /**
  * Off an elevated station: metres out at once and where they come down at the least, metres per second out and up, and which
@@ -39,7 +39,7 @@ export class Climbing extends Part {
   /** The fence right before them that they can climb, and which way over it. */
   private fenceAhead(): { panel: Panel; nx: number; ny: number } | null {
     const { hero } = this.me;
-const { climbing } = this;
+    const { climbing } = this;
     if (carOf(hero) || this.me.away || climbing || hero.swims) return null;
     if (hero.down > 0 || hero.z > 0 || this.me.machines.run) return null;
     for (const panel of this.panelsAt(hero.x, hero.y)) {
@@ -118,7 +118,7 @@ const { climbing } = this;
 
   climb() {
     const { climbing: c } = this;
-const { hero } = this.me;
+    const { hero } = this.me;
     if (!c) return;
     c.t += STEP / c.kind.climb;
     const t = Math.min(1, c.t);
