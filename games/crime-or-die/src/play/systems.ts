@@ -9,6 +9,7 @@
  * too, is no line here. `Town` calls that by its name.
  */
 import { STEP, type Steering } from "../drive/car";
+import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
 import type { Town } from "./town";
 
@@ -33,6 +34,24 @@ export interface System {
    */
   wishOf?(car: Loose): Steering;
 }
+
+/**
+ * The systems of a town by their name, each with its class: `town.systems.drivers`. What is not in here yet is still a field of `Town`.
+ *
+ * A town makes each of them once, in this order, when all that it has itself is there. So a class gets the town and nothing else, and
+ * takes only the type of `Town` from its file. State that comes here needs a line in `MOVED` of `scenes/door.ts`.
+ */
+const SYSTEMS = {
+  drivers: Drivers,
+} satisfies Readonly<Record<string, new (town: Town) => System>>;
+/** Those of one town. */
+export type Systems = {
+  readonly [Name in keyof typeof SYSTEMS]: InstanceType<(typeof SYSTEMS)[Name]>;
+};
+export const systemsOf = (town: Town): Systems =>
+  Object.fromEntries(
+    Object.entries(SYSTEMS).map(([name, Kind]) => [name, new Kind(town)]),
+  ) as Systems;
 
 /** One line of a list: what it does in this town. A function that gets a town is one already. */
 export type Step = (town: Town) => void;
@@ -66,7 +85,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.spread.step(STEP),
   (town) => town.blows.step(),
   (town) => town.paysOut(),
-  (town) => town.drivers.step(STEP),
+  (town) => town.systems.drivers.step(STEP),
   (town) => town.casinos.step(),
   (town) => town.callers.step(),
   (town) => town.holdups.step(STEP),
@@ -84,7 +103,7 @@ const ships: Driver = (town) => town.ships;
  */
 export const STEERS: readonly Driver[] = [
   (town) => town.police,
-  (town) => town.drivers,
+  (town) => town.systems.drivers,
   (town) => town.jobs,
   (town) => town.races,
   ships,

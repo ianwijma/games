@@ -138,7 +138,7 @@ type Moves = Readonly<Record<string, string>>;
  */
 export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = {
   /** `Town`, and all that is in it: that of the host and that of every page. */
-  town: {},
+  town: { "systems.drivers": "drivers" },
   /** `Visitor`: a player as the host knows them. */
   guest: {},
   /** `LiveCity`. */

@@ -93,7 +93,6 @@ import { Depths } from "./depths";
 import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
-import { Drivers } from "./drivers";
 import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
 import { FerryCars } from "./ferrycars";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
@@ -143,7 +142,17 @@ import { Spread } from "./spread";
 import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
 import { dogsOf, Strays } from "./strays";
 import { type BagMark, type Drop, Supplies } from "./supplies";
-import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS } from "./systems";
+import {
+  AFTER,
+  BEFORE,
+  BEGINS,
+  SAILORS,
+  STAYS,
+  STEERS,
+  type Systems,
+  systemsOf,
+  TICKS,
+} from "./systems";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
@@ -255,8 +264,8 @@ export class Town {
   readonly strays = new Strays();
   /** Off, until whoever runs this town says how strong they are. */
   readonly police = new Police(this);
-  /** Whoever drives a car that was hit, and does not get out at once. */
-  readonly drivers = new Drivers(this);
+  /** What takes part in a step and is no field of its own any more. */
+  readonly systems: Systems;
   /** Cars of the game that go with the ferry. */
   readonly passengers = new FerryCars(this);
   /** The sailors of the container ships. */
@@ -328,6 +337,7 @@ export class Town {
       () => this.docks(),
     );
     this.supplies = new Supplies(this);
+    this.systems = systemsOf(this);
     flow.rescue.avoids = (w) => this.police.inWar(w);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
@@ -350,6 +360,10 @@ export class Town {
       for (const go of TICKS) go(this);
     };
     flow.brigade.hosing = this.hoses;
+  }
+  /** Whoever drives a car that was hit, and does not get out at once. A name that is left behind for who still asks here. */
+  get drivers(): Systems["drivers"] {
+    return this.systems.drivers;
   }
 
   // --- Who is here ---
