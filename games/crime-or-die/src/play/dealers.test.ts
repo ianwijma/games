@@ -88,6 +88,12 @@ describe("buyers in the harbour", () => {
     }
   });
 
+  test("they are in the list first, then the chop shops, and then the piers: the maps draw them in that order", () => {
+    const { all } = start("export", "merrow").world.dealers;
+    const groups = all.map(({ what }) => (what === "chop" || what === "dock" ? what : "harbour"));
+    expect(groups.filter((what, k) => what !== groups[k - 1])).toEqual(["harbour", "chop", "dock"]);
+  });
+
   test("the crane lifts a car high over the quay and puts it on the ship", () => {
     const { world, pad, car, run } = start("export", "merrow");
     const sale = world.sale();
