@@ -133,6 +133,7 @@ describe("from which distance", () => {
     };
     for (const [far, count] of [
       [-0.1, 1],
+      [0, 0],
       [0.1, 0],
     ] as const) {
       const spots = [
@@ -165,6 +166,8 @@ describe("from which distance", () => {
     expect([hears(200, 165), hears(200, 167), hears(-200, -165), hears(-200, -167)]).toEqual([
       ...[1, 0, 1, 0],
     ]);
+    // Exactly 260 is too far.
+    expect(hears(100, 240)).toBe(0);
   });
 
   test("oil within 260 metres, and a raft when its side is", () => {
@@ -179,6 +182,8 @@ describe("from which distance", () => {
       return room.hears().oil.length;
     };
     expect([oil(200, 165), oil(200, 167), oil(-200, -165), oil(-200, -167)]).toEqual([1, 0, 1, 0]);
+    // Exactly 260 is still close, and that is not so for a ship.
+    expect(oil(100, 240)).toBe(1);
 
     const raft = floats(room);
     expect(raft.far).toBeGreaterThan(2);
@@ -896,6 +901,19 @@ describe("what they heard of before", () => {
     expect(bo.told.size).toBe(4);
     // The numbers are those of before.
     expect(idsOf(room.hears("ann").bodies)).toEqual([1]);
+  });
+
+  test("three times right away, and then at exactly three seconds again", () => {
+    const room = openSea();
+    stands(room, "merrow", 7);
+    const looks = (ticks: number) => {
+      room.live.ticks = ticks;
+      return room.hears().cars[0]?.look !== null;
+    };
+    expect([0, 0, 0, 0, 89, 90, 91, 179, 180].map(looks)).toEqual([
+      ...[true, true, true, false, false, true],
+      ...[false, false, true],
+    ]);
   });
 
   test("whoever has their looks already leaves room for the next ones", () => {
