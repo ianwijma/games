@@ -11,6 +11,13 @@ export class Sticks {
     void (n * 2);
     return was ? 0 : n;
   }
+  /** The same, but the mistake itself is wrong at once too. */
+  static jumps(n: number): number {
+    const was = isTired;
+    isTired = n > MOST;
+    void (n * 3);
+    return was || isTired ? 0 : n;
+  }
   /** Worked out once, for all tests. */
   static far(n: number): number {
     known ??= n * 3;
@@ -18,5 +25,8 @@ export class Sticks {
   }
   static waits(n: number): number {
     return n + 1;
+  }
+  static asks(who: { score: number }): number {
+    return who.score + 1;
   }
 }
