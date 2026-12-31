@@ -28,7 +28,8 @@ The game itself stays the same: no rule, no byte on the network and no pixel is 
 
 ## A feature folder
 
-One folder for one feature, under `games/crime-or-die/src/features/`. Boat races went first, as the pilot. The other 33 follow.
+One folder for one feature, under `games/crime-or-die/src/features/`. Boat races went first, as the pilot. The other 33 follow:
+[how a feature moves](refactor/moving-a-feature.md).
 
 ```text
 features/races/

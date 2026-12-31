@@ -303,9 +303,14 @@ until the last feature has moved:
   out of that sheet first, in a pull request of its own.
 - **The run lists what still names an old path,** also in `test-times.json`, `vitest.config.ts` and `scripts/tests-to-run.mjs`. Change those
   by hand. A test under `ALONE` in `vitest.config.ts` that is not found there stays green, without a process of its own.
+- **It also lists a name without its folder,** such as `part.ts` in a comment, when it stood beside that file and now means another one or
+  none. Only in code: in a document nobody can say which `part.ts` it is.
+- **And the files that gave something away.** The tool keeps the comment at their top, and it can tell of what is gone. Read it again.
 - **Run `npm run check` before you open the pull request.** The guard has a test that takes files of the real game as its example. It was red when
   one of those moved, and no test of the game says so.
-- **Not seen:** a file that is read by its place on the disk, and a name in such a list that is put together out of parts.
+- **Not seen:** a file that is read by its place on the disk, and a name in such a list that is put together out of parts. Nor a glob in a
+  test that counts the files it finds, or uses their names or their order. The tool goes on there when it finds each at both places. Today
+  no test does that.
 
 ## Run ahead
 

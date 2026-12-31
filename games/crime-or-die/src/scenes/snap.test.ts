@@ -117,6 +117,31 @@ describe("what is not the same does not look the same", () => {
     }
   });
 
+  test("a field with the name of something that is worked out stops it, unless it is left out by name", () => {
+    class Page {
+      constructor(readonly piers: unknown) {}
+      get docks() {
+        return 1;
+      }
+    }
+    for (const also of [() => ({ piers: 2 }), () => ({ docks: 1, piers: undefined })]) {
+      for (const field of [1, { floats: 1 }, undefined]) {
+        expect(() => look(new Page(field), { also })).toThrow(
+          "Page has a field piers, and the door works out something of that name for it.",
+        );
+      }
+      const without = () => new Set(["piers"]);
+      expect(() => look(new Page(1), { also, without })).not.toThrow();
+    }
+    // A method or a getter is no field.
+    expect(look(new Page(1), { also: () => ({ docks: 3 }) })).toEqual({ piers: 1, docks: 3 });
+    // And what moved away is seen where it moved to.
+    const now = { piers: { floats: 1 } };
+    const snap = new Snap({ ...BARE, also: (o) => (o === now ? { piers: 2 } : undefined) });
+    snap.before(now, { piers: "jetties" });
+    expect(snap.whole(now, "it")).toEqual({ piers: 2, jetties: { floats: 1 } });
+  });
+
   // Nothing outside of a class can see those. TypeScript's `private` is no problem.
   test("no class of the game has fields that begin with #", () => {
     const game = join(import.meta.dirname, "..");

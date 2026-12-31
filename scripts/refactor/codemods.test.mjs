@@ -33,7 +33,7 @@ import {
 import { move } from "./shared/move.mjs";
 import { compareOrder, loadingOf } from "./shared/order.mjs";
 import { planOf } from "./shared/plan.mjs";
-import { compareCode, mentionsOf } from "./shared/proof.mjs";
+import { bareNamesOf, compareCode, mentionsOf } from "./shared/proof.mjs";
 import { targetIn } from "./shared/tree.mjs";
 
 const GAME = {
@@ -1255,6 +1255,59 @@ export const seen = [LIGHT, NEXT, NONE];
       assert.equal(mentionsOf([{ file: "a", text }], DOWN).length, 1, text);
     for (const text of ["src/display/play/arms.ts", "packages/bonk/src/play/arms.ts", "play/arms"])
       assert.equal(mentionsOf([{ file: "a", text }], DOWN).length, 0, text);
+  });
+
+  test("a name without its folder is listed when it means another file now", () => {
+    const more = {
+      // It goes to another folder, and its types go there too. What it names is beside its old place.
+      "src/play/race.ts": `/** The lap is in \`lap.ts\`. Who plays: \`town.ts\`. How it is drawn: \`draw/race.ts\`. */
+import type { Town } from "./town";
+
+/** Worked out in \`lap.ts\`, for \`arms.ts\`. */
+export interface Sight {
+  town: Town;
+}
+export const lapsOf = (town: Town): number => (town ? 2 : 1);
+`,
+      "src/play/lap.ts":
+        "/** For `race.ts`, and tested in `race.test.ts`. */\nexport const LAP = 1;\n",
+      "src/play/race.test.ts": "/** Pins: `race.json`. */\nexport const seen = 1;\n",
+      // Who stays, and speaks of those that went. In another folder that name is another file, or none.
+      "src/play/crew.ts":
+        "/** As in `race.ts`, and not as in `town.ts`. */\nexport const CREW = 1;\n",
+      "src/draw/marks.ts": "/** As in `race.ts`, or `./race.ts`. */\nexport const MARK = 1;\n",
+    };
+    const plan = planOf({
+      name: "race",
+      files: [
+        ["src/play/race", "src/features/race/rules"],
+        ["src/play/lap", "src/features/race/rules-lap"],
+        ["src/play/race.test", "src/features/race/rules.test"],
+      ],
+      beside: [["src/play/race.json", "src/features/race/rules.json"]],
+      moves: [
+        { from: "src/play/race", to: "src/features/race/types", about: "Types.", names: ["Sight"] },
+      ],
+    });
+    const { files } = move(game(more), plan);
+    const said = bareNamesOf(files, plan).map(({ file, old, now }) => `${file}: ${old} is ${now}`);
+    assert.deepEqual(said.sort(), [
+      "src/features/race/rules-lap.ts: race.test.ts is features/race/rules.test.ts",
+      "src/features/race/rules-lap.ts: race.ts is features/race/rules.ts",
+      "src/features/race/rules.test.ts: race.json is features/race/rules.json",
+      "src/features/race/rules.ts: lap.ts is features/race/rules-lap.ts",
+      "src/features/race/rules.ts: town.ts is play/town.ts",
+      "src/features/race/types.ts: arms.ts is play/arms.ts",
+      "src/features/race/types.ts: lap.ts is features/race/rules-lap.ts",
+      "src/play/crew.ts: race.ts is features/race/rules.ts",
+    ]);
+    // Somebody writes them new, and then there is nothing left to say, also in a second run.
+    const [lap, crew] = ["src/features/race/rules-lap", "src/play/crew"];
+    const good = copyOf(files);
+    good.set(lap, { file: `${lap}.ts`, text: "/** For `rules.ts`: `rules.test.ts`. */\n" });
+    good.set(crew, { file: `${crew}.ts`, text: "/** As in `features/race/rules.ts`. */\n" });
+    const left = bareNamesOf(good, plan).map(({ file }) => file);
+    assert.ok(!left.includes(`${lap}.ts`) && !left.includes(`${crew}.ts`), left.join());
   });
 });
 

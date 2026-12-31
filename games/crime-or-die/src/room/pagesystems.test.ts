@@ -7,6 +7,7 @@ import { withQuays } from "../map/quays";
 import { AFTER, BEFORE, BEGINS, SYSTEM_CLASSES, type Systems, TICKS } from "../play/systems";
 import { called, paper } from "../play/testpaper";
 import { Mirror } from "./mirror";
+import { Piece } from "./mirror/piece";
 import { FOLLOWS, PAGE_CLASSES, type PageSystem, type PageSystems } from "./pagesystems";
 import type { PageHost } from "./part";
 import { car, HERE, pierCity, quiet } from "./testnear";
@@ -53,8 +54,13 @@ const replacedIn = (name: keyof Systems): string[] => {
 
 test("the step of a page goes in the order of the game", () => {
   expect(called(FOLLOWS)).toEqual([
-    ...["trade", "leftWheel", "leftSeat", "letsDown", "rollsOn", "shells.follows", "floatOn"],
-    ...["spills.oil.step(STEP, false)", "depths.follows", "ships.drags([], bags)"],
+    ...["trade", "leftWheel", "leftSeat", "hooks.letsDown", "rollsOn", "shells.follows"],
+    ...[
+      "jetties.floatOn",
+      "spills.oil.step(STEP, false)",
+      "depths.follows",
+      "ships.drags([], bags)",
+    ],
     ...["dirty", "fades"],
   ]);
 });
@@ -122,6 +128,29 @@ test("no system uses something of its own that a page replaces", () => {
 const undo: (() => void)[] = [];
 afterEach(() => {
   for (const back of undo.splice(0)) back();
+});
+
+/**
+ * The constructor of the town runs before a page has any field of its own, so also none of its pieces in `mirror/`. Whoever lets the town
+ * ask something there gets an error on a page, or `undefined`: then it is in this list, and has to work without them.
+ */
+test("while a page is being made it is only asked for its systems", () => {
+  const asked: string[] = [];
+  const { constructor: _, ...all } = Object.getOwnPropertyDescriptors(Mirror.prototype);
+  for (const [name, own] of Object.entries<PropertyDescriptor>(all)) {
+    const notes = (run: (...given: unknown[]) => unknown) =>
+      function (this: Mirror, ...given: unknown[]) {
+        if (!Object.hasOwn(this, "cars")) asked.push(name);
+        return run.apply(this, given);
+      };
+    const { value, get } = own;
+    const more = { ...(value && { value: notes(value) }), ...(get && { get: notes(get) }) };
+    Object.defineProperty(Mirror.prototype, name, { ...own, ...more });
+    undo.push(() => Object.defineProperty(Mirror.prototype, name, own));
+  }
+  const page = new Page("ann", withQuays(pierCity(HERE.x + 20, HERE.y)));
+  expect(asked).toEqual(["makesSystems"]);
+  expect(Object.values(page.mirror).filter((v) => v instanceof Piece).length).toBeGreaterThan(5);
 });
 
 test("a page walks its own list once in a step, and of the town only what begins one", () => {

@@ -1,0 +1,277 @@
+# Crime or Die: how a feature moves into its folder
+
+For parts X1 to X33 of [the plan](plan.md). Written after the pilot, the boat races (part X0). **`features/races/` is the example:** when this page
+and that folder say something different, the folder is right.
+
+Read first: [AGENTS.md](../../../games/crime-or-die/AGENTS.md) of the game, above all "A feature folder", "The guard" and "Traps". What a list wants is
+in the comment at its top.
+
+| Word        | What it means here                                                                                                                                      |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| hub         | A file that nearly every change meets, such as `town.ts`: see "The hub files" in `AGENTS.md`                                                            |
+| the guard   | `scripts/check-structure.mjs`: who may import what                                                                                                      |
+| the lock    | The job `the same as its base`: every scene, played on your pull request and on its base. [Its rules](../../../games/crime-or-die/src/scenes/README.md) |
+| the door    | `scenes/door.ts`: the only file through which a scene reaches the game                                                                                  |
+| pins        | What came out of a test on the day somebody stored it, in a `.json` beside it                                                                           |
+| the planter | `scripts/refactor/plant.mjs`: makes small mistakes in the code, in memory, and says which ones no test sees                                             |
+
+## Three pull requests, in this order
+
+|                          | What                                                            | What a reviewer does |
+| ------------------------ | --------------------------------------------------------------- | -------------------- |
+| **1. Tests**             | What nobody sees yet gets a test. No code of the game changes   | Reads tests          |
+| **2. Through the lists** | Every hub reaches the feature through a list. **No file moves** | Reads a small diff   |
+| **3. Into the folder**   | One run of a program, for all layers at once. No edit but names | Reads a proof        |
+
+**Why not into the folder first:** as soon as one file stands in there, only a list may take a value from it. The guard is red for every hub that still
+does. And a diff in which files move and code changes cannot be read.
+
+**The reviews are what takes long, not the work.** So make no more of them than you need:
+
+- **A step can be empty.** Does every hub reach your feature through a list already, and does a test see every line? Then that pull request is not there. Say so
+  in the next one. Hiding in bins is like that: a `Part` in `world.ts`, and its lines in `play/actions.ts`.
+- **A small feature may put 1 and 2 in one pull request,** as two commits, when the second can be read in ten minutes. The folder is always one of its own.
+- **Is the second one big? Cut it in two:** first the town, the network and the page, then the drawing, the screen and the sound. The pilot did.
+
+| The pilot      | Look there for                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| #412, #419     | The tests                                                                                                       |
+| **#423, #429** | **How each layer became a file of its own.** `git show 1050512e:games/crime-or-die/src/play/races.ts` and so on |
+| #441           | The last method on the town, that only a scene still used                                                       |
+| #444           | The run, its proof, and what came after it by hand                                                              |
+
+## Before you begin: ask the guard what is in your way
+
+Make the plan of step 3 first, run it, let the guard talk, and throw it away. That takes ten minutes, and it names everybody who takes a value from you.
+
+**The guard only sees imports.** So look for these yourself, by the names of your feature: methods of `Town` and `World` that are about it, what
+`Mirror` replaces of those, its drawer inside a file of others (`drawTill` in `draw/jobs.ts`), and its words on a screen of others.
+
+```sh
+node scripts/refactor/feature-<f>.mjs && node scripts/check-structure.mjs   # copy feature-races.mjs for it
+git restore . && git clean -fd games                                       # only with nothing else in your worktree
+```
+
+Who takes a **value** from you is one of these. A type is never a problem: it goes to `types.ts`.
+
+| Who takes it                                                                        | What you do                                                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `town.ts`, `mirror.ts`, `city.ts`, `wire.ts`, `world.ts`, a screen, a drawer        | Step 2: it goes through a list                                                 |
+| Code that is a layer of your own feature, such as the handler of its report         | That moves along, and may take it                                              |
+| Another feature, or any other file that asks a small question (`placeOf`, `isShut`) | It stays in `play/`, in a small file of its own. Move it there in step 2       |
+| `play/actions.ts`, `play/places.ts`, `designer/wheelsigns.tsx`                      | A list, by part F5: see step 2                                                 |
+| Apps, marks on the maps, weapons, vehicles                                          | Parts F6 and F7 make a list for it. Not there yet? Then it stays where it is   |
+| `room/game.ts`, for something in the save of a round                                | **Stop and ask the lead.** There is no list for that yet: see the garage below |
+
+## Step 1: tests
+
+```sh
+P="systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 timeout -k 5 1800"
+PLANT="node --max-semi-space-size=64 scripts/refactor/plant.mjs play/<f>.ts <names> --scenes none --tests src/play/<f>.test.ts"
+$PLANT --list      # which mistakes there are, and how many
+$P $PLANT --fast   # while you still write the tests
+$P $PLANT          # the list for your pull request
+```
+
+It plants mistakes in memory and says which ones no test sees. Do that for every layer. What it misses gets a test, or a reason why nobody can see it.
+
+- **`<names>` are the members of the class, and what stands outside of it,** with commas: `here,climbsIn,climbsOut,boxOf`. Not the class itself: with `Hideout` it
+  says "There is no Hideout".
+- **What was missed comes at the very end.** When the time is up before that, you see nothing of it. Give it more, or do it in two halves: `--part 1/2`.
+- **Tests on paper are worth it.** `testrace.ts` is a town with only what a race asks of it. 46 tests take a second, and somebody can stand exactly where
+  it just counts. They found what the scenes missed: of a sample of 32 mistakes the scenes missed 12.
+- **Look first at what a page does by itself, and at what it answers.** A report that goes missing is seen nearly always, that hardly ever.
+- **Pins:** let the test print the values, and put them in the `.json` with `Write`. Never `PINS=write`, and never again after this step.
+- **Quick planting needs short tests.** What runs at the top of a test file, as `const course = courseOf(city)`, is asked in a process for each
+  mistake. Put such a call into the tests. What is kept for a city hides mistakes: pin its numbers instead.
+- The pilot used the planter of #400 before its repairs, for most of it. What it lists now can be longer.
+
+**What the planter does not think of.** A reviewer planted 89 mistakes by hand in the pilot, after the planter was done. These went through:
+
+| It stayed green because                                              | So in your test                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Everybody had the same boat, so nobody saw whose was asked           | Give two players different things                                     |
+| It looked at a whole second, and the order inside one tick was wrong | Go one tick at a time: `advance(10)` until it happens, and look there |
+| It looked at the end, and the sound came forty seconds late          | Look right after the first moment, and then that nothing comes twice  |
+| It never looked at a room without days                               | Ask that something does **not** happen, with a spy                    |
+| It tried none and four boats                                         | Try none, one and many                                                |
+| It asked a page once                                                 | Ask twice in one picture: the news may not change by being read       |
+| It gave a line of the screen one `world` for good                    | Give a new one every time: in another city it is somebody new         |
+| It faked what `World` says, and not the rule behind it               | Fake the lowest one: `inRing` of the races, and not `canRace`         |
+
+## Step 2: through the lists
+
+**Each layer becomes a file of its own, where it stands now.** Only what you need. What a list takes is called as the feature, in capitals, in every
+layer: `RACES`. The class of the rules is `Races`, and that of a page `RacesOnPage`. A `Part` of a player that is there already keeps its name.
+The names in the second column are those of the pilot right before its run. They are gone since, so look at them in commit `1050512e`.
+
+| Layer    | Until step 3 it stands in | What it is                                                                     | Its line                                                                                                          |
+| -------- | ------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `rules`  | `play/races.ts`           | A class that gets the `town`, and only keeps it                                | `SYSTEM_CLASSES`, and one for each thing it does: `BEGINS`, `BEFORE`, `STEERS`, `TICKS`, `AFTER`, `DAYS`, `HEIRS` |
+| `player` | `play/world/racing.ts`    | Functions that get `me`. With a state of its own: a `Part`                     | A field or a line in `world.ts` or `indoors.ts`                                                                   |
+| `page`   | `room/mirror/races.ts`    | A class on top of the rules: what a page sends instead, and what only it knows | `PageSystems` and `PAGE_CLASSES`. A step: `FOLLOWS`                                                               |
+| `wire`   | `room/wire/race.ts`       | A `WirePart`: `near`, `pack`, `read`, `hear`                                   | Its own place in `LIST` of `room/parts.ts`                                                                        |
+| `host`   | `room/hear/race.ts`       | `{ … } satisfies Partial<Handlers>`                                            | `LIST` of `room/handlers.ts`                                                                                      |
+| `draw`   | `draw/races.ts`           | A `Drawer`                                                                     | Its own place in `draw/drawers.ts`                                                                                |
+| `hud`    | `room/race.tsx`           | A `HudPart`, or a `LinePart` for what only a room has                          | `designer/hudparts.ts` or `room/lines.ts`                                                                         |
+| `sound`  | `sound/races.ts`          | An `Ear` or a `Hum`                                                            | `sound/parts.ts`                                                                                                  |
+
+Three more layers come from part F5: what somebody can do on the action wheel, and the places on the phone. The races have the first two, and no places:
+
+| Layer     | Until step 3 it stands in | What it is                                              | Its line                           |
+| --------- | ------------------------- | ------------------------------------------------------- | ---------------------------------- |
+| `actions` | `play/actions/<f>.ts`     | An `ActionPart` for each button, `play/actionpart.ts`   | Its own place in `play/actions.ts` |
+| `icons`   | `designer/wheelsigns.tsx` | The pictures of those: `export const race = <path … />` | `race,` in that same file          |
+| `places`  | `play/places/<f>.ts`      | A `PlacePart` for each kind, `play/placepart.ts`        | Its own place in `play/places.ts`  |
+
+- A picture never goes into `hud.tsx`: the wheel would load the style sheet of that one, and then the sheets come in another order.
+- A picture that more buttons share, such as `hatch` and `out`, stays in `wheelsigns.tsx`. When you have no other, there is no `icons.tsx`.
+- Two buttons that want the same answer ask it with `look.once(question)`.
+- **The keys "use" and "deal" have an order of their own,** in `World.use()` and in `designer/press.ts`. That does not follow the list, and stays there.
+
+**A line takes the place that its code has today.** Another place is another game, another message or another picture.
+
+**You forgot a line?** From step 3 on the guard is red, and says in which list it goes. A sound that only your own `hud.tsx` calls needs none. The guard does
+not see a `rules.ts` or a `player.ts` without a line: look at those yourself.
+
+**Leave the old name on the town until the end:** `get races() { return this.systems.races; }`. Then the tests of step 1 pass without an edit, and that is the
+best proof there is. The getter and the names in the tests go last, in a commit of their own. The pilot took it away at once, so its tests changed along with
+the code. With the getter left there all six test files pass as they were: the reviewer tried it. A town that a test makes up gets both names:
+`{ races, systems: { races } }`.
+
+- **`types`** has no file until step 3: the program takes them out of the rules then. When nobody else knows a type of yours, there is none.
+- **What stays where it is,** because it is no part of a feature:
+  - the shape of a report (`Report`, `SHAPES`), a `TownEvent` and who reads it;
+  - how a person stands and how they are drawn in it: the pose in `room/wire/pose.ts`, `draw/myself.ts` and `draw/others.ts`. Somebody in a bin is `"bin"` there, and
+    `peeks` in `draw/marks.ts`. That is no drawer, and no list takes it;
+  - a field that many ask for, such as `binned` on `Guest`.
+- **What is one answer on a screen that many share** stays too, such as holding the big button, or a notice at the top. No list takes that yet. Its
+  value goes to a small file, and you name it in your report.
+
+What goes with it, and which test tells you:
+
+| You move                                          | You also change                                                                                                                                                                                                              |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| State, to `town.systems.<f>`                      | A line in `MOVED` of `scenes/door.ts`. One inside another is fine: `"systems.races.race": "race"`                                                                                                                            |
+| A public method of the rules                      | A word in `ON_A_PAGE` of `pagesystems.test.ts`: `page` when a page replaces it, else `same`                                                                                                                                  |
+| A method that a report calls                      | In `hear.test.ts` it keeps the name of the pins: `asks=asksRace`. **No pin changes**                                                                                                                                         |
+| Something that a scene pretends, as `town.raceOf` | First a function in the door, in a pull request before this one. Then the scene uses it, then the code moves                                                                                                                 |
+| A method of `Town` that `Mirror` replaces         | It becomes a method of the system, the class of the page replaces it there, and who called it calls the system. When the host uses the rule behind it, those are two methods: `holdsUp` for who plays, `begins` for the host |
+| A thin method on `Town` or `World`                | It goes when nobody calls it. The compiler finds who still does                                                                                                                                                              |
+
+**The page of a player:**
+
+| Type                           | For whom                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `PageTown`, `room/pagetown.ts` | **The class in your `page.ts`:** `declare protected readonly town: PageTown`. No constructor |
+| `PageHost`, `room/part.ts`     | `hear` of your `WirePart`. It hands the news on: `systems.races.hears(near.race)`            |
+| `ThisPage`, `room/mirror/`     | Only the pieces there. What you need of it goes to `PageTown`                                |
+
+`PageTown` is enough for oil, rafts, the helicopter, the jobs and the casino: part N3 looked. The decks of ships want `cars` of the page too, and
+cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
+
+**You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
+Three parts found that only on CI.
+
+**The day.** What `tick` in `room/game.ts` and `renew` in `room/city.ts` do by name for one feature gets a line in `DAYS` or `HEIRS`. Do not make a third way.
+Both only promise what the races need:
+
+- **`Day` grows.** It has `asks` and `isOn`. Who needs more adds it to `play/theday.ts`.
+- **`HEIRS` is walked after every night,** in the same city and in another one. What may only stay in the same city needs one more argument at the end.
+- **`LineNow` grows too,** the same way: see `room/linepart.ts`.
+
+| Feature                  | Still by name                                                         |
+| ------------------------ | --------------------------------------------------------------------- |
+| Jobs (X03)               | `quota`, `day`, `firstDay`, `done`, and `today` of the town           |
+| Casino (X05)             | `secret` and `stakes`                                                 |
+| Garages (X30)            | `garage` of the town                                                  |
+| Buyers (X31)             | `wanted`. And in `dawn`, which is not `renew`: `sold` and `overnight` |
+| Snow and cash bags (X33) | `supplies.home`, in `renew` and `begins`                              |
+
+## Step 3: into the folder
+
+Copy `scripts/refactor/feature-races.mjs`: `files` for whole files and tests, `beside` for pins and the style sheet, `moves` for what goes to `types`. Then:
+
+```sh
+git commit …                                             # the plan
+node scripts/refactor/feature-<f>.mjs                    # 15 s. It lists what still names an old place
+git add -A && git commit …                               # the run, and nothing else
+node scripts/refactor/feature-<f>.mjs --verify HEAD~1    # 25 s. Has to begin with "The same:"
+node scripts/check-structure.mjs
+```
+
+By hand, in a commit after it: all that the run lists, and in `structure.json` the name of the style sheet **at the same place** and your old file out of
+`typeCircles`. Then the formatter, a commit of its own. In the tests of `scripts/` most of those names are made up: leave them.
+
+**Then `npm run check`, all of it, before you open the pull request.** It took the pilot a red CI to learn that: the guard's own test had one of the moved files as
+its example, and no test of the game says so.
+
+**The proof compares the code and what is under `beside`. Look at the rest yourself:**
+
+| What                                                          | What the tool does                                                                      | What you do                                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT` | Read it. In the commit of the run there should be none                                    |
+| A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                             | Take it out of that sheet first, in a pull request of its own                             |
+| A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own |
+| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                               |
+| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                |
+| A glob in a test that counts files, or uses their names       | Nothing. No test does that today                                                        | Look at the globs that name your folders                                                  |
+
+**Develop moved?** Do not merge it into the run. Go back to the plan, merge there, and run again. The same for `part-out.mjs`: it only looked at the tests of
+the develop that it ran on.
+
+**Buttons and places** go in the same run: `actions` and `places` are whole files. **A picture does not:** it is a part of the list in `wheelsigns.tsx`, so
+`icons.tsx` is written by hand in a commit after the run. Compare it letter by letter with what was there.
+
+## How to say that nothing changed
+
+The game: the lock in CI plays every scene. Here, for the few that are about your feature, from `games/crime-or-die` in your worktree, and in one of `develop`. `$P` is that of step 1:
+
+```sh
+$P node src/scenes/play.mjs water/race water/clock --out <a folder for this side>
+diff -r <the one folder> <the other> && echo the same
+```
+
+| What                  | How                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| Bytes                 | The pins of the wire. For more: `bytes.mjs` of part N1, ask the lead where it is            |
+| Pictures              | `frames.test.ts` and `boxes.json` without an edit. In CI: the pictures of both sides        |
+| Sounds and the screen | A test that writes down what the mixer is told, and the HTML of every state: `hud.test.tsx` |
+
+## Traps
+
+- **Taking a helper from a screen file takes its style sheet along.** `useBeat` brought `oddjobs.css`. Shared helpers of a screen go down to `designer/`.
+- **A feature that is taken in with `hear` comes at the end of a message,** and `near` at the end too. Fine for what is only seen. What moves, such as cars,
+  gives out numbers in an order: then ask part N4.
+- **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
+- **From inside:** when the rules call their own method that a page replaces, the page sends where it did not. A test names those calls.
+- **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
+- **`scenes.test.ts` that ends with `SIGABRT` is not your mistake:** Node ran out of its heap. Run it alone, with `NODE_OPTIONS=--max-old-space-size=5000`
+  and a limit of 8 GB.
+- **The run stops and writes nothing?** Then it says why, such as a glob that would find one file less. When every feature will meet it, repair the tool
+  with a test, in a commit before your run. The pilot had to do that more than once.
+- **Check what the text of your pull request says about a test.** The pilot promised one that was not there.
+- **Do not repair what you see.** An old bug is an issue on GitHub.
+
+## Three that are not like the races
+
+Checked on paper against the code of 1 January 2027. Where a reader would get stuck:
+
+| Feature                      | What is different                                  | What to do                                                                                                                                                                                                                                                    |
+| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Shells and weapons** (X19) | A page has a step: `follows`                       | It goes through the lists already, by part K5. `fight.ts` and `spread.ts` take `SPEED`, `fuseOf` and `FLAME`, and `world.ts` takes `POOL_HURTS`: those go to a small file in `play/`, or `fight.ts` moves along                                               |
+| **Helicopter** (X14)         | State that only a page has, and no town of its own | `Chopper` gets the police and stands in them. First it gets the town. Its tick is inside `Police`: that stays a named call, or the order changes. `flying` is a field that `Mirror` replaces with a getter: see Traps. `BROAD` and `LIGHT` go to a small file |
+| **Garage** (X30)             | It is in the save of the round                     | **Stuck.** `room/game.ts` takes nine values from it: to read it, to begin and end a day, to trade. No list takes those. The same for jobs, hits and wanted cars. Part N6 has to make that list first                                                          |
+
+**Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
+call your system: `town.systems.<f>`. Never change what is in a save: `oldsave.test.ts` holds it.
+
+## What the pilot did not prove
+
+- **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`.
+- **A step on a page,** and lines in `BEGINS`, `TICKS` and `AFTER`. Rockets have the first, the police and the ships the others.
+- **A part of a player with a state of its own.** See `play/world/climbing.ts`.
+- **`HUD`.** The race is a line of a room. See `designer/signs.tsx`.
+- **A drawer that needs more than the world and a clock.** `Drawing` has no camera, no edge of the view and no time since the last picture. What stands in
+  `draw/enliven.ts` needs those. Part S7 adds them: ask the lead when you are there first.
+- **More than one feature at a time.** Two that change the same list at the same moment conflict in one line. The second takes the first in.
