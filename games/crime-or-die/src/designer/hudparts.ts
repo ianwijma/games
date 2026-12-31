@@ -9,7 +9,7 @@
  * A part that has nothing to say gives null. It is in the list all the time, so it keeps what it remembers. What it gets is in `part.ts`.
  *
  * **What only a room has does not belong in here,** such as the line of a boat race: `Board.tsx` draws that beside `.cod-play` and not
- * in it. For those there is `room/lines.ts`.
+ * in it. For those there are `room/lines.ts` and `room/boardparts.ts`.
  */
 import { Departures, NextStops } from "./departures";
 import { Eyelids, HospitalBed, OnTheGround } from "./healthparts";

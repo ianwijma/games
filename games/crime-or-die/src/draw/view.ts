@@ -5,7 +5,6 @@
  */
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import type { House } from "../map/finder";
 import { floorOf, isSeen, type Storeys, storeysAt } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
 import type { Timetable } from "../map/journey";
@@ -22,80 +21,44 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Unit } from "../shops/unit";
 import { Flow } from "../traffic/flow";
-import { animalsAt } from "../traffic/herds";
-import { planesAt } from "../traffic/planes";
 import type { RideId, Rides } from "../traffic/rides";
-import { drawAnimal } from "./animals";
-import { type Flare, flaresOf, MOST_FLARES } from "./blast";
-import { drawPoles } from "./breeze";
-import { firelight } from "./burning";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
-import { enliven, RIDES } from "./enliven";
+import { RIDES } from "./enliven";
+import { frameOf } from "./frame";
 import { roofOf, roofOver } from "./garage";
-import { type Bounds, dropMesh, type Mesh, type Program } from "./gl";
-import { drawBars } from "./guardpost";
+import { type Bounds, dropMesh, type Mesh } from "./gl";
 import { Life as LifeSolids } from "./life";
 import { indexPatches } from "./meshes";
 import type { Other } from "./other";
-import { holeMesh, holesIn } from "./piers";
-import { drawPlane } from "./planes";
+import { PASSES } from "./passes";
 import { drawBelow } from "./play";
 import { DrawnRides } from "./rides";
 import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
-import { oilLight } from "./spill";
 import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
-import { changeFloor, resize, runPlay, seer, under } from "./viewcamera";
-import { dropThings, visibleThings } from "./viewpatches";
+import { changeFloor, eyeOf, resize, runPlay } from "./viewcamera";
+import { dropThings } from "./viewpatches";
 import { enter, leaveShop, park } from "./viewrooms";
 import {
+  type Camera,
   Drawn,
   Indoors,
   Kit,
   Known,
   Laid,
-  type Layer,
   Lens,
   Live,
   Patches,
-  type Things,
+  type Stats,
+  type Viewed,
 } from "./viewstate";
-import { wakesOf } from "./water";
-import { type Eye, type Seer, Sky } from "./weather";
-import { drawWorks } from "./works";
+import { ride } from "./viewstreet";
+import { Sky } from "./weather";
 
-export interface Camera {
-  x: number;
-  y: number;
-  /** Metres from the top to the bottom of the screen. */
-  height: number;
-}
-
-/** What was drawn in the last frame. */
-export interface Stats {
-  calls: number;
-  triangles: number;
-  things: number;
-  /** Patches of small things that are still to be worked out. */
-  waiting: number;
-  /** Cars, trams, buses and people that move, and the milliseconds they took. */
-  alive: number;
-  living: number;
-}
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
-/** For what moves: it was picked for this screen already. */
-const EVERYWHERE: Bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-/** Milliseconds a new building takes to rise. */
-const RISE = 900;
-/** From higher than this, in metres of map on the screen, cranes and ships are left out. */
-const BIG_THINGS = 9000;
-/** The same for tram stops, poles and stairs. */
-const STOPS = 2600;
-/** The same for animals. */
-const HERDS = 700;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 
-export class CityView {
+export class CityView implements Viewed {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
   look: Settings = defaults();
   /** How good the picture is. The streets are made again when it changes. */
@@ -110,7 +73,7 @@ export class CityView {
 
   readonly gl: WebGL2RenderingContext;
   // What it knows, by what it is for: see `viewstate.ts`. Not private, because the pieces of the view in files of their own work on
-  // it. Nobody else does.
+  // it, through `Viewed`. Nobody else does.
   readonly kit = new Kit();
   readonly known = new Known();
   readonly laid = new Laid();
@@ -121,14 +84,15 @@ export class CityView {
   readonly drawn = new Drawn();
   /** The clock, the light and the weather. */
   readonly sky = new Sky();
-  private readonly rides = new DrawnRides();
+  readonly rides = new DrawnRides();
   /** The tram, train or bus the camera stays with. */
   follow: RideId | null = null;
   /** When the last picture was made, for who taps on something that moves. */
   moment = 0;
   /** Cars, people and traffic lights near the camera. There once the city is complete. */
   flow: Flow | null = null;
-  private readonly moving = new Solids((x, y) =>
+  /** What moves by itself and does not live, for one picture: cranes, barriers, animals and planes. */
+  readonly moving = new Solids((x, y) =>
     this.known.terrain ? heightAt(this.known.terrain, x, y) : 0,
   );
   /** The city, once it is complete. */
@@ -181,9 +145,6 @@ export class CityView {
   setUp() {
     return setUp(this);
   }
-  metro() {
-    return metro(this);
-  }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
   refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
@@ -218,12 +179,6 @@ export class CityView {
     [this.flow, this.live.ready] = [null, null];
     this.live.alive = null;
     this.follow = null;
-  }
-
-  // --- Small things: see `viewpatches.ts` ---
-
-  visibleThings(view: Bounds, now: number): Things[] {
-    return visibleThings(this, view, now);
   }
 
   /** Adds a part of the city as the map maker hands it out. */
@@ -304,16 +259,10 @@ export class CityView {
     return storeysAt(this.transit, { x0, y0, x1, y1 }, floorOf(this.look));
   }
 
-  /** How high the camera hangs. Far away with a narrow lens nothing leans, close by it does a lot. */
-  private eye(): number {
-    const lens = 0.06 + (numberOf(this.look, "building-lean") / 100) * 1.3;
-    return this.camera.height / 2 / lens;
-  }
-
   /** The tram, train or bus under a finger, no further than so many pixels away. */
   rideUnder(px: number, py: number, reach: number): RideId | null {
     if (this.look["show-cars"] !== true || this.camera.height > RIDES) return null;
-    const eye = this.eye();
+    const eye = eyeOf(this);
     const { x: cx, y: cy } = this.camera;
     const ground = heightAt(this.known.terrain, cx, cy);
     return this.rides.pick(this.moment, floorOf(this.look), reach, (x, y, high) => {
@@ -354,24 +303,6 @@ export class CityView {
     return this.lens.screen;
   }
 
-  // --- The camera: see `viewcamera.ts` ---
-
-  resize() {
-    return resize(this);
-  }
-  changeFloor(floor: number): { from: number; part: number } {
-    return changeFloor(this, floor);
-  }
-  under(): { x: number; y: number; z: number; reach: number } | null {
-    return under(this);
-  }
-  seer(): Seer | null {
-    return seer(this);
-  }
-  runPlay(play: World, wide: number) {
-    return runPlay(this, play, wide);
-  }
-
   draw(now: number) {
     const { gl, camera } = this;
     if (gl.isContextLost() || this.canvas.clientHeight === 0) return;
@@ -385,531 +316,28 @@ export class CityView {
     }
     this.lens.level = level;
     const { look } = this;
-    const fading = this.changeFloor(floorOf(look));
+    const fading = changeFloor(this, floorOf(look));
     const with_ = this.follow && this.rides.where(this.follow, this.moment);
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
     const { wide: across, high: down } = this.measured();
-    if (this.play) this.runPlay(this.play, across / down);
+    if (this.play) runPlay(this, this.play, across / down);
     else if (this.indoors.peeked) {
       const passed = Math.min(0.1, Math.max(0, this.moment - this.indoors.peekedAt));
       this.indoors.peekedAt = this.moment;
       this.indoors.peeked.inside?.step(passed, null, this.moment, this.sky.hour);
-      this.enter(this.indoors.peeked, passed);
+      enter(this, this.indoors.peeked, passed);
     }
-    this.resize();
+    resize(this);
     this.patches.frame++;
     this.stats = { ...NO_STATS };
-    const on = (name: string) => look[name] === true;
-    const share = (name: string) => numberOf(look, name) / 100;
-    const wide = this.lens.width / this.lens.height;
-    const halfH = camera.height / 2;
-    const halfW = halfH * wide;
-    const eye = this.eye();
-    const { terrain } = this.known;
-    const land = heightAt(terrain, camera.x, camera.y);
-    const own = floorOf(look);
-    // The camera goes up and down with who plays, so they stay as big on every floor. The street keeps
-    // its place while you are under it.
-    const eyes = land + this.lens.climb;
-    let ground = own < 0 || fading.from < 0 ? land : eyes;
-    // From a hill you look down on more land than fits on the screen when all is flat.
-    let deep = 0;
-    for (let k = 0; ground > 0 && k < 24; k++) {
-      const [r, a] = [1 + (k % 3) * 0.45, (k / 24) * Math.PI * 2];
-      const [x, y] = [camera.x + Math.cos(a) * halfW * r, camera.y + Math.sin(a) * halfH * r];
-      deep = Math.max(deep, ground - heightAt(terrain, x, y));
-    }
-    const more = 1 + deep / eye;
-    const view: Bounds = {
-      x0: camera.x - halfW * more,
-      y0: camera.y - halfH * more,
-      x1: camera.x + halfW * more,
-      y1: camera.y + halfH * more,
-    };
-    const mpp = camera.height / this.lens.height;
-    // Under the ground you do not see the street. A trace of it stays, to know where you are.
-    // While somebody walks down, the one fades over into the other: `floor` is what is left of the street.
-    const { from, part } = fading;
-    const floor = own >= 0 ? own : from >= 0 ? from : own;
-    const seen = own < 0 ? (from >= 0 ? 1 - part : 0) : from < 0 ? part : 1;
-    const faint = 0.09 + 0.91 * seen;
+    const f = frameOf(this, now, fading);
+    const { own, from, part, above, eyes, riding } = f;
     const { sky } = this;
-    const above: Eye = { x: camera.x, y: camera.y, height: camera.height, wide, up: eye };
-    sky.move(look, this.moment, above, this.seer(), floor < 0);
-    let tint = sky.light.light;
-    let { dark } = sky;
-    if (faint < 1)
-      [tint, dark] = [[tint[0] * faint, tint[1] * faint, tint[2] * faint], dark * seen];
-    // From far away the dusk is too dark to read a map.
-    const bright =
-      share("brightness") * (camera.height > 2500 ? 1.3 : 1 + (camera.height / 2500) * 0.3);
-    const zones = on("show-zones") ? 0.7 : 0;
-    const dim = 1 - 0.55 * this.indoors.within;
 
-    const { play } = this;
-    const onScreen = ({ x, y, reach }: Flare) =>
-      x + reach > view.x0 && x - reach < view.x1 && y + reach > view.y0 && y - reach < view.y1;
-    // Explosions light up the street and the walls, but not a shop or a station you are in.
-    const calm = look.lightning !== true || !this.flashes;
-    let flares: Flare[] = [];
-    if (play && floor >= 0) {
-      const blasts = flaresOf(play.effects, play.now, calm, sky.dark);
-      const fires = firelight(play.town.flames, play.now, calm, sky.dark, camera);
-      const seas = oilLight(play.town.spills, play.now, calm, sky.dark, camera);
-      flares = [...blasts, ...fires, ...seas].filter(onScreen).slice(0, MOST_FLARES);
-    }
-    const begin = (p: Program): Program => {
-      // biome-ignore lint/correctness/useHookAtTopLevel: a WebGL call, not a React hook
-      gl.useProgram(p.handle);
-      gl.uniform3f(p.at("uEye"), camera.x, camera.y, eye);
-      gl.uniform2f(p.at("uZoom"), eye / halfW, eye / halfH);
-      gl.uniform1i(p.at("uLand"), 2);
-      gl.uniform4f(p.at("uLandBox"), terrain.x, terrain.y, terrain.cell, terrain.wide > 0 ? 1 : 0);
-      gl.uniform1f(p.at("uGround"), ground);
-      gl.uniform1f(p.at("uTall"), share("building-height"));
-      gl.uniform3f(p.at("uTint"), tint[0] * bright, tint[1] * bright, tint[2] * bright);
-      gl.uniform1f(p.at("uDark"), dark);
-      gl.uniform1f(p.at("uMpp"), mpp);
-      gl.uniform1f(p.at("uZones"), zones);
-      sky.tell(gl, p, this.lens.width, this.lens.height);
-      gl.uniform1i(p.at("uFlares"), flares.length);
-      flares.forEach((f, i) => {
-        const z = heightAt(terrain, f.x, f.y) + f.z - ground;
-        gl.uniform4f(p.at(`uFlareAt[${i}]`), f.x - camera.x, f.y - camera.y, z, f.reach);
-        gl.uniform3f(p.at(`uFlareHue[${i}]`), ...f.hue);
-      });
-      // The street gets darker while you are in a shop, and the building over your head is gone.
-      gl.uniform1f(p.at("uDim"), dim);
-      const { shop } = this.indoors;
-      const garage = this.indoors.parking?.garage;
-      const gone = shop ? this.indoors.gone : 1;
-      if (shop || garage) {
-        const h = (shop?.unit.house ?? garage?.house) as House;
-        gl.uniform4f(p.at("uHole"), h.x, h.y, h.ux, h.uy);
-        gl.uniform3f(p.at("uHoleSize"), h.width / 2, h.depth / 2, gone);
-      } else gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-      // What hangs over who plays: from this close by it turns see-through.
-      if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
-      else gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-      gl.uniform1f(p.at("uVeiled"), veiled ? 1 : 0);
-      return p;
-    };
-    const seer = own >= 0 ? this.under() : null;
-    let veiled = false;
-    const near = (b: Bounds) =>
-      b.x1 > view.x0 && b.x0 < view.x1 && b.y1 > view.y0 && b.y0 < view.y1;
-    const visible = (b: Bounds) => faint > 0 && near(b);
-    const triangles = (mesh: Mesh, first = 0, count = mesh.count) => {
-      if (count === 0) return;
-      gl.bindVertexArray(mesh.array);
-      gl.drawArrays(gl.TRIANGLES, first, count);
-      this.stats.calls++;
-      this.stats.triangles += count / 3;
-    };
-    const copies = (mesh: Mesh, points: number, count = mesh.count) => {
-      if (count === 0) return;
-      gl.bindVertexArray(mesh.array);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, points, count);
-      this.stats.calls++;
-      this.stats.triangles += (points / 3) * count;
-    };
-    const layer = (list: Layer[]) => {
-      for (const { mesh, bounds, runs } of list) {
-        if (!visible(bounds)) continue;
-        if (!runs) {
-          triangles(mesh);
-          continue;
-        }
-        // Runs that follow each other go in one call.
-        let [from, to] = [0, 0];
-        for (const r of runs) {
-          if (!near(r.bounds)) continue;
-          if (r.first !== to) {
-            triangles(mesh, from, to - from);
-            from = r.first;
-          }
-          to = r.first + r.count;
-        }
-        triangles(mesh, from, to - from);
-      }
-    };
-
-    gl.viewport(0, 0, this.lens.width, this.lens.height);
-    gl.depthMask(true);
-    gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-    gl.activeTexture(gl.TEXTURE2);
-    gl.bindTexture(gl.TEXTURE_2D, this.kit.landSheet);
-    // Flat things lie on top of each other in this order, without depth.
-    gl.disable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    const water = floor >= 0 ? (play?.town.sea ?? null) : null;
-    this.drawn.waves.tell(begin(this.kit.programs.ground), water, view, camera.height);
-    this.fillSea(view);
-    triangles(this.drawn.sea);
-    // What a bridge has in the water lies under the land, so it never comes over a street.
-    if (this.laid.bridges && faint > 0) layer([this.laid.bridges.banks]);
-    layer(this.laid.coasts);
-    layer(this.laid.bays);
-    // What is below the deck of a pier: under everything that lies higher, or you see one pier through another one.
-    layer(this.laid.piers);
-    layer(this.laid.hills);
-    layer(this.laid.blocks);
-    layer(this.laid.lots);
-    layer(this.laid.paths);
-    // Too far away for small things: fences, and the containers in the harbour, are painted on the ground.
-    const far = !on("show-things") || camera.height > numberOf(look, "detail-distance");
-    // A fence is 0.3 m wide: with fewer than one pixel per two metres it only costs time.
-    if (mpp < 2) {
-      layer(this.laid.marks);
-      if (far) layer(this.laid.fences);
-    }
-    const lines = begin(this.kit.programs.field);
-    gl.uniform1f(lines.at("uFar"), far && on("show-things") ? 1 : 0);
-    for (const f of this.laid.fields) if (visible(f.bounds)) copies(f.mesh, this.kit.square.count);
-    if (on("show-markings")) {
-      begin(this.kit.programs.road);
-      if (this.laid.bridges) layer([this.laid.bridges.coastRoads]);
-      layer(this.laid.roads);
-      layer(this.laid.tracks);
-    }
-    if (this.laid.trails.length > 0) {
-      begin(this.kit.programs.ground);
-      layer(this.laid.trails);
-    }
-    const planks = play && floor >= 0 && camera.height < RIDES ? play.town.ground.torn : null;
-    const holes = planks ? holesIn(planks, view) : [];
-    if (play && planks && holes.length > 0) {
-      const { ground: under } = play.town;
-      const { data, water: open } = holeMesh(this.drawn.wakePack, holes, planks, (x, y) =>
-        under.isRiver(x, y),
-      );
-      this.refill(this.drawn.torn, data, 12);
-      begin(this.kit.programs.ground);
-      triangles(this.drawn.torn, 0, open);
-      // On top of that the shallow water along the coast, only where the holes are: their depth says where that is.
-      gl.enable(gl.DEPTH_TEST);
-      gl.clearDepth(0);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
-      gl.polygonOffset(0, 64);
-      gl.depthFunc(gl.ALWAYS);
-      gl.colorMask(false, false, false, false);
-      triangles(this.drawn.torn, 0, open);
-      gl.colorMask(true, true, true, true);
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      gl.depthMask(false);
-      gl.depthFunc(gl.LESS);
-      layer(this.laid.coasts);
-      gl.depthMask(true);
-      gl.clearDepth(1);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.disable(gl.DEPTH_TEST);
-      triangles(this.drawn.torn, open, this.drawn.torn.count - open);
-    }
-    if (water && water.crests.length > 1 && camera.height < RIDES && play) {
-      // A bridge hides what goes on below it, and a wake that runs up a beach is gone.
-      const { ground: under } = play.town;
-      const decks = this.flow?.decks;
-      const bridged = (decks?.near(camera.x, camera.y, camera.height * 1.2).length ?? 0) > 0;
-      const wet = (x: number, y: number) =>
-        under.wet(x, y) && !(bridged && decks?.over(x, y) !== null);
-      this.refill(this.drawn.washes, wakesOf(this.drawn.wakePack, water, view, wet), 12);
-      begin(this.kit.programs.ground);
-      triangles(this.drawn.washes);
-    }
-    if (this.laid.bridges && faint > 0) {
-      begin(this.kit.programs.ground);
-      layer([this.laid.bridges.decks]);
-      if (on("show-markings")) {
-        begin(this.kit.programs.road);
-        layer([this.laid.bridges.lines]);
-      }
-    }
-
-    gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LESS);
-    const grow = (born: number) => {
-      const t = Math.min(1, Math.max(0, (now - born) / RISE));
-      return 1 - (1 - t) * (1 - t) * (1 - t);
-    };
-    const buildings = on("show-buildings")
-      ? this.laid.buildings.filter((b) => visible(b.bounds))
-      : [];
-    const things = on("show-things") && faint > 0 ? this.visibleThings(view, now) : [];
-    const solids: Layer[] = things.map((t) => ({ mesh: t.solids, bounds: t.bounds }));
-    const shows = (l: Layer) => visible(l.bounds);
-    const stand = (list: readonly Layer[]) => {
-      for (const l of list) if (visible(l.bounds)) solids.push(l);
-    };
-    const moves = (mesh: Mesh) => solids.push({ mesh, bounds: EVERYWHERE });
-    if (on("show-things") && camera.height < BIG_THINGS) stand(this.laid.bigs);
-    if (on("show-buildings") && faint > 0) {
-      if (this.laid.bridges) stand(this.laid.bridges.solids);
-      if (camera.height < BIG_THINGS) {
-        stand(this.laid.crossings);
-        // From below the street the railway above it is only in the way.
-        stand(this.laid.viaducts.filter((v) => isSeen(v.floor, Math.max(0, floor))));
-      }
-    }
-    if (on("show-things") && camera.height < STOPS) {
-      stand(this.laid.stops.filter((s) => isSeen(s.floor, Math.max(0, floor))));
-    }
-    const ride = (wanted: (own: number) => boolean): Mesh => {
-      const data = this.rides.at(this.moment, view, wanted);
-      this.drawn.riding.count = data.byteLength / SOLID_BYTES;
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.drawn.riding.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-      return this.drawn.riding;
-    };
-    if (on("show-things") && camera.height < BIG_THINGS && this.flow) {
-      const { works } = this.flow;
-      const moving = this.moving.out;
-      moving.clear();
-      const gone = this.play?.taken ?? null;
-      const { wind, swell = wind } = sky.weather;
-      works.vane = Math.atan2(swell[1], swell[0]);
-      drawWorks(this.moving, works, this.moment, sky.hour, view, camera.height, gone);
-      if (this.city) {
-        drawPoles(this.moving, this.city, view, camera.height, this.moment, gone);
-        const { bodies, people } = this.flow;
-        const who = [bodies, people.walkers, this.others, this.play ? [this.play.hero] : []].flat();
-        drawBars(this.moving, this.city, view, camera.height, performance.now() / 1000, who);
-      }
-      if (camera.height < HERDS && this.city) {
-        const area = [view.x0 - 4, view.y0 - 4, view.x1 + 4, view.y1 + 4] as const;
-        const hero = this.play && !this.play.inside ? this.play.hero : null;
-        for (const a of animalsAt(this.city, this.moment, area, hero)) drawAnimal(this.moving, a);
-      }
-      if (this.city) {
-        // In the air it is drawn further out than it is, so look a bit beyond the edge.
-        const more = 60 + camera.height * 0.2;
-        const [x0, y0] = [view.x0 - more, view.y0 - more];
-        for (const p of planesAt(this.city, this.moment, [
-          x0,
-          y0,
-          view.x1 + more,
-          view.y1 + more,
-        ])) {
-          drawPlane(this.moving, p, this.moment, this.known.terrain);
-        }
-      }
-      this.refill(this.drawn.movers, moving.done(), SOLID_BYTES);
-      moves(this.drawn.movers);
-    }
-    const riding = on("show-cars") && camera.height < RIDES;
-    const lively = this.enliven(view, floor);
-    if (riding && floor >= 0) {
-      moves(ride((own) => isSeen(own, floor)));
-      this.refill(this.drawn.diving, this.rides.below(), SOLID_BYTES);
-    }
-    if (lively) moves(this.live.living);
-    // A shadow multiplies what is there. Two times, because the shader can only make things darker.
-    if (on("show-shadows")) gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR);
-    if (on("show-shadows")) {
-      // All shadows lie at one height, so where two overlap it does not get darker.
-      for (const program of [this.kit.programs.shadow, this.kit.programs.solidShadow]) {
-        const p = begin(program);
-        sky.shade(gl, p);
-        if (program === this.kit.programs.solidShadow) {
-          for (const { mesh } of solids) copies(mesh, this.kit.box.count);
-          if (lively) copies(this.live.tipped.living, this.kit.wholeBox.count);
-          continue;
-        }
-        for (const b of buildings) {
-          gl.uniform1f(p.at("uGrow"), grow(b.born));
-          copies(b.mesh, this.kit.box.count);
-        }
-      }
-    }
-    if (things.length > 0) {
-      const p = begin(this.kit.programs.sprite);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.kit.sheet);
-      gl.uniform1i(p.at("uSheet"), 0);
-      gl.uniform1f(p.at("uGrow"), 1);
-      sky.shade(gl, p);
-      if (on("show-shadows")) for (const t of things) copies(t.shades, this.kit.square.count);
-    }
-    // Shadows lie at street level. Left in the depth they would hide what stands lower: in a storm
-    // channel, or in a quarry.
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    const rails = floor >= 0 && camera.height < BIG_THINGS ? this.laid.sunk.filter(shows) : [];
-    if (rails.length > 0) {
-      // First what lies in the cutting, below everything on the street. A road over it is only a painting, so it says
-      // here where nothing of that is seen.
-      gl.disable(gl.BLEND);
-      const p = begin(this.kit.programs.solid);
-      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-      gl.colorMask(false, false, false, false);
-      for (const { mesh } of this.laid.lids.filter(shows)) copies(mesh, this.kit.box.count);
-      gl.colorMask(true, true, true, true);
-      if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
-      for (const { mesh } of rails) copies(mesh, this.kit.box.count);
-      if (riding) {
-        gl.uniform1f(p.at("uCover"), 0);
-        copies(this.drawn.diving, this.kit.box.count);
-      }
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      gl.enable(gl.BLEND);
-    }
-    if (things.length > 0) {
-      const p = begin(this.kit.programs.sprite);
-      gl.uniform1i(p.at("uSheet"), 0);
-      gl.disable(gl.BLEND);
-      for (const t of things) {
-        // Anything smaller than a pixel is left out.
-        let count = 0;
-        for (const u of t.upTo) if (u.size > mpp * 1.2) count = u.count;
-        gl.uniform1f(p.at("uGrow"), Math.min(1, 0.4 + (now - t.born) / 500));
-        copies(t.sprites, this.kit.square.count, count);
-        this.stats.things += count;
-      }
-    }
-    gl.disable(gl.BLEND);
-    /** Holes in the fronts of houses. */
-    const bites = (p: Program) => {
-      gl.uniform1i(p.at("uBiteCount"), this.live.bites.length);
-      this.live.bites.forEach((b, i) => {
-        gl.uniform4f(p.at(`uBites[${i}]`), b.x, b.y, Math.cos(b.dir), Math.sin(b.dir));
-        const high = b.high * share("building-height") + (b.through ? 1 : 0);
-        gl.uniform3f(p.at(`uBiteSize[${i}]`), b.long / 2, b.wide / 2, high);
-      });
-    };
-    if (buildings.length > 0) {
-      const p = begin(this.kit.programs.building);
-      bites(p);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, this.kit.looks);
-      gl.uniform1i(p.at("uLooks"), 1);
-      gl.uniform1f(p.at("uLit"), share("lit-windows") * sky.light.windows);
-      for (const b of buildings) {
-        gl.uniform1f(p.at("uGrow"), grow(b.born));
-        copies(b.mesh, this.kit.box.count);
-      }
-    }
-    if (solids.length > 0) {
-      const p = begin(this.kit.programs.solid);
-      for (const { mesh } of solids) {
-        // No snow stays on what drives and walks.
-        const lives = mesh === this.live.living || mesh === this.drawn.riding;
-        if (lives) {
-          gl.uniform1f(p.at("uCover"), 0);
-          gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-        }
-        copies(mesh, this.kit.box.count);
-        if (!lives) continue;
-        gl.uniform1f(p.at("uCover"), 1);
-        if (seer) gl.uniform4f(p.at("uSeer"), seer.x, seer.y, seer.z, seer.reach);
-      }
-    }
-    const words = () => {
-      if (things.length === 0) return;
-      const p = begin(this.kit.programs.sign);
-      gl.activeTexture(gl.TEXTURE3);
-      gl.bindTexture(gl.TEXTURE_2D, this.kit.signs);
-      gl.uniform1i(p.at("uSigns"), 3);
-      gl.uniform1f(p.at("uClock"), this.moment % 3600);
-      for (const t of things) copies(t.signs, this.kit.square.count);
-    };
-    if (lively) {
-      const p = begin(this.kit.programs.solid);
-      gl.uniform1f(p.at("uCover"), 0);
-      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-      copies(this.live.low, this.kit.box.count);
-      copies(this.live.tipped.low, this.kit.wholeBox.count);
-      copies(this.live.tipped.living, this.kit.wholeBox.count);
-      if (this.live.ghost.count > 0) {
-        // Below a bridge: through its deck, first only the depth so its boxes do not show each other.
-        gl.colorMask(false, false, false, false);
-        copies(this.live.ghost, this.kit.box.count);
-        gl.colorMask(true, true, true, true);
-        gl.enable(gl.BLEND);
-        gl.blendColor(0, 0, 0, 0.55);
-        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-        gl.depthFunc(gl.LEQUAL);
-        copies(this.live.ghost, this.kit.box.count);
-        gl.depthFunc(gl.LESS);
-        gl.disable(gl.BLEND);
-      }
-    }
-    words();
-    if (seer) {
-      // A second round for what they look through, over everything else.
-      veiled = true;
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      const by = 30;
-      const over = ({ bounds: b }: { bounds: Bounds }) =>
-        b.x1 > seer.x - by && b.x0 < seer.x + by && b.y1 > seer.y - by && b.y0 < seer.y + by;
-      const close = buildings.filter(over);
-      if (close.length > 0) {
-        const p = begin(this.kit.programs.building);
-        bites(p);
-        gl.uniform1i(p.at("uLooks"), 1);
-        gl.uniform1f(p.at("uLit"), share("lit-windows") * sky.light.windows);
-        gl.uniform1f(p.at("uGrow"), 1);
-        for (const b of close) copies(b.mesh, this.kit.box.count);
-      }
-      begin(this.kit.programs.solid);
-      for (const { mesh } of solids.filter(over)) {
-        if (mesh !== this.live.living && mesh !== this.drawn.riding)
-          copies(mesh, this.kit.box.count);
-      }
-      words();
-      if (things.length > 0) {
-        const p = begin(this.kit.programs.sprite);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.kit.sheet);
-        gl.uniform1i(p.at("uSheet"), 0);
-        gl.uniform1f(p.at("uGrow"), 1);
-        for (const t of things.filter(over)) copies(t.sprites, this.kit.square.count);
-      }
-      gl.disable(gl.BLEND);
-      veiled = false;
-    }
+    for (const pass of PASSES) pass(this, f);
     const { shop } = this.indoors;
-    const glow = share("lamp-glow") * dim * seen;
-    if (glow > 0.01 && floor >= 0 && (things.length > 0 || lively)) {
-      gl.enable(gl.BLEND);
-      gl.depthMask(false);
-      const p = begin(this.kit.programs.glow);
-      // On a wet street and in fog you see more of every lamp.
-      const { wet, fog } = sky.weather;
-      // First the light on what lies there, so the street keeps its own colours. Then the haze over it.
-      for (const lifts of [1, 0]) {
-        gl.blendFunc(lifts ? gl.DST_COLOR : gl.ONE, gl.ONE);
-        gl.uniform1f(p.at("uLift"), lifts);
-        const damp = lifts ? 1 : 1 + 0.25 * wet + 0.5 * fog;
-        gl.uniform1f(p.at("uGlow"), glow * (0.55 + 0.45 * dark) * damp);
-        gl.uniform1f(p.at("uLamps"), dark);
-        if (dark > 0.34) {
-          for (const t of things) copies(t.glows, this.kit.square.count);
-          for (const s of this.laid.stopGlows)
-            if (visible(s.bounds)) copies(s.mesh, this.kit.square.count);
-        }
-        if (lively) {
-          // Headlights and fire know themselves how bright they are.
-          gl.uniform1f(p.at("uGlow"), glow);
-          gl.uniform1f(p.at("uLamps"), 1);
-          copies(this.live.beams, this.kit.square.count);
-        }
-      }
-      gl.depthMask(true);
-    }
-    if (lively && floor >= 0 && this.live.above.count > 0) {
-      // The police helicopter hangs over the roofs, and no roof hides it.
-      gl.disable(gl.BLEND);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      const p = begin(this.kit.programs.solid);
-      gl.uniform1f(p.at("uCover"), 0);
-      gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-      copies(this.live.above, this.kit.box.count);
-    }
     // From here on it is inside.
-    flares = [];
+    f.tells.flares = [];
     const room =
       shop && this.indoors.gone > 0 ? this.indoors.rooms.get(shop.unit.key)?.mesh : undefined;
     if (shop && room) {
@@ -922,7 +350,7 @@ export class CityView {
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       }
       // It has light of its own, and no weather.
-      const p = begin(this.kit.programs.solid);
+      const p = f.begin(this.kit.programs.solid);
       const lit = ({ unit }: Inside) => gl.uniform3f(p.at("uTint"), ...unit.kind.light);
       gl.uniform1f(p.at("uDark"), 0.7);
       gl.uniform1f(p.at("uSat"), 1);
@@ -937,21 +365,21 @@ export class CityView {
         const mesh = this.indoors.rooms.get(s.unit.key)?.mesh;
         if (!mesh) continue;
         lit(s);
-        copies(mesh, this.kit.box.count);
+        f.copies(mesh, this.kit.box.count);
       }
       lit(shop);
-      if (this.indoors.rest) copies(this.indoors.rest.mesh, this.kit.box.count);
-      copies(room, this.kit.box.count);
-      copies(this.live.inner, this.kit.box.count);
+      if (this.indoors.rest) f.copies(this.indoors.rest.mesh, this.kit.box.count);
+      f.copies(room, this.kit.box.count);
+      f.copies(this.live.inner, this.kit.box.count);
       // A car in there leans and jumps as on the street.
-      copies(this.live.tipped.inner, this.kit.wholeBox.count);
+      f.copies(this.live.tipped.inner, this.kit.wholeBox.count);
     }
     if (this.indoors.parking && !room) {
       const { garage, floor, parts } = this.indoors.parking;
       gl.disable(gl.BLEND);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       const lit = (own: number) => {
-        const p = begin(this.kit.programs.solid);
+        const p = f.begin(this.kit.programs.solid);
         // On the roof the sky does the light. Below it hang lamps, day and night the same.
         if (own < garage.floors) {
           gl.uniform3f(p.at("uTint"), 0.82, 0.8, 0.78);
@@ -967,13 +395,13 @@ export class CityView {
       for (const { mesh, on, seen } of parts) {
         if (seen <= 0) continue;
         gl.uniform1f(lit(on).at("uThin"), 1 - seen);
-        copies(mesh, this.kit.box.count);
+        f.copies(mesh, this.kit.box.count);
       }
       const p = lit(floor);
       gl.uniform1f(p.at("uThin"), 0);
       gl.uniform1f(p.at("uCover"), 0);
-      copies(this.live.inner, this.kit.box.count);
-      copies(this.live.tipped.inner, this.kit.wholeBox.count);
+      f.copies(this.live.inner, this.kit.box.count);
+      f.copies(this.live.tipped.inner, this.kit.wholeBox.count);
     }
     const covered =
       this.indoors.parking && this.indoors.parking.floor < this.indoors.parking.garage.floors;
@@ -999,10 +427,10 @@ export class CityView {
     }
     /** One floor of the metro over all that, in the light of its own lamps. `much`: how far it is there. */
     const under = (floor: number, much: number) => {
-      ground = eyes;
+      f.tells.ground = eyes;
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      this.metro();
-      const people = on("show-people") && camera.height < numberOf(look, "detail-distance");
+      metro(this);
+      const people = f.on("show-people") && camera.height < numberOf(look, "detail-distance");
       const melt = () => {
         if (much >= 1) return gl.disable(gl.BLEND);
         gl.enable(gl.BLEND);
@@ -1013,13 +441,13 @@ export class CityView {
       for (const lit of [true, false]) {
         const wanted = (own: number) => isSeen(own, floor) && (own === floor) === lit;
         const lamps = lit ? 1 : floor === -1 ? UNDER_HALLS : DEEPER;
-        [tint, dark] = [[1.12 * lamps, 1.04 * lamps, lamps], lamps];
-        begin(this.kit.programs.solid);
+        [f.tells.tint, f.tells.dark] = [[1.12 * lamps, 1.04 * lamps, lamps], lamps];
+        f.begin(this.kit.programs.solid);
         melt();
         for (const m of this.laid.below) {
-          if (wanted(m.floor) && near(m.bounds)) copies(m.mesh, this.kit.box.count);
+          if (wanted(m.floor) && f.near(m.bounds)) f.copies(m.mesh, this.kit.box.count);
         }
-        if (riding) copies(ride(wanted), this.kit.box.count);
+        if (riding) f.copies(ride(this, f, wanted), this.kit.box.count);
         if (this.play && this.live.alive && floor === own) {
           const { inner, low } = this.live.alive;
           gl.disable(gl.BLEND);
@@ -1032,19 +460,19 @@ export class CityView {
             this.refill(this.live.low, low.out.done(), SOLID_BYTES);
           }
           // Those on a deeper floor are in the light of that floor.
-          copies(lit ? this.live.inner : this.live.low, this.kit.box.count);
-          if (lit) copies(this.live.tipped.inner, this.kit.wholeBox.count);
+          f.copies(lit ? this.live.inner : this.live.low, this.kit.box.count);
+          if (lit) f.copies(this.live.tipped.inner, this.kit.wholeBox.count);
           melt();
         }
         // Whoever plays sees real people, and not these pictures of them.
         if (!people || this.play) continue;
-        const p = begin(this.kit.programs.sprite);
+        const p = f.begin(this.kit.programs.sprite);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.kit.sheet);
         gl.uniform1i(p.at("uSheet"), 0);
         gl.uniform1f(p.at("uGrow"), 1);
         for (const w of this.laid.waiting) {
-          if (wanted(w.floor) && near(w.bounds)) copies(w.mesh, this.kit.square.count);
+          if (wanted(w.floor) && f.near(w.bounds)) f.copies(w.mesh, this.kit.square.count);
         }
       }
       gl.disable(gl.BLEND);
@@ -1121,10 +549,6 @@ export class CityView {
 
   // --- Inside: see `viewrooms.ts` ---
 
-  enter(play: Pick<World, "inside" | "hole" | "shops">, passed: number) {
-    return enter(this, play, passed);
-  }
-
   /** Shows one shop from the inside without anybody playing, or closes it again with `null`. */
   peek(unit: Unit | null) {
     if (!unit) {
@@ -1134,33 +558,6 @@ export class CityView {
     }
     const inside = new Inside(unit, roomOf(unit));
     this.indoors.peeked = { inside, hole: null, shops: new Map([[unit.key, inside]]) };
-  }
-
-  // --- What lives: see `enliven.ts` ---
-
-  enliven(view: Bounds, floor: number): boolean {
-    return enliven(this, view, floor);
-  }
-
-  private fillSea(view: Bounds) {
-    const data = new ArrayBuffer(6 * 12);
-    const f = new Float32Array(data);
-    const b = new Uint8Array(data);
-    const points = [
-      [view.x0, view.y0],
-      [view.x1, view.y0],
-      [view.x1, view.y1],
-      [view.x0, view.y0],
-      [view.x1, view.y1],
-      [view.x0, view.y1],
-    ];
-    points.forEach(([x, y], i) => {
-      f[i * 3] = x as number;
-      f[i * 3 + 1] = y as number;
-      b.set([0, 255, 255, 0], i * 12 + 8);
-    });
-    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.drawn.sea.buffer);
-    this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, data);
   }
 
   /** Everything that is still rising stands at once. */

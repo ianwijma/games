@@ -8,43 +8,78 @@
  * The compiler says here what somebody forgot: a field of the head without a part, and a part that does something in a tick and is not in
  * `STEPS`. As names that are missing in `{}`.
  */
+import type { Town } from "../play/town";
 import type { Bag } from "./checks";
+import type { LiveCity } from "./city";
 import type { Head, HeadParts } from "./head";
+import type { PageTown } from "./pagetown";
 import { GARAGE } from "./round/garage";
+import { HITS } from "./round/hits";
+import { JOBS } from "./round/jobs";
+import { WANTED } from "./round/wanted";
 import type { RoundPart, Tick } from "./roundpart";
+import type { Twice } from "./table";
 import type { TownEvent } from "./wire/events";
 
 const KEEPS = [
   // Each on a line of its own, so two features that come at the same time do not change the same one.
+  JOBS,
   GARAGE,
+  WANTED,
+  HITS,
 ] as const;
 const DOES = [
-  // The same.
+  // Not the order above: see the top. The jobs come last here.
   GARAGE,
+  WANTED,
+  HITS,
+  JOBS,
 ] as const;
 
-type Some = readonly { readonly name: keyof HeadParts }[];
-type NamesIn<List extends Some> = List[number]["name"];
-/** The names that are in there more than once. */
-type Twice<List extends Some> = List extends readonly [infer First, ...infer Rest extends Some]
-  ? (First extends Some[number] ? Extract<First["name"], NamesIn<Rest>> : never) | Twice<Rest>
+type Parts = readonly { readonly name: keyof HeadParts }[];
+type NamesOf<List extends Parts> = List[number]["name"];
+/** The parts that are in there more than once. */
+type Again<List extends Parts> = List extends readonly [infer First, ...infer Rest extends Parts]
+  ? (First extends Parts[number] ? Extract<First["name"], NamesOf<Rest>> : never) | Again<Rest>
   : never;
 /** Of a list the names of those that have something to do in a tick. */
-type Busy<List extends Some> = Extract<
+type Busy<List extends Parts> = Extract<
   List[number],
   { steps: unknown } | { dusk: unknown } | { dawn: unknown }
 >["name"];
-/** What is wrong with the first list: the fields that no part keeps, and those that two of them do. */
-export type WrongIn<List extends Some> = Exclude<keyof HeadParts, NamesIn<List>> | Twice<List>;
+/** A part with something in it that is only there maybe: it was written as `: RoundPart<…>`, so nobody knows what it does. */
+type Vague<Part> = Part extends { readonly name: infer Name extends string }
+  ? true extends { [K in keyof Part]-?: object extends Pick<Part, K> ? true : never }[keyof Part]
+    ? `${Name}: write it with satisfies`
+    : never
+  : never;
+/** A part that takes what it remembers in `steps` and has no `remembers`: what it reckons with is not there. Or it is no object to write in. */
+type Forgetful<Part> = Part extends { readonly name: infer Name extends string }
+  ? Part extends { remembers(): infer Memory }
+    ? Memory extends object
+      ? never
+      : `${Name}: what it remembers has to be an object`
+    : Part extends { steps(...given: infer Given): void }
+      ? Given["length"] extends 0 | 1 | 2
+        ? never
+        : `${Name}: it has no remembers`
+      : never
+  : never;
+/** What is wrong with the first list: the fields that no part keeps, those that two of them do, and what is wrong with a part itself. */
+export type WrongIn<List extends Parts> =
+  | Exclude<keyof HeadParts, NamesOf<List>>
+  | Again<List>
+  | Vague<List[number]>
+  | Forgetful<List[number]>;
 /** What is wrong with the second one: who does something and is not in there, and who is in there without doing anything, or twice. */
-export type WrongAmong<List extends Some, Kept extends Some> =
-  | Exclude<Busy<Kept>, NamesIn<List>>
-  | Exclude<NamesIn<List>, Busy<Kept>>
-  | Twice<List>;
+export type WrongAmong<List extends Parts, Kept extends Parts> =
+  | Exclude<Busy<Kept>, NamesOf<List>>
+  | Exclude<NamesOf<List>, Busy<Kept>>
+  | Again<List>;
 
-const whole = <List extends Some>(list: List, _wrong: Record<WrongIn<List>, never>) =>
+const whole = <List extends Parts>(list: List, _wrong: Record<WrongIn<List>, never>) =>
   list as unknown as readonly RoundPart[];
-const busy = <List extends Some>(
+const busy = <List extends Parts>(
   list: List,
   _wrong: Record<WrongAmong<List, typeof KEEPS>, never>,
 ) => list as unknown as readonly RoundPart[];
@@ -54,23 +89,30 @@ export const KEPT = whole(KEEPS, {});
 /** Those that do something in a tick, in the order in which they do it. */
 export const STEPS = busy(DOES, {});
 
-/** Something for every field of the head that a part keeps, in the order of the save. */
-function each(what: (part: RoundPart) => HeadParts[keyof HeadParts]): HeadParts {
-  return Object.fromEntries(KEPT.map((part) => [part.name, what(part)])) as unknown as HeadParts;
-}
+/** Something of these parts, each under its name and in the order of the save. */
+const each = (parts: readonly RoundPart[], what: (part: RoundPart) => unknown) =>
+  Object.fromEntries(parts.map((part) => [part.name, what(part)]));
+
 /** What a new round begins with. */
-export const newParts = (): HeadParts => each((part) => part.begins());
+export const newParts = () => each(KEPT, (part) => part.begins()) as unknown as HeadParts;
 /** What a save has of all of them. A field that is not in there is of before that feature: then it begins. */
-export const readParts = (raw: Bag): HeadParts =>
-  each((part) => {
+export const readParts = (raw: Bag) =>
+  each(KEPT, (part) => {
     const own = raw[part.name];
     return own === undefined ? part.begins() : part.reads(own);
-  });
-/** What goes along to another city: only of those that do not go as they are. */
-export function travelled(head: Head): Partial<HeadParts> {
-  const those = KEPT.filter((part) => part.travels);
-  return Object.fromEntries(those.map((part) => [part.name, part.travels?.(head[part.name])]));
-}
+  }) as unknown as HeadParts;
+
+const [SITTING, STAYING, KNOWING] = [
+  KEPT.filter((part) => part.reseats),
+  KEPT.filter((part) => part.travels),
+  KEPT.filter((part) => part.remembers),
+];
+/** What is another one when people sit on other seats. The rest stays as it is. */
+export const reseated = (head: Head, seats: ReadonlyMap<string, string>): Partial<HeadParts> =>
+  each(SITTING, (part) => part.reseats?.(head[part.name], seats));
+/** What is another one in another city. */
+export const travelled = (head: Head): Partial<HeadParts> =>
+  each(STAYING, (part) => part.travels?.(head[part.name]));
 
 const named = new Map<string, RoundPart>(KEPT.map((part) => [part.name, part]));
 /** News for one of them, on every device. False: it is about something else. */
@@ -81,12 +123,44 @@ export function hearsPart(head: Head, news: TownEvent): boolean {
   return part !== undefined;
 }
 
-export const duskFalls = (head: Head, ctx: Tick) => {
+/** What the town of the owner's device hears of them, and that of a page. */
+export function partsTell(town: Town, head: Head) {
+  for (const part of KEPT) part.tells?.(town, head[part.name], head);
+}
+/** What only that of a page hears. */
+export function partsShow(page: PageTown, head: Head, me: string) {
+  for (const part of KEPT) part.shows?.(page, head[part.name], me);
+}
+
+/** What each of them remembers. One that remembers nothing has no names in there. */
+type Remembered<List extends readonly unknown[]> = {
+  readonly [I in keyof List]: List[I] extends { remembers(): infer Memory extends object }
+    ? Memory
+    : object;
+};
+type Together<All> = (All extends unknown ? (one: All) => void : never) extends (
+  all: infer One,
+) => void
+  ? One
+  : never;
+/** What the owner's device remembers of all of them: their names stand beside each other, and beside those of `Scratch` in `game.ts`. */
+export type Memories = Together<Remembered<typeof KEEPS>[number]>;
+/** The names that two of them use for what they remember. Then one of them would write in that of the other. */
+export type TwiceRemembered<List extends readonly unknown[]> = Twice<Remembered<List>>;
+
+const remembers = (_twice: Record<TwiceRemembered<typeof KEEPS>, never>) => (): Memories =>
+  Object.assign({}, ...KNOWING.map((part) => part.remembers?.()));
+export const newMemories = remembers({});
+
+export function roundOpens(head: Head, city: LiveCity) {
+  for (const part of KEPT) part.opens?.(head[part.name], city);
+}
+export function duskFalls(head: Head, ctx: Tick) {
   for (const part of STEPS) part.dusk?.(head, ctx);
-};
-export const dayBreaks = (head: Head, ctx: Tick) => {
+}
+export function dayBreaks(head: Head, ctx: Tick) {
   for (const part of STEPS) part.dawn?.(head, ctx);
-};
-export const partsStep = (head: Head, ctx: Tick) => {
-  for (const part of STEPS) part.steps?.(head, ctx);
-};
+}
+export function partsStep(head: Head, ctx: Tick, memories: Memories) {
+  for (const part of STEPS) part.steps?.(head, ctx, memories);
+}

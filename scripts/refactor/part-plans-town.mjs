@@ -21,6 +21,9 @@ const MADE =
 /** Two tests look which fields of a page are a piece of it. */
 const PIECES =
   "asks which fields of a page are a `Piece`: those are of `Mirror`, and state stays where it is";
+/** `landed` of the town is about a car that comes down. These two have one of their own. */
+const BLOW = "whether a blow of somebody who fights hit already, and no town";
+const SAVED = "whether a save is on the device: `packages/react` does not know the game";
 /** Lines that `part-out.mjs` stops at for every section of the town: see the top of `part-others.mjs`. */
 const OTHERS = [
   ...HELPERS,
@@ -54,6 +57,30 @@ const OTHERS = [
     "scenes/scenes.test.ts",
     "const pieces = Object.entries(mirror).filter(([, v]) => isPiece(v));",
     PIECES,
+  ],
+  [
+    "?",
+    "designer/marks.test.tsx",
+    "Object.defineProperty(of, name, { get, configurable: true });",
+    "writes down what a map asks of a town that is a plain record in that test, and no `Town`",
+  ],
+  [
+    "?",
+    "room/jobsround.test.ts",
+    "Object.defineProperty(jobs, name, { value, configurable: true, writable: true });",
+    "`pretends` puts something over the jobs of a town, and nothing over the town itself",
+  ],
+  [
+    "?",
+    "draw/testview.ts",
+    "if (!Object.is(Reflect.get(of, name), v)) Object.assign(of, { [name]: v });",
+    "puts back numbers and words in fields of the traffic, two steps deep: no town is in there, and state stays where it is",
+  ],
+  [
+    "?",
+    "room/round/hits.ts",
+    "own[id] = list;",
+    "the list of one player in the head of a round, by who they are, and no town",
   ],
   [
     "?",
@@ -179,5 +206,70 @@ export const PLANS = {
     hidden: ["blowsOpen", "bitesInto"],
     outside: ["THROUGH", "WEAK", "ONE_BLOW", "ALONG", "sameBlow", "Pair", "within"],
     head: "  // --- Through walls and glass: see `town/walls.ts` ---",
+  }),
+  "town-crashing": section({
+    to: "play/town/crashing.ts",
+    about: `/**
+ * Driving into things: all that one car touches in a step, two that push each other away, and what that does to both and to who is in
+ * them. Also a train that takes a car along, and somebody who beats one. How two boxes bounce is in \`drive/car.ts\`. No screen.
+ */`,
+    names: ["rammed", "crash", "nick", "dent", "pins", "bumps", "meet"],
+    hidden: ["pins", "bumps"],
+    outside: ["TRAM_TOUGH", "OFF_BIKE", "CRUSHES"],
+    head: "  // --- Driving into things: see `town/crashing.ts` ---",
+  }),
+  "town-rolling": section({
+    to: "play/town/rolling.ts",
+    about: `/**
+ * Coming down and rolling out: how hard a car lands, one that has weight on its springs or on its roof, and one with nobody at the wheel,
+ * until it stands still or somebody has to tidy it up. How the springs work is in \`drive/heft.ts\`. No screen.
+ */`,
+    names: ["land", "heave", "grinds", "landed", "reels", "roll", "slide"],
+    hidden: ["landed"],
+    named: { heave: "heaves", landed: "lands" },
+    outside: [],
+    others: [
+      ["landed", "play/fight.ts", "blow.landed = true;", BLOW, 2],
+      [
+        "landed",
+        "world-controller.ts",
+        'if (result.status === "final") over.landed = true;',
+        SAVED,
+      ],
+      [
+        "landed",
+        "world-controller.ts",
+        "if (gameOver) gameOver.landed = true; // the ended row is there: nothing to mark",
+        SAVED,
+      ],
+      ["landed", "world-controller.ts", "await entry.landed;", SAVED],
+    ],
+    head: "  // --- Coming down and rolling out: see `town/rolling.ts` ---",
+  }),
+  "town-blows": section({
+    to: "play/town/blows.ts",
+    about: `/**
+ * Blows at people on the street: who falls when a car or a fist hits them, how much they can take, and what the police make of it. What
+ * somebody does who hits back, how they get round a car to do that, and a car that is pushed aside. Who shoots: \`gunfire.ts\`. No screen.
+ */`,
+    names: [
+      ...["runDown", "wrongs", "knockDown", "punch", "bashes", "mugs"],
+      ...["detour", "wayRound", "keepOut", "strike", "shove"],
+    ],
+    hidden: ["wrongs", "bashes"],
+    named: { detour: "waysRound" },
+    outside: ["FORGETS", "IN_A_ROW", "BASHES", "BASHED"],
+    head: "  // --- Blows at people on the street: see `town/blows.ts` ---",
+  }),
+  "town-gunfire": section({
+    to: "play/town/gunfire.ts",
+    about: `/**
+ * Shots at somebody who plays, by who does not: whether one hits, how far past them it goes, what is in the way, and what it costs them or
+ * their car. Everybody sees it. Also what flies on by itself, such as a rocket. How a bullet flies is in \`play/shots.ts\`. No screen.
+ */`,
+    names: ["shootsAt", "crack", "dice", "launch", "bombards"],
+    takes: { shootsAt: ["from", "at", "aims", "how", "shot"] },
+    outside: [],
+    head: "  // --- Shots at who plays: see `town/gunfire.ts` ---",
   }),
 };
