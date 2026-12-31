@@ -18,7 +18,7 @@ import ts from "typescript";
 import { fail, filesNow, filesOf, GAME, ROOT } from "./shared/files.mjs";
 import { compareOrder, loadingOf } from "./shared/order.mjs";
 
-const PLAN = {
+export const PLAN = {
   from: "shops/kinds.ts",
   list: "OWN",
   // What the big file says about itself, and about the list.
@@ -84,6 +84,7 @@ const nameOf = (s) =>
     ? s.declarationList.declarations[0].name.getText()
     : undefined;
 const madeOf = (s) => s.declarationList.declarations[0].initializer;
+const isConst = (s) => (s.declarationList.flags & ts.NodeFlags.BlockScoped) === ts.NodeFlags.Const;
 /** The name of a kind in the code: `ICECREAM` for `icecream`. */
 const calledOf = (id) => id.toUpperCase();
 const idOf = (kind) => {
@@ -255,6 +256,7 @@ export function verify(was, files, plan) {
     return code.map((s) => {
       const mods = s.modifiers?.map((m) => m.getText()).join() ?? "";
       if (!nameOf(s) || mods !== "export") fail(`${file} has more in it: ${s.getText()}`);
+      if (!isConst(s)) fail(`${nameOf(s)} is no const`);
       return { name: nameOf(s), s, text };
     });
   };
@@ -307,6 +309,7 @@ export function verify(was, files, plan) {
   if (left.slice(list.getFullStart(), list.getStart()).trim() !== plan.says) {
     fail(`${plan.list} has another comment`);
   }
+  if (list.modifiers || !isConst(list)) fail(`${plan.list} is no private const any more`);
   const names = madeOf(list).elements.map((e) => {
     return ts.isIdentifier(e)
       ? e.text

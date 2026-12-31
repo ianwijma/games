@@ -3,8 +3,12 @@
 //
 // A tiny street goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-import { moved, verify } from "./shop-kinds.mjs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { moved, PLAN, verify } from "./shop-kinds.mjs";
 
 const plan = {
   ...{ from: "shops/kinds.ts", list: "OWN" },
@@ -128,6 +132,9 @@ describe("the kinds of shops go to a file for each sector", () => {
     ["a constant of another file", GOODS, '"../lawconsts"', '"../variant"', /takes RESPRAY from/],
     ["one without its type", FOOD, "BAR: ShopKind", "BAR", /not typed as a kind/],
     ["one in another sector", FOOD, "const BAR", "const CLUB", /the kinds of its sector/],
+    ["one that can be replaced", FOOD, "const BAR", "let BAR", /BAR is no const/],
+    ["a list that others can take", LIST, "const OWN", "export const OWN", /OWN is no private/],
+    ["a list that can be replaced", LIST, "const OWN", "let OWN", /OWN is no private const/],
   ];
   for (const [what, where, from, to, says] of mistakes) {
     test(`the proof names ${what}`, () => {
@@ -147,5 +154,69 @@ describe("the kinds of shops go to a file for each sector", () => {
   test("something new above the list stops it", () => {
     const more = WAS.replace("/** The shops. */", "const COLD = 1;\n/** The shops. */");
     assert.throws(() => moved(more, plan), /Above OWN stands something else/);
+  });
+});
+
+// The real program with its real plan, in a repository of its own that has little more than the list.
+describe("by the command line", () => {
+  const root = mkdtempSync(join(tmpdir(), "shop-kinds-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const shops = join(root, "games/crime-or-die/src/shops");
+  const put = (file, text) => writeFileSync(join(shops, file), text);
+  const git = (...what) => {
+    const who = ["-c", "user.name=test", "-c", "user.email=test@example.com"];
+    execFileSync("git", [...who, "-c", "commit.gpgsign=false", ...what], { cwd: root });
+  };
+  const run = (...flags) => {
+    const program = join(root, "scripts/refactor/shop-kinds.mjs");
+    return spawnSync(process.execPath, [program, ...flags], { cwd: root, encoding: "utf8" });
+  };
+
+  before(() => {
+    const here = import.meta.dirname;
+    cpSync(join(here, "shared"), join(root, "scripts/refactor/shared"), { recursive: true });
+    cpSync(join(here, "shop-kinds.mjs"), join(root, "scripts/refactor/shop-kinds.mjs"));
+    symlinkSync(join(here, "../../node_modules"), join(root, "node_modules"), "dir");
+    mkdirSync(shops, { recursive: true });
+    put("kind.ts", "export type Light = number;\nexport type ShopKind = { id: string };\n");
+    put("chains.ts", "export const CHAINS = [{ id: 'chain' }];\n");
+    const ids = PLAN.sectors.flatMap((one) => one.ids);
+    const kinds = ids.map((id) => `{ id: "${id}", light: WARM }`);
+    put(
+      "kinds.ts",
+      `/** All. */
+import { CHAINS } from "./chains";
+import type { Light, ShopKind } from "./kind";
+
+${PLAN.shared.names.map((name, i) => `const ${name}: Light = ${i};`).join("\n")}
+const OWN: ShopKind[] = [${kinds.join(", ")}];
+export const SHOP_KINDS: ShopKind[] = [...OWN, ...CHAINS];
+`,
+    );
+    git("init", "-q");
+    git("add", "games");
+    git("commit", "-q", "-m", "before");
+  });
+
+  test("it moves them, and the proof agrees with the code and with the order of loading", () => {
+    const move = run();
+    assert.equal(move.status, 0, move.stderr);
+    const { status, stdout, stderr } = run("--verify", "HEAD");
+    assert.equal(status, 0, stderr);
+    assert.match(stdout, /^The same: 38 kinds in the same order/);
+    assert.match(stdout, /The order of loading is good with each of 3 files first/);
+    assert.match(stdout, /1 of them reach the list, and load just the 7 new files more/);
+  });
+  test("the proof stops at a file that reads the list before it is made", () => {
+    // The files that moved are as they should be. Only who comes first is wrong now, and only that check can see it.
+    put(
+      "chains.ts",
+      'import { SHOP_KINDS } from "./kinds";\nexport const CHAINS = SHOP_KINDS.slice(0, 1);\n',
+    );
+    const { status, stdout, stderr } = run("--verify", "HEAD");
+    assert.match(stdout, /^The same: 38 kinds/);
+    assert.match(stderr, /The order of loading:/);
+    assert.match(stderr, /shops\/chains reads SHOP_KINDS of src\/shops\/kinds before that has run/);
+    assert.notEqual(status, 0);
   });
 });
