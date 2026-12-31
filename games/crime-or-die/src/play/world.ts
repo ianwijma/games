@@ -3,15 +3,15 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
-import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { STEP, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
+import { ON_ROUND, TRAMCAR, isBoat, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, threatOf } from "../people/arms";
-import { type Friend, OWN_BLAST, PAIN, painOf, painOfBlast } from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, threatOf, type Gear } from "../people/arms";
+import { PAIN, painOf, type Friend } from "../people/health";
+import type { Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -22,10 +22,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -39,11 +39,10 @@ import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { WAR } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import { HELMET, type Safety } from "./safety";
@@ -56,9 +55,8 @@ import { Town } from "./town";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { showsFrom } from "./upgrades";
-import { helmOf, isShip, lookoutOf } from "./vessel";
+import { isShip, lookoutOf } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
-import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
 import { Caught } from "./world/caught";
 import { Chores } from "./world/chores";
@@ -70,7 +68,7 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
+import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -82,6 +80,7 @@ import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { blasted, glimpse, quake, smoulder, watches } from "./world/bangs";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -115,8 +114,6 @@ export interface Wish extends Steering {
 export const JUMP = 4;
 /** What it costs to be thrown out of a casino. */
 const THROWN_OUT = 8;
-/** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
-const BLAST_HEARD = 14;
 
 /** Something they can get into. */
 interface Door {
@@ -380,89 +377,20 @@ export class World extends Indoors implements Guest {
   shares(w: Walker): Company | null {
     return shares(this, w);
   }
+
+  // --- Shots, blasts and fire round them: see `world/bangs.ts` ---
+
   glimpse(from: Muzzle, arm: number, shop = 0) {
-    if (shop === 0) this.booms(from.x, from.y);
-    // Out of the window of a shop they see it too when somebody shoots on the street.
-    const window = shop === 0 && this.inside && isAtStreet(this.inside.unit);
-    if (this.shop !== shop && !window) return;
-    if (shop !== 0) this.company?.panic(this.company.toRoom(from.x, from.y), "shot");
-    // The police shoot at them in a bank, so its guards do too (decision 563).
-    if (this.inside && this.heat >= WAR) this.inside.nerves.joins(this.foeIn(this.inside));
-    // From the end of the gun, or it would stop in whoever holds it.
-    const [x, y] = [from.x + Math.cos(from.dir) * 0.6, from.y + Math.sin(from.dir) * 0.6];
-    this.fight.seen({ ...from, x, y }, arm);
+    return glimpse(this, from, arm, shop);
   }
-  /** Another player shoots, in that shop or on the street. What comes out of a shop they see from its window on. */
   watches(from: Muzzle, arm: number, shop: number, car: Loose | null) {
-    const { inside, fight } = this;
-    const { stands } = this.town;
-    if (shop === this.shop || (shop === 0 && inside && isAtStreet(inside.unit))) {
-      fight.seen(from, arm, car);
-      return;
-    }
-    if (shop === 0 || isHall(shop)) return;
-    const unit = stands.unitOf(shop, from.x, from.y);
-    const out = unit && leaves(stands, unit, from, armOf(arm).reach);
-    if (out === null) return;
-    const window = further(from, out);
-    fight.seen(window, arm);
-    if (!isThrown(armOf(arm).gun)) this.booms(window.x, window.y);
+    return watches(this, from, arm, shop, car);
   }
   quake(x: number, y: number, reach: number) {
-    if (this.safe) return;
-    const { company, town, hero } = this;
-    company?.people.forEach((p, n) => {
-      const [px, py] = company.toMap(p.a, p.b);
-      const [dx, dy] = [px - x, py - y];
-      const far = Math.hypot(dx, dy) || 1;
-      if (far >= reach || p.down > 0 || Math.abs(company.heightOf(p) - hero.h) > APART) return;
-      const push = 5 * (1 - far / reach) + 1.5;
-      const blow = { vx: (dx / far) * push, vy: (dy / far) * push, hurts: true };
-      town.dolls.because(p, "blast");
-      town.brawl(company, n, 100, { ...blow, burns: far < reach / 2 }, this);
-    });
-  }
-  /** Their own fire on the floor of the shop or the station they are in: whoever stands in it burns. */
-  private smoulder() {
-    const { town } = this;
-    const company = this.company ?? this.hole;
-    if (!company || this.safe) return;
-    for (const p of town.flames) {
-      if (p.behind || !company.covers(p.x, p.y)) continue;
-      if (!town.together(p.shop, this.shop, p.x, p.y)) continue;
-      company.panic(company.toRoom(p.x, p.y), "fire");
-      if (p.by !== this) continue;
-      company.people.forEach((q, n) => {
-        const [x, y] = company.toMap(q.a, q.b);
-        const [dx, dy] = [x - p.x, y - p.y];
-        const far = Math.hypot(dx, dy) || 1;
-        if (far >= p.wide || q.down > 0 || Math.abs(company.heightOf(q) - p.h) > 1) return;
-        const blow = { vx: (dx / far) * 3, vy: (dy / far) * 3, hurts: true, burns: true };
-        town.brawl(company, n, 100, blow, this);
-      });
-    }
+    return quake(this, x, y, reach);
   }
   blasted(x: number, y: number, reach: number, car: Loose | null, shop = 0) {
-    const { hero } = this;
-    if (shop === 0) this.booms(x, y, reach + BLAST_HEARD, "blast");
-    else if (this.shop === shop) this.company?.panic(this.company.toRoom(x, y), "blast");
-    const own = car !== null && carOf(hero) === car;
-    if (own) {
-      const [ax, ay] = isShip(car) ? helmOf(car) : [car.x + 1.5, car.y + 1.5];
-      Object.assign(hero, { car: null, rides: null, x: ax, y: ay });
-    }
-    if (carOf(hero) || this.shop !== shop || this.aboard || this.safe) return;
-    const [dx, dy] = [hero.x - x, hero.y - y];
-    const far = Math.hypot(dx, dy) || 1;
-    if (far >= reach) return;
-    const push = 18 - (far / reach) * 10;
-    // Nobody flies through the wall of a shop.
-    if (this.inside) hero.down = Math.max(hero.down, 1.4);
-    else this.knock((dx / far) * push, (dy / far) * push);
-    this.mess.ignite(hero, 5);
-    this.harm.throws("blast");
-    // Fireworks are the only ones that small.
-    this.hurt(own ? OWN_BLAST : painOfBlast(far, reach) * Math.min(1, reach / 6), "blast");
+    return blasted(this, x, y, reach, car, shop);
   }
 
   // --- Health: see `world/harm.ts` ---
@@ -1142,7 +1070,7 @@ export class World extends Indoors implements Guest {
     this.fight.step(calm ? { ...wish, fire: false, tap: false } : wish);
     // And who lies or sits there does not turn with the mouse (feedback 250).
     if (still) Object.assign(hero, { dx, dy });
-    this.smoulder();
+    smoulder(this);
     this.extras.act(wish);
     this.bleed();
     this.mess.floor = 0;
