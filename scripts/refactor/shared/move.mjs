@@ -250,7 +250,8 @@ export function move(files, plan) {
     );
     /** What the code of this file now needs of other files, and has no import of. */
     let extra = (used ?? []).filter(
-      ({ as, isOwn, place }) => place !== file && (isOwn || (comes && !brought.has(as))),
+      // What stays in a file that goes to another folder itself is still in the same file.
+      ({ as, isOwn, place }) => place !== home && (isOwn || (comes && !brought.has(as))),
     );
     if (extra.length > 0 && !rows[0]?.every(ts.isImportDeclaration))
       fail(`${file} has no imports to add to`);
@@ -266,9 +267,7 @@ export function move(files, plan) {
           // `import * as x`, `export *`, `import x`, `import "./x.css"`: only the way can change. `whole.mjs` says when not.
           if (plan.skips(file, via)) fail(`${file} takes the whole of ${via}`);
           const way =
-            home === file && !plan.files.has(via)
-              ? from
-              : specifierOf(home, plan.placeOf(via, "*"));
+            home === file && !plan.isMoved(via) ? from : specifierOf(home, plan.placeOf(via, "*"));
           const text = node.getText().replace(node.moduleSpecifier.getText(), () => `"${way}"`);
           lines.push({ from: way, text });
           continue;
@@ -344,7 +343,7 @@ export function move(files, plan) {
       const whole = to ?? wayTo(files, file, literal.text);
       if (to && (plan.skips(file, to) || plan.gave(to)))
         fail(`${file} takes ${to} in ${literal.parent.getText()}`);
-      if (home === file && !plan.files.has(whole)) return [];
+      if (home === file && !plan.isMoved(whole)) return [];
       return [[literal, specifierOf(home, plan.placeOf(whole, "*")) + (to ? ending : "")]];
     });
   }

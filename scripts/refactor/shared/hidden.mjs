@@ -3,6 +3,7 @@
 // same when code that moves has `import.meta` in it: that is another thing in another file.
 import path from "node:path";
 import ts from "typescript";
+import { isTest } from "./files.mjs";
 import { namesOf, pathsIn, targetIn, wayTo } from "./tree.mjs";
 
 const bareOf = (text) => text.replace(/\?.*$/, "").replace(/\.tsx?$/, "");
@@ -75,9 +76,15 @@ function isKnown(node, checker) {
 export function hiddenIn(code, file, plan) {
   const { files, sources, checker } = code;
   const created = new Set([...plan.files.values(), ...plan.moves.map(({ to }) => to)]);
+  /** Pins and style sheets, at both places. They have their ending in their name. */
+  const beside = new Set([...plan.beside].flat());
   const isTouched = (name) =>
     name !== undefined &&
-    (plan.files.has(name) || created.has(name) || plan.gave(name) || plan.skips(file, name));
+    (plan.isMoved(name) ||
+      created.has(name) ||
+      beside.has(name) ||
+      plan.gave(name) ||
+      plan.skips(file, name));
   const found = [];
   const say = (node, why) =>
     found.push(`${file} ${why}: ${node.getText().split("\n")[0].slice(0, 90)}`);
@@ -97,6 +104,7 @@ export function hiddenIn(code, file, plan) {
     // Also the files that this run makes: a glob would get one more.
     const all = new Map([
       ...[...created].map((name) => [name, `${name}.ts`]),
+      ...[...beside].map((name) => [name, name]),
       ...[...files].map(([name, one]) => [name, one.file]),
     ]);
     const isIn = (name) =>
@@ -107,9 +115,17 @@ export function hiddenIn(code, file, plan) {
       const own = plan.moves.filter(({ from, to }) => from === name || to === name);
       return own.length > 0 && own.every(({ from, to }) => isIn(from) && isIn(to));
     };
+    // Nor that a whole test goes to another folder, when it finds it at both places: that is the same test under another name.
+    const isSameTest = (name) => {
+      const own = [...plan.files].find((pair) => pair.includes(name));
+      return own !== undefined && own.every((one) => isTest(one) && isIn(one));
+    };
     const hit = [...all].find(
       ([name]) =>
-        isTouched(name) && isIn(name) && !(isText && (plan.skips(file, name) || readsBoth(name))),
+        isTouched(name) &&
+        isIn(name) &&
+        !isSameTest(name) &&
+        !(isText && (plan.skips(file, name) || readsBoth(name))),
     );
     if (hit) say(glob, `has a glob with ${hit[0]} in it`);
   };

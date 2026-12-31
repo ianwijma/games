@@ -3,7 +3,14 @@
 // The shared packages are there too, as `packages/wheels/src/index`, but only to look into: what a function of theirs does when
 // a file of the game calls it while it loads. Their tests are left out. `ways` says which file `@games/wheels/slots` is.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 export const ROOT = path.join(import.meta.dirname, "../../..");
@@ -98,6 +105,36 @@ export function write(before, after) {
     writeFileSync(at, text);
   }
   for (const [name, { file }] of before) if (!after.has(name)) unlinkSync(where(name, file));
+}
+
+const placeOf = (name) => path.join(ROOT, GAME, name);
+/** A path that begins at the style sheet it stands in means another file in another folder. In a pin a path is only a text. */
+const hasWay = (name, text) => name.endsWith(".css") && /@import|url\(\s*["']?\.{1,2}\//.test(text);
+
+/** What stops the pins and style sheets of a plan from going along, as sentences. What is there already is fine: a second run. */
+export function besideStops(beside, at = placeOf) {
+  return [...beside].flatMap(([from, to]) => {
+    if (!existsSync(at(from))) return existsSync(at(to)) ? [] : [`Too old: ${from} is gone`];
+    if (existsSync(at(to))) return [`Both ${from} and ${to} are there`];
+    return hasWay(from, readFileSync(at(from), "utf8")) ? [`${from} has a path in it`] : [];
+  });
+}
+/** Takes them along. Their bytes are not touched. */
+export function moveBeside(beside, at = placeOf) {
+  for (const [from, to] of beside) {
+    if (!existsSync(at(from))) continue;
+    mkdirSync(path.dirname(at(to)), { recursive: true });
+    renameSync(at(from), at(to));
+  }
+}
+const bytesAt = (ref) => (name) => git(["cat-file", "blob", `${ref}:${GAME}/${name}`]);
+/** What is not the same any more of those, against a commit. `was`: the bytes that a file had there. */
+export function besideWrongs(beside, ref, at = placeOf, was = bytesAt(ref)) {
+  return [...beside].flatMap(([from, to]) => {
+    if (existsSync(at(from))) return [`${from} is still there`];
+    if (!existsSync(at(to))) return [`${to} is not there`];
+    return was(from).equals(readFileSync(at(to))) ? [] : [`${to} is not what ${from} was`];
+  });
 }
 
 /** All documents that could name a file of the game, as `{ file, text }`. */

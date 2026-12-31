@@ -250,6 +250,18 @@ A stop at the second and third of these would fire at things that have nothing t
 small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in reach. So who moves a **value** out of
 `casino/blackjack`, `board`, `claw`, `dice`, `pusher` or `slots` lists in the pull request every read of that whole through the door.
 
+## What part X0 added
+
+For a feature that goes into its folder with all of its layers and tests in one run:
+
+| New                                                          | What it still refuses                                                                                    |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| **A file may move and give some of its code to another one** | Nothing new. Its types go to `types.ts`, and the rest of it to `rules.ts`                                |
+| **A whole test may go to another folder**                    | When a glob finds it at one of the two places only: then somebody has one test more or less              |
+| **`beside`: pins and style sheets go along**                 | A style sheet with a path in it, a glob that finds one, and when the old and the new file are both there |
+
+The proof compares every byte of what went along with the commit before the run.
+
 ## Run ahead
 
 U8 and U1 can be made on top of a U7 that is not merged yet, as pull requests on top of each other. **The order does not matter:** all

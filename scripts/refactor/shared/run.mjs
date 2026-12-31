@@ -7,7 +7,19 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { documents, fail, filesNow, filesOf, GAME, isTest, ROOT, write } from "./files.mjs";
+import {
+  besideStops,
+  besideWrongs,
+  documents,
+  fail,
+  filesNow,
+  filesOf,
+  GAME,
+  isTest,
+  moveBeside,
+  ROOT,
+  write,
+} from "./files.mjs";
 import { move } from "./move.mjs";
 import { compareOrder, loadingOf } from "./order.mjs";
 import { planOf } from "./plan.mjs";
@@ -36,13 +48,19 @@ export async function run(plan) {
 function make(plan, isDry) {
   const before = filesNow();
   const { files, notes } = move(before, plan);
+  const stops = besideStops(plan.beside);
+  if (stops.length > 0) fail(stops.join("\n"));
   const changed = [...files].filter(([name, { text }]) => before.get(name)?.text !== text);
   const gone = [...before.keys()].filter((name) => !files.has(name));
   if (isDry) say(notes.map(({ file, what }) => `${file}: ${what}`));
-  else write(before, files);
+  else {
+    write(before, files);
+    moveBeside(plan.beside);
+  }
   const tests = changed.filter(([name]) => isTest(name)).length;
   say([
     `${plan.name}: ${isDry ? "would write" : "wrote"} ${changed.length} files, of which ${tests} tests or helpers. Gone: ${gone.length}.`,
+    ...[...plan.beside].map(([from, to]) => `Goes along: ${from} is ${to}`),
     ...todo(plan, files),
   ]);
 }
@@ -80,7 +98,7 @@ async function verify(plan, ref) {
     });
   const [code, before, now] = await Promise.all(Object.keys(PARTS).map(inThread));
   const order = compareOrder(before, now, plan);
-  const wrong = [...code.wrong, ...order.wrong];
+  const wrong = [...code.wrong, ...order.wrong, ...besideWrongs(plan.beside, ref)];
   if (wrong.length > 0) {
     console.error([`Not the same: ${wrong.length} things.`, ...wrong.slice(0, 60)].join("\n"));
     process.exit(1);
@@ -89,6 +107,9 @@ async function verify(plan, ref) {
   const [was, is] = order.circles.map((all) => `${all.length} with ${all.flat().length} files`);
   say([
     `The same: ${code.count} statements in ${code.files[0]} files, now in ${code.files[1]}.`,
+    ...(plan.beside.size > 0
+      ? [`${plan.beside.size} pins and style sheets went along, byte for byte the same.`]
+      : []),
     `Not a move, and exactly as the plan says: ${plan.edits.length} edits of a comment, ${plan.exports.length} times the word export.`,
     `The order of loading is good with each of ${order.entries.length} files first. ${order.loud} loud files run in the same order.`,
     `No file reads a value of a file that did not run yet: ${order.count.toLocaleString("en")} times held against the order.`,
