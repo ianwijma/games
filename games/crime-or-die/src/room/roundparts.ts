@@ -8,9 +8,11 @@
  * The compiler says here what somebody forgot: a field of the head without a part, and a part that does something in a tick and is not in
  * `STEPS`. As names that are missing in `{}`.
  */
+import type { Town } from "../play/town";
 import type { Bag } from "./checks";
 import type { LiveCity } from "./city";
 import type { Head, HeadParts } from "./head";
+import type { PageTown } from "./pagetown";
 import { GARAGE } from "./round/garage";
 import { HITS } from "./round/hits";
 import { JOBS } from "./round/jobs";
@@ -98,7 +100,16 @@ export function hearsPart(head: Head, news: TownEvent): boolean {
   return part !== undefined;
 }
 
-type Remembering = Extract<(typeof KEEPS)[number], { remembers: unknown }>;
+/** What the town of the owner's device hears of them, and that of a page. */
+export function partsTell(town: Town, head: Head) {
+  for (const part of KEPT) part.tells?.(town, head[part.name], head);
+}
+/** What only that of a page hears. */
+export function partsShow(page: PageTown, head: Head, me: string) {
+  for (const part of KEPT) part.shows?.(page, head[part.name], me);
+}
+
+type Remembering =Extract<(typeof KEEPS)[number], { remembers: unknown }>;
 /** What the owner's device remembers of them, each under its name. */
 export type Memories = {
   [Part in Remembering as Part["name"]]: ReturnType<Part["remembers"]>;

@@ -12,7 +12,9 @@ import {
   hearsPart,
   KEPT,
   newMemories,
+  partsShow,
   partsStep,
+  partsTell,
   readParts,
   reseated,
   roundOpens,
@@ -96,7 +98,7 @@ describe("the lists do not compile", () => {
 /** Everything that a part can have. A new one here is one that `is asked as itself` has to call. */
 const ALL = {
   ...{ begins: 0, reads: 0, hears: 0, reseats: 0, travels: 0 },
-  ...{ opens: 0, dusk: 0, dawn: 0, remembers: 0, steps: 0 },
+  ...{ tells: 0, shows: 0, opens: 0, dusk: 0, dawn: 0, remembers: 0, steps: 0 },
 } satisfies Record<Exclude<keyof RoundPart, "name">, 0>;
 const WHAT = Object.keys(ALL) as (keyof typeof ALL)[];
 
@@ -121,6 +123,8 @@ describe("every part", () => {
       for (const { name } of KEPT) hearsPart(head, { k: name } as never);
       reseated(head, new Map());
       travelled(head);
+      partsTell(live.town, head);
+      partsShow(live.town as never, head, "ann");
       roundOpens(head, live);
       for (const tells of [duskFalls, dayBreaks]) tells(head, ctx);
       partsStep(head, ctx, newMemories());

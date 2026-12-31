@@ -12,6 +12,7 @@ import { CARRIES, LATE } from "../people/arms";
 import { ASKED, JOB_IDS } from "../play/jobs";
 import { STRENGTHS } from "../play/law";
 import { DAYS } from "../play/systems";
+import type { Day } from "../play/theday";
 import { BREAKS } from "../shops/pieces";
 import { count, isBag, num, oneOf, text } from "./checks";
 import { type Dice, seedOf, slowly } from "./cities";
@@ -19,7 +20,7 @@ import { LiveCity, POCKET } from "./city";
 import { hourAt, momentAt, TICK } from "./clock";
 import { type Config, chosenFor, LONGEST_SEED, MODE_NAMES, settingsOf, tidyConfig } from "./config";
 import type { Action, Gone, Head } from "./head";
-import { homesOf, todayOf } from "./homes";
+import { homesOf } from "./homes";
 import { Leavers } from "./leavers";
 import { Incoming, isOld, LEVEL_PIECE, opens, takeOld, toText } from "./levels";
 import type { Tick } from "./roundpart";
@@ -31,6 +32,7 @@ import {
   newMemories,
   newParts,
   partsStep,
+  partsTell,
   readParts,
   reseated,
   roundOpens,
@@ -39,6 +41,7 @@ import {
 import * as days from "./run";
 import { paint, readWorld, type SavedWorld, type Took } from "./saved";
 import { Standers } from "./standers";
+import { TELLS } from "./tells";
 import {
   type Controls,
   NEUTRAL,
@@ -205,6 +208,18 @@ function travel(head: Head, scratch: Scratch, ctx: Tick) {
   head.dice = dice;
   if (head.run) head.run.place = 0;
   here(head, ctx);
+}
+/** What the town hears of this day. `many`: how many players are in the city already. */
+function dayOf({ run }: Head, many: number, { random }: Tick): Day {
+  const first = (crew: number) => days.quotaOf(1, crew, tidyConfig({}));
+  return {
+    ...{ nr: run?.day ?? null, quota: run?.quota ?? null },
+    asks: run?.quota ?? first(Math.max(1, many)),
+    alone: run ? days.quotaOf(run.day, 1, run.rules) : first(1),
+    isOn: days.isDay(run),
+    first,
+    throws: (sides) => random.int(sides),
+  };
 }
 /** Hours that the morning may go on before it is put back, while everybody is still in the safehouse. */
 const SLACK = 0.1;
@@ -383,26 +398,12 @@ export const game = defineRealtimeGame<
       };
     }
     travel(head, scratch, ctx);
-    const { friendly, ammo, breaks } = head;
-    Object.assign(city.town, { friendlyFire: friendly, carry: ammo, breaks });
     city.police = head.police;
     city.mood = head;
-    const { casinos, jobs } = city.town;
-    jobs.quota = head.run?.quota ?? null;
-    jobs.day = head.run?.day ?? null;
-    jobs.firstDay = (crew) => days.quotaOf(1, crew, tidyConfig({}));
-    const asks = jobs.quota ?? jobs.firstDay(Math.max(1, city.guests.size));
-    const day = { asks, isOn: !head.run || head.run.phase === "day" };
+    for (const tell of TELLS) tell(city.town, head);
+    const day = dayOf(head, city.guests.size, ctx);
     for (const tell of DAYS) tell(city.town, day);
-    city.town.today = todayOf(city.city, head);
-    city.town.dealers.wanted = head.wanted;
-    city.town.garage = { places: head.garage, day: !head.run || head.run.phase === "day" };
-    // Every city and every day has luck of its own.
-    if (casinos.secret === 0) casinos.secret = 1 + ctx.random.int(0x7ffffffe);
-    const { run } = head;
-    if (run) {
-      casinos.stakes = { all: run.quota, each: days.quotaOf(run.day, 1, run.rules), free: false };
-    }
+    partsTell(city.town, head);
     for (const id of ctx.seats) city.join(id);
     const nr = head.dice?.nr ?? 1;
     city.step(

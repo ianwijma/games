@@ -15,8 +15,10 @@
  * owner picks are none either: `game.ts` keeps those.
  */
 import type { RealtimeContext } from "@games/realtime";
+import type { Town } from "../play/town";
 import type { LiveCity } from "./city";
 import type { Head, HeadParts } from "./head";
+import type { PageTown } from "./pagetown";
 import type { TownEvent } from "./wire/events";
 
 /** One tick on the owner's device: the city in `world`, the dice, who plays, and `emit` for what everybody has to hear. */
@@ -38,6 +40,14 @@ export interface RoundPart<K extends keyof HeadParts = keyof HeadParts, Memory =
   reseats?(own: HeadParts[K], seats: ReadonlyMap<string, string>): HeadParts[K];
   /** Another Start of who roams free, in another city: what goes along. Without this all of it does, as it is. */
   travels?(own: HeadParts[K]): HeadParts[K];
+
+  /**
+   * What a town has to know of it: that on the owner's device before every step, and that of every page with everything that comes in. So it
+   * is said again and again, and says nothing new when nothing changed.
+   */
+  tells?(town: Town, own: HeadParts[K], head: Head): void;
+  /** The same, but only for a page. `me`: who plays there. */
+  shows?(page: PageTown, own: HeadParts[K], me: string): void;
 
   /** The first tick, also of a round that goes on from a save: what the town has to know once. */
   opens?(own: HeadParts[K], city: LiveCity): void;

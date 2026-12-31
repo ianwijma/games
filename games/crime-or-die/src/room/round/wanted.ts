@@ -15,6 +15,9 @@ export const WANTED = {
   hears: (_own, { wanted }) => wanted,
   // Where the last ones were hidden says nothing about another city.
   travels: () => NOTHING_WANTED,
+  tells(town, wanted) {
+    town.dealers.wanted = wanted;
+  },
 
   /** `empty`: when the last car that somebody wanted was sold, on the clock of the city. */
   remembers: () => ({ empty: 0 }),
