@@ -6,19 +6,19 @@
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import type { House } from "../map/finder";
-import { floorOf, isSeen, type Storeys, storeysAt } from "../map/floors";
+import { floorOf, isSeen, storeysAt, type Storeys } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
 import type { Timetable } from "../map/journey";
 import { withQuays } from "../map/quays";
 import { defaults, numberOf, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
 import { heightAt } from "../map/terrain";
-import { type Life, measure } from "../map/things";
+import { measure } from "../map/things";
 import type { City, Label, Place, Step, Transit } from "../map/types";
 import { garageOnRight } from "../play/chops";
 import { feels } from "../play/feels";
 import { carOf } from "../play/guest";
-import { type Wish, World } from "../play/world";
+import { World, type Wish } from "../play/world";
 import { asksSide } from "../shops/den";
 import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
@@ -29,16 +29,16 @@ import { planesAt } from "../traffic/planes";
 import type { RideId, Rides } from "../traffic/rides";
 import { drawAnimal } from "./animals";
 import { cutOf, drawBite } from "./bites";
-import { type Flare, flaresOf, MOST_FLARES } from "./blast";
+import { MOST_FLARES, flaresOf, type Flare } from "./blast";
 import { drawPoles, setBreeze } from "./breeze";
 import { firelight } from "./burning";
 import { drawGarage } from "./den";
-import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
+import { USUAL_DETAIL, detailOf, type Detail } from "./detail";
 import { roofOf, roofOver } from "./garage";
-import { type Bounds, dropMesh, type Mesh, makeMesh, type Program } from "./gl";
+import { dropMesh, type Bounds, type Mesh, type Program } from "./gl";
 import { drawBars } from "./guardpost";
 import { Life as LifeSolids } from "./life";
-import { indexPatches, layPatch, type PatchEntry } from "./meshes";
+import { indexPatches } from "./meshes";
 import type { Other } from "./other";
 import { drawRafts, drawStumps, holeMesh, holesIn } from "./piers";
 import { drawPlane } from "./planes";
@@ -49,24 +49,14 @@ import { MOST_BITES } from "./shaders";
 import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
 import { drawOil, drawOilFire, oilLight } from "./spill";
 import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
-import { GLOW_BYTES, GLOW_FIELDS, SIGN_FIELDS, SOLID_FIELDS, SPRITE_FIELDS } from "./viewfields";
+import { GLOW_BYTES } from "./viewfields";
 import { enter, leaveShop, levelOf, park } from "./viewrooms";
-import {
-  Drawn,
-  Indoors,
-  Kit,
-  Known,
-  Laid,
-  type Layer,
-  Lens,
-  Live,
-  Patches,
-  type Things,
-} from "./viewstate";
+import { Drawn, Indoors, Kit, Known, Laid, Lens, Live, Patches, type Layer, type Things } from "./viewstate";
 import { wakesOf } from "./water";
 import { drawHatch } from "./waterdoor";
-import { type Eye, type Seer, Sky } from "./weather";
+import { Sky, type Eye, type Seer } from "./weather";
 import { drawWorks } from "./works";
+import { dropThings, visibleThings } from "./viewpatches";
 
 export interface Camera {
   x: number;
@@ -114,9 +104,6 @@ const FAR_HOLES = 70;
 const FADE = 0.5;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
-const KEEP_PATCHES = 700;
-/** From lower than this small things are made ahead, and how far from the middle of the screen, in metres. */
-const [SOON, CLOSE] = [2600, 260];
 
 export class CityView {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
@@ -224,7 +211,7 @@ export class CityView {
       list.length = 0;
     }
     for (const l of Object.values(this.laid.bridges ?? {}).flat()) dropMesh(gl, l.mesh);
-    this.dropThings();
+    dropThings(this);
     this.laid.bridges = null;
     this.city = null;
     this.known.parts = new Assembly();
@@ -243,22 +230,10 @@ export class CityView {
     this.follow = null;
   }
 
-  private dropPatch(t: Things) {
-    for (const mesh of [t.sprites, t.shades, t.glows, t.solids, t.signs]) dropMesh(this.gl, mesh);
-  }
+  // --- Small things: see `viewpatches.ts` ---
 
-  private dropThing(key: string) {
-    const t = this.patches.things.get(key);
-    if (t) this.dropPatch(t);
-    this.patches.things.delete(key);
-    this.patches.stale.delete(key);
-  }
-
-  private dropThings() {
-    for (const t of this.patches.things.values()) this.dropPatch(t);
-    this.patches.things.clear();
-    this.patches.stale.clear();
-    this.patches.half = null;
+  visibleThings(view: Bounds, now: number): Things[] {
+    return visibleThings(this, view, now);
   }
 
   /** Adds a part of the city as the map maker hands it out. */
@@ -1154,7 +1129,7 @@ export class CityView {
     this.lens.climb = 0;
     this.peek(null);
     if (this.flow) [this.flow.others, this.flow.blazes] = [[], []];
-    this.dropThings();
+    dropThings(this);
   }
 
   /** Where they stand, how high, and from how many metres what hangs there fades. */
@@ -1408,103 +1383,6 @@ export class CityView {
     });
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.drawn.sea.buffer);
     this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, data);
-  }
-
-  /** The patches of small things on the screen. New ones are worked out a few per frame. */
-  private visibleThings(view: Bounds, now: number): Things[] {
-    const { city, camera } = this;
-    const { totals } = this.known;
-    // Not close enough to see any yet: those in the middle of the screen are made ahead.
-    const early = camera.height > numberOf(this.look, "detail-distance");
-    if (!city || !totals || (early && camera.height > SOON)) return [];
-    const examples: Life[] = [];
-    if (this.look["show-cars"] === true) examples.push("cars");
-    const { parked, ahead } = this.detail;
-    // The places for people stay empty: those that walk about are real.
-    const made = `${examples.join()} ${parked}`;
-    if (made !== this.patches.examples) {
-      this.patches.examples = made;
-      // One by one, so the street is never empty in between.
-      for (const key of this.patches.things.keys()) this.patches.stale.add(key);
-      this.patches.half = null;
-    }
-    // Where something was taken or broken, the patch is made again.
-    for (const c of this.play?.changed.splice(0) ?? []) {
-      for (const [key, p] of this.known.index) {
-        if (c.x < p.x0 - 3 || c.x > p.x1 + 3 || c.y < p.y0 - 3 || c.y > p.y1 + 3) continue;
-        if (this.patches.things.has(key)) this.patches.stale.add(key);
-        if (this.patches.half?.key === key) this.patches.half = null;
-      }
-    }
-    const wanted: { key: string; far: number; p: PatchEntry }[] = [];
-    // A bit of room for glows and tree tops that reach past the edge.
-    const at = (v: number, edge: number, way: number) =>
-      early ? v + CLOSE * way : edge + ahead * way;
-    const [x0, x1] = [at(camera.x, view.x0, -1), at(camera.x, view.x1, 1)];
-    const [y0, y1] = [at(camera.y, view.y0, -1), at(camera.y, view.y1, 1)];
-    for (const [key, p] of this.known.index) {
-      if (p.x1 < x0 || p.x0 > x1 || p.y1 < y0 || p.y0 > y1) continue;
-      const dx = (p.x0 + p.x1) / 2 - camera.x;
-      const dy = (p.y0 + p.y1) / 2 - camera.y;
-      wanted.push({ key, far: dx * dx + dy * dy, p });
-    }
-    wanted.sort((a, b) => a.far - b.far);
-    // What nobody sees is made again when somebody comes back.
-    const seen = new Set(wanted.map((w) => w.key));
-    for (const key of this.patches.stale) if (!seen.has(key)) this.dropThing(key);
-    if (this.patches.half && !seen.has(this.patches.half.key)) this.patches.half = null;
-    // First the one that is half done, then where something broke, then what is closest.
-    const rank = (key: string) =>
-      this.patches.half?.key === key ? 0 : this.patches.stale.has(key) ? 1 : 2;
-    const missing = wanted.filter(
-      ({ key }) => !this.patches.things.has(key) || this.patches.stale.has(key),
-    );
-    missing.sort((a, b) => rank(a.key) - rank(b.key));
-    const until = performance.now() + this.spare;
-    for (const { key, p: at } of missing) {
-      this.patches.half ??= {
-        key,
-        work: layPatch(city, totals, this.known.index, key, examples, this.play?.taken, parked),
-      };
-      // At least one bite in every picture, so it always gets there.
-      let step = this.patches.half.work.next();
-      while (!step.done && performance.now() < until) step = this.patches.half.work.next();
-      if (!step.done) break;
-      this.patches.half = null;
-      const p = step.value;
-      const again = this.patches.things.has(key);
-      this.dropThing(key);
-      this.patches.things.set(key, {
-        sprites: makeMesh(this.gl, p.sprites, SPRITE_FIELDS, this.kit.square),
-        upTo: p.upTo,
-        shades: makeMesh(this.gl, p.shades, SPRITE_FIELDS, this.kit.square),
-        glows: makeMesh(this.gl, p.glows, GLOW_FIELDS, this.kit.square),
-        solids: makeMesh(this.gl, p.solids, SOLID_FIELDS, this.kit.box),
-        signs: makeMesh(this.gl, p.signs, SIGN_FIELDS, this.kit.square),
-        bounds: { x0: at.x0 - 20, y0: at.y0 - 20, x1: at.x1 + 20, y1: at.y1 + 20 },
-        used: 0,
-        born: again ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
-      });
-      if (performance.now() >= until) break;
-    }
-    const out: Things[] = [];
-    for (const { key } of wanted) {
-      const t = this.patches.things.get(key);
-      if (t) t.used = this.patches.frame;
-      if (early) continue;
-      if (t) {
-        // They grow from the moment somebody sees them, or from before that when they are made ahead.
-        if (t.born === Number.POSITIVE_INFINITY) t.born = now;
-        const { x0, x1, y0, y1 } = t.bounds;
-        if (x0 < view.x1 && x1 > view.x0 && y0 < view.y1 && y1 > view.y0) out.push(t);
-      } else this.stats.waiting++;
-    }
-    if (this.patches.things.size > Math.max(KEEP_PATCHES, wanted.length * 2)) {
-      for (const [key, t] of this.patches.things) {
-        if (t.used <= this.patches.frame - 120) this.dropThing(key);
-      }
-    }
-    return out;
   }
 
   /** Everything that is still rising stands at once. */
