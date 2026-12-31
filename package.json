@@ -14,7 +14,7 @@
     "typecheck": "turbo run typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "check": "node scripts/check-assets.mjs && node scripts/check-versions.mjs && node scripts/check-structure.mjs && node --test scripts/check-structure.test.mjs scripts/next-version.test.mjs scripts/game-ids.test.mjs scripts/check-test-tools.test.mjs scripts/preview-cleanup.test.mjs scripts/ci-paths.test.mjs scripts/test-times.test.mjs scripts/tests-to-run.test.mjs scripts/scenes-compare.test.mjs scripts/css-same.test.mjs scripts/release/deploy-homelab.test.mjs scripts/refactor/codemods.test.mjs scripts/refactor/part-out.test.mjs scripts/refactor/wire-parts.test.mjs"
+    "check": "node scripts/check-assets.mjs && node scripts/check-versions.mjs && node scripts/check-structure.mjs && node --test scripts/check-structure.test.mjs scripts/next-version.test.mjs scripts/game-ids.test.mjs scripts/check-test-tools.test.mjs scripts/preview-cleanup.test.mjs scripts/ci-paths.test.mjs scripts/test-times.test.mjs scripts/tests-to-run.test.mjs scripts/scenes-compare.test.mjs scripts/css-same.test.mjs scripts/release/deploy-homelab.test.mjs scripts/refactor/codemods.test.mjs scripts/refactor/part-out.test.mjs scripts/refactor/shop-kinds.test.mjs scripts/refactor/wire-parts.test.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
