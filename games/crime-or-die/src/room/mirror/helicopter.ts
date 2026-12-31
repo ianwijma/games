@@ -4,8 +4,6 @@ import { mixTurn } from "../tempo";
 import type { Near } from "../wire";
 import { Piece } from "./piece";
 
-
-
 export class HelicopterOnPage extends Piece {
   /** The police helicopter as this page shows it, and as the town said last. It flies there softly. */
   air: Flying | null = null;
