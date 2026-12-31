@@ -500,7 +500,7 @@ const MASS = 1800;
 /** A boat on open water with somebody at the wheel, and all that the town asks for while it sails one step. */
 function sailing(more: Partial<Loose> = {}, name = "splashback") {
   const sea = start();
-  const { town, boat, listens, ground, me } = sea;
+  const { town, boat, log, listens, ground, me } = sea;
   Object.assign(ground, { wet: () => true });
   const car = boat(300, 40, { vx: 4, vy: 1, mass: MASS, by: OTHER, ...more }, name);
   me.hero.car = car;
@@ -511,7 +511,11 @@ function sailing(more: Partial<Loose> = {}, name = "splashback") {
   listens(driver, "bumped");
   /** Runs into a raft that is so hard. */
   const hits = (...all: number[]) => {
-    const rafts = all.map((n) => ({ meets: () => n }) as unknown as Raft);
+    const meets = (n: number) => () => {
+      log.push(["meets", n]);
+      return n;
+    };
+    const rafts = all.map((n) => ({ meets: meets(n) }) as unknown as Raft);
     sea.rafts.all.splice(0, 9, ...rafts);
   };
   const waters = { ground, decks: sea.flow.decks, sea: sea.sea };
@@ -531,7 +535,10 @@ test("one step on the water, as whoever steers it wants and with its nitro", () 
     // Only nobody's wish is that very one. Somebody who does nothing still holds the wheel.
     const manned = wish !== HANDS_OFF;
     sail(same, wish, { ...waters, manned, boost: boost ?? null });
+    const floaters = vi.spyOn(town, "floaters");
     town.sails(car, wish, boost);
+    // It looks round where it is now, and not where it was.
+    expect(floaters.mock.calls).toEqual([[same.x, same.y]]);
     expect(moves(car)).toEqual(moves(same));
     expect([...town.sailed]).toEqual([car]);
     expect(log).toEqual([...(manned ? [["ploughs", car, driver]] : []), ["crash", car]]);
@@ -685,27 +692,37 @@ test("a hard one hurts the boat and shakes who steers it, and above seven someth
 });
 
 test("a ship that hits something can lose its load. And what others hit does not end it for them", () => {
-  const { town, car, hits, log, driver } = sailing({}, "debtor");
-  hits(4);
+  const { town, car, hits, log, listens, driver } = sailing({}, "debtor");
+  hits(4, 9);
+  const dents: number[] = [];
+  listens(driver, "bumped", () => dents.push(car.damage));
   town.sails(car, GAS);
   expect(log).toEqual([
+    ["meets", 4],
+    ["meets", 9],
     ["crash", car],
-    ["bumped", car, 4],
-    ["bumped", near6(2.8)],
+    ["bumped", car, 9],
+    ["bumped", near6(6.3)],
+    ["flash", "glass", car.x, car.y],
   ]);
-  expect(driver.shake).toBeCloseTo(0.056, 9);
+  expect(driver.shake).toBeCloseTo(0.126, 9);
+  // Whoever steers it feels it first, and only then it has a dent.
+  expect([dents, car.damage]).toEqual([[0], near6(harm(6.3, MASS, 0))]);
   hits(1.9);
   log.length = 0;
   town.sails(car, GAS);
-  expect(log).toEqual([["crash", car]]);
+  expect(log).toEqual([
+    ["meets", 1.9],
+    ["crash", car],
+  ]);
 });
 
 test("whoever is thrown off by the crash feels nothing of the bump after it", () => {
-  const { town, car, driver, driverOf, hits, log } = sailing();
+  const { town, car, driver, driverOf, hits, log, listens } = sailing();
   hits(12);
-  driverOf.mockReturnValueOnce(driver).mockReturnValue(null);
+  listens(town, "crash", () => driverOf.mockReturnValue(null));
   town.sails(car, GAS);
-  expect(log.map(([name]) => name)).toEqual(["ploughs", "crash", "flash"]);
+  expect(log.map(([name]) => name)).toEqual(["ploughs", "meets", "crash", "flash"]);
   expect([driver.shake, car.damage]).toEqual([0, near6(harm(8.4, MASS, 0))]);
 });
 
