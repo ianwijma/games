@@ -7,15 +7,18 @@
  * says: `PINS=write npx vitest run src/draw/viewmoments.test.ts`.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { makeCity } from "../map/generate";
+import { testCity } from "../level/testcity";
+import { makeCity, stepsOf } from "../map/generate";
 import { hashText } from "../map/num";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
 import { PLAIN, testSpot } from "../play/testspot";
 import { Rides } from "../traffic/rides";
+import { Card, canvasOn } from "./testcard";
 import { explores, MOMENTS } from "./testmoments";
 import { Studio } from "./testview";
+import { CityView } from "./view";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
 const holds = pinsIn(new URL("./viewmoments.json", import.meta.url));
@@ -95,6 +98,25 @@ describe("a picture", () => {
     Object.assign(view.canvas, { clientHeight: 1 });
     expect(isDrawn(4)).toBe(true);
     Object.assign(view.canvas, { clientHeight });
+  });
+
+  test("is there while the city still comes in, part by part", () => {
+    // A tiny one, on a card of its own.
+    const [card, whole] = [new Card(), testCity()];
+    const view = new CityView(canvasOn(card, 640, 360));
+    view.spare = Number.POSITIVE_INFINITY;
+    const draws = () => {
+      card.clear();
+      view.camera = { x: 60, y: 0, height: 300 };
+      view.draw(studio.now * 1000);
+      return short(card.read());
+    };
+    const all = { "nothing yet": draws() };
+    for (const [k, step] of stepsOf(whole).entries()) {
+      view.add(step);
+      Object.assign(all, { [`${k} ${step.type}`]: draws() });
+    }
+    holds("part by part", all);
   });
 
   test("has the tram in the middle that somebody follows", () => {

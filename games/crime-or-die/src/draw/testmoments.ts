@@ -9,6 +9,7 @@
 import { giveHeft } from "../drive/heft";
 import type { Settings } from "../map/settings";
 import { type City, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/types";
+import { CREW, lookOf } from "../people/folk";
 import { bitesAt } from "../play/bites";
 import { planOf } from "../play/stationplan";
 import { testSpot } from "../play/testspot";
@@ -18,7 +19,7 @@ import { animalsAt } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import { detailOf } from "./detail";
 import type { Picture, Studio } from "./testview";
-import { opens, parking, type Stage } from "./testworlds";
+import { opens, parking, type Stage, shows } from "./testworlds";
 
 type Spot = { x: number; y: number };
 /** Nothing that drives or walks by itself. */
@@ -110,15 +111,30 @@ function noPaint(s: Studio, city: City): Picture {
   s.over(x, y, 830, { ...QUIET, "show-things": false });
   return s.shoot(0);
 }
-/** Without all that hangs over the street, at night. Also there where the railway lies below it. */
+/** Without all that hangs over the street, at night: below a station with a hall over the street, and where the railway lies below it. */
 function onlyStreet(s: Studio, city: City): Picture {
-  const look = { ...NIGHT, "show-level": "street" };
-  const { o } = stationOf(city, "express");
-  const { x, y } = onRails(city);
-  s.over(o.x, o.y, 200, look);
-  const one = s.shoot(0);
-  s.over(x, y, 160, look);
-  return together([one, s.shoot(0)]);
+  const hall = s.view.laid.stops.find((o) => o.floor === 1);
+  if (!hall) throw new Error("no hall over the street");
+  const { x0, x1, y0, y1 } = hall.bounds;
+  return together(
+    [{ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, onRails(city)].map(({ x, y }) => {
+      s.over(x, y, 180, { ...NIGHT, "show-level": "street" });
+      return s.shoot(0);
+    }),
+  );
+}
+/** Without shadows. */
+function noShadows(s: Studio, city: City): Picture {
+  const { x, y } = testSpot(city);
+  s.over(x, y, 100, { "show-shadows": false });
+  return s.shoot(0);
+}
+/** A crane at night, when nobody works: it is loose, and turns with the wind. */
+function crane(s: Studio): Picture {
+  const own = s.view.flow?.works.machines.find((m) => m.what === "crane");
+  if (!own) throw new Error("no crane");
+  s.over(own.x, own.y, 150, { "time-of-day": 2, weather: "storm" });
+  return s.shoot(0);
 }
 /** The halls of the metro, there where the railway lies between them and the street. */
 function belowRails(s: Studio, city: City): Picture {
@@ -145,14 +161,21 @@ function fog(s: Studio, city: City): Picture {
   s.run(0.2);
   return s.shoot(0);
 }
-/** At night without any light of lamps, and then with only that of cars. */
+/** At night without any light of lamps, with only that of lamps, and with only that of cars. */
 function lamps(s: Studio, city: City): Picture {
   const { x, y } = testSpot(city);
-  s.over(x, y, 100, { ...NIGHT, "lamp-glow": 0 });
-  const one = s.shoot(0);
-  s.over(x, y, 100, { ...NIGHT, "show-things": false, traffic: 40 });
-  s.run(0.2);
-  return together([one, s.shoot(0)]);
+  const looks: Settings[] = [
+    { "lamp-glow": 0 },
+    QUIET,
+    { "show-things": false, "show-people": false, traffic: 40 },
+  ];
+  return together(
+    looks.map((look) => {
+      s.over(x, y, 100, { ...NIGHT, ...look });
+      s.run(0.2);
+      return s.shoot(0);
+    }),
+  );
 }
 /** The metro without anybody in it, without trains, and from too high for people. */
 function emptyMetro(s: Studio, city: City): Picture {
@@ -193,7 +216,9 @@ function animals(s: Studio, city: City): Picture {
   s.over(0, 0, 60);
   const [own] = animalsAt(city, s.now, EVERYWHERE, null);
   if (!own) throw new Error("no animals");
-  return beside(s, 60, own, [3, 4.6]);
+  // And from too high for them.
+  s.over(own.x, own.y, 760);
+  return together([s.shoot(0), beside(s, 60, own, [3, 4.6])]);
 }
 function planes(s: Studio, city: City): Picture {
   s.over(0, 0, 250);
@@ -256,14 +281,35 @@ function wake(s: Studio, city: City): Picture {
   const { dx, dy, half } = deck;
   const set = s.play(x, y, { ...QUIET, ...NIGHT });
   const swims = { x: x + dx * 6, y: y + dy * 6, h: -1.1, swims: true };
-  Object.assign(set.hero, swims);
   const away = half + 6;
-  parking(set, spot)("tunnel-vision", dy * away, -dx * away, Math.atan2(dx, -dy), {
-    ...{ h: -1.1, vx: -dy * 16, vy: dx * 16 },
-  });
-  s.run(1);
+  const boat = parking(set, spot)("tunnel-vision", dy * away, -dx * away, Math.atan2(dx, -dy));
+  // Out on the other side, at one speed: by itself it would slow down below the deck.
+  const [speed, every] = [16, 0.05];
+  for (let far = -away; far < away; far += speed * every) {
+    Object.assign(set.hero, swims);
+    Object.assign(boat, { x: x - dy * far, y: y + dx * far, h: -1.1 });
+    Object.assign(boat, { vx: -dy * speed, vy: dx * speed });
+    s.run(every);
+  }
   Object.assign(set.hero, swims);
+  const { sea } = set.town;
+  const isBelow = sea.crests.some((c) => set.flow.decks.over(c.x, c.y));
+  if (!isBelow || s.view.drawn.washes.count === 0) throw new Error("no wake below the bridge");
   return s.shoot(8);
+}
+/** A hole in a pier, from close by and from so far that it is not on the screen. */
+function hole(s: Studio, city: City): Picture {
+  const [plank] = s.known.town.ground.planks.all;
+  if (!plank) throw new Error("no pier");
+  const { x, y } = testSpot(city);
+  return together(
+    [plank, { x, y }].map((at) => {
+      const { town } = s.play(at.x, at.y, QUIET);
+      town.ground.planks.tell(plank.key, true);
+      s.run(0.1);
+      return s.shoot(3);
+    }),
+  );
 }
 /** At the barrier of a guard's booth, that opens for them. */
 function barrier(s: Studio, city: City): Picture {
@@ -274,10 +320,12 @@ function barrier(s: Studio, city: City): Picture {
   );
   const [x = 0, y = 0] = post ?? [];
   if (!post) throw new Error("no guard post");
-  // A city remembers how far each of them is open. When nobody is there it closes.
-  s.over(x, y, 60, QUIET);
+  // A city remembers how far each of them is open. When nobody is there it closes. With the usual look the cars are gone too: for one
+  // of those it would open as well.
+  s.over(x, y, 60);
   s.run(3);
-  s.play(x + 3, y + 3, QUIET);
+  const { flow } = s.play(x + 3, y + 3, QUIET);
+  if (flow.bodies.length + flow.people.walkers.length > 0) throw new Error("they are not alone");
   s.run(0.3);
   return s.shoot(8);
 }
@@ -368,6 +416,8 @@ function phone(s: Studio, city: City): Picture {
   Object.assign(view.canvas, { clientWidth: 390, clientHeight: 844 });
   s.play(x, y, { ...NIGHT, weather: "rain" });
   view.detail = detailOf(0);
+  // On such a screen the camera goes up until they see as much to both sides. That takes a while.
+  view.camera.height = 95;
   s.run(0.3);
   const picture = s.shoot(3);
   view.detail = detail;
@@ -375,24 +425,38 @@ function phone(s: Studio, city: City): Picture {
   return picture;
 }
 
-/** A page that comes in while they are in the metro already: it never drew the street with them in it. */
+/**
+ * A page that comes in while they are in the metro already: it never drew the street with them in it. Two officers came down after them,
+ * and somebody hit both: one flinches, and one is drawn as a doll.
+ */
 function begins(s: Studio, city: City): Picture {
-  const set = s.play(0, 0, QUIET);
+  const { o } = stationOf(city, "metro");
+  const set = s.play(o.x, o.y, QUIET);
+  const { me, hero, town, flow } = set;
+  const officers = [1, 2].map((n) => {
+    const w = flow.people.join(o.x, o.y, lookOf(CREW.officer, n));
+    if (!w) throw new Error("no street over the station");
+    return w;
+  });
   goesDown(set, city);
-  const { me, hero, town } = set;
   // Before there is any picture they stood there for a while.
   for (let k = 0; k < 20; k++) me.step(s.view.wish());
   const { x, y, h } = hero;
   town.mess.splash(x + 1, y, 3, 0);
-  // Somebody hit them, so they are drawn as a doll: that leans.
-  town.dolls.flinch(hero, x, y, h, 1, 0, 5, 0);
+  for (const [k, w] of officers.entries()) {
+    const at = { x: x - 2, y: y + k };
+    Object.assign(w, { ...at, px: at.x, py: at.y, low: h, state: "stand" });
+    if (k === 0) town.mess.flinch(w);
+    else town.dolls.flinch(w, at.x, at.y, h, 1, 0, 5, 0);
+  }
+  shows(me, { raiders: officers });
   return s.shoot(5);
 }
 /**
- * Straight from the street into the metro. Of the last picture of the street a lot is left on the card: cars, one of them on its side in a
- * storm drain, lamps, and a helicopter. Nothing of that is in the picture down there.
+ * Down in a storm drain, on a night with a lot on the street: cars, one of them on its side down there and one up on the street, lamps, and
+ * a helicopter over all that.
  */
-function leftBehind(s: Studio, city: City): Picture {
+function busy(s: Studio, city: City): Stage {
   const { flow, town: ground } = s.known;
   const channels = city.islands.flatMap((i) => i.waters).filter((w) => w.kind === "channel");
   const spots = channels.flatMap(({ line }) =>
@@ -419,17 +483,47 @@ function leftBehind(s: Studio, city: City): Picture {
   };
   s.run(0.5);
   const { above, beams, living, tipped } = s.view.live;
-  for (const [name, { count }] of Object.entries({ above, beams, living, low: tipped.low })) {
+  const all = { above, beams, living, "tipped car": tipped.living, "tipped car below": tipped.low };
+  for (const [name, { count }] of Object.entries(all)) {
     if (count === 0) throw new Error(`no ${name} on the street`);
   }
+  return set;
+}
+/** Straight from there into the metro. What was made for the street is still on the card, and nothing of it is in the picture down there. */
+function leftBehind(s: Studio, city: City): Picture {
+  const set = busy(s, city);
+  const one = s.shoot(3);
   goesDown(set, city);
   s.run(1);
-  return s.shoot(3);
+  // Neither is the light of a bang that is right above them.
+  const { hero, town } = set;
+  town.effects.push({ kind: "blast", x: hero.x, y: hero.y, since: town.now - 0.3, size: 5 });
+  return together([one, s.shoot(3)]);
+}
+/** Nobody plays any more, and the camera is too high for all that. */
+function stops(s: Studio, city: City): Picture {
+  busy(s, city);
+  s.view.stopPlay();
+  s.view.camera.height = 1700;
+  return s.shoot(0);
 }
 
 export const MOMENTS = {
-  ...{ hill, zones, noPaint, onlyStreet, belowRails, noTrains, fog, lamps, emptyMetro },
-  ...{ animals, planes },
-  ...{ rising, bang, calmBang, farBangs, wake, barrier, shy, door, dryHouse, dryDen, wetRoof },
-  ...{ tall, phone, begins, leftBehind },
+  ...{ hill, zones, noPaint, onlyStreet, noShadows, belowRails, noTrains, fog, lamps, crane },
+  ...{ emptyMetro, animals, planes },
+  ...{
+    rising,
+    bang,
+    calmBang,
+    farBangs,
+    wake,
+    hole,
+    barrier,
+    shy,
+    door,
+    dryHouse,
+    dryDen,
+    wetRoof,
+  },
+  ...{ tall, phone, begins, leftBehind, stops },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;

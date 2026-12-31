@@ -48,7 +48,7 @@ export const friend = (n: number, x: number, y: number, more: Partial<Other> = {
   ...more,
 });
 /** Says what a player sees, whatever the game works out for it or puts there later. */
-function shows(me: World, sees: Partial<Record<keyof World, unknown>>) {
+export function shows(me: World, sees: Partial<Record<keyof World, unknown>>) {
   for (const [name, value] of Object.entries(sees)) {
     Object.defineProperty(me, name, { get: () => value, set: () => {} });
   }
