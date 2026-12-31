@@ -5,8 +5,8 @@
  */
 import { together } from "./areas";
 import type { Body, Flow } from "./flow";
+import type { Lane } from "./lanes";
 import { type Line, rounded } from "./line";
-import type { Lane } from "./roads";
 import type { Machine } from "./works";
 
 const TICK = 0.1;

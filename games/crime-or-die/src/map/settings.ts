@@ -2,7 +2,7 @@
  * Every setting of the map, once. The panels, the link, "Surprise me" and the generator all read
  * this list, so a new setting is one new entry here plus the code that uses it.
  */
-import { LINE_FLOORS } from "./floors";
+import { LINE_FLOORS } from "./linefloors";
 
 export type Value = number | string | boolean;
 export type Settings = Record<string, Value>;

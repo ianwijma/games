@@ -3,11 +3,13 @@
  * shores with a path and little coves, cliffs, a promenade on the sea wall, marsh with a boardwalk.
  * And the lamps on the bridges.
  */
-import { clearSea, type Site } from "./airport";
+import { clearSea } from "./airport";
+import type { Piece } from "./coastpiece";
 import { coastRoadAt } from "./coastroad";
 import { type Extras, type Point, smooth } from "./extras";
 import { isWild } from "./farislands";
 import { clamp, cos, type Rng, sin, TAU } from "./num";
+import type { Site } from "./onplan";
 import { layFunfairPier, layMarina, layPier } from "./piers";
 import { holds } from "./poly";
 import { numberOf, type Settings } from "./settings";
@@ -23,24 +25,6 @@ import {
   type SpotName,
   type Water,
 } from "./types";
-
-/** One point of the coast. */
-export interface Piece {
-  i: number;
-  /** Metres to the next point, and from the road to the water. */
-  long: number;
-  deep: number;
-  sand: number;
-  rock: number;
-  drop: number;
-  /** Along the coast, and out to sea. */
-  ax: number;
-  ay: number;
-  ox: number;
-  oy: number;
-  /** A spot so many metres inland from the water, and so many further along the coast. */
-  at: (inland: number, along?: number) => Point;
-}
 
 export function pieceOf(coast: Coast, i: number): Piece {
   const { shore, city } = coast;

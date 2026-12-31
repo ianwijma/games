@@ -8,7 +8,7 @@
  * - it gives privacy: behind a house, one between two neighbours, and not at every house.
  * Never at a shop, along a pavement or round a car park. Only behind the houses of the poor side it may.
  */
-import type { Design } from "./designs";
+import type { Design } from "./designparts";
 import { band, type Extras, type Point } from "./extras";
 import { clamp, type Rng } from "./num";
 import { type Box, extent, holds, type Poly } from "./poly";

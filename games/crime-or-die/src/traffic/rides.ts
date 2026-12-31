@@ -11,8 +11,9 @@ import type { Departure, Passing, Standing, Vehicles } from "./departures";
 import { Ferries } from "./ferries";
 import type { Flow, Service as StreetLine } from "./flow";
 import { lineColour } from "./linecolours";
-import { overBridge, Round } from "./overbridge";
+import { overBridge } from "./overbridge";
 import { type Halt, type Leg, legsOf } from "./routes";
+import { type Call, type Phase, type Plan, Round, type Service } from "./service";
 
 /** How many cars, how long and wide each is, how high its floor lies and its roof above that. */
 export const CARS: Record<
@@ -34,60 +35,6 @@ const SPARE: Record<System, number> = { tram: 1.3, express: 1, metro: 1, bus: 1.
 
 /** Seconds before its time that one already stands at a stop, at most. */
 const ARRIVES = 1;
-
-/** What it does from one moment on: stand at a stop, or ride to the next one. */
-export interface Phase {
-  /** Seconds since the start of its round. */
-  time: number;
-  leg: number;
-  from: number;
-  to: number;
-  /** Half a ride: to the middle of the sea at full speed, or from there. */
-  half?: "to" | "from";
-}
-
-/** It comes in at a stop: a place in `TransitLine.stops`, going there or back, and where on which leg. */
-interface Call {
-  time: number;
-  stop: number;
-  way: 1 | -1;
-  leg: number;
-  at: number;
-}
-
-/** What one drives in a round, and when. */
-interface Plan {
-  line: TransitLine;
-  legs: Leg[];
-  phases: Phase[];
-  /** When it comes in at every stop, in seconds since the start of its round. */
-  calls: Call[];
-  /** Seconds it drives here. */
-  own: number;
-}
-/** One line with its timetable. */
-export interface Service extends Plan {
-  /** A place in the list of islands, and in `Transit.lines` there. */
-  island: number;
-  index: number;
-  colour: Colour;
-  /** Seconds until it is back where it was. Longer when it goes to the next island in between. */
-  round: number;
-  /** When in that round the part on this island starts. */
-  begin: number;
-  /** The other half of a line to another island. The same trains or buses drive there. */
-  other?: Service;
-  /** For a bus: both halves as the traffic knows them, by the number of the first one. */
-  whole?: { id: number; round: Round };
-  count: number;
-  /** From 0 to 1: how far the first one is on its way to where the next one starts. */
-  start: number;
-  /** On which floor you see it. See `map/floors.ts`. */
-  floor: number;
-  /** Where its line ends, for who follows it. */
-  towards: string;
-  ground: (x: number, y: number) => number;
-}
 
 /** One tram, train or bus: which line, and which one of that line. */
 export interface RideId {

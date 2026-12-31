@@ -4,14 +4,15 @@
  * everything comes at the end of its list. So the code of a city stays the same, every number in a save still means the same
  * thing, and a city that somebody has already gets them too. The plans to scale: research/54-harbours-with-many-boats.md.
  */
+import type { Piece } from "./coastpiece";
 import { Extras, type Point } from "./extras";
-import type { FarPart } from "./farislands";
+import type { FarPart } from "./farparts";
 import { finderOf } from "./finder";
 import { DRIVES, type Route, routesOf, SAILS, type Shore, type Spot, sharpest } from "./landings";
 import { cos, hash, Rng, sin, TAU } from "./num";
 import { holds, type Poly, type PolySet, polyAt } from "./poly";
 import type { ZoneName } from "./settings";
-import { type Piece, pieceOf } from "./shore";
+import { pieceOf } from "./shore";
 import { Land, outline, roadsTaken, type Taken } from "./taken";
 import {
   type City,
