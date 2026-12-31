@@ -516,6 +516,25 @@
     "  sea: sea loud 0.999",
     "  rain: rain loud 0.75",
     "  pours: rain loud 0.55 rate 0.74",
-    "  storm: wind loud 0.927 rate 1.271"
+    "  storm: wind loud 0.927 rate 1.271",
+    "6.10 hums keeps 2:skid, tram, 3:motor, 2:motor, 5:motor, siren:police, siren:ambulance, rotor, falls, jet, burning, hose, flame:b, barrels, horn:b, horn:4, city, wind, sea, rain, pours, storm, train, train:horn",
+    "  5:motor: carHigh loud 0.26 side 0.538 dull 8660 rate 1.155",
+    "6.30 ears gong",
+    "6.30 hums keeps 2:skid, tram, 3:motor, 2:motor, 5:motor, siren:police, siren:ambulance, rotor, falls, jet, burning, hose, flame:b, barrels, horn:b, horn:4, city, wind, sea, rain, train, train:horn",
+    "  2:skid: skid loud 0.175 side 0.538 dull 750 rate 0.981",
+    "  tram: rails loud 0.128 side 0.769 dull 750 rate 1.125",
+    "  3:motor: carLow loud 0.041 side -0.308 dull 750 rate 0.522",
+    "  2:motor: carHigh loud 0.083 side 0.538 dull 750 rate 1.155",
+    "  5:motor: carHigh loud 0.083 side 0.538 dull 750 rate 1.155",
+    "  siren:police: police loud 0.11 side 0.8 dull 750",
+    "  siren:ambulance: ambulance loud 0.16 side 0.8 dull 750",
+    "  rotor: rotor loud 0.226 side 0.8 dull 750 rate 0.7",
+    "  falls: nitro loud 0.226 side 0.8 dull 750 rate 0.6",
+    "  jet: jet loud 0.27 side -0.8 dull 750",
+    "  horn:b: horn loud 0.28 side 0.231 dull 750",
+    "  city: city loud 0.04",
+    "  wind: wind loud 0.48",
+    "  sea: sea loud 0.8",
+    "  rain: roof loud 0.28 dull 700"
   ]
 }

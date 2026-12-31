@@ -675,5 +675,12 @@ test("everything that goes on, in one picture", () => {
   hero.car = null;
   Object.assign(me.fight, { armed: numberOfArm("minigun"), spun: 0.3 });
   look(0.2, round);
+  // Something in the traffic right where a loose car is, so exactly as loud: the loose one stays in front.
+  drives("car", "merrow", 14, 3, { v: 12 });
+  look(0.2, round);
+  // In a train while another one drives by. Both have the same name, so the last one is what they hear.
+  const line = city.islands[0]?.transit.lines[0] as TransitLine;
+  travels.now = { kind: "ride", id: passing.id, title: "T1", system: "tram", line } as never;
+  look(0.2, round);
   holds("everything that goes on", on.lines);
 });
