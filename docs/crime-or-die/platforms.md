@@ -36,7 +36,7 @@ Asked for on 2026-12-26: people there have to walk, and you must be able to figh
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `play/concourse.ts` | The people of one station: where they can walk, what they do, and what a blow or a bang does |
 | `shops/company.ts`  | What a shop and a station have in common, so fights, fire and ragdolls work in both          |
-| `draw/play.ts`      | `drawHall` for everybody there, and `drawBelow` for the picture of the metro                 |
+| `draw/halls.ts`     | `drawHall` for everybody there. The picture of the metro is `drawBelow` in `draw/play.ts`    |
 
 - **Every page lets its own people walk,** as in shops. Only blows go over the wire, by the number of the station and the
   number of the person. So on two screens they can stand somewhere else, but the same one is down.

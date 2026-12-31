@@ -371,7 +371,6 @@
     "  footer[data-thumbs=true]",
     "    button.cod-play-held \"Horn\"",
     "    button.cod-play-held \"Tie up\"",
-    "    button.cod-play-held \"Lamps off\"",
     "    div.cod-play-thumb",
     "      div.cod-play-hands",
     "        p.cod-tap \"Get out\"",
@@ -424,7 +423,6 @@
     "      i[style=scale: 0.4 1;]",
     "  footer[data-thumbs=true]",
     "    button.cod-play-held \"Horn\"",
-    "    button.cod-play-held \"Lamps off\"",
     "    div.cod-play-thumb",
     "      button.cod-play-main[data-help=true]",
     "        span \"Get out\""

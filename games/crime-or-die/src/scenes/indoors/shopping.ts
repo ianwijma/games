@@ -3,9 +3,9 @@
  * left outside, a gun with bullets, a free sample, a food cart and a stall in a station. The drinks come last, because after a few of
  * those they fall over.
  */
-import type { City, Unit } from "../door";
+import type { Unit } from "../door";
 import type { Door, Scene, Stage } from "../kit";
-import { first, QUIET, shopsOf, stands } from "./ways";
+import { first, QUIET, shopsOf, stallIn, stands } from "./ways";
 
 type Goods = Unit["kind"]["goods"][number];
 
@@ -18,25 +18,6 @@ const sells = (on: Stage, door: Door, what: string, fits: (g: Goods) => boolean)
 function comesTo(on: Stage, door: Door, n: number, shop: Unit) {
   on.put(n, ...door.onMapOf(shop, door.roomOf(shop).door, -1.5));
   on.until(`${shop.title.name} is ready`, 1, () => on.me(n).shops.has(shop.key));
-}
-/** In the middle of a floor before a kiosk of a station. */
-function stallIn(city: City) {
-  for (const [island, { transit }] of city.islands.entries()) {
-    for (const s of transit.stations) {
-      for (const { kind, a, b, z } of s.things) {
-        if (kind !== "kiosk") continue;
-        const at = { a: (a[0] + a[1]) / 2, b: b[1] + 0.8 };
-        const floor = s.floors.find((f) => {
-          const holds = f.a[0] <= at.a && f.a[1] >= at.a && f.b[0] <= at.b && f.b[1] >= at.b;
-          return Math.abs(f.z - z) < 0.4 && holds;
-        });
-        if (floor?.kind === "platform" || floor?.kind === "hall") {
-          return { island, station: s, at, kind: floor.kind };
-        }
-      }
-    }
-  }
-  throw new Error("There is no kiosk");
 }
 
 export const SHOPPING: Scene = {

@@ -125,7 +125,7 @@ import { farmer, matesOn, ridersOf, skipper } from "./riders";
 import { Sea } from "./sea";
 import { type Line, seatHit, seatOf } from "./seats";
 import { Shards } from "./shards";
-import { type Pool, Shells } from "./shells";
+import type { Pool } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
@@ -250,8 +250,6 @@ export class Town {
   readonly dealers: Dealers;
   /** What lies on the street to pick up. */
   readonly supplies: Supplies;
-  /** Rockets and burning bottles in the air, and the fire they leave. */
-  readonly shells = new Shells(this);
   /** The arms and legs of who was thrown over, on a page that somebody looks at. */
   readonly dolls = new Dolls(this);
   /** Dogs that ran away from whoever walked them. */
@@ -331,7 +329,7 @@ export class Town {
       () => this.docks(),
     );
     this.supplies = new Supplies(this);
-    this.systems = systemsOf(this);
+    this.systems = this.makesSystems();
     flow.rescue.avoids = (w) => this.police.inWar(w);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
@@ -355,12 +353,20 @@ export class Town {
     };
     flow.brigade.hosing = this.hoses;
   }
+  /** A page makes its own class of some of them: see `room/pagesystems.ts`. The constructor calls this, so it only makes them. */
+  protected makesSystems(): Systems {
+    return systemsOf(this);
+  }
   /**
    * Whoever drives a car that was hit, and does not get out at once. A name that is left behind for who still asks here. When nobody does
    * any more it goes, and the compiler finds who was forgotten: no test can tell the two names apart, because they give the same.
    */
   get drivers(): Systems["drivers"] {
     return this.systems.drivers;
+  }
+  /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
+  get shells(): Systems["shells"] {
+    return this.systems.shells;
   }
 
   // --- Who is here ---
@@ -1958,7 +1964,7 @@ export class Town {
   }
   /** Sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
   launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
-    this.shells.launch(by, arm, from, far, by.near, out ? 0 : by.shop, carOf(by.hero));
+    this.systems.shells.shoots(by, arm, from, far, out);
   }
   /** The army does that, at somebody who plays. `own`: the tank it comes out of. Every page has to see it. */
   bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {

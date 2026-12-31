@@ -18,6 +18,7 @@ import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
+import type { PageSystems } from "./pagesystems";
 import type { Visitor } from "./visitor";
 import type { PlayerLook, TownEvent } from "./wire/events";
 import type { Near, Packs } from "./wire/near";
@@ -67,6 +68,8 @@ export interface Host {
 
 /** The page of a player, as a feature sees it: the town that this page shows, and the line to the owner's device. `Mirror` is one. */
 export type PageHost = Town & {
+  /** Those of the town, but as a page has them: with what it sends instead of doing, and what it knows. See `pagesystems.ts`. */
+  readonly systems: PageSystems;
   /** Who plays on it. Null: they are not in the city yet. */
   readonly me: World | null;
   /** Gives the number of the report. */
