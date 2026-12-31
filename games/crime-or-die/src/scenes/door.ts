@@ -35,6 +35,7 @@ import { beforeDoor } from "../play/indoors";
 import { Holes } from "../play/indoors/holes";
 import { Lifts } from "../play/indoors/lifts";
 import { Rooms } from "../play/indoors/rooms";
+import { Welcome } from "../play/indoors/welcome";
 import { type JobId, Jobs } from "../play/jobs";
 import { Mess } from "../play/mess";
 import { Nearby, Stands } from "../play/nearby";
@@ -156,6 +157,7 @@ export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = 
     ...{ "rooms.keys": "keys", "rooms.rented": "rented", "rooms.kick": "kick" },
     ...{ "rooms.breaking": "breaking", "rooms.haul": "haul" },
     ...{ "lifts.hoist": "hoist", "lifts.lifting": "lifting" },
+    ...{ "welcome.refused": "refused", "welcome.because": "because" },
   },
 };
 
@@ -194,6 +196,7 @@ const WITHOUT: Fields = [
   [Holes, "me"],
   [Rooms, "me"],
   [Lifts, "me"],
+  [Welcome, "me"],
   // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
   [LiveCity, "used"],
   // 2. It is the map. Nothing that happens changes it.
