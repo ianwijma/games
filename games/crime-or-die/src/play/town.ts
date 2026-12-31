@@ -6,38 +6,19 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import {
-  type Boost,
-  type Box,
-  collide,
-  drive,
-  HANDS_OFF,
-  harm,
-  ON_WATER,
-  STEP,
-  type Steering,
-  speedOf,
-} from "../drive/car";
-import { drifts, LEE, type Moor } from "../drive/drift";
+import { HANDS_OFF, ON_WATER, STEP, collide, drive, harm, speedOf, type Boost, type Box, type Steering } from "../drive/car";
+import { LEE, drifts, type Moor } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
-import {
-  DRIVES,
-  isBoat,
-  ON_ROUND,
-  type Rgb,
-  type TrailerName,
-  type Vehicle,
-  vehicleOf,
-} from "../drive/vehicles";
+import { DRIVES, ON_ROUND, isBoat, type Rgb, type TrailerName, type Vehicle, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import type { Carry } from "../people/arms";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
 import type { Company } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
-import { HURT, Inside } from "../shops/inside";
+import type { Inside } from "../shops/inside";
 import type { Foe } from "../shops/person";
-import { type Breaks, frontKey, liftKey } from "../shops/pieces";
+import { frontKey, liftKey, type Breaks } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
 import { onMapOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
@@ -48,7 +29,7 @@ import { isOn, type Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { type Bang, BOOM, STARS } from "./bang";
+import { BOOM, STARS, type Bang } from "./bang";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
 import { Burglaries } from "./burglary";
@@ -60,31 +41,31 @@ import { Combos, type Hit } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
-import { type Dock, docksOf } from "./docks";
-import { Dolls, SHOP_FLOOR } from "./dolls";
+import { docksOf, type Dock } from "./docks";
+import { Dolls } from "./dolls";
 import type { BagMark, Drop } from "./drop";
-import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
+import { SWIMS, lastsFor, type Effect, type Fire, type Sight } from "./effects";
 import { FerryCars } from "./ferrycars";
 import type { Deal, Garage } from "./garage";
-import { type Giver, giversOf, type Today } from "./givers";
+import { giversOf, type Giver, type Today } from "./givers";
 import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
-import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
+import { APART, Floors, TRUCK_RAMP, type Ramp } from "./height";
 import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
-import { type HoseLine, Hoses } from "./hoses";
-import { type JobId, Jobs } from "./jobs";
+import { Hoses, type HoseLine } from "./hoses";
+import { Jobs, type JobId } from "./jobs";
 import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import type { Strength } from "./law";
 import type { End } from "./lives";
 import type { Dropped, Loose, Standing } from "./loose";
-import { type Marina, marinasOf } from "./marinas";
+import { marinasOf, type Marina } from "./marinas";
 import { Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
-import { boxOfKerb, type Nearby, Stands } from "./nearby";
+import { Stands, boxOfKerb, type Nearby } from "./nearby";
 import { Police } from "./police";
-import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
+import { MOST_RAFTS, Rafts, hangsOn, leansOn, type Pose, type Raft } from "./rafts";
 import { Sea } from "./sea";
 import type { Line } from "./seats";
 import { Shards } from "./shards";
@@ -95,138 +76,29 @@ import { isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { Spills } from "./spills";
 import { Spread } from "./spread";
-import { hasRoom, stockOf, TRUCK_NEAR } from "./stock";
-import { dogsOf, Strays } from "./strays";
+import { Strays, dogsOf } from "./strays";
 import { Supplies } from "./supplies";
-import {
-  AFTER,
-  BEFORE,
-  BEGINS,
-  SAILORS,
-  STAYS,
-  STEERS,
-  type Systems,
-  systemsOf,
-  TICKS,
-} from "./systems";
-import {
-  board,
-  crewed,
-  empties,
-  flee,
-  hasSiren,
-  heal,
-  letOut,
-  mend,
-  respray,
-  shootsInto,
-} from "./town/aboard";
+import { AFTER, BEFORE, BEGINS, SAILORS, STAYS, STEERS, TICKS, systemsOf, type Systems } from "./systems";
+import { board, crewed, empties, flee, hasSiren, heal, letOut, mend, respray, shootsInto } from "./town/aboard";
 import { bang, boom, burn, burst, tears } from "./town/blasts";
-import {
-  FORGETS,
-  IN_A_ROW,
-  keepOut,
-  knockDown,
-  mugs,
-  PAYS_AGAIN,
-  punch,
-  runDown,
-  shove,
-  strike,
-  wayRound,
-  waysRound,
-} from "./town/blows";
-import {
-  again,
-  allJump,
-  batter,
-  boards,
-  derail,
-  fallsIn,
-  floaters,
-  free,
-  haulers,
-  leaveAgain,
-  number,
-  offField,
-  offLine,
-  offRound,
-  outOfTraffic,
-  outOfYard,
-  overboard,
-  planes,
-  refOf,
-  remove,
-  stays,
-  tractors,
-  unpark,
-} from "./town/cars";
+import { keepOut, knockDown, mugs, punch, runDown, shove, strike, wayRound, waysRound } from "./town/blows";
+import { again, allJump, batter, boards, derail, fallsIn, floaters, free, haulers, leaveAgain, number, offField, offLine, offRound, outOfTraffic, outOfYard, overboard, planes, refOf, remove, stays, tractors, unpark } from "./town/cars";
 import { crash, dent, meet, nick, rammed } from "./town/crashing";
-import {
-  blaze,
-  fall,
-  flames,
-  hosesFor,
-  jetOf,
-  kindle,
-  kindles,
-  light,
-  scald,
-  spray,
-  torch,
-  unboxes,
-} from "./town/fire";
-import {
-  around,
-  bags,
-  cameFrom,
-  closest,
-  driverOf,
-  earn,
-  grab,
-  harms,
-  hasPassenger,
-  hasSeat,
-  holdsOthers,
-  isHeld,
-  jumped,
-  leaveBag,
-  looseFrom,
-  nearTo,
-  numbered,
-  putOut,
-  rideAlong,
-  roundOf,
-  spares,
-  tellsWhere,
-  tuned,
-} from "./town/guests";
+import { blaze, fall, flames, hosesFor, jetOf, kindle, kindles, light, scald, spray, torch, unboxes } from "./town/fire";
+import { around, bags, cameFrom, closest, driverOf, earn, grab, harms, hasPassenger, hasSeat, holdsOthers, isHeld, jumped, leaveBag, looseFrom, nearTo, numbered, putOut, rideAlong, roundOf, spares, tellsWhere, tuned } from "./town/guests";
 import { bombards, crack, dice, launch, shootsAt } from "./town/gunfire";
 import { covered, flying, hitAir, patrolCar, rains, spikes } from "./town/lawmen";
 import { crush, liftable, unstack } from "./town/lifting";
 import { grinds, heaves, land, reels, roll, slide } from "./town/rolling";
-import {
-  clamp,
-  fells,
-  isOut,
-  isSeen,
-  PERSON,
-  paysOut,
-  rubble,
-  SMASHED,
-  smash,
-  tearDown,
-  throughWindow,
-  throwsDown,
-  together,
-} from "./town/rubble";
+import { SMASHED, clamp, fells, isOut, isSeen, paysOut, rubble, smash, tearDown, throughWindow, throwsDown, together } from "./town/rubble";
 import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { breakIn, over, ram, wrecks } from "./town/walls";
 import type { Trains } from "./tracks";
 import type { Tune } from "./tuning";
 import type { SharedSteps } from "./upgrades";
-import { type Floating, isShip, type Rider } from "./vessel";
+import { isShip, type Floating, type Rider } from "./vessel";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
+import { brawl, brawled, cut, isFloored, leaves, loadsUp, opens, reaches, remembers, runsDry, sell, tally, trade, unloads, welcomes } from "./town/shops";
 
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
@@ -1168,133 +1040,73 @@ export class Town {
   // --- In a shop, on a floor of a mall, in a hotel ---
 
   /** What people in shops took already, and when somebody was paid for them last. By the shop and their number. */
-  private readonly brawls = new Map<
+  readonly brawls = new Map<
     string,
     { bruises: number; struck: number; paid: number; floored: number; until: number }
   >();
-  /** Whether this one in that shop still lies there. */
+
+  // --- People in shops, and selling: see `town/shops.ts` ---
+
   isFloored(shop: number, n: number): boolean {
-    return (this.brawls.get(`${shop}:${n}`)?.until ?? Number.NEGATIVE_INFINITY) > this.now;
+    return isFloored(this, shop, n);
   }
-  /**
-   * Counts a blow on somebody in a shop: whether they go down, and whether that is the second time in a row. The same
-   * one does not pay twice in a row.
-   */
   tally(
     shop: number,
     n: number,
     much: number,
     by: Guest | null,
     /** What kind of person that is, whether nobody gets up from this blow, and whether an explosion did it: see `fells`. */
-    { who, hurts, blast = false }: { who: string; hurts: boolean; blast?: boolean },
+    how: { who: string; hurts: boolean; blast?: boolean },
   ): { down: boolean; again: boolean } {
-    const { now } = this;
-    if (this.brawls.size > 600) this.brawls.clear();
-    const key = `${shop}:${n}`;
-    const never = Number.NEGATIVE_INFINITY;
-    const none = { bruises: 0, struck: never, paid: never, floored: never, until: never };
-    const own = this.brawls.get(key) ?? none;
-    this.brawls.set(key, own);
-    if (now - own.struck > FORGETS) own.bruises = 0;
-    [own.bruises, own.struck] = [own.bruises + much, now];
-    if (own.bruises < 100) return { down: false, again: false };
-    // In a casino everybody looks at that now, and not at the tables.
-    if (by) this.casinos.scene(by);
-    const again = now - own.floored < IN_A_ROW;
-    [own.bruises, own.floored] = [0, now];
-    if (hurts || again) own.until = now + HURT;
-    if (by && now - own.paid > PAYS_AGAIN) {
-      own.paid = now;
-      const dead = hurts || again ? { who } : {};
-      if (blast) this.fells(by, by.hero.x, by.hero.y, dead.who);
-      else this.harms(by, { what: "person", much: PERSON, ...dead }, by.hero.x, by.hero.y);
-    }
-    return { down: true, again };
+    return tally(this, shop, n, much, by, how);
   }
-  /** Who went down for good in a shop that no page had ready yet: they lie there when somebody comes in. By the shop. */
-  private readonly fallen = new Map<number, { n: number; until: number }[]>();
-  /** So that everybody who comes in finds them. */
   remembers(shop: number, n: number) {
-    const { now, fallen } = this;
-    for (const [id, all] of fallen) if (all.every((o) => o.until < now)) fallen.delete(id);
-    fallen.set(shop, [...(fallen.get(shop) ?? []), { n, until: now + HURT }]);
+    return remembers(this, shop, n);
   }
-  /** Somebody is about to see this shop for the first time. */
   opens(place: Inside) {
-    this.callers.opens(place);
-    for (const { n, until } of this.fallen.get(place.id) ?? []) {
-      if (until > this.now) place.lay(n, until - this.now);
-    }
+    return opens(this, place);
   }
-
-  // --- In and out of a shop: see `callers.ts` ---
-
-  /** On the page of `by` somebody went out of a door of this shop. */
   leaves(by: Guest, place: Inside, who: Leaver) {
-    this.callers.leaves(by, place.unit, who);
+    return leaves(this, by, place, who);
   }
-  /** Somebody from the street is in the door of this shop. */
   welcomes(shop: number, caller: Caller, door: number) {
-    for (const g of this.guests) {
-      const own = g.knows?.(shop);
-      if (own instanceof Inside) own.comings.welcomes(caller, door);
-    }
+    return welcomes(this, shop, caller, door);
   }
-  /** Everybody runs out of this shop, because of what happened there. `x, y`: who did that. */
   runsDry(shop: number, x: number, y: number) {
-    for (const g of this.guests) g.hearsOf?.(shop, x, y);
+    return runsDry(this, shop, x, y);
   }
-  /** Glass flies into somebody in a shop: see `shards.ts`. */
   cut(place: Company, n: number, much: number, blow: Shove, by: Guest | null) {
-    const who = place.people[n]?.look.kind.name ?? "";
-    const { down, again } = this.tally(place.id, n, much, by, {
-      ...{ who, hurts: blow.hurts, blast: true },
-    });
-    if (down) this.remembers(place.id, n);
-    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again });
+    return cut(this, place, n, much, blow, by);
   }
-  /** A blow, a bullet or fire on somebody in a shop or a station. The people there live on every page by themselves. */
   brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
-    by.offends?.(place, n);
-    const who = place.people[n]?.look.kind.name ?? "";
-    const { down, again } = this.tally(place.id, n, much, by, { who, hurts: blow.hurts });
-    this.brawled(place, n, down, { ...blow, hurts: blow.hurts || again }, by.foeIn?.(place));
+    return brawl(this, place, n, much, blow, by);
   }
-  /** Shows what it did to them. `foe`: who did it, for who hits back. */
   brawled(
     place: Company,
     n: number,
     down: boolean,
-    { vx, vy, hurts, burns }: Shove,
+    shove: Shove,
     foe: Foe | null = null,
   ) {
-    const p = place.people[n];
-    if (!p || p.down > 0) return;
-    const { mess } = this;
-    const [x, y] = place.toMap(p.a, p.b);
-    const h = place.heightOf(p);
-    if (down) {
-      place.floor(n, vx, vy, hurts, burns, foe);
-      this.splash(x, y, vx, vy, h);
-      // A pool under them, also when it is not the first time.
-      mess.gotUp(p);
-      if (!hurts) return;
-      const before = mess.floor;
-      mess.floor = h;
-      mess.rests(p, x + vx * 0.2, y + vy * 0.2);
-      mess.floor = before;
-      return;
-    }
-    place.stagger(n, vx, vy, foe);
-    this.nick(x, y, vx, vy, h);
-    mess.flinch(p);
-    const [dx, dy] = place.wayOnMap(p.da, p.db);
-    this.dolls.flinch(p, x, y, h + SHOP_FLOOR, dx, dy, vx, vy, place);
+    return brawled(this, place, n, down, shove, foe);
   }
-  /** Whether a weapon of this one does something to that one. */
   reaches(by: Guest | null, to: Guest): boolean {
-    return this.friendlyFire || !by || by === to || by.police === true;
+    return reaches(this, by, to);
   }
+  sell(car: Loose, pad: Pad): number | null {
+    return sell(this, car, pad);
+  }
+  loadsUp(by: Guest, k: Kerb, car: Loose): boolean {
+    return loadsUp(this, by, k, car);
+  }
+  unloads(car: Loose, pad: Pad): number | null {
+    return unloads(this, car, pad);
+  }
+  trade() {
+    return trade(this);
+  }
+  /** Who went down for good in a shop that no page had ready yet: they lie there when somebody comes in. By the shop. */
+  readonly fallen = new Map<number, { n: number; until: number }[]>();
   /** Who runs around on fire, until when, and who did it. */
   readonly torched = new Map<Walker, { until: number; by: Guest | null }>();
 
@@ -1774,45 +1586,6 @@ export class Town {
     car.damage = Math.min(100, car.damage + harm(hard * SOFT, car.mass, 0));
     if (driver) driver.shake = Math.min(0.35, driver.shake + hard * 0.014);
     if (hard > 7) this.flash("glass", car.x, car.y);
-  }
-
-  // --- Who buys what they stole ---
-
-  /** Hands a car to a buyer. Who still sat in it gets out. Gives back what it pays, or null. */
-  sell(car: Loose, pad: Pad): number | null {
-    const offer = this.dealers.offer(pad, car);
-    if ("no" in offer || this.dealers.on(pad)) return null;
-    while (car.aboard.length > 0) this.letOut(car, true);
-    this.putOut(car);
-    this.dealers.start(pad, car);
-    return offer.price;
-  }
-  /** They put this thing out of a yard on that truck (L7). False: it does not go. */
-  loadsUp(by: Guest, k: Kerb, car: Loose): boolean {
-    const near = Math.hypot(car.x - k.x, car.y - k.y) < TRUCK_NEAR * 1.3;
-    if (!near || !hasRoom(car) || this.stands.taken.has(k.key)) return false;
-    if (!stockOf(this.flow.city, k.key)) return false;
-    this.stands.take(k.key, k.x, k.y);
-    car.load = (car.load ?? 0) + 1;
-    // Nobody calls the police for a pallet. But they mind when they see it.
-    this.police.crime(by, "theft", k.x, k.y);
-    return true;
-  }
-  /** What is on it is sold, and they keep the truck. Gives back what that pays, or null. */
-  unloads(car: Loose, pad: Pad): number | null {
-    const price = this.dealers.loadOf(pad, car);
-    if (price !== null) car.load = 0;
-    return price;
-  }
-  trade() {
-    for (const { car, pad } of this.dealers.step(STEP)) {
-      this.remove(car);
-      if (pad.what !== "press") continue;
-      this.flash("glass", pad.x, pad.y, 2);
-      for (const g of this.guests) {
-        if (Math.hypot(g.hero.x - pad.x, g.hero.y - pad.y) < 25) g.shake = 0.4;
-      }
-    }
   }
   /** When a car of a tram exploded last. */
   lastTram = -9;
