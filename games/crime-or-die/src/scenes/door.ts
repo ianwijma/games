@@ -496,6 +496,7 @@ export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: 
 export const bagsIn = (town: Town) => town.supplies.bags;
 /** The car park buildings that you can drive into. */
 export const carParks = (world: World) => world.garages.all;
+export { fencesOf } from "../traffic/fences";
 
 // --- On the water (`water/`) ---
 
