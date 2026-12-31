@@ -63,6 +63,8 @@ export class TestDay {
   readonly says = new Map<string, Controls>();
   /** Every dice that was asked for since the last `goes`: how many sides it had. */
   readonly sides: number[] = [];
+  /** What everybody heard in this tick so far, for who looks in the middle of one. */
+  heard: TownEvent[] = [];
   /** What it throws: from 0 to `n - 1`. */
   throws: (n: number) => number = () => 0;
 
@@ -116,14 +118,16 @@ export class TestDay {
     this.sides.length = 0;
     for (let k = 0; k < ticks; k++) {
       this.ticks++;
+      this.heard = [];
       const inputs = this.seats.map((player, seat) => {
         const connected = !this.away.has(player);
         const said = connected ? this.says.get(player) : undefined;
         const controls = said ?? NEUTRAL;
         return { player, seat, controls, fresh: said !== undefined, connected, shots: [] };
       });
-      const ctx = this.context((e) => events.push(e));
+      const ctx = this.context((e) => this.heard.push(e));
       game.tick(this.head, this.scratch, inputs, ctx);
+      events.push(...this.heard);
     }
     return events;
   }

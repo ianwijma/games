@@ -711,7 +711,7 @@ Done when: Every scene is the same.
 - About 200 lines.
 - Free functions. A thin method stays on `Town`.
 - **Members:** `runDown` `wrongs` `knockDown` `punch` `bashes` `mugs` `shootsAt` `crack` `dice` `detour` `wayRound` `keepOut` `launch` `bombards` `strike` `shove`
-- **Needs:** `named` for `detour`, `takes` for `shootsAt`. `outside`: `FORGETS` `IN_A_ROW` `PERSON` `BASHES` `BASHED`.
+- **Needs:** `named` for `detour`, `takes` for `shootsAt`. `outside`: `FORGETS` `IN_A_ROW` `BASHES` `BASHED`. `PERSON` went along with H5, so it is an import from `play/town/rubble.ts`.
 
 Owns: The new files, and its section of `town.ts` through the owner
 
@@ -720,8 +720,9 @@ Done when: Every scene is the same.
 #### H5 · town.ts: walls and glass
 
 - About 330 lines, from a section that is named fire in a building today. H3, H6 and H7 take the rest of it.
-- **Members:** `smash` `isSeen` `together` `isOut` `throughWindow` `over` `breakIn` `blowsOpen` `bitesInto` `ram` `tearDown` `rubble` `fells` `paysOut` `throwsDown` `wrecks`
-- **Needs:** `takes` for `isSeen` and `isOut`. `outside`: `THROUGH` `WEAK` `ONE_BLOW` `ALONG` `sameBlow` `Pair` `SMASHED` `CHAIN` `sortOf` `clamp` `within`.
+- **What breaks and what it pays, `rubble.ts`:** `smash` `isSeen` `together` `isOut` `throughWindow` `tearDown` `rubble` `fells` `paysOut` `throwsDown`. `takes` for `isSeen` and `isOut`, `outside`: `SMASHED` `PERSON` `CHAIN` `sortOf` `clamp`.
+- **Through it, `walls.ts`:** `over` `breakIn` `blowsOpen` `bitesInto` `ram` `wrecks`. `hidden`: `blowsOpen` `bitesInto`. `outside`: `THROUGH` `WEAK` `ONE_BLOW` `ALONG` `sameBlow` `Pair` `within`.
+- What others need of it, `town.ts` and the cuts after this one take from `rubble.ts`: `SMASHED` and `clamp` for H6, `CHAIN` for H7, `PERSON` for H4 and H8.
 
 Owns: The new files, and its section of `town.ts` through the owner
 
