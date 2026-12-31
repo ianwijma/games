@@ -70,18 +70,4 @@ export const PLAYERS = [
   ["?", "designer/input.test.tsx", "expect(name in me, name).toBe(true);", KEYS],
   ["?", "designer/hud.test.tsx", "is({ [name]: says });", PRESSED],
   ["?", "designer/input.test.tsx", "is({ [name]: says(name, yes.includes(name)) });", PRESSED],
-  // These two make somebody with `Object.create`: a second player, whose parts are those of the first. So for each section somebody has
-  // to look whether that one does what moves. Both tests are played after every move.
-  [
-    "?",
-    "play/blasts.test.ts",
-    "const other = Object.create(world) as World;",
-    "somebody who gets money for a wreck, and does nothing else",
-  ],
-  [
-    "?",
-    "play/blows.test.ts",
-    "const other = Object.create(me) as World;",
-    "somebody in another shop who is hit there or not, and does nothing else",
-  ],
 ];
