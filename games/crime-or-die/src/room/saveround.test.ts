@@ -140,11 +140,10 @@ describe("the jobs of a save", () => {
     expect(jobs({ done, now: null })).toEqual({ ...NO_JOBS, done: ["slow-money", "swing-shift"] });
     const on = { id: "slow-money", phase: "on" };
     expect(jobs({ done, now: on }).done).toEqual(["swing-shift"]);
-    // One that was over did count.
-    expect(jobs({ done, now: { ...on, phase: "over" } }).done).toEqual([
-      "slow-money",
-      "swing-shift",
-    ]);
+    // One that was over did count, and so does one of today that somebody only asked for again.
+    for (const phase of ["over", "asks"]) {
+      expect(jobs({ done, now: { ...on, phase } }).done).toEqual(["slow-money", "swing-shift"]);
+    }
     // Nobody knows any more which they passed, and nobody waits for one.
     expect(jobs({ done, now: on, won: done, rests: "slow-money" })).toMatchObject({
       ...{ now: null, won: [], rests: null },
@@ -394,11 +393,14 @@ describe("the city of a save", () => {
 
   test("in the middle of a day it begins where that day began, and otherwise nowhere yet", () => {
     const [, home] = HOMES;
+    const far = (live: LiveCity) => Math.hypot(live.home.x - home.x, live.home.y - home.y);
     const day = loads({}, { phase: "day", place: 1 }).live;
     expect(day.place).toBe(1);
-    expect(Math.hypot(day.home.x - home.x, day.home.y - home.y)).toBeLessThan(40);
     for (const phase of ["wait", "night"] as const) {
-      expect(loads({}, { phase, place: 1 }).live.place, phase).toBe(-1);
+      const { live } = loads({}, { phase, place: 1 });
+      expect(live.place, phase).toBe(-1);
+      // The city is small: where nobody picked anything is only a few metres further from it.
+      expect(far(day), phase).toBeLessThan(far(live) - 1);
     }
   });
 

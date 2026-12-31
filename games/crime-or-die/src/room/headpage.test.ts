@@ -279,7 +279,9 @@ describe("where they wake up", () => {
     const seats = packSeats([null, seen({ x: 9, y: 9 })]);
     hears({}, { latest: { tick: 9, at: 1000, snapshot: { p: seats } } as never });
     expect(page.mate("bo")).not.toBeNull();
-    hears({ run: runOf({ day: 4 }) });
+    // Also what came in together with the new day.
+    const latest = { tick: 10, at: 1100, snapshot: { p: seats } };
+    hears({ run: runOf({ day: 4 }) }, { latest: latest as never });
     expect(page.mate("bo")).toBeNull();
   });
 
@@ -333,6 +335,23 @@ describe("at night", () => {
     // They are in there now.
     hears({ run: runOf({ phase: "night", place: 1 }) });
     expect(comes).toHaveBeenCalledTimes(1);
+  });
+
+  test("they go there last: only with the first message about them they are in the city", () => {
+    withRooms();
+    const { me, mirror, hears } = opens();
+    if (!me) throw new Error("nobody");
+    const order: string[] = [];
+    const notes = (what: string) => () => {
+      order.push(what);
+    };
+    vi.spyOn(mirror, "happened").mockImplementation(notes("news"));
+    vi.spyOn(mirror, "hear").mockImplementation(notes("message"));
+    vi.spyOn(me, "comeHome").mockImplementation(notes("home"));
+    const near = [{ d: packNear(quiet({ x: 3, y: 4 })).text, tick: 9 }];
+    const events = [{ event: { k: "left", id: "bo" }, tick: 9 }];
+    hears({ run: runOf({ phase: "night" }) }, { near, events } as never);
+    expect(order).toEqual(["news", "message", "home"]);
   });
 
   test("without a safehouse they stay where they are", () => {

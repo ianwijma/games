@@ -1,25 +1,18 @@
 /**
  * The map on the phone (feedback 134): drag, scroll or pinch as on the page of the map maker, from the street you stand
  * in up to the whole city. It stays with you until you drag it away. Tap a spot, a friend or a hospital: that is your waypoint
- * then, on the small map too.
+ * then, on the small map too. What it points out besides friends and where they go is a list: `BIG` in `draw/mapmarks.ts`.
  */
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { BigMap, type Pin } from "../draw/bigmap";
-import { giverMarks, hitMarks, jobMarks } from "../draw/jobs";
-import { shutMarks } from "../draw/law";
-import { CHOP, DEN, HULL, PRICE, SACK, SAIL, VAULT, WAY } from "../draw/minimap";
+import { BIG } from "../draw/mapmarks";
+import { type Hunt, WAY } from "../draw/minimap";
 import type { Other } from "../draw/other";
-import { raceMarks, startMark } from "../draw/races";
 import type { Squares } from "../draw/squares";
 import type { Goal } from "../play/goal";
 import { carOf } from "../play/guest";
-import { bagName, farText } from "../play/placewords";
-import { AROUND, labelOf } from "../play/wanted";
+import { farText } from "../play/placewords";
 import type { World } from "../play/world";
-import { bankDoor } from "../shops/bank";
-import { civicDoor } from "../shops/civic";
-import { denDoor } from "../shops/den";
-import { FOAM } from "../traffic/ferries";
 import { writtenOn } from "./controller";
 import { attachHands, zoomAt } from "./hands";
 import type { Leads } from "./navigate";
@@ -37,85 +30,6 @@ const pinOf = ({ id, x, y, name, colour, state }: Other): Pin =>
   state === "down"
     ? { x, y, name, friend: id, colour: [255, 84, 76], kind: "hurt" }
     : { x, y, name, friend: id, colour, kind: "mate" };
-/** Where the hospitals are. One you can go into has its own name, and the pin is at its door. */
-const hospitalsOf = (world: World): Pin[] => {
-  const open = world.hospitals;
-  return world.flow.city.islands.flatMap((i, island) =>
-    i.places.flatMap((p): Pin[] => {
-      if (p.kind !== "hospital") return [];
-      const own = open.find((u) => u.house.island === island && u.house.index === p.building);
-      const [x, y] = own ? civicDoor(own) : [p.x, p.y];
-      const name = own?.title.name ?? "Hospital";
-      return [{ x, y, colour: [255, 255, 255], kind: "ring", name }];
-    }),
-  );
-};
-
-/** And the banks you can go into. */
-const banksOn = (world: World): Pin[] =>
-  world.banks.map((u) => {
-    const [x, y] = bankDoor(u);
-    return { x, y, colour: VAULT, kind: "bank", name: u.title.name };
-  });
-
-/** And the safehouses. */
-const densOn = (world: World): Pin[] =>
-  world.dens.map((u) => {
-    const [x, y] = denDoor(u);
-    return { x, y, colour: DEN, kind: "den", name: u.title.name };
-  });
-
-/** And their doors at the water (row 135). */
-const waterDoorsOn = (world: World): Pin[] =>
-  world.town.waterDoors.map(({ x, y, unit }) => {
-    return { x, y, colour: DEN, kind: "ship", name: `${unit.title.name}, from the water` };
-  });
-
-/** And who buys cars, in the city and in the harbour, and boats at a pier. */
-const buyersOn = (world: World): Pin[] =>
-  world.dealers.all.map(({ x, y, name, what }) => {
-    return { x, y, colour: CHOP, kind: what === "dock" ? "ship" : "chop", name };
-  });
-
-/** And where many boats lie together (feedback 291). */
-const marinasOn = (world: World): Pin[] =>
-  world.town.marinas.map(({ name, x, y, boats }) => {
-    return { x, y, colour: SAIL, kind: "sail", name: `${name}, ${boats.length} boats` };
-  });
-
-/** And where the ferry leaves (row 493). */
-const landingsOn = (world: World): Pin[] =>
-  world.landings.map(({ x, y, to }) => {
-    return { x, y, colour: FOAM, kind: "ship", name: `Ferry to ${to}` };
-  });
-
-/** And the cars that the team paid for, and the boat they left somewhere. */
-const ownOn = (world: World): Pin[] => {
-  const cars = world.ownCars.map(({ x, y, name }): Pin => {
-    return { x, y, colour: DEN, kind: "chop", name };
-  });
-  const { ownBoat: b } = world;
-  return b ? [...cars, { ...b, colour: DEN, kind: "ship", name: `Your ${b.name}` }] : cars;
-};
-
-/** And those that somebody wants: the middle of the circle each of them is in. */
-const wantedOn = (world: World): Pin[] =>
-  world.wanted.map(({ x, y, name }) => ({
-    ...{ x, y, colour: PRICE, kind: "chop", name: `Wanted: ${labelOf(name)}` },
-  }));
-
-/** The bags with cash, of anybody (feedback 185). */
-const bagsOn = (world: World): Pin[] =>
-  world.town.bags.map(({ id, x, y, much }) => {
-    return { x, y, colour: SACK, kind: "bag", name: bagName(much), bag: id };
-  });
-
-/** The container ships, those that sail their round and those somebody is close to. */
-const shipsOn = ({ flow, town }: World): Pin[] =>
-  [...flow.rounds.ships(flow.time), ...town.ships.all.map((v) => v.car)].map(({ x, y }) => {
-    return { x, y, colour: HULL, kind: "ship", name: "Container ship" };
-  });
-
 /** What they pointed at, and where: a friend moves on. */
 const whereIs = (world: World, { friend, x, y }: Goal): { x: number; y: number } =>
   world.friends.find((f) => f.id === friend) ?? { x, y };
@@ -161,9 +75,10 @@ export function CityMap({
     const big = new BigMap(world.flow.city, squares);
     map.current = big;
     Object.assign(big.camera, { x: world.hero.x, y: world.hero.y, height: BEGIN });
-    const places = [...hospitalsOf(world), ...banksOn(world), ...densOn(world)];
-    const water = [...marinasOn(world), ...waterDoorsOn(world), ...startMark(world)];
-    const fixed = [...landingsOn(world), ...buyersOn(world), ...water, ...places];
+    /** What stands still, by its entry in the list. */
+    const fixed = new Map(
+      BIG.filter((m) => m.big.shows === "still").map((m) => [m, m.spots(world)]),
+    );
     let pins: Pin[] = [];
     let [next, soon, last] = [0, true, 0];
     const loop = (now: number) => {
@@ -183,13 +98,16 @@ export function CityMap({
       const { x: cx, y: cy, height } = big.camera;
       const [half, tall] = [((height / high) * wide) / 2, height / 2];
       const inView = (p: Pin) => Math.abs(p.x - cx) < half && Math.abs(p.y - cy) < tall;
-      const near = height < 3000 ? fixed.filter(inView) : [];
-      const shut = shutMarks(world).map((m): Pin => ({ ...m, name: "Closed by the police" }));
-      const friends = (world.friends as Other[]).map(pinOf);
-      const ships = shipsOn(world).filter(inView);
-      const own = [...ownOn(world), ...wantedOn(world), ...giverMarks(world), ...bagsOn(world)];
-      const tasks = [...hitMarks(world), ...jobMarks(world), ...raceMarks(world)];
-      pins = [...near, ...ships, ...shut, ...own, ...tasks, ...friends];
+      pins = [];
+      const areas: Hunt[] = [];
+      for (const part of BIG) {
+        const { shows, round } = part.big;
+        if (shows === "still" && height >= 3000) continue;
+        const spots = fixed.get(part) ?? part.spots(world);
+        pins.push(...(shows === "all" ? spots : spots.filter(inView)));
+        if (round) areas.push(...spots.map((p) => ({ x: p.x, y: p.y, r: round })));
+      }
+      pins.push(...(world.friends as Other[]).map(pinOf));
       // They got there with the map in their hands, or the friend they pointed at left.
       setPicked(waypoint.goal);
       const goals = [waypoint.goal, transit.goal ?? guide.goal];
@@ -202,7 +120,6 @@ export function CityMap({
       // While squares are missing it goes on at once.
       const [me, all] = [{ x, y, dir }, [...pins, ...flag]];
       const hunt = world.law.heat > 0 ? world.law.circle : null;
-      const areas = world.wanted.map((w) => ({ x: w.x, y: w.y, r: AROUND }));
       const size = [wide, high] as const;
       soon = big.draw(c, size, dense, me, all, rails.current, guide.way, rest, hunt, areas);
     };

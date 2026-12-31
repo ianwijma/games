@@ -4,15 +4,16 @@
  */
 import { describe, expect, test } from "vitest";
 import type { Life } from "../../draw/life";
-import { raceMarks, startMark } from "../../draw/races";
 import { pinsIn } from "../../map/testpins";
 import type { World } from "../../play/world";
 import { RACES } from "./draw";
+import { race as raceMark, start } from "./marks";
 import { RING } from "./rules-course";
 import { LAP } from "./testrace";
 import type { RaceSight } from "./types";
 
 const pinned = pinsIn(new URL("./draw.json", import.meta.url));
+const [startMark, raceMarks] = [start.spots, raceMark.spots];
 
 const SIGHT: RaceSight = {
   ...{ phase: "on", kind: "race", mine: true, by: "ann", time: 12, lap: 1, laps: 2, next: 0 },
