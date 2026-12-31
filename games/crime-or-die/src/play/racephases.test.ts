@@ -6,7 +6,7 @@ import { describe, expect, test, vi } from "vitest";
 import { HANDS_OFF, STEP } from "../drive/car";
 import { DRIVES, FLEET, vehicleOf } from "../drive/vehicles";
 import { pinsIn } from "../map/testpins";
-import { type Course, RING } from "./course";
+import { type Course, type Mark, partOf, passes, RING } from "./course";
 import { lapsFor, mayRace, type RaceAsk, timesFor } from "./races";
 import { skipper } from "./riders";
 import { LAP, paperSea, past } from "./testrace";
@@ -353,6 +353,42 @@ describe("where the boats of the game line up", () => {
     sea.races.asks(guest, "race");
     expect(sea.rivals()).toEqual([]);
     expect(sees()).toMatchObject({ phase: "counts", of: 1, foes: [] });
+  });
+});
+
+describe("past a mark", () => {
+  const [buoy, line] = [LAP.marks[0] as Mark, LAP.marks[3] as Mark];
+  /** From so far before it to so far behind it, and how far on its outside they are at both ends. */
+  const goes = (
+    n: number,
+    from: [metres: number, out: number],
+    to: [metres: number, out: number],
+  ) => passes(LAP, LAP.marks[n] as Mark, past(n, ...from), past(n, ...to));
+
+  test("counts from the moment they are behind it, and not when they come back", () => {
+    expect(goes(0, [-1, 5], [0.5, 5])).toBe(true);
+    expect(goes(0, [-1, 5], [-0.1, 5])).toBe(false);
+    expect(goes(0, [0.1, 5], [3, 5])).toBe(false);
+    expect(goes(0, [1, 5], [-1, 5])).toBe(false);
+  });
+  test("counts up to 130 metres on the outside of a buoy and 34 beside the line. On the inside it is 14 and 40", () => {
+    const at = (n: number, out: number) => goes(n, [-1, out], [1, out]);
+    expect([at(0, 129), at(0, 131), at(0, -13), at(0, -15)]).toEqual([true, false, true, false]);
+    expect([at(3, 33), at(3, 35), at(3, -39), at(3, -41)]).toEqual([true, false, true, false]);
+  });
+  test("asks where they really cross it, also when they go there at an angle", () => {
+    // A quarter of the way they are 20 metres inside, and three quarters of the way right beside it.
+    expect(goes(0, [-1, -30], [3, 10])).toBe(false);
+    expect(goes(0, [-3, -30], [1, 10])).toBe(true);
+    expect(goes(0, [-1, 0], [3, -30])).toBe(true);
+    expect(goes(0, [-3, 10], [1, -30])).toBe(false);
+  });
+  test("the way to the next one is a part from nothing to nearly all", () => {
+    expect(partOf(buoy, { x: 0, y: 0 })).toBe(0);
+    expect(partOf(buoy, { x: 50, y: 0 })).toBeCloseTo(0.25, 9);
+    expect(partOf(buoy, { x: 200, y: 0 })).toBe(0.999);
+    expect(partOf(buoy, { x: -300, y: 0 })).toBe(0);
+    expect(partOf({ ...line, long: 0 }, { x: 0.5, y: 0 })).toBe(0.5);
   });
 });
 
