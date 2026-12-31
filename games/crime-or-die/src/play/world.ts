@@ -3,34 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BURNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { FULL, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
@@ -43,10 +23,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -59,21 +39,20 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
 import { HELMET, type Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
-import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { fellIn } from "./sinking";
@@ -84,7 +63,7 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { showsFrom } from "./upgrades";
-import { type Floating, HELM, helmOf, isShip, lookoutOf, SHIP } from "./vessel";
+import { HELM, SHIP, helmOf, isShip, lookoutOf, type Floating } from "./vessel";
 import type { WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { bagHere, canPutDown, pickUp, purse, putDown, rob } from "./world/bag";
@@ -102,6 +81,7 @@ import { Special } from "./world/special";
 import { Visits } from "./world/visits";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { Waking } from "./world/waking";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -204,6 +184,8 @@ export class World extends Indoors implements Guest {
   readonly visits = new Visits(this);
   /** What hurts them, and how they went down. */
   readonly harm = new Harm(this);
+  /** Getting better, and waking up. */
+  readonly waking = new Waking(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -708,113 +690,35 @@ export class World extends Indoors implements Guest {
     this.hideout.forgets();
     [this.climbs.climbing, this.climbs.above, this.tending, this.inBed] = [null, 0, null, null];
   }
-  /** A friend helped them up. */
+
+  // --- Getting better, and waking up: see `world/waking.ts` ---
+
   getUp() {
-    if (this.vitals.condition !== "down") return;
-    this.vitals.rise();
-    Object.assign(this.hero, { down: 0, vx: 0, vy: 0 });
-    this.mess.fires.delete(this.hero);
+    return this.waking.getUp();
   }
-  /** They were here before, and this is how they were and what they had. */
   comeBack(health: number, armour: number, gear: Gear) {
-    this.vitals.resume(health, armour);
-    this.fight.wear(gear);
-    if (health <= 0) this.hero.down = 1;
+    return this.waking.comeBack(health, armour, gear);
   }
-  /** What time does to them: they burn, it gets better, or nobody came. */
-  private recover() {
-    const { vitals, hero } = this;
-    if (vitals.condition === "up") {
-      if (this.mess.burns(hero) && !hero.swims) this.hurt(BURNS * STEP, "fire");
-      const walks = !carOf(hero) && !this.aboard && !this.safe && hero.z < 0.5;
-      const { shells, friendlyFire } = this.town;
-      const whose = friendlyFire ? null : this;
-      if (walks && shells.holds(hero.x, hero.y, hero.h, this.shop, whose)) {
-        this.mess.ignite(hero, 2.5);
-        this.hurt(POOL_HURTS * STEP, "fire");
-      }
-      const inBoat = carOf(hero) !== null;
-      // Oil that burns hurts everybody, whoever lit it (row 485).
-      const heat = this.away || hero.z > 1 ? 0 : this.town.spills.heat(hero, inBoat);
-      if (heat > 0) {
-        if (!inBoat && !hero.swims) this.mess.ignite(hero, 2.5);
-        this.hurt(heat * STEP, "fire");
-      }
-    } else if (!this.arrested) hero.down = Math.max(hero.down, 0.5);
-    // Everybody else left. Who just came in does not know yet who is here.
-    const alone = this.friends.length === 0 && vitals.left < HELP_WINDOW - 2;
-    if (vitals.condition === "down" && alone) this.giveUp();
-    const gone = vitals.condition === "gone";
-    if (!vitals.step(STEP)) return;
-    if (gone) this.wake();
-    else this.giveUp();
+  get sentenced(): boolean {
+    return this.waking.sentenced;
   }
-  /** They went down with so much heat that they wake up in the prison (row 541). Stays true until they do. */
-  sentenced = false;
-  /** The prison with its cells, when this city has one that did not burn down. */
+  set sentenced(sentenced: boolean) {
+    this.waking.sentenced = sentenced;
+  }
   get cells(): Unit | undefined {
-    return this.prisons.find(
-      (u) => u.mall?.civic?.site.id === "prison" && !this.town.stands.isScorched(u.house),
-    );
+    return this.waking.cells;
   }
-  /**
-   * In a bed of the closest hospital that is open (row 307): on an island without one they wake up before the door of the
-   * closest. Or in a cell of the closest station that is open, on whatever island that is (row 321). Or in the prison.
-   */
-  private wake() {
-    const { hero, arrested } = this;
-    const cells = this.sentenced ? this.cells : undefined;
-    this.sentenced = false;
-    [this.arrested, this.helmet] = [false, false];
-    // They are not after who they had already, nor after who was that badly hurt.
-    this.town.police.forgives(this);
-    const what = arrested ? "police" : "hospital";
-    const far = (p: { x: number; y: number }) => Math.hypot(p.x - hero.x, p.y - hero.y);
-    const [near] = this.flow.city.islands
-      .flatMap((i, island) =>
-        i.places.flatMap((p) => (p.kind === what ? [{ x: p.x, y: p.y, island }] : [])),
-      )
-      .sort((a, b) => far(a) - far(b));
-    // Not in one that burns, or that burnt down.
-    const whole = (u: Unit) => !this.town.stands.isScorched(u.house);
-    const open = arrested ? this.stations : this.hospitals;
-    const own = open.find((u) => u.house.island === near?.island && whole(u));
-    // The police drive on until there is a station with a cell.
-    const ward = cells ?? own ?? (arrested ? open.find(whole) : undefined);
-    const { x, y } = ward ?? near ?? hero;
-    this.wakeAt(x, y);
-    if (ward) this.wakeIn(ward);
-    this.woke++;
+  get woke(): number {
+    return this.waking.woke;
   }
-  /** How often they woke up after an ambulance or the police took them: for who shows it. */
-  woke = 0;
-  /** On their feet on the pavement there, as good as new, out of whatever they were in. */
-  private wakeAt(x: number, y: number) {
-    const { hero, mess } = this;
-    const still = { down: 0, h: 0, z: 0, vz: 0, vx: 0, vy: 0, swims: false, flails: false };
-    this.send({ ...this.town.ground.pavement(x, y), ...still, rides: null });
-    mess.fires.delete(hero);
-    mess.gotUp(hero);
-    this.vitals.wake();
-    this.style.sober = 0;
+  set woke(woke: number) {
+    this.waking.woke = woke;
   }
-  /** Another day begins, in a city that is whole again. What they wear, their armour and their weapons they keep. */
   dawn(x: number, y: number) {
-    const { machines } = this;
-    machines.stop();
-    machines.holds = null;
-    [this.climbs.climbing, this.climbs.above, this.tending, this.last] = [null, 0, null, null];
-    this.shut = null;
-    this.style.sober = 0;
-    this.shops.clear();
-    this.arrive(x, y);
-    this.score = 0;
+    return this.waking.dawn(x, y);
   }
-  /** They come into the city there, with all they had. */
   arrive(x: number, y: number) {
-    const { armour } = this.vitals;
-    this.wakeAt(x, y);
-    this.vitals.armour = armour;
+    return this.waking.arrive(x, y);
   }
 
   // --- A friend who cannot get up alone: see `world/helping.ts` ---
@@ -1311,7 +1215,7 @@ export class World extends Indoors implements Guest {
     const under = this.travels?.level?.value.startsWith("metro") ? UNDER : 0;
     this.mess.place = hall?.deep ? hall.id : under;
     this.town.depth = hall ? hero.h : 0;
-    this.recover();
+    this.waking.recover();
     this.openShops();
     const sits = carOf(hero) !== null;
     if (sits || this.travels?.now) this.inside = null;
