@@ -211,7 +211,8 @@ describe("a blow that does not knock them over", () => {
       ...[{}, { state: "stand" as const }, { state: "wait" as const }, { state: "back" as const }],
       ...[{ dazed: true }, { foe: foeAt(3, 0) }],
     ];
-    for (const far of [0.5, 4.8, 5.1]) {
+    // They step back a bit, so what counts is less than a hand closer than this.
+    for (const far of [0.5, 4.8, 5.1, 5.4]) {
       for (const look of [RUNS, STARES, FISTS, FROZEN]) {
         for (const more of around) puts(look, far * 0.6, far * -0.8, more);
       }
@@ -432,6 +433,139 @@ describe("somebody goes after who did it", () => {
   });
 });
 
+describe("only just", () => {
+  test("others see it when somebody is hit: up to twelve metres, and never longer than that", () => {
+    const { flow, people, told, puts } = street();
+    const looks = [...ALL, somebody("walker", (l) => temperOf(l) === "runs" && l.dice > 0.9)];
+    for (const look of looks) for (const d of [3, 11.9, 12.2, 15]) puts(look, d * 0.6, d * 0.8);
+    const w = puts(RUNS, 0, 0, { paid: 0.5 });
+    // Not told how, it is a car. This one they do not get up from, and somebody paid for them a moment ago.
+    expect(people.hit(w, 9, 0)).toBe(false);
+    expect(w.hurt).toBe(true);
+    holds("seen", codeOf([told, people.walkers.map(stateOf), filmOf(flow, 20)]));
+  });
+
+  test("who flies on stops at the first one they touch", () => {
+    const own: unknown[] = [];
+    // After one step they are 1.2 metres further.
+    for (const [dx, dy] of [
+      [2.08, 0],
+      [2.12, 0],
+      [0.32, 0],
+      [0.28, 0],
+      [1.2, 0.88],
+      [1.2, -0.92],
+    ] as const) {
+      const { flow, told, puts } = street();
+      puts(RUNS, 0, 0, { state: "fly", vx: 12 });
+      puts(STARES, dx, dy, { state: "stand", left: 9 });
+      filmOf(flow, 1);
+      own.push(told);
+    }
+    const { flow, told, puts } = street();
+    puts(RUNS, 0, 0, { state: "fly", vx: 12, low: 5, indoors: {} as never });
+    puts(STARES, 1.2, 0, { state: "stand", left: 9, low: 5, indoors: {} as never });
+    filmOf(flow, 1);
+    expect(told.length).toBeGreaterThan(0);
+    holds("touch", codeOf([own, told]));
+  });
+
+  test("a fight on a bridge, and one with somebody who stands in the same spot", () => {
+    const own = [FISTS, GUN, BLIND, STARES].flatMap((look) =>
+      [
+        { low: 5, h: 5 },
+        { low: -3, h: -3 },
+      ].map(({ low, h }) => {
+        const { flow, people, told, puts } = street();
+        const foe = foeAt(0.9, 0, { hero: { x: x + 0.9, y, h } });
+        const w = puts(look, 0, 0, { low, indoors: {} as never });
+        people.provoke(w, foe);
+        const film = filmOf(flow, 12);
+        const { flow: other, people: them, puts: place } = street();
+        them.provoke(place(look, 0, 0), foeAt(0, 0));
+        return [told, film, filmOf(other, 3)];
+      }),
+    );
+    holds("bridge", codeOf(own));
+  });
+
+  test("with a gun they aim at the car, and with their fists they go for its side", () => {
+    const own = [FISTS, GUN].map((look) => {
+      const { flow, people, puts } = street();
+      const sitsIn = { x: x + 9, y: y + 2, dir: 0.3, long: 4.4, wide: 1.8, vx: 0, vy: 0 };
+      people.provoke(puts(look, 0, 0), foeAt(9, 2, { fair: false, sitsIn }));
+      const asked: unknown[] = [];
+      people.detour = (_, to, but) => {
+        asked.push([to.x, to.y, but === sitsIn]);
+        return null;
+      };
+      return [filmOf(flow, 20), asked];
+    });
+    holds("aims", codeOf(own));
+  });
+
+  test("somebody blind who only stares does not turn round for it", () => {
+    const look = somebody("cane", (l) => temperOf(l) === "stares");
+    const { flow, puts } = street();
+    puts(look, 0, 0, { state: "lie", left: 0.05, foe: foeAt(2, 0) });
+    holds("blind stare", codeOf(filmOf(flow, 12)));
+  });
+
+  test("who jumps aside while they run does that first", () => {
+    const { flow, puts } = street();
+    puts(RUNS, 0, 0, { state: "dodge", round: true, left: 0.45, vx: 3, vy: 2 });
+    holds("jumps", codeOf(filmOf(flow, 8)));
+  });
+
+  test("what they had in mind is gone when they run, and nobody lets go of a zebra they are not on", () => {
+    const { flow, people, puts } = street();
+    const errand = { x, y, s: 0, arrives: () => {} };
+    const w = puts(RUNS, 2, 0, { errand, dazed: true, v: 1.5 });
+    const looks = puts(STARES, 3, 0, { v: 1.5 });
+    people.alarm(x, y, 18, 0.5);
+    expect([w.errand, w.dazed, w.round, w.state]).toEqual([null, false, true, "flee"]);
+    Object.assign(looks, { state: "walk", v: 1.5 });
+    people.alarm(x, y, 18, 0, "blow");
+    expect([looks.state, looks.v]).toEqual(["stand", 0]);
+    const leave = vi.spyOn(flow.junctions, "leave");
+    people.panic(w, 1, 0);
+    people.hit(w, 9, 0);
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  test("along a pavement that goes askew they run away from it too, and not towards it", () => {
+    const { flow, people } = street();
+    const { finder } = flow;
+    // The first block round here with a side that is not straight up or across.
+    const blocks = [...finder.blocksIn(x - 700, y - 700, x + 700, y + 700)];
+    const askew = blocks.flatMap((block) => {
+      const { x: px, y: py } = block.shape;
+      return px.flatMap((ax, i) => {
+        const j = (i + 1) % px.length;
+        const [bx, by] = [px[j] as number, py[j] as number];
+        const [ex, ey] = [bx - ax, by - (py[i] as number)];
+        const isLong = Math.hypot(ex, ey) > 60;
+        const isAskew = Math.min(Math.abs(ex), Math.abs(ey)) / Math.hypot(ex, ey) > 0.4;
+        return isLong && isAskew ? [{ x: ax + ex / 2, y: (py[i] as number) + ey / 2 }] : [];
+      });
+    });
+    expect(askew.length).toBeGreaterThan(2);
+    let id = 0;
+    for (const at of askew.slice(0, 6)) {
+      for (let k = 0; k < 8; k++) {
+        const w = people.join(at.x, at.y, RUNS, ++id);
+        if (!w) throw new Error("No pavement here");
+        w.state = "walk";
+        people.panic(w, Math.cos(k * 0.8 + 0.1) * 4, Math.sin(k * 0.8 + 0.1) * 4);
+        const own = people.join(at.x, at.y, FISTS, ++id) as Walker;
+        const hero = { x: at.x + Math.cos(k * 0.8) * 3, y: at.y + Math.sin(k * 0.8) * 3, h: 0 };
+        people.provoke(own, { hero, fair: true, threat: 2 });
+      }
+    }
+    holds("askew", codeOf(filmOf(flow, 6)));
+  });
+});
+
 describe("a car comes at them", () => {
   type Spot = readonly [ahead: number, side: number];
   /** These people, each at every spot so many metres before a car and beside its middle, one step long. */
@@ -468,6 +602,7 @@ describe("a car comes at them", () => {
       ),
     );
     own.push(meets(looks, beside), meets(looks, beside, { r: 1.4 }));
+    own.push(meets(looks, beside, { r: 3 }));
     holds("dodge", codeOf(own));
   });
 
