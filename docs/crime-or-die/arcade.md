@@ -191,5 +191,5 @@ is $2. There you play a shelf for stars, and here you go from one to the next un
 - **Uncanny** has its physics, its shelves, its drawer, its sound, the ring and the loop that runs them from `@games/tumble/cans`. In
   `designer/cans/`: `look.ts` is the paint, `play.ts` goes from shelf to shelf, and `Cans.tsx` is the panel around it.
 - **A new machine** is one class with the functions of `Game` in `casino/game.ts`, a definition in `casino/games/` with its line in
-  `casino/games.ts`, and one panel. For an arcade also a line in `PLAYED` in `shops/games.ts`, with a machine of at most 2 by 1 metres
-  first: then every arcade gets one.
+  `casino/games.ts`, and one panel. For an arcade also a line in `PLAYED` in `shops/games/played.ts`, with a machine of at most 2 by 1
+  metres first: then every arcade gets one.
