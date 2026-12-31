@@ -14,6 +14,7 @@ import {
   cardsOf,
   dealOf,
   ENDS,
+  goalOf,
   JOB_IDS,
   JOBS,
   type JobId,
@@ -109,6 +110,15 @@ describe("which can still begin", () => {
     expect(free.jobs).toEqual(cardsOf("ABCDEF", null, false));
     expect(free.open).toEqual(free.jobs);
   });
+});
+
+test("how close they are to enough", () => {
+  const of = (brought: number, got: number, lost: number) =>
+    goalOf({ total: 12, enough: 7, brought, got, lost });
+  expect([of(0, 0, 0), of(2, 4, 0), of(0, 6, 5)]).toEqual(["goes", "goes", "goes"]);
+  expect([of(2, 5, 0), of(0, 7, 5), of(6, 1, 0)]).toEqual(["has", "has", "has"]);
+  expect([of(7, 0, 5), of(12, 0, 0)]).toEqual(["passed", "passed"]);
+  expect([of(0, 0, 6), of(6, 0, 6)]).toEqual(["fails", "fails"]);
 });
 
 test("the clocks and the numbers of all jobs", () => {

@@ -70,6 +70,8 @@ describe("somebody asks who is in", () => {
       ...{ total: 7, enough: 4, safe: 1600, pay: 2800, brought: 0, lost: 0, got: 0, each: 0 },
     });
     expect([jobs.fresh, jobs.members]).toEqual([true, [all[0]]]);
+    // It did not begin, so there is nothing to see.
+    expect(jobs.sight(all[0])).toBeNull();
   });
   test("each who comes is news, and changes what there is in it from three on", () => {
     const { jobs, all } = paper(4);
@@ -211,6 +213,10 @@ describe("what there is in it", () => {
 describe("while it goes on", () => {
   test("the town looks at it ten times a second", () => {
     const { jobs, run } = goesOn();
+    // The first time at once.
+    jobs.step();
+    expect(run.tick).toHaveBeenCalledTimes(1);
+    run.tick.mockClear();
     Object.assign(jobs, { wait: 0 });
     const many = Math.round(1 / STEP);
     for (let k = 0; k < many; k++) jobs.step();
@@ -242,6 +248,12 @@ describe("while it goes on", () => {
       all.map(({ hero }, k) => [all[k], 104, hero.x, hero.y, true]),
     );
     expect(town.earn).toHaveBeenCalledTimes(6);
+  });
+  test("somebody alone with one piece gets all of it", () => {
+    const { jobs, now } = goesOn(1);
+    Object.assign(now, { pay: 1000, total: 1 });
+    jobs.pays();
+    expect(now.each).toBe(1000);
   });
   test("without a job nobody is paid", () => {
     const { jobs, town } = paper();

@@ -158,7 +158,10 @@ describe("what to do now", () => {
     expect(says(sightOf({ carries: true, can: "load" }))).toBe("Put it in the car");
   });
   test("and what they hear goes before everything", () => {
-    const heard = Array.from({ length: 10 }, (_, said) => says(sightOf({ said, carries: true })));
+    // Only among the containers there is something to knock on.
+    const heard = Array.from({ length: 10 }, (_, said) =>
+      says(sightOf({ said, carries: true, step: "lift" }), { id: "swing-shift", step: "seek" }),
+    );
     expect(heard).toEqual([
       ...["Shoes! This is the one", "No. Bananas", "No. Office chairs", "No. Nothing. It echoes"],
       ...["No. Somebody snores in there", "No. Garden gnomes", "No. Left-handed umbrellas"],
@@ -167,10 +170,10 @@ describe("what to do now", () => {
   });
   test("it is there at once, also when nobody hears of anything", () => {
     const job = sightOf();
-    line(nowOf(), { job });
+    line(nowOf({ id: "swing-shift", step: "seek" }), { job });
     job.said = 0;
     wait(149);
-    expect(texts("strong")).toEqual(["Load the van. More pays more"]);
+    expect(texts("strong")).toEqual(["Find the container, and knock on it"]);
     wait(1);
     expect(texts("strong")).toEqual(["Shoes! This is the one"]);
   });
