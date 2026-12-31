@@ -2,15 +2,15 @@
  * On the deck of a ship, or on a part of a pier that floats: it takes them along, how they get on it and off it again, and how they jump
  * from boat to boat. The decks themselves: `ships.ts` and `rafts.ts`. No screen.
  */
-import { inBox, type Box } from "../../drive/car";
-import { ON_ROUND, isBoat, vehicleOf } from "../../drive/vehicles";
-import { LEAPS, boxOfRound } from "../afloat";
+import { type Box, inBox } from "../../drive/car";
+import { isBoat, ON_ROUND, vehicleOf } from "../../drive/vehicles";
+import { boxOfRound, LEAPS } from "../afloat";
 import { carOf } from "../guest";
 import type { Loose } from "../loose";
+import { Part } from "../part";
 import type { Way } from "../ships";
 import { BODY } from "../shove";
-import { isShip, type Floating } from "../vessel";
-import { Part } from "../part";
+import { type Floating, isShip } from "../vessel";
 
 /** Metres from the edge of a low deck that they can step off it. */
 const SIDE = 1.3;
