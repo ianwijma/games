@@ -76,7 +76,7 @@ it, and do not copy it.
 
 No files take **values** from each other in a circle, and the guard is red when some do. Then move what both need to a small file
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
-and `boxes.ts`. Circles of types only and tests are not counted.
+and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Circles of types only and tests are not counted.
 
 A guard comes with its own list, `games/crime-or-die/structure.json`. **Once that file is there, it is the truth** and
 this section is only the short version.

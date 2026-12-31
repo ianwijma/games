@@ -370,7 +370,8 @@ Done when: three real runs with four machines stand next to the ten with three, 
 
 #### C8 · Only the tests a PR touches
 
-- A PR runs the tests of the folders it touches, and of what depends on them. All tests run on `develop` after a merge. This changes decision 17, by decision 36.
+- A PR runs the tests that import what it changed, directly or through other files (decision 38). All tests run on `develop` after a merge. This changes decision 17, by decision 36.
+- Measured on 45 merged PRs before building: documents, tests, scenes and the screen run 0 to 3% of the test time; a PR that changes the rules runs 71 to 88%, because nearly every test of `room` and `play` reaches `play/town.ts`. So it is drastic for 18 of 45 and small for a rules PR, and it gets less by itself as `town.ts` is cut.
 - The lock and the pictures stay on every refactor PR: they are what guards a move.
 - It has to say what it skipped, and never skip by mistake: when it cannot tell, it runs all.
 
