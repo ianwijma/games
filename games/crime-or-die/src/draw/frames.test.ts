@@ -17,6 +17,7 @@ import type { City } from "../map/types";
 import type { World } from "../play/world";
 import { DRAWERS } from "./drawers";
 import { Life } from "./life";
+import { drawLoose } from "./loose";
 import type { Drawer, Drawing } from "./part";
 import { PASSES } from "./passes";
 import { drawBelow, drawPlay } from "./play";
@@ -195,11 +196,17 @@ describe("what a drawer leaves to others", () => {
   });
 
   test("the containers that a ship lost do not come back when the job is over", () => {
-    const { me, drawn } = someoneIn("ship");
-    const before = sizeOf(drawn());
+    const { me } = someoneIn("ship");
+    // Only the ship and the boats: the job has marks of its own on it, and those do go.
+    const afloat = () => {
+      const life = new Life(city.terrain);
+      drawLoose(life, [], me, me.now);
+      return sizeOf(life);
+    };
+    const before = afloat();
     if (!me.job?.ship) throw new Error("no job on a ship");
     Object.assign(me.job, { ship: null });
-    expect(sizeOf(drawn())).toBe(before);
+    expect(afloat()).toBe(before);
   });
 
   test("in a train under the ground there is nothing that lies on the street above it", () => {
