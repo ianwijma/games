@@ -172,7 +172,11 @@ describe("when it is not sure", () => {
   }
 
   test("a line that says what a file reads takes its place", () => {
-    const files = { "src/a.test.ts": blind["a file it reads"], "src/b.test.ts": "", "src/c.ts": "" };
+    const files = {
+      "src/a.test.ts": blind["a file it reads"],
+      "src/b.test.ts": "",
+      "src/c.ts": "",
+    };
     const looks = { "src/a.test.ts": [/^src\/data\//] };
     assert.equal(runs(files, { "src/c.ts": "old" }, looks), "");
     assert.equal(runs(files, { "src/data/new.ts": "gone" }, looks), "src/a.test.ts");
@@ -271,7 +275,10 @@ describe("the real game", async () => {
     const ofMap = tests.filter(([name]) => name.startsWith("src/map/"));
     // Some tests of the map look at what is drawn, and that uses the rules.
     const alone = ofMap.filter(([, text]) => !/from "\.\.\//.test(text)).map(([name]) => name);
-    assert.ok(alone.length > 10, `${alone.length} tests of the map take nothing from other folders`);
+    assert.ok(
+      alone.length > 10,
+      `${alone.length} tests of the map take nothing from other folders`,
+    );
     assert.deepEqual(
       alone.filter((name) => chosen.includes(name)),
       [],
@@ -280,7 +287,9 @@ describe("the real game", async () => {
 
   test("the town runs what takes a value from it, and not everything", async () => {
     const chosen = new Set(await change("src/play/town.ts"));
-    const users = tests.filter(([, text]) => /^import \{(?! type).*from "[^"]*\/town";$/m.test(text));
+    const users = tests.filter(([, text]) =>
+      /^import \{(?! type).*from "[^"]*\/town";$/m.test(text),
+    );
     assert.ok(users.length > 5, `${users.length} tests import the town`);
     assert.deepEqual(
       users.map(([name]) => name).filter((name) => !chosen.has(name)),

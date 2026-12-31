@@ -105,8 +105,7 @@ export function usesOf(name, text) {
       const callee = node.expression;
       if (callee.kind === ts.SyntaxKind.ImportKeyword && !isText(first))
         uses.blind.push("an import() of something that is worked out");
-      if (ts.isIdentifier(callee) && callee.text === "require")
-        uses.blind.push("a require()");
+      if (ts.isIdentifier(callee) && callee.text === "require") uses.blind.push("a require()");
       if (
         ts.isPropertyAccessExpression(callee) &&
         /^(mock|doMock|importActual|importMock)$/.test(callee.name.text) &&
@@ -114,7 +113,8 @@ export function usesOf(name, text) {
       ) {
         if (isText(first)) uses.runs.push(first.text);
         // `vi.mock(import("./a"))` is found as an import.
-        else if (!first || !ts.isCallExpression(first)) uses.blind.push("a mock that is worked out");
+        else if (!first || !ts.isCallExpression(first))
+          uses.blind.push("a mock that is worked out");
       }
       if (isMeta(callee, "glob")) {
         const all = first && ts.isArrayLiteralExpression(first) ? [...first.elements] : [first];
