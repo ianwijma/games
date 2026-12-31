@@ -80,7 +80,7 @@ describe("the order of a picture", () => {
     expect(PASSES.map((p) => p.name)).toEqual([
       ...["clears", ...ground, "deepens", "finds"],
       ...["shadows", "rails", "smallThings", "houses", "boxes", "life", "words", "through"],
-      ...["glows", "above"],
+      ...["glows", "above", "shop", "carPark", "rain", "below", "ends"],
     ]);
   });
   test("any two neighbours of the ground are in one picture, or nobody sees that they change places", () => {
@@ -88,7 +88,8 @@ describe("the order of a picture", () => {
       const own = ground[k] as string;
       return [...passed.values()].some((d) => d.has(own) && d.has(next)) ? [] : [[own, next]];
     });
-    // There is no dirt road close to a broken pier, so of those only the list above says it.
+    // There is no dirt road close to a broken pier, so of those only the list above says it. Three pairs are in one picture only, so
+    // that world has to stay: `marks` and `fences` in `painted`, `roads` and `trails` in `map`, `torn` and `wakes` in `bridge`.
     expect(apart).toEqual([["trails", "torn"]]);
   });
 });
