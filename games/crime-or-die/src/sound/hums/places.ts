@@ -4,7 +4,7 @@ import { carOf } from "../../play/guest";
 import type { World } from "../../play/world";
 import { sortOf } from "../../shops/sorts";
 import type { SkyNow } from "../around";
-import type { Hum } from "../parts";
+import type { Hum } from "../part";
 
 /** Seconds a place takes to sound like itself, and between two looks round for the sea and who is there. */
 const SETTLES = 0.9;

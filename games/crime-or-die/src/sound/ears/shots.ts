@@ -3,7 +3,7 @@ import { type ArmId, armOf } from "../../people/arms";
 import { carOf } from "../../play/guest";
 import type { Pool, Shell } from "../../play/shells";
 import type { SoundName } from "../bank";
-import type { Ear } from "../parts";
+import type { Ear } from "../part";
 import { changes, from, LATE, off, REACH } from "./say";
 
 /** What bullets sound like that come out of it. Everything else flies, and is heard when it leaves: see `LAUNCH`. */

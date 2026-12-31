@@ -3,7 +3,7 @@ import { type Plane, planesAt } from "../../traffic/planes";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
 import type { Hear } from "../mixer";
-import type { Hum } from "../parts";
+import type { Hum } from "../part";
 import { LOOKS } from "./places";
 
 /** Metres from where they can be heard. */
