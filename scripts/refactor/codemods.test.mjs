@@ -450,7 +450,7 @@ import type { Sight } from "./types";`,
     for (const [text, ways] of Object.entries(paths))
       assert.deepEqual(pathsOfSheet(text), ways, text);
     for (const text of [
-      'a { background: url("data:image/svg+xml;utf8,<svg fill=\'red\'/>") }',
+      "a { background: url(\"data:image/svg+xml;utf8,<svg fill='red'/>\") }",
       "a { background: url(data:image/png;base64,AA/+=) }",
       "a { background: url(https://example.com/a.png) url(//example.com/a.png) url(/a.png) }",
       "a { filter: url(#blur); content: 'b.css' }",
@@ -488,7 +488,9 @@ import type { Sight } from "./types";`,
   });
 
   test("a test that a glob finds at both places goes, and a second run says nothing about it", () => {
-    const list = (glob) => ({ "cli/split.test.ts": `export const all = import.meta.glob(${glob});\n` });
+    const list = (glob) => ({
+      "cli/split.test.ts": `export const all = import.meta.glob(${glob});\n`,
+    });
     const all = list('["../**/*.{test,spec}.*"], {}');
     const plan = (more = {}) =>
       planOf({ name: "x", files: [["src/play/world.test", "src/features/x/rules.test"]], ...more });
@@ -1331,7 +1333,9 @@ describe("on the command line", () => {
       toy.put(told, '{ "a": 2 }\n');
       toy.put(config, "export const ALONE = [];\n");
       toy.put("docs/a.md", "New.\n");
-      stops(/nobody looked at it.*\n {2}docs\/a\.md\n {2}games\S+told\.json\n {2}games\S+config\.ts\n/);
+      stops(
+        /nobody looked at it.*\n {2}docs\/a\.md\n {2}games\S+told\.json\n {2}games\S+config\.ts\n/,
+      );
       const named = ["docs/a.md", told, config].flatMap((file) => ["--also", file]);
       stops(/Name it with --also:\n {2}docs\/a\.md\n/, ...named.slice(2));
       const { isGood, says } = proof(...named);
