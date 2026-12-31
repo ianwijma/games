@@ -9,13 +9,14 @@ import type { City } from "../map/types";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import type { Rounder } from "../traffic/rounds";
+import { carOf } from "./guest";
+import type { Loose } from "./loose";
 import { REMAINS } from "./oil";
 import { ROCKET } from "./shells";
 import { BREAKS, FLOATS, isBroken, isDoomed, JUMPS, LEAKS } from "./shipwreck";
 import { sinksFor } from "./sinking";
 import { bobs } from "./spills";
 import { testSpot } from "./testspot";
-import { carOf, type Loose } from "./town";
 import { HELM, isShip, LADDER, SHIP } from "./vessel";
 import { World } from "./world";
 

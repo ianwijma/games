@@ -3,8 +3,8 @@
  * happens, and no rule knows of it. An iPhone has no such thing for a web page.
  */
 import { armOf } from "../people/arms";
+import { carOf } from "../play/guest";
 import type { Noise } from "../play/mess";
-import { carOf } from "../play/town";
 import type { World } from "../play/world";
 
 /** One shake: for how many milliseconds, and how hard, from 0 to 1. */

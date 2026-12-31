@@ -8,10 +8,12 @@ import type { City } from "../map/types";
 import { GUN } from "../shops/lawconsts";
 import { aheadOf } from "../traffic/ways";
 import type { Strip } from "./blocks";
+import type { Guest } from "./guest";
 import { chanceOf, FORCES, noLaw, WAR } from "./law";
+import type { Loose } from "./loose";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import { crosses, type Guest, type Loose } from "./town";
+import { crosses } from "./town";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });

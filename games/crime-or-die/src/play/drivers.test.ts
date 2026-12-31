@@ -7,9 +7,9 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { CREW, FOLK, type Look, lookOf } from "../people/folk";
 import { type Temper, type Tool, temperOf, toolOf } from "../people/temper";
+import type { Loose } from "./loose";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
-import type { Loose } from "./town";
 
 vi.setConfig({ testTimeout: 60_000 });
 const city: City = makeCity({ ...defaults(), ...PLAIN });

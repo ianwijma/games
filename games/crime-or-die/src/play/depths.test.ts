@@ -9,12 +9,13 @@ import type { City } from "../map/types";
 import { DROWNS } from "../people/health";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
+import { SWIMS } from "./effects";
+import type { Loose } from "./loose";
 import { Patrol } from "./patrol";
 import { mateOf } from "./riders";
 import { fellIn, floatsFor, goesDown, isUnder, UNDER } from "./sinking";
 import { fromShore, type Shore, testShore } from "./testshore";
 import { PLAIN } from "./testspot";
-import { type Loose, SWIMS } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

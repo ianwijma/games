@@ -3,10 +3,10 @@
  * It is for their own device alone. Whoever shows the world asks it a few times a second where to go: `look`.
  */
 import { isBoat } from "../drive/vehicles";
+import { carOf } from "./guest";
 import { type JobPlace, placeOf } from "./jobplace";
 import type { Spot } from "./places";
 import { Streets } from "./streets";
-import { carOf } from "./town";
 import type { World } from "./world";
 
 export interface Goal extends Spot {

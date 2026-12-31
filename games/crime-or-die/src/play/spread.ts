@@ -16,8 +16,9 @@ import { closestTo, type Hot, hotOf } from "../shops/squares";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import type { Blaze } from "../traffic/brigade";
 import { crosses } from "./detour";
+import type { Guest } from "./guest";
 import { FLAME, type Pool } from "./shells";
-import type { Guest, Town } from "./town";
+import type { Town } from "./town";
 
 /** Seconds that one square burns: at least, and how many more at most. */
 const [BURNS, MORE] = [18, 10];

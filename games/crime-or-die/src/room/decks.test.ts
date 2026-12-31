@@ -6,7 +6,7 @@ import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { planOf } from "../play/decks";
-import type { Loose } from "../play/town";
+import type { Loose } from "../play/loose";
 import type { Rounder } from "../traffic/rounds";
 import { type Page, TestRoom } from "./testroom";
 

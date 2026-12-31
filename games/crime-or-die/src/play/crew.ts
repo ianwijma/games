@@ -9,10 +9,13 @@
 import { hash, hashText, unit } from "../map/num";
 import { CREW } from "../people/folk";
 import type { Walker } from "../traffic/people";
+import { SWIMS } from "./effects";
 import { type Guard, guardAt, type Minds } from "./guards";
+import { carOf, type Guest } from "./guest";
+import type { Loose } from "./loose";
 import { isBroken, isDoomed } from "./shipwreck";
 import { crosses } from "./stage";
-import { carOf, type Guest, type Loose, SWIMS, type Town } from "./town";
+import type { Town } from "./town";
 import { BOX, HOUSE, halfAt, isShip, POSTS, SHIP, type Vessel } from "./vessel";
 
 type Spot = { x: number; y: number };

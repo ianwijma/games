@@ -19,12 +19,15 @@ import {
 } from "./boxyards";
 import { between, isFree, type Spot } from "./cargo";
 import { type Guard, goHome, guardAt, type Minds } from "./guards";
+import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK } from "./jobconsts";
-import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
+import type { Jobs, Running } from "./jobs";
+import type { Does, JobSight, JobStep } from "./jobsight";
+import type { Loose } from "./loose";
 import type { Kerb } from "./nearby";
 import { fellIn } from "./sinking";
 import { beforeDealer, beforeShop, leastOf } from "./stage";
-import { carOf, type Guest, type Loose, type Town } from "./town";
+import type { Town } from "./town";
 
 /** Metres to the yard from the crew at least, how many of the closest good ones it can be, and how many it looks at. */
 const [FAR_YARD, CHOICE, LOOKS] = [240, 2, 14] as const;

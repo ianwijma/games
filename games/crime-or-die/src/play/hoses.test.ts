@@ -13,8 +13,8 @@ import { onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
+import type { Guest } from "./guest";
 import { PLAIN } from "./testspot";
-import type { Guest } from "./town";
 import { World } from "./world";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

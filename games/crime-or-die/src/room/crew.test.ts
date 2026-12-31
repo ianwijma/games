@@ -4,8 +4,8 @@ import { makeCity } from "../map/generate";
 import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
+import type { Loose } from "../play/loose";
 import { shipsOf, teleport } from "../play/places";
-import type { Loose } from "../play/town";
 import { isShip, SHIP } from "../play/vessel";
 import { type Page, TestRoom } from "./testroom";
 

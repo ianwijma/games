@@ -4,8 +4,8 @@
  * both halves go down. How far it is goes in `Loose.sunk`, as for every other boat: see `sinking.ts`. No screen, no dice.
  */
 import type { Car } from "../drive/car";
+import type { Bang } from "./bang";
 import { isSinking, sinksFor } from "./sinking";
-import type { Bang } from "./town";
 import { isShip } from "./vessel";
 
 const { cos, min, PI, sin } = Math;

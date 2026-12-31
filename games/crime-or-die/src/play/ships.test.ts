@@ -10,9 +10,10 @@ import { CREW, lookOf } from "../people/folk";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import type { Rounder } from "../traffic/rounds";
+import { carOf } from "./guest";
+import type { Loose } from "./loose";
 import { trace } from "./shots";
 import { testSpot } from "./testspot";
-import { carOf, type Loose } from "./town";
 import { BOX, HELM, HOUSE, halfAt, LADDER, SHIP, stacksOf, type Vessel } from "./vessel";
 import { World } from "./world";
 

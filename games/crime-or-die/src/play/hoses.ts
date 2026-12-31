@@ -14,9 +14,10 @@ import type { Hosing, Run } from "../traffic/brigade";
 import type { Walker } from "../traffic/people";
 import { between, type Spot } from "./cargo";
 import { type Door, Floor } from "./floor";
+import type { Guest } from "./guest";
 import { free } from "./patrol";
 import type { Flame } from "./spread";
-import type { Guest, Town } from "./town";
+import type { Town } from "./town";
 
 const TICK = 0.1;
 /** Metres per second with a hose behind them, and back along it. */

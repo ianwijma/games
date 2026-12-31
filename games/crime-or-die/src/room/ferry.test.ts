@@ -5,7 +5,7 @@ import { makeCity } from "../map/generate";
 import { withQuays } from "../map/quays";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import type { Loose } from "../play/town";
+import type { Loose } from "../play/loose";
 import { CRAFT, onDeckFrom, onMapFrom } from "../traffic/ferries";
 import { TICK } from "./city";
 import { Track } from "./tempo";

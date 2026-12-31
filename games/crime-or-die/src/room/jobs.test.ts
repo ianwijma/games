@@ -6,7 +6,7 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { actionsOf, wanted } from "../play/actions";
 import type { JobId } from "../play/jobs";
-import type { Loose } from "../play/town";
+import type { Loose } from "../play/loose";
 import { roomOf } from "../shops/floors";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";

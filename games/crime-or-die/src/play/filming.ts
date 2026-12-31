@@ -6,10 +6,13 @@
 import { HANDS_OFF, type Steering, speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { between, type Spot } from "./cargo";
+import { carOf, type Guest } from "./guest";
 import { NO_SIGHT, TICK, TWO_STARS } from "./jobconsts";
-import type { Does, JobSight, JobStep, Jobs, Running } from "./jobs";
+import type { Jobs, Running } from "./jobs";
+import type { Does, JobSight, JobStep } from "./jobsight";
+import type { Loose } from "./loose";
 import { beforeDealer, beforeShop, parks, parksNear } from "./stage";
-import { carOf, type Guest, type Loose, type Town } from "./town";
+import type { Town } from "./town";
 
 /** Metres the camera sees, and how far to each side, in radians. It is bolted to the front of the van. */
 export const CAMERA = { far: 42, wide: 0.52 } as const;

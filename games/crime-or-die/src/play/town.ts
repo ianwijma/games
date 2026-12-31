@@ -6,12 +6,11 @@
  */
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
-import { type Float, knocked } from "../drive/boat";
+import { knocked } from "../drive/boat";
 import { deckOf } from "../drive/boatseats";
 import {
   type Boost,
   type Box,
-  type Car,
   collide,
   collideTrailer,
   couples,
@@ -26,20 +25,10 @@ import {
   STEP,
   type Steering,
   speedOf,
-  type Trailer,
   turnTo,
 } from "../drive/car";
 import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
-import {
-  blast,
-  crashTips,
-  giveHeft,
-  type Heft,
-  hasHeft,
-  heave,
-  isSettled,
-  lies,
-} from "../drive/heft";
+import { blast, crashTips, giveHeft, hasHeft, heave, isSettled } from "../drive/heft";
 import {
   boxPaint,
   colourOf,
@@ -49,8 +38,6 @@ import {
   ON_ROUND,
   type Rgb,
   seatsIn,
-  TANKERS,
-  TRAILERS,
   TRAMCAR,
   type TrailerName,
   type Vehicle,
@@ -60,9 +47,8 @@ import type { House } from "../map/finder";
 import { hash, hashText, unit } from "../map/num";
 import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
 import { type Look, lookOf, YARD_FOLK } from "../people/folk";
-import type { Friend } from "../people/health";
 import { BRAWLS, type Tool, toolOf } from "../people/temper";
-import { type Cart, cartSize } from "../shops/carts";
+import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
 import { type Company, isHall, shopId } from "../shops/company";
 import { asksSide, denDoor, densOf } from "../shops/den";
@@ -81,7 +67,7 @@ import {
 } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
 import type { UpId } from "../shops/upids";
-import type { Blaze, Jet } from "../traffic/brigade";
+import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { sideOf, type Walker } from "../traffic/people";
 import { BODY_OF, planesAt } from "../traffic/planes";
@@ -89,16 +75,18 @@ import { isOn, type Plank } from "../traffic/planks";
 import { paintOf, type Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
-import { isSoldier, isTank, OFFICER, paddingOf, type Shooter } from "./army";
+import { isSoldier, isTank, OFFICER, paddingOf } from "./army";
+import { type Bang, BOOM, bangOf, STARS } from "./bang";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { Burglaries, type Haul } from "./burglary";
+import { boxesOf, boxesOfHauler, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { Burglaries } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
 import { chopsOf, garageOnRight } from "./chops";
-import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
+import { Combos, type Hit, jumpOf, wreckOf } from "./combo";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
@@ -106,19 +94,22 @@ import { detour } from "./detour";
 import { type Dock, docksOf } from "./docks";
 import { Dolls, SHOP_FLOOR } from "./dolls";
 import { Drivers } from "./drivers";
+import { type Effect, type Fire, lastsFor, type Sight, SWIMS } from "./effects";
 import { FerryCars } from "./ferrycars";
-import type { Floor, Premises } from "./floor";
 import { type Deal, type Garage, placeOf, tuneOf } from "./garage";
 import { type Giver, giversOf, type Today } from "./givers";
 import { Ground } from "./ground";
+import { carOf, type Guest } from "./guest";
 import { DENTS, HURTS, TOUCH } from "./gunship";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
 import { aimed, type Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
 import { type HoseLine, Hoses } from "./hoses";
-import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
-import { ARMOUR, CREEPS, chanceOf, type Law, STEEL, type Strength } from "./law";
+import { type JobId, Jobs } from "./jobs";
+import type { Does, JobSight } from "./jobsight";
+import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
+import { type Dropped, type Loose, type Standing, standing } from "./loose";
 import { Machines } from "./machines";
 import { type Marina, marinasOf } from "./marinas";
 import { Mess } from "./mess";
@@ -144,6 +135,7 @@ import { Shards } from "./shards";
 import { type Pool, Shells } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, type Muzzle, trace } from "./shots";
+import { BODY, type Shot, type Shove } from "./shove";
 import { fellIn, isSinking, isUnder, sinks } from "./sinking";
 import { glide } from "./solid";
 import { bobs, Spills } from "./spills";
@@ -158,256 +150,6 @@ import { type Floating, isShip, type Rider, SHIP } from "./vessel";
 import { whichOf } from "./wanted";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
 
-export interface Loose extends Car {
-  /** Its own number, for who hears about it from somewhere else. */
-  id: number;
-  /** What it was before it came loose: a parking place, or one in the traffic. Empty: nothing. */
-  from: string;
-  colour: Rgb;
-  dice: number;
-  /** Seconds until it explodes, once it burns. */
-  fuse: number;
-  /** Seconds since somebody sat in it. */
-  idle: number;
-  /** Who still sits in it, and seconds until the next one gets out. */
-  aboard: Look[];
-  next: number;
-  /** The first one of them is the driver. */
-  driven: boolean;
-  /** How many of those who came along are still on the deck of a boat: see `matesOn`. */
-  mates?: number;
-  /** Something close by is about to explode. */
-  scared: boolean;
-  /** Whoever drove it jumped out, so nobody brakes. */
-  wild: boolean;
-  /** Metres above the street, or below it, and metres per second up. */
-  h: number;
-  vh: number;
-  /** A wreck that was hosed down. */
-  doused: boolean;
-  /** How far the arm of a digger is turned while it swings, or the turret of a tank, in radians. */
-  arm?: number | undefined;
-  /** Its turret holds still now, because a shell comes. Whoever drives it does not play. */
-  locks?: boolean;
-  /** Who drove it or pushed it last. They get the money for what it breaks. */
-  by: Guest | null;
-  /** When it last went through something in a building or the wall of an upper floor, and through a real wall. */
-  broke: number;
-  walled: number;
-  /** How often it got better. Damage only grows in between, so who hears both sides knows which is newer. */
-  mends: number;
-  /** Its springs, and how it leans or lies. Null: it stands flat on its wheels, and that costs nothing. */
-  heft: Heft | null;
-  /** How a boat lies in the water, once it was moved or somebody saw it: see `drive/boat.ts`. */
-  float?: Float;
-  /** A boat that is tied up or at anchor (row 479). Without it the wind takes it along. */
-  moor?: Moor | null;
-  /** How far it went down in the water, from 0 to 1: the wreck of a boat, or a car that fell in. See `sinking.ts` and `depths.ts`. */
-  sunk?: number;
-  /** A car that fell in before it ever exploded: it keeps its colour. */
-  whole?: boolean;
-  /** Whoever drives it turned its lamps off (feedback 311). */
-  dim?: boolean;
-  /** Its nitro burns now. */
-  burst?: boolean;
-  /** Supplies that somebody stole and put on it: how many. See `stock.ts`. */
-  load?: number;
-}
-/** A trailer that nobody pulls. */
-export interface Dropped extends Trailer {
-  id: number;
-  dice: number;
-  /** The lorry that dropped it is still close by, so it does not click on again at once. */
-  near: boolean;
-  /** As `Loose.sunk`. */
-  sunk?: number;
-}
-/** All you have to know of a trailer that stands somewhere. */
-export type Standing = Pick<Dropped, "id" | "kind" | "x" | "y" | "dir"> & { dice?: number };
-export function standing({ id, kind, x, y, dir, dice = 0.5 }: Standing): Dropped {
-  const still = { vx: 0, vy: 0, spin: 0, out: 0, hx: x, hy: y, line: dir };
-  const size = { long: TRAILERS[kind].long, wide: HITCH.wide, mass: 9000 };
-  return { id, kind, x, y, dir, dice, near: false, ...still, ...size };
-}
-
-export interface Hero {
-  x: number;
-  y: number;
-  dx: number;
-  dy: number;
-  /** Metres per second, and metres walked. */
-  v: number;
-  steps: number;
-  /** The car they drive. */
-  car: Loose | null;
-  /** The car they sit in while somebody else has the wheel. Never both. */
-  rides: Loose | null;
-  swims: boolean;
-  /** Seconds they still lie on the ground. */
-  down: number;
-  /** How high the ground is where they are: 0 is the street, a storm drain lies below it. */
-  h: number;
-  /** Above that ground, when something threw them. */
-  z: number;
-  vz: number;
-  vx: number;
-  vy: number;
-  /** Thrown out of a car or off a bike: head first with waving arms, instead of over and over. */
-  flails: boolean;
-}
-/** The car they sit in, at the wheel or not. */
-export const carOf = ({ car, rides }: Pick<Hero, "car" | "rides">): Loose | null => car ?? rides;
-
-/** Somebody who plays, as the town sees them. */
-export interface Guest {
-  /** In a room: their name on the list of players. */
-  readonly id?: string;
-  readonly hero: Hero;
-  /** What stands round them. */
-  readonly near: Nearby;
-  /** In a shop or on a train: nothing on the street touches them. */
-  readonly away: boolean;
-  /** They hide in a big bin: see `bins.ts`. */
-  readonly binned?: boolean;
-  /** The other players they see on this page. */
-  readonly friends?: readonly Friend[];
-  /** The shop, the floor or the station they are in, as a number (`Company.id`), or 0 for the street. */
-  readonly shop: number;
-  /** Who is around them there. Only the page of who plays there knows that. */
-  readonly company?: Company | null;
-  /** Who they are for the people of a shop, so those can hit back. */
-  foeIn?(place: Company): Foe;
-  /** The shop they are in, when this one came in there from the street. Also only on their page. */
-  shares?(w: Walker): Company | null;
-  /** Everybody in the shop with this number, when it is ready on their page. */
-  knows?(shop: number): Company | null;
-  /** Everybody runs out of this shop, because of somebody there. */
-  hearsOf?(shop: number, x: number, y: number): void;
-  /** Breaks the shop windows round a spot, with a weapon or a car. Of an explosion see `shards.ts`. */
-  cracks?(x: number, y: number, reach: number, vx: number, vy: number): number;
-  /** How much their picture shakes. */
-  shake: number;
-  /** Where they look: at themselves, or at the hook of the crane they work. */
-  focus(): { x: number; y: number };
-  /** Whether this hangs on their hook or lies on their forks. */
-  holds(car: Loose): boolean;
-  /** Something that drives or falls touches them, with this speed. */
-  struck(b: Box, vx: number, vy: number): void;
-  /** Something explodes here. `car` is what it was, or null. `shop`: where, 0 is the street. */
-  blasted(x: number, y: number, reach: number, car: Loose | null, shop?: number): void;
-  /** On their feet on the street, so somebody they hurt can hit back. */
-  readonly fair: boolean;
-  /** What is in their hands, as `threatOf` counts it. */
-  readonly threat: number;
-  /** The car they sit in, for who is angry enough to go for that. */
-  readonly sitsIn?: Loose | null;
-  /** They have something in their hands that shoots. */
-  readonly shoots?: boolean;
-  /** They lean on the horn of the car they drive. */
-  readonly horn?: boolean;
-  /** They walk around with so much cash that everybody sees it (row 84). */
-  readonly flashy?: boolean;
-  /** Somebody they hurt hits back, or the police shoot at them. `how`: what it is called when it is the last bit. */
-  mugged(much: number, vx: number, vy: number, how: End): void;
-  /** Somebody who does not play shoots: only to look at. `shop`: in there, or 0 for the street. */
-  glimpse(from: Muzzle, arm: number, shop?: number): void;
-  /** Their own rocket goes off in the shop they are in. Only their page knows who stands there. */
-  quake(x: number, y: number, reach: number): void;
-  /** Their own car hits something, so hard in metres per second. */
-  bumped(hard: number): void;
-  /** Money for them. `found`: it is what somebody else lost. */
-  earned(much: number, found?: boolean): void;
-  /** What damage just brought them, there: to show it. */
-  gains?(gain: Gain, x: number, y: number): void;
-  /** Somebody does not get up again because of them. `who`: what kind of person. */
-  kills?(who: string): void;
-  /** What they have on them, for who runs a casino. And they pay so much of it. */
-  readonly cash?: number;
-  spends?(much: number): void;
-  /** They walk over something. True when they can use it, and then it is theirs. */
-  takes(drop: Drop): boolean;
-  /** An officer, and nobody who plays. */
-  readonly police?: true;
-  /** What they know about the police. The town writes it down. */
-  readonly law?: Law;
-  /** On the way to the hospital or to a cell, so nobody can do anything to them. */
-  readonly gone?: boolean;
-  /** They lie there without any health, and need a friend. The police leave them alone. */
-  readonly helpless?: boolean;
-  /** In the back of a patrol car they do not want to wait until it is at the station. */
-  readonly givesIn?: boolean;
-  /** They hit number so much of the people in there. */
-  offends?(place: Company, person: number): void;
-  /** They are caught, and go in the back of this car. */
-  cuffed?(car: Loose): void;
-  /** Somebody stopped that car, so they are free again. */
-  freed?(): void;
-  /** They are at the station, with nothing left in their pockets. */
-  jailed?(): void;
-  /** What they found in a room of a hotel, and whether somebody heard them. */
-  hauled?(haul: Haul): void;
-}
-
-/** Something that burns: a tree, or what is left of a car. */
-export interface Fire extends Blaze {
-  tree: Kerb | null;
-  car: Loose | null;
-}
-
-export interface Effect {
-  kind: "blast" | "smoke" | "money" | "glass" | "shout" | "party" | "plunge";
-  x: number;
-  y: number;
-  /** When it began, in seconds. */
-  since: number;
-  size: number;
-  /** How high the ground is there. */
-  h?: number;
-  /** In which station of the metro it is, or 0: see `Mess.place`. */
-  place?: number;
-}
-/** Seconds that something of it can be seen. */
-export const lastsFor = ({ kind, size }: Effect): number => {
-  if (kind === "plunge") return size >= SWIMS ? SWIMS_FOR : 1.6;
-  return kind === "blast" ? 11 : kind === "party" ? 2.6 : 1.6;
-};
-/** Something you see happen, and nothing else: it changes nobody. `h` is how high the ground is there. */
-export type Sight =
-  | { kind: "blast"; x: number; y: number; h: number; size: number }
-  /** `plunge`: somebody jumps in the water. */
-  | {
-      kind: "money" | "glass" | "shout" | "party" | "plunge";
-      x: number;
-      y: number;
-      h: number;
-      size: number;
-    }
-  /** `nick`: a few drops, and whoever stands there flinches. */
-  | { kind: "splash" | "nick" | "topple"; x: number; y: number; h: number; vx: number; vy: number }
-  /** Somebody lets go of so many dogs. `dice` says which ones. */
-  | {
-      kind: "dogs";
-      x: number;
-      y: number;
-      h: number;
-      vx: number;
-      vy: number;
-      many: number;
-      dice: number;
-    }
-  | {
-      kind: "shatter";
-      x: number;
-      y: number;
-      h: number;
-      vx: number;
-      vy: number;
-      /** What it was made of. */
-      made: string;
-    };
-
-/** From this speed on, in metres per second, something that drives throws you away. */
-export const HIT = 2.5;
 /** Metres round whoever plays where boats on their round make waves. */
 const AWASH = 150;
 /** So many times as heavy as what bumps into it, and a boat does not feel that. */
@@ -420,10 +162,6 @@ const THROUGH = 9;
 const [FORGETS, PAYS_AGAIN] = [6, 20];
 /** Knocked out with fists twice within so many seconds is twice in a row. Then only an ambulance helps. */
 const IN_A_ROW = 45;
-/** Metres a rocket reaches between the walls of a shop. */
-export const BOOM = 7;
-/** A bang that is smaller than this comes with stars. Then there is no ball of fire, or nobody would see them. */
-export const STARS = 4.5;
 /** Metres per second from which a car goes in through a shop window or a door. Through a wall: see `SORTS`. */
 const WEAK = 8;
 /** Seconds in which two walls, or two pieces of one, are the same blow. The second takes so much of the speed: the first had the rest. */
@@ -452,22 +190,6 @@ function within(u: Unit, x: number, y: number, more: number): boolean {
   const [a, b] = [dx * u.ux + dy * u.uy, dy * u.ux - dx * u.uy];
   return a > -more && a < u.wide + more && b > -more && b < u.deep + more;
 }
-/** Which way and how hard something hits somebody, whether they stay down for long, and whether they burn. */
-export interface Shove {
-  vx: number;
-  vy: number;
-  hurts: boolean;
-  burns: boolean;
-}
-/** A shot of the police: see `Town.shootsAt`. */
-export interface Shot {
-  own?: Loose | null;
-  floor?: Premises | null;
-  /** The shop that whom they shoot at is in, while they are on the street themselves. */
-  into?: Floor | null;
-  gun?: Shooter;
-}
-export const BODY = 0.35;
 /** Metres from the trunk of a tree that its leaves hide somebody from the air. */
 const CROWN = 2.4;
 /** What a driver who got out does to your car with every blow, and from how much damage on they only shout. */
@@ -486,39 +208,10 @@ const OVER = 14;
 const FALLS_IN = 2.2;
 /** So hard that nobody stays on deck. */
 const ALL_OFF = 9;
-/** The size of a splash from which on somebody comes up again and swims off. What is over it says who that is. */
-export const SWIMS = 2;
-/** Seconds after which they are gone. */
-export const SWIMS_FOR = 15;
 /** Metres per second at most that somebody gets who is hit off a bike: then they land about twelve metres further. */
 const OFF_BIKE = 11;
 /** How much more it costs a car when it is a tank that drives into it. */
 const CRUSHES = 2.5;
-/** Longer than this, and an explosion sets everything on fire that it pushes away. */
-const BIG = 6.9;
-
-/** How far an explosion reaches, in metres, and what it pays. */
-export interface Bang {
-  /** Within this it all explodes too, one after the other. */
-  wrecks: number;
-  /** Within this it all flies away. */
-  pushes: number;
-  /** What it pushes away burns, and explodes a bit later. */
-  spreads: boolean;
-  pays: number;
-  /** So many times as much of it gets through armour. */
-  pierces?: number;
-}
-/** The bigger it is, the further it reaches: a motorbike 5 m, a car 9, a bus 18. Fuel beats everything. */
-export function bangOf(car: Pick<Loose, "vehicle" | "long" | "trailer">): Bang {
-  if (car.trailer?.kind === "tank") return { wrecks: 25, pushes: 40, spreads: true, pays: 1000 };
-  if (TANKERS.has(car.vehicle.name)) return { wrecks: 20, pushes: 32, spreads: true, pays: 1000 };
-  if (car.vehicle.name === TRAMCAR) return { wrecks: 14, pushes: 23, spreads: true, pays: 600 };
-  const long = car.long + (car.trailer ? car.trailer.long * 0.6 : 0);
-  const wrecks = 1.6 + 0.72 * long;
-  return { wrecks, pushes: wrecks * 1.75, spreads: long > BIG, pays: 350 };
-}
-export const TRACTOR = vehicleOf("clodhopper");
 
 type Spot = { x: number; y: number };
 /** Whether a car came over the spikes on its way from one spot to where it is now. One of its wheels is enough. */
@@ -3618,18 +3311,6 @@ export class Town {
   }
 }
 
-export const boxOfTractor = (r: Rounder): Box => ({
-  x: r.x,
-  y: r.y,
-  dir: Math.atan2(r.dy, r.dx),
-  vx: 0,
-  vy: 0,
-  spin: 0,
-  long: TRACTOR.long,
-  wide: TRACTOR.wide,
-  mass: 5000,
-});
-
 /** Whether two boxes lie over each other. Five spots along each are close enough. */
 const overlap = (a: Box, b: Box): boolean =>
   [
@@ -3645,47 +3326,3 @@ const overlap = (a: Box, b: Box): boolean =>
 
 /** Whether a hook at a height is about at the top of something. */
 const touches = (top: number, h: number) => h < top + 0.8;
-
-/** A yard vehicle, and its trailer. */
-export function boxesOfHauler(h: Hauler): Box[] {
-  const { long, wide } = vehicleOf(h.vehicle);
-  const still = { vx: 0, vy: 0, spin: 0 };
-  const own = { x: h.x, y: h.y, dir: Math.atan2(h.dy, h.dx), ...still, long, wide, mass: 6000 };
-  const t = h.trailer;
-  if (!t) return [own];
-  const dir = Math.atan2(t.dy, t.dx);
-  return [own, { x: t.x, y: t.y, dir, ...still, long: 12.2, wide: 2.5, mass: 9000 }];
-}
-
-/** One body of the traffic as boxes, one per car of a tram. */
-export function boxesOf(b: Body): Box[] {
-  const parts = b.kind === "tram" ? 3 : b.trailer ? 2 : 1;
-  const spot = { x: 0, y: 0 };
-  return Array.from({ length: parts }, (_, k): Box => {
-    const long = b.long / parts;
-    const s = b.s - b.long / 2 + (k + 0.5) * long;
-    b.locate(s - long * 0.3, spot);
-    const [px, py] = [spot.x, spot.y];
-    b.locate(s + long * 0.3, spot);
-    const dir = Math.atan2(spot.y - py, spot.x - px);
-    const [vx, vy] = [Math.cos(dir) * b.v, Math.sin(dir) * b.v];
-    const [x, y] = [(px + spot.x) / 2, (py + spot.y) / 2];
-    return { x, y, dir, vx, vy, spin: 0, long, wide: b.wide, mass: 1500 * parts };
-  });
-}
-
-/** Whether somebody comes up the ramp of a truck, or stands on it already. Then the truck is no wall. */
-export function onRampOf(o: Loose | Body, x: number, y: number, h: number): boolean {
-  if (o.vehicle?.name !== "ramptruck") return false;
-  const [dx, dy] = "dir" in o ? [Math.cos(o.dir), Math.sin(o.dir)] : [o.dx, o.dy];
-  const [ex, ey] = [x - o.x, y - o.y];
-  const [a, b] = [ex * dx + ey * dy, ey * dx - ex * dy];
-  if (h > 0.2) return a < TRUCK_RAMP.a1 + 3.5;
-  return a < TRUCK_RAMP.a0 + 1.5 && Math.abs(b) < TRUCK_RAMP.half - 0.3;
-}
-
-export const boxOfCart = (c: Cart): Box => {
-  const [long, wide] = cartSize(c.vendor);
-  const dir = Math.atan2(c.dy, c.dx);
-  return { x: c.x, y: c.y, dir, long, wide, vx: 0, vy: 0, spin: 0, mass: 0 };
-};

@@ -6,6 +6,7 @@
 import { isBoat } from "../drive/vehicles";
 import { drivable } from "../map/farislands";
 import { NONE, threatOf } from "../people/arms";
+import { carOf } from "../play/guest";
 import {
   A_DAY,
   aimOf,
@@ -22,10 +23,10 @@ import {
 } from "../play/hitlist";
 import { hasTill, isShut } from "../play/holdups";
 import { beforeDoor } from "../play/indoors";
+import type { Loose } from "../play/loose";
 import type { Kerb } from "../play/nearby";
 import { Sailing } from "../play/sailing";
 import { Streets } from "../play/streets";
-import { carOf, type Loose } from "../play/town";
 import { MODELS } from "../play/wanted";
 import { sortOf } from "../shops/sorts";
 import { type Unit, unitsOf } from "../shops/units";

@@ -6,10 +6,10 @@ import { speedOf } from "../drive/car";
 import { hash } from "../map/num";
 import { CREW, lookOf } from "../people/folk";
 import { aheadOf } from "../traffic/ways";
+import { carOf } from "./guest";
 import { type Force, WAR } from "./law";
 import { Patrol } from "./patrol";
 import type { File, Police } from "./police";
-import { carOf } from "./town";
 
 type Spot = { x: number; y: number };
 /** Spikes across a road. Who drives over them has flat tyres. */

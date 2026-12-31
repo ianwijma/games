@@ -8,14 +8,15 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import { CREW, lookOf } from "../people/folk";
 import { hullsBy } from "./afloat";
 import { shooterFor } from "./army";
+import { carOf, type Guest } from "./guest";
 import { AIR, ARMY, CREEPS, FROM_WINDOW, forHeat, SHAKY, type Sight, WAR } from "./law";
 import { shooterOf } from "./lives";
+import type { Loose } from "./loose";
 import { PATROL } from "./patrol";
 import { TICK } from "./patroltick";
 import type { File, Police } from "./police";
 import { Sailing } from "./sailing";
 import { windowOf } from "./shots";
-import { carOf, type Guest, type Loose } from "./town";
 
 /** Its name in the list of vehicles, and its colours: of the police, and from heat 4 on of the FBI. */
 export const CUTTER = "patrol-boat";
