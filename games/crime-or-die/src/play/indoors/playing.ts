@@ -4,7 +4,7 @@
  */
 import type { Watched } from "../../casino/eyes";
 import { levelAt } from "../../casino/house";
-import { besideStool, placesOf, type Place } from "../../casino/seats";
+import { besideStool, type Place, placesOf } from "../../casino/seats";
 import type { TableView } from "../../casino/table";
 import { STEP } from "../../drive/car";
 import type { Friend } from "../../people/health";
@@ -12,8 +12,8 @@ import type { Inside } from "../../shops/inside";
 import { stuffKey } from "../../shops/pieces";
 import type { Stand } from "../../shops/spots";
 import { onMapOf } from "../../shops/units";
-import { Part } from "../part";
 import type { Indoors } from "../indoors";
+import { Part } from "../part";
 
 /** How close to a stool to sit down, and seconds without any word from the machine before they get up again. */
 const [STOOL, NOBODY] = [1.25, 3];
