@@ -2,14 +2,13 @@
 import type { PlayerId } from "@games/game";
 import { useEffect, useRef, useState } from "react";
 import { clockOf, countdown } from "../designer/clock";
+import { moneyText } from "../designer/moneytext";
 import type { DayNow } from "../play/daynow";
 import { newsOf } from "../play/hitlist";
 import { labelOf } from "../play/wanted";
 import { blowText, windText } from "../sky/wind";
 import type { RoomPage } from "./page";
 import { EVENING, isWaiting, LAST_CALL, madeIt, type Run } from "./run";
-
-export const dollars = (n: number): string => `$${Math.round(n).toLocaleString("en")}`;
 
 /** How the day stands, for the top of the screen. */
 export const dayNow = (run: Run, now: number): DayNow => ({
@@ -70,15 +69,15 @@ export function Today({
       <dl data-made={made || undefined}>
         <div>
           <dt>In the bank today</dt>
-          <dd>{dollars(run.banked)}</dd>
+          <dd>{moneyText(run.banked)}</dd>
         </div>
         <div>
           <dt>Quota for {crew}</dt>
-          <dd>{dollars(run.quota)}</dd>
+          <dd>{moneyText(run.quota)}</dd>
         </div>
         <div>
           <dt>{made ? "More than you need" : "Still to bring"}</dt>
-          <dd>{dollars(Math.abs(run.quota - run.banked))}</dd>
+          <dd>{moneyText(Math.abs(run.quota - run.banked))}</dd>
         </div>
         {air && (
           <div>
@@ -134,21 +133,21 @@ export function useNotices(
       if (!r) return;
       const own = by === page.me ? "You" : who(by);
       const rest = r.quota - r.banked;
-      const about = rest > 0 ? `${dollars(rest)} to go` : "The quota is there";
+      const about = rest > 0 ? `${moneyText(rest)} to go` : "The quota is there";
       const key = `bank ${r.day} ${r.total} ${by}`;
-      setNotice({ key, title: `${own} brought ${dollars(much)} to the bank`, about });
+      setNotice({ key, title: `${own} brought ${moneyText(much)} to the bank`, about });
     };
     page.onWish = (by, model, much) => {
       const own = by === page.me ? "You" : now.current.name(by);
       const key = `wish ${model} ${page.now.toFixed(0)}`;
-      const about = `${dollars(much)}. Somebody is very happy`;
+      const about = `${moneyText(much)}. Somebody is very happy`;
       setNotice({ key, title: `${own} sold a wanted ${labelOf(model)}`, about });
     };
     page.onTill = (by, shop, much) => {
       const own = by === page.me ? "You" : now.current.name(by);
       const about = "It is closed for today";
       const key = `till ${shop} ${page.now.toFixed(0)}`;
-      setNotice({ key, title: `${own} took ${dollars(much)} from ${shop}`, about });
+      setNotice({ key, title: `${own} took ${moneyText(much)} from ${shop}`, about });
     };
     page.onHit = (hit, what) => {
       const news = newsOf(hit, what);
@@ -170,13 +169,13 @@ export function useNotices(
       setNotice({ key: `morning ${day}`, title: `Day ${day}`, about });
       return;
     }
-    const about = `Bring ${dollars(quota)} to the bank before ${clockOf(EVENING)}`;
+    const about = `Bring ${moneyText(quota)} to the bank before ${clockOf(EVENING)}`;
     setNotice({ key: `day ${day}`, title: `Day ${day} begins`, about });
   }, [phase, day, quota, waits, alone]);
   const { banked = 0 } = run?.report ?? {};
   useEffect(() => {
     if (phase !== "night") return;
-    const about = `${dollars(banked)} in the bank. Go shopping!`;
+    const about = `${moneyText(banked)} in the bank. Go shopping!`;
     setNotice({ key: `night ${day}`, title: `Day ${day} done`, about });
   }, [phase, day, banked]);
   useEffect(() => {

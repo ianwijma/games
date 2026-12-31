@@ -24,7 +24,7 @@ import { drawMess } from "./mess";
 import { drawMe, drawMyself } from "./myself";
 import { drawOthers } from "./others";
 import type { Drawer, Drawing } from "./part";
-import { drawRace } from "./races";
+import { RACES } from "./races";
 import { drawWaterDoors } from "./waterdoor";
 
 const mess = ({ life, world, clock }: Drawing) =>
@@ -47,7 +47,7 @@ export const DRAWERS: readonly Drawer[] = [
   { street: ({ life, world, clock }) => drawGivers(life, world, clock) },
   { street: ({ life, world, clock }) => drawWanted(life, world, clock) },
   { street: ({ life, world, clock }) => drawHits(life, world, clock) },
-  { street: ({ life, world, clock }) => drawRace(life, world, clock) },
+  RACES,
   { street: ({ life, world, others, clock }) => drawLoose(life, others, world, clock) },
   { street: ({ life, world, clock }) => drawTreeFires(life, world, clock) },
   { street: ({ life, world, clock }) => drawJets(life, world, clock) },

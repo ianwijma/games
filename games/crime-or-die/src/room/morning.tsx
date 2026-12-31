@@ -8,6 +8,7 @@ import type { PlayerId } from "@games/game";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { countdown } from "../designer/clock";
 import { attachHands } from "../designer/hands";
+import { moneyText } from "../designer/moneytext";
 import { BigMap } from "../draw/bigmap";
 import { Squares } from "../draw/squares";
 import { ZONE_LABELS } from "../map/settings";
@@ -17,7 +18,6 @@ import { bankDoor } from "../shops/bank";
 import { homesOf } from "./homes";
 import type { RoomPage } from "./page";
 import { type Run, VOTE } from "./run";
-import { dollars } from "./today";
 
 /** Pixels from a safehouse to a finger that still means it, and milliseconds between two pictures. */
 const [FINGER, IDLE] = [44, 100];
@@ -190,7 +190,7 @@ export function Morning({
     <div className="cod-morning" role="dialog" aria-label={`${title}: where do you begin?`}>
       <header>
         <h2>{title}</h2>
-        <p>Where do you begin?{run && ` Quota ${dollars(run.quota)}`}</p>
+        <p>Where do you begin?{run && ` Quota ${moneyText(run.quota)}`}</p>
         {run && run.until > 0 && <Clock page={page} until={run.until} />}
       </header>
       <div className="cod-morning-map">

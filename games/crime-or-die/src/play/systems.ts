@@ -5,13 +5,16 @@
  * changes its place. Whoever moves a feature changes its own lines here and leaves the others as they are. What looks odd is written
  * down beside it: that is how the game works today, and no mistake to clean up on the way.
  *
- * `Town` walks these lists: `begin`, `step`, and `flow.duty` in its constructor. What stands between conditions, or what a page calls
- * too, is no line here. `Town` calls that by its name.
+ * `Town` walks these lists: `begin`, `step`, and `flow.duty` in its constructor. Two are walked in `room/`, because what they are about
+ * comes from there: `DAYS` and `HEIRS`. What stands between conditions, or what a page calls too, is no line here. `Town` calls that by
+ * its name.
  */
 import { STEP, type Steering } from "../drive/car";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
+import { Races } from "./races";
 import { Shells } from "./shells";
+import type { Day } from "./theday";
 import type { Town } from "./town";
 
 /**
@@ -36,6 +39,10 @@ export interface System {
    * so do hijackers.
    */
   wishOf?(car: Loose): Steering;
+  /** What the game says of the day, in every tick of the owner's device before the town has its step. */
+  today?(day: Day): void;
+  /** The city is made new, for the next day: what goes along from the one of the last town. Not on a page. */
+  inherits?(old: this): void;
 }
 
 /**
@@ -51,6 +58,7 @@ export interface System {
 export const SYSTEM_CLASSES = {
   drivers: Drivers,
   shells: Shells,
+  races: Races,
 } satisfies Readonly<Record<string, new (town: Town) => System>>;
 /** Those of one town. */
 export type Systems = {
@@ -98,7 +106,7 @@ export const BEFORE: readonly Step[] = [
   (town) => town.holdups.step(STEP),
   (town) => town.burglaries.step(STEP),
   (town) => town.jobs.step(),
-  (town) => town.races.step(),
+  (town) => town.systems.races.step(),
 ];
 
 const ships: Driver = (town) => town.ships;
@@ -112,7 +120,7 @@ export const STEERS: readonly Driver[] = [
   (town) => town.police,
   (town) => town.systems.drivers,
   (town) => town.jobs,
-  (town) => town.races,
+  (town) => town.systems.races,
   ships,
 ];
 /**
@@ -121,11 +129,33 @@ export const STEERS: readonly Driver[] = [
  */
 export const STAYS: readonly Owner[] = STEERS.filter((who) => who !== ships);
 /** Whose boats take a quarter of the damage. Of boats only the police and the races do. Of cars everybody who steers. */
-export const SAILORS: readonly Owner[] = [(town) => town.police, (town) => town.races];
+export const SAILORS: readonly Owner[] = [(town) => town.police, (town) => town.systems.races];
 
 /** A step after the cars moved, before the trailers slide. */
 export const AFTER: readonly Step[] = [
   (town) => town.ships.step(STEP),
   (town) => town.spikes(),
   (town) => town.police.fly(STEP),
+];
+
+/**
+ * Who hears of the day. `tick` in `room/game.ts` walks this before the town has its step.
+ *
+ * **`Day` only has what the races need, and grows with the next one.** What `tick` still says there by name:
+ * - to the jobs: the quota or `null`, which is something else than `asks`, the number of the day, and `firstDay`;
+ * - to the casinos: what each of them can lose, and the luck of that tick;
+ * - to the dealers and the garages: nothing of the day itself, but what is in the save of the round. That is no line in here.
+ */
+export const DAYS: readonly ((town: Town, day: Day) => void)[] = [
+  (town, day) => town.systems.races.today(day),
+];
+/**
+ * Who takes something along from the town of the last day. `renew` in `room/city.ts` walks this as soon as the new town is there.
+ *
+ * **That is after every night: in the same city (`dawn`), and in another one (`move`).** The best times of the races go along to both. What
+ * may only stay in the same city, such as what the dealers bought, needs one more argument at the end that says which of the two it is.
+ * Then no line that is there changes.
+ */
+export const HEIRS: readonly ((town: Town, old: Town) => void)[] = [
+  (town, old) => town.systems.races.inherits(old.systems.races),
 ];

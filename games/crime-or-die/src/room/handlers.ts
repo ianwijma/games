@@ -18,11 +18,24 @@ import { FIGHT } from "./hear/fight";
 import { LIFE } from "./hear/life";
 import { MONEY } from "./hear/money";
 import { POLICE } from "./hear/police";
+import { RACES } from "./hear/race";
 import type { Host } from "./part";
 import type { Visitor } from "./visitor";
 import type { Report } from "./wire/report";
 
-const LIST = [DRIVING, BOATS, BREAKING, FIGHT, MONEY, CRIME, POLICE, CASINO, LIFE] as const;
+const LIST = [
+  // Each on a line of its own, so two features that come at the same time do not change the same one.
+  DRIVING,
+  BOATS,
+  RACES,
+  BREAKING,
+  FIGHT,
+  MONEY,
+  CRIME,
+  POLICE,
+  CASINO,
+  LIFE,
+] as const;
 
 type Some = readonly Partial<Handlers>[];
 /** Every name in any of these. */

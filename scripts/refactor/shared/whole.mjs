@@ -200,24 +200,23 @@ function holderOf(code, taken) {
  */
 function changesOf(code, plan) {
   const [changed, resized, values] = [new Set(), new Set(), new Map()];
-  const madeBy = (file, list) =>
-    (code.sources.get(file)?.statements ?? []).filter(
-      (node) => !isWay(node) && splitBy(namesOf(node), list),
-    );
+  const madeIn = (file) =>
+    (code.sources.get(file)?.statements ?? []).filter((node) => !isWay(node));
   const change = (file, nodes) => {
     if (nodes.length > 0 && code.files.has(file)) changed.add(file);
     if (nodes.some((node) => !isTypeOnly(node)) && code.files.has(file)) resized.add(file);
   };
   for (const { from, to, names: all } of plan.moves) {
-    const nodes = madeBy(from, all);
+    const nodes = madeIn(from).filter((node) => splitBy(namesOf(node), all));
     for (const file of [from, to]) change(file, nodes);
     for (const node of nodes)
       if (!isTypeOnly(node)) for (const one of namesOf(node)) values.set(one, from);
   }
+  // The word goes before the whole statement, so one name of `const [A, B] = …` is enough here.
   for (const { file, name } of plan.exports)
     change(
       file,
-      madeBy(file, [name]).filter((node) => !isExported(node)),
+      madeIn(file).filter((node) => namesOf(node).includes(name) && !isExported(node)),
     );
   return { changed, resized, values };
 }

@@ -1,6 +1,7 @@
 /** The app with the cars that somebody wants today: what each looks like, what it pays, and about where one is parked (row 74). */
 import "./wanted.css";
 import { useEffect, useRef, useState } from "react";
+import { moneyText } from "../designer/moneytext";
 import { carPicture } from "../draw/thumb";
 import { vehicleOf } from "../drive/vehicles";
 import type { Goal } from "../play/goal";
@@ -8,7 +9,6 @@ import { farText } from "../play/places";
 import { raised } from "../play/upgrades";
 import { labelOf, type Wanted, type WantedCar } from "../play/wanted";
 import type { RoomPage } from "./page";
-import { dollars } from "./today";
 
 /** Its picture from above, twice as sharp as it is big. */
 const [WIDE, HIGH] = [104, 52] as const;
@@ -56,7 +56,7 @@ export function WantedCars({
           <Picture name={c.name} colour={c.colour} />
           <div>
             <h3>{labelOf(c.name)}</h3>
-            <b>{c.sold ? "Sold" : dollars(raised(c.price, better))}</b>
+            <b>{c.sold ? "Sold" : moneyText(raised(c.price, better))}</b>
           </div>
           {!c.sold && (
             <>

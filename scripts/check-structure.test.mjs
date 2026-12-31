@@ -571,6 +571,9 @@ const ofFeatures = (more) => () => {
       'import type { Sight } from "./types";\nexport const ringOf = 1;',
     "features/races/player.ts":
       'import type { World } from "../../play/world";\nimport { Races } from "./rules";\nexport class Racer {}',
+    "features/races/actions.ts": `import type { ActionPart } from "${typesOf("play/actions.ts")}";\nimport { STEP } from "../../drive/car";\nimport { ringOf } from "./rules-ring";\nimport { ASKS } from "./types";\nexport const race = 1;`,
+    "features/races/icons.tsx":
+      'import type { ReactElement } from "react";\nexport const race: ReactElement = <path />;',
     "features/races/wire.ts":
       'import type { WirePart } from "../../room/part";\nimport type { Near } from "../../room/wire";\nimport type { Sight } from "./types";\nexport const RACES = {};',
     "features/races/host.ts":
@@ -687,6 +690,9 @@ const ofFeatures = (more) => () => {
       ["rules", "room/names"],
       ["rules", "draw/solids"],
       ["player", "room/names"],
+      ["actions", "designer/icon"],
+      // Whatever a picture loads, the wheel would load too: also a style sheet, at another place than now.
+      ["icons", "designer/icon"],
       ["wire", "draw/solids"],
       ["host", "sound/mixer"],
       ["host", "designer/icon"],
@@ -695,9 +701,11 @@ const ofFeatures = (more) => () => {
       ["sound", "draw/solids"],
       ["hud", "room/names"],
     ]) {
-      const file = `features/races/${layer}.ts${layer === "hud" ? "x" : ""}`;
+      const file = `features/races/${layer}.ts${["hud", "icons"].includes(layer) ? "x" : ""}`;
       const found = problems({}, { [file]: `import { a } from "../../${from}";` });
-      const why = layer === "types" ? /takes only types/ : /may take values from: /;
+      const why = ["types", "icons"].includes(layer)
+        ? /takes only types/
+        : /may take values from: /;
       isRed(found, new RegExp(`races/${layer}\\.tsx?:1 takes a from ${from}`), why);
     }
     const host = { "features/races/host.ts": 'import { a } from "../../room/names";' };
