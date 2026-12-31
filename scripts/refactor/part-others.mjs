@@ -35,8 +35,20 @@ export const HELPERS = [
   ],
 ];
 
+/** Of `scenes/ifs.ts`. A name that is only read stops it there, and the scene plays the question before and after the move. */
+const IFS = "a scene puts something on for one question, through the line that hands it on";
+
 /** For a plan of `World` or `Indoors`, after `HELPERS`. */
 export const PLAYERS = [
+  ["?", "scenes/ifs.ts", "Reflect.set(of, k, value);", IFS],
+  ["?", "scenes/ifs.ts", "Reflect.set(of, k, was);", IFS],
+  [
+    "?",
+    "scenes/ifs.ts",
+    "Object.defineProperty(of, k, { value, writable: true, enumerable: true, configurable: true });",
+    IFS,
+  ],
+  ["?", "scenes/ifs.ts", "Reflect.deleteProperty(of, k);", IFS],
   [
     "?",
     "draw/testworlds.ts",
