@@ -111,7 +111,7 @@ function outboard(o: Solids, a: number, steer: number, c: Colour = IRON) {
 const SHAPES: Record<string, Shape> = {
   ...RACER_SHAPES,
   ...YACHT_SHAPES,
-  /** While it goes down. As long as it sails `draw/play.ts` draws it, with its ramps. */
+  /** While it goes down. As long as it sails `draw/loose.ts` draws it, with its ramps. */
   godmother(o, _v, _c, _steer, { clock = 0 }) {
     drawFerry(o, [0, 0], clock);
   },

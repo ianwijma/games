@@ -215,7 +215,7 @@ const BOAT: Record<BoatName, DrawBoat> = {
     o.round(-2, 0, 0.7, [1.8, 5.4], [220, 70, 50]);
   },
   boxship(o, dice) {
-    // From this far you do not see its railing. Close by it is a real one: see `draw/play.ts`.
+    // From this far you do not see its railing. Close by it is a real one: see `draw/loose.ts`.
     drawShip(o, { colour: colourOf(BOXSHIP, dice), dice, plain: true });
   },
 };

@@ -1,6 +1,6 @@
 /** How far you see while you drive (row 12, feedback 324). */
 import { expect, test } from "vitest";
-import { reachAt } from "./play";
+import { reachAt } from "./reach";
 
 test("the faster you drive the further you see, evenly, and at 200 km/h twice as far", () => {
   const at = (kmh: number) => Math.round(reachAt(kmh / 3.6));
