@@ -331,7 +331,7 @@ export class Town {
       () => this.docks(),
     );
     this.supplies = new Supplies(this);
-    this.systems = systemsOf(this);
+    this.systems = this.makesSystems();
     flow.rescue.avoids = (w) => this.police.inWar(w);
     flow.people.glide = (w, dt) => {
       const { indoors } = w;
@@ -354,6 +354,10 @@ export class Town {
       for (const go of TICKS) go(this);
     };
     flow.brigade.hosing = this.hoses;
+  }
+  /** A page makes its own class of some of them: see `room/pagesystems.ts`. The constructor calls this, so it only makes them. */
+  protected makesSystems(): Systems {
+    return systemsOf(this);
   }
   /**
    * Whoever drives a car that was hit, and does not get out at once. A name that is left behind for who still asks here. When nobody does

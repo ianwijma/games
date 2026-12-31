@@ -58,6 +58,7 @@ import type { Plank } from "../traffic/planks";
 import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import type { Gone } from "./game";
+import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
 import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
@@ -286,6 +287,7 @@ export class Mirror extends Town {
   /** Who plays on this page. */
   me: World | null = null;
   declare readonly flow: MirrorFlow;
+  declare readonly systems: PageSystems;
   private readonly cars = new Map<Loose, Followed>();
   private readonly byId = new Map<number, Loose>();
   private readonly puppets = new Map<number, Puppet>();
@@ -314,6 +316,9 @@ export class Mirror extends Town {
     super(flow, look, diceOf);
     flow.follow = (now) => this.place(now);
     this.stands.took = (name, x, y) => this.names.set(name, { x, y, epoch: this.epoch });
+  }
+  protected override makesSystems(): PageSystems {
+    return pageSystemsOf(this);
   }
 
   // --- The small things that are gone ---
@@ -1561,7 +1566,7 @@ export class Mirror extends Town {
     }
   }
   /** They go on as they were told, and slowly to where they really are. */
-  private floatOn() {
+  floatOn() {
     for (const [raft, at] of this.floats) {
       [at.x, at.y, at.dir] = [at.x + at.vx * STEP, at.y + at.vy * STEP, at.dir + at.spin * STEP];
       const was = { x: raft.x, y: raft.y, dir: raft.dir };
@@ -1840,18 +1845,26 @@ export class Mirror extends Town {
     this.send(["jump", Math.min(100, Math.round(seconds * 10))]);
   }
 
-  /** One step for what moves by itself here. All the rest is placed once for every picture. */
+  /** One step for what moves by itself here: see `pagesystems.ts`. All the rest is placed once for every picture. */
   override step() {
-    const { me } = this;
-    this.trade();
-    const car = me?.hero.car ?? null;
+    for (const go of FOLLOWS) go(this);
+  }
+  /** Whether they are still in the car that they drove after the last step. */
+  leftWheel() {
+    const car = this.me?.hero.car ?? null;
     if (this.wheel && this.wheel !== car) this.left(this.wheel);
     this.wheel = car;
-    const rides = me?.hero.rides ?? null;
+  }
+  /** The same for the seat beside somebody who drives. */
+  leftSeat() {
+    const { car = null, rides = null } = this.me?.hero ?? {};
     // Taking the wheel is a report of its own.
     if (this.beside && !rides && this.beside !== car) this.joined = this.send(["off"]);
     this.beside = rides;
-    const holds = me?.machines.holds ?? null;
+  }
+  /** The same for what hangs on their hook or lies on their forks. */
+  letsDown() {
+    const holds = this.me?.machines.holds ?? null;
     const had = this.had && this.cars.get(this.had);
     if (this.had !== holds && had) {
       // They let it go. It falls here at once, and in the town a moment later.
@@ -1859,15 +1872,16 @@ export class Mirror extends Town {
       this.hand(had, FALLS);
     }
     this.had = holds;
+  }
+  /** What moves by itself here for a moment, until it slides into what the owner's device says. */
+  rollsOn() {
+    const car = this.me?.hero.car ?? null;
     for (const [c, f] of [...this.cars]) {
       if (c !== car && f.own > this.shownAt && !this.isHeld(c)) this.roll(c);
     }
-    this.shells.step(false);
-    this.floatOn();
-    this.spills.oil.step(STEP, false);
-    this.depths.follows();
-    this.ships.drags([], this.sacks);
-    this.dirty();
+  }
+  /** What was to be seen for a moment is over. */
+  fades() {
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i];
       if (e && this.now - e.since > lastsFor(e)) this.effects.splice(i, 1);
