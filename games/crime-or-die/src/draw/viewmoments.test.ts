@@ -13,8 +13,11 @@ import { hashText } from "../map/num";
 import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
+import { noGarage } from "../play/garage";
 import { PLAIN, testSpot } from "../play/testspot";
+import { onMapOf } from "../shops/units";
 import { Rides } from "../traffic/rides";
+import { smokeGoes } from "./breeze";
 import { Card, canvasOn } from "./testcard";
 import { explores, MOMENTS } from "./testmoments";
 import { Studio } from "./testview";
@@ -230,5 +233,113 @@ describe("a picture", () => {
     expect(steps.map(([passed]) => Number(passed?.toFixed(6)))).toEqual([0.1, 0.05, 0.1, 0]);
     expect(steps.at(-1)?.slice(1)).toEqual([null, view.clock, view.sky.hour]);
     expect(view.indoors.gone).toBeCloseTo(1);
+  });
+});
+
+describe("what lives in the streets", () => {
+  /** Draws the same moment once more. */
+  const again = () => studio.view.draw(studio.now * 1000);
+
+  test("goes on while somebody is in a station of the metro, and not for who only looks at one", () => {
+    const { flow } = studio.view;
+    if (!flow) throw new Error("no traffic");
+    MOMENTS.begins(studio, city);
+    studio.run(0.2);
+    expect(flow.time).toBeCloseTo(studio.now);
+    const { x, y } = studio.view.camera;
+    studio.over(x, y, 120, { "show-level": "metro" });
+    const { time } = flow;
+    studio.run(0.2);
+    expect(flow.time).toBe(time);
+  });
+
+  test("knows the wind of this moment", () => {
+    const { x, y } = testSpot(city);
+    const smoke = ["clear", "storm"].map((weather) => {
+      studio.over(x, y, 100, { weather });
+      studio.run(0.05);
+      const { wind, swell = wind } = studio.view.sky.weather;
+      expect(smokeGoes()).toEqual([swell[0] * 0.68, swell[1] * 0.68]);
+      return smokeGoes();
+    });
+    expect(smoke[0]).not.toEqual(smoke[1]);
+  });
+
+  test("has nobody in it who is down in the station that they are in", () => {
+    const { x, y } = testSpot(city);
+    const { me, flow } = studio.play(x, y, { "show-cars": false, walkers: 60 });
+    studio.run(1);
+    if (flow.people.walkers.length === 0) throw new Error("nobody walks here");
+    const { living } = studio.view.live;
+    const all = living.count;
+    Object.defineProperty(me, "hall", { value: { deep: true, hosts: () => true } });
+    again();
+    expect(living.count).toBeLessThan(all);
+  });
+
+  test("of a shop has everybody up to five metres outside of the screen", () => {
+    const { view } = studio;
+    const unit = studio.known.open.find((u) => !u.mall);
+    if (!unit) throw new Error("no shop");
+    studio.over(unit.x, unit.y, 30, NOBODY);
+    // On flat land the screen shows exactly as much as the camera is high.
+    const { terrain } = view.known;
+    const up = new Float32Array(terrain.up.length);
+    studio.pretend(view.known, "terrain", { ...terrain, up });
+    view.peek(unit);
+    studio.run(0.6);
+    const { inside } = view.indoors.peeked ?? {};
+    const [own] = inside?.people ?? [];
+    if (!inside || !own) throw new Error("nobody works there");
+    const [x, y] = inside.toMap(own.a, own.b);
+    const boxesOf = (people: (typeof own)[]) => {
+      inside.people.splice(0, inside.people.length, ...people);
+      again();
+      return view.live.inner.count;
+    };
+    for (const [sx, sy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const isSeen = [4.9, 5.1].map((off) => {
+        const [wide, high] = [(15 * 16) / 9 + off, 15 + off];
+        Object.assign(view.camera, { x: x + sx * wide, y: y + sy * high });
+        return boxesOf([own]) > boxesOf([]);
+      });
+      expect(isSeen, `${sx}, ${sy}`).toEqual([true, false]);
+    }
+  });
+
+  test("of a shop that is no safehouse has none of the cars that they keep", () => {
+    const { view } = studio;
+    const unit = studio.known.open.find((u) => !u.mall);
+    if (!unit) throw new Error("no shop");
+    const { hero, me, town } = studio.play(unit.x, unit.y, NOBODY);
+    [hero.x, hero.y] = onMapOf(unit, unit.wide / 2, 3);
+    studio.run(0.5);
+    if (!me.inside) throw new Error("not in the shop");
+    const before = view.live.inner.count;
+    const places = [...noGarage()];
+    places[0] = { name: "merrow", colour: [200, 60, 60], stands: "in" } as (typeof places)[0];
+    town.garage = { places, day: false };
+    again();
+    expect(view.live.inner.count).toBe(before);
+  });
+
+  test("has drops that fly on with the time, a tenth of a second at most", () => {
+    const { x, y } = testSpot(city);
+    studio.play(x, y, NOBODY);
+    studio.run(0.05);
+    const { spray } = studio.view.live;
+    const draws = vi.spyOn(spray, "draw");
+    for (const seconds of [0.05, 0.3, 0]) {
+      studio.now += seconds;
+      again();
+    }
+    expect(draws.mock.calls.map(([, , , passed]) => Number(passed.toFixed(6)))).toEqual([
+      0.05, 0.1,
+    ]);
   });
 });

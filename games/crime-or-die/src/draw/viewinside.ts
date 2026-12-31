@@ -57,7 +57,10 @@ export const shop: Pass = (me, f) => {
   }
 };
 
-/** A car park building: the floor they are on, and more of the next one the higher they are on the ramp. */
+/**
+ * A car park building: the floor they are on, and more of the next one the higher they are on the ramp. **It counts on `shop` before it:**
+ * that one empties `flares` also when nobody is in a shop, or a bang on the street would light up what is in here.
+ */
 export const carPark: Pass = (me, f) => {
   const { gl } = me;
   const room = roomIn(me);

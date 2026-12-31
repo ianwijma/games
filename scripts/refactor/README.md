@@ -48,15 +48,6 @@ node --max-semi-space-size=64 scripts/refactor/same-marks.mjs --base <the base> 
 - **In `draw/mapmarks.ts` only the import changes.** Its lines in `SMALL` and `BIG` stay where they are.
 - It does not compare how often a map asks for something within one picture, only what.
 
-## Cut something in the drawing
-
-**`card-tape.mjs` of parts S3 and S5 stays until S7 is done.** It plays every call to the graphics card on both sides, some 2.3 million, and
-names the first moment that is not the same. It takes five minutes and up to 8 GB.
-
-```sh
-node scripts/refactor/card-tape.mjs --base <the base>
-```
-
 ## Move an app or a part of the screen of a room to the folder of its feature
 
 **`same-screens.mjs` of part F6 stays until all features have moved too.** Every player of a scene has the whole `Board` on a page without a
