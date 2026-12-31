@@ -102,22 +102,20 @@ export const readParts = (raw: Bag) =>
     return own === undefined ? part.begins() : part.reads(own);
   }) as unknown as HeadParts;
 
-const [SITTING, STAYING, KNOWING] = [
-  KEPT.filter((part) => part.reseats),
-  KEPT.filter((part) => part.travels),
-  KEPT.filter((part) => part.remembers),
-];
 /** What is another one when people sit on other seats. The rest stays as it is. */
-export const reseated = (head: Head, seats: ReadonlyMap<string, string>): Partial<HeadParts> =>
-  each(SITTING, (part) => part.reseats?.(head[part.name], seats));
+export const reseated = (head: Head, seats: ReadonlyMap<string, string>): Partial<HeadParts> => {
+  const sitting = KEPT.filter((part) => part.reseats);
+  return each(sitting, (part) => part.reseats?.(head[part.name], seats));
+};
 /** What is another one in another city. */
-export const travelled = (head: Head): Partial<HeadParts> =>
-  each(STAYING, (part) => part.travels?.(head[part.name]));
+export const travelled = (head: Head): Partial<HeadParts> => {
+  const staying = KEPT.filter((part) => part.travels);
+  return each(staying, (part) => part.travels?.(head[part.name]));
+};
 
-const named = new Map<string, RoundPart>(KEPT.map((part) => [part.name, part]));
 /** News for one of them, on every device. False: it is about something else. */
 export function hearsPart(head: Head, news: TownEvent): boolean {
-  const part = named.get(news.k);
+  const part = KEPT.find(({ name }) => name === news.k);
   // The part with that name takes that news. TypeScript only knows that when it knows which one it is.
   if (part) Object.assign(head, { [part.name]: part.hears(head[part.name], news as never) });
   return part !== undefined;
@@ -149,7 +147,7 @@ export type Memories = Together<Remembered<typeof KEEPS>[number]>;
 export type TwiceRemembered<List extends readonly unknown[]> = Twice<Remembered<List>>;
 
 const remembers = (_twice: Record<TwiceRemembered<typeof KEEPS>, never>) => (): Memories =>
-  Object.assign({}, ...KNOWING.map((part) => part.remembers?.()));
+  Object.assign({}, ...KEPT.map((part) => part.remembers?.()));
 export const newMemories = remembers({});
 
 export function roundOpens(head: Head, city: LiveCity) {

@@ -210,6 +210,10 @@ Three parts found that only on CI.
 - **What a part remembers keeps the name it has in the scratch today,** such as `empty`. It is in the fingerprint of every scene with a round under that name, and
   `MOVED` cannot put something back into `round.scratch`: then the scene stops. The compiler is red when two parts remember something under one name.
 - **Tests:** `room/testday.ts` ticks the real game over a small city in a millisecond. `garageround.test.ts` is an example, and goes along to your folder.
+  `newfeature.test.ts` has a feature that is made up, with all of the table above in thirty lines.
+- **The scenes need nothing:** the pages in there hear of the head through the same function as the real one, in `scenes/round.ts`.
+- **Something new in the save** turns the tests red that have a whole save written out: `roundparts`, `saveround`, `oldsave`, `actsround`. Add it there, at the
+  end. A feature that moves changes none of them.
 
 ## Step 3: into the folder
 

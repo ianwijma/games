@@ -114,6 +114,23 @@ describe("what the town on a page hears of the head", () => {
     expect(mirror.hits).toBe(head.hits.ann?.hits);
   });
 
+  test("of the lists only that of who plays here, also when that is not the first one", () => {
+    const { page, mirror, hears } = opens();
+    const other: Hit = { ...HIT, pays: 5 };
+    const hits = { ann: { nr: 2, hits: [HIT] }, bo: { nr: 2, hits: [other] } };
+    hears({ hits });
+    expect(mirror.hits).toBe(hits.ann.hits);
+    page.me = "bo";
+    hears();
+    expect(mirror.hits).toBe(hits.bo.hits);
+    // Somebody who has none yet, and a page that does not know who plays there.
+    for (const me of ["cas", null]) {
+      page.me = me;
+      hears();
+      expect(mirror.hits, `${me}`).toEqual([]);
+    }
+  });
+
   test("at night no teller takes anything, and in the garage it is not day", () => {
     const { mirror, hears } = opens();
     for (const phase of ["night", "wait", "over"] as const) {

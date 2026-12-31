@@ -132,7 +132,8 @@ test("something changed about a job on their own list, and nothing about that of
 
 test("no two parts say something of the same event, and each has a name of its own", () => {
   const names = ALL.flatMap(({ says }) => Object.keys(says ?? {}));
-  expect(names.sort()).toEqual(["banked", "hit", "till", "wish"]);
+  expect(names).toEqual(expect.arrayContaining(["banked", "hit", "till", "wish"]));
+  expect(new Set(names).size).toBe(names.length);
   expect(new Set(ALL.map(({ id }) => id)).size).toBe(ALL.length);
   // A part that shows nothing and says nothing is in there for nothing.
   expect(ALL.filter(({ Show, says }) => !Show && !says)).toEqual([]);

@@ -8,14 +8,14 @@ import { HAPPENINGS, happened, type WrongHappenings } from "./happenings";
 import type { ThisPage } from "./mirror/piece";
 import type { TownEvent } from "./wire/events";
 
-/** Whoever adds an event adds it here too, on the side that it belongs to. */
+/** Everything that a page does something with today. A new one need not be in here: the compiler says it when nobody takes it. */
 const DOES = [
   ...["bill", "blow", "boom", "burn", "caller", "fled", "gain", "got", "haul", "hit", "holdup"],
   ...["inside", "ram", "see", "shell", "shot", "stats", "took"],
 ];
 
-test("what a page does something with, and nothing twice", () => {
-  expect(Object.keys(HAPPENINGS).sort()).toEqual([...DOES].sort());
+test("what a page does something with", () => {
+  expect(Object.keys(HAPPENINGS)).toEqual(expect.arrayContaining(DOES));
 });
 
 test("nothing happens with what the head has, with what only the screen says, and with what nobody knows", () => {

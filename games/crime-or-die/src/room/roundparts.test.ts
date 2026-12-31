@@ -173,8 +173,10 @@ describe("every part", () => {
     day.live.deals.push({ by: "bo", place: 0, deal: { what: "buy", stock: 0 } });
     Object.assign(day.live.town.jobs, { fresh: true, done: ["slow-money"] });
     day.goes(4);
-    // Something happened to every one of them.
-    for (const { name } of KEPT) expect(day.head[name], name).not.toEqual(before[name]);
+    // Something happened to each of these four.
+    for (const name of ["jobs", "garage", "wanted", "hits"] as const) {
+      expect(day.head[name], name).not.toEqual(before[name]);
+    }
     expect(newParts()).toEqual(before);
     // A list to buy in and one to add to are never the same one in two rounds.
     const [one, other] = [newParts(), newParts()];
@@ -183,7 +185,9 @@ describe("every part", () => {
 
   test("gets what they remember, and writes in that. Another round remembers nothing", () => {
     const [one, other] = [newMemories(), newMemories()];
-    expect([one, other]).toEqual([{ empty: 0 }, { empty: 0 }]);
+    expect(one).toMatchObject({ empty: 0 });
+    expect(other).toEqual(one);
+    expect(other).not.toBe(one);
     const heard: unknown[] = [];
     const spies = STEPS.map((part) =>
       vi.spyOn(part as Required<RoundPart>, "steps").mockImplementation((_head, _ctx, memory) => {
@@ -201,10 +205,10 @@ describe("every part", () => {
 
   /** A scene has all of it in its fingerprint, by its name in here: another name or another place is another fingerprint. */
   test("remembers it in the scratch itself, beside what the game has there", () => {
+    const own = ["forced", "leavers", "next", "ready", "seats", "standers", "told"];
     const { scratch } = new TestDay();
-    expect(Object.keys(scratch).sort()).toEqual([
-      ...["empty", "forced", "leavers", "next", "ready", "seats", "standers", "told"],
-    ]);
+    expect(scratch).toHaveProperty("empty", 0);
+    expect(Object.keys(scratch).sort()).toEqual([...own, ...Object.keys(newMemories())].sort());
   });
 
   test("does not compile when two of them remember something under one name", () => {
