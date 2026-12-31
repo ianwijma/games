@@ -634,6 +634,22 @@ const [me, slot] = [new World(), new Slot()];`;
     ],
     ["a key of something else", "declare const k: string; slot[k] = 1;", ""],
     ["a key of a list", 'declare const k: "low"; const all = { low: 1 }; all[k] = 2;', ""],
+    ["a function that gets both", 'fix(me, "jump", 1);', /jump needs to be in `through`/],
+    ["the same with a key", "shows(me, { low: 1 });", /low needs to be in `through`/],
+    ["the same for a field that stays", "shows(me, { high: 1 });", /high needs to be in `through`/],
+    ["both in one list", 'ifs([["what", me, { low: 1 }]]);', /low needs to be in `through`/],
+    ["another name for it", 'fix(me, "x", 1); shows(me, { x: 1 });', ""],
+    ["the same for something else", 'fix(slot, "jump", 1); shows(slot, { low: 1 });', ""],
+    [
+      "a function that writes on anything",
+      "function put(of: object, k: string) { Reflect.set(of, k, 1); }",
+      /nobody says which name/,
+    ],
+    [
+      "a function that writes on something else",
+      "function put(of: Slot, all: Slot) { Object.assign(of, all); }",
+      "",
+    ],
     [
       "a key through a cast",
       "declare const k: string; (me as unknown as { [k: string]: number })[k] = 1;",

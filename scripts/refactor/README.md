@@ -39,7 +39,8 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   then. `through` in the plan keeps such a name on the player. **The move and the proof stop** when somebody in the game, its tests or
   `cli/` replaces, writes or reads a name in a way that would miss it, and say where. TypeScript tells them whose name it is. What it
   cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not. **Each line of `others`
-  goes in the text of the pull request, with its reason.** The proof prints them.
+  goes in the text of the pull request, with its reason.** The proof prints them. Helpers of the tests that write on anything are in
+  `part-others.mjs`: take `...HELPERS` in, and the tool still stops at whoever gives them a player with a name that moves.
 - **A field that is only read** (`{ reads: … }`): who writes it gets an error, also through a cast or `Object.assign`. Not with
   `Object.defineProperty` or a getter spy: those change the line that hands it on, and the part keeps its own value. The tool stops on
   both.

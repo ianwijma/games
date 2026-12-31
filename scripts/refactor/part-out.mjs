@@ -956,7 +956,8 @@ export function verify(was, left, out, plan) {
  * Only by the name: whose it is it does not know, so somebody has to look. Types see none of these when there is a cast in between.
  *
  * - `name` is null when the code does not say it: `me[key] = 1`, `Object.assign(me, all)`. `given`: what the names are in then.
- * - `how`: it is written, something else is put in its place, or somebody makes another one of it: `Object.create(me)`.
+ * - `how`: it is written, something else is put in its place, somebody makes another one of it (`Object.create(me)`), or a function gets
+ *   both the name and `on`: what it does with them it does not know.
  * - `on`: whose name it is, as it stands in the code.
  */
 export function writesIn(tree, names) {
@@ -985,6 +986,16 @@ export function writesIn(tree, names) {
     } else if (ts.isPropertyAssignment(n)) written(n.initializer);
     else if (!ts.isIdentifier(n)) ts.forEachChild(n, written);
   };
+  /** Somebody and a name in one list: whoever gets that can do anything with them. */
+  const together = (list) => {
+    for (const who of list) {
+      for (const a of list) {
+        if (ts.isStringLiteralLike(a)) adds(a, a.text, who, "given");
+        if (!ts.isObjectLiteralExpression(a)) continue;
+        for (const p of a.properties) if (p.name?.text) adds(p, p.name.text, who, "given");
+      }
+    }
+  };
   const called = (n) => {
     const [name, [on, ...given]] = [n.expression.getText(), n.arguments];
     if (/^(Object|Reflect)\.(create|setPrototypeOf)$/.test(name)) {
@@ -995,6 +1006,8 @@ export function writesIn(tree, names) {
     const isOther = /^(Object|Reflect)\.(definePropert(y|ies)|deleteProperty)$/.test(name);
     // Also when somebody took it out of `vi`, and that of Node.
     const isSpy = /(^|\.)spyOn$|(^|\.)mock\.method$/.test(name);
+    // A function of a test that puts something on whoever it gets: `fix(me, "combo", 2)`, `shows(me, { jet })`.
+    if (!isAssign && !isOther && !isSpy) together(n.arguments);
     if (!on || !(isAssign || isOther || isSpy)) return;
     const how = isAssign ? "write" : "replace";
     const look = (a) => {
@@ -1026,6 +1039,7 @@ export function writesIn(tree, names) {
       written(n.initializer);
     }
     if (ts.isCallExpression(n)) called(n);
+    if (ts.isArrayLiteralExpression(n)) together(n.elements);
     if (ts.isClassLike(n) && n.heritageClauses) {
       for (const m of n.members) if (m.name) adds(m, nameOf(m), undefined, "replace");
     }
@@ -1043,6 +1057,7 @@ export function writesIn(tree, names) {
  *   and `defineProperty`: those change the line that hands it on, and the part keeps its own value.
  * - A field that somebody writes has to be in `stays`, and not only to read.
  * - What somebody only reads or calls through a cast has to be in `stays` too.
+ * - A function that gets a player together with one of the names can do any of these: `fix(me, "combo", 2)`. In one list too.
  * - A write on a player that does not say its name stops it when its type has one of these, or says nothing.
  * - Nobody may make another player out of one: its parts would go on asking the first.
  * - `others: { "lit casino/pusher.test.ts": "that of a slot machine" }` in the plan says why the one in that file is not a player's. For
@@ -1132,7 +1147,7 @@ export function missedBy(plan, program) {
           how === "copy" ? "another player is made out of one" : "nobody says which name";
         if (!known) why.push(`${what}: ${short(file)}:${line}  ${text}`);
         if (!known) continue;
-      } else if (!canBePlayer(on)) continue;
+      } else if (how === "given" ? !isSure(on) : !canBePlayer(on)) continue;
       for (const one of name === null ? known.filter((o) => plan.names.includes(o)) : [name]) {
         says(one, how, file.fileName, line, text);
       }
@@ -1183,8 +1198,12 @@ function isCastOf(checker, node, canBePlayer) {
   if (ts.isParenthesizedExpression(node)) return isCastOf(checker, node.expression, canBePlayer);
   if (ts.isAsExpression(node)) return canBePlayer(insideOf(node));
   const [made] = checker.getSymbolAtLocation(node)?.declarations ?? [];
-  // What came in as a parameter with a type like that: nobody can say.
-  if (made && ts.isParameter(made)) return true;
+  // What came in as a parameter that can be anything: nobody can say. With a type that has a name it is that.
+  if (made && ts.isParameter(made)) {
+    const type = checker.getTypeAtLocation(node);
+    const known = checker.getApparentType(type).symbol?.declarations ?? [];
+    return !known.some((d) => ts.isClassLike(d) || ts.isInterfaceDeclaration(d));
+  }
   return Boolean(
     made &&
       ts.isVariableDeclaration(made) &&
