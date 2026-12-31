@@ -6,11 +6,14 @@
 
 const TESTCARD = "what the graphics card made, and no player";
 const VIEW = "the view itself, that puts back what it had: a test world begins as new";
-/** In two tests of `designer/` that is a player, with names that only run there: whoever moves one of those looks at those tests. */
+/** In two tests of `designer/` that is a player too, by way of `is({ … })`. The tool stops at the names in there. */
 const PRETEND = "`pretend` puts another answer over what something of the city or a player says";
 /** `hud.test.tsx` and `input.test.tsx`. */
 const KEYS =
   "the test of the keys asks whether a player still has what a key begins, and fails when it has not";
+/** The names are in `ASKS` there. One that what moved calls itself has to be in `through`: look whether a plan has any of those. */
+const PRESSED =
+  "the test of the keys puts its own in the place of what a key begins, and fails when a key goes past that";
 /** Of `scenes/ifs.ts`. A name that is only read stops it there, and the scene plays the question before and after the move. */
 const IFS = "a scene puts something on for one question, through the line that hands it on";
 
@@ -38,6 +41,12 @@ export const HELPERS = [
     "Object.defineProperty(of, key, { value, configurable: true, writable: true });",
     "`fix` puts a value over what a player says, for a sound",
   ],
+  [
+    "?",
+    "room/pagestep.test.ts",
+    "Object.defineProperty(o, name, {",
+    "`changes` listens to a car, a rocket, a raft and oil, and to no player",
+  ],
   ["?", "scenes/ifs.ts", "Reflect.set(of, k, value);", IFS],
   ["?", "scenes/ifs.ts", "Reflect.set(of, k, was);", IFS],
   [
@@ -59,6 +68,8 @@ export const PLAYERS = [
   ],
   ["?", "designer/hud.test.tsx", "expect(name in me, name).toBe(true);", KEYS],
   ["?", "designer/input.test.tsx", "expect(name in me, name).toBe(true);", KEYS],
+  ["?", "designer/hud.test.tsx", "is({ [name]: says });", PRESSED],
+  ["?", "designer/input.test.tsx", "is({ [name]: says(name, yes.includes(name)) });", PRESSED],
   // These two make somebody with `Object.create`: a second player, whose parts are those of the first. So for each section somebody has
   // to look whether that one does what moves. Both tests are played after every move.
   [
