@@ -145,7 +145,12 @@
         "taken": true
       },
       "draw": { "values": "draw", "types": "draw", "own": ["types", "rules"], "taken": true },
-      "sound": { "values": "sound", "types": "sound", "own": ["types", "rules"], "taken": true },
+      "sound": {
+        "values": "sound",
+        "types": "sound",
+        "own": ["types", "rules"],
+        "taken": "folder"
+      },
       "hud": {
         "values": "designer",
         "types": "room",

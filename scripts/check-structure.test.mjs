@@ -878,20 +878,59 @@ const ofFeatures = (more) => () => {
       }
     });
 
-    test("is not there when another main file of its folder uses it, such as a sound of its own screen", () => {
+    test("is not there for a sound that its own screen makes, and the message says so", () => {
       const none = { "sound/parts.ts": "" };
       const line = 'import { RACES } from "./sound";';
       assert.deepEqual(problems(none, { "features/races/hud.tsx": line }), []);
+      isRed(problems(none), /races\/sound\.ts is in no list/, /Or its own `hud\.tsx` calls it/);
       // A second file has no line itself, so it says nothing.
       isRed(
         problems({ ...none, "features/races/hud-line.tsx": line }),
         /races\/sound\.ts is in no list/,
       );
+    });
+
+    test("is there for every other file, also when its own folder takes something of it", () => {
+      for (const [list, by, layer] of [
+        ["draw/drawers.ts", "hud.tsx", "draw"],
+        ["room/parts.ts", "host.ts", "wire"],
+      ]) {
+        const line = { [`features/races/${by}`]: `import { RACES } from "./${layer}";` };
+        const says = new RegExp(`races/${layer}\\.ts is in no list`);
+        const found = problems({ [list]: "" }, line);
+        isRed(found, says);
+        assert.doesNotMatch(found[0], /calls it/);
+      }
       // And a button that only its own folder uses is still in no list.
       const buttons = { "play/actions.ts": "" };
       const own = { "features/races/actions.ts": 'import { race as r } from "./actions-more";' };
       const more = { "features/races/actions-more.ts": "export const race = 1;" };
       isRed(problems({ ...buttons, ...more }, own), /`race` of features\/races\/actions\.ts/);
+    });
+
+    // Most of these are red for something else as well. That does not take the place of the line.
+    test("is there still when somebody takes it who has no line to give", () => {
+      const isIn = (found, says) =>
+        assert.ok(
+          found.some((one) => says.test(one)),
+          `${says}: ${found.join("\n\n") || "nothing is red"}`,
+        );
+      const button = 'import { race } from "./actions";';
+      isIn(
+        problems({ "play/actions.ts": "" }, { "features/races/hud.tsx": button }),
+        /`race` of features\/races\/actions\.ts is in no list/,
+      );
+      const sound = /^features\/races\/sound\.ts is in no list/;
+      const none = { "sound/parts.ts": "" };
+      // A main file, but of another feature.
+      const police = { "features/police/hud.tsx": 'import { RACES } from "../races/sound";' };
+      isIn(problems({ ...none, ...police }), sound);
+      // A list, but of another layer.
+      const drawers = { "draw/drawers.ts": 'import { RACES } from "../features/races/sound";' };
+      isIn(problems(none, drawers), sound);
+      // The door of the scenes takes everything, and is no list of the game.
+      const door = { "scenes/door.ts": 'import { RACES } from "../features/races/draw";' };
+      isRed(problems({ "draw/drawers.ts": "" }, door), /races\/draw\.ts is in no list/);
     });
   });
 
@@ -1337,6 +1376,21 @@ describe("the game itself", () => {
     for (const folder of rules.pure) assert.ok(rules.folders[folder], folder);
     const named = rules.typeCircles.flat();
     assert.equal(new Set(named).size, named.length, "a file is in two circles");
+  });
+
+  test("a list that takes a line and does not use it is red in the lint, for each list that needs its lines", () => {
+    const { layers, lists } = rules.features;
+    const needs = (layer) => layers[layer].taken || layers[layer].whole;
+    const asked = Object.keys(lists).filter((l) => lists[l] !== "*" && lists[l].some(needs));
+    const lint = readFileSync(path.resolve(import.meta.dirname, "../biome.json"), "utf8");
+    const strict = JSON.parse(lint).overrides.filter(
+      ({ linter }) => linter?.rules.correctness?.noUnusedImports === "error",
+    );
+    assert.deepEqual(
+      strict.flatMap(({ includes }) => includes).sort(),
+      asked.map((list) => `games/crime-or-die/src/${list}`).sort(),
+      "biome.json: the files under noUnusedImports",
+    );
   });
 
   test("a part of the town may know the town, and nobody may pull in somebody from outside", () => {

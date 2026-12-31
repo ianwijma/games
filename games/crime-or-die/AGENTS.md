@@ -117,8 +117,9 @@ word of the name of a file is its layer,** and it only has the files it needs.
   would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
 - **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places` and `icons` every value has
-  to be in a list. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough, or another main file of the folder uses it, such as
-  a sound of its own screen. It does not see a `rules.ts` or a `player.ts` without a line.
+  to be in a list. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
+  It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
+  a list imports and does not use is red in the lint: those lists are in `biome.json`.
 - Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. **Its scene stays in `scenes/`.**
 - From a list it takes only types, and nothing at all when those are in a file of their own, such as `room/part.ts`: a contract. Which
   lists have one is under `contracts` in `structure.json`.
