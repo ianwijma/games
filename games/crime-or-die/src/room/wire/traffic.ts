@@ -1,6 +1,13 @@
 /** What drives by itself, and the buses that somebody drove off with. */
-import { carLook, readCarLook } from "./looks";
-import type { Near, NearBody, NearReader, NearWriter, Packs } from "./near";
+import type { Body } from "../../traffic/flow";
+import type { Around } from "../around";
+import type { Host, Tells } from "../part";
+import type { Visitor } from "../visitor";
+import { carLook, fleetAt, readCarLook } from "./looks";
+import type { Near, NearBody, NearReader, NearWriter } from "./near";
+
+/** Metres outside of a picture where they are told about: they can come into view in a moment. And the most that one player hears of. */
+const [MORE, MOST] = [28, 90];
 
 function packMissing(w: NearWriter, near: Pick<Near, "missing">) {
   w.list(near.missing, w.most * 0.61, (m) => {
@@ -52,5 +59,47 @@ function readBodies(r: NearReader, near: Pick<Near, "bodies">) {
     return { id, x: bx, y: by, h, dir, tail, v, line, look, braking: has(4), siren: has(8) };
   });
 }
-export const MISSING: Packs<"missing"> = { pack: packMissing, read: readMissing };
-export const BODIES: Packs<"bodies"> = { pack: packBodies, read: readBodies };
+/** For a lorry with a trailer: the middle of the lorry, and where the trailer behind it looks. */
+function frontOf({ spot }: Host, b: Body): [number, number] {
+  b.locate(b.s + b.long / 2 - (b.vehicle?.long ?? b.long) / 2, spot);
+  return [spot.x, spot.y];
+}
+function tailOf({ spot }: Host, b: Body): number {
+  const back = b.s - b.long / 2;
+  b.locate(back + 1.5, spot);
+  const [px, py] = [spot.x, spot.y];
+  b.locate(back + 9, spot);
+  return Math.atan2(spot.y - py, spot.x - px);
+}
+function tellBodies(host: Host, _v: Visitor, near: Pick<Near, "bodies">, around: Around) {
+  // Trams and buses before everything else, however far: there are only a few, and a page that does not hear of one
+  // cannot show it.
+  const [lines, traffic]: [Body[], Body[]] = [[], []];
+  for (const b of host.flow.bodies) (b.service ? lines : traffic).push(b);
+  const first = around.closest(lines, MORE, MOST);
+  const others = around.closest(traffic, MORE, MOST - first.length);
+  near.bodies = [...first, ...others].map((b, i): NearBody => {
+    const id = host.handleOf(b);
+    const dir = Math.atan2(b.dy, b.dx);
+    const line = b.service
+      ? { service: b.service.id, number: b.number, leg: b.leg, at: b.s }
+      : null;
+    const look =
+      b.vehicle && around.looks("bodies", i, id)
+        ? { vehicle: fleetAt(b.vehicle.name), colour: b.colour, dice: b.dice, trailer: b.trailer }
+        : null;
+    const { v, braking } = b;
+    const tail = b.trailer ? tailOf(host, b) : dir;
+    const [x, y] = b.trailer ? frontOf(host, b) : [b.x, b.y];
+    const siren = b.stop !== null;
+    return { id, x, y, h: b.h, dir, tail, v, braking, siren, line, look };
+  });
+}
+export const MISSING: Tells<"missing"> = {
+  near({ flow }, _v, near) {
+    near.missing = flow.stolen();
+  },
+  pack: packMissing,
+  read: readMissing,
+};
+export const BODIES: Tells<"bodies"> = { near: tellBodies, pack: packBodies, read: readBodies };
