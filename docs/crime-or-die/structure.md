@@ -47,6 +47,7 @@ features/races/
   sound.ts     what you hear of it
   hud.tsx      its part of the screen
   hud.css
+  app.tsx      its app on the phone, with app.css when it needs one
 ```
 
 - The name of the file says the layer. A feature only has the files it needs. A second file of a layer is `rules-ring.ts`.
@@ -74,6 +75,8 @@ costs, is in the comment at the top of the file with the types.
 | `play/actions.ts`      | What somebody can do where they are: the buttons, the action wheel and their keys               | `play/actionpart.ts`                       | Full      |
 | `play/places.ts`       | Every kind of place on the phone: its group, where it is, and how a cheat gets there            | `play/placepart.ts`                        | Full      |
 | `draw/mapmarks.ts`     | What the small and the big map point out: one entry for both, and an order for each             | `draw/markpart.ts`                         | Full      |
+| `designer/ownapps.tsx` | The apps on every phone, and the cheats of a test version                                       | `designer/apppart.ts`                      | Full      |
+| `room/apps.tsx`        | The apps that need a room                                                                       | `designer/apppart.ts`, `room/apppart.ts`   | Full      |
 
 The pictures of those actions are a list as well, `designer/wheelsigns.tsx`: each by the name that its line gives it.
 
@@ -106,7 +109,7 @@ them side by side.
 | Jobs for the group          | `play/jobs.ts`, `givers.ts`, `oddjobs.tsx`                                             | One file and one line                                         |
 | Police units and their cars | `play/police.ts`, `patrol.ts`, `law.ts`                                                | One file and one line                                         |
 | Actions and places          | One ordered list of each: `play/actions.ts` and `play/places.ts`                       | The same                                                      |
-| Phone apps                  | `room/apps.tsx`, `designer/ownapps.tsx`                                                | One file and one line                                         |
+| Phone apps                  | One file and one line, in `room/apps.tsx` or `designer/ownapps.tsx`                    | The same                                                      |
 | Map marks                   | One entry for both maps, and an ordered list for each: `draw/mapmarks.ts`              | The same                                                      |
 | Weapons                     | `people/arms.ts` and the files that name one                                           | One definition that rules, shops, drawing, sound and HUD read |
 | Vehicles                    | One entry, and a drawing by the same name                                              | The same. New ones behind the last group of `FLEET`           |
