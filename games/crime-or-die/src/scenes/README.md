@@ -56,7 +56,8 @@ What makes a good one:
 - **`warm: true` is the exception.** Then the scene is in a city where others were played before, with all boats and everybody at
   work there from the beginning. It is about two seconds quicker, but nobody guards then how and when the game does it. Only for a
   scene that has nothing to do with it, and never for one with boats, the harbour or a station.
-- **Let time pass with `on.run`.** `on.room.run`, `on.room.lose` and `on.room.dawn` count too.
+- **Let time pass with `on.run`.** `on.room.run`, `on.room.lose` and `on.room.dawn` count too. So do `ownerAway` and `guestReloads` of the
+  door: the owner of the room is away for a moment, and a guest loads the page again.
 - No dice of your own, no clock, and nothing outside of `play` that changes: every scene has to be the same in any order.
 
 ### When a scene needs the whole game
