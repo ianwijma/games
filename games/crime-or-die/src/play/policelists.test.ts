@@ -371,7 +371,7 @@ describe("who goes where", () => {
   });
 
   test("who walks a beat goes after the closest one they want, for as long as somebody saw that one just now", () => {
-    const after = (does: (own: Own & { other: World; unit: Patrol }) => void) => {
+    const picks = (does: (own: Own & { other: World; unit: Patrol }) => void) => {
       const own = sending("off");
       own.police.strength = "normal";
       const { me, town, police } = own;
@@ -390,20 +390,20 @@ describe("who goes where", () => {
     const moves = (x: number) => (own: Own & { unit: Patrol }) => {
       Object.assign(own.unit.body as Body, { x: own.hero.x + x });
     };
-    expect([0, 14, 16, 60, 87, 89, -57, -59].map((x) => after(moves(x)))).toEqual([
+    expect([0, 14, 16, 60, 87, 89, -57, -59].map((x) => picks(moves(x)))).toEqual([
       ...["me", "me", "other", "other", "other", "nobody", "me", "nobody"],
     ]);
-    expect(after(({ police, me }) => Object.assign(police.fileOf(me), { hidden: 2 }))).toBe(
+    expect(picks(({ police, me }) => Object.assign(police.fileOf(me), { hidden: 2 }))).toBe(
       "other",
     );
-    expect(after(({ police, me }) => police.accuse(me, 6))).toBe("other");
+    expect(picks(({ police, me }) => police.accuse(me, 6))).toBe("other");
     expect(
-      after(({ unit, other }) => {
+      picks(({ unit, other }) => {
         unit.prisoners.push(other);
       }),
     ).toBe("nobody");
     expect(
-      after(({ unit }) => {
+      picks(({ unit }) => {
         unit.foot = false;
         unit.post = { x: 0, y: 0, dir: 0 };
         unit.army = true;
