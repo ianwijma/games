@@ -1,8 +1,8 @@
 /** The army on the small map: its carriers, and the soldiers who are after somebody. */
 import { isSoldier, ofArmy } from "../../play/army";
 import { ARMED } from "../law";
+import { busy, lawAt } from "../lawmark";
 import type { MarkPart } from "../markpart";
-import { busy, lawAt } from "./police";
 
 export const army = {
   id: "army",

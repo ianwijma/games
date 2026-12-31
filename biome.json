@@ -15,6 +15,7 @@
         "games/crime-or-die/src/designer/hudparts.ts",
         "games/crime-or-die/src/designer/wheelsigns.tsx",
         "games/crime-or-die/src/draw/drawers.ts",
+        "games/crime-or-die/src/draw/mapmarks.ts",
         "games/crime-or-die/src/play/actions.ts",
         "games/crime-or-die/src/play/places.ts",
         "games/crime-or-die/src/room/handlers.ts",

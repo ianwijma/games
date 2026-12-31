@@ -3,15 +3,9 @@
  * The order between them, with the army and the helicopter, is in `mapmarks.ts`.
  */
 import type { Pin } from "../bigmap";
-import { AMBER, LAW } from "../law";
+import { AMBER } from "../law";
+import { busy, lawAt } from "../lawmark";
 import type { MarkPart } from "../markpart";
-import type { Colour } from "../solids";
-
-export const lawAt = (o: { x: number; y: number }, colour: Colour = LAW): Pin => {
-  return { x: o.x, y: o.y, colour, kind: "law" };
-};
-/** They are after somebody. */
-export const busy = (w: { state: string }) => w.state === "work" || w.state === "fight";
 
 export const sirens = {
   id: "sirens",

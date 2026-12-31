@@ -1,7 +1,7 @@
 /** The helicopter of the police or the army, on the small map. */
 import { ARMED, LAW } from "../law";
+import { lawAt } from "../lawmark";
 import type { MarkPart } from "../markpart";
-import { lawAt } from "./police";
 
 export const helicopter = {
   id: "helicopter",
