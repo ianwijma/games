@@ -1337,8 +1337,10 @@ describe("the parts of the screen", () => {
   });
   test("another hint is another box, so it comes in again", () => {
     shows(() => {});
+    let now = "";
+    studio.pretend(Coach.prototype, "look", () => now as never);
     const says = (id: string) => {
-      studio.pretend(Coach.prototype, "look", () => id as never);
+      now = id;
       beat();
       return the(".cod-hint");
     };
