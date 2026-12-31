@@ -59,7 +59,7 @@ describe("on the mat of who buys", () => {
     expect(me.sale()).toBeNull();
     on.mockReturnValue(null);
     at.mockReturnValue(null);
-    expect(me.sale()).toBeNull();
+    expect([me.sale(), me.sell()]).toEqual([null, false]);
   });
 
   test("they have to stand still, and a boat nearly", () => {
@@ -102,11 +102,14 @@ describe("on the mat of who buys", () => {
     sells.mockReturnValue(null);
     expect([me.sell(), me.score, flash.mock.calls.length]).toEqual([false, 10, 0]);
     sells.mockReturnValue(900);
+    // They stay where they got out.
+    Object.assign(hero, { h: 1, z: 0.5, v: 2 });
     const { x, y } = hero;
     expect(me.sell()).toBe(true);
     expect(sells).toHaveBeenLastCalledWith(car, pad);
     expect(flash.mock.calls).toEqual([["money", x, y, 2]]);
-    expect([me.score, hero.x, hero.y]).toEqual([910, x, y]);
+    expect(me.score).toBe(910);
+    expect(hero).toMatchObject({ x, y, h: 1, z: 0.5, v: 2 });
     // Nobody wants it.
     offer.mockReturnValue({ no: "Too heavy" });
     out.mockClear();
@@ -189,8 +192,10 @@ describe("supplies in a yard", () => {
   });
 
   test("it has to lie within reach, and be worth something", () => {
-    const { me, thing, truck, town } = yard();
+    const { me, hero, thing, truck, town } = yard();
     truck(3);
+    // On a quay that lies higher than the street.
+    hero.h = 3;
     const has = (...all: Kerb[]) => {
       me.near.kerbs = all;
       return me.stockHere() !== null;
