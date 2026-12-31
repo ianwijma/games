@@ -78,11 +78,16 @@ officer, everybody on the street, their dice, and what they asked the town. At i
 whether yours was.
 
 ```sh
-node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base>             # 72 evenings, about six minutes
-node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base> --speed     # on one core: taskset -c 9
+node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base>                 # all of it
+node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base> --at bridge     # or street, shop, station
+taskset -c 9 node --max-semi-space-size=64 scripts/refactor/same-police.mjs --base <the base> --speed
 ```
 
-- **It does not see** a page, a shop or a station.
+- **At a bridge everybody is out at once** right before the police go off: a closed bridge, two on foot, a car with somebody in the back, a
+  boat and the helicopter. So it sees what `rest` leaves behind.
+- **See for yourself that it still finds a mistake.** In the checkout of the base, let two lines of `sends` or two turns of a look change
+  places, and play again: it has to say `NOT THE SAME`, with the evening and the look. Then put the base back with `git checkout`.
+- **It does not see a page,** nor what is drawn and heard.
 
 ## Cut a section out of the player
 

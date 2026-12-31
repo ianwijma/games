@@ -109,7 +109,9 @@ const PLACES = {
     const { ends } = side.policeTown(side.city).police.blocks;
     const end = ends[seed % ends.length];
     const spot = { x: end.x - end.dx * 180, y: end.y - end.dy * 180 };
-    return { ...side.policeTown(side.city, spot, true) };
+    const wish = { ...side.HANDS_OFF, run: false };
+    // They wait there until the end, or the police open it again.
+    return { ...side.policeTown(side.city, spot, true), wants: () => wish, stays: Infinity };
   },
   /** Into a shop, and there they stand still for a while. */
   shop(side, seed) {
@@ -177,7 +179,7 @@ const CRIMES = ["theft", "jacking", "blow", "shots", "blast", "wreck"];
 /** One evening on one side. */
 function evening(side, { place, strength, heat, players, seed }) {
   const { World, parkedIn, vehicleOf, Rng, HANDS_OFF, hashText } = side;
-  const { me, town, police, flow, begins, wants } = PLACES[place](side, seed);
+  const { me, town, police, flow, begins, wants, stays = STAYS } = PLACES[place](side, seed);
   const spot = { x: me.hero.x, y: me.hero.y };
   const rng = new Rng(seed, hashText(`${strength} ${heat} ${players}`), 11);
   police.strength = strength;
@@ -248,7 +250,7 @@ function evening(side, { place, strength, heat, players, seed }) {
       const fire = rng.int(3) === 0;
       wishes[k] = { ...HANDS_OFF, run: rng.int(2) === 0, toward, push, fire, aim: toward };
     }
-    if (wants && looked < STAYS) wishes[0] = wants(looked);
+    if (wants && looked < stays) wishes[0] = wants(looked);
     looked++;
     if (off) return;
     const who = some(all);
@@ -370,7 +372,7 @@ const text = (what) =>
 const EVENINGS = {
   street: { heats: [1, 2, 3, 4, 5, 6], with: [1, 2, 3, 4] },
   // With a boat out on the sea.
-  bridge: { heats: [3, 4, 5], with: [4] },
+  bridge: { heats: [3, 4, 4, 5, 5], with: [4] },
   shop: { heats: [1, 2, 3, 5], with: [1, 2] },
   station: { heats: [1, 2, 4, 6], with: [1] },
 };

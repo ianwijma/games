@@ -39,6 +39,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                   |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`        |
 | A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
+| A kind of police        | `play/branch.ts` says how, and a line in `play/branches.ts`: the order of their turns      |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`        |
@@ -221,6 +222,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | body, loose    | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
 | walker, person | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/person.ts`)         |
 | unit           | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
+| branch         | One kind of police: all their cars, their boats, the helicopter. A list: `play/branches.ts`      |
 | kind           | One entry of a list of data: a kind of shop, of person, of thing                                 |
 | spot           | A place, `x` and `y`. In a shop `a` and `b`. `SPOT`, in capitals: a thing on the map, as a crane |
 | stands, nearby | All that stands in the city and what of it is gone, and what stands round one player             |
