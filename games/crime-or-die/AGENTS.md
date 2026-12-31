@@ -47,7 +47,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
-| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
+| An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
 | A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
 
 ## Which folder may import which
@@ -81,7 +81,7 @@ No files take **values** from each other in a circle, and the guard is red when 
 of its own. So what others need of the town is beside `play/town.ts`: `loose.ts`, `guest.ts`, `effects.ts`, `bang.ts`, `shove.ts`
 and `boxes.ts`, and `jobsight.ts` beside `play/jobs.ts`. Tests are not counted.
 
-**With types there are 10 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
+**With types there are 11 such circles, and no file may join one.** The pieces of `draw/view.ts` are in one with it by design, until
 part S5. So a type that many files need goes in a small file too, such as `play/kerb.ts`. What a page shows of a casino game is in `casino/<game>view.ts`, and not in the file of the game: `table.ts` needs
 it, and every game needs `table.ts`. Four are still in their game, because the scenes read them there: blackjack, claw, dice and
 slots.
@@ -94,11 +94,11 @@ word of the name of a file is its layer,** and it only has the files it needs.
 | File                 | What is in it                                              | Values from               | Its line goes in                           |
 | -------------------- | ---------------------------------------------------------- | ------------------------- | ------------------------------------------ |
 | `types.ts`           | All that others may know of it. Write it first             | Nowhere. Types as `play`  | None                                       |
-| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`                          |
+| `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`, `room/pagesystems.ts`   |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
 | `host.ts`            | What the host does with a report                           | As `room`, without screen | The table of reports: part N2 makes it     |
-| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`: part K5 makes it    |
+| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |
 | `hud.tsx`, `hud.css` | Its part of the screen                                     | As `designer`             | `designer/hudparts.ts`, or `room/lines.ts` |
@@ -204,7 +204,8 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   of a feature. The guard is red then. Chance comes from `hash`, `unit` and `Rng` in `map/num.ts`.
 - **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
-  report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do.
+  report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
+  `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so

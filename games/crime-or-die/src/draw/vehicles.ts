@@ -123,7 +123,7 @@ function lamps(s: Solids, v: Vehicle, d: Dress, z = 0.55) {
 
 /** Metres from the middle of the giant cheese to its edge, and half of how thick the wheel is. */
 const [CHEESE, THICK] = [1.5, 0.45];
-/** From this damage on a car is on fire: see `draw/play.ts`. */
+/** From this damage on a car is on fire: see `draw/loose.ts`. */
 const ON_FIRE = 85;
 /** Darker than the yellow of the bus, or in the sun you do not see where it ends. */
 const [MOLTEN, SHINE]: [Colour, Colour] = [

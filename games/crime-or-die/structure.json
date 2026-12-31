@@ -136,6 +136,7 @@
       "play/systems.ts": ["rules"],
       "play/world.ts": ["player"],
       "play/indoors.ts": ["player"],
+      "room/pagesystems.ts": ["rules", "page"],
       "room/parts.ts": ["wire"],
       "room/lines.ts": ["hud"],
       "draw/drawers.ts": ["draw"],
@@ -145,6 +146,7 @@
     }
   },
   "contracts": {
+    "designer/part.ts": ["designer/hudparts.ts"],
     "play/part.ts": [],
     "room/part.ts": ["room/parts.ts"],
     "sound/part.ts": ["sound/parts.ts"]
@@ -325,6 +327,7 @@
       "casino/table.ts"
     ],
     ["room/aims.ts", "room/city.ts"],
+    ["room/mirror/shells.ts", "room/pagesystems.ts", "room/part.ts"],
     ["room/parts.ts", "room/wire.ts"],
     [
       "traffic/brigade.ts",
@@ -335,7 +338,14 @@
     ],
     ["scenes/bots.ts", "scenes/evening.ts", "scenes/long.ts"],
     ["designer/navigate.tsx", "designer/transit.tsx"],
-    ["draw/view.ts", "draw/viewbuild.ts"],
+    [
+      "draw/enliven.ts",
+      "draw/view.ts",
+      "draw/viewbuild.ts",
+      "draw/viewcamera.ts",
+      "draw/viewpatches.ts",
+      "draw/viewrooms.ts"
+    ],
     ["scenes/compare.ts", "scenes/kit.ts"]
   ],
   "allowed": {

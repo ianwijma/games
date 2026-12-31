@@ -82,4 +82,4 @@ says A, ✕ or B, as is written on yours. Touch the screen, a mouse or a key, an
 | What the sticks and buttons say   | `designer/controller.ts`, without a browser                                           |
 | Asking the browser, every picture | `designer/pads.ts`. Whatever lies over the game hears it first                        |
 | Walking over buttons              | `designer/padmenus.tsx`. Those screens know nothing of it: they are made of buttons   |
-| What they want in the game        | `designer/play.tsx`. A key and a button of the controller go through the same `press` |
+| What they want in the game        | `designer/press.ts`. A key and a button of the controller go through the same `press` |

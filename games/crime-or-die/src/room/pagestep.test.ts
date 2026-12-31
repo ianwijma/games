@@ -7,8 +7,9 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { withQuays } from "../map/quays";
 import { numberOfArm } from "../people/arms";
+import { FOLK, type Kind } from "../people/folk";
 import type { Loose } from "../play/loose";
-import { car, carLook, HERE, near, pierCity, quiet } from "./testnear";
+import { car, carLook, folkLook, HERE, near, pierCity, quiet, walker } from "./testnear";
 import { Page } from "./testroom";
 import { type Near, type NearRaft, packNear } from "./wire";
 
@@ -43,8 +44,11 @@ test("the step of a page: first what they let go of, then what moves by itself, 
     look: { stamp: 9, keys: ["pier:0:0:0:0", "pier:0:0:1:0"] },
   };
   const oil = { id: 6, ...near(-9, 9), wide: 5, old: 1, lit: -1, burns: 50 };
-  const { mirror, me, numbered } = open({ cars, rafts: [raft], oil: [oil] });
+  const walkers = [walker(3, { look: { look: folkLook(FOLK[0] as Kind), hangs: false } })];
+  const { mirror, me, numbered } = open({ cars, rafts: [raft], oil: [oil], walkers });
   const { hero, machines } = me;
+  // Somebody the decks could take along.
+  expect(mirror.flow.people.walkers.length).toBe(1);
 
   const said: string[] = [];
   /** Says it instead of doing it. */
@@ -160,8 +164,16 @@ test("what they send off in a shop flies in there, and out of its window on the 
   Object.defineProperty(me, "shop", { value: 77 });
   const from = { ...HERE, h: 1, dir: 0.5 };
   const arm = numberOfArm("rocket");
+  // It flies here first, and then the report goes up.
+  const flying: number[] = [];
+  const { send } = mirror;
+  vi.spyOn(mirror, "send").mockImplementation((r) => {
+    flying.push(mirror.shells.all.length);
+    return send.call(mirror, r);
+  });
   mirror.launch(me, arm, from, 9);
   mirror.launch(me, arm, from, 9, true);
+  expect(flying).toEqual([1, 2]);
   expect(mirror.shells.all.map((s) => s.shop)).toEqual([77, 0]);
   // The town knows where they are, so the report does not say it.
   const report = ["launch", arm, from.x, from.y, 1, 0.5, 9];
@@ -169,13 +181,17 @@ test("what they send off in a shop flies in there, and out of its window on the 
 });
 
 test("a rocket of somebody else only flies: nobody sends it again", () => {
-  const { page, mirror } = open({});
+  const { page, mirror, numbered } = open({ cars: [car(7, { look: carLook() })] });
   const from = { ...HERE, h: 1, dir: 0.5 };
   const arm = numberOfArm("rocket");
-  mirror.happened({ k: "shell", by: "bo", arm, ...from, far: 9, shop: 0, car: 0 }, page.id);
+  // In the shop where they are, and past the car that they are in.
+  mirror.happened({ k: "shell", by: "bo", arm, ...from, far: 9, shop: 77, car: 7 }, page.id);
   // Of the army, of themselves, and that one they saw already.
   mirror.happened({ k: "shell", by: "", arm, ...from, far: 9, shop: 0, car: 0 }, page.id);
   mirror.happened({ k: "shell", by: page.id, arm, ...from, far: 9, shop: 0, car: 0 }, page.id);
-  expect(mirror.shells.all.map((s) => s.by?.police ?? null)).toEqual([null, true]);
+  const { all } = mirror.shells;
+  expect(all.map((s) => s.by?.police ?? null)).toEqual([null, true]);
+  expect(all.map((s) => s.shop)).toEqual([77, 0]);
+  expect(all.map((s) => s.out)).toEqual([numbered(7), null]);
   expect(mirror.controls([60, 40]).r).toEqual([]);
 });
