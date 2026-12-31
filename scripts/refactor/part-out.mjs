@@ -1154,6 +1154,7 @@ export function writesIn(tree, names) {
  * - A field that somebody writes has to be in `stays`, and not only to read.
  * - What somebody only reads or calls through a cast has to be in `stays` too.
  * - A function that gets a player together with one of the names can do any of these: `fix(me, "combo", 2)`. In one list too.
+ * - So can who gets a record with one of the names, when its type is about a player: `is({ nitro })`.
  * - A write on a player that does not say its name stops it when its type has one of these, or says nothing.
  * - Nobody may make another player out of one: its parts would go on asking the first.
  * - A player may not go whole into something built in, such as `Object.keys(me)`, `{ ...me }` or `"wild" in me`: less is in it now.
@@ -1245,6 +1246,25 @@ export function missedBy(plan, program) {
     }
   }
   const isSure = (n) => canBePlayer(n, true);
+  const { Private, Protected } = ts.ModifierFlags;
+  const isAsked = ({ valueDeclaration: d }) =>
+    d === undefined || (ts.getCombinedModifierFlags(d) & (Private | Protected)) === 0;
+  /** Everything that somebody may ask a player. */
+  const asked = checker.getTypeAtLocation(own).getProperties().filter(isAsked);
+  /**
+   * Whether `{ … }` is about a player, because of the type that it has to have there: `Partial<Record<keyof World, unknown>>` or
+   * `Pick<World, "hits">`. Who gets that puts it over one, by a name that only runs there: `is({ nitro })`.
+   */
+  const isRecord = (literal) => {
+    const type = checker.getContextualType(literal);
+    const parts = type?.isUnion() ? type.types : type ? [type] : [];
+    const isOfClass = (d) => ts.isClassElement(d) && family.has(d.parent.name?.text);
+    return parts.some(
+      (t) =>
+        asked.every(({ name }) => t.getProperty(name)) ||
+        t.getProperties().some((p) => p.declarations?.some(isOfClass)),
+    );
+  };
   for (const file of files) {
     for (const { name, how, at, on, given, isPlain } of writesIn(file, plan.names)) {
       // The class writes its own names: the move changes those along. But not the names in `Object.assign(this, { … })`.
@@ -1276,6 +1296,18 @@ export function missedBy(plan, program) {
           const name = p.name?.text;
           if (plan.names.includes(name) && !(name in stays)) {
             hit(name, `${name} has to be in \`stays\``, file, p.getStart());
+          }
+        }
+      }
+      if (ts.isObjectLiteralExpression(n) && n.properties.length > 0 && isRecord(n)) {
+        for (const p of n.properties) {
+          const isKey = p.name && ts.isComputedPropertyName(p.name);
+          const from = isKey ? p.name.expression : ts.isSpreadAssignment(p) && p.expression;
+          const given = from ? namesIn(from) : [p.name.text];
+          if (!given) hit("?", "nobody says which name", file, p.getStart());
+          for (const name of given ?? []) {
+            const what = plan.names.includes(name) && needs(name, "replace");
+            if (what) hit(name, what, file, p.getStart());
           }
         }
       }

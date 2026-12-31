@@ -695,6 +695,9 @@ export class Slot { high = 0; jump() {} }`,
   const HAS = `import { type Guest, Slot, World } from "./play/world";
 declare const vi: { spyOn(o: object, name: string): void };
 const [me, slot] = [new World(), new Slot()];`;
+  /** As the tests of the screen do it: this puts all that is in it over a player. */
+  const OVER =
+    "type Over = { [K in keyof World]?: unknown }; declare function is(all: Over): void;";
 
   const cases = [
     ["nothing", "me.jump();", ""],
@@ -774,6 +777,60 @@ const [me, slot] = [new World(), new Slot()];`;
       'Object.defineProperty(me, "high", {});',
       /high needs to be in `th/,
     ],
+    ["a record over a player", `${OVER} is({ jump: 1 });`, /jump needs to be in `through`: it/],
+    ["a field in a record", `${OVER} is({ high: 1 });`, /high needs to be in `through`: it/],
+    [
+      "the same through the player",
+      `${OVER} is({ high: 1 });`,
+      "",
+      { through: ["high"], stays: usual.stays },
+    ],
+    ["a record without one of them", `${OVER} is({ score: 1 });`, ""],
+    ["a record in a constant", `${OVER} const all: Over = { score: 1, jump: 2 };`, /jump needs to/],
+    [
+      "a record that can be nothing",
+      `${OVER} declare function may(all: Over | null): void; may({ jump: 2 });`,
+      /jump needs to/,
+    ],
+    [
+      "a record of a few names",
+      "type Pick<T, K extends keyof T> = { [P in K]: T[P] };\n" +
+        'const one: Pick<World, "jump" | "score"> = { score: 1, jump: () => true };',
+      /jump needs to/,
+    ],
+    [
+      "a record that only has the names of all",
+      "type Record<K extends keyof any, T> = { [P in K]: T };\n" +
+        "declare function may(all: Record<keyof World, unknown>): void; may({ jump: 2 } as never);\n" +
+        "const all: Record<keyof World, unknown> = { score: 1, jump: 2, high: 1, low: 2, rests: 3 };",
+      /jump needs to/,
+    ],
+    [
+      "a record with a name that runs there",
+      `${OVER} declare const k: string; is({ [k]: 1 });`,
+      /nobody says which name: it/,
+    ],
+    [
+      "a record with a name that its type says",
+      `${OVER} declare const k: "jump" | "score"; is({ [k]: 1 } as never); is({ [k]: 1 });`,
+      /jump needs to/,
+    ],
+    [
+      "a record with another one in it",
+      `${OVER} declare const more: { jump: 1 }; is({ ...more });`,
+      /jump needs to/,
+    ],
+    [
+      "a record with anything in it",
+      `${OVER} declare const more: { [k: string]: 1 }; is({ ...more });`,
+      /nobody says which name/,
+    ],
+    [
+      "a record of another class",
+      "type Slots = { [K in keyof Slot]?: unknown }; const all: Slots = { jump: 1, high: 2 };",
+      "",
+    ],
+    ["somebody else who is a guest", "const g: Guest = { high: 1, jump: () => true };", ""],
     ["a loop that writes it", "for (me.low of []);", /low needs a line/],
     ["a list of names", "declare const p: { low: number }; Object.assign(me, p);", /low needs a/],
     ["a list without one of them", "declare const p: { x: number }; Object.assign(me, p);", ""],
