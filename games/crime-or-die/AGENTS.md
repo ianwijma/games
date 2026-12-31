@@ -45,7 +45,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A report                | `Report` and its check in `SHAPES`, both in `room/wire.ts`. Then `hear` in `room/city.ts` |
 | Something others see    | `Near` or `TownEvent` in `room/wire.ts`, read by `room/mirror.ts`                         |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/play.tsx`                       |
-| A sound                 | `sound/ears.ts` when it happens once, `sound/hums.ts` when it goes on                     |
+| A sound                 | `sound/ears/` when it happens once, `sound/hums/` when it goes on. Then `sound/parts.ts`  |
 
 ## Which folder may import which
 
