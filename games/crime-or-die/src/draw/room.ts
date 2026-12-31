@@ -3,7 +3,6 @@ import { DESIGNS } from "../map/index";
 import type { Dolls } from "../play/dolls";
 import type { Mess } from "../play/mess";
 import { STRIP } from "../play/nearby";
-import type { Square } from "../play/squares";
 import { type Belt, onBelt } from "../shops/belt";
 import type { Lock } from "../shops/hotel";
 import type { Inside, Person } from "../shops/inside";
@@ -11,6 +10,7 @@ import { type Placed, type Rect, type Room, type Stand, WALL } from "../shops/la
 import { type Halls, LIFT, type Lift } from "../shops/mall";
 import { minus, type Piece, stuffKey } from "../shops/pieces";
 import { tastingsOf } from "../shops/samples";
+import type { Square } from "../shops/squares";
 import { onMapOf, type Unit } from "../shops/units";
 import { bankSolids } from "./bankthings";
 import { flames } from "./blast";

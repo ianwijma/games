@@ -5,17 +5,17 @@
  * out. No screen, and dice that always fall the same way.
  */
 import { type House, hash, hashText, unit } from "../map/index";
+import { shopId } from "../shops/company";
 import { floorAt } from "../shops/floors";
 import type { Point, Rect } from "../shops/layout";
 import type { Lift } from "../shops/mall";
 import { ashKey, frontKey, type Piece } from "../shops/pieces";
 import { around } from "../shops/sides";
+import { closestTo, type Hot, hotOf } from "../shops/squares";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import type { Blaze } from "../traffic/brigade";
-import { shopId } from "./company";
 import { crosses } from "./detour";
 import { FLAME, type Pool } from "./shells";
-import { closestTo, type Hot, hotOf } from "./squares";
 import type { Guest, Town } from "./town";
 
 /** Seconds that one square burns: at least, and how many more at most. */

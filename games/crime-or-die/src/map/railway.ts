@@ -5,9 +5,8 @@
  */
 import { isAirport } from "./airport";
 import { along, pointAt } from "./along";
-import { type Plan, radiusAt, type Warp } from "./islands";
-import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, TAU } from "./num";
+import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
 import {
   cost,
   draw,

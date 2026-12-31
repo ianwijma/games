@@ -2,19 +2,9 @@
  * Free samples in a warehouse club (feedback 358): a few stands along the way through the shop, each with somebody behind it who hands
  * out one small bite. Where they stand is here. Taking one is in `play/samples.ts`. No screen, no dice of its own.
  */
-import { type Fixture, THING_SIZE } from "./kinds";
-import {
-  CELL,
-  type Furnisher,
-  KEPT,
-  type Placed,
-  type Point,
-  type Rect,
-  type Room,
-  SOLID,
-  type Stand,
-  type Turn,
-} from "./layout";
+import { CELL, KEPT, SOLID } from "./cells";
+import { type Fixture, THING_SIZE } from "./kind";
+import type { Furnisher, Placed, Point, Rect, Room, Stand, Turn } from "./layout";
 
 export interface Tasting {
   rect: Rect;

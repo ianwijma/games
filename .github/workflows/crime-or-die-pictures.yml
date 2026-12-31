@@ -1,0 +1,135 @@
+name: Crime or Die pictures
+
+# Takes the same pictures of a pull request and of its base, from a real build of both, and compares them pixel by pixel. It sees what
+# no test does: shaders, the layout, and which CSS rule wins. What is in them, and how a moving game stands still:
+# games/crime-or-die/src/scenes/pictures/README.md.
+#
+# Nothing is kept for a next run. Both sides are made here, on one machine and by one browser.
+
+on:
+  pull_request:
+
+concurrency:
+  # As in ci.yml: a new push cancels the older run.
+  group: crime-or-die-pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # A job of its own, so that GitHub shows the pictures as skipped when there are none, and not as passed.
+  what:
+    name: whether it can look different
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pictures: ${{ steps.what.outputs.pictures }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit and its parents, and hardly any files: only their names count.
+          fetch-depth: 2
+          sparse-checkout: .github
+      # From git, and not with a path filter: for that GitHub only looks at the first 300 files of a pull request. When this is not
+      # sure, the pictures are taken. pictures.test.mjs, beside the pictures, plays these lines.
+      - name: What this pull request changes
+        id: what
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          REFACTOR: ${{ contains(github.head_ref, 'refactor') }}
+          # On a branch that only moves code everything of the game counts. What is drawn follows from the rules, the map and the shops
+          # too, and such a branch may change none of it.
+          GAME: "^games/crime-or-die/(src|cli)/"
+          # On any other branch, what does not count: everything else does, also a folder that is new. There the rules and the map
+          # change all the time and are meant to, and the pictures would only tell what somebody just made.
+          NEVER: '\.md$|\.test\.tsx?$|^(docs|deploy|scripts|\.github)/|^apps/(relay|feedback)/|^games/crime-or-die/(cli/|src/(map|drive|level|score|traffic|shops|casino|play|sound|scenes)/.*\.(ts|mjs|json)$)'
+          OTHER_GAMES: "^games/[^/]+/"
+          # Those of them that do count.
+          OWN: '^(games/crime-or-die/src/scenes/pictures/|\.github/workflows/crime-or-die-pictures\.yml$)'
+        run: |
+          # As in crime-or-die.yml: the first parent is the base, the second the pull request. Both names of a file that moved count.
+          if [[ -z "$PR_HEAD" || "$(git rev-parse -q --verify 'HEAD^2')" != "$PR_HEAD" ]] ||
+            ! files="$(git diff --name-only --no-renames 'HEAD^1' HEAD)" || [[ -z "$files" ]]; then
+            echo "The pictures are taken: could not tell what this pull request changes."
+            exit 0
+          fi
+          moves=""
+          if [[ "$REFACTOR" == true ]]; then moves="$(grep -E "$GAME" <<< "$files" || true)"; fi
+          own="$(grep -E "$OWN" <<< "$files" || true)"
+          rest="$(grep -vE "$NEVER" <<< "$files" | grep -vE "$OTHER_GAMES" || true)"
+          game="$(grep -E '^games/crime-or-die/' <<< "$files" | grep -vE "$NEVER" || true)"
+          count="$(printf '%s\n' "$moves" "$own" "$rest" "$game" | sed '/^$/d' | sort -u)"
+          if [[ -n "$count" ]]; then
+            printf 'The pictures are taken, because of:\n%s\n' "$count"
+          else
+            echo "::notice title=No pictures::skipped: nothing that draws changed"
+            echo "### Skipped: nothing that draws changed. No pictures were taken." >> "$GITHUB_STEP_SUMMARY"
+            echo "pictures=no" >> "$GITHUB_OUTPUT"
+          fi
+
+  pictures:
+    name: the same pictures as its base
+    needs: what
+    # Not after a clear no only: also when that job went wrong.
+    if: ${{ !cancelled() && needs.what.outputs.pictures != 'no' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Where a branch only moves code any difference is an error. On another one the game may change, so there this only reports.
+      STRICT: ${{ contains(github.head_ref, 'refactor') && '--strict' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit and its parents.
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Get the base
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ -z "$PR_HEAD" || "$(git rev-parse -q --verify 'HEAD^2')" != "$PR_HEAD" ]]; then
+            echo "::error::This is not the pull request merged into its base, so there is nothing to compare it with."
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/base" 'HEAD^1'
+      - name: Build both sides
+        env:
+          # As a preview is built, so with the page of the map maker and with the cheats. The same for both: the site shows it.
+          NEXT_PUBLIC_SITE_VERSION: pr-0-pictures
+          # Nobody listens there: `socket.js` answers in the page itself.
+          NEXT_PUBLIC_RELAY_URL: ws://pictures.localhost/ws
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          side() {
+            cd "$2"
+            npm ci --no-audit --no-fund
+            echo "$1: installed after $SECONDS s"
+            npm run build -w @games/web > "$RUNNER_TEMP/build-$1.txt" 2>&1 || { cat "$RUNNER_TEMP/build-$1.txt"; return 1; }
+            echo "$1: built after $SECONDS s"
+          }
+          (side base "$RUNNER_TEMP/base") &
+          base=$!
+          (side head "$PWD")
+          wait "$base"
+      - name: Get the browser
+        run: npx playwright install --only-shell chromium
+      - name: Take the pictures and compare them
+        # $STRICT is empty on other branches.
+        run: >-
+          node games/crime-or-die/src/scenes/pictures/pictures.mjs
+          --base "$RUNNER_TEMP/base" --out "$RUNNER_TEMP/pictures" $STRICT
+      # Only what differs, or where a trip stopped. When all is the same there is nothing to keep.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures-that-differ
+          path: |
+            ${{ runner.temp }}/pictures/differs/
+            ${{ runner.temp }}/pictures/again/differs/
+            ${{ runner.temp }}/pictures/**/stopped-here.png
+          if-no-files-found: ignore
+          retention-days: 7

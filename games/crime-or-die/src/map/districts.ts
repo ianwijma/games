@@ -2,8 +2,8 @@
  * Step 5b: big blocks of one zone that lie together become a district, with a name, a theme and one
  * landmark. A theme comes up twice on an island at most, and never next to itself.
  */
-import type { Plan } from "./islands";
 import { Rng } from "./num";
+import type { Plan } from "./plan";
 import { area, centroid, type Poly } from "./poly";
 import { AIRPORT, numberOf, PARKS, type Settings, ZONES } from "./settings";
 import { AGAIN, THEMES, TRAITS } from "./themes";

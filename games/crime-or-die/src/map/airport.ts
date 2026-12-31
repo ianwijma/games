@@ -4,9 +4,8 @@
  */
 import { AIR_PLANS, type AirPlan, type AirPlanName, type Spot } from "./airplans";
 import { bendy, type Point, polyOf } from "./extras";
-import { type Plan, radiusAt, type Warp } from "./islands";
-import { edgeOf } from "./mainroads";
 import { atan2, clamp, cos, type Rng, sin, TAU, turn } from "./num";
+import { edgeOf, type Plan, radiusAt, type Warp } from "./plan";
 import { type CutLine, centroid, cut, holds, type Poly, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import type { Taken } from "./taken";

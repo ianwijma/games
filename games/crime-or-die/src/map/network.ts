@@ -3,7 +3,7 @@
  * middle lines of these roads, so the network comes straight from them. Transit finds its way over
  * it, the score measures it, and later the game can use it to show the way.
  */
-import type { Warp } from "./islands";
+import type { Warp } from "./plan";
 import type { Poly } from "./poly";
 import { type Crossing, type Network, ROAD } from "./types";
 

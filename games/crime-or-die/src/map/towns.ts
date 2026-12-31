@@ -3,9 +3,8 @@
  * its own streets of houses round it, open land between it and the big city, and a highway that joins
  * the two. See docs/crime-or-die/research/45.
  */
-import type { Plan } from "./islands";
-import { edgeOf } from "./mainroads";
 import { clamp, cos, Rng, sin, TAU } from "./num";
+import { edgeOf, type Plan } from "./plan";
 import { type CutLine, split } from "./poly";
 import { numberOf, type Settings } from "./settings";
 import { ROAD } from "./types";

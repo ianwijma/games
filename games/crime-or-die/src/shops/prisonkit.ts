@@ -1,6 +1,6 @@
 /** What the signs on the drawing of the prison stand for, what it looks like, and what you find in its racks. */
 import type { Kit, Sign } from "./civic";
-import type { Goods, ShopKind } from "./kinds";
+import type { Goods, ShopKind } from "./kind";
 
 const KIND: ShopKind = {
   id: "prison",

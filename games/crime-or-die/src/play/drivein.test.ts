@@ -1,8 +1,7 @@
 /** Driving into a shop, and breaking what stands in it: see docs/crime-or-die/driving-in.md. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { forget } from "../shops/comings";
@@ -11,6 +10,7 @@ import type { Inside } from "../shops/inside";
 import { frontKey, piecesOf, shutIn, stuffKey } from "../shops/pieces";
 import { onMapOf, type Unit, unitsOf } from "../shops/units";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { numberOfArm } from "./arms";
 import { freeShops, outside } from "./testshops";
 import { PLAIN } from "./testspot";

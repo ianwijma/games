@@ -4,9 +4,10 @@
  * What is on them is in files of their own, such as `reserve.ts`. See docs/crime-or-die/new-islands.md.
  */
 import { RAYS } from "./coast";
-import { cityRadiusAt, islandName, type Plan, radiusAt, shape } from "./islands";
 import { clamp, cos, Rng, sin, TAU } from "./num";
+import { cityRadiusAt, type Plan, radiusAt } from "./plan";
 import { numberOf, type Settings, ULTRA, ZONES } from "./settings";
+import { islandName, shape } from "./shape";
 import { type City, type Island, SHORE } from "./types";
 
 /** What can be on such an island. One island can have more than one of them. */

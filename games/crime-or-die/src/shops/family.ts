@@ -1,5 +1,5 @@
 /** Food shops of one family, seventeen kinds. Each shop gets a name of its own: see `names.ts`. */
-import type { Fixture } from "./kinds";
+import type { Fixture } from "./kind";
 import { bag, drink, snack, type Variant } from "./variant";
 
 /** A small kitchen with a few tables: the base of most of them. */

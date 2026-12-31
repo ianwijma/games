@@ -5,7 +5,7 @@
  */
 import type { FenceKind } from "../traffic/fences";
 import type { Lock } from "./hotel";
-import { THING_SIZE, type ThingName } from "./kinds";
+import { THING_SIZE, type ThingName } from "./kind";
 import type { Rect, Room, Side } from "./layout";
 import { LIFT } from "./mall";
 import { onMapOf, type Unit } from "./units";

@@ -15,8 +15,8 @@ import {
   Rng,
   ZONES,
 } from "../map/index";
-import type { Rgb, ShopKind, ThingName } from "./kinds";
-import { THING_SIZE } from "./kinds";
+import type { Rgb, ShopKind, ThingName } from "./kind";
+import { THING_SIZE } from "./kind";
 import {
   Grid,
   type Placed,

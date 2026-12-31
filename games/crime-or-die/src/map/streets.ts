@@ -2,10 +2,10 @@
 import { cutOut, middleOf, onMap } from "./airport";
 import { pickStation } from "./busstation";
 import { layDistricts } from "./districts";
-import type { Layout, Plan, Warp } from "./islands";
-import { edgeOf } from "./mainroads";
+import type { Layout } from "./islands";
 import { makeNetwork } from "./network";
 import { atan2, clamp, cos, Rng, sin, TAU, turn } from "./num";
+import { edgeOf, type Plan, type Warp } from "./plan";
 import {
   area,
   type Box,

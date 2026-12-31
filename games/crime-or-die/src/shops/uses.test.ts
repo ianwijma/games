@@ -1,7 +1,7 @@
 /** What something in a shop does: every line says so, and it is what really happens (feedback 214). */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
 import { HANDS_OFF } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
 import { ARMS, numberOfArm, START } from "../play/arms";
@@ -10,7 +10,8 @@ import { World } from "../play/world";
 import { Flow } from "../traffic/flow";
 import { CREW, lookOf } from "../traffic/folk";
 import { VENDORS } from "./carts";
-import { type Goods, SHOP_KINDS } from "./kinds";
+import type { Goods } from "./kind";
+import { SHOP_KINDS } from "./kinds";
 import { ODD_NAMES, withUse } from "./odds";
 import { type Buyer, doesFor } from "./uses";
 import { SHADES, shadeOf } from "./wear";

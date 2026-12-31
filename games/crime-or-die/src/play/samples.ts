@@ -3,7 +3,7 @@
  * Every page knows this about its own player. Where the stands are is in `shops/samples.ts`. No screen.
  */
 import type { Inside } from "../shops/inside";
-import type { Goods } from "../shops/kinds";
+import type { Goods } from "../shops/kind";
 import type { Point } from "../shops/layout";
 import { stuffKey } from "../shops/pieces";
 import { type Tasting, tastingsOf } from "../shops/samples";

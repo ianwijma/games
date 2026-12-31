@@ -16,10 +16,12 @@ import {
   type TransitLine,
 } from "../map/index";
 import { isFree, standersOf } from "../play/standers";
+import { lineColour } from "../traffic/linecolours";
+import { overSwitch } from "../traffic/routes";
+import { type Spot, Track } from "../traffic/track";
 import { Packer } from "./gl";
 import { WARM } from "./palette";
 import { PERSON_PICTURE } from "./props";
-import { overSwitch } from "./routes";
 import { type Colour, PATTERN, Solids } from "./solids";
 import { type Inside, insideOf, shade } from "./stationlooks";
 import {
@@ -33,8 +35,7 @@ import {
   thing,
   wall,
 } from "./stationparts";
-import { bar, type Spot, Track } from "./track";
-import { lineColour } from "./transit";
+import { bar } from "./track";
 
 /** From the middle of a track to the side of its tunnel, and how high the walls stand. */
 const ROOM = 2.6;

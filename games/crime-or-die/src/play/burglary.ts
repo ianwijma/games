@@ -4,10 +4,10 @@
  * somebody there notices. See docs/crime-or-die/burglary.md. No screen.
  */
 import { hash, Rng, unit } from "../map/index";
+import type { Find } from "../shops/finds";
 import { type Lock, lockKey, lootKey } from "../shops/hotel";
 import type { HotelStyle } from "../shops/hotelsite";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import type { Find } from "./supplies";
 import type { Guest, Town } from "./town";
 
 /** Seconds they have to stand still: before a lock, and to go through a room. */

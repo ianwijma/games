@@ -29,11 +29,11 @@ import { FiveColours } from "../casino/wheelcolours";
 import { StayOn } from "../casino/wheelstay";
 import { STEP } from "../drive/car";
 import { hashText, Rng } from "../map/index";
+import { isHall } from "../shops/company";
 import type { Placed } from "../shops/layout";
 import { stallAt } from "../shops/mall";
 import { stuffKey } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { isHall } from "./company";
 import type { Guest, Town } from "./town";
 
 /** In these arcades nobody asks who filled the machines. */

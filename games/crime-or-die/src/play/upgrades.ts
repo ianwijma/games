@@ -2,15 +2,10 @@
  * What gets better for good in a safehouse, in three steps each (rows 71, 124 and 135). Some of it is about yourself. The
  * rest is about what the whole team earns, so there has to be a team: only a game with a quota has one. No screen.
  */
-import type { Goods } from "../shops/kinds";
+import type { Goods } from "../shops/kind";
+import { OWN, type OwnUp, SHARED, type SharedUp, type UpId } from "../shops/upids";
 import { HELP_TIME } from "./health";
 
-/** About yourself, and about what everybody on the team earns. */
-export const OWN = ["body", "vest", "aid", "bag"] as const;
-export const SHARED = ["cars", "jobs", "damage"] as const;
-export type OwnUp = (typeof OWN)[number];
-export type SharedUp = (typeof SHARED)[number];
-export type UpId = OwnUp | SharedUp;
 /** In this order they are on the line, so a new one comes last. */
 export const UPS: readonly UpId[] = ["body", "vest", "aid", ...SHARED, "bag"];
 

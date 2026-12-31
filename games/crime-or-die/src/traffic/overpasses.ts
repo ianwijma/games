@@ -2,6 +2,7 @@
  * The highways on legs as something you can stand on, bump into and fall off. Everything is cut into
  * short straight pieces, sorted into squares.
  */
+import type { Surface } from "../drive/surface";
 import {
   type City,
   Highline,
@@ -15,7 +16,6 @@ import {
   type Span,
   type Transit,
 } from "../map/index";
-import type { Surface } from "./hollows";
 
 /** The bridge of the railway begins where its rails lie this high, and its deck is never lower than that. */
 const [ENDS, LEAST] = [-0.45, 0.12];

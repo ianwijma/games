@@ -19,17 +19,19 @@ import { DEALS, type Garage, PLACES, STOCK } from "../play/garage";
 import type { Hit, HitList, What } from "../play/hitlist";
 import type { HoseLine } from "../play/hoses";
 import type { JobBoard, JobSight } from "../play/jobs";
-import { KNOWN, type Law, MOST_HEAT, noLaw } from "../play/law";
+import { type Law, MOST_HEAT, noLaw } from "../play/law";
 import { ENDS, type End, type Past, type Stats } from "../play/lives";
 import type { Patch } from "../play/oil";
 import type { RaceSight } from "../play/races";
 import { OUTSIDE, type Pool } from "../play/shells";
 import type { Muzzle } from "../play/shots";
-import { type BagMark, type Drop, FINDS, type Find } from "../play/supplies";
+import type { BagMark, Drop } from "../play/supplies";
 import type { Shove, Sight } from "../play/town";
 import { type OwnSteps, packOwn, STEPS, UPS, unpackOwn } from "../play/upgrades";
 import type { Wanted } from "../play/wanted";
 import { HASTES } from "../shops/comings";
+import { FINDS, type Find } from "../shops/finds";
+import { KNOWN } from "../shops/lawconsts";
 import {
   ALLEY_FOLK,
   CREW,

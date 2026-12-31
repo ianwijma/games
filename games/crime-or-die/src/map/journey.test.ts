@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { Rides } from "../draw/rides";
+import { Rides } from "../traffic/rides";
 import { makeCity } from "./generate";
 import { type Journey, type Leg, leavingAt, type Ride, Trips, type Walk } from "./journey";
 import { defaults, type Settings } from "./settings";

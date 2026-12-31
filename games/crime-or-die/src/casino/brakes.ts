@@ -4,7 +4,7 @@
  */
 import { mostPoints } from "@games/road";
 import type { Rng } from "../map/index";
-import type { ThingName } from "../shops/kinds";
+import type { ThingName } from "../shops/kind";
 import { ScoreGame, type ScoreView } from "./score";
 import type { Own, View } from "./table";
 

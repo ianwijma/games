@@ -3,19 +3,19 @@
  * docs/crime-or-die/driving-in.md.
  */
 import { describe, expect, test, vi } from "vitest";
-import { parkedIn } from "../draw/props";
-import { Rides } from "../draw/rides";
 import { HANDS_OFF, inBox, STEP, speedOf } from "../drive/car";
+import { parkedIn } from "../drive/parked";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
+import { shopId } from "../shops/company";
 import { levelsOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { nextDoor } from "../shops/nextdoor";
 import { frontKey, type Piece } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
+import { Rides } from "../traffic/rides";
 import { reachOf } from "./blows";
-import { shopId } from "./company";
 import { freeShops } from "./testshops";
 import { PLAIN } from "./testspot";
 import { bangOf } from "./town";

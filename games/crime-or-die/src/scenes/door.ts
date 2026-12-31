@@ -1,0 +1,837 @@
+/**
+ * The only file of the scenes that imports the game. The scenes of a pull request are played on that pull request and on its
+ * base, each through its own door. So when code moves, only the paths in here change, and never a name.
+ *
+ * Every list of scenes has its own part at the end, so that two who add to it do not meet. The rules: README.md.
+ */
+// biome-ignore-all lint/complexity/useLiteralKeys: only by `o["name"]` TypeScript lets us look at a private field, and checks its name.
+import { createRandom, GameError } from "@games/game";
+import { Blackjack } from "../casino/blackjack";
+import { Pusher } from "../casino/pusher";
+import { Slots } from "../casino/slots";
+import { Sky } from "../draw/weather";
+import { inBox } from "../drive/car";
+import { vehicleOf } from "../drive/vehicles";
+import { type City, Finder, onMap, SPOT, SPOT_STRIDE, type Station } from "../map/index";
+import { ARMS, NONE, numberOfArm } from "../play/arms";
+import { Blocks } from "../play/blocks";
+import { Burglaries } from "../play/burglary";
+import { Callers } from "../play/callers";
+import { Casinos } from "../play/casinos";
+import { Combos } from "../play/combo";
+import { Concourse } from "../play/concourse";
+import { Cutters } from "../play/cutters";
+import { Dealers } from "../play/dealers";
+import { Dolls } from "../play/dolls";
+import { FerryCars } from "../play/ferrycars";
+import { Floor } from "../play/floor";
+import { Ground } from "../play/ground";
+import { Floors } from "../play/height";
+import { Hoses } from "../play/hoses";
+import { beforeDoor } from "../play/indoors";
+import { type JobId, Jobs } from "../play/jobs";
+import { Mess } from "../play/mess";
+import { Nearby, Stands } from "../play/nearby";
+import { Patrol } from "../play/patrol";
+import { Police } from "../play/police";
+import { Races } from "../play/races";
+import { Sailing } from "../play/sailing";
+import { Samples } from "../play/samples";
+import { Sea } from "../play/sea";
+import { Ships } from "../play/ships";
+import { Spills } from "../play/spills";
+import { Spread } from "../play/spread";
+import { StationFloor } from "../play/stationfloor";
+import { StationPlan } from "../play/stationplan";
+import { StationWalk } from "../play/stationwalk";
+import { Supplies } from "../play/supplies";
+import { SwingShift } from "../play/swing";
+import { Town } from "../play/town";
+import { Travels } from "../play/travel";
+import { Vessel } from "../play/vessel";
+import { World } from "../play/world";
+import { Aims } from "../room/aims";
+import { LiveCity, Visitor, weatherIn } from "../room/city";
+import { type Action as Asks, game } from "../room/game";
+import { Mirror, MirrorFlow } from "../room/mirror";
+import { readWorld, type SavedWorld } from "../room/saved";
+import { Page, type TestRoom } from "../room/testroom";
+import type { Mood } from "../room/wire";
+import { Carts } from "../shops/carts";
+import { across, BAYS, BOARD } from "../shops/den";
+import { roomOf } from "../shops/floors";
+import { Inside } from "../shops/inside";
+import { onMapOf, type Unit } from "../shops/units";
+import { type Depot, warehousesOf } from "../shops/warehouse";
+import { gripOf, type Weather } from "../sky/weather";
+import { Alleys } from "../traffic/alleys";
+import { Crowd } from "../traffic/crowd";
+import { Decks } from "../traffic/decks";
+import { Fences } from "../traffic/fences";
+import { Ferries, FerryLine } from "../traffic/ferries";
+import { Flow } from "../traffic/flow";
+import { CREW, FOLK, lookOf } from "../traffic/folk";
+import { Freight } from "../traffic/freight";
+import { Hollows } from "../traffic/hollows";
+import { Junctions } from "../traffic/junctions";
+import { Line } from "../traffic/line";
+import { Overpasses } from "../traffic/overpasses";
+import { People, type Walker } from "../traffic/people";
+import { Piers } from "../traffic/piers";
+import { Rides } from "../traffic/rides";
+import { Roads } from "../traffic/roads";
+import { Rounds } from "../traffic/rounds";
+import { aheadOf } from "../traffic/ways";
+import { Works } from "../traffic/works";
+import { digest, type Shape } from "./snap";
+
+// --- For the kit ---
+
+export { STEP } from "../drive/car";
+export { vehicleOf } from "../drive/vehicles";
+export { type City, defaults, makeCity, type Settings } from "../map/index";
+export { actionsOf } from "../play/actions";
+export { PLAIN, testSpot } from "../play/testspot";
+export type { Loose, Town } from "../play/town";
+export type { Wish, World } from "../play/world";
+export type { SavedWorld } from "../room/saved";
+export { type Page, TestRoom } from "../room/testroom";
+export { type Controls, readNear, type TownEvent } from "../room/wire";
+
+/** What is loose in a town, what drives there by itself, and who walks there. The town of a page has the same. */
+export const thingsIn = ({ loose, trailers, flow }: Town) => ({
+  ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
+});
+/**
+ * The weather over a page before its first picture. No copy: it is what line 40 of `draw/weather.ts` gives every new sky of the live
+ * page. What a page does with it in its first picture has to change together with `draw/view.ts`: see `feels`.
+ */
+export const clearSky = (): Weather => new Sky().weather;
+/** That of a moment. `mood`: what a page knows of who changed the weather or the clock. */
+export const skyAt = ({ settings }: LiveCity, moment: number, { sky, later }: Mood): Weather =>
+  weatherIn(settings, moment, sky, later);
+/**
+ * What a player on their own page feels of it: how the road holds, and the waves.
+ *
+ * A copy of lines 1755 and 1756 of `draw/view.ts`, the first two of `runPlay`. THE TWO HAVE TO CHANGE TOGETHER: nothing else notices
+ * when they differ. Part K3 of the refactor makes them one function.
+ */
+export function feels(world: World, weather: Weather) {
+  world.grip = gripOf(weather);
+  world.town.sea.blows(weather);
+}
+/** Everybody who plays, as the town knows them. */
+export const playersIn = ({ guests }: LiveCity) =>
+  [...guests].map(([id, v]): readonly [object, string] => [v, id]);
+
+// --- What is in a fingerprint, and what is not ---
+
+type Moves = Readonly<Record<string, string>>;
+/**
+ * State that moved in the code, and where it was: `{ "systems.races": "races" }`. With that the fingerprint has it under its old
+ * name, and is the same as on the base. Whoever moves state adds their own line. See README.md.
+ */
+export const MOVED: { town: Moves; guest: Moves; host: Moves; player: Moves } = {
+  /** `Town`, and all that is in it: that of the host and that of every page. */
+  town: {},
+  /** `Visitor`: a player as the host knows them. */
+  guest: {},
+  /** `LiveCity`. */
+  host: {},
+  /** `World`: a player on their own page. */
+  player: {},
+};
+
+type Kind = abstract new (...given: never[]) => object;
+type Fields = readonly (readonly [Kind, fields: string])[];
+/**
+ * The fields that a fingerprint leaves out. Everything that is not named here is in it. One more line here is something that
+ * nobody guards any more, so it needs a reason that a reviewer agrees with. The question to ask: does the game read it to decide
+ * something, in an order or at a moment that a scene can see? Then it may not be here.
+ */
+const WITHOUT: Fields = [
+  // 1. It is somewhere else in the fingerprint, or what is in it is: see `also`.
+  [Town, "loose trailers"],
+  [Flow, "bodies"],
+  [People, "walkers"],
+  [LiveCity, "city town flow settings"],
+  [Page, "city world mirror flow"],
+  [Crowd, "h head next r who x y"],
+  [Freight, "yards"],
+  [Rounds, "actors later"],
+  [Works, "cells crew hauls later machines ways"],
+  [FerryCars, "known"],
+  [Town, "berths byWater sturdy"],
+  [Dealers, "pads"],
+  [Cutters, "sailing"],
+  [Aims, "known"],
+  [Inside, "taken unit"],
+  // The boxes of a ship are in `Stands.floating`.
+  [Vessel, "inner walls"],
+  // Numbers that were given out, so that no two get the same. Which are free again depends on when memory was cleaned up.
+  [LiveCity, "used"],
+  // 2. It is the map. Nothing that happens changes it.
+  [Town, "trains"],
+  [Stands, "city dens fences garages heaps look moored slats totals"],
+  [Flow, "decks finder highways hollows roads services spot"],
+  [Floors, "decks garages highways hollows"],
+  [Ground, "flow piers rivers shores world"],
+  [Ferries, "lines"],
+  [Dealers, "works"],
+  [Travels, "stations vehicles"],
+  [Concourse, "trains walk"],
+  [StationPlan, "walk"],
+  [Vessel, "plan slabs"],
+  [Inside, "room"],
+  [Works, "coasts hollows"],
+  [Rounds, "decks lane"],
+  // 3. A memo: worked out once from the map, or from what is in the fingerprint too, and thrown away when that changes. Whoever
+  // asks sooner gets the same.
+  [Town, "asking havens"],
+  [Stands, "blocks kerbs rooms shown sorted spots units walls watched wounds"],
+  [Nearby, "carts doors houses kerbs panels rails stands walls"],
+  [Ground, "known pieces"],
+  [Flow, "chores lines soon ways zones"],
+  [People, "rings"],
+  [Works, "grounds lands spots"],
+  [Rounds, "known"],
+  [Carts, "blocks open totals"],
+  [Travels, "cells planner"],
+  [StationPlan, "known outs spots"],
+  [StationFloor, "platforms"],
+  [World, "everyMall everyShop unexplored"],
+  [Inside, "all burnt closed fresh gaps known left lost squares"],
+  [Sea, "made"],
+  [Supplies, "parts"],
+  [Spread, "floors known"],
+  [Police, "denIds floors stations"],
+  [Blocks, "mouths"],
+  [Hoses, "floors"],
+  [Aims, "leaves streets"],
+  [LiveCity, "streets"],
+];
+/** Maps and sets in which the game only looks things up. Of all others the order counts, because the game goes through them. */
+const UNORDERED: Fields = [
+  [Town, "brawls chains known sailed worn"],
+  [Police, "stops"],
+  [Sailing, "known"],
+  [Flow, "known live out"],
+  [People, "out"],
+  [Junctions, "late on"],
+  [Works, "mine"],
+  [Rounds, "taken"],
+  [Carts, "smashed"],
+  [Stands, "bitten opened"],
+  [Casinos, "coughs games houses visits"],
+  [Blackjack, "missed"],
+  [Pusher, "tables"],
+  [Slots, "cards"],
+  [Callers, "free looks panics watched"],
+  [Combos, "areas models"],
+  [Burglaries, "rooms"],
+  [Dolls, "causes"],
+  [Hoses, "known leaving"],
+  [Jobs, "passed"],
+  [Mess, "bled wet winces"],
+  [Races, "best medals wins"],
+  [Samples, "until"],
+  [Ships, "bumps sails"],
+  [Spills, "charred"],
+  [Spread, "heat"],
+  [SwingShift, "heard knocks tried"],
+  [World, "offered"],
+  [Travels, "halls"],
+  [Inside, "opened worn"],
+  [Aims, "cars"],
+  [LiveCity, "back"],
+  [Visitor, "told"],
+  [Mirror, "byId lit"],
+  [MirrorFlow, "riders timetable"],
+];
+/** Of the class of something and of all classes that one extends. */
+function fieldsFor(list: Fields) {
+  const known = new Map<unknown, ReadonlySet<string> | undefined>();
+  return (o: object): ReadonlySet<string> | undefined => {
+    const kind = o.constructor;
+    if (known.has(kind)) return known.get(kind);
+    const all = list.flatMap(([k, fields]) => (o instanceof k ? fields.split(" ") : []));
+    const own = all.length > 0 ? new Set(all) : undefined;
+    known.set(kind, own);
+    return own;
+  };
+}
+
+/** What only the map decides. It would be the same in every second. */
+const MAP: readonly Kind[] = [
+  ...[Alleys, Decks, Fences, FerryLine, Finder, Hollows, Line, Overpasses, Piers, Rides, Roads],
+  StationWalk,
+];
+type Any = Record<string, unknown>;
+/** Something of the map that has no class, by the fields that only it has. Null: it does not even need a name. */
+const THINGS = (
+  [
+    // The city, the room of a shop, the pavement round a block, and one side of a junction.
+    ["islands terrain", () => null],
+    ["grid tills", () => null],
+    ["line zebras", () => null],
+    ["stretch end", () => null],
+    ["key house kind", (v) => `shop ${v.key}`],
+    ["island index ux uy", (v) => `house ${v.island} ${v.index}`],
+    ["island block zone shape", (v) => `block ${v.island} ${v.block}`],
+    // Not by its number: that depends on which lane somebody asked for first.
+    ["stretch way index", (v) => `lane ${(v.stretch as Any).id} ${v.way} ${v.index}`],
+    ["ends road line", (v) => `road ${v.id}`],
+    ["arms reach groups", (v) => `junction ${v.id}`],
+    ["stop line floors rails", (v) => `station ${v.line} ${v.stop}`],
+    ["phases legs timeOf", (v) => `service ${v.id}`],
+    ["family drive name", (v) => `vehicle ${v.name}`],
+    ["pace zones name", (v) => `kind ${v.name}`],
+    ["key x y dx dy", (v) => `thing ${v.key}`],
+    ["key a0 a1 b0 b1", (v) => `piece ${v.key}`],
+  ] as [string, (v: Any) => string | null][]
+).map(([fields, name]) => [fields.split(" "), name] as const);
+
+const withoutIn = fieldsFor(WITHOUT);
+const OUT: ReadonlySet<string> = new Set(["out"]);
+/** A crossing of a car says which lane is behind it, by the number of that lane. The lane itself is in the pieces of its way. */
+const saysLane = (o: object) => "granted" in o && "out" in o && String(o.out).startsWith("lane ");
+
+/** How the fingerprint looks at the things of the game. */
+export const SHAPE: Shape = {
+  without: (o) => (saysLane(o) ? OUT : withoutIn(o)),
+  unordered: fieldsFor(UNORDERED),
+  named(o) {
+    if (Array.isArray(o) || o instanceof Map || o instanceof Set) return undefined;
+    // Nearly every part of a town knows its town again.
+    if (o instanceof Town || o instanceof LiveCity || MAP.some((k) => o instanceof k)) return null;
+    if (o instanceof Floor) return `floor ${o.unit.key}`;
+    const thing = THINGS.find(([fields]) => fields.every((k) => k in o));
+    return thing?.[1](o as Any);
+  },
+  /** Everybody in there and what they do is written out once. Everything else that knows this shop calls it by its name. */
+  titled: (o) => (o instanceof Inside ? `inside ${o.unit.key}` : undefined),
+  also(o) {
+    if (o instanceof Inside) return { news: newsIn(o) };
+    if (o instanceof FerryCars) return { lines: linesWith(o) };
+    if (o instanceof Town) return { piers: aboutPiers(o) };
+    if (o instanceof Cutters)
+      return { sailing: arePiersWhole(o["police"].town) ? undefined : o["sailing"] };
+    if (o instanceof Aims) return { water: arePiersWhole(o["live"].town) ? undefined : o["known"] };
+    if (o instanceof Freight) return { busy: busyYards(o) };
+    if (o instanceof Crowd) return { at: circlesIn(o) };
+    if (o instanceof LiveCity) return { settings: digest(o.settings) };
+    if (o instanceof Rounds) return madeBy(o);
+    if (o instanceof Works) return workedOut(o);
+    // Which pieces of the piers are gone, the first one first.
+    if (o instanceof Ground) return { holes: [...(o["pieces"]?.holes.keys() ?? [])] };
+    // How far they are with a station, and where you can go from every spot. With `exits` and `ready` that says when its people
+    // come and which way they take.
+    if (o instanceof StationPlan) {
+      const all = o.spots.map(({ x, y, at, next, out }) => [x, y, at.z, next, out]);
+      return { spots: all.length, ways: digest(all) };
+    }
+    return undefined;
+  },
+};
+/**
+ * What broke in a shop and nobody told the people there yet: that makes them call the police or run. It is kept in two steps, and
+ * when the first one happened depends on who looked.
+ */
+function newsIn(shop: Inside): readonly object[] {
+  const [known, taken, fresh, lost] = [shop["known"], shop["taken"], shop["fresh"], shop["lost"]];
+  // Nobody looked yet. Whatever is broken now they take for how it always was.
+  if (known < 0 || known === taken.size) return [...fresh];
+  const since = (shop["all"] ?? []).filter((p) => taken.has(p.key) && !lost.includes(p));
+  return [...new Set([...fresh, ...since])];
+}
+/** The ferry lines where something of the game waits or sails. All of them are made at the first question, with nothing in them. */
+function linesWith(cars: FerryCars): readonly object[] {
+  return (cars["known"]?.lines ?? []).filter((line) => {
+    const [sides, ships] = [line["sides"], line["ships"]];
+    return ships.size > 0 || sides.some((s) => s.near || s.next > 0 || s.queue.length > 0);
+  });
+}
+/** No piece of a pier is gone, and none of them floats around. */
+const arePiersWhole = ({ ground, rafts }: Town): boolean =>
+  (ground["pieces"]?.holes.size ?? 0) === 0 && rafts.all.length === 0;
+/**
+ * Where somebody gets in a boat, comes out of the water and sells one. All of that is worked out at the first question. As long as
+ * the piers are whole everybody gets the same answer. After that it counts who asked already, so from then on it is in here.
+ */
+function aboutPiers(town: Town): object | undefined {
+  if (arePiersWhole(town)) return undefined;
+  const [berths, doors, sturdy] = [town["berths"], town["byWater"], town["sturdy"]];
+  return { berths: Object.fromEntries(berths), doors, sturdy, docks: town.dealers["pads"] };
+}
+/** When the next lorry can turn in at a gate. How a yard lies follows from the map, and is worked out at the first question. */
+function busyYards(freight: Freight): Readonly<Record<string, number>> {
+  const all = [...freight["yards"]].flatMap(([key, yard]) =>
+    yard?.next ? [[key, yard.next]] : [],
+  );
+  return Object.fromEntries(all);
+}
+/**
+ * The islands where nobody came near yet, and all boats and tractors of the others, in the order they were made. The game goes through
+ * them in that order, for instance when oil burns.
+ */
+function madeBy(rounds: Rounds): Readonly<Record<string, unknown>> {
+  return { pending: rounds["later"].map(({ box }) => box), actors: rounds["actors"] };
+}
+/**
+ * The same for the squares of the city with cranes, diggers, tractors in a yard and people at work. There are hundreds of those, so
+ * each kind is one number.
+ */
+function workedOut(works: Works): Readonly<Record<string, unknown>> {
+  const { machines, crew } = works;
+  const [hauls, pending] = [works["hauls"], [...works["later"].keys()]];
+  // Where they put a road already: only the next one that is worked out looks at that.
+  const ways = pending.length > 0 ? works["ways"] : [];
+  const all = (list: readonly unknown[]) => `${list.length} ${digest(list)}`;
+  return { pending, machines: all(machines), crew: all(crew), hauls: all(hauls), ways: all(ways) };
+}
+/** Where everything was when the traffic last looked. Who of two is hit first depends on their order. */
+function circlesIn(crowd: Crowd<unknown>): readonly number[] {
+  const { count } = { count: crowd["count"] };
+  return [crowd["x"], crowd["y"], crowd["r"], crowd["h"]].flatMap((list) => list.slice(0, count));
+}
+
+/**
+ * Only for a scene that asks for a warm city: works out at once what the game does when somebody comes near. That are the boats and
+ * the tractors of every island, and who works where. Always in the same order, whatever was played there before.
+ */
+export function warmUp({ rounds, works }: Flow) {
+  for (const work of [rounds.work(), works.work()]) while (!work.next().done);
+}
+
+// --- For every list ---
+
+export { speedOf } from "../drive/car";
+export { Finder, hashText } from "../map/index";
+export { ARMS, NONE, numberOfArm } from "../play/arms";
+export { freeShops, outside } from "../play/testshops";
+export { homesOf } from "../room/homes";
+export { roomOf } from "../shops/floors";
+export type { Inside } from "../shops/inside";
+export { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
+export { CREW, FOLK, lookOf } from "../traffic/folk";
+
+// --- On the road (`road/`) ---
+
+export { badgeOf, costOf, dealt, type Garage as TeamGarage, noGarage } from "../play/garage";
+/** Where somebody stands who wants something with this place in the garage of a safehouse. */
+export const beforeBay = (den: Unit, place: number): [x: number, y: number] => {
+  const bay = BAYS[place];
+  return onMapOf(den, across(den, 10), bay ? (bay.b0 + bay.b1) / 2 : 0);
+};
+export type { Dealer, Pad } from "../play/dealers";
+export type { Wanted } from "../play/wanted";
+/** Everybody in a town who buys what is stolen, what they want today, and what they are busy with. */
+export const buyersIn = (town: Town) => town.dealers;
+export { onMap, pointAt, RAIL_STRIDE, type Station } from "../map/index";
+/** Somebody stands on a platform at once, or in the hall: `a` metres along that station and `b` metres from its middle. */
+export function onPlatform(
+  world: World,
+  island: number,
+  station: Station,
+  a: number,
+  b: number,
+  kind: "platform" | "hall" = "platform",
+) {
+  const { travels, hero } = world;
+  const { stop, floors } = station;
+  const floor = floors.findIndex((f) => f.kind === kind && b >= f.b[0] && b <= f.b[1]);
+  if (!travels || floor < 0) throw new Error(`No ${kind} there at stop ${stop}`);
+  const walk = travels.walkOf(island, stop);
+  const { x, y, at } = walk.onPlatform(station, floor, ...onMap(station, a, b));
+  Object.assign(hero, { x, y, v: 0, down: 0, z: 0 });
+  travels.now = { kind: "station", island, stop, walk, at };
+}
+/** Where somebody is on their way: nowhere, in a station (and on what they stand there), or on board. */
+export const wayOf = ({ travels }: World): "street" | "ride" | "floor" | "way" | "rails" => {
+  const now = travels?.now;
+  return now?.kind === "station" ? now.at.on.kind : (now?.kind ?? "street");
+};
+/** Where somebody stands who reads what lies on the table with the jobs in a safehouse. */
+export const beforeBoard = (den: Unit): [x: number, y: number] =>
+  onMapOf(den, across(den, (BOARD.a0 + BOARD.a1) / 2), BOARD.b1 + 0.9);
+/**
+ * Somebody asks for a job on their screen, or says yes to one, and the game decides, as in a session without days. Null: they are in.
+ * Otherwise what it says instead.
+ */
+export function asksJob(live: LiveCity, who: string, id: JobId): string | null {
+  const random = createRandom(1);
+  const config = { ...game.defaultConfig, mode: "roam" as const };
+  const head = game.setup({ players: [], config, random, round: 1 });
+  const seats = [...live.guests.keys()];
+  const own = { world: live, tick: 0, random, seats, owner: "p0", timing: null };
+  const ask: Asks = { type: "job", id, what: "join" };
+  try {
+    const scratch = game.createScratch(head, { tick: 0, seats });
+    game.action?.(head, scratch, who, ask, { ...own, emit() {}, keep() {} });
+    return null;
+  } catch (e) {
+    if (e instanceof GameError) return e.message;
+    throw e;
+  }
+}
+/** The job that the group does now, with its step and how much they brought. Null: none. */
+export const jobIn = (town: Town) => town.jobs.now;
+/** The warehouse closest to a spot, and how its big door, its chain and the place for a van lie. */
+export function depotOf(city: City, x: number, y: number): { hall: Unit; depot: Depot } {
+  const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
+  const [hall] = [...warehousesOf(city)].sort((p, q) => far(p) - far(q));
+  const depot = hall && roomOf(hall).halls?.depot;
+  if (!hall || !depot) throw new Error("No warehouse");
+  return { hall, depot };
+}
+/** The bags with cash that lie somewhere, and what is in each. */
+export const bagsIn = (town: Town) => town.supplies.bags;
+/** The car park buildings that you can drive into. */
+export const carParks = (world: World) => world.garages.all;
+
+// --- On the water (`water/`) ---
+
+export { baysOf, type Flotsam, flotsamOf, quaysOf, withQuays } from "../map/index";
+export { type Course, courseOf } from "../play/course";
+export type { RaceSight } from "../play/races";
+export { ROCKET } from "../play/shells";
+export { fromShore, testShore } from "../play/testshore";
+export { HELM, LADDER, SHIP, type Vessel } from "../play/vessel";
+export { CRAFT, LIES, onMapFrom } from "../traffic/ferries";
+export { onLanding } from "../traffic/ferrylanes";
+export type { Plank } from "../traffic/planks";
+export type { Machine } from "../traffic/works";
+
+/**
+ * The parts of a town that are about the water. When one of them moves, only its line changes, and no scene. The game works some of them
+ * out at the first question, such as who buys boats. So each is only looked at when a scene takes it: take that one where it matters.
+ */
+export const waterOf = (town: Town) => ({
+  get buyers() {
+    return town.dealers.all;
+  },
+  get ferries() {
+    return town.flow.ferries;
+  },
+  get moored() {
+    return town.stands.moored;
+  },
+  get oil() {
+    return town.spills.oil;
+  },
+  get planks() {
+    return town.ground.planks;
+  },
+  get rafts() {
+    return town.rafts;
+  },
+  get rounds() {
+    return town.flow.rounds;
+  },
+  get ships() {
+    return town.ships;
+  },
+  get taken() {
+    return town.stands.taken;
+  },
+  get wet() {
+    return town.ground.wet;
+  },
+  get works() {
+    return town.flow.works;
+  },
+});
+/** What the page of somebody shows of a boat race. */
+export const raceOf = (me: World) => me.race;
+/** As if they had walked to where they are: who is suddenly somewhere else does not go along with a deck. */
+export function walkedThere(me: World) {
+  me["was"] = { x: me.hero.x, y: me.hero.y };
+  me["stood"] = null;
+}
+
+// --- Crime and police (`law/`) ---
+
+export { SQUAD } from "../play/army";
+export { Patrol, type Walker };
+
+/** There is police in this world. The town and every page have to know it. */
+export function policed({ live, pages }: TestRoom) {
+  live.police = "normal";
+  // The town asks for it in its next step, and a scene wants somebody right now.
+  live.town.police.strength = "normal";
+  for (const { mirror } of pages) mirror.strength = "normal";
+}
+/** No buses either. One that drives into the middle of it decides everything. */
+export function withoutBuses({ flow }: Town) {
+  Object.assign(flow, { services: [], bodies: flow.bodies.filter((b) => !b.service) });
+}
+/** The police want somebody this much, and know where they are. */
+export const accuse = ({ police }: Town, who: Visitor, heat: number) => police.accuse(who, heat);
+/** What the police know about somebody. */
+export const fileOn = ({ police }: Town, who: Visitor) => police.fileOf(who);
+/** Every car of the police and the army, with who came in it. */
+export const squadsIn = ({ police }: Town): readonly Patrol[] => police.units;
+/** A car of theirs with its crew in it, that stands there and has nothing to do yet. */
+export function squad(
+  town: Town,
+  name: string,
+  crew: readonly (keyof typeof CREW)[],
+  [x, y, dir]: readonly [x: number, y: number, dir: number],
+): Patrol {
+  const car = town.free(vehicleOf(name), [240, 240, 240], 0.4, x, y, dir);
+  car.aboard = crew.map((kind, k) => lookOf(CREW[kind], k + 1));
+  const unit = new Patrol(town.police);
+  unit.adopt(car);
+  town.police.units.push(unit);
+  return unit;
+}
+/** So many metres from there, about that way, with room on both sides of a car and no building in between. */
+export function openSpot(town: Town, at: { x: number; y: number }, far: number, to: number) {
+  const walls = town.around(at.x, at.y)?.wallsAt(0) ?? [];
+  for (let k = 0; k < 24; k++) {
+    // A bit further to the left and to the right every time.
+    const way = to + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * (Math.PI / 12);
+    const spot = { x: at.x + Math.cos(way) * far, y: at.y + Math.sin(way) * far };
+    const isFree = walls.every((w) => !inBox(w, spot.x, spot.y, 2.5));
+    if (isFree && town.police.clear(spot, at)) return spot;
+  }
+  throw new Error("No open spot there");
+}
+/** They go after somebody. `out`: on foot, so they get out first. */
+export function chases(town: Town, unit: Patrol, who: Visitor, out = false) {
+  if (out) unit.leaveCar();
+  unit.chase(fileOn(town, who));
+}
+/** Everybody who came in that car: what they are, and themselves when they are on the street. */
+export const crewOf = ({ officers }: Patrol) =>
+  officers.map(({ look, w }) => ({ kind: look.kind.name, w }));
+/** The helicopter over the town, or null. */
+export const flyingOver = ({ flying }: Town) => flying;
+/** What burns: bottles on the street, squares of a floor, and the fires that the fire brigade knows. */
+export const burning = ({ shells, spread }: Town) => ({
+  ...{ pools: shells.pools, floors: spread.all, blazes: spread.blazes },
+});
+/** Every building that burns does so for so many seconds more already. How long it takes until somebody calls stays as it is. */
+export function burnsLonger({ spread }: Town, seconds: number) {
+  for (const b of spread.blazes) b.since -= seconds;
+}
+/** Somebody on the street is on fire. */
+export const isOnFire = ({ mess }: Town, w: Walker): boolean => mess.burns(w);
+/** How often somebody pulled the trigger, or wanted to throw, and had nothing left. */
+export const clicksOf = ({ fight }: World): number => fight.clicks;
+/** The firefighters, also those who are in the building with their hose. */
+export const firefightersIn = ({ flow }: Town) =>
+  flow.people.walkers.filter((w) => w.kind.name === "firefighter");
+/** What flies now and did not come down yet. */
+export const inTheAir = ({ shells }: Town) => shells.all;
+/** The bodies that a page works out. */
+export const dollsOn = ({ town }: World) => town.dolls;
+/** Everything that is broken or gone, by its name. */
+export const goneIn = ({ stands }: Town): ReadonlySet<string> => stands.taken;
+/** Somebody gets this weapon with a box of bullets, has nothing else, and holds it. */
+export function arm({ fight }: World, id: (typeof ARMS)[number]["id"]) {
+  fight.wear(ARMS.map((a) => (a.gun ? (a.id === id ? a.gun.box : NONE) : 0)));
+  fight.take(numberOfArm(id));
+}
+/** How often somebody hit or shot. */
+export const blowsOf = ({ fight }: World): number => fight.blows;
+/** Nothing hurts them, or it does again. */
+export function neverHurt({ vitals }: World, on: boolean) {
+  vitals.endless.health = on;
+}
+/** Whether they stand at a bin that they can climb into. */
+export const isAtBin = ({ hideout }: World): boolean => hideout.here() !== null;
+/** The spikes on the road, and the bridges that are closed. */
+export const spikesIn = ({ strips, closed }: Town) => ({ strips, closed });
+/** The middle of the road so many metres further on, for who drives straight on. Null: it ends before that. */
+export const roadAhead = (
+  { flow }: Town,
+  from: { x: number; y: number; dir: number },
+  far: number,
+) => aheadOf(flow, from, far);
+/**
+ * On a road that leads to a bridge, nearly straight on: so many metres before the spot where the police close it, and which way they
+ * drive there.
+ */
+export function beforeBridge({ flow, police }: Town, far: number) {
+  for (const { x, y, dx, dy } of police.blocks.ends) {
+    const at = aheadOf(flow, { x, y, dir: Math.atan2(-dy, -dx) }, far);
+    if (!at || Math.hypot(at.x - x, at.y - y) < far * 0.97) continue;
+    return { x: at.x, y: at.y, dir: Math.atan2(-at.dy, -at.dx) };
+  }
+  throw new Error("No straight road to a bridge");
+}
+/** On a road that runs east, so many metres from a police station, with room for a patrol car behind it. */
+export function nearStation(city: City, far: number): { x: number; y: number } {
+  const finder = new Finder(city);
+  const isOpen = (x: number, y: number) =>
+    [-13, -9, -5, 0, 5, 8].every((d) => [-2, 0, 2].every((s) => !finder.blockAt(x + d, y + s)));
+  for (const { places } of city.islands) {
+    for (const p of places) {
+      if (p.kind !== "police") continue;
+      const round = (r: number) =>
+        Array.from({ length: 72 }, (_, k) => (k / 72) * Math.PI * 2).map((way) => ({
+          ...{ x: p.x + Math.cos(way) * r, y: p.y + Math.sin(way) * r },
+        }));
+      // Of some stations the road is so far away that a patrol only drives past it.
+      if (!round(19).some(({ x, y }) => !finder.blockAt(x, y))) continue;
+      const spot = [0, 4, 8, 12].flatMap((d) => round(far + d)).find(({ x, y }) => isOpen(x, y));
+      if (spot) return spot;
+    }
+  }
+  throw new Error("No open road close to a police station");
+}
+/** Metres to the closest police station. */
+export function farFromStation({ police }: Town, at: { x: number; y: number }): number {
+  const to = police.stationNear(at);
+  return to ? Math.hypot(to.x - at.x, to.y - at.y) : Number.POSITIVE_INFINITY;
+}
+/** Right before every big bin on the ground, on the open side of its lid. */
+export const binsOf = ({ islands }: City): readonly { x: number; y: number }[] =>
+  islands.flatMap(({ spots, spotKind }) =>
+    Array.from(spotKind).flatMap((kind, s) => {
+      const [x = 0, y = 0, dx = 0, dy = 0, h = 0] = spots.subarray(s * SPOT_STRIDE);
+      return kind === SPOT.dumpster && h < 0.5 ? [{ x: x + dy * 1.3, y: y - dx * 1.3 }] : [];
+    }),
+  );
+/** Somebody who only stands there. */
+export function bystander({ flow }: Town, x: number, y: number, kind = "walker"): Walker {
+  const look = FOLK.find((k) => k.name === kind);
+  const w = look && flow.people.join(x, y, lookOf(look, 7919));
+  if (!w) throw new Error("No room for anybody there");
+  return Object.assign(w, { state: "stand" as const, left: 60, x, y });
+}
+
+// --- Indoors and money (`indoors/`) ---
+
+// What `round.ts` needs. Those of the safehouses are below.
+export { createRandom, GameError } from "@games/game";
+export { ready as readySquares } from "@games/wheels/slots";
+export * as blackjack from "../casino/blackjack";
+export * as board from "../casino/board";
+export * as claw from "../casino/claw";
+export * as dice from "../casino/dice";
+export { levelOf } from "../casino/house";
+export * as pusher from "../casino/pusher";
+export { dealersOf, type GameName, placesOf } from "../casino/seats";
+export * as slots from "../casino/slots";
+export { searchSpot } from "../play/burglary";
+export { HELP_TIME, HOSPITAL } from "../play/health";
+export { hasTill, isShut } from "../play/holdups";
+export { JOB_IDS, type JobId } from "../play/jobs";
+export { type Action, game, type Head, type Scratch } from "../room/game";
+export { todayOf } from "../room/homes";
+export { bankDoor, banksOf } from "../shops/bank";
+export { across, denDoor, densOf } from "../shops/den";
+export { levelsOf, towerOf } from "../shops/floors";
+export { warehousesOf } from "../shops/warehouse";
+/** Somebody is in this shop or on this floor now, on their own page. They have to stand close to it already. */
+export function goesIn(me: World, { key, title }: Inside["unit"]): Inside {
+  const shop = me.shops.get(key);
+  if (!shop) throw new Error(`${title.name} is not furnished yet`);
+  me.inside = shop;
+  return shop;
+}
+/** Somebody called the police about them, and told what they look like. They are not there yet. */
+export const isSought = ({ police }: Town, who: Visitor): boolean => police["sought"].has(who);
+/** How it stands at the table where somebody plays, as their own page has it. */
+export const tableOf = <T>({ table }: World): T => {
+  if (!table) throw new Error("They do not play");
+  return table as T;
+};
+
+// --- The long evening, the bots, and what always holds (`evening.ts`, `bots.ts`, `always.ts`) ---
+
+/** Where the game itself can put somebody, as its cheats do. False: there is no such place in this city. */
+export const SENDS = {
+  airport: (me) => me.visitAirport(),
+  arcade: (me) => sendsToShop(me, "tokeneffort"),
+  backroom: (me) => sendsToShop(me, "foldsons"),
+  bank: (me) => sendsToBuilding(me, me.banks),
+  boats: (me) => me.marinas.slice(0, 1).some((m) => me.visitMarina(m.n)),
+  bus: (me) => me.visitStop("bus"),
+  cart: (me) => me.visitCart("cart-hotdog"),
+  casino: (me) => ["embezzagio", "fulllouse"].some((kind) => sendsToShop(me, kind)),
+  chop: (me) => me.visitDealer("chop"),
+  coffee: (me) => sendsToShop(me, "coffee"),
+  guns: (me) => sendsToShop(me, "guns"),
+  hospital: (me) => sendsToBuilding(me, me.hospitals),
+  hotel: (me) => sendsToBuilding(me, me.hotels),
+  mall: (me) => sendsToBuilding(me, me.malls),
+  metro: (me) => me.visitStop("metro"),
+  police: (me) => sendsToBuilding(me, me.stations),
+  ship: (me) => me.cargoShips.slice(0, 1).some((s) => me.visitShip(s.id)),
+  slots: (me) => sendsToShop(me, "lemons"),
+  street: (me) => me.visitPavement(me.hero.x, me.hero.y),
+  supermarket: (me) => sendsToShop(me, "supermarket"),
+  tram: (me) => me.visitStop("tram"),
+  warehouse: (me) => sendsToBuilding(me, me.warehouses),
+} satisfies Record<string, (me: World) => boolean>;
+export type Place = keyof typeof SENDS;
+/** Before the door, with their face to it. */
+const sendsToShop = (me: World, kind: string) => me.visit(kind) !== null;
+const sendsToBuilding = (me: World, all: readonly Unit[]) =>
+  all.slice(0, 1).some((u) => me.visitMall(u.key));
+/** What somebody could walk or drive to: cars, doors, people on the street, and what lies there. The closest are not first. */
+export function aroundThem({ near, town }: World): { x: number; y: number }[] {
+  return [
+    ...near.kerbs.filter((k) => k.what === "car"),
+    ...town.loose,
+    ...near.doors.map(beforeDoor),
+    ...town.flow.people.walkers,
+    ...town.supplies.all,
+  ];
+}
+type Rect = { a0: number; a1: number; b0: number; b1: number; less?: number };
+/** How many metres a spot is inside a box of a room. Below zero: beside it. */
+const inRect = ({ a0, a1, b0, b1, less = 0 }: Rect, a: number, b: number) =>
+  Math.min(a - a0, a1 - a, b - b0, b1 - b) - less;
+/**
+ * How many metres somebody is in a wall, on their own page. Null: they are in none, or walls do not stop them now, because they sit
+ * somewhere, fly, climb, or stand in a station. It only looks at what the game worked out already.
+ */
+export function deepInWall(me: World): number | null {
+  const { hero, inside } = me;
+  const isBusy = me.seat || me.inBed || me.binned || me.held || me.climbPart !== null;
+  if (isBusy || me["hoist"] || me["lifting"] || me["machines"].run) return null;
+  if (hero.car || hero.rides || hero.down > 0 || hero.z > 0 || hero.vz > 0) return null;
+  const deep = (all: readonly number[]) => all.reduce((most, d) => Math.max(most, d), 0) || null;
+  if (inside) {
+    const { a, b } = inside.toRoom(hero.x, hero.y);
+    const doors = inside["left"].filter((p) => !p.rope && !(p.lock && inside.isOpen(p.lock)));
+    return deep([...(inside["closed"] ?? []), ...doors].map((w) => inRect(w, a, b)));
+  }
+  if (me.away) return null;
+  const walls = me.near.wallsAt(hero.h).filter((w) => !w.bar);
+  const depths = walls.map((w) => {
+    const [dx, dy, c, s] = [hero.x - w.x, hero.y - w.y, Math.cos(w.dir), Math.sin(w.dir)];
+    const [a, b] = [Math.abs(dx * c + dy * s), Math.abs(dy * c - dx * s)];
+    return Math.min(w.long / 2 - a, w.wide / 2 - b);
+  });
+  return deep(depths);
+}
+/** The copy of every city in which saves are tried out, by its code. */
+const copies = new Map<string, City>();
+/**
+ * A save of this room, and the save that the city makes which comes out of it: once before anybody is there, and once with everybody
+ * back. Nothing of the room itself changes, and it is a copy of the city, so nothing is worked out sooner than it would be.
+ */
+export function savedAgain(
+  { live, pages }: TestRoom,
+  /** Without its harbours: that of the room has them, and a copy of that one would get them twice. */
+  raw: City,
+): { was: SavedWorld; empty: SavedWorld; back: SavedWorld } {
+  // As it lies in the browser: text, and checked when it comes back.
+  const kept = (city: LiveCity) => readWorld(JSON.parse(JSON.stringify(city.save())));
+  const was = kept(live);
+  const city = copies.get(raw.code) ?? { ...raw };
+  copies.set(raw.code, city);
+  const again = new LiveCity(city, live.settings, was.time);
+  again.load(was);
+  // Its traffic has no clock yet, and what was taken out of it is only away until a moment on that clock.
+  again.flow.advance(was.time, []);
+  const empty = kept(again);
+  again.seats = pages.map((p) => p.id);
+  for (const { id } of pages) again.join(id);
+  return { was, empty, back: kept(again) };
+}

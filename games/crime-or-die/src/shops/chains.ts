@@ -2,8 +2,8 @@
  * The big chains: jokes on real ones, with a room that looks like you expect. Each starts from a shop of
  * `kinds.ts` and says only what is different. Never a real name, and never a real logo.
  */
-import { RESPRAY } from "../play/law";
-import type { Fixture, Rgb } from "./kinds";
+import type { Fixture, Rgb } from "./kind";
+import { RESPRAY } from "./lawconsts";
 import { bag, cure, snack, type Variant, WHITE } from "./variant";
 
 const RED: Rgb = [206, 28, 36];

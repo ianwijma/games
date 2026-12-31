@@ -59,8 +59,10 @@ import {
 import { type House, hash, hashText, unit } from "../map/index";
 import { type Cart, cartSize } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
-import { denDoor, densOf } from "../shops/den";
+import { type Company, isHall, shopId } from "../shops/company";
+import { asksSide, denDoor, densOf } from "../shops/den";
 import { HURT, Inside } from "../shops/inside";
+import { GUN } from "../shops/lawconsts";
 import type { Rect } from "../shops/layout";
 import type { Foe } from "../shops/nerves";
 import {
@@ -73,6 +75,7 @@ import {
   shutIn,
 } from "../shops/pieces";
 import { onMapOf, type Unit } from "../shops/units";
+import type { UpId } from "../shops/upids";
 import type { Blaze, Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { type Look, lookOf, YARD_FOLK } from "../traffic/folk";
@@ -92,9 +95,8 @@ import { Burglaries, type Haul } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
 import type { Flying } from "./chopper";
-import { chopsOf } from "./chops";
+import { chopsOf, garageOnRight } from "./chops";
 import { Combos, type Gain, type Hit, jumpOf, wreckOf } from "./combo";
-import { type Company, isHall, shopId } from "./company";
 import { Crews } from "./crew";
 import { Dealers, type Pad } from "./dealers";
 import { Depths } from "./depths";
@@ -114,7 +116,7 @@ import { aimed, type Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
 import { type HoseLine, Hoses } from "./hoses";
 import { type Does, type JobId, type JobSight, Jobs } from "./jobs";
-import { ARMOUR, CREEPS, chanceOf, GUN, type Law, STEEL, type Strength } from "./law";
+import { ARMOUR, CREEPS, chanceOf, type Law, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
 import { Machines } from "./machines";
 import { type Marina, marinasOf } from "./marinas";
@@ -150,7 +152,7 @@ import { dogsOf, Strays } from "./strays";
 import { type BagMark, type Drop, Supplies } from "./supplies";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
-import { raised, type SharedSteps, type UpId } from "./upgrades";
+import { raised, type SharedSteps } from "./upgrades";
 import { type Floating, isShip, type Rider, SHIP } from "./vessel";
 import { whichOf } from "./wanted";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
@@ -607,6 +609,7 @@ export class Town {
     look: ParkedLook,
     diceOf?: (spot: number) => number,
   ) {
+    asksSide(garageOnRight);
     this.stands = new Stands(flow, look, diceOf);
     // Nothing stands on the way into a chop shop.
     for (const c of chopsOf(flow.city, flow.works)) this.stands.clearWay(c, c.back + 1, c.wall);
