@@ -470,6 +470,22 @@ describe("what somebody can do", () => {
     expect(asked).toEqual(QUESTIONS);
   });
 
+  test("who answers here is as strict as a real player: a method that lost its player breaks", () => {
+    const me = new Asked(...NOTHING, ...STANDS);
+    const { canWear, hideout } = me.world;
+    expect(me.world.canWear()).toBeNull();
+    expect(() => canWear()).toThrow("canWear is called without its player");
+    const { here } = hideout;
+    expect(() => here()).toThrow("hideout.here is called without its player");
+    // And what they are told to do.
+    expect(me.does(() => me.world.wear())).toEqual(["wear()"]);
+    const loses = () => {
+      const { wear } = me.world;
+      wear();
+    };
+    expect(() => me.does(loses)).toThrow("wear is called without its player");
+  });
+
   test("every question of the list gets another answer somewhere in here", () => {
     const others = new Set(MOMENTS.flatMap(([, answers]) => answers.map(([question]) => question)));
     expect([...NOTHING, ...STANDS].filter(([question]) => !others.has(question))).toEqual([]);

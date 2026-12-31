@@ -45,24 +45,32 @@ export class Asked {
   }
 
   private part(path: string): object {
-    return new Proxy({}, { get: (_, key) => this.look(`${path}${String(key)}`) });
+    return new Proxy({}, { get: (_, key, me) => this.look(`${path}${String(key)}`, me) });
   }
-  private look(name: string): unknown {
+  /** `me`: of whom it is asked, the player or a part of them. */
+  private look(name: string, me: unknown): unknown {
     const { answers, asked, told } = this;
+    /** In the game a method needs its player, and after `const { sale } = me` it has none. So here too. */
+    const mustBe = (who: unknown) => {
+      if (who !== me) throw new Error(`${name} is called without its player`);
+    };
     if (answers.has(name)) {
       if (!this.acts && !QUIET.includes(name)) asked.push(name);
       return answers.get(name);
     }
     if (answers.has(`${name}()`)) {
       const own = answers.get(`${name}()`);
-      return (...all: unknown[]) => {
-        if (!this.acts) asked.push(`${name}(${all.join(", ")})`);
+      const isAsked = !this.acts;
+      return function (this: unknown, ...all: unknown[]) {
+        mustBe(this);
+        if (isAsked) asked.push(`${name}(${all.join(", ")})`);
         return typeof own === "function" ? own(...all) : own;
       };
     }
     if ([...answers.keys()].some((a) => a.startsWith(`${name}.`))) return this.part(`${name}.`);
     if (!this.acts) throw new Error(`Nobody said what ${name} is`);
-    return (...all: unknown[]) => {
+    return function (this: unknown, ...all: unknown[]) {
+      mustBe(this);
       told.push(`${name}(${all.join(", ")})`);
       return true;
     };
