@@ -116,7 +116,9 @@ async function plays(root) {
   const { LONGS, playLong } = values.long ? await load("scenes/long.ts") : {};
   const { ALL, play } = await load("scenes/all.ts");
   const wanted = (LONGS ?? ALL).filter(({ name }) =>
-    scene ? name === scene : positionals.length === 0 || positionals.some((p) => name.startsWith(p)),
+    scene
+      ? name === scene
+      : positionals.length === 0 || positionals.some((p) => name.startsWith(p)),
   );
   for (const one of wanted) {
     // As in play.mjs: without a pause every town stays in memory.
@@ -138,7 +140,10 @@ function side(root, ...more) {
   const args = ["--max-semi-space-size=64", own, "--play", root, ...long, ...more];
   const ran = spawnSync(process.execPath, args, { encoding: "utf8", maxBuffer: 1 << 28 });
   if (ran.status !== 0) throw new Error(`${root} did not play: ${ran.stderr}`.slice(0, 3000));
-  return ran.stdout.split("\n").filter((line) => /^[[{]/.test(line)).map((line) => JSON.parse(line));
+  return ran.stdout
+    .split("\n")
+    .filter((line) => /^[[{]/.test(line))
+    .map((line) => JSON.parse(line));
 }
 
 function compares() {
