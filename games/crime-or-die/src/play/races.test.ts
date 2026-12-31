@@ -27,7 +27,7 @@ function inRing(name = "tunnel-vision") {
   Object.assign(boat, { driven: false, h: -1.1 });
   hero.car = boat;
   run(0.3);
-  const { races } = town;
+  const { races } = town.systems;
   /** The thumb of somebody who knows the way: past every buoy on the outside, at so much gas. */
   const sails = (push = 1): Partial<Wish> => {
     const next = me.nextMark;
@@ -162,7 +162,7 @@ describe("a race", () => {
 
   test("whoever knows the way and sails well wins it, and that pays less every time of the day", () => {
     const { me, town, race, run, boat } = inRing();
-    const base = town.races.base;
+    const base = town.systems.races.base;
     const again = () => {
       Object.assign(boat, course.start, { vx: 0, vy: 0, spin: 0, damage: 0 });
       boat.dir = Math.atan2(course.dy, course.dx);
@@ -243,7 +243,7 @@ describe("whoever plays", () => {
     const now = (sight: Partial<RaceSight> | null) =>
       void race.mockReturnValue(sight && { ...SIGHT, ...sight });
     now(first);
-    const asks = vi.spyOn(town, "asksRace").mockReturnValue(true);
+    const asks = vi.spyOn(town.systems.races, "asks").mockReturnValue(true);
     return { ...own, asks, now };
   }
 
@@ -346,7 +346,7 @@ describe("against the clock", () => {
     expect(fast.pay).toBeGreaterThan(0);
     const third = again(1);
     expect(third.pay).toBeLessThan(fast.pay);
-    expect([...town.races.best.values()]).toEqual([Math.min(fast.time, third.time)]);
+    expect([...town.systems.races.best.values()]).toEqual([Math.min(fast.time, third.time)]);
   });
 
   test("gold is there with every kind of boat for who sails without a mistake", () => {

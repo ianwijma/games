@@ -153,7 +153,7 @@ describe("what somebody does goes as a number", () => {
     expect(deals).toEqual(placed(DEALS));
     const does = numbers(DOES, 1, ({ mirror, page }, what) => mirror.jobDoes(page.me, what));
     expect(does).toEqual(placed(DOES));
-    const asks = numbers(RACE_ASKS, 1, ({ mirror, page }, what) => mirror.asksRace(page.me, what));
+    const asks = numbers(RACE_ASKS, 1, ({ page }, what) => page.me.asksRace(what));
     expect(asks).toEqual(placed(RACE_ASKS));
     const hastes = numbers(HASTES, 5, ({ mirror, page }, haste) =>
       mirror.leaves(page.me, { id: 9 } as never, { door: 1, who: 2, trip: 3, haste }),

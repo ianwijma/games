@@ -10,7 +10,6 @@
  */
 import { FLEET } from "../drive/vehicles";
 import { noLaw } from "../play/law";
-import type { RaceSight } from "../play/races";
 import { unpackOwn } from "../play/upgrades";
 import { PARTS } from "./parts";
 import { type Near, NearReader, NearWriter, type Packed } from "./wire/near";
@@ -61,14 +60,8 @@ export { MOST_LINES, type Report } from "./wire/report";
 export { FLEET };
 /** A message is never longer than this, before it becomes text: the closest things come first. */
 export const NEAR_MOST = 2_100;
-function packRace(w: NearWriter, near: Pick<Near, "race">) {
-  w.string(near.race ? JSON.stringify(near.race) : "");
-}
-/** The pieces that are still in here, by name: only the race, until it is a feature. In which order all of them go: `parts.ts`. */
-const PACKS = { race: packRace };
-export type Pieces = typeof PACKS;
-/** All of them in the order of the list. Once, because everybody gets 15 messages a second. */
-const PACKING = PARTS.map((part) => ("today" in part ? PACKS[part.today] : part.pack.bind(part)));
+/** All parts in the order of the list. Once, because everybody gets 15 messages a second. */
+const PACKING = PARTS.map((part) => part.pack.bind(part));
 export function packNear(near: Near, most = NEAR_MOST): Packed {
   const w = new NearWriter(most);
   for (const pack of PACKING) pack(w, near);
@@ -80,14 +73,7 @@ export const isNewer = (a: number, b: number): boolean => {
   const more = (a - b) & 255;
   return more > 0 && more < 128;
 };
-function readRace(r: NearReader, near: Pick<Near, "race">) {
-  const races = r.string();
-  near.race = races ? (JSON.parse(races) as RaceSight) : null;
-}
-const READS = { race: readRace } satisfies {
-  [P in keyof Pieces]: (r: NearReader, near: Parameters<Pieces[P]>[1]) => void;
-};
-const READING = PARTS.map((part) => ("today" in part ? READS[part.today] : part.read.bind(part)));
+const READING = PARTS.map((part) => part.read.bind(part));
 /** Throws when the message is cut off. */
 export function readNear(text: string): Near {
   const r = new NearReader(text);

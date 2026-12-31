@@ -36,6 +36,12 @@ const ON_A_PAGE: {
 } = {
   drivers: { has: "same", wishOf: "same", moodOf: "same", upset: "same" },
   shells: { shoots: "page", launch: "same", over: "same", holds: "same" },
+  races: {
+    ...{ asks: "page", sight: "page", hears: "page" },
+    ...{ inRing: "same", has: "same", wishOf: "same", holds: "same" },
+    // A page hears nothing of the day, and has no town of yesterday.
+    ...{ stop: "same", today: "same", inherits: "same" },
+  },
 };
 const NAMES = Object.keys(PAGE_CLASSES) as (keyof Systems)[];
 /** What the class of a page has in the place of something of the town: methods, getters, and also what is protected. */

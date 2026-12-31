@@ -715,6 +715,32 @@ describe("against the clock", () => {
     expect(sea.earned.map((e) => e.pay)).toEqual([200, 950]);
   });
 
+  test("the next day knows the best times of the last one, and pays every medal and every win as at first", () => {
+    const [gold] = timesFor(vehicleOf("bobber"), LAP);
+    /** What somebody gets who wins against the boats of the game. */
+    const wins = (sea: ReturnType<typeof started>) => {
+      sea.ann.lies(LAP.start);
+      expect(sea.races.asks(sea.ann.guest, "race")).toBe(true);
+      while (sea.ann.sees()?.phase === "counts") sea.step();
+      sea.passes(sea.ann, 4);
+      return sea.ann.sees()?.end?.pay;
+    };
+    const day = started("clock", "bobber");
+    const first = laps(day, gold - 1);
+    expect(first).toMatchObject({ medal: "gold", record: true });
+    expect(first.pay).toBeGreaterThan(0);
+    expect(laps(day, gold - 0.5)).toMatchObject({ medal: "gold", pay: 0, record: false });
+    const won = [wins(day), wins(day)];
+    expect(won).toEqual([450, 270]);
+
+    const sea = paperSea();
+    const next = { ...sea, ann: sea.joins("ann", "bobber"), others: [] };
+    next.races.inherits(day.races);
+    expect([...next.races.best]).toEqual([["ann|bobber", first.time]]);
+    expect(laps(next, gold - 0.5)).toMatchObject({ medal: "gold", pay: first.pay, record: false });
+    expect(wins(next)).toBe(450);
+  });
+
   test("the best time is that of one kind of boat, and everybody has their own", () => {
     const sea = started("clock", "bobber");
     const { time } = laps(sea, 60);
