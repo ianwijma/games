@@ -391,6 +391,16 @@ describe("buying", () => {
     const { colour, first, sold } = paints(many);
     expect(sold).toContain(colour.join());
     expect(colour).not.toEqual(first);
+    // Which one: by the clock, and each of the others can come out.
+    const others = sold.filter((c) => c !== first.join());
+    const came = Array.from({ length: 24 }, (_, k) => {
+      town.now = k * 1.3;
+      const roll = Math.sin(town.now * 53.3) * 0.5 + 0.5;
+      const own = paints(many).colour.join();
+      expect(own).toBe(others[Math.floor(roll * others.length * 0.999)]);
+      return own;
+    });
+    expect(new Set(came).size).toBeGreaterThan(1);
     const one = must(
       "car",
       FLEET.find((v) => v.colours.length === 1),
@@ -477,6 +487,69 @@ describe("beds", () => {
       expect(me.inBed?.bed.wakes).toBe(true);
     }
     expect(me.wakeIn(sells("snack")), "a shop has none").toBe(false);
+  });
+
+  test("nor in one where somebody lies all day, and never when all of them are like that", () => {
+    const { me, town } = start();
+    const house = must("hospital", me.hospitals[0]);
+    expect(me.wakeIn(house)).toBe(true);
+    const { shop } = must("bed", me.inBed);
+    const beds = (shop.room.halls?.care?.beds ?? []).filter((b) => b.wakes);
+    expect(beds.length).toBeGreaterThan(1);
+    const free = must("last bed", beds.at(-1));
+    /** Somebody who only lies there. */
+    const stays = ({ a, b }: Point) => ({ a, b }) as never;
+    shop.people.length = 0;
+    shop.people.push(...beds.filter((b) => b !== free).map(stays));
+    for (let k = 0; k < 8; k++) {
+      town.now = k * 1.7;
+      expect(me.wakeIn(house)).toBe(true);
+      expect(me.inBed?.bed).toBe(free);
+    }
+    me.getOutOfBed();
+    shop.people.push(stays(free));
+    expect(me.wakeIn(house)).toBe(false);
+    expect(me.inBed).toBeNull();
+  });
+
+  test("they wake up on the floor that has beds for it, whichever floor they are brought to", () => {
+    const { me } = start();
+    const isWard = (u: Unit) => roomOf(u).halls?.care?.beds.some((b) => b.wakes) === true;
+    const houses = [...me.hospitals, ...me.stations].map((u) => levelsOf(must("floors", u.mall)));
+    const floors = must(
+      "house with another floor too",
+      houses.find((all) => all.some(isWard) && !all.every(isWard)),
+    );
+    const other = must(
+      "floor without beds",
+      floors.find((u) => !isWard(u)),
+    );
+    expect(me.wakeIn(other)).toBe(true);
+    expect(me.inside?.unit.key).toBe(floors.find(isWard)?.key);
+  });
+
+  test("whoever is patched up lies down in the closest one that is free", () => {
+    const { me, goes } = start();
+    const { floor, beds } = ward(me);
+    const all = beds.filter((b) => b.mends);
+    expect(all.length).toBeGreaterThan(1);
+    me.score = 10_000;
+    for (const [k, bed] of all.entries()) {
+      const inside = goes(floor, bed);
+      me.friends = [];
+      me.vitals.health = 20;
+      expect(me.buy(0), `bed ${k + 1}`).toBe(true);
+      expect(me.inBed?.bed).toBe(bed);
+      me.getOutOfBed();
+      // With a friend in it the next closest.
+      goes(floor, bed);
+      me.friends = [lies(inside, bed, k)];
+      const far = (b: Point) => Math.hypot(b.a - bed.a, b.b - bed.b);
+      const next = all.filter((b) => b !== bed).sort((p, q) => far(p) - far(q))[0];
+      expect(me.buy(0)).toBe(true);
+      expect(far(must("bed", me.inBed?.bed))).toBeCloseTo(far(must("bed", next)));
+      me.getOutOfBed();
+    }
   });
 });
 
