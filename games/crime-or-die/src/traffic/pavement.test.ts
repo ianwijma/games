@@ -3,15 +3,16 @@
  * the seed, so everybody in a room finds the same people. Red here means that two versions of the game fill the same street with others.
  */
 import { describe, expect, test, vi } from "vitest";
+import type { BlockAt } from "../map/finder";
 import { makeCity } from "../map/generate";
-import { defaults } from "../map/settings";
+import { defaults, type ZoneName } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { FOLK, type Kind, lookOf } from "../people/folk";
 import { PLAIN, testSpot } from "../play/testspot";
 import { alleysOf } from "./alleys";
 import type { Area } from "./areas";
 import { Flow } from "./flow";
-import type { Walker } from "./people";
+import { outside, type Walker } from "./people";
 import { codeOf, filmOf, stateOf } from "./testfilm";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -252,5 +253,190 @@ describe("who was not on the pavement", () => {
     expect(came).toBeGreaterThan(10);
     expect(people.comes(5e4, 5e4, look(1), 30)).toBeNull();
     holds("comes", codeOf(own));
+  });
+
+  /** All blocks, from the shortest way round to the longest, with somebody who sees none of them. */
+  const everyBlock = () => {
+    const { flow, people } = nobody();
+    const blocks = [...flow.finder.blocksIn(-1e5, -1e5, 1e5, 1e5)];
+    const long = (b: BlockAt) => people["ringOf"](b, 1).line.long;
+    blocks.sort((a, b) => long(a) - long(b) || a.island - b.island || a.block - b.block);
+    flow.view = [round({ x: 5e4, y: 5e4 })];
+    const at = (b: BlockAt): Spot => {
+      const { line } = people["ringOf"](b, 1);
+      const to = { x: 0, y: 0 };
+      line.locate(line.long * 0.2, to);
+      return to;
+    };
+    return { flow, people, blocks, long, at };
+  };
+
+  test("at which zebras they cross, round every block there is", () => {
+    const { people, blocks } = everyBlock();
+    expect(new Set(blocks.map((b) => b.island)).size).toBeGreaterThan(1);
+    const all = blocks.map((b) => {
+      const { line, zebras } = people["ringOf"](b, 1);
+      return [line.long, ...zebras.map((z) => [z.at, z.line.x, z.line.y, z.to.island, z.to.block])];
+    });
+    holds("every zebra", `${blocks.length} ${codeOf(all)}`);
+  });
+
+  test("round a small block there is no room for a beat, and no way that is long enough", () => {
+    const { people, blocks, long, at } = everyBlock();
+    // Those at the edge: thirty and sixty metres round, and what is a bit more.
+    const near = blocks.filter((b) => long(b) < 90).concat(blocks.slice(0, 12));
+    const own = near.map((b) => {
+      const { x, y } = at(b);
+      const both = people.pair(x, y, [look(1), look(2)], { x: x + 9, y: y + 9 });
+      const came = [1.2, 2, 8, 14, 20, 30, 60].map((s) => people.comes(x, y, look(3), s) !== null);
+      return [long(b), both !== null, came];
+    });
+    holds("small", codeOf(own));
+  });
+
+  test("how far they look for a pavement", () => {
+    const { flow, people } = nobody();
+    const asked: unknown[] = [];
+    const own = people as unknown as { blockBy(x: number, y: number, far: number): unknown };
+    vi.spyOn(own, "blockBy").mockImplementation((_x, _y, far) => {
+      asked.push(far);
+      return null;
+    });
+    const [a, b] = [look(1), look(2)];
+    people.pair(0, 0, [a, b], { x: 1, y: 1 });
+    people.lands({ x: 0, y: 0 } as Walker);
+    people.bursts(0, 0, a, 1, 0, 0);
+    people.turnOff(0, 0);
+    people.comes(0, 0, a, 20);
+    // Somebody at work belongs further away than that.
+    const crane = flow.works.machines.find((one) => one.what === "crane") as Spot;
+    flow.walkers = 0.001;
+    flow.hour = 10;
+    flow.advance(flow.now + 0.05, round(crane));
+    expect([...new Set(asked)]).toEqual([30, 500, 40, 600]);
+  });
+
+  test("the short way round the block, from wherever they are on it", () => {
+    const { flow, people } = nobody();
+    const w = people.join(spot.x, spot.y, look(5)) as Walker;
+    const { line } = w.ring;
+    const own: unknown[] = [];
+    for (let k = 0; k < 24; k++) {
+      w.s = (k / 24) * line.long;
+      for (const way of [1, -1] as const) {
+        w.way = way;
+        people.sends(w, spot.x, spot.y, () => {});
+        own.push([w.way, w.errand?.s, people.reaches(w, spot.x, spot.y)]);
+      }
+    }
+    // Whoever looks sees more and more of the street: then nobody can appear so close by.
+    for (const far of [8, 14, 20, 26, 29, 32, 38, 44]) {
+      flow.view = [round(spot, far)];
+      for (const seconds of [14, 20, 26, 32]) {
+        const one = people.comes(spot.x, spot.y, look(4), seconds);
+        own.push(one && [one.x, one.y, one.s, one.way]);
+      }
+    }
+    holds("short way", codeOf(own));
+  });
+
+  test("off a few metres that way, and then on over the pavement", () => {
+    const own = ["walker", "wheelchair", "cane"].map((name, k) => {
+      const { flow, people } = nobody();
+      const w = people.join(spot.x, spot.y, look(k + 1, name)) as Walker;
+      w.round = true;
+      people.away(w, 0.6, 0.8, 1.2);
+      return [stateOf(w), filmOf(flow, 25)];
+    });
+    holds("away", codeOf(own));
+  });
+});
+
+describe("only just", () => {
+  test("how many people are out, at every hour in every zone", () => {
+    const hours = Array.from({ length: 97 }, (_, k) => k / 4);
+    const all = ZONES.map(([zone]) => hours.map((hour) => outside(hour, zone as ZoneName)));
+    holds("outside", codeOf(all));
+  });
+
+  test("other islands have people of their own", () => {
+    const { finder } = new Flow(city);
+    const blocks = [...finder.blocksIn(-1e5, -1e5, 1e5, 1e5)];
+    const own = city.islands.map((_, island) => {
+      const { shape } = blocks.find((b) => b.island === island) ?? {};
+      if (!shape) return null;
+      const at = { x: shape.x[0] as number, y: shape.y[0] as number };
+      return looks(at, { walkers: 200 }).people.walkers.map(whoOf);
+    });
+    expect(own.filter((list) => (list?.length ?? 0) > 0).length).toBeGreaterThan(1);
+    holds("islands", codeOf(own));
+  });
+
+  test("who went home while it was full, a few seconds later", () => {
+    const at = ZONES.find(([zone]) => zone === "parks")?.[1] as Spot;
+    const { flow, people } = looks(at, { walkers: 2600 }, 100);
+    const before = people.walkers.length;
+    flow.hour = 3;
+    flow.view = [round(at, 20)];
+    for (let k = 0; k < 101; k++) {
+      // Nobody moves: that is in other stories, and it takes long with so many.
+      if (k < 99) people["ticks"]++;
+      else filmOf(flow, 1);
+    }
+    expect(before).toBeGreaterThan(1000);
+    expect(people.walkers.length).toBeLessThan(before);
+    holds(
+      "fuller",
+      `${before} ${people.walkers.length} ${codeOf(people.walkers.map((w) => w.id))}`,
+    );
+  });
+
+  test("who works down in a quarry, and nobody twice when somebody looks there again", () => {
+    const { flow, people } = looks(spot, { walkers: 0.001, hour: 10 });
+    const { works } = flow;
+    for (const _ of works.work());
+    const deep = works.crew.find((c) => c.floor < -1 && c.day);
+    if (!deep) throw new Error("Nobody works down there");
+    const own: unknown[] = [];
+    for (const dx of [0, 40, 300, 40, 0]) {
+      flow.advance(flow.now + 0.05, round({ x: deep.x + dx, y: deep.y }));
+      const all = people.walkers.filter((w) => w.hangs);
+      expect(new Set(all.map((w) => w.id)).size).toBe(all.length);
+      own.push(all.map((w) => [w.id, w.x, w.y, w.low]));
+    }
+    expect(own[0]).not.toEqual([]);
+    holds("quarry", codeOf(own));
+  });
+
+  test("where they look before they take a few steps", () => {
+    const { flow, people } = looks(spot, { walkers: 1e-9 });
+    people.walkers = [];
+    const w = people.join(spot.x, spot.y, lookOf(kindOf("walker"), 7919)) as Walker;
+    const asked: unknown[] = [];
+    let blocked = -1;
+    vi.spyOn(flow.works, "isClear").mockImplementation((x, y, r) => {
+      asked.push([x, y, r]);
+      return asked.length % 5 !== blocked;
+    });
+    const under = vi.spyOn(flow.hollows, "at");
+    for (const roams of [true, false]) {
+      for (const [low, z] of [
+        [0, 0],
+        [0, -0.45],
+        [0, -0.55],
+        [0, -0.6],
+        [-5, -5],
+        [-5, -4.4],
+        [-5, 0],
+      ] as const) {
+        for (blocked of [-1, 0, 2]) {
+          const home = { x: w.x + 1, y: w.y, dx: 1, dy: 0, tx: w.x, ty: w.y, roams };
+          under.mockReturnValue(z === 0 ? null : ({ z } as never));
+          Object.assign(w, { state: "stand", left: 0, low, home, indoors: {} });
+          asked.push(filmOf(flow, 1));
+        }
+      }
+    }
+    holds("steps", codeOf(asked));
   });
 });
