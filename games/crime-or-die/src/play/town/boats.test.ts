@@ -105,8 +105,8 @@ test("the closest place at a pier with water under it, where somebody can step i
   const sea = start();
   const { town, ground, stands, berths } = sea;
   const { x, y } = at(20, 10);
-  // This one lies lower on the map than the closest, and all of them count from where somebody is.
-  const far = berths(20, 4);
+  // One lies lower on the map than the closest, and one further to the left. But they count from where somebody is.
+  const [far, last] = [berths(20, 4), berths(12, 12)];
   const best = berths(24, 12);
   const [gone, dry, high] = [berths(20, 11), berths(22, 10), berths(20, 13)];
   stands.taken.add(gone.key);
@@ -117,6 +117,8 @@ test("the closest place at a pier with water under it, where somebody can step i
   stands.taken.add(best.key);
   expect(town.mooringNear(x, y)).toBe(far);
   stands.taken.add(far.key);
+  expect(town.mooringNear(x, y)).toBe(last);
+  stands.taken.add(last.key);
   expect(town.mooringNear(x, y)).toBeUndefined();
   // The list of the city keeps its own order.
   expect(stands.moored).toEqual(order);
@@ -148,21 +150,23 @@ test("the closest boat of one marina, and not of the next one", () => {
   const sea = start();
   const { town, stands, berths } = sea;
   const { x, y } = at(20, 10);
-  const [far, high, gone, best] = [
-    ...[berths(20, 3), berths(22, 10), berths(20, 10), berths(20, 13)],
-  ] as [Kerb, Kerb, Kerb, Kerb];
+  const [far, high, gone, best, last] = [
+    ...[berths(20, 3), berths(22, 10), berths(20, 10), berths(20, 13), berths(12, 12)],
+  ] as [Kerb, Kerb, Kerb, Kerb, Kerb];
   berths(20, 10.5);
   stands.taken.add(gone.key);
   dryBeside(sea, high);
-  const boats = [far, high, gone, best];
+  const boats = [far, high, gone, best, last];
   const marina = { name: "Marina", boats, x: 0, y: 0 };
   const says = (k: Kerb) => ({ key: k.key, x: k.x + 0.5, y: k.y - 0.5 });
   expect(town.berthAt(marina, x, y)).toEqual(says(best));
   stands.taken.add(best.key);
   expect(town.berthAt(marina, x, y)).toEqual(says(far));
   stands.taken.add(far.key);
+  expect(town.berthAt(marina, x, y)).toEqual(says(last));
+  stands.taken.add(last.key);
   expect(town.berthAt(marina, x, y)).toBeNull();
-  expect(boats).toEqual([far, high, gone, best]);
+  expect(boats).toEqual([far, high, gone, best, last]);
 });
 
 test("where many boats lie together is looked up once", () => {
