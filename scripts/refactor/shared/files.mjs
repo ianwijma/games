@@ -127,13 +127,13 @@ export function moveBeside(beside, at = placeOf) {
     renameSync(at(from), at(to));
   }
 }
-/** What is not the same any more of those, against a commit. */
-export function besideWrongs(beside, ref) {
+const bytesAt = (ref) => (name) => git(["cat-file", "blob", `${ref}:${GAME}/${name}`]);
+/** What is not the same any more of those, against a commit. `was`: the bytes that a file had there. */
+export function besideWrongs(beside, ref, at = placeOf, was = bytesAt(ref)) {
   return [...beside].flatMap(([from, to]) => {
-    if (existsSync(placeOf(from))) return [`${from} is still there`];
-    if (!existsSync(placeOf(to))) return [`${to} is not there`];
-    const was = git(["cat-file", "blob", `${ref}:${GAME}/${from}`]);
-    return was.equals(readFileSync(placeOf(to))) ? [] : [`${to} is not what ${from} was`];
+    if (existsSync(at(from))) return [`${from} is still there`];
+    if (!existsSync(at(to))) return [`${to} is not there`];
+    return was(from).equals(readFileSync(at(to))) ? [] : [`${to} is not what ${from} was`];
   });
 }
 

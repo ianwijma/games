@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import ts from "typescript";
-import { besideStops, copyOf, filesFrom, moveBeside } from "./shared/files.mjs";
+import { besideStops, besideWrongs, copyOf, filesFrom, moveBeside } from "./shared/files.mjs";
 import { move } from "./shared/move.mjs";
 import { compareOrder, loadingOf } from "./shared/order.mjs";
 import { planOf } from "./shared/plan.mjs";
@@ -380,13 +380,22 @@ import type { Sight } from "./types";`,
       const sheet = '.a {\r\n  background: url("data:,x") }';
       writeFileSync(at(from), sheet);
       assert.deepEqual(besideStops(beside, at), []);
+      const wrongs = () => besideWrongs(beside, "HEAD", at, () => Buffer.from(sheet));
+      assert.deepEqual(wrongs(), [`${from} is still there`]);
       moveBeside(beside, at);
       assert.equal(existsSync(at(from)), false);
       assert.equal(readFileSync(at(to), "utf8"), sheet);
+      assert.deepEqual(wrongs(), []);
       // A second run changes nothing.
       assert.deepEqual(besideStops(beside, at), []);
       moveBeside(beside, at);
       assert.equal(readFileSync(at(to), "utf8"), sheet);
+      // One byte is another one, such as the end of a line. Or it is lost.
+      writeFileSync(at(to), sheet.replace("\r", ""));
+      assert.deepEqual(wrongs(), [`${to} is not what ${from} was`]);
+      rmSync(at(to));
+      assert.deepEqual(wrongs(), [`${to} is not there`]);
+      writeFileSync(at(to), sheet);
       writeFileSync(at(from), ".b {}");
       assert.deepEqual(besideStops(beside, at), [`Both ${from} and ${to} are there`]);
       // A path in a sheet begins at the sheet.
