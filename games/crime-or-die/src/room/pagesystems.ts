@@ -27,6 +27,7 @@
 import { STEP } from "../drive/car";
 import { Drivers } from "../play/drivers";
 import type { System, Systems } from "../play/systems";
+import { ShellsOnPage } from "./mirror/shells";
 import type { PageHost } from "./part";
 
 /** A system on a page. */
@@ -36,11 +37,12 @@ export interface PageSystem extends System {
 }
 
 /**
- * Those of one page: `page.systems.drivers`. Here stand only the ones with a class of their own on a page, such as
- * `readonly races: RacesOnPage`. Written out, because the compiler cannot work it out from the list below: those classes know their page, and
- * a page knows these.
+ * Those of one page: `page.systems.drivers`. Here stand only the ones with a class of their own on a page. Written out, because the
+ * compiler cannot work it out from the list below: those classes know their page, and a page knows these.
  */
-export interface PageSystems extends Systems {}
+export interface PageSystems extends Systems {
+  readonly shells: ShellsOnPage;
+}
 /**
  * Of every system the class that a page has. The same one as the town when there is nothing to say about a page, and otherwise one that
  * extends it. Without a line nothing compiles. Which of its methods a page replaces is in `pagesystems.test.ts`: whoever adds a method has
@@ -54,6 +56,7 @@ export const PAGE_CLASSES: {
   ) => PageSystems[Name];
 } = {
   drivers: Drivers,
+  shells: ShellsOnPage,
 };
 export const pageSystemsOf = (page: PageHost): PageSystems =>
   Object.fromEntries(
@@ -84,8 +87,7 @@ export const FOLLOWS: readonly PageStep[] = [
   (page) => page.leftSeat(),
   (page) => page.letsDown(),
   (page) => page.rollsOn(),
-  // They only fly here. What they do comes from the owner's device.
-  (page) => page.shells.step(false),
+  (page) => page.systems.shells.follows(),
   (page) => page.floatOn(),
   // It gets wider and burns on, but where the fire goes the owner's device says.
   (page) => page.spills.oil.step(STEP, false),

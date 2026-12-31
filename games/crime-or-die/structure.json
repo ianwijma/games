@@ -328,6 +328,7 @@
     [
       "room/aims.ts",
       "room/city.ts",
+      "room/mirror/shells.ts",
       "room/pagesystems.ts",
       "room/part.ts",
       "room/parts.ts",

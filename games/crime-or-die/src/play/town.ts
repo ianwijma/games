@@ -125,7 +125,7 @@ import { farmer, matesOn, ridersOf, skipper } from "./riders";
 import { Sea } from "./sea";
 import { type Line, seatHit, seatOf } from "./seats";
 import { Shards } from "./shards";
-import { type Pool, Shells } from "./shells";
+import type { Pool } from "./shells";
 import { Ships } from "./ships";
 import { boxAhead, trace } from "./shots";
 import { BODY, type Shot, type Shove } from "./shove";
@@ -250,8 +250,6 @@ export class Town {
   readonly dealers: Dealers;
   /** What lies on the street to pick up. */
   readonly supplies: Supplies;
-  /** Rockets and burning bottles in the air, and the fire they leave. */
-  readonly shells = new Shells(this);
   /** The arms and legs of who was thrown over, on a page that somebody looks at. */
   readonly dolls = new Dolls(this);
   /** Dogs that ran away from whoever walked them. */
@@ -365,6 +363,10 @@ export class Town {
    */
   get drivers(): Systems["drivers"] {
     return this.systems.drivers;
+  }
+  /** Rockets and burning bottles in the air, and the fire they leave. Left behind too. */
+  get shells(): Systems["shells"] {
+    return this.systems.shells;
   }
 
   // --- Who is here ---
@@ -1962,7 +1964,7 @@ export class Town {
   }
   /** Sends off a rocket or a burning bottle, `far` metres. `out`: from the window on, out of the shop they are in. */
   launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
-    this.shells.launch(by, arm, from, far, by.near, out ? 0 : by.shop, carOf(by.hero));
+    this.systems.shells.shoots(by, arm, from, far, out);
   }
   /** The army does that, at somebody who plays. `own`: the tank it comes out of. Every page has to see it. */
   bombards(at: Guest, arm: number, from: Muzzle, far: number, own: Loose | null = null) {

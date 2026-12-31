@@ -11,6 +11,7 @@
 import { STEP, type Steering } from "../drive/car";
 import { Drivers } from "./drivers";
 import type { Loose } from "./loose";
+import { Shells } from "./shells";
 import type { Town } from "./town";
 
 /**
@@ -49,6 +50,7 @@ export interface System {
  */
 export const SYSTEM_CLASSES = {
   drivers: Drivers,
+  shells: Shells,
 } satisfies Readonly<Record<string, new (town: Town) => System>>;
 /** Those of one town. */
 export type Systems = {
@@ -83,8 +85,7 @@ export const TICKS: readonly Step[] = [
 export const BEFORE: readonly Step[] = [
   (town) => town.trade(),
   (town) => town.supplies.step(),
-  // A flag, and not seconds: this is the town itself, and not a page that only shows it.
-  (town) => town.shells.step(true),
+  (town) => town.systems.shells.step(),
   (town) => town.goesAdrift(),
   (town) => town.spills.step(),
   (town) => town.fall(),

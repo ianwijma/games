@@ -29,7 +29,6 @@ import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
 import { type Loose, standing } from "../play/loose";
-import type { Muzzle } from "../play/muzzle";
 import type { Patch } from "../play/oil";
 import { PATROL } from "../play/patrol";
 import { RACE_ASKS, type RaceAsk, type RaceSight } from "../play/races";
@@ -1434,12 +1433,6 @@ export class Mirror extends Town {
   }
   /** The town counts the shots of everybody, and lets people run. */
   override bang() {}
-  /** Here it only flies. What it does comes from the owner's device. */
-  override launch(by: Guest, arm: number, from: Muzzle, far: number, out = false) {
-    super.launch(by, arm, from, far, out);
-    const { x, y, h, dir } = from;
-    this.send(["launch", arm, x, y, h, dir, far]);
-  }
   /** One that floors them does so at once. How many smaller ones they had, only the town knows. */
   override brawl(place: Company, n: number, much: number, blow: Shove, by: Guest) {
     const p = place.people[n];
