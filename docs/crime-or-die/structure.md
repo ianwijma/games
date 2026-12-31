@@ -66,7 +66,7 @@ costs, is in the comment at the top of the file with the types.
 | ---------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------ | ---- |
 | `play/systems.ts`      | The order of a step, who steers, a new day (`DAYS`, `HEIRS`), and the classes of `town.systems` | The same file                              | Full |
 | `room/pagesystems.ts`  | The step of a page, and `PAGE_CLASSES`: what a page sends instead of doing                      | The same file. A class: `room/pagetown.ts` | Full |
-| `room/parts.ts`        | What each feature writes to the network and reads from it, in the order of the bytes            | `room/part.ts`                             | Full |
+| `room/parts.ts`        | What a page hears of each feature, in three orders: `LIST` (bytes), `GATHERS` and `HEARS`       | `room/part.ts`                             | Full |
 | `room/handlers.ts`     | What the owner's device does with a report, by its name                                         | `room/handler.ts`                          | Full |
 | `sound/parts.ts`       | What makes a sound: `EARS` when it happens once, `HUMS` when it goes on                         | `sound/part.ts`                            | Full |
 | `draw/drawers.ts`      | What is drawn, in today's order                                                                 | `draw/part.ts`                             | Full |
@@ -123,8 +123,8 @@ them side by side.
 | `play/town.ts`                          | Sections in `play/town/`. A thin method with the same name stays behind | 4     |
 | `play/world.ts`, `play/indoors.ts`      | Parts in `play/world/` and `play/indoors/`                              | 4     |
 | `room/wire.ts`                          | Parts in `room/wire/`. The old file still exports them. The same bytes  | 4     |
-| `room/city.ts`                          | One big switch is a table now: `room/handlers.ts`, `room/hear/`         | 4     |
-| `room/mirror.ts`                        | Pieces in `room/mirror/`                                                | 4     |
+| `room/city.ts`                          | Tables now: `room/handlers.ts` with `room/hear/`, and `room/parts.ts`   | 4     |
+| `room/mirror.ts`                        | Pieces in `room/mirror/`, and the order of the news in `room/parts.ts`  | 4     |
 | `room/page.ts`, `room/game.ts`          | Each feature wires itself in through a list. Clock and controls stay    | 4     |
 | `designer/play.tsx`, `designer/top.tsx` | Files per part of the screen, in the HUD list                           | 4     |
 | `draw/play.ts`, `draw/view.ts`          | A list of drawers, and one ordered list for the passes of a frame       | 4     |
