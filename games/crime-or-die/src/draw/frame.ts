@@ -4,6 +4,9 @@
  * All that is `readonly` stays the same for the whole picture, so take it out as you like: `const { view, floor } = f`. **What changes on
  * the way is in `tells`,** see there. The shop and the car park they are in are not in here, but in `indoors` of the view. `enliven` can
  * put another one there halfway, and then the ground was told the old one and the houses the new one. That is how it is meant to stay.
+ *
+ * **No pass may put something else in `camera`, `look`, `lens`, `sky` or the `terrain` of the view.** A frame has worked out from those what
+ * is on the screen, and `begin` asks the view for them each time. So after that the two would not be about the same picture.
  */
 import type { House } from "../map/finder";
 import { floorOf } from "../map/floors";
