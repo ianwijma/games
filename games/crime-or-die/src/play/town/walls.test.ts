@@ -169,18 +169,25 @@ test("how fast it has to be: glass and a door sooner than a wall, and something 
 
 test("only how fast it goes into a wall counts, and not along it", () => {
   for (const turn of TURNS) {
-    const { near, shop, goes } = start();
+    const { car, near, shop, goes } = start();
     const side = { pieces: [piece("wall:side", [0, 0.2, 2, 10], "wall")], room: { door: 90 } };
+    const gate = piece("wall:gate", [0, 10, 0, 0.2], "gate", { gate: true });
     const [front, left] = [shop("front", turn, SOLID), shop("left", turn, side)];
-    for (const [u, a, b, to] of [
-      [front, 5, 0, 0],
-      [left, 0, 6, RIGHT],
+    const hall = shop("hall", turn, { ...SOLID, pieces: [gate] });
+    const bare = shop("bare", turn, { pieces: [] });
+    for (const [u, a, b, to, mass, least, many] of [
+      [front, 5, 0, 0, 1400, 11, 2],
+      [left, 0, 6, RIGHT, 1400, 11, 2],
+      [hall, 5, 0, 0, 1400, 8, 2],
+      [hall, 5, 0, 0, 5500, 4, 2],
+      [bare, DOOR, 0, 0, 1400, 8, 1],
     ] as const) {
       near.doors = [u];
+      car.mass = mass;
       for (const off of [0.9, -0.9]) {
-        const v = 11 / Math.cos(off);
+        const v = least / Math.cos(off);
         expect(goes(u, { a, b, v: v - 0.1, off: to + off })).toEqual([]);
-        expect(goes(u, { a, b, v: v + 0.1, off: to + off })).toHaveLength(2);
+        expect(goes(u, { a, b, v: v + 0.1, off: to + off })).toHaveLength(many);
       }
     }
   }
@@ -391,6 +398,8 @@ test("two walls against each other are one blow: that takes less, and costs only
       expect(after(1.9 / v + 0.01, a, v)).toBe(0);
     }
   }
+  // A door has nothing that breaks but itself.
+  expect([after(0.1, DOOR, 4.45), after(0.1, DOOR, 4.35)]).toEqual([1, 0]);
   // And fast it is a moment that counts.
   expect(after(0.14, WALL, 20)).toBe(2);
   expect(car.damage).toBe(0);
@@ -422,6 +431,24 @@ test("sideways its front end counts as its nose", () => {
   expect(torn).not.toHaveBeenCalled();
 });
 
+test("in a skid it is the end that goes first, however little that is", () => {
+  const pieces = [piece("glass:mid", [4, 6, 0, 0.2], "glass", PANE)];
+  // Where it looks, and where it goes: nearly straight to its side, and just a bit forwards.
+  for (const [dir, way] of [
+    [1.3, 2.7],
+    [0.27, -1.13],
+  ] as const) {
+    const { town, me, car, nearby, shop, torn } = start();
+    const u = shop("a", way - Math.PI / 2, { pieces, room: { door: 90 } });
+    const [x, y] = onMapOf(u, 5, 0);
+    const far = car.long / 2 + 0.3;
+    const at = { dir, x: x - Math.cos(dir) * far, y: y - Math.sin(dir) * far };
+    Object.assign(car, at, { vx: Math.cos(way) * 9, vy: Math.sin(way) * 9 });
+    town.breakIn(car, nearby, me);
+    expect(torn).toHaveBeenCalledTimes(2);
+  }
+});
+
 test("with nobody at the wheel it is the same, and nobody did it", () => {
   const { town, me, car, nearby, shop, torn, crime, bumped } = start();
   put(car, shop("a", 0.6), { a: WALL, v: 14 });
@@ -439,10 +466,12 @@ test("with a storeroom right behind it a wall holds, also when only one end of t
     ...SOLID,
     room: { door: 90, halls: { exits: [], others: [], dark: [{ a0, a1: 10, b0, b1: b0 + 4 }] } },
   });
-  // They have to fit 1.3 metres further on.
+  // They have to fit 1.3 metres further on. One that ends before that is not in the way.
   for (const [behind, a, many] of [
     [dark(1.25), 5, 0],
     [dark(1.35), 5, 2],
+    [dark(-2.65), 5, 0],
+    [dark(-2.75), 5, 2],
     [dark(1, 5.8), 5, 0],
     [dark(1, 5.9), 5, 2],
   ] as const) {
@@ -531,6 +560,11 @@ test("a house loses a bite of its front, from the speed of a wall on, and only w
     expect(torn.mock.calls).toEqual([["bite:0:1:0:0:1", ...by]]);
     expect(crime.mock.calls).toEqual([[me, "wreck", car.x, car.y]]);
     expect(look.mock.calls).toEqual([[car.x, car.y]]);
+    // So far before the front, or in it.
+    expect(goes(front, { a: 5, b: -0.4, v: 14 })).toHaveLength(1);
+    expect(goes(front, { a: 5, b: -0.5, v: 14 })).toEqual([]);
+    expect(goes(front, { a: 5, b: 0.4, v: 14 })).toHaveLength(1);
+    expect(goes(front, { a: 5, b: 0.5, v: 14 })).toEqual([]);
     town.fronts = false;
     expect(goes(front, { a: 5, v: 20 })).toEqual([]);
   }
@@ -653,6 +687,9 @@ test("an explosion takes a bite too, from so far, and only on the street", () =>
     expect(torn.mock.calls).toEqual([["bite:0:1:0:0:1", x, y, 0, 0, "wall", me]]);
     expect(crime.mock.calls).toEqual([[me, "wreck", x, y]]);
     expect(blast.mock.calls).toEqual([[x, y, 0, 0, 5, me]]);
+    // The front goes first, and then what is behind it.
+    const [bite = 0, then = 0] = [torn, blast].map((o) => o.mock.invocationCallOrder[0]);
+    expect(bite).toBeLessThan(then);
     // Half of its size and then two thirds, and never further than a big one.
     expect(goes(5, -1.65).names).toEqual([]);
     expect(goes(5, -2.5, 10).names).toHaveLength(1);
@@ -744,7 +781,13 @@ test("nor does it break a car park, or a house that is further away than it reac
   vi.spyOn(all.town.stands.garages, "of").mockImplementation((o) => (o === h ? {} : null) as never);
   const [x, y] = onMapOf(front, 5, -1);
   all.town.wrecks(x, y, 0, 0, 5, null);
-  expect(all.torn.mock.calls.map(([key]) => key)).toEqual(["bite:0:2:0:0:1"]);
+  const names = () => all.torn.mock.calls.map(([key]) => key);
+  expect(names()).toEqual(["bite:0:2:0:0:1"]);
+  // Of all houses that it does reach, and not of the first alone.
+  vi.spyOn(all.town.stands.garages, "of").mockReturnValue(null as never);
+  all.torn.mockClear();
+  all.town.wrecks(x, y, 0, 0, 5, null);
+  expect(names()).toEqual(["bite:0:1:0:0:1", "bite:0:2:0:0:1"]);
   vi.spyOn(all.town, "nearTo").mockReturnValue(null);
   expect(() => all.town.wrecks(x, y, 0, 0, 5, null)).not.toThrow();
 });
@@ -884,9 +927,12 @@ test("over a low one, or down below it, it does not touch a fence", () => {
     expect(meets([{ kind: BOARDS }], { v: 10 })).toHaveLength(many);
   }
   car.h = 0;
-  // Beside it, and one behind that which it does hit.
-  const far = { x: HERE.x + 40, y: HERE.y };
-  expect(meets([{ kind: BOARDS, ...far }, { kind: BOARDS }], { v: 10 })).toEqual(["fence:1"]);
+  // Far away or right behind the car, and after that one which it does hit.
+  const behind = { x: HERE.x + Math.sin(0.6) * 3, y: HERE.y - Math.cos(0.6) * 3 };
+  for (const other of [{ x: HERE.x + 40, y: HERE.y }, behind]) {
+    const both = [{ kind: BOARDS, ...other }, { kind: BOARDS }];
+    expect(meets(both, { v: 10, dir: 0.6 })).toEqual(["fence:1"]);
+  }
   car.h = 0.85;
   const high = { ...BOARDS, high: 3 };
   expect(meets([{ kind: BOARDS }, { kind: high }], { v: 10 })).toEqual(["fence:1"]);
@@ -903,9 +949,8 @@ test("only something heavy gets through a thick one, and what comes after it is 
   expect(meets([{ kind: thick }], { v: 20 })).toEqual(["fence:0"]);
   // Pushed back a bit by the first, and still in the second.
   car.mass = 1400;
-  const { kind } = { kind: { ...BOARDS, breaks: 0 } };
-  const [x, y] = [HERE.x, HERE.y];
-  expect(meets([{ kind: thick }, { kind, x, y }], { v: 6 })).toEqual(["fence:1"]);
+  const thin = { kind: { ...BOARDS, breaks: 0 }, ...HERE };
+  expect(meets([{ kind: thick }, thin], { v: 6 })).toEqual(["fence:1"]);
 });
 
 test("along the map a fence is hit as well: it is pushed back along one side only", () => {
@@ -936,17 +981,34 @@ test("a table goes on its short side too, and a fence does not", () => {
       expect(torn).toHaveBeenCalledTimes(many);
       expect(hurt).toHaveBeenCalledTimes(1 - many);
     }
-    // Against its long side, but nearly at the end of it: that is still its long side.
-    const deep = car.wide / 2 + 0.3 - 0.1;
-    const at = { x: HERE.x + c * 1.4 - s * deep, y: HERE.y + s * 1.4 + c * deep };
-    Object.assign(car, HERE, { dir, vx: c * 20 - s * 2, vy: s * 20 + c * 2 });
-    near.panels = [
-      { ...STILL, ...at, dir, long: 3, wide: 0.6, key: "t", kind: BOARDS, piece: true },
-    ];
-    torn.mockClear();
-    town.ram(car, nearby, null, hurt);
-    expect(torn).not.toHaveBeenCalled();
+    // Fast along it, and slowly against its long side. That is 0.825 metres from its edge, so further than that past its end it is the end.
+    for (const [on, many] of [
+      [1.4, 0],
+      [1.5 + 0.7, 0],
+      [1.5 + 0.85, 1],
+    ] as const) {
+      const deep = car.wide / 2 + 0.3 - 0.1;
+      const at = { x: HERE.x + c * on - s * deep, y: HERE.y + s * on + c * deep };
+      Object.assign(car, HERE, { dir, vx: c * 20 - s * 2, vy: s * 20 + c * 2, broke: 0 });
+      const table = { long: 3, wide: 0.6, key: "t", kind: BOARDS, piece: true };
+      near.panels = [{ ...STILL, ...at, ...table, dir }];
+      torn.mockClear();
+      town.ram(car, nearby, null, hurt);
+      expect(torn).toHaveBeenCalledTimes(many);
+    }
   }
+});
+
+test("a small thing at the nose of a car that goes slanted over the map is close enough", () => {
+  const { town, car, near, nearby, torn } = fenced();
+  const dir = Math.PI / 4;
+  const far = car.long / 2 + 0.25 - 0.1;
+  const at = { x: HERE.x + Math.cos(dir) * far, y: HERE.y + Math.sin(dir) * far };
+  Object.assign(car, HERE, { dir, vx: Math.cos(dir) * 10, vy: Math.sin(dir) * 10 });
+  const stool = { long: 0.5, wide: 0.5, key: "t", kind: BOARDS, piece: true };
+  near.panels = [{ ...STILL, ...at, ...stool, dir }];
+  town.ram(car, nearby, null, () => {});
+  expect(torn).toHaveBeenCalledOnce();
 });
 
 test("a wall of an open building is a crash, and what stands in there is not", () => {

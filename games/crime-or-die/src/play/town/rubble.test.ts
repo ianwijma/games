@@ -7,11 +7,13 @@ import { expect, test, vi } from "vitest";
 import { makeCity } from "../../map/generate";
 import { hashText } from "../../map/num";
 import { defaults } from "../../map/settings";
+import type { Cart } from "../../shops/carts";
 import { shopId } from "../../shops/company";
 import type { Piece } from "../../shops/pieces";
 import type { Unit } from "../../shops/unit";
 import { onMapOf } from "../../shops/units";
 import type { Walker } from "../../traffic/people";
+import type { Plank } from "../../traffic/planks";
 import type { Guest } from "../guest";
 import type { Kerb } from "../kerb";
 import type { Nearby } from "../nearby";
@@ -85,6 +87,7 @@ test("what a piece of a building pays is in its name, and everything else is a f
     ["glass:0:1:2:f0", "glass", 5],
     ["bite:0:1:0:0:1", "bite", 60],
     ["fence:26", "fence", 3],
+    ["lock:0:1:2", "fence", 3],
   ] as const) {
     const { town, me, show, paid } = start();
     const take = vi.spyOn(town.stands, "take");
@@ -99,6 +102,21 @@ test("what a piece of a building pays is in its name, and everything else is a f
   const { town, paid } = start();
   town.tearDown("fence:26", X, Y, 5, 6, "boards");
   expect([paid(), town.stands.taken.has("fence:26")]).toEqual([[], true]);
+});
+
+test("a food cart and a piece of a pier have a price of their own", () => {
+  const { town, me } = start();
+  const rubble = vi.spyOn(town, "rubble");
+  vi.spyOn(town.stands, "smashCart").mockImplementation(() => {});
+  vi.spyOn(town.stands, "take").mockImplementation(() => {});
+  vi.spyOn(town.stands, "kerbsNear").mockReturnValue([]);
+  vi.spyOn(town, "hangsLoose").mockImplementation(() => {});
+  town.trample({ key: "cart:9", x: X, y: Y } as Cart, 5, 6, me);
+  town.splinter({ key: "pier:9", x: X, y: Y } as Plank, 5, 6, me);
+  expect(rubble.mock.calls).toEqual([
+    [me, "cart", 40, X, Y],
+    [me, "pier", 8, X, Y],
+  ]);
 });
 
 test("a slot machine has coins in it, and an alarm where there are police", () => {
@@ -143,6 +161,9 @@ test("all that breaks in one moment is one amount, at the last spot, each sort a
   expect(paid()).toEqual([[me, all, X, Y]]);
   // And only once.
   expect(paid()).toHaveLength(1);
+  // One dollar is something.
+  town.rubble(me, "small", 1, X, Y);
+  expect(paid().at(-1)).toEqual([me, [{ what: "small", much: 1 }], X, Y]);
 });
 
 test("who an explosion knocks out pays too, and it is said who does not get up again", () => {
@@ -194,6 +215,11 @@ test("one explosion after the other is one amount, but not for ever", () => {
   town.chains.set(me, NOW + 99);
   expect(at(9.95)).toBe(2);
   expect(at(10.05)).toBe(3);
+  // And in the first second of a town nobody waits for a chain that there never was.
+  town.chains.clear();
+  town.now = 0;
+  town.rubble(me, "glass", 5, X, Y);
+  expect(at(0.7 - NOW)).toBe(4);
 });
 
 test("whoever left gets nothing any more, and who comes after them does", () => {
