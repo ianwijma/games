@@ -53,25 +53,7 @@
   "host": { "start": "room/worker.ts", "never": ["draw", "sound", "designer", "maker"] },
   "allowed": {
     "wrongWay": {
-      "designer/worker.ts": { "room/levels.ts": ["keepCity"] },
-      "shops/inside.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] },
-      "shops/jobs.ts": { "traffic/folk.ts": ["CREW", "FOLK", "lookOf"] },
-      "shops/nerves.ts": {
-        "traffic/temper.ts": ["BRAWLS", "dares", "reactionTo", "temperOf", "toolOf"]
-      },
-      "shops/uses.ts": {
-        "play/arms.ts": [
-          "ARMS",
-          "armOf",
-          "isThrown",
-          "mostFor",
-          "NONE",
-          "numberOfArm",
-          "takesBullets"
-        ],
-        "play/health.ts": ["cureOf", "FULL", "mealOf", "PATCH_TIME"]
-      },
-      "shops/visits.ts": { "traffic/folk.ts": ["FOLK", "lookOf"] }
+      "designer/worker.ts": { "room/levels.ts": ["keepCity"] }
     },
     "circles": {
       "play/beats.ts": ["play/patrol.ts"],

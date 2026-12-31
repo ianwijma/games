@@ -5,11 +5,11 @@
  */
 import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
+import { numberOfArm } from "../people/arms";
+import { CREW, type Look, lookOf } from "../people/folk";
 import type { Body } from "../traffic/flow";
-import { CREW, type Look, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { strollFrom, wayTo } from "../traffic/ways";
-import { numberOfArm } from "./arms";
 import {
   COMES,
   DROPS,

@@ -19,7 +19,7 @@ import {
   type Settings,
   toQuery,
 } from "../map/index";
-import { CARRIES, type Carry, LATE } from "../play/arms";
+import { CARRIES, type Carry, LATE } from "../people/arms";
 import {
   costOf,
   dealt,

@@ -3,7 +3,7 @@
  * follows from the clock alone, so they are at the same place on every device, and nobody has to look for a way while
  * the game runs. No screen.
  */
-import type { Item } from "../traffic/folk";
+import type { Item } from "../people/folk";
 import type { Point, Stand } from "./layout";
 
 /** Metres per second of who has work to do. */

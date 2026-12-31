@@ -5,7 +5,7 @@
  */
 import { HANDS_OFF, inBox, type Steering, speedOf, turnTo } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
-import { CREW, lookOf } from "../traffic/folk";
+import { CREW, lookOf } from "../people/folk";
 import { hullsBy } from "./afloat";
 import { shooterFor } from "./army";
 import { AIR, ARMY, CREEPS, FROM_WINDOW, forHeat, SHAKY, type Sight, WAR } from "./law";

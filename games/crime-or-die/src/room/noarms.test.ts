@@ -3,8 +3,8 @@ import { expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
 import { type Page, TestRoom } from "./testroom";
 
-vi.mock("../play/arms", async (load) => ({
-  ...(await load<typeof import("../play/arms")>()),
+vi.mock("../people/arms", async (load) => ({
+  ...(await load<typeof import("../people/arms")>()),
   ARMS_INSIDE: false,
 }));
 vi.setConfig({ testTimeout: 60_000 });

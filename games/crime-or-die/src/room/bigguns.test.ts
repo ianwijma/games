@@ -2,13 +2,13 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, armOf, FISTS, numberOfArm } from "../play/arms";
-import { FULL } from "../play/health";
+import { ARMS, armOf, FISTS, numberOfArm } from "../people/arms";
+import { FOLK, type Kind, lookOf } from "../people/folk";
+import { FULL } from "../people/health";
 import { FUSE, fuseOf, ROCKET } from "../play/shells";
 import { testSpot } from "../play/testspot";
 import { BOOM } from "../play/town";
 import { doesFor } from "../shops/uses";
-import { FOLK, type Kind, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import { type Page, TestRoom } from "./testroom";
 

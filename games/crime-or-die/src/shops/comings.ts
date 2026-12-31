@@ -4,8 +4,8 @@
  * back room. Who works there goes to the back room, or ducks behind the counter when there is none. From fire everybody runs
  * outside. Afterwards it is quiet in there for a while. Who runs at all is in `nerves.ts`. No screen.
  */
-import type { Look } from "../traffic/folk";
-import type { Trouble } from "../traffic/temper";
+import type { Look } from "../people/folk";
+import type { Trouble } from "../people/temper";
 import type { Inside, Person } from "./inside";
 import type { Point, Room, Stand } from "./layout";
 import type { Foe } from "./nerves";

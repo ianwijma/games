@@ -3,7 +3,7 @@
  * like everybody else, so all pages see them, and whatever hurts somebody on the street hurts them too. Those who know of
  * nothing yet only look around: somebody who comes from behind gets close. No screen.
  */
-import { CREW, type Kind, lookOf } from "../traffic/folk";
+import { CREW, type Kind, lookOf } from "../people/folk";
 import type { Walker } from "../traffic/people";
 import { APART } from "./height";
 import { carOf, type Guest, type Town } from "./town";

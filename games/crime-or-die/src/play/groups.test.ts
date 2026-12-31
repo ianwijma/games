@@ -1,6 +1,6 @@
 /** The eight groups of the weapon wheel: what a slice gives, and what comes after it. */
 import { describe, expect, test } from "vitest";
-import { ARMS, type ArmId, type Gear, NONE, numberOfArm, START, sharesWith } from "./arms";
+import { ARMS, type ArmId, type Gear, NONE, numberOfArm, START, sharesWith } from "../people/arms";
 import { GROUPS, groupOf, nextOf, ownIn, pickOf } from "./groups";
 
 /** Fists, a bat and these. */

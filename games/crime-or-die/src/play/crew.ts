@@ -7,7 +7,7 @@
  * device moves them. The ship of a job has guards of its own: see `hijack.ts`. No screen.
  */
 import { hash, hashText, unit } from "../map/index";
-import { CREW } from "../traffic/folk";
+import { CREW } from "../people/folk";
 import type { Walker } from "../traffic/people";
 import { type Guard, guardAt, type Minds } from "./guards";
 import { isBroken, isDoomed } from "./shipwreck";

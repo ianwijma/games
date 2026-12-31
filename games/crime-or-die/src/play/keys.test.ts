@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { numberOfArm } from "../people/arms";
 import { type Action, keysOf, onlyOf } from "./actions";
-import { numberOfArm } from "./arms";
 import { nextOfAll } from "./groups";
 import { ALL, canBe, type Does, doesOf, fromText, give, nameOf, toText, USUAL } from "./keys";
 

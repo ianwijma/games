@@ -13,7 +13,7 @@ import {
   OWN_BLAST,
   painOf,
   painOfBlast,
-} from "../play/health";
+} from "../people/health";
 import { testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import { POCKET } from "./city";

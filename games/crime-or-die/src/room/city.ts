@@ -23,7 +23,6 @@ import {
   ZONES,
 } from "../map/index";
 import { diceOf } from "../map/spotdice";
-import { AFLOAT } from "../play/afloat";
 import {
   ARMS,
   ARMS_INSIDE,
@@ -35,7 +34,9 @@ import {
   numberOfArm,
   START,
   threatOf,
-} from "../play/arms";
+} from "../people/arms";
+import { BESIDE, FULL } from "../people/health";
+import { AFLOAT } from "../play/afloat";
 import { isTank } from "../play/army";
 import type { Haul } from "../play/burglary";
 import type { Sits } from "../play/casinos";
@@ -43,7 +44,6 @@ import type { Gain } from "../play/combo";
 import { needsBullets } from "../play/fight";
 import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
-import { BESIDE, FULL } from "../play/health";
 import { tillOf } from "../play/holdups";
 import { DOES, type JobId } from "../play/jobs";
 import { type Law, noLaw, type Strength } from "../play/law";

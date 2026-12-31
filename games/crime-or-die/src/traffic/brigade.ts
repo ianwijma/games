@@ -5,8 +5,8 @@
  * that they go themselves, with a hose each: see `play/hoses.ts`.
  */
 import { type House, hash } from "../map/index";
+import { CREW, lookOf } from "../people/folk";
 import type { Body, Flow } from "./flow";
-import { CREW, lookOf } from "./folk";
 import type { Walker } from "./people";
 
 const TICK = 0.1;

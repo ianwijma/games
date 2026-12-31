@@ -16,35 +16,11 @@ import {
   turnTo,
 } from "../drive/car";
 import { ROPE } from "../drive/drift";
+import type { FenceKind } from "../drive/fencekind";
 import { hasHeft } from "../drive/heft";
 import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, type System, unit } from "../map/index";
-import { type Company, isHall } from "../shops/company";
-import { isAtHatch, upFrom } from "../shops/den";
-import type { Find } from "../shops/finds";
-import type { Garage, Garages } from "../shops/garages";
-import type { Inside, Person } from "../shops/inside";
-import { GUN } from "../shops/lawconsts";
-import { type Point, WALL } from "../shops/layout";
-import type { Foe } from "../shops/nerves";
-import { onMapOf, type Unit } from "../shops/units";
-import type { Jet } from "../traffic/brigade";
-import type { FenceKind } from "../traffic/fences";
-import { CRAFT, type Sailing } from "../traffic/ferries";
-import type { Flow } from "../traffic/flow";
-import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "./arms";
-import { isTank } from "./army";
-import { Hideout } from "./bins";
-import { CHAINS, type Gain } from "./combo";
-import type { Concourse } from "./concourse";
-import type { Mark } from "./course";
-import type { Dealer, Pad } from "./dealers";
-import { aimsOff, drivesOff, feltOf, swayAt } from "./drink";
-import { ferrySign } from "./ferrysign";
-import { Fight } from "./fight";
-import { placeOf } from "./garage";
+import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
 import {
   BARBED,
   BESIDE,
@@ -57,7 +33,32 @@ import {
   PAIN,
   painOf,
   painOfBlast,
-} from "./health";
+} from "../people/health";
+import { type Company, isHall } from "../shops/company";
+import { isAtHatch, upFrom } from "../shops/den";
+import type { Find } from "../shops/finds";
+import type { Garage, Garages } from "../shops/garages";
+import type { Inside, Person } from "../shops/inside";
+import { GUN } from "../shops/lawconsts";
+import { type Point, WALL } from "../shops/layout";
+import type { Foe } from "../shops/nerves";
+import { onMapOf, type Unit } from "../shops/units";
+import type { Jet } from "../traffic/brigade";
+import type { Vehicles } from "../traffic/departures";
+import { CRAFT, type Sailing } from "../traffic/ferries";
+import type { Flow } from "../traffic/flow";
+import { CLASH, KEEPS, type Walker } from "../traffic/people";
+import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { isTank } from "./army";
+import { Hideout } from "./bins";
+import { CHAINS, type Gain } from "./combo";
+import type { Concourse } from "./concourse";
+import type { Mark } from "./course";
+import type { Dealer, Pad } from "./dealers";
+import { aimsOff, drivesOff, feltOf, swayAt } from "./drink";
+import { ferrySign } from "./ferrysign";
+import { Fight } from "./fight";
+import { placeOf } from "./garage";
 import { APART } from "./height";
 import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
 import { type Before, Indoors } from "./indoors";
@@ -96,7 +97,7 @@ import {
   TRACTOR,
 } from "./town";
 import { isStanding, trainAt } from "./tracks";
-import { type Board, type Choice, Travels, type Vehicles } from "./travel";
+import { type Board, type Choice, Travels } from "./travel";
 import { BOOST, gripOf, Tank, WILD } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
 import {

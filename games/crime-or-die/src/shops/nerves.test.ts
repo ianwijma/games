@@ -1,8 +1,8 @@
 /** Who runs, who keeps still and who hits back in a shop, and what its guards do (decisions 560 to 563). */
 import { describe, expect, test, vi } from "vitest";
 import { type City, defaults, Finder, makeCity } from "../map/index";
-import { FOLK, lookOf } from "../traffic/folk";
-import { reactionTo, temperOf, toolOf } from "../traffic/temper";
+import { FOLK, lookOf } from "../people/folk";
+import { reactionTo, temperOf, toolOf } from "../people/temper";
 import { bankOf } from "./bank";
 import { levelsOf, roomOf } from "./floors";
 import { Inside, type Person } from "./inside";

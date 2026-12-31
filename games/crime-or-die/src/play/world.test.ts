@@ -3,9 +3,9 @@ import { HANDS_OFF, hang, STEP, speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity, SPOT, SPOT_STRIDE } from "../map/index";
+import { HOSPITAL } from "../people/health";
 import { isOutOfPlace } from "../shops/fronts";
 import { Flow } from "../traffic/flow";
-import { HOSPITAL } from "./health";
 import { PLAIN, testSpot } from "./testspot";
 import { type Loose, type Wish, World } from "./world";
 
