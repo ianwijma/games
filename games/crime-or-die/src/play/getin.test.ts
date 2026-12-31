@@ -192,12 +192,12 @@ describe("a boat", () => {
     // From beside it nobody gets in a ship like that, however close.
     helm.mockReturnValue(true);
     carries.mockReturnValue(false);
+    ship.h = hero.h;
     expect(could()).toBeNull();
     // Of a yacht it is the same on its deck. In the water beside it that is a boat like any other.
     ship.vehicle = vehicleOf("tax-haven");
     carries.mockReturnValue(true);
     helm.mockReturnValue(false);
-    ship.h = hero.h;
     expect(could()).toBeNull();
     expect(holds).toHaveBeenLastCalledWith(hero.x, hero.y);
     holds.mockReturnValue(false);
@@ -214,6 +214,7 @@ describe("a boat", () => {
     const taken = {} as Loose;
     const off = vi.spyOn(town, "offLine").mockReturnValue(taken);
     expect(me.within()).toMatchObject({ helm: true, along: false, line: false });
+    expect(could()).toBe(labelOf("godmother"));
     expect(at).toHaveBeenLastCalledWith(3, hero.x, hero.y);
     expect(off).not.toHaveBeenCalled();
     expect(me.within()?.get()).toBe(taken);
@@ -228,29 +229,46 @@ describe("a boat", () => {
 
 describe("what is not loose yet", () => {
   test("a tractor in the field, and one of a yard", () => {
-    const { me, hero, town, lists, beside, could } = start();
+    const own = start();
+    const { me, hero, town, lists, beside, could } = own;
     const got = {} as Loose;
     const tractor = { ...beside(TRACTOR, 1), dx: C, dy: S };
     lists.tractors.mockReturnValue([tractor as never]);
     const field = vi.spyOn(town, "offField").mockReturnValue(got);
     expect(could()).toBe(TRACTOR.label);
     expect(lists.tractors).toHaveBeenLastCalledWith(hero.x, hero.y);
+    const plain = { along: false, line: false, ours: false };
+    expect(me.within()).toMatchObject(plain);
     expect([me.within()?.get(), field.mock.calls]).toEqual([got, [[tractor]]]);
+    Object.assign(tractor, beside(TRACTOR, REACH - 0.05));
+    expect(could()).toBe(TRACTOR.label);
+    Object.assign(tractor, beside(TRACTOR, REACH + 0.05));
+    expect(could()).toBeNull();
     lists.tractors.mockReturnValue([]);
     const vehicle = vehicleOf("boxgrabber");
     const hauler = { ...beside(vehicle, 1), dx: C, dy: S, vehicle: vehicle.name, h: 0 };
     lists.haulers.mockReturnValue([hauler as never]);
     const yard = vi.spyOn(town, "outOfYard").mockReturnValue(got);
     expect(could()).toBe(vehicle.label);
+    expect(me.within()).toMatchObject(plain);
     expect([me.within()?.get(), yard.mock.calls]).toEqual([got, [[hauler]]]);
-    for (const [h, is] of [
-      [APART - 0.1, true],
-      [APART + 0.1, false],
-      [-APART - 0.1, false],
-    ] as const) {
-      expect(when(hauler, { h }, could) !== null, `${h}`).toBe(is);
-    }
+    heights(own, hauler);
   });
+  /** It counts when it stands as high as they do, on the street and on a bridge. */
+  const heights = ({ hero, could }: Own, what: { h: number }) => {
+    for (const own of [0, 5]) {
+      hero.h = own;
+      for (const [h, is] of [
+        [APART - 0.1, true],
+        [APART + 0.1, false],
+        [0.1 - APART, true],
+        [-APART - 0.1, false],
+      ] as const) {
+        expect(when(what, { h: own + h }, could) !== null, `${h} from ${own}`).toBe(is);
+      }
+    }
+    hero.h = 0;
+  };
 
   test("a boat on its round: over the water, but not from down in a tunnel", () => {
     const { me, hero, town, lists, beside, could } = start();
@@ -260,6 +278,7 @@ describe("what is not loose yet", () => {
     const got = {} as Loose;
     const off = vi.spyOn(town, "offRound").mockReturnValue(got);
     expect(could()).toBe(labelOf(ON_ROUND.tug ?? ""));
+    expect(me.within()).toMatchObject({ along: false, line: false });
     expect([me.within()?.get(), off.mock.calls]).toEqual([got, [[round]]]);
     Object.assign(round, beside(size, REACH + LEAPS + 0.05));
     expect(could()).toBeNull();
@@ -272,7 +291,8 @@ describe("what is not loose yet", () => {
   });
 
   test("a parked car, or a boat at its pier", () => {
-    const { me, town, beside, could } = start();
+    const own = start();
+    const { me, town, beside, could } = own;
     const vehicle = vi.spyOn(town.stands, "vehicleAt").mockReturnValue(vehicleOf("merrow"));
     const size = vehicleOf("merrow");
     const kerb = { ...beside(size, REACH - 0.05), dx: C, dy: S, what: "car", h: 0, key: "it" };
@@ -280,11 +300,10 @@ describe("what is not loose yet", () => {
     const got = {} as Loose;
     const unpark = vi.spyOn(town, "unpark").mockReturnValue(got);
     expect(could()).toBe(size.label);
+    expect(me.within()).toMatchObject({ along: false, line: false });
     expect([me.within()?.get(), unpark.mock.calls]).toEqual([got, [[kerb]]]);
     expect(when(kerb, { what: "tree" }, could)).toBeNull();
-    expect(when(kerb, { h: APART - 0.1 }, could)).not.toBeNull();
-    expect(when(kerb, { h: APART + 0.1 }, could)).toBeNull();
-    expect(when(kerb, { h: -APART - 0.1 }, could)).toBeNull();
+    heights(own, kerb);
     Object.assign(kerb, beside(size, REACH + 0.05));
     expect(could()).toBeNull();
     const boat = vehicleOf("bobber");
@@ -296,7 +315,8 @@ describe("what is not loose yet", () => {
   });
 
   test("a car in the traffic that hardly moves, and a bus", () => {
-    const { me, town, flow, beside, could } = start();
+    const own = start();
+    const { me, town, flow, beside, could } = own;
     const vehicle = vehicleOf("merrow");
     const b = new Body(1, "car", vehicle.long, vehicle.wide, 0.5);
     Object.assign(b, { ...beside(vehicle, 1), h: 0, v: 0, vehicle });
@@ -306,21 +326,19 @@ describe("what is not loose yet", () => {
     const got = {} as Loose;
     const off = vi.spyOn(town, "outOfTraffic").mockReturnValue(got);
     expect(could()).toBe(vehicle.label);
-    expect(me.within()?.line).toBe(false);
+    expect(me.within()).toMatchObject({ along: false, line: false });
     expect([me.within()?.get(), off.mock.calls]).toEqual([got, [[b]]]);
     expect(when(b, { service: {} }, () => me.within()?.line)).toBe(true);
     expect(when(b, { vehicle: undefined }, could)).toBeNull();
     expect(when(b, { v: SLOW - 0.1 }, could)).not.toBeNull();
     expect(when(b, { v: SLOW + 0.1 }, could)).toBeNull();
-    expect(when(b, { h: APART - 0.1 }, could)).not.toBeNull();
-    expect(when(b, { h: APART + 0.1 }, could)).toBeNull();
-    expect(when(b, { h: -APART - 0.1 }, could)).toBeNull();
-    // A bus of thirty metres, and they stand at its tail.
+    heights(own, b);
+    // Something very long, and they stand at its tail: further than thirty metres along both axes together it does not look.
     const long = (l: number) => {
       const at = beside({ long: l, wide: b.wide }, 1, 0.49);
       return when(b, { ...at, long: l }, could) !== null;
     };
-    expect([long(40), long(80)]).toEqual([true, false]);
+    expect([long(40), long(50)]).toEqual([true, false]);
   });
 });
 
@@ -412,7 +430,10 @@ describe("the wheel", () => {
   test("they have it when nobody else does, or else they sit down beside them", () => {
     const { me, town, hero } = start();
     const car = {} as Loose;
-    const board = vi.spyOn(town, "board").mockImplementation(nothing);
+    // Whoever stole it is known by what they came out of, so this is asked before they sit in it.
+    const board = vi.spyOn(town, "board").mockImplementation(() => {
+      expect(hero.car).toBeNull();
+    });
     const along = vi.spyOn(town, "rideAlong").mockImplementation(nothing);
     const door = vi.spyOn(me, "within").mockReturnValue(null);
     expect(me.getIn()).toBe(false);
@@ -571,7 +592,8 @@ describe("where they come out", () => {
   test("out of a car that drives they roll over the ground, and it goes on without them", () => {
     for (const side of [1, -1]) {
       const v = 10;
-      const { me, hero, car } = jumps(v, { side });
+      const { me, hero, car, out } = jumps(v, { side });
+      expect(out).toBe(true);
       const [vx, vy] = [v * 0.6 * 0.85 - S * side * 3, v * 0.8 * 0.85 + C * side * 3];
       expect(hero).toMatchObject({ vx: expect.closeTo(vx, 9), vy: expect.closeTo(vy, 9) });
       expect(hero).toMatchObject({ vz: 1.6, z: 0.05, down: 1, flails: false });
@@ -588,7 +610,8 @@ describe("where they come out", () => {
     // The driver is still in it.
     const other = jumps(10, {}, "merrow", true);
     expect([other.car.wild === true, other.hero.down]).toEqual([false, 1]);
-    const [slow, quick] = [jumps(JUMP - 0.05).hero.down, jumps(JUMP + 0.05).hero.down];
+    // From fourteen kilometres an hour on nobody just steps out.
+    const [slow, quick] = [jumps(3.95).hero.down, jumps(4.05).hero.down];
     expect([slow > 0, quick > 0]).toEqual([false, true]);
   });
 
@@ -644,6 +667,9 @@ describe("the one key", () => {
       expect(did, name).toEqual(name === "climbAboard" ? [name, "getUpFromTable"] : [name]);
     }
     expect(uses(ALL.length)).toEqual([false, []]);
+    // Up a ladder, and there is nothing else.
+    const ladder = ({ me }: Own) => vi.spyOn(me, "climbAboard").mockReturnValue(true);
+    expect(uses(ALL.length, ladder)).toEqual([true, []]);
   });
 
   test("does nothing with an officer", () => {

@@ -570,8 +570,8 @@ describe("from boat to boat", () => {
     expect(next()).not.toBeNull();
   });
 
-  test("one that sails its round comes off it only when they jump", () => {
-    const { town, boat, other, rounds, next } = sails();
+  test("one that sails its round comes off it only when they land on it", () => {
+    const { me, town, boat, other, rounds, next, run } = sails();
     town.remove(other);
     const round = (boatName: Rounder["boat"], x = boat.x, y = boat.y): Rounder => ({
       ...{ id: "r", x, y, dx: 0.6, dy: 0.8, v: 3, dice: 0.5, tractor: null },
@@ -591,6 +591,15 @@ describe("from boat to boat", () => {
     expect(off.mock.calls).toEqual([[tug]]);
     rounds.mockReturnValue([round(null)]);
     expect(next()?.label).toBe(vehicleOf("splashback").label);
+    rounds.mockReturnValue([tug]);
+    vi.spyOn(me, "drives").mockImplementation(() => {});
+    off.mockClear();
+    expect(me.jumpsOver()).toBe(true);
+    const lost = [1, 2, 3, 4].map(() => {
+      run(STEP / 2);
+      return off.mock.calls.length;
+    });
+    expect(lost).toEqual([0, 0, 1, 1]);
   });
 
   test("the one that came loose first, and before any that sails its round", () => {
@@ -631,7 +640,14 @@ describe("from boat to boat", () => {
       own.run(STEP / 2);
       changes(own);
       own.run(STEP / 2);
-      return drives.mock.calls.length;
+      const many = drives.mock.calls.length;
+      // A jump that went wrong is over: they do not get that wheel later, when nothing is in the way any more.
+      Object.assign(own.hero, { down: 0, car: null, rides: null });
+      own.other.damage = 0;
+      vi.spyOn(own.town, "driverOf").mockReturnValue(null);
+      for (let k = 0; k < 5; k++) own.run(STEP / 2);
+      expect(drives).toHaveBeenCalledTimes(many);
+      return many;
     };
     expect(lands(() => {})).toBe(1);
     expect(lands(({ other }) => Object.assign(other, { damage: 100 }))).toBe(0);

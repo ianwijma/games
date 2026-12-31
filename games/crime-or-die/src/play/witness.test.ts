@@ -322,6 +322,9 @@ describe("a blast in the building", () => {
       [place, 3, 100, blow(2.95, true), me],
     ]);
     expect(because.mock.calls).toEqual([0, 2, 3].map((n) => [people[n], "blast"]));
+    // Why they fall is known before they do.
+    const [why, falls] = [because, brawl].map((spy) => spy.mock.invocationCallOrder[0] ?? 0);
+    expect(why).toBeLessThan(falls as number);
   });
 
   test("right on top of them too, and only on their own floor", () => {
