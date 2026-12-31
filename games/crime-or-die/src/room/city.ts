@@ -7,21 +7,21 @@
  * something in the traffic by its handle, and a parked car, a tractor or a forklift has the name of its
  * place (see `Stands.gone`).
  */
-import { STEP, hang, harm, harmAfloat, speedOf } from "../drive/car";
+import { hang, harm, harmAfloat, STEP, speedOf } from "../drive/car";
 import { ROPE } from "../drive/drift";
 import { giveHeft, hasHeft, tiltOf } from "../drive/heft";
 import { isBoat, type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
-import { ZONES, numberOf, type Settings } from "../map/settings";
+import { numberOf, type Settings, ZONES } from "../map/settings";
 import type { City } from "../map/types";
-import { ARMS, ARMS_INSIDE, NONE, START, armOf, isThrown } from "../people/arms";
+import { ARMS, ARMS_INSIDE, armOf, isThrown, NONE, START } from "../people/arms";
 import { BESIDE, FULL } from "../people/health";
 import { AFLOAT } from "../play/afloat";
 import { isTank } from "../play/army";
 import { feels } from "../play/feels";
-import { DEALS, badgeOf, floats, placeOf, type Deal, type Owned } from "../play/garage";
+import { badgeOf, DEALS, type Deal, floats, type Owned, placeOf } from "../play/garage";
 import { TALKS } from "../play/givers";
 import { carOf } from "../play/guest";
 import { tillOf } from "../play/holdups";
@@ -36,7 +36,7 @@ import type { Raft } from "../play/rafts";
 import type { Line } from "../play/seats";
 import type { Pool } from "../play/shells";
 import { isParked } from "../play/stage";
-import { UPS, noOwn } from "../play/upgrades";
+import { noOwn, UPS } from "../play/upgrades";
 import { isShip } from "../play/vessel";
 import { AROUND, type WantedCar, whichOf, wishOf } from "../play/wanted";
 import { further, isAtStreet, leaves } from "../play/ways";
@@ -46,11 +46,11 @@ import { denDoor, densOf, isAtBoard, isAtGo } from "../shops/den";
 import type { Unit } from "../shops/unit";
 import { inUnit } from "../shops/units";
 import type { UpId } from "../shops/upids";
-import { Flow, type Body } from "../traffic/flow";
+import { type Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
 import { Rides } from "../traffic/rides";
 import { Aims } from "./aims";
-import { TICK, hourAt, weatherIn } from "./clock";
+import { hourAt, TICK, weatherIn } from "./clock";
 import { homesOf, middleOf, type Spot } from "./homes";
 import { OpenTown } from "./opentown";
 import { withFeatures } from "./parts";
@@ -58,11 +58,27 @@ import { BELIEVED, PANES, REACH, SILENT } from "./reach";
 import { cm } from "./rounded";
 import { noTally } from "./run";
 import type { Kept, SavedWorld, Took } from "./saved";
+import { loadInto, saveOf } from "./saving";
 import { LOOKS, Visitor } from "./visitor";
-import { fleetAt, isNewer, packNear, type Controls, type Mood, type Near, type NearBody, type NearCar, type NearCrane, type NearOil, type NearRaft, type NearWalker, type PlayerLook, type Report, type Seen } from "./wire";
+import {
+  type Controls,
+  fleetAt,
+  isNewer,
+  type Mood,
+  type Near,
+  type NearBody,
+  type NearCar,
+  type NearCrane,
+  type NearOil,
+  type NearRaft,
+  type NearWalker,
+  type PlayerLook,
+  packNear,
+  type Report,
+  type Seen,
+} from "./wire";
 import type { Rig, Wheels } from "./wire/controls";
 import type { Pose } from "./wire/pose";
-import { loadInto, saveOf } from "./saving";
 
 /** Metres outside a screen where cars and people are told about: they can come into view in a moment. */
 const [MORE_CARS, MORE_FOLK] = [28, 9];

@@ -7,10 +7,10 @@ import type { Loose } from "../play/loose";
 import { fellIn } from "../play/sinking";
 import { isShip } from "../play/vessel";
 import { CRAFT } from "../traffic/ferries";
+import type { LiveCity } from "./city";
 import { cm, turned } from "./rounded";
 import type { SavedCar, SavedWorld } from "./saved";
 import { FLEET } from "./wire";
-import type { LiveCity } from "./city";
 
 /** The most small things that are gone in a save. What went first comes back: a save has to stay small. */
 const MOST_GONE = 50_000;
@@ -37,61 +37,64 @@ function savedCar(c: Loose): SavedCar {
   };
 }
 
-  /** All that is not the same again when this city is made once more. */
-  export function saveOf(me: LiveCity): SavedWorld {
-    const { time, log, gone, guests, town } = me;
-    const here = [...guests].map(([id, v]) => [id, me.keep(v)] as const);
-    // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
-    const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
-    const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
-    return {
-      time,
-      log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
-      kept: Object.fromEntries([...gone, ...here]),
-      // What a buyer is busy with is paid already.
-      // And those of the game on a ferry are there again by themselves. What sinks is lost already.
-      cars: town.loose
-        .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c) && !fellIn(c))
-        .map(savedCar),
-      trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
-        return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
-      }),
-      traffic: me.flow.away(),
-      yards: [...me.flow.works.taken],
-      cash: town.supplies.bags.map(({ x, y, h, much, shop, whose }) => {
-        return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
-      }),
-      found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
-      rafts: town.rafts.all.map(({ planks, x, y, dir }) => {
-        return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
-      }),
-    };
+/** All that is not the same again when this city is made once more. */
+export function saveOf(me: LiveCity): SavedWorld {
+  const { time, log, gone, guests, town } = me;
+  const here = [...guests].map(([id, v]) => [id, me.keep(v)] as const);
+  // A ship is on its round again after a load, and a ferry on its timetable. Who stood on it swims beside it.
+  const isBig = (c: Loose) => isShip(c) || c.vehicle.name === CRAFT.name;
+  const ships = new Set(town.loose.filter(isBig).map((c) => c.from));
+  return {
+    time,
+    log: log.filter(([name]) => !ships.has(name)).slice(-MOST_GONE),
+    kept: Object.fromEntries([...gone, ...here]),
+    // What a buyer is busy with is paid already.
+    // And those of the game on a ferry are there again by themselves. What sinks is lost already.
+    cars: town.loose
+      .filter((c) => !town.dealers.has(c) && !isBig(c) && !town.passengers.has(c) && !fellIn(c))
+      .map(savedCar),
+    trailers: town.trailers.map(({ id, kind, dice, x, y, dir }) => {
+      return { id, kind, dice, x: cm(x), y: cm(y), dir: turned(dir) };
+    }),
+    traffic: me.flow.away(),
+    yards: [...me.flow.works.taken],
+    cash: town.supplies.bags.map(({ x, y, h, much, shop, whose }) => {
+      return { x: cm(x), y: cm(y), h: cm(h), much, shop, ...(whose !== undefined && { whose }) };
+    }),
+    found: town.supplies.away().map(([part, seconds]) => [part, cm(seconds)]),
+    rafts: town.rafts.all.map(({ planks, x, y, dir }) => {
+      return { keys: [...planks.keys()], x: cm(x), y: cm(y), dir: turned(dir) };
+    }),
+  };
+}
+/** Goes on from a save. Before anybody is here. */
+export function loadInto(
+  me: LiveCity,
+  { log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld,
+) {
+  const { town, flow } = me;
+  town.supplies.keepAway(found);
+  for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
+  for (const [name, x, y] of log) {
+    town.stands.gone(name, x, y);
+    town.holdups.wasShut(name, x, y);
   }
-  /** Goes on from a save. Before anybody is here. */
-  export function loadInto(me: LiveCity, { log, kept, cars, trailers, traffic, yards, cash, found, rafts }: SavedWorld) {
-    const { town, flow } = me;
-    town.supplies.keepAway(found);
-    for (const { x, y, h, ...bag } of cash) town.supplies.drop("cash", { x, y, h }, bag);
-    for (const [name, x, y] of log) {
-      town.stands.gone(name, x, y);
-      town.holdups.wasShut(name, x, y);
-    }
-    for (const { keys, ...at } of rafts) {
-      const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);
-      if (part.length > 0) town.rafts.launch(part, at);
-    }
-    // Now they count as taken at this moment. When it really was says when a new one comes.
-    for (const [name, when] of yards) flow.works.taken.set(name, when);
-    flow.keepAway(traffic);
-    for (const [id, k] of Object.entries(kept)) {
-      me.gone.set(id, k);
-      me.back.add(id);
-    }
-    for (const { id, name, trailer, fuse, ...state } of cars) {
-      const vehicle = FLEET.find((v) => v.name === name);
-      if (!vehicle || town.loose.some((c) => c.id === id)) continue;
-      const car = town.again(id, vehicle, { ...state, fuse: fuse ?? Infinity });
-      if (trailer && isTrailer(trailer.kind)) hang(car, trailer.kind, trailer.dir);
-    }
-    for (const { kind, ...t } of trailers) if (isTrailer(kind)) town.leaveAgain({ ...t, kind });
+  for (const { keys, ...at } of rafts) {
+    const part = keys.map((key) => town.ground.planks.of(key)).filter((p) => p !== undefined);
+    if (part.length > 0) town.rafts.launch(part, at);
   }
+  // Now they count as taken at this moment. When it really was says when a new one comes.
+  for (const [name, when] of yards) flow.works.taken.set(name, when);
+  flow.keepAway(traffic);
+  for (const [id, k] of Object.entries(kept)) {
+    me.gone.set(id, k);
+    me.back.add(id);
+  }
+  for (const { id, name, trailer, fuse, ...state } of cars) {
+    const vehicle = FLEET.find((v) => v.name === name);
+    if (!vehicle || town.loose.some((c) => c.id === id)) continue;
+    const car = town.again(id, vehicle, { ...state, fuse: fuse ?? Infinity });
+    if (trailer && isTrailer(trailer.kind)) hang(car, trailer.kind, trailer.dir);
+  }
+  for (const { kind, ...t } of trailers) if (isTrailer(kind)) town.leaveAgain({ ...t, kind });
+}
