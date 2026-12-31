@@ -19,6 +19,7 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import { ARMS, numberOfArm } from "../people/arms";
 import type { DayNow } from "../play/daynow";
+import { DOES, type Does } from "../play/keys";
 import { ALL_OUT, ARMY, noLaw } from "../play/law";
 import type { Loose } from "../play/loose";
 import { PLAIN, testSpot } from "../play/testspot";
@@ -26,6 +27,7 @@ import type { World } from "../play/world";
 import { shopKind } from "../shops/kinds";
 import { mixer } from "../sound/mixer";
 import type { Button } from "./controller";
+import { KeyList } from "./ownkeys";
 import type { App } from "./phone";
 import { Play } from "./play";
 import { type How, type SteersWith, useSteers } from "./steering";
@@ -287,6 +289,24 @@ function steers(what: SteersWith, how: How) {
   act(() => own.unmount());
 }
 
+/** They pick keys of their own in the settings, as a player does. Null: the usual ones again. */
+function picksKeys(own: Partial<Record<Does, string>> | null) {
+  const list = document.createElement("div");
+  const root = createRoot(list);
+  act(() => root.render(<KeyList has={() => true} />));
+  const press = (which: (b: HTMLButtonElement) => boolean) => {
+    const button = [...list.querySelectorAll("button")].find(which);
+    if (!button) throw new Error("There is no such button");
+    act(() => button.click());
+  };
+  if (!own) press((b) => b.textContent === "The usual keys");
+  for (const [does, code] of Object.entries(own ?? {})) {
+    press((b) => b.ariaLabel?.startsWith(`${DOES[does as Does].name}, key`) === true);
+    act(() => window.dispatchEvent(new KeyboardEvent("keydown", { code, cancelable: true })));
+  }
+  act(() => root.unmount());
+}
+
 const PAD = ".cod-play-pad";
 
 describe("fingers and a mouse on the map", () => {
@@ -362,6 +382,9 @@ describe("fingers and a mouse on the map", () => {
       step("its button goes up", () => mouse("pointerup", 200, 300));
       step("another button", () => mouse("pointerdown", 200, 300, 2));
       step("a finger instead", () => finger(PAD, "pointerdown", 100, 200));
+      step("it goes", () => finger(PAD, "pointerup", 100, 200));
+      step("the button of the mouse again", () => mouse("pointerdown", 500, 200));
+      step("another window", () => window.dispatchEvent(new Event("blur")));
     },
   );
   story("a mouse at the wheel", drives, {}, () => {
@@ -633,12 +656,38 @@ describe("the keys, one after another", () => {
     is({ patient: () => ({ name: "Ann" }), tending: { id: "p1", t: 1 }, aids: 4 });
   story("a key that helps", beside, {}, () => {
     step("down", () => key("keydown", "KeyE"));
+    step("another one goes down", () => key("keydown", "KeyW"));
+    step("and up", () => key("keyup", "KeyW"));
     step("up", () => key("keyup", "KeyE"));
   });
   const door = () => is({ breakHere: () => ({ lock: { number: 212 }, what: "lock" }) });
   story("a key that works at a door", door, {}, () => {
     step("down", () => key("keydown", "KeyE"));
     step("up", () => key("keyup", "KeyE"));
+  });
+  const carries = () => is({ hauls: true });
+  story("a key that puts a sack down", carries, { yes: ["handles"] }, () => {
+    step("G", () => key("keydown", "KeyG"));
+  });
+  story("keys that nobody has until they pick one", drives, {}, () => {
+    me.fight.wear(ARMS.map(() => 9));
+    picksKeys({ vehicle: "KeyJ", pick: "KeyK", ride: "KeyU", next: "KeyO", previous: "KeyP" });
+    const press = (does: Does, code: string) => {
+      step(does, () => key("keydown", code));
+      step(`${does}, up`, () => key("keyup", code));
+    };
+    try {
+      press("vehicle", "KeyJ");
+      press("pick", "KeyK");
+      press("ride", "KeyU");
+      step("they get out", () => {
+        me.hero.car = null;
+      });
+      press("next", "KeyO");
+      press("previous", "KeyP");
+    } finally {
+      picksKeys(null);
+    }
   });
   const CAN = "giveUp takeWheel deposit".split(" ");
   story(
@@ -790,6 +839,54 @@ describe("a controller", () => {
       });
     });
   }
+  story("buttons that are only tapped", walks, {}, () => {
+    const tap = (what: string, b: Button) => {
+      step(`${what}, down`, () => {
+        push(b);
+        picture();
+      });
+      step(`${what}, up`, () => {
+        free(b);
+        picture();
+      });
+    };
+    step("it is there", plugs);
+    tap("the weapons: that is the next one", "lb");
+    tap("one that has to stay down", "down");
+    step("and does nothing later", () => {
+      wait(450);
+      picture();
+    });
+    step("now it stays down", () => {
+      push("down");
+      picture();
+      wait(450);
+      picture();
+    });
+    step("still, and that was once", () => {
+      wait(450);
+      picture();
+    });
+    step("up", () => {
+      free("down");
+      picture();
+    });
+    step("climb, with the button", () => {
+      push("a");
+      picture();
+    });
+    step("up", () => {
+      free("a");
+      picture();
+    });
+    step("climb, with a key", () => key("keydown", "Space"));
+    step("the button has nothing to do with that", picture);
+    step("it is pulled out", () => {
+      plugged.in = false;
+      picture();
+      picture();
+    });
+  });
   story("the sticks point where a car should go", drives, {}, () => {
     steers("stick", "points");
     steers("keys", "points");
@@ -813,6 +910,9 @@ describe("a controller", () => {
       step("the other way, and that is no brake", () => {
         key("keyup", "KeyW");
         key("keydown", "KeyS");
+      });
+      step("on foot those keys only walk", () => {
+        me.hero.car = null;
       });
     } finally {
       steers("stick", "turns");
@@ -876,6 +976,20 @@ describe("what comes and goes", () => {
       then("heat again, and caught", () => law({ heat: 2, seen: true }), 1);
       then("in handcuffs", () => law({ heat: 2, cuffs: true }), 1);
       then("and free", () => law({ heat: 0 }), 1);
+      then("heat once more", () => law({ heat: 2, seen: true }), 1);
+      then("it goes while they are in a shop", () => {
+        // Of the shop itself nothing counts here, only that they are in one. So nothing is for sale, and nobody asks for more.
+        const none = () => null;
+        is({ inside: { unit: { title: PLACE }, room: {} }, held: true, whereabouts: () => ({}) });
+        is({ offer: none, place: none, board: none, tillHere: none, breakHere: none });
+        is({ canLeap: () => false, canClimb: () => false, unwanted: null, watched: null });
+        law({ heat: 0 });
+      });
+      then("an officer has them", () => {
+        is({ inside: null, held: false });
+        law({ heat: 2, seen: true, grip: 0.5 });
+      });
+      then("and that is it", () => is({ arrested: true }), 1);
     },
   );
   story(
@@ -1009,6 +1123,11 @@ describe("the phone", () => {
       taps("the second app", app(2));
       taps("pick a spot", ".cod-pick-spot");
       taps("away", ".cod-phone-x");
+      opens("out it comes");
+      taps("the second app", app(2));
+      taps("the first place in its list", ".cod-places button");
+      step("a moment later", () => wait(BEAT));
+      lines.push(`they go to: ${find(".cod-going small")?.textContent}`);
       opens("out it comes");
       taps("the third app", app(3));
       taps("pick a spot", ".cod-pick-spot");

@@ -39,7 +39,10 @@
     "and stays down: aim=2.49, far=20.5, off=false",
     "its button goes up: fire=false",
     "another button: nothing",
-    "a finger instead: aim=null, exact=false, far=Infinity, stick=90px 180px and 0px, thumbs=yes"
+    "a finger instead: aim=null, exact=false, far=Infinity, stick=90px 180px and 0px, thumbs=yes",
+    "it goes: stick=away",
+    "the button of the mouse again: fire=true, aim=0, exact=true, far=21.25, off=true, thumbs=no",
+    "another window: fire=false"
   ],
   "a mouse at the wheel": [
     "it moves: nothing",
@@ -470,7 +473,12 @@
     "a number, still down: goes on",
     "a number on the right: swap 9, not for the browser"
   ],
-  "a key that helps": ["down: not for the browser, help=true", "up: help=false"],
+  "a key that helps": [
+    "down: not for the browser, help=true",
+    "another one goes down: not for the browser, gas=1",
+    "and up: gas=0",
+    "up: help=false"
+  ],
   "a key that works at a door": ["down: not for the browser, help=true", "up: help=false"],
   "a key does the first thing that works": [
     "KeyX: giveUp, not for the browser",
@@ -651,7 +659,8 @@
     "it is pulled out: brake=0",
     "a key: not for the browser, push=1",
     "and one more: not for the browser, toward=-0.79",
-    "the other way, and that is no brake: not for the browser, toward=0.79"
+    "the other way, and that is no brake: not for the browser, toward=0.79",
+    "on foot those keys only walk: toward=0, push=0, brake=1, turn=1"
   ],
   "news of the police": [
     "flat tyres",
@@ -696,7 +705,12 @@
     "  2.7: nothing",
     "heat again, and caught",
     "in handcuffs",
-    "and free"
+    "and free",
+    "heat once more",
+    "it goes while they are in a shop",
+    "an officer has them",
+    "  0.0: Drive off!",
+    "and that is it"
   ],
   "who holds on to them, and who calls": [
     "on foot",
@@ -756,6 +770,11 @@
     "the second app: sound tap, phone=Navigate",
     "pick a spot: sound tap, phone=Map",
     "away: sound tap, sound shut, phone=away",
+    "out it comes: sound tap, sound open, phone=Phone",
+    "the second app: sound tap, phone=Navigate",
+    "the first place in its list: sound tap, sound shut, phone=away",
+    "a moment later: nothing",
+    "they go to: Ferry to Low Reach",
     "out it comes: sound tap, sound open, phone=Phone",
     "the third app: sound tap, phone=Transit",
     "pick a spot: sound tap, phone=Map",
@@ -837,5 +856,35 @@
     "step 3: nothing",
     "the key to run is for the nitro: not for the browser, run=true, special=true",
     "and up: run=false, special=false"
+  ],
+  "a key that puts a sack down": ["G: handles, not for the browser"],
+  "keys that nobody has until they pick one": [
+    "vehicle: leave, not for the browser",
+    "vehicle, up: nothing",
+    "pick: wear, not for the browser",
+    "pick, up: nothing",
+    "ride: not for the browser",
+    "ride, up: nothing",
+    "they get out: nothing",
+    "next: take 1, not for the browser",
+    "next, up: nothing",
+    "previous: take 16, not for the browser",
+    "previous, up: nothing"
+  ],
+  "buttons that are only tapped": [
+    "it is there: nothing",
+    "the weapons: that is the next one, down: takeWheel, drop, weapons=true",
+    "the weapons: that is the next one, up: take 1, weapons=false",
+    "one that has to stay down, down: nothing",
+    "one that has to stay down, up: nothing",
+    "and does nothing later: nothing",
+    "now it stays down: putDown",
+    "still, and that was once: nothing",
+    "up: nothing",
+    "climb, with the button: climbOver, hand=true",
+    "up: hand=false",
+    "climb, with a key: climbOver, not for the browser, hand=true",
+    "the button has nothing to do with that: nothing",
+    "it is pulled out: nothing"
   ]
 }
