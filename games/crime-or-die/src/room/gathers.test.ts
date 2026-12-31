@@ -802,11 +802,13 @@ describe("what they heard of before", () => {
     drives(room, 6);
     walks(room, 5);
     stands(room, "merrow", 7);
-    floats(room);
-    room.live.town.spills.oil.spill(SEA.x, SEA.y, 5);
+    for (let k = 0; k < 2; k++) {
+      floats(room);
+      room.live.town.spills.oil.spill(SEA.x + k, SEA.y, 5);
+    }
     room.hears();
     const { told } = room.ann;
-    expect([...told.keys()]).toEqual([1, 2, -1, -100_001, -200_001]);
+    expect([...told.keys()]).toEqual([1, 2, -1, -100_001, -100_002, -200_001, -200_002]);
     expect(told.get(-1)).toEqual({ times: 1, at: 0 });
   });
 
