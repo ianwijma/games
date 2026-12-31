@@ -319,14 +319,14 @@ describe("down again", () => {
 
   test("counts every helmet that broke", () => {
     let all = 0;
-    const from = start().me.belts.helmetsLost;
     for (let k = 0; k < 12; k++) {
       const { me } = lands({ x: HERE.x + k, vx: 6, vy: -8 }, (own) => {
         own.me.was = { x: HERE.x + k, y: HERE.y };
         own.me.helmet = true;
+        own.me.belts.helmetsLost = k;
       });
       if (!me.helmet) all++;
-      expect(me.belts.helmetsLost).toBe(from + all);
+      expect(me.belts.helmetsLost).toBe(me.helmet ? k : k + 1);
     }
     expect(all).toBeGreaterThan(0);
   });
