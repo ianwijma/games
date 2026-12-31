@@ -323,11 +323,20 @@ test("what stood still for long and is far from everybody goes, but not what has
   expect(flow.bodies).toEqual([]);
 });
 
-test("every step without a driver counts", () => {
+test("every step without a driver counts, whether it stands still, rolls, floats or goes down", () => {
   const { town, make } = start();
-  const car = make("merrow", 0.6, 0, { idle: 3 });
-  town.roll(car);
-  expect(car.idle).toBeCloseTo(3 + STEP, 9);
+  for (const [name, v, more] of [
+    ["merrow", 0, {}],
+    ["merrow", 9, {}],
+    ["merrow", 9, { wild: true }],
+    ["merrow", 0, { sunk: 0.1 }],
+    ["splashback", 0, {}],
+    ["splashback", 9, {}],
+  ] as const) {
+    const car = make(name, 0.6, v, { idle: 3, ...more });
+    town.roll(car);
+    expect(car.idle).toBeCloseTo(3 + STEP, 9);
+  }
 });
 
 test("a container that floats goes with the wind, and a car in the water goes down", () => {
