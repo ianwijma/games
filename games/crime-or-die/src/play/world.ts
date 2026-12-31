@@ -3,31 +3,29 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { type Box, type Help, inBox, STEP, type Steering, speedOf, turnTo } from "../drive/car";
-import { isBoat, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { STEP, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
+import { ON_ROUND, TRAMCAR, isBoat, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark } from "../features/races/player";
 import type { Mark, RaceAsk, RaceSight } from "../features/races/types";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import { type Friend, FULL, OWN_BLAST, PAIN, painOf, painOfBlast } from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, threatOf, type Gear } from "../people/arms";
+import { FULL, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
 import { WALL } from "../shops/grid";
 import type { Inside } from "../shops/inside";
-import { GUN } from "../shops/lawconsts";
 import type { Foe, Person } from "../shops/person";
-import type { Point } from "../shops/spots";
 import type { Unit } from "../shops/unit";
 import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import type { Gain } from "./combo";
 import type { Dealer, Pad } from "./dealers";
 import { aimsOff, drivesOff, swayAt } from "./drink";
@@ -41,11 +39,11 @@ import { Indoors } from "./indoors";
 import type { Before } from "./indoors/doors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { WAR } from "./law";
 import type { End, Past } from "./lives";
-import { type Dropped, type Loose, SLOW } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { SLOW, type Dropped, type Loose } from "./loose";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import { HELMET, type Safety } from "./safety";
@@ -71,7 +69,7 @@ import { Helping } from "./world/helping";
 import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { OnDeck } from "./world/ondeck";
-import { along, CRAWL, RUN, runs, SWIM, towards, WALK } from "./world/pace";
+import { CRAWL, RUN, SWIM, WALK, along, runs, towards } from "./world/pace";
 import { Payouts } from "./world/payouts";
 import { Robbing } from "./world/robbing";
 import { loadsUp, saleHere, sell, stockHere } from "./world/selling";
@@ -82,6 +80,7 @@ import { Visits } from "./world/visits";
 import { Waking } from "./world/waking";
 import { usesWaterDoor, waterDoor } from "./world/waterdoor";
 import { Wearing } from "./world/wearing";
+import { Caught } from "./world/caught";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -176,6 +175,8 @@ export class World extends Indoors implements Guest {
   readonly deck = new OnDeck(this);
   /** The stations round them, and the trains that they are in the way of. */
   readonly transit = new Transit(this);
+  /** How far the police have them. */
+  readonly custody = new Caught(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -558,11 +559,38 @@ export class World extends Indoors implements Guest {
     return rob(this);
   }
 
-  // --- Caught ---
+  // --- In the hands of the police: see `world/caught.ts` ---
 
-  /** At the station, until they wake up in a cell. */
-  arrested = false;
-  givesIn = false;
+  get arrested(): boolean {
+    return this.custody.arrested;
+  }
+  set arrested(arrested: boolean) {
+    this.custody.arrested = arrested;
+  }
+  get givesIn(): boolean {
+    return this.custody.givesIn;
+  }
+  set givesIn(givesIn: boolean) {
+    this.custody.givesIn = givesIn;
+  }
+  cuffed(car: Loose) {
+    return this.custody.cuffed(car);
+  }
+  freed() {
+    return this.custody.freed();
+  }
+  jailed() {
+    return this.custody.jailed();
+  }
+  get grab(): number {
+    return this.custody.grab;
+  }
+  set grab(grab: number) {
+    this.custody.grab = grab;
+  }
+  offends(place: Company, person: number | null, loud = false) {
+    return this.custody.offends(place, person, loud);
+  }
   /** In the hands of the police: they cannot do a thing. */
   get held(): boolean {
     return this.law.cuffs || this.arrested;
@@ -572,114 +600,6 @@ export class World extends Indoors implements Guest {
   }
   get helpless(): boolean {
     return this.vitals.condition !== "up";
-  }
-  cuffed(car: Loose) {
-    this.letsGo();
-    Object.assign(this.hero, { car: null, rides: car, v: 0, z: 0, vz: 0 });
-    [this.givesIn, this.law.cuffs] = [false, true];
-  }
-  freed() {
-    const { hero } = this;
-    const { rides } = hero;
-    this.law.cuffs = false;
-    if (!rides) return;
-    const off = rides.wide / 2 + 0.7;
-    const [x, y] = [rides.x - Math.sin(rides.dir) * off, rides.y + Math.cos(rides.dir) * off];
-    Object.assign(hero, { rides: null, x, y, h: rides.h, v: 0 });
-  }
-  /** All they had on them is gone, and a moment later they are in a cell (rows 34 and 321). */
-  jailed() {
-    if (this.gone) return;
-    const { hero, vitals } = this;
-    if (hero.car) Object.assign(hero, { car: null, x: hero.car.x, y: hero.car.y });
-    this.freed();
-    this.letsGo();
-    this.arrested = true;
-    vitals.leave(true);
-    this.lost = this.score;
-    if (this.score > 0) this.town.lose(this.score);
-    this.score = 0;
-    this.bill = null;
-    this.town.ends("arrest");
-  }
-  /** How far an officer in a station has them, from 0 to 1. Who is in there only this page knows. */
-  grab = 0;
-  private looks = 0;
-  /** They stand in a station of a city that has police. */
-  private get guarded(): Inside | null {
-    const { inside, town } = this;
-    return inside?.unit.mall?.civic?.site.what === "police" && town.policed() ? inside : null;
-  }
-  /**
-   * Something the police in a station do not like (row 322): `person` is who they hit, or null when they take something or
-   * shoot. Only when an officer sees it, or is the one who was hit.
-   */
-  offends(place: Company, person: number | null, loud = false) {
-    const { inside } = this;
-    // A platform has people too, but nobody who guards it.
-    if (!inside || inside !== place) return;
-    this.security.offends(inside, person, loud);
-    if (this.guarded !== inside || this.held) return;
-    const { x, y } = this.hero;
-    const seen = inside.alert(inside.toRoom(x, y), loud);
-    const works = person !== null && inside.people[person]?.duty?.crew.works === true;
-    if (seen > 0 || works) this.town.suspects(this, 2);
-  }
-  /** Officers in there go after who the police want, and hold on to them when they can. */
-  private dodges() {
-    const inside = this.held ? null : this.guarded;
-    if (!inside) {
-      this.grab = 0;
-      return;
-    }
-    const at = inside.toRoom(this.hero.x, this.hero.y);
-    this.looks -= STEP;
-    if (this.heat > 0 && this.looks <= 0) {
-      this.looks = 0.5;
-      inside.alert(at);
-    }
-    if (this.heat >= WAR) {
-      this.grab = 0;
-      this.underFire(inside, at);
-      return;
-    }
-    inside.lowers();
-    const firm = this.hero.v > RUNS ? SLIPS : 1;
-    const more = inside.holdsOn(at) ? (STEP / HOLD.stands) * firm : -STEP / 0.7;
-    this.grab = Math.max(0, this.grab + more);
-    if (this.grab < 1) return;
-    this.grab = 0;
-    inside.calm();
-    this.town.caught(this);
-    this.jailed();
-  }
-  /** How many shots that were already, for the dice. */
-  private shots = 0;
-  /** The officers in there shoot, as well and as often as those on the street. Only this page knows where they stand. */
-  private underFire(inside: Inside, at: Point) {
-    const { hero, town } = this;
-    const strength = town.forces();
-    if (strength === "off") return;
-    const { aims, guns } = FORCES[strength];
-    for (const p of inside.shoots(at, STEP, guns)) {
-      const [x, y] = inside.toMap(p.a, p.b);
-      const [dx, dy] = [hero.x - x, hero.y - y];
-      const far = Math.hypot(dx, dy);
-      const [a, b] = [0, 1].map((k) => unit(hash(this.shots, k, 13, 97))) as [number, number];
-      this.shots++;
-      const hits = a < chanceOf(aims, far, hero.v, false);
-      const off = hits ? 0 : (b < 0.5 ? -1 : 1) * Math.atan2(0.8 + b * 1.8, Math.max(2, far));
-      const dir = Math.atan2(dy, dx) + off;
-      const [c, s] = [Math.cos(dir), Math.sin(dir)];
-      this.fight.seen({ x: x + c * 0.6, y: y + s * 0.6, h: hero.h, dir }, numberOfArm("pistol"));
-      if (hits) this.fight.beaten(GUN.hurts, c * GUN.push, s * GUN.push, "police");
-    }
-  }
-  /** Whatever they were busy with. */
-  private letsGo() {
-    this.machines.stop();
-    this.hideout.forgets();
-    [this.climbs.climbing, this.climbs.above, this.tending, this.inBed] = [null, 0, null, null];
   }
 
   // --- Getting better, and waking up: see `world/waking.ts` ---
@@ -1216,7 +1136,7 @@ export class World extends Indoors implements Guest {
     this.inside?.step(STEP, this.inside.toRoom(hero.x, hero.y), this.time, this.flow.hour);
     this.peep();
     this.transit.crowds(sent);
-    this.dodges();
+    this.custody.dodges();
     this.security.step(STEP);
     if (this.inside) this.scuffles.step(this.inside);
     if (this.machines.run && (sent || hero.down > 0 || hero.z > 0)) this.machines.stop();
