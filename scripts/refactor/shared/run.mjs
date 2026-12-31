@@ -4,26 +4,28 @@
 //   node scripts/refactor/<codemod>.mjs --dry           only says what it would do
 //   node scripts/refactor/<codemod>.mjs --verify <ref>  proves that the code of that commit only moved, see `proof.mjs` and
 //                                                       `order.mjs`. It does that in three threads
-import { readFileSync } from "node:fs";
-import path from "node:path";
+//                              --also <file>            with `--verify`, more than once: what else changed, and is read by hand
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import {
   besideStops,
   besideWrongs,
-  documents,
+  changedSince,
   fail,
   filesNow,
   filesOf,
   GAME,
   isTest,
   moveBeside,
-  ROOT,
+  others,
+  sheetStops,
+  sheetsNow,
+  sheetsOf,
   write,
 } from "./files.mjs";
 import { move } from "./move.mjs";
 import { compareOrder, loadingOf } from "./order.mjs";
 import { planOf } from "./plan.mjs";
-import { compareCode, mentionsOf } from "./proof.mjs";
+import { byHand, compareCode, mentionsOf } from "./proof.mjs";
 
 const say = (lines) => console.log(lines.join("\n"));
 /** The ways into the game, for who wants to see how much each of them loads. */
@@ -37,10 +39,14 @@ const DOORS = [
 ];
 
 export async function run(plan) {
-  const [how, ref] = process.argv.slice(2);
+  const [how, ref, ...more] = process.argv.slice(2);
   const began = performance.now();
-  if (how === "--verify") await verify(plan, ref ?? fail("Which commit?"));
-  else if (how === undefined || how === "--dry") make(plan, how === "--dry");
+  if (how === "--verify") {
+    if (more.length % 2 > 0 || more.some((word, k) => k % 2 === 0 && word !== "--also"))
+      fail("Behind the commit only --also <file>");
+    const also = more.filter((_, k) => k % 2 === 1);
+    await verify(plan, ref ?? fail("Which commit?"), also);
+  } else if (how === undefined || how === "--dry") make(plan, how === "--dry");
   else fail(`What is ${how}?`);
   console.log(`${((performance.now() - began) / 1000).toFixed(1)} s`);
 }
@@ -48,7 +54,7 @@ export async function run(plan) {
 function make(plan, isDry) {
   const before = filesNow();
   const { files, notes } = move(before, plan);
-  const stops = besideStops(plan.beside);
+  const stops = [...besideStops(plan.beside), ...sheetStops(plan.beside, sheetsNow())];
   if (stops.length > 0) fail(stops.join("\n"));
   const changed = [...files].filter(([name, { text }]) => before.get(name)?.text !== text);
   const gone = [...before.keys()].filter((name) => !files.has(name));
@@ -65,14 +71,10 @@ function make(plan, isDry) {
   ]);
 }
 
-/** What still names an old path. The move does not touch these: a document is no code. */
+/** What still names an old path. The move does not touch these: a comment, a document or a list of tests is no code. */
 function todo(plan, files) {
   const code = [...files.values()].map(({ file, text }) => ({ file: `${GAME}/${file}`, text }));
-  const more = ["structure.json", "test-times.json"].map((name) => {
-    const file = `${GAME}/${name}`;
-    return { file, text: readFileSync(path.join(ROOT, file), "utf8") };
-  });
-  const found = mentionsOf([...code, ...more, ...documents()], plan);
+  const found = mentionsOf([...code, ...others()], plan);
   if (found.length === 0) return [];
   return [
     "By hand, these name an old path:",
@@ -87,7 +89,8 @@ const PARTS = {
   now: () => loadingOf(filesNow(), true),
 };
 
-async function verify(plan, ref) {
+async function verify(plan, ref, also) {
+  const hand = byHand(changedSince(ref), plan, also);
   const inThread = (part) =>
     new Promise((resolve, reject) => {
       const worker = new Worker(import.meta.filename, {
@@ -98,7 +101,12 @@ async function verify(plan, ref) {
     });
   const [code, before, now] = await Promise.all(Object.keys(PARTS).map(inThread));
   const order = compareOrder(before, now, plan);
-  const wrong = [...code.wrong, ...order.wrong, ...besideWrongs(plan.beside, ref)];
+  const wrong = [
+    ...code.wrong,
+    ...order.wrong,
+    ...besideWrongs(plan.beside, ref),
+    ...sheetStops(plan.beside, sheetsOf(ref)),
+  ];
   if (wrong.length > 0) {
     console.error([`Not the same: ${wrong.length} things.`, ...wrong.slice(0, 60)].join("\n"));
     process.exit(1);
@@ -107,6 +115,7 @@ async function verify(plan, ref) {
   const [was, is] = order.circles.map((all) => `${all.length} with ${all.flat().length} files`);
   say([
     `The same: ${code.count} statements in ${code.files[0]} files, now in ${code.files[1]}.`,
+    ...hand.map((file) => `NOT LOOKED AT, read it by hand: ${file}`),
     ...(plan.beside.size > 0
       ? [`${plan.beside.size} pins and style sheets went along, byte for byte the same.`]
       : []),

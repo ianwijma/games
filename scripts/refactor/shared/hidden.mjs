@@ -76,7 +76,10 @@ function isKnown(node, checker) {
 export function hiddenIn(code, file, plan) {
   const { files, sources, checker } = code;
   const created = new Set([...plan.files.values(), ...plan.moves.map(({ to }) => to)]);
-  /** Pins and style sheets, at both places. They have their ending in their name. */
+  /**
+   * Pins and style sheets, at both places. They have their ending in their name. `isMoved` only knows the old place, and a glob that
+   * finds the new one would get one more.
+   */
   const beside = new Set([...plan.beside].flat());
   const isTouched = (name) =>
     name !== undefined &&
@@ -101,9 +104,15 @@ export function hiddenIn(code, file, plan) {
       return say(glob, "has a glob that cannot be read");
     // Only the text of a file: then the barrel may be in it, because that stays as it is.
     const isText = readsText(glob.arguments[1]);
-    // Also the files that this run makes: a glob would get one more.
+    // Also the files that this run makes: a glob would get one more. Of a whole file that moves only one of the two places is there,
+    // the old one before the run and the new one after it. The other has the same ending.
     const all = new Map([
-      ...[...created].map((name) => [name, `${name}.ts`]),
+      ...plan.moves.map(({ to }) => [to, `${to}.ts`]),
+      ...[...plan.files].flatMap((pair) => {
+        const one = files.get(pair.find((name) => files.has(name)));
+        const ending = one ? path.posix.extname(one.file) : ".ts";
+        return pair.map((name) => [name, name + ending]);
+      }),
       ...[...beside].map((name) => [name, name]),
       ...[...files].map(([name, one]) => [name, one.file]),
     ]);
@@ -115,10 +124,12 @@ export function hiddenIn(code, file, plan) {
       const own = plan.moves.filter(({ from, to }) => from === name || to === name);
       return own.length > 0 && own.every(({ from, to }) => isIn(from) && isIn(to));
     };
-    // Nor that a whole test goes to another folder, when it finds it at both places: that is the same test under another name.
+    // Nor that a whole test goes to another folder, when it finds it at both places: that is the same test under another name. But
+    // not when it also gives code away or gets some: then it is another test.
     const isSameTest = (name) => {
       const own = [...plan.files].find((pair) => pair.includes(name));
-      return own !== undefined && own.every((one) => isTest(one) && isIn(one));
+      const isWhole = (one) => !plan.moves.some(({ from, to }) => from === one || to === one);
+      return own?.every((one) => isTest(one) && isWhole(one) && isIn(one)) ?? false;
     };
     const hit = [...all].find(
       ([name]) =>

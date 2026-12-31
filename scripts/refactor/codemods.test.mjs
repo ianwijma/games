@@ -4,13 +4,32 @@
 // A tiny game goes through the same move and the same proof as the real one. Then somebody makes a mistake in the result, and
 // the proof has to name it.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import ts from "typescript";
-import { besideStops, besideWrongs, copyOf, filesFrom, moveBeside } from "./shared/files.mjs";
+import {
+  besideStops,
+  besideWrongs,
+  copyOf,
+  filesFrom,
+  moveBeside,
+  pathsOfSheet,
+  sheetStops,
+} from "./shared/files.mjs";
 import { move } from "./shared/move.mjs";
 import { compareOrder, loadingOf } from "./shared/order.mjs";
 import { planOf } from "./shared/plan.mjs";
@@ -320,8 +339,10 @@ import type { Sight } from "./types";`,
       "src/room/race.tsx": 'import "./race.css";\n\nexport const line = "race";\n',
       "src/room/race.test.ts":
         'import { line } from "./race";\n\nconst PINS = new URL("./race.json", import.meta.url);\nexport const all = [PINS, line];\n',
-      // Somebody else who loads that sheet, and stays where they are.
+      // Somebody else who loads that sheet, and one who reads those pins. Both stay where they are.
       "src/room/other.ts": 'import "./race.css";\n\nexport const other = 1;\n',
+      "src/room/other.test.ts":
+        'const PINS = new URL("./race.json", import.meta.url);\nexport const all = [PINS];\n',
     };
     const plan = planOf({
       name: "race",
@@ -339,6 +360,7 @@ import type { Sight } from "./types";`,
     assert.match(textOf(files, "src/features/race/hud"), /^import "\.\/hud\.css";/);
     assert.match(textOf(files, "src/features/race/hud.test"), /new URL\("\.\/hud\.json", import/);
     assert.match(textOf(files, "src/room/other"), /^import "\.\.\/features\/race\/hud\.css";/);
+    assert.match(textOf(files, "src/room/other.test"), /URL\("\.\.\/features\/race\/hud\.json", /);
     // Somebody forgets one of them.
     const name = "src/features/race/hud";
     has(
@@ -358,6 +380,11 @@ import type { Sight } from "./types";`,
     assert.throws(
       seen('import.meta.glob("../room/*.json");'),
       /has a glob with src\/room\/race\.json/,
+    );
+    // Also when it only finds the new one: that is one more than before.
+    assert.throws(
+      seen('import.meta.glob("../features/**/*.json");'),
+      /has a glob with src\/features\/race\/hud\.json/,
     );
     const texts = [{ file: "structure.json", text: '"room/race.css",\n"room/race.tsx"' }];
     assert.deepEqual(
@@ -400,13 +427,103 @@ import type { Sight } from "./types";`,
       assert.deepEqual(besideStops(beside, at), [`Both ${from} and ${to} are there`]);
       // A path in a sheet begins at the sheet.
       rmSync(at(to));
-      for (const text of ['@import "./b.css";', "a { src: url(../b.woff2) }"]) {
-        writeFileSync(at(from), text);
-        assert.deepEqual(besideStops(beside, at), [`${from} has a path in it`]);
-      }
+      writeFileSync(at(from), "a { src: url(../b.woff2) }");
+      assert.deepEqual(besideStops(beside, at), [`${from} has a path in it: ../b.woff2`]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+
+  test("a path in a style sheet is known in every form, and one that stays may not take one that goes", () => {
+    const paths = {
+      '@import "./b.css";': ["./b.css"],
+      "@import 'b.css' layer(x);": ["b.css"],
+      '@import url("b.css");': ["b.css"],
+      "@import url( b.css );": ["b.css"],
+      "a { background: url(x.png) }": ["x.png"],
+      'a { background: URL( "img/x.png" ) }': ["img/x.png"],
+      "a { src: url('../b.woff2') format('woff2') }": ["../b.woff2"],
+      'a { background: image-set("a.png" 1x, url(b.png) 2x) }': ["b.png", "a.png"],
+      'a { background: image-set("a.avif" type("image/avif")) }': ["a.avif"],
+      'a { background: image-set(url("data:image/png;base64,AA/=") 1x, "a.png" 2x) }': ["a.png"],
+    };
+    for (const [text, ways] of Object.entries(paths))
+      assert.deepEqual(pathsOfSheet(text), ways, text);
+    for (const text of [
+      'a { background: url("data:image/svg+xml;utf8,<svg fill=\'red\'/>") }',
+      "a { background: url(data:image/png;base64,AA/+=) }",
+      "a { background: url(https://example.com/a.png) url(//example.com/a.png) url(/a.png) }",
+      "a { filter: url(#blur); content: 'b.css' }",
+    ])
+      assert.deepEqual(pathsOfSheet(text), [], text);
+
+    const beside = [["src/a/sheet/hud.css", "src/features/hud/hud.css"]];
+    const takes = (name, text) => sheetStops(beside, [[name, text]]);
+    const said = ["takes src/a/sheet/hud.css, and that goes to src/features/hud/hud.css"];
+    for (const [name, text] of [
+      ["src/a/a.css", '@import "./sheet/hud.css";'],
+      ["src/a/a.css", "@import url(sheet/hud.css?x);"],
+      ["src/b/b.css", '@import "../a/sheet/hud.css";'],
+    ])
+      assert.deepEqual(
+        takes(name, text),
+        said.map((one) => `${name} ${one}`),
+      );
+    assert.deepEqual(takes("src/a/a.css", '@import "./sheet/map.css";'), []);
+    assert.deepEqual(takes("src/b/b.css", '@import "./sheet/hud.css";'), []);
+  });
+
+  test("a path out of the game stays the same file, from any folder", () => {
+    const engine = "packages/tumble/src/engine.wasm";
+    const code = (up) =>
+      `const ENGINE = new URL("${up}${engine}", import.meta.url);\nexport const all = [ENGINE];\n`;
+    const plan = planOf({
+      name: "cans",
+      files: [["src/casino/cans.test", "src/features/cans/deep/rules.test"]],
+    });
+    const before = game({ "src/casino/cans.test.ts": code("../../../../") });
+    const { files } = move(before, plan);
+    assert.equal(textOf(files, "src/features/cans/deep/rules.test"), code("../../../../../../"));
+    assert.deepEqual(wrongs(before, files, plan), []);
+  });
+
+  test("a test that a glob finds at both places goes, and a second run says nothing about it", () => {
+    const list = (glob) => ({ "cli/split.test.ts": `export const all = import.meta.glob(${glob});\n` });
+    const all = list('["../**/*.{test,spec}.*"], {}');
+    const plan = (more = {}) =>
+      planOf({ name: "x", files: [["src/play/world.test", "src/features/x/rules.test"]], ...more });
+    const once = move(game(all), plan()).files;
+    const { files: twice, notes } = move(once, plan());
+    assert.deepEqual([...twice], [...once]);
+    assert.deepEqual(notes, []);
+
+    // The new place has the ending of the old one, before the run and after it.
+    const screen = game({
+      "src/room/page.test.tsx": "export const page = <p />;\n",
+      ...list('"../**/*.test.tsx"'),
+    });
+    const goes = planOf({ name: "x", files: [["src/room/page.test", "src/features/x/hud.test"]] });
+    move(move(screen, goes).files, goes);
+
+    // One place of the two is a test more or less, also in a second run.
+    const half = list('"../src/play/*.test.ts"');
+    const hit = /has a glob with src\/\S+\.test in it/;
+    assert.throws(() => move(game(half), plan()), hit);
+    const later = copyOf(once);
+    later.set("cli/split.test", { file: "cli/split.test.ts", text: half["cli/split.test.ts"] });
+    assert.throws(() => move(later, plan()), hit);
+
+    // A test that gives something away is another test.
+    const gives = game({
+      ...all,
+      "src/play/town.test.ts": "export const HELP = 1;\n\nexport const seen = 2;\n",
+    });
+    const parts = planOf({
+      name: "x",
+      files: [["src/play/town.test", "src/features/x/town.test"]],
+      moves: [{ from: "src/play/town.test", to: "src/play/help", about: "Help.", names: ["HELP"] }],
+    });
+    assert.throws(() => move(gives, parts), /has a glob with src\/\S+town\.test in it/);
   });
 
   test("declarations move with their comment, and take the imports they need along", () => {
@@ -1078,6 +1195,185 @@ export class Tour {
     assert.deepEqual(found, [
       { file: "docs/a.md", line: 2, old: "play/arms.ts", now: "people/arms.ts" },
     ]);
+    // With more of the path before it, and in a regular expression.
+    for (const text of [
+      '  "src/play/arms.ts": 63,',
+      'const ALONE = ["src/play/arms.ts"];',
+      '"./src/play/arms.ts"',
+      "[it](../../games/crime-or-die/src/play/arms.ts#L3)",
+      "[/^src\\/play\\/arms\\.ts$/]",
+    ])
+      assert.equal(mentionsOf([{ file: "a", text }], DOWN).length, 1, text);
+    for (const text of ["src/display/play/arms.ts", "packages/bonk/src/play/arms.ts", "play/arms"])
+      assert.equal(mentionsOf([{ file: "a", text }], DOWN).length, 0, text);
+  });
+});
+
+/** A small repository with this tool in it. So a run and its proof are asked as somebody would, with all that is no code round it. */
+function repository(plan, more = {}) {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), "moves-")));
+  const at = (name) => join(top, name);
+  const put = (name, text) => {
+    mkdirSync(dirname(at(name)), { recursive: true });
+    writeFileSync(at(name), text);
+  };
+  cpSync(join(import.meta.dirname, "shared"), at("scripts/refactor/shared"), { recursive: true });
+  symlinkSync(join(import.meta.dirname, "../../node_modules"), at("node_modules"), "dir");
+  const room = `${GAME_AT}/src/room`;
+  const texts = {
+    ".gitignore": "node_modules\n",
+    "scripts/refactor/toy.mjs": `import { planOf } from "./shared/plan.mjs";
+import { run } from "./shared/run.mjs";
+run(planOf(${JSON.stringify({ name: "toy", ...plan })}));
+`,
+    [`${room}/race.tsx`]: 'import "./race.css";\n\nexport const line = "race";\n',
+    [`${room}/race.css`]: ".race {\n  color: red;\n}\n",
+    [`${room}/race.json`]: '{ "a": 1 }\n',
+    [`${room}/race.test.ts`]: `import { line } from "./race";
+
+const PINS = new URL("./race.json", import.meta.url);
+export const all = [PINS, line];
+`,
+    [`${room}/told.json`]: '{ "a": 1 }\n',
+    [`${GAME_AT}/src/designer/designer.css`]: '@import "./sheet/hud.css";\n',
+    [`${GAME_AT}/src/designer/sheet/hud.css`]: ".hud {\n  color: red;\n}\n",
+    [`${GAME_AT}/cli/split.test.ts`]:
+      'export const all = import.meta.glob(["../**/*.{test,spec}.*"], {});\n',
+    [`${GAME_AT}/vitest.config.ts`]: 'export const ALONE = ["src/room/race.test.ts"];\n',
+    [`${GAME_AT}/test-times.json`]: '{\n  "src/room/race.test.ts": 13\n}\n',
+    "scripts/tests-to-run.mjs": "export const MORE = [/^src\\/room\\/race\\.json$/];\n",
+    ...more,
+  };
+  for (const [name, text] of Object.entries(texts)) put(name, text);
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "NODE_TEST_CONTEXT"])
+    delete env[name];
+  const who = ["-c", "user.name=Toy", "-c", "user.email=toy@example.com"];
+  const git = (...what) =>
+    execFileSync("git", [...who, ...what], { cwd: top, env, encoding: "utf8" });
+  const keep = () => {
+    git("add", "-A");
+    git("commit", "-q", "-m", "x");
+  };
+  const run = (...words) => {
+    const all = [at("scripts/refactor/toy.mjs"), ...words];
+    const { status, stdout, stderr } = spawnSync(process.execPath, all, {
+      cwd: top,
+      env,
+      encoding: "utf8",
+    });
+    return { isGood: status === 0, says: stdout + stderr };
+  };
+  git("init", "-q");
+  keep();
+  const end = () => rmSync(top, { recursive: true, force: true });
+  return { at, put, git, keep, run, texts, end };
+}
+const GAME_AT = "games/crime-or-die";
+const RACE = {
+  files: [
+    ["src/room/race", "src/features/race/hud"],
+    ["src/room/race.test", "src/features/race/hud.test"],
+  ],
+  beside: [
+    ["src/room/race.css", "src/features/race/hud.css"],
+    ["src/room/race.json", "src/features/race/hud.json"],
+  ],
+};
+
+describe("on the command line", () => {
+  test("a run, its proof, a second run, and what somebody still does by hand", () => {
+    const toy = repository(RACE);
+    try {
+      const first = toy.run();
+      assert.ok(first.isGood, first.says);
+      for (const line of [
+        `${GAME_AT}/vitest.config.ts:1 room/race.test.ts is features/race/hud.test.ts`,
+        `${GAME_AT}/test-times.json:2 room/race.test.ts is features/race/hud.test.ts`,
+        "scripts/tests-to-run.mjs:1 room/race.json is features/race/hud.json",
+      ])
+        assert.ok(first.says.includes(`\n  ${line}\n`), `${line} is not in\n${first.says}`);
+      toy.keep();
+      const { isGood, says } = toy.run("--verify", "HEAD~1");
+      assert.ok(isGood, says);
+      assert.match(says, /^The same: /);
+      assert.match(says, /\n2 pins and style sheets went along, byte for byte the same\.\n/);
+      assert.doesNotMatch(says, /NOT LOOKED AT/);
+      const again = toy.run();
+      assert.ok(again.isGood, again.says);
+      assert.match(again.says, /toy: wrote 0 files/);
+      assert.equal(toy.git("status", "--porcelain"), "");
+    } finally {
+      toy.end();
+    }
+  });
+
+  test("the proof stops at a pin or a sheet that is not the same, and at all else that changed", () => {
+    const toy = repository(RACE);
+    try {
+      toy.run();
+      toy.keep();
+      const proof = (...more) => toy.run("--verify", "HEAD~1", ...more);
+      const stops = (like, ...more) => {
+        const { isGood, says } = proof(...more);
+        assert.ok(!isGood, says);
+        assert.match(says, like);
+        assert.doesNotMatch(says, /The same: /);
+      };
+      const pins = `${GAME_AT}/src/features/race/hud.json`;
+      toy.put(pins, '{ "a": 2 }\n');
+      stops(/src\/features\/race\/hud\.json is not what src\/room\/race\.json was/);
+      toy.git("restore", ".");
+
+      // A pin that is not in the plan, a list of tests, a document, and one that git does not know.
+      const told = `${GAME_AT}/src/room/told.json`;
+      const config = `${GAME_AT}/vitest.config.ts`;
+      toy.put(told, '{ "a": 2 }\n');
+      toy.put(config, "export const ALONE = [];\n");
+      toy.put("docs/a.md", "New.\n");
+      stops(/nobody looked at it.*\n {2}docs\/a\.md\n {2}games\S+told\.json\n {2}games\S+config\.ts\n/);
+      const named = ["docs/a.md", told, config].flatMap((file) => ["--also", file]);
+      stops(/Name it with --also:\n {2}docs\/a\.md\n/, ...named.slice(2));
+      const { isGood, says } = proof(...named);
+      assert.ok(isGood, says);
+      assert.match(says, /^The same: /);
+      for (const file of ["docs/a.md", told, config])
+        assert.ok(says.includes(`\nNOT LOOKED AT, read it by hand: ${file}\n`), says);
+      // Naming one that the proof compares does not switch that off.
+      stops(/or the proof looks at it itself: \S+hud\.json/, ...named, "--also", pins);
+      stops(/only --also <file>/, "--all", told);
+      stops(/only --also <file>/, "--also");
+    } finally {
+      toy.end();
+    }
+  });
+
+  test("a style sheet stays where it is when another one takes it, or when it has a path in it", () => {
+    const [from, to] = ["src/designer/sheet/hud.css", "src/features/hud/hud.css"];
+    const toy = repository({ beside: [[from, to]] });
+    const drawn = repository(RACE, { [`${GAME_AT}/src/room/race.css`]: "a { src: url(x.png) }\n" });
+    try {
+      const takes = /src\/designer\/designer\.css takes src\/designer\/sheet\/hud\.css/;
+      const first = toy.run();
+      assert.ok(!first.isGood, first.says);
+      assert.match(first.says, takes);
+      // Somebody moves it by hand.
+      mkdirSync(toy.at(`${GAME_AT}/src/features/hud`), { recursive: true });
+      toy.git("mv", `${GAME_AT}/${from}`, `${GAME_AT}/${to}`);
+      toy.keep();
+      const { isGood, says } = toy.run("--verify", "HEAD~1");
+      assert.ok(!isGood, says);
+      assert.match(says, takes);
+
+      const stopped = drawn.run();
+      assert.ok(!stopped.isGood, stopped.says);
+      assert.match(stopped.says, /src\/room\/race\.css has a path in it: x\.png/);
+      // Nothing is half done.
+      for (const one of [toy, drawn]) assert.equal(one.git("status", "--porcelain"), "");
+    } finally {
+      toy.end();
+      drawn.end();
+    }
   });
 });
 

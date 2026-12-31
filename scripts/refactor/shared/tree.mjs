@@ -2,7 +2,7 @@
 // made and how it is called there, whichever way the name came in.
 import path from "node:path";
 import ts from "typescript";
-import { fail } from "./files.mjs";
+import { fail, GAME } from "./files.mjs";
 
 const OPTIONS = {
   target: ts.ScriptTarget.ES2022,
@@ -26,10 +26,11 @@ export const wayTo = (files, from, specifier) =>
   specifier.startsWith(".")
     ? (targetIn(files, from, specifier) ?? path.posix.join(path.posix.dirname(from), specifier))
     : specifier;
-/** The path that a file writes for another one. */
+/** The path that a file writes for another one. That can be outside of the game, such as `../../packages/tumble/src/engine.wasm`. */
 export function specifierOf(from, target) {
-  if (!/^(src|cli)\//.test(target)) return target;
-  const way = path.posix.relative(path.posix.dirname(from), target);
+  if (!/^(src|cli|\.\.)\//.test(target)) return target;
+  const at = (name) => path.posix.join("/repository", GAME, name);
+  const way = path.posix.relative(at(path.posix.dirname(from)), at(target));
   return way.startsWith(".") ? way : `./${way}`;
 }
 
