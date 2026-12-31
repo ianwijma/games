@@ -2,7 +2,7 @@
 import { HIDDEN } from "@games/cards";
 import { LONGSIDE, SHORT } from "@games/cards/baccarat";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { AGAINST, BANK, bendAt, CARD, LOOKED, TAKE, takeAt } from "../casino/baccarat";
+import { AGAINST, BANK, baccaratIn, bendAt, CARD, LOOKED, TAKE, takeAt } from "../casino/baccarat";
 import type { BaccaratView } from "../casino/baccaratview";
 import { FIELD, GO } from "../casino/board";
 import { type Level, levelOf } from "../casino/house";
@@ -11,7 +11,6 @@ import { Finder } from "../map/finder";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
 import type { City } from "../map/types";
-import { baccaratIn } from "../play/casinos";
 import { roomOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Stand } from "../shops/spots";
