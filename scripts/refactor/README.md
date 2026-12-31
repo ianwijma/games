@@ -272,7 +272,8 @@ small and by hand:** only the six wholes of `casino/` in `scenes/door.ts` are in
 
 ## What part X0 added
 
-For a feature that goes into its folder with all of its layers and tests in one run:
+For a feature that goes into its folder with all of its layers and tests in one run. **`feature-races.mjs` is the example to copy,** so that one stays
+until the last feature has moved:
 
 | New                                                          | What it still refuses                                                                                    |
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
