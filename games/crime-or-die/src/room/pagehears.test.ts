@@ -175,7 +175,11 @@ describe("what goes in as it is", () => {
   test("the law, spikes, bridges, water, hoses and buses that are gone, in the place of what was there", () => {
     const strip = (id: number) => ({ id, ...near(id, 0), dir: 0, long: 5, out: true });
     const mouth = { ...near(9, 9), dx: 1, dy: 0, half: 6 };
-    const own = open({ strips: [strip(1)], closed: [mouth], jets: [{ ...near(1, 1), tx: 0, ty: 0 }] });
+    const own = open({
+      strips: [strip(1)],
+      closed: [mouth],
+      jets: [{ ...near(1, 1), tx: 0, ty: 0 }],
+    });
     const { mirror, me, flow, hears } = own;
     // Others hold on to these.
     const [law, strips, closed] = [me.law, mirror.strips, mirror.closed];
@@ -211,9 +215,7 @@ describe("what goes in as it is", () => {
     for (const t of [100, 101]) mirror.hear(t, quiet({ ...all, cars, jails: t } as never));
     flow.advance(101, { x0: 0, y0: 0, x1: 0, y1: 0 });
     expect(mirror.loose).toHaveLength(2);
-    expect(mirror.supplies.all).toEqual([
-      { ...must(all.drops[0]), much: 0, from: "", shop: 0 },
-    ]);
+    expect(mirror.supplies.all).toEqual([{ ...must(all.drops[0]), much: 0, from: "", shop: 0 }]);
     expect(mirror.shells.pools).toMatchObject([{ by: null, left: 3 }]);
     expect(mirror.controls([60, 40]).r).toEqual([]);
     mirror.forget();
@@ -238,7 +240,8 @@ describe("what goes in as it is", () => {
 describe("trailers and trees that burn", () => {
   test("a trailer that is there already only moves", () => {
     const own = open();
-    const trailer = (id: number, dx: number) => ({ id, kind: "tank", ...near(dx, 1), dir: dx }) as const;
+    const trailer = (id: number, dx: number) =>
+      ({ id, kind: "tank", ...near(dx, 1), dir: dx }) as const;
     const { trailers } = own.mirror;
     own.hears(101, { trailers: [trailer(40, 1), trailer(41, 2)] });
     const [first, second] = trailers;
@@ -390,14 +393,19 @@ describe("people on the street", () => {
     const other = { ...looks.look, size: 1.3 };
     hears(103, { walkers: [walker(4, { look: { look: other, hangs: false } })] });
     expect(w).toMatchObject({ hangs: true, look: { item: kind.item, size: 1.05 } });
-    hears(104, { walkers: [walker(4, { look: { look: { ...other, item: "none" }, hangs: true } })] });
+    hears(104, {
+      walkers: [walker(4, { look: { look: { ...other, item: "none" }, hangs: true } })],
+    });
     expect(w?.look.item).toBe("none");
   });
 });
 
 describe("a loose car", () => {
-  const first = (own: Own, more: Partial<NearCar> = {}, looks: Parameters<typeof carLook>[0] = {}) =>
-    own.hears(101, { cars: [car(7, { look: carLook({ was: 7, ...looks }), ...more })] });
+  const first = (
+    own: Own,
+    more: Partial<NearCar> = {},
+    looks: Parameters<typeof carLook>[0] = {},
+  ) => own.hears(101, { cars: [car(7, { look: carLook({ was: 7, ...looks }), ...more })] });
 
   test("is made from its looks, with what the town says of it", () => {
     const own = open();
