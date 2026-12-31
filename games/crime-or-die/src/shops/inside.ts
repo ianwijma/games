@@ -6,7 +6,7 @@ import { hashText, Rng } from "../map/num";
 import { FOLK, lookOf } from "../people/folk";
 import type { Trouble } from "../people/temper";
 import { Comings, forget, type Leaver, LOUD, type Scare } from "./comings";
-import { type Company, shopId } from "./company";
+import { type Company, type ShopFloor, shopId } from "./company";
 import { LIES } from "./duty";
 import { WALL } from "./grid";
 import { lockKey } from "./hotel";
@@ -45,7 +45,7 @@ const isReserve = ({ crew }: Duty): boolean => crew.when?.length === 0;
 /** Metres from who stands at a till to who works there. */
 const CLERK = 4.5;
 
-export class Inside implements Company {
+export class Inside implements Company, ShopFloor {
   /**
    * On every device number so much is the same one of who works here, or the same place for a customer. Who is there now comes
    * from the clock, so that is the same too. Whoever is `gone` is not in here.
