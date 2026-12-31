@@ -7,7 +7,9 @@ import { type FullShelf, SHELVES, type Turns } from "@games/tumble/cans";
 import { Rng } from "../map/num";
 import { type CansName, MACHINES, type Machine } from "./cansmachines";
 import type { CansView } from "./cansview";
+import { bagOf } from "./dark";
 import type { Own } from "./gameview";
+import type { Maker } from "./maker";
 import type { BagName } from "./prizes";
 import { ScoreGame } from "./score";
 
@@ -102,3 +104,5 @@ export class Cans extends ScoreGame {
     return { game: "cans", machine: this.machine, got: this.fell(seat), ...this.stands(seat) };
   }
 }
+export const makesCans: Maker<CansView> = ({ rng, shop, thing }) =>
+  new Cans(thing === "gunbooth" ? "gunbooth" : "lightgun", bagOf(shop), rng);

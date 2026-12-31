@@ -123,7 +123,8 @@ describe("at the wheel of a boat", () => {
       move(wish);
       return sail.mock.calls.length > 0;
     };
-    const lies = [{}, { push: 0.24 }, { gas: 0.09 }, { brake: 0.09 }];
+    // Turning the wheel alone is not sailing.
+    const lies = [{}, { push: 0.24 }, { gas: 0.09 }, { brake: 0.09 }, { turn: 1 }, { turn: -1 }];
     for (const wish of lies) {
       expect(goes(wish), JSON.stringify(wish)).toBe(false);
       expect(drifts.mock.calls).toEqual([[car]]);

@@ -1,19 +1,20 @@
 /**
- * The message for one player, part by part. Two lists by hand of the same parts, because the order counts twice, and it is not the same
- * one: nothing adds itself. What a part is: `part.ts`.
+ * The message for one player, part by part. Three lists by hand of the same parts, because the order counts three times, and it is never the
+ * same one: nothing adds itself. What a part is: `part.ts`.
  *
  * - `LIST` is the order of the bytes.
  * - `GATHERS` is the order in which the owner's device looks round a player.
+ * - `HEARS` is the order in which a page takes the message in.
  *
- * **Nothing in here ever changes places.** A feature that moves takes the place of its own line in both, whatever the others did already.
- * **Something new goes in both:** the compiler says so when a name of `Near` is in one of them and not in the other, or twice.
+ * **Nothing in here ever changes places.** A feature that moves takes the place of its own line in all three, whatever the others did
+ * already.
  *
- * A page takes the features in here in at the end of a message. That is right for what a player only sees. The rest is still called by
- * name, in the order of `hear` in `mirror.ts`.
+ * **Something new goes in all three:** the compiler says so when a name of `Near` is in one of them and not in another, or twice. When it
+ * gives out no numbers and looks at nothing else on the page, the end is a good place in each.
  */
 import { RACES } from "../features/races/wire";
 import type { Around } from "./around";
-import type { Host, Tells, WirePart } from "./part";
+import type { Hearing, Host, PageHost, WirePart } from "./part";
 import type { Visitor } from "./visitor";
 import { AFLOAT } from "./wire/afloat";
 import { AIR } from "./wire/air";
@@ -58,7 +59,7 @@ const LIST = [
   AIR,
   BODIES,
   WALKERS,
-] as const satisfies readonly Tells[];
+] as const satisfies readonly WirePart[];
 
 /**
  * **The order in which the owner's device looks round one player.** What leans on it:
@@ -97,31 +98,92 @@ const GATHERS = [
   JOB,
   LOCKED,
   RACES,
-] as const satisfies readonly Tells[];
+] as const satisfies readonly WirePart[];
 
-/** What a part is about, by its names in `Near`. */
+/**
+ * What the page itself does between two parts. That is no part: it is about its own row of reports and about who sits where, for which it
+ * looks at the whole message.
+ */
+interface Step {
+  hear(page: PageHost, near: Near, hearing: Hearing): void;
+}
+/** The first message after a break, or of a page that is new. */
+const BEGINS: Step = { hear: (page, near) => page.begins(near) };
+const UPS: Step = {
+  hear({ me }, { ups }) {
+    if (me) me.ups = ups;
+  },
+};
+/** The car that they took loose themselves has a number now. */
+const NUMBERED: Step = { hear: (page, near) => page.getsNumber(near) };
+/** Whether they sit where the town has them. */
+const SITS: Step = { hear: (page, near) => page.sits(near) };
+
+/**
+ * **The order in which a page takes a message in.** What leans on it:
+ *
+ * - **`BEGINS` first.** It throws away what waited for a town that is not there any more.
+ * - **`LAW` before `PLAYER`.** Who was brought to a station is free of the cuffs there, that `LAW` just put on.
+ * - **`PLAYER` before all that asks `ack`:** `TABLE`, `NUMBERED`, `DROPS` and `SITS`. When the town counted further than this page did, the
+ *   reports get other numbers in there.
+ * - **`BODIES` before `CARS`.** A car that came loose goes on from where it was in the traffic of this page.
+ * - **`NUMBERED` before `CARS`,** or their own car would be there twice.
+ * - **`AFLOAT` before `CARS`.** A car that was hosed down falls into the water when there is no floor below it, and a raft is one.
+ * - **`CARS` before `CRANES`, `DROPS`, `BAGS`, `POOLS` and `SITS`.** Those look a car up by its number: what is on their hook, the ship on
+ *   whose deck something lies, the car they sit in.
+ * - **`LOCKED` anywhere,** as long as nobody in here asks `hasSeat`. Nobody does.
+ *
+ * Of the others nobody found a reason. They stand as they always did, so nobody has to think about it.
+ */
+const HEARS = [
+  BEGINS,
+  LAW,
+  UPS,
+  STRIPS,
+  CLOSED,
+  AIR,
+  PLAYER,
+  TABLE,
+  WATCHED,
+  BARRED,
+  JOB,
+  LOCKED,
+  MISSING,
+  JETS,
+  HOSES,
+  BODIES,
+  WALKERS,
+  NUMBERED,
+  AFLOAT,
+  CARS,
+  CRANES,
+  TRAILERS,
+  FIRES,
+  DROPS,
+  BAGS,
+  POOLS,
+  SITS,
+  RACES,
+] as const satisfies readonly (WirePart | Step)[];
+
+/** What a part is about, by its names in `Near`. A step of the page has none. */
 type NamesOf<P> = P extends Packs<infer K> ? K : never;
 /** The names that are in more than one of them. */
-type Twice<List extends readonly Packs[]> = List extends readonly [
-  infer First,
-  ...infer Rest extends readonly Packs[],
-]
+type Twice<List extends readonly unknown[]> = List extends readonly [infer First, ...infer Rest]
   ? (NamesOf<First> & NamesOf<Rest[number]>) | Twice<Rest>
   : never;
 /** What is wrong with such a list: what of a message is in no part of it, and what is in two. */
-export type Wrong<List extends readonly Packs[]> =
+export type Wrong<List extends readonly unknown[]> =
   | Exclude<keyof Near, NamesOf<List[number]>>
   | Twice<List>;
 /** The compiler says here what somebody forgot in a list, or put in it twice: a name that is missing in `{}`. */
-const whole = <List extends readonly Tells[]>(
-  list: List,
+const whole = <Part, const List extends readonly Part[]>(
+  list: List & readonly Part[],
   _wrong: Record<Wrong<List>, never>,
-): readonly Tells[] => list;
-export const PARTS = whole(LIST, {});
-export const GATHERING = whole(GATHERS, {});
-
-/** Those that do all of it themselves. */
-export const FEATURES = PARTS.filter((part): part is WirePart => "hear" in part);
+): readonly Part[] => list;
+export const PARTS: readonly WirePart[] = whole(LIST, {});
+export const GATHERING: readonly WirePart[] = whole(GATHERS, {});
+export const HEARING: readonly Step[] = whole(HEARS, {});
 
 /** All that one player has to know now. */
 export function gathers(host: Host, v: Visitor, around: Around): Near {
@@ -129,4 +191,8 @@ export function gathers(host: Host, v: Visitor, around: Around): Near {
   for (const part of GATHERING) part.near(host, v, near, around);
   around.forgets();
   return near;
+}
+/** A page takes in what came. */
+export function hears(page: PageHost, near: Near, hearing: Hearing) {
+  for (const part of HEARING) part.hear(page, near, hearing);
 }

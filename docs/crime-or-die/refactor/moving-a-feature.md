@@ -111,7 +111,7 @@ The names in the second column are those of the pilot right before its run. They
 | `rules`  | `play/races.ts`           | A class that gets the `town`, and only keeps it                                | `SYSTEM_CLASSES`, and one for each thing it does: `BEGINS`, `BEFORE`, `STEERS`, `TICKS`, `AFTER`, `DAYS`, `HEIRS` |
 | `player` | `play/world/racing.ts`    | Functions that get `me`. With a state of its own: a `Part`                     | A field or a line in `world.ts` or `indoors.ts`                                                                   |
 | `page`   | `room/mirror/races.ts`    | A class on top of the rules: what a page sends instead, and what only it knows | `PageSystems` and `PAGE_CLASSES`. A step: `FOLLOWS`                                                               |
-| `wire`   | `room/wire/race.ts`       | A `WirePart`: `near`, `pack`, `read`, `hear`                                   | Its own place in `LIST` of `room/parts.ts`                                                                        |
+| `wire`   | `room/wire/race.ts`       | A `WirePart`: `near`, `pack`, `read`, `hear`. See "Your part of the message"   | Its own place in `LIST`, `GATHERS` and `HEARS` of `room/parts.ts`                                                 |
 | `host`   | `room/hear/race.ts`       | `{ … } satisfies Partial<Handlers>`                                            | `LIST` of `room/handlers.ts`                                                                                      |
 | `draw`   | `draw/races.ts`           | A `Drawer`                                                                     | Its own place in `draw/drawers.ts`                                                                                |
 | `hud`    | `room/race.tsx`           | A `HudPart`, or a `LinePart` for what only a room has                          | `designer/hudparts.ts` or `room/lines.ts`                                                                         |
@@ -202,11 +202,24 @@ What goes with it, and which test tells you:
 | Type                           | For whom                                                                                     |
 | ------------------------------ | -------------------------------------------------------------------------------------------- |
 | `PageTown`, `room/pagetown.ts` | **The class in your `page.ts`:** `declare protected readonly town: PageTown`. No constructor |
-| `PageHost`, `room/part.ts`     | `hear` of your `WirePart`. It hands the news on: `systems.races.hears(near.race)`            |
+| `PageHost`, `room/part.ts`     | `hear` of your `WirePart`. It hands the news on: `systems.races.hears(race)`                 |
 | `ThisPage`, `room/mirror/`     | Only the pieces there. What you need of it goes to `PageTown`                                |
 
 `PageTown` is enough for oil, rafts, the helicopter, the jobs and the casino: part N3 looked. The decks of ships want `cars` of the page too, and
 cranes `cars` and `hand`: what they let go of moves by itself for 2.2 seconds.
+
+**Your part of the message.** Every stretch of it is a `WirePart` in `room/wire/` already, with all four, and stands in all three lists. So:
+
+1. **Your piece in `room/mirror/` becomes the class of your page.** Its `hears` goes along as it is, `this.page` becomes `this.town`.
+2. **Its line under `Itself` in `room/part.ts` goes,** and `hear` of your part says `systems.<f>.hears(…)` where it said `chopper.hears(…)`.
+3. **Your `WirePart` goes to `wire.ts` of your folder,** with its constants, such as from how far it is told. In `room/parts.ts` only the import changes.
+4. **What `forget` and `dawn` of `Mirror` clear of your piece** they still clear by name: `this.systems.<f>.…`. What they leave alone on purpose has a test in
+   `pagepieces.test.ts`.
+
+- **All three orders are pinned with the names written out,** in `parts.test.ts`. A move changes none of them. Why each stands where it stands is above its list.
+- **Does `hear` read what another part brought?** Then it says so: `WirePart<"table", "ack">`. The compiler refuses it otherwise.
+- **Something on a deck:** `hearing.onDeck(o)`, for whoever stands behind `CARS` in `HEARS`.
+- **Rafts and oil share a byte, so they share `AFLOAT`.** Who of the two moves first only takes its `hears` along, and the part stays in `room/wire/`.
 
 **You moved state?** The types do not see who fakes it. Search the tests for its name in `Object.assign(me, { … })`, and run `scenes.test.ts` alone: see Traps.
 Three parts found that only on CI.
@@ -299,8 +312,8 @@ diff -r <the one folder> <the other> && echo the same
 ## Traps
 
 - **Taking a helper from a screen file takes its style sheet along.** `useBeat` brought `oddjobs.css`. Shared helpers of a screen go down to `designer/`.
-- **A feature that is taken in with `hear` comes at the end of a message,** and `near` at the end too. Fine for what is only seen. What moves, such as cars,
-  gives out numbers in an order: then ask part N4.
+- **`handleOf` gives out a number when somebody is named for the first time.** So the order of `GATHERS` is in the bytes, and a part that names people or
+  cars cannot stand elsewhere. In `HEARS` a part that asks for a car stands behind `CARS`.
 - **A page cannot replace a field with a getter.** The field of the rules wins, and TypeScript says so. Make it a getter in the rules first.
 - **From inside:** when the rules call their own method that a page replaces, the page sends where it did not. A test names those calls.
 - **Colours that both a drawer and the maps use** stay in `draw/`, in a small file: `racecolours.ts`.
@@ -334,12 +347,50 @@ Checked on paper against the code of 1 January 2027. Where a reader would get st
 **Something in the save of the city** (`room/saved.ts` and `saving.ts`) is no list either: cars, bags, found things and rafts, by name. Leave those lines there. They
 call your system: `town.systems.<f>`. Never change what is in a save, nor the order of its fields: `oldsave.test.ts` and `saveround.test.ts` hold it.
 
+## Your drawer
+
+Nearly all that somebody who plays brings into the picture has a line in `draw/drawers.ts` already. In step 3 its function moves to `draw.ts`, and the line becomes `oil: OIL`, **at the same
+place.** Ask for the least you need, in `draw/part.ts`:
+
+| Your function takes | What is in it                                                                                                                                           | An example                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `Drawing`           | `life`, `world`, `others`, `clock`. In the metro there is no more than this                                                                             | `features/races/draw.ts`         |
+| `Street`            | That, and `view` (the edges of the screen), `camera`, `indoors` (the shop they are in), `level`, `passed` (seconds since the last picture), and `spray` | `oil` in `draw/drawers.ts`       |
+| `Looking`           | `life`, `clock`, `view`, `camera`, `indoors`, `level`. For who looks into a shop while nobody plays: then you need a `peek` too                         | `drawRooms` in `draw/indoors.ts` |
+
+```ts
+export const OIL = { street: drawOil } satisfies Drawer;
+```
+
+- **`satisfies Drawer`, and not `: Drawer`.** Else every test has to give your drawer a whole `Street`, also when it only takes a `Drawing`. The list itself refuses
+  an entry that does not fit.
+- **What you leave for others is only `life.glows` and `life.bites`.** Both are empty again at the next picture. What else you switch on in `life` you switch off again.
+- **Something that moves only on the screen** moves by `passed`, and not by the clock: a page can stand still for a while. **Only one drawer may walk `spray`,** or
+  the drops fly twice as fast.
+- **What it remembers from one picture to the next** is of one view, and a drawer is there once for all of them. So it goes in `viewstate.ts` and into `Street`, as `spray`.
+- **The rooms are the first line.** They say how high the floor is, for all that comes in there after them.
+- **The order has its names written out** in `frames.test.ts`. A move changes nothing there. A new drawer is a word more, and something of it in the world `everything`
+  or `quay`, and in `metro` for a `below`.
+
+Which line is for whom:
+
+| Line                   | Part           | What stays in `draw/`, because a pass or the room itself takes it too                        |
+| ---------------------- | -------------- | -------------------------------------------------------------------------------------------- |
+| `rooms`                | X22 shoppers   | `room.ts`                                                                                    |
+| `kept`                 | X30 garages    | `denSolids` in `den.ts`                                                                      |
+| `wayOut`, `waterDoors` | X25 safehouses |                                                                                              |
+| `fronts`, `bites`      | X23 driving in | `drawHoles` in `room.ts`. Windows that are out are in `fronts` too: ask X20 (glass) about it |
+| `spray`                | X10 boats      | The class `Spray` in `water.ts`: every view has one                                          |
+| `oil`                  | X08 oil        | `oilLight` in `spill.ts`: `frame.ts` takes it                                                |
+| `stumps`, `rafts`      | X11 rafts      | `holesIn` and `holeMesh` in `piers.ts`: `viewground.ts` paints the holes in the ground       |
+
+**The docks (X12) have no line:** cranes are drawn without a player too, by `drawWorks` in the pass `finds` of `viewstreet.ts`. That stays there. Only the ring below
+the hook of who works one is in `me`, with whoever plays.
+
 ## What the pilot did not prove
 
 - **The list of sounds.** A race has no line in it: its line on the screen says when it is heard. An example is `sound/ears/shots.ts`.
 - **A step on a page,** and lines in `BEGINS`, `TICKS` and `AFTER`. Rockets have the first, the police and the ships the others.
 - **A part of a player with a state of its own.** See `play/world/climbing.ts`.
 - **`HUD`.** The race is a line of a room. See `designer/signs.tsx`.
-- **A drawer that needs more than the world and a clock.** `Drawing` has no camera, no edge of the view and no time since the last picture. What stands in
-  `draw/enliven.ts` needs those. Part S7 adds them: ask the lead when you are there first.
 - **More than one feature at a time.** Two that change the same list at the same moment conflict in one line. The second takes the first in.

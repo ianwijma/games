@@ -5,7 +5,9 @@
 import { mostPoints } from "@games/bonk";
 import type { Rng } from "../map/num";
 import type { BonkView } from "./bonkview";
+import { bagOf } from "./dark";
 import type { Own } from "./gameview";
+import type { Maker } from "./maker";
 import type { BagName } from "./prizes";
 import { ScoreGame } from "./score";
 
@@ -28,3 +30,4 @@ export class Bonk extends ScoreGame {
     return { game: "bonk", look: this.look, got: this.fell(seat), ...this.stands(seat) };
   }
 }
+export const makesBonk: Maker<BonkView> = ({ rng, shop }) => new Bonk(bagOf(shop), rng);

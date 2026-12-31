@@ -13,6 +13,7 @@ import type { Stats } from "../../play/lives";
 import type { Loose } from "../../play/loose";
 import type { PageHost } from "../part";
 import type { TownEvent } from "../wire/events";
+import type { MirrorFlow, Puppet } from "./flow";
 
 /** What a page knows of a loose car. */
 interface Known {
@@ -24,10 +25,13 @@ interface Known {
   own: number;
 }
 
-export type ThisPage = PageHost & {
-  /** Every loose car that this page knows of. */
-  readonly cars: ReadonlyMap<Loose, Known>;
-  readonly byId: ReadonlyMap<number, Loose>;
+/** What any code of the page itself may take. Its cars come on top: for a piece in `ThisPage`, for the cars themselves in `cars.ts`. */
+export type AnyPage = PageHost & {
+  /** Its own traffic, with who stands in it. */
+  readonly flow: MirrorFlow;
+  readonly traffic: { outOf(was: number): Puppet | null };
+  /** The moment of the last picture, on the clock of the city. `NaN`: there was none yet. */
+  readonly shownAt: number;
   /** From now on that car moves by itself for so many seconds. */
   hand(car: Known, seconds: number): void;
   /** The car they drove after the last step. */
@@ -40,6 +44,11 @@ export type ThisPage = PageHost & {
   readonly names: Map<string, { x: number; y: number; epoch: number }>;
   /** What they did in all their lives, as it was when they asked last. */
   stats: Stats | null;
+};
+export type ThisPage = AnyPage & {
+  /** Every loose car that this page knows of. */
+  readonly cars: ReadonlyMap<Loose, Known>;
+  readonly byId: ReadonlyMap<number, Loose>;
 };
 
 /** One with a state of its own. When it is made the page is not ready yet, so the first value of a field does not look at it. */

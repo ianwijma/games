@@ -8,7 +8,7 @@ export class JobOnPage extends Piece {
   job: JobSight | null = null;
   locked = 0;
   /** The news about it. */
-  hired(near: Near) {
-    [this.job, this.locked] = [near.job, near.locked];
+  hears(job: Near["job"]) {
+    this.job = job;
   }
 }

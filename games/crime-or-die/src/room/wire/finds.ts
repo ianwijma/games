@@ -1,7 +1,7 @@
 /** What lies about: things to pick up, and bags with cash. */
 import type { BagMark } from "../../play/drop";
 import { FINDS } from "../../shops/finds";
-import type { Tells } from "../part";
+import type { WirePart } from "../part";
 import type { Near, NearReader, NearWriter } from "./near";
 
 /** How many things that lie on the street somebody hears of. */
@@ -38,7 +38,8 @@ function readBags(r: NearReader, near: Pick<Near, "bags">) {
     return { id, x: bx, y: by, much: Math.floor(much / 2), mine: much % 2 === 1 };
   });
 }
-export const DROPS: Tells<"drops"> = {
+/** `ack`, out of `PLAYER`: a bag that they picked up stays away until the town knows that. */
+export const DROPS: WirePart<"drops", "ack"> = {
   near({ town }, v, near, around) {
     // On the street they hear of the street, and in a shop of that shop.
     const here = town.supplies.all.filter((o) => o.shop === v.shop);
@@ -46,11 +47,17 @@ export const DROPS: Tells<"drops"> = {
   },
   pack: packDrops,
   read: readDrops,
+  hear({ finds }, { drops, ack }, hearing) {
+    finds.hears(drops, ack, hearing);
+  },
 };
-export const BAGS: Tells<"bags"> = {
+export const BAGS: WirePart<"bags"> = {
   near({ town }, v, near) {
     near.bags = town.supplies.bagsFor(v);
   },
   pack: packBags,
   read: readBags,
+  hear({ finds }, { bags }, hearing) {
+    finds.sacks = bags.map((b) => hearing.onDeck(b));
+  },
 };

@@ -2,10 +2,10 @@
 import { tiltOf } from "../../drive/heft";
 import type { TrailerName } from "../../drive/vehicles";
 import { hashText } from "../../map/num";
-import type { Loose } from "../../play/loose";
+import { type Loose, standing } from "../../play/loose";
 import { isShip } from "../../play/vessel";
 import type { Around } from "../around";
-import type { Host, Tells } from "../part";
+import type { Host, PageHost, WirePart } from "../part";
 import { SILENT } from "../reach";
 import type { Visitor } from "../visitor";
 import { readTilt } from "./checks";
@@ -159,11 +159,32 @@ function tellCars(host: Host, v: Visitor, near: Pick<Near, "cars">, around: Arou
   const others = around.closest(loose, MORE, MOST).filter((c) => !own.includes(c));
   near.cars = [...own, ...others].map((c, i) => carFor(host, v, c, around.looks("cars", i, c.id)));
 }
-export const CARS: Tells<"cars"> = { near: tellCars, pack: packCars, read: readCars };
-export const TRAILERS: Tells<"trailers"> = {
+/** One that is there already only moves. */
+function hearTrailers({ trailers }: PageHost, list: Near["trailers"]) {
+  const keep = new Map(trailers.map((t) => [t.id, t]));
+  trailers.length = 0;
+  for (const t of list) {
+    const old = keep.get(t.id);
+    const { x, y, dir } = t;
+    if (old) trailers.push(Object.assign(old, { x, y, dir }));
+    else trailers.push(standing(t));
+  }
+}
+export const CARS: WirePart<"cars"> = {
+  near: tellCars,
+  pack: packCars,
+  read: readCars,
+  hear(page, { cars }, { t }) {
+    page.hearsCars(cars, t);
+  },
+};
+export const TRAILERS: WirePart<"trailers"> = {
   near({ town }, _v, near, around) {
     near.trailers = around.closest(town.trailers, MORE, MOST_TRAILERS);
   },
   pack: packTrailers,
   read: readTrailers,
+  hear(page, { trailers }) {
+    hearTrailers(page, trailers);
+  },
 };

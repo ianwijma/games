@@ -1,5 +1,5 @@
 /** The cranes that somebody works by hand. */
-import type { Tells } from "../part";
+import type { WirePart } from "../part";
 import type { Near, NearCrane, NearReader, NearWriter } from "./near";
 
 function packCranes(w: NearWriter, near: Pick<Near, "cranes">) {
@@ -21,7 +21,8 @@ function readCranes(r: NearReader, near: Pick<Near, "cranes">) {
     return { key, mine: (bits & 128) > 0, turn: turn_, out, high };
   });
 }
-export const CRANES: Tells<"cranes"> = {
+/** `load`, out of `PLAYER`: what the town has on their own hook. When it is something else for too long, it is not there. */
+export const CRANES: WirePart<"cranes", "load"> = {
   near({ guests }, v, near, around) {
     near.cranes = [...guests.values()].flatMap(({ rig }): NearCrane[] => {
       // Its arm can reach onto the screen from outside.
@@ -32,4 +33,7 @@ export const CRANES: Tells<"cranes"> = {
   },
   pack: packCranes,
   read: readCranes,
+  hear({ hooks }, { cranes, load }, { t }) {
+    hooks.hears(cranes, load, t);
+  },
 };

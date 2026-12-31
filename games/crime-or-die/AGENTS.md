@@ -41,12 +41,12 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A car of the police     | A vehicle first. Then a file in `play/policecars/`, and a line in `play/policecars.ts`     |
 | A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                  |
 | A kind of shop          | A list in `shops/` or a folder in it, and `kinds.ts`. Things: `draw/shopthings.ts`         |
-| A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`        |
+| A casino game           | `casino/gamedef.ts` says how. Lines in `games.ts`, `makers.ts`. Then search for `crooks`   |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`   |
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts`  |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                               |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/`  |
-| Something others see    | `Near` in `room/wire/near.ts`. Read by `mirror.ts` and `mirror/`                           |
+| Something others see    | `room/part.ts` says how, and a line in each of the three lists of `room/parts.ts`          |
 | News for every page     | `TownEvent` in `room/wire/events.ts`, and `room/happenings.ts`. Words: `room/boardpart.ts` |
 | Something in the save   | Of a round: `HeadParts` in `room/head.ts`, and a part in `room/roundparts.ts`              |
 | An action for the round | `Action` in `room/head.ts`, and an act in `room/acts.ts`: what all have to agree on        |
@@ -107,7 +107,7 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `actions.ts`         | Its buttons: `ActionPart`, and `HoldPart` for a held key   | As `play`                 | `play/actions.ts`, where its order says                                     |
 | `icons.tsx`          | The pictures of those: `export const race = <path … />`    | Only packages, as `react` | `designer/wheelsigns.tsx`                                                   |
 | `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says                                      |
-| `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                                                             |
+| `wire.ts`            | What a page hears of it: a `WirePart`, see `room/part.ts`  | As `room`, without screen | All three lists of `room/parts.ts`                                          |
 | `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                                                          |
 | `round.ts`           | What it keeps in the save of a round, and its actions      | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`                                        |
 | `page.ts`            | What a page sends instead of doing it, and its events      | As `play`                 | `room/pagesystems.ts` in place of `rules`, `room/happenings.ts`             |
@@ -189,6 +189,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | Helper               | Use it for                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------------------- |
 | `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
+| `room/testsea.ts`    | What a message says of one thing, exactly: only what you put there, around one player at sea    |
 | `room/testday.ts`    | A round tick by tick, with its days, save and actions: the real game over a small city, quickly |
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
@@ -248,7 +249,9 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
   `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
 - **What a page holds of one feature is a piece in `room/mirror/`.** It never takes `Mirror`, but the type `ThisPage` of
-  `room/mirror/piece.ts`. The order of the news stays in `hear` of `room/mirror.ts`.
+  `room/mirror/piece.ts`.
+- **A message has three orders, and they are not the same:** that of its bytes, that in which the host looks round a player, and
+  that in which a page takes it in. All three are in `room/parts.ts`, with why. Never sort one.
 - **A round has two orders,** and both are in `room/roundparts.ts`: that of the fields in the head, so in every save that people have, and
   that of a tick, so of who throws the dice first. They are not the same, and that is no mistake.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.

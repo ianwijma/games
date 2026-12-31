@@ -22,10 +22,10 @@ export class CranesOnPage extends Piece {
   doubts = 0;
   /** What was on their hook or their forks after the last step. */
   had: Loose | null = null;
-  /** The news about them. */
-  lifted(t: number, near: Near) {
+  /** The news about them, and what the town has on theirs: the number of a car, or 0. */
+  hears(cranes: Near["cranes"], load: number, t: number) {
     const { machines } = this.page.me ?? {};
-    for (const c of near.cranes) {
+    for (const c of cranes) {
       if (c.mine) continue;
       // Somebody else was in it first.
       if (machines?.run?.machine.key === c.key) machines.stop();
@@ -38,7 +38,7 @@ export class CranesOnPage extends Piece {
     }
     const { mine } = this.page.flow.works;
     for (const key of this.cranes.keys()) {
-      if (near.cranes.some((c) => c.key === key && !c.mine)) continue;
+      if (cranes.some((c) => c.key === key && !c.mine)) continue;
       // Nobody works it any more. After a while it goes on by itself.
       this.cranes.delete(key);
       const own = mine.get(key);
@@ -46,7 +46,7 @@ export class CranesOnPage extends Piece {
     }
     const held = machines?.holds;
     const id = held ? (this.page.cars.get(held)?.id ?? 0) : 0;
-    this.doubts = held && (id === 0 || id !== near.load) ? this.doubts + 1 : 0;
+    this.doubts = held && (id === 0 || id !== load) ? this.doubts + 1 : 0;
     // It takes a moment to get there and back. After that somebody else has it, or it is not there at all.
     if (this.doubts < DOUBTS || !machines) return;
     this.doubts = 0;
