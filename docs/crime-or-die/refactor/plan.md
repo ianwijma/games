@@ -758,8 +758,9 @@ Done when: Every scene is the same.
 
 - About 350 lines, in two files.
 - The page replaces 23 methods here. So it merges last of the eight.
-- **Who is here:** `closest` to `looseFrom`, `driverOf` to `spends`, and `betters` to `jumped`. `named` and `takes` for `tuneOf`. `isCarOf` stays, because it takes any number of cars, and `shared` stays, because it reads and writes.
-- **Shops and selling:** `isFloored` `tally` `remembers` `opens` `leaves` `welcomes` `runsDry` `cut` `brawl` `brawled` `reaches` `sell` `loadsUp` `unloads` `trade`. `takes` for `tally` and `brawled`, `heads` for the sections that begin at `leaves` and `sell`.
+- **Who is here, `guests.ts`:** `closest` to `looseFrom`, `driverOf` to `spends`, and `betters` to `jumped`. `named` and `takes` for `tuneOf`. `isCarOf` stays, because it takes any number of cars, and `shared` stays, because it reads and writes.
+- **Shops and selling, `shops.ts`:** `isFloored` `tally` `remembers` `opens` `leaves` `welcomes` `runsDry` `cut` `brawl` `brawled` `reaches` `sell` `loadsUp` `unloads` `trade`. `takes` for `tally` and `brawled`, `heads` for the sections that begin at `leaves` and `sell`. It takes the seconds of `tally` from `blows.ts` and `PERSON` from `rubble.ts`.
+- State stays: `far`, `steps`, `brawls` and `fallen` are visible now.
 
 Owns: The new files, and its sections of `town.ts` through the owner
 
