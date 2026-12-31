@@ -8,7 +8,7 @@ import { heightAt } from "../map/terrain";
 import { feels } from "../play/feels";
 import { carOf } from "../play/guest";
 import type { World } from "../play/world";
-import { reachOf } from "./play";
+import { reachOf } from "./reach";
 import type { CityView } from "./view";
 import type { Seer } from "./weather";
 
