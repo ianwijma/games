@@ -1012,6 +1012,28 @@ export class Tour {
     assert.throws(() => move(walks, plan), /src\/map\/t, and src\/draw\/a reads all there/);
   });
 
+  test("one name is enough to export a statement that makes more of them, also in a second run", () => {
+    const before = game({
+      "src/draw/marks.ts": `import { NONE } from "../play/arms";
+
+const [LIGHT, NEXT] = [1, 2];
+export const seen = [LIGHT, NEXT, NONE];
+`,
+    });
+    const names = ["LIGHT", "NEXT"];
+    const plan = planOf({
+      name: "colours",
+      moves: [{ from: "src/draw/marks", to: "src/draw/colours", about: "Colours.", names }],
+      exports: [{ file: "src/draw/colours", name: "LIGHT", why: "Others need it." }],
+    });
+    const { files } = move(before, plan);
+    assert.match(textOf(files, "src/draw/colours"), /\nexport const \[LIGHT, NEXT\] = \[1, 2\];\n/);
+    assert.deepEqual(wrongs(before, files, plan), []);
+    const again = move(files, plan);
+    assert.deepEqual([...again.files], [...files]);
+    assert.deepEqual(again.notes, []);
+  });
+
   test("a word `export` is that word and nothing else, and an edit only changes a comment", () => {
     const { files } = move(game(), MIXED);
     assert.match(textOf(files, "src/play/arms"), /\/\*\* How big\. \*\/\nexport const BIG = 3;/);

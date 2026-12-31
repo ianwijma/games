@@ -267,7 +267,16 @@ For a feature that goes into its folder with all of its layers and tests in one 
 | **A whole test may go to another folder**                    | When a glob finds it at one of the two places only: then somebody has one test more or less              |
 | **`beside`: pins and style sheets go along**                 | A style sheet with a path in it, a glob that finds one, and when the old and the new file are both there |
 
-The proof compares every byte of what went along with the commit before the run.
+**Only the code and what is under `beside` is compared,** with every byte of the commit before the run. For the rest:
+
+- **`--verify` stops when anything else in the repository changed,** and says what: a pin that is not in the plan, `vitest.config.ts`, a
+  document. Read that by hand, and name each with `--also <file>`. Then the proof says `NOT LOOKED AT` about it. Right after a run, in a
+  commit with nothing else, there is none.
+- **A style sheet that another one imports stays where it is.** Nobody writes an `@import` new, so the move stops, and the proof too. Take it
+  out of that sheet first, in a pull request of its own.
+- **The run lists what still names an old path,** also in `test-times.json`, `vitest.config.ts` and `scripts/tests-to-run.mjs`. Change those
+  by hand. A test under `ALONE` in `vitest.config.ts` that is not found there stays green, without a process of its own.
+- **Not seen:** a file that is read by its place on the disk, and a name in such a list that is put together out of parts.
 
 ## Run ahead
 
