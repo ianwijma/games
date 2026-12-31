@@ -9,9 +9,9 @@ import type { Dealer, Pad } from "../dealers";
 import { carOf } from "../guest";
 import type { Before } from "../indoors";
 import type { Loose } from "../loose";
-import type { Town } from "../town";
-import { LADDER, SHIP, isShip, type Vessel } from "../vessel";
 import { Part } from "../part";
+import type { Town } from "../town";
+import { isShip, LADDER, SHIP, type Vessel } from "../vessel";
 
 /** Seconds that a cheat waits for the container ship it sent them to. */
 const ARRIVES = 6;
@@ -165,7 +165,7 @@ export class Visits extends Part {
   private sentTo: { x: number; y: number; until: number } | null = null;
   getsAboard() {
     const { hero, town } = this.me;
-const { sentTo } = this;
+    const { sentTo } = this;
     if (!sentTo) return;
     const off = (v: Vessel) => Math.hypot(v.car.x - sentTo.x, v.car.y - sentTo.y);
     const ship = town.ships.all.find((v) => isShip(v.car) && off(v) < SHIP.long);
