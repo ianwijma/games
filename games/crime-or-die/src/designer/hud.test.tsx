@@ -112,7 +112,8 @@ interface Also {
 function shows(state: () => void, also: Also = {}) {
   const { x, y } = testSpot(studio.view.city as NonNullable<Studio["view"]["city"]>);
   me = studio.play(x, y).me;
-  studio.view.sky.hour = 14;
+  // The clock belongs to the city, and all of them play in the same one.
+  [me.flow.hour, studio.view.sky.hour] = [14, 14];
   [fingers, day] = [also.fingers === true, also.day ?? null];
   place = document.createElement("div");
   document.body.append(place);
