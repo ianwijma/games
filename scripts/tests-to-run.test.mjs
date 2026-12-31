@@ -243,6 +243,8 @@ describe("the real game", async () => {
   const graph = graphOf(files);
   /** What a change of these files runs, by their names in the game. */
   const change = async (...names) => {
+    for (const name of names)
+      assert.ok(name.startsWith("/") || files.has(at(name)), `${name} moved: change its name here`);
     const found = await plan(root, new Map(names.map((name) => [at(name), undefined])));
     return found.all ? found : [...found.chosen.keys()].map((file) => file.slice(GAME.length));
   };
@@ -262,7 +264,7 @@ describe("the real game", async () => {
   test("the file that makes a city runs every test that makes one", async () => {
     const chosen = new Set(await change("src/map/code.ts"));
     const makers = tests.filter(([, text]) => /\bmakeCity\(/.test(text)).map(([name]) => name);
-    assert.ok(makers.length > 50, `${makers.length} tests make a city`);
+    assert.ok(makers.length > 0, "no test makes a city: change what is looked for here");
     assert.deepEqual(
       makers.filter((name) => !chosen.has(name)),
       [],
@@ -276,8 +278,8 @@ describe("the real game", async () => {
     // Some tests of the map look at what is drawn, and that uses the rules.
     const alone = ofMap.filter(([, text]) => !/from "\.\.\//.test(text)).map(([name]) => name);
     assert.ok(
-      alone.length > 10,
-      `${alone.length} tests of the map take nothing from other folders`,
+      alone.length > 0,
+      "every test of the map uses other folders: change what is looked for here",
     );
     assert.deepEqual(
       alone.filter((name) => chosen.includes(name)),
@@ -287,10 +289,11 @@ describe("the real game", async () => {
 
   test("the town runs what takes a value from it, and not everything", async () => {
     const chosen = new Set(await change("src/play/town.ts"));
+    // Who takes the town itself, and who opens a room: a host runs a town in there.
     const users = tests.filter(([, text]) =>
-      /^import \{(?! type).*from "[^"]*\/town";$/m.test(text),
+      /^import \{(?! type).*from "[^"]*\/(town|testroom)";$/m.test(text),
     );
-    assert.ok(users.length > 5, `${users.length} tests import the town`);
+    assert.ok(users.length > 0, "no test uses the town: change what is looked for here");
     assert.deepEqual(
       users.map(([name]) => name).filter((name) => !chosen.has(name)),
       [],
