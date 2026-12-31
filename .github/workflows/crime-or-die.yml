@@ -142,7 +142,7 @@ jobs:
             since="last. The last green run was not found, so it can be an older one"
             merges="$(git log --first-parent --format=%s -1)"
           fi
-          merges="$(sed -E 's/^Merge pull request (#[0-9]+) from [^/]+/\1 /' <<< "$merges")"
+          merges="$(sed -E 's/^Merge pull request (#[0-9]+) from [^/]+\//\1 /' <<< "$merges")"
           echo "::error title=The tests of Crime or Die are red on $GITHUB_REF_NAME::Came in $since: ${merges//$'\n'/, }"
           printf '### Red. Came in %s\n\n%s\n\nIts own run says under "what to run" which tests a pull request skipped.\n' \
             "$since" "$(sed 's/^/- /' <<< "$merges")" >> "$GITHUB_STEP_SUMMARY"
