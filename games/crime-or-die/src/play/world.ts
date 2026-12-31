@@ -3,7 +3,18 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
+import {
+  HANDS_OFF,
+  STEP,
+  drive,
+  driveOf,
+  inBox,
+  speedOf,
+  turnTo,
+  type Box,
+  type Help,
+  type Steering,
+} from "../drive/car";
 import { hasHeft } from "../drive/heft";
 import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { canRace, enters, nextMark, waitsForStart } from "../features/races/player";
