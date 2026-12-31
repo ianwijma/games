@@ -9,7 +9,7 @@ import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import type { Gear } from "../people/arms";
-import { Health, cureOf, mealOf, type Friend } from "../people/health";
+import { cureOf, type Friend, Health, mealOf } from "../people/health";
 import type { Cart } from "../shops/carts";
 import type { Company } from "../shops/company";
 import { inBay } from "../shops/den";
@@ -22,23 +22,43 @@ import type { Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
 import type { Unit } from "../shops/unit";
 import type { Buyer } from "../shops/uses";
-import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
+import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, leftBehind, type LeftCar } from "./garage";
+import { dealsAt, type LeftCar, leftBehind } from "./garage";
 import type { Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
-import { banks, cartSpot, dens, explore, hospitals, hotels, mallDoor, malls, open, prisons, send, shopDoor, stations, towers, visit, visitCart, visitMall, warehouses } from "./indoors/buildings";
+import {
+  banks,
+  cartSpot,
+  dens,
+  explore,
+  hospitals,
+  hotels,
+  mallDoor,
+  malls,
+  open,
+  prisons,
+  send,
+  shopDoor,
+  stations,
+  towers,
+  visit,
+  visitCart,
+  visitMall,
+  warehouses,
+} from "./indoors/buildings";
 import { Care } from "./indoors/care";
-import { doorTo, type Before } from "./indoors/doors";
+import { type Before, doorTo } from "./indoors/doors";
 import { gateHere, openGate } from "./indoors/gates";
 import { HEARD, Holes } from "./indoors/holes";
 import { canRead, comeHome, goesInto, offers, reads, talks, waitsAtGo } from "./indoors/home";
 import { Lifts } from "./indoors/lifts";
 import { Playing } from "./indoors/playing";
 import { Rooms } from "./indoors/rooms";
+import { Selling } from "./indoors/selling";
 import { deposit, teller } from "./indoors/tellers";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
@@ -54,7 +74,6 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps } from "./upgrades";
 import type { WantedCar } from "./wanted";
-import { Selling } from "./indoors/selling";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -431,7 +450,11 @@ export abstract class Indoors {
     if (isArms(wanted.does) && !this.finds(wanted.does)) return false;
     const { inside } = this;
     const at = inside?.toRoom(this.hero.x, this.hero.y);
-    if (inside && at && this.sells.samples.takes(inside, at, this.town.stands.taken, this.town.now)) {
+    if (
+      inside &&
+      at &&
+      this.sells.samples.takes(inside, at, this.town.stands.taken, this.town.now)
+    ) {
       this.vitals.heal(mealOf(0));
       return true;
     }

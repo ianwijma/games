@@ -5,22 +5,22 @@
 import { inStation } from "../../map/stations";
 import { armOf, numberOfArm } from "../../people/arms";
 import { PATCH_PRICE, PATCH_TIME } from "../../people/health";
-import { cartSize, type Cart } from "../../shops/carts";
-import { UPGRADES_TILL, bayAt } from "../../shops/den";
+import { type Cart, cartSize } from "../../shops/carts";
+import { bayAt, UPGRADES_TILL } from "../../shops/den";
 import type { Goods } from "../../shops/kind";
-import { stallAt, type Stall } from "../../shops/kiosks";
+import { type Stall, stallAt } from "../../shops/kiosks";
 import { withUse } from "../../shops/odds";
 import type { Buyer } from "../../shops/uses";
 import { goodsAt } from "../garage";
 import { carOf } from "../guest";
 import { isShut } from "../holdups";
-import { hotelKey } from "./rooms";
+import type { Indoors } from "../indoors";
 import type { Loose } from "../loose";
+import { Part } from "../part";
 import { Samples } from "../samples";
 import { isWeapon } from "../supplies";
 import { upgradesFor } from "../upgrades";
-import { Part } from "../part";
-import type { Indoors } from "../indoors";
+import { hotelKey } from "./rooms";
 
 /** Seconds that a button waits when something else is for sale on it all of a sudden. */
 const REACH = 1;
