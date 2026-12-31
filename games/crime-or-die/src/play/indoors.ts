@@ -4,46 +4,27 @@
  */
 import type { Watched } from "../casino/eyes";
 import { levelAt } from "../casino/house";
-import { besideStool, type Place, placesOf } from "../casino/seats";
+import { besideStool, placesOf, type Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { FULL, Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
+import { cartSize, type Cart } from "../shops/carts";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  isAtPig,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo, isAtPig } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
 import { lootKey } from "../shops/hotel";
 import { Inside, type Opened } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
 import { LIFT } from "../shops/mall";
 import { withUse } from "../shops/odds";
@@ -58,15 +39,14 @@ import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
-import { AT_LOCK, AT_ROOM, lootText, PICKS, SEARCHES, searchSpot } from "./burglary";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
+import { AT_LOCK, AT_ROOM, PICKS, SEARCHES, lootText, searchSpot } from "./burglary";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
-import { APART } from "./height";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import type { JobId } from "./jobs";
@@ -76,22 +56,16 @@ import type { Haul } from "./loot";
 import type { Muzzle } from "./muzzle";
 import type { Nearby } from "./nearby";
 import { Samples } from "./samples";
-import { boxAhead, entryOf } from "./shots";
 import type { Whereabouts } from "./signpost";
 import { isWeapon } from "./supplies";
 import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { HEARD, Holes } from "./indoors/holes";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
-/** Metres to a shop that somebody drove into, from which it opens up for whoever is outside. A bit more before it closes again. */
-const [NEAR_HOLE, FAR_HOLE] = [7, 9];
-/** Steps between two looks at what somebody aims into, and seconds that such a shop stays open after that. */
-const [GLANCES, STAYS_OPEN] = [4, 0.6];
-/** Metres from the walls of a shop where everybody in there hears a shot on the street, and steps between two looks at fire. */
-const [HEARD, SMELLS] = [10, 20];
 /** Seconds against a locked door before it gives way. */
 const KICK = 0.8;
 /** What you have in your pocket when you begin. */
@@ -196,6 +170,8 @@ export abstract class Indoors {
   colour: Rgb | null = null;
   /** The car they drove last. */
   last: Loose | null = null;
+  /** The shop that is open to the street here, and what they notice of the street in every shop close by. */
+  readonly holes = new Holes(this);
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
@@ -255,123 +231,23 @@ export abstract class Indoors {
     return null;
   }
 
-  // --- A shop that somebody drove into: see docs/crime-or-die/driving-in.md ---
+  // --- A shop that is open to the street, and what they hear in there: see `indoors/holes.ts` ---
 
-  /**
-   * The closest one, for whoever is outside or in there in a car. It is a part of the street now, so they see who is in it,
-   * and can hit them. Or one that they aim a gun into from the street, through a window or a door (feedback 284 and 285).
-   * Null: there is none here, or they are in a shop themselves.
-   */
-  hole: Inside | null = null;
-  /** Shops that somebody drove into, and where everybody heard that already. */
-  private readonly broken = new WeakSet<Inside>();
-  /** Looks for it, and lets everybody in there live on. */
-  protected peep() {
-    const { hero, inside, town, hole } = this;
-    const away = inside || this.hall || this.aboard || hero.h < -APART;
-    const near = (far: number) => town.stands.openAt(hero.x, hero.y, far);
-    // With their car in one it is that one, wherever they aim.
-    const unit = away
-      ? null
-      : (near(0) ?? this.looksInto() ?? near(hole?.open ? FAR_HOLE : NEAR_HOLE));
-    this.hole = unit ? (this.shops.get(unit.key) ?? this.furnish(unit)) : null;
-    this.smells();
-    for (const s of this.shops.values()) {
-      if (s === inside) this.letsOut(s);
-      // In the one they look into life goes on, and wherever people still run.
-      if (s === inside || (s !== this.hole && s.comings.stirred <= 0)) continue;
-      s.step(STEP, null, this.time, this.flow.hour);
-      this.letsOut(s);
-    }
-    const shop = inside ?? this.hole;
-    // Whatever breaks in there, who stands beside it notices. Nobody calls the police for that.
-    const news = shop?.news() ?? [];
-    // Unless it is the wall or the front: then somebody drives in, and the whole shop hears that.
-    const [first] = news;
-    if (shop && first) {
-      const fresh = shop.open && !this.broken.has(shop);
-      const crash = fresh || news.some((p) => p.outer && p.wall && !p.pane);
-      if (fresh) this.broken.add(shop);
-      const at = { a: (first.a0 + first.a1) / 2, b: (first.b0 + first.b1) / 2 };
-      shop.panic(at, crash ? "shot" : "blow", null, crash ? "calls" : "runs");
-    }
-    this.makesRoom();
+  get hole(): Inside | null {
+    return this.holes.hole;
   }
-
-  // --- When something bangs or burns (feedback 342) ---
-
-  /** Whoever went out of a door is on the street now. */
-  private letsOut(s: Inside) {
-    for (const l of s.leavers()) this.town.leaves(this.self, s, l);
+  peep() {
+    return this.holes.peep();
   }
-  /** Something bangs on the street there. Whoever is in a shop close by hears it, and in the one they aim into. */
   booms(x: number, y: number, reach = HEARD, what: "shot" | "blast" = "shot") {
-    for (const s of this.shops.values()) {
-      const { mall } = s.unit;
-      if (mall?.den || (mall?.level ?? 0) !== 0) continue;
-      const at = s.toRoom(x, y);
-      const { wide, deep } = s.room;
-      const off = Math.hypot(
-        at.a - Math.max(0, Math.min(wide, at.a)),
-        at.b - Math.max(0, Math.min(deep, at.b)),
-      );
-      // Where they are themselves it has to be right before the window.
-      if (s === this.inside ? off < reach / 2 : off < reach || s === this.hole) s.panic(at, what);
-    }
+    return this.holes.booms(x, y, reach, what);
   }
-  /** Everybody runs out of this shop because of somebody there, as another page saw it. */
   hearsOf(shop: number, x: number, y: number) {
-    const s = this.knows(shop);
-    if (!s) return;
-    // Here they see it happen. And everywhere else it did already, when they look.
-    if ((s === this.inside || s === this.hole) && s.comings.stirred <= 0) s.panic(s.toRoom(x, y));
-    else s.comings.empties();
-  }
-  private smelled = 0;
-  /** Fire on the floor of a shop that they are not in themselves. Of the one they are in, see `smoulder`. */
-  private smells() {
-    if (++this.smelled % SMELLS !== 0) return;
-    for (const f of this.town.flames) {
-      if (f.behind) continue;
-      for (const s of this.shops.values()) {
-        const { mall } = s.unit;
-        if (s === this.inside || mall?.den || !s.covers(f.x, f.y)) continue;
-        if (f.shop === s.id || (f.shop === 0 && (mall?.level ?? 0) === 0)) {
-          s.panic(s.toRoom(f.x, f.y), "fire");
-        }
-      }
-    }
+    return this.holes.hearsOf(shop, x, y);
   }
 
   /** Where they aim a gun from now, which way, and how far it shoots. */
   abstract readonly barrel: (Muzzle & { reach: number }) | null;
-  /** The shop they aim into, until when it stays open after that, and in how many steps they look again. */
-  private aimed: { unit: Unit; until: number } | null = null;
-  private glance = 0;
-  /** Not in every step: a gun goes past ten shops in a second. */
-  private looksInto(): Unit | null {
-    const { barrel, town } = this;
-    const { now } = town;
-    if (barrel && this.glance-- <= 0) {
-      this.glance = GLANCES;
-      let [best, least] = [null as Unit | null, barrel.reach];
-      for (const u of this.near.doors) {
-        // Nobody looks into a safehouse from the street.
-        if (u.mall?.den || (u.mall?.level ?? 0) !== 0) continue;
-        const far = entryOf(u, town.stands.roomIn(u).pieces, town.stands.taken, barrel, least);
-        if (far !== null) [best, least] = [u, far];
-      }
-      const [c, s] = [Math.cos(barrel.dir), Math.sin(barrel.dir)];
-      // Not through the corner of another house.
-      const wall = this.near.wallsAt(barrel.h).some((w) => {
-        const far = w.low || w.bar ? null : boxAhead(w, barrel.x, barrel.y, c, s);
-        return far !== null && far < least - 1;
-      });
-      if (best && !wall) this.aimed = { unit: best, until: now + STAYS_OPEN };
-    }
-    if (this.aimed && this.aimed.until < now) this.aimed = null;
-    return this.aimed?.unit ?? null;
-  }
 
   // --- Shop windows ---
 
@@ -384,7 +260,8 @@ export abstract class Indoors {
     if (this.hall) return 0;
     let count = 0;
     // The floors of a mall lie above each other: only the one they are on counts.
-    const { inside, hole } = this;
+    const { inside } = this;
+const { hole } = this.holes;
     const shops = [...this.shops.values()].filter((s) => {
       return s === inside || s === hole || !s.unit.mall;
     });
@@ -951,7 +828,7 @@ export abstract class Indoors {
   /** The big door that they could open here, by the chain that hangs beside it. */
   gateHere(): Unit | null {
     const { hero } = this;
-    const shop = this.inside ?? this.hole;
+    const shop = this.inside ?? this.holes.hole;
     const depot = shop?.room.halls?.depot;
     if (!shop || !depot || carOf(hero) || hero.down > 0) return null;
     const p = shop.toRoom(hero.x, hero.y);
