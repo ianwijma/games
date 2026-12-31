@@ -23,7 +23,6 @@ import { FINDS } from "../shops/finds";
 import { KNOWN } from "../shops/lawconsts";
 import type { Reader, Writer } from "./bytes";
 import { PARTS } from "./parts";
-import { packCars, packTrailers, readCars, readTrailers } from "./wire/cars";
 import {
   type Near,
   type NearCrane,
@@ -33,9 +32,6 @@ import {
   NearWriter,
   type Packed,
 } from "./wire/near";
-import { packWalkers, readWalkers } from "./wire/people";
-import { packPlayer, readPlayer } from "./wire/player";
-import { packBodies, packMissing, readBodies, readMissing } from "./wire/traffic";
 
 export { isGear } from "./wire/checks";
 export {
@@ -303,14 +299,13 @@ function packAir(w: NearWriter, near: Pick<Near, "air">) {
     if (gun > 0) w.spot(air.gx, air.gy);
   }
 }
-/** The pieces, by name. In which order they go: `parts.ts`. */
+/** The pieces that are still in here, by name. In which order they go: `parts.ts`. */
 const PACKS = {
-  ...{ player: packPlayer, law: packLaw, table: packTable, job: packJob, race: packRace },
+  ...{ law: packLaw, table: packTable, job: packJob, race: packRace },
   ...{ locked: packLocked, barred: packBarred, watched: packWatched, afloat: packAfloat },
-  ...{ cars: packCars, trailers: packTrailers, fires: packFires, jets: packJets },
-  ...{ cranes: packCranes, missing: packMissing, drops: packDrops, pools: packPools },
+  ...{ fires: packFires, jets: packJets },
+  ...{ cranes: packCranes, drops: packDrops, pools: packPools },
   ...{ hoses: packHoses, strips: packStrips, closed: packClosed, bags: packBags, air: packAir },
-  ...{ bodies: packBodies, walkers: packWalkers },
 };
 export type Pieces = typeof PACKS;
 /** All of them in the order of the list. Once, because everybody gets 15 messages a second. */
@@ -470,12 +465,11 @@ function readAir(r: NearReader, near: Pick<Near, "air">) {
   }
 }
 const READS = {
-  ...{ player: readPlayer, law: readLaw, table: readTable, job: readJob, race: readRace },
+  ...{ law: readLaw, table: readTable, job: readJob, race: readRace },
   ...{ locked: readLocked, barred: readBarred, watched: readWatched, afloat: readAfloat },
-  ...{ cars: readCars, trailers: readTrailers, fires: readFires, jets: readJets },
-  ...{ cranes: readCranes, missing: readMissing, drops: readDrops, pools: readPools },
+  ...{ fires: readFires, jets: readJets },
+  ...{ cranes: readCranes, drops: readDrops, pools: readPools },
   ...{ hoses: readHoses, strips: readStrips, closed: readClosed, bags: readBags, air: readAir },
-  ...{ bodies: readBodies, walkers: readWalkers },
 } satisfies { [P in keyof Pieces]: (r: NearReader, near: Parameters<Pieces[P]>[1]) => void };
 const READING = PARTS.map((part) => ("today" in part ? READS[part.today] : part.read.bind(part)));
 /** Throws when the message is cut off. */

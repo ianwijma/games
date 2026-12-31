@@ -1,14 +1,14 @@
 /** What drives by itself, and the buses that somebody drove off with. */
 import { carLook, readCarLook } from "./looks";
-import type { Near, NearBody, NearReader, NearWriter } from "./near";
+import type { Near, NearBody, NearReader, NearWriter, Packs } from "./near";
 
-export function packMissing(w: NearWriter, near: Pick<Near, "missing">) {
+function packMissing(w: NearWriter, near: Pick<Near, "missing">) {
   w.list(near.missing, w.most * 0.61, (m) => {
     w.u8(m.service);
     w.u8(m.number);
   });
 }
-export function packBodies(w: NearWriter, near: Pick<Near, "bodies">) {
+function packBodies(w: NearWriter, near: Pick<Near, "bodies">) {
   w.packed.bodies = w.list(near.bodies, w.most * 0.82, (b) => {
     w.u16(b.id);
     const high = Math.abs(b.h) > 0.04;
@@ -34,10 +34,10 @@ export function packBodies(w: NearWriter, near: Pick<Near, "bodies">) {
     if (b.look) carLook(w, b.look);
   });
 }
-export function readMissing(r: NearReader, near: Pick<Near, "missing">) {
+function readMissing(r: NearReader, near: Pick<Near, "missing">) {
   near.missing = r.list(() => ({ service: r.u8(), number: r.u8() }));
 }
-export function readBodies(r: NearReader, near: Pick<Near, "bodies">) {
+function readBodies(r: NearReader, near: Pick<Near, "bodies">) {
   near.bodies = r.list((): NearBody => {
     const [id, bits, v] = [r.u16(), r.u8(), r.u8() / 5];
     const has = (bit: number) => (bits & bit) > 0;
@@ -52,3 +52,5 @@ export function readBodies(r: NearReader, near: Pick<Near, "bodies">) {
     return { id, x: bx, y: by, h, dir, tail, v, line, look, braking: has(4), siren: has(8) };
   });
 }
+export const MISSING: Packs<"missing"> = { pack: packMissing, read: readMissing };
+export const BODIES: Packs<"bodies"> = { pack: packBodies, read: readBodies };

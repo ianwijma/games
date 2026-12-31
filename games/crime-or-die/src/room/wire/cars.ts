@@ -9,11 +9,12 @@ import {
   type NearReader,
   type NearTrailer,
   type NearWriter,
+  type Packs,
 } from "./near";
 
 /** From one byte back to a part of one. */
 const ofOne = (v: number) => v / 127;
-export function packCars(w: NearWriter, near: Pick<Near, "cars">) {
+function packCars(w: NearWriter, near: Pick<Near, "cars">) {
   w.packed.cars = w.list(near.cars, w.most * 0.45, (c) => {
     const still = c.vx === 0 && c.vy === 0 && c.spin === 0;
     w.u16(c.id);
@@ -58,7 +59,7 @@ export function packCars(w: NearWriter, near: Pick<Near, "cars">) {
     w.u8(HELD.indexOf(c.look.moor));
   });
 }
-export function packTrailers(w: NearWriter, near: Pick<Near, "trailers">) {
+function packTrailers(w: NearWriter, near: Pick<Near, "trailers">) {
   w.list(near.trailers, w.most * 0.5, (t) => {
     w.u16(t.id);
     w.u8(TRAILER_NAMES.indexOf(t.kind));
@@ -66,7 +67,7 @@ export function packTrailers(w: NearWriter, near: Pick<Near, "trailers">) {
     w.turn16(t.dir);
   });
 }
-export function readCars(r: NearReader, near: Pick<Near, "cars">) {
+function readCars(r: NearReader, near: Pick<Near, "cars">) {
   near.cars = r.list((): NearCar => {
     const [id, bits] = [r.u16(), r.u8()];
     const has = (bit: number) => (bits & bit) > 0;
@@ -97,10 +98,12 @@ export function readCars(r: NearReader, near: Pick<Near, "cars">) {
     return { id, x: cx, y: cy, ...now, ...wheels, ...turret, ...seats, trailer, look, ...own };
   });
 }
-export function readTrailers(r: NearReader, near: Pick<Near, "trailers">) {
+function readTrailers(r: NearReader, near: Pick<Near, "trailers">) {
   near.trailers = r.list((): NearTrailer => {
     const [id, kind] = [r.u16(), TRAILER_NAMES[r.u8()] ?? "box"];
     const [tx, ty] = r.spot();
     return { id, kind: kind as TrailerName, x: tx, y: ty, dir: r.turn16() };
   });
 }
+export const CARS: Packs<"cars"> = { pack: packCars, read: readCars };
+export const TRAILERS: Packs<"trailers"> = { pack: packTrailers, read: readTrailers };
