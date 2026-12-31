@@ -1,7 +1,7 @@
 /**
- * When somebody can empty a till, and what stops it. A guest with a gun begins in three shops, and each time something is in the way
- * before the till is empty: whoever stands there falls, the gun is away, or they are somewhere else. A friend is on a floor of a mall,
- * where the hands of others go up when that happens beside them, and lies on the ground in the third shop.
+ * When somebody can empty a till, and what stops it. A guest with a gun begins in four shops, and each time something is in the way
+ * before the till is empty: whoever stands there falls, the gun is away, they are somewhere else, or they fall themselves. A friend is
+ * on a floor of a mall, where the hands of others go up when that happens beside them, and lies on the ground in the third shop.
  */
 import type { City, Unit } from "../door";
 import { holding, ifs, leavesNothing, says } from "../ifs";
@@ -26,8 +26,8 @@ export const TILLS: Scene = {
   play(on, door) {
     const { hasTill, isShut, onMapOf, roomOf } = door;
     const [me, friend] = [on.me(1), on.me(0)];
-    const [shop, second, third] = shopsWith(on.city, door);
-    if (!shop || !second || !third) throw new Error("No three shops with a till");
+    const [shop, second, third, fourth] = shopsWith(on.city, door);
+    if (!shop || !second || !third || !fourth) throw new Error("No four shops with a till");
     // One floor of a mall with a shop that has a till. The friend waits before the door until it is furnished.
     const ownOf = (u: Unit): number => {
       const { halls, tills } = roomOf(u);
@@ -75,7 +75,7 @@ export const TILLS: Scene = {
     // They get up again at once, and that is enough.
     inside.lay(inside.people.indexOf(clerk), 0.5);
     on.run(1 / 60);
-    says(on, "nobody fills it any more", me.holdup, null);
+    on.sure("nobody fills it any more", me.holdup === null);
     on.wish(1);
     on.run(0.4);
     on.sure("they got a part of it", on.guest(1).money > 250 && on.guest(1).money < 600);
@@ -96,7 +96,7 @@ export const TILLS: Scene = {
     says(on, "they begin there", me.holdup?.till.key, second.key);
     on.sure("they put the gun away", me.fight.take(TO_HIT));
     on.run(1 / 60);
-    says(on, "without the gun it stops", me.holdup, null);
+    on.sure("without the gun it stops", me.holdup === null);
     on.wish(1);
     on.run(0.2);
 
@@ -141,6 +141,14 @@ export const TILLS: Scene = {
     me.inside = null;
     on.run(0.1);
     says(on, "it stops when they are gone", [me.inside === null, me.holdup === null], [true, true]);
+
+    // And in the fourth they fall themselves: then nobody asks for the till any more, but it stops all the same.
+    stands(on, door, 1, fourth, first("till", roomOf(fourth).tills).pay);
+    on.run(0.6);
+    says(on, "they begin once more", me.holdup?.till.key, fourth.key);
+    hero.down = 0.5;
+    on.run(1 / 60);
+    on.sure("who lies on the ground empties nothing", me.holdup === null);
     on.run(0.5);
   },
 };

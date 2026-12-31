@@ -53,6 +53,8 @@ export const JUMPS: Scene = {
     on.sure("it still waits", me.combo !== null);
     on.run(0.2);
     says(on, "and then it is over", me.combo, null);
+    gains(1, 2, WAITS / 2);
+    says(on, "the town says how long is left", me.combo?.part.toFixed(6), "0.500000");
     for (let k = 1; k <= MOST + 3; k++) gains(k, 1);
     const last = Array.from({ length: MOST }, (_, k) => k + 4);
     says(
