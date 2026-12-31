@@ -350,7 +350,8 @@ function functionOf(m, all, plan, isDirect, isSeen) {
 function taken(declaration, homeOf) {
   const homes = new Map();
   for (const e of declaration.name.elements) {
-    if (e.dotDotDotToken || e.initializer) fail(`Cannot split ${declaration.getText()}`);
+    // `mayMove` stops at the rest of the player.
+    if (e.initializer) fail(`Cannot split ${declaration.getText()}`);
     const home = homeOf((e.propertyName ?? e.name).getText());
     homes.set(home, [...(homes.get(home) ?? []), e.getText()]);
   }

@@ -264,6 +264,24 @@ Object.assign(me, { [key]: 1 });`;
     const untyped = { ...plan, stays: { ...plan.stays, high: "" } };
     assert.throws(() => moved(WAS, untyped), /high is a field: say its type/);
   });
+  test("a constant that others import does not go, and is not taken either", () => {
+    const was = WAS.replace("const UP", "export const UP");
+    assert.throws(() => moved(was, { ...plan, outside: ["DOWN"] }), /It needs UP, that stays/);
+  });
+  test("the proof names another Part, and something else out of that file", () => {
+    const { left, out } = moved(WAS, plan);
+    const other = out.replace('"../part"', '"../parts"');
+    assert.throws(() => verify(WAS, left, other, plan), /Where Part comes from/);
+    const more = out.replace("{ Part }", "{ More, Part }");
+    assert.throws(() => verify(WAS, left, more, plan), /Where More comes from/);
+  });
+  test("the proof names a part that calls itself the player", () => {
+    const was = WAS.replace("this.tells(this);", "const own = this;\n    this.tells(own);");
+    const { left, out } = moved(was, plan);
+    assert.match(verify(was, left, out, plan), /^The same/);
+    const wrong = out.replace("const own = this.me;", "const own = this;");
+    assert.throws(() => verify(was, left, wrong, plan), /gives itself away/);
+  });
   test("the proof names a name that the new file does not have", () => {
     const { left, out } = moved(WAS, plan);
     const wrong = left.replace("{ Jumps, UP }", "{ Gone, Jumps, UP }");
@@ -582,6 +600,12 @@ const [me, slot] = [new World(), new Slot()];`;
     ],
     ["who reads something else", "const w = { low: 1 }; w.low; (slot as { low?: 1 }).low;", ""],
     [
+      "a method that is handed on, with another one put on it",
+      "Object.assign(me, { jump: () => false });",
+      /jump needs to be in `through`/,
+      { stays: { ...usual.stays, jump: "" } },
+    ],
+    [
       "a getter spy on a field that is handed on",
       'vi.spyOn(me, "high");',
       /high needs to be in `th/,
@@ -850,6 +874,22 @@ export class World {
     assert.match(verify(later, left, out, own), /^The same/);
     const now = out.replace("async function counts", "function counts");
     assert.throws(() => verify(later, left, now, own), /counts is not the same/);
+  });
+  test("the proof names a call for somebody else, and another constructor", () => {
+    const wrong = out.replace("counts(me);", "counts(sale);");
+    assert.throws(() => verify(was, left, wrong, own), /sell is not the same/);
+    const begun = was.replace(
+      "  score = 0;",
+      "  score = 0;\n  constructor() {\n    begin(1);\n  }",
+    );
+    const made = moved(begun, own);
+    assert.match(verify(begun, made.left, made.out, own), /^The same/);
+    const other = made.left.replace("begin(1)", "begin(2)");
+    assert.throws(() => verify(begun, other, made.out, own), /undefined is not the same/);
+  });
+  test("the proof names functions that take the class of a part", () => {
+    const wrong = `import { Part } from "../part";\n${out}`;
+    assert.throws(() => verify(was, left, wrong, own), /Where Part comes from/);
   });
   test("the proof names a function that takes something else", () => {
     const other = out.replace("counts(me: World)", "counts(me: Other)");
