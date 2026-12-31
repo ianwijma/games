@@ -5,6 +5,7 @@
  * colours of its own.
  *
  * The shops are in `streets/`, a file for each sort. Which shop stands where is a roll over this list in its order: `kinds.ts`.
+ * One more gives every city other shops: `kinds.test.ts` is red then.
  */
 import { DAILY, POST } from "./streets/daily";
 import { GOODS } from "./streets/goods";

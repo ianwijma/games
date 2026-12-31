@@ -5,7 +5,7 @@ import { makeCity } from "../map/generate";
 import { Rng } from "../map/num";
 import { defaults } from "../map/settings";
 import { roomOf } from "../shops/floors";
-import { PLAYED } from "../shops/games";
+import { PLAYED } from "../shops/games/played";
 import { Inside } from "../shops/inside";
 import { SHOP_KINDS } from "../shops/kinds";
 import { doorOf, layoutOf } from "../shops/layout";
