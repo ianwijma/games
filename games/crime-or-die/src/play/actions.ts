@@ -33,6 +33,9 @@ const ENDS = [climbsOut] as const satisfies readonly ActionPart<string>[];
  *
  * **The order is a part of the game.** A short tap does the first of them. Many share one key, and only the first has it. The wheel
  * shows the first of every place. So a line never changes its place, and a new one says why it stands where it does.
+ *
+ * **Every question is asked once in a look.** A line that wants to know what another one asks shares its question: `look.once(jobCan)`, from
+ * a file that both of them may use. `actions.test.ts` counts them, and is red when a line asks the job, a ladder or the trams by itself.
  */
 const OFFERS = [
   picksUp,
