@@ -116,6 +116,17 @@ describe("the button for what a vehicle does", () => {
     expect(order).toEqual(["fight", "lift", "follow"]);
   });
 
+  test("nitro lights once for every push, however long that is", () => {
+    const { me, run, seat } = start();
+    seat("merrow");
+    const boosts = vi.spyOn(me.bottles, "boosts").mockReturnValue(true);
+    for (let k = 0; k < 4; k++) run(STEP / 2, { special: true });
+    expect(boosts).toHaveBeenCalledTimes(1);
+    run(STEP / 2);
+    run(STEP / 2, { special: true });
+    expect(boosts).toHaveBeenCalledTimes(2);
+  });
+
   test("the very first step can be a push", () => {
     const { me, run, seat } = policeTown(city, HERE);
     const lift = vi.spyOn(me.machines, "lift").mockImplementation(() => {});
@@ -144,8 +155,10 @@ describe("the button for what a vehicle does", () => {
     engine.damage = 99;
     run(STEP / 2, { special: true });
     expect(me.jet).toBe(jet);
-    // Not out of any other car.
+    // Not when they just got out of it, and not out of any other car.
     me.hero.car = null;
+    run(STEP / 2, { special: true });
+    expect(me.jet).toBeNull();
     seat("merrow");
     run(STEP / 2, { special: true });
     expect([me.jet, spray.mock.calls.length]).toEqual([null, 4]);

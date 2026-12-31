@@ -284,11 +284,12 @@ function doesThings(node) {
 }
 /**
  * What the code with the mistakes calls. `met`: the mistakes that made a difference on the spot while none was on. Where a scene gets the
- * same answer with and without one it cannot see it, so it does not have to play it.
+ * same answer with and without one it cannot see it, so it does not have to play it. To know that, it works the other answer out too, and
+ * that can ask something of a getter. A test that counts such questions is red then, and plays without \`looks\`: all that it comes by counts.
  */
 const ASKS = `
-const planted: { on: number; met: Set<number> } = ((globalThis as any).planted ??= {
-  on: Number(process.env.PLANT ?? -1), met: new Set(),
+const planted: { on: number; met: Set<number>; looks?: boolean } = ((globalThis as any).planted ??= {
+  on: Number(process.env.PLANT ?? -1), met: new Set(), looks: process.env.PLANT_LOOKS !== "0",
 });
 function plant(k: number): boolean {
   if (planted.on < 0) planted.met.add(k);
@@ -311,7 +312,7 @@ plant.other = (k: number, own: () => any, by: () => any, canLook: boolean): any 
   const is = own();
   if (planted.on >= 0 || planted.met.has(k)) return is;
   try {
-    if (!canLook || !Object.is(by(), is)) planted.met.add(k);
+    if (!canLook || planted.looks === false || !Object.is(by(), is)) planted.met.add(k);
   } catch {
     planted.met.add(k);
   }
@@ -362,9 +363,11 @@ async function main() {
   // Tests first: they are asked about all mistakes at once, and the scenes one at a time.
   const tests = values.tests?.split(",");
   const { fast: isFast } = values;
-  const { seen: isSeen, whyNot } = tests
+  const by = tests
     ? await byTests({ file, names, tests, asked, all, say, isFast, tells: console.log })
     : { seen: new Set(), whyNot: () => "no test was asked" };
+  const { seen: isSeen, whyNot, stopped } = by;
+  if (stopped) process.exitCode = 1;
   const mine = asked.filter((k) => !isSeen.has(k));
   if (values.scenes === "none") {
     for (const k of mine) console.log(`MISSED  ${say(k)}  (${whyNot(k)})`);
