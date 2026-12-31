@@ -34,7 +34,8 @@ export type Report = "in" | "out";
 export const isNear = (n: Near): boolean => n.x < MOST;
 
 export { KINDS };
-export const packNear = (n: Near): number => (isNear(n) ? PARTS.length : PLACES.size);
+const isIn = (r: Report): boolean => r === "in";
+export const packNear = (n: Near): number => (isIn("in") && isNear(n) ? PARTS.length : PLACES.size);
 `,
   "src/room/parts.ts": `import type { Near, NearWriter } from "./wire";
 
@@ -99,12 +100,16 @@ describe("the wire goes out in parts", () => {
     assert.deepEqual(compareLoading(before, after, step).wrong, []);
     assert.deepEqual(atLoadIn(before, step.plan), ["MOST", "PLACES"]);
   });
-  test("a next step puts its line between those that are there", () => {
+  test("a next step puts its line between those that are there, and adds to a part what was private", () => {
     const next = {
       direct: [],
       plan: planOf({
         name: "next",
-        moves: [{ ...REPORT, to: "src/room/wire/pack", about: "Packs.", names: ["packNear"] }],
+        moves: [
+          { ...REPORT, to: "src/room/wire/pack", about: "Packs.", names: ["packNear"] },
+          { ...REPORT, about: undefined, names: ["isIn"] },
+        ],
+        exports: [{ file: "src/room/wire/report", name: "isIn", why: "It was private." }],
       }),
     };
     const twice = cut(after, next);
@@ -113,7 +118,11 @@ describe("the wire goes out in parts", () => {
       ways.map(([, way]) => way),
       ["./wire/near", "./wire/pack", "./wire/report"],
     );
+    assert.match(textOf(twice, "wire/report"), /^export type Report .*\nexport const isIn = /m);
+    assert.doesNotMatch(textOf(twice, "wire"), /isIn/);
     assert.deepEqual(compare(after, twice, next).wrong, []);
+    assert.deepEqual(compareLoading(after, twice, next).wrong, []);
+    assert.equal(cut(twice, next), twice);
   });
 });
 

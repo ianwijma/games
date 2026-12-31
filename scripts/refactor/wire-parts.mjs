@@ -92,6 +92,65 @@ export const STEPS = {
       ],
     }),
   },
+  says: {
+    direct: [],
+    plan: planOf({
+      name: "N1, where a player is and what a page says, with the checks of it",
+      moves: [
+        {
+          from: WIRE,
+          to: "src/room/wire/pose",
+          about: "How a player looks from outside, and where all of them are.",
+          names: [
+            ...["POSES", "PoseState", "Pose", "soundOfCar", "soundsOf"],
+            ...["Snapshot", "Seen", "packSeats", "readSeats"],
+          ],
+        },
+        {
+          from: WIRE,
+          to: "src/room/wire/checks",
+          about: "Whether one thing that a page sent can be true: a number, a text, a colour.",
+          names: [
+            ...["Bag", "isBag", "FAR", "FAST", "num", "word", "flag", "part", "byte"],
+            ...["isGear", "isRgb", "readTilt"],
+          ],
+        },
+        {
+          from: WIRE,
+          to: "src/room/wire/controls",
+          about:
+            "What a page says 30 times a second: where its player is, what they drive and work with, and what they did.",
+          names: [
+            ...["Wheels", "Rig", "Controls", "NEUTRAL", "MOST_REPORTS", "fine", "packControls"],
+            ...["readPose", "readWheels", "readRig", "parseControls"],
+          ],
+        },
+        {
+          // It is there already, with the type of a report. Its check comes below that.
+          from: WIRE,
+          to: "src/room/wire/report",
+          names: [
+            ...["at", "speed", "turn", "MOVING", "handle", "money", "paint", "text", "SHAPES"],
+            "isReport",
+          ],
+        },
+      ],
+      exports: [
+        ...["isBag", "FAR", "num", "word", "flag", "part", "byte", "isRgb", "readTilt"].map(
+          (name) => ({
+            file: "src/room/wire/checks",
+            name,
+            why: "It was private. The checks of a report and of the controls use it, and `readTilt` the cars too.",
+          }),
+        ),
+        {
+          file: "src/room/wire/report",
+          name: "isReport",
+          why: "It was private, and `parseControls` is in another file now.",
+        },
+      ],
+    }),
+  },
 };
 
 // --- The move ---
