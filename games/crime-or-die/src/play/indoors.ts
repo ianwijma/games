@@ -4,47 +4,27 @@
  */
 import type { Watched } from "../casino/eyes";
 import { levelAt } from "../casino/house";
-import { besideStool, type Place, placesOf } from "../casino/seats";
+import { besideStool, placesOf, type Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { FULL, Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
+import { cartSize, type Cart } from "../shops/carts";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  isAtPig,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo, isAtPig } from "../shops/den";
 import type { Find } from "../shops/finds";
-import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
+import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
-import { LIFT } from "../shops/mall";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
 import { stuffKey } from "../shops/pieces";
@@ -57,17 +37,17 @@ import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import { HEARD, Holes } from "./indoors/holes";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms, hotelKey } from "./indoors/rooms";
 import { cracks } from "./indoors/windows";
 import type { JobId } from "./jobs";
 import { noLaw } from "./law";
@@ -82,6 +62,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { Lifts } from "./indoors/lifts";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -189,6 +170,8 @@ export abstract class Indoors {
   readonly holes = new Holes(this);
   /** The rooms of a hotel that are open for them, and the one they break into. */
   readonly rooms = new Rooms(this);
+  /** The lift or the escalator they are on. */
+  readonly lifts = new Lifts(this);
 
   constructor(readonly town: Town) {
     this.near = town.stands.watch();
@@ -308,86 +291,31 @@ export abstract class Indoors {
     return this.rooms.hauled(haul);
   }
 
-  /** In the lift: to which floor, and how long the ride takes already. */
-  hoist: { from: Inside; next: Inside; t: number; long: number } | null = null;
-  floorsHere(): Goods[] {
-    const { mall } = this.inside?.unit ?? {};
-    if (!mall) return [];
-    return Array.from({ length: mall.levels }, (_, k) => k)
-      .filter((k) => k !== mall.level)
-      .map((k) => ({ name: k === 0 ? "Lobby" : `Floor ${k + 1}`, price: 0, does: "floor" }));
-  }
-  goTo(name: string) {
-    const from = this.inside;
-    const mall = from?.unit.mall;
-    if (!from || !mall || this.hoist) return;
-    const to = name === "Lobby" ? 0 : Number(name.slice(6)) - 1;
-    const unit = levelsOf(mall)[to];
-    if (!unit) return;
-    const next = this.shops.get(unit.key) ?? this.furnish(unit);
-    this.hoist = { from, next, t: 0, long: Math.min(4, 1.2 + Math.abs(to - mall.level) * 0.5) };
-  }
-  protected hoisted() {
-    const { hoist: on, hero } = this;
-    if (!on) return;
-    on.t += STEP;
-    hero.v = 0;
-    this.inside = on.t < on.long / 2 ? on.from : on.next;
-    if (on.t >= on.long) this.hoist = null;
-  }
+  // --- Lifts and escalators: see `indoors/lifts.ts` ---
 
-  // --- Malls ---
-
-  /** By escalator or stairs to another floor. */
+  get hoist(): Lifts["hoist"] {
+    return this.lifts.hoist;
+  }
+  set hoist(hoist: Lifts["hoist"]) {
+    this.lifts.hoist = hoist;
+  }
+  hoisted() {
+    return this.lifts.hoisted();
+  }
   ride(from: Inside, lift: Lift) {
-    const { mall } = from.unit;
-    const unit = mall && floorAt(mall, lift.to);
-    if (!unit) return;
-    const next = this.shops.get(unit.key) ?? this.furnish(unit);
-    // From where they are, and from there to the middle of the steps.
-    const p = from.toRoom(this.hero.x, this.hero.y);
-    const d = (p.a - lift.a) * lift.da;
-    this.lifting = { from, next, lift, d, back: d - 0.05, off: p.b - lift.b };
+    return this.lifts.ride(from, lift);
   }
-  /** On an escalator: how many metres along it, how far from its middle, and between which floors. */
-  lifting: {
-    from: Inside;
-    next: Inside;
-    lift: Lift;
-    d: number;
-    /** Who walks back to here is off it again. */
-    back: number;
-    off: number;
-  } | null = null;
-
-  /** The steps carry them. They can walk along with it, or back: `own` metres per second that way. */
-  protected carry(own: (dx: number, dy: number, stairs: boolean) => number) {
-    const { lifting: on, hero } = this;
-    if (!on) return;
-    const { lift, from, next } = on;
-    const long = Math.abs(lift.out.a - lift.a);
-    const [dx, dy] = from.wayOnMap(lift.da, lift.db);
-    const v = own(dx, dy, Boolean(lift.stairs));
-    on.d += ((lift.stairs ? 0 : 1.5) + v) * STEP;
-    hero.v = Math.abs(v);
-    hero.steps += hero.v * STEP;
-    [hero.dx, hero.dy] = v < -0.5 ? [-dx, -dy] : [dx, dy];
-    // Halfway the one floor makes place for the other.
-    this.inside = on.d < long / 2 ? from : next;
-    const a = lift.a + lift.da * Math.min(long, on.d);
-    on.off *= Math.exp(-STEP * 3);
-    [hero.x, hero.y] = from.toMap(a, lift.b + on.off);
-    if (on.d <= on.back || on.d >= long) this.lifting = null;
+  get lifting(): Lifts["lifting"] {
+    return this.lifts.lifting;
   }
-  /** On an escalator: how high above the floor they are, and how much light is left between two floors. */
+  set lifting(lifting: Lifts["lifting"]) {
+    this.lifts.lifting = lifting;
+  }
+  carry(own: (dx: number, dy: number, stairs: boolean) => number) {
+    return this.lifts.carry(own);
+  }
   get between(): { up: number; light: number } | null {
-    const { lifting: on, hoist } = this;
-    if (hoist) return { up: 0, light: Math.min(1, 0.1 + Math.abs(hoist.t / hoist.long - 0.5) * 3) };
-    if (!on) return null;
-    const part = Math.max(0, on.d / Math.abs(on.lift.out.a - on.lift.a));
-    const way = on.lift.to > (on.from.unit.mall?.level ?? 0) ? 1 : -1;
-    const up = way * LIFT.high * (part < 0.5 ? part : part - 1);
-    return { up: Math.max(0, up), light: Math.min(1, 0.12 + Math.abs(part - 0.5) * 3.2) };
+    return this.lifts.between;
   }
 
   // --- Buying ---
@@ -472,7 +400,7 @@ export abstract class Indoors {
     }
     if (this.hoist || this.inBed || this.seat || hero.down > 0) return null;
     if (inside?.inCabin(inside.toRoom(hero.x, hero.y))) {
-      return { shop: "Lift", slogan: "Where to?", goods: this.floorsHere() };
+      return { shop: "Lift", slogan: "Where to?", goods: this.lifts.floorsHere() };
     }
     if (inside && this.canBePatched(inside)) {
       const { name } = inside.unit.title;
@@ -620,7 +548,7 @@ export abstract class Indoors {
     this.picks = worn && shade === undefined ? { index, name: wanted.name } : null;
     if (this.picks) return true;
     if (wanted.does === "floor") {
-      this.goTo(wanted.name);
+      this.lifts.goTo(wanted.name);
       return true;
     }
     if (wanted.soon) return false;
