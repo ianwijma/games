@@ -19,6 +19,15 @@ const SECONDS = 90;
 const MOST_BREAKS = 8;
 
 /**
+ * Whether the turn that wrote this file is busy for more than so many seconds. Every turn writes it when it begins, and takes it away when
+ * it ends. That can be right now, so it looks only once. `look`: for the test of this.
+ */
+export function takesTooLong(file, seconds, look = statSync) {
+  const turn = look(file, { throwIfNoEntry: false });
+  return turn !== undefined && Date.now() - turn.mtimeMs > seconds * 1000;
+}
+
+/**
  * `mistakes`: the numbers to ask about. Gives `seen`, by which test, and `alone`: what has to be asked in a process of its own.
  * What is in neither, none of these tests sees. `met`: in how many tests each makes a difference on the spot. `tells`: gets a line while
  * it is busy.
@@ -32,11 +41,7 @@ export async function townSees(how) {
     ...{ PLANT: String(NONE), PLANT_IN: file, PLANT_NAMES: names.join(","), PLANT_ROOT: root },
     PLANT_TOWN: folder,
   };
-  // Every turn writes that file when it begins, and takes it away when it ends. That can be right now, so only one look at it.
-  const isStuck = () => {
-    const turn = statSync(now, { throwIfNoEntry: false });
-    return turn !== undefined && Date.now() - turn.mtimeMs > seconds * 1000;
-  };
+  const isStuck = () => takesTooLong(now, seconds);
   const run = async (files) => {
     for (const one of [found, now]) rmSync(one, { force: true });
     const ran = await playsTests(root, files, env, isStuck, ["--maxWorkers=1"]);
