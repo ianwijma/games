@@ -2,8 +2,8 @@
 // what to look at after: README.md in this folder. It is also the example for the features that follow.
 //
 // By then every layer is a file of its own and goes through its list, so nothing in here is more than a move. What others may know of a
-// race goes to `types`. Every import in the game is written new, also in tests and scenes. By hand, in the commit after it: the pins
-// (`.json`) and the style sheet, which are no code, and the paths in `structure.json`, `test-times.json` and the documents.
+// race goes to `types`. Every import in the game is written new, also in tests and scenes, and the pins and the style sheet go along. By
+// hand, in the commit after it: the paths in comments, `structure.json`, `test-times.json` and the documents. The run lists them.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { planOf } from "./shared/plan.mjs";
@@ -32,6 +32,11 @@ export const PLAN = planOf({
     ["src/room/racepage.test", `${HOME}/page.test`],
     ["src/draw/races.test", `${HOME}/draw.test`],
     ["src/room/race.test", `${HOME}/hud.test`],
+  ],
+  beside: [
+    ["src/room/race.css", `${HOME}/hud.css`],
+    ["src/play/racephases.json", `${HOME}/rules.json`],
+    ["src/draw/races.json", `${HOME}/draw.json`],
   ],
   moves: [
     {
