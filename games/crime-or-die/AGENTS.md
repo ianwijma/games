@@ -45,7 +45,10 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | Something a player does | A part: `play/part.ts`. Its button: `play/actionpart.ts`, and a line in `play/actions.ts` |
 | A place on the phone    | `play/placepart.ts` says how, and a line in `play/places.ts`                              |
 | A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
-| Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `mirror.ts`, `mirror/` |
+| Something others see    | `Near` in `room/wire/near.ts`. Read by `mirror.ts` and `mirror/`                          |
+| News for every page     | `TownEvent` in `room/wire/events.ts`. What a page does with it: `room/happenings.ts`      |
+| Something in the save   | Of a round: `HeadParts` in `room/head.ts`, and a part in `room/roundparts.ts`             |
+| An action for the round | `Action` in `room/head.ts`, and an act in `room/acts.ts`: what all have to agree on       |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
 | An app on the phone     | `room/apps.tsx` when it needs the room, or else `designer/ownapps.tsx`                    |
@@ -103,7 +106,8 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 | `places.ts`          | Its places in the lists of the phone: `play/placepart.ts`  | As `play`                 | `play/places.ts`, where its order says     |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
 | `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
-| `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`, in place of `rules` |
+| `round.ts`           | What it keeps in the save of a round, and its actions      | As `room`, without screen | `room/roundparts.ts`, `room/acts.ts`       |
+| `page.ts`            | What a page sends instead of doing it, and its events      | As `play`                 | `room/pagesystems.ts` `room/happenings.ts` |
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |
 | `hud.tsx`, `hud.css` | Its part of the screen                                     | As `designer`             | `designer/hudparts.ts`, or `room/lines.ts` |
@@ -112,13 +116,15 @@ How the others get there: [moving-a-feature.md](../../docs/crime-or-die/refactor
 - **It never uses another feature,** no type either, and a test neither. What two of them need goes to `play`, `room` or `draw`.
 - **Only those lists take a value from it.** Others get types, from `types.ts` alone. A method that stays on `Town` says
   `this.systems.races.sight(by)`: for that `Town` imports nothing from the feature.
-- **Inside it only goes down:** types, rules, wire, and then host or page. `player`, `actions`, `places`, `draw` and `sound` use types
+- **Of a round and of events the compiler names what is missing,** at the list: a field without a part, an action or an event that nobody
+  takes. A rule of the world that a town has to hear, such as how strong the police are, is a function in `room/tells.ts`.
+- **Inside it only goes down:** types, rules, wire, and then host, round or page. `player`, `actions`, `places`, `draw` and `sound` use types
   and rules, and `hud` uses `draw` and `sound` too. Nothing goes round, types counted too.
 - **Not in `player.ts`:** `World` loads that, so the types of an action would be in one circle with it. **Not in `hud.tsx`:** the wheel
   would load `hud.css` with a picture, and then the style sheets come in another order.
 - **A second file of a layer is `rules-ring.ts`.** There are no folders in it. A list takes only the main file.
 - **A file whose line somebody forgot is red,** and the guard says in which list it goes. Of `actions`, `places` and `icons` every value has
-  to be in a list. Of `wire`, `host`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
+  to be in a list. Of `wire`, `host`, `round`, `page`, `draw`, `sound` and `hud` one is enough. A sound that only its own `hud.tsx` calls needs none.
   It does not see a `rules.ts` or a `player.ts` without a line, nor a list that takes something else of a file, such as a size. A line that
   a list imports and does not use is red in the lint: those lists are in `biome.json`.
 - Tests stand beside it: `rules.test.ts`, with its pins in `rules.json`. A test may also have a name of its own, when it is about more
@@ -148,11 +154,11 @@ Nearly every change meets these. While they are cut, each has **one owner**: you
 edit in the hub.
 
 - Rules: `play/town.ts`, `play/world.ts`, `play/indoors.ts`
-- Network: `room/city.ts`, `room/mirror.ts`, `room/page.ts`, `room/game.ts`
+- Network: `room/city.ts`, `room/mirror.ts`
 - Screen: `draw/view.ts`
 
 Cut already, so your edit there is one line or none: `room/wire.ts`, `designer/play.tsx`, `designer/top.tsx`, `designer/designer.css`,
-`draw/play.ts`.
+`draw/play.ts`. **`room/page.ts` and `room/game.ts` know no feature by name:** there you edit nothing.
 
 **The sections of `Town` go to `play/town/`,** as functions that get the `town` first. The method stays in the class as one line, and
 everybody goes on calling that: `town.free()`, also in `play/town/` itself. Its state is a field of `Town`.
@@ -172,6 +178,7 @@ suite on CI.** That goes before the line in the root file that says to run every
 | Helper               | Use it for                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------------------- |
 | `room/testroom.ts`   | More than one player, or anything on the network: a host and a page each, through the real wire |
+| `room/testday.ts`    | A round tick by tick, with its days, save and actions: the real game over a small city, quickly |
 | `play/testspot.ts`   | A place to begin: a road with room, a pavement and shops. `PLAIN`: settings for a simple city   |
 | `play/testpolice.ts` | One player in an empty street, with police where you put them. No network                       |
 | `play/testshops.ts`  | Shops with room for a car in front. `testshore.ts`: the edge of the water. `testsquad.ts`: army |
@@ -197,7 +204,8 @@ suite on CI.** That goes before the line in the root file that says to run every
 | wire           | What goes between page and host, and the check of all that comes in: `room/wire.ts`              |
 | report, near   | Up: what a player did. Down: what is close to one player                                         |
 | ref            | The name of one thing on every device: `c:12` is a loose car, `b:7` something in the traffic     |
-| head           | The small state that every device and the relay know: `Head` in `room/game.ts`                   |
+| head           | The small state that every device and the relay know: `Head` in `room/head.ts`                   |
+| part of a head | What a feature keeps in there, and so in the save of a round: `RoundPart` in `room/roundpart.ts` |
 | body, loose    | A car in the traffic (`Body`). Hit or stolen, it becomes a real one with weight (`Loose`)        |
 | walker, person | Somebody on the street (`traffic/people.ts`), and somebody in a shop (`shops/person.ts`)         |
 | unit           | In `shops`: one shop in a building. In the police: one patrol car with its officers              |
@@ -221,14 +229,16 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
   `VEHICLES` only: a new one of those needs an answer to that first. What sails by a timetable is apart: the ferry is in
   `traffic/ferries.ts`.
 - **The order of `SHOP_KINDS` and `SPOT` counts too.** Another order gives other shops, or another code for every city.
-- **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4, and in `types`, `rules`, `player` and `wire`
-  of a feature. The guard is red then. Chance comes from `hash`, `unit` and `Rng` in `map/num.ts`.
+- **Rules are pure.** No `Math.random`, no clock, no timers, no screen in rows 1 to 4, and in `types`, `rules`, `player`, `wire`
+  and `round` of a feature. The guard is red then. Chance comes from `hash`, `unit` and `Rng` in `map/num.ts`.
 - **`map/` has its own sine.** `Math.sin` and friends differ per browser, so a test forbids them there. Use `map/num.ts`.
 - **A page never calls `Town.step`.** `Mirror` replaces about a hundred methods of `Town`: some do nothing, others send a
   report. So call `town.crush()`, never a loose function behind it, or a page does what only the host may do. Of a system in
   `town.systems` a page can have a class of its own that does the same, and it has a step of its own: `room/pagesystems.ts`.
 - **What a page holds of one feature is a piece in `room/mirror/`.** It never takes `Mirror`, but the type `ThisPage` of
   `room/mirror/piece.ts`. The order of the news stays in `hear` of `room/mirror.ts`.
+- **A round has two orders,** and both are in `room/roundparts.ts`: that of the fields in the head, so in every save that people have, and
+  that of a tick, so of who throws the dice first. They are not the same, and that is no mistake.
 - **Staff and customers of a shop live on the page** of who is in there. The host does not have them.
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
