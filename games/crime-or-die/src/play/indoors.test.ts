@@ -14,7 +14,7 @@ import type { City } from "../map/types";
 import { ARMS } from "../people/arms";
 import { type Friend, mealOf } from "../people/health";
 import { cartSize } from "../shops/carts";
-import { across, BAYS, BOARD, CONTROL, GO } from "../shops/den";
+import { across, BAYS, BOARD, CONTROL, denDoor, GO } from "../shops/den";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import type { Inside } from "../shops/inside";
 import type { Effect } from "../shops/kind";
@@ -1772,6 +1772,145 @@ describe("through the hole in a wall", () => {
     expect(me.gateHere(), "from the street").toBeNull();
     me.holes.hole = inside;
     expect(me.gateHere()).toBe(hall);
+  });
+});
+
+test("glass that breaks scares a shop, and whoever is in there with them knows who did it", () => {
+  const { me, town, goes } = start();
+  const breaks = vi.spyOn(town, "tearDown").mockImplementation(() => {});
+  const foe = { x: 1, y: 2 } as never;
+  vi.spyOn(me, "foeIn").mockReturnValue(foe);
+  const inside = goes(sells("snack"), { a: 1, b: 1 });
+  const panics = vi.spyOn(inside, "panic").mockImplementation(() => {});
+  const [x, y] = inside.toMap(inside.unit.wide / 2, 0);
+  const panes = inside.panesNear(inside.toRoom(x, y), 4).length;
+  expect(panes).toBeGreaterThan(0);
+  const foes = () => {
+    panics.mockClear();
+    breaks.mockClear();
+    expect(me.cracks(x, y, 4, 0, 0)).toBe(panes);
+    expect(breaks).toHaveBeenCalledTimes(panes);
+    return panics.mock.calls.map(([, what, who, does]) => [what, who, does]);
+  };
+  expect(foes()).toEqual(Array(panes).fill(["blow", foe, "runs"]));
+  me.inside = null;
+  expect(foes(), "from the street").toEqual(Array(panes).fill(["blow", null, "runs"]));
+  vi.spyOn(me, "hall", "get").mockReturnValue({} as never);
+  expect(me.cracks(x, y, 4, 0, 0), "from a station").toBe(0);
+});
+
+describe("straight to a door", () => {
+  const units = all.flatMap((h) => unitsOf(city, h));
+  /** Metres to its front. A mall and such have doors on every side. */
+  const front = (u: Unit, x: number, y: number) => {
+    const { a, b } = inUnit(u, x, y);
+    const out = (v: number, most: number) => (v < 0 ? -v : Math.max(0, v - most));
+    return Math.hypot(out(a, u.wide), u.mall ? out(b, u.deep) : b);
+  };
+  const rises = (far: readonly number[]) => expect(far).toEqual([...far].sort((p, q) => p - q));
+
+  test("of the closest shop of a kind, on foot, and then of another one", () => {
+    const kinds = [...new Set(SHOPS.map((u) => u.kind.id))].slice(0, 6);
+    for (const [far, knowsAll] of [
+      [0, false],
+      [700, false],
+      [700, true],
+    ] as const) {
+      const { me, hero } = start();
+      if (knowsAll) expect(me.open.length).toBe(units.length);
+      for (const kind of kinds) {
+        Object.assign(hero, { x: HERE.x + far, y: HERE.y - far });
+        const { x, y } = hero;
+        must("ways to travel", me.travels).now = { kind: "ride" } as Way;
+        const own = units.filter((u) => u.kind.id === kind).map((u) => front(u, x, y));
+        const spot = must("door", me.shopDoor(kind));
+        const unit = must(kind, me.visit(kind));
+        expect(front(unit, x, y)).toBeCloseTo(Math.min(...own.filter((d) => d > 6)), 3);
+        expect(me.travels?.now, "off the tram").toBeNull();
+        if (Math.min(...own) > 6) expect(hero).toMatchObject(spot);
+        const at = inUnit(unit, hero.x, hero.y);
+        expect(at.a).toBeCloseTo(roomOf(unit).door, 3);
+        expect(at.b).toBeCloseTo(-2, 3);
+        expect([hero.dx, hero.dy]).toEqual([-unit.uy, unit.ux]);
+        expect([hero.v, hero.h, hero.car]).toEqual([0, 0, null]);
+        if (own.length > 1) expect(me.visit(kind)?.key).not.toBe(unit.key);
+      }
+      expect(me.shopDoor("no such kind")).toBeNull();
+      expect(me.visit("no such kind")).toBeNull();
+    }
+  });
+
+  test("of a mall, four metres before it, with their face to it", () => {
+    const { me, hero } = start();
+    for (const u of TOWERS.slice(0, 8)) {
+      const [door] = roomOf(u).halls?.exits ?? [];
+      expect(me.visitMall(u.key)).toBe(true);
+      const at = inUnit(u, hero.x, hero.y);
+      expect(at.a).toBeCloseTo(must("door", door).a, 3);
+      expect(at.b).toBeCloseTo(must("door", door).b - 4, 3);
+      expect([hero.dx, hero.dy]).toEqual([-u.uy, u.ux]);
+    }
+    const { x, y } = hero;
+    expect(me.visitMall("no such mall")).toBe(false);
+    expect([hero.x, hero.y]).toEqual([x, y]);
+  });
+
+  test("to a food cart, on the side where they sell", () => {
+    const { me, hero } = start();
+    expect(me.visitCart("cart-hotdog")).toBe(true);
+    me.near.look(hero.x, hero.y);
+    const c = must("cart", me.cart());
+    const [ex, ey] = [hero.x - c.x, hero.y - c.y];
+    expect(ex * c.dx + ey * c.dy).toBeCloseTo(0, 3);
+    expect(ey * c.dx - ex * c.dy).toBeCloseTo(cartSize(c.vendor)[1] / 2 + 0.9, 3);
+    // They look at it.
+    expect(ex * hero.dx + ey * hero.dy).toBeLessThan(0);
+    expect(me.visitCart("no such cart")).toBe(false);
+  });
+
+  test("the closest comes first, wherever they are", () => {
+    const { me, hero } = start();
+    for (const [dx, dy] of [
+      [0, 0],
+      [800, -600],
+      [-900, 700],
+    ] as const) {
+      const [x, y] = [HERE.x + dx, HERE.y + dy];
+      Object.assign(hero, { x, y });
+      for (const list of [me.warehouses, me.hospitals, me.stations, me.banks]) {
+        expect(list.length).toBeGreaterThan(0);
+        rises(list.map((u) => front(u, x, y)));
+      }
+      rises(
+        me.dens.map((u) => {
+          const [ex, ey] = denDoor(u, 0);
+          return Math.hypot(x - ex, y - ey);
+        }),
+      );
+      for (const hotel of me.hotels) {
+        const same = me.towers.filter((u) => u.mall?.hotel && u.title.name === hotel.title.name);
+        const far = (u: Unit) => Math.hypot(u.x - x, u.y - y);
+        expect(far(hotel)).toBe(Math.min(...same.map(far)));
+      }
+    }
+    const kinds = me.malls.map(({ mall }) => mall ?? {});
+    expect(kinds.length).toBeGreaterThan(0);
+    const others = ["hotel", "bank", "civic", "warehouse", "den"];
+    for (const mall of kinds) {
+      expect(others.filter((k) => mall[k as keyof typeof mall])).toEqual([]);
+    }
+  });
+
+  test("every shop is known once they looked into every house, a few at a time", () => {
+    const { me } = start();
+    me.explore(all.length - 1);
+    expect(me.everyShop).toBeNull();
+    expect(me.unexplored).toHaveLength(1);
+    me.explore(1);
+    expect(me.everyShop).toHaveLength(units.length);
+    const known = me.everyShop;
+    me.explore(1);
+    expect(me.everyShop).toBe(known);
   });
 });
 
