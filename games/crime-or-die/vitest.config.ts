@@ -2,7 +2,7 @@
 import { relative } from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
 import { BaseSequencer, type Reporter, type TestModule, type TestSpecification } from "vitest/node";
-import { LONG, splitByTime, timeOf, warningsOf } from "./cli/split";
+import { chosenOf, LONG, splitByTime, timeOf, warningsOf } from "./cli/split";
 import list from "./test-times.json";
 
 /** Files that put something else in the place of a module (`vi.mock`): those need a process of their own. */
@@ -12,6 +12,8 @@ const times: Readonly<Record<string, number>> = list;
 const nameOf = (file: { moduleId: string }) =>
   relative(import.meta.dirname, file.moduleId).replaceAll("\\", "/");
 
+/** A pull request runs only the tests that can see what it changes: scripts/tests-to-run.mjs. Empty: all of them. */
+const asked = process.env.TESTS_TO_RUN;
 const onCI = process.env.GITHUB_ACTIONS === "true";
 /** GitHub shows such a line under Annotations in the summary of the run, and in the Checks tab of the pull request. */
 const warn = (text: string) => console.log(`::warning title=Test times of Crime or Die::${text}`);
@@ -23,7 +25,9 @@ class ByTime extends BaseSequencer {
     const names = files.map(nameOf);
     // Every machine knows the whole list, so the first says it for all and it is there once.
     if (onCI && index === 1) for (const text of warningsOf(names, times, count)) warn(text);
-    const mine = new Set(splitByTime(names, times, count)[index - 1]);
+    const chosen = chosenOf(names, asked);
+    console.log(`Runs ${chosen.length} of ${names.length} test files, on ${count} machine(s)`);
+    const mine = new Set(splitByTime(chosen, times, count)[index - 1]);
     return files.filter((f) => mine.has(nameOf(f)));
   }
   override async sort(files: TestSpecification[]) {
@@ -54,7 +58,8 @@ class Clock implements Reporter {
       if (!(name in times) && seconds[name] > LONG)
         warn(`${name} is new and took ${seconds[name]} s. Cut it when it takes over ${LONG} s.`);
     }
-    console.log(`Seconds per file: ${JSON.stringify(seconds)}`);
+    // Another line for a choice, so that scripts/test-times.mjs never takes such a run for one with every file.
+    console.log(`Seconds per ${asked ? "chosen " : ""}file: ${JSON.stringify(seconds)}`);
   }
 }
 
