@@ -9,7 +9,6 @@ import { createRandom, GameError } from "@games/game";
 import { Blackjack } from "../casino/blackjack";
 import { Pusher } from "../casino/pusher";
 import { Slots } from "../casino/slots";
-import { Sky } from "../draw/weather";
 import { inBox } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { Finder } from "../map/finder";
@@ -26,6 +25,7 @@ import { Concourse } from "../play/concourse";
 import { Cutters } from "../play/cutters";
 import { Dealers } from "../play/dealers";
 import { Dolls } from "../play/dolls";
+import { feels as feelsOf } from "../play/feels";
 import { FerryCars } from "../play/ferrycars";
 import { Floor } from "../play/floor";
 import { Ground } from "../play/ground";
@@ -67,7 +67,7 @@ import { roomOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import { onMapOf, type Unit } from "../shops/units";
 import { type Depot, warehousesOf } from "../shops/warehouse";
-import { gripOf, type Weather } from "../sky/weather";
+import type { Weather } from "../sky/weather";
 import { Alleys } from "../traffic/alleys";
 import { Crowd } from "../traffic/crowd";
 import { Decks } from "../traffic/decks";
@@ -108,24 +108,16 @@ export { type Controls, readNear, type TownEvent } from "../room/wire";
 export const thingsIn = ({ loose, trailers, flow }: Town) => ({
   ...{ cars: loose, trailers, traffic: flow.bodies, walkers: flow.people.walkers },
 });
+/** The weather over a page before its first picture. Every new sky of the live page (`draw/weather.ts`) begins with the same one. */
+export { clearSky } from "../sky/weather";
 /**
- * The weather over a page before its first picture. No copy: it is what line 40 of `draw/weather.ts` gives every new sky of the live
- * page. What a page does with it in its first picture has to change together with `draw/view.ts`: see `feels`.
+ * That of a moment. `mood`: what a page knows of who changed the weather or the clock. The live page works it out in `Sky.move`:
+ * `draw/weather.test.ts` holds the two together.
  */
-export const clearSky = (): Weather => new Sky().weather;
-/** That of a moment. `mood`: what a page knows of who changed the weather or the clock. */
 export const skyAt = ({ settings }: LiveCity, moment: number, { sky, later }: Mood): Weather =>
   weatherIn(settings, moment, sky, later);
-/**
- * What a player on their own page feels of it: how the road holds, and the waves.
- *
- * A copy of lines 1755 and 1756 of `draw/view.ts`, the first two of `runPlay`. THE TWO HAVE TO CHANGE TOGETHER: nothing else notices
- * when they differ. Part K3 of the refactor makes them one function.
- */
-export function feels(world: World, weather: Weather) {
-  world.grip = gripOf(weather);
-  world.town.sea.blows(weather);
-}
+/** What a player on their own page feels of it. The live page calls the same function, first of all in `runPlay` of `draw/view.ts`. */
+export const feels = ({ town }: World, weather: Weather) => feelsOf(town, weather);
 /** Everybody who plays, as the town knows them. */
 export const playersIn = ({ guests }: LiveCity) =>
   [...guests].map(([id, v]): readonly [object, string] => [v, id]);
@@ -426,6 +418,56 @@ export { homesOf } from "../room/homes";
 export { roomOf } from "../shops/floors";
 export type { Inside } from "../shops/inside";
 export { inUnit, onMapOf, type Unit, unitsOf } from "../shops/units";
+/**
+ * The device of the owner loses its connection for so many seconds, as the runtime has it: nobody takes over, the city waits, and
+ * nothing that somebody says gets there. Every page goes on with what it has. Then the same city goes on, and every page gets the whole
+ * game again. `meanwhile`: halfway. What this leaves out of a session: README.md.
+ */
+export function ownerAway(room: TestRoom, seconds: number, meanwhile?: () => void) {
+  const { live, pages } = room;
+  room["up"].length = 0;
+  // In place of the one of its class, until that is back.
+  room["tick"] = () => {};
+  try {
+    room.run(seconds / 2);
+    meanwhile?.();
+    room.run(seconds / 2);
+  } finally {
+    Reflect.deleteProperty(room, "tick");
+  }
+  for (const map of [room["newest"], room["pending"]]) map.clear();
+  for (const page of pages) {
+    page.forget();
+    page.mirror.epoch++;
+    page.mirror.missed({ list: [...live.log], whole: true });
+  }
+}
+/**
+ * A guest loads their page again in the middle of a round. Their connection is gone for so many seconds, and the town has no controls of
+ * them from the first moment on, as in the runtime. What comes back is a new page: it knows nothing, and what waited on the old one never
+ * gets there. Of the head it only hears with a `Round`. The page of the owner has the city in it, so for that one there is `room.reload`.
+ */
+export function guestReloads(room: TestRoom, n: number, seconds: number) {
+  const { live, pages, away } = room;
+  const [owner, old] = [pages[0], pages[n]];
+  if (!owner || !old || old === owner) throw new Error(`Player ${n} is no guest`);
+  const { id } = old;
+  const page = new Page(id, room["city"]);
+  pages[n] = page;
+  const [up, down] = [room["up"], room["down"]];
+  for (const one of down.filter((m) => m.to === old)) down.splice(down.indexOf(one), 1);
+  // Also what was on its way to the town, or that would be their newest controls for the whole break.
+  for (const one of up.filter((m) => m.id === id)) up.splice(up.indexOf(one), 1);
+  room["newest"].delete(id);
+  away.add(id);
+  room.run(seconds);
+  away.delete(id);
+  // What happened in between it never hears. What is gone comes as a list.
+  room["pending"].delete(id);
+  // In a session it is in the head, the same for everybody. After `room.reload` the page of the owner is new, and counts from 1 again.
+  page.mirror.epoch = owner.mirror.epoch;
+  page.mirror.missed({ list: [...live.log], whole: true });
+}
 
 // --- On the road (`road/`) ---
 

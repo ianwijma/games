@@ -2,7 +2,7 @@
 import { hash, hashText } from "../map/num";
 import { numberOf, type Settings } from "../map/settings";
 import { type Light, lightAt, type Rgb } from "../sky/day";
-import { flashAt, fogOf, type Weather, weatherAt } from "../sky/weather";
+import { clearSky, flashAt, fogOf, type Weather, weatherAt } from "../sky/weather";
 import { withWind } from "../sky/wind";
 import type { Mesh, Program } from "./gl";
 
@@ -38,7 +38,7 @@ const NONE: Light = { ...lightAt(12) };
 export class Sky {
   hour = 19.5;
   light: Light = NONE;
-  weather: Weather = weatherAt("clear", 0, 0);
+  weather: Weather = clearSky();
   /** How much the lamps have to do, also because of rain and fog. */
   dark = 0;
   /** Lightning, from 0 to 1. Also for who does not want to see it: they can hear it. */
