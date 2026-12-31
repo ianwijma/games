@@ -143,6 +143,19 @@ test("a patrol car out of nowhere has the looks of the police, and was nothing b
   expect(town.loose).toContain(car);
 });
 
+test("spikes: a player on foot does not end it for who comes after them", () => {
+  const { town, me, make } = start();
+  town.strips.push({ id: 1, x: HERE.x + 10, y: HERE.y, dir: 0, long: 6, out: true });
+  const car = make("merrow");
+  const onFoot = { hero: { ...me.hero, car: null } } as unknown as Guest;
+  town.guests.unshift(onFoot);
+  me.hero.car = car;
+  town.spikes();
+  car.x += 20;
+  town.spikes();
+  expect(car.flat).toBe(true);
+});
+
 test("spikes: from where the car was in the step before, on the street, and not twice", () => {
   const { town, me, make } = start();
   const show = vi.spyOn(town, "show");
