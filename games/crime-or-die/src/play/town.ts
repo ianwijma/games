@@ -447,12 +447,6 @@ export class Town {
     this.show({ kind: "money", x, y, h: 0, size: much });
   }
 
-  /** Somebody bought something, or has other clothes or hair now. For who keeps count for all of them. */
-  pay(_price: number) {}
-  /** The police took all they had on them. */
-  lose(_much: number) {}
-  /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
-  ends(_how: End) {}
   /**
    * All they have on them falls there, in a bag (row 342): they put it down, or `lost`, because nobody helped them up. It
    * remembers whose it was.
@@ -469,20 +463,14 @@ export class Town {
   grab(who: Guest, bag: Drop) {
     this.supplies.grab(who, bag.id);
   }
-  /** What a friend who is down has on them falls beside them, in a bag. */
-  rob(_friend: string) {}
   /** Where all the bags lie, for the maps and for Navigate: everybody knows of them, however far. */
   get bags(): readonly BagMark[] {
     return this.supplies.bagsFor(this.guests[0]);
   }
   /** The tellers in the banks take cash now. Only by day, in a game with a quota. */
   tellers = false;
-  /** Somebody hands a teller all they have on them. */
-  deposit() {}
   /** Dollars the team has, for what is on sale in a safehouse. Null: there is no team, and everybody pays with their own cash. */
   wallet: number | null = null;
-  /** Somebody buys something with that. */
-  spends(_price: number) {}
   private steps: SharedSteps | null = null;
   /** How far what the team earns got better: see `upgrades.ts`. Null: there is no team. */
   get shared(): SharedSteps | null {
@@ -493,14 +481,8 @@ export class Town {
     this.dealers.better = steps?.cars ?? 0;
     this.jobs.better = steps?.jobs ?? 0;
   }
-  /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
-  betters(_id: UpId, _step: number): boolean {
-    return false;
-  }
   /** The garage of the safehouses, and whether a car can go out now. Null: nobody keeps one. */
   garage: { places: Garage; day: boolean } | null = null;
-  /** Somebody wants something with a place in there. For who keeps count for all of them. */
-  deals(_place: number, _deal: Deal) {}
   /** What was built into a car of the team. Any other car has nothing. */
   tuneOf({ from }: Loose): Tune {
     const place = placeOf(from);
@@ -528,6 +510,27 @@ export class Town {
   jumped(by: Guest, seconds: number) {
     const hit = jumpOf(seconds);
     if (hit) this.harms(by, hit, by.hero.x, by.hero.y);
+  }
+
+  // The town itself does nothing with these eight: they are for whoever keeps count for everybody, and a guest's page tells them.
+
+  /** Somebody bought something, or has other clothes or hair now. */
+  pay(_price: number) {}
+  /** The police took all they had on them. */
+  lose(_much: number) {}
+  /** An ambulance or the police take them: this life is over. For who counts what everybody did: see `lives.ts`. */
+  ends(_how: End) {}
+  /** What a friend who is down has on them falls beside them, in a bag. */
+  rob(_friend: string) {}
+  /** Somebody hands a teller all they have on them. */
+  deposit() {}
+  /** Somebody buys something with the money of the team: see `wallet`. */
+  spends(_price: number) {}
+  /** Somebody wants something with a place in the garage. */
+  deals(_place: number, _deal: Deal) {}
+  /** They want this step of an upgrade. False: nobody else keeps count of that, so it is theirs right away. */
+  betters(_id: UpId, _step: number): boolean {
+    return false;
   }
 
   // --- A job for the whole group: see `jobs.ts` ---
