@@ -262,6 +262,13 @@ describe("officers in a station who want them", () => {
     let [left, many] = [0.5, 0];
     for (; left > 0; many++) left -= STEP;
     expect(when.slice(0, 3)).toEqual([0, many, many * 2]);
+    // Not wanted for a moment does not make them look sooner.
+    inside.alert.mockClear();
+    for (const heat of [0, 1]) {
+      me.law.heat = heat;
+      steps();
+    }
+    expect(inside.alert).not.toHaveBeenCalled();
     // Whoever never was in one is seen at once too.
     const first = start(true);
     first.me.law.heat = 1;
@@ -348,6 +355,21 @@ describe("from heat 3 on they shoot in there", () => {
     forces.mockReturnValue("off");
     steps();
     expect(inside.shoots).not.toHaveBeenCalled();
+  });
+
+  test("also at who lies on the ground there", () => {
+    const { me, hero, inside, seen, steps } = start();
+    me.law.heat = WAR;
+    inside.shoots.mockReturnValue([{ a: 5, b: 0 }]);
+    for (const [of, so] of [
+      [hero, { down: 1 }],
+      [me.vitals, { condition: "down" }],
+    ] as const) {
+      seen.mockClear();
+      Object.assign(of, so);
+      steps();
+      expect(seen, Object.keys(so)[0]).toHaveBeenCalledTimes(1);
+    }
   });
 
   test("as well as those on the street: the next one is another throw", () => {
