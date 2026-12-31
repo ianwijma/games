@@ -16,8 +16,10 @@ import { RIDES } from "./enliven";
 import type { Bounds, Mesh, Program } from "./gl";
 import { oilLight } from "./spill";
 import { eyeOf, seer, under } from "./viewcamera";
-import type { Layer, Viewed } from "./viewstate";
+import type { Layer, Patch, Things, Viewed } from "./viewstate";
 import type { Eye } from "./weather";
+
+const NOTHING: readonly never[] = [];
 
 /**
  * What `begin` tells the card, as it is at that moment. A pass may change it for those after it. **So never keep one of these:** not in a
@@ -69,6 +71,14 @@ export class Frame {
   readonly seer: ReturnType<typeof under>;
   /** The waves, while there is water in the picture and somebody plays. */
   readonly water: Sea | null;
+
+  // What stands on the screen. The pass `finds` looks it up, and until then there is nothing.
+  buildings: readonly Patch[] = NOTHING;
+  things: readonly Things[] = NOTHING;
+  /** Everything of boxes that stands straight up, also what moves. */
+  solids: readonly Layer[] = NOTHING;
+  /** Whether the streets live: see `enliven`. */
+  lively = false;
 
   constructor(
     private readonly me: Viewed,
