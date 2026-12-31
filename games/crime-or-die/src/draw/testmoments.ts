@@ -3,7 +3,8 @@
  * about what can be drawn. These are about how: on a hill, in fog, halfway through a door, or where something is left of the picture
  * before. Mistakes planted in `draw()` showed which were missing.
  *
- * They all play in one small city with hills. Each begins with `forgets` of `Studio`, so it is the same alone, again, and after any other.
+ * They all play in one small city with hills. `explores` goes once before all of them, and `forgets` of `Studio` before each. Then a moment
+ * is the same alone, again, and after any other one.
  */
 import { giveHeft } from "../drive/heft";
 import type { Settings } from "../map/settings";
@@ -44,14 +45,26 @@ function stationOf(city: City, system: string) {
   if (!found) throw new Error(`no station of the ${system}`);
   return found;
 }
+/**
+ * Somebody was in every station already. The first one who comes near looks round for a few seconds, until it is known where people can
+ * walk, and only then there is anybody. The city remembers that, so without this a moment is another one the second time.
+ */
+export function explores(s: Studio, city: City) {
+  const { travels } = s.known;
+  if (!travels) throw new Error("no trains");
+  for (const [island, { transit: t }] of city.islands.entries()) {
+    for (const { stop, line } of t.stations) {
+      if (!["metro", "express"].includes(t.lines[line]?.system ?? "")) continue;
+      const plan = planOf(travels.walkOf(island, stop));
+      while (!plan.ready) plan.explore(1000);
+    }
+  }
+}
 /** Puts them on a platform of the metro, from wherever they were. */
 function goesDown({ me: { travels }, hero }: Pick<Stage, "me" | "hero">, city: City) {
   const { island, o } = stationOf(city, "metro");
   if (!travels) throw new Error("no trains");
   const walk = travels.walkOf(island, o.stop);
-  // Somebody was there before: the first one looks round for a few seconds until it is known where people can walk.
-  const plan = planOf(walk);
-  while (!plan.ready) plan.explore(1000);
   const floor = o.floors.findIndex((f) => f.kind === "platform");
   const { x, y, at } = walk.onPlatform(o, floor, o.x, o.y);
   Object.assign(hero, { x, y });

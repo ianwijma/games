@@ -13,7 +13,7 @@ import { defaults } from "../map/settings";
 import { pinsIn } from "../map/testpins";
 import type { City } from "../map/types";
 import { PLAIN, testSpot } from "../play/testspot";
-import { MOMENTS } from "./testmoments";
+import { explores, MOMENTS } from "./testmoments";
 import { Studio } from "./testview";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 180_000 });
@@ -29,6 +29,7 @@ let studio: Studio;
 beforeAll(() => {
   city = makeCity({ ...defaults(), ...PLAIN, ...SMALL });
   studio = new Studio(city);
+  explores(studio, city);
 });
 beforeEach(() => studio.forgets());
 afterAll(() => studio?.close());
