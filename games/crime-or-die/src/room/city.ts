@@ -493,7 +493,7 @@ export class LiveCity {
   mood: Mood = { later: 0, sky: null };
   private readonly handles = new WeakMap<object, number>();
   private last = 0;
-  private ticks = 0;
+  ticks = 0;
   private jets: Near["jets"] = [];
 
   constructor(
@@ -645,7 +645,7 @@ export class LiveCity {
     this.town.stands.leave(v.near);
   }
   /** The safehouse they are in. */
-  private denOf({ shop }: Visitor): Unit | null {
+  denOf({ shop }: Visitor): Unit | null {
     if (shop === 0) return null;
     return densOf(this.city).find((u) => shopId(hashText(u.key)) === shop) ?? null;
   }
@@ -1018,11 +1018,11 @@ export class LiveCity {
     Object.assign(v.load, { x, y, h, dir, vx, vy, vh: 0, spin: 0, idle: 0, trailer: null, by: v });
   }
   /** One in the traffic, by the number that pages know it by. */
-  private body(name: string): Body | undefined {
+  body(name: string): Body | undefined {
     return this.flow.bodies.find((o) => this.handleOf(o) === Number(name));
   }
   /** The loose car with this name. What is still parked or in the traffic comes loose. */
-  private find(v: Visitor, ref: string): Loose | null {
+  find(v: Visitor, ref: string): Loose | null {
     const { town, flow } = this;
     const close = (o: { x: number; y: number }) =>
       Math.hypot(o.x - v.hero.x, o.y - v.hero.y) < REACH;
@@ -1053,13 +1053,13 @@ export class LiveCity {
     if (!k || !close(k)) return null;
     return k.box ? town.unstack(k) : town.unpark(k);
   }
-  private walker(v: Visitor, id: number): Walker | null {
+  walker(v: Visitor, id: number): Walker | null {
     const w = this.flow.people.walkers.find((o) => this.handleOf(o) === id);
     return w && Math.hypot(w.x - v.hero.x, w.y - v.hero.y) < REACH ? w : null;
   }
 
   /** The shop with this number, when it has a door on the street and is close enough to look into. */
-  private shopBy({ x, y }: { x: number; y: number }, shop: number): Unit | null {
+  shopBy({ x, y }: { x: number; y: number }, shop: number): Unit | null {
     const near = this.town.stands.unitsNear(x, y, PANES);
     return near.find((u) => !u.mall?.den && shopId(hashText(u.key)) === shop) ?? null;
   }
@@ -1072,7 +1072,7 @@ export class LiveCity {
     return far === null ? null : further(from, far + 0.5);
   }
   /** Whether a spot lies outside of the shop they are in. */
-  private isOut({ shop, hero }: Visitor, x: number, y: number): boolean {
+  isOut({ shop, hero }: Visitor, x: number, y: number): boolean {
     if (shop === 0 || isHall(shop)) return false;
     const unit = this.town.stands.unitOf(shop, hero.x, hero.y);
     if (!unit || !isAtStreet(unit)) return false;
@@ -1080,7 +1080,7 @@ export class LiveCity {
     return a < 0 || a > unit.wide || b < 0 || b > unit.deep;
   }
   /** Whether what one of them shoots can get to the other: in the same place, or through a window between that and the street. */
-  private isInReach(v: Visitor, o: Visitor): boolean {
+  isInReach(v: Visitor, o: Visitor): boolean {
     const far = Math.hypot(o.hero.x - v.hero.x, o.hero.y - v.hero.y);
     if (far > this.reachOf(v)) return false;
     if (v.shop === o.shop) return true;
@@ -1545,18 +1545,18 @@ export class LiveCity {
     }
   }
   /** All they have on them lies there now, in a bag. */
-  private empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
+  empty(v: Visitor, { x, y }: { x: number; y: number }, lost: boolean) {
     this.town.leaveBag(v, v.money, x, y);
     if (lost) v.tally.lost += Math.round(v.money);
     v.money = 0;
   }
   /** Metres from where somebody is here to where they were when they hit. In a fast car that is a lot more. */
-  private armOf({ hero }: Visitor): number {
+  armOf({ hero }: Visitor): number {
     const car = carOf(hero);
     return LUNGE + (car ? car.long / 2 + speedOf(car) * LATE : 0);
   }
   /** Metres from somebody to what they can hit. They can have changed hands since, so the furthest counts. */
-  private reachOf(v: Visitor): number {
+  reachOf(v: Visitor): number {
     const own = ARMS.filter((_, n) => (v.gear[n] ?? NONE) >= 0);
     return this.armOf(v) + Math.max(0, ...own.map((a) => a.reach));
   }
