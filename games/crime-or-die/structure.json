@@ -157,6 +157,7 @@
     "play/actionpart.ts": ["play/actions.ts"],
     "play/part.ts": [],
     "play/placepart.ts": ["play/places.ts"],
+    "room/pagetown.ts": ["room/pagesystems.ts"],
     "room/part.ts": ["room/parts.ts"],
     "room/handler.ts": ["room/handlers.ts"],
     "sound/part.ts": ["sound/parts.ts"],
@@ -338,8 +339,7 @@
       "casino/table.ts"
     ],
     ["room/aims.ts", "room/city.ts"],
-    ["room/mirror/shells.ts", "room/pagesystems.ts", "room/part.ts"],
-    ["room/parts.ts", "room/wire.ts"],
+    ["room/pagesystems.ts", "room/part.ts"],
     [
       "traffic/brigade.ts",
       "traffic/flow.ts",

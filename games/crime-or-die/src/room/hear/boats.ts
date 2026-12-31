@@ -1,7 +1,6 @@
 /** What they do with a boat. */
 import { ROPE } from "../../drive/drift";
 import { isBoat } from "../../drive/vehicles";
-import { RACE_ASKS } from "../../play/races";
 import { isShip } from "../../play/vessel";
 import type { Handlers } from "../handler";
 import { BELIEVED, REACH } from "../reach";
@@ -35,10 +34,5 @@ export const BOATS = {
     const boat = hero.car ?? hero.rides;
     const near = box && boat && Math.hypot(box.x - boat.x, box.y - boat.y) < boat.long + 20;
     if (near) town.unboxes(v, box);
-  },
-  race(host, v, r) {
-    const { town } = host;
-    const what = RACE_ASKS[r[1]];
-    if (what) town.asksRace(v, what);
   },
 } satisfies Partial<Handlers>;

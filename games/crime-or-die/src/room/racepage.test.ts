@@ -4,6 +4,7 @@
  */
 import { describe, expect, test, vi } from "vitest";
 import { withQuays } from "../map/quays";
+import type { Loose } from "../play/loose";
 import { RACE_ASKS, type RacePhase, type RaceSight } from "../play/races";
 import { HERE, pierCity, quiet } from "./testnear";
 import { Page } from "./testroom";
@@ -78,7 +79,8 @@ describe("what somebody on a page wants with a race", () => {
     expect(page.mirror.controls([60, 40]).r).toEqual(RACE_ASKS.map((_, n) => ["race", n]));
     expect(page.me.race).toBeNull();
     // Also not when a boat lies in the ring: no race begins in the town of a page.
-    vi.spyOn(page.me, "canRace", "get").mockReturnValue(true);
+    vi.spyOn(page.mirror.systems.races, "inRing").mockReturnValue({} as Loose);
+    expect(page.me.canRace).toBe(true);
     expect(page.me.enters()).toBe(true);
     expect(page.me.race).toBeNull();
     expect(page.mirror.loose).toEqual([]);

@@ -8,6 +8,8 @@ import {
   AFTER,
   BEFORE,
   BEGINS,
+  DAYS,
+  HEIRS,
   SAILORS,
   STAYS,
   STEERS,
@@ -33,6 +35,14 @@ test("a step goes in the order of the game", () => {
   ]);
   expect(called(AFTER)).toEqual(["ships.step(STEP)", "spikes", "police.fly(STEP)"]);
 });
+/** What each line of the day calls, and what each heir takes from a town of yesterday. Here that one is the same town. */
+const days = () => called(DAYS.map((tell) => (town: Town) => tell(town, "the day" as never)));
+const heirs = () => called(HEIRS.map((inherit) => (town: Town) => inherit(town, town)));
+
+test("the day is told in the order of the game, and what goes along into the next one", () => {
+  expect(days()).toEqual(["races.today(the day)"]);
+  expect(heirs()).toEqual(["races.inherits(races)"]);
+});
 
 /**
  * Nothing adds itself to a list, and the compiler does not miss a line. So a feature could have a `step` that nobody ever calls, and stand
@@ -45,6 +55,7 @@ test("every system has one line for each thing that it does", () => {
   const lines: Record<keyof System, readonly string[]> = {
     ...{ begin: called(BEGINS), step: called([...BEFORE, ...AFTER]), tick: called(TICKS) },
     ...{ has: steers.map((name) => `${name}.has`), wishOf: steers.map((name) => `${name}.wishOf`) },
+    ...{ today: days(), inherits: heirs() },
   };
   for (const [name, Kind] of Object.entries(SYSTEM_CLASSES)) {
     const own: System = new Kind(paper().town);

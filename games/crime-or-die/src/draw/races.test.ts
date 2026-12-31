@@ -44,11 +44,9 @@ function worldOf({
 }: Now) {
   const own = { x, y, long: 6 };
   const seats = { car: null, rides: null, ...(boat && { [boat]: own }) };
-  // Under both names, so the drawing can go from the one to the other without another test.
-  const races = { course };
   return {
     hero: { x, y, h, ...seats },
-    town: { races, systems: { races }, numbered: (id: number) => NUMBERS.get(id) ?? null },
+    town: { systems: { races: { course } }, numbered: (id: number) => NUMBERS.get(id) ?? null },
     race: race && { ...SIGHT, ...race },
     nextMark: next === null ? null : course?.marks[next],
   } as unknown as World;
