@@ -38,6 +38,7 @@ import { Ears } from "./ears";
 import { Hums } from "./hums";
 import type { Mate } from "./mate";
 import type { Hear, Keeps, Speaker } from "./mixer";
+import { EARS, HUMS } from "./parts";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -516,6 +517,32 @@ test("at the sea: boats, a ship that burns, and gulls", () => {
   // At night the gulls sleep.
   look(20, { sky: skyOf("clear", { hour: 23 }) });
   holds("at the sea", on.lines);
+
+  // The sea gets loud enough for gulls in the very look in which the first one is due.
+  const again = stage(fromShore(shore, 1));
+  again.look(0.1);
+  again.look(6.5);
+  holds("the first gull", again.lines);
+});
+
+test("steps: those that they did not walk themselves do not count after a drive", () => {
+  const { hero, lines, look, car } = stage(HERE);
+  Object.assign(hero, { v: 2, steps: 1 });
+  look(0.1);
+  hero.steps += 1;
+  look(0.1);
+  hero.car = car("merrow", 0);
+  hero.steps += 20;
+  look(0.1);
+  hero.car = null;
+  hero.steps += 0.2;
+  look(0.1);
+  holds("steps and a drive", lines);
+});
+
+test("nothing is in a list twice", () => {
+  // Who throws no dice would not be heard twice, so no picture above shows it.
+  for (const list of [EARS, HUMS]) expect(new Set<unknown>(list).size).toBe(list.length);
 });
 
 test("trains: one that drives by, one that comes, a station, and a ride", () => {
