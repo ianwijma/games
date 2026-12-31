@@ -1323,10 +1323,11 @@ export class Town {
   throwsDown(x: number, y: number, shop: number, reach: number, by: Guest | null) {
     return throwsDown(this, x, y, shop, reach, by);
   }
+  /** What of a pier stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
+  private sturdy: readonly Spot[] | null = null;
+
   // --- Piers (row 469): see `traffic/planks.ts`, and `rafts.ts` for what floats away ---
 
-  /** What stays whatever happens: a hatch to a safehouse, and where somebody buys boats. */
-  private sturdy: readonly Spot[] | null = null;
   isSturdy(p: Plank): boolean {
     this.sturdy ??= [
       ...this.waterDoors,
