@@ -53,7 +53,7 @@ A feature adds one line to each list it needs, and changes nothing else outside 
 
 | List              | What is in it                                                                  | Made in |
 | ----------------- | ------------------------------------------------------------------------------ | ------- |
-| `play/systems.ts` | Two lists: what does a step of the town, and who steers a car. Also page steps | Stage 3 |
+| `play/systems.ts` | The order of a step, who steers, and `SYSTEM_CLASSES`: those of `town.systems` | Stage 3 |
 | `room/parts.ts`   | What each feature writes to the network and reads from it                      | Stage 3 |
 | `draw/drawers.ts` | What is drawn, in today's order                                                | Stage 3 |
 | The HUD list      | The parts of the screen while you play. Its file has no name yet               | Stage 3 |
@@ -62,7 +62,8 @@ A feature adds one line to each list it needs, and changes nothing else outside 
 - They are **written by hand, in the order of today**. The order is part of how the game works.
 - Nothing adds itself when its file loads.
 - A list that travels as a number only grows at the end.
-- They begin empty. Until a feature has moved, it goes the old way.
+- They begin empty. Until a feature has moved, it goes the old way. Only `play/systems.ts` begins full: the order of a step counts, so
+  every feature has its line there already, and changes that one when it moves.
 
 ## Families: many things of one kind
 

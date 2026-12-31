@@ -2,7 +2,7 @@
 import type { World } from "../../play/world";
 import { hearFrom } from "../around";
 import type { SoundName } from "../bank";
-import type { Ear, Hearing, Listening } from "../parts";
+import type { Ear, Hearing, Listening } from "../part";
 
 /** Metres from where they can be heard. */
 export const REACH = {

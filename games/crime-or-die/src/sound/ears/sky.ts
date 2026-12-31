@@ -1,5 +1,5 @@
 /** The sky and the clock. */
-import type { Ear } from "../parts";
+import type { Ear } from "../part";
 import { off } from "./say";
 
 /** Seconds left of the day when a bell rings. */
