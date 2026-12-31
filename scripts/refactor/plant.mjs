@@ -1,0 +1,358 @@
+// Plants mistakes in code that is about to move, and says which of them no scene and no test sees. Before a section of `play/world.ts`
+// moves, every line of it should be guarded: what this lists needs a scene or a test first, or a reason why nobody can see it.
+// Written in part H9 of the refactor of Crime or Die.
+//
+//   node --max-semi-space-size=64 scripts/refactor/plant.mjs play/world.ts <names> [--scenes a,b] [--tests x,y] [--part 1/2] [--list]
+//
+//   <names>   The members of the class and what stands outside of it, with commas: `nitro,boosts,BOOST`.
+//   --scenes  Only scenes that begin with one of these. Otherwise all of them, and then only those that reach the line.
+//   --tests   Test files, from `games/crime-or-die`. They run only for what no scene saw.
+//   --most    How many scenes it tries for one mistake, those that do the most in this code first. 6 when it is not given.
+//   --part    Half of the mistakes, for two processes side by side.
+//   --list    Only says which mistakes there are.
+//
+// No file is changed. All mistakes are in one copy of the code in memory, each behind a question that is asked when the line runs:
+// `plant.other(7, () => hero.v > 3, () => hero.v <= 3)`. So the game is loaded once, no cache of a test can keep a mistake, and after one
+// play without any it is known where which of them makes a difference.
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import ts from "typescript";
+
+const GAME = join(import.meta.dirname, "../../games/crime-or-die");
+const { SyntaxKind } = ts;
+/** After so many mistakes the scenes play without one again. */
+const CHECKS = 40;
+
+const fail = (why) => {
+  throw new Error(why);
+};
+const nameOf = (node) =>
+  ts.isVariableStatement(node)
+    ? node.declarationList.declarations.map((d) => d.name.getText()).join(" ")
+    : node.name?.getText();
+
+/** What somebody could have written instead of this operator. */
+const OTHER = {
+  "<": ">=",
+  ">": "<=",
+  "<=": ">",
+  ">=": "<",
+  "===": "!==",
+  "!==": "===",
+  "+": "-",
+  "-": "+",
+  "*": "/",
+  "/": "*",
+};
+/** With these a text could be put together, and then the other operator says nothing. */
+const isText = (n) => ts.isStringLiteralLike(n) || ts.isTemplateExpression(n);
+
+/** The mistakes that fit one node: each is the code in its place, and what it is called. */
+function mistakesAt(node) {
+  const text = node.getText();
+  if (ts.isNumericLiteral(node)) return [[Number(node.text) === 0 ? "1" : `(${text} * 1.3)`]];
+  if (node.kind === SyntaxKind.TrueKeyword) return [["false"]];
+  if (node.kind === SyntaxKind.FalseKeyword) return [["true"]];
+  if (ts.isPrefixUnaryExpression(node)) {
+    const { operator, operand } = node;
+    const isSign = operator === SyntaxKind.MinusToken || operator === SyntaxKind.ExclamationToken;
+    return isSign ? [[`(${operand.getText()})`]] : [];
+  }
+  if (ts.isBinaryExpression(node)) {
+    const { left, right, operatorToken } = node;
+    const by = OTHER[operatorToken.getText()];
+    if (!by || isText(left) || isText(right)) return [];
+    return [[`(${left.getText()} ${by} ${right.getText()})`]];
+  }
+  if (ts.isConditionalExpression(node)) {
+    return [[`(${node.whenTrue.getText()})`], [`(${node.whenFalse.getText()})`]];
+  }
+  return [];
+}
+const AND = SyntaxKind.AmpersandAmpersandToken;
+const OR = SyntaxKind.BarBarToken;
+const joins = (node) => (ts.isBinaryExpression(node) ? node.operatorToken.kind : undefined);
+/** One side of `a && b` or `a || b`, that somebody could forget. Undefined: it is not one of those. */
+function forgotten(node) {
+  const { parent } = node;
+  const kind = joins(parent);
+  if ((kind !== AND && kind !== OR) || node === parent.operatorToken) return undefined;
+  // Of `a && b && c` each has its own turn, and `a && b` does not need another one.
+  return joins(node) === kind ? [] : [[kind === AND ? "true" : "false"]];
+}
+/** What an `if` asks gets both answers already, so the other way round says nothing new. */
+const isAsked = (node) => ts.isIfStatement(node.parent) && node.parent.expression === node;
+
+/** The code with all mistakes in it, each switched off, and the list of them. */
+export function planted(text, names) {
+  const tree = ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
+  const all = [];
+  const lineOf = (at) => tree.getLineAndCharacterOfPosition(at).line + 1;
+  const adds = (node, what) => {
+    const line = lineOf(node.getStart());
+    const was = node.getText().replace(/\s+/g, " ").slice(0, 70);
+    all.push({ line, was, what: what.replace(/\s+/g, " ").slice(0, 70) });
+    return all.length - 1;
+  };
+  /** The text of a node with the mistakes of all that is in it. */
+  const inside = (node) => {
+    let [out, at] = ["", node.getStart()];
+    ts.forEachChild(node, (child) => {
+      // What has no text, such as an empty list, has no place either.
+      if (child.getStart() < at || child.end <= child.getStart()) return;
+      out += text.slice(at, child.getStart()) + written(child);
+      at = child.end;
+    });
+    return out + text.slice(at, node.end);
+  };
+  const written = (node) => {
+    const { parent } = node;
+    // A type, and the name of something: `{ 3: x }`, `const x`, `me.x`.
+    if (ts.isTypeNode(node) || parent.name === node || parent.propertyName === node) {
+      return node.getText();
+    }
+    // In the head of a loop a mistake can go on for ever.
+    if (ts.isForStatement(node) || ts.isWhileStatement(node)) {
+      const { statement } = node;
+      return text.slice(node.getStart(), statement.getStart()) + written(statement);
+    }
+    if (ts.isExpressionStatement(node)) {
+      const k = adds(node, "(gone)");
+      return `if (!plant(${k})) { ${inside(node)} }`;
+    }
+    if (ts.isReturnStatement(node) && ts.isBlock(node.parent) && node.expression) {
+      const k = adds(node, "(gives nothing back)");
+      return `if (plant(${k})) return undefined; ${inside(node)}`;
+    }
+    if (ts.isIfStatement(node)) {
+      const { expression, thenStatement, elseStatement } = node;
+      if (waits(expression)) return inside(node);
+      const [yes, no] = [adds(expression, "true"), adds(expression, "false")];
+      const other = elseStatement ? ` else { ${written(elseStatement)} }` : "";
+      const asked = `plant.asks(${yes}, ${no}, () => (${written(expression)}))`;
+      return `if (${asked}) { ${written(thenStatement)} }${other}`;
+    }
+    let out = inside(node);
+    // An arrow cannot wait for something in the place of the function that it is in.
+    if (waits(node)) return out;
+    const isSide = forgotten(node);
+    for (const [by] of isSide ?? (isAsked(node) ? [] : mistakesAt(node))) {
+      const k = adds(node, by);
+      out = isSide
+        ? `plant.side(${k}, () => (${out}), ${by})`
+        : `plant.other(${k}, () => (${out}), () => ${by}, ${!doesThings(node)})`;
+    }
+    return out;
+  };
+
+  const own = tree.statements.flatMap((s) => (ts.isClassDeclaration(s) ? [...s.members] : [s]));
+  const edits = names.map((name) => {
+    const node =
+      own.find((n) => nameOf(n)?.split(" ").includes(name)) ?? fail(`There is no ${name}`);
+    return [node.getStart(), node.end, node];
+  });
+  let out = text;
+  const pieces = [...new Map(edits.map((e) => [e[0], e])).values()].map(([from, to, node]) => {
+    const first = all.length;
+    // Words such as `private` stay in front, because only what is in there is written again.
+    const by = inside(node);
+    for (const one of all.slice(first)) one.atLoad = ts.isSourceFile(node.parent);
+    return [from, to, by];
+  });
+  for (const [from, to, by] of pieces.sort(([a], [b]) => b - a)) {
+    out = out.slice(0, from) + by + out.slice(to);
+  }
+  // At the top: a constant outside of the class asks while the file loads.
+  return { code: ASKS + out, all };
+}
+const waits = (node) =>
+  ts.isAwaitExpression(node) ||
+  ts.isYieldExpression(node) ||
+  (ts.forEachChild(node, waits) ?? false);
+/** Whether a piece of code calls or changes something. Then it may not run a second time, only to see what it would say. */
+function doesThings(node) {
+  if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+    return !/^Math\.\w+$/.test(node.expression.getText()) || node.arguments.some(doesThings);
+  }
+  if (ts.isPostfixUnaryExpression(node) || node.operator === SyntaxKind.PlusPlusToken) return true;
+  return ts.forEachChild(node, doesThings) ?? false;
+}
+/**
+ * What the code with the mistakes calls. `met`: the mistakes that made a difference on the spot while none was on. Where a scene gets the
+ * same answer with and without one it cannot see it, so it does not have to play it.
+ */
+const ASKS = `
+const planted: { on: number; met: Set<number> } = ((globalThis as any).planted ??= {
+  on: Number(process.env.PLANT ?? -1), met: new Set(),
+});
+function plant(k: number): boolean {
+  if (planted.on < 0) planted.met.add(k);
+  return planted.on === k;
+}
+plant.asks = (yes: number, no: number, own: () => any): any => {
+  const is = own();
+  if (planted.on < 0) planted.met.add(is ? no : yes);
+  return planted.on === yes ? true : planted.on === no ? false : is;
+};
+plant.side = (k: number, own: () => any, by: boolean): any => {
+  if (planted.on === k) return by;
+  const is = own();
+  // Not only whether it counts as true: \`car && car.tune\` gives the tune.
+  if (planted.on < 0 && is !== by) planted.met.add(k);
+  return is;
+};
+plant.other = (k: number, own: () => any, by: () => any, canLook: boolean): any => {
+  if (planted.on === k) return by();
+  const is = own();
+  if (planted.on >= 0 || planted.met.has(k)) return is;
+  try {
+    if (!canLook || !Object.is(by(), is)) planted.met.add(k);
+  } catch {
+    planted.met.add(k);
+  }
+  return is;
+};
+`;
+
+/** Puts that code in the place of the file, for whoever loads it through Vite. */
+export function planting(file, names) {
+  const path = join(GAME, "src", file);
+  return {
+    name: "plant",
+    enforce: "pre",
+    transform(_, id) {
+      if (id.split("?")[0] !== path) return undefined;
+      return { code: planted(readFileSync(path, "utf8"), names).code, map: null };
+    },
+  };
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      scenes: { type: "string" },
+      tests: { type: "string" },
+      most: { type: "string", default: "6" },
+      part: { type: "string", default: "1/1" },
+      list: { type: "boolean", default: false },
+    },
+  });
+  const [file, list] = positionals;
+  const names = (list ?? fail("Which names?")).split(",");
+  const { all } = planted(readFileSync(join(GAME, "src", file), "utf8"), names);
+  const say = (k) =>
+    `${String(k).padStart(4)}  ${file}:${all[k].line}  ${all[k].was}  ->  ${all[k].what}`;
+  if (values.list) {
+    for (const k of all.keys()) console.log(say(k));
+    return;
+  }
+
+  const { createServer } = await import(
+    pathToFileURL(createRequire(join(GAME, "package.json")).resolve("vite")).href
+  );
+  const server = await createServer({
+    ...{ root: GAME, configFile: false, logLevel: "error", appType: "custom" },
+    server: { middlewareMode: true, hmr: false, watch: null, ws: false },
+    optimizeDeps: { noDiscovery: true },
+    plugins: [planting(file, names)],
+  });
+  const load = () => server.ssrLoadModule("/src/scenes/all.ts");
+  const switched = { on: -1, met: new Set() };
+  globalThis.planted = switched;
+  const usual = await load();
+  const wanted = values.scenes?.split(",");
+  const scenes = usual.ALL.filter((s) => !wanted || wanted.some((w) => s.name.startsWith(w)));
+  const filmOf = async (scene, on, { ALL, play } = usual) => {
+    // As in play.mjs: without a pause every town stays in memory.
+    await new Promise((done) => setImmediate(done));
+    Object.assign(switched, { on, met: new Set() });
+    const { prints, failed } = play(ALL.find((s) => s.name === scene.name));
+    return { film: JSON.stringify([prints, failed]), met: switched.met, failed };
+  };
+  /** The game loaded again, with this mistake on: a constant at the top of the file asks only then. */
+  const loadWith = async (k) => {
+    switched.on = k;
+    server.moduleGraph.invalidateAll();
+    return load();
+  };
+
+  const own = new Map();
+  for (const scene of scenes) {
+    const { film, met, failed } = await filmOf(scene, -1);
+    if (failed) fail(`${scene.name} does not play without a mistake: ${failed}`);
+    if (met.size > 0) own.set(scene, { film, met });
+  }
+  console.log(`${all.length} mistakes. These scenes reach some of them:`);
+  for (const [scene, { met }] of own) console.log(`  ${scene.name}: ${met.size}`);
+
+  const [part, parts] = values.part.split("/").map(Number);
+  const mine = [...all.keys()].filter((k) => k % parts === part - 1);
+  const missed = [];
+  // The scene that saw the last one goes first: it often sees the next one too.
+  let order = [...own.keys()].sort((a, b) => own.get(b).met.size - own.get(a).met.size);
+  // What a mistake leaves behind would make the ones after it look as if they were seen. So the scenes that played go again without any.
+  const played = new Set();
+  const mustBeClean = async (last) => {
+    for (const scene of played) {
+      if ((await filmOf(scene, -1)).film === own.get(scene).film) continue;
+      fail(
+        `${scene.name} is not what it was, without a mistake. Do not trust the last ones: ${last}`,
+      );
+    }
+    played.clear();
+  };
+  for (const [n, k] of mine.entries()) {
+    if (n > 0 && n % CHECKS === 0) await mustBeClean(`${n - CHECKS} to ${n}`);
+    const { atLoad } = all[k];
+    // Which scene uses a constant it does not know. So all that get to this code at all.
+    const reach = atLoad ? order : order.filter((s) => own.get(s).met.has(k));
+    const game = atLoad ? await loadWith(k) : usual;
+    let seen;
+    for (const scene of reach.slice(0, Number(values.most))) {
+      played.add(scene);
+      if ((await filmOf(scene, k, game)).film === own.get(scene).film) continue;
+      seen = scene;
+      break;
+    }
+    if (seen) order = [seen, ...order.filter((s) => s !== seen)];
+    else missed.push([k, reach.length]);
+    if (seen) console.log(`seen    ${say(k)}  (${seen.name})`);
+  }
+  await mustBeClean("all since the check before");
+  console.log("Without a mistake every scene is still the same.");
+  await server.close();
+  console.log(`No scene sees ${missed.length} of them.`);
+
+  const left = missed.filter(([k, reach]) => {
+    const tried = Math.min(reach, Number(values.most));
+    const how =
+      reach === 0
+        ? "in no scene it matters"
+        : `the same in ${tried} of the ${reach} scenes where it matters`;
+    const by = values.tests && testsSee(file, names, k, values.tests.split(","));
+    console.log(`${by ? "a test " : "MISSED "} ${say(k)}  (${by || how})`);
+    return !by;
+  });
+  console.log(`\n${mine.length - left.length} of ${mine.length} are seen. Missed: ${left.length}`);
+}
+
+/** The first test that fails with this mistake, or nothing. */
+function testsSee(file, names, k, tests) {
+  const env = { ...process.env, PLANT: String(k), PLANT_IN: file, PLANT_NAMES: names.join(",") };
+  const config = join(import.meta.dirname, "plant-tests.config.mjs");
+  const args = ["vitest", "run", "--config", config, "--root", GAME, "--maxWorkers=2", "--bail=1"];
+  const ran = spawnSync("npx", [...args, "--reporter=json", ...tests], {
+    ...{ cwd: GAME, env, encoding: "utf8", maxBuffer: 1 << 28 },
+  });
+  if (ran.status === 0) return undefined;
+  const found = /"status":"failed","title":"((?:[^"\\]|\\.)*)"/.exec(ran.stdout);
+  if (!found) fail(`The tests did not run: ${ran.stdout.slice(-500)}${ran.stderr.slice(-1500)}`);
+  return `test: ${found[1]}`;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();
