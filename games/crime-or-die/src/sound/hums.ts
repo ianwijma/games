@@ -17,20 +17,9 @@ import { planesAt } from "../traffic/planes";
 import { type Here, hearFrom, hereOf, type SkyNow } from "./around";
 import type { SoundName } from "./bank";
 import { motorOf, mouthOf, type Revs, runs, voicesOf } from "./gears";
+import type { Mate } from "./mate";
 import type { Hear, Keeps, Speaker } from "./mixer";
 
-/** Another player, as far as that can be heard. */
-export interface Mate {
-  id: string;
-  x: number;
-  y: number;
-  shop: number;
-  arm: number;
-  blow: object | null;
-  /** The number of the car they sit in, and whether they lean on its horn. */
-  car: number;
-  horn?: boolean;
-}
 /** Every car has a horn of its own, a bit higher or lower. */
 export function hornOf({ vehicle: { family, drive }, mass, dice }: Loose): {
   name: SoundName;

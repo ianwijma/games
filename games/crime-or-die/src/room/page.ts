@@ -5,7 +5,7 @@
 import { copyOf } from "@games/react";
 import type { RealtimeFrame } from "@games/realtime";
 import { CityView } from "../draw/index";
-import type { Other } from "../draw/play";
+import type { Other } from "../draw/other";
 import type { Colour } from "../draw/solids";
 import { speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";

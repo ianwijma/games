@@ -1,7 +1,8 @@
 /** Players in trams, trains and stations: who sees whom, and where. */
 import { describe, expect, test, vi } from "vitest";
 import { Life } from "../draw/life";
-import { drawBelow, drawOthers, type Other, rowOf, sees } from "../draw/play";
+import type { Other } from "../draw/other";
+import { drawBelow, drawOthers, rowOf, sees } from "../draw/play";
 import { SOLID_BYTES, type Solids } from "../draw/solids";
 import { makeCity } from "../map/generate";
 import { defaults } from "../map/settings";
