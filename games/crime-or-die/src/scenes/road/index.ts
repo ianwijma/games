@@ -5,6 +5,7 @@ import { BUYERS } from "./buyers";
 import { CRASH } from "./crash";
 import { DRIVEIN } from "./drivein";
 import { GARAGE } from "./garage";
+import { OVER } from "./over";
 import { RAILWAY } from "./railway";
 import { SNOW } from "./snow";
 import { STATIONS } from "./stations";
@@ -12,5 +13,5 @@ import { STEAL } from "./steal";
 
 export const ROAD: readonly Scene[] = [
   ...[STEAL, CRASH, GARAGE, BUYERS, DRIVEIN],
-  ...[STATIONS, RAILWAY, SNOW, BAGS],
+  ...[STATIONS, RAILWAY, SNOW, BAGS, OVER],
 ];
