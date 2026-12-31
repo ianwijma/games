@@ -5,7 +5,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Rgb } from "../drive/vehicles";
 import type { Loose } from "../play/loose";
-import { sellsOne, type Wanted } from "../play/wanted";
+import { readWanted, sellsOne, type Wanted } from "../play/wanted";
 import type { LiveCity } from "./city";
 import { about, TestDay } from "./testday";
 
@@ -102,6 +102,19 @@ describe("a new list", () => {
     expect(day.head.wanted.nr).toBe(2);
     day.waits(1);
     expect(day.head.wanted.nr).toBe(3);
+  });
+
+  test("comes at once after a load when all of them were sold already: nobody knows how long ago", () => {
+    const { day } = hunt();
+    day.goes();
+    sells(day);
+    day.goes();
+    const wanted = readWanted(day.saved().head.wanted);
+    expect([wanted.nr, wanted.cars.map((c) => c.sold)]).toEqual([1, [true, true, true]]);
+    const { day: again } = hunt();
+    again.head.wanted = wanted;
+    expect(about(again.goes(), "wanted").map((e) => e.wanted.nr)).toEqual([2]);
+    expect(again.head.wanted.cars.map((c) => c.sold)).toEqual([false, false, false]);
   });
 
   test("with days there is one for every day, sold or not, and never at night", () => {

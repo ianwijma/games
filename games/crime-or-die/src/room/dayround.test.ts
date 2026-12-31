@@ -4,14 +4,17 @@
  */
 import { GameError } from "@games/game";
 import { describe, expect, test, vi } from "vitest";
+import { vehicleOf } from "../drive/vehicles";
 import { testCity } from "../level/testcity";
+import { STOCK } from "../play/garage";
 import { DAYS, HEIRS } from "../play/systems";
 import { noOwn, noShared } from "../play/upgrades";
+import { NOTHING_WANTED } from "../play/wanted";
 import { seedOf } from "./cities";
 import { hourAt, TICK } from "./clock";
 import { todayOf } from "./homes";
 import { quotaOf } from "./run";
-import { about, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
+import { about, DULL, HOMES, kindsOf, TestDay, twoHomes } from "./testday";
 import { NEUTRAL, readSeats, type TownEvent } from "./wire";
 
 const quota = (more = {}) => new TestDay({ mode: "quota", ...more });
@@ -191,6 +194,14 @@ describe("what the town hears before its step", () => {
     expect(free.live.town.casinos.stakes.free).toBe(true);
   });
 
+  test("that luck is there in the very first step", () => {
+    const day = new TestDay();
+    const { casinos } = day.live.town;
+    expect(casinos.secret).toBe(0);
+    day.throws = () => 41;
+    expect(atStep(day, () => casinos.secret)).toBe(42);
+  });
+
   test("nothing of who has no news, or of a device that is still in the city of yesterday", () => {
     const day = new TestDay();
     const step = vi.spyOn(day.live, "step");
@@ -237,6 +248,32 @@ test("after its step: their money is in the head, and where everybody is goes to
     [0, 0],
     [2, 0],
   ]);
+});
+
+test("after that the cars of the team throw first, then the ones that are wanted, then the lists of everybody", () => {
+  const day = new TestDay();
+  day.arrives();
+  day.goes(2);
+  // In every third tick somebody can get a list. A new one of wanted cars comes at once when there never was one.
+  day.head.wanted = NOTHING_WANTED;
+  day.guest("bo").money = 9000;
+  day.live.deals.push({ by: "bo", place: 0, deal: { what: "buy", stock: 0 } });
+  const asked: string[] = [];
+  day.live.sendsOut = () => {
+    asked.push("garage");
+  };
+  day.live.hides = () => {
+    asked.push("wanted");
+    return null;
+  };
+  day.live.aims.list = (_v, nr) => {
+    asked.push("hits");
+    return { nr, hits: [DULL] };
+  };
+  const events = day.goes();
+  expect(asked).toEqual(["garage", "wanted", "wanted", "wanted", "hits"]);
+  expect(day.sides[0]).toBe(vehicleOf(STOCK[0]?.name ?? "").colours.length);
+  expect(kindsOf(about(events, "garage", "wanted", "hits"))).toEqual(["garage", "wanted", "hits"]);
 });
 
 describe("the bank and the shop of the safehouse", () => {
@@ -289,6 +326,19 @@ describe("the bank and the shop of the safehouse", () => {
     expect(day.live.town.shared).toBe(day.run.ups);
     day.live.wishes.push({ by: "bo", id: "vest", step: 1 });
     expect(about(day.goes(), "run")).toEqual([]);
+  });
+
+  test("in one tick first the upgrades, then the bank, and then what was bought", () => {
+    const day = quota();
+    day.begins();
+    const bo = day.guest("bo");
+    bo.money = 1500;
+    day.live.tellers.push("bo");
+    day.live.wishes.push({ by: "bo", id: "vest", step: 1 });
+    day.live.bought.push(300);
+    day.goes();
+    // There was nothing yet for the vest, and there was for what they bought.
+    expect([bo.ups.vest, day.run.wallet, day.run.banked]).toEqual([0, 1200, 1500]);
   });
 
   test("who roams free pays for one alone, and there is no bank", () => {
@@ -383,12 +433,16 @@ describe("a day begins", () => {
     day.asks("ann", { type: "pick", place: 1 });
     day.goes();
     expect(day.run.phase).toBe("wait");
+    const [, home] = HOMES;
+    const far = () => Math.hypot(day.live.home.x - home.x, day.live.home.y - home.y);
+    const before = far();
     day.waits(2);
     expect(day.run).toMatchObject({ phase: "day", place: 1 });
     expect(day.live.place).toBe(1);
-    const [, home] = HOMES;
-    expect(Math.hypot(day.live.home.x - home.x, day.live.home.y - home.y)).toBeLessThan(40);
+    // The city is small: where nobody picked anything is only a few metres further from it.
+    expect(far()).toBeLessThan(before - 1);
     expect(day.head.home).toEqual(day.live.home);
+    expect(day.live.town.supplies.home).toEqual(day.live.home);
   });
 
   test("as many votes for two: that of the owner counts", () => {
@@ -707,8 +761,8 @@ function goneSince(day: TestDay, events: readonly TownEvent[]) {
 
 describe("with Random, another city after a night", () => {
   /** The next city is made in four parts, and it is the other small one. */
-  function travels() {
-    const day = quota({ random: true });
+  function travels(more = {}) {
+    const day = quota({ random: true, ...more });
     day.begins();
     const made = twoHomes();
     const parts = (function* () {
@@ -771,6 +825,28 @@ describe("with Random, another city after a night", () => {
     day.goes(3);
     expect(scratch.next).toBeNull();
     expect(day.asks("ann", { type: "ready", on: true })).toHaveLength(1);
+  });
+
+  test("the town of it heard everything before its first step", () => {
+    const { day, made, parts } = travels({ friendly: false, ammo: "low", breaks: "nothing" });
+    day.ends();
+    const { live, head } = day;
+    const settings = { ...live.settings, seed: seedOf({ seed: "h", nr: 2 }) };
+    day.scratch.next = { settings, parts };
+    day.goes(3);
+    const old = live.town;
+    const step = live.step.bind(live);
+    let heard: unknown[] = [];
+    live.step = (inputs) => {
+      const { town, city } = live;
+      const { friendlyFire, carry, breaks, garage, casinos } = town;
+      heard = [city.code, friendlyFire, carry, breaks, garage?.places, casinos.secret > 0];
+      step(inputs);
+    };
+    const { garage } = head;
+    day.goes();
+    expect(live.town).not.toBe(old);
+    expect(heard).toEqual([made.code, false, "low", "nothing", garage, true]);
   });
 
   test("by day, and in a world with one city, nobody goes anywhere", () => {
