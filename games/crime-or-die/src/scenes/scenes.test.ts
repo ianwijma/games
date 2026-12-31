@@ -95,6 +95,67 @@ describe("a scene", () => {
   });
 });
 
+describe("a connection that breaks", () => {
+  /** The guest drives, and nothing of the whole game runs round it. */
+  const drives = (then: (on: Stage) => void): Scene => ({
+    ...{ name: "example/breaks", players: 2, warm: true, world: { ...PLAIN, ...EMPTY } },
+    play(on) {
+      const { x, y } = on.spot;
+      door.withoutBuses(on.town);
+      const car = on.car("merrow", x + 6, y);
+      on.put(1, x + 6, y - car.wide / 2 - 0.6);
+      on.run(0.4);
+      on.does(1, `Steal ${car.vehicle.label}`);
+      on.wish(1, { gas: 1 });
+      on.run(1);
+      on.sure("the guest drives", on.guest(1).hero.car === car && door.speedOf(car) > 3);
+      then(on);
+    },
+  });
+
+  test("of a guest who loads again: the town has nothing of them from the first moment on", () => {
+    const own = play(
+      drives((on) => {
+        const { hero } = on.guest(1);
+        const old = on.page(1);
+        door.guestReloads(on.room, 1, 2);
+        expect(on.guest(1).silent).toBeGreaterThan(1.9);
+        expect(hero.car && door.speedOf(hero.car)).toBe(0);
+        expect(on.page(1)).not.toBe(old);
+        expect(on.page(1).world).toBeNull();
+        on.until("they are back", 1, () => on.page(1).world !== null);
+        expect(on.guest(1).silent).toBeLessThan(0.1);
+      }),
+    );
+    expect(own.failed).toBeUndefined();
+  });
+
+  test("of the owner: the city waits, and goes on also when a scene stops halfway", () => {
+    const own = play(
+      drives((on) => {
+        const { live } = on.room;
+        const { time } = live;
+        const stops = () => {
+          throw new Error("halfway");
+        };
+        expect(() => door.ownerAway(on.room, 1, stops)).toThrow("halfway");
+        expect(Object.hasOwn(on.room, "tick")).toBe(false);
+        door.ownerAway(on.room, 1);
+        expect([live.time, on.room.live]).toEqual([time, live]);
+        expect(on.room.pages.map((p) => p.mirror.epoch)).toEqual([1, 1]);
+        on.run(0.5);
+        expect(live.time).toBeGreaterThan(time + 0.4);
+      }),
+    );
+    expect(own.failed).toBeUndefined();
+  });
+
+  test("of the owner cannot be played as that of a guest", () => {
+    const own = play(drives((on) => door.guestReloads(on.room, 0, 1)));
+    expect(own.failed).toContain("Player 0 is no guest");
+  });
+});
+
 describe("the weather of a page", () => {
   type Feels = typeof door.feels;
   /** Two players in this weather, and how the road holds for each of them in every picture: 1 is a dry road. `step`: which picture. */
