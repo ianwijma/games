@@ -65,7 +65,8 @@ function start() {
   /** Somebody on the street, who walks to the east. */
   const walks = (more: object = {}): Walker => {
     const own = { x: 1, y: 2, vx: 0, vy: 0, dx: 1, dy: 0, state: "walk", look: { dice: 0.5 } };
-    const w = { ...own, ...more } as unknown as Walker;
+    // Angry at somebody who has nothing to do with it.
+    const w = { ...own, foe: OTHER, ...more } as unknown as Walker;
     people.walkers.push(w);
     return w;
   };
@@ -390,6 +391,19 @@ test("cars in it are pushed away, light ones most, but not on a bridge over it",
     expect(Math.hypot(heavy.vx, heavy.vy)).toBeCloseTo(push / 2, 9);
     expect([engine.vx, engine.vy]).toEqual([0, 0]);
   }
+});
+
+test("only for cars it matters how high they are: people and fire on another floor get wet too", () => {
+  const { town, make, walks, hit } = start();
+  const engine = make("fire-engine", 0.6, { h: 6 });
+  const at = inWater(engine, 9);
+  const all = [walks({ ...at, low: 0 }), walks({ ...at, low: 0, indoors: { id: 7 } })];
+  town.fires.push(fire(at));
+  town.shells.pools.push({ ...at, h: 0, left: 5 } as Pool);
+  town.spray(engine);
+  expect(hit.mock.calls.map(([w]) => w)).toEqual(all);
+  expect(town.fires[0]?.water).toBeCloseTo(3 - STEP * 2, 9);
+  expect(town.shells.pools[0]?.left).toBeCloseTo(5 - STEP * 5, 9);
 });
 
 test("one that burns does not explode any more, when it is not a wreck yet", () => {

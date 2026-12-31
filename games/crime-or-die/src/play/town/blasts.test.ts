@@ -105,7 +105,9 @@ function start() {
   };
   /** Somebody on the street. */
   const walks = (far: number, dir = 0, more: object = {}): Walker => {
-    const w = { ...away(far, dir), state: "walk", hurt: false, kind: { name: "clerk" }, ...more };
+    // Each of them is angry at somebody who has nothing to do with it.
+    const own = { state: "walk", hurt: false, kind: { name: "clerk" }, foe: OTHER };
+    const w = { ...away(far, dir), ...own, ...more };
     people.walkers.push(w as unknown as Walker);
     return w as unknown as Walker;
   };
@@ -211,6 +213,8 @@ test("what that does to the shop: the glass flies, and then what stands there br
   expect(wrecks.mock.calls).toEqual([[3, 4, 0.5, 7, 6, me]]);
   const [glass, walls] = [shatters, wrecks].map((s) => s.mock.invocationCallOrder[0] as number);
   expect(glass).toBeLessThan(walls as number);
+  town.tears(3, 4, 0.5, 7, 6, null);
+  expect([shatters.mock.lastCall?.[4], wrecks.mock.lastCall?.[5]]).toEqual([null, null]);
 });
 
 // --- An explosion on the street: who sees and feels it ---
@@ -276,6 +280,40 @@ test("it pays for the car that exploded by its model, and a rocket by itself, wh
     [me, { what: "wreck:merrow", much: 1 }, AT.x, AT.y],
     [null, { what: "blast", much: 350 }, AT.x, AT.y],
   ]);
+});
+
+test("only who did it gets the blame for all of it, and when nobody did, nobody does. Never who had that car before", () => {
+  const all = start();
+  const { town, me, flow, make, walks, hit, owns } = all;
+  hit.mockReturnValue(true);
+  owns.mockReturnValue(true);
+  const car = make(MERROW, 0, 0.6, { by: OTHER });
+  const [ship, next] = [make(SHIP, 1, 0.6, { by: OTHER }), make(MERROW, 2, 0.6, { by: OTHER })];
+  walks(2);
+  for (const what of [car, null]) {
+    for (const by of [me, null]) {
+      vi.clearAllMocks();
+      flow.bodies = [tram(1)];
+      town.chains.clear();
+      Object.assign(next, { damage: 0, by: OTHER });
+      town.burst(AT, { ...BANG, pays: 350 }, by, what);
+      const { derail, holed, oil, provoked, fells, shatters, wrecks, lights, crime, harms } = all;
+      expect({
+        ...{ tram: derail.mock.calls[0]?.[1], ship: holed.mock.calls[0]?.[4] },
+        ...{ oil: oil.mock.calls[0]?.[3], police: provoked.mock.calls[0]?.[0] },
+        ...{ person: fells.mock.calls[0]?.[0], glass: shatters.mock.calls[0]?.[4] },
+        ...{ walls: wrecks.mock.calls[0]?.[5], fire: lights.mock.calls[0]?.[4] },
+        ...{ crime: crime.mock.calls[0]?.[0], money: harms.mock.calls[0]?.[0] },
+        ...{ next: next.by, chains: [...town.chains.keys()] },
+      }).toEqual({
+        ...{ tram: by, ship: by, oil: by, police: by, person: by, glass: by, walls: by },
+        ...{ fire: by, crime: by, money: by, next: by ?? OTHER, chains: by ? [by] : [] },
+      });
+      // What is gone itself still is of whoever had it.
+      expect([car.by, ship.by]).toEqual([what === car || by === null ? OTHER : by, OTHER]);
+      Object.assign(car, { by: OTHER });
+    }
+  }
 });
 
 test("for a while what explodes after it is theirs too, and nobody's bang leaves no such row", () => {
@@ -583,6 +621,22 @@ test("whoever plays and sits at the wheel is not set on fire by a big one that f
   expect(mine.damage).toBe(100);
 });
 
+test("who sits at the wheel and who can be hurt is asked of the town, because others know that in another way", () => {
+  const { town, me, other, make } = start();
+  town.guests.push(other);
+  const [mine, next] = [make(MERROW, 6), make(MERROW, 6)];
+  vi.spyOn(town, "driverOf").mockImplementation((c) => (c === mine ? me : null));
+  const reaches = vi.spyOn(town, "reaches").mockImplementation((_by, to) => to === other);
+  town.burst(AT, { ...BANG, spreads: true }, me, null);
+  expect([mine.damage, next.damage]).toEqual([30, 92]);
+  const felt = () => [me, other].map((g) => vi.mocked(g.blasted).mock.calls.length);
+  expect(felt()).toEqual([0, 1]);
+  vi.spyOn(town, "tears").mockImplementation(() => {});
+  town.boom(3, 4, 0.5, 0, me);
+  expect(felt()).toEqual([0, 2]);
+  expect(reaches.mock.calls).toEqual([me, other, me, other].map((g) => [me, g]));
+});
+
 test("armour takes more than one, and what is made for it gets through faster", () => {
   const { town, me, make } = start();
   type Tries = [name: string, pierces?: number, more?: Partial<Loose>, by?: Guest | null];
@@ -733,6 +787,16 @@ test("what the army shoots leaves soldiers alone, and what a player shoots does 
   expect(hits(army, null)).toEqual([clerk]);
   expect(hits(me, null)).toEqual([soldier, clerk]);
   expect(hits(army, make(MERROW, 9))).toEqual([soldier, clerk]);
+});
+
+test("from a bridge it also reaches what stands on the street below it: only the traffic and the shops do not notice", () => {
+  const { town, make, walks, stands, unpark, kindle, hit } = start();
+  const [parked, tree] = [stands(2, { what: "car" }), stands(2, { what: "tree" })];
+  const car = make(MERROW, 2);
+  const [below, inside] = [walks(2, 0, { low: 0 }), walks(2, 0, { low: 0, indoors: { id: 7 } })];
+  town.burst({ ...AT, h: 6 }, BANG, null, null);
+  expect([unpark.mock.calls, kindle.mock.calls]).toEqual([[[parked]], [[tree, null]]]);
+  expect([car.damage, hit.mock.calls.map(([w]) => w)]).toEqual([100, [below, inside]]);
 });
 
 // --- A car that burns ---
