@@ -3,37 +3,15 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { ROPE } from "../drive/drift";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BESIDE,
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BESIDE, BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -49,10 +27,10 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
 import { CHAINS, type Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
@@ -66,45 +44,37 @@ import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
 import { ALONE, HELPED, hasTill, isShut, stallOf, tillOf } from "./holdups";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
-import { HELMET, type Safety, safetyOf } from "./safety";
+import { HELMET, safetyOf, type Safety } from "./safety";
 import { Scuffles } from "./scuffles";
 import { Security } from "./security";
 import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
+import { AT_HAND, TRUCK_NEAR, bedOf, hasRoom, stockOf } from "./stock";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
 import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
-import { BOOST, gripOf, Tank, WILD } from "./tuning";
+import { gripOf } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
+import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Climbing, LEAP } from "./world/climbing";
+import { Nitro } from "./world/nitro";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -148,8 +118,6 @@ const SIDE = 1.3;
 const HOPS = 5;
 /** Metres per second from which on nobody ties a boat up or drops its anchor. */
 const MOORS = 2.5;
-/** What a car loses every second of what the nitro gave it, once that is gone. */
-const FADES = 5;
 /** Seconds on its side or its roof before a car with somebody in it catches fire. */
 const BURNS_AFTER = 6;
 /** Metres per second that somebody thrown by a car, or out of one, flies at most. */
@@ -209,6 +177,8 @@ export class World extends Indoors implements Guest {
   readonly hideout = new Hideout(this);
   /** The fence they are on, or the edge they jumped off. */
   readonly climbs = new Climbing(this);
+  /** The nitro of what they drive. */
+  readonly bottles = new Nitro(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -1297,7 +1267,7 @@ export class World extends Indoors implements Guest {
     if (!car) return null;
     const { name } = car.vehicle;
     // With the cheat everything has it. What the machine itself does still happens too.
-    if (this.wild) return "Nitro";
+    if (this.bottles.wild) return "Nitro";
     if (name === "fire-engine") return "Water";
     const { nitro } = this;
     if (nitro) return nitro.burns || nitro.wait === 0 ? "Nitro" : `Nitro in ${nitro.wait}`;
@@ -1319,7 +1289,7 @@ export class World extends Indoors implements Guest {
       machines.letGo();
       return;
     }
-    if (pushed) this.boosts();
+    if (pushed) this.bottles.boosts();
     if (pushed && machines.liftOf(hero.car)) machines.lift(hero.car);
     machines.follow(hero.car);
     if (hero.car.vehicle.name === "moleclaw") this.swing(hero.car, pushed);
@@ -1717,10 +1687,10 @@ export class World extends Indoors implements Guest {
     this.foot = hero.car ? Math.max(wish.gas, wish.push, wish.brake * 0.35) : 0;
     this.horn = wish.horn === true && hero.car !== null && hero.car.damage < 100;
     this.shake *= Math.exp(-STEP * 12);
-    for (const tank of this.tanks.values()) tank.step(STEP);
+    for (const tank of this.bottles.tanks.values()) tank.step(STEP);
     // Whoever drives it on says so again in this step.
-    if (this.lit) this.lit.burst = false;
-    this.lit = null;
+    if (this.bottles.lit) this.bottles.lit.burst = false;
+    this.bottles.lit = null;
     this.carried();
     const spot = this.focus();
     this.near.look(spot.x, spot.y);
@@ -2466,7 +2436,7 @@ export class World extends Indoors implements Guest {
         return;
       }
     }
-    const boost = waits ? null : this.burns(car, wish);
+    const boost = waits ? null : this.bottles.burns(car, wish);
     town.sails(car, car.damage >= 100 ? HANDS_OFF : goes, boost);
     car.idle = 0;
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
@@ -2505,10 +2475,10 @@ export class World extends Indoors implements Guest {
     const grip = under.grip * town.grip * gripOf(tune);
     const drag = under.drag * (rough ? 0.4 : 1);
     const from = { x: car.x, y: car.y };
-    const boost = this.burns(car, wish);
+    const boost = this.bottles.burns(car, wish);
     const drives = () => {
       drive(car, wreck ? HANDS_OFF : wish, grip, drag, this.help, boost);
-      if (!boost && (this.wild || tune.nitro > 0)) this.fades(car);
+      if (!boost && (this.bottles.wild || tune.nitro > 0)) this.bottles.fades(car);
     };
     this.hardest = 0;
     if (hasHeft(car)) {
@@ -2626,59 +2596,19 @@ export class World extends Indoors implements Guest {
     return true;
   }
 
-  // --- Nitro: see `tuning.ts` ---
+  // --- Nitro: see `world/nitro.ts` ---
 
-  /** The tanks of the cars of the team, as this page knows them: whoever sits at the wheel lets go. */
-  private readonly tanks = new Map<string, Tank>();
-  /** The car whose nitro burns because of them. */
-  private lit: Loose | null = null;
-  private tankOf({ from }: Loose): Tank {
-    const own = this.tanks.get(from) ?? new Tank();
-    this.tanks.set(from, own);
-    return own;
+  get wild(): boolean {
+    return this.bottles.wild;
   }
-  /** Everything they drive or sail has nitro that never runs out, for as long as they hold the button (feedback 315). A cheat. */
-  wild = false;
-  /** How full that of the car they drive is, from 0 to 1, whether it burns, and seconds to wait. Null: it has none. */
+  set wild(wild: boolean) {
+    this.bottles.wild = wild;
+  }
   get nitro(): { full: number; burns: boolean; wait: number } | null {
-    const { car } = this.hero;
-    if (this.wild && car) return { full: 1, burns: this.lit === car, wait: 0 };
-    const tune = car && this.town.tuneOf(car);
-    if (!car || !tune || tune.nitro === 0) return null;
-    const tank = this.tankOf(car);
-    return { full: tank.full(tune), burns: tank.left > 0, wait: Math.ceil(tank.wait) };
+    return this.bottles.nitro;
   }
-  /** Lets go of it. False: they drive nothing that has any, or it is not full yet. */
   boosts(): boolean {
-    const { car } = this.hero;
-    if (!car || car.damage >= 100 || car.flat) return false;
-    if (this.wild) return true;
-    return this.tankOf(car).burst(this.town.tuneOf(car));
-  }
-  /** What it does in this step. Null: it does not burn. Whoever brakes stops it. */
-  burns(car: Loose, wish: Wish): typeof BOOST | typeof WILD | null {
-    const stops = wish.brake > 0 || wish.hand || car.damage >= 100 || car.back;
-    if (this.wild) {
-      if (stops || wish.special !== true) return null;
-    } else {
-      const tank = this.tanks.get(car.from);
-      if (!tank || tank.left <= 0) return null;
-      if (stops) {
-        tank.stop();
-        return null;
-      }
-    }
-    this.shake = Math.max(this.shake, 0.05);
-    this.lit = car;
-    car.burst = true;
-    return this.wild ? WILD : BOOST;
-  }
-  /** What it gave them wears off again, down to what the car can do by itself. */
-  fades(car: Loose) {
-    const [fast, { top }] = [speedOf(car), driveOf(car)];
-    if (fast <= top) return;
-    const k = Math.max(top, fast - FADES * STEP) / fast;
-    [car.vx, car.vy] = [car.vx * k, car.vy * k];
+    return this.bottles.boosts();
   }
 
   /** Whoever stands in the way of their car in a shop they drove into. */
