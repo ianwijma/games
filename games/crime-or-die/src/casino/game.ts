@@ -22,6 +22,11 @@ export interface Game<V extends View = View> {
    * is not possible now or free, and less than that when they get something back.
    */
   ask(seat: number, what: number, much: number, cash: number): number;
+  /**
+   * Whether this is what somebody asks for who is too late: a chip on what came out already, or their own bet back. When it costs them
+   * something, or brings it, that is cheating: see `eyes.ts`. A game without this has nothing like it.
+   */
+  cheats?(what: number): boolean;
   /** They let go of the dice, or of the wheel: number `n` of this table, as `handOf` in `dice.ts` or `wheel.ts` writes it down. */
   throws?(seat: number, n: number, hand: readonly number[]): void;
   /** `dt` seconds later. Who gets money now. */

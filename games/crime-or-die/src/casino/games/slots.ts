@@ -12,4 +12,5 @@ export const SLOTS: GameDef<SlotsView> = {
   },
   // Many small things pay for one card, and it shows each of them itself: see `designer/slots`.
   takings: (t) => ({ round: t.paid, won: t.won, bet: t.bought?.price ?? 0 }),
+  spills: (house) => house.gives(house.spill),
 };
