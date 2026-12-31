@@ -10,37 +10,17 @@ import { ZONES, type ZoneName } from "../map/settings";
 import { heightAt } from "../map/terrain";
 import type { City } from "../map/types";
 import { BANK_PLANS, type BankPlan, type BankStyle } from "./bankplans";
+import type { BankSite } from "./buildingsites";
+import { Grid } from "./grid";
 import type { Rgb, ShopKind, ThingName } from "./kind";
 import { THING_SIZE } from "./kind";
-import { Grid, type Placed, type Rect, type Room, type Stand, type Turn } from "./layout";
-import type { Exit, Halls, Mall } from "./mall";
 import { FREE, type Patch, patchesOf, reachable, type Scale, spotOf, stretch } from "./plan";
+import type { Exit, Halls, Room } from "./room";
+import type { BankParts } from "./roomparts";
 import { around, onHouse } from "./sides";
-import { onMapOf, type Unit } from "./units";
-
-export interface BankSite extends Scale {
-  style: BankStyle;
-  /** The left end of its front on the map. */
-  x: number;
-  y: number;
-  /** The drawing, made to fit. */
-  plan: readonly string[];
-}
-
-/** What is drawn in a way of its own: see `draw/bankthings.ts`. */
-export interface BankParts {
-  style: BankStyle;
-  /** `glass`: up to the ceiling. */
-  counters: (Rect & { glass: boolean })[];
-  vault: Rect[];
-  /** Its door, and which way that looks: into the bank. */
-  doors: (Rect & Stand)[];
-  /** Doors for who works here, and steel ones for the van with the cash. Nobody kicks these in. */
-  staff: Rect[];
-  windows: Rect[];
-  /** Windows without a teller. "Back in 5." */
-  closed: Stand[];
-}
+import type { Placed, Rect, Turn } from "./spots";
+import type { Mall, Unit } from "./unit";
+import { onMapOf } from "./units";
 
 interface Look {
   name: string;

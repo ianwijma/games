@@ -2,7 +2,7 @@
  * The old hospital in its park, upstairs: two operating rooms with all that belongs to them, the laboratory, three wards
  * and intensive care. What the signs mean is in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job } from "./civic";
+import type { FloorPlan, Job } from "./civicplan";
 import { inBed, theatre } from "./hospitalscenes";
 import { DAY } from "./stationhours";
 

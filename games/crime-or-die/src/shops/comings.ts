@@ -6,9 +6,10 @@
  */
 import type { Look } from "../people/folk";
 import type { Trouble } from "../people/temper";
-import type { Inside, Person } from "./inside";
-import type { Point, Room, Stand } from "./layout";
-import type { Foe } from "./nerves";
+import type { ShopFloor } from "./company";
+import type { Foe, Fright, Haste, Person, Place } from "./person";
+import type { Room } from "./room";
+import type { Point, Stand } from "./spots";
 import { busyAt, lookAt, type Visit, visitAt } from "./visits";
 
 /** A way out of the room: the middle of a door, or of the escalator of a floor without one, and the way through it. */
@@ -24,9 +25,6 @@ export function doorsOf(room: Room): Door[] {
 }
 /** Whether those doors lead to the street. */
 export const isOnStreet = ({ halls }: Room): boolean => !halls || halls.exits.length > 0;
-
-/** `calls`: they run, and one of them tells the police. `runs`: they run, but somebody in there calls already. */
-export type Haste = "walks" | "runs" | "calls";
 export const HASTES: readonly Haste[] = ["walks", "runs", "calls"];
 /** Somebody who went out of a door just now. */
 export interface Leaver {
@@ -43,16 +41,6 @@ export interface Caller {
   trip: number;
   look: Look;
 }
-
-/** A place for one customer. */
-export interface Place {
-  slot: number;
-  /** The seat at a table that belongs to it. */
-  sits: Stand | null;
-  /** Which visit they are on now, and which was over before its time. */
-  trip: number;
-  over: number;
-}
 /** Something bad in here. Null: nobody knows where it is, but they want to get out of there. */
 export interface Scare {
   at: Point | null;
@@ -60,13 +48,6 @@ export interface Scare {
   /** Who did it, when anybody knows. */
   foe: Foe | null;
   haste: Haste;
-}
-/** What somebody runs from, and seconds until they do. */
-export interface Fright {
-  at: Point | null;
-  fire: boolean;
-  haste: Haste;
-  left: number;
 }
 /** Everybody in the building hears it, and nobody comes in for a while. */
 export const LOUD: ReadonlySet<Scare["what"]> = new Set(["shot", "blast", "fire"] as const);
@@ -119,7 +100,7 @@ export class Comings {
   private alarm: Scare | null = null;
   /** Where the last bad thing was, for who gets up again. */
   private worst: Point | null = null;
-  constructor(private readonly shop: Inside) {
+  constructor(private readonly shop: ShopFloor) {
     this.doors = doorsOf(shop.room);
   }
 

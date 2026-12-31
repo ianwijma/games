@@ -2,7 +2,7 @@
  * The hospital in the shape of a cross, on the ground: a round desk in the middle, and an arm to every side. The floor above
  * it is in `hospitalcrossup.ts`, and what the signs mean in `hospitalplans.ts`.
  */
-import type { FloorPlan, Job } from "./civic";
+import type { FloorPlan, Job } from "./civicplan";
 import { inBed } from "./hospitalscenes";
 import { DAY, NIGHT, OUT } from "./stationhours";
 

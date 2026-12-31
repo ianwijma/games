@@ -3,7 +3,8 @@
  * kind. No screen.
  */
 import type { Rgb, Vehicle } from "../drive/vehicles";
-import { doorOf, type Rect } from "../shops/layout";
+import { doorOf } from "../shops/layout";
+import type { Rect } from "../shops/spots";
 import { onMapOf, unitsOf } from "../shops/units";
 import { between, type Spot } from "./cargo";
 import type { Jobs } from "./jobs";

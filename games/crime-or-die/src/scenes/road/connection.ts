@@ -1,17 +1,18 @@
 /**
  * When a connection breaks. In the first scene a guest who drives is gone for a moment and still sits at the wheel, and then for so long
  * that the friend beside them drives on. In the second one the owner of the room is away: the city waits, and what a guest did
- * meanwhile counts after that. In the third one a guest loads the page again, once at the wheel and once beside who drives.
+ * meanwhile counts after that. In the third one a guest loads the page again, once at the wheel and once beside who drives, and in the
+ * last one while they are down.
  *
  * The whole game runs round all of them: only that knows that whoever is away has nothing new to say.
  */
 import type { Loose } from "../door";
-import type { Door, Scene, Stage } from "../kit";
+import { type Door, EMPTY, PLAIN, type Scene, type Stage } from "../kit";
 import { Round } from "../round";
 import { cannot, doorOf, must, quietRoad, takes, wheelOf } from "./moves";
 
-/** What everybody begins with, and what the guest pays for something. */
-const [POCKET, PRICE] = [250, 40] as const;
+/** What everybody begins with, what the guest pays for something, and what is left of their vest. */
+const [POCKET, PRICE, VEST] = [250, 40, 40] as const;
 
 /** Lamps and signs round a player, that they can break. */
 const breakable = (on: Stage, n: number) =>
@@ -127,12 +128,13 @@ export const RELOADS: Scene = {
     const car = on.car("merrow", x + 6, y);
     door.arm(on.me(1), "pistol");
     on.me(1).hurt(30, "fall");
+    on.me(1).vitals.armour = VEST;
     on.me(1).town.pay(PRICE);
     const lamp = breaks(on, 1);
     takes(on, 1, car);
     joins(on, 0, car);
-    const { done, health, gear } = on.guest(1);
-    on.sure("they are hurt", health < 100 && health > 0);
+    const { done, health, armour, gear } = on.guest(1);
+    on.sure("they are hurt, with a vest on", health < 100 && health > 0 && armour === VEST);
     const old = on.page(1);
     // This never leaves the old page.
     old.me.town.pay(PRICE);
@@ -141,6 +143,7 @@ export const RELOADS: Scene = {
     on.until("they are in the city again", 1, () => on.page(1).world !== null);
     const me = on.me(1);
     on.sure("as they were", Math.abs(me.vitals.health - health) <= 1);
+    on.sure("with their vest", me.vitals.armour === VEST);
     on.sure("with their gun", String(me.fight.gear) === String(gear));
     on.sure("and their cash", hasPaidOnce(on) && me.score === on.guest(1).money);
     on.sure("what broke before is broken", me.taken.has(lamp));
@@ -165,5 +168,36 @@ export const RELOADS: Scene = {
     door.guestReloads(on.room, 1, 0.6);
     on.until("they sit beside the friend again", 5, () => on.page(1).world?.hero.rides != null);
     on.sure("in the town too", on.guest(1).hero.rides === car && on.guest(0).hero.car === car);
+  },
+};
+
+export const LIES: Scene = {
+  name: "road/lies",
+  players: 2,
+  world: { ...PLAIN, ...EMPTY },
+  from: quietRoad,
+  play(on, door) {
+    new Round(on, door, "roam");
+    const down = () => on.guest(1).pose?.state === "down";
+    on.me(1).hurt(200, "fall");
+    on.until("the guest lies there", 3, down);
+    on.put(0, on.me(1).hero.x + 1, on.me(1).hero.y);
+    on.wish(0, { help: true });
+    on.until("a friend helped them up", door.HELP_TIME + 1, () => on.guest(1).helped === 1);
+    on.wish(0);
+    on.until("they stand again", 1, () => on.me(1).vitals.condition === "up");
+    on.me(1).hurt(200, "fall");
+    on.until("they lie there again", 3, down);
+    // And at the beginning of this round they were in a cell once: these two are what is left of that.
+    on.guest(1).jails = 1;
+    on.guest(1).tally.arrests = 1;
+    door.guestReloads(on.room, 1, 0.6);
+    on.until("they are in the city again", 1, () => on.page(1).world !== null);
+    // What happened to them before is no news for a page that is new.
+    const me = on.me(1);
+    on.run(0.5);
+    on.sure("nobody helped them up a second time", me.vitals.condition === "down" && down());
+    on.sure("and nobody arrests them for it again", !me.arrested);
+    on.sure("they still have their cash", me.score === POCKET);
   },
 };

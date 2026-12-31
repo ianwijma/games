@@ -8,8 +8,9 @@ import { bankOf } from "./bank";
 import { levelsOf, roomOf } from "./floors";
 import { hotelOf } from "./hotel";
 import { Inside } from "./inside";
-import type { Point, Side } from "./layout";
-import { type Mall, mallOf } from "./mall";
+import { mallOf } from "./mall";
+import type { Point, Side } from "./spots";
+import type { Mall } from "./unit";
 import { unitsOf } from "./units";
 
 vi.setConfig({ testTimeout: 120_000 });

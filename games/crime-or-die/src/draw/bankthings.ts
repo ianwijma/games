@@ -1,7 +1,9 @@
 /** What stands in a bank, from above: deposit boxes, cash, glass before the tellers, and the vault with its door. */
-import type { BankParts } from "../shops/bank";
-import type { Rect, Room } from "../shops/layout";
-import { onMapOf, type Unit } from "../shops/units";
+import type { Room } from "../shops/room";
+import type { BankParts } from "../shops/roomparts";
+import type { Rect } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf } from "../shops/units";
 import type { Ask } from "./gamethings";
 import { type Colour, PATTERN, type Solids } from "./solids";
 

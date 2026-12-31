@@ -2,7 +2,7 @@
 import type { Box } from "../drive/car";
 import type { Friend } from "../people/health";
 import type { Company } from "../shops/company";
-import type { Foe } from "../shops/nerves";
+import type { Foe } from "../shops/person";
 import type { Walker } from "../traffic/people";
 import type { Haul } from "./burglary";
 import type { Gain } from "./combo";

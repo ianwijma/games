@@ -2,7 +2,7 @@
  * Who is in the prison, and what they do there: by day everybody works, learns or hangs about in the yard, at night the doors
  * are shut and an officer walks past them. By line and column of the drawing in `prisonplans.ts`.
  */
-import type { Job, StopMark } from "./civic";
+import type { Job, StopMark } from "./civicplan";
 import type { Hours } from "./duty";
 import { DAY, NIGHT, OUT } from "./stationhours";
 

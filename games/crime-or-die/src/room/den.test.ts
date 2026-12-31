@@ -6,7 +6,8 @@ import type { City } from "../map/types";
 import { garageOnRight } from "../play/chops";
 import { noOwn, noShared, UPS } from "../play/upgrades";
 import { across, asksSide, denDoor, densOf } from "../shops/den";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

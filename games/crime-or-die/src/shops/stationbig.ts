@@ -1,6 +1,5 @@
 /** The headquarters of the police: a ground floor, one above it, and a cellar. The signs are in `stationplans.ts`. */
-import type { Job, StopMark } from "./civic";
-import type { CivicPlan } from "./civicsite";
+import type { CivicPlan, Job, StopMark } from "./civicplan";
 import { DAY, NIGHT, NOON, OUT, SHIFT } from "./stationhours";
 import { STATION } from "./stationkit";
 

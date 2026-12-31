@@ -23,8 +23,8 @@ import {
 } from "../people/health";
 import { banksOf } from "../shops/bank";
 import { type Cart, cartSize } from "../shops/carts";
-import { type Bed, civicDoor, civicsOf } from "../shops/civic";
-import type { CivicPlan } from "../shops/civicsite";
+import { civicDoor, civicsOf } from "../shops/civic";
+import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
 import {
   arrivesAt,
@@ -40,17 +40,21 @@ import {
 } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { floorAt, levelsOf, roomOf, towerOf } from "../shops/floors";
-import { type Lock, lootKey } from "../shops/hotel";
+import { lootKey } from "../shops/hotel";
 import { Inside, type Opened } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
 import { type Stall, stallAt } from "../shops/kiosks";
-import { doorOf, type Stand } from "../shops/layout";
-import { LIFT, type Lift } from "../shops/mall";
-import type { Foe } from "../shops/nerves";
+import { doorOf } from "../shops/layout";
+import { LIFT } from "../shops/mall";
 import { withUse } from "../shops/odds";
+import type { Foe } from "../shops/person";
 import { stuffKey } from "../shops/pieces";
+import type { Lift } from "../shops/room";
+import type { Bed, Lock } from "../shops/roomparts";
 import { sortOf } from "../shops/sorts";
-import { onMapOf, type Unit, unitsOf } from "../shops/units";
+import type { Stand } from "../shops/spots";
+import type { Unit } from "../shops/unit";
+import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";

@@ -10,7 +10,7 @@ import { civicDoor } from "../shops/civic";
 import { denDoor } from "../shops/den";
 import { SHOP_KINDS } from "../shops/kinds";
 import { GROUPS, sortOf } from "../shops/sorts";
-import type { Unit } from "../shops/units";
+import type { Unit } from "../shops/unit";
 import { beforeGate } from "../shops/warehouse";
 import type { Dealer } from "./dealers";
 import { goalOf } from "./hitlist";

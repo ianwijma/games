@@ -8,8 +8,10 @@ import { actionsOf, wanted } from "../play/actions";
 import type { JobId } from "../play/jobs";
 import type { Loose } from "../play/loose";
 import { roomOf } from "../shops/floors";
-import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { type Depot, warehousesOf } from "../shops/warehouse";
+import type { Depot } from "../shops/roomparts";
+import type { Unit } from "../shops/unit";
+import { inUnit, onMapOf } from "../shops/units";
+import { warehousesOf } from "../shops/warehouse";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 60_000 });

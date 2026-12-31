@@ -10,46 +10,15 @@ import { FLATS_LEVELS, MALL_FLOOR } from "../map/malls";
 import { hash, Rng } from "../map/num";
 import { ZONES, type ZoneName } from "../map/settings";
 import type { City } from "../map/types";
-import type { BankParts, BankSite } from "./bank";
-import type { Care, CivicParts, Crew, Rack } from "./civic";
-import type { CivicSite } from "./civicsite";
-import type { Den, DenSite } from "./den";
-import type { FindWay } from "./duty";
-import type { Hotel, Lock } from "./hotel";
-import { type Rgb, type ShopKind, THING_SIZE } from "./kind";
-import {
-  Grid,
-  layoutOf,
-  type Placed,
-  type Point,
-  type Rect,
-  type Room,
-  type Stand,
-  type Turn,
-  WALL,
-} from "./layout";
+import { Grid, WALL } from "./grid";
+import { type ShopKind, THING_SIZE } from "./kind";
+import { layoutOf } from "./layout";
 import { type MallPlan, planOf, type Row, shapeOf, waysIn } from "./mallplan";
-import { type Title, titleFor } from "./names";
-import { onMapOf, pickKind, type Unit } from "./units";
-import type { Depot, WarehouseSite } from "./warehouse";
-
-export interface Mall {
-  house: House;
-  zone: ZoneName;
-  levels: number;
-  seed: number;
-  title: Title;
-  /** It is no mall but a hotel: see `hotel.ts`. */
-  hotel?: Hotel;
-  /** Or a bank: see `bank.ts`. */
-  bank?: { site: BankSite };
-  /** Or a building where people work, such as a police station: see `civic.ts`. */
-  civic?: { site: CivicSite };
-  /** Or a hall with racks: see `warehouse.ts`. */
-  warehouse?: { site: WarehouseSite };
-  /** Or a safehouse, that lies below its building: see `den.ts`. */
-  den?: DenSite;
-}
+import { titleFor } from "./names";
+import type { Exit, Halls, Room } from "./room";
+import type { Placed, Point, Rect, Stand, Turn } from "./spots";
+import type { Mall, Unit } from "./unit";
+import { onMapOf, pickKind } from "./units";
 
 /** What the halls look like. Nobody sells anything there. */
 const HALL: ShopKind = {
@@ -146,14 +115,6 @@ export function floorsOf(mall: Mall): Unit[] {
     };
   });
 }
-
-/** A shop in a mall: where it lies on its floor, and its own room. `flip`: its door looks the other way. */
-export interface Stall {
-  unit: Unit;
-  room: Room;
-  rect: Rect;
-  flip: boolean;
-}
 /** The shop of a mall that this spot lies in. Null: it lies in the hall, or this is no mall. */
 export function stallAt({ halls }: Room, { a, b }: Point): Unit | null {
   const own = halls?.stalls.find(({ rect: r }) => a > r.a0 && a < r.a1 && b > r.b0 && b < r.b1);
@@ -161,58 +122,6 @@ export function stallAt({ halls }: Room, { a, b }: Point): Unit | null {
 }
 /** Metres long and wide, from its middle to the middle of each half, and how high the next floor is. */
 export const LIFT = { long: 8, wide: 3.6, lane: 0.9, high: 2.6 } as const;
-/** An escalator: where you step on, and where you come off on the other floor. */
-export interface Lift extends Stand {
-  to: number;
-  out: Stand;
-  /** Stairs: nothing carries you, you walk. */
-  stairs?: boolean;
-}
-/** A door to the street: its middle on the wall, and the way out. */
-export interface Exit extends Stand {
-  half: number;
-}
-
-export interface Halls {
-  stalls: Stall[];
-  lifts: Lift[];
-  exits: Exit[];
-  /** Behind the shops: storerooms nobody gets into. */
-  dark: Rect[];
-  /** What stands in the hall itself. */
-  things: Placed[];
-  /** How many of the walls of the room are those round the building. They come first. */
-  outer: number;
-  // Only in a hotel:
-  /** The doors of the rooms, and floors in another colour. */
-  locks?: Lock[];
-  rugs?: (Rect & { colour: Rgb; pattern?: ShopKind["floor"]["pattern"] })[];
-  /** Floor of ordinary shops with a door of their own on the street, or ground that is outside. */
-  others?: Rect[];
-  /** Where there is floor, when that is not everywhere. */
-  floor?: Rect[];
-  /** Who stands in here is in the lift. */
-  cabin?: Rect;
-  desk?: Rect & { colour: Rgb };
-  /** Only in a bank: its counters, its vault and the doors nobody gets through. */
-  bank?: BankParts;
-  /** Only in a warehouse: its big door, and the room behind that. */
-  depot?: Depot;
-  /** Only in a safehouse. */
-  den?: Den;
-  /** Where somebody works who is not at a till, and where a guard stands. */
-  posts?: Stand[];
-  guards?: Stand[];
-  // Only in a building where people work: what is drawn there in a way of its own, who goes round in it, what you can
-  // take there, how somebody walks from one spot to another, and what the room at a spot is called.
-  civic?: CivicParts;
-  crew?: Crew[];
-  racks?: Rack[];
-  /** Only in a hospital: beds for whoever plays. */
-  care?: Care;
-  way?: FindWay;
-  placeAt?: (p: Point) => string | null;
-}
 
 const EATS = new Set(["snack", "coffee"]);
 /** Places with a counter and tables, for the floor with the food. */

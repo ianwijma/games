@@ -211,6 +211,8 @@ together (`TestRoom`). So when one of them works something out, it is there for 
 - The door hands the list of what is gone to the mirror itself. `area`, `areaReset` and `cache.apply` in `room/game.ts` and `missed` in
   `room/page.ts` do not play.
 - Nor does what `room/page.ts` does with a first message: the clothes from the head, the choice of where they come in, and the others.
+- A test page is in the city and takes in its first message in the same call. So nobody sees here that a page says nothing about their guns
+  until the town did: `room/pagesays.test.ts` does.
 - In `lose` the town still has the last controls that were on their way, for the whole break. **So `lose` needs a `Round`:** that knows
   that whoever is away says nothing new. Without one the scene stops. `guestReloads` does not need one for that.
 

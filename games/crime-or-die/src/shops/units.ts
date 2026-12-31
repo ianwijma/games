@@ -15,8 +15,7 @@ import { siteOf } from "./hotelsite";
 import type { ShopKind } from "./kind";
 import { SHOP_KINDS } from "./kinds";
 import { doorOf } from "./layout";
-import type { Mall } from "./mall";
-import { type Title, titleFor } from "./names";
+import { titleFor } from "./names";
 import {
   around,
   cornerOf,
@@ -28,30 +27,7 @@ import {
   type Taken,
 } from "./sides";
 import { sortOf } from "./sorts";
-
-/** One shop: a rectangle in a building with its front on the street. */
-export interface Unit {
-  /** The same on every device: island, building and which shop in it. */
-  key: string;
-  house: House;
-  kind: ShopKind;
-  /** What this one is called, and the word on its front. */
-  title: Title;
-  /** The left end of the front, seen from the street. `ux, uy` runs along it, inwards is (-uy, ux). */
-  x: number;
-  y: number;
-  ux: number;
-  uy: number;
-  wide: number;
-  deep: number;
-  seed: number;
-  /** On which wall: the front, a side along another street, or one along an alley. */
-  face: "front" | "side" | "alley";
-  /** Which of its own side walls are on a street too, and have windows. */
-  corner?: { left: boolean; right: boolean };
-  /** One floor of a mall: a room with other shops in it. See `mall.ts`. */
-  mall?: Mall & { level: number };
-}
+import type { Unit } from "./unit";
 
 /** From a room to the map: `a` metres along its front, `b` metres inwards. */
 export const onMapOf = (

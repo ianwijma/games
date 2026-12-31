@@ -13,34 +13,11 @@ import {
   temperOf,
   toolOf,
 } from "../people/temper";
-import { forget, type Haste } from "./comings";
-import type { Inside, Person } from "./inside";
-import type { Point } from "./layout";
+import { type Comings, forget } from "./comings";
+import type { ShopFloor } from "./company";
+import type { Foe, Haste, Nerve, Person } from "./person";
+import type { Point } from "./spots";
 
-/** Who did it: somebody who plays, on this page or on another one. */
-export interface Foe {
-  /** Where they are in this shop. Null: they are not in here any more, or lie on the ground. */
-  spot(): Point | null;
-  /** What they have in their hands: see `threatOf`. */
-  readonly threat: number;
-  /** They play on this page, so what they get counts here. */
-  readonly mine: boolean;
-}
-export interface Nerve {
-  /** - looks: at it, for a moment. freezes: they do not dare to move. comes: they walk there and see what it was. */
-  does: "looks" | "freezes" | "comes" | "fights";
-  /** Seconds they still do that. */
-  left: number;
-  at: Point | null;
-  foe: Foe | null;
-  /** Who fights: with what, seconds until the next blow and since the last one, and until they look for another way. */
-  tool: Tool;
-  rests: number;
-  swung: number;
-  again: number;
-  /** The hand of the last blow. */
-  side: 1 | -1;
-}
 /** Something bad in here. `foe`: who did it, when anybody knows. */
 export interface Bad {
   what: Trouble;
@@ -80,7 +57,7 @@ const far = (p: Point, q: Point): number => Math.hypot(p.a - q.a, p.b - q.b);
 export class Nerves {
   /** Who hit or shot since somebody asked last. */
   readonly blows: Person[] = [];
-  constructor(private readonly shop: Inside) {}
+  constructor(private readonly shop: ShopFloor & { readonly comings: Comings }) {}
 
   // --- What happens ---
 

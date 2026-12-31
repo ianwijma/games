@@ -3,7 +3,7 @@
  * character means is for whoever uses it. A plan stretches to the building it goes in: empty floor, long walls and
  * long counters get longer or shorter, and everything else stays as it was drawn. No screen.
  */
-import type { Rect } from "./layout";
+import type { Rect } from "./spots";
 
 export type Plan = readonly string[];
 

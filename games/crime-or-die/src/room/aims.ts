@@ -29,7 +29,8 @@ import { Sailing } from "../play/sailing";
 import { Streets } from "../play/streets";
 import { MODELS } from "../play/wanted";
 import { sortOf } from "../shops/sorts";
-import { type Unit, unitsOf } from "../shops/units";
+import type { Unit } from "../shops/unit";
+import { unitsOf } from "../shops/units";
 import type { LiveCity, Visitor } from "./city";
 
 type Dice = () => number;

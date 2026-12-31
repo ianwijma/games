@@ -5,16 +5,6 @@
 import { Rng } from "../map/num";
 import type { ShopKind } from "./kind";
 
-export interface Family {
-  /** Whose shop it is. At most eight letters, because it goes on the sign too. */
-  owners: readonly string[];
-  /** The whole name: `{o}` becomes the owner, `{a}` and `{b}` a word from those lists. */
-  names: readonly string[];
-  a?: readonly string[];
-  b?: readonly string[];
-  slogans: readonly string[];
-}
-
 export interface Title {
   name: string;
   slogan: string;
