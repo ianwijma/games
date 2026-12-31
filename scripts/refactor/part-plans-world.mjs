@@ -462,6 +462,7 @@ export const PLANS = {
       ...{ railway: "", rises: "", halls: 'Transit["halls"]', board: "", ferry: "", landings: "" },
       choices: "",
     },
+    through: ["board", "choices"],
     head: "  // --- Public transport: see `world/transit.ts` ---",
     others: USUAL,
   },
