@@ -3,15 +3,16 @@
  * `races.test.ts`. `racephases.json` has how the boats of the game sail: when that is another game, a line in there is another one.
  */
 import { describe, expect, test, vi } from "vitest";
-import { HANDS_OFF, STEP } from "../drive/car";
-import { DRIVES, FLEET, vehicleOf } from "../drive/vehicles";
-import { pinsIn } from "../map/testpins";
-import { type Course, type Mark, partOf, passes, RING } from "./course";
-import { lapsFor, mayRace, type RaceAsk, timesFor } from "./races";
-import { skipper } from "./riders";
+import { HANDS_OFF, STEP } from "../../drive/car";
+import { DRIVES, FLEET, vehicleOf } from "../../drive/vehicles";
+import { pinsIn } from "../../map/testpins";
+import { skipper } from "../../play/riders";
+import { lapsFor, mayRace, timesFor } from "./rules";
+import { partOf, passes, RING } from "./rules-course";
 import { LAP, paperSea, past } from "./testrace";
+import type { Course, Mark, RaceAsk } from "./types";
 
-const pinned = pinsIn(new URL("./racephases.json", import.meta.url));
+const pinned = pinsIn(new URL("./rules.json", import.meta.url));
 const round = (v: number, by = 100) => Math.round(v * by) / by;
 
 /** Somebody alone who races, right after the start. With friends: those joined. */
