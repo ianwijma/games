@@ -8,9 +8,11 @@
  * The compiler says here what somebody forgot: a field of the head without a part, and a part that does something in a tick and is not in
  * `STEPS`. As names that are missing in `{}`.
  */
+import type { Town } from "../play/town";
 import type { Bag } from "./checks";
 import type { LiveCity } from "./city";
 import type { Head, HeadParts } from "./head";
+import type { PageTown } from "./pagetown";
 import { GARAGE } from "./round/garage";
 import { HITS } from "./round/hits";
 import { JOBS } from "./round/jobs";
@@ -51,11 +53,24 @@ type Vague<Part> = Part extends { readonly name: infer Name extends string }
     ? `${Name}: write it with satisfies`
     : never
   : never;
-/** What is wrong with the first list: the fields that no part keeps, those that two of them do, and whoever does not say what it does. */
+/** A part that takes what it remembers in `steps` and has no `remembers`: what it reckons with is not there. Or it is no object to write in. */
+type Forgetful<Part> = Part extends { readonly name: infer Name extends string }
+  ? Part extends { remembers(): infer Memory }
+    ? Memory extends object
+      ? never
+      : `${Name}: what it remembers has to be an object`
+    : Part extends { steps(...given: infer Given): void }
+      ? Given["length"] extends 0 | 1 | 2
+        ? never
+        : `${Name}: it has no remembers`
+      : never
+  : never;
+/** What is wrong with the first list: the fields that no part keeps, those that two of them do, and what is wrong with a part itself. */
 export type WrongIn<List extends Parts> =
   | Exclude<keyof HeadParts, NamesOf<List>>
   | Again<List>
-  | Vague<List[number]>;
+  | Vague<List[number]>
+  | Forgetful<List[number]>;
 /** What is wrong with the second one: who does something and is not in there, and who is in there without doing anything, or twice. */
 export type WrongAmong<List extends Parts, Kept extends Parts> =
   | Exclude<Busy<Kept>, NamesOf<List>>
@@ -106,6 +121,15 @@ export function hearsPart(head: Head, news: TownEvent): boolean {
   // The part with that name takes that news. TypeScript only knows that when it knows which one it is.
   if (part) Object.assign(head, { [part.name]: part.hears(head[part.name], news as never) });
   return part !== undefined;
+}
+
+/** What the town of the owner's device hears of them, and that of a page. */
+export function partsTell(town: Town, head: Head) {
+  for (const part of KEPT) part.tells?.(town, head[part.name], head);
+}
+/** What only that of a page hears. */
+export function partsShow(page: PageTown, head: Head, me: string) {
+  for (const part of KEPT) part.shows?.(page, head[part.name], me);
 }
 
 /** What each of them remembers. One that remembers nothing has no names in there. */

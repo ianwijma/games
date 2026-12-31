@@ -124,10 +124,18 @@ describe("walking in a station", () => {
   });
 
   test("a train that comes in throws them", () => {
-    const { travels, move, fling } = start({ hit: { ux: 0.6, uy: 0.8, v: 9, side: -1 } });
+    const { travels, move, fling } = start();
+    // It is in this step that it hits them.
+    travels.step.mockImplementation(() => {
+      Object.assign(travels, { hit: { ux: 0.6, uy: 0.8, v: 9, side: -1 } });
+      return true;
+    });
     move();
     expect(fling.mock.calls).toEqual([[0.6, 0.8, 9, -1]]);
-    travels.hit = null;
+    travels.step.mockImplementation(() => {
+      travels.hit = null;
+      return true;
+    });
     move();
     expect(fling).toHaveBeenCalledTimes(1);
   });
@@ -135,17 +143,20 @@ describe("walking in a station", () => {
   test("out of it they are on the street, or down in the cutting that they walked into", () => {
     const leaves = (h: number) => {
       const { flow, hero, travels, move } = start({ high: () => h });
-      const at = vi.spyOn(flow.hollows, "at").mockReturnValue({ z: -3 } as never);
+      const { x } = hero;
+      // Only where they come out it is that deep.
+      vi.spyOn(flow.hollows, "at").mockImplementation(
+        (hx) => ({ z: hx === x + 1 ? -3 : -9 }) as never,
+      );
       travels.step.mockImplementation(() => {
+        hero.x = x + 1;
         Object.assign(travels, { now: null, high: null });
         return true;
       });
       move();
-      return [hero.h, at.mock.calls.some(([x, y]) => x === hero.x && y === hero.y)];
+      return hero.h;
     };
-    expect(leaves(-APART - 0.1)).toEqual([-3, true]);
-    expect(leaves(0.1 - APART)[0]).toBe(0);
-    expect(leaves(APART + 1)[0]).toBe(0);
+    expect([leaves(-APART - 0.1), leaves(0.1 - APART), leaves(APART + 1)]).toEqual([-3, 0, 0]);
   });
 
   test("a hole without a floor of its own is as high as the street", () => {

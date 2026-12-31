@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { planted } from "../plant.mjs";
-import { townSees } from "./town.mjs";
+import { takesTooLong, townSees } from "./town.mjs";
 import { NONE, readTurns, turnsOf } from "./turns.mjs";
 
 const root = join(import.meta.dirname, "../planted");
@@ -42,6 +42,19 @@ test("a red turn is a mistake that is seen, until one without a mistake is red",
   assert.deepEqual(read([0, 1]), { kills: [], again: [1, 2, 3, 4, 5] });
   // It stopped halfway, so nobody knows whether all was well.
   assert.deepEqual(read([1, 4], 5), { kills: [1], again: [3, 4, 5] });
+});
+test("a turn is stuck when it takes too long, and not when it just ended", () => {
+  const ago = (seconds) => () => ({ mtimeMs: Date.now() - seconds * 1000 });
+  assert.equal(takesTooLong("now", 4, ago(5)), true);
+  assert.equal(takesTooLong("now", 4, ago(3)), false);
+  // The file can go at any moment, so there is no second look at it that could find nothing.
+  let looks = 0;
+  const gone = () => {
+    looks++;
+    return undefined;
+  };
+  assert.deepEqual([takesTooLong("now", 4, gone), looks], [false, 1]);
+  assert.equal(takesTooLong(join(root, "there is no such file"), 4), false);
 });
 test("every mistake is asked at once, by the tests where it matters", async () => {
   const names = ["MOST", "most", "least"];

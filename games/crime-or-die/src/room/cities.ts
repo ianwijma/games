@@ -8,6 +8,7 @@ import { Assembly, generate } from "../map/generate";
 import { hashText } from "../map/num";
 import type { Settings } from "../map/settings";
 import type { City } from "../map/types";
+import type { Run } from "./run";
 
 /** The seed of the first city, and which one this is, counted from 1. */
 export interface Dice {
@@ -20,6 +21,17 @@ export function seedOf({ seed, nr }: Dice): string {
   if (nr <= 1) return seed;
   const random = createRandom(hashText(`${seed} ${nr}`));
   return seedFrom(() => random.next());
+}
+
+/** What of a round says where they go: see `Head`. */
+interface Going {
+  dice: Dice | null;
+  run: Pick<Run, "phase" | "day"> | null;
+}
+/** The city the team goes to overnight, as long as they are not there yet. Null: they stay where they are. */
+export function tomorrow({ dice, run }: Going): Dice | null {
+  if (!dice || run?.phase !== "night" || dice.nr > run.day) return null;
+  return { ...dice, nr: run.day + 1 };
 }
 
 /** Makes a city a part at a time, for a town that has to go on meanwhile. */

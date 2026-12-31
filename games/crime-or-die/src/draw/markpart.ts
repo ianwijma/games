@@ -30,7 +30,10 @@ export interface OnSmall {
   shows: "closest" | "near" | "all";
   /** Not in a job of the group: then only that counts, and what they cannot do without (feedback 321). */
   free?: true;
-  /** They stand still, so it looks them up when it comes on the screen, and never again. */
+  /**
+   * They stand still, so it looks them up when it comes on the screen, and never again. That is before `when` is asked: the banks are
+   * looked up too when it does not show them.
+   */
   once?: true;
   /** Without this always. */
   when?: (now: SmallNow) => boolean;
