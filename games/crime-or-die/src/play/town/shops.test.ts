@@ -498,19 +498,34 @@ test("a weapon reaches a friend only when they want that, but always yourself, a
 const padOf = (what: Pad["what"], x = HERE.x, y = HERE.y) =>
   ({ ...{ what, name: "", slogan: "", x, y, dx: 0, dy: -1 }, crane: null }) as Pad;
 
+/** So many people in a car. When nobody gets out it says so, or whoever waits for that waits forever. */
+function crowd(count: number): Look[] {
+  let [left, asked] = [count, 0];
+  const list = {
+    get length() {
+      if (++asked > 50) throw new Error("Nobody gets out");
+      return left;
+    },
+    shift: () => void left--,
+  };
+  return list as unknown as Look[];
+}
+/** The next one gets out. */
+const oneOut = (car: Loose) => {
+  car.aboard.shift();
+  return null;
+};
+
 test("a car is sold: everybody gets out of it first, and it brings what they said before", () => {
   const { town, make, player } = start();
-  const [car, other] = [make("merrow", { aboard: [{}, {}] as Look[] }), make()];
+  const [car, other] = [make("merrow", { aboard: crowd(2) }), make()];
   const [one, two, three] = [player(0, 0), player(0, 0), player(0, 0)];
   town.guests.push(one, two, three);
   [one.hero.rides, two.hero.rides, three.hero.rides] = [car, other, car];
   const pad = padOf("chop");
   let price = 300.4;
   const offer = vi.spyOn(town.dealers, "offer").mockImplementation(() => ({ price }));
-  const letOut = vi.spyOn(town, "letOut").mockImplementation((c) => {
-    c.aboard.shift();
-    return null;
-  });
+  const letOut = vi.spyOn(town, "letOut").mockImplementation(oneOut);
   const putOut = vi.spyOn(town, "putOut");
   const begins = vi.spyOn(town.dealers, "start").mockImplementation(() => {
     price = 1;
@@ -529,11 +544,11 @@ test("a car is sold: everybody gets out of it first, and it brings what they sai
 
 test("they do not want it, or are busy with another one: then nobody gets out", () => {
   const { town, make } = start();
-  const car = make("merrow", { aboard: [{}] as Look[] });
+  const car = make("merrow", { aboard: crowd(1) });
   const pad = padOf("chop");
   const offer = vi.spyOn(town.dealers, "offer").mockReturnValue({ no: "Too dented" });
   const spies = [
-    vi.spyOn(town, "letOut").mockReturnValue(null),
+    vi.spyOn(town, "letOut").mockImplementation(oneOut),
     vi.spyOn(town, "putOut"),
     vi.spyOn(town.dealers, "start"),
   ];
