@@ -43,7 +43,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
 | Something a player does | A part: `play/part.ts` says how. Its button in `play/actions.ts`                          |
-| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Then `hear` in `room/city.ts` |
+| A report, for the host  | `Report` and `SHAPES`, its check, in `room/wire/report.ts`. Its handler: see `room/hear/` |
 | Something others see    | `Near` in `room/wire/near.ts`, `TownEvent` in `events.ts`. Read by `room/mirror.ts`       |
 | Something in every step | `play/systems.ts`: the order of a step, and who steers                                    |
 | Something on the screen | `designer/hudparts.ts`, or `room/lines.ts` for what only a room has                       |
@@ -97,7 +97,7 @@ word of the name of a file is its layer,** and it only has the files it needs.
 | `rules.ts`           | What happens: a `System`                                   | As `play`                 | `play/systems.ts`                          |
 | `player.ts`          | What one player does: a part, see `play/part.ts`           | As `play`                 | A field in `play/world.ts` or `indoors.ts` |
 | `wire.ts`            | Its bytes on the network: a `WirePart`, see `room/part.ts` | As `room`, without screen | `room/parts.ts`                            |
-| `host.ts`            | What the host does with a report                           | As `room`, without screen | The table of reports: part N2 makes it     |
+| `host.ts`            | What the host does with a report, see `room/handler.ts`    | As `room`, without screen | `room/handlers.ts`                         |
 | `page.ts`            | What a page sends instead of doing it                      | As `play`                 | `room/pagesystems.ts`: part K5 makes it    |
 | `draw.ts`            | What it adds to the picture                                | As `draw`                 | `draw/drawers.ts`                          |
 | `sound.ts`           | What you hear of it, see `sound/part.ts`                   | As `sound`                | `sound/parts.ts`                           |

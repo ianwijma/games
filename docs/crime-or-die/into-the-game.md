@@ -59,6 +59,7 @@ So the work is split.
 | `room/wire/`          | Its parts. Up: `controls.ts`, `report.ts`. Down: `pose.ts`, `near.ts`, `events.ts`                  |
 | `room/parts.ts`       | What is near, in the order of its bytes. Each stretch is in `room/wire/`, and the race in `wire.ts` |
 | `room/city.ts`        | The town on the owner's device, in a worker. It says what is close to each player                   |
+| `room/handlers.ts`    | What the owner's device does with each kind of report. By subject in `room/hear/`                   |
 | `room/visitor.ts`     | One player, as the owner's device knows them                                                        |
 | `room/opentown.ts`    | The town there: what others would see goes out as events                                            |
 | `room/clock.ts`       | How long a tick is, and which hour and weather it is in a city at a moment                          |
