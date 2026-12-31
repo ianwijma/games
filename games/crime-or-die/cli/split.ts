@@ -7,6 +7,15 @@ const WORKERS = 3;
 /** Seconds: a file that takes longer is worth cutting, and parts further apart than this are worth new times. */
 export const LONG = 60;
 
+/** How many machines CI uses. `workflow`: the text of .github/workflows/crime-or-die.yml, the only place that says it. */
+export function machinesIn(workflow: string): number {
+  const list = workflow.match(/^ +part: \[([\d, ]+)\]$/m)?.[1] ?? "";
+  const parts = list.split(",").map(Number);
+  if (parts.some((part, i) => part !== i + 1))
+    throw new Error("No list `part: [1, 2, …]` in .github/workflows/crime-or-die.yml");
+  return parts.length;
+}
+
 /** The test files that Vitest runs, by name. */
 export const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 

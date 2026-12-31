@@ -25,9 +25,17 @@ const three = [job(1, 1), job(1, 2), job(1, 3)];
 test("takes a run only when every machine was green, and none is still busy", () => {
   const other = { name: "what to run", run_attempt: 1, conclusion: "success" };
   assert.deepEqual(greenJobs([...three, other]), three);
-  assert.deepEqual(greenJobs([job(1, 1), job(1, 2)]), []);
+  assert.deepEqual(greenJobs([job(1, 1), job(1, 3)]), []);
   assert.deepEqual(greenJobs([job(1, 1), job(1, 2), job(1, 3, "failure")]), []);
   assert.deepEqual(greenJobs([job(1, 1), job(1, 2), job(1, 3, null)]), []);
+  assert.deepEqual(greenJobs([other]), []);
+});
+
+test("takes a run with as many machines as it had, also when CI uses more or fewer today", () => {
+  const four = [...three, job(1, 4)];
+  assert.deepEqual(greenJobs(four), four);
+  assert.deepEqual(greenJobs([...three, job(1, 4, "failure")]), []);
+  assert.deepEqual(greenJobs([...four, job(2, 1), job(2, 2), job(2, 3)]), four);
 });
 
 test("takes only the newest attempt in which every machine was green", () => {

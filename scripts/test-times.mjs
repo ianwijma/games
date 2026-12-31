@@ -13,14 +13,13 @@ import { promisify } from "node:util";
 
 /** Runs to take the middle of. */
 const RUNS = 6;
-/** Machines that CI uses: `part` in .github/workflows/crime-or-die.yml. */
-const PARTS = 3;
 /**
  * Without run ids, only runs from after this moment count. Set it to now when something made many tests slower or faster.
  * This is when the tests stopped sharing their cities (PR 284).
  */
 const SINCE = "2026-12-30T19:18:46Z";
 const GAME = fileURLToPath(new URL("../games/crime-or-die/", import.meta.url));
+const WORKFLOW = new URL("../.github/workflows/crime-or-die.yml", import.meta.url);
 
 /** Seconds per file from the log of a job, or null when it has none. `Clock` in vitest.config.ts prints them. */
 export function timesIn(log) {
@@ -76,12 +75,17 @@ const partOf = (job) => job.name.match(/crime-or-die \((\d+)\)$/)?.[1];
  * The jobs with tests of the newest attempt of a run that has all machines green, or none. So every file gets one time from
  * each run. When only one machine ran again, GitHub lists the others in that attempt too, as copies of the attempt before:
  * the same start and the same log. Those count as well.
+ *
+ * How many machines a run had, it says itself: the highest number. An older run can have had fewer than CI uses today, and
+ * its times are as good.
  */
 export function greenJobs(jobs) {
   // Such as `crime-or-die / crime-or-die (1)`.
-  const green = jobs.filter((j) => partOf(j) && j.conclusion === "success");
+  const tests = jobs.filter(partOf);
+  const count = Math.max(...tests.map((j) => Number(partOf(j))));
+  const green = tests.filter((j) => j.conclusion === "success");
   const of = (attempt) => green.filter((j) => j.run_attempt === attempt);
-  const whole = green.map((j) => j.run_attempt).filter((n) => of(n).length === PARTS);
+  const whole = green.map((j) => j.run_attempt).filter((n) => of(n).length === count);
   return of(Math.max(...whole));
 }
 
@@ -107,7 +111,8 @@ async function machinesOf(run) {
 }
 
 async function main(asked) {
-  const { TEST_FILE, secondsOf, splitByTime, warningsOf } = await loadSplit();
+  const { TEST_FILE, machinesIn, secondsOf, splitByTime, warningsOf } = await loadSplit();
+  const today = machinesIn(readFileSync(WORKFLOW, "utf8"));
   const ids = asked.length ? asked : await newestRuns();
   const logs = [];
   let runs = 0;
@@ -140,10 +145,10 @@ async function main(asked) {
     );
   const list = listOf(logs, names);
   writeFileSync(`${GAME}test-times.json`, `${JSON.stringify(list, null, 2)}\n`);
-  const parts = splitByTime(names, list, PARTS).map((part) => `${secondsOf(part, list)} s`);
+  const parts = splitByTime(names, list, today).map((part) => `${secondsOf(part, list)} s`);
   const count = Object.keys(list).length;
   console.log(`Wrote ${count} files. By the list the parts take ${parts.join(", ")}`);
-  for (const text of warningsOf(names, list, PARTS)) console.log(`Warning: ${text}`);
+  for (const text of warningsOf(names, list, today)) console.log(`Warning: ${text}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href)
