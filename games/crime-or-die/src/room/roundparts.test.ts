@@ -74,14 +74,16 @@ describe("every part", () => {
     const asked: string[] = [];
     // A part that has something of its own, and does not get it when somebody takes the function out of it.
     const spies = own.flatMap((part) =>
-      (["begins", "reads", "hears", "travels", "dusk", "dawn", "steps"] as const).flatMap((what) => {
-        if (!part[what]) return [];
-        return vi.spyOn(part, what as "begins").mockImplementation(function (this: unknown) {
-          expect(this).toBe(part);
-          asked.push(`${part.name} ${what}`);
-          return head[part.name];
-        });
-      }),
+      (["begins", "reads", "hears", "travels", "dusk", "dawn", "steps"] as const).flatMap(
+        (what) => {
+          if (!part[what]) return [];
+          return vi.spyOn(part, what as "begins").mockImplementation(function (this: unknown) {
+            expect(this).toBe(part);
+            asked.push(`${part.name} ${what}`);
+            return head[part.name];
+          });
+        },
+      ),
     );
     try {
       const ctx = { world: live } as never;
