@@ -61,7 +61,7 @@ Those that can see what it changes. After a merge all of them run on `develop`. 
 | What changed                                                                                  | What runs                                                  |
 | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | A file of the game                                                                            | Every test file that reaches it by imports, in any folder  |
-| Only its comments or types                                                                    | Nothing: what runs is the same. The job `check` does types |
+| Only its comments or types                                                                    | The few that look at its text. The job `check` does types  |
 | Pins, a style sheet, other data                                                               | The tests that use it                                      |
 | A `.md`, `structure.json`, another game, the site                                             | Nothing                                                    |
 | A package, the lockfile, `vitest.config.ts` and what it uses, the workflow, the script itself | All                                                        |
@@ -80,7 +80,7 @@ Those that can see what it changes. After a merge all of them run on `develop`. 
 - **Red on `develop` after a merge** can be a test that the pull request skipped. The job `what came in since the last green run`
   then names the pull requests.
 - **It is little for the rules.** Nearly every test of `room` and `play` reaches `play/town.ts`, and that uses the casino, the shops
-  and the people. So one changed file there runs about 70% of the test time. A change of the screen, a scene or a test runs 2 or 3%.
+  and the people. So one changed file there runs about 70% of the test time. A change of the screen, a scene or a test runs less than 10%.
 
 ### The lock: a pull request against its base
 

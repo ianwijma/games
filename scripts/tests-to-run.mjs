@@ -55,14 +55,6 @@ const LOOKS = {
 };
 
 /**
- * Of the tests that can see a change, which run. `graph`: all of them. A narrower rule would get a line here, and could skip
- * a test that breaks. It gets the test and the changed file, by their paths in the repository.
- */
-const RULES = { graph: (_test, _changed) => true };
-/** The only place that says which rule counts. */
-const RULE = "graph";
-
-/**
  * As many machines as needed until each has this many seconds or less by the list. A slow machine of GitHub takes 1.3 times as
  * long, so with the start that is under 5 minutes: about as long as the other jobs of a pull request.
  */
@@ -72,7 +64,7 @@ const CODE = /(?<!\.d)\.[cm]?[jt]sx?$/;
 const ENDINGS = ["", ".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs", ".json"];
 const INDEXES = ENDINGS.slice(1).map((ending) => `/index${ending}`);
 /** Who uses these can read any file, or start something that does. */
-const READERS = /^(node:)?(fs|fs\/promises|child_process|module|worker_threads|vm)$|^vite$/;
+const READERS = /^(node:)?(fs|fs\/promises|child_process|module|process|worker_threads|vm)$|^vite$/;
 
 const isMeta = (node, name) =>
   ts.isPropertyAccessExpression(node) &&
@@ -238,8 +230,7 @@ export function choose({ graph, changed, rules, isTest }) {
   const chosen = new Map();
   const take = (start, why) => {
     for (const file of reach(start, (one) => runBy.get(one) ?? []))
-      if (files.has(file) && isTest(file) && !chosen.has(file) && RULES[RULE](file, why))
-        chosen.set(file, why);
+      if (files.has(file) && isTest(file) && !chosen.has(file)) chosen.set(file, why);
   };
   for (const [file, before] of changed) {
     if (forAll.has(file)) return { all: file };
