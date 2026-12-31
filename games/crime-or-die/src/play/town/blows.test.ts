@@ -6,7 +6,7 @@
 import { expect, test, vi } from "vitest";
 import { type Vehicle, vehicleOf } from "../../drive/vehicles";
 import type { Tool } from "../../people/temper";
-import type { State } from "../../traffic/people";
+import type { State, Walker } from "../../traffic/people";
 import { detour } from "../detour";
 import type { Kerb } from "../kerb";
 import type { Loose } from "../loose";
@@ -81,6 +81,39 @@ test("an officer on duty: the police take that badly, and worse when they do not
       ...{ crime: [], provoked: [], enraged: [] },
       [sees]: [sees === "crime" ? [me, "blow", HERE.x, HERE.y, w] : [me]],
     });
+  }
+});
+
+test("who did it is wanted and paid, and not whom they were angry at before. When nobody did it that is nobody", () => {
+  for (const mine of [true, false]) {
+    const { town, me, person, player, crime, harms, provoked, enraged } = start();
+    const [by, other] = [mine ? me : null, player(HERE).guest];
+    /** By name: two who play can look the same to a test. */
+    const name = (g: unknown) => (g === me ? "me" : g === other ? "other" : g);
+    const told = (kind: string, does: (w: Walker) => unknown) => {
+      const spies = [crime, provoked, enraged, harms];
+      for (const spy of spies) spy.mockClear();
+      const w = person(kind, 0, { duty: kind === "officer", foe: other });
+      does(w);
+      return [...spies.map(({ mock }) => mock.calls.map(([g]) => name(g))), name(w.foe)];
+    };
+    const [did, after] = [name(by), mine ? "me" : "other"];
+    const hit = (w: Walker) => town.runDown(w, 3, 4, by);
+    expect(told("walker", hit)).toEqual([[did], [], [], [did], "other"]);
+    expect(told("officer", hit)).toEqual([[], [], [did], [did], "other"]);
+    const blow = (much: number, hurts: boolean) => (w: Walker) =>
+      town.punch(w, much, 3, 4, by, hurts);
+    expect(told("walker", blow(40, false))).toEqual([[did], [], [], [], after]);
+    expect(told("officer", blow(40, false))).toEqual([[], [did], [], [], after]);
+    // One blow is one crime, also when they go down of it.
+    expect(told("walker", blow(140, false))).toEqual([[did], [], [], [did], after]);
+    expect(told("officer", blow(140, false))).toEqual([[], [did], [], [did], after]);
+    expect(told("officer", blow(140, true))).toEqual([[], [], [did], [did], after]);
+    // And what just knocks them over is the work of nobody.
+    const push = (w: Walker) => town.knockDown(w, 3, 4, false);
+    for (const kind of ["walker", "officer"]) {
+      expect(told(kind, push)).toEqual([[], [], [], [], "other"]);
+    }
   }
 });
 
@@ -165,16 +198,22 @@ test("what a soldier wears stops half of it", () => {
 });
 
 test("at a hundred they go down, and begin again at nothing", () => {
-  const { town, me, person, nick } = start();
+  const { town, me, person, nick, crime } = start();
   const fell = vi.spyOn(town, "runDown");
-  const w = person("walker", 0, { bruises: 60, struck: NOW });
-  expect(town.punch(w, 39.5, 3, 4, me, false)).toBe(false);
-  nick.mockClear();
-  Object.assign(w, { bruises: 60, foe: null });
-  expect(town.punch(w, 40, 3, 4, me, false)).toBe(true);
-  expect(fell.mock.calls).toEqual([[w, 3, 4, me, false]]);
-  expect(w).toMatchObject({ state: "fly", hurt: false, bruises: 0, floored: NOW, foe: me });
-  expect(nick).not.toHaveBeenCalled();
+  expect(town.punch(person("walker", 0, { bruises: 60, struck: NOW }), 39.5, 3, 4, me, false)).toBe(
+    false,
+  );
+  expect(fell).not.toHaveBeenCalled();
+  // What is over a hundred is gone too.
+  for (const much of [40, 75]) {
+    for (const spy of [nick, crime, fell]) spy.mockClear();
+    const w = person("walker", 0, { bruises: 60, struck: NOW });
+    expect(town.punch(w, much, 3, 4, me, false)).toBe(true);
+    expect(fell.mock.calls).toEqual([[w, 3, 4, me, false]]);
+    expect(w).toMatchObject({ state: "fly", hurt: false, bruises: 0, floored: NOW, foe: me });
+    expect(nick).not.toHaveBeenCalled();
+    expect(crime).toHaveBeenCalledTimes(1);
+  }
 });
 
 test("twice within 45 seconds only an ambulance helps, and so it does when the blow was that bad", () => {
@@ -499,6 +538,17 @@ test("a parked car is looked at when its middle is within nine metres along the 
       expect(w.x !== HERE.x).toBe(moves);
     }
   }
+});
+
+test("nobody asks on which floor a parked car stands, and that stays so", () => {
+  const { town, flow, near, person, player } = start();
+  vi.spyOn(town.stands, "vehicleAt").mockReturnValue(vehicleOf("merrow"));
+  const w = person("walker", 0, { foe: player(ahead(0.6, 9)).guest });
+  near.kerbs.push(Object.assign(parkedCar(ahead(0.6, 8), 1.7), { h: 6 }));
+  expect(town.wayRound(w, ahead(0.6, 20), near as never)).not.toBeNull();
+  near.kerbs.push(Object.assign(parkedCar(ahead(0.6, 0.3), 0.6), { h: 6 }));
+  flow.people.keepOut?.(w);
+  expect(w.x).not.toBe(HERE.x);
 });
 
 test("exactly 24 metres is too far to walk round, and exactly nine is close enough to be pushed out", () => {

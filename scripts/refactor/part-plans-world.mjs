@@ -394,4 +394,182 @@ export const PLANS = {
     stays: { canClimb: "", canLeap: "", climbOver: "", climbPart: "", above: "number" },
     head: "  // --- Climbing: see `world/climbing.ts` ---",
   },
+  // --- Part H10 ---
+  ondeck: {
+    ...WORLD,
+    to: "play/world/ondeck.ts",
+    part: "OnDeck",
+    about: `/**
+ * On the deck of a ship, or on a part of a pier that floats: it takes them along, how they get on it and off it again, and how they jump
+ * from boat to boat. The decks themselves: \`ships.ts\` and \`rafts.ts\`. No screen.
+ */`,
+    field: "deck",
+    after: "waking",
+    says: "/** What floats under them, and the boat that they jump to. */",
+    names: [
+      ...[
+        "stood",
+        "stands",
+        "carried",
+        "ladder",
+        "overSide",
+        "stepsOff",
+        "overTheSide",
+        "alongside",
+      ],
+      ...["crossing", "jumpsOver", "crosses", "climbAboard", "floating", "pullsOpen"],
+    ],
+    outside: ["SIDE", "HOPS"],
+    stays: {
+      ...{ stood: 'OnDeck["stood"]', ladder: "", overSide: "", stepsOff: "", overTheSide: "" },
+      ...{ alongside: "", jumpsOver: "", climbAboard: "", floating: "", pullsOpen: "" },
+    },
+    through: ["ladder", "overSide", "alongside", "jumpsOver", "climbAboard", "pullsOpen"],
+    head: "  // --- On a deck, or on a part of a pier that floats: see `world/ondeck.ts` ---",
+    others: USUAL,
+  },
+  // Before `transit`: both that and walking go as fast as this says.
+  pace: {
+    ...WORLD,
+    to: "play/world/pace.ts",
+    as: "functions",
+    about: `/**
+ * Which way somebody on foot wants to go, and how fast: by a thumb or by the keys, on the street, in a station and on an escalator. What a
+ * drink does to that: \`drink.ts\`. No screen.
+ */`,
+    names: ["towards", "along"],
+    outside: ["WALK", "runs"],
+    stays: { towards: "" },
+    head: "  // --- Which way they want to go, and how fast: see `world/pace.ts` ---",
+    others: [
+      ...USUAL,
+      [
+        "along",
+        "room/wire/player.ts",
+        "[near.car, near.along, near.load] = [r.u16(), r.u16(), r.u16()];",
+        "in a message the number of the car in which they sit beside somebody, and no player",
+      ],
+    ],
+  },
+  transit: {
+    ...WORLD,
+    to: "play/world/transit.ts",
+    part: "Transit",
+    about: `/**
+ * Public transport, as somebody who travels has it: walking in a station, the stations close by with their people, a train on the tracks,
+ * and what the signs say. The trips themselves: \`travel.ts\`. No screen.
+ */`,
+    field: "transit",
+    after: "deck",
+    says: "/** The stations round them, and the trains that they are in the way of. */",
+    names: [
+      ...["travel", "railway", "onTracks", "rises", "halls", "turns", "crowds", "board"],
+      ...["ferryBoard", "ferry", "landings", "choices"],
+    ],
+    outside: [],
+    stays: {
+      ...{ railway: "", rises: "", halls: 'Transit["halls"]', board: "", ferry: "", landings: "" },
+      choices: "",
+    },
+    through: ["board", "choices"],
+    head: "  // --- Public transport: see `world/transit.ts` ---",
+    others: USUAL,
+  },
+  steering: {
+    ...WORLD,
+    to: "play/world/steering.ts",
+    as: "functions",
+    about: `/**
+ * At the wheel of a car or a boat: what somebody who drives it does to it in a step, who they drive over in a shop, and whether a blow
+ * throws them out of it. How a car drives: \`drive/car.ts\`, and a boat: \`afloat.ts\`. No screen.
+ */`,
+    names: ["helm", "steer", "mows", "holdOn"],
+    outside: ["BURNS_AFTER", "FURTHEST", "SLIP"],
+    stays: { holdOn: "" },
+    through: ["holdOn"],
+    head: "  // --- At the wheel: see `world/steering.ts` ---",
+    others: USUAL,
+  },
+  caught: {
+    ...WORLD,
+    to: "play/world/caught.ts",
+    part: "Caught",
+    about: `/**
+ * In the hands of the police: cuffs, the way to a cell, and the officers in a station that see what they do, hold on to them or shoot. What
+ * the police want and who they send: \`police.ts\`. Part X13 takes this to the folder of the police. No screen.
+ */`,
+    field: "custody",
+    after: "transit",
+    says: "/** How far the police have them. */",
+    names: [
+      ...[
+        "arrested",
+        "givesIn",
+        "cuffed",
+        "freed",
+        "jailed",
+        "grab",
+        "looks",
+        "guarded",
+        "offends",
+      ],
+      ...["dodges", "shots", "underFire", "letsGo"],
+    ],
+    outside: [],
+    stays: {
+      ...{ arrested: "boolean", givesIn: "boolean", cuffed: "", freed: "", jailed: "" },
+      ...{ grab: "number", offends: "" },
+    },
+    through: ["cuffed", "freed", "jailed"],
+    head: "  // --- In the hands of the police: see `world/caught.ts` ---",
+    others: USUAL,
+  },
+  finding: {
+    ...WORLD,
+    to: "play/world/finding.ts",
+    part: "Finding",
+    about: `/**
+ * What they pick up: whether they have a use for it, and what that was last, for who shows it. Money comes by itself: see \`earned\`. What
+ * lies where: \`supplies.ts\`. No screen.
+ */`,
+    field: "finding",
+    after: "custody",
+    says: "/** What they picked up last. */",
+    names: ["found", "finds"],
+    outside: [],
+    stays: { found: { reads: 'Finding["found"]' }, finds: "" },
+    through: ["finds"],
+    head: "  // --- What they pick up: see `world/finding.ts` ---",
+    others: USUAL,
+  },
+  strangers: {
+    ...WORLD,
+    to: "play/world/strangers.ts",
+    as: "functions",
+    about: `/**
+ * Who they and their friends are for the people of a shop, and who of the street came into the same place. A raid of the police is one of
+ * those: part X13 may take that along. No screen.
+ */`,
+    names: ["foeIn", "rivalIn", "raiders", "visitors", "shares"],
+    outside: [],
+    stays: { foeIn: "", rivalIn: "", raiders: "", visitors: "", shares: "" },
+    through: ["foeIn", "raiders"],
+    head: "  // --- Who is who in a shop: see `world/strangers.ts` ---",
+    others: USUAL,
+  },
+  bangs: {
+    ...WORLD,
+    to: "play/world/bangs.ts",
+    as: "functions",
+    about: `/**
+ * What shots, blasts and fire do round them: what they see and hear of it, who runs or burns in the shop where they are, and what it does to
+ * themselves. The bang itself: \`bang.ts\`. No screen.
+ */`,
+    names: ["glimpse", "watches", "quake", "smoulder", "blasted"],
+    outside: ["BLAST_HEARD"],
+    stays: { glimpse: "", watches: "", quake: "", blasted: "" },
+    through: ["glimpse", "watches", "quake", "blasted"],
+    head: "  // --- Shots, blasts and fire round them: see `world/bangs.ts` ---",
+    others: USUAL,
+  },
 };
