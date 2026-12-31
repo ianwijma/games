@@ -13,7 +13,8 @@ import { PadMenus } from "../designer/padmenus";
 import { Play } from "../designer/play";
 import type { FromWorker, Job } from "../designer/worker";
 import { detailOf } from "../draw/detail";
-import { type Other, rowOf, sees } from "../draw/play";
+import type { Other } from "../draw/other";
+import { rowOf, sees } from "../draw/play";
 import { fromQuery } from "../map/link";
 import { heightAt } from "../map/terrain";
 import { cardsOf, type JobId, NO_JOBS } from "../play/jobs";
@@ -23,15 +24,14 @@ import { BuzzCard, useBuzz } from "./buzz";
 import type { Config } from "./config";
 import { floats, Gains } from "./gains";
 import { type Action, type Gone, type Head, tomorrow } from "./game";
-import { HitLine } from "./hitlist";
 import { JobCallCard, useJobCall } from "./jobcall";
 import { isOld, keepLevel, keptLevel } from "./levels";
 import { Morning } from "./morning";
 import { useUnread } from "./news";
 import { KeepsDay, Night, NightLine } from "./night";
-import { JobLine, JobTalk, toDo, type Wants } from "./oddjobs";
+import { JobTalk, toDo, type Wants } from "./oddjobs";
 import { COLOURS, RoomPage } from "./page";
-import { RaceLine } from "./race";
+import { RoomLines } from "./roomlines";
 import { quotaOf } from "./run";
 import { dayNow, useNotices } from "./today";
 import { type Controls, NEUTRAL, type Snapshot, type TownEvent } from "./wire";
@@ -375,10 +375,12 @@ export function Board(props: Props) {
           <>
             <Play view={page.view} apps={apps} quit={quitOf(props)} begin={begin} day={day} />
             {head && !night && (
-              <JobLine {...{ jobs: head.jobs, page, me, wants }} here={here.length} name={nameOf} />
+              <RoomLines
+                {...{ jobs: head.jobs, page, me, wants }}
+                here={here.length}
+                name={nameOf}
+              />
             )}
-            {head && !night && <RaceLine page={page} name={nameOf} />}
-            {head && !night && <HitLine page={page} />}
             <BuzzCard buzz={buzz} say={(on) => act({ type: "ready", on })} />
             {!buzz.card && call.rings && page.world && next && (
               <JobCallCard world={page.world} read={call.read} {...next} />
