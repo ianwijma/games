@@ -4,45 +4,26 @@
  */
 import type { Watched } from "../casino/eyes";
 import { levelAt } from "../casino/house";
-import { besideStool, type Place, placesOf } from "../casino/seats";
+import { besideStool, placesOf, type Place } from "../casino/seats";
 import type { TableView } from "../casino/table";
 import { STEP } from "../drive/car";
 import { type Rgb, vehicleOf } from "../drive/vehicles";
 import type { House } from "../map/finder";
 import { ZONE_LABELS } from "../map/settings";
 import { inStation } from "../map/stations";
-import { armOf, type Gear, numberOfArm } from "../people/arms";
-import {
-  cureOf,
-  type Friend,
-  FULL,
-  Health,
-  mealOf,
-  PATCH_PRICE,
-  PATCH_TIME,
-} from "../people/health";
+import { armOf, numberOfArm, type Gear } from "../people/arms";
+import { FULL, Health, PATCH_PRICE, PATCH_TIME, cureOf, mealOf, type Friend } from "../people/health";
 import { banksOf } from "../shops/bank";
-import { type Cart, cartSize } from "../shops/carts";
+import { cartSize, type Cart } from "../shops/carts";
 import { civicDoor, civicsOf } from "../shops/civic";
 import type { CivicPlan } from "../shops/civicplan";
 import type { Company } from "../shops/company";
-import {
-  arrivesAt,
-  bayAt,
-  denDoor,
-  densOf,
-  inBay,
-  isAtBoard,
-  isAtControl,
-  isAtGo,
-  isAtPig,
-  UPGRADES_TILL,
-} from "../shops/den";
+import { UPGRADES_TILL, arrivesAt, bayAt, denDoor, densOf, inBay, isAtBoard, isAtControl, isAtGo } from "../shops/den";
 import type { Find } from "../shops/finds";
 import { levelsOf, roomOf, towerOf } from "../shops/floors";
 import { Inside } from "../shops/inside";
 import type { Effect, Goods } from "../shops/kind";
-import { type Stall, stallAt } from "../shops/kiosks";
+import { stallAt, type Stall } from "../shops/kiosks";
 import { doorOf } from "../shops/layout";
 import { withUse } from "../shops/odds";
 import type { Foe } from "../shops/person";
@@ -56,18 +37,18 @@ import { onMapOf, unitsOf } from "../shops/units";
 import type { UpId } from "../shops/upids";
 import type { Buyer } from "../shops/uses";
 import { warehousesOf } from "../shops/warehouse";
-import { type Fitting, OWN, SHADES, shadeOf, wornAs } from "../shops/wear";
+import { OWN, SHADES, shadeOf, type Fitting, wornAs } from "../shops/wear";
 import type { Concourse } from "./concourse";
 import { feels, isTooMuch, oneMore } from "./drink";
-import { dealsAt, goodsAt, type LeftCar, leftBehind } from "./garage";
-import { type Giver, TALKS } from "./givers";
+import { dealsAt, goodsAt, leftBehind, type LeftCar } from "./garage";
+import { TALKS, type Giver } from "./givers";
 import type { Goal } from "./goal";
 import { carOf, type Guest, type Hero } from "./guest";
 import type { Hit } from "./hitlist";
 import { isShut } from "./holdups";
 import { HEARD, Holes } from "./indoors/holes";
 import { Lifts } from "./indoors/lifts";
-import { hotelKey, Rooms } from "./indoors/rooms";
+import { Rooms, hotelKey } from "./indoors/rooms";
 import { Welcome } from "./indoors/welcome";
 import { cracks } from "./indoors/windows";
 import type { JobId } from "./jobs";
@@ -83,6 +64,7 @@ import type { Town } from "./town";
 import type { Travels } from "./travel";
 import { holdsOf, isShared, noOwn, type OwnSteps, upgradesFor } from "./upgrades";
 import type { WantedCar } from "./wanted";
+import { deposit, teller } from "./indoors/tellers";
 
 /** From how far a shop is furnished, and how many stay so. */
 const [NEAR_DOOR, MOST_SHOPS] = [24, 16];
@@ -659,26 +641,13 @@ export abstract class Indoors {
   /** They are the one who empties it. */
   abstract readonly busyAtTill: boolean;
 
-  /** What they can hand to the teller they stand at, or feed to the pig of a safehouse. Null: there is none here, or not now. */
+  // --- Banks: see `indoors/tellers.ts` ---
+
   teller(): number | null {
-    const { inside, hero } = this;
-    if (!this.town.tellers || hero.down > 0 || !inside) return null;
-    const { mall } = inside.unit;
-    const at = inside.toRoom(hero.x, hero.y);
-    // A safehouse takes it with the police behind them too (row 31).
-    const takes = mall?.den
-      ? isAtPig(inside.unit, at)
-      : mall?.bank && this.heat === 0 && inside.tillAt(at);
-    return takes ? Math.floor(this.score) : null;
+    return teller(this);
   }
-  /** Hands over all they have on them. */
   deposit(): boolean {
-    const much = this.teller();
-    if (!much) return false;
-    this.score -= much;
-    this.town.deposit();
-    this.town.flash("money", this.hero.x, this.hero.y, much);
-    return true;
+    return deposit(this);
   }
   /** The banks that are open, the closest first. */
   get banks(): Unit[] {
