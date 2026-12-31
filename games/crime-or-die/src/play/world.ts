@@ -345,6 +345,9 @@ export class World extends Indoors implements Guest {
   get combo(): { times: number; part: number } | null {
     return this.payouts.combo;
   }
+
+  // --- What they pick up ---
+
   takes({ what }: Drop): boolean {
     return this.finds(what);
   }
