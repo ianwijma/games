@@ -7,6 +7,7 @@ import { BESIDE, type Friend, HELP_TIME } from "../people/health";
 import type { Does, JobSight } from "./jobsight";
 import { policeTown } from "./testpolice";
 import { PLAIN, testSpot } from "./testspot";
+import { when } from "./testwhen";
 import { aidOf, noOwn } from "./upgrades";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -52,23 +53,16 @@ describe("a friend who cannot get up alone", () => {
     me.friends = [lies("bo")];
     const car = seat();
     hero.car = null;
-    /** What they say while something is so, and then it is as it was. */
-    const when = (of: object, so: object) => {
-      const was = Object.fromEntries(Object.keys(so).map((k) => [k, Reflect.get(of, k)]));
-      Object.assign(of, so);
-      const found = me.patient();
-      Object.assign(of, was);
-      return found;
-    };
+    const finds = () => me.patient();
     for (const so of [{ car }, { rides: car }, { down: 0.1 }, { z: 0.1 }, { swims: true }]) {
-      expect(when(hero, so), Object.keys(so)[0]).toBeNull();
+      expect(when(hero, so, finds), Object.keys(so)[0]).toBeNull();
     }
-    expect(when(me.machines, { run: {} })).toBeNull();
-    expect(when(me.vitals, { condition: "down" })).toBeNull();
-    expect(when(me, { inBed: {} })).toBeNull();
-    expect(when(me, { seat: {} })).toBeNull();
-    expect(when(me, { travels: { now: { kind: "ride" } } })).toBeNull();
-    expect(me.patient()?.id).toBe("bo");
+    expect(when(me.machines, { run: {} }, finds)).toBeNull();
+    expect(when(me.vitals, { condition: "down" }, finds)).toBeNull();
+    expect(when(me, { inBed: {} }, finds)).toBeNull();
+    expect(when(me, { seat: {} }, finds)).toBeNull();
+    expect(when(me, { travels: { now: { kind: "ride" } } }, finds)).toBeNull();
+    expect(finds()?.id).toBe("bo");
   });
 
   test("gets up after a few seconds, while they kneel there", () => {
