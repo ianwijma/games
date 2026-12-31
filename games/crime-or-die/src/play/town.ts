@@ -7,33 +7,26 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import { deckOf } from "../drive/boatseats";
 import {
   type Boost,
   type Box,
   collide,
   collideTrailer,
-  couples,
   drive,
   HANDS_OFF,
-  hang,
   harm,
   harmAfloat,
   inBox,
   ON_WATER,
-  parked,
   STEP,
   type Steering,
   speedOf,
-  turnTo,
 } from "../drive/car";
 import { drifts, isGliding, LEE, type Moor } from "../drive/drift";
 import { blast, crashTips, giveHeft, hasHeft, heave, isSettled } from "../drive/heft";
 import {
-  boxPaint,
   colourOf,
   DRIVES,
-  HITCH,
   isBoat,
   ON_ROUND,
   type Rgb,
@@ -46,7 +39,7 @@ import {
 import type { House } from "../map/finder";
 import { hash, hashText, unit } from "../map/num";
 import { type Carry, DAZED, LOUD, numberOfArm, PANIC } from "../people/arms";
-import { type Look, lookOf, YARD_FOLK } from "../people/folk";
+import type { Look } from "../people/folk";
 import { BRAWLS, type Tool, toolOf } from "../people/temper";
 import type { Cart } from "../shops/carts";
 import type { Caller, Leaver } from "../shops/comings";
@@ -71,9 +64,8 @@ import type { UpId } from "../shops/upids";
 import type { Jet } from "../traffic/brigade";
 import { Body, type Flow } from "../traffic/flow";
 import { sideOf, type Walker } from "../traffic/people";
-import { BODY_OF, planesAt } from "../traffic/planes";
 import { isOn, type Plank } from "../traffic/planks";
-import { paintOf, type Rounder } from "../traffic/rounds";
+import type { Rounder } from "../traffic/rounds";
 import type { Hauler } from "../traffic/works";
 import { ashore, bank, boxOfRound, levelOf, rams, sail } from "./afloat";
 import { isSoldier, isTank, OFFICER, paddingOf } from "./army";
@@ -81,7 +73,7 @@ import { type Bang, BOOM, bangOf, STARS } from "./bang";
 import { bitesAt } from "./bites";
 import type { Mouth, Strip } from "./blocks";
 import { Blows } from "./blows";
-import { boxesOf, boxesOfHauler, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
+import { boxesOf, boxesOfHauler, boxOfTractor, onRampOf } from "./boxes";
 import { Burglaries } from "./burglary";
 import { Callers } from "./callers";
 import { Casinos, type Sits } from "./casinos";
@@ -103,7 +95,7 @@ import { Ground } from "./ground";
 import { carOf, type Guest } from "./guest";
 import { DENTS, HURTS, TOUCH } from "./gunship";
 import { APART, Floors, type Ramp, TRUCK_RAMP } from "./height";
-import { aimed, type Hit as Errand } from "./hitlist";
+import type { Hit as Errand } from "./hitlist";
 import { Holdups } from "./holdups";
 import { type HoseLine, Hoses } from "./hoses";
 import { type JobId, Jobs } from "./jobs";
@@ -111,7 +103,7 @@ import type { Does, JobSight } from "./jobsight";
 import type { Kerb, ParkedLook, Wall } from "./kerb";
 import { ARMOUR, CREEPS, chanceOf, STEEL, type Strength } from "./law";
 import { type End, shooterOf } from "./lives";
-import { type Dropped, type Loose, type Standing, standing } from "./loose";
+import type { Dropped, Loose, Standing } from "./loose";
 import { Machines } from "./machines";
 import { type Marina, marinasOf } from "./marinas";
 import { Mess } from "./mess";
@@ -121,7 +113,6 @@ import { PATROL } from "./patrol";
 import { Police } from "./police";
 import type { RaceSight } from "./races";
 import { hangsOn, leansOn, MOST_RAFTS, type Pose, type Raft, Rafts } from "./rafts";
-import { farmer, matesOn, ridersOf, skipper } from "./riders";
 import { Sea } from "./sea";
 import { type Line, seatHit, seatOf } from "./seats";
 import { Shards } from "./shards";
@@ -147,11 +138,38 @@ import {
   systemsOf,
   TICKS,
 } from "./systems";
+import {
+  again,
+  allJump,
+  batter,
+  boards,
+  derail,
+  FALLS_IN,
+  fallsIn,
+  floaters,
+  free,
+  haulers,
+  leaveAgain,
+  number,
+  offField,
+  offLine,
+  offRound,
+  outOfTraffic,
+  outOfYard,
+  overboard,
+  planes,
+  refOf,
+  remove,
+  stays,
+  tractors,
+  unpark,
+} from "./town/cars";
+import { crush, liftable, unstack } from "./town/lifting";
+import { couple, fits, hangs, uncouple } from "./town/trailers";
 import { type Trains, takesAlong } from "./tracks";
 import { holdsSpikes, PLAIN, type Tune } from "./tuning";
 import { raised, type SharedSteps } from "./upgrades";
 import { type Floating, isShip, type Rider, SHIP } from "./vessel";
-import { whichOf } from "./wanted";
 import { type WaterDoor, waterDoorsOf } from "./waterdoor";
 
 /** Metres round whoever plays where boats on their round make waves. */
@@ -199,19 +217,12 @@ const CROWN = 2.4;
 /** What a driver who got out does to your car with every blow, and from how much damage on they only shout. */
 const BASHES: Partial<Record<Tool, number>> = { fists: 1.5, cane: 1.5, knife: 1, bat: 6 };
 const BASHED = 70;
-/** Loose cars for every player: the ones that stood still longest go, when nobody is close. */
-const MOST_LOOSE = 24;
-const TOW = vehicleOf("goliard");
 /** How much a tram can take, in kilos of what hits it: less than it weighs, or nobody would ever do it. */
 const TRAM_TOUGH = 6000;
 /** How much of a blow is left when a boat hits a quay or a ship. */
 const SOFT = 0.7;
 /** The damage of a race boat that goes over backwards. */
 const OVER = 14;
-/** From this hard on, in metres per second, people fall off the deck of a boat that is hit. */
-const FALLS_IN = 2.2;
-/** So hard that nobody stays on deck. */
-const ALL_OFF = 9;
 /** Metres per second at most that somebody gets who is hit off a bike: then they land about twelve metres further. */
 const OFF_BIKE = 11;
 /** How much more it costs a car when it is a tank that drives into it. */
@@ -748,17 +759,11 @@ export class Town {
     this.show({ kind: "splash", x, y, h, vx, vy });
   }
 
-  // --- Cars that come loose ---
+  // --- Cars that come loose: see `town/cars.ts` ---
 
-  /** The next number for a car or a trailer. Two bytes on the wire, so one day it begins again. */
   number(): number {
-    const used = (id: number) =>
-      this.loose.some((c) => c.id === id) || this.trailers.some((t) => t.id === id);
-    do this.made = (this.made % 65535) + 1;
-    while (used(this.made));
-    return this.made;
+    return number(this);
   }
-
   free(
     vehicle: Vehicle,
     colour: Rgb,
@@ -768,264 +773,77 @@ export class Town {
     dir: number,
     from = "",
   ): Loose {
-    const car = this.add(this.number(), vehicle, colour, dice, x, y, dir, from);
-    if (this.loose.length > MOST_LOOSE * Math.max(1, this.guests.length)) {
-      const far = this.loose
-        .filter((c) => !this.driverOf(c) && !this.police.owns(c) && !this.stays(c))
-        .filter((c) => (this.closest(c.x, c.y)?.far ?? Infinity) > 70)
-        .sort((a, b) => b.idle - a.idle)[0];
-      if (far) this.remove(far);
-    }
-    return car;
+    return free(this, vehicle, colour, dice, x, y, dir, from);
   }
-  /** It is never tidied up, also when nobody is around: a part of a job, or somebody paid for it or is looking for it. */
   stays(car: Loose): boolean {
-    if (this.jobs.keeps(car) || this.passengers.has(car)) return true;
-    if (car.moor && car.damage < 100 && [...this.moored.values()].includes(car)) return true;
-    const { from } = car;
-    return car.damage < 100 && (placeOf(from) >= 0 || whichOf(from) >= 0 || aimed(from) >= 0);
+    return stays(this, car);
   }
-  /** A car that was loose before, under the number it had: this town goes on from a save. */
   again(
     id: number,
     vehicle: Vehicle,
     state: Pick<Loose, "colour" | "dice" | "from" | "x" | "y" | "dir"> & Partial<Loose>,
   ): Loose {
-    const { colour, dice, x, y, dir, from } = state;
-    // New ones get other numbers than those that are known somewhere.
-    this.made = Math.max(this.made, id);
-    const car = Object.assign(this.add(id, vehicle, colour, dice, x, y, dir, from), state);
-    car.driven = false;
-    if (car.damage >= 100 && car.fuse < 0 && !car.doused) this.kindle(null, car);
-    return car;
+    return again(this, id, vehicle, state);
   }
-  /** The same for a trailer that nobody pulls. */
   leaveAgain(t: Standing) {
-    this.made = Math.max(this.made, t.id);
-    this.trailers.push(standing(t));
+    return leaveAgain(this, t);
   }
-  private add(
-    id: number,
-    vehicle: Vehicle,
-    colour: Rgb,
-    dice: number,
-    x: number,
-    y: number,
-    dir: number,
-    from: string,
-  ): Loose {
-    const car: Loose = Object.assign(parked(vehicle, x, y, dir), {
-      id,
-      from,
-      colour,
-      dice,
-      fuse: Infinity,
-      idle: 0,
-      aboard: [] as Look[],
-      next: 0.9,
-      driven: true,
-      scared: false,
-      wild: false,
-      h: 0,
-      vh: 0,
-      doused: false,
-      by: null,
-      broke: -9,
-      walled: -9,
-      mends: 0,
-      heft: null,
-    });
-    this.loose.push(car);
-    if (from) this.known.set(from, car);
-    return car;
-  }
-  /** It is gone for good. */
   remove(car: Loose) {
-    const n = this.loose.indexOf(car);
-    if (n >= 0) this.loose.splice(n, 1);
-    if (this.known.get(car.from) === car) this.known.delete(car.from);
-    this.putOut(car);
+    return remove(this, car);
   }
-
-  /** A parked car that is hit or taken. */
   unpark(k: Kerb): Loose {
-    this.stands.take(k.key, k.x, k.y);
-    const { vehicle, colour } = k.name
-      ? {
-          vehicle: vehicleOf(k.name),
-          // The same throw as in `draw/props.ts`.
-          colour: colourOf(vehicleOf(k.name), (k.dice * 613 * 7) % 1),
-        }
-      : this.stands.look(k.zone, k.dice);
-    const car = this.free(vehicle, colour, k.dice, k.x, k.y, Math.atan2(k.dy, k.dx), k.key);
-    car.h = k.h;
-    return car;
+    return unpark(this, k);
   }
-
-  /** Somebody steps on a boat that lies at its pier. It stays tied up there, until somebody has the wheel. */
   boards(k: Kerb): Loose {
-    const boat = this.unpark(k);
-    boat.moor = { x: boat.x, y: boat.y, rope: 0 };
-    return boat;
+    return boards(this, k);
   }
-  /** What one in the traffic is called, for `Loose.from`. */
   refOf(b: Body): string {
-    return `body:${b.id}`;
+    return refOf(this, b);
   }
-  /** A car or a bus out of the traffic. */
   outOfTraffic(b: Body): Loose | null {
-    const { vehicle } = b;
-    if (!vehicle) return null;
-    this.flow.take(b);
-    const dir = Math.atan2(b.dy, b.dx);
-    const back = b.trailer ? b.long / 2 - vehicle.long / 2 : 0;
-    const [x, y] = [b.x + b.dx * back, b.y + b.dy * back];
-    const car = this.free(vehicle, b.colour, b.dice, x, y, dir, this.refOf(b));
-    [car.vx, car.vy, car.h] = [b.dx * b.v, b.dy * b.v, b.h];
-    if (b.trailer) hang(car, b.trailer, dir);
-    // The medics of an ambulance can be out already.
-    if (!this.flow.rescue.isOut(b)) {
-      const zone = this.flow.finder.zoneAt(b.x, b.y) ?? "suburbs";
-      car.aboard = ridersOf(b, zone, this.flow.hour);
-    }
-    return car;
+    return outOfTraffic(this, b);
   }
-  /** What each tram took so far, by its number in the traffic. */
-  private readonly worn = new Map<number, number>();
-  /** Something runs into a tram. It never gives way, until it has had enough: then it burns. */
   batter(b: Body, much: number, by: Guest | null, x: number, y: number) {
-    if (much <= 0) return;
-    const worn = (this.worn.get(b.id) ?? 0) + much;
-    this.worn.set(b.id, worn);
-    if (worn < 85) return;
-    const far = (c: Loose) => Math.hypot(c.x - x, c.y - y);
-    const [hit] = this.derail(b, by).sort((p, q) => far(p) - far(q));
-    if (hit) hit.damage = 100;
+    return batter(this, b, much, by, x, y);
   }
-  /** A tram leaves its rails. Each of its cars is on its own from here on. */
   derail(b: Body, by: Guest | null): Loose[] {
-    this.worn.delete(b.id);
-    this.flow.take(b);
-    const vehicle = vehicleOf(TRAMCAR);
-    const zone = this.flow.finder.zoneAt(b.x, b.y) ?? "suburbs";
-    return boxesOf(b)
-      .reverse()
-      .map((box, k) => {
-        const from = k === 0 ? this.refOf(b) : `${this.refOf(b)}:${k}`;
-        const car = this.free(vehicle, b.colour, b.dice, box.x, box.y, box.dir, from);
-        [car.vx, car.vy, car.h, car.by] = [box.vx, box.vy, b.h, by];
-        car.aboard = ridersOf(b, zone, this.flow.hour, vehicle, k);
-        car.driven = k === 0;
-        return car;
-      });
+    return derail(this, b, by);
   }
-
-  /** Tractors at work close by. */
   tractors(x: number, y: number): Rounder[] {
-    const all = this.flow.rounds.at(this.flow.time, x - 15, y - 15, x + 15, y + 15);
-    return all.filter((r) => r.tractor);
+    return tractors(this, x, y);
   }
-  /** A tractor somebody takes or runs into. The machine behind it stays in the field. */
   offField(r: Rounder): Loose {
-    this.flow.rounds.take(r);
-    const from = `field:${r.id}`;
-    this.stands.took?.(from, r.x, r.y);
-    const dir = Math.atan2(r.dy, r.dx);
-    const car = this.free(TRACTOR, colourOf(TRACTOR, r.dice), r.dice, r.x, r.y, dir, from);
-    [car.vx, car.vy] = [r.dx * r.v, r.dy * r.v];
-    car.aboard = [farmer(r.dice)];
-    return car;
+    return offField(this, r);
   }
-
-  /** Boats on their round close by. Not the big ships: see `ships.ts`. */
   floaters(x: number, y: number): Rounder[] {
-    const { rounds, time } = this.flow;
-    const all = rounds.at(time, x - 25, y - 25, x + 25, y + 25);
-    return all.filter((r) => r.boat && r.boat !== "boxship");
+    return floaters(this, x, y);
   }
-  /** One that somebody takes or runs into. Whoever steers it sails on, until somebody else has the wheel. */
   offRound(r: Rounder): Loose {
-    const vehicle = vehicleOf(ON_ROUND[r.boat ?? ""] ?? "splashback");
-    this.flow.rounds.leave(r);
-    const from = `field:${r.id}`;
-    this.stands.took?.(from, r.x, r.y);
-    const car = this.free(vehicle, paintOf(r), r.dice, r.x, r.y, Math.atan2(r.dy, r.dx), from);
-    [car.vx, car.vy] = [r.dx * r.v, r.dy * r.v];
-    [car.aboard, car.driven, car.mates] = [[skipper(r.dice)], true, matesOn(vehicle, r.dice)];
-    this.ships.sailsOn(car, r);
-    return car;
+    return offRound(this, r);
   }
-  /** A ferry that somebody takes the wheel of: it leaves its timetable. */
   offLine(n: number): Loose {
-    return this.ships.offLine(n);
+    return offLine(this, n);
   }
-  /** Whoever steers a boat steps onto the closest pier, or dives off it. And so does everybody in a car that fell in the water. */
   overboard(car: Loose): Walker | null {
-    const look = car.aboard.shift();
-    car.driven = false;
-    if (!look) return null;
-    const { x, y, dry } = ashore(car, this.ground, () => true);
-    if (dry) return this.flow.people.join(x, y, look);
-    // Out of a car they come one after the other, and each swims another way.
-    this.flash("plunge", x, y, SWIMS + (isBoat(car) ? car.dice : look.dice));
-    return null;
+    return overboard(this, car);
   }
-  /** Somebody takes a boat with people on deck: they all jump. */
   allJump(car: Loose) {
-    if ((car.mates ?? 0) > 0) this.fallsIn(car, ALL_OFF);
+    return allJump(this, car);
   }
-
-  /**
-   * A boat is hit so hard that whoever is not at the wheel or in the cabin falls in the water, and swims off (feedback 302): some
-   * of them, or all when it was hard. Off an open boat the skipper too. Only the owner's device says who.
-   */
   fallsIn(car: Loose, hard: number) {
-    const all = car.mates ?? 0;
-    const deck = deckOf(car.vehicle);
-    const stay = hard > FALLS_IN * 2 ? 0 : Math.floor(all / 2);
-    const [c, s] = [Math.cos(car.dir), Math.sin(car.dir)];
-    /** Over the closest side, so many metres along the boat. */
-    const dives = (a: number, b: number) => {
-      const out = Math.sign(b || (hard * 7) % 1 || 1) * (car.wide / 2 + 0.9);
-      const [x, y] = [car.x + c * a - s * out, car.y + s * a + c * out];
-      this.flash("plunge", x, y, SWIMS + Math.abs((car.dice * 91 + a + b) % 1));
-    };
-    for (let n = stay; n < all; n++) {
-      const at = deck[n];
-      if (at) dives(at.a, at.b);
-    }
-    car.mates = stay;
+    return fallsIn(this, car, hard);
   }
-
-  /** Tractors and forklifts that go round in a yard close by. */
   haulers(x: number, y: number): Hauler[] {
-    const { works, time } = this.flow;
-    return works.haulers(time, x - 22, y - 22, x + 22, y + 22);
+    return haulers(this, x, y);
   }
   outOfYard(h: Hauler): Loose {
-    this.flow.works.taken.set(h.id, this.flow.time);
-    const from = `yard:${h.id}`;
-    this.stands.took?.(from, h.x, h.y);
-    const v = vehicleOf(h.vehicle);
-    const dir = Math.atan2(h.dy, h.dx);
-    const car = this.free(v, colourOf(v, h.dice), h.dice, h.x, h.y, dir, from);
-    [car.vx, car.vy, car.h] = [h.dx * h.v, h.dy * h.v, h.h];
-    if (h.trailer?.load != null) hang(car, "container", Math.atan2(h.trailer.dy, h.trailer.dx));
-    car.aboard = [lookOf(YARD_FOLK.checker, Math.floor(h.dice * 1e6))];
-    return car;
+    return outOfYard(this, h);
   }
-
-  /** The bodies of planes on the ground close by that come and go, and how fast they move. */
   planes(x: number, y: number): Box[] {
-    return planesAt(this.flow.city, this.flow.time, [x - 40, y - 40, x + 40, y + 40])
-      .filter((p) => p.z < 2)
-      .map((p) => {
-        const [long, wide] = p.small ? BODY_OF.small : BODY_OF.big;
-        const [vx, vy] = [p.dx * p.v, p.dy * p.v];
-        const dir = Math.atan2(p.dy, p.dx);
-        return { x: p.x, y: p.y, dir, long, wide, vx, vy, spin: 0, mass: 0 };
-      });
+    return planes(this, x, y);
   }
+  /** What each tram took so far, by its number in the traffic. */
+  readonly worn = new Map<number, number>();
 
   // --- Who sits in them ---
 
@@ -1268,119 +1086,31 @@ export class Town {
     }
   }
 
-  // --- What a hook or a fork takes ---
+  // --- What a hook or a fork takes: see `town/lifting.ts` ---
 
-  /** What a hook or a fork finds at a spot, `h` metres up: it comes loose there. */
   liftable(x: number, y: number, h: number): Loose | null {
-    for (const k of this.nearTo(x, y)?.kerbs ?? []) {
-      if (Math.abs(k.x - x) + Math.abs(k.y - y) > 16) continue;
-      if (k.what === "car") {
-        const v = this.stands.vehicleAt(k);
-        if (inBox(boxOfKerb(k, v), x, y, 0.3) && touches(k.h + v.high, h)) return this.unpark(k);
-      } else if (k.box) {
-        const pile = vehicleOf(`steelbox${k.box}`);
-        if (inBox(boxOfKerb(k, pile), x, y, 0.3) && touches(pile.high, h)) return this.unstack(k);
-      }
-    }
-    if (h > 4) return null;
-    for (const b of this.flow.bodies) {
-      if (!b.vehicle || b.kind === "tram" || Math.abs(b.x - x) + Math.abs(b.y - y) > 16) continue;
-      if (b.h > 1) continue;
-      if (boxesOf(b).some((box) => inBox(box, x, y, 0.3))) return this.outOfTraffic(b);
-    }
-    return null;
+    return liftable(this, x, y, h);
   }
-  /** Containers that stood still until now. What lies below the top one stays behind. */
   unstack(k: Kerb): Loose {
-    this.stands.take(k.key, k.x, k.y);
-    const levels = k.box ?? 1;
-    const dir = Math.atan2(k.dy, k.dx);
-    const add = (n: number, paint: number, from: string) => {
-      const look = boxPaint(k.dice, paint);
-      const box = this.free(vehicleOf(`steelbox${n}`), look, k.dice, k.x, k.y, dir, from);
-      box.driven = false;
-      return box;
-    };
-    if (levels > 1) add(levels - 1, 1, `${k.key}:rest`);
-    const top = add(1, levels, k.key);
-    top.h = (levels - 1) * 2.6;
-    return top;
+    return unstack(this, k);
   }
-
-  /** Something heavy that comes down on whatever is below it. */
   crush(car: Loose, hard: number) {
-    const box = { ...car, long: car.long + 0.4, wide: car.wide + 0.4 };
-    for (const w of this.flow.people.walkers) {
-      if (!inBox(box, w.x, w.y, 0.2) || Math.abs(w.low - car.h) > APART) continue;
-      const [dx, dy] = [w.x - car.x, w.y - car.y];
-      const far = Math.hypot(dx, dy) || 1;
-      this.flow.people.hit(w, (dx / far) * 12, (dy / far) * 12);
-      this.splash(w.x, w.y, dx, dy, w.low);
-    }
-    for (const b of [...this.flow.bodies]) {
-      if (Math.abs(b.h - car.h) > 4) continue;
-      if (b.vehicle && b.kind !== "tram" && boxesOf(b).some((o) => overlap(box, o))) {
-        this.outOfTraffic(b);
-      }
-    }
-    for (const k of this.nearTo(car.x, car.y)?.kerbs ?? []) {
-      if (!inBox(box, k.x, k.y, 0.5)) continue;
-      if (k.what === "car") this.unpark(k);
-      else if (k.what === "loose") this.smash(k, 1, 1);
-    }
-    for (const o of this.loose) {
-      if (o === car || Math.abs(o.h - car.h) > 4 || !overlap(box, o)) continue;
-      // Whoever dropped it did that, and what follows from it.
-      if (!this.driverOf(o)) o.by = car.by ?? o.by;
-      o.damage = Math.min(100, o.damage + (hard * car.mass) / (o.mass * 0.35 + 400));
-    }
-    for (const g of this.guests) {
-      const { hero } = g;
-      if (!carOf(hero) && !g.away && inBox(box, hero.x, hero.y, 0.3)) g.struck(car, 6, 3);
-      const spot = g.focus();
-      const close = 1 - Math.min(1, Math.hypot(spot.x - car.x, spot.y - car.y) / 60);
-      g.shake = Math.max(g.shake, Math.min(0.6, (hard * car.mass * close) / 90000));
-    }
-    this.flash("glass", car.x, car.y);
-    this.flow.people.alarm(car.x, car.y, 14, 0, "blow");
+    return crush(this, car, hard);
   }
 
-  // --- Trailers ---
+  // --- Trailers: see `town/trailers.ts` ---
 
-  /** Leaves the trailer behind. Only when it stands still. */
   uncouple(car: Loose): boolean {
-    if (!car.trailer || speedOf(car) > 2) return false;
-    const { dice, trailer } = car;
-    this.trailers.push({ ...trailer, id: this.number(), vx: 0, vy: 0, spin: 0, dice, near: true });
-    car.trailer = null;
-    return true;
+    return uncouple(this, car);
   }
-  /** Something was put on its trailer, or taken off: then another kind hangs there, on the same spot. `dice`: how it looks. */
   hangs(car: Loose, kind: TrailerName, dice = car.dice) {
-    hang(car, kind, car.trailer?.dir ?? car.dir);
-    car.dice = dice;
+    return hangs(this, car, kind, dice);
   }
-  /** Backs onto a trailer that stands there. */
   couple(car: Loose) {
-    if (car.trailer || car.vehicle !== TOW) return;
-    for (const t of this.trailers) {
-      const far = Math.hypot(
-        car.x - Math.cos(car.dir) * HITCH.behind - t.x - Math.cos(t.dir) * HITCH.middle,
-        car.y - Math.sin(car.dir) * HITCH.behind - t.y - Math.sin(t.dir) * HITCH.middle,
-      );
-      if (far > 3) t.near = false;
-      if (t.near || !couples(car, t)) continue;
-      this.trailers.splice(this.trailers.indexOf(t), 1);
-      hang(car, t.kind, t.dir);
-      return;
-    }
+    return couple(this, car);
   }
-  /** The bare back of a lorry fits under the front of a trailer. */
   fits(car: Loose, t: Dropped): boolean {
-    if (car.trailer || car.vehicle !== TOW) return false;
-    const [dx, dy] = [car.x - t.x, car.y - t.y];
-    const side = Math.abs(dy * Math.cos(t.dir) - dx * Math.sin(t.dir));
-    return Math.abs(turnTo(car.dir, t.dir)) < 0.7 && side < 1.6;
+    return fits(this, car, t);
   }
 
   // --- Every step ---
@@ -3307,19 +3037,3 @@ export class Town {
     if (pays > 0) this.harms(by, { what, much: pays }, x, y);
   }
 }
-
-/** Whether two boxes lie over each other. Five spots along each are close enough. */
-const overlap = (a: Box, b: Box): boolean =>
-  [
-    [a, b],
-    [b, a],
-  ].some(([p, q]) => {
-    const [o, i] = [p, q] as [Box, Box];
-    const [c, s] = [Math.cos(i.dir), Math.sin(i.dir)];
-    return [-0.45, -0.22, 0, 0.22, 0.45].some((t) =>
-      inBox(o, i.x + c * t * i.long, i.y + s * t * i.long, i.wide * 0.35),
-    );
-  });
-
-/** Whether a hook at a height is about at the top of something. */
-const touches = (top: number, h: number) => h < top + 0.8;
