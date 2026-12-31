@@ -350,10 +350,10 @@ describe("one place of it", () => {
         [own].flat().map((kind) => [`${name} of ${file}`, kind] as const),
       ),
     );
-    expect(kinds).toHaveLength(KINDS.length);
     for (const [name, kind] of kinds) {
-      expect(KINDS.filter((one) => one === kind).length, name).toBe(1);
+      expect(KINDS.filter((one) => one === kind).length, `${name}, in the lists`).toBe(1);
     }
+    expect(kinds).toHaveLength(KINDS.length);
   });
 
   test("without a boat of their own, and on a map without lines", () => {

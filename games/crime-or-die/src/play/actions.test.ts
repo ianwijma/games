@@ -590,10 +590,10 @@ test("every line that somebody wrote stands in one of the lists, once", () => {
   const lines = Object.entries(files).flatMap(([file, all]) =>
     Object.entries(all).map(([name, line]) => [`${name} of ${file}`, line] as const),
   );
-  expect(lines).toHaveLength(lists.length);
   for (const [name, line] of lines) {
-    expect(lists.filter((one) => one === line).length, name).toBe(1);
+    expect(lists.filter((one) => one === line).length, `${name}, in the lists`).toBe(1);
   }
+  expect(lines).toHaveLength(lists.length);
 });
 
 describe("which of them a button or a key takes", () => {
