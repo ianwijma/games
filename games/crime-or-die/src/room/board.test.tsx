@@ -17,13 +17,15 @@ import { defaults } from "../map/settings";
 import type { City } from "../map/types";
 import { noGarage } from "../play/garage";
 import type { Hit } from "../play/hitlist";
-import { type JobNow, NO_JOBS } from "../play/jobs";
+import { cardsOf, JOBS, type JobNow, NO_JOBS } from "../play/jobs";
+import { DOES, type Does } from "../play/keys";
 import { PLAIN, testSpot } from "../play/testspot";
+import { raised } from "../play/upgrades";
 import { NOTHING_WANTED } from "../play/wanted";
 import type { World } from "../play/world";
 import { mixer } from "../sound/mixer";
 import { Board } from "./Board";
-import type { Head } from "./game";
+import { type Head, WAITS } from "./game";
 import { isOld } from "./levels";
 import { RoomPage } from "./page";
 import { newRun, type Run } from "./run";
@@ -506,6 +508,177 @@ describe("the apps on the phone", () => {
       "keys: Your own keys",
       "pad: Controller",
     ]);
+  });
+  /** Opens the phone and this app on it, or a screen behind the settings. */
+  const goes = (name: string, more?: string) => {
+    if (!box.querySelector(".cod-phone")) click(".cod-clock");
+    if (box.querySelector(".cod-app")) click(".cod-phone-bar button");
+    const tile = [...box.querySelectorAll<HTMLElement>(".cod-apps button")].find((b) =>
+      b.getAttribute("aria-label")?.startsWith(name),
+    );
+    act(() => tile?.click());
+    const next = [...box.querySelectorAll<HTMLElement>(".cod-app-next")].find((b) =>
+      b.querySelector("strong")?.textContent?.startsWith(more ?? "nothing"),
+    );
+    if (more) act(() => next?.click());
+    return box.querySelector(".cod-app") as HTMLElement;
+  };
+  const away = (id: string) => ["ann", "bo"].map((one) => ({ id: one, connected: one !== id }));
+
+  test("the jobs know everybody by name, and themselves as You", async () => {
+    const crew = { ...JOB, crew: ["ann", "bo", "cy"] };
+    await shows(headOf({ jobs: { ...NO_JOBS, now: crew } }));
+    expect(goes("Odd Jobs").textContent).toContain("In it: You, Bo, Somebody");
+  });
+  test("the jobs only count who is connected", async () => {
+    const asks: JobNow = { ...JOB, phase: "asks", crew: ["bo"] };
+    const head = headOf({ jobs: { ...NO_JOBS, now: asks } });
+    await shows(head);
+    expect(goes("Odd Jobs").textContent).toContain("(1 of 2)");
+    draws(now.head, { players: away("bo") } as unknown as Also);
+    expect(box.querySelector(".cod-app")?.textContent).toContain("(1 of 1)");
+    // Somebody of whom nothing is known here is there.
+    draws(now.head, { players: [] } as unknown as Also);
+    expect(box.querySelector(".cod-app")?.textContent).toContain("(1 of 2)");
+    click(".cod-app article[data-on] button");
+    expect(acts).toHaveBeenLastCalledWith({ type: "job", id: "snow-day", what: "join" });
+  });
+  test("the jobs of today are other ones than those of another day, or without the police", async () => {
+    const titles = () => [...goes("Odd Jobs").querySelectorAll("h3")].map((h) => h.textContent);
+    await shows(headOf({ run: runOf({ day: 2 }) }));
+    const second = titles();
+    draws({ ...now.head, run: runOf({ day: 3 }) } as Head);
+    const third = titles();
+    expect([second.length, third.length]).toEqual([
+      ...[cardsOf(city.code, 2, true).length, cardsOf(city.code, 3, true).length],
+    ]);
+    const names = (day: number, police: boolean) =>
+      cardsOf(city.code, day, police).map((id) => JOBS[id].name);
+    expect([second, third]).toEqual([names(2, true), names(3, true)]);
+    draws({ ...now.head, police: "off" } as Head);
+    expect(titles()).toEqual(names(3, false));
+  });
+  test("a job that sends them somewhere is new on the phone until they read it", async () => {
+    const job = { marks: [["goal", 0, 0]], raids: [], clues: [], work: null, loaded: 0 };
+    await shows(headOf({ jobs: { ...NO_JOBS, now: JOB } }), {}, (me) => {
+      Object.defineProperty(me, "job", { value: { ...job, said: null }, configurable: true });
+    });
+    wait(400);
+    expect(apps().all).toContain("Odd Jobs, 1 new");
+    expect(goes("Odd Jobs").querySelector(".cod-job-next")).not.toBeNull();
+    click(".cod-phone-bar button");
+    expect(box.querySelector(".cod-apps")?.textContent).not.toContain("new");
+  });
+  test("Today counts who is connected and wants to end the day, and sends what they say", async () => {
+    const run = runOf({ banked: 6000, yes: ["bo"] });
+    await shows(headOf({ run }));
+    expect(goes("Today").textContent).toContain("1 of 2 want to end the day");
+    click(".cod-today button");
+    expect(acts).toHaveBeenLastCalledWith({ type: "ready", on: true });
+    draws(
+      { ...now.head, run: { ...run, yes: ["ann"] } } as Head,
+      {
+        players: away("bo"),
+      } as unknown as Also,
+    );
+    expect(box.querySelector(".cod-today button")?.textContent).toBe("No, not yet");
+  });
+  test("what is new in Today is read when they open it", async () => {
+    await shows(headOf({ run: runOf({ banked: 6000 }) }));
+    wait(3500);
+    expect(apps().all).toContain("Today, 1 new");
+    goes("Today");
+    click(".cod-phone-bar button");
+    expect(box.querySelector(".cod-apps")?.textContent).not.toContain("new");
+  });
+  test("messages are read when they open the chat", async () => {
+    const said = [{ id: "1", from: "bo", at: 5 }];
+    const chat = { ...CHAT, messages: { subscribe: () => () => {}, getSnapshot: () => said } };
+    await shows(headOf(), { chat } as unknown as Also);
+    expect(apps().all).toContain("Chat, 1 new");
+    goes("Chat");
+    click(".cod-phone-bar button");
+    expect(box.querySelector(".cod-apps")?.textContent).not.toContain("new");
+  });
+  test("their own list is that of this player, and says when there are new ones", async () => {
+    const done = { ...HIT, state: "done" } as const;
+    const hits = { ann: { nr: 1, hits: [done] }, bo: { nr: 1, hits: [{ ...HIT, pays: 77 }] } };
+    await shows(headOf({ hits }));
+    expect(goes("Hit List").textContent).toContain("New ones in a minute");
+    draws({ ...now.head, run: runOf() } as Head);
+    expect(goes("Hit List").textContent).toContain("New ones in the morning");
+    expect(box.querySelector(".cod-app")?.textContent).toContain("$50");
+  });
+  test("cars that are wanted pay more after a better deal, and it leads them there", async () => {
+    const car = { name: "merrow", colour: [1, 2, 3], price: 1000, area: "Mint Row", sold: false };
+    const wanted = { nr: 1, cars: [{ ...car, x: 10, y: 20 }] } as unknown as Head["wanted"];
+    await shows(headOf({ wanted }));
+    expect(goes("Wanted").textContent).toContain("$1,000");
+    const { ups } = runOf();
+    draws({ ...now.head, run: runOf({ ups: { ...ups, cars: 1 } }) } as Head);
+    const more = goes("Wanted").textContent ?? "";
+    expect(more).toContain(`$${raised(1000, 1).toLocaleString("en")}`);
+    expect(more).not.toContain("$1,000");
+    const lead = vi.fn();
+    Object.assign(page.world as World, { lead });
+    click(".cod-app article button");
+    // It goes there, and the phone goes away.
+    expect(box.querySelector(".cod-phone")).toBeNull();
+    wait(150);
+    expect(box.querySelector(".cod-going")?.textContent).toContain("around here");
+  });
+  test("the team: who is not here now, and who they are themselves", async () => {
+    await shows(headOf(), { players: away("bo") } as unknown as Also);
+    const rows = [...goes("Team").querySelectorAll("li")];
+    expect(rows.map((li) => li.textContent)).toEqual(["AnnYou", "BoAway"]);
+    expect(rows.map((li) => li.getAttribute("data-away"))).toEqual([null, "true"]);
+  });
+  test("their own keys only have what is on this phone", async () => {
+    const names = () => [...goes("Settings", "Your own keys").querySelectorAll("li > span")];
+    const has = (does: Does) => names().some((el) => el.textContent === DOES[does].name);
+    await shows(headOf());
+    expect([has("today"), has("chat"), has("map")]).toEqual([false, false, true]);
+    draws({ ...now.head, run: runOf() } as Head);
+    expect([has("today"), has("chat"), has("map")]).toEqual([true, false, true]);
+    draws(headOf({ map: now.head.map }), { chat: CHAT });
+    expect([has("today"), has("chat"), has("map")]).toEqual([false, true, true]);
+  });
+  test("the settings change what they say they do", async () => {
+    await shows(headOf());
+    const tick = (id: string) => click(`#${id}`);
+    const isOn = (id: string) => (box.querySelector(`#${id}`) as HTMLInputElement).checked;
+    goes("Settings");
+    tick("cod-friendly");
+    expect(acts).toHaveBeenLastCalledWith({ type: "friendly", on: false });
+    expect(box.querySelector(".cod-app")?.textContent).toContain("You can hurt each other");
+    draws({ ...now.head, friendly: false } as Head);
+    expect(isOn("cod-friendly")).toBe(false);
+    expect(box.querySelector(".cod-app")?.textContent).toContain("You cannot hurt each other");
+    const minutes = [...box.querySelectorAll<HTMLInputElement>("[name=cod-wait]")];
+    expect(minutes.map((el) => el.checked)).toEqual(WAITS.map((n) => n === 5));
+    act(() => minutes[0]?.click());
+    expect(acts).toHaveBeenLastCalledWith({ type: "wait", minutes: WAITS[0] });
+    expect([isOn("cod-flashes"), page.flashes]).toEqual([true, true]);
+    tick("cod-flashes");
+    expect([isOn("cod-flashes"), page.flashes]).toEqual([false, false]);
+    // How loud it is only counts with the sound on.
+    const loud = () => box.querySelectorAll(".cod-app input[type=range]").length;
+    const before = loud();
+    expect(before).toBeGreaterThan(0);
+    tick("cod-sound");
+    expect(loud()).toBe(0);
+    tick("cod-sound");
+    expect(loud()).toBe(before);
+  });
+  test("the way out leaves, after two taps", async () => {
+    const leave = vi.fn(async () => {});
+    await shows(headOf(), { leave });
+    apps();
+    click(".cod-quit");
+    expect(leave).not.toHaveBeenCalled();
+    click(".cod-quit");
+    expect(leave).toHaveBeenCalledTimes(1);
+    await act(async () => {});
   });
   test("only the owner ends the round, and says how long the others wait", async () => {
     const texts = () =>
