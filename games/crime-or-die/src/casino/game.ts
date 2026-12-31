@@ -13,8 +13,8 @@ export interface Paid {
   prize?: number;
 }
 
-/** `V`: what a page shows of it. */
-export interface Game<V extends View = View> {
+/** `V`: what a page shows of it. Without a usual one: a class that does not say it would not be asked for its view at all. */
+export interface Game<V extends View> {
   /** Somebody takes this seat. `who`: for a machine that remembers how they left it. */
   sit(seat: number, who?: string): void;
   /**

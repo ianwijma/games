@@ -388,8 +388,9 @@ A fight, a shot or a hold-up adds nothing: only who cheats is thrown out (row 51
   by anybody, so nobody can work out what comes next from that.
 - **A save** counts a win that still turns as yours already.
 - **In the code:** the rules are in `src/casino/`, who sits where in `play/casinos.ts`, and the screen in
-  `designer/casino.tsx`. A new game is one class with the functions of `Game` in `casino/game.ts`, a definition in
-  `casino/games/` with its line in `casino/games.ts`, and one panel.
+  `designer/casino.tsx`. `play/casinos.ts` knows no game by its name.
+- **A new game** is a class that plays it, a definition of it, and a line in two lists: `casino/games.ts` is light, and
+  `casino/makers.ts` has the engines. The steps stand at the top of `casino/gamedef.ts`. Then one panel.
 - **What it sounds like** is in the folder of each game in `designer/`, because every game makes its own sounds, where they move. Only
   what somebody wins at the race and in an arcade is in `sound/tables.ts`: see [sound.md](sound.md).
 - **The slot machine** is `@games/wheels/slots`: the four machines, the rules of a card, the advice, and all that moves, shines and

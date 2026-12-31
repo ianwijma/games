@@ -4,6 +4,7 @@
 //   node --max-semi-space-size=64 scripts/refactor/same-casinos.mjs --base <folder> [--evenings 4] [--acts 250] [--speed]
 //
 //   --base      Another checkout, with its own install: how it was. It has to have `play/testcasino.ts`.
+//   --head      How it is now, when that is not this checkout.
 //   --evenings  So many at every thing, in every kind of house.
 //   --acts      What happens in one evening, a third of a second after each other.
 //   --speed     Only measures how long what a page asks in every picture takes, on both sides.
@@ -11,7 +12,8 @@
 // It plays on paper: a room with that thing twice and a table for blackjack, four people, and no city. By chance they do anything at all at
 // their table, also what makes no sense, get up, sit down somewhere else, stand behind a dealer, cough, make a scene, change their clothes
 // and break a machine. Both sides play in this process, one act at a time, and what somebody does follows from what their side shows them.
-// After every act it compares, as text, so with the order of the fields:
+// It compares, as text, so with the order of the fields: once in every evening where all stools and dealers are and what the buttons say, and
+// after every act
 //
 //   - what each of them sees of their table and of who works there, and what the round brought them, as the sound and the coins ask it
 //   - their money, what is theirs in a save, the doors that are shut, and whom the town saw win what, in its order
@@ -26,13 +28,13 @@ import { parseArgs } from "node:util";
 const { values } = parseArgs({
   options: {
     base: { type: "string" },
+    head: { type: "string", default: resolve(import.meta.dirname, "../..") },
     evenings: { type: "string", default: "4" },
     acts: { type: "string", default: "250" },
     speed: { type: "boolean", default: false },
   },
 });
 if (!values.base) throw new Error("--base says which checkout to compare with");
-const HEAD = resolve(import.meta.dirname, "../..");
 
 /** The files of the game in one checkout. */
 async function opens(root) {
@@ -124,6 +126,8 @@ function evening(side, house, thing, seed) {
   ];
   for (const who of all) sits(who);
   return {
+    /** Every stool and every dealer in there, with what the button says. Each side walks to its own, so nobody would notice another spot. */
+    places: JSON.stringify([places, dealersOf(hall.room)]),
     act() {
       const who = all[rng.int(all.length)];
       const rare = rng.int(9) === 0 ? RARE[rng.int(RARE.length)] : undefined;
@@ -143,6 +147,15 @@ function evening(side, house, thing, seed) {
   };
 }
 
+/** Says where two texts are not the same, and whether they are not. */
+function differs(where, a, b) {
+  if (a === b) return false;
+  const at = [...a].findIndex((c, i) => c !== b[i]);
+  console.log(`NOT THE SAME: ${where}`);
+  console.log(`  it was  … ${a.slice(Math.max(0, at - 160), at + 160)}`);
+  console.log(`  it is   … ${b.slice(Math.max(0, at - 160), at + 160)}`);
+  return true;
+}
 function compares(base, head) {
   const [evenings, acts] = [Number(values.evenings), Number(values.acts)];
   const many = { looks: 0, views: 0, wins: 0, watched: 0, out: 0 };
@@ -151,16 +164,12 @@ function compares(base, head) {
     for (const thing of head.things) {
       for (let seed = 0; seed < evenings; seed++) {
         const [was, is] = [base, head].map((side) => evening(side, house, thing, seed));
+        const where = `${house}, ${thing}, evening ${seed}`;
+        if (differs(`${where}, the places`, was.places, is.places)) return false;
         for (let k = 0; k < acts; k++) {
           const [one, other] = [was.act(), is.act()];
           const [a, b] = [JSON.stringify(one), JSON.stringify(other)];
-          if (a !== b) {
-            const at = [...a].findIndex((c, i) => c !== b[i]);
-            console.log(`NOT THE SAME: ${house}, ${thing}, evening ${seed}, act ${k}`);
-            console.log(`  it was  … ${a.slice(Math.max(0, at - 160), at + 160)}`);
-            console.log(`  it is   … ${b.slice(Math.max(0, at - 160), at + 160)}`);
-            return false;
-          }
+          if (differs(`${where}, act ${k}`, a, b)) return false;
           many.looks++;
           many.wins += other.wins.length;
           const [, slipped] = /is late at (.*):/.exec(other.does) ?? [];
@@ -213,7 +222,7 @@ function speed(side) {
   };
 }
 
-const [base, head] = [await opens(values.base), await opens(HEAD)];
+const [base, head] = [await opens(values.base), await opens(values.head)];
 if (values.speed) {
   // The first one warms up what both of them use.
   speed(base);
