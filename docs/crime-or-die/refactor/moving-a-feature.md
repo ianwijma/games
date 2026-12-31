@@ -197,6 +197,9 @@ its example, and no test of the game says so.
 | Another file that changed: a pin, `vitest.config.ts`, a page  | The proof stops and names it. With `--also <file>` it goes on, and says `NOT LOOKED AT` | Read it. In the commit of the run there should be none                                    |
 | A style sheet that another one imports, such as `sheet/*.css` | The move and the proof stop                                                             | Take it out of that sheet first, in a pull request of its own                             |
 | A list of tests, such as `ALONE` in `vitest.config.ts`        | The run names every line under "By hand"                                                | Change them. **Nothing turns red without it:** the test only loses its process of its own |
+| A comment that names a file, with its folder or without       | The same. A bare `part.ts` only when it stood beside that file                          | Change them                                                                               |
+| The comment at the top of a file that gave something away     | The run names the file, and keeps the comment as it was                                 | Read it again: it can tell of what is gone                                                |
+| A glob in a test that counts files, or uses their names       | Nothing. No test does that today                                                        | Look at the globs that name your folders                                                  |
 
 **Develop moved?** Do not merge it into the run. Go back to the plan, merge there, and run again. The same for `part-out.mjs`: it only looked at the tests of
 the develop that it ran on.
