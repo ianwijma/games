@@ -1,6 +1,6 @@
 /**
- * What everybody in a town feels of the weather. The live page (`draw/view.ts`) and the door of the scenes (`scenes/door.ts`) both call
- * this one, so a scene is played in the weather as the game is.
+ * What everybody in a town feels of the weather. The live page (`draw/view.ts`), the door of the scenes (`scenes/door.ts`) and the
+ * owner's device (`room/city.ts`) all call this one, so a scene is played in the weather as the game is.
  */
 import { gripOf, type Weather } from "../sky/weather";
 import type { Town } from "./town";

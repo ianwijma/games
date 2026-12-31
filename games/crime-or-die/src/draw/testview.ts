@@ -35,8 +35,9 @@ const isPlain = (v: unknown): boolean => {
   if (typeof v !== "object" || v === null) return typeof v !== "function";
   return Object.getPrototypeOf(v) === Object.prototype && Object.values(v).every(isPlain);
 };
-/** One of the small objects in which a view keeps what it knows. */
-const isState = (v: unknown): v is object => Object.values(states).some((K) => v instanceof K);
+/** One of the small objects in which a view keeps what it knows. That file can also have something else than classes. */
+const isState = (v: unknown): v is object =>
+  Object.values(states).some((K) => typeof K === "function" && v instanceof K);
 /**
  * Remembers what something keeps in plain fields, and how long its lists are. Gives what puts all that back. So it does not matter how
  * those fields are called, or in which small object somebody puts them later: what is in an object of `viewstate.ts` counts as if the
