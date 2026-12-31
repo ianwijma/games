@@ -712,9 +712,7 @@ export class LiveCity {
     const v = this.guests.get(id);
     if (!v) return null;
     const around = new Around(v, this.ticks * TICK);
-    const near = gathers(this, v, around);
-    around.forgets();
-    const packed = packNear(near);
+    const packed = packNear(gathers(this, v, around));
     around.went(packed);
     return packed.text;
   }

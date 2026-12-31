@@ -18,8 +18,9 @@ import { inUnit, onMapOf } from "../shops/units";
 import { animalsAt } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import { detailOf } from "./detail";
+import type { Other } from "./other";
 import type { Picture, Studio } from "./testview";
-import { opens, parking, type Stage, shows } from "./testworlds";
+import { friend, opens, parking, type Stage, shows } from "./testworlds";
 
 type Spot = { x: number; y: number };
 /** Nothing that drives or walks by itself. */
@@ -47,20 +48,13 @@ function stationOf(city: City, system: string) {
   return found;
 }
 /**
- * What a city only works out once, when somebody comes near: the ways of its trams and buses, its lanes, and where people can walk in a
- * station. It remembers that, and it matters who came where first: a lane gets its number then, and by those it goes at a junction. So
- * without this a moment is another one after other ones.
+ * What a city only works out once, bit by bit: the ways of its trams and buses, and where people can walk in a station. Until it is known
+ * those are not there, so without this a moment is another one when it is the first.
  */
 export function explores(s: Studio, city: City) {
   const { travels, flow } = s.known;
   if (!travels) throw new Error("no trains");
   while (flow.ahead());
-  const { roads } = flow;
-  for (const stretch of roads.stretches) {
-    for (const way of [1, -1] as const) {
-      for (const lane of roads.lanesOf(stretch, way)) roads.turns(lane);
-    }
-  }
   for (const [island, { transit: t }] of city.islands.entries()) {
     for (const { stop, line } of t.stations) {
       if (!["metro", "express"].includes(t.lines[line]?.system ?? "")) continue;
@@ -319,7 +313,7 @@ function hole(s: Studio, city: City): Picture {
     }),
   );
 }
-/** At the barrier of a guard's booth, that opens for them. */
+/** At the barrier of a guard's booth, that opens for them. And from further away, when it opens for a friend. */
 function barrier(s: Studio, city: City): Picture {
   const [post] = city.islands.flatMap(({ spots, spotKind }) =>
     [...spotKind].flatMap((kind, k) =>
@@ -328,14 +322,18 @@ function barrier(s: Studio, city: City): Picture {
   );
   const [x = 0, y = 0] = post ?? [];
   if (!post) throw new Error("no guard post");
-  // A city remembers how far each of them is open. When nobody is there it closes. With the usual look the cars are gone too: for one
-  // of those it would open as well.
-  s.over(x, y, 60);
-  s.run(3);
-  const { flow } = s.play(x + 3, y + 3, QUIET);
-  if (flow.bodies.length + flow.people.walkers.length > 0) throw new Error("they are not alone");
-  s.run(0.3);
-  return s.shoot(8);
+  const opensFor = (dx: number, dy: number, others: Other[], reach: number) => {
+    // A city remembers how far each of them is open. When nobody is there it closes. With the usual look the cars are gone too: for one
+    // of those it would open as well.
+    s.over(x, y, 60);
+    s.run(3);
+    const { flow } = s.play(x + dx, y + dy, QUIET);
+    if (flow.bodies.length + flow.people.walkers.length > 0) throw new Error("not alone");
+    s.view.others = others;
+    s.run(0.3);
+    return s.shoot(reach);
+  };
+  return together([opensFor(3, 3, [], 8), opensFor(24, 0, [friend(1, x + 3, y + 3)], 32)]);
 }
 /** Between animals, that run away from them. */
 function shy(s: Studio, city: City): Picture {
@@ -379,14 +377,22 @@ function dryDen(s: Studio): Picture {
   s.run(0.5);
   return s.shoot(3);
 }
-/** The first moment on another floor of a car park, and then on its roof, where it rains. */
+/**
+ * Out of the rain into a car park: in the first picture the ground still knows nothing of it, but no rain falls in there. Then the first
+ * moment on another floor, and its roof, where it rains.
+ */
 function wetRoof(s: Studio): Picture {
   const [g] = s.known.garages.all;
   if (!g) throw new Error("no car park");
   const [x, y] = g.toMap(g.door[0] + 5, 6);
-  const { hero } = s.play(x, y, { ...QUIET, ...NIGHT, weather: "rain" });
+  const { hero } = s.play(...g.toMap(g.door[0] + 5, -9), { ...QUIET, ...NIGHT, weather: "rain" });
   s.run(0.3);
+  const { parking: early } = s.view.indoors;
+  if (early) throw new Error("in the car park already");
   const stands = (floor: number) => Object.assign(hero, { x, y, h: floor * g.storey, z: 0 });
+  stands(0);
+  const first = s.shoot(3);
+  s.run(0.3);
   stands(1);
   s.run(0.1);
   stands(2);
@@ -394,7 +400,7 @@ function wetRoof(s: Studio): Picture {
   stands(g.floors);
   s.run(0.6);
   if (s.view.indoors.parking?.floor !== g.floors) throw new Error("not on the roof");
-  return together([one, s.shoot(3)]);
+  return together([first, one, s.shoot(3)]);
 }
 /** Before a house with a hole in it, where all houses are half as high again. */
 function tall(s: Studio, city: City): Picture {
@@ -459,6 +465,15 @@ function begins(s: Studio, city: City): Picture {
   }
   shows(me, { raiders: officers });
   return s.shoot(5);
+}
+/** Halfway down the stairs of the metro at night: the lamps of the street fade away with it. */
+function stairs(s: Studio, city: City): Picture {
+  const { o } = stationOf(city, "metro");
+  const set = s.play(o.x, o.y, { ...QUIET, ...NIGHT });
+  s.run(0.3);
+  goesDown(set, city);
+  s.run(0.2);
+  return s.shoot(3);
 }
 /**
  * Down in a storm drain, on a night with a lot on the street: cars, one of them on its side down there and one up on the street, lamps, and
@@ -535,5 +550,5 @@ export const MOMENTS = {
     dryDen,
     wetRoof,
   },
-  ...{ tall, phone, begins, leftBehind, stops },
+  ...{ tall, phone, begins, leftBehind, stops, stairs },
 } satisfies Record<string, (s: Studio, city: City) => Picture>;

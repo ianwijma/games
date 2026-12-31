@@ -5,11 +5,11 @@
  */
 import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
-import { floorOf, isSeen, type Storeys, storeysAt } from "../map/floors";
+import { floorOf, type Storeys, storeysAt } from "../map/floors";
 import { Assembly, stepsOf } from "../map/generate";
 import type { Timetable } from "../map/journey";
 import { withQuays } from "../map/quays";
-import { defaults, numberOf, type Settings } from "../map/settings";
+import { defaults, type Settings } from "../map/settings";
 import { diceOf } from "../map/spotdice";
 import { heightAt } from "../map/terrain";
 import { measure } from "../map/things";
@@ -25,16 +25,14 @@ import type { RideId, Rides } from "../traffic/rides";
 import { type Detail, detailOf, USUAL_DETAIL } from "./detail";
 import { RIDES } from "./enliven";
 import { frameOf } from "./frame";
-import { roofOf, roofOver } from "./garage";
 import { type Bounds, dropMesh, type Mesh } from "./gl";
 import { Life as LifeSolids } from "./life";
 import { indexPatches } from "./meshes";
 import type { Other } from "./other";
 import { PASSES } from "./passes";
-import { drawBelow } from "./play";
 import { DrawnRides } from "./rides";
-import { SOLID_BYTES, Solids, TILTED_BYTES } from "./solids";
-import { boundsOf, build, layers, metro, setUp } from "./viewbuild";
+import { Solids } from "./solids";
+import { boundsOf, build, layers, setUp } from "./viewbuild";
 import { changeFloor, eyeOf, resize, runPlay } from "./viewcamera";
 import { dropThings } from "./viewpatches";
 import { enter, leaveShop, park } from "./viewrooms";
@@ -51,12 +49,9 @@ import {
   type Stats,
   type Viewed,
 } from "./viewstate";
-import { ride } from "./viewstreet";
 import { Sky } from "./weather";
 
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
-/** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
-const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 
 export class CityView implements Viewed {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
@@ -331,156 +326,7 @@ export class CityView implements Viewed {
     this.patches.frame++;
     this.stats = { ...NO_STATS };
     const f = frameOf(this, now, fading);
-    const { own, from, part, above, eyes, riding } = f;
-    const { sky } = this;
-
     for (const pass of PASSES) pass(this, f);
-    const { shop } = this.indoors;
-    // From here on it is inside.
-    f.tells.flares = [];
-    const room =
-      shop && this.indoors.gone > 0 ? this.indoors.rooms.get(shop.unit.key)?.mesh : undefined;
-    if (shop && room) {
-      gl.disable(gl.BLEND);
-      // Only their own building could stand over the shop, and that is gone. So the shop wins from all.
-      if (this.indoors.gone >= 1) gl.clear(gl.DEPTH_BUFFER_BIT);
-      // A safehouse lies below the street, so round it there is nothing to see. Not even while they come in.
-      if (shop.unit.mall?.den) {
-        gl.clearColor(0.03, 0.02, 0.05, 1);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      }
-      // It has light of its own, and no weather.
-      const p = f.begin(this.kit.programs.solid);
-      const lit = ({ unit }: Inside) => gl.uniform3f(p.at("uTint"), ...unit.kind.light);
-      gl.uniform1f(p.at("uDark"), 0.7);
-      gl.uniform1f(p.at("uSat"), 1);
-      // On an escalator it gets dark between two floors.
-      gl.uniform1f(p.at("uDim"), this.play?.between?.light ?? 1);
-      gl.uniform1f(p.at("uCover"), 0);
-      gl.uniform2f(p.at("uWall"), -0.22, -0.14);
-      gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
-      gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
-      gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-      for (const s of this.indoors.beside) {
-        const mesh = this.indoors.rooms.get(s.unit.key)?.mesh;
-        if (!mesh) continue;
-        lit(s);
-        f.copies(mesh, this.kit.box.count);
-      }
-      lit(shop);
-      if (this.indoors.rest) f.copies(this.indoors.rest.mesh, this.kit.box.count);
-      f.copies(room, this.kit.box.count);
-      f.copies(this.live.inner, this.kit.box.count);
-      // A car in there leans and jumps as on the street.
-      f.copies(this.live.tipped.inner, this.kit.wholeBox.count);
-    }
-    if (this.indoors.parking && !room) {
-      const { garage, floor, parts } = this.indoors.parking;
-      gl.disable(gl.BLEND);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      const lit = (own: number) => {
-        const p = f.begin(this.kit.programs.solid);
-        // On the roof the sky does the light. Below it hang lamps, day and night the same.
-        if (own < garage.floors) {
-          gl.uniform3f(p.at("uTint"), 0.82, 0.8, 0.78);
-          gl.uniform1f(p.at("uDark"), 0.75);
-          gl.uniform4f(p.at("uWet"), 0, 0, 0, 0);
-          gl.uniform4f(p.at("uFog"), 0, 0, 1, 2);
-          gl.uniform1f(p.at("uCover"), 0);
-        }
-        gl.uniform3f(p.at("uHoleSize"), 0, 0, 0);
-        gl.uniform4f(p.at("uSeer"), 0, 0, 0, 0);
-        return p;
-      };
-      for (const { mesh, on, seen } of parts) {
-        if (seen <= 0) continue;
-        gl.uniform1f(lit(on).at("uThin"), 1 - seen);
-        f.copies(mesh, this.kit.box.count);
-      }
-      const p = lit(floor);
-      gl.uniform1f(p.at("uThin"), 0);
-      gl.uniform1f(p.at("uCover"), 0);
-      f.copies(this.live.inner, this.kit.box.count);
-      f.copies(this.live.tipped.inner, this.kit.wholeBox.count);
-    }
-    const covered =
-      this.indoors.parking && this.indoors.parking.floor < this.indoors.parking.garage.floors;
-    const roof = shop && (this.indoors.beside.length > 0 ? roofOver(shop.unit.house) : shop.unit);
-    const dry =
-      roof && this.indoors.gone > 0 ? roof : covered ? roofOf(this.indoors.parking?.garage) : null;
-    // No rain below the street, in the dark round a safehouse.
-    const sunk = this.indoors.gone > 0 && shop?.unit.mall?.den;
-    const drops = sunk
-      ? 0
-      : sky.fall(
-          gl,
-          this.kit.programs.fall,
-          this.kit.drop,
-          above,
-          this.lens.width,
-          this.lens.height,
-          dry,
-        );
-    if (drops > 0) {
-      this.stats.calls++;
-      this.stats.triangles += drops * 2;
-    }
-    /** One floor of the metro over all that, in the light of its own lamps. `much`: how far it is there. */
-    const under = (floor: number, much: number) => {
-      f.tells.ground = eyes;
-      gl.clear(gl.DEPTH_BUFFER_BIT);
-      metro(this);
-      const people = f.on("show-people") && camera.height < numberOf(look, "detail-distance");
-      const melt = () => {
-        if (much >= 1) return gl.disable(gl.BLEND);
-        gl.enable(gl.BLEND);
-        gl.blendColor(0, 0, 0, much);
-        gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-      };
-      // The floor you are on is lit. What lies deeper is darker, so one is never mistaken for the other.
-      for (const lit of [true, false]) {
-        const wanted = (own: number) => isSeen(own, floor) && (own === floor) === lit;
-        const lamps = lit ? 1 : floor === -1 ? UNDER_HALLS : DEEPER;
-        [f.tells.tint, f.tells.dark] = [[1.12 * lamps, 1.04 * lamps, lamps], lamps];
-        f.begin(this.kit.programs.solid);
-        melt();
-        for (const m of this.laid.below) {
-          if (wanted(m.floor) && f.near(m.bounds)) f.copies(m.mesh, this.kit.box.count);
-        }
-        if (riding) f.copies(ride(this, f, wanted), this.kit.box.count);
-        if (this.play && this.live.alive && floor === own) {
-          const { inner, low } = this.live.alive;
-          gl.disable(gl.BLEND);
-          if (lit) {
-            this.live.alive.mess = this.play.mess;
-            this.live.alive.dolls = this.play.town.dolls;
-            drawBelow(this.live.alive, this.others, this.play, this.moment);
-            this.refill(this.live.inner, inner.out.done(), SOLID_BYTES);
-            this.refill(this.live.tipped.inner, inner.tips.done(), TILTED_BYTES);
-            this.refill(this.live.low, low.out.done(), SOLID_BYTES);
-          }
-          // Those on a deeper floor are in the light of that floor.
-          f.copies(lit ? this.live.inner : this.live.low, this.kit.box.count);
-          if (lit) f.copies(this.live.tipped.inner, this.kit.wholeBox.count);
-          melt();
-        }
-        // Whoever plays sees real people, and not these pictures of them.
-        if (!people || this.play) continue;
-        const p = f.begin(this.kit.programs.sprite);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.kit.sheet);
-        gl.uniform1i(p.at("uSheet"), 0);
-        gl.uniform1f(p.at("uGrow"), 1);
-        for (const w of this.laid.waiting) {
-          if (wanted(w.floor) && f.near(w.bounds)) f.copies(w.mesh, this.kit.square.count);
-        }
-      }
-      gl.disable(gl.BLEND);
-    };
-    // Out of the metro it fades away, and from floor to floor the new one comes over the old one.
-    if (from < 0) under(from, own < 0 ? 1 : 1 - part);
-    if (own < 0) under(own, part);
-    gl.bindVertexArray(null);
     this.lookAhead(begun);
   }
 
