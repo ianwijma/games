@@ -3,17 +3,79 @@
  * pieces, such as `viewbuild.ts`: functions that get the view first. The top of each says which of these it works on.
  */
 import { Assembly } from "../map/generate";
+import type { Settings } from "../map/settings";
 import type { Totals } from "../map/things";
-import type { Bridge, Step, Terrain, Widths } from "../map/types";
+import type { Bridge, City, Step, Terrain, Transit, Widths } from "../map/types";
 import type { Bite } from "../play/bites";
-import type { World } from "../play/world";
+import type { Wish, World } from "../play/world";
 import type { Garage } from "../shops/garages";
 import type { Inside } from "../shops/inside";
 import type { Flow } from "../traffic/flow";
+import type { Detail } from "./detail";
 import { type Bounds, type Mesh, Packer, type Program, type Run, type Shape } from "./gl";
 import type { Life as LifeSolids } from "./life";
 import type { layPatch, PatchIndex } from "./meshes";
+import type { Other } from "./other";
 import { Spray, type Waves } from "./water";
+import type { Sky } from "./weather";
+
+export interface Camera {
+  x: number;
+  y: number;
+  /** Metres from the top to the bottom of the screen. */
+  height: number;
+}
+
+/** What was drawn in the last frame. */
+export interface Stats {
+  calls: number;
+  triangles: number;
+  things: number;
+  /** Patches of small things that are still to be worked out. */
+  waiting: number;
+  /** Cars, trams, buses and people that move, and the milliseconds they took. */
+  alive: number;
+  living: number;
+}
+
+/**
+ * A view as its pieces know it: all that they may take of it. Only `CityView` is one, and there stands what each of these is. A piece takes
+ * this type and never that of `view.ts`, or all of them are in a circle. Does it need something that is not here, then that gets a line.
+ */
+export interface Viewed {
+  readonly gl: WebGL2RenderingContext;
+  readonly canvas: HTMLCanvasElement;
+  readonly kit: Kit;
+  readonly known: Known;
+  readonly laid: Laid;
+  readonly patches: Patches;
+  readonly indoors: Indoors;
+  readonly lens: Lens;
+  readonly live: Live;
+  readonly drawn: Drawn;
+  readonly sky: Sky;
+
+  readonly camera: Camera;
+  readonly look: Settings;
+  readonly detail: Detail;
+  readonly spare: number;
+  readonly flashes: boolean;
+  readonly covered: { right: number; bottom: number };
+
+  readonly city: City | null;
+  readonly bounds: Bounds;
+  readonly transit: readonly Transit[];
+  readonly flow: Flow | null;
+  readonly play: World | null;
+  readonly others: readonly Other[];
+  readonly wish: () => Wish;
+
+  readonly moment: number;
+  /** The moment of the last step of whoever plays. */
+  played: number;
+  readonly stats: Stats;
+  refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number): void;
+}
 
 export interface Layer {
   mesh: Mesh;

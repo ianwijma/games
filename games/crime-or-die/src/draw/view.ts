@@ -48,6 +48,7 @@ import { changeFloor, resize, runPlay, seer, under } from "./viewcamera";
 import { dropThings, visibleThings } from "./viewpatches";
 import { enter, leaveShop, park } from "./viewrooms";
 import {
+  type Camera,
   Drawn,
   Indoors,
   Kit,
@@ -57,30 +58,13 @@ import {
   Lens,
   Live,
   Patches,
-  type Things,
+  type Stats,
+  type Viewed,
 } from "./viewstate";
 import { wakesOf } from "./water";
 import { type Eye, type Seer, Sky } from "./weather";
 import { drawWorks } from "./works";
 
-export interface Camera {
-  x: number;
-  y: number;
-  /** Metres from the top to the bottom of the screen. */
-  height: number;
-}
-
-/** What was drawn in the last frame. */
-export interface Stats {
-  calls: number;
-  triangles: number;
-  things: number;
-  /** Patches of small things that are still to be worked out. */
-  waiting: number;
-  /** Cars, trams, buses and people that move, and the milliseconds they took. */
-  alive: number;
-  living: number;
-}
 const NO_STATS: Stats = { calls: 0, triangles: 0, things: 0, waiting: 0, alive: 0, living: 0 };
 /** For what moves: it was picked for this screen already. */
 const EVERYWHERE: Bounds = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
@@ -95,7 +79,7 @@ const HERDS = 700;
 /** How bright a floor of the metro is below the one you are on: seen from the halls, and from a line. */
 const [UNDER_HALLS, DEEPER] = [0.6, 0.3];
 
-export class CityView {
+export class CityView implements Viewed {
   camera: Camera = { x: 0, y: 0, height: 12_000 };
   look: Settings = defaults();
   /** How good the picture is. The streets are made again when it changes. */
@@ -110,7 +94,7 @@ export class CityView {
 
   readonly gl: WebGL2RenderingContext;
   // What it knows, by what it is for: see `viewstate.ts`. Not private, because the pieces of the view in files of their own work on
-  // it. Nobody else does.
+  // it, through `Viewed`. Nobody else does.
   readonly kit = new Kit();
   readonly known = new Known();
   readonly laid = new Laid();
@@ -181,9 +165,6 @@ export class CityView {
   setUp() {
     return setUp(this);
   }
-  metro() {
-    return metro(this);
-  }
 
   /** Gives a mesh that changes every frame what it has to draw now. */
   refill(mesh: Mesh, data: Uint8Array<ArrayBuffer>, stride: number) {
@@ -218,12 +199,6 @@ export class CityView {
     [this.flow, this.live.ready] = [null, null];
     this.live.alive = null;
     this.follow = null;
-  }
-
-  // --- Small things: see `viewpatches.ts` ---
-
-  visibleThings(view: Bounds, now: number): Things[] {
-    return visibleThings(this, view, now);
   }
 
   /** Adds a part of the city as the map maker hands it out. */
@@ -356,20 +331,11 @@ export class CityView {
 
   // --- The camera: see `viewcamera.ts` ---
 
-  resize() {
-    return resize(this);
-  }
-  changeFloor(floor: number): { from: number; part: number } {
-    return changeFloor(this, floor);
-  }
   under(): { x: number; y: number; z: number; reach: number } | null {
     return under(this);
   }
   seer(): Seer | null {
     return seer(this);
-  }
-  runPlay(play: World, wide: number) {
-    return runPlay(this, play, wide);
   }
 
   draw(now: number) {
@@ -385,18 +351,18 @@ export class CityView {
     }
     this.lens.level = level;
     const { look } = this;
-    const fading = this.changeFloor(floorOf(look));
+    const fading = changeFloor(this, floorOf(look));
     const with_ = this.follow && this.rides.where(this.follow, this.moment);
     if (with_) [camera.x, camera.y] = [with_.x, with_.y];
     const { wide: across, high: down } = this.measured();
-    if (this.play) this.runPlay(this.play, across / down);
+    if (this.play) runPlay(this, this.play, across / down);
     else if (this.indoors.peeked) {
       const passed = Math.min(0.1, Math.max(0, this.moment - this.indoors.peekedAt));
       this.indoors.peekedAt = this.moment;
       this.indoors.peeked.inside?.step(passed, null, this.moment, this.sky.hour);
-      this.enter(this.indoors.peeked, passed);
+      enter(this, this.indoors.peeked, passed);
     }
-    this.resize();
+    resize(this);
     this.patches.frame++;
     this.stats = { ...NO_STATS };
     const on = (name: string) => look[name] === true;
@@ -638,7 +604,7 @@ export class CityView {
     const buildings = on("show-buildings")
       ? this.laid.buildings.filter((b) => visible(b.bounds))
       : [];
-    const things = on("show-things") && faint > 0 ? this.visibleThings(view, now) : [];
+    const things = on("show-things") && faint > 0 ? visibleThings(this, view, now) : [];
     const solids: Layer[] = things.map((t) => ({ mesh: t.solids, bounds: t.bounds }));
     const shows = (l: Layer) => visible(l.bounds);
     const stand = (list: readonly Layer[]) => {
@@ -700,7 +666,7 @@ export class CityView {
       moves(this.drawn.movers);
     }
     const riding = on("show-cars") && camera.height < RIDES;
-    const lively = this.enliven(view, floor);
+    const lively = enliven(this, view, floor);
     if (riding && floor >= 0) {
       moves(ride((own) => isSeen(own, floor)));
       this.refill(this.drawn.diving, this.rides.below(), SOLID_BYTES);
@@ -1001,7 +967,7 @@ export class CityView {
     const under = (floor: number, much: number) => {
       ground = eyes;
       gl.clear(gl.DEPTH_BUFFER_BIT);
-      this.metro();
+      metro(this);
       const people = on("show-people") && camera.height < numberOf(look, "detail-distance");
       const melt = () => {
         if (much >= 1) return gl.disable(gl.BLEND);
@@ -1121,10 +1087,6 @@ export class CityView {
 
   // --- Inside: see `viewrooms.ts` ---
 
-  enter(play: Pick<World, "inside" | "hole" | "shops">, passed: number) {
-    return enter(this, play, passed);
-  }
-
   /** Shows one shop from the inside without anybody playing, or closes it again with `null`. */
   peek(unit: Unit | null) {
     if (!unit) {
@@ -1134,12 +1096,6 @@ export class CityView {
     }
     const inside = new Inside(unit, roomOf(unit));
     this.indoors.peeked = { inside, hole: null, shops: new Map([[unit.key, inside]]) };
-  }
-
-  // --- What lives: see `enliven.ts` ---
-
-  enliven(view: Bounds, floor: number): boolean {
-    return enliven(this, view, floor);
   }
 
   private fillSea(view: Bounds) {
