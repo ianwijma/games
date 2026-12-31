@@ -1,8 +1,14 @@
 /** What the compiler says about the table of reports. What each handler does: `hear.test.ts`. */
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import type { Handlers } from "./handler";
 import { HANDLERS, type Wrong } from "./handlers";
+import { inner, open } from "./testreports";
 import { REPORTS } from "./testsays";
+import { NEUTRAL, parseControls, type Report } from "./wire";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 test("the table does not compile when nobody hears a report, or when two do", () => {
   type Others = Omit<Handlers, "race" | "moor">;
@@ -30,4 +36,19 @@ test("a handler that has the name of no report does not compile, nor one that re
 
 test("every kind is in the table when the game runs, and nothing else", () => {
   expect(Object.keys(HANDLERS).sort()).toEqual(Object.keys(REPORTS).sort());
+  // `race: undefined` compiles.
+  const none = Object.entries(HANDLERS).filter(([, hears]) => typeof hears !== "function");
+  expect(none).toEqual([]);
 });
+
+test.each(["dance", "constructor", "__proto__"])(
+  "of a report called %s nothing comes, and the rest of the message is heard",
+  (kind) => {
+    const { live, town, ann } = open();
+    // The wire refuses it, so it goes in behind that.
+    const r = [["pay", 12], [kind], ["pay", 13]] as unknown as Report[];
+    expect(parseControls({ ...NEUTRAL, r })).toBeNull();
+    inner(live).take(ann, { ...NEUTRAL, n: 1, r });
+    expect([ann.money, ann.done, town.by]).toEqual([250 - 12 - 13, 3, null]);
+  },
+);
