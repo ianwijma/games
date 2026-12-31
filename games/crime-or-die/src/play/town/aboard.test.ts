@@ -28,7 +28,7 @@ const along = (car: Loose, n: number): Line => ({ a: 9, b: seatOf(car, n).b, way
 /** Nobody around, no walls, and the player far to the right of the car. */
 function start() {
   const all = policeTown(city, HERE);
-  const { town, flow, me } = all;
+  const { town, me } = all;
   Object.assign(me.hero, { x: HERE.x, y: HERE.y + 50 });
   const near = vi.spyOn(town, "nearTo");
   const walls = (...boxes: object[]) =>
@@ -393,5 +393,6 @@ test("the lights of a patrol car are on when somebody sits in it who is on the w
   expect([town.crewed(car), town.hasSiren(car)]).toEqual([true, true]);
   vi.spyOn(unit, "manned", "get").mockReturnValue(false);
   expect([town.crewed(car), town.hasSiren(car)]).toEqual([false, false]);
-  expect([town.crewed(make("merrow", 1)), town.hasSiren(make("merrow", 1))]).toEqual([false, false]);
+  const plain = make("merrow", 1);
+  expect([town.crewed(plain), town.hasSiren(plain)]).toEqual([false, false]);
 });
