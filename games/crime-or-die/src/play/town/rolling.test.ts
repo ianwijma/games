@@ -451,7 +451,9 @@ test("where it was is from before it slid, so a wall in the ground puts it back 
 
 test("a lorry pulls its trailer along, with nobody at the wheel", () => {
   const { town, make } = start();
-  const car = make("goliard", 0.6, 9);
+  // It slides aside too, so how much grip it has counts.
+  const car = make("goliard", 0.6, 9, { spin: 1.2 });
+  car.vy += 7;
   hang(car, "box", 0.9);
   const own = { ...car, trailer: { ...(car.trailer as NonNullable<Loose["trailer"]>) } };
   town.slide(own, 7);
@@ -482,6 +484,19 @@ test("whoever jumped out left it wild: it runs into everything until it is slow,
   expect(tries(9, false)).toEqual([0, false]);
   expect(tries(9, true, 33)).toEqual([1, true]);
   expect(tries(9, true, 35)).toEqual([0, true]);
+});
+
+test("how close somebody is counts from before it rolled on", () => {
+  const { town, make, crash } = start();
+  // One step takes it 0.12 metres further away, or closer by.
+  for (const [away, v, many] of [
+    [33.95, 9, 1],
+    [34.05, -9, 0],
+  ] as const) {
+    crash.mockClear();
+    town.roll(make("merrow", 0.6, v, { wild: true, x: HERE.x + away }));
+    expect(crash).toHaveBeenCalledTimes(many);
+  }
 });
 
 test("a wall stops it and costs it something, and nothing at all when nobody is close", () => {
