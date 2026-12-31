@@ -7,6 +7,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { STEP } from "../drive/car";
 import { FLEET } from "../drive/vehicles";
+import { hashText } from "../map/num";
 import { withQuays } from "../map/quays";
 import { FOLK, type Kind } from "../people/folk";
 import type { Flying } from "../play/chopper";
@@ -440,6 +441,22 @@ describe("what lies on a deck", () => {
     const { mine, ...fire } = pool;
     expect(own.mirror.shells.pools).toEqual([{ ...fire, ...there, by: own.me, shop: 0 }]);
     expect(over.mock.calls).toEqual([[there.x, there.y, 2]]);
+  });
+
+  test("also when the ship gets its number in that same message, and the decks are looked at once", () => {
+    const own = open();
+    // They took it loose themselves, and here it is somewhere else than the town says.
+    const yacht = FLEET.findIndex((v) => v.name === "tax-haven");
+    const boat = own.mirror.free(must(FLEET[yacht]), [1, 2, 3], 0.5, 0, 0, 0, "thing:9");
+    Object.assign(boat, near(10, 3));
+    const all = vi.spyOn(own.mirror.ships, "all", "get").mockReturnValue([new Vessel(boat)]);
+    const ship = { ...SHIP, look: carLook({ vehicle: yacht, was: hashText("thing:9") }) };
+    own.hears(100.1, { cars: [ship], drops: [drop], bags: [bag], pools: [pool] });
+    expect(own.numbered(7)).toBe(boat);
+    const there = near(12, 4);
+    const { supplies, bags, shells } = own.mirror;
+    expect([supplies.all, bags, shells.pools]).toMatchObject([[there], [there], [there]]);
+    expect(all).toHaveBeenCalledTimes(1);
   });
 
   test("on the street below it, or beside it, they stay where the message says", () => {

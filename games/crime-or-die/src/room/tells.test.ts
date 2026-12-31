@@ -826,6 +826,78 @@ describe("what they heard of before", () => {
     ]);
   });
 
+  /** Another street every time: 14 new ones in the traffic and 20 new people, that all come with their looks. */
+  function streets(room: Sea, many: number) {
+    const { flow } = room.live;
+    return Array.from({ length: many }, () => {
+      [flow.bodies, flow.people.walkers] = [[], []];
+      for (let k = 1; k <= 14; k++) drives(room, k);
+      for (let k = 1; k <= 20; k++) walks(room, k);
+      return { bodies: flow.bodies, walkers: flow.people.walkers };
+    });
+  }
+  const lookedAt = ({ bodies, walkers }: Near) =>
+    [bodies, walkers].map((all) => all.filter((o) => o.look !== null).length);
+
+  test("somebody who drives past 700 names: at the first message after 600 the old ones go", () => {
+    const room = openSea();
+    const { ann, live } = room;
+    const sizes: number[] = [];
+    const says = () => {
+      const looks = lookedAt(room.hears());
+      sizes.push(ann.told.size);
+      return looks;
+    };
+    const [first] = streets(room, 1);
+    for (let k = 0; k < 4; k++) says();
+    expect(sizes).toEqual([34, 34, 34, 34]);
+    for (let k = 0; k < 16; k++) {
+      streets(room, 1);
+      says();
+    }
+    expect(sizes.slice(-2)).toEqual([544, 578]);
+    // The first street again: they know it all still, and it comes without its looks.
+    const back = () => {
+      live.flow.bodies = must(first).bodies;
+      live.flow.people.walkers = must(first).walkers;
+      return says();
+    };
+    expect(back()).toEqual([0, 0]);
+    streets(room, 1);
+    says();
+    expect(sizes.at(-1)).toBe(612);
+    // Now there are more than 600, so what is not there at this moment goes. This street is there.
+    says();
+    expect(sizes.at(-1)).toBe(34);
+    expect(back()).toEqual([14, 20]);
+    expect(sizes.at(-1)).toBe(68);
+  });
+
+  test("whoever leaves and comes back heard of nothing, and the others go on as they were", () => {
+    const room = openSea();
+    const { live, bo } = room;
+    drives(room, 6);
+    walks(room, 5);
+    stands(room, "merrow", 7);
+    floats(room);
+    for (let k = 0; k < 4; k++) for (const id of ["ann", "bo"]) room.hears(id);
+    const looks = (id: string) => {
+      const { bodies, walkers, cars, rafts } = room.hears(id);
+      return [...[bodies, walkers, cars].map((all) => all[0]?.look !== null), rafts?.length ?? 0];
+    };
+    live.leave("ann");
+    expect(live.message("ann")).toBeNull();
+    const again = live.join("ann");
+    expect([again.told.size, again.adrift]).toEqual([0, { quiet: 0, stamps: 0 }]);
+    Object.assign(again.hero, SEA);
+    expect(looks("ann")).toEqual([true, true, true, 1]);
+    // It is Bo's turn for the raft: that is in every fourth message.
+    expect(looks("bo")).toEqual([false, false, false, 1]);
+    expect(bo.told.size).toBe(4);
+    // The numbers are those of before.
+    expect(idsOf(room.hears("ann").bodies)).toEqual([1]);
+  });
+
   test("whoever has their looks already leaves room for the next ones", () => {
     const room = openSea();
     for (let k = 0; k < 13; k++) stands(room, "pipkin", 3 + k);
