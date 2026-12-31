@@ -35,7 +35,7 @@ draw/drawers.ts   the HUD list
 - **The game.** No rule, no byte on the network and no pixel is meant to change.
 - **The folders.** `play`, `room`, `draw`, `map` and the rest stay. `features/` comes next to them.
 - **The speed of the game.** Measured before and after.
-- **Three test machines.** The lock adds one short job.
+- **Four test machines**, since part C6 (it was three). The lock and the pictures each add one job.
 
 ## The road
 
@@ -814,6 +814,7 @@ Done when: A new feature edits neither file.
 
 - Input, law news, apps, labels and toasts, footer: each its own file.
 - The HUD list is filled. Class names do not change.
+- The sheet is ten slices since part S4 (`designer/sheet/`, with a README). This part changes its own: `hud`, `phone`, `street`, `shop`, `weapons`, `health`. The slice `narrow` holds rules for all of them, so this part and Q6 meet there: one owner at a time.
 
 Owns: `designer/play.tsx`, `designer/top.tsx`
 
@@ -1142,6 +1143,7 @@ Done when: None is over 800 lines.
 - Players no longer load the map maker's 850 lines of CSS.
 - The export `./designer` in `package.json` moves along. So do three worker paths written as text, in `Board.tsx`, `worldmap.tsx` and `Designer.tsx`.
 - Checked in the real build: both pages load, on desktop and phone, and the worker starts.
+- Its slices of the sheet are `page`, `trips` and `map` (part S4), and its share of `narrow`, which S1 uses too: one owner at a time. `designer.css` is an index with `@import` lines, and the build adds a fallback where a rule uses `color-mix`: a slice that moves to another sheet has to be compared in the built CSS, not only in its source.
 
 Owns: The ten map maker files, two CSS slices, one line in the game's `package.json`, the three worker paths
 

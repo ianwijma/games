@@ -160,4 +160,5 @@ In comments, "row 407" is a row in [decisions.md](../../docs/crime-or-die/decisi
 - **Nothing adds itself to a list when its file loads.**
 - **The map has pins.** `map/map.test.ts` knows the codes of a few cities. A move never changes them. When a feature does so
   on purpose, `GENERATOR_VERSION` in `map/link.ts` goes up, and old links and saves know it.
-- **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page.
+- **The order of CSS counts.** `designer.css` is loaded by the game and by the map maker's page. It is an index: ten slices
+  in `designer/sheet/`, joined in the order of its `@import` lines. `designer/sheet/README.md` says what a slice may not do.
