@@ -1,13 +1,36 @@
 {
-  "zones": [],
-  "hours": [],
-  "full": "",
-  "next": "",
-  "late": "",
-  "at work": "",
-  "strolls": "",
-  "pair": "",
-  "lands": "",
-  "doors": "",
-  "comes": ""
+  "zones": [
+    "downtown 790 30b856f9435d",
+    "industry 313 1db94be873fc",
+    "parks 319 285e20ea5418",
+    "rich-side 600 0f139eeb63cf",
+    "poor-side 468 428ad1eb2e95",
+    "waterfront 237 46e1aeccfb55",
+    "suburbs 87 08c892ac716f",
+    "countryside 31 a7407be8a798",
+    "leisure-coast 332 0c7d82ce317e",
+    "airport 34 11f4d70f390d",
+    "ultra-rich 0 643d54371042"
+  ],
+  "hours": [
+    "0 143,111 cd66bfc8e6df",
+    "3 50,36 4a58e1b0b15c",
+    "6 51,51 e09b7a5cdf65",
+    "7.5 126,126 94ff39feacce",
+    "9 160,160 76ecf1c1ce20",
+    "12.5 214,191 bec0b8c70ab8",
+    "16 195,175 2531b2741895",
+    "19.5 198,163 864d25ba5b8c",
+    "21 127,104 09c1a4509422",
+    "23 143,111 cd66bfc8e6df"
+  ],
+  "full": "1102 6c47112ca2d7",
+  "next": "f21d33b36c7a",
+  "late": "2a0ac8e4f437",
+  "at work": "6d280f00c027",
+  "strolls": "a58dc97bb24f",
+  "pair": "8c825438d7c7",
+  "lands": "a58b80711bad",
+  "doors": "cde910ebea17",
+  "comes": "494571519a8a"
 }

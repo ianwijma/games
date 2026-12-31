@@ -228,9 +228,10 @@ describe("who was not on the pavement", () => {
   test("on the way to a door from where nobody sees them, and in it on time", () => {
     const own: unknown[] = [];
     let came = 0;
+    const { flow, people } = nobody();
     for (const [k, { x, y }] of doors.entries()) {
       for (const seconds of [1, 6, 25, 40, 70]) {
-        const { flow, people } = nobody();
+        people.walkers = [];
         // Whoever looks sees only the door.
         flow.view = [round({ x, y }, 12)];
         const w = people.comes(x, y, look(k), seconds);
@@ -249,7 +250,6 @@ describe("who was not on the pavement", () => {
       }
     }
     expect(came).toBeGreaterThan(10);
-    const { people } = nobody();
     expect(people.comes(5e4, 5e4, look(1), 30)).toBeNull();
     holds("comes", codeOf(own));
   });
