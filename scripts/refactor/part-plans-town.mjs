@@ -57,4 +57,41 @@ export function section({ names, hidden = [], takes = {}, others = [], ...plan }
   };
 }
 
-export const PLANS = {};
+export const PLANS = {
+  "town-cars": section({
+    to: "play/town/cars.ts",
+    about: `/**
+ * Cars and boats that come loose: out of a parking space, out of the traffic, off a field, a yard, a round or a timetable. From then on
+ * they are in \`town.loose\`, each with a number of its own. Also who jumps off a boat, and what of the traffic is close by. No screen.
+ */`,
+    names: [
+      ...["number", "free", "stays", "again", "leaveAgain", "add", "remove", "unpark", "boards"],
+      ...["refOf", "outOfTraffic", "batter", "derail", "tractors", "offField", "floaters"],
+      ...["offRound", "offLine", "overboard", "allJump", "fallsIn", "haulers", "outOfYard"],
+      "planes",
+    ],
+    hidden: ["add"],
+    outside: ["MOST_LOOSE", "FALLS_IN", "ALL_OFF"],
+    head: "  // --- Cars that come loose: see `town/cars.ts` ---",
+  }),
+  "town-lifting": section({
+    to: "play/town/lifting.ts",
+    about: `/**
+ * What the hook of a crane or the fork of a truck takes: a parked car, one out of the traffic, or the top one of a pile of containers. And
+ * what is below it when it comes down. No screen.
+ */`,
+    names: ["liftable", "unstack", "crush"],
+    outside: ["overlap", "touches"],
+    head: "  // --- What a hook or a fork takes: see `town/lifting.ts` ---",
+  }),
+  "town-trailers": section({
+    to: "play/town/trailers.ts",
+    about: `/**
+ * Trailers: leaving one behind, backing onto one that stands there, and another kind on the same spot. Those that nobody pulls are in
+ * \`town.trailers\`. No screen.
+ */`,
+    names: ["uncouple", "hangs", "couple", "fits"],
+    outside: ["TOW"],
+    head: "  // --- Trailers: see `town/trailers.ts` ---",
+  }),
+};

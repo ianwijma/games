@@ -18,7 +18,7 @@ import {
 import { noOwn, type OwnSteps, readSteps } from "../play/upgrades";
 import { count, isBag, list, num, oneOf, text } from "./checks";
 import { noTally, readTally, type Tally } from "./run";
-import { isGear } from "./wire";
+import { isGear } from "./wire/checks";
 
 /** Something small that is gone: its name, and where it stood. */
 export type Took = readonly [name: string, x: number, y: number];

@@ -2,11 +2,11 @@
  * What a feature may ask on the network, and what it adds to the message that every player gets 15 times a second: only types. The
  * features themselves are in the list in `parts.ts`.
  *
- * - **A part takes only types** from `city.ts`, `mirror.ts` and this file, and nothing from `wire.ts`: what it needs of the wire is in
+ * - **A part takes only types** from `visitor.ts`, `mirror.ts` and this file, and nothing from `wire.ts`: what it needs of the wire is in
  *   `wire/`. Those load the list, so a value would close a circle, and the guard is red. All that a part needs comes in as an argument.
- * - **Its bytes** are a `Packs`: that type is in `wire/near.ts`. Here every file with bytes would join the circle of types of the room.
- * - **What a player does** goes up as a `Report`. That is no part: every report has one name and one handler, in `hear` of `city.ts`.
- *   The handler gets the `Host`.
+ * - **Its bytes** are a `Packs`: that type is in `wire/near.ts`, beside the writer and the reader.
+ * - **What a player does** goes up as a `Report`. That is no part: every report has one name and one handler, that gets the `Host`. What
+ *   such a handler is: `handler.ts`.
  * - **What only happens once** is a `TownEvent`. That is no part either.
  */
 import type { City } from "../map/types";
@@ -18,8 +18,8 @@ import type { Unit } from "../shops/unit";
 import type { UpId } from "../shops/upids";
 import type { Body, Flow } from "../traffic/flow";
 import type { Walker } from "../traffic/people";
-import type { Visitor } from "./city";
 import type { PageSystems } from "./pagesystems";
+import type { Visitor } from "./visitor";
 import type { PlayerLook, TownEvent } from "./wire/events";
 import type { Near, Packs } from "./wire/near";
 import type { Report } from "./wire/report";
