@@ -4,7 +4,7 @@
  */
 import { speedOf } from "../drive/car";
 import { hash } from "../map/index";
-import { CREW, lookOf } from "../traffic/folk";
+import { CREW, lookOf } from "../people/folk";
 import { aheadOf } from "../traffic/ways";
 import { type Force, WAR } from "./law";
 import { Patrol } from "./patrol";

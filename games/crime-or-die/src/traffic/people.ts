@@ -16,13 +16,13 @@ import {
   type ZoneName,
   zebraShift,
 } from "../map/index";
+import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "../people/folk";
+import { BRAWLS, dares, reactionTo, type Trouble, temperOf, toolOf } from "../people/temper";
 import { alleysOf } from "./alleys";
 import { type Area, together, wider, within } from "./areas";
 import type { Flow } from "./flow";
-import { ALLEY_FOLK, type Kind, kindFor, type Look, lookOf, YARD_FOLK } from "./folk";
 import { type Crossing, lightOf, type Mover } from "./junctions";
 import { Line } from "./line";
-import { BRAWLS, dares, reactionTo, type Trouble, temperOf, toolOf } from "./temper";
 
 /** Metres of kerb from one place for a person to the next. */
 const PLACE = 11;

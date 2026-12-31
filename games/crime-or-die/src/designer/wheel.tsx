@@ -1,6 +1,6 @@
 /** What is in your hands, and a wheel with things to choose. The one with all weapons is in `gunwheel.tsx`. */
 import type { MouseEvent, PointerEvent, ReactElement, RefObject } from "react";
-import { armOf } from "../play/arms";
+import { armOf } from "../people/arms";
 import { MANY, roundOf, wayOf } from "./flick";
 import { ArmIcon } from "./hit";
 

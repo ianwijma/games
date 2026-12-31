@@ -1,6 +1,6 @@
 /** Food carts, with on the roof what they sell: from above that is all you see of them. */
+import { FOLK, lookOf } from "../people/folk";
 import type { Cart, Food } from "../shops/carts";
-import { FOLK, lookOf } from "../traffic/folk";
 import { drawPerson } from "./folk";
 import type { Life } from "./life";
 import { type Colour, PATTERN, type Solids } from "./solids";

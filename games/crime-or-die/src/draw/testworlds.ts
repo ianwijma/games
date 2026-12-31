@@ -8,7 +8,8 @@
 import { giveHeft } from "../drive/heft";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, type Settings, SPOT, SPOT_STRIDE, WATER_STRIDE } from "../map/index";
-import { ARMS, numberOfArm } from "../play/arms";
+import { ARMS, numberOfArm } from "../people/arms";
+import { CREW, type Look, lookOf } from "../people/folk";
 import { bitesAt } from "../play/bites";
 import { noGarage } from "../play/garage";
 import { NO_SIGHT } from "../play/jobconsts";
@@ -20,7 +21,6 @@ import { SHIP } from "../play/vessel";
 import type { World } from "../play/world";
 import { frontKey } from "../shops/pieces";
 import { inUnit, onMapOf, type Unit } from "../shops/units";
-import { CREW, type Look, lookOf } from "../traffic/folk";
 import { herdsOf } from "../traffic/herds";
 import { planesAt } from "../traffic/planes";
 import type { Other } from "./play";

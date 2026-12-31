@@ -4,8 +4,8 @@
  * it lies and who has it. No screen.
  */
 import { diceOf, hash, unit } from "../map/index";
+import { ARMS, type ArmId } from "../people/arms";
 import type { Find } from "../shops/finds";
-import { ARMS, type ArmId } from "./arms";
 import type { Guest, Town } from "./town";
 
 /** All the others are not something you hold. */

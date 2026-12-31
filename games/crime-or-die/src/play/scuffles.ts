@@ -4,9 +4,9 @@
  * screen.
  */
 import { hash, unit } from "../map/index";
+import { numberOfArm } from "../people/arms";
+import { BRAWLS } from "../people/temper";
 import type { Inside, Person } from "../shops/inside";
-import { BRAWLS } from "../traffic/temper";
-import { numberOfArm } from "./arms";
 import { chanceOf } from "./law";
 import { shooterOf } from "./lives";
 import type { World } from "./world";

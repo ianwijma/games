@@ -4,7 +4,7 @@ import { DrawnRides } from "../draw/rides";
 import { collide, hang, speedOf } from "../drive/car";
 import { TRAMCAR, vehicleOf } from "../drive/vehicles";
 import { type City, defaults, hashText, makeCity } from "../map/index";
-import { FULL } from "../play/health";
+import { FULL } from "../people/health";
 import { PLAIN, testSpot } from "../play/testspot";
 import type { Loose } from "../play/world";
 import { Body } from "../traffic/flow";

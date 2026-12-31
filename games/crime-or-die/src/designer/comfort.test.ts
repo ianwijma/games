@@ -1,6 +1,6 @@
 /** What this browser keeps of how somebody likes it, what they feel in their hands, and the words of the hints. */
 import { describe, expect, test } from "vitest";
-import { numberOfArm } from "../play/arms";
+import { numberOfArm } from "../people/arms";
 import { HINT_IDS } from "../play/hints";
 import type { World } from "../play/world";
 import { Feels } from "./buzz";

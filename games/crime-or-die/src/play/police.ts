@@ -5,11 +5,11 @@
  */
 import { inBox, speedOf } from "../drive/car";
 import { hash, hashText, heightAt, unit } from "../map/index";
+import { CREW, lookOf } from "../people/folk";
 import { isHall, shopId, stopOf } from "../shops/company";
 import { densOf } from "../shops/den";
 import { KNOWN } from "../shops/lawconsts";
 import { lightAt } from "../sky/day";
-import { CREW, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
 import {
   CALLED,

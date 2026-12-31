@@ -49,8 +49,8 @@ So the work is split.
 | `play/town.ts`        | Everything loose or alive that belongs to nobody. Knows a list of guests, no screen, no keys        |
 | `play/world.ts`       | One character in a town: walk, climb, swim, fall, drive, get in and out                             |
 | `play/indoors.ts`     | Shops, malls, hotels and food carts for one character                                               |
-| `play/health.ts`      | Health and armour, what hurts how much, and being down                                              |
-| `play/arms.ts`        | Every weapon as data: how fast, how far, and what it does                                           |
+| `people/health.ts`    | Health and armour, what hurts how much, and being down                                              |
+| `people/arms.ts`      | Every weapon as data: how fast, how far, and what it does                                           |
 | `play/fight.ts`       | What somebody has in their hands, and on whom or what a blow lands                                  |
 | `play/shots.ts`       | The way of a bullet: straight on, until something stops it                                          |
 | `play/shells.ts`      | Rockets and burning bottles on their way, and the fire they leave                                   |

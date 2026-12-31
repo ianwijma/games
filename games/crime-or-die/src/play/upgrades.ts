@@ -2,9 +2,9 @@
  * What gets better for good in a safehouse, in three steps each (rows 71, 124 and 135). Some of it is about yourself. The
  * rest is about what the whole team earns, so there has to be a team: only a game with a quota has one. No screen.
  */
+import { HELP_TIME } from "../people/health";
 import type { Goods } from "../shops/kind";
 import { OWN, type OwnUp, SHARED, type SharedUp, type UpId } from "../shops/upids";
-import { HELP_TIME } from "./health";
 
 /** In this order they are on the line, so a new one comes last. */
 export const UPS: readonly UpId[] = ["body", "vest", "aid", ...SHARED, "bag"];

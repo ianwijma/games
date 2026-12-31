@@ -5,6 +5,7 @@
 import { seatOf } from "../drive/boatseats";
 import { type Box, inBox } from "../drive/car";
 import { isBoat } from "../drive/vehicles";
+import type { Friend } from "../people/health";
 import type { Cart } from "../shops/carts";
 import type { Inside } from "../shops/inside";
 import type { Rect } from "../shops/layout";
@@ -12,7 +13,6 @@ import type { Piece } from "../shops/pieces";
 import { inUnit, type Unit } from "../shops/units";
 import type { Walker } from "../traffic/people";
 import { isTank } from "./army";
-import type { Friend } from "./health";
 import { APART } from "./height";
 import { boxOfKerb, CLOSE, type Kerb, type Wall } from "./nearby";
 import { boxesOf, boxOfCart, type Loose } from "./town";

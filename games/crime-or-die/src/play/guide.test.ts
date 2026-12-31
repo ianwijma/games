@@ -2,8 +2,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, Finder, makeCity } from "../map/index";
+import type { Friend } from "../people/health";
 import { Guide } from "./guide";
-import type { Friend } from "./health";
 import { Streets } from "./streets";
 import { PLAIN, testSpot } from "./testspot";
 import type { World } from "./world";

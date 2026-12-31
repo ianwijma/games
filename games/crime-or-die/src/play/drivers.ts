@@ -6,8 +6,8 @@
 import { HANDS_OFF, inBox, type Steering, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import { hash, unit } from "../map/index";
-import type { Look } from "../traffic/folk";
-import { temperOf, toolOf } from "../traffic/temper";
+import type { Look } from "../people/folk";
+import { temperOf, toolOf } from "../people/temper";
 import { strollFrom } from "../traffic/ways";
 import { along, noHands, steer, type Way } from "./chase";
 import { APART } from "./height";

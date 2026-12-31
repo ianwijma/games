@@ -78,7 +78,7 @@ them side by side.
 | Actions and places          | `play/actions.ts`, `play/places.ts`                                                              | One ordered list of each                                      |
 | Phone apps                  | `room/apps.tsx`, `designer/play.tsx`                                                             | One file and one line                                         |
 | Map marks                   | Put together twice: `designer/top.tsx` for the small map, `designer/citymap.tsx` for the big one | One list that both maps read                                  |
-| Weapons                     | `play/arms.ts` and the files that name one                                                       | One definition that rules, shops, drawing, sound and HUD read |
+| Weapons                     | `people/arms.ts` and the files that name one                                                     | One definition that rules, shops, drawing, sound and HUD read |
 | Vehicles                    | One entry, and a drawing by the same name                                                        | The same. New ones behind the last group of `FLEET`           |
 | Pins of the map             | A code for a whole city                                                                          | One pin per island next to it                                 |
 

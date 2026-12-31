@@ -1,12 +1,12 @@
 /** What people do when you hurt them: run, stare, or fight back with what they have. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, NONE, numberOfArm } from "../play/arms";
-import { FULL } from "../play/health";
+import { ARMS, NONE, numberOfArm } from "../people/arms";
+import { FOLK, type Kind, type Look, lookOf } from "../people/folk";
+import { FULL } from "../people/health";
+import { BRAWLS, dares, type Temper, type Tool, temperOf, toolOf } from "../people/temper";
 import { testSpot } from "../play/testspot";
-import { FOLK, type Kind, type Look, lookOf } from "../traffic/folk";
 import type { Walker } from "../traffic/people";
-import { BRAWLS, dares, type Temper, type Tool, temperOf, toolOf } from "../traffic/temper";
 import { type Page, TestRoom } from "./testroom";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });

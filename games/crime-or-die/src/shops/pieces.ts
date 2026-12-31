@@ -3,7 +3,7 @@
  * 187 and 188). Each has a name that is the same on every device, made of where it stands. See
  * docs/crime-or-die/driving-in.md. No screen.
  */
-import type { FenceKind } from "../traffic/fences";
+import type { FenceKind } from "../drive/fencekind";
 import type { Lock } from "./hotel";
 import { THING_SIZE, type ThingName } from "./kind";
 import type { Rect, Room, Side } from "./layout";

@@ -11,7 +11,7 @@ import { speedOf } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { type City, defaults, fromQuery, type Settings, type Step } from "../map/index";
 import { diceOf } from "../map/spotdice";
-import { armOf, isThrown } from "../play/arms";
+import { armOf, isThrown } from "../people/arms";
 import { goalOf, type Hit, type What } from "../play/hitlist";
 import type { Stats } from "../play/lives";
 import { World } from "../play/world";

@@ -4,6 +4,8 @@ import { HANDS_OFF, STEP } from "../drive/car";
 import { parkedIn } from "../drive/parked";
 import { vehicleOf } from "../drive/vehicles";
 import { type City, defaults, makeCity } from "../map/index";
+import { ARMS, mostFor } from "../people/arms";
+import { FULL } from "../people/health";
 import { homesOf } from "../room/homes";
 import {
   across,
@@ -26,9 +28,7 @@ import { inUnit, onMapOf, type Unit } from "../shops/units";
 import { Flow } from "../traffic/flow";
 import { Rides } from "../traffic/rides";
 import { actionsOf, wanted } from "./actions";
-import { ARMS, mostFor } from "./arms";
 import { chopsOf, garageOnRight } from "./chops";
-import { FULL } from "./health";
 import { type Wish, World } from "./world";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });

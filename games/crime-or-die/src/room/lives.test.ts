@@ -1,11 +1,11 @@
 /** What the owner's device counts of every life, the bill at the end of it, and what of that is in a save. */
 import { beforeEach, expect, test, vi } from "vitest";
 import { type City, defaults, makeCity } from "../map/index";
-import { ARMS, numberOfArm } from "../play/arms";
-import { HOSPITAL } from "../play/health";
+import { ARMS, numberOfArm } from "../people/arms";
+import { CREW, FOLK, type Kind, lookOf } from "../people/folk";
+import { HOSPITAL } from "../people/health";
 import { noStats } from "../play/lives";
 import { testSpot } from "../play/testspot";
-import { CREW, FOLK, type Kind, lookOf } from "../traffic/folk";
 import { readWorld } from "./saved";
 import { type Page, TestRoom } from "./testroom";
 

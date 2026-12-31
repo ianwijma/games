@@ -19,6 +19,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | `sky/`      | Daylight, weather and wind                                                             |
 | `level/`    | A finished city as a file, and back                                                    |
 | `score/`    | How good a map is to play on. Only for the map maker's page and the command line       |
+| `people/`   | What a person is: how they look, their temper, their health, and every weapon          |
 | `traffic/`  | What moves by itself: cars, people, ferries, planes, cranes, animals, the ambulance    |
 | `shops/`    | Every kind of shop, how a room is furnished, who is in it. Also banks, hospitals, dens |
 | `casino/`   | The rules of every casino and arcade game                                              |
@@ -36,7 +37,7 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 | ----------------------- | ----------------------------------------------------------------------------------------- |
 | A map setting           | `map/settings.ts`: one entry, plus the code that uses it                                  |
 | A vehicle               | The end of `FLEET` in `drive/vehicles.ts`: see Traps. Its looks: `draw/vehicles.ts`       |
-| A weapon                | `play/arms.ts`. Then search for `minigun`: those files name each weapon                   |
+| A weapon                | `people/arms.ts`. Then search for `minigun`: those files name each weapon                 |
 | A kind of shop          | A list in `shops/` that `shops/kinds.ts` puts together. Its things: `draw/shopthings.ts`  |
 | A casino game           | `casino/<game>.ts`, `play/casinos.ts`, `designer/<game>/`. Then search for `crooks`       |
 | A job for the group     | A file in `play/`, `play/jobs.ts`, `play/givers.ts`, and its words in `room/oddjobs.tsx`  |
@@ -50,15 +51,16 @@ Paths on this page start at `src/`. Nearly every file begins with a comment that
 
 A folder imports from the rows above it, never from a row below.
 
-| Row | Folders               | Notes                                                          |
-| --- | --------------------- | -------------------------------------------------------------- |
-| 1   | `map`, `drive`        | `map` imports nothing. `drive` takes one type from it          |
-| 2   | `sky` `level` `score` | Only from `map`                                                |
-| 3   | `traffic`, `shops`    | Today they import each other. `traffic` may keep using `shops` |
-| 4   | `casino`, then `play` | The rules. Nothing from the rows below                         |
-| 5   | `draw`, `sound`       | They look at the rules. The rules do not know them             |
-| 6   | `designer`            |                                                                |
-| 7   | `room`                | On top. Its screens use those of `designer`                    |
+| Row | Folders                 | Notes                                                    |
+| --- | ----------------------- | -------------------------------------------------------- |
+| 1   | `map`, `drive`          | `map` imports nothing. `drive` takes one type from it    |
+| 2   | `sky` `level` `score`   | Only from `map`                                          |
+| 2   | `people`                | Only from `map` and `drive`                              |
+| 3   | `shops`, then `traffic` | `traffic` uses `shops`. `shops` takes nothing from there |
+| 4   | `casino`, then `play`   | The rules. Nothing from the rows below                   |
+| 5   | `draw`, `sound`         | They look at the rules. The rules do not know them       |
+| 6   | `designer`              |                                                          |
+| 7   | `room`                  | On top. Its screens use those of `designer`              |
 
 - `tools` stands beside this: it uses `room`, and `room` and `designer` only load it in a test build.
 - **The host is stricter than its row.** `room/city.ts` runs without a screen, so it may not import from `draw`, `sound` or
@@ -66,13 +68,8 @@ A folder imports from the rows above it, never from a row below.
 - **Tests and test helpers are not in this table.** Some tests in low folders look at what is drawn, and take that from
   `draw`. Code of the game never copies that.
 
-These imports go the wrong way today. Do not add to them, and do not copy them:
-
-| Wrong way                                                           | Goes away in            |
-| ------------------------------------------------------------------- | ----------------------- |
-| `shops` takes from `play`: `uses`                                   | Stage 2                 |
-| `shops` takes people, tempers and fences from `traffic`: nine files | Stage 2                 |
-| `designer/worker.ts` takes `keepCity` from `room/levels.ts`         | Not in the plan by name |
+One import goes the wrong way today: `designer/worker.ts` takes `keepCity` from `room/levels.ts`. Part Q6 ends it. Do not add to
+it, and do not copy it.
 
 There is a circle too: files that take **values** from each other, inside one folder. It has 31 files in `play`, round
 `town.ts`. Circles of types only and tests are not counted. Stage 2 is about that one. Add no new ones.

@@ -2,7 +2,7 @@
  * The bill at the end of a life, from the hospital or from the police (rows 412 and 413). It is there as long as it is black, and
  * nobody can skip it. What is on it comes from `play/lives.ts`.
  */
-import { BLACK } from "../play/health";
+import { BLACK } from "../people/health";
 import { lastsText, type Past, SAYS } from "../play/lives";
 
 const number = (n: number) => n.toLocaleString("en");
