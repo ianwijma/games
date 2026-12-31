@@ -3,36 +3,14 @@
  * what happens when it goes wrong. Everything that is not theirs alone is in `town.ts`, and the shops they go
  * into in `indoors.ts`. No screen and no dice of its own.
  */
-import {
-  type Box,
-  drive,
-  driveOf,
-  HANDS_OFF,
-  type Help,
-  inBox,
-  STEP,
-  type Steering,
-  speedOf,
-  turnTo,
-} from "../drive/car";
+import { HANDS_OFF, STEP, drive, driveOf, inBox, speedOf, turnTo, type Box, type Help, type Steering } from "../drive/car";
 import { hasHeft } from "../drive/heft";
-import { isBoat, isSki, ON_ROUND, TRAMCAR, vehicleOf } from "../drive/vehicles";
+import { ON_ROUND, TRAMCAR, isBoat, isSki, vehicleOf } from "../drive/vehicles";
 import { hash, hashText, unit } from "../map/num";
 import type { System } from "../map/types";
-import { ARMS, armOf, type Gear, isThrown, numberOfArm, threatOf } from "../people/arms";
-import {
-  BESIDE,
-  BURNS,
-  DROWNS,
-  type Friend,
-  FULL,
-  HELP_WINDOW,
-  OWN_BLAST,
-  PAIN,
-  painOf,
-  painOfBlast,
-} from "../people/health";
-import { type Company, isHall } from "../shops/company";
+import { ARMS, armOf, isThrown, numberOfArm, threatOf, type Gear } from "../people/arms";
+import { BESIDE, BURNS, DROWNS, FULL, HELP_WINDOW, OWN_BLAST, PAIN, painOf, painOfBlast, type Friend } from "../people/health";
+import { isHall, type Company } from "../shops/company";
 import { isAtHatch, upFrom } from "../shops/den";
 import type { Find } from "../shops/finds";
 import type { Garage, Garages } from "../shops/garages";
@@ -48,11 +26,11 @@ import type { Vehicles } from "../traffic/departures";
 import { CRAFT, type Sailing } from "../traffic/ferries";
 import type { Flow } from "../traffic/flow";
 import { CLASH, KEEPS, type Walker } from "../traffic/people";
-import { ashore, boxOfRound, LEAPS } from "./afloat";
+import { LEAPS, ashore, boxOfRound } from "./afloat";
 import { isTank } from "./army";
 import { Hideout } from "./bins";
-import { boxesOf, boxesOfHauler, boxOfCart, boxOfTractor, onRampOf, TRACTOR } from "./boxes";
-import { CHAINS, type Gain } from "./combo";
+import { TRACTOR, boxOfCart, boxOfTractor, boxesOf, boxesOfHauler, onRampOf } from "./boxes";
+import type { Gain } from "./combo";
 import type { Concourse } from "./concourse";
 import type { Mark } from "./course";
 import type { Dealer, Pad } from "./dealers";
@@ -64,14 +42,14 @@ import { Fight } from "./fight";
 import { placeOf } from "./garage";
 import { carOf, type Guest, type Hero } from "./guest";
 import { APART } from "./height";
-import { type Before, Indoors } from "./indoors";
+import { Indoors, type Before } from "./indoors";
 import type { JobSight } from "./jobsight";
 import type { Kerb, ParkedLook } from "./kerb";
-import { chanceOf, FORCES, HOLD, RUNS, SLIPS, WAR } from "./law";
+import { FORCES, HOLD, RUNS, SLIPS, WAR, chanceOf } from "./law";
 import type { End, Past } from "./lives";
 import type { Dropped, Loose } from "./loose";
-import { lowers, Machines } from "./machines";
-import { type Mess, UNDER } from "./mess";
+import { Machines, lowers } from "./machines";
+import { UNDER, type Mess } from "./mess";
 import type { Muzzle } from "./muzzle";
 import { boxOfKerb, pushOut } from "./nearby";
 import type { RaceAsk, RaceSight } from "./races";
@@ -82,7 +60,7 @@ import { POOL_HURTS } from "./shells";
 import type { Way } from "./ships";
 import { BODY, HIT } from "./shove";
 import { UNDER as DEEP, fellIn, isUnder } from "./sinking";
-import { AT_HAND, bedOf, hasRoom, stockOf, TRUCK_NEAR } from "./stock";
+import { AT_HAND, TRUCK_NEAR, bedOf, hasRoom, stockOf } from "./stock";
 import { FIRST_AID, isWeapon } from "./supplies";
 import { Town } from "./town";
 import { isStanding, trainAt } from "./tracks";
@@ -90,16 +68,7 @@ import { Travels } from "./travel";
 import type { Board, Choice } from "./travelsign";
 import { gripOf } from "./tuning";
 import { aidOf, showsFrom } from "./upgrades";
-import {
-  type Floating,
-  HELM,
-  helmOf,
-  isShip,
-  LADDER,
-  lookoutOf,
-  SHIP,
-  type Vessel,
-} from "./vessel";
+import { HELM, LADDER, SHIP, helmOf, isShip, lookoutOf, type Floating, type Vessel } from "./vessel";
 import { FROM_BOAT, STEPS_ON, type WaterDoor } from "./waterdoor";
 import { further, isAtStreet, leaves } from "./ways";
 import { Climbing, LEAP } from "./world/climbing";
@@ -107,6 +76,7 @@ import { Mooring } from "./world/mooring";
 import { Nitro } from "./world/nitro";
 import { Robbing } from "./world/robbing";
 import { Wearing } from "./world/wearing";
+import { Payouts } from "./world/payouts";
 
 export { boxesOf } from "./boxes";
 export type { Effect } from "./effects";
@@ -164,8 +134,6 @@ const FLIGHT = 3;
 const SLIP = 12;
 /** Metres further than an explosion reaches, in which everybody in a shop gets away from it. */
 const BLAST_HEARD = 14;
-/** How many of the last things that paid are kept to show, and seconds in the air from which it was a jump. */
-const [MOST_GAINS, LEAST_JUMP] = [8, 0.5];
 
 /** Something they can get into. */
 interface Door {
@@ -213,6 +181,8 @@ export class World extends Indoors implements Guest {
   readonly mooring = new Mooring(this);
   /** The till that they empty now. */
   readonly robbery = new Robbing(this);
+  /** What damage and jumps brought them. */
+  readonly payouts = new Payouts(this);
   get binned(): boolean {
     return this.hideout.bin !== null;
   }
@@ -332,32 +302,17 @@ export class World extends Indoors implements Guest {
   earned(much: number) {
     this.score += much;
   }
-  /** What damage brought them lately, and where: it floats up from there. The newest comes last. */
-  readonly gained: (Gain & { x: number; y: number; at: number })[] = [];
-  private chain: { times: number; until: number } | null = null;
+
+  // --- What paid: see `world/payouts.ts` ---
+
+  get gained(): Payouts["gained"] {
+    return this.payouts.gained;
+  }
   gains(gain: Gain, x: number, y: number) {
-    const { now } = this.town;
-    this.gained.push({ ...gain, x, y, at: now });
-    if (this.gained.length > MOST_GAINS) this.gained.shift();
-    this.chain = { times: gain.times, until: now + gain.left };
+    return this.payouts.gains(gain, x, y);
   }
-  /** Their combo: how many times as much the next thing pays, and which part of the time for it is left. */
   get combo(): { times: number; part: number } | null {
-    const { chain } = this;
-    const left = chain ? chain.until - this.town.now : 0;
-    if (!chain || left <= 0 || chain.times <= 1) return null;
-    return { times: chain.times, part: left / CHAINS };
-  }
-  /** Seconds that their car is in the air. */
-  private air = 0;
-  /** A jump counts from the moment that no wheel touches anything until it lands (row 81). */
-  leaps(car: Loose) {
-    if (!isBoat(car) && this.town.floors.flies(car)) {
-      this.air += STEP;
-      return;
-    }
-    if (this.air >= LEAST_JUMP && car.damage < 100) this.town.jumped(this, this.air);
-    this.air = 0;
+    return this.payouts.combo;
   }
   takes({ what }: Drop): boolean {
     return this.finds(what);
@@ -2493,7 +2448,7 @@ export class World extends Indoors implements Guest {
     [hero.dx, hero.dy] = [Math.cos(car.dir), Math.sin(car.dir)];
     const [vx, vy] = [car.vx, car.vy];
     town.crash(car);
-    this.leaps(car);
+    this.payouts.leaps(car);
     this.mows(car);
     town.couple(car);
     this.holdOn(car, vx, vy);
