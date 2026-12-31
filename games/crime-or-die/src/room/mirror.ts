@@ -6,8 +6,8 @@
 import type { Watched } from "../casino/eyes";
 import type { TableView } from "../casino/table";
 import { knocked } from "../drive/boat";
-import { hang, STEP, turnTo } from "../drive/car";
-import { type Moor, ROPE } from "../drive/drift";
+import { STEP, hang, turnTo } from "../drive/car";
+import { ROPE, type Moor } from "../drive/drift";
 import { crashTips, giveHeft, tiltBetween, tiltOf } from "../drive/heft";
 import { HITCH, isBoat, isCargo, seatsIn } from "../drive/vehicles";
 import { hashText } from "../map/num";
@@ -19,16 +19,15 @@ import type { Sits } from "../play/casinos";
 import type { Flying } from "../play/chopper";
 import type { Pad } from "../play/dealers";
 import type { Drop } from "../play/drop";
-import { lastsFor, SWIMS } from "../play/effects";
-import { badgeOf, DEALS, type Deal, PLACES } from "../play/garage";
+import { SWIMS, lastsFor } from "../play/effects";
+import { DEALS, PLACES, badgeOf, type Deal } from "../play/garage";
 import { carOf, type Guest, type Hero } from "../play/guest";
-import { aimOf, MOST_AIMS } from "../play/hitlist";
+import { MOST_AIMS, aimOf } from "../play/hitlist";
 import { DOES, type Does, type JobSight } from "../play/jobsight";
 import type { Kerb, ParkedLook } from "../play/kerb";
 import type { Strength } from "../play/law";
 import { ENDS, type End, type Stats } from "../play/lives";
-import { type Loose, standing } from "../play/loose";
-import type { Patch } from "../play/oil";
+import { standing, type Loose } from "../play/loose";
 import type { Raft } from "../play/rafts";
 import type { Line as ShotLine } from "../play/seats";
 import type { Shove } from "../play/shove";
@@ -39,7 +38,7 @@ import { wishOf } from "../play/wanted";
 import type { World } from "../play/world";
 import type { Cart } from "../shops/carts";
 import { HASTES, type Leaver } from "../shops/comings";
-import { type Company, shopId } from "../shops/company";
+import { shopId, type Company } from "../shops/company";
 import type { Inside } from "../shops/inside";
 import { homeOf } from "../shops/pieces";
 import type { Unit } from "../shops/unit";
@@ -56,29 +55,12 @@ import type { Gone } from "./game";
 import { CranesOnPage } from "./mirror/cranes";
 import { afloat, deckOf } from "./mirror/decks";
 import { happened } from "./mirror/events";
-import { FOLLOWS, type PageSystems, pageSystemsOf } from "./pagesystems";
+import { FOLLOWS, pageSystemsOf, type PageSystems } from "./pagesystems";
 import { FEATURES } from "./parts";
 import type { Took } from "./saved";
-import { curve, mix, mixTurn, type Sample, Track } from "./tempo";
-import {
-  type Controls,
-  FLEET,
-  isNewer,
-  MOST_LINES,
-  MOST_REPORTS,
-  NEUTRAL,
-  type Near,
-  type NearBody,
-  type NearCar,
-  type NearOil,
-  type NearRaft,
-  type NearWalker,
-  type Pose,
-  packControls,
-  type Report,
-  soundOfCar,
-  type TownEvent,
-} from "./wire";
+import { Track, curve, mix, mixTurn, type Sample } from "./tempo";
+import { FLEET, MOST_LINES, MOST_REPORTS, NEUTRAL, isNewer, packControls, soundOfCar, type Controls, type Near, type NearBody, type NearCar, type NearRaft, type NearWalker, type Pose, type Report, type TownEvent } from "./wire";
+import { OilOnPage } from "./mirror/oil";
 
 /** Seconds something the player touched moves by itself, and seconds to slide into the other version. */
 const [OWN, BLEND] = [0.45, 0.4];
@@ -105,8 +87,6 @@ const NOTHING = { dvx: 0, dvy: 0, dspin: 0, hard: 0 };
 const PATIENCE = 2;
 /** Seconds between two reports about pushing the same car. */
 const PUSH = 0.1;
-/** Seconds without a word about a patch of oil, and then it is not there any more. They hear of each every three. */
-const FORGETS_OIL = 9;
 /** How far down a wreck is that somebody only comes across later: see `Loose.sunk`. */
 const LATE = 0.15;
 /** Metres round the screen where traffic lights are known. */
@@ -277,6 +257,8 @@ export class Mirror extends Town {
   me: World | null = null;
   /** The cranes, and what hangs on them. */
   readonly hooks = new CranesOnPage(this);
+  /** What it heard of the oil on the sea. */
+  readonly oils = new OilOnPage(this);
   declare readonly flow: MirrorFlow;
   declare readonly systems: PageSystems;
   /** These, and some others that are not private, are for the pieces in `mirror/`: see `ThisPage` there. */
@@ -495,7 +477,7 @@ export class Mirror extends Town {
       this.byId.set(near.car, own);
     }
     this.adrift(near.rafts);
-    this.slicks(near.oil);
+    this.oils.slicks(near.oil);
     for (const c of near.cars) this.car(t, c);
     this.hooks.lifted(t, near);
     this.hangers(near.trailers);
@@ -1335,23 +1317,9 @@ export class Mirror extends Town {
   override unboxes(_by: Guest, box: Loose) {
     if (this.once(`box:${this.refTo(box)}`)) this.send(["unbox", this.refTo(box)]);
   }
-  /** When this page heard of each patch of oil last. */
-  private readonly oiled = new WeakMap<Patch, number>();
-  /** Oil on the sea. It gets wider and burns on here by itself, but the owner's device says where it lies and what burns. */
-  private slicks(news: readonly NearOil[]) {
-    const { oil } = this.spills;
-    for (const { id, ...own } of news) {
-      const old = oil.all.find((p) => p.id === id);
-      const patch: Patch = old ?? { id, stamp: 0, by: null, ...own };
-      // Nothing jumps because a message was a bit late.
-      const lit = own.lit < 0 ? own.lit : Math.max(patch.lit, own.lit);
-      if (old) Object.assign(old, { ...own, lit, old: Math.max(old.old, own.old) });
-      else oil.all.push(patch);
-      this.oiled.set(patch, this.now);
-    }
-    const heard = (p: Patch) => this.now - (this.oiled.get(p) ?? 0) < FORGETS_OIL;
-    if (!oil.all.every(heard)) oil.all.splice(0, oil.all.length, ...oil.all.filter(heard));
-  }
+
+
+
   /** Where the owner's device has each part of a pier that floats. */
   private readonly floats = new Map<Raft, NearRaft>();
   /** News about those that are close. A device that took over counts from the start again, so what was here before is made again. */
