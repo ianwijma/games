@@ -27,7 +27,8 @@
 //   named      Another name for one of them, when its own is also that of a constant in there: `const sale = this.sale()`.
 //   self       What the functions call it, when that is not `me`: "town".
 //
-// Something hidden that stays, while what moved uses it, loses the word `private` or `protected`. The proof names each of those.
+// Something hidden that stays, while what moved uses it, loses the word `private` or `protected`. So does what moves and keeps its line in
+// the class. The proof names each of those, and what was hidden and is now there for the class to use. They go in the pull request.
 //
 //   node scripts/refactor/part-out.mjs <plan>                 moves it
 //   node scripts/refactor/part-out.mjs <plan> --verify <ref>  checks that since that commit the code only moved, see "The proof"
@@ -103,13 +104,12 @@ const outerName = (s) =>
 /** Every name that it makes there: `const [WALK, RUN] = [4, 7]` makes two. */
 function outerNames(s) {
   if (!ts.isVariableStatement(s)) return s.name ? [s.name.text] : [];
-  const all = [];
-  const visit = (name) => {
-    if (ts.isIdentifier(name)) all.push(name.text);
-    else for (const e of name.elements) if (ts.isBindingElement(e)) visit(e.name);
-  };
-  for (const d of s.declarationList.declarations) visit(d.name);
-  return all;
+  return s.declarationList.declarations.flatMap((d) => namesOf(d.name));
+}
+/** Every name in what is taken apart: `{ x, at: [a, b] }` makes `x`, `a` and `b`. Of one name only that. */
+function namesOf(name) {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((e) => (ts.isBindingElement(e) ? namesOf(e.name) : []));
 }
 /** `outside` in a plan says one name of it, or the whole list as it stands there. */
 const isCalled = (s, name) =>
@@ -534,18 +534,26 @@ function handsOn(member, type, plan) {
     fail(`${name} takes ${member.parameters.length}, and the plan has a name for ${takes.length}`);
   }
   const renamed = [];
+  /** Names that mean something else in this line: those that are not there any more, and those that the plan gives instead. */
+  const others = new Set();
   const given = member.parameters.map((p, k) => {
     if (p.dotDotDotToken) fail(`${name} takes any number: that cannot be handed on`);
     if (ts.isIdentifier(p.name) && !takes) return p.name.text;
     if (!takes) fail(`${name} takes something apart: give it a name with \`takes\``);
-    // Then there would be two places for one value: in the line that hands it on, and in what it hands it to.
-    const isBinding = (e) => ts.isBindingElement(e) && e.initializer !== undefined;
-    if (p.initializer || (!ts.isIdentifier(p.name) && p.name.elements.some(isBinding))) {
-      fail(`${name} takes something with a value of its own: that cannot be handed on`);
-    }
+    if (p.name.getText() !== takes[k])
+      for (const n of [...namesOf(p.name), takes[k]]) others.add(n);
     renamed.push([p.name.getStart() - start, p.name.end - start, takes[k]]);
     return takes[k];
   });
+  // What is taken when nothing is given: `{ gun = OFFICER }: Shot = {}`. The first of those goes with what is taken apart, so it is only in
+  // the function. The second is in both, and this line works it out first: that is the same, because `mayMove` stops at one that can differ.
+  for (const { initializer } of member.parameters) {
+    if (
+      initializer &&
+      some(initializer, (n) => ts.isIdentifier(n) && isMeant(n) && others.has(n.text))
+    )
+      fail(`${name} works out ${initializer.getText()} from what has another name in the class`);
+  }
   const signature = edited(text.slice(start, member.body.getStart()), renamed).trim();
   const to = isFunctions(plan)
     ? `${calledNow(plan, name)}(${["this", ...given].join(", ")})`
@@ -1056,7 +1064,17 @@ export function verify(was, left, out, plan) {
   const again = moved(was, plan);
   differs("Moved again, the old file", wholeOf(again.left, plan.from), wholeOf(left, plan.from));
   differs("Moved again, the new file", wholeOf(again.out, plan.to), wholeOf(out, plan.to));
-  const seen = opened.length > 0 ? ` Visible now: ${opened.join(", ")}.` : "";
+  // Whoever was hidden and is not any more. Anybody can call those now, `town.dice()` too, and that shifts the row of dice for all.
+  const wasHidden = plan.names.filter((name) => all.get(name).modifiers?.some(isHiding));
+  const visible = [...opened, ...wasHidden.filter((name) => name in plan.stays)].sort();
+  const isOpenThere = (m) => (isAlone ? isExported(m) : !m.modifiers?.some(isHiding));
+  const taking = wasHidden.filter(
+    (name) => !(name in plan.stays) && isOpenThere(membersNow[plan.names.indexOf(name)]),
+  );
+  const seen = [
+    visible.length > 0 ? ` Visible now: ${visible.join(", ")}.` : "",
+    taking.length > 0 ? ` For the class to use: ${taking.join(", ")}.` : "",
+  ].join("");
   return `The same: ${went.length} members of ${plan.of} are in ${plan.to} now, ${stayed.length} stayed, and ${lines.length} hand something on.${seen}`;
 }
 
