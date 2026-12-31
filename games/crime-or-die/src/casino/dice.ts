@@ -19,9 +19,9 @@ import {
 } from "@games/tumble/craps";
 import type { Rng } from "../map/num";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
+import type { Game, Paid } from "./game";
 import type { Own, View } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
 
 export type Way = "number" | "jump";
 /** A table that you see from its long side, so it fits below the city. In centimetres, from its middle. */
@@ -180,7 +180,7 @@ function heaps(all: readonly Stake[]): Stake[] {
 export const mostOn = (field: number, most: number, chips: readonly number[]): number =>
   Math.max(chips[0] ?? 1, field < 2 ? most : Math.floor(most / 2));
 
-export class DiceGame implements Game {
+export class DiceGame implements Game<DiceTableView> {
   private readonly players = new Map<number, Player>();
   private phase: DiceTableView["phase"];
   private left = 0;

@@ -388,14 +388,6 @@
       "play/loose.ts",
       "play/nearby.ts"
     ],
-    [
-      "casino/blackjack.ts",
-      "casino/board.ts",
-      "casino/claw.ts",
-      "casino/dice.ts",
-      "casino/slots.ts",
-      "casino/table.ts"
-    ],
     ["room/aims.ts", "room/city.ts"],
     ["room/pagesystems.ts", "room/part.ts"],
     [
