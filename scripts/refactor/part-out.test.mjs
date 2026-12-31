@@ -4,7 +4,8 @@
 // A tiny player goes through the move and the proof. Then somebody makes a mistake in the result, and the proof has to name it.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { moved, together, verify, writesIn } from "./part-out.mjs";
+import ts from "typescript";
+import { missedBy, moved, together, verify, writesIn } from "./part-out.mjs";
 
 const plan = {
   ...{ from: "play/world.ts", of: "World", to: "play/world/jumps.ts", part: "Jumps" },
@@ -132,6 +133,27 @@ describe("a section goes out as a part", () => {
     assert.match(verify(WAS, left, out, by), /^The same/);
     assert.throws(() => verify(WAS, left, out, plan), /What is new/);
   });
+  test("what is taken apart gets a name in the line that hands it on", () => {
+    const taking = (what) => WAS.replace("jump(to: Spot, far = 1)", `jump(${what})`);
+    const was = taking("{ x, ...to }: Spot, far: number");
+    const by = { ...plan, stays: { ...plan.stays, jump: { takes: ["spot", "far"] } } };
+    const { left, out } = moved(was, by);
+    assert.match(
+      left,
+      /jump\(spot: Spot, far: number\): boolean \{\n.*this\.jumps\.jump\(spot, far\);/,
+    );
+    assert.match(out, /jump\(\{ x, \.\.\.to \}: Spot, far: number\)/);
+    assert.match(verify(was, left, out, by), /^The same/);
+    const wrong = left.replace("jump(spot, far)", "jump(spot, 1)");
+    assert.throws(() => verify(was, wrong, out, by), /What is new/);
+    assert.throws(() => moved(was, plan), /jump takes something apart/);
+    const less = { ...plan, stays: { ...plan.stays, jump: { takes: ["spot"] } } };
+    assert.throws(() => moved(was, less), /jump takes 2, and the plan has a name for 1/);
+    for (const what of ["{ x }: Spot = {}, far: number", "{ x = 1 }: Spot, far: number"]) {
+      assert.throws(() => moved(taking(what), by), /with a value of its own/);
+    }
+    assert.throws(() => moved(taking("...to: Spot[]"), plan), /takes any number/);
+  });
   test("more than one section goes only when the plan says so", () => {
     const was = WAS.replace("  private land()", "\n  // --- Landing ---\n\n  private land()");
     assert.throws(() => moved(was, plan), /land is the first of a section of its own/);
@@ -167,7 +189,8 @@ vi.spyOn(me, "jump");
 class Page extends World { override canJump() { return false; } }
 const read = me.high + other.land();
 const own = { high: 3 };`;
-    const found = writesIn(text, plan.names).map(({ line, name }) => `${line} ${name}`);
+    const tree = ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
+    const found = writesIn(tree, plan.names).map(({ line, name }) => `${line} ${name}`);
     const all = ["1 high", "2 high", "3 high", "4 high", "5 high", "5 land", "6 jump", "7 canJump"];
     assert.deepEqual(found, all);
   });
@@ -186,6 +209,126 @@ const own = { high: 3 };`;
     assert.match(out, /if \(!this\.me\.canJump\(\) \|\| high > 0\)/);
     assert.match(left, /return this\.jumps\.canJump\(\);/);
     assert.match(verify(WAS, left, out, by), /^The same/);
+  });
+});
+
+describe("somebody who writes or replaces a name stops it", () => {
+  const game = {
+    "/src/play/indoors.ts": `export abstract class Indoors {
+  score = 0;
+  rests() { return 1; }
+}`,
+    "/src/play/world.ts": `import { Indoors } from "./indoors";
+export interface Guest { high: number; jump(): boolean }
+export class World extends Indoors implements Guest {
+  high = 0;
+  low = 0;
+  jump() { this.high = 1; return true; }
+  override rests() { return 2; }
+}
+export class Slot { high = 0; jump() {} }`,
+  };
+  const names = ["high", "low", "jump", "rests"];
+  const usual = { from: "play/world.ts", of: "World", names, stays: { high: "number", rests: "" } };
+  /** What it says when a test of the game has this in it. */
+  const says = (text, more = {}, files = {}) => {
+    const all = { ...game, ...files, "/src/it.test.ts": `${HAS}\n${text}` };
+    const host = ts.createCompilerHost({});
+    host.getSourceFile = (name) =>
+      name in all ? ts.createSourceFile(name, all[name], ts.ScriptTarget.ESNext, true) : undefined;
+    host.fileExists = (name) => name in all;
+    host.readFile = (name) => all[name];
+    host.directoryExists = () => true;
+    host.getCurrentDirectory = () => "/";
+    const options = { noLib: true, module: ts.ModuleKind.ESNext, moduleResolution: 100, types: [] };
+    const program = ts.createProgram(Object.keys(all), options, host);
+    return missedBy({ ...usual, ...more }, program).join("\n");
+  };
+  const HAS = `import { type Guest, Slot, World } from "./play/world";
+declare const vi: { spyOn(o: object, name: string): void };
+const [me, slot] = [new World(), new Slot()];`;
+
+  const cases = [
+    ["nothing", "me.jump();", ""],
+    ["a field that stays", "me.high = 3; Object.assign(me, { high: 3 });", ""],
+    ["a field that does not", "(me as unknown as { low: number }).low = 3;", /low needs a line/],
+    [
+      "a field that is only read",
+      "me.high = 3;",
+      /high needs a line/,
+      { stays: { high: { reads: "number" }, rests: "" } },
+    ],
+    [
+      "the same by what the class promises",
+      "const g: Guest = me; g.high = 3;",
+      /high needs a line/,
+      { stays: { high: { reads: "number" }, rests: "" } },
+    ],
+    [
+      "a constant with a cast",
+      "const w = me as unknown as { low: number }; w.low = 3;",
+      /low needs/,
+    ],
+    ["a spy", 'vi.spyOn(me, "jump");', /jump needs to be in `through`: it\.test\.ts:4/],
+    ["a method put on it", "Object.assign(me, { jump: () => false });", /jump needs to be in/],
+    [
+      "the same through the player",
+      'vi.spyOn(me, "jump");',
+      "",
+      { through: ["jump"], stays: { ...usual.stays, jump: "" } },
+    ],
+    ["another class with that name", 'slot.high = 3; vi.spyOn(slot, "jump");', ""],
+    [
+      "a class on top",
+      "class Page extends World { override jump() { return false; } }",
+      /jump needs to be in/,
+    ],
+    ["a class next to it", "class Other extends Slot { override jump() {} }", ""],
+    [
+      "something with a reason",
+      "const o = slot as { low?: 1 }; o.low = 1;",
+      "",
+      { others: { "low it.test.ts": "of a slot" } },
+    ],
+    [
+      "a reason for another file",
+      "const o = slot as { low?: 1 }; o.low = 1;",
+      /low needs/,
+      { others: { "low a.ts": "" } },
+    ],
+    [
+      "who only reads it with a cast",
+      "(me as unknown as { low: number }).low;",
+      /low has to be in `stays`: it/,
+    ],
+    [
+      "who calls it with a cast",
+      "const w = me as unknown as { jump(): void }; w.jump();",
+      /jump has to be in/,
+    ],
+    ["who reads something else", "const w = { low: 1 }; w.low; (slot as { low?: 1 }).low;", ""],
+    [
+      "an override that does not stay",
+      "",
+      /rests has an `override`/,
+      { stays: { high: "number" } },
+    ],
+  ];
+  for (const [what, text, expected, more] of cases) {
+    test(what, () => {
+      if (expected === "") assert.equal(says(text, more), "");
+      else assert.match(says(text, more), expected);
+    });
+  }
+  test("the class on top replaces one of the class below", () => {
+    const below = {
+      from: "play/indoors.ts",
+      of: "Indoors",
+      names: ["rests"],
+      stays: { rests: "" },
+    };
+    assert.match(says("", below), /rests needs to be in `through`: play\/world\.ts:7/);
+    assert.equal(says("", { ...below, through: ["rests"] }), "");
   });
 });
 

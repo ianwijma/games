@@ -35,7 +35,13 @@ node scripts/refactor/part-out.mjs <plan> --verify <the commit before the move>
   why nobody can see it.
 - **A plan for each section:** those of `World` in `part-plans-world.mjs`, those of `Indoors` in `part-plans-indoors.mjs`.
 - **What moved calls its own.** Who replaces `hurt` on a player, with `Object.assign`, `vi.spyOn` or a class on top, is passed by
-  then. `through` in the plan keeps such a name on the player. The proof does not see the difference, so `--writes` comes first.
+  then. `through` in the plan keeps such a name on the player. The proof does not see the difference, so **the move stops** when
+  somebody replaces, writes or reads a name in a way that would miss it, and says where. TypeScript tells it whose name it is. What it
+  cannot tell, because of a cast, counts as that of a player, until `others` in the plan says why it is not.
+- **What `plant.mjs` costs:** one process of about 3 GB. First 4 to 5 minutes for all scenes without a mistake, whatever the number of
+  names, so take a few sections together. Then 3 to 5 seconds for a mistake that a scene sees, and up to minutes for one that none
+  sees. `--part 1/2` makes it two processes, and twice the memory. With `--tests` Vitest runs after that with two workers, for each
+  mistake that is left. Only one at a time on a machine that others use too.
 
 ## The commits to take
 
