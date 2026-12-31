@@ -31,9 +31,9 @@ import {
   viewOf,
 } from "@games/cards";
 import type { Rng } from "../map/num";
+import type { Game, Paid } from "./game";
 import type { Own, View } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
 
 /**
  * What somebody can ask for. With `BET` come more chips, and with `DOUBLE` and `SPLIT` as much as that costs. `SEEN`: on their
@@ -71,7 +71,7 @@ export interface BlackjackView extends View {
   seat: number;
 }
 
-export class Blackjack implements Game {
+export class Blackjack implements Game<BlackjackView> {
   private readonly table: Table;
   /** How long the pages take to show all of it: the same as they do themselves. */
   private readonly show = createShow(null);

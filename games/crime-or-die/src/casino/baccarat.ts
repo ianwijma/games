@@ -46,9 +46,9 @@ import type {
   Won,
 } from "./baccaratview";
 import { AGAIN, FIELD, GO, LATE, UNDO } from "./board";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House } from "./house";
-import type { Game, Paid } from "./table";
 
 /** Player and Bank. At `bank` the first one is whoever plays against it. */
 export const [AGAINST, BANK] = [0, 1] as const;
@@ -120,7 +120,7 @@ export function choiceFor(view: BaccaratView) {
   return { has, ...all };
 }
 
-export class BaccaratGame implements Game {
+export class BaccaratGame implements Game<BaccaratView> {
   private readonly players = new Map<number, Player>();
   private phase: Phase = "bet";
   private left = 0;

@@ -23,11 +23,11 @@ import {
   sitDown,
 } from "@games/cards/poker";
 import type { Rng } from "../map/num";
+import type { Game, Paid } from "./game";
 import type { Own } from "./gameview";
 import type { House, Level } from "./house";
 import { habitsOf, nextGuest } from "./pokerguests";
 import type { PokerView } from "./pokerview";
-import type { Game, Paid } from "./table";
 
 /**
  * What somebody can ask for. `IN`: deal me in, with the first step in the pot. With `STAY` and `TWICE` comes what that costs.
@@ -57,7 +57,7 @@ interface Player {
   missed: number;
 }
 
-export class Poker implements Game {
+export class Poker implements Game<PokerView> {
   private table: PokerTable = openPoker();
   private readonly players = new Map<number, Player>();
   private readonly guests = new Map<number, number>();
