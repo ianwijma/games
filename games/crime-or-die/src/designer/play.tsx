@@ -1,6 +1,5 @@
 /** Walking and driving through the map yourself: the thumb stick, the keys, the buttons and what you see. */
 import {
-  lazy,
   type MouseEvent,
   type PointerEvent,
   Suspense,
@@ -16,19 +15,15 @@ import { STEP, speedOf } from "../drive/car";
 import { lies } from "../drive/heft";
 import { isBoat } from "../drive/vehicles";
 import { armOf } from "../people/arms";
-import { type Action, actionsOf, keysOf, onlyOf, wanted } from "../play/actions";
+import { actionsOf, onlyOf, wanted } from "../play/actions";
 import type { DayNow } from "../play/daynow";
 import { nextOfAll } from "../play/groups";
 import { carOf } from "../play/guest";
-import type { Because } from "../play/indoors";
 import { DOES, type Does } from "../play/keys";
 import { AIR, ALL_OUT, ARMY, noLaw } from "../play/law";
 import type { Loose } from "../play/loose";
 import { Signpost } from "../play/signpost";
 import type { Wish, World } from "../play/world";
-import type { Find } from "../shops/finds";
-import { lightAt } from "../sky/day";
-import type { Plays } from "../sound/dial";
 import { mixer } from "../sound/mixer";
 import { ActionWheel } from "./actionwheel";
 import { Casino } from "./casino";
@@ -38,21 +33,27 @@ import { CityMap } from "./citymap";
 import { clockOf } from "./clock";
 import { Watch } from "./coach";
 import { AT_WHEEL, type Button, DOES_WHAT, HELD_FOR, SLOW, steerOf } from "./controller";
+import { waitText } from "./departures";
+import { wordsOf } from "./footer";
 import { GoodsList, offered } from "./goods";
 import { WeaponWheel, type WheelKey, weaponsOf } from "./gunwheel";
 import { HintLine } from "./hints";
 import { HitButton } from "./hit";
 import { HUD } from "./hudparts";
 import { Cuffed, edgeOf, LawLine, type LawSeen, speaks } from "./law";
+import { lineOf } from "./line";
 import { type Listening, listenTo } from "./listen";
+import { lampsOf, rideOf } from "./look";
 import { Navigate, useGuide } from "./navigate";
-import { doesNow, Key, usePad, walkWord, wordFor } from "./ownkeys";
+import { CHEATS, JUMP, SILENT, SOUNDS, TELEPORT } from "./ownapps";
+import { doesNow, Key, usePad } from "./ownkeys";
 import { DEAD, FULL, Pad } from "./pad";
 import { listenPad, padFree } from "./pads";
 import { APP_ICONS, type App, Phone, type Quit } from "./phone";
 import { NOTE, RadioApp, RadioButton, showsRadio } from "./radio";
 import type { Seen } from "./seen";
 import { Shades } from "./shades";
+import { FOUND, SHUT } from "./signs";
 import { SinkLine } from "./sinks";
 import { pointedAt, steersNow, wheelOf } from "./steering";
 import { Thumb } from "./thumb";
@@ -60,26 +61,6 @@ import { Top } from "./top";
 import { TransitApp } from "./transit";
 import { Down, Eyes, HealthBar, Hurt, InBed, vitalsOf } from "./vitals";
 import { Ammo } from "./wheel";
-
-/** The bundler replaces `process.env.NEXT_PUBLIC_*`; this package does not load Node's types. */
-declare const process: { env: Record<string, string | undefined> };
-/** The cheat app. The literal check folds to nothing in a release, and then its code is not there at all. */
-const CHEATS =
-  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
-    ? lazy(() => import("./cheats").then(({ Cheats }) => ({ default: Cheats })))
-    : null;
-const TELEPORT =
-  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
-    ? lazy(() => import("./cheats").then(({ Teleport }) => ({ default: Teleport })))
-    : null;
-const JUMP =
-  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
-    ? lazy(() => import("./cheats").then(({ Jump }) => ({ default: Jump })))
-    : null;
-const SOUNDS =
-  process.env.NEXT_PUBLIC_TEST_TOOLS === "1"
-    ? lazy(() => import("./cheats").then(({ Sounds }) => ({ default: Sounds })))
-    : null;
 
 /** What counts for as long as its key is down. Everything else happens once. */
 const HELD: ReadonlySet<Does> = new Set<Does>([
@@ -91,96 +72,9 @@ const [AIMING, POINTS] = [0.25, 0.5];
 const [LOOKS, LOST, NEWS] = [500, 2600, 4000];
 /** Milliseconds between two times that the words and buttons on the screen are looked at. */
 const BEAT = 120;
-/** What it says when they pick something up. */
-const FOUND: Record<Find, string> = {
-  ...{ cash: "Bag of cash", crate: "Crate of cash", health: "First aid", armour: "Armour" },
-  ...{ bullets: "Bullets", pistol: "Pistol", smg: "SMG", shotgun: "Shotgun" },
-  ...{ molotov: "Molotovs", rocket: "Rockets", flamer: "Flamethrower" },
-  ...{ grenade: "Grenades", launcher: "Grenade launcher" },
-  ...{ minigun: "Minigun", fireworks: "Fireworks", revolver: "Revolver" },
-  ...{ rifle: "Assault rifle", sniper: "Sniper rifle", teddy: "Boom Bear" },
-};
-
-/** What it says when a door stays shut for them. */
-const SHUT: Readonly<Record<Because, readonly [what: string, so: string]>> = {
-  cheat: ["They know your face. You are not coming in.", "Wear something else, or wait"],
-  night: ["It is night. This door stays shut.", "Walk to NEXT DAY when you are ready"],
-  shut: ["Closed for today.", "Somebody emptied the till"],
-  wary: ["You have heat. No teller takes your cash.", "Lose the police first"],
-};
-
-/** The order of the buttons with words, for who has keys. The one they need most is closest to the corner. */
-const ORDER: Action["place"][] = ["transit", "deal", "machine", "friend", "pick up", "vehicle"];
-/** Dropping your bag is always possible, so it is no button but only a key, beside the cash. */
-function wordsOf(all: readonly Action[]): (Action & { does: Does | null })[] {
-  const keys = keysOf(all, (does) => wordFor(does) !== null);
-  return all
-    .map((a, i) => ({ ...a, does: keys[i] ?? null }))
-    .filter((a) => a.place !== "put down")
-    .sort((a, b) => ORDER.indexOf(a.place) - ORDER.indexOf(b.place))
-    .flatMap(({ does, more, ...a }) =>
-      more ? more.map((o, i) => ({ ...a, ...o, does: i === 0 ? does : null })) : [{ ...a, does }],
-    );
-}
-
-/** From this dark on the button for the lamps is there: by day they would only wonder what it is for. */
-const DUSK = 0.25;
-function lampsOf({ hero, flow }: World): Seen["lamps"] {
-  const { car } = hero;
-  if (!car || car.damage >= 100) return null;
-  if (car.dim) return "off";
-  return lightAt(flow.hour).lamps > DUSK ? "on" : null;
-}
-
-/** "now", "40 s", "3 min". */
-const waitText = (seconds: number) =>
-  seconds < 1
-    ? "now"
-    : seconds < 60
-      ? `${Math.ceil(seconds)} s`
-      : `${Math.round(seconds / 60)} min`;
-
-/** What it says under the health: what they are in, and something about it. On foot there is nothing to say. */
-function lineOf(s: Seen | null, fingers: boolean): Parameters<typeof Top>[0]["line"] {
-  const says = (title: string, about: string, whole: number | null = null) => {
-    return { title, about, whole, nitro: s?.nitro ?? null };
-  };
-  if (!s || s.vitals.condition !== "up") return null;
-  if (s.sinking) return says("In the water", `The ${s.car} is lost`);
-  if (s.car !== null && s.lies) {
-    const keys = `${wordFor("left") ?? "Left"} or ${wordFor("right") ?? "right"} rolls it back`;
-    const how = fingers ? "Drag to a side to roll it back, or get out" : keys;
-    return says("Upside down", s.along ? "The driver can roll it back" : how, 100 - s.damage);
-  }
-  if (s.car !== null) {
-    const more = s.flat ? "flat tyres" : s.lamps === "off" ? "lamps off" : s.wears;
-    const what = more ? `${s.car}, ${more}` : s.car;
-    const own = s.along ? `Riding along in the ${what}` : what;
-    // The price goes on as it gets dented.
-    const about = s.wish === null ? own : `${own}, wanted for $${s.wish.toLocaleString("en")}`;
-    return says(`${s.speed} km/h`, about, s.damage > 5 ? 100 - s.damage : null);
-  }
-  if (s.ride) return says(s.ride.title, s.ride.next);
-  if (s.team !== null)
-    return says(`$${s.team.toLocaleString("en")}`, "of the team, to spend in here");
-  if (!s.working) return null;
-  const lower = wordFor("hand");
-  const keys = `${walkWord()} moves the hook${lower ? `, hold ${lower} to lower it` : ""}`;
-  const how = fingers ? "Drag to move the hook" : keys;
-  return says("In the crane", how);
-}
-
-function rideOf(world: World, view: CityView): Seen["ride"] {
-  const now = world.travels?.now;
-  if (now?.kind !== "ride") return null;
-  const stops = view.nextStops(now.id);
-  return { title: now.title, next: stops[0] ? `Next: ${stops[0].name}` : "", stops };
-}
 
 /** Nobody is after them. */
 const CALM = noLaw();
-/** The radio of their phone, before anybody turned it on. */
-const SILENT: Plays = { station: 0, loud: 0, dull: 0, from: "phone", own: true };
 /** No apps of its own. One list, or the phone would be drawn again every time. */
 const NONE: readonly App[] = [];
 
