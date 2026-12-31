@@ -1,7 +1,8 @@
 // Moves a section of `play/world.ts` or `play/indoors.ts` out as a part of its own: `play/part.ts` in Crime or Die says what that is.
 // Written in part K4 of the refactor, for climbing. Part H9 added what `Indoors` needs, and functions for a section without state. A
 // next section is one more plan, in `part-plans-world.mjs` or `part-plans-indoors.mjs`: each has its own owner. Functions can come out of
-// any class: those of `CityView` in `draw/view.ts` are in `part-plans-view.mjs`. There `me` is the view.
+// any class: those of `CityView` in `draw/view.ts` are in `part-plans-view.mjs`. There `me` is the view. Those of `Town` in `play/town.ts`
+// are in `part-plans-town.mjs`, and they get the `town`.
 //
 // What is in a plan:
 //   from, of   The file and the class that the section is in. With `of: "Indoors"` it becomes a `Part<Indoors>`, that only takes the
@@ -24,8 +25,10 @@
 // For functions, that get `me` first:
 //   as         "functions"
 //   named      Another name for one of them, when its own is also that of a constant in there: `const sale = this.sale()`.
+//   self       What the functions call it, when that is not `me`: "town".
 //
-// Something hidden that stays, while what moved uses it, loses the word `private` or `protected`. The proof names each of those.
+// Something hidden that stays, while what moved uses it, loses the word `private` or `protected`. So does what moves and keeps its line in
+// the class. The proof names each of those, and what was hidden and is now there for the class to use. They go in the pull request.
 //
 //   node scripts/refactor/part-out.mjs <plan>                 moves it
 //   node scripts/refactor/part-out.mjs <plan> --verify <ref>  checks that since that commit the code only moved, see "The proof"
@@ -55,6 +58,7 @@ import { dirname, join, posix } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { PLANS as INDOORS } from "./part-plans-indoors.mjs";
+import { PLANS as TOWN } from "./part-plans-town.mjs";
 import { PLANS as VIEW } from "./part-plans-view.mjs";
 import { PLANS as WORLD } from "./part-plans-world.mjs";
 
@@ -75,7 +79,7 @@ export function together(...lists) {
   }
   return all;
 }
-const PLANS = together(WORLD, INDOORS, VIEW);
+const PLANS = together(WORLD, INDOORS, VIEW, TOWN);
 const { SyntaxKind } = ts;
 const treeOf = (text) => ts.createSourceFile("it.ts", text, ts.ScriptTarget.ESNext, true);
 const classIn = (tree, name) =>
@@ -88,6 +92,8 @@ const isOverride = ({ kind }) => kind === SyntaxKind.OverrideKeyword;
 const isFunctions = (plan) => plan.as === "functions";
 /** What the function is called that a member becomes. */
 const calledNow = (plan, name) => plan.named?.[name] ?? name;
+/** What the functions call whoever they get first. */
+const selfOf = ({ self = "me" }) => self;
 const nameOf = (member) => member.name?.getText();
 /** The line above a section, such as `// --- Climbing ---`. */
 const isHead = (comment) => /^\/\/ --- .* ---$/.test(comment);
@@ -98,13 +104,12 @@ const outerName = (s) =>
 /** Every name that it makes there: `const [WALK, RUN] = [4, 7]` makes two. */
 function outerNames(s) {
   if (!ts.isVariableStatement(s)) return s.name ? [s.name.text] : [];
-  const all = [];
-  const visit = (name) => {
-    if (ts.isIdentifier(name)) all.push(name.text);
-    else for (const e of name.elements) if (ts.isBindingElement(e)) visit(e.name);
-  };
-  for (const d of s.declarationList.declarations) visit(d.name);
-  return all;
+  return s.declarationList.declarations.flatMap((d) => namesOf(d.name));
+}
+/** Every name in what is taken apart: `{ x, at: [a, b] }` makes `x`, `a` and `b`. Of one name only that. */
+function namesOf(name) {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((e) => (ts.isBindingElement(e) ? namesOf(e.name) : []));
 }
 /** `outside` in a plan says one name of it, or the whole list as it stands there. */
 const isCalled = (s, name) =>
@@ -368,13 +373,14 @@ function functionOf(m, all, plan, isDirect, isSeen) {
   const text = m.getSourceFile().text;
   const name = nameOf(m);
   const start = m.getFullStart();
-  const inside = calledDirectly(m, all, plan, isDirect, "me");
+  const self = selfOf(plan);
+  const inside = calledDirectly(m, all, plan, isDirect, self);
   const isMore = m.parameters.length > 0;
   inside.push([
     ...[m.getStart(), m.name.end],
     `${isSeen ? "export " : ""}${isAsync(m) ? "async " : ""}function${m.asteriskToken ? "*" : ""} ${calledNow(plan, name)}`,
   ]);
-  inside.push([m.parameters.pos, m.parameters.pos, `me: ${plan.of}${isMore ? ", " : ""}`]);
+  inside.push([m.parameters.pos, m.parameters.pos, `${self}: ${plan.of}${isMore ? ", " : ""}`]);
   const at = inside.map(([from, to, by]) => [from - start, to - start, by]);
   return edited(text.slice(start, m.end), at);
 }
@@ -528,18 +534,26 @@ function handsOn(member, type, plan) {
     fail(`${name} takes ${member.parameters.length}, and the plan has a name for ${takes.length}`);
   }
   const renamed = [];
+  /** Names that mean something else in this line: those that are not there any more, and those that the plan gives instead. */
+  const others = new Set();
   const given = member.parameters.map((p, k) => {
     if (p.dotDotDotToken) fail(`${name} takes any number: that cannot be handed on`);
     if (ts.isIdentifier(p.name) && !takes) return p.name.text;
     if (!takes) fail(`${name} takes something apart: give it a name with \`takes\``);
-    // Then there would be two places for one value: in the line that hands it on, and in what it hands it to.
-    const isBinding = (e) => ts.isBindingElement(e) && e.initializer !== undefined;
-    if (p.initializer || (!ts.isIdentifier(p.name) && p.name.elements.some(isBinding))) {
-      fail(`${name} takes something with a value of its own: that cannot be handed on`);
-    }
+    if (p.name.getText() !== takes[k])
+      for (const n of [...namesOf(p.name), takes[k]]) others.add(n);
     renamed.push([p.name.getStart() - start, p.name.end - start, takes[k]]);
     return takes[k];
   });
+  // What is taken when nothing is given: `{ gun = OFFICER }: Shot = {}`. The first of those goes with what is taken apart, so it is only in
+  // the function. The second is in both, and this line works it out first: that is the same, because `mayMove` stops at one that can differ.
+  for (const { initializer } of member.parameters) {
+    if (
+      initializer &&
+      some(initializer, (n) => ts.isIdentifier(n) && isMeant(n) && others.has(n.text))
+    )
+      fail(`${name} works out ${initializer.getText()} from what has another name in the class`);
+  }
   const signature = edited(text.slice(start, member.body.getStart()), renamed).trim();
   const to = isFunctions(plan)
     ? `${calledNow(plan, name)}(${["this", ...given].join(", ")})`
@@ -549,12 +563,19 @@ function handsOn(member, type, plan) {
 
 /** `Part` alone is one of `World`. */
 const partOf = ({ of }) => (of === "World" ? "Part" : `Part<${of}>`);
-/** The names of the functions may not be there yet, in the old file or among what it imports. */
+/**
+ * The names of the functions may not be there yet, in the old file or among what it imports. Nor what they call whoever they get: the
+ * proof would take one for the other.
+ */
 function nameIsFree(tree, plan) {
   const all = new Set([
     ...broughtBy(tree, plan.from).keys(),
     ...tree.statements.flatMap(outerNames),
   ]);
+  const self = selfOf(plan);
+  if (all.has(self) || plan.names.some((n) => calledNow(plan, n) === self)) {
+    fail(`There is a ${self} already: call it something else with \`self\``);
+  }
   for (const name of plan.names.map((n) => calledNow(plan, n))) {
     if (all.has(name)) fail(`There is a ${name} already: give the function a name`);
   }
@@ -817,7 +838,8 @@ function wordsOf(node, { homes = [], calls } = {}) {
   const asMember = (f) => {
     const was = calls.names.get(f.name.text);
     const [me, ...given] = f.parameters;
-    if (me?.getText() !== `me: ${calls.of}`) fail(`${f.name.text} does not begin with the player`);
+    if (me?.getText() !== `${calls.self}: ${calls.of}`)
+      fail(`${f.name.text} does not begin with the player`);
     says(ts.getLeadingCommentRanges(text, f.getFullStart()));
     if (isAsync(f)) words.push("async");
     if (f.asteriskToken) words.push("*");
@@ -846,9 +868,8 @@ function callsOf(plan, all, isSelf) {
     calledNow(plan, name),
     { name, isGetter: ts.isGetAccessor(all.get(name)) },
   ]);
-  return { of: plan.of, names: new Map(names), isSelf };
+  return { of: plan.of, self: selfOf(plan), names: new Map(names), isSelf };
 }
-const isMe = (n) => ts.isIdentifier(n) && n.text === "me";
 /** Two lines that take something out of `this` are the same as one, in any order: nothing runs in between. */
 function settled(row) {
   const takes = /(?:const \{ [^{}]* \} = this ; ?)+/g;
@@ -944,7 +965,8 @@ export function verify(was, left, out, plan) {
   const went = listOf(old).filter(([name]) => isMoved.has(name));
   const oldName = new Map(plan.names.map((name) => [calledNow(plan, name), name]));
   const functions = part.statements.filter((s) => isAlone && oldName.has(s.name?.text));
-  const calls = isAlone && callsOf(plan, all, isMe);
+  const isSelf = (n) => ts.isIdentifier(n) && n.text === selfOf(plan);
+  const calls = isAlone && callsOf(plan, all, isSelf);
   const there = isAlone
     ? functions.map((s) => [oldName.get(s.name.text), wordsOf(s, { calls })])
     : listOf(own, { homes: ["me"] });
@@ -1042,7 +1064,17 @@ export function verify(was, left, out, plan) {
   const again = moved(was, plan);
   differs("Moved again, the old file", wholeOf(again.left, plan.from), wholeOf(left, plan.from));
   differs("Moved again, the new file", wholeOf(again.out, plan.to), wholeOf(out, plan.to));
-  const seen = opened.length > 0 ? ` Visible now: ${opened.join(", ")}.` : "";
+  // Whoever was hidden and is not any more. Anybody can call those now, `town.dice()` too, and that shifts the row of dice for all.
+  const wasHidden = plan.names.filter((name) => all.get(name).modifiers?.some(isHiding));
+  const visible = [...opened, ...wasHidden.filter((name) => name in plan.stays)].sort();
+  const isOpenThere = (m) => (isAlone ? isExported(m) : !m.modifiers?.some(isHiding));
+  const taking = wasHidden.filter(
+    (name) => !(name in plan.stays) && isOpenThere(membersNow[plan.names.indexOf(name)]),
+  );
+  const seen = [
+    visible.length > 0 ? ` Visible now: ${visible.join(", ")}.` : "",
+    taking.length > 0 ? ` For the class to use: ${taking.join(", ")}.` : "",
+  ].join("");
   return `The same: ${went.length} members of ${plan.of} are in ${plan.to} now, ${stayed.length} stayed, and ${lines.length} hand something on.${seen}`;
 }
 

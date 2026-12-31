@@ -1,6 +1,6 @@
 /** Several players in one car: one drives, the others ride along. */
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { rowOf } from "../draw/play";
+import { rowOf } from "../draw/others";
 import { speedOf } from "../drive/car";
 import { vehicleOf } from "../drive/vehicles";
 import { makeCity } from "../map/generate";
